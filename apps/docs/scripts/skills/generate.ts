@@ -332,11 +332,35 @@ function loadCliCommands(): Set<string> {
   return new Set(Object.keys(manifest.commands));
 }
 
-/** Path on the site → the file that serves it, for links to dev.pachca.com. */
-function sitePathExists(urlPath: string): boolean {
+/**
+ * Path on the site → the file that serves it, for links to dev.pachca.com.
+ * `planned` holds the site paths this run publishes after the checks (skill
+ * archives and files): `public/` is not in git, so on a clean checkout they do
+ * not exist on disk yet when the links are checked.
+ */
+function sitePathExists(urlPath: string, planned: Set<string>): boolean {
   const clean = decodeURIComponent(urlPath.replace(/[#?].*$/, '')).replace(/\/$/, '');
   const candidates = /\.[a-z]+$/.test(clean) ? [clean] : [`${clean}.md`, `${clean}/index.md`];
-  return candidates.some((c) => fs.existsSync(path.join(PUBLIC_DIR, c)));
+  return candidates.some((c) => planned.has(c) || fs.existsSync(path.join(PUBLIC_DIR, c)));
+}
+
+/** Site paths publishSkills writes for the published (knowledge) skills. */
+function plannedSkillPaths(skills: Skill[]): Set<string> {
+  const paths = new Set<string>([
+    '/skill.md',
+    '/.well-known/skills/index.json',
+    '/.well-known/agent-skills/index.json',
+  ]);
+  for (const skill of skills) {
+    for (const file of skill.files.keys()) paths.add(`/.well-known/skills/${skill.name}/${file}`);
+    paths.add(
+      skill.files.size === 1
+        ? `/.well-known/agent-skills/${skill.name}/SKILL.md`
+        : `/.well-known/agent-skills/${skill.name}.tar.gz`
+    );
+    paths.add(`/skills/${skill.name}.zip`);
+  }
+  return paths;
 }
 
 interface CheckContext {
@@ -345,6 +369,8 @@ interface CheckContext {
   commands: Set<string>;
   /** Every skill of the plugin, knowledge skills and commands. */
   pluginSkills: Set<string>;
+  /** Site paths this run publishes, see sitePathExists. */
+  planned: Set<string>;
   problems: string[];
 }
 
@@ -359,7 +385,8 @@ function checkMarkdown(md: string, label: string, ctx: CheckContext) {
 
   for (const m of md.matchAll(/(?<![\w/.])https:\/\/dev\.pachca\.com(\/[^\s)`'"<>,]*)/g)) {
     const urlPath = m[1].replace(/[.:;]+$/, '');
-    if (!sitePathExists(urlPath)) ctx.problems.push(`${label}: link to a missing page ${m[0]}`);
+    if (!sitePathExists(urlPath, ctx.planned))
+      ctx.problems.push(`${label}: link to a missing page ${m[0]}`);
   }
 
   const code = codeText(md);
@@ -1011,6 +1038,7 @@ export function publishSkills(): PublishedFile[] {
     tools: new Set(manifestTools.map((t) => t.name)),
     commands: loadCliCommands(),
     pluginSkills: new Set(all.map((s) => s.name)),
+    planned: plannedSkillPaths(skills),
     problems,
   };
 
@@ -1160,14 +1188,17 @@ review generated diffs → commit. Branch from \`origin/main\`; open a PR
 | \`packages/spec/openapi.en.yaml\` | \`packages/spec/overlay.en.yaml\` + \`scripts/apply-overlay.ts\` (a changed Russian text also needs \`bun run overlay:fingerprints\` in \`packages/spec\`) |
 | \`packages/spec/mcp-manifest.json\` | the spec + \`packages/spec/mcp-core.ts\`, \`mcp-tools.ts\`, \`scripts/generate-mcp-manifest.ts\` (then \`bun run generate-mcp\` in \`packages/spec\`) |
 | \`packages/mcp-manifest/mcp-manifest.json\`, \`mcp-manifest.schema.json\` | copies of \`packages/spec/mcp-manifest.json\` and \`mcp-manifest.schema.json\` (\`npx turbo build --filter=@pachca/mcp-manifest\`); a changed manifest needs a new version on top of \`packages/mcp-manifest/CHANGELOG.md\` and in its \`package.json\`, and a release entry with product \`mcp\` and that version in \`apps/docs/data/releases.json\` (the package itself is not there) |
-| \`apps/docs/public/llms*.txt\`, \`public/**/*.md\`, Postman collection | \`apps/docs/scripts/generate-llms.ts\` |
-| \`apps/docs/public/skill.md\`, \`public/.well-known/**\`, \`public/skills/*.zip\`, \`plugins/pachca/evals/mocks/pachca/_tools.json\`, and the \`version\` in \`plugins/pachca/plugin.json\`, \`.codex-plugin/plugin.json\`, \`.claude-plugin/plugin.json\`, \`.cursor-plugin/plugin.json\` (recorded in \`apps/docs/scripts/skills/plugin-version.json\`) | the hand-written plugin in \`plugins/pachca/\`, checked and published by \`apps/docs/scripts/skills/generate.ts\` (links, MCP tool and CLI command names, size, manifests in step; the version is one patch above the one in \`main\` once the plugin files change) |
+| \`apps/docs/public/llms*.txt\`, \`public/**/*.md\`, Postman collection (not in git: \`npx turbo build\` writes them, the site image builds them itself) | \`apps/docs/scripts/generate-llms.ts\` |
+| \`apps/docs/public/skill.md\`, \`public/.well-known/**\`, \`public/skills/*.zip\` (not in git, like the rows above), \`plugins/pachca/evals/mocks/pachca/_tools.json\`, and the \`version\` in \`plugins/pachca/plugin.json\`, \`.codex-plugin/plugin.json\`, \`.claude-plugin/plugin.json\`, \`.cursor-plugin/plugin.json\` (recorded in \`apps/docs/scripts/skills/plugin-version.json\`) | the hand-written plugin in \`plugins/pachca/\`, checked and published by \`apps/docs/scripts/skills/generate.ts\` (links, MCP tool and CLI command names, size, manifests in step; the version is one patch above the one in \`main\` once the plugin files change) |
 | \`packages/cli/src/commands/**\` (except \`auth\`/\`config\`), \`packages/cli/CHANGELOG.md\` | \`packages/cli/scripts/generate-cli.ts\`; \`src/data/changelog.json\` |
+| \`sdk/*/generated/**\`, \`sdk/typescript/src/generated/**\` (except the hand-written \`go.mod\`, \`Pachca.csproj\`, \`pyproject.toml\`, \`py.typed\`, Gradle files) | \`packages/generator\` from \`packages/spec/openapi.yaml\` (\`bun run generate\` in each \`sdk/*\`) |
 | n8n node files | \`integrations/n8n/scripts/generate-n8n.ts\` |
 | \`AGENTS.md\` (this file) | \`apps/docs/scripts/skills/generate.ts\` (\`generateAgentsMd()\`) |
 
 CI enforces this: \`scripts/check-generated-sync.mjs\` runs \`bun turbo build\`
-and fails the PR if any generated path drifts from its source.
+and the SDK and n8n generators, and fails the PR if any committed generated
+path drifts from its source. \`.gitattributes\` marks these paths
+\`linguist-generated\`, so GitHub collapses them in PR diffs.
 \`scripts/check-changelog-sync.mjs\` separately enforces that every code
 change to a published package ships with a release entry (and vice versa).
 

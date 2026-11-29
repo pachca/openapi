@@ -291,7 +291,9 @@ git tag --list 'n8n-v*' --sort=-v:refname | head -1
 - `packages/cli/CHANGELOG.md` — из `src/data/changelog.json` (через `patch-manifest.js`)
 - `apps/docs/sitemap.xml`, `feed.xml` — динамические роуты
 
-После bump'а пакета прогнать `npx turbo build` и **проверить diff** этих файлов: если там «зависшая» старая версия — значит регенерация не сработала, нужно дебажить.
+Файлы `apps/docs/public` в git не хранятся: их пишет сборка, а образ сайта собирает их сам. Остальные сгенерированные файлы в git есть.
+
+После bump'а пакета прогнать `npx turbo build` и **проверить** эти файлы: `packages/cli/CHANGELOG.md` по diff, файлы `apps/docs/public` на диске. Если там «зависшая» старая версия — значит регенерация не сработала, нужно дебажить.
 
 #### Кто задаёт версию пакета: мы вручную в `releases.json`
 

@@ -1,4 +1,7 @@
 {
   "url": "https://context7.com/pachca/openapi",
-  "public_key": "pk_XD0EuPOww8Nx2l9uC2i5c"
+  "public_key": "pk_XD0EuPOww8Nx2l9uC2i5c",
+  "folders": [
+    "plugins/pachca/skills"
+  ]
 }

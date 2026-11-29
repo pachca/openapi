@@ -8,21 +8,26 @@
 //   - packages/spec/typespec.tsp           → packages/spec/openapi.yaml
 //   - packages/spec/mcp-manifest{,.schema}.json
 //                                          → packages/mcp-manifest/ (npm copies)
+//   - packages/spec/openapi.yaml           → sdk/*/generated, sdk/typescript/src/generated
+//                                            (packages/generator), integrations/n8n nodes,
+//                                            packages/cli/src/commands and data
 //   - packages/cli/src/data/changelog.json → packages/cli/CHANGELOG.md
-//   - apps/docs/content/**.mdx + apps/docs/data/releases.json
-//                                          → apps/docs/public/**, llms*.txt
-//   - plugins/pachca/** (by hand)          → apps/docs/public/.well-known/**, skills/*.zip, skill.md
-//                                            and the version in the plugin manifests
+//   - plugins/pachca/** (by hand)          → the version in the plugin manifests
 //   - apps/docs/scripts/skills/generate.ts → AGENTS.md (template-driven)
 //
-// The deployment Docker image always regenerates these on build, so prod
-// stays correct even when committed copies are stale. But other developers
-// (and other PRs) inherit the drift: a `turbo build` on someone else's
-// branch suddenly produces unrelated diffs they then have to deal with.
+// The docs site artifacts (apps/docs/public: llms*.txt, page .md twins, the
+// published skills) are not in git at all: `turbo build` writes them and the
+// site image builds them itself. They are gitignored and not checked here.
 //
-// This gate runs `bun turbo build` and fails if any generator output ends
-// up different from what is checked in (modified OR untracked). The error
-// message lists the out-of-sync files and tells the author how to fix it.
+// Other developers (and other PRs) inherit any drift in the committed outputs:
+// a `turbo build` on someone else's branch suddenly produces unrelated diffs
+// they then have to deal with. The SDK and the n8n node also ship from what is
+// committed.
+//
+// This gate runs `bun turbo build`, then the SDK and n8n generators, and fails
+// if any generator output ends up different from what is checked in
+// (modified OR untracked). The error message lists the out-of-sync files and
+// tells the author how to fix it.
 //
 // SKIP: when neither `CI` nor `--force` is set, the script no-ops with a
 // note (a full rebuild is too slow for a default local `bun check`).
@@ -53,7 +58,15 @@ const GENERATED_PATHS = [
   // CLI
   'packages/cli/CHANGELOG.md',
   'packages/cli/oclif.manifest.json',
-  // Docs — root + agent indices
+  'packages/cli/README.md',
+  'packages/cli/src/commands/**',
+  'packages/cli/src/data/**',
+  // SDK (packages/generator) and the n8n node
+  'sdk/*/generated/**',
+  'sdk/typescript/src/generated/**',
+  'integrations/n8n/nodes/**',
+  'integrations/n8n/credentials/**',
+  // Root agent instructions and the plugin
   'AGENTS.md',
   'plugins/pachca/evals/mocks/pachca/_tools.json',
   // The version field of the plugin manifests (the rest of each file is hand-written)
@@ -63,31 +76,29 @@ const GENERATED_PATHS = [
   'plugins/pachca/.codex-plugin/plugin.json',
   'plugins/pachca/.cursor-plugin/plugin.json',
   'apps/docs/scripts/skills/plugin-version.json',
-  'apps/docs/public/index.md',
-  'apps/docs/public/llms.txt',
-  'apps/docs/public/llms-full.txt',
-  'apps/docs/public/llms-en.txt',
-  'apps/docs/public/skill.md',
-  'apps/docs/public/updates.md',
-  'apps/docs/public/pachca.postman_collection.json',
-  // Docs — per-page MD twins
-  'apps/docs/public/api/**',
-  'apps/docs/public/guides/**',
-  'apps/docs/public/updates/**',
-  'apps/docs/public/.well-known/skills/**',
-  'apps/docs/public/.well-known/agent-skills/**',
-  'apps/docs/public/skills/**',
 ];
 
 function sh(cmd) {
   return execSync(cmd, { encoding: 'utf8' }).trim();
 }
 
-// Only the packages that *produce* tracked generated files. Building SDK
-// targets (C#, Go, Kotlin, Python, n8n) doesn't affect any path in
-// GENERATED_PATHS, and tying our sync check to those toolchains makes the
-// gate flaky for reasons unrelated to "is the generator output in sync".
+// The packages whose build produces tracked generated files (spec, MCP
+// manifest copies, CLI commands and data, AGENTS.md and the plugin version).
 const BUILD_FILTERS = ['@pachca/spec', '@pachca/mcp-manifest', '@pachca/cli', '@pachca/docs'];
+
+// The SDK and n8n generators only, never their builds: compiling C#, Go,
+// Kotlin, Python or Swift needs toolchains that have nothing to do with "is the
+// generator output in sync". The generator imports the built parser, and the
+// SDK `generate` task does not depend on builds, so the parser is built first.
+const GENERATE_FILTERS = [
+  '@pachca/sdk',
+  '@pachca/python',
+  '@pachca/go',
+  '@pachca/kotlin',
+  '@pachca/swift',
+  '@pachca/csharp',
+  'n8n-nodes-pachca',
+];
 
 console.error('[check-generated-sync] regenerating artefacts via `bun turbo build`…');
 try {
@@ -99,6 +110,11 @@ try {
   execSync(`bun turbo build --force ${BUILD_FILTERS.map((f) => `--filter=${f}`).join(' ')}`, {
     stdio: ['ignore', 'inherit', 'inherit'],
   });
+  execSync('bun turbo build --filter=@pachca/openapi-parser', { stdio: ['ignore', 'inherit', 'inherit'] });
+  execSync(
+    `bun turbo run generate generate-n8n --force ${GENERATE_FILTERS.map((f) => `--filter=${f}`).join(' ')}`,
+    { stdio: ['ignore', 'inherit', 'inherit'] },
+  );
 } catch {
   console.error('[check-generated-sync] turbo build failed — cannot verify sync');
   process.exit(1);
@@ -130,13 +146,14 @@ console.error(
     'To fix this locally:',
     '',
     '  bun turbo build         # regenerate everything from sources',
+    '  bun turbo run generate generate-n8n   # the SDK and the n8n node',
     '  git add -A              # stage the regenerated files',
     '  git commit              # append/amend a commit',
     '',
     'Each generator output must always match the source it was produced from.',
     'Common culprits:',
     '  - bumped changelog.json without committing the regenerated CHANGELOG.md',
-    '  - added a content/updates/<date>.md entry without rebuilding (public/updates/*.md stays stale)',
+    '  - edited the spec or packages/generator without regenerating the SDK (sdk/*/generated)',
     '  - edited typespec.tsp without re-running `--filter=@pachca/spec --force`',
   ].join('\n'),
 );

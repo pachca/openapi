@@ -8,7 +8,7 @@ COPY packages/cli/package.json packages/cli/package.json
 COPY packages/openapi-parser/package.json packages/openapi-parser/package.json
 COPY packages/generator/package.json packages/generator/package.json
 
-RUN bun install
+RUN bun install --frozen-lockfile
 
 COPY . .
 

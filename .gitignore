@@ -80,3 +80,17 @@ obj/
 # Рабочие планы/черновики — не в репозитории
 *_PLAN.md
 /plans/
+
+# Docs site artifacts. `turbo build` writes them (apps/docs/scripts/generate-llms.ts
+# and scripts/skills/generate.ts) and the site image builds them itself, so they
+# are not kept in git. Hand-written files in public/ stay tracked: images, icons,
+# n8n workflow examples and the search engines' verification files.
+/apps/docs/public/*.md
+/apps/docs/public/llms*.txt
+/apps/docs/public/pachca.postman_collection.json
+/apps/docs/public/api/
+/apps/docs/public/guides/
+/apps/docs/public/updates/
+/apps/docs/public/skills/
+/apps/docs/public/.well-known/skills/
+/apps/docs/public/.well-known/agent-skills/

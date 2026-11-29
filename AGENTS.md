@@ -41,14 +41,17 @@ review generated diffs → commit. Branch from `origin/main`; open a PR
 | `packages/spec/openapi.en.yaml` | `packages/spec/overlay.en.yaml` + `scripts/apply-overlay.ts` (a changed Russian text also needs `bun run overlay:fingerprints` in `packages/spec`) |
 | `packages/spec/mcp-manifest.json` | the spec + `packages/spec/mcp-core.ts`, `mcp-tools.ts`, `scripts/generate-mcp-manifest.ts` (then `bun run generate-mcp` in `packages/spec`) |
 | `packages/mcp-manifest/mcp-manifest.json`, `mcp-manifest.schema.json` | copies of `packages/spec/mcp-manifest.json` and `mcp-manifest.schema.json` (`npx turbo build --filter=@pachca/mcp-manifest`); a changed manifest needs a new version on top of `packages/mcp-manifest/CHANGELOG.md` and in its `package.json`, and a release entry with product `mcp` and that version in `apps/docs/data/releases.json` (the package itself is not there) |
-| `apps/docs/public/llms*.txt`, `public/**/*.md`, Postman collection | `apps/docs/scripts/generate-llms.ts` |
-| `apps/docs/public/skill.md`, `public/.well-known/**`, `public/skills/*.zip`, `plugins/pachca/evals/mocks/pachca/_tools.json`, and the `version` in `plugins/pachca/plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json` (recorded in `apps/docs/scripts/skills/plugin-version.json`) | the hand-written plugin in `plugins/pachca/`, checked and published by `apps/docs/scripts/skills/generate.ts` (links, MCP tool and CLI command names, size, manifests in step; the version is one patch above the one in `main` once the plugin files change) |
+| `apps/docs/public/llms*.txt`, `public/**/*.md`, Postman collection (not in git: `npx turbo build` writes them, the site image builds them itself) | `apps/docs/scripts/generate-llms.ts` |
+| `apps/docs/public/skill.md`, `public/.well-known/**`, `public/skills/*.zip` (not in git, like the rows above), `plugins/pachca/evals/mocks/pachca/_tools.json`, and the `version` in `plugins/pachca/plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json` (recorded in `apps/docs/scripts/skills/plugin-version.json`) | the hand-written plugin in `plugins/pachca/`, checked and published by `apps/docs/scripts/skills/generate.ts` (links, MCP tool and CLI command names, size, manifests in step; the version is one patch above the one in `main` once the plugin files change) |
 | `packages/cli/src/commands/**` (except `auth`/`config`), `packages/cli/CHANGELOG.md` | `packages/cli/scripts/generate-cli.ts`; `src/data/changelog.json` |
+| `sdk/*/generated/**`, `sdk/typescript/src/generated/**` (except the hand-written `go.mod`, `Pachca.csproj`, `pyproject.toml`, `py.typed`, Gradle files) | `packages/generator` from `packages/spec/openapi.yaml` (`bun run generate` in each `sdk/*`) |
 | n8n node files | `integrations/n8n/scripts/generate-n8n.ts` |
 | `AGENTS.md` (this file) | `apps/docs/scripts/skills/generate.ts` (`generateAgentsMd()`) |
 
 CI enforces this: `scripts/check-generated-sync.mjs` runs `bun turbo build`
-and fails the PR if any generated path drifts from its source.
+and the SDK and n8n generators, and fails the PR if any committed generated
+path drifts from its source. `.gitattributes` marks these paths
+`linguist-generated`, so GitHub collapses them in PR diffs.
 `scripts/check-changelog-sync.mjs` separately enforces that every code
 change to a published package ships with a release entry (and vice versa).
 

@@ -61,10 +61,11 @@ Edit **only** the source; never hand-edit generated output:
 | `packages/spec/openapi.yaml` | `packages/spec/typespec.tsp` |
 | `packages/spec/mcp-manifest.json` | the spec + `packages/spec/mcp-core.ts`, `mcp-tools.ts`, `scripts/generate-mcp-manifest.ts` |
 | `packages/mcp-manifest/mcp-manifest.json`, `mcp-manifest.schema.json` | copies of `packages/spec/mcp-manifest.json` and `mcp-manifest.schema.json` |
-| `apps/docs/public/llms*.txt`, `public/**/*.md`, Postman collection | `apps/docs/scripts/generate-llms.ts` + `apps/docs/content/**` |
-| `apps/docs/public/skill.md`, `public/.well-known/**`, `public/skills/*.zip`, the `version` in the plugin manifests and `apps/docs/scripts/skills/plugin-version.json` | `plugins/pachca/**` (hand-written) via `apps/docs/scripts/skills/generate.ts` |
+| `apps/docs/public/llms*.txt`, `public/**/*.md`, Postman collection (not in git) | `apps/docs/scripts/generate-llms.ts` + `apps/docs/content/**` |
+| `apps/docs/public/skill.md`, `public/.well-known/**`, `public/skills/*.zip` (not in git), the `version` in the plugin manifests and `apps/docs/scripts/skills/plugin-version.json` | `plugins/pachca/**` (hand-written) via `apps/docs/scripts/skills/generate.ts` |
 | `packages/cli/src/commands/**` (except `auth/`, `config/`), `packages/cli/CHANGELOG.md` | `packages/cli/scripts/generate-cli.ts`; `src/data/changelog.json` |
 | `AGENTS.md` | `apps/docs/scripts/skills/generate.ts` |
+| `sdk/*/generated/**`, `sdk/typescript/src/generated/**` (except hand-written `go.mod`, `Pachca.csproj`, `pyproject.toml`, `py.typed`, Gradle files) | `packages/generator` from `packages/spec/openapi.yaml` |
 | n8n node files | n8n generator |
 
 After a build, review the diff of regenerated files; a stale version
@@ -145,7 +146,8 @@ into `evals/mocks/pachca/_tools.json` from the MCP manifest. Results go to
 2. `npx turbo build`
 3. `npx turbo check` — fix until green.
 4. Review generated-file diffs (especially `packages/cli/CHANGELOG.md`,
-   `apps/docs/public/*`).
+   the SDK and the MCP manifest). The docs site artifacts in
+   `apps/docs/public` are not in git: after the build read them on disk.
 5. Branch from `origin/main` (`git fetch origin main` first — local
    `main` may be stale). Open a PR. **Never push to `main`**, even for
    small fixes.

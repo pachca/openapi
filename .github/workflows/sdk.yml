@@ -237,17 +237,26 @@ jobs:
 
       # Tags drive Go/Swift publication and pin the TS/Py/C# checkout. Created
       # only on an actual release (version declared in releases.json, not yet
-      # on npm) — never on plain regeneration.
+      # on npm) — never on plain regeneration. A published tag never moves: the
+      # Go proxy and sum.golang.org cache a version's content forever, so a tag
+      # moved to another commit breaks `go get` with a checksum mismatch. When a
+      # rerun finds the tag already there (the tag went out, a publish after it
+      # failed), it keeps the tag where it is.
       - name: Tag release
         if: github.event_name == 'push' && steps.sdk_check.outputs.should_publish == 'true'
         run: |
           VERSION="${{ steps.sdk_check.outputs.version }}"
-          git tag -f "v${VERSION}"
-          git tag -f "sdk/go/generated/v${VERSION}"
+          for TAG in "v${VERSION}" "sdk/go/generated/v${VERSION}"; do
+            if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+              echo "Tag ${TAG} already exists at $(git rev-list -n 1 "${TAG}"), keeping it"
+            else
+              git tag "${TAG}"
+            fi
+          done
 
       - name: Push
         if: github.event_name == 'push' && (steps.sdk_changes.outputs.any_changed == 'true' || steps.sdk_check.outputs.should_publish == 'true')
-        run: git push && git push --tags --force
+        run: git push && git push --tags
 
   publish-ts:
     if: github.event_name == 'push' && needs.generate-and-build.outputs.sdk_should_publish == 'true'

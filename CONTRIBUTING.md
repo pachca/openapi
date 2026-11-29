@@ -38,8 +38,8 @@ Targeted regeneration:
 |------------|---------|
 | OpenAPI only (after editing `typespec.tsp`) | `npx turbo build --filter=@pachca/spec --force` |
 | MCP manifest and its npm copies | `npx turbo build --filter=@pachca/mcp-manifest` |
-| llms / skill publishing and checks / postman / per-page md | `cd apps/docs && bun run generate-llms` |
-| CLI commands | `cd packages/cli && bun run generate-cli` |
+| llms / skill publishing and checks / postman / per-page md | `npx turbo run generate-llms --filter=@pachca/docs` |
+| CLI commands | `npx turbo run generate-cli --filter=@pachca/cli` |
 | Generator test snapshots | `cd packages/generator && npm run regen-snapshots` |
 | Everything (before commit) | `npx turbo build` |
 
@@ -58,19 +58,37 @@ Edit **only** the source; never hand-edit generated output:
 
 | Generated | Source of truth |
 |-----------|-----------------|
-| `packages/spec/openapi.yaml` | `packages/spec/typespec.tsp` |
-| `packages/spec/mcp-manifest.json` | the spec + `packages/spec/mcp-core.ts`, `mcp-tools.ts`, `scripts/generate-mcp-manifest.ts` |
-| `packages/mcp-manifest/mcp-manifest.json`, `mcp-manifest.schema.json` | copies of `packages/spec/mcp-manifest.json` and `mcp-manifest.schema.json` |
+| `packages/spec/openapi.yaml` (not in git) | `packages/spec/typespec.tsp` |
+| `packages/spec/openapi.en.yaml` (not in git) | the spec + `packages/spec/overlay.en.yaml`, `scripts/apply-overlay.ts` |
+| `packages/spec/mcp-manifest.json` (not in git) | the spec + `packages/spec/mcp-core.ts`, `mcp-tools.ts`, `scripts/generate-mcp-manifest.ts` |
+| `packages/mcp-manifest/mcp-manifest.json`, `mcp-manifest.schema.json` (not in git) | copies of `packages/spec/mcp-manifest.json` and the hand-written `packages/spec/mcp-manifest.schema.json` |
 | `apps/docs/public/llms*.txt`, `public/**/*.md`, Postman collection (not in git) | `apps/docs/scripts/generate-llms.ts` + `apps/docs/content/**` |
 | `apps/docs/public/skill.md`, `public/.well-known/**`, `public/skills/*.zip` (not in git), the `version` in the plugin manifests and `apps/docs/scripts/skills/plugin-version.json` | `plugins/pachca/**` (hand-written) via `apps/docs/scripts/skills/generate.ts` |
-| `packages/cli/src/commands/**` (except `auth/`, `config/`), `packages/cli/CHANGELOG.md` | `packages/cli/scripts/generate-cli.ts`; `src/data/changelog.json` |
+| `packages/cli/src/commands/*/*.ts` (except the hand-written `auth/`, `config/`, `bots/listen-events.ts`; the top-level `src/commands/*.ts` are hand-written too), `src/data/*.json` (except `changelog.json`), `README.md`, `oclif.manifest.json`, `CHANGELOG.md` (all not in git) | the spec via `packages/cli/scripts/generate-cli.ts` and `README.template.md`, then the CLI build (`oclif manifest`, `patch-manifest.js` renders `CHANGELOG.md` from `src/data/changelog.json`, `emit-commands.ts`) |
 | `AGENTS.md` | `apps/docs/scripts/skills/generate.ts` |
-| `sdk/*/generated/**`, `sdk/typescript/src/generated/**` (except hand-written `go.mod`, `Pachca.csproj`, `pyproject.toml`, `py.typed`, Gradle files) | `packages/generator` from `packages/spec/openapi.yaml` |
-| n8n node files | n8n generator |
+| `sdk/go/generated/**`, `sdk/kotlin/generated/**`, `sdk/swift/generated/**` (except hand-written `go.mod`, Gradle files) | `packages/generator` from `packages/spec/openapi.yaml` |
+| `sdk/typescript/src/generated/**`, `sdk/python/generated/pachca/**` (except hand-written `py.typed`), `sdk/csharp/generated/*.cs` and `examples.json` (not in git: `turbo run generate` writes them, the publish jobs generate them from the version tag) | `packages/generator` from `packages/spec/openapi.yaml` |
+| `integrations/n8n/nodes/Pachca/V2/**`, `nodes/Pachca/SharedRouter.ts`, `Pachca.node.ts`, `PachcaTrigger.node.ts`, `Pachca.node.json`, `PachcaTrigger.node.json`, `credentials/PachcaApi.credentials.ts` (not in git; `nodes/Pachca/GenericFunctions.ts`, `nodes/Pachca/V1/**` and the svg icons are hand-written) | `packages/spec/openapi.en.yaml` via `integrations/n8n/scripts/generate-n8n.ts` (`npx turbo run generate-n8n --filter=n8n-nodes-pachca`) |
 
-After a build, review the diff of regenerated files; a stale version
+After a build, review the regenerated files; a stale version
 sitting in a generated file means regeneration didn't run — debug it,
 don't hand-patch.
+
+A generated file that is not in git stays on disk as the last build left it,
+also after `git switch`. Run whatever reads the spec or the manifest through
+turbo (`bun turbo dev`, `npx turbo run generate-mcp --filter=@pachca/spec`),
+which rebuilds them first. Every CI job that needs them builds them too, and a
+publish job checks the tarball with `scripts/check-npm-pack.mjs` before
+`npm publish`.
+
+In `packages/cli`, the package scripts `test`, `typecheck` and `dev` need the
+generated commands and data on disk: build the CLI first
+(`npx turbo build --filter=@pachca/cli`), or run them through turbo
+(`npx turbo run test --filter=@pachca/cli`), which builds it. A hand-written
+command inside a generated section (like `bots/listen-events.ts`) needs a `!`
+line in `.gitignore` and a `!` entry in the `generate-cli` outputs in
+`turbo.json`: `packages/cli/scripts/check-hand-written.mjs` (part of
+`turbo check`) fails until both are there.
 
 For `packages/generator` snapshot fixtures, use `npm run regen-snapshots`
 (backed by top-level `scripts/regen-generator-snapshots.ts`) instead of
@@ -103,8 +121,8 @@ content hash and version in `apps/docs/scripts/skills/plugin-version.json`. Do
 not edit either. Run `npx turbo build` and commit the manifests and that file
 with your change; if the version did not change, rerun with `--force`. A changed
 plugin also needs a release entry with product `plugin` and that version in
-`apps/docs/data/releases.json`: `scripts/check-changelog-sync.mjs` fails
-without it.
+`apps/docs/data/releases.json`: `scripts/release-plan.mjs` fails without it,
+and `scripts/check-changelog-sync.mjs` fails when the two versions differ.
 
 Skills live in `skills/<name>/`. Knowledge skills are named `pachca` or
 `pachca-<topic>`, keep only `name` and `description` in the frontmatter, and the
@@ -145,9 +163,17 @@ into `evals/mocks/pachca/_tools.json` from the MCP manifest. Results go to
 1. Edit source.
 2. `npx turbo build`
 3. `npx turbo check` — fix until green.
-4. Review generated-file diffs (especially `packages/cli/CHANGELOG.md`,
-   the SDK and the MCP manifest). The docs site artifacts in
-   `apps/docs/public` are not in git: after the build read them on disk.
+4. `bun run check:release-plan`: it regenerates the merge-base with
+   `origin/main` and your branch, uncommitted changes and new files included
+   (in CI, the commit), and shows, per product, whether its build
+   changed, whether a release is declared, and the changed build files.
+   Declare a release for exactly the products whose build changed
+   (`docs/releases.md`). It also lists the operations, schemas and MCP tools
+   that the regenerated `openapi.yaml` and `mcp-manifest.json` add, change or
+   remove. Generated code that is not in git has no diff in the PR:
+   `node scripts/release-plan.mjs --keep <dir>` keeps both builds, the spec
+   and the manifest included, for `diff -r <dir>/base <dir>/head`. The docs site artifacts in
+   `apps/docs/public` are not in git either: after the build read them on disk.
 5. Branch from `origin/main` (`git fetch origin main` first — local
    `main` may be stale). Open a PR. **Never push to `main`**, even for
    small fixes.

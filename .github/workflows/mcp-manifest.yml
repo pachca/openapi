@@ -1,21 +1,14 @@
 name: MCP manifest
 
 on:
+  # Every push to main and every pull request: the manifest is not in git, so
+  # no diff shows that it changed, and it is built from the spec, the overlay,
+  # mcp-*.ts and the docs content, too many inputs to list. check-release
+  # decides whether a push publishes. The build takes a few minutes.
   push:
     branches: [main]
-    paths:
-      - "packages/mcp-manifest/**"
-      - "scripts/check-mcp-manifest.mjs"
-      - ".github/workflows/mcp-manifest.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "packages/mcp-manifest/**"
-      - "packages/spec/mcp-manifest.json"
-      - "packages/spec/mcp-manifest.schema.json"
-      - "server.json"
-      - "scripts/check-mcp-manifest.mjs"
-      - ".github/workflows/mcp-manifest.yml"
   # Makes the first publish of the package (after scripts/npm-bootstrap.mjs and
   # the trusted publisher, see docs/releases.md) and finishes a release whose
   # publish failed, without waiting for the next push that touches the package.
@@ -49,18 +42,30 @@ jobs:
       - name: Build the manifest from the spec
         run: bunx turbo run build --filter=@pachca/mcp-manifest
 
-      # The tarball ships the committed copies: they have to be exactly what the
-      # spec generates, or the release would carry a stale set.
-      - name: Package files are in sync with the spec
-        run: |
-          git diff --exit-code -- packages/mcp-manifest
-          test -z "$(git status --porcelain -- packages/mcp-manifest)"
+      # The copies are not in git: the build above wrote them, and this is the
+      # tarball npm would make from them.
+      - name: The package carries the manifest and its schema
+        run: node scripts/check-npm-pack.mjs packages/mcp-manifest mcp-manifest.json mcp-manifest.schema.json
 
       # Ajv2020 on the files that ship, as a server validates them at start,
       # and the major step when the schema_version major moves (against the
       # `latest` release on npm).
       - name: Validate the manifest against its schema and the versioning rule
         run: node scripts/check-mcp-manifest.mjs --against-npm
+
+      # The publish job ships these very files: what was validated here is
+      # what goes to npm, built once from this commit.
+      - name: Keep the built files for the publish job
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcp-manifest-package
+          path: |
+            packages/mcp-manifest/mcp-manifest.json
+            packages/mcp-manifest/mcp-manifest.schema.json
+          if-no-files-found: error
+          # `gh run rerun --failed` of the publish job reads this artifact.
+          retention-days: 90
 
   check-release:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -119,10 +124,20 @@ jobs:
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
 
-      # Nothing to build or stamp: the package is the committed files, checked
-      # by the validate job on this same commit, and its package.json already
-      # carries the version that check-release accepted.
-      #
+      # The manifest and its schema are not in git: they come from the validate
+      # job on this same commit, which built and checked them. package.json
+      # already carries the version that check-release accepted.
+      - name: Take the built files from the validate job
+        uses: actions/download-artifact@v4
+        with:
+          name: mcp-manifest-package
+          path: packages/mcp-manifest
+
+      # npm publishes without complaint when a file named in `files` is
+      # missing, and a published version cannot be replaced.
+      - name: The tarball carries the manifest, its schema and the version
+        run: node scripts/check-npm-pack.mjs packages/mcp-manifest --version "${{ needs.check-release.outputs.version }}" mcp-manifest.json mcp-manifest.schema.json
+
       # Authenticated via OIDC (trusted publisher configured on npmjs), not a
       # token. Provenance is attached automatically, so --provenance is dropped.
       - name: Publish to npm (idempotent)

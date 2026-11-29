@@ -94,3 +94,64 @@ obj/
 /apps/docs/public/skills/
 /apps/docs/public/.well-known/skills/
 /apps/docs/public/.well-known/agent-skills/
+
+# The spec, its English version and the MCP manifest with the package copies.
+# `turbo build` writes them (packages/spec compiles typespec.tsp, applies the
+# overlay and generates the manifest, @pachca/mcp-manifest copies it with its
+# schema), and every job that needs them builds them itself. The schema
+# packages/spec/mcp-manifest.schema.json is hand-written and stays in git.
+/packages/spec/openapi.yaml
+/packages/spec/openapi.en.yaml
+/packages/spec/mcp-manifest.json
+/packages/mcp-manifest/mcp-manifest.json
+/packages/mcp-manifest/mcp-manifest.schema.json
+
+# The CLI outputs. `turbo build` writes them (packages/cli/scripts/generate-cli.ts
+# from the spec, then tsc, `oclif manifest`, patch-manifest.js and
+# emit-commands.ts), and every job that needs them builds them itself. Rules are
+# per file, because a folder ignored as a whole cannot re-include a file in it:
+# the hand-written commands (auth/, config/, bots/listen-events.ts and every
+# top-level src/commands/*.ts) and src/data/changelog.json stay in git. A new
+# hand-written command inside a generated section needs its own `!` line here
+# and in the generate-cli `outputs` in turbo.json.
+/packages/cli/src/commands/*/*.ts
+!/packages/cli/src/commands/auth/*.ts
+!/packages/cli/src/commands/config/*.ts
+!/packages/cli/src/commands/bots/listen-events.ts
+/packages/cli/src/data/*.json
+!/packages/cli/src/data/changelog.json
+/packages/cli/src/data/*.tmp
+/packages/cli/README.md
+/packages/cli/oclif.manifest.json
+/packages/cli/CHANGELOG.md
+
+# The n8n node outputs. `turbo build` writes them (integrations/n8n/scripts/
+# generate-n8n.ts from the English spec), and every job that needs them
+# generates them itself. Rules are per path, anchored, so the copies tsc puts in
+# dist/ are not matched by name: nodes/Pachca/GenericFunctions.ts,
+# nodes/Pachca/V1/** and the svg icons are hand-written and stay in git. A new
+# generated file needs its own line here and in the generate-n8n `outputs` in
+# turbo.json.
+/integrations/n8n/nodes/Pachca/V2/
+/integrations/n8n/nodes/Pachca/SharedRouter.ts
+/integrations/n8n/nodes/Pachca/Pachca.node.ts
+/integrations/n8n/nodes/Pachca/PachcaTrigger.node.ts
+/integrations/n8n/nodes/Pachca/Pachca.node.json
+/integrations/n8n/nodes/Pachca/PachcaTrigger.node.json
+/integrations/n8n/credentials/PachcaApi.credentials.ts
+
+# The TypeScript, Python and C# SDK code. `turbo run generate` writes it
+# (packages/generator from the spec): build, typecheck and the docs site depend
+# on that task, and the publish jobs generate it again from the version tag.
+# Rules are per folder, so a new generated file is ignored too. The hand-written
+# files there stay in git: sdk/typescript/src/index.ts, pachca/py.typed and,
+# outside the ignored folders, pyproject.toml, README.md and .gitignore of the
+# Python package, and Pachca.csproj and README.md of the C# one. The Go, Kotlin
+# and Swift SDKs stay in git: Go modules, SwiftPM and JitPack install them
+# straight from the repository.
+/sdk/typescript/src/generated/
+/sdk/python/generated/pachca/*
+!/sdk/python/generated/pachca/py.typed
+/sdk/csharp/generated/*
+!/sdk/csharp/generated/Pachca.csproj
+!/sdk/csharp/generated/README.md

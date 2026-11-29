@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 2.2.12 (2026-11-30)
+
+### Build
+
+- The node is generated from the specification at publish time, and its generated code is no longer in the repository: install it from npm or as the archive from the GitHub Release. Operations and fields are the same as in 2.2.11
+
 ## 2.2.11 (2026-11-25)
 
 ### Features

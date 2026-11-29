@@ -147,7 +147,7 @@ const users = await pachca.users.listUsers();
 await pachca.reactions.addReaction(messageId, { code: "👍" }); // multi-field body → request object
 ```
 
-SDKs are generated from `openapi.yaml`. On push to `main` CI commits the regenerated code (`chore: regenerate SDK`), and when `apps/docs/data/releases.json` gains a new `sdk` version, it tags it and publishes it to npm, PyPI, NuGet and JitPack. Swift and Go ship through Git tags. Version rules are in [docs/releases.md](docs/releases.md).
+SDKs are generated from `openapi.yaml`. The Go, Kotlin and Swift code is in git: on push to `main` CI commits the regenerated code (`chore: regenerate SDK`). The TypeScript, Python and C# code is not in git: `turbo run generate` writes it, and the publish jobs generate it again from the sources at the version tag. When `apps/docs/data/releases.json` gains a new `sdk` version, CI tags it and publishes it to npm, PyPI, NuGet and JitPack. Swift and Go ship through Git tags. Version rules are in [docs/releases.md](docs/releases.md).
 
 ### Generator
 
@@ -204,7 +204,7 @@ bun turbo check          # lint, typecheck, knip, format, tests, spec and docs c
 bun turbo generate       # TypeSpec → openapi.yaml + SDK
 ```
 
-Before a PR run the steps of `check.yml`: `bun turbo check`, `bun run check:changelog`, `bun run check:docs-format`, `bun run check:markdown` and, after committing, `CI=1 bun run check:generated` (without `CI=1` or `--force` the generated-file check is skipped locally). After a spec change `bun run sdk:build` repeats the SDK build from `sdk.yml`, and `bun run check:mcp-manifest` validates the MCP manifest package against its schema. The workflow and branch rules are in [CONTRIBUTING.md](CONTRIBUTING.md). AI agents working in this repo start from [AGENTS.md](AGENTS.md) (`CLAUDE.md` links to it); the build generates it, so it is not edited by hand.
+Before a PR run the steps of `check.yml`: `bun turbo check`, `bun run check:changelog`, `bun run check:docs-format`, `bun run check:markdown`, `bun run check:release-plan` (uncommitted changes count) and, after committing, `CI=1 bun run check:generated` (without `CI=1` or `--force` the generated-file check is skipped locally). After a spec change `bun run sdk:build` repeats the SDK build from `sdk.yml`, and `bun run check:mcp-manifest` validates the MCP manifest package against its schema. The workflow and branch rules are in [CONTRIBUTING.md](CONTRIBUTING.md). AI agents working in this repo start from [AGENTS.md](AGENTS.md) (`CLAUDE.md` links to it); the build generates it, so it is not edited by hand.
 
 ## Contact
 

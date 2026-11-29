@@ -4,18 +4,21 @@
 // touch, comparing two regenerated checkouts).
 //
 // What runs:
-//   1. `turbo build --force` of the packages whose build writes outputs: the spec
+//   1. The SDK generators (`generate` in each sdk/*), never their builds:
+//      compiling C#, Go, Kotlin, Python or Swift needs toolchains that have
+//      nothing to do with the generated code. They come first: the docs build
+//      reads the examples of every SDK, and the TypeScript, Python and C# ones
+//      are not in git. The generator imports the built parser, and a base
+//      checkout's turbo.json may lack the `generate` → parser build
+//      dependency, so the parser is built before them.
+//   2. `turbo build --force` of the packages whose build writes outputs: the spec
 //      (openapi.yaml, overlay, MCP manifest), the MCP manifest package copies, the
 //      CLI (commands, data, README, oclif manifest, CHANGELOG.md) and, with
 //      `docs`, the docs site (AGENTS.md, the plugin version, apps/docs/public).
-//   2. The SDK generators (`generate` in each sdk/*), never their builds:
-//      compiling C#, Go, Kotlin, Python or Swift needs toolchains that have
-//      nothing to do with the generated code. The generator imports the built
-//      parser and the `generate` task does not depend on builds, so the parser
-//      is built first.
-//   3. The n8n node generator, called directly: the package script ends with
-//      `|| true` for its eslint pass, which would also swallow a failing
-//      generator. Its output is already lint-clean, as integrations/n8n CI checks.
+//   3. The n8n node generator, called directly rather than through turbo: a
+//      base checkout from before the node left git has a package script that
+//      ends with `|| true`, which would swallow a failing generator. The raw
+//      output is what CI builds and lints (`eslint .`, no --fix).
 //
 // --force everywhere: several outputs (AGENTS.md, packages/cli/CHANGELOG.md) live
 // outside any task's declared `outputs`, and a warm turbo cache would skip
@@ -53,8 +56,8 @@ export function regenerate({ cwd = process.cwd(), docs = true, stdio = 'inherit'
       .filter(([, dir]) => existsSync(path.join(cwd, dir, 'package.json')))
       .map(([name]) => `--filter=${name}`)
       .join(' ');
-  run(`bun turbo build --force ${present(docs ? { ...BUILD_PACKAGES, ...DOCS_PACKAGE } : BUILD_PACKAGES)}`);
   run('bun turbo build --filter=@pachca/openapi-parser');
   run(`bun turbo run generate --force ${present(SDK_PACKAGES)}`);
+  run(`bun turbo build --force ${present(docs ? { ...BUILD_PACKAGES, ...DOCS_PACKAGE } : BUILD_PACKAGES)}`);
   if (existsSync(path.join(cwd, N8N_GENERATOR))) run(`bun run ${N8N_GENERATOR}`);
 }

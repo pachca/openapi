@@ -5,7 +5,9 @@ on:
     branches: [main]
     paths:
       - 'integrations/n8n/**'
-      - 'packages/spec/openapi.yaml'
+      - 'packages/spec/typespec.tsp'
+      - 'packages/spec/tspconfig.yaml'
+      - 'packages/spec/package.json'
       - 'packages/spec/examples.ts'
       - 'packages/openapi-parser/src/**'
       - 'packages/generator/src/naming.ts'
@@ -13,11 +15,15 @@ on:
       - 'apps/docs/lib/openapi/example-generator.ts'
       - 'packages/spec/overlay.en.yaml'
       - 'packages/spec/scripts/**'
+      - 'turbo.json'
+      - '.github/workflows/n8n.yml'
   pull_request:
     branches: [main]
     paths:
       - 'integrations/n8n/**'
-      - 'packages/spec/openapi.yaml'
+      - 'packages/spec/typespec.tsp'
+      - 'packages/spec/tspconfig.yaml'
+      - 'packages/spec/package.json'
       - 'packages/spec/examples.ts'
       - 'packages/openapi-parser/src/**'
       - 'packages/generator/src/naming.ts'
@@ -25,6 +31,8 @@ on:
       - 'apps/docs/lib/openapi/example-generator.ts'
       - 'packages/spec/overlay.en.yaml'
       - 'packages/spec/scripts/**'
+      - 'turbo.json'
+      - '.github/workflows/n8n.yml'
   workflow_dispatch:
 
 concurrency:
@@ -49,16 +57,11 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build parser
-        working-directory: packages/openapi-parser
-        run: bun run build
-
-      - name: Apply English overlay
-        working-directory: packages/spec
-        run: bun run scripts/apply-overlay.ts
-
+      # Neither the node nor the spec it is made from is in git. The turbo task
+      # builds the parser, compiles typespec.tsp, applies the English overlay
+      # and then runs the generator.
       - name: Generate n8n node
-        run: bun run integrations/n8n/scripts/generate-n8n.ts
+        run: bunx turbo run generate-n8n --filter=n8n-nodes-pachca
 
       - name: Type check
         working-directory: integrations/n8n
@@ -83,6 +86,12 @@ jobs:
         run: |
           bun run tsc
           find nodes icons credentials \( -name '*.png' -o -name '*.svg' \) | while read f; do mkdir -p "dist/$(dirname "$f")" && cp "$f" "dist/$f"; done
+
+      # The package is built from the node generated above, with no committed
+      # copy to compare against: check what `npm publish` would ship.
+      - name: Check package contents
+        working-directory: integrations/n8n
+        run: bun run check:pack
 
   publish:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -114,24 +123,11 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build parser
-        working-directory: packages/openapi-parser
-        run: bun run build
-
-      - name: Apply English overlay
-        working-directory: packages/spec
-        run: bun run scripts/apply-overlay.ts
-
+      # Neither the node nor the spec it is made from is in git. The turbo task
+      # builds the parser, compiles typespec.tsp, applies the English overlay
+      # and then runs the generator.
       - name: Generate n8n node
-        run: bun run integrations/n8n/scripts/generate-n8n.ts
-
-      # The node files are committed and must match the spec. check-generated-sync.mjs
-      # checks them on every PR too; this step keeps the check next to the
-      # publish. Without it, a spec change that regenerates the node leaves the
-      # commit stale, and check-release (which diffs HEAD~1) then reports no
-      # code change and silently skips the publish.
-      - name: n8n node is in sync with the spec
-        run: git diff --exit-code -- integrations/n8n/nodes integrations/n8n/credentials
+        run: bunx turbo run generate-n8n --filter=n8n-nodes-pachca
 
       - name: Check n8n release (changelog-driven)
         id: changes
@@ -163,6 +159,13 @@ jobs:
           bun run tsc
           find nodes icons credentials \( -name '*.png' -o -name '*.svg' \) | while read f; do mkdir -p "dist/$(dirname "$f")" && cp "$f" "dist/$f"; done
 
+      # The same check as before merge, on the build that is published and
+      # attached to the GitHub Release.
+      - name: Check package contents
+        if: steps.changes.outputs.should_publish == 'true'
+        working-directory: integrations/n8n
+        run: bun run check:pack
+
       # Authenticated via OIDC (trusted publisher configured on npmjs), not a
       # token. Provenance is attached automatically, so --provenance is dropped.
       - name: Publish to npm (idempotent)
@@ -187,10 +190,14 @@ jobs:
           tar -xzf n8n-nodes-pachca-*.tgz --strip-components=1 -C n8n-nodes-pachca
           rm n8n-nodes-pachca-*.tgz
           tar -czf n8n-nodes-pachca.tgz n8n-nodes-pachca
+          # The tag goes on the commit the package was built from, not on the
+          # head of main by now: the node's code is not in git, and this commit
+          # is what regenerates the published version.
           gh release create "n8n-v${{ steps.changes.outputs.version }}" \
             n8n-nodes-pachca.tgz \
             --title "n8n-nodes-pachca v${{ steps.changes.outputs.version }}" \
             --notes "See [CHANGELOG](integrations/n8n/CHANGELOG.md) for details." \
+            --target "${GITHUB_SHA}" \
             --latest
 
       # Runs after the release, so a failed scan never leaves a published

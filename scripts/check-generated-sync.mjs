@@ -5,27 +5,43 @@
 // and locally via `bun run check:generated`.
 //
 // Why this exists: the repo has several generator → output relationships
-//   - packages/spec/typespec.tsp           → packages/spec/openapi.yaml
-//   - packages/spec/mcp-manifest{,.schema}.json
-//                                          → packages/mcp-manifest/ (npm copies)
-//   - packages/spec/openapi.yaml           → sdk/*/generated, sdk/typescript/src/generated
-//                                            (packages/generator), integrations/n8n nodes,
-//                                            packages/cli/src/commands and data
-//   - packages/cli/src/data/changelog.json → packages/cli/CHANGELOG.md
+//   - packages/spec/openapi.yaml           → sdk/{go,kotlin,swift}/generated
+//                                            (packages/generator)
 //   - plugins/pachca/** (by hand)          → the version in the plugin manifests
 //   - apps/docs/scripts/skills/generate.ts → AGENTS.md (template-driven)
 //
 // The docs site artifacts (apps/docs/public: llms*.txt, page .md twins, the
 // published skills) are not in git at all: `turbo build` writes them and the
 // site image builds them itself. They are gitignored and not checked here.
+// The same goes for packages/spec/openapi.yaml, openapi.en.yaml and
+// mcp-manifest.json (made from typespec.tsp, the overlay and mcp-*.ts) and the
+// manifest copies in packages/mcp-manifest: every job that needs them builds
+// them, and scripts/release-plan.mjs sees a changed manifest as a changed
+// build of the package. Likewise the CLI outputs (the generated commands,
+// src/data/*.json except changelog.json, README.md, oclif.manifest.json and
+// CHANGELOG.md): the CLI build writes them, release-plan hashes them, and
+// packages/cli/scripts/check-hand-written.mjs keeps the hand-written commands
+// in the same folders in git. And the n8n node (nodes/Pachca/V2, SharedRouter.ts,
+// Pachca.node.ts, PachcaTrigger.node.ts, the codex *.node.json files and
+// credentials/PachcaApi.credentials.ts): CI generates it before every build and
+// publish, and release-plan hashes it. The integrations/n8n entries below stay:
+// they catch a new generated file missing from .gitignore (it shows up as
+// untracked) and a generator that rewrites the hand-written GenericFunctions.ts,
+// V1/** or the icons.
+// The TypeScript, Python and C# SDK code is not in git either
+// (sdk/typescript/src/generated, sdk/python/generated/pachca except py.typed,
+// the *.cs files and examples.json in sdk/csharp/generated): every task and
+// publish job that needs it runs `generate` first, and release-plan hashes
+// it. `sdk/*/generated/**` below still catches a generator that rewrites the
+// hand-written pyproject.toml, py.typed, README.md or Pachca.csproj there.
 //
 // Other developers (and other PRs) inherit any drift in the committed outputs:
 // a `turbo build` on someone else's branch suddenly produces unrelated diffs
-// they then have to deal with. The SDK and the n8n node also ship from what is
-// committed.
+// they then have to deal with. The Go, Kotlin and Swift SDKs also ship from
+// what is committed.
 //
-// This gate regenerates everything (scripts/lib/regenerate.mjs: `turbo build`,
-// then the SDK and n8n generators) and fails
+// This gate regenerates everything (scripts/lib/regenerate.mjs: the SDK
+// generators, then `turbo build`, then the n8n generator) and fails
 // if any generator output ends up different from what is checked in
 // (modified OR untracked). The error message lists the out-of-sync files and
 // tells the author how to fix it.
@@ -50,22 +66,8 @@ if (!IS_CI && !FORCE) {
 // generator would produce from the current sources. Add new entries here
 // when introducing a new generator output.
 const GENERATED_PATHS = [
-  // Spec
-  'packages/spec/openapi.yaml',
-  'packages/spec/openapi.en.yaml',
-  'packages/spec/mcp-manifest.json',
-  // MCP manifest package — the copies that ship to npm
-  'packages/mcp-manifest/mcp-manifest.json',
-  'packages/mcp-manifest/mcp-manifest.schema.json',
-  // CLI
-  'packages/cli/CHANGELOG.md',
-  'packages/cli/oclif.manifest.json',
-  'packages/cli/README.md',
-  'packages/cli/src/commands/**',
-  'packages/cli/src/data/**',
   // SDK (packages/generator) and the n8n node
   'sdk/*/generated/**',
-  'sdk/typescript/src/generated/**',
   'integrations/n8n/nodes/**',
   'integrations/n8n/credentials/**',
   // Root agent instructions and the plugin
@@ -84,7 +86,7 @@ function sh(cmd) {
   return execSync(cmd, { encoding: 'utf8' }).trim();
 }
 
-console.error('[check-generated-sync] regenerating artefacts (turbo build, SDK and n8n generators)…');
+console.error('[check-generated-sync] regenerating artefacts (SDK generators, turbo build, n8n generator)…');
 try {
   regenerate();
 } catch {
@@ -123,8 +125,7 @@ console.error(
     '',
     'Each generator output must always match the source it was produced from.',
     'Common culprits:',
-    '  - bumped changelog.json without committing the regenerated CHANGELOG.md',
-    '  - edited the spec or packages/generator without regenerating the SDK (sdk/*/generated)',
+    '  - edited the spec or packages/generator without regenerating the Go, Kotlin and Swift SDKs (sdk/{go,kotlin,swift}/generated)',
     '  - edited typespec.tsp without re-running `--filter=@pachca/spec --force`',
   ].join('\n'),
 );

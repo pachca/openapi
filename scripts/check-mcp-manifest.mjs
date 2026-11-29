@@ -18,8 +18,10 @@
  *      check-release only checks that the step is exact; which step is right is
  *      decided here.
  *
- * The package files are copies of what packages/spec generates; that they are
- * in sync is check-generated-sync's job (and the workflow's).
+ * The package files are copies of what packages/spec generates and are not in
+ * git: `npx turbo build --filter=@pachca/mcp-manifest` writes them. Locally run
+ * `bun run check:mcp-manifest`, which builds them first, so the check never
+ * reads a copy left over from another branch.
  *
  * Usage: node scripts/check-mcp-manifest.mjs [--against-npm]
  * Exits 1 on any problem. npm being unreachable is a problem too, only a real
@@ -91,6 +93,16 @@ const RULES = [
   'single_read_omit',
   'audiences',
 ];
+
+for (const file of ['mcp-manifest.json', 'mcp-manifest.schema.json']) {
+  if (!fs.existsSync(path.join(PKG_DIR, file))) {
+    console.error(
+      `✗ packages/mcp-manifest/${file} is not built: it is not in git. ` +
+        'Run `npx turbo build --filter=@pachca/mcp-manifest` first, or `bun run check:mcp-manifest`, which does.'
+    );
+    process.exit(1);
+  }
+}
 
 const manifest = readJson(path.join(PKG_DIR, 'mcp-manifest.json'));
 const schema = readJson(path.join(PKG_DIR, 'mcp-manifest.schema.json'));

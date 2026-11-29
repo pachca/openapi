@@ -10,3 +10,22 @@ build
 coverage
 /.turbo
 /.gitignore
+# Not in git: the build inside the image writes them, so a stale local copy
+# never reaches the context (see .gitignore).
+packages/spec/openapi.yaml
+packages/spec/openapi.en.yaml
+packages/spec/mcp-manifest.json
+packages/mcp-manifest/mcp-manifest.json
+packages/mcp-manifest/mcp-manifest.schema.json
+integrations/n8n/nodes/Pachca/V2
+integrations/n8n/nodes/Pachca/SharedRouter.ts
+integrations/n8n/nodes/Pachca/Pachca.node.ts
+integrations/n8n/nodes/Pachca/PachcaTrigger.node.ts
+integrations/n8n/nodes/Pachca/Pachca.node.json
+integrations/n8n/nodes/Pachca/PachcaTrigger.node.json
+integrations/n8n/credentials/PachcaApi.credentials.ts
+sdk/typescript/src/generated
+sdk/python/generated/pachca/*
+!sdk/python/generated/pachca/py.typed
+sdk/csharp/generated/*.cs
+sdk/csharp/generated/examples.json

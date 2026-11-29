@@ -7,7 +7,12 @@ readme = "README.md"
 packages = [
     { include = "pachca" },
 ]
-include = ["pachca/py.typed"]
+# The modules in pachca/ are generated and gitignored, and poetry-core leaves
+# VCS-ignored files out of `packages`. An explicit `include` is packed anyway;
+# both formats are named, since without them it goes into the sdist only.
+include = [
+    { path = "pachca/**/*", format = ["sdist", "wheel"] },
+]
 
 [tool.poetry.dependencies]
 python = "^3.10"

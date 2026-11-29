@@ -3,49 +3,17 @@
 # and scripts/check-generated-sync.mjs keeps them in sync. Hand-written files
 # inside the same folders are switched back with `-linguist-generated`.
 
-# Spec and MCP manifest
-packages/spec/openapi.yaml linguist-generated
-packages/spec/openapi.en.yaml linguist-generated
-packages/spec/mcp-manifest.json linguist-generated
-packages/mcp-manifest/mcp-manifest.json linguist-generated
-packages/mcp-manifest/mcp-manifest.schema.json linguist-generated
-
-# CLI
-packages/cli/CHANGELOG.md linguist-generated
-packages/cli/README.md linguist-generated
-packages/cli/oclif.manifest.json linguist-generated
-packages/cli/src/commands/*/*.ts linguist-generated
-packages/cli/src/commands/auth/** -linguist-generated
-packages/cli/src/commands/config/** -linguist-generated
-packages/cli/src/commands/bots/listen-events.ts -linguist-generated
-packages/cli/src/data/*.json linguist-generated
-packages/cli/src/data/changelog.json -linguist-generated
-
-# SDK
-sdk/*/generated/** linguist-generated
-sdk/typescript/src/generated/** linguist-generated
+# SDK: Go, Kotlin and Swift (the TypeScript, Python and C# code is not in git)
+sdk/go/generated/** linguist-generated
+sdk/kotlin/generated/** linguist-generated
+sdk/swift/generated/** linguist-generated
 sdk/go/generated/go.mod -linguist-generated
-sdk/csharp/generated/Pachca.csproj -linguist-generated
-sdk/python/generated/pyproject.toml -linguist-generated
-sdk/python/generated/pachca/py.typed -linguist-generated
 sdk/kotlin/generated/gradlew -linguist-generated
 sdk/kotlin/generated/settings.gradle.kts -linguist-generated
 sdk/kotlin/generated/build.gradle.kts -linguist-generated
-sdk/kotlin/generated/README.md -linguist-generated
 sdk/kotlin/generated/gradlew.bat -linguist-generated
 sdk/kotlin/generated/gradle/** -linguist-generated
-sdk/csharp/generated/README.md -linguist-generated
-sdk/python/generated/README.md -linguist-generated
-sdk/python/generated/.gitignore -linguist-generated
 packages/generator/tests/*/snapshots/** linguist-generated
-
-# n8n node
-integrations/n8n/nodes/** linguist-generated
-integrations/n8n/credentials/** linguist-generated
-integrations/n8n/nodes/Pachca/GenericFunctions.ts -linguist-generated
-integrations/n8n/nodes/Pachca/V1/** -linguist-generated
-integrations/n8n/credentials/*.svg -linguist-generated
-integrations/n8n/nodes/Pachca/*.svg -linguist-generated
 
 # Apps SDK
 packages/app-sdk/src/generated/** linguist-generated

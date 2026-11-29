@@ -18,8 +18,10 @@ const manifestPath = path.join(ROOT, 'oclif.manifest.json');
 const outPath = path.join(ROOT, 'src', 'data', 'commands.json');
 
 if (!fs.existsSync(manifestPath)) {
-  console.warn('  ⚠ Skipped commands.json: oclif.manifest.json not found');
-  process.exit(0);
+  // commands.json is not in git: without it the docs commands page would be
+  // built from a stale local copy or fail later, far from the cause.
+  console.error('  ✗ commands.json not generated: oclif.manifest.json not found (run `oclif manifest` first)');
+  process.exit(1);
 }
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as {

@@ -7,6 +7,16 @@ COPY packages/spec/package.json packages/spec/package.json
 COPY packages/cli/package.json packages/cli/package.json
 COPY packages/openapi-parser/package.json packages/openapi-parser/package.json
 COPY packages/generator/package.json packages/generator/package.json
+# Every workspace of bun.lock: with a manifest missing, --frozen-lockfile sees a
+# different workspace set and refuses to install.
+COPY packages/mcp-manifest/package.json packages/mcp-manifest/package.json
+COPY integrations/n8n/package.json integrations/n8n/package.json
+COPY sdk/typescript/package.json sdk/typescript/package.json
+COPY sdk/python/package.json sdk/python/package.json
+COPY sdk/go/package.json sdk/go/package.json
+COPY sdk/kotlin/package.json sdk/kotlin/package.json
+COPY sdk/swift/package.json sdk/swift/package.json
+COPY sdk/csharp/package.json sdk/csharp/package.json
 
 RUN bun install --frozen-lockfile
 

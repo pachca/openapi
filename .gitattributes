@@ -32,6 +32,11 @@ sdk/kotlin/generated/gradlew -linguist-generated
 sdk/kotlin/generated/settings.gradle.kts -linguist-generated
 sdk/kotlin/generated/build.gradle.kts -linguist-generated
 sdk/kotlin/generated/README.md -linguist-generated
+sdk/kotlin/generated/gradlew.bat -linguist-generated
+sdk/kotlin/generated/gradle/** -linguist-generated
+sdk/csharp/generated/README.md -linguist-generated
+sdk/python/generated/README.md -linguist-generated
+sdk/python/generated/.gitignore -linguist-generated
 packages/generator/tests/*/snapshots/** linguist-generated
 
 # n8n node

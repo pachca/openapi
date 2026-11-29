@@ -53,3 +53,11 @@ jobs:
         run: node scripts/check-generated-sync.mjs
         env:
           CI: '1'
+
+      - name: Release plan (shadow)
+        # Regenerates the base and the head commit and reports, per product,
+        # whether its build changed and whether a release is declared. It does
+        # not block: check-changelog-sync above is the gate. The report goes to
+        # the job summary, to compare the two before generated code leaves git.
+        continue-on-error: true
+        run: node scripts/release-plan.mjs --base origin/main

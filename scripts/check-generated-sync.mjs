@@ -24,7 +24,8 @@
 // they then have to deal with. The SDK and the n8n node also ship from what is
 // committed.
 //
-// This gate runs `bun turbo build`, then the SDK and n8n generators, and fails
+// This gate regenerates everything (scripts/lib/regenerate.mjs: `turbo build`,
+// then the SDK and n8n generators) and fails
 // if any generator output ends up different from what is checked in
 // (modified OR untracked). The error message lists the out-of-sync files and
 // tells the author how to fix it.
@@ -33,6 +34,7 @@
 // note (a full rebuild is too slow for a default local `bun check`).
 
 import { execSync } from 'node:child_process';
+import { regenerate } from './lib/regenerate.mjs';
 
 const FORCE = process.argv.includes('--force');
 const IS_CI = !!process.env.CI;
@@ -82,41 +84,11 @@ function sh(cmd) {
   return execSync(cmd, { encoding: 'utf8' }).trim();
 }
 
-// The packages whose build produces tracked generated files (spec, MCP
-// manifest copies, CLI commands and data, AGENTS.md and the plugin version).
-const BUILD_FILTERS = ['@pachca/spec', '@pachca/mcp-manifest', '@pachca/cli', '@pachca/docs'];
-
-// The SDK and n8n generators only, never their builds: compiling C#, Go,
-// Kotlin, Python or Swift needs toolchains that have nothing to do with "is the
-// generator output in sync". The generator imports the built parser, and the
-// SDK `generate` task does not depend on builds, so the parser is built first.
-const GENERATE_FILTERS = [
-  '@pachca/sdk',
-  '@pachca/python',
-  '@pachca/go',
-  '@pachca/kotlin',
-  '@pachca/swift',
-  '@pachca/csharp',
-  'n8n-nodes-pachca',
-];
-
-console.error('[check-generated-sync] regenerating artefacts via `bun turbo build`…');
+console.error('[check-generated-sync] regenerating artefacts (turbo build, SDK and n8n generators)…');
 try {
-  // --force: several outputs (root AGENTS.md,
-  // packages/cli/CHANGELOG.md) live outside any task's declared `outputs`, so a
-  // warm turbo cache would skip regenerating them and this gate would compare a
-  // file nothing had rebuilt. This is the one caller that needs a guaranteed
-  // fresh build, so pay for it here rather than restructuring the task graph.
-  execSync(`bun turbo build --force ${BUILD_FILTERS.map((f) => `--filter=${f}`).join(' ')}`, {
-    stdio: ['ignore', 'inherit', 'inherit'],
-  });
-  execSync('bun turbo build --filter=@pachca/openapi-parser', { stdio: ['ignore', 'inherit', 'inherit'] });
-  execSync(
-    `bun turbo run generate generate-n8n --force ${GENERATE_FILTERS.map((f) => `--filter=${f}`).join(' ')}`,
-    { stdio: ['ignore', 'inherit', 'inherit'] },
-  );
+  regenerate();
 } catch {
-  console.error('[check-generated-sync] turbo build failed — cannot verify sync');
+  console.error('[check-generated-sync] regeneration failed — cannot verify sync');
   process.exit(1);
 }
 
@@ -145,8 +117,7 @@ console.error(
   [
     'To fix this locally:',
     '',
-    '  bun turbo build         # regenerate everything from sources',
-    '  bun turbo run generate generate-n8n   # the SDK and the n8n node',
+    '  node scripts/check-generated-sync.mjs --force   # regenerate everything, as this check does',
     '  git add -A              # stage the regenerated files',
     '  git commit              # append/amend a commit',
     '',

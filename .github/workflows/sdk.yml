@@ -249,6 +249,9 @@ jobs:
           for TAG in "v${VERSION}" "sdk/go/generated/v${VERSION}"; do
             if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
               echo "Tag ${TAG} already exists at $(git rev-list -n 1 "${TAG}"), keeping it"
+              if ! git diff --quiet "${TAG}" HEAD -- sdk Package.swift; then
+                echo "::warning::${TAG} stays on $(git rev-list -n 1 "${TAG}"): the SDK changes merged after it ship only with the next version"
+              fi
             else
               git tag "${TAG}"
             fi

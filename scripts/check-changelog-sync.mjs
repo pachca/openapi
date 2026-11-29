@@ -39,77 +39,18 @@
 
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import {
+  RELEASES,
+  changelogVersions,
+  contentChangedBeyondDate,
+  declaresRelease,
+  npmHasVersion,
+  releasesForProduct,
+  showFile,
+} from './lib/declarations.mjs';
+import { PACKAGES } from './lib/products.mjs';
 
-const RELEASES = 'apps/docs/data/releases.json';
 const BASE_REF = process.env.CHANGELOG_SYNC_BASE || 'origin/main';
-
-const PACKAGES = [
-  {
-    product: 'cli',
-    label: 'CLI',
-    dirs: ['packages/cli'],
-    // All changelog files — excluded from "code change" detection.
-    ownChangelogs: ['packages/cli/CHANGELOG.md', 'packages/cli/src/data/changelog.json'],
-    // SOURCE changelogs only — adding a version here declares a new release.
-    // `CHANGELOG.md` is generated from `changelog.json` by patch-manifest.js
-    // so a diff there alone is a sync-fix, not a new release declaration.
-    sourceChangelogs: ['packages/cli/src/data/changelog.json'],
-    versionSource: { file: 'packages/cli/src/data/changelog.json', type: 'json' },
-  },
-  {
-    product: 'n8n',
-    label: 'n8n',
-    dirs: ['integrations/n8n'],
-    ownChangelogs: ['integrations/n8n/CHANGELOG.md'],
-    // n8n keeps its CHANGELOG.md by hand — no separate source.
-    sourceChangelogs: ['integrations/n8n/CHANGELOG.md'],
-    versionSource: { file: 'integrations/n8n/CHANGELOG.md', type: 'md' },
-  },
-  {
-    product: 'generator',
-    label: 'generator',
-    dirs: ['packages/generator', 'packages/openapi-parser'],
-    ownChangelogs: [],
-    sourceChangelogs: [],
-  },
-  {
-    product: 'sdk',
-    label: 'SDK',
-    dirs: ['sdk'],
-    ownChangelogs: [],
-    sourceChangelogs: [],
-  },
-  {
-    // The plugin is not published to a registry: hosts read it from this
-    // repository. Its version is set by the docs build (one patch above the one
-    // in main once the plugin files change) and recorded in plugin-version.json,
-    // so a changed plugin needs a release entry with that version. The eval
-    // suite under evals/ is not part of the plugin.
-    product: 'plugin',
-    label: 'plugin',
-    dirs: ['plugins/pachca', ':(exclude)plugins/pachca/evals'],
-    ownChangelogs: [],
-    sourceChangelogs: [],
-    versionSource: { file: 'apps/docs/scripts/skills/plugin-version.json', type: 'record' },
-  },
-  {
-    // Not on the portal: the version is in package.json and the history in
-    // CHANGELOG.md (see `selfVersioned` in the header). The package keeps
-    // committed copies of the manifest and its schema that the build makes
-    // from packages/spec (check-generated-sync holds them equal), so a changed
-    // manifest is a change here and needs a new CHANGELOG entry.
-    product: 'mcp-manifest',
-    label: 'mcp-manifest',
-    dirs: ['packages/mcp-manifest'],
-    // The server that runs the manifest is on the portal as product `mcp`: a new
-    // manifest version needs a release entry there with the same version.
-    portalProduct: 'mcp',
-    selfVersioned: {
-      changelog: 'packages/mcp-manifest/CHANGELOG.md',
-      packageJson: 'packages/mcp-manifest/package.json',
-    },
-  },
-];
 
 /** Latest version declared in releases.json for a product. */
 function releasesVersion(product) {
@@ -162,71 +103,6 @@ function changedFiles(base, paths) {
   return out ? out.split('\n').filter(Boolean) : [];
 }
 
-// Compare-relevant entries for a product. Entries marked `backfill: true`
-// are excluded — they document versions that were already published before
-// (e.g., a release that happened before the changelog-sync gate existed).
-// Backfilled entries appear on the public timeline but don't represent a new
-// release declaration, so they don't count toward "the changelog changed".
-function releasesForProduct(ref, product) {
-  try {
-    const content = sh(`git show ${ref}:${RELEASES}`);
-    return JSON.parse(content)
-      .filter((r) => r.product === product)
-      .filter((r) => !r.backfill);
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Whether the release entries declare a release, rather than just fixing the
- * metadata of one that already shipped.
- *
- * A release slipping past midnight is normal: the entry is written on one day
- * and merged on the next, and the date then has to be corrected. That correction
- * touches no code, so without this the gate would demand a code change for a
- * pure date fix — and the only way to satisfy it would be to invent one.
- *
- * A release is declared when a version appears, disappears, or its list of
- * changes is edited. A date moving on a version that was already there is not.
- */
-function declaresRelease(before, after) {
-  const byVersion = (list) => new Map(list.map((r) => [r.version, r]));
-  const prev = byVersion(before);
-  const next = byVersion(after);
-
-  if (prev.size !== next.size) return true;
-
-  for (const [version, entry] of next) {
-    const old = prev.get(version);
-    if (!old) return true;
-    if (JSON.stringify(old.changes) !== JSON.stringify(entry.changes)) return true;
-  }
-  return false;
-}
-
-/**
- * Whether a package's own changelog changed in substance, or only in its dates.
- *
- * Same reason as `declaresRelease`: a release written on one day and merged on
- * the next needs its date corrected, and that correction is not a release.
- * Dates are blanked on both sides before comparing — in the CLI's JSON entries
- * and in the `## 2.0.18 (2026-08-07)` headings of the n8n changelog.
- */
-function contentChangedBeyondDate(base, file) {
-  const withoutDates = (text) =>
-    text.replace(/"date":\s*"[^"]*"/g, '"date":""').replace(/^(##\s+\S+)\s+\([^)]*\)/gm, '$1');
-
-  try {
-    return (
-      withoutDates(sh(`git show ${base}:${file}`)) !== withoutDates(sh(`git show HEAD:${file}`))
-    );
-  } catch {
-    // A file that is new or gone on either side is a real change.
-    return true;
-  }
-}
-
 const base = resolveBase();
 if (!base) {
   // Fail closed. Skipping here turned the whole gate into a no-op whenever the
@@ -245,21 +121,6 @@ if (!base) {
 
 const errors = [];
 
-/** File content at a ref, or null when the file does not exist there. */
-function showFile(ref, file) {
-  try {
-    return sh(`git show ${ref}:${file}`);
-  } catch {
-    return null;
-  }
-}
-
-/** Every `## X.Y.Z` heading of a markdown changelog, top first. */
-function changelogVersions(text) {
-  if (!text) return [];
-  return [...text.matchAll(/^##\s+(\d+\.\d+\.\d+|\d{4}\.\d{1,2}\.\d+)\b/gm)].map((m) => m[1]);
-}
-
 /** Whether a package.json differs between base and HEAD in `version` alone. */
 function onlyVersionChanged(base, file) {
   const before = showFile(base, file);
@@ -274,21 +135,6 @@ function onlyVersionChanged(base, file) {
     return strip(before) === strip(after);
   } catch {
     return false;
-  }
-}
-
-/**
- * Whether a version of a package is on npm: true or false, or null when npm
- * could not be asked. `npm view` fails with E404 both for a version the
- * package does not have and for a package that is not there at all; an older
- * npm printed nothing for a missing version instead.
- */
-function npmHasVersion(name, version) {
-  try {
-    return sh(`npm view ${name}@${version} version`).length > 0;
-  } catch (error) {
-    const output = `${error.stdout ?? ''}${error.stderr ?? ''}`;
-    return /E404|404 Not Found/.test(output) ? false : null;
   }
 }
 
@@ -376,7 +222,7 @@ for (const pkg of PACKAGES) {
   // release — see the comment on `sourceChangelogs` in the PACKAGES table.
   const ownChanged =
     pkg.sourceChangelogs.length > 0 &&
-    changedFiles(base, pkg.sourceChangelogs).some((file) => contentChangedBeyondDate(base, file));
+    changedFiles(base, pkg.sourceChangelogs).some((file) => contentChangedBeyondDate(base, 'HEAD', file));
   const releasesChanged = declaresRelease(
     releasesForProduct(base, pkg.product),
     releasesForProduct('HEAD', pkg.product)

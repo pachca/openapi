@@ -10,6 +10,7 @@
         "typespec.tsp",
         "tspconfig.yaml",
         "../../packages/spec/openapi.yaml",
+        "../../packages/openapi-parser/src/**",
         "../../packages/generator/src/**",
         "../../packages/generator/bin/**"
       ],

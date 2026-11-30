@@ -64,6 +64,15 @@
 //           the manifest after regeneration to <dir>/base and <dir>/head, to
 //           read the generated diff with `diff -r`
 //   --strict  accepted for compatibility: the gate always fails on a mismatch
+//   --task  a task PR into develop: builds may change and go out with the next
+//           release, but no release may be declared (versions go into the
+//           release PR). The default checks a release: every changed build
+//           declared, nothing else
+//   --auto  pick the base and the rule by the route of the current branch
+//           (scripts/lib/route.mjs): hotfix/* and release/* against
+//           origin/main, any other branch against origin/develop as a task,
+//           back-merge/* none. Before develop exists, every branch is checked
+//           against origin/main as a release. `bun run check:release-plan`
 
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -73,6 +82,7 @@ import path from 'node:path';
 import { npmHasVersion, releasesForProduct } from './lib/declarations.mjs';
 import { GENERATED, isNoise, noiseExcludes, pathsOf, writes } from './lib/generated.mjs';
 import { PACKAGES } from './lib/products.mjs';
+import { localRoute, planOf } from './lib/route.mjs';
 import { regenerate } from './lib/regenerate.mjs';
 import {
   CLI_MANIFEST,
@@ -128,10 +138,31 @@ function workingTreeCommit() {
   }
 }
 
+let TASK = process.argv.includes('--task');
+let autoBase;
+if (process.argv.includes('--auto')) {
+  const branch = sh('git branch --show-current');
+  let hasDevelop = true;
+  try {
+    sh('git rev-parse --verify --quiet origin/develop');
+  } catch {
+    hasDevelop = false;
+  }
+  const route = localRoute(branch, hasDevelop);
+  const plan = planOf(route);
+  if (!plan) {
+    console.log(`[release-plan] ${branch}: route ${route}, no release plan (a back-merge carries main's versions)`);
+    process.exit(0);
+  }
+  autoBase = plan.base;
+  TASK = plan.mode === 'task';
+  console.error(`[release-plan] ${branch}: route ${route}, against ${autoBase}${TASK ? ', as a task (no versions)' : ''}`);
+}
+
 const dirty = !arg('--head') && !process.env.CI ? workingTreeCommit() : null;
 if (dirty) console.error('[release-plan] head: HEAD plus the uncommitted changes and new files in the working tree');
 const head = dirty ?? sh(`git rev-parse ${arg('--head') ?? 'HEAD'}`);
-const baseRef = arg('--base') ?? 'origin/main';
+const baseRef = arg('--base') ?? autoBase ?? 'origin/main';
 const base = (() => {
   try {
     return sh(`git merge-base ${baseRef} ${head}`);
@@ -329,9 +360,13 @@ for (const pkg of PACKAGES) {
   const p = pkg.product;
   const build = !sameDigest(before.build[p], after.build[p]);
   const git = !sameDigest(before.git[p], after.git[p]);
-  const { written, pending, npm, top } = declared(pkg, build);
+  // A task never declares: npm is not asked, and a changed build waits for the release PR.
+  const { written, pending, npm, top } = declared(pkg, TASK ? false : build);
   let verdict = 'ok';
-  if (build && pending) verdict = `ok, goes out with ${top}, not on npm yet`;
+  if (TASK) {
+    if (written) verdict = `a task declares no release: ${top} goes into the release PR (release/* into develop)`;
+    else if (build) verdict = 'ok, goes out with the next release';
+  } else if (build && pending) verdict = `ok, goes out with ${top}, not on npm yet`;
   else if (build && !written) {
     verdict = 'needs a release entry';
     if (npm === true) verdict += `: ${top} on top is on npm already, declare the next version`;
@@ -406,6 +441,10 @@ try {
 const report = [
   `### Release plan ${base.slice(0, 8)}…${head.slice(0, 8)}`,
   '',
+  TASK
+    ? `A task against ${baseRef}: builds may change and go out with the next release, no release is declared here.`
+    : `A release against ${baseRef}: every changed build declares its release, and nothing else does.`,
+  '',
   '| Product | Build changed | Release declared | Verdict | Committed files changed |',
   '| --- | --- | --- | --- | --- |',
   ...rows,
@@ -450,8 +489,11 @@ if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMM
 if (KEEP) console.error(`[release-plan] regenerated product files kept: diff -r '${KEEP}/base' '${KEEP}/head'`);
 if (mismatches > 0 || problems.length > 0) {
   console.error(
-    '\n✗ release plan failed: every change to what a product is built from needs a release entry, and every\n' +
-      '  release entry needs such a change. See docs/releases.md.',
+    TASK
+      ? '\n✗ release plan failed: a task into develop declares no release, the release PR (release/* into\n' +
+          '  develop) does. See docs/releases.md.'
+      : '\n✗ release plan failed: every change to what a product is built from needs a release entry, and every\n' +
+          '  release entry needs such a change. See docs/releases.md.',
   );
   process.exit(1);
 }

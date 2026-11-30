@@ -1,0 +1,113 @@
+name: Promote develop to main
+
+# main is the released state and moves only here (or by a hotfix PR): when a
+# release PR (release/* of this repository) is merged into develop, main is
+# fast-forwarded to that very commit, and the push to main publishes what the
+# release declared (sdk.yml, n8n.yml, generator.yml, mcp-manifest.yml) and
+# deploys the site (deploy.yml). docs/releases.md, «Релиз».
+#
+# The push uses the token of the release GitHub App: it is the only actor the
+# main ruleset lets push, and unlike GITHUB_TOKEN its push starts the
+# workflows on main. Its key lives in the `release` environment, which only
+# main and develop can use, so a workflow on any other branch cannot mint it.
+on:
+  push:
+    branches: [develop]
+  # Promotes develop as it is: for a release with no product in it (the site
+  # code, a workflow) or a promote that failed. The same checks run.
+  workflow_dispatch:
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  promote:
+    name: Promote
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - name: A merged release PR?
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The pull request this commit came from: a release PR is release/*
+          # of this repository, merged into develop.
+          COUNT=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
+            --jq "[.[] | select(.merged_at != null and .base.ref == \"develop\" and .head.repo.full_name == \"${GITHUB_REPOSITORY}\" and (.head.ref | startswith(\"release/\")))] | length")
+          if [ "${COUNT:-0}" -gt 0 ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "${GITHUB_SHA} is not the merge of a release PR: nothing to promote"
+          fi
+
+      - name: Token of the release app
+        if: steps.release.outputs.release == 'true'
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v4
+        if: steps.release.outputs.release == 'true'
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          # git pushes with this token, not GITHUB_TOKEN.
+          token: ${{ steps.app.outputs.token }}
+
+      - uses: oven-sh/setup-bun@v2
+        if: steps.release.outputs.release == 'true'
+        with:
+          bun-version: 1.3.4
+
+      - uses: actions/setup-node@v4
+        if: steps.release.outputs.release == 'true'
+        with:
+          node-version: 20.20.2
+
+      - name: Install dependencies
+        if: steps.release.outputs.release == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: main is behind develop
+        if: steps.release.outputs.release == 'true'
+        run: |
+          git fetch --no-tags origin main
+          set +e
+          git merge-base --is-ancestor origin/main HEAD
+          STATUS=$?
+          set -e
+          if [ "$STATUS" -eq 1 ]; then
+            echo "::error::main has commits develop lacks (a hotfix whose back-merge is not in develop yet). Merge the back-merge PR into develop, or run back-merge.yml, then rerun this workflow."
+            exit 1
+          fi
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::git merge-base failed with exit ${STATUS}"
+            exit 1
+          fi
+
+      # The release PR passed the same plan, but develop may have moved since:
+      # what goes to main is exactly what is declared.
+      - name: Release plan against main
+        if: steps.release.outputs.release == 'true'
+        run: node scripts/release-plan.mjs --base origin/main --strict
+
+      # A fast-forward of main to this commit, never a force push: if main
+      # moved meanwhile, git refuses and the run fails.
+      - name: Fast-forward main
+        if: steps.release.outputs.release == 'true'
+        run: git push origin "${GITHUB_SHA}:refs/heads/main"

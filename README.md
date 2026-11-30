@@ -211,12 +211,14 @@ bun turbo generate       # TypeSpec → openapi.yaml + SDK
 
 | Workflow | Триггер | Что делает |
 |----------|---------|------------|
-| `check.yml` | PR в `main` | Версии выпусков совпадают → `bun turbo check` → Prettier и markdownlint для доков → сгенерированные файлы совпадают с источниками → `.gitignore`, `.gitattributes`, `.dockerignore` и `turbo.json` совпадают со списком сгенерированных путей → план выпуска: изменилась сборка продукта ↔ объявлен выпуск. Отдельно собирается образ сайта, без выкладки |
+| `check.yml` | PR в `main` и `develop` | Маршрут PR: в `main` только `hotfix/*`, релизный PR (`release/*`) содержит нынешний `main` → Версии выпусков совпадают → `bun turbo check` → Prettier и markdownlint для доков → сгенерированные файлы совпадают с источниками → `.gitignore`, `.gitattributes`, `.dockerignore` и `turbo.json` совпадают со списком сгенерированных путей → план выпуска: у задачи в `develop` без версий, у релизного PR и hotfix каждая изменившаяся сборка объявляет выпуск. Отдельно собирается образ сайта, без выкладки |
 | `sdk.yml` | Push и PR в `main` или вручную | Генерация и сборка SDK, тесты по языкам. На push и ручном запуске с `main`: теги, публикация новой версии SDK и `@pachca/cli`, GitHub Release со спекой на теге `v<X>` |
 | `generator.yml` | Push и PR в `main` по путям генератора или вручную | Snapshot-тесты + npm publish `@pachca/generator` |
 | `mcp-manifest.yml` | Каждый PR и каждый push в `main` или вручную | Сборка MCP-манифеста → проверка по схеме и архива `npm pack` → версия из `releases.json` → npm publish `@pachca/mcp-manifest` тех же файлов |
 | `n8n.yml` | Push и PR в `main` по путям ноды и её источников (`typespec.tsp`, overlay, парсер) или вручную | Генерация ноды из спеки → tsc, lint, скан пакета, тесты → сборка и проверка состава пакета → npm publish → GitHub Release |
-| `deploy.yml` | Push в `main` или вручную | Docker build → GitLab registry → SSH deploy |
+| `deploy.yml` | Push в `main` или вручную с `main` | Docker build → GitLab registry → SSH deploy |
+| `promote.yml` | Push в `develop` (влит релизный PR `release/*`) или вручную | Проверка, что `main` — предок `develop`, план выпуска против `main` → перемотка `main` токеном приложения выпуска |
+| `back-merge.yml` | Push в `main` и `develop` или вручную | Если `main` не в `develop` (после hotfix): ветка `back-merge/*` с `main`, PR в `develop` с автослиянием merge-коммитом |
 | `gitlab.yml` | Push в `main` | Зеркало в GitLab |
 
 Пакет публикуется, только когда у него новая версия и запись в changelog: проверку `check-release` и правила версий описывает [docs/releases.md](docs/releases.md). Нужен ли выпуск после правки, в том числе одной спеки, решает план выпуска `scripts/release-plan.mjs`: он собирает продукты на `main` и в ветке и сравнивает сборки. Плагин в реестры не публикуется, программы берут его из этого репозитория. Его версию объявляют записью с product `plugin` сверху `apps/docs/data/releases.json`, на один шаг выше, чем в `main`, а сборка доков пишет её в манифесты плагина. Версию `@pachca/mcp-manifest` объявляет запись с product `mcp` в том же файле, а `check-changelog-sync` падает, если его `CHANGELOG.md`, `package.json` или `server.json` говорят другое. `server.json` выкладывают в реестр MCP вручную утилитой `mcp-publisher` после публикации манифеста с той же версией.

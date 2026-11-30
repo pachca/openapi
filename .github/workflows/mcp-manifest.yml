@@ -8,7 +8,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   # Makes the first publish of the package (after scripts/npm-bootstrap.mjs and
   # the trusted publisher, see docs/releases.md) and finishes a release whose
   # publish failed, without waiting for the next push that touches the package.
@@ -51,8 +51,26 @@ jobs:
       # Ajv2020 on the files that ship, as a server validates them at start,
       # the skills against the plugin's knowledge skills, and the major step
       # when the schema_version major moves (against the `latest` release on npm).
+      # Against npm only where a version is decided (a hotfix, a release PR,
+      # main): a task into develop changes the manifest under main's version,
+      # which npm already has, and its release comes in the release PR.
+      - name: Route (whether a version is decided here)
+        id: route
+        run: node scripts/pr-route.mjs >> "$GITHUB_OUTPUT"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+
       - name: Validate the manifest against its schema and the versioning rule
-        run: node scripts/check-mcp-manifest.mjs --against-npm
+        run: |
+          if [ "$AGAINST_NPM" = "true" ]; then
+            node scripts/check-mcp-manifest.mjs --against-npm
+          else
+            node scripts/check-mcp-manifest.mjs
+          fi
+        env:
+          AGAINST_NPM: ${{ steps.route.outputs.against_npm }}
 
       # The publish job ships these very files: what was validated here is
       # what goes to npm, built once from this commit.

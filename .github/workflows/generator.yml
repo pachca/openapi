@@ -11,7 +11,7 @@ on:
       - "packages/spec/package.json"
       - ".github/workflows/generator.yml"
   pull_request:
-    branches: [main]
+    branches: [main, develop]
     paths:
       - "packages/generator/**"
       - "packages/openapi-parser/**"

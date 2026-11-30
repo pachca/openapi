@@ -4,7 +4,7 @@ name: Promote develop to main
 # release PR (release/* of this repository) is merged into develop, main is
 # fast-forwarded to that very commit, and the push to main publishes what the
 # release declared (sdk.yml, n8n.yml, generator.yml, mcp-manifest.yml) and
-# deploys the site (deploy.yml). docs/releases.md, «Релиз».
+# deploys the site (deploy.yml). docs/releases.md, «Как выпустить релиз».
 #
 # The push uses the token of the release GitHub App: it is the only actor the
 # main ruleset lets push, and unlike GITHUB_TOKEN its push starts the
@@ -32,29 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: release
     steps:
-      - name: A merged release PR?
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          if [ "$EVENT" = "workflow_dispatch" ]; then
-            echo "release=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # The pull request this commit came from: a release PR is release/*
-          # of this repository, merged into develop.
-          COUNT=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
-            --jq "[.[] | select(.merged_at != null and .base.ref == \"develop\" and .head.repo.full_name == \"${GITHUB_REPOSITORY}\" and (.head.ref | startswith(\"release/\")))] | length")
-          if [ "${COUNT:-0}" -gt 0 ]; then
-            echo "release=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "release=false" >> "$GITHUB_OUTPUT"
-            echo "${GITHUB_SHA} is not the merge of a release PR: nothing to promote"
-          fi
-
       - name: Token of the release app
-        if: steps.release.outputs.release == 'true'
         id: app
         uses: actions/create-github-app-token@v2
         with:
@@ -62,12 +40,61 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
       - uses: actions/checkout@v4
-        if: steps.release.outputs.release == 'true'
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           # git pushes with this token, not GITHUB_TOKEN.
           token: ${{ steps.app.outputs.token }}
+
+      # A release goes out when its release PR merges, or when the back-merge
+      # that a hotfix forced merges after it: develop then declares a version
+      # main lacks. Any other push with such a version waiting means a
+      # promote failed: say so instead of passing green.
+      - name: Is there a release to promote?
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          git fetch --no-tags origin main
+          PENDING=$(node --input-type=module -e '
+            import { execFileSync } from "node:child_process";
+            const show = (ref) => JSON.parse(execFileSync("git", ["show", `${ref}:apps/docs/data/releases.json`]).toString());
+            const main = show("origin/main");
+            const dev = show("HEAD");
+            const out = [];
+            for (const product of new Set(dev.map((e) => e.product))) {
+              const top = dev.find((e) => e.product === product && !e.backfill);
+              const known = main.filter((e) => e.product === product && !e.backfill).map((e) => e.version);
+              if (top && !known.includes(top.version)) out.push(`${product} ${top.version}`);
+            }
+            console.log(out.join(", "));
+          ')
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The pull request this commit came from, of this repository.
+          HEAD_REF=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
+            --jq "[.[] | select(.merged_at != null and .base.ref == \"develop\" and .head.repo.full_name == \"${GITHUB_REPOSITORY}\")][0].head.ref // \"\"")
+          case "$HEAD_REF" in
+            release/*)
+              echo "release=true" >> "$GITHUB_OUTPUT" ;;
+            back-merge/*)
+              if [ -n "$PENDING" ]; then
+                echo "A back-merge landed while a release waits (${PENDING}): promoting it"
+                echo "release=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "release=false" >> "$GITHUB_OUTPUT"
+              fi ;;
+            *)
+              if [ -n "$PENDING" ]; then
+                echo "::error::develop declares ${PENDING}, which main lacks, but this push is not a release: a promote failed. Check the failed Promote run, then: gh workflow run promote.yml --ref develop"
+                exit 1
+              fi
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              echo "${GITHUB_SHA} is not a release: nothing to promote" ;;
+          esac
 
       - uses: oven-sh/setup-bun@v2
         if: steps.release.outputs.release == 'true'
@@ -86,13 +113,12 @@ jobs:
       - name: main is behind develop
         if: steps.release.outputs.release == 'true'
         run: |
-          git fetch --no-tags origin main
           set +e
           git merge-base --is-ancestor origin/main HEAD
           STATUS=$?
           set -e
           if [ "$STATUS" -eq 1 ]; then
-            echo "::error::main has commits develop lacks (a hotfix whose back-merge is not in develop yet). Merge the back-merge PR into develop, or run back-merge.yml, then rerun this workflow."
+            echo "::error::main has commits develop lacks (a hotfix whose back-merge is not in develop yet). Merge the back-merge PR into develop: its merge promotes the release by itself. If it does not, run: gh workflow run promote.yml --ref develop"
             exit 1
           fi
           if [ "$STATUS" -ne 0 ]; then

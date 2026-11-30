@@ -146,15 +146,18 @@ semver step above the top `plugin` entry in `main` (from `1.0.18` to `1.0.19`,
 `1.1.0` or `2.0.0`). Which step is in `docs/releases.md` («Какой шаг выбирать»):
 a patch for edits and new skills, a minor when a skill is split or merged, a
 major when one is removed or renamed. Hosts take the plugin from `main`, so
-every version in `main` is out: a changed plugin always needs a new entry, and
-a line added to an entry already in `main` declares nothing. The docs build
-reads the top entry and writes the version into the four manifests. It reads
-nothing but the checkout, so a commit gets the same version on any machine,
-without `.git` too. Do not edit the version in the manifests. Add the entry, run
-`npx turbo build` and commit the manifests with your change; if a manifest still
-shows the old version, rerun with `--force`. `scripts/release-plan.mjs` fails
-when the plugin files (all but `evals/`) change without a new top version, or a
-new one comes without such a change. `scripts/check-changelog-sync.mjs` fails on
+every version in `main` is out: a plugin that changed since `main` needs a new
+entry when it is released, and a line added to an entry already in `main`
+declares nothing. A task into `develop` that changes the plugin adds no entry:
+the release PR declares the version for everything merged since `main`, and a
+hotfix declares it in its own PR. The docs build reads the top entry and writes
+the version into the four manifests. It reads nothing but the checkout, so a
+commit gets the same version on any machine, without `.git` too. Do not edit the
+version in the manifests. With the entry in place, run `npx turbo build` and
+commit the manifests with it; if a manifest still shows the old version, rerun
+with `--force`. On a release PR or a hotfix, `scripts/release-plan.mjs` fails
+when the plugin files (all but `evals/`) changed since `main` without a new top
+version, or a new one comes without such a change. `scripts/check-changelog-sync.mjs` fails on
 a version that skips a step or goes down, and on a manifest that does not carry
 it.
 

@@ -5,7 +5,7 @@ name: Back-merge main into develop
 # back-merge/<main sha> from develop with main merged into it (a merge commit,
 # so main's commit becomes an ancestor of develop), and a pull request of that
 # branch into develop that merges itself, with a merge commit, once the checks
-# pass. docs/releases.md, «Hotfix».
+# pass. docs/releases.md, «Ветки и релиз».
 #
 # Never a PR with head main: under the strict up-to-date rule such a PR could
 # only be updated by merging develop into main, which would ship unreleased
@@ -64,6 +64,20 @@ jobs:
           git merge-base --is-ancestor origin/main origin/develop
           STATUS=$?
           set -e
+          # Back-merge PRs of the bot whose main is already in develop (a newer
+          # back-merge carried it): close them, they would only be merged again.
+          BOT="${{ steps.app.outputs.app-slug }}[bot]"
+          gh pr list --base develop --state open --author "app/${{ steps.app.outputs.app-slug }}" \
+            --json number,headRefName,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository | not) | select(.headRefName | startswith("back-merge/")) | "\(.number) \(.headRefName)"' |
+          while read -r NUMBER HEAD; do
+            # The branch name carries the main commit the PR brings.
+            WANT=$(git rev-parse --verify --quiet "${HEAD#back-merge/}^{commit}" || true)
+            if [ -n "$WANT" ] && git merge-base --is-ancestor "$WANT" origin/develop; then
+              gh pr close "$NUMBER" --delete-branch --comment "main из этого PR уже в develop: закрываю." >/dev/null \
+                && echo "Closed stale back-merge PR #${NUMBER}"
+            fi
+          done
           if [ "$STATUS" -eq 0 ]; then
             echo "main is in develop: nothing to back-merge"
             exit 0
@@ -75,17 +89,23 @@ jobs:
 
           MAIN_SHA=$(git rev-parse origin/main)
           BRANCH="back-merge/${MAIN_SHA:0:12}"
-          OPEN=$(gh pr list --base develop --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          # The bot's own PR for this main: forks may name a branch the same.
+          OPEN=$(gh pr list --base develop --head "$BRANCH" --state open --author "app/${{ steps.app.outputs.app-slug }}" \
+            --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           if [ -n "$OPEN" ]; then
             # Keep it up to date with develop: this merges develop into the
-            # back-merge branch, never into main.
-            gh api -X PUT "repos/${GITHUB_REPOSITORY}/pulls/${OPEN}/update-branch" >/dev/null 2>&1 \
-              && echo "Back-merge PR #${OPEN} updated with develop" \
-              || echo "::warning::Back-merge PR #${OPEN} could not be updated (a conflict?): resolve it in the PR"
+            # back-merge branch, never into main. Auto-merge is armed again
+            # in case it was off (the repository setting came later, or a
+            # push by someone else turned it off).
+            if gh api -X PUT "repos/${GITHUB_REPOSITORY}/pulls/${OPEN}/update-branch" >/dev/null 2>&1; then
+              echo "Back-merge PR #${OPEN} updated with develop"
+            else
+              echo "::warning::Back-merge PR #${OPEN} could not be updated (a conflict?): resolve it in the PR"
+            fi
+            gh pr merge "$OPEN" --auto --merge >/dev/null 2>&1 || true
             exit 0
           fi
 
-          BOT="${{ steps.app.outputs.app-slug }}[bot]"
           BOT_ID=$(gh api "/users/${BOT}" --jq .id)
           git config user.name "$BOT"
           git config user.email "${BOT_ID}+${BOT}@users.noreply.github.com"
@@ -93,13 +113,14 @@ jobs:
           TITLE="Обратное слияние main (${MAIN_SHA:0:12}) в develop"
           BODY="main получил коммит, которого нет в develop (hotfix). Этот PR сливает main в develop merge-коммитом: без этого promote не двинет main. Вливать только «Create a merge commit», не squash."
           if git merge --no-ff --no-edit -m "$TITLE" origin/main; then
-            git push origin "$BRANCH"
+            # The branch is the bot's: a closed PR may have left it behind.
+            git push --force origin "$BRANCH"
             URL=$(gh pr create --base develop --head "$BRANCH" --title "$TITLE" --body "$BODY")
             gh pr merge "$URL" --auto --merge
             echo "Opened ${URL} with auto-merge"
           else
             git merge --abort
-            git push origin "origin/main:refs/heads/${BRANCH}"
+            git push --force origin "origin/main:refs/heads/${BRANCH}"
             URL=$(gh pr create --base develop --head "$BRANCH" --title "$TITLE" \
               --body "${BODY} В слиянии конфликт: разрешите его в этом PR и влейте «Create a merge commit».")
             echo "::error::main and develop conflict: resolve the conflict in ${URL}, then merge it with «Create a merge commit»"

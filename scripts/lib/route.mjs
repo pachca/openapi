@@ -11,8 +11,9 @@
 //               the new version of the products it changes, against main
 //   release     a PR into develop from `release/*` of this repository: only the
 //               release entries and what repeats them, against main
-//   back-merge  a PR into develop from `back-merge/*` of this repository: main
-//               merged into develop after a hotfix, opened by back-merge.yml
+//   back-merge  a PR into develop from `back-merge/*` of this repository,
+//               opened by the release app: main merged into develop after a
+//               hotfix, by back-merge.yml
 //   task        any other PR into develop, forks included: no versions
 //   rejected    any other PR into main, forks included
 //   push        not a pull request (a push or a manual run)
@@ -24,18 +25,21 @@
 export const MAIN = 'main';
 export const DEVELOP = 'develop';
 
+/** The release app's user, the author of the back-merge PRs. */
+export const RELEASE_BOT = 'pachca-openapi-release[bot]';
+
 /**
  * The route of a change. `event` is the GitHub event name; `base` and `head`
  * are the branch names; `headRepo` and `repo` are `owner/name`, equal for a
- * branch of this repository.
+ * branch of this repository; `author` is the login of the PR's author.
  */
-export function routeOf({ event, base, head, headRepo, repo }) {
+export function routeOf({ event, base, head, headRepo, repo, author }) {
   if (event !== 'pull_request') return 'push';
   const own = Boolean(headRepo) && headRepo === repo;
   if (base === MAIN) return own && head.startsWith('hotfix/') ? 'hotfix' : 'rejected';
   if (base === DEVELOP) {
     if (own && head.startsWith('release/')) return 'release';
-    if (own && head.startsWith('back-merge/')) return 'back-merge';
+    if (own && head.startsWith('back-merge/') && author === RELEASE_BOT) return 'back-merge';
     return 'task';
   }
   return 'task';
@@ -44,7 +48,8 @@ export function routeOf({ event, base, head, headRepo, repo }) {
 /**
  * The route of the current branch outside CI, for the local loop: by the name
  * of the branch it is on. `hasDevelop` says whether origin/develop exists:
- * before it does, every change still goes to main as before.
+ * before it does, every change still goes to main as before. A local
+ * back-merge/* branch is the bot's: checked like one.
  */
 export function localRoute(branch, hasDevelop) {
   if (branch.startsWith('hotfix/')) return 'hotfix';

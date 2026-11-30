@@ -83,6 +83,7 @@ import { npmHasVersion, releasesForProduct } from './lib/declarations.mjs';
 import { GENERATED, isNoise, noiseExcludes, pathsOf, writes } from './lib/generated.mjs';
 import { PACKAGES } from './lib/products.mjs';
 import { localRoute, planOf } from './lib/route.mjs';
+import { NOT_FETCHED, developState } from './lib/develop.mjs';
 import { regenerate } from './lib/regenerate.mjs';
 import {
   CLI_MANIFEST,
@@ -142,13 +143,12 @@ let TASK = process.argv.includes('--task');
 let autoBase;
 if (process.argv.includes('--auto')) {
   const branch = sh('git branch --show-current');
-  let hasDevelop = true;
-  try {
-    sh('git rev-parse --verify --quiet origin/develop');
-  } catch {
-    hasDevelop = false;
+  const develop = developState();
+  if (develop === 'remote-only') {
+    console.error(`[release-plan] ${NOT_FETCHED}`);
+    process.exit(1);
   }
-  const route = localRoute(branch, hasDevelop);
+  const route = localRoute(branch, develop === 'fetched');
   const plan = planOf(route);
   if (!plan) {
     console.log(`[release-plan] ${branch}: route ${route}, no release plan (a back-merge carries main's versions)`);

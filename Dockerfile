@@ -1,4 +1,8 @@
-FROM oven/bun:1.3.4 AS builder
+# The build runs Node tools as well as Bun ones (tsx for the n8n node generator,
+# which fails under Bun), so the builder is the Node image of CI with the Bun
+# binary of the same version as the runner. The runner needs only Bun.
+FROM node:20.20.2-bookworm-slim AS builder
+COPY --from=oven/bun:1.3.4 /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 
 COPY bun.lock package.json turbo.json ./

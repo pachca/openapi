@@ -77,3 +77,23 @@ jobs:
         # still reach the job summary.
         if: ${{ !cancelled() }}
         run: node scripts/release-plan.mjs --base origin/main --strict
+
+  site-image:
+    name: Site image
+    # The image deploy.yml builds and ships on every push to main, built here
+    # without pushing: the image generates the site, the spec and the n8n node
+    # itself in its own environment, so a PR that breaks it fails here and not
+    # on the deploy after merge.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build the site image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false

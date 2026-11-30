@@ -3,7 +3,7 @@
 // Release gate: a published product's build changed ↔ a release is declared.
 //
 // Generated outputs (the TypeScript, Python and C# SDK, the CLI commands, the
-// n8n node, the MCP manifest copies) are not in git, so the diff of committed
+// MCP manifest copies) are not in git, so the diff of committed
 // files cannot tell whether a change touches a product: a spec change alone
 // changes no committed file of the CLI, yet changes the CLI that gets
 // published. This script compares what each product is built from instead:
@@ -11,9 +11,10 @@
 //   1. Check out the base and the head commit in two temporary worktrees.
 //   2. In each: `bun install --frozen-lockfile`, then regenerate every output
 //      (scripts/lib/regenerate.mjs, without the docs site).
-//   3. Per product (scripts/lib/products.mjs): hash its tracked files and its
-//      not-in-git outputs (its entries in scripts/lib/generated.mjs, the list
-//      of generated paths) after regeneration ("build"), leaving out its
+//   3. Per product (scripts/lib/products.mjs): hash its tracked files and all
+//      its outputs on disk, kept in git or not (its entries in
+//      scripts/lib/generated.mjs, the list of generated paths), after
+//      regeneration ("build"), leaving out its
 //      changelogs and version fields, which declare a release rather than
 //      change the code. The hash of the committed files before regeneration
 //      ("committed") is shown for reference only: a committed output that
@@ -70,7 +71,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readF
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { npmHasVersion, releasesForProduct } from './lib/declarations.mjs';
-import { isNoise, noiseExcludes, pathsOf, writes } from './lib/generated.mjs';
+import { GENERATED, isNoise, noiseExcludes, pathsOf, writes } from './lib/generated.mjs';
 import { PACKAGES } from './lib/products.mjs';
 import { regenerate } from './lib/regenerate.mjs';
 import {
@@ -143,13 +144,22 @@ const base = (() => {
 /** Whether a file is one of the product's not-in-git outputs (scripts/lib/generated.mjs). */
 const isOutput = (pkg, file) => pkg.untracked.some((entry) => writes(entry, file));
 
-/** Product files in a checkout: tracked under its dirs, plus its untracked outputs on disk. */
+/**
+ * Every generator output of a product, kept in git or not. The list comes from
+ * the head, and the base may keep an output on the other side of git (the n8n
+ * node went back into git): looking for all of them on disk in both checkouts
+ * compares the same files, so moving an output into or out of git is no change.
+ */
+const allOutputs = (pkg) => GENERATED.filter((entry) => entry.product === pkg.product);
+
+/** Product files in a checkout: tracked under its dirs, plus its outputs on disk that git does not track. */
 function productFiles(dir, pkg) {
   const tracked = list(`git ls-files -z -- ${quoted(pkg.dirs)}`, dir);
+  const entries = allOutputs(pkg);
   // Without --exclude-standard, `--others` lists ignored files too.
-  const outputs = pkg.untracked.length
-    ? list(`git ls-files -z --others -- ${quoted([...pathsOf(pkg.untracked), ...noiseExcludes])}`, dir).filter(
-        (f) => isOutput(pkg, f),
+  const outputs = entries.length
+    ? list(`git ls-files -z --others -- ${quoted([...pathsOf(entries), ...noiseExcludes])}`, dir).filter((f) =>
+        entries.some((entry) => writes(entry, f)),
       )
     : [];
   return [...new Set([...tracked, ...outputs])].sort();

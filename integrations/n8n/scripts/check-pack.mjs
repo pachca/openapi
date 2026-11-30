@@ -3,10 +3,10 @@
 //
 // The generated node (nodes/Pachca/V2/**, SharedRouter.ts, Pachca.node.ts,
 // PachcaTrigger.node.ts, the codex *.node.json files and
-// credentials/PachcaApi.credentials.ts) is not in git: CI writes it from the
-// spec right before the build, and the package is built from that output. No
-// committed copy is left to compare it with, so this script checks the package
-// itself: the generated entry points exist, every node and credentials source
+// credentials/PachcaApi.credentials.ts) is committed, and CI regenerates it
+// from the spec right before the build: the package is built from that output.
+// This script checks the package itself: the generated entry points exist,
+// every node and credentials source
 // file has its compiled file in the package, every codex file and icon is
 // copied, and the paths package.json gives n8n are all there.
 //

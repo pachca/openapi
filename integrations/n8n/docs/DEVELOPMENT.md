@@ -29,7 +29,7 @@ nodes/Pachca/
 
 ### Generated Files (do not edit manually)
 
-Not in git: `npx turbo build` writes them, and CI generates them before every build and publish.
+Committed: `npx turbo build` writes them, CI checks that the committed copy matches the generator, and n8n's community package scanner lints them at the release commit.
 
 | File                                          | What is generated                                                                                                         |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |

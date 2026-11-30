@@ -292,7 +292,7 @@ Rate limit exceeded — see [dev.pachca.com/api/limits](https://dev.pachca.com/a
 This node is auto-generated from the OpenAPI specification:
 
 ```bash
-# Generate node files from OpenAPI (not in git; builds the parser and the spec first)
+# Generate node files from OpenAPI and commit them (builds the parser and the spec first)
 npx turbo run generate-n8n --filter=n8n-nodes-pachca
 
 # Run tests

@@ -42,7 +42,7 @@ integrations/n8n/
 
 - **Do not manually edit generated files** — modify the generator instead
 - **V1/ files keep old workflows working** — never change a parameter `name`, option `value`, default, nesting or `displayOptions` there. Labels, descriptions, option order and UI hints follow the n8n community scanner. `V1/pachca.svg` and `V1/pachca.dark.svg` are icon copies the scanner needs
-- **GenericFunctions.ts** and the svg icons are hand-written — edit directly. The rest of `nodes/` (except the frozen `V1/`) and `credentials/PachcaApi.credentials.ts` is generated and not in git: change `scripts/generate-n8n.ts`, then regenerate with `npx turbo run generate-n8n --filter=n8n-nodes-pachca` (it builds the parser and the spec first)
+- **GenericFunctions.ts** and the svg icons are hand-written — edit directly. The rest of `nodes/` (except the frozen `V1/`) and `credentials/PachcaApi.credentials.ts` is generated and committed: change `scripts/generate-n8n.ts`, regenerate with `npx turbo run generate-n8n --filter=n8n-nodes-pachca` (it builds the parser and the spec first) and commit the result. n8n's community package scanner lints the source of the release commit on GitHub, so the node must be in git
 - **Always run tests** after changes: `npx turbo run test --filter=n8n-nodes-pachca` (generates the node first), or `cd integrations/n8n && npx vitest run` on a generated node
 - **Follow n8n conventions**: `bun run lint` runs ESLint with `@n8n/node-cli` rules, and `bun run lint:scan` runs the check n8n's community package scanner runs after publish (no `eslint-disable`, V1 included; CI runs it on every pull request that touches the node)
 - **Update changelog.json** when making changes that warrant a release
@@ -58,7 +58,7 @@ The generator (`scripts/generate-n8n.ts`) reads the OpenAPI spec and produces:
 - Codex files (`Pachca.node.json`, `PachcaTrigger.node.json`) and copies of the node icons in `V2/`
 - Credential type with fields and authentication
 
-None of it is in git: `npx turbo build` writes it, and CI generates it before every build and publish.
+All of it is committed: `npx turbo build` writes it, CI checks that the committed copy matches the generator, and n8n's community package scanner lints it at the release commit.
 
 Hand-written files handle logic that can't be expressed declaratively:
 

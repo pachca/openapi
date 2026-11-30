@@ -9,14 +9,15 @@
 // generators:
 //   - packages/spec/openapi.yaml           → sdk/{go,kotlin,swift}/generated
 //                                            (packages/generator)
+//   - packages/spec/openapi.en.yaml        → the n8n node (generate-n8n.ts)
 //   - apps/docs/data/releases.json         → the version in the plugin manifests
 //     (the top entry with product plugin)
 //   - apps/docs/scripts/skills/generate.ts → AGENTS.md (template-driven) and
 //                                            the plugin eval tool schemas
 //
 // The outputs that are not in git (the spec, its English version, the MCP
-// manifest and its package copies, the CLI outputs, the n8n node, the
-// TypeScript, Python and C# SDK code, the docs site artifacts) have nothing
+// manifest and its package copies, the CLI outputs, the TypeScript, Python
+// and C# SDK code, the docs site artifacts) have nothing
 // committed to drift from: every job that needs them builds them, and
 // scripts/release-plan.mjs hashes them. Their folders are still checked here:
 // a new generated file that .gitignore misses shows up untracked. So are the
@@ -27,7 +28,7 @@
 // Other developers (and other PRs) inherit any drift in the committed outputs:
 // a `turbo build` on someone else's branch suddenly produces unrelated diffs
 // they then have to deal with. The Go, Kotlin and Swift SDKs also ship from
-// what is committed.
+// what is committed, and n8n's scanner lints the committed node.
 //
 // This gate regenerates everything (scripts/lib/regenerate.mjs: the SDK
 // generators, then `turbo build`, then the n8n generator) and fails

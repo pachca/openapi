@@ -136,21 +136,6 @@ obj/
 /packages/cli/oclif.manifest.json
 /packages/cli/CHANGELOG.md
 
-# The n8n node outputs. `turbo build` writes them (integrations/n8n/scripts/
-# generate-n8n.ts from the English spec), and every job that needs them
-# generates them itself. Rules are per path, anchored, so the copies tsc puts in
-# dist/ are not matched by name: nodes/Pachca/GenericFunctions.ts,
-# nodes/Pachca/V1/** and the svg icons are hand-written and stay in git. A new
-# generated file needs its own line here and in .dockerignore, and the
-# generate-n8n `outputs` in turbo.json must take it.
-/integrations/n8n/nodes/Pachca/V2/
-/integrations/n8n/nodes/Pachca/SharedRouter.ts
-/integrations/n8n/nodes/Pachca/Pachca.node.ts
-/integrations/n8n/nodes/Pachca/PachcaTrigger.node.ts
-/integrations/n8n/nodes/Pachca/Pachca.node.json
-/integrations/n8n/nodes/Pachca/PachcaTrigger.node.json
-/integrations/n8n/credentials/PachcaApi.credentials.ts
-
 # The TypeScript, Python and C# SDK code. `turbo run generate` writes it
 # (packages/generator from the spec): build, typecheck and the docs site depend
 # on that task, and the publish jobs generate it again from the version tag.

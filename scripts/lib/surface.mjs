@@ -1,7 +1,8 @@
 // What a change gives users, read from a regenerated checkout: the API and the
 // MCP tools, the CLI commands, the TypeScript SDK, the operations of the n8n
-// node and the docs page of each operation. Generated code is not in git, so a
-// pull request diff does not show any of it: scripts/release-plan.mjs reads
+// node and the docs page of each operation. The spec, the CLI and most SDK code
+// are not in git, so a pull request diff does not show most of it:
+// scripts/release-plan.mjs reads
 // both regenerated checkouts with these readers and lists what was added,
 // changed or removed, for review. Nothing here decides the verdict.
 //

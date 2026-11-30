@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 2.2.13 (2026-11-30)
+
+### Changes
+
+- Operations and fields are the same as in 2.2.12. This version passes n8n's community package scan, which checks the node's source at the release commit on GitHub
+
 ## 2.2.12 (2026-11-30)
 
 ### Changes

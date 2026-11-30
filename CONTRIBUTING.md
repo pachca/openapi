@@ -68,7 +68,7 @@ Edit **only** the source; never hand-edit generated output:
 | `AGENTS.md` | `apps/docs/scripts/skills/generate.ts` |
 | `sdk/go/generated/**`, `sdk/kotlin/generated/**`, `sdk/swift/generated/**` (except hand-written `go.mod`, Gradle files) | `packages/generator` from `packages/spec/openapi.yaml` |
 | `sdk/typescript/src/generated/**`, `sdk/python/generated/pachca/**` (except hand-written `py.typed`), `sdk/csharp/generated/*.cs` and `examples.json` (not in git: `turbo run generate` writes them, the publish jobs generate them from the version tag) | `packages/generator` from `packages/spec/openapi.yaml` |
-| `integrations/n8n/nodes/Pachca/V2/**`, `nodes/Pachca/SharedRouter.ts`, `Pachca.node.ts`, `PachcaTrigger.node.ts`, `Pachca.node.json`, `PachcaTrigger.node.json`, `credentials/PachcaApi.credentials.ts` (not in git; `nodes/Pachca/GenericFunctions.ts`, `nodes/Pachca/V1/**` and the svg icons are hand-written) | `packages/spec/openapi.en.yaml` via `integrations/n8n/scripts/generate-n8n.ts` (`npx turbo run generate-n8n --filter=n8n-nodes-pachca`) |
+| `integrations/n8n/nodes/Pachca/V2/**`, `nodes/Pachca/SharedRouter.ts`, `Pachca.node.ts`, `PachcaTrigger.node.ts`, `Pachca.node.json`, `PachcaTrigger.node.json`, `credentials/PachcaApi.credentials.ts` (in git: n8n's community package scanner lints the source of the release commit from GitHub; `nodes/Pachca/GenericFunctions.ts`, `nodes/Pachca/V1/**` and the svg icons are hand-written) | `packages/spec/openapi.en.yaml` via `integrations/n8n/scripts/generate-n8n.ts` (`npx turbo run generate-n8n --filter=n8n-nodes-pachca`) |
 
 The table is for reading. The scripts read one list of generated paths,
 `scripts/lib/generated.mjs`: for every output its files, whether it is in git,
@@ -205,7 +205,7 @@ into `evals/mocks/pachca/_tools.json` from the MCP manifest. Results go to
    changed, whether a release is declared, and the changed build files.
    Declare a release for exactly the products whose build changed
    (`docs/releases.md`). It also lists what users get, which the PR diff
-   cannot show because generated code is not in git: the operations, schemas
+   cannot show because the CLI and SDK code is not in git: the operations, schemas
    and MCP tools of the regenerated `openapi.yaml` and `mcp-manifest.json`,
    the CLI commands with their changed flags and args, the TypeScript SDK
    methods with their signatures and its types, the n8n operations, and the

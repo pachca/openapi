@@ -216,7 +216,13 @@ into `evals/mocks/pachca/_tools.json` from the MCP manifest. Results go to
    `apps/docs/public` are not in git either: after the build read them on disk.
 5. Branch from `origin/main` (`git fetch origin main` first — local
    `main` may be stale). Open a PR. **Never push to `main`**, even for
-   small fixes.
+   small fixes. The ruleset on `main` enforces it: a squash-merged pull
+   request only, with «Lint, typecheck, format», «Generate and build» and
+   «Build and validate» green on a branch that is up to date with `main`.
+   Nothing commits to `main` from CI, so the Go, Kotlin and Swift code a
+   pull request changes must be committed in it. Release tags (`v*`,
+   `sdk/go/generated/v*`, `n8n-v*`) are created once and never moved or
+   deleted.
 
 ## Deep-dive docs
 

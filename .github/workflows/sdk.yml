@@ -223,28 +223,6 @@ jobs:
         working-directory: sdk/swift/tests
         run: swift run OpenEnums
 
-      # Commit regenerated SDK files back (safety-net: keep the SDKs in git in
-      # sync with the spec even if a PR forgot to commit a regeneration). Only
-      # Go, Kotlin and Swift are in git: Go modules, SwiftPM and JitPack install
-      # them straight from the repository. The TypeScript, Python and C# code
-      # is gitignored and generated again from the tag by its publish job.
-      # Named paths, not `git add .`: nothing else this job writes belongs in a
-      # commit. This is independent of releasing.
-      - name: Commit regenerated SDK
-        id: regen_commit
-        if: github.event_name == 'push'
-        run: |
-          PATHS="sdk/go sdk/kotlin sdk/swift Package.swift"
-          if [ -z "$(git status --porcelain -- $PATHS)" ]; then
-            echo "committed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -- $PATHS
-          git commit -m "chore: regenerate SDK"
-          echo "committed=true" >> "$GITHUB_OUTPUT"
-
       # Tags drive Go/Swift publication and pin the sources the TS/Py/C#
       # publish jobs generate their code from. Created
       # only on an actual release (version declared in releases.json, not yet
@@ -270,9 +248,14 @@ jobs:
             fi
           done
 
-      - name: Push
-        if: github.event_name == 'push' && (steps.regen_commit.outputs.committed == 'true' || steps.sdk_check.outputs.should_publish == 'true')
-        run: git push && git push --tags
+      # Only tags are pushed. The Go, Kotlin and Swift code in git comes from the
+      # pull request itself: check.yml (check-generated-sync) fails a PR whose
+      # committed SDK code differs from the generation, and the ruleset on main
+      # requires the branch to be up to date before merging, so main never needs
+      # a commit from CI.
+      - name: Push tags
+        if: github.event_name == 'push' && steps.sdk_check.outputs.should_publish == 'true'
+        run: git push --tags
 
   publish-ts:
     if: github.event_name == 'push' && needs.generate-and-build.outputs.sdk_should_publish == 'true'

@@ -148,7 +148,7 @@ const users = await pachca.users.listUsers();
 await pachca.reactions.addReaction(messageId, { code: "👍" }); // multi-field body → request object
 ```
 
-SDKs are generated from `openapi.yaml`. The Go, Kotlin and Swift code is in git: on push to `main` CI commits the regenerated code (`chore: regenerate SDK`). The TypeScript, Python and C# code is not in git: `turbo run generate` writes it, and the publish jobs generate it again from the sources at the version tag. When `apps/docs/data/releases.json` gains a new `sdk` version, CI tags it and publishes it to npm, PyPI, NuGet and JitPack. Swift and Go ship through Git tags. Version rules are in [docs/releases.md](docs/releases.md).
+SDKs are generated from `openapi.yaml`. The Go, Kotlin and Swift code is in git and reaches `main` in the pull request itself: the generation check fails a pull request where it differs from the spec. The TypeScript, Python and C# code is not in git: `turbo run generate` writes it, and the publish jobs generate it again from the sources at the version tag. When `apps/docs/data/releases.json` gains a new `sdk` version, CI tags it and publishes it to npm, PyPI, NuGet and JitPack. Swift and Go ship through Git tags. Version rules are in [docs/releases.md](docs/releases.md).
 
 ### Generator
 

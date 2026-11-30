@@ -7,8 +7,6 @@
 // Why this exists: the outputs that stay in git (scripts/lib/generated.mjs,
 // the one list of generated paths, entries with `git: true`) must match their
 // generators:
-//   - packages/spec/openapi.yaml           → sdk/{go,kotlin,swift}/generated
-//                                            (packages/generator)
 //   - packages/spec/openapi.en.yaml        → the n8n node (generate-n8n.ts)
 //   - apps/docs/data/releases.json         → the version in the plugin manifests
 //     (the top entry with product plugin)
@@ -16,8 +14,8 @@
 //                                            the plugin eval tool schemas
 //
 // The outputs that are not in git (the spec, its English version, the MCP
-// manifest and its package copies, the CLI outputs, the TypeScript, Python
-// and C# SDK code, the docs site artifacts) have nothing
+// manifest and its package copies, the CLI outputs, the SDK code, the docs
+// site artifacts) have nothing
 // committed to drift from: every job that needs them builds them, and
 // scripts/release-plan.mjs hashes them. Their folders are still checked here:
 // a new generated file that .gitignore misses shows up untracked. So are the
@@ -27,8 +25,7 @@
 //
 // Other developers (and other PRs) inherit any drift in the committed outputs:
 // a `turbo build` on someone else's branch suddenly produces unrelated diffs
-// they then have to deal with. The Go, Kotlin and Swift SDKs also ship from
-// what is committed, and n8n's scanner lints the committed node.
+// they then have to deal with. n8n's scanner also lints the committed node.
 //
 // This gate regenerates everything (scripts/lib/regenerate.mjs: the SDK
 // generators, then `turbo build`, then the n8n generator) and fails
@@ -109,7 +106,6 @@ console.error(
     '',
     'Each generator output must always match the source it was produced from.',
     'Common culprits:',
-    '  - edited the spec or packages/generator without regenerating the Go, Kotlin and Swift SDKs (sdk/{go,kotlin,swift}/generated)',
     '  - edited typespec.tsp without re-running `--filter=@pachca/spec --force`',
     '  - a generator writes a new file that is not meant for git: add it to its entry in',
     '    scripts/lib/generated.mjs and to .gitignore, then run `bun run check:generated-list`',

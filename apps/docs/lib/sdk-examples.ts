@@ -30,15 +30,14 @@ type SdkLanguage = (typeof SDK_LANGUAGES)[number];
 let cached: Record<SdkLanguage, ExamplesJson> | null = null;
 
 /**
- * Reads a file the SDK generator writes. The TypeScript, Python and C# code is
- * not in git: a turbo task that reads it must depend on their `generate`
+ * Reads a file the SDK generator writes. The SDK code is not in git: a turbo task that reads it must depend on their `generate`
  * (turbo.json), and a script run by hand needs it generated first.
  */
 function readGenerated(fullPath: string): string {
   if (!fs.existsSync(fullPath)) {
     throw new Error(
       `SDK output missing: ${path.relative(path.join(SDK_ROOT, '..'), fullPath)}. ` +
-        'Generate it with `bunx turbo run generate --filter=@pachca/sdk --filter=@pachca/python --filter=@pachca/csharp`.'
+        'Generate it with `bunx turbo run generate --filter=@pachca/sdk --filter=@pachca/python --filter=@pachca/csharp --filter=@pachca/go --filter=@pachca/kotlin --filter=@pachca/swift`.'
     );
   }
   return fs.readFileSync(fullPath, 'utf8');

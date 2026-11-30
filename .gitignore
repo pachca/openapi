@@ -143,11 +143,16 @@ obj/
 # files there stay in git: sdk/typescript/src/index.ts, pachca/py.typed and,
 # outside the ignored folders, pyproject.toml, README.md and .gitignore of the
 # Python package, and Pachca.csproj and README.md of the C# one. The Go, Kotlin
-# and Swift SDKs stay in git: Go modules, SwiftPM and JitPack install them
-# straight from the repository.
+# and Swift SDK code is generated the same way: Go modules, SwiftPM and JitPack
+# install it by the version tag, which points at commit R (sdk.yml) with the
+# code in it. go.mod and the Gradle files next to it are hand-written.
 /sdk/typescript/src/generated/
 /sdk/python/generated/pachca/*
 !/sdk/python/generated/pachca/py.typed
 /sdk/csharp/generated/*
 !/sdk/csharp/generated/Pachca.csproj
 !/sdk/csharp/generated/README.md
+/sdk/go/generated/*
+!/sdk/go/generated/go.mod
+/sdk/kotlin/generated/src/
+/sdk/swift/generated/

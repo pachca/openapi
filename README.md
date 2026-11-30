@@ -148,7 +148,7 @@ const users = await pachca.users.listUsers();
 await pachca.reactions.addReaction(messageId, { code: "👍" }); // тело из нескольких полей → объект-запрос
 ```
 
-SDK генерируются из `openapi.yaml`. Код на Go, Kotlin и Swift лежит в git и приходит в самом PR: проверка генерации роняет PR, где он разошёлся со спекой. Кода на TypeScript, Python и C# в git нет: его генерирует `turbo run generate`, а публикация генерирует его заново из исходников на теге версии. Когда в `apps/docs/data/releases.json` появилась новая версия `sdk`, CI ставит теги и публикует её в npm, PyPI, NuGet и JitPack. Swift и Go выходят через Git-теги. Как выбрать версию — в [docs/releases.md](docs/releases.md).
+SDK генерируются из `openapi.yaml`. Кода SDK в git на ветках нет: его генерирует `turbo run generate`. Выпуск SDK создаёт коммит R — выпущенный коммит вместе со сгенерированным из него кодом. Теги версии стоят на R, поэтому Go, Swift и Kotlin ставятся из репозитория по тегу, а с ветки — нет. Когда в `apps/docs/data/releases.json` появилась новая версия `sdk`, CI ставит теги и публикует её в npm, PyPI, NuGet и JitPack. Swift и Go выходят через Git-теги. Как выбрать версию — в [docs/releases.md](docs/releases.md).
 
 ### Генератор
 

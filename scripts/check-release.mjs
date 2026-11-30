@@ -31,11 +31,18 @@
  *     --dir packages/cli --changelog packages/cli/src/data/changelog.json --changelog-type json
  *   node scripts/check-release.mjs --product mcp --npm @pachca/mcp-manifest \
  *     --dir packages/mcp-manifest --changelog packages/mcp-manifest/CHANGELOG.md --changelog-type md
+ *   node scripts/check-release.mjs --product apps --npm @pachca/app-sdk --version-rule calver --allow-prerelease
+ *
+ * `--allow-prerelease` accepts `V-beta.N` too. A prerelease goes out under the
+ * `next` dist-tag and leaves `latest` alone: its core V is a valid next step
+ * after `latest`, and N is 1, or one above the beta of the same V on `next`.
+ * A release V still steps from `latest`, whatever betas of it went before.
  *
  * Prints to stdout (GITHUB_OUTPUT format):
  *   version=<V>
  *   should_publish=<true|false>
  *   first_publish=<true|false>
+ *   dist_tag=<latest|next>
  * Diagnostics go to stderr.
  */
 
@@ -55,6 +62,8 @@ const changelog = arg('changelog');
 const changelogType = arg('changelog-type') || 'json';
 // Version format rule per library: 'calver' (CLI: YYYY.M.patch) or 'semver'.
 const versionRule = arg('version-rule') || 'semver';
+const allowPrerelease = process.argv.includes('--allow-prerelease');
+const PRERELEASE = /-beta\.([1-9]\d*)$/;
 
 /** Validate version string against the library's format rule. */
 function validFormat(v) {
@@ -125,6 +134,18 @@ function npmUnreachable(error) {
   return true;
 }
 
+function nextTag() {
+  try {
+    const tags = JSON.parse(
+      execSync(`npm view ${npmPkg} dist-tags --json`, { stdio: ['pipe', 'pipe', 'pipe'] }).toString()
+    );
+    return tags.next ?? null;
+  } catch (error) {
+    if (npmUnreachable(error)) process.exit(1);
+    return null;
+  }
+}
+
 function latestPublished() {
   try {
     const v = execSync(`npm view ${npmPkg} version`, {
@@ -166,13 +187,29 @@ if (!version) {
 }
 
 // Rule 1: version must match the library's format (CLI=CalVer, others=semver).
-const formatOk = validFormat(version);
+const beta = allowPrerelease ? version.match(PRERELEASE) : null;
+const core = beta ? version.replace(PRERELEASE, '') : version;
+const formatOk = validFormat(core);
 
 // Rule 2: version must be EXACTLY the valid next step after the current
 // `latest` dist-tag (per library rule) — not just greater. Forbids skips
 // (1.1.4 → 1.1.6), republishes and going backwards.
 const published = latestPublished();
-const stepOk = validIncrement(version, published);
+let stepOk;
+let betaHint = null;
+if (beta) {
+  const next = nextTag();
+  const sameCore = next && next.replace(PRERELEASE, '') === core ? next.match(PRERELEASE) : null;
+  const want = sameCore ? Number(sameCore[1]) + 1 : 1;
+  stepOk = validIncrement(core, published) && Number(beta[1]) === want;
+  if (!stepOk) {
+    betaHint =
+      `[check-release] ${product}: prerelease "${version}" needs a core that is a valid next step after npm ` +
+      `${published} and beta.${want} (next dist-tag: ${next ?? 'none'})`;
+  }
+} else {
+  stepOk = validIncrement(version, published);
+}
 // onNpm: this exact version number is already taken (can't republish), even
 // if it's a stray higher version not on `latest`.
 const onNpm = allPublishedVersions().includes(version);
@@ -212,7 +249,9 @@ if (!formatOk) {
     `[check-release] ${product}: version "${version}" violates ${versionRule} format rule`
   );
 }
-if (!stepOk && !onNpm) {
+// A beta already on npm moves `next` past itself: no hint for what is published.
+if (betaHint && !onNpm) console.error(betaHint);
+if (!stepOk && !onNpm && !beta) {
   const next = allowedNext(published);
   const hint = next
     ? Object.entries(next)
@@ -227,3 +266,4 @@ if (!stepOk && !onNpm) {
 console.log(`version=${version}`);
 console.log(`should_publish=${shouldPublish}`);
 console.log(`first_publish=${firstPublish}`);
+console.log(`dist_tag=${beta ? 'next' : 'latest'}`);

@@ -32,7 +32,12 @@ const SEARCHED = [
 const releases = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'apps/docs/data/releases.json'), 'utf-8')
 );
-const latest = releases.find((r) => r.product === 'sdk')?.version;
+// The latest release, not a pre-release: a beta (X.Y.Z-beta.N) is for checking
+// the install before the release, and the docs keep sending readers to the
+// release.
+const latest = releases.find(
+  (r) => r.product === 'sdk' && !r.backfill && !/-beta\.\d+$/.test(r.version)
+)?.version;
 if (!latest) {
   console.error('check-sdk-install: no sdk release in apps/docs/data/releases.json');
   process.exit(1);

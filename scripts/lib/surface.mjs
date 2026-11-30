@@ -552,7 +552,9 @@ function releaseEntries(files) {
 function pagesAt(files, operations) {
   const pages = new Set();
   for (const [file, text] of files) if (file.startsWith(CONTENT)) pages.add(contentPage(file, text));
-  for (const entry of releaseEntries(files).values()) if (entry.date) pages.add(`/updates/${entry.date}`);
+  // A beta is not shown on the site (apps/docs/lib/updates-parser.ts).
+  for (const entry of releaseEntries(files).values())
+    if (entry.date && !/-beta\.\d+$/.test(entry.version ?? '')) pages.add(`/updates/${entry.date}`);
   for (const page of operations?.values() ?? []) pages.add(page);
   pages.delete(null);
   return pages;

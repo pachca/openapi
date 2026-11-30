@@ -36,6 +36,10 @@ sdk/python/generated/pachca/*
 !sdk/python/generated/pachca/py.typed
 sdk/csharp/generated/*.cs
 sdk/csharp/generated/examples.json
+sdk/go/generated/*.go
+sdk/go/generated/examples.json
+sdk/kotlin/generated/src
+sdk/swift/generated
 apps/docs/public/*.md
 apps/docs/public/llms*.txt
 apps/docs/public/pachca.postman_collection.json

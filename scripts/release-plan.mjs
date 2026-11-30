@@ -70,7 +70,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readF
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { npmHasVersion, releasesForProduct } from './lib/declarations.mjs';
-import { isNoise, noiseExcludes, pathsOf, writes } from './lib/generated.mjs';
+import { GENERATED, isNoise, noiseExcludes, pathsOf, writes } from './lib/generated.mjs';
 import { PACKAGES } from './lib/products.mjs';
 import { regenerate } from './lib/regenerate.mjs';
 import {
@@ -143,13 +143,22 @@ const base = (() => {
 /** Whether a file is one of the product's not-in-git outputs (scripts/lib/generated.mjs). */
 const isOutput = (pkg, file) => pkg.untracked.some((entry) => writes(entry, file));
 
-/** Product files in a checkout: tracked under its dirs, plus its untracked outputs on disk. */
+/**
+ * Every generator output of a product, kept in git or not. The list comes from
+ * the head, and the base may keep an output on the other side of git (the n8n
+ * node went back into git): looking for all of them on disk in both checkouts
+ * compares the same files, so moving an output into or out of git is no change.
+ */
+const allOutputs = (pkg) => GENERATED.filter((entry) => entry.product === pkg.product);
+
+/** Product files in a checkout: tracked under its dirs, plus its outputs on disk that git does not track. */
 function productFiles(dir, pkg) {
   const tracked = list(`git ls-files -z -- ${quoted(pkg.dirs)}`, dir);
+  const entries = allOutputs(pkg);
   // Without --exclude-standard, `--others` lists ignored files too.
-  const outputs = pkg.untracked.length
-    ? list(`git ls-files -z --others -- ${quoted([...pathsOf(pkg.untracked), ...noiseExcludes])}`, dir).filter(
-        (f) => isOutput(pkg, f),
+  const outputs = entries.length
+    ? list(`git ls-files -z --others -- ${quoted([...pathsOf(entries), ...noiseExcludes])}`, dir).filter((f) =>
+        entries.some((entry) => writes(entry, f)),
       )
     : [];
   return [...new Set([...tracked, ...outputs])].sort();

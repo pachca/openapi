@@ -50,6 +50,10 @@
 //   ownChangelogs    the package's own changelogs, left out of the build hash:
 //                    they record a release rather than change the code. The
 //                    release itself is declared in releases.json
+//   prereleases      the publish gate accepts X.Y.Z-beta.N for the product
+//                    (check-release --allow-prerelease): release-plan then lets
+//                    a declared beta go out without a build change, because a
+//                    beta tries the publishing, not the code
 //   versionSource    the package's own files that repeat that version, one
 //                    `{file | files, type}` or a list of them. `type` is `json`
 //                    (the top entry of a JSON changelog), `md` (the top
@@ -150,6 +154,7 @@ export const PACKAGES = [
     untracked: notInGit('sdk'),
     // One version for all six languages: npm, PyPI and NuGet get it together.
     npm: '@pachca/sdk',
+    prereleases: true,
     ownChangelogs: [],
   },
   {

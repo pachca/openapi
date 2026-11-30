@@ -1,9 +1,10 @@
 /**
  * Loaders for generated Pachca CLI data files.
  *
- * These JSON files are produced by packages/cli/scripts/generate-cli.ts from
- * the single source of truth (BaseCommand.baseFlags). The docs read them via
- * a cwd-relative path — the same pattern lib/openapi/parser.ts uses for
+ * These JSON files are produced by the CLI build (packages/cli/scripts/generate-cli.ts
+ * from BaseCommand.baseFlags, scripts/emit-commands.ts from the oclif manifest).
+ * They are not in git: `turbo build` makes them before the docs. The docs read
+ * them via a cwd-relative path, the same pattern lib/openapi/parser.ts uses for
  * packages/spec/openapi.yaml. No cross-package TS import.
  */
 import * as fs from 'fs';
@@ -20,17 +21,23 @@ export interface GlobalFlag {
   hidden: boolean;
 }
 
-function readJson<T>(file: string, fallback: T): T {
-  try {
-    return JSON.parse(fs.readFileSync(path.join(CLI_DATA_DIR, file), 'utf-8')) as T;
-  } catch {
-    return fallback;
+/**
+ * Throws when the file is missing: an empty fallback would build the commands
+ * page and the global flags table empty without a word.
+ */
+function readJson<T>(file: string): T {
+  const filePath = path.join(CLI_DATA_DIR, file);
+  if (!fs.existsSync(filePath)) {
+    throw new Error(
+      `${filePath} not found: it is made by the CLI build, run \`npx turbo build --filter=@pachca/cli\` first`
+    );
   }
+  return JSON.parse(fs.readFileSync(filePath, 'utf-8')) as T;
 }
 
 /** Visible global flags (hidden ones excluded). */
 export function getGlobalFlags(): GlobalFlag[] {
-  return readJson<GlobalFlag[]>('global-flags.json', []).filter((f) => !f.hidden);
+  return readJson<GlobalFlag[]>('global-flags.json').filter((f) => !f.hidden);
 }
 
 export interface CommandFlag {
@@ -69,5 +76,5 @@ export interface CliSection {
  * `pachca introspect`).
  */
 export function getCliSections(): CliSection[] {
-  return readJson<CliSection[]>('commands.json', []);
+  return readJson<CliSection[]>('commands.json');
 }

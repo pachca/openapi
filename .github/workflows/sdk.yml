@@ -22,7 +22,8 @@ jobs:
       # SDK release decision + version (single source: releases.json via check-release).
       # Per-language *_changed flags stay inside this job (compile/test gating)
       # and are not exposed — publication is gated solely by sdk_should_publish.
-      sdk_should_publish: ${{ steps.sdk_check.outputs.should_publish }}
+      sdk_should_publish: ${{ steps.sdk_gate.outputs.should_publish }}
+      spec_should_publish: ${{ steps.sdk_gate.outputs.spec_should_publish }}
       version: ${{ steps.sdk_check.outputs.version }}
       cli_should_publish: ${{ steps.cli_check.outputs.should_publish }}
       cli_version: ${{ steps.cli_check.outputs.version }}
@@ -56,11 +57,15 @@ jobs:
           check_sdk() {
             git diff --name-only HEAD~1 HEAD -- "$@" | grep -q . && echo true || echo false
           }
-          TS=$(check_sdk sdk/typescript/)
+          # The TypeScript, Python and C# code is not in git, so a change to
+          # the spec or the generator shows no diff under their folders: their
+          # sources count too.
+          SOURCES="packages/spec/typespec.tsp packages/spec/tspconfig.yaml packages/spec/package.json packages/generator/ packages/openapi-parser/ bun.lock"
+          TS=$(check_sdk sdk/typescript/ $SOURCES)
           GO=$(check_sdk sdk/go/)
           KT=$(check_sdk sdk/kotlin/)
-          PY=$(check_sdk sdk/python/)
-          CS=$(check_sdk sdk/csharp/)
+          PY=$(check_sdk sdk/python/ $SOURCES)
+          CS=$(check_sdk sdk/csharp/ $SOURCES)
           SW=$(check_sdk sdk/swift/ Package.swift)
           echo "ts_changed=$TS" >> $GITHUB_OUTPUT
           echo "go_changed=$GO" >> $GITHUB_OUTPUT
@@ -68,21 +73,89 @@ jobs:
           echo "python_changed=$PY" >> $GITHUB_OUTPUT
           echo "csharp_changed=$CS" >> $GITHUB_OUTPUT
           echo "swift_changed=$SW" >> $GITHUB_OUTPUT
-          if [ "$TS" = "true" ] || [ "$GO" = "true" ] || [ "$KT" = "true" ] || [ "$PY" = "true" ] || [ "$CS" = "true" ] || [ "$SW" = "true" ]; then
-            echo "any_changed=true" >> $GITHUB_OUTPUT
-          else
-            echo "any_changed=false" >> $GITHUB_OUTPUT
-          fi
 
       - name: Check CLI release (changelog-driven)
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         id: cli_check
         run: node scripts/check-release.mjs --product cli --npm @pachca/cli --dir packages/cli --changelog packages/cli/src/data/changelog.json --changelog-type json --version-rule calver >> "$GITHUB_OUTPUT"
 
       - name: Check SDK release (changelog-driven)
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         id: sdk_check
         run: node scripts/check-release.mjs --product sdk --npm @pachca/sdk --dir sdk >> "$GITHUB_OUTPUT"
+
+      # check-release decides by npm alone. A release that reached npm while
+      # PyPI, NuGet or the spec release failed is finished by any later run on
+      # main (a push, a rerun, `gh workflow run sdk.yml --ref main`): the
+      # version is on npm, its tags exist, and every publish job skips what its
+      # registry already has. A missing spec release alone reruns only
+      # release-spec. This mode creates no tag: a tag stays on the commit npm
+      # was published from, so without both tags the run only warns.
+      - name: Finish an SDK release published in part
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        id: sdk_gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.sdk_check.outputs.version }}"
+          if [ "${{ steps.sdk_check.outputs.should_publish }}" = "true" ]; then
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+            echo "spec_should_publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$VERSION" ] || ! npm view "@pachca/sdk@${VERSION}" version >/dev/null 2>&1; then
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            echo "spec_should_publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for TAG in "v${VERSION}" "sdk/go/generated/v${VERSION}"; do
+            if [ -z "$(git ls-remote --tags origin "refs/tags/${TAG}")" ]; then
+              echo "::warning::SDK ${VERSION} is on npm, but tag ${TAG} is missing: check PyPI, NuGet and the spec release by hand"
+              echo "should_publish=false" >> "$GITHUB_OUTPUT"
+              echo "spec_should_publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          # A network error gives 000 and falls into the "not checked" branch.
+          MISSING=""
+          PYPI=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/pachca-sdk/${VERSION}/json" || true)
+          case "$PYPI" in
+            200) ;;
+            404) MISSING="$MISSING PyPI" ;;
+            *) echo "::warning::PyPI answered ${PYPI} for pachca-sdk ${VERSION}, not checked" ;;
+          esac
+          NUGET=$(curl -s --max-time 30 -o nuget-index.json -w '%{http_code}' "https://api.nuget.org/v3-flatcontainer/pachca.sdk/index.json" || true)
+          case "$NUGET" in
+            200|404)
+              if [ "$NUGET" = "404" ] || ! grep -qF "\"${VERSION}\"" nuget-index.json; then
+                # NuGet lists a pushed version only after indexing, which can
+                # take a while: a fresh tag is not a failed release yet.
+                TAGGED=$(git log -1 --format=%ct "v${VERSION}" 2>/dev/null || echo 0)
+                AGE=$(( $(date +%s) - TAGGED ))
+                if [ "$AGE" -lt 7200 ]; then
+                  echo "::notice::SDK ${VERSION} is not listed on NuGet yet: it may still be indexing"
+                else
+                  MISSING="$MISSING NuGet"
+                fi
+              fi
+              ;;
+            *) echo "::warning::NuGet answered ${NUGET} for Pachca.Sdk, not checked" ;;
+          esac
+          rm -f nuget-index.json
+          if [ -n "$MISSING" ]; then
+            echo "::warning::SDK ${VERSION} is on npm but not on${MISSING}: publishing there"
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+            echo "spec_should_publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          ASSETS=$(gh release view "v${VERSION}" --json assets --jq '.assets[].name' 2>/dev/null || true)
+          if printf '%s\n' "$ASSETS" | grep -qx 'openapi.yaml' && printf '%s\n' "$ASSETS" | grep -qx 'openapi.en.yaml'; then
+            echo "spec_should_publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Release v${VERSION} has no spec files: attaching them"
+            echo "spec_should_publish=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Build TypeScript SDK
         if: github.event_name != 'pull_request' || steps.sdk_changes.outputs.ts_changed == 'true'
@@ -224,33 +297,42 @@ jobs:
         working-directory: sdk/swift/tests
         run: swift run OpenEnums
 
-      # Commit any regenerated SDK files back (safety-net: keep sdk/ in the repo
-      # in sync with the spec even if a PR forgot to commit a regeneration).
-      # This is independent of releasing.
-      - name: Commit regenerated SDK
-        if: github.event_name == 'push' && steps.sdk_changes.outputs.any_changed == 'true'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add .
-          git diff --staged --quiet || git commit -m "chore: regenerate SDK"
-
-      # Tags drive Go/Swift publication and pin the TS/Py/C# checkout. Created
+      # Tags drive Go/Swift publication and pin the sources the TS/Py/C#
+      # publish jobs generate their code from. Created
       # only on an actual release (version declared in releases.json, not yet
-      # on npm) — never on plain regeneration.
+      # on npm) — never on plain regeneration. A published tag never moves: the
+      # Go proxy and sum.golang.org cache a version's content forever, so a tag
+      # moved to another commit breaks `go get` with a checksum mismatch. When a
+      # rerun finds the tag already there (the tag went out, a publish after it
+      # failed), it keeps the tag where it is.
       - name: Tag release
-        if: github.event_name == 'push' && steps.sdk_check.outputs.should_publish == 'true'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.sdk_check.outputs.should_publish == 'true'
         run: |
           VERSION="${{ steps.sdk_check.outputs.version }}"
-          git tag -f "v${VERSION}"
-          git tag -f "sdk/go/generated/v${VERSION}"
+          for TAG in "v${VERSION}" "sdk/go/generated/v${VERSION}"; do
+            if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+              echo "Tag ${TAG} already exists at $(git rev-list -n 1 "${TAG}"), keeping it"
+              # The spec and the generator count too: the TS/Py/C# code made
+              # from them is not in git.
+              if ! git diff --quiet "${TAG}" HEAD -- sdk Package.swift packages/spec/typespec.tsp packages/spec/tspconfig.yaml packages/generator packages/openapi-parser; then
+                echo "::warning::${TAG} stays on $(git rev-list -n 1 "${TAG}"): the SDK changes merged after it ship only with the next version"
+              fi
+            else
+              git tag "${TAG}"
+            fi
+          done
 
-      - name: Push
-        if: github.event_name == 'push' && (steps.sdk_changes.outputs.any_changed == 'true' || steps.sdk_check.outputs.should_publish == 'true')
-        run: git push && git push --tags --force
+      # Only tags are pushed. The Go, Kotlin and Swift code in git comes from the
+      # pull request itself: check.yml (check-generated-sync) fails a PR whose
+      # committed SDK code differs from the generation, and the ruleset on main
+      # requires the branch to be up to date before merging, so main never needs
+      # a commit from CI.
+      - name: Push tags
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.sdk_check.outputs.should_publish == 'true'
+        run: git push --tags
 
   publish-ts:
-    if: github.event_name == 'push' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
     needs: generate-and-build
     runs-on: ubuntu-latest
     permissions:
@@ -279,6 +361,15 @@ jobs:
           node-version: 24.21.0
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
+      # The TypeScript code is not in git: it is generated here from the spec
+      # and the generator at the tag. The parser is built by its own command,
+      # not through the turbo dependency: this workflow comes from main, and a
+      # tag from before the code left git has no such dependency in turbo.json.
+      - name: Build parser
+        working-directory: packages/openapi-parser
+        run: bun run build
+      - name: Generate TypeScript SDK
+        run: bunx turbo run generate --filter=@pachca/sdk
       - name: Set version from tag
         working-directory: sdk/typescript
         run: |
@@ -292,6 +383,15 @@ jobs:
       - name: Verify TypeScript SDK package (attw)
         run: bun run verify
         working-directory: sdk/typescript
+      # npm packs without complaint when a folder named in `files` is missing,
+      # and a published version cannot be replaced.
+      - name: Check the tarball
+        run: >-
+          node scripts/check-npm-pack.mjs sdk/typescript
+          --version "${{ needs.generate-and-build.outputs.version }}"
+          dist/index.js dist/index.d.ts dist/cjs/index.js dist/generated/client.js
+          src/generated/client.ts src/generated/types.ts src/generated/utils.ts
+          README.md
       # Authenticated via OIDC (trusted publisher configured on npmjs), not a
       # token. Provenance is attached automatically, so --provenance is dropped.
       #
@@ -310,7 +410,7 @@ jobs:
           fi
 
   publish-cli:
-    if: github.event_name == 'push' && needs.generate-and-build.outputs.cli_should_publish == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.generate-and-build.outputs.cli_should_publish == 'true'
     needs: generate-and-build
     runs-on: ubuntu-latest
     concurrency:
@@ -344,8 +444,21 @@ jobs:
           # changelog.json by patch-manifest.js during build.
           VERSION="${{ needs.generate-and-build.outputs.cli_version }}"
           cd packages/cli && node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json'));p.version='$VERSION';fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
-      - run: bun run build
-        working-directory: packages/cli
+      # Through turbo, not the package script: the commands are generated from
+      # packages/spec/openapi.yaml, which is not in git, and turbo compiles the
+      # spec first.
+      - name: Build CLI
+        run: bunx turbo run build --filter=@pachca/cli
+      # The build writes the commands, the manifest, the README and CHANGELOG.md,
+      # none of which are in git: npm would pack without them unnoticed, and a
+      # published version cannot be replaced.
+      - name: Check the tarball
+        run: >-
+          node scripts/check-npm-pack.mjs packages/cli
+          --version "${{ needs.generate-and-build.outputs.cli_version }}"
+          bin/run.js dist/index.js dist/commands/messages/create.js dist/commands/auth/login.js
+          dist/data/endpoints.json dist/data/alternatives.json
+          oclif.manifest.json CHANGELOG.md README.md
       # Authenticated via OIDC (trusted publisher configured on npmjs), not a
       # token. Provenance is attached automatically, so --provenance is dropped.
       - name: Publish to npm (idempotent)
@@ -359,13 +472,29 @@ jobs:
           fi
 
   publish-py:
-    if: github.event_name == 'push' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
     needs: generate-and-build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: v${{ needs.generate-and-build.outputs.version }}
+      # The Python modules are not in git: they are generated here from the
+      # spec and the generator at the tag (node runs `tsp`, bun the generator).
+      # The parser is built by its own command, as in publish-ts.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.20.2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build parser
+        working-directory: packages/openapi-parser
+        run: bun run build
+      - name: Generate Python SDK
+        run: bunx turbo run generate --filter=@pachca/python
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -377,6 +506,31 @@ jobs:
       - name: Build Python SDK
         run: python -m build
         working-directory: sdk/python/generated
+      # The modules are gitignored, and poetry-core leaves VCS-ignored files out
+      # unless pyproject.toml includes them: check both archives, then install
+      # the wheel outside the source folder and import it. A version on PyPI
+      # cannot be replaced.
+      - name: Check the packages
+        working-directory: sdk/python/generated
+        env:
+          VERSION: ${{ needs.generate-and-build.outputs.version }}
+        run: |
+          python - <<'EOF'
+          import os, sys, tarfile, zipfile
+          version = os.environ["VERSION"]
+          need = ["pachca/__init__.py", "pachca/client.py", "pachca/models.py", "pachca/utils.py", "pachca/py.typed"]
+          wheel = f"dist/pachca_sdk-{version}-py3-none-any.whl"
+          sdist = f"dist/pachca_sdk-{version}.tar.gz"
+          have = {"wheel": set(zipfile.ZipFile(wheel).namelist()),
+                  "sdist": {n.split("/", 1)[1] for n in tarfile.open(sdist).getnames() if "/" in n}}
+          missing = [f"{kind}: {f}" for kind, names in have.items() for f in need if f not in names]
+          if missing:
+              sys.exit("Not in the package: " + ", ".join(missing))
+          print(f"pachca-sdk {version}: {', '.join(need)} in the wheel and the sdist")
+          EOF
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q "dist/pachca_sdk-${VERSION}-py3-none-any.whl"
+          cd "$RUNNER_TEMP" && "$RUNNER_TEMP/venv/bin/python" -c 'import pachca.client, pachca.models, pachca.utils'
       - name: Publish to PyPI
         run: twine upload --skip-existing sdk/python/generated/dist/*
         env:
@@ -384,7 +538,7 @@ jobs:
           TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
 
   publish-kt:
-    if: github.event_name == 'push' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
     needs: generate-and-build
     runs-on: ubuntu-latest
     steps:
@@ -393,13 +547,34 @@ jobs:
           version: v${{ needs.generate-and-build.outputs.version }}
 
   publish-cs:
-    if: github.event_name == 'push' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
     needs: generate-and-build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: v${{ needs.generate-and-build.outputs.version }}
+      # The C# code is not in git: it is generated here from the spec and the
+      # generator at the tag (node runs `tsp`, bun the generator). The parser is
+      # built by its own command, as in publish-ts.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.20.2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build parser
+        working-directory: packages/openapi-parser
+        run: bun run build
+      - name: Generate C# SDK
+        run: bunx turbo run generate --filter=@pachca/csharp
+      # The project globs **/*.cs: without the generated files it still builds,
+      # into an empty assembly, and a version on NuGet cannot be replaced.
+      - name: Check the generated code
+        working-directory: sdk/csharp/generated
+        run: test -s Client.cs && test -s Models.cs && test -s Utils.cs
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
@@ -409,6 +584,18 @@ jobs:
       - name: Pack
         working-directory: sdk/csharp/generated
         run: dotnet pack -c Release
+      - name: Check the package
+        working-directory: sdk/csharp/generated
+        env:
+          VERSION: ${{ needs.generate-and-build.outputs.version }}
+        run: |
+          PKG="bin/Release/Pachca.Sdk.${VERSION}.nupkg"
+          unzip -l "$PKG" | grep -q ' lib/net8.0/Pachca.dll$'
+          # Built without the generated code the assembly is 4 KB, with it
+          # about 550 KB.
+          SIZE=$(unzip -l "$PKG" lib/net8.0/Pachca.dll | awk 'NR==4 {print $1}')
+          echo "Pachca.dll in ${PKG}: ${SIZE} bytes"
+          test "$SIZE" -gt 100000
       - name: Publish to NuGet
         working-directory: sdk/csharp/generated
         env:
@@ -418,3 +605,40 @@ jobs:
             --api-key $NUGET_API_KEY \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
+
+  # The spec is not in git, so the tag of an SDK version no longer carries it.
+  # From 1.11.1 on, every version gets it in a GitHub Release on its tag
+  # instead: openapi.yaml and openapi.en.yaml, built at the tag. Earlier tags
+  # still carry it in packages/spec. Safe to run again: the release is created
+  # once and its two files are replaced.
+  release-spec:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.generate-and-build.outputs.spec_should_publish == 'true'
+    needs: generate-and-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.generate-and-build.outputs.version }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build the spec at the tag
+        run: bunx turbo run generate overlay:apply --filter=@pachca/spec
+      - name: Attach the spec to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ needs.generate-and-build.outputs.version }}"
+          TAG="v${VERSION}"
+          FILES="packages/spec/openapi.yaml packages/spec/openapi.en.yaml"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $FILES --clobber
+          else
+            gh release create "$TAG" $FILES --verify-tag --latest=false \
+              --title "SDK ${VERSION}" \
+              --notes "The API spec the SDK ${VERSION} is generated from. What changed: https://dev.pachca.com/updates"
+          fi

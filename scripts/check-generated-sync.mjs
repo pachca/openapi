@@ -4,30 +4,43 @@
 // source it was generated from. Run in CI (see `.github/workflows/check.yml`)
 // and locally via `bun run check:generated`.
 //
-// Why this exists: the repo has several generator → output relationships
-//   - packages/spec/typespec.tsp           → packages/spec/openapi.yaml
-//   - packages/spec/mcp-manifest{,.schema}.json
-//                                          → packages/mcp-manifest/ (npm copies)
-//   - packages/cli/src/data/changelog.json → packages/cli/CHANGELOG.md
-//   - apps/docs/content/**.mdx + apps/docs/data/releases.json
-//                                          → apps/docs/public/**, llms*.txt
-//   - plugins/pachca/** (by hand)          → apps/docs/public/.well-known/**, skills/*.zip, skill.md
-//                                            and the version in the plugin manifests
-//   - apps/docs/scripts/skills/generate.ts → AGENTS.md (template-driven)
+// Why this exists: the outputs that stay in git (scripts/lib/generated.mjs,
+// the one list of generated paths, entries with `git: true`) must match their
+// generators:
+//   - packages/spec/openapi.yaml           → sdk/{go,kotlin,swift}/generated
+//                                            (packages/generator)
+//   - apps/docs/data/releases.json         → the version in the plugin manifests
+//     (the top entry with product plugin)
+//   - apps/docs/scripts/skills/generate.ts → AGENTS.md (template-driven) and
+//                                            the plugin eval tool schemas
 //
-// The deployment Docker image always regenerates these on build, so prod
-// stays correct even when committed copies are stale. But other developers
-// (and other PRs) inherit the drift: a `turbo build` on someone else's
-// branch suddenly produces unrelated diffs they then have to deal with.
+// The outputs that are not in git (the spec, its English version, the MCP
+// manifest and its package copies, the CLI outputs, the n8n node, the
+// TypeScript, Python and C# SDK code, the docs site artifacts) have nothing
+// committed to drift from: every job that needs them builds them, and
+// scripts/release-plan.mjs hashes them. Their folders are still checked here:
+// a new generated file that .gitignore misses shows up untracked. So are the
+// hand-written files among the outputs (`except` in the list): a generator must
+// not rewrite them. The generator test snapshots are compared by the
+// generator's own tests and left out.
 //
-// This gate runs `bun turbo build` and fails if any generator output ends
-// up different from what is checked in (modified OR untracked). The error
-// message lists the out-of-sync files and tells the author how to fix it.
+// Other developers (and other PRs) inherit any drift in the committed outputs:
+// a `turbo build` on someone else's branch suddenly produces unrelated diffs
+// they then have to deal with. The Go, Kotlin and Swift SDKs also ship from
+// what is committed.
+//
+// This gate regenerates everything (scripts/lib/regenerate.mjs: the SDK
+// generators, then `turbo build`, then the n8n generator) and fails
+// if any generator output ends up different from what is checked in
+// (modified OR untracked). The error message lists the out-of-sync files and
+// tells the author how to fix it.
 //
 // SKIP: when neither `CI` nor `--force` is set, the script no-ops with a
 // note (a full rebuild is too slow for a default local `bun check`).
 
 import { execSync } from 'node:child_process';
+import { foldersOf, GENERATED, pathspec } from './lib/generated.mjs';
+import { regenerate } from './lib/regenerate.mjs';
 
 const FORCE = process.argv.includes('--force');
 const IS_CI = !!process.env.CI;
@@ -39,76 +52,36 @@ if (!IS_CI && !FORCE) {
   process.exit(0);
 }
 
-// Generated-file path specs. Anything matching these MUST equal what its
-// generator would produce from the current sources. Add new entries here
-// when introducing a new generator output.
+// Generated-file path specs, from the list: the committed outputs, the
+// hand-written files among all outputs, and every output path and folder of
+// the ones that are not in git. Anything matching these MUST equal what its
+// generator would produce from the current sources.
+const checked = GENERATED.filter((entry) => entry.checkedBy !== 'test');
 const GENERATED_PATHS = [
-  // Spec
-  'packages/spec/openapi.yaml',
-  'packages/spec/openapi.en.yaml',
-  'packages/spec/mcp-manifest.json',
-  // MCP manifest package — the copies that ship to npm
-  'packages/mcp-manifest/mcp-manifest.json',
-  'packages/mcp-manifest/mcp-manifest.schema.json',
-  // CLI
-  'packages/cli/CHANGELOG.md',
-  'packages/cli/oclif.manifest.json',
-  // Docs — root + agent indices
-  'AGENTS.md',
-  'plugins/pachca/evals/mocks/pachca/_tools.json',
-  // The version field of the plugin manifests (the rest of each file is hand-written)
-  // and the record of the plugin content it was given for
-  'plugins/pachca/plugin.json',
-  'plugins/pachca/.claude-plugin/plugin.json',
-  'plugins/pachca/.codex-plugin/plugin.json',
-  'plugins/pachca/.cursor-plugin/plugin.json',
-  'apps/docs/scripts/skills/plugin-version.json',
-  'apps/docs/public/index.md',
-  'apps/docs/public/llms.txt',
-  'apps/docs/public/llms-full.txt',
-  'apps/docs/public/llms-en.txt',
-  'apps/docs/public/skill.md',
-  'apps/docs/public/updates.md',
-  'apps/docs/public/pachca.postman_collection.json',
-  // Docs — per-page MD twins
-  'apps/docs/public/api/**',
-  'apps/docs/public/guides/**',
-  'apps/docs/public/updates/**',
-  'apps/docs/public/.well-known/skills/**',
-  'apps/docs/public/.well-known/agent-skills/**',
-  'apps/docs/public/skills/**',
+  ...new Set([
+    ...checked.flatMap((entry) => [...entry.files, ...(entry.except ?? [])]),
+    ...foldersOf(checked.filter((entry) => !entry.git)).map((folder) => `${folder}/**`),
+  ]),
 ];
 
 function sh(cmd) {
   return execSync(cmd, { encoding: 'utf8' }).trim();
 }
 
-// Only the packages that *produce* tracked generated files. Building SDK
-// targets (C#, Go, Kotlin, Python, n8n) doesn't affect any path in
-// GENERATED_PATHS, and tying our sync check to those toolchains makes the
-// gate flaky for reasons unrelated to "is the generator output in sync".
-const BUILD_FILTERS = ['@pachca/spec', '@pachca/mcp-manifest', '@pachca/cli', '@pachca/docs'];
-
-console.error('[check-generated-sync] regenerating artefacts via `bun turbo build`…');
+console.error('[check-generated-sync] regenerating artefacts (SDK generators, turbo build, n8n generator)…');
 try {
-  // --force: several outputs (root AGENTS.md,
-  // packages/cli/CHANGELOG.md) live outside any task's declared `outputs`, so a
-  // warm turbo cache would skip regenerating them and this gate would compare a
-  // file nothing had rebuilt. This is the one caller that needs a guaranteed
-  // fresh build, so pay for it here rather than restructuring the task graph.
-  execSync(`bun turbo build --force ${BUILD_FILTERS.map((f) => `--filter=${f}`).join(' ')}`, {
-    stdio: ['ignore', 'inherit', 'inherit'],
-  });
+  regenerate();
 } catch {
-  console.error('[check-generated-sync] turbo build failed — cannot verify sync');
+  console.error('[check-generated-sync] regeneration failed — cannot verify sync');
   process.exit(1);
 }
 
-const pathSpec = GENERATED_PATHS.map((p) => `'${p}'`).join(' ');
+const pathSpec = GENERATED_PATHS.map((p) => `'${pathspec(p)}'`).join(' ');
 
 // Files known to git but different from HEAD after the rebuild.
 const modified = sh(`git diff HEAD --name-only -- ${pathSpec}`).split('\n').filter(Boolean);
-// Files the rebuild produced that aren't tracked yet (new MD twins, etc).
+// Files the rebuild produced that are neither tracked nor ignored: a new
+// committed output, or a new output of an entry not in git that .gitignore misses.
 const untracked = sh(`git ls-files --others --exclude-standard -- ${pathSpec}`)
   .split('\n')
   .filter(Boolean);
@@ -129,15 +102,16 @@ console.error(
   [
     'To fix this locally:',
     '',
-    '  bun turbo build         # regenerate everything from sources',
+    '  node scripts/check-generated-sync.mjs --force   # regenerate everything, as this check does',
     '  git add -A              # stage the regenerated files',
     '  git commit              # append/amend a commit',
     '',
     'Each generator output must always match the source it was produced from.',
     'Common culprits:',
-    '  - bumped changelog.json without committing the regenerated CHANGELOG.md',
-    '  - added a content/updates/<date>.md entry without rebuilding (public/updates/*.md stays stale)',
+    '  - edited the spec or packages/generator without regenerating the Go, Kotlin and Swift SDKs (sdk/{go,kotlin,swift}/generated)',
     '  - edited typespec.tsp without re-running `--filter=@pachca/spec --force`',
+    '  - a generator writes a new file that is not meant for git: add it to its entry in',
+    '    scripts/lib/generated.mjs and to .gitignore, then run `bun run check:generated-list`',
   ].join('\n'),
 );
 process.exit(1);

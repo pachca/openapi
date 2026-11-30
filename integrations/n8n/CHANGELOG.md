@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 2.2.12 (2026-11-30)
+
+### Changes
+
+- Operations and fields are the same as in 2.2.11
+
 ## 2.2.11 (2026-11-25)
 
 ### Features

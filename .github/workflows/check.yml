@@ -17,7 +17,8 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
         with:
-          # Full history so changelog-sync can diff against origin/main.
+          # Full history: changelog-sync and the release plan start from the
+          # merge-base with origin/main.
           fetch-depth: 0
 
       - name: Setup Bun
@@ -28,7 +29,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Changelog sync (code ↔ changelog)
+      - name: Release versions agree
+        # Fast, before the long steps. The origin/main fetched here is also the
+        # base of the release plan at the end of the job.
         run: |
           git fetch --no-tags origin main
           node scripts/check-changelog-sync.mjs
@@ -46,10 +49,31 @@ jobs:
           bun run check:markdown
 
       - name: Generated files in sync with their sources
-        # Runs `turbo build` (cached when possible) and asserts that no
-        # tracked or untracked generator output diverges from what's
-        # checked in. Catches drift like a bumped `changelog.json` without
-        # the matching regenerated `CHANGELOG.md`.
+        # Regenerates every output (scripts/lib/regenerate.mjs) and asserts
+        # that no tracked or untracked generator output diverges from what's
+        # checked in. Catches drift like a changed spec without the
+        # regenerated Go, Kotlin and Swift SDKs, a changed AGENTS.md template
+        # without the rebuilt AGENTS.md, or a new plugin release entry without
+        # its version written into the plugin manifests.
         run: node scripts/check-generated-sync.mjs
         env:
           CI: '1'
+
+      - name: Generated paths agree with the list
+        # scripts/lib/generated.mjs is the one list of generated paths. On the
+        # tree the previous step rebuilt, checks with git and the files on disk
+        # that .gitignore, .gitattributes, .dockerignore and the turbo outputs
+        # agree with it: an output not in git is ignored and kept out of the
+        # docker context, a committed one is linguist-generated, a hand-written
+        # file among them is in git and never a turbo output.
+        run: node scripts/check-generated-list.mjs
+
+      - name: Release plan (build ↔ release)
+        # The release gate. Regenerates the merge-base with origin/main and the
+        # head, and fails when a product's build changed without a release
+        # entry, or a release entry comes without a build change: generated
+        # outputs are not in git, so the committed diff cannot tell. Runs even
+        # when an earlier step failed, so the table and the changed build files
+        # still reach the job summary.
+        if: ${{ !cancelled() }}
+        run: node scripts/release-plan.mjs --base origin/main --strict

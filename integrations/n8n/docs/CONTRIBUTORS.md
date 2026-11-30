@@ -19,16 +19,17 @@ integrations/n8n/
 ├── nodes/Pachca/               # Node files
 │   ├── Pachca.node.ts              # VersionedNodeType wrapper (generated)
 │   ├── SharedRouter.ts             # Shared router with V1→V2 translation (generated)
+│   ├── PachcaTrigger.node.ts       # Trigger node (generated)
+│   ├── *.node.json                 # Codex files: category and docs link (generated)
 │   ├── GenericFunctions.ts         # Utilities (hand-written)
-│   ├── PachcaTrigger.node.ts       # Trigger node (hand-written)
+│   ├── pachca.svg, pachca.dark.svg # Node icons (hand-written)
 │   ├── V1/
 │   │   ├── PachcaV1.node.ts        # Frozen V1 class
 │   │   └── *Description.ts         # 12 frozen V1 descriptions
-│   └── V2/
+│   └── V2/                         # Generated, icons copied from nodes/Pachca
 │       ├── PachcaV2.node.ts        # Generated V2 class
-│       ├── FormDescription.ts      # Form resource (hand-written)
-│       └── *Description.ts         # 18 generated V2 descriptions
-├── credentials/                # Credential type (generated)
+│       └── *Description.ts         # Generated V2 descriptions, Form included
+├── credentials/                # PachcaApi.credentials.ts (generated), icons (hand-written)
 ├── icons/                      # Node icons (SVG adaptive + PNG)
 ├── tests/                      # Unit + contract tests (vitest)
 ├── e2e/                        # Playwright E2E tests
@@ -41,8 +42,8 @@ integrations/n8n/
 
 - **Do not manually edit generated files** — modify the generator instead
 - **V1/ files keep old workflows working** — never change a parameter `name`, option `value`, default, nesting or `displayOptions` there. Labels, descriptions, option order and UI hints follow the n8n community scanner. `V1/pachca.svg` and `V1/pachca.dark.svg` are icon copies the scanner needs
-- **GenericFunctions.ts**, **V2/FormDescription.ts**, and **PachcaTrigger.node.ts** are hand-written — edit directly
-- **Always run tests** after changes: `cd integrations/n8n && npx vitest run`
+- **GenericFunctions.ts** and the svg icons are hand-written — edit directly. The rest of `nodes/` (except the frozen `V1/`) and `credentials/PachcaApi.credentials.ts` is generated and not in git: change `scripts/generate-n8n.ts`, then regenerate with `npx turbo run generate-n8n --filter=n8n-nodes-pachca` (it builds the parser and the spec first)
+- **Always run tests** after changes: `npx turbo run test --filter=n8n-nodes-pachca` (generates the node first), or `cd integrations/n8n && npx vitest run` on a generated node
 - **Follow n8n conventions**: `bun run lint` runs ESLint with `@n8n/node-cli` rules, and `bun run lint:scan` runs the check n8n's community package scanner runs after publish (no `eslint-disable`, V1 included; CI runs it on every pull request that touches the node)
 - **Update changelog.json** when making changes that warrant a release
 
@@ -52,8 +53,12 @@ The generator (`scripts/generate-n8n.ts`) reads the OpenAPI spec and produces:
 
 - VersionedNodeType wrapper (`Pachca.node.ts`) with V1/V2 class references
 - Shared router (`SharedRouter.ts`) with V1 name translation maps and route table
-- V2 resource descriptions with operations, parameters, and routing
+- V2 resource descriptions with operations, parameters, and routing, the Form resource with its visual builder included
+- Trigger node (`PachcaTrigger.node.ts`) with the events from the webhook payload schemas
+- Codex files (`Pachca.node.json`, `PachcaTrigger.node.json`) and copies of the node icons in `V2/`
 - Credential type with fields and authentication
+
+None of it is in git: `npx turbo build` writes it, and CI generates it before every build and publish.
 
 Hand-written files handle logic that can't be expressed declaratively:
 

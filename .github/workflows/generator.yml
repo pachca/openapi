@@ -6,15 +6,22 @@ on:
     paths:
       - "packages/generator/**"
       - "packages/openapi-parser/**"
-      - "packages/spec/openapi.yaml"
+      - "packages/spec/typespec.tsp"
+      - "packages/spec/tspconfig.yaml"
+      - "packages/spec/package.json"
       - ".github/workflows/generator.yml"
   pull_request:
     branches: [main]
     paths:
       - "packages/generator/**"
       - "packages/openapi-parser/**"
-      - "packages/spec/openapi.yaml"
+      - "packages/spec/typespec.tsp"
+      - "packages/spec/tspconfig.yaml"
+      - "packages/spec/package.json"
       - ".github/workflows/generator.yml"
+  # A manual run on main publishes the declared version if npm does not have
+  # it yet: `gh workflow run generator.yml --ref main`.
+  workflow_dispatch:
 
 concurrency:
   group: generator-${{ github.ref }}
@@ -40,12 +47,16 @@ jobs:
         working-directory: packages/openapi-parser
         run: bun run build
 
+      # The tests read packages/spec/openapi.yaml, which is not in git.
+      - name: Build the spec
+        run: bunx turbo run generate --filter=@pachca/spec
+
       - name: Run snapshot tests
         working-directory: packages/generator
         run: bun test
 
   check-changes:
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       should_publish: ${{ steps.check.outputs.should_publish }}
@@ -62,7 +73,7 @@ jobs:
         run: node scripts/check-release.mjs --product generator --npm @pachca/generator --dir "packages/generator,packages/openapi-parser" >> "$GITHUB_OUTPUT"
 
   publish-generator:
-    if: github.event_name == 'push' && needs.check-changes.outputs.should_publish == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.check-changes.outputs.should_publish == 'true'
     needs: [snapshot-tests, check-changes]
     runs-on: ubuntu-latest
     concurrency:

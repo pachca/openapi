@@ -59,9 +59,22 @@ const SECTION = {
 // do not — so requiring `action:` isolates real operations.
 const OP_RE = /name: '([^'\n]+)',\s*\n\s*value: '[^'\n]+',\s*\n\s*action: '/g;
 
+// The V2 node is generated from the spec and is not in git (turbo runs
+// n8n-nodes-pachca#generate-n8n before this check). Without it the check would
+// compare the guide with nothing and pass, so a missing node fails loudly.
 function nodeOps() {
+  const files = fs.existsSync(V2_DIR)
+    ? fs.readdirSync(V2_DIR).filter((x) => x.endsWith('Description.ts'))
+    : [];
+  if (files.length === 0) {
+    console.error(
+      `❌ No generated n8n node in ${path.relative(process.cwd(), V2_DIR)} (no *Description.ts).\n` +
+        '   Generate it first: npx turbo run generate-n8n --filter=n8n-nodes-pachca\n'
+    );
+    process.exit(1);
+  }
   const out = {};
-  for (const f of fs.readdirSync(V2_DIR).filter((x) => x.endsWith('Description.ts'))) {
+  for (const f of files) {
     const txt = fs.readFileSync(path.join(V2_DIR, f), 'utf8');
     out[f.replace('Description.ts', '')] = [...txt.matchAll(OP_RE)].map((m) => m[1]);
   }

@@ -382,12 +382,10 @@ export abstract class BaseCommand extends Command {
    *
    * A browser login is fixed by logging in again, a saved token by saving a new one.
    * The command carries the profile the call ran with, so it can be pasted as is.
-   * JSON output gets the bare command, like the other hints there.
+   * JSON output gets the bare command, like the other hints there. A command that
+   * shows the hint somewhere other than an error on stderr says which form it wants.
    */
-  private reloginHint(): string {
-    const format = this.getOutputFormat();
-    const human = format !== 'json' && process.stderr.isTTY;
-
+  protected reloginHint(human = this.getOutputFormat() !== 'json' && !!process.stderr.isTTY): string {
     let resolved: ReturnType<typeof resolveToken> | undefined;
     try {
       resolved = resolveToken({ token: this.parsedFlags.token, profile: this.parsedFlags.profile });

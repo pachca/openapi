@@ -17,7 +17,7 @@ Everything for working with the API of [Pachca](https://pachca.com), a team chat
 |------|----------|--------------|
 | [MCP server](#mcp-server) | An employee in a program with an AI agent: one tool per API method | tool set: sources in `packages/spec`, package `packages/mcp-manifest`; the server itself runs in Pachca's backend |
 | [CLI](#cli) | The terminal, scripts, CI and agents with a terminal | `packages/cli` |
-| [Skills and plugin](#skills-and-plugin) | An agent with the MCP server, the CLI or code on the API: nine skills on Pachca tasks that take several steps, and the Pachca plugin for Claude Code, the Claude app, Codex, VS Code and Cursor | `plugins/pachca` |
+| [Skills and plugin](#skills-and-plugin) | An agent with the MCP server, the CLI or code on the API: ten skills on Pachca tasks that take several steps, and the Pachca plugin for Claude Code, the Claude app, Codex, VS Code and Cursor | `plugins/pachca` |
 | [SDKs](#sdk) and the [generator](#generator) | Your own code in TypeScript, Python, Go, Kotlin, Swift and C# | `sdk/`, `packages/generator` |
 | [n8n](#n8n) | Automations without code | `integrations/n8n` |
 | [Docs](https://dev.pachca.com) and [files for agents](#ai-integrations) | Developers and agents: guides, methods, `llms.txt`, Markdown of every page | `apps/docs` |
@@ -66,6 +66,7 @@ Skills are know-how for Pachca tasks that take several steps: retelling a whole 
 |-------|------------|
 | `pachca` | The way into Pachca, leading on to the right skill: connecting over MCP, CLI or API, picking a token, a missing permission or tool |
 | `pachca-messaging` | Writing, replying in a thread, mentions, drafts, scheduled messages, files |
+| `pachca-reports` | Shaping a result for colleagues: a report as an `.md` file, a self-contained `.html`, PNG slides for a phone, a PDF |
 | `pachca-search` | Finding a discussion, chat or employee, summarizing a thread, explaining a problem or going through the feedback in a thread, digests, reminders from a discussion |
 | `pachca-watch-thread` | Watching a thread through the CLI and replying in it while the session is open, and with no thread yet, opening one under a message or starting an unattached thread with a colleague |
 | `pachca-admin` | Employees, tags, chat members, API access, audit log, export, DLP |
@@ -104,7 +105,7 @@ In Cursor the plugin's server connects with a personal token from the `PACHCA_TO
 
 You can also call a skill directly, such as `/pachca-watch-thread` in Claude Code, or `/pachca:pachca-watch-thread` with the plugin. How to do it in other programs is in the [Calling a skill](https://dev.pachca.com/guides/ai-agents/skills#vyzov-skilla) section of the Skills page (in Russian).
 
-Skills are written by hand in `plugins/pachca/skills/<name>/`. The build publishes them on dev.pachca.com (`/.well-known/agent-skills/index.json`, `/skill.md`) and checks their links and the MCP tool and CLI command names. Skills hold instructions only, except `pachca-watch-thread`: it runs a background Node.js script, `scripts/watch.mjs`, that watches the thread through the CLI, so it needs `@pachca/cli` signed in with `pachca auth login` or a personal token in the `PACHCA_TOKEN` variable. Plugin evals for `claude plugin eval` live in `plugins/pachca/evals`; how to run them is in [CONTRIBUTING.md](CONTRIBUTING.md#agent-skills-and-the-plugin).
+Skills are written by hand in `plugins/pachca/skills/<name>/`. The build publishes them on dev.pachca.com (`/.well-known/agent-skills/index.json`, `/skill.md`) and checks their links and the MCP tool and CLI command names. Skills hold instructions only. `pachca-watch-thread` watches the thread with the CLI command `pachca messages watch`, so it needs `@pachca/cli` signed in with `pachca auth login` or a personal token in the `PACHCA_TOKEN` variable. Plugin evals for `claude plugin eval` live in `plugins/pachca/evals`; how to run them is in [CONTRIBUTING.md](CONTRIBUTING.md#agent-skills-and-the-plugin).
 
 ## n8n
 
@@ -147,7 +148,7 @@ const users = await pachca.users.listUsers();
 await pachca.reactions.addReaction(messageId, { code: "👍" }); // multi-field body → request object
 ```
 
-SDKs are generated from `openapi.yaml`. On push to `main` CI commits the regenerated code (`chore: regenerate SDK`), and when `apps/docs/data/releases.json` gains a new `sdk` version, it tags it and publishes it to npm, PyPI, NuGet and JitPack. Swift and Go ship through Git tags. Version rules are in [docs/releases.md](docs/releases.md).
+SDKs are generated from `openapi.yaml`. The Go, Kotlin and Swift code is in git and reaches `main` in the pull request itself: the generation check fails a pull request where it differs from the spec. The TypeScript, Python and C# code is not in git: `turbo run generate` writes it, and the publish jobs generate it again from the sources at the version tag. When `apps/docs/data/releases.json` gains a new `sdk` version, CI tags it and publishes it to npm, PyPI, NuGet and JitPack. Swift and Go ship through Git tags. Version rules are in [docs/releases.md](docs/releases.md).
 
 ### Generator
 
@@ -204,7 +205,7 @@ bun turbo check          # lint, typecheck, knip, format, tests, spec and docs c
 bun turbo generate       # TypeSpec → openapi.yaml + SDK
 ```
 
-Before a PR run the steps of `check.yml`: `bun turbo check`, `bun run check:changelog`, `bun run check:docs-format`, `bun run check:markdown` and, after committing, `CI=1 bun run check:generated` (without `CI=1` or `--force` the generated-file check is skipped locally). After a spec change `bun run sdk:build` repeats the SDK build from `sdk.yml`, and `bun run check:mcp-manifest` validates the MCP manifest package against its schema. The workflow and branch rules are in [CONTRIBUTING.md](CONTRIBUTING.md). AI agents working in this repo start from [AGENTS.md](AGENTS.md) (`CLAUDE.md` links to it); the build generates it, so it is not edited by hand.
+Before a PR run the steps of `check.yml`: `bun turbo check`, `bun run check:changelog`, `bun run check:docs-format`, `bun run check:markdown`, `bun run check:release-plan` (uncommitted changes count), after committing `CI=1 bun run check:generated` (without `CI=1` or `--force` the generated-file check is skipped locally) and then `bun run check:generated-list`. The last one checks that `.gitignore`, `.gitattributes`, `.dockerignore` and the turbo task outputs agree with the list of generated paths in `scripts/lib/generated.mjs`. After a spec change `bun run sdk:build` repeats the SDK build from `sdk.yml`, and `bun run check:mcp-manifest` validates the MCP manifest package against its schema. The workflow and branch rules are in [CONTRIBUTING.md](CONTRIBUTING.md). AI agents working in this repo start from [AGENTS.md](AGENTS.md) (`CLAUDE.md` links to it); the build generates it, so it is not edited by hand.
 
 ## Contact
 

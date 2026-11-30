@@ -29,6 +29,21 @@ type SdkLanguage = (typeof SDK_LANGUAGES)[number];
 
 let cached: Record<SdkLanguage, ExamplesJson> | null = null;
 
+/**
+ * Reads a file the SDK generator writes. The TypeScript, Python and C# code is
+ * not in git: a turbo task that reads it must depend on their `generate`
+ * (turbo.json), and a script run by hand needs it generated first.
+ */
+function readGenerated(fullPath: string): string {
+  if (!fs.existsSync(fullPath)) {
+    throw new Error(
+      `SDK output missing: ${path.relative(path.join(SDK_ROOT, '..'), fullPath)}. ` +
+        'Generate it with `bunx turbo run generate --filter=@pachca/sdk --filter=@pachca/python --filter=@pachca/csharp`.'
+    );
+  }
+  return fs.readFileSync(fullPath, 'utf8');
+}
+
 function loadAll(): Record<SdkLanguage, ExamplesJson> {
   if (cached) return cached;
 
@@ -41,8 +56,7 @@ function loadAll(): Record<SdkLanguage, ExamplesJson> {
       result[lang] = {};
       continue;
     }
-    const fullPath = path.join(SDK_ROOT, relPath);
-    result[lang] = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+    result[lang] = JSON.parse(readGenerated(path.join(SDK_ROOT, relPath)));
   }
 
   cached = result;
@@ -206,9 +220,7 @@ const MODEL_SOURCES: Partial<Record<SdkLanguage, { file: string; pattern: RegExp
 function exportedModelNames(lang: SdkLanguage): string[] {
   const source = MODEL_SOURCES[lang];
   if (!source) return [];
-  const fullPath = path.join(SDK_ROOT, source.file);
-  if (!fs.existsSync(fullPath)) return [];
-  const code = fs.readFileSync(fullPath, 'utf8');
+  const code = readGenerated(path.join(SDK_ROOT, source.file));
   return [...code.matchAll(source.pattern)].map((m) => m[1]);
 }
 

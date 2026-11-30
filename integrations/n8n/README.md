@@ -24,7 +24,7 @@ Or install from archive (Docker, custom n8n images):
 # Download from GitHub Releases
 # Find the latest n8n-nodes-pachca.tgz at:
 # https://github.com/pachca/openapi/releases?q=n8n
-wget https://github.com/pachca/openapi/releases/download/n8n-v2.2.11/n8n-nodes-pachca.tgz
+wget https://github.com/pachca/openapi/releases/download/n8n-v2.2.12/n8n-nodes-pachca.tgz
 
 # Via npm (recommended)
 cd ~/.n8n/nodes && npm install ./n8n-nodes-pachca.tgz
@@ -292,8 +292,8 @@ Rate limit exceeded — see [dev.pachca.com/api/limits](https://dev.pachca.com/a
 This node is auto-generated from the OpenAPI specification:
 
 ```bash
-# Generate node files from OpenAPI
-bun run integrations/n8n/scripts/generate-n8n.ts
+# Generate node files from OpenAPI (not in git; builds the parser and the spec first)
+npx turbo run generate-n8n --filter=n8n-nodes-pachca
 
 # Run tests
 cd integrations/n8n && npx vitest run

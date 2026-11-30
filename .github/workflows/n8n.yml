@@ -5,7 +5,9 @@ on:
     branches: [main]
     paths:
       - 'integrations/n8n/**'
-      - 'packages/spec/openapi.yaml'
+      - 'packages/spec/typespec.tsp'
+      - 'packages/spec/tspconfig.yaml'
+      - 'packages/spec/package.json'
       - 'packages/spec/examples.ts'
       - 'packages/openapi-parser/src/**'
       - 'packages/generator/src/naming.ts'
@@ -13,11 +15,15 @@ on:
       - 'apps/docs/lib/openapi/example-generator.ts'
       - 'packages/spec/overlay.en.yaml'
       - 'packages/spec/scripts/**'
+      - 'turbo.json'
+      - '.github/workflows/n8n.yml'
   pull_request:
     branches: [main]
     paths:
       - 'integrations/n8n/**'
-      - 'packages/spec/openapi.yaml'
+      - 'packages/spec/typespec.tsp'
+      - 'packages/spec/tspconfig.yaml'
+      - 'packages/spec/package.json'
       - 'packages/spec/examples.ts'
       - 'packages/openapi-parser/src/**'
       - 'packages/generator/src/naming.ts'
@@ -25,6 +31,8 @@ on:
       - 'apps/docs/lib/openapi/example-generator.ts'
       - 'packages/spec/overlay.en.yaml'
       - 'packages/spec/scripts/**'
+      - 'turbo.json'
+      - '.github/workflows/n8n.yml'
   workflow_dispatch:
 
 concurrency:
@@ -49,16 +57,11 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build parser
-        working-directory: packages/openapi-parser
-        run: bun run build
-
-      - name: Apply English overlay
-        working-directory: packages/spec
-        run: bun run scripts/apply-overlay.ts
-
+      # Neither the node nor the spec it is made from is in git. The turbo task
+      # builds the parser, compiles typespec.tsp, applies the English overlay
+      # and then runs the generator.
       - name: Generate n8n node
-        run: bun run integrations/n8n/scripts/generate-n8n.ts
+        run: bunx turbo run generate-n8n --filter=n8n-nodes-pachca
 
       - name: Type check
         working-directory: integrations/n8n
@@ -84,8 +87,14 @@ jobs:
           bun run tsc
           find nodes icons credentials \( -name '*.png' -o -name '*.svg' \) | while read f; do mkdir -p "dist/$(dirname "$f")" && cp "$f" "dist/$f"; done
 
+      # The package is built from the node generated above, with no committed
+      # copy to compare against: check what `npm publish` would ship.
+      - name: Check package contents
+        working-directory: integrations/n8n
+        run: bun run check:pack
+
   publish:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: generate-and-build
     runs-on: ubuntu-latest
     concurrency:
@@ -114,24 +123,11 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build parser
-        working-directory: packages/openapi-parser
-        run: bun run build
-
-      - name: Apply English overlay
-        working-directory: packages/spec
-        run: bun run scripts/apply-overlay.ts
-
+      # Neither the node nor the spec it is made from is in git. The turbo task
+      # builds the parser, compiles typespec.tsp, applies the English overlay
+      # and then runs the generator.
       - name: Generate n8n node
-        run: bun run integrations/n8n/scripts/generate-n8n.ts
-
-      # The node files are committed, but nothing else verifies they match the
-      # spec: check-generated-sync.mjs deliberately excludes integrations/**.
-      # Without this, a spec change that regenerates the node leaves the commit
-      # stale, and check-release (which diffs HEAD~1) then reports no code
-      # change and silently skips the publish.
-      - name: n8n node is in sync with the spec
-        run: git diff --exit-code -- integrations/n8n/nodes integrations/n8n/credentials
+        run: bunx turbo run generate-n8n --filter=n8n-nodes-pachca
 
       - name: Check n8n release (changelog-driven)
         id: changes
@@ -140,11 +136,10 @@ jobs:
             --dir integrations/n8n --changelog integrations/n8n/CHANGELOG.md --changelog-type md)
           VERSION=$(echo "$OUT" | grep '^version=' | cut -d= -f2)
           SHOULD=$(echo "$OUT" | grep '^should_publish=' | cut -d= -f2)
-          # Manual dispatch forces a publish of the declared version.
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "Manual dispatch — forcing publish of $VERSION"
-            SHOULD=true
-          fi
+          # A manual run publishes like a push: only a version npm does not
+          # have yet. A version already on npm is never rebuilt and published
+          # again; the step "Make sure the GitHub Release exists" restores its
+          # release if it is missing.
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "should_publish=$SHOULD" >> "$GITHUB_OUTPUT"
 
@@ -163,6 +158,13 @@ jobs:
           bun run tsc
           find nodes icons credentials \( -name '*.png' -o -name '*.svg' \) | while read f; do mkdir -p "dist/$(dirname "$f")" && cp "$f" "dist/$f"; done
 
+      # The same check as before merge, on the build that is published and
+      # attached to the GitHub Release.
+      - name: Check package contents
+        if: steps.changes.outputs.should_publish == 'true'
+        working-directory: integrations/n8n
+        run: bun run check:pack
+
       # Authenticated via OIDC (trusted publisher configured on npmjs), not a
       # token. Provenance is attached automatically, so --provenance is dropped.
       - name: Publish to npm (idempotent)
@@ -176,21 +178,49 @@ jobs:
             npm publish --access public --ignore-scripts
           fi
 
-      - name: Create GitHub Release
-        if: steps.changes.outputs.should_publish == 'true'
+      # Runs on every push and manual run, not only when this run publishes,
+      # so a rerun or the next run restores a release that failed to appear.
+      # A version this run published is attached from its own build, with the
+      # tag on this commit. A version already on npm is attached from the
+      # package npm serves, with the tag on the commit it was built from
+      # (`gitHead` in its npm metadata): the node's code is not in git, and that
+      # commit is what regenerates the published version.
+      - name: Make sure the GitHub Release exists
+        if: steps.changes.outputs.version != ''
         working-directory: integrations/n8n
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npm pack --ignore-scripts
+          VERSION="${{ steps.changes.outputs.version }}"
+          TAG="n8n-v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} exists"
+            exit 0
+          fi
+          if [ "${{ steps.changes.outputs.should_publish }}" = "true" ]; then
+            npm pack --ignore-scripts
+            TARGET="${GITHUB_SHA}"
+          else
+            if ! npm view "n8n-nodes-pachca@${VERSION}" version >/dev/null 2>&1; then
+              echo "n8n-nodes-pachca@${VERSION} is not on npm: no release to restore"
+              exit 0
+            fi
+            TARGET=$(npm view "n8n-nodes-pachca@${VERSION}" gitHead)
+            if [ -z "$TARGET" ]; then
+              echo "::error::n8n-nodes-pachca@${VERSION} has no gitHead in npm, so the release commit is unknown: create ${TAG} by hand"
+              exit 1
+            fi
+            npm pack "n8n-nodes-pachca@${VERSION}" --ignore-scripts
+          fi
           mkdir n8n-nodes-pachca
           tar -xzf n8n-nodes-pachca-*.tgz --strip-components=1 -C n8n-nodes-pachca
           rm n8n-nodes-pachca-*.tgz
           tar -czf n8n-nodes-pachca.tgz n8n-nodes-pachca
-          gh release create "n8n-v${{ steps.changes.outputs.version }}" \
+          gh release create "$TAG" \
             n8n-nodes-pachca.tgz \
-            --title "n8n-nodes-pachca v${{ steps.changes.outputs.version }}" \
+            --title "n8n-nodes-pachca v${VERSION}" \
             --notes "See [CHANGELOG](integrations/n8n/CHANGELOG.md) for details." \
+            --target "$TARGET" \
             --latest
 
       # Runs after the release, so a failed scan never leaves a published

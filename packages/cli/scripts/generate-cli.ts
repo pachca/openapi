@@ -1203,8 +1203,11 @@ async function generateEndpointsData(): Promise<void> {
       JSON.stringify(entries),
     );
   } catch (error) {
-    // Endpoint index is optional at runtime; never block command generation.
-    console.warn('  ⚠ Skipped endpoints.json:', (error as Error).message);
+    // Fail the build: endpoints.json is not in git, so a skipped file is not
+    // replaced by a committed copy. `tsc` would then stop on the import in
+    // src/commands/api.ts with an unclear TS2307, or a stale local copy would
+    // ship unnoticed.
+    throw new Error(`endpoints.json not generated: ${(error as Error).message}`, { cause: error });
   }
 }
 
@@ -1456,7 +1459,7 @@ async function main(): Promise<void> {
   // never picks up .js leftovers from renamed/removed commands. tsc does NOT delete
   // a .js when its .ts is gone, and a dir-only sweep misses stale FILES inside a
   // surviving dir (e.g. profile/get-info.js after profile/ keeps other commands) —
-  // those leaked into the committed manifest as ghost commands. tsc rebuilds
+  // those leaked into the manifest as ghost commands. tsc rebuilds
   // dist/commands fresh on the next build step, so a full wipe is safe and complete.
   const DIST_COMMANDS = path.join(CLI_SRC, '..', 'dist', 'commands');
   if (fs.existsSync(DIST_COMMANDS)) {

@@ -2,7 +2,10 @@
   "mcpServers": {
     "pachca": {
       "type": "http",
-      "url": "https://mcp.pachca.com/mcp"
+      "url": "https://mcp.pachca.com/mcp",
+      "headers": {
+        "X-Pachca-Client": "plugin"
+      }
     }
   }
 }

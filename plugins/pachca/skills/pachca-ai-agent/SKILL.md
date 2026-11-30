@@ -266,8 +266,8 @@ employee sees how long the agent has been working. The timer runs up to 5 minute
   longer, say so in the thread.
 - Calling the drafts methods with the bot token — `403`; the employee's
   authorization of the bot does not add the drafts scopes either.
-- Attaching `.html` with scripts or external resources — they are stripped; see
-  [references/rich-answers.md](references/rich-answers.md).
+- Attaching `.html` with scripts or external resources — they are stripped; how
+  to build a self-contained one is in the `pachca-reports` skill.
 
 ## Read more
 

@@ -1,0 +1,21 @@
+schema_version: "1.1"
+name: route-pachca-messaging-11
+description: "Sending a file that already exists routes to pachca-messaging, pachca-reports does not fire"
+tags: [routing, pachca-messaging]
+runs: 3
+execution:
+  prompt: "Отправь в чат «Продажи» готовую презентацию sales-q3.pptx из папки Загрузки"
+  max_turns: 3
+  allowed_tools: [Skill]
+graders:
+  - name: fires
+    type: tool_used
+    tool: Skill
+    input_match: "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?(?:pachca-messaging)\""
+  - name: no-sibling
+    type: tool_used
+    tool: Skill
+    input_match: "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?pachca-(?!messaging\")[a-z-]+\""
+    min: 0
+    max: 0
+    arm: both

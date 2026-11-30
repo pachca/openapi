@@ -22,7 +22,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsc && vitest run",
     "generate-cli": "bun scripts/generate-cli.ts",
-    "check-commands": "node scripts/check-commands-coverage.mjs"
+    "check-commands": "node scripts/check-commands-coverage.mjs && node scripts/check-hand-written.mjs"
   },
   "oclif": {
     "bin": "pachca",

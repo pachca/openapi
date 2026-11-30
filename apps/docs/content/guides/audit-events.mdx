@@ -62,6 +62,8 @@ related:
 
 Поля `ip_address` и `user_agent` заполняются из HTTP-запроса, в котором произошло действие. У событий видеозвонков (`video_call_started`, `video_call_finished` и `video_call_recording_ready`) это обычно запрос видеосервера: в полях приходят его адрес и user agent, а не данные участника звонка.
 
+Исключение — `video_call_finished`, когда модератор звонка завершил его для всех: актор события — этот модератор, а в `ip_address` и `user_agent` приходят данные его приложения. Если звонок закончился сам, актор — сотрудник, который начал звонок.
+
 ## Типы событий
 
 <SchemaBlock name="AuditEventKey" hideHeader />

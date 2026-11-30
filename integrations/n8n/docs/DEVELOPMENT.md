@@ -29,13 +29,18 @@ nodes/Pachca/
 
 ### Generated Files (do not edit manually)
 
-| File                       | What is generated                                         |
-| -------------------------- | --------------------------------------------------------- |
-| `Pachca.node.ts`           | VersionedNodeType wrapper with V1/V2 classes              |
-| `SharedRouter.ts`          | Shared router with V1_RESOURCE_MAP, V1_OP_MAP, and ROUTES |
-| `V2/PachcaV2.node.ts`      | V2 node class with resource list                          |
-| `V2/*Description.ts`       | 18 V2 resource descriptions (operations, fields, routing) |
-| `PachcaApi.credentials.ts` | Credential type with fields and test endpoint             |
+Not in git: `npx turbo build` writes them, and CI generates them before every build and publish.
+
+| File                                          | What is generated                                                                                                         |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `Pachca.node.ts`                              | VersionedNodeType wrapper with V1/V2 classes                                                                              |
+| `SharedRouter.ts`                             | Shared router with V1_RESOURCE_MAP, V1_OP_MAP, and ROUTES                                                                 |
+| `PachcaTrigger.node.ts`                       | Webhook trigger with auto-registration, events from the webhook payload schemas, signature verification                   |
+| `Pachca.node.json`, `PachcaTrigger.node.json` | Codex files: category, aliases and the docs link                                                                          |
+| `V2/PachcaV2.node.ts`                         | V2 node class with resource list                                                                                          |
+| `V2/*Description.ts`                          | V2 resource descriptions (operations, fields, routing), the Form resource with its visual builder and JSON modes included |
+| `V2/pachca.svg`, `V2/pachca.dark.svg`         | Copies of the node icons for the community package scanner                                                                |
+| `PachcaApi.credentials.ts`                    | Credential type with fields and test endpoint                                                                             |
 
 ### Frozen V1 Files (do not edit)
 
@@ -48,11 +53,10 @@ These files were captured by `scripts/freeze-v1.ts` and must not be modified. Th
 
 ### Hand-Written Files
 
-| File                    | Purpose                                                                                                                                                 |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GenericFunctions.ts`   | Cursor paginator, body wrapper, S3 upload, error handler, button transformer, form resolver, webhook signature verification, 5xx/429 retry with backoff |
-| `PachcaTrigger.node.ts` | Webhook trigger with auto-registration, 19 events, signature verification                                                                               |
-| `V2/FormDescription.ts` | Form resource with visual builder and JSON modes                                                                                                        |
+| File                                                 | Purpose                                                                                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GenericFunctions.ts`                                | Cursor paginator, body wrapper, S3 upload, error handler, button transformer, form resolver, webhook signature verification, 5xx/429 retry with backoff |
+| `pachca.svg`, `pachca.dark.svg`, `credentials/*.svg` | Node and credentials icons                                                                                                                              |
 
 ### Source Data
 
@@ -68,8 +72,8 @@ These files were captured by `scripts/freeze-v1.ts` and must not be modified. Th
 # Install dependencies
 bun install
 
-# Generate the node from OpenAPI
-bun run integrations/n8n/scripts/generate-n8n.ts
+# Generate the node from OpenAPI (builds the parser, the spec and its English version first)
+npx turbo run generate-n8n --filter=n8n-nodes-pachca
 
 # Run unit + contract tests (excludes e2e)
 cd integrations/n8n && npx vitest run
@@ -77,8 +81,8 @@ cd integrations/n8n && npx vitest run
 # Type check
 cd integrations/n8n && npx tsc --noEmit
 
-# Lint (n8n community node rules)
-cd integrations/n8n && npx eslint nodes/ credentials/
+# Lint (n8n community node rules, no --fix: the generated output must pass as is)
+cd integrations/n8n && bun run lint
 
 # Build for distribution
 cd integrations/n8n && npx n8n-node build
@@ -110,7 +114,7 @@ pkill -f n8n; npx n8n start
 2. Run `bun run generate` in `packages/spec` to regenerate `openapi.yaml`
 3. Add the English texts to `packages/spec/overlay.en.yaml`, then run `bun run overlay:fingerprints` in `packages/spec`
 4. Run `npx turbo build --filter=@pachca/spec --force`: it applies the overlay to `openapi.en.yaml`, validates it and rebuilds the MCP manifest
-5. Run `bun run integrations/n8n/scripts/generate-n8n.ts` to regenerate V2 node files
+5. Run `npx turbo run generate-n8n --filter=n8n-nodes-pachca` to regenerate the node files
 6. Run tests: `cd integrations/n8n && npx vitest run`
 7. Run full check: `npx turbo check`
 
@@ -127,7 +131,7 @@ pkill -f n8n; npx n8n start
 
 ## Versioning
 
-- **npm version**: SemVer (`MAJOR.MINOR.PATCH`), current: `2.2.11`
+- **npm version**: SemVer (`MAJOR.MINOR.PATCH`), current: `2.2.12`
 - **n8n node version**: VersionedNodeType with `defaultVersion: 2`
   - `typeVersion: 1` — loads PachcaV1 (frozen V1 class)
   - `typeVersion: 2` — loads PachcaV2 (generated V2 class)

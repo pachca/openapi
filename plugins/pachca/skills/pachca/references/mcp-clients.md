@@ -1,8 +1,8 @@
-# Connecting MCP clients without the plugin
+# Connecting MCP clients
 
-Read this when the Pachca plugin is not installed in the client, or the client is not in the plugin table of
-`SKILL.md`. Address `https://mcp.pachca.com/mcp`, transport Streamable HTTP. Every client with its exact
-steps: [Connecting to MCP](https://dev.pachca.com/guides/mcp/connect.md).
+Read this to sign in to the server of the Pachca plugin, or to connect a client that has no plugin. Address
+`https://mcp.pachca.com/mcp`, transport Streamable HTTP. Every client with its exact steps:
+[Connecting to MCP](https://dev.pachca.com/guides/mcp/connect.md).
 
 - Check the client's list first (the check per client is below). If a Pachca server is already there, add no
   second one: ask the person to sign in again, restart the program, or remove the server and add it anew. Leave
@@ -18,6 +18,20 @@ steps: [Connecting to MCP](https://dev.pachca.com/guides/mcp/connect.md).
   place of the variable reference in its config in the home folder, outside the repository. In Codex that is
   `http_headers = { Authorization = "Bearer <token>" }` in place of `bearer_token_env_var = "PACHCA_TOKEN"`
   under `[mcp_servers.pachca]` in `~/.codex/config.toml`.
+
+## The Pachca plugin
+
+With the plugin the server is already configured: do not add a second one by hand, do what the table says for
+your client. Check the list (`claude mcp list`, `codex mcp list`, `copilot mcp list`, `agent mcp list` in
+Cursor). In Claude Code a server added by hand at the same address hides the plugin's server.
+
+| Client                      | Plugin's server                    | Sign in                                                                                                                                 |
+| --------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code                 | `plugin:pachca:pachca`             | `/mcp`, or `claude mcp login plugin:pachca:pachca` in the terminal. Installed from the shell during a session: `/reload-plugins` first  |
+| Claude app, Cowork          | on the plugin's **Connectors** tab | **Add**, then **Connect** there. On Team and Enterprise the organization owner adds the connector first, members only press **Connect** |
+| VS Code, GitHub Copilot CLI | `pachca`                           | the browser opens on first use. To retry in Copilot CLI: `/mcp auth pachca`                                                             |
+| Cursor                      | `plugin-pachca-pachca`             | no sign-in: it sends the token from `PACHCA_TOKEN`. Put a personal token there, restart Cursor                                          |
+| Codex                       | `pachca`                           | `codex mcp login pachca` (`--no-browser` prints the link)                                                                               |
 
 ## Commands
 
@@ -77,6 +91,13 @@ variable is set.
   shows a card in the chat. Sign in to Pachca from that card in the browser; no token is needed. The tools come
   from the next message. Sign-in not finished: **Reopen** on the card, or **Connect apps** in the sidebar, the
   Pachca server, **Authenticate**. Never add a second server. Pachca skills do not install in Grok Bot.
+- Hermes Agent: `hermes mcp add pachca --url https://mcp.pachca.com/mcp --auth oauth` adds the server and opens the
+  browser; the consent screen names it Hermes Agent. The browser returns to `127.0.0.1` on the machine running
+  Hermes; with no browser there, open the link elsewhere and paste the address the browser stops at into the
+  terminal. Then answer `Y` to enable the tools. Again: `hermes mcp login pachca`. `--flow device` does not work
+  with Pachca. With a token instead: `--auth header` asks for it and keeps it in `~/.hermes/.env`. Check with
+  `hermes mcp test pachca`. Skills go to its own `~/.hermes/skills/`, one per call:
+  `hermes skills install https://dev.pachca.com/.well-known/skills/<skill> --yes`. Pachca is not a Hermes channel.
 - VS Code: no sign-in window, or it broke off: **MCP: List Servers**, `pachca`, start it again. With a token
   instead (nobody to sign in): add `"headers": {"Authorization": "Bearer ${PACHCA_TOKEN}"}` to the server in
   `~/.copilot/mcp-config.json` (`${input:…}` and `${env:…}` do not work there), plus `"tools": ["*"]` if the

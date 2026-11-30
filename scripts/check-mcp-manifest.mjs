@@ -6,8 +6,9 @@
  *      JSON Schema 2020-12 validator (Ajv2020). These are the files that ship
  *      in the tarball, not the ones in packages/spec, so this is the check a
  *      server runs at start.
- *   2. With `--against-npm`: the version declared in the package's
- *      package.json keeps the versioning rule. When the `schema_version` major
+ *   2. With `--against-npm`: the version declared for the package, the top
+ *      entry with product `mcp` in apps/docs/data/releases.json, keeps the
+ *      versioning rule. When the `schema_version` major
  *      differs from the one in the `latest` release on npm, the server has to
  *      change before it loads the file, and when a tool or an argument of that
  *      release is gone, a client loses what it called: either way the declared
@@ -16,10 +17,23 @@
  *      that changed (response_format, refusals, files and the rest) is a minor
  *      step at least: the README keeps patch for texts a model reads.
  *      check-release only checks that the step is exact; which step is right is
- *      decided here.
+ *      decided here. When the declared version is the `latest` on npm, the
+ *      built manifest, schema and skills must be the ones in its tarball: a
+ *      change under a version npm already has would never be published. The
+ *      skills are texts a model reads, so a changed, added or removed skill is
+ *      a patch step.
+ *   3. `skills/` holds exactly the knowledge skills of plugins/pachca/skills,
+ *      byte for byte, as packages/mcp-manifest/scripts/copy-skills.mjs selects
+ *      them: a copy left over from another branch or an older build is an error.
  *
- * The package files are copies of what packages/spec generates; that they are
- * in sync is check-generated-sync's job (and the workflow's).
+ * That package.json, CHANGELOG.md and server.json repeat the version is checked
+ * by scripts/check-changelog-sync.mjs.
+ *
+ * The package files are copies of what packages/spec generates and of the
+ * plugin's skills, and are not in git: `npx turbo build --filter=@pachca/mcp-manifest`
+ * writes them. Locally run
+ * `bun run check:mcp-manifest`, which builds them first, so the check never
+ * reads a copy left over from another branch.
  *
  * Usage: node scripts/check-mcp-manifest.mjs [--against-npm]
  * Exits 1 on any problem. npm being unreachable is a problem too, only a real
@@ -32,9 +46,12 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
+import { RELEASES, declaredVersion } from './lib/declarations.mjs';
+import { knowledgeSkillFiles } from '../packages/mcp-manifest/scripts/copy-skills.mjs';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const PKG_DIR = path.join(ROOT, 'packages', 'mcp-manifest');
+const SKILLS_DIR = path.join(PKG_DIR, 'skills');
 const NPM_NAME = '@pachca/mcp-manifest';
 const AGAINST_NPM = process.argv.includes('--against-npm');
 
@@ -92,9 +109,58 @@ const RULES = [
   'audiences',
 ];
 
+for (const file of ['mcp-manifest.json', 'mcp-manifest.schema.json', 'skills']) {
+  if (!fs.existsSync(path.join(PKG_DIR, file))) {
+    console.error(
+      `✗ packages/mcp-manifest/${file} is not built: it is not in git. ` +
+        'Run `npx turbo build --filter=@pachca/mcp-manifest` first, or `bun run check:mcp-manifest`, which does.'
+    );
+    process.exit(1);
+  }
+}
+
 const manifest = readJson(path.join(PKG_DIR, 'mcp-manifest.json'));
 const schema = readJson(path.join(PKG_DIR, 'mcp-manifest.schema.json'));
 const problems = [];
+
+/** Files under a folder, `/`-paths relative to it → content. */
+function readTree(dir, base = dir, out = new Map()) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) readTree(p, base, out);
+    else out.set(path.relative(base, p).split(path.sep).join('/'), fs.readFileSync(p));
+  }
+  return out;
+}
+
+/** Paths whose content differs between two file maps, or that only one has. */
+const differingPaths = (a, b) =>
+  [...new Set([...a.keys(), ...b.keys()])]
+    .filter((file) => !a.has(file) || !b.has(file) || !a.get(file).equals(b.get(file)))
+    .sort();
+
+/** The skill folders in a file map. */
+const skillNames = (files) => [...new Set([...files.keys()].map((f) => f.split('/')[0]))].sort();
+
+// 3. The skills copy against the plugin's knowledge skills.
+const skills = readTree(SKILLS_DIR);
+const expectedSkills = new Map(
+  [...knowledgeSkillFiles()].map(([rel, abs]) => [rel, fs.readFileSync(abs)])
+);
+const staleSkills = differingPaths(expectedSkills, skills);
+if (staleSkills.length > 0) {
+  problems.push(
+    `packages/mcp-manifest/skills differs from the knowledge skills of plugins/pachca/skills: ` +
+      `${staleSkills.slice(0, 10).join(', ')}${staleSkills.length > 10 ? ', …' : ''}. ` +
+      'Run `npx turbo build --filter=@pachca/mcp-manifest`'
+  );
+}
+for (const name of skillNames(skills)) {
+  if (!skills.has(`${name}/SKILL.md`)) problems.push(`skills/${name} has no SKILL.md`);
+}
+for (const file of skills.keys()) {
+  if (!file.endsWith('.md')) problems.push(`skills/${file} is not Markdown`);
+}
 
 // 1. The manifest against its schema. Same options as the generator: lenient
 // about keywords Ajv does not know, so a description-only keyword is no error.
@@ -108,18 +174,6 @@ if (!validate(manifest)) {
 }
 if (!/^\d+\.\d+\.\d+$/.test(String(manifest.schema_version))) {
   problems.push(`schema_version "${manifest.schema_version}" is not X.Y.Z`);
-}
-
-// The catalog entry for the server (server.json at the repo root) carries the manifest's
-// version: a manifest release bumps it in the same PR, and it is published to the MCP
-// Registry after the package (docs/releases.md, «MCP Registry»).
-const packageVersion = readJson(path.join(PKG_DIR, 'package.json')).version;
-const serverJsonVersion = readJson(path.join(ROOT, 'server.json')).version;
-if (serverJsonVersion !== packageVersion) {
-  problems.push(
-    `server.json: version "${serverJsonVersion}" differs from packages/mcp-manifest/package.json "${packageVersion}"; ` +
-      'a manifest release bumps server.json in the same PR'
-  );
 }
 
 // 2. The versioning rule against the `latest` release on npm.
@@ -136,37 +190,48 @@ function npm(args) {
   }
 }
 
-/** One file out of a gunzipped npm tarball (ustar), or null. */
-function fileFromTar(tar, wanted) {
+/** The regular files of a gunzipped npm tarball (ustar): path → content. */
+function tarEntries(tar) {
   const field = (buf, from, to) => buf.toString('utf8', from, to).replace(/\0.*$/s, '');
+  const entries = new Map();
   for (let offset = 0; offset + 512 <= tar.length; ) {
     const header = tar.subarray(offset, offset + 512);
     if (header.every((byte) => byte === 0)) break;
     const name = field(header, 0, 100);
     const prefix = field(header, 345, 500);
+    const type = field(header, 156, 157);
     const size = parseInt(field(header, 124, 136).trim(), 8) || 0;
     offset += 512;
-    if ((prefix ? `${prefix}/${name}` : name) === wanted) {
-      return tar.subarray(offset, offset + size).toString('utf8');
+    if (type === '' || type === '0') {
+      entries.set(prefix ? `${prefix}/${name}` : name, tar.subarray(offset, offset + size));
     }
     offset += Math.ceil(size / 512) * 512;
   }
-  return null;
+  return entries;
 }
 
+/** One file out of the tarball entries as text, or null. */
+const fileFromTar = (entries, wanted) => entries.get(wanted)?.toString('utf8') ?? null;
+
+/** The files under `package/skills/` of the tarball entries, as paths inside skills/. */
+const skillsFromTar = (entries) =>
+  new Map(
+    [...entries]
+      .filter(([file]) => file.startsWith('package/skills/'))
+      .map(([file, content]) => [file.slice('package/skills/'.length), Buffer.from(content)])
+  );
+
 async function checkStep() {
-  const declared = readJson(path.join(PKG_DIR, 'package.json')).version;
+  const declared = declaredVersion('mcp');
   if (!/^\d+\.\d+\.\d+$/.test(String(declared))) {
-    problems.push(`packages/mcp-manifest/package.json: version "${declared}" is not X.Y.Z`);
+    problems.push(
+      `${RELEASES}: the top entry with product "mcp" declares "${declared}", not X.Y.Z`
+    );
     return;
   }
   const latest = npm(`view ${NPM_NAME} version`);
   if (!latest) {
     console.error(`[mcp-manifest] ${NPM_NAME} is not on npm yet: ${declared} is its first release`);
-    return;
-  }
-  if (latest === declared) {
-    console.error(`[mcp-manifest] ${declared} is already the latest on npm, no release to check`);
     return;
   }
   const tarball = npm(`view ${NPM_NAME}@${latest} dist.tarball`);
@@ -175,7 +240,38 @@ async function checkStep() {
     console.error(`[mcp-manifest] ${tarball} answered ${response.status}`);
     process.exit(1);
   }
-  const tar = zlib.gunzipSync(Buffer.from(await response.arrayBuffer()));
+  const tar = tarEntries(zlib.gunzipSync(Buffer.from(await response.arrayBuffer())));
+  // The skills are texts a model reads: any change to them is a patch step at
+  // least, and needs no more.
+  const changedSkills = differingPaths(skillsFromTar(tar), skills);
+  if (latest === declared) {
+    // No new version: the files have to be the ones npm has, or the change
+    // never reaches npm, since check-release does not publish a version twice.
+    const differs = [
+      ['mcp-manifest.json', manifest],
+      ['mcp-manifest.schema.json', schema],
+    ]
+      .filter(([file, built]) => {
+        const shipped = fileFromTar(tar, `package/${file}`);
+        return (
+          !shipped ||
+          JSON.stringify(canonical(JSON.parse(shipped))) !== JSON.stringify(canonical(built))
+        );
+      })
+      .map(([file]) => file);
+    if (changedSkills.length > 0) differs.push(`skills/ (${changedSkills.length} files)`);
+    if (differs.length > 0) {
+      problems.push(
+        `${differs.join(' and ')} differ from ${NPM_NAME}@${declared} on npm, and ${RELEASES} ` +
+          `still declares ${declared}: a changed manifest needs a new version, one step above it`
+      );
+    } else {
+      console.error(
+        `[mcp-manifest] ${declared} is the latest on npm and the built files and skills match it`
+      );
+    }
+    return;
+  }
   const published = fileFromTar(tar, 'package/mcp-manifest.json');
   if (!published) {
     // The bootstrap placeholder 0.0.0 (scripts/npm-bootstrap.mjs) is one.
@@ -207,7 +303,10 @@ async function checkStep() {
   }
   console.error(
     `[mcp-manifest] npm latest ${latest} (schema_version ${before}) → declared ${declared} ` +
-      `(schema_version ${now})`
+      `(schema_version ${now})` +
+      (changedSkills.length > 0
+        ? `, ${changedSkills.length} skill files changed (texts, a patch step)`
+        : '')
   );
   if (contractChanged && major(declared) <= major(latest)) {
     problems.push(
@@ -269,5 +368,6 @@ if (problems.length > 0) {
 
 console.log(
   `✓ @pachca/mcp-manifest: ${manifest.tools.length} tools, schema_version ${manifest.schema_version}, ` +
-    `valid against its schema${AGAINST_NPM ? ', version step keeps the rule' : ''}`
+    `valid against its schema, ${skillNames(skills).length} skills as in the plugin` +
+    `${AGAINST_NPM ? ', version step keeps the rule' : ''}`
 );

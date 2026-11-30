@@ -1,9 +1,10 @@
 import { config } from '@n8n/node-cli/eslint';
 
-// `eslint .` runs the rules bundled with @n8n/node-cli, and `generate-n8n` runs it
-// with --fix on generated files. The authoritative check is `bun run lint:scan`
+// `eslint .` runs the rules bundled with @n8n/node-cli, without --fix: the
+// generator's raw output must pass as is, since CI lints and builds exactly that
+// (the node is not in git). The authoritative check is `bun run lint:scan`
 // (scripts/lint-scan.mjs): n8n's community package scanner config, which ignores
-// this file and covers V1 too. The overrides below only keep autofix from
+// this file and covers V1 too. The overrides below keep `lint:fix` from
 // changing saved-workflow semantics and silence rules the scanner contradicts.
 export default [
 	...config,

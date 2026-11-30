@@ -4,12 +4,13 @@
     "generate": {
       "dependsOn": [
         "setup",
-        "^generate"
+        "^generate",
+        "@pachca/openapi-parser#build"
       ],
       "inputs": [
         "typespec.tsp",
         "tspconfig.yaml",
-        "../../packages/spec/openapi.yaml",
+        "../../packages/openapi-parser/src/**",
         "../../packages/generator/src/**",
         "../../packages/generator/bin/**"
       ],
@@ -17,8 +18,73 @@
         "openapi.yaml",
         "generated/**",
         "!generated/build.gradle.kts",
-        "!generated/README.md",
+        "!generated/settings.gradle.kts",
+        "!generated/gradlew",
+        "!generated/gradlew.bat",
+        "!generated/gradle/**",
+        "!generated/go.mod",
+        "!generated/README.md"
+      ],
+      "cache": true
+    },
+    "@pachca/sdk#generate": {
+      "dependsOn": [
+        "setup",
+        "^generate",
+        "@pachca/openapi-parser#build"
+      ],
+      "inputs": [
+        "package.json",
+        "../../packages/openapi-parser/src/**",
+        "../../packages/generator/src/**",
+        "../../packages/generator/bin/**"
+      ],
+      "outputs": [
         "src/generated/**"
+      ],
+      "cache": true
+    },
+    "@pachca/python#generate": {
+      "dependsOn": [
+        "setup",
+        "^generate",
+        "@pachca/openapi-parser#build"
+      ],
+      "inputs": [
+        "package.json",
+        "../../packages/openapi-parser/src/**",
+        "../../packages/generator/src/**",
+        "../../packages/generator/bin/**"
+      ],
+      "outputs": [
+        "generated/pachca/**",
+        "!generated/pachca/py.typed",
+        "!generated/pachca/__pycache__/**"
+      ],
+      "cache": true
+    },
+    "@pachca/csharp#generate": {
+      "dependsOn": [
+        "setup",
+        "^generate",
+        "@pachca/openapi-parser#build"
+      ],
+      "inputs": [
+        "package.json",
+        "../../packages/openapi-parser/src/**",
+        "../../packages/generator/src/**",
+        "../../packages/generator/bin/**"
+      ],
+      "outputs": [
+        "generated/*.cs",
+        "generated/examples.json"
+      ],
+      "cache": true
+    },
+    "@pachca/openapi-parser#build": {
+      "dependsOn": [],
+      "outputs": [
+        "dist/**"
       ],
       "cache": true
     },
@@ -47,8 +113,7 @@
         "lib/**",
         "content/**",
         "data/releases.json",
-        "../../packages/cli/src/data/*.json",
-        "../../packages/spec/mcp-manifest.json"
+        "../../packages/cli/src/data/*.json"
       ],
       "outputs": [
         "public/llms.txt",
@@ -70,7 +135,10 @@
         "@pachca/spec#generate",
         "@pachca/spec#overlay:apply",
         "@pachca/cli#build",
-        "@pachca/spec#generate-mcp"
+        "@pachca/spec#generate-mcp",
+        "@pachca/sdk#generate",
+        "@pachca/python#generate",
+        "@pachca/csharp#generate"
       ],
       "inputs": [
         "scripts/generate-llms.ts",
@@ -89,7 +157,7 @@
         "content/**",
         "data/releases.json",
         "../../packages/cli/src/data/*.json",
-        "../../packages/spec/mcp-manifest.json"
+        "../../sdk/examples-location.json"
       ],
       "outputs": [
         "public/llms.txt",
@@ -111,8 +179,8 @@
         "@pachca/spec#generate"
       ],
       "inputs": [
-        "../../packages/spec/openapi.yaml",
-        "scripts/generate-cli.ts",
+        "scripts/**",
+        "README.template.md",
         "src/base-command.ts",
         "../../apps/docs/lib/**"
       ],
@@ -121,6 +189,7 @@
         "!src/commands/auth/*.ts",
         "!src/commands/config/*.ts",
         "!src/commands/bots/listen-events.ts",
+        "!src/commands/messages/watch.ts",
         "src/data/*.json",
         "!src/data/changelog.json",
         "!src/data/commands.json",
@@ -134,7 +203,6 @@
       ],
       "inputs": [
         "overlay.en.yaml",
-        "openapi.yaml",
         "scripts/apply-overlay.ts",
         "scripts/overlay-target.ts"
       ],
@@ -151,8 +219,6 @@
       "inputs": [
         "overlay.en.yaml",
         "overlay.en.fingerprints.json",
-        "openapi.yaml",
-        "openapi.en.yaml",
         "scripts/validate-overlay.ts",
         "scripts/overlay-target.ts"
       ],
@@ -165,14 +231,14 @@
         "@pachca/spec#overlay:apply"
       ],
       "inputs": [
-        "../../packages/spec/openapi.yaml",
-        "../../packages/spec/openapi.en.yaml",
         "../../packages/openapi-parser/src/**",
         "../../packages/generator/src/naming.ts",
-        "scripts/**"
+        "scripts/**",
+        "nodes/Pachca/*.svg"
       ],
       "outputs": [
         "nodes/**/*.ts",
+        "nodes/Pachca/*.node.json",
         "nodes/Pachca/V2/*.svg",
         "credentials/**/*.ts",
         "!nodes/Pachca/GenericFunctions.ts",
@@ -195,11 +261,21 @@
         "!.next/cache/**",
         ".build/**",
         "dist/**",
-        "oclif.manifest.json",
-        "src/data/commands.json",
-        "CHANGELOG.md",
         "generated/bin/**",
         "generated/obj/**"
+      ],
+      "cache": true
+    },
+    "@pachca/cli#build": {
+      "dependsOn": [
+        "^build",
+        "generate-cli"
+      ],
+      "outputs": [
+        "dist/**",
+        "oclif.manifest.json",
+        "src/data/commands.json",
+        "CHANGELOG.md"
       ],
       "cache": true
     },
@@ -211,12 +287,46 @@
       "cache": false,
       "persistent": true
     },
+    "@pachca/cli#dev": {
+      "dependsOn": [
+        "build"
+      ],
+      "cache": false,
+      "persistent": true
+    },
     "lint": {
       "cache": true
     },
     "typecheck": {
       "dependsOn": [
         "^build"
+      ],
+      "cache": true
+    },
+    "@pachca/sdk#typecheck": {
+      "dependsOn": [
+        "^build",
+        "generate"
+      ],
+      "cache": true
+    },
+    "n8n-nodes-pachca#lint": {
+      "dependsOn": [
+        "generate-n8n"
+      ],
+      "cache": true
+    },
+    "n8n-nodes-pachca#typecheck": {
+      "dependsOn": [
+        "^build",
+        "generate-n8n"
+      ],
+      "cache": true
+    },
+    "@pachca/cli#typecheck": {
+      "dependsOn": [
+        "^build",
+        "generate-cli"
       ],
       "cache": true
     },
@@ -265,6 +375,9 @@
       "cache": true
     },
     "check-n8n-resources": {
+      "dependsOn": [
+        "n8n-nodes-pachca#generate-n8n"
+      ],
       "cache": false
     },
     "check-sdk-install": {
@@ -276,9 +389,12 @@
       ],
       "inputs": [
         "scripts/check-commands-coverage.mjs",
+        "scripts/check-hand-written.mjs",
         "oclif.manifest.json",
         "src/data/commands.json",
-        "src/lib/manifest.ts"
+        "src/lib/manifest.ts",
+        "src/commands/**",
+        "$TURBO_ROOT$/.gitignore"
       ],
       "cache": true
     },
@@ -328,8 +444,7 @@
         "scripts/check-agent-prompts.ts",
         "lib/agent-prompts.ts",
         "content/**",
-        "public/**/*.md",
-        "../../packages/spec/mcp-manifest.json"
+        "public/**/*.md"
       ],
       "cache": true
     },
@@ -356,6 +471,9 @@
       "cache": true
     },
     "@pachca/docs#test": {
+      "dependsOn": [
+        "@pachca/spec#generate"
+      ],
       "inputs": [
         "scripts/test-accept-markdown.ts",
         "lib/accept-markdown.ts",
@@ -364,8 +482,7 @@
         "lib/utils/transliterate.ts",
         "lib/utils/scroll-offset.ts",
         "content/**",
-        "data/**",
-        "$TURBO_ROOT$/packages/spec/openapi.yaml"
+        "data/**"
       ],
       "cache": true
     },
@@ -410,8 +527,6 @@
         "@pachca/spec#overlay:apply"
       ],
       "inputs": [
-        "openapi.yaml",
-        "openapi.en.yaml",
         "scripts/check-enum-descriptions.ts"
       ],
       "cache": true
@@ -427,8 +542,6 @@
         "mcp-tools.ts",
         "mcp-scenarios.ts",
         "mcp-manifest.schema.json",
-        "openapi.yaml",
-        "openapi.en.yaml",
         "scripts/generate-mcp-manifest.ts",
         "scripts/mcp-signature.ts",
         "scripts/eval/world.json",
@@ -447,14 +560,16 @@
       ],
       "inputs": [
         "package.json",
-        "../spec/mcp-manifest.json",
-        "../spec/mcp-manifest.schema.json"
+        "scripts/**",
+        "../spec/mcp-manifest.schema.json",
+        "../../plugins/pachca/skills/**"
       ],
       "outputs": [
         "mcp-manifest.json",
-        "mcp-manifest.schema.json"
+        "mcp-manifest.schema.json",
+        "skills/**"
       ],
-      "cache": true
+      "cache": false
     }
   }
 }

@@ -17,7 +17,7 @@
 |-----|------|---------------|
 | [MCP-сервер](#mcp-сервер) | Сотруднику в программе с AI-агентом: инструмент на каждый метод API | набор инструментов: исходники в `packages/spec`, пакет `packages/mcp-manifest`; сам сервер работает в бэкенде Пачки |
 | [CLI](#cli) | Терминалу, скриптам, CI и агентам с терминалом | `packages/cli` |
-| [Скиллы и плагин](#скиллы-и-плагин) | Агенту с MCP-сервером, CLI или кодом на API: девять скиллов о задачах в Пачке из нескольких шагов и плагин «Пачка» для Claude Code, приложения Claude, Codex, VS Code и Cursor, и плагин «Пачка» для Claude Code, приложения Claude, Codex, VS Code и Cursor | `plugins/pachca` |
+| [Скиллы и плагин](#скиллы-и-плагин) | Агенту с MCP-сервером, CLI или кодом на API: десять скиллов о задачах в Пачке из нескольких шагов и плагин «Пачка» для Claude Code, приложения Claude, Codex, VS Code и Cursor | `plugins/pachca` |
 | [SDK](#sdk) и [генератор](#генератор) | Своему коду на TypeScript, Python, Go, Kotlin, Swift и C# | `sdk/`, `packages/generator` |
 | [n8n](#n8n) | Автоматизациям без кода | `integrations/n8n` |
 | [Документация](https://dev.pachca.com) и [файлы для агентов](#ai-интеграции) | Разработчикам и агентам: гайды, методы, `llms.txt`, Markdown каждой страницы | `apps/docs` |
@@ -66,6 +66,7 @@ pachca api POST /messages -F 'message[entity_id]=123' -f 'message[content]=Пр�
 |-------|------------------|
 | `pachca` | Вход в Пачку и переход к нужному скиллу: подключение через MCP, CLI или API, выбор токена, нет права или инструмента |
 | `pachca-messaging` | Написать, ответить в треде, упомянуть, черновик, отложенное, файл |
+| `pachca-reports` | Оформить результат для коллег: отчёт файлом `.md`, самодостаточный `.html`, слайды PNG для телефона, PDF |
 | `pachca-search` | Найти обсуждение, чат или сотрудника, пересказать тред, разобрать проблему или замечания из треда, дайджест, напоминания по итогам |
 | `pachca-watch-thread` | Следить за тредом через CLI и отвечать в нём, пока открыта сессия, а если треда нет, открыть тред под сообщением или создать самостоятельный тред с коллегой |
 | `pachca-admin` | Сотрудники, теги, участники чатов, доступ к API, журнал аудита, экспорт, DLP |
@@ -104,7 +105,7 @@ agent plugin marketplace add https://github.com/pachca/openapi
 
 Скилл можно вызвать и явно, например в Claude Code `/pachca-watch-thread`, а с плагином `/pachca:pachca-watch-thread`. Как это сделать в остальных программах, сказано в разделе [Вызов скилла](https://dev.pachca.com/guides/ai-agents/skills#vyzov-skilla) страницы «Скиллы».
 
-Скиллы пишутся руками в `plugins/pachca/skills/<name>/`. Сборка публикует их на dev.pachca.com (`/.well-known/agent-skills/index.json`, `/skill.md`) и проверяет ссылки, имена инструментов MCP и команд CLI. В скиллах только инструкции, кроме `pachca-watch-thread`: он запускает в фоне скрипт `scripts/watch.mjs` на Node.js, который следит за тредом через CLI, поэтому ему нужен `@pachca/cli` с входом `pachca auth login` или персональным токеном в переменной `PACHCA_TOKEN`. Прогоны плагина через `claude plugin eval` лежат в `plugins/pachca/evals`, как их запускать — в [CONTRIBUTING.md](CONTRIBUTING.md#agent-skills-and-the-plugin).
+Скиллы пишутся руками в `plugins/pachca/skills/<name>/`. Сборка публикует их на dev.pachca.com (`/.well-known/agent-skills/index.json`, `/skill.md`) и проверяет ссылки, имена инструментов MCP и команд CLI. В скиллах только инструкции. Скилл `pachca-watch-thread` следит за тредом командой CLI `pachca messages watch`, поэтому ему нужен `@pachca/cli` с входом `pachca auth login` или персональным токеном в переменной `PACHCA_TOKEN`. Прогоны плагина через `claude plugin eval` лежат в `plugins/pachca/evals`, как их запускать — в [CONTRIBUTING.md](CONTRIBUTING.md#agent-skills-and-the-plugin).
 
 ## n8n
 
@@ -147,7 +148,7 @@ const users = await pachca.users.listUsers();
 await pachca.reactions.addReaction(messageId, { code: "👍" }); // тело из нескольких полей → объект-запрос
 ```
 
-SDK генерируются из `openapi.yaml`. При пуше в `main` CI коммитит перегенерированный код (`chore: regenerate SDK`), а когда в `apps/docs/data/releases.json` появилась новая версия `sdk`, ставит теги и публикует её в npm, PyPI, NuGet и JitPack. Swift и Go выходят через Git-теги. Как выбрать версию — в [docs/releases.md](docs/releases.md).
+SDK генерируются из `openapi.yaml`. Код на Go, Kotlin и Swift лежит в git и приходит в `main` в самом PR: проверка генерации роняет PR, где он разошёлся со спекой. Кода на TypeScript, Python и C# в git нет: его генерирует `turbo run generate`, а публикация генерирует его заново из исходников на теге версии. Когда в `apps/docs/data/releases.json` появилась новая версия `sdk`, CI ставит теги и публикует её в npm, PyPI, NuGet и JitPack. Swift и Go выходят через Git-теги. Как выбрать версию — в [docs/releases.md](docs/releases.md).
 
 ### Генератор
 
@@ -200,25 +201,25 @@ bun install
 
 bun turbo dev            # Разработка с hot reload (localhost:3000)
 bun turbo build          # Production сборка
-bun turbo check          # lint, typecheck, knip, формат, тесты, сверки спеки и доки с кодом
+bun turbo check          # lint, typecheck, knip, формат, тесты, проверки спеки и доки по коду
 bun turbo generate       # TypeSpec → openapi.yaml + SDK
 ```
 
-Перед PR прогоните шаги `check.yml`: `bun turbo check`, `bun run check:changelog`, `bun run check:docs-format`, `bun run check:markdown` и после коммита `CI=1 bun run check:generated` (без `CI=1` или `--force` сверка сгенерированных файлов локально пропускается). После правки спеки `bun run sdk:build` повторяет сборку SDK из `sdk.yml`, а `bun run check:mcp-manifest` проверяет пакет MCP-манифеста по схеме. Порядок работы и правила веток — в [CONTRIBUTING.md](CONTRIBUTING.md). AI-агенту, который работает в этом репозитории, — в [AGENTS.md](AGENTS.md) (`CLAUDE.md` ссылается на него). AGENTS.md генерирует сборка, руками его не правят.
+Перед PR прогоните шаги `check.yml`: `bun turbo check`, `bun run check:changelog`, `bun run check:docs-format`, `bun run check:markdown`, `bun run check:release-plan` (учитывает и незакоммиченные правки), после коммита `CI=1 bun run check:generated` (без `CI=1` или `--force` проверка сгенерированных файлов локально пропускается) и следом `bun run check:generated-list`. Последняя проверяет, что `.gitignore`, `.gitattributes`, `.dockerignore` и выходы задач turbo совпадают со списком сгенерированных путей `scripts/lib/generated.mjs`. После правки спеки `bun run sdk:build` повторяет сборку SDK из `sdk.yml`, а `bun run check:mcp-manifest` проверяет пакет MCP-манифеста по схеме. Порядок работы и правила веток — в [CONTRIBUTING.md](CONTRIBUTING.md). AI-агенту, который работает в этом репозитории, — в [AGENTS.md](AGENTS.md) (`CLAUDE.md` ссылается на него). AGENTS.md генерирует сборка, руками его не правят.
 
 ## CI/CD
 
 | Workflow | Триггер | Что делает |
 |----------|---------|------------|
-| `check.yml` | PR в `main` | Сверка changelog с кодом → `bun turbo check` → Prettier и markdownlint для доков → сгенерированные файлы совпадают с источниками |
-| `sdk.yml` | Push и PR в `main` или вручную | Генерация и сборка SDK, тесты по языкам. На push: коммит, теги и публикация новой версии SDK и `@pachca/cli` |
-| `generator.yml` | Push и PR в `main` по путям генератора | Snapshot-тесты + npm publish `@pachca/generator` |
-| `mcp-manifest.yml` | Push и PR в `main` по путям манифеста или вручную | Сборка MCP-манифеста → проверка по схеме → npm publish `@pachca/mcp-manifest` |
-| `n8n.yml` | Push и PR в `main` по путям ноды или вручную | Генерация n8n node → тест → npm publish → GitHub Release |
+| `check.yml` | PR в `main` | Версии выпусков совпадают → `bun turbo check` → Prettier и markdownlint для доков → сгенерированные файлы совпадают с источниками → `.gitignore`, `.gitattributes`, `.dockerignore` и `turbo.json` совпадают со списком сгенерированных путей → план выпуска: изменилась сборка продукта ↔ объявлен выпуск |
+| `sdk.yml` | Push и PR в `main` или вручную | Генерация и сборка SDK, тесты по языкам. На push и ручном запуске с `main`: теги, публикация новой версии SDK и `@pachca/cli`, GitHub Release со спекой на теге `v<X>` |
+| `generator.yml` | Push и PR в `main` по путям генератора или вручную | Snapshot-тесты + npm publish `@pachca/generator` |
+| `mcp-manifest.yml` | Каждый PR и каждый push в `main` или вручную | Сборка MCP-манифеста → проверка по схеме и архива `npm pack` → версия из `releases.json` → npm publish `@pachca/mcp-manifest` тех же файлов |
+| `n8n.yml` | Push и PR в `main` по путям ноды и её источников (`typespec.tsp`, overlay, парсер) или вручную | Генерация ноды из спеки → tsc, lint, скан пакета, тесты → сборка и проверка состава пакета → npm publish → GitHub Release |
 | `deploy.yml` | Push в `main` или вручную | Docker build → GitLab registry → SSH deploy |
 | `gitlab.yml` | Push в `main` | Зеркало в GitLab |
 
-Пакет публикуется, только когда у него новая версия и запись в changelog: проверку `check-release` и правила версий описывает [docs/releases.md](docs/releases.md). Плагин в реестры не публикуется, программы берут его из этого репозитория. Его версию руками не меняют: сборка доков ставит её на патч выше, чем в `main`. Изменённому плагину нужна запись с product `plugin` и этой версией в `apps/docs/data/releases.json`, а новой версии `@pachca/mcp-manifest` — запись с product `mcp`, иначе `check-changelog-sync` падает. `server.json` выкладывают в реестр MCP вручную утилитой `mcp-publisher` после публикации манифеста с той же версией.
+Пакет публикуется, только когда у него новая версия и запись в changelog: проверку `check-release` и правила версий описывает [docs/releases.md](docs/releases.md). Нужен ли выпуск после правки, в том числе одной спеки, решает план выпуска `scripts/release-plan.mjs`: он собирает продукты на `main` и в ветке и сравнивает сборки. Плагин в реестры не публикуется, программы берут его из этого репозитория. Его версию объявляют записью с product `plugin` сверху `apps/docs/data/releases.json`, на один шаг выше, чем в `main`, а сборка доков пишет её в манифесты плагина. Версию `@pachca/mcp-manifest` объявляет запись с product `mcp` в том же файле, а `check-changelog-sync` падает, если его `CHANGELOG.md`, `package.json` или `server.json` говорят другое. `server.json` выкладывают в реестр MCP вручную утилитой `mcp-publisher` после публикации манифеста с той же версией.
 
 ## Контакты
 
@@ -238,7 +239,7 @@ bun turbo generate       # TypeSpec → openapi.yaml + SDK
 - [docs/api-audit.md](docs/api-audit.md) — аудит API и синхронизация с бэкендом (запускается на «проверь API»), bump версий и changelog'ов
 - [docs/updates-format.md](docs/updates-format.md) — правила записей `content/updates/<дата>.md`, `releases.json` и `changelog.json` (нарушение ломает страницу обновлений)
 - [docs/docs-conventions.md](docs/docs-conventions.md) — конвенции MDX/TypeSpec, регистрация компонентов в трёх местах, заголовки
-- [docs/releases.md](docs/releases.md) — публикация пакетов, версии и проверки `check-changelog-sync` и `check-release`
+- [docs/releases.md](docs/releases.md) — публикация пакетов, версии и проверки `release-plan`, `check-changelog-sync` и `check-release`
 
 ## Структура монорепозитория
 
@@ -261,7 +262,7 @@ bun turbo generate       # TypeSpec → openapi.yaml + SDK
 ├── integrations/
 │   └── n8n/               # n8n community node (генерируется из OpenAPI)
 ├── plugins/pachca/        # Плагин «Пачка»: скиллы (пишутся руками), настройки MCP, манифест для каждой программы
-│   ├── skills/            # 9 скиллов
+│   ├── skills/            # 10 скиллов
 │   └── evals/             # Прогоны плагина через claude plugin eval: routing, knowledge, actions
 ├── .claude-plugin/        # Маркетплейс для Claude Code, приложения Claude и GitHub Copilot
 ├── .cursor-plugin/        # Маркетплейс для Cursor
@@ -323,21 +324,25 @@ apps/docs ◄──────── plugins/pachca (скиллы пишутс�
 | Задача | Зависит от | Кешируется |
 |--------|------------|------------|
 | `setup` | — | нет |
-| `generate` | `setup`, `^generate` | да (inputs: typespec.tsp, tspconfig.yaml, openapi.yaml, исходники генератора → outputs: openapi.yaml, generated/, src/generated/) |
+| `generate` | `setup`, `^generate`, `@pachca/openapi-parser#build` | да (inputs: typespec.tsp, tspconfig.yaml, исходники генератора → outputs: openapi.yaml, generated/; у `@pachca/sdk` только src/generated/, у `@pachca/python` generated/pachca/ без py.typed, у `@pachca/csharp` generated/*.cs и examples.json) |
 | `overlay:apply` | `@pachca/spec#generate` | да (→ openapi.en.yaml) |
 | `overlay:validate` | `@pachca/spec#generate`, `overlay:apply` | да |
 | `generate-mcp` | `@pachca/spec#generate`, `overlay:apply`, `overlay:validate` | да (→ mcp-manifest.json) |
 | `@pachca/mcp-manifest#build` | `@pachca/spec#generate-mcp` | да (копия манифеста и схемы в пакет) |
-| `generate-llms` | `@pachca/spec#generate`, `overlay:apply`, `generate-mcp` (у docs ещё `@pachca/cli#build`) | да (→ llms.txt, llms-full.txt, llms-en.txt, skill.md, *.md, скиллы в `.well-known/`, `/skills/*.zip`, Postman-коллекция). AGENTS.md и версию плагина скрипт тоже пишет, но их нет в outputs: если версия не обновилась, нужен `--force` |
-| `generate-cli` | `@pachca/spec#generate` | да (→ CLI commands, data/*.json) |
-| `generate-n8n` | `^build`, `@pachca/spec#generate`, `overlay:apply` | да (→ n8n nodes, credentials) |
+| `generate-llms` | `@pachca/spec#generate`, `overlay:apply`, `generate-mcp` (у docs ещё `@pachca/cli#build` и `generate` в `@pachca/sdk`, `@pachca/python`, `@pachca/csharp`: сайт читает их примеры) | да (→ llms.txt, llms-full.txt, llms-en.txt, skill.md, *.md, скиллы в `.well-known/`, `/skills/*.zip`, Postman-коллекция). AGENTS.md и версию плагина скрипт тоже пишет, но их нет в outputs: если версия не обновилась, нужен `--force` |
+| `generate-cli` | `@pachca/spec#generate` | да (→ CLI commands, data/*.json, README.md) |
+| `generate-n8n` | `^build`, `@pachca/spec#generate`, `overlay:apply` | да (→ сгенерированные файлы ноды n8n в `nodes/` и `credentials/`, codex `*.node.json`) |
 | `enum:check` | `@pachca/spec#generate`, `overlay:apply` | да |
 | `test` | `^build`, `generate-cli`, `generate-n8n` (у CLI ещё `build`) | да |
 | `build` | `^build`, `generate`, `overlay:apply`, `generate-mcp`, `generate-llms`, `generate-cli`, `generate-n8n` | да (→ .next/, dist/) |
-| `dev` | `@pachca/spec#generate`, `generate-llms` | нет (persistent) |
-| `check` | `lint`, `typecheck`, `knip`, `format:check`, `test`, `overlay:validate`, `enum:check` и сверки `check-models`, `check-commands`, `check-n8n-resources`, `check-sdk-install`, `check-examples`, `check-anchors`, `check-urls` | нет |
+| `typecheck` | `^build` (у CLI ещё `generate-cli`, у n8n `generate-n8n`, у `@pachca/sdk` `generate`) | да |
+| `n8n-nodes-pachca#lint` | `generate-n8n` | да |
+| `dev` | `@pachca/spec#generate`, `generate-llms` (у CLI `build`) | нет (persistent) |
+| `check` | `lint`, `typecheck`, `knip`, `format:check`, `test`, `overlay:validate`, `enum:check` и проверки `check-models`, `check-commands`, `check-n8n-resources` (зависит от `generate-n8n`), `check-sdk-install`, `check-examples`, `check-anchors`, `check-urls` | нет |
 | `check-urls` | `@pachca/spec#generate` | да |
 | `start` | `build` | нет (persistent) |
+
+Сгенерированные файлы (`openapi.yaml`, `openapi.en.yaml`, `mcp-manifest.json`) во входах задач не перечислены: в git их нет, а хэш задачи и так включает хэш задачи, которая их пишет.
 
 ## Архитектура docs (apps/docs)
 

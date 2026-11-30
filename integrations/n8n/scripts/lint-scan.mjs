@@ -4,6 +4,11 @@
 // scanner fails a package on any error, so this script does too, before merge
 // (n8n.yml runs it on every pull request that touches the node).
 //
+// The scanner lints the source of the commit that npm provenance records for
+// the published version, downloaded from GitHub: only what is in git. So this
+// script lints only the files git tracks, and a generated file that is missing
+// from git fails here as it fails there.
+//
 // The scanner is installed with npm into a temp directory outside the repo, not
 // into the bun workspace: bun's isolated install cannot load its `typescript`, an
 // npm alias to @typescript/typescript6, and npm inside the workspace picks up its
@@ -57,11 +62,19 @@ const eslint = new ESLint({
 	overrideConfigFile: true,
 	overrideConfig: await buildScanConfig(),
 });
-const files = glob.sync(SOURCE_FILE_PATTERNS, {
-	cwd: packageDir,
-	absolute: true,
-	ignore: ['node_modules/**', '**/package-lock.json'],
-});
+const tracked = new Set(
+	execFileSync('git', ['ls-files', '-z'], { cwd: packageDir, encoding: 'utf8' })
+		.split('\0')
+		.filter(Boolean)
+		.map((file) => path.join(packageDir, file)),
+);
+const files = glob
+	.sync(SOURCE_FILE_PATTERNS, {
+		cwd: packageDir,
+		absolute: true,
+		ignore: ['node_modules/**', '**/package-lock.json'],
+	})
+	.filter((file) => tracked.has(file));
 const results = await eslint.lintFiles(files);
 const errors = results.reduce((sum, r) => sum + r.errorCount, 0);
 

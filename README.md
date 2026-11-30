@@ -211,7 +211,7 @@ bun turbo generate       # TypeSpec → openapi.yaml + SDK
 
 | Workflow | Триггер | Что делает |
 |----------|---------|------------|
-| `check.yml` | PR в `main` | Версии выпусков совпадают → `bun turbo check` → Prettier и markdownlint для доков → сгенерированные файлы совпадают с источниками → `.gitignore`, `.gitattributes`, `.dockerignore` и `turbo.json` совпадают со списком сгенерированных путей → план выпуска: изменилась сборка продукта ↔ объявлен выпуск |
+| `check.yml` | PR в `main` | Версии выпусков совпадают → `bun turbo check` → Prettier и markdownlint для доков → сгенерированные файлы совпадают с источниками → `.gitignore`, `.gitattributes`, `.dockerignore` и `turbo.json` совпадают со списком сгенерированных путей → план выпуска: изменилась сборка продукта ↔ объявлен выпуск. Отдельно собирается образ сайта, без выкладки |
 | `sdk.yml` | Push и PR в `main` или вручную | Генерация и сборка SDK, тесты по языкам. На push и ручном запуске с `main`: теги, публикация новой версии SDK и `@pachca/cli`, GitHub Release со спекой на теге `v<X>` |
 | `generator.yml` | Push и PR в `main` по путям генератора или вручную | Snapshot-тесты + npm publish `@pachca/generator` |
 | `mcp-manifest.yml` | Каждый PR и каждый push в `main` или вручную | Сборка MCP-манифеста → проверка по схеме и архива `npm pack` → версия из `releases.json` → npm publish `@pachca/mcp-manifest` тех же файлов |

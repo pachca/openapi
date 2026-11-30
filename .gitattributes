@@ -19,6 +19,15 @@ sdk/kotlin/generated/gradlew.bat -linguist-generated
 sdk/kotlin/generated/gradle/** -linguist-generated
 packages/generator/tests/*/snapshots/** linguist-generated
 
+# n8n node: n8n's scanner reads its source from the release commit
+integrations/n8n/nodes/Pachca/V2/** linguist-generated
+integrations/n8n/nodes/Pachca/SharedRouter.ts linguist-generated
+integrations/n8n/nodes/Pachca/Pachca.node.ts linguist-generated
+integrations/n8n/nodes/Pachca/PachcaTrigger.node.ts linguist-generated
+integrations/n8n/nodes/Pachca/Pachca.node.json linguist-generated
+integrations/n8n/nodes/Pachca/PachcaTrigger.node.json linguist-generated
+integrations/n8n/credentials/PachcaApi.credentials.ts linguist-generated
+
 # Apps SDK
 packages/app-sdk/src/generated/** linguist-generated
 

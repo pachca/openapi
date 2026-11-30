@@ -103,10 +103,14 @@ export const GENERATED = [
     ],
   },
   {
+    // In git: n8n's community package scanner lints the source of the commit
+    // that npm provenance records for the published version, downloaded from
+    // GitHub, and fails a node whose credentials or node files are missing
+    // there. CI regenerates them and check-generated-sync holds them equal.
     name: 'n8n node',
     task: 'n8n-nodes-pachca#generate-n8n',
     product: 'n8n',
-    git: false,
+    git: true,
     files: ['integrations/n8n/nodes/**', 'integrations/n8n/credentials/**'],
     except: [
       'integrations/n8n/nodes/Pachca/GenericFunctions.ts',

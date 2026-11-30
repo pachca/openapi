@@ -31,13 +31,6 @@ packages/cli/src/data/*.json
 packages/cli/README.md
 packages/cli/oclif.manifest.json
 packages/cli/CHANGELOG.md
-integrations/n8n/nodes/Pachca/V2
-integrations/n8n/nodes/Pachca/SharedRouter.ts
-integrations/n8n/nodes/Pachca/Pachca.node.ts
-integrations/n8n/nodes/Pachca/PachcaTrigger.node.ts
-integrations/n8n/nodes/Pachca/Pachca.node.json
-integrations/n8n/nodes/Pachca/PachcaTrigger.node.json
-integrations/n8n/credentials/PachcaApi.credentials.ts
 sdk/typescript/src/generated
 sdk/python/generated/pachca/*
 !sdk/python/generated/pachca/py.typed

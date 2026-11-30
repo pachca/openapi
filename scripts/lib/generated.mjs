@@ -150,11 +150,13 @@ export const GENERATED = [
   },
   {
     // Go modules, SwiftPM and JitPack install the Go, Kotlin and Swift SDKs
-    // straight from the repository, so they stay in git.
+    // from the repository by the version tag, and the tag points at commit R
+    // (sdk.yml): the release commit plus its generated code. Out of git on the
+    // branches, like the other SDKs.
     name: 'Go SDK',
     task: '@pachca/go#generate',
     product: 'sdk',
-    git: true,
+    git: false,
     files: ['sdk/go/generated/**'],
     except: ['sdk/go/generated/go.mod'],
   },
@@ -162,7 +164,7 @@ export const GENERATED = [
     name: 'Kotlin SDK',
     task: '@pachca/kotlin#generate',
     product: 'sdk',
-    git: true,
+    git: false,
     files: ['sdk/kotlin/generated/**'],
     except: [
       'sdk/kotlin/generated/build.gradle.kts',
@@ -176,7 +178,7 @@ export const GENERATED = [
     name: 'Swift SDK',
     task: '@pachca/swift#generate',
     product: 'sdk',
-    git: true,
+    git: false,
     files: ['sdk/swift/generated/**'],
   },
   {

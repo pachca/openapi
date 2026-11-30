@@ -38,7 +38,7 @@ function readGenerated(fullPath: string): string {
   if (!fs.existsSync(fullPath)) {
     throw new Error(
       `SDK output missing: ${path.relative(path.join(SDK_ROOT, '..'), fullPath)}. ` +
-        'Generate it with `bunx turbo run generate --filter=@pachca/sdk --filter=@pachca/python --filter=@pachca/csharp`.'
+        'Generate it with `bunx turbo run generate --filter=@pachca/sdk --filter=@pachca/python --filter=@pachca/csharp --filter=@pachca/go --filter=@pachca/kotlin --filter=@pachca/swift`.'
     );
   }
   return fs.readFileSync(fullPath, 'utf8');

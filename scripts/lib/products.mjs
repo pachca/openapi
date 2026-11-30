@@ -73,7 +73,8 @@ export const PACKAGES = [
     product: 'sdk',
     label: 'SDK',
     dirs: ['sdk'],
-    // TypeScript, Python and C#. The Go, Kotlin and Swift outputs stay in git.
+    // All six languages. An SDK release commits their code on commit R, the
+    // target of the version tags (scripts/release-commit.mjs).
     untracked: notInGit('sdk'),
     // One version for all six languages: npm, PyPI and NuGet get it together.
     npm: '@pachca/sdk',

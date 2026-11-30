@@ -138,7 +138,10 @@
         "@pachca/spec#generate-mcp",
         "@pachca/sdk#generate",
         "@pachca/python#generate",
-        "@pachca/csharp#generate"
+        "@pachca/csharp#generate",
+        "@pachca/go#generate",
+        "@pachca/kotlin#generate",
+        "@pachca/swift#generate"
       ],
       "inputs": [
         "scripts/generate-llms.ts",

@@ -7,16 +7,7 @@
 # where the generator writes one JSON field (`field` in the list: the version
 # of the four plugin manifests) is written by hand otherwise and stays unmarked.
 
-# SDK: Go, Kotlin and Swift (the TypeScript, Python and C# code is not in git)
-sdk/go/generated/** linguist-generated
-sdk/kotlin/generated/** linguist-generated
-sdk/swift/generated/** linguist-generated
-sdk/go/generated/go.mod -linguist-generated
-sdk/kotlin/generated/gradlew -linguist-generated
-sdk/kotlin/generated/settings.gradle.kts -linguist-generated
-sdk/kotlin/generated/build.gradle.kts -linguist-generated
-sdk/kotlin/generated/gradlew.bat -linguist-generated
-sdk/kotlin/generated/gradle/** -linguist-generated
+# Generator test snapshots (the SDK code itself is not in git)
 packages/generator/tests/*/snapshots/** linguist-generated
 
 # n8n node: n8n's scanner reads its source from the release commit

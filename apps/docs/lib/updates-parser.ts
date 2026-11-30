@@ -92,10 +92,14 @@ export function loadReleases(): ParsedRelease[] {
       date: string;
       changes: ReleaseChange[];
     }>;
-    return raw.map((r) => ({
-      ...r,
-      displayDate: formatDateRu(r.date),
-    }));
+    // A pre-release (X.Y.Z-beta.N) checks the install before the release and
+    // is not news: the release entry that follows it tells what changed.
+    return raw
+      .filter((r) => !/-beta\.\d+$/.test(r.version))
+      .map((r) => ({
+        ...r,
+        displayDate: formatDateRu(r.date),
+      }));
   } catch (error) {
     console.error('Error loading releases:', error);
     return [];

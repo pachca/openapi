@@ -372,7 +372,14 @@ for (const pkg of PACKAGES) {
     if (npm === true) verdict += `: ${top} on top is on npm already, declare the next version`;
     else if (npm === null) verdict += ` (npm did not answer: if ${top} on top is not on npm yet, rerun)`;
     else if (!pkg.npm && top !== null) verdict += `: ${top} on top is in main already, declare the next version`;
-  } else if (!build && written) verdict = 'release entry without a build change';
+  } else if (!build && written) {
+    // A release of what its pre-release already shipped (X.Y.Z after
+    // X.Y.Z-beta.N) changes no build: the beta was the check before it.
+    const baseTop = releasesForProduct(base, pkg.product)[0]?.version ?? '';
+    verdict = baseTop.startsWith(`${top}-beta.`)
+      ? `ok, releases ${baseTop} as ${top}`
+      : 'release entry without a build change';
+  }
   if (!verdict.startsWith('ok')) mismatches++;
   const declaredCell = pending ? `${top}, not on npm yet` : yes(written);
   rows.push(`| ${pkg.label} | ${yes(build)} | ${declaredCell} | ${verdict} | ${yes(git)} |`);

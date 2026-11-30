@@ -66,6 +66,8 @@ if (existing.length) {
     '--',
     'sdk',
     'Package.swift',
+    'jitpack.yml',
+    'LICENSE',
     'packages/spec/typespec.tsp',
     'packages/spec/tspconfig.yaml',
     'packages/generator',

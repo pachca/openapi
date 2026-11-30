@@ -65,7 +65,7 @@ jobs:
           SOURCES="packages/spec/typespec.tsp packages/spec/tspconfig.yaml packages/spec/package.json packages/generator/ packages/openapi-parser/ bun.lock"
           TS=$(check_sdk sdk/typescript/ $SOURCES)
           GO=$(check_sdk sdk/go/ $SOURCES)
-          KT=$(check_sdk sdk/kotlin/ $SOURCES)
+          KT=$(check_sdk sdk/kotlin/ jitpack.yml $SOURCES)
           PY=$(check_sdk sdk/python/ $SOURCES)
           CS=$(check_sdk sdk/csharp/ $SOURCES)
           SW=$(check_sdk sdk/swift/ Package.swift $SOURCES)

@@ -19,6 +19,9 @@ on:
       - "packages/spec/tspconfig.yaml"
       - "packages/spec/package.json"
       - ".github/workflows/generator.yml"
+  # A manual run on main publishes the declared version if npm does not have
+  # it yet: `gh workflow run generator.yml --ref main`.
+  workflow_dispatch:
 
 concurrency:
   group: generator-${{ github.ref }}
@@ -53,7 +56,7 @@ jobs:
         run: bun test
 
   check-changes:
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       should_publish: ${{ steps.check.outputs.should_publish }}
@@ -70,7 +73,7 @@ jobs:
         run: node scripts/check-release.mjs --product generator --npm @pachca/generator --dir "packages/generator,packages/openapi-parser" >> "$GITHUB_OUTPUT"
 
   publish-generator:
-    if: github.event_name == 'push' && needs.check-changes.outputs.should_publish == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.check-changes.outputs.should_publish == 'true'
     needs: [snapshot-tests, check-changes]
     runs-on: ubuntu-latest
     concurrency:

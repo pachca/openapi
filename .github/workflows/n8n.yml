@@ -94,7 +94,7 @@ jobs:
         run: bun run check:pack
 
   publish:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: generate-and-build
     runs-on: ubuntu-latest
     concurrency:
@@ -136,11 +136,10 @@ jobs:
             --dir integrations/n8n --changelog integrations/n8n/CHANGELOG.md --changelog-type md)
           VERSION=$(echo "$OUT" | grep '^version=' | cut -d= -f2)
           SHOULD=$(echo "$OUT" | grep '^should_publish=' | cut -d= -f2)
-          # Manual dispatch forces a publish of the declared version.
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "Manual dispatch — forcing publish of $VERSION"
-            SHOULD=true
-          fi
+          # A manual run publishes like a push: only a version npm does not
+          # have yet. A version already on npm is never rebuilt and published
+          # again; the step "Make sure the GitHub Release exists" restores its
+          # release if it is missing.
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "should_publish=$SHOULD" >> "$GITHUB_OUTPUT"
 
@@ -179,25 +178,49 @@ jobs:
             npm publish --access public --ignore-scripts
           fi
 
-      - name: Create GitHub Release
-        if: steps.changes.outputs.should_publish == 'true'
+      # Runs on every push and manual run, not only when this run publishes,
+      # so a rerun or the next run restores a release that failed to appear.
+      # A version this run published is attached from its own build, with the
+      # tag on this commit. A version already on npm is attached from the
+      # package npm serves, with the tag on the commit it was built from
+      # (`gitHead` in its npm metadata): the node's code is not in git, and that
+      # commit is what regenerates the published version.
+      - name: Make sure the GitHub Release exists
+        if: steps.changes.outputs.version != ''
         working-directory: integrations/n8n
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npm pack --ignore-scripts
+          VERSION="${{ steps.changes.outputs.version }}"
+          TAG="n8n-v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} exists"
+            exit 0
+          fi
+          if [ "${{ steps.changes.outputs.should_publish }}" = "true" ]; then
+            npm pack --ignore-scripts
+            TARGET="${GITHUB_SHA}"
+          else
+            if ! npm view "n8n-nodes-pachca@${VERSION}" version >/dev/null 2>&1; then
+              echo "n8n-nodes-pachca@${VERSION} is not on npm: no release to restore"
+              exit 0
+            fi
+            TARGET=$(npm view "n8n-nodes-pachca@${VERSION}" gitHead)
+            if [ -z "$TARGET" ]; then
+              echo "::error::n8n-nodes-pachca@${VERSION} has no gitHead in npm, so the release commit is unknown: create ${TAG} by hand"
+              exit 1
+            fi
+            npm pack "n8n-nodes-pachca@${VERSION}" --ignore-scripts
+          fi
           mkdir n8n-nodes-pachca
           tar -xzf n8n-nodes-pachca-*.tgz --strip-components=1 -C n8n-nodes-pachca
           rm n8n-nodes-pachca-*.tgz
           tar -czf n8n-nodes-pachca.tgz n8n-nodes-pachca
-          # The tag goes on the commit the package was built from, not on the
-          # head of main by now: the node's code is not in git, and this commit
-          # is what regenerates the published version.
-          gh release create "n8n-v${{ steps.changes.outputs.version }}" \
+          gh release create "$TAG" \
             n8n-nodes-pachca.tgz \
-            --title "n8n-nodes-pachca v${{ steps.changes.outputs.version }}" \
+            --title "n8n-nodes-pachca v${VERSION}" \
             --notes "See [CHANGELOG](integrations/n8n/CHANGELOG.md) for details." \
-            --target "${GITHUB_SHA}" \
+            --target "$TARGET" \
             --latest
 
       # Runs after the release, so a failed scan never leaves a published

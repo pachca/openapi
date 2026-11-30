@@ -22,7 +22,8 @@ jobs:
       # SDK release decision + version (single source: releases.json via check-release).
       # Per-language *_changed flags stay inside this job (compile/test gating)
       # and are not exposed — publication is gated solely by sdk_should_publish.
-      sdk_should_publish: ${{ steps.sdk_check.outputs.should_publish }}
+      sdk_should_publish: ${{ steps.sdk_gate.outputs.should_publish }}
+      spec_should_publish: ${{ steps.sdk_gate.outputs.spec_should_publish }}
       version: ${{ steps.sdk_check.outputs.version }}
       cli_should_publish: ${{ steps.cli_check.outputs.should_publish }}
       cli_version: ${{ steps.cli_check.outputs.version }}
@@ -74,14 +75,87 @@ jobs:
           echo "swift_changed=$SW" >> $GITHUB_OUTPUT
 
       - name: Check CLI release (changelog-driven)
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         id: cli_check
         run: node scripts/check-release.mjs --product cli --npm @pachca/cli --dir packages/cli --changelog packages/cli/src/data/changelog.json --changelog-type json --version-rule calver >> "$GITHUB_OUTPUT"
 
       - name: Check SDK release (changelog-driven)
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         id: sdk_check
         run: node scripts/check-release.mjs --product sdk --npm @pachca/sdk --dir sdk >> "$GITHUB_OUTPUT"
+
+      # check-release decides by npm alone. A release that reached npm while
+      # PyPI, NuGet or the spec release failed is finished by any later run on
+      # main (a push, a rerun, `gh workflow run sdk.yml --ref main`): the
+      # version is on npm, its tags exist, and every publish job skips what its
+      # registry already has. A missing spec release alone reruns only
+      # release-spec. This mode creates no tag: a tag stays on the commit npm
+      # was published from, so without both tags the run only warns.
+      - name: Finish an SDK release published in part
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        id: sdk_gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.sdk_check.outputs.version }}"
+          if [ "${{ steps.sdk_check.outputs.should_publish }}" = "true" ]; then
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+            echo "spec_should_publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$VERSION" ] || ! npm view "@pachca/sdk@${VERSION}" version >/dev/null 2>&1; then
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            echo "spec_should_publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for TAG in "v${VERSION}" "sdk/go/generated/v${VERSION}"; do
+            if [ -z "$(git ls-remote --tags origin "refs/tags/${TAG}")" ]; then
+              echo "::warning::SDK ${VERSION} is on npm, but tag ${TAG} is missing: check PyPI, NuGet and the spec release by hand"
+              echo "should_publish=false" >> "$GITHUB_OUTPUT"
+              echo "spec_should_publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          # A network error gives 000 and falls into the "not checked" branch.
+          MISSING=""
+          PYPI=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/pachca-sdk/${VERSION}/json" || true)
+          case "$PYPI" in
+            200) ;;
+            404) MISSING="$MISSING PyPI" ;;
+            *) echo "::warning::PyPI answered ${PYPI} for pachca-sdk ${VERSION}, not checked" ;;
+          esac
+          NUGET=$(curl -s --max-time 30 -o nuget-index.json -w '%{http_code}' "https://api.nuget.org/v3-flatcontainer/pachca.sdk/index.json" || true)
+          case "$NUGET" in
+            200|404)
+              if [ "$NUGET" = "404" ] || ! grep -qF "\"${VERSION}\"" nuget-index.json; then
+                # NuGet lists a pushed version only after indexing, which can
+                # take a while: a fresh tag is not a failed release yet.
+                TAGGED=$(git log -1 --format=%ct "v${VERSION}" 2>/dev/null || echo 0)
+                AGE=$(( $(date +%s) - TAGGED ))
+                if [ "$AGE" -lt 7200 ]; then
+                  echo "::notice::SDK ${VERSION} is not listed on NuGet yet: it may still be indexing"
+                else
+                  MISSING="$MISSING NuGet"
+                fi
+              fi
+              ;;
+            *) echo "::warning::NuGet answered ${NUGET} for Pachca.Sdk, not checked" ;;
+          esac
+          rm -f nuget-index.json
+          if [ -n "$MISSING" ]; then
+            echo "::warning::SDK ${VERSION} is on npm but not on${MISSING}: publishing there"
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+            echo "spec_should_publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          ASSETS=$(gh release view "v${VERSION}" --json assets --jq '.assets[].name' 2>/dev/null || true)
+          if printf '%s\n' "$ASSETS" | grep -qx 'openapi.yaml' && printf '%s\n' "$ASSETS" | grep -qx 'openapi.en.yaml'; then
+            echo "spec_should_publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Release v${VERSION} has no spec files: attaching them"
+            echo "spec_should_publish=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Build TypeScript SDK
         if: github.event_name != 'pull_request' || steps.sdk_changes.outputs.ts_changed == 'true'
@@ -232,7 +306,7 @@ jobs:
       # rerun finds the tag already there (the tag went out, a publish after it
       # failed), it keeps the tag where it is.
       - name: Tag release
-        if: github.event_name == 'push' && steps.sdk_check.outputs.should_publish == 'true'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.sdk_check.outputs.should_publish == 'true'
         run: |
           VERSION="${{ steps.sdk_check.outputs.version }}"
           for TAG in "v${VERSION}" "sdk/go/generated/v${VERSION}"; do
@@ -254,11 +328,11 @@ jobs:
       # requires the branch to be up to date before merging, so main never needs
       # a commit from CI.
       - name: Push tags
-        if: github.event_name == 'push' && steps.sdk_check.outputs.should_publish == 'true'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.sdk_check.outputs.should_publish == 'true'
         run: git push --tags
 
   publish-ts:
-    if: github.event_name == 'push' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
     needs: generate-and-build
     runs-on: ubuntu-latest
     permissions:
@@ -336,7 +410,7 @@ jobs:
           fi
 
   publish-cli:
-    if: github.event_name == 'push' && needs.generate-and-build.outputs.cli_should_publish == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.generate-and-build.outputs.cli_should_publish == 'true'
     needs: generate-and-build
     runs-on: ubuntu-latest
     concurrency:
@@ -398,7 +472,7 @@ jobs:
           fi
 
   publish-py:
-    if: github.event_name == 'push' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
     needs: generate-and-build
     runs-on: ubuntu-latest
     steps:
@@ -464,7 +538,7 @@ jobs:
           TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
 
   publish-kt:
-    if: github.event_name == 'push' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
     needs: generate-and-build
     runs-on: ubuntu-latest
     steps:
@@ -473,7 +547,7 @@ jobs:
           version: v${{ needs.generate-and-build.outputs.version }}
 
   publish-cs:
-    if: github.event_name == 'push' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
     needs: generate-and-build
     runs-on: ubuntu-latest
     steps:
@@ -531,3 +605,40 @@ jobs:
             --api-key $NUGET_API_KEY \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
+
+  # The spec is not in git, so the tag of an SDK version no longer carries it.
+  # From 1.11.1 on, every version gets it in a GitHub Release on its tag
+  # instead: openapi.yaml and openapi.en.yaml, built at the tag. Earlier tags
+  # still carry it in packages/spec. Safe to run again: the release is created
+  # once and its two files are replaced.
+  release-spec:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.generate-and-build.outputs.spec_should_publish == 'true'
+    needs: generate-and-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.generate-and-build.outputs.version }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build the spec at the tag
+        run: bunx turbo run generate overlay:apply --filter=@pachca/spec
+      - name: Attach the spec to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ needs.generate-and-build.outputs.version }}"
+          TAG="v${VERSION}"
+          FILES="packages/spec/openapi.yaml packages/spec/openapi.en.yaml"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $FILES --clobber
+          else
+            gh release create "$TAG" $FILES --verify-tag --latest=false \
+              --title "SDK ${VERSION}" \
+              --notes "The API spec the SDK ${VERSION} is generated from. What changed: https://dev.pachca.com/updates"
+          fi

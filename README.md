@@ -212,8 +212,8 @@ bun turbo generate       # TypeSpec → openapi.yaml + SDK
 | Workflow | Триггер | Что делает |
 |----------|---------|------------|
 | `check.yml` | PR в `main` | Версии выпусков совпадают → `bun turbo check` → Prettier и markdownlint для доков → сгенерированные файлы совпадают с источниками → `.gitignore`, `.gitattributes`, `.dockerignore` и `turbo.json` совпадают со списком сгенерированных путей → план выпуска: изменилась сборка продукта ↔ объявлен выпуск |
-| `sdk.yml` | Push и PR в `main` или вручную | Генерация и сборка SDK, тесты по языкам. На push: коммит, теги и публикация новой версии SDK и `@pachca/cli` |
-| `generator.yml` | Push и PR в `main` по путям генератора | Snapshot-тесты + npm publish `@pachca/generator` |
+| `sdk.yml` | Push и PR в `main` или вручную | Генерация и сборка SDK, тесты по языкам. На push и ручном запуске с `main`: теги, публикация новой версии SDK и `@pachca/cli`, GitHub Release со спекой на теге `v<X>` |
+| `generator.yml` | Push и PR в `main` по путям генератора или вручную | Snapshot-тесты + npm publish `@pachca/generator` |
 | `mcp-manifest.yml` | Каждый PR и каждый push в `main` или вручную | Сборка MCP-манифеста → проверка по схеме и архива `npm pack` → версия из `releases.json` → npm publish `@pachca/mcp-manifest` тех же файлов |
 | `n8n.yml` | Push и PR в `main` по путям ноды и её источников (`typespec.tsp`, overlay, парсер) или вручную | Генерация ноды из спеки → tsc, lint, скан пакета, тесты → сборка и проверка состава пакета → npm publish → GitHub Release |
 | `deploy.yml` | Push в `main` или вручную | Docker build → GitLab registry → SSH deploy |

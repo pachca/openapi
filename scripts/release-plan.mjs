@@ -218,6 +218,34 @@ function normalized(file, content, pkg) {
   }
 }
 
+/**
+ * The bun.lock entries a product inlines into what it ships (`bundles` in
+ * scripts/lib/products.mjs): the runtime dependencies of those workspaces and
+ * theirs, as the checkout's bun.lock pins them, one `name@version integrity`
+ * line each. A lockfile-only bump of one of them changes the published bundle
+ * while no source file changes. Null for a product that bundles nothing.
+ */
+function bundledLock(dir, pkg) {
+  if (!pkg.bundles?.length) return null;
+  // bun.lock is JSON with trailing commas. A lockfile it cannot read throws:
+  // the plan fails rather than miss a change.
+  const lock = JSON.parse(readFileSync(path.join(dir, 'bun.lock'), 'utf-8').replace(/,(\s*[}\]])/g, '$1'));
+  const lines = new Set();
+  const visited = new Set();
+  const deps = (entry) => Object.keys({ ...entry?.dependencies, ...entry?.optionalDependencies });
+  // A nested version sits under `<parent>/<name>`, the hoisted one under `<name>`.
+  const visit = (name, parent) => {
+    const key = parent && lock.packages[`${parent}/${name}`] ? `${parent}/${name}` : name;
+    const entry = lock.packages[key];
+    if (!entry || visited.has(key)) return;
+    visited.add(key);
+    lines.add(`${entry[0]} ${entry.at(-1)}`);
+    for (const dep of deps(entry[2])) visit(dep, key);
+  };
+  for (const workspace of pkg.bundles) for (const dep of deps(lock.workspaces[workspace])) visit(dep, null);
+  return [...lines].sort().join('\n');
+}
+
 /** File → content hash of a product's files in a checkout. */
 function productDigest(dir, pkg) {
   const skip = new Set(pkg.ownChangelogs);
@@ -228,6 +256,8 @@ function productDigest(dir, pkg) {
     if (!existsSync(abs)) continue;
     files.set(file, createHash('sha256').update(normalized(file, readFileSync(abs), pkg)).digest('hex'));
   }
+  const bundled = bundledLock(dir, pkg);
+  if (bundled !== null) files.set('bun.lock (bundled dependencies)', createHash('sha256').update(bundled).digest('hex'));
   return files;
 }
 

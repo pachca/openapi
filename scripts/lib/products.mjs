@@ -11,10 +11,29 @@
 //   product          the product of its entries in apps/docs/data/releases.json,
 //                    whose top entry declares the version
 //   label            the name in reports
-//   dirs             the product's files: everything tracked under them, plus
-//                    all its outputs on disk (every entry of the product in
-//                    scripts/lib/generated.mjs, kept in git or not), is what
-//                    release-plan hashes after regenerating each checkout
+//   dirs             the product's files, as git pathspecs: everything tracked
+//                    under them, plus all its outputs on disk (every entry of
+//                    the product in scripts/lib/generated.mjs, kept in git or
+//                    not), is what release-plan hashes after regenerating each
+//                    checkout. They name what can change what users get: the
+//                    files that ship, and the files that shape what ships, the
+//                    ones outside the product folder included (the SwiftPM
+//                    manifest, the JitPack recipe, the plugin marketplaces).
+//                    `:(exclude)` leaves out a file only when it neither ships
+//                    nor can change a shipped artifact unseen: tests, test and
+//                    lint configs, read-only checks, and the npm-workspace
+//                    scripts of the Go, Kotlin and Swift SDKs, which run only
+//                    before commit R, and R takes only listed outputs. A script
+//                    that runs in a publish build stays (the CLI and n8n
+//                    generators, the Python and C# SDK scripts): it could write
+//                    straight into dist/ or bin/, which ship and are never
+//                    hashed. What acts only when publishing is not hashed
+//                    either: the publish workflows (Node, .NET and Python
+//                    versions, pack and publish flags), release-commit.mjs, and
+//                    the toolchain versions in bun.lock that compile dist/
+//   bundles          workspaces whose runtime dependencies the product inlines
+//                    into what it ships: release-plan hashes their versions in
+//                    bun.lock, so a lockfile-only bump of one needs a release
 //   untracked        the product's generated outputs that are not in git:
 //                    its entries with `git: false` in scripts/lib/generated.mjs,
 //                    the one list of generated paths. release-plan fails when
@@ -49,7 +68,13 @@ export const PACKAGES = [
   {
     product: 'cli',
     label: 'CLI',
-    dirs: ['packages/cli'],
+    dirs: [
+      'packages/cli',
+      ':(exclude)packages/cli/tests',
+      ':(exclude)packages/cli/vitest.config.ts',
+      ':(exclude)packages/cli/scripts/check-commands-coverage.mjs',
+      ':(exclude)packages/cli/scripts/check-hand-written.mjs',
+    ],
     untracked: notInGit('cli'),
     npm: '@pachca/cli',
     // `CHANGELOG.md` is generated from `changelog.json` by patch-manifest.js.
@@ -59,7 +84,16 @@ export const PACKAGES = [
   {
     product: 'n8n',
     label: 'n8n',
-    dirs: ['integrations/n8n'],
+    // docs/ and examples/ are in the package `files`: they ship.
+    dirs: [
+      'integrations/n8n',
+      ':(exclude)integrations/n8n/tests',
+      ':(exclude)integrations/n8n/vitest.config.mjs',
+      ':(exclude)integrations/n8n/eslint.config.mjs',
+      ':(exclude)integrations/n8n/changelog.json',
+      ':(exclude)integrations/n8n/scripts/freeze-v1.ts',
+      ':(exclude)integrations/n8n/scripts/lint-scan.mjs',
+    ],
     untracked: notInGit('n8n'),
     npm: 'n8n-nodes-pachca',
     // Kept by hand: no separate source.
@@ -69,7 +103,14 @@ export const PACKAGES = [
   {
     product: 'generator',
     label: 'generator',
-    dirs: ['packages/generator', 'packages/openapi-parser'],
+    dirs: [
+      'packages/generator',
+      'packages/openapi-parser',
+      ':(exclude)packages/generator/tests',
+      ':(exclude)packages/generator/vitest.config.ts',
+    ],
+    // `bun build --packages=bundle` inlines the parser and its js-yaml.
+    bundles: ['packages/generator', 'packages/openapi-parser'],
     untracked: notInGit('generator'),
     npm: '@pachca/generator',
     ownChangelogs: [],
@@ -77,7 +118,33 @@ export const PACKAGES = [
   {
     product: 'sdk',
     label: 'SDK',
-    dirs: ['sdk'],
+    // Package.swift is the manifest SwiftPM reads at the version tag,
+    // jitpack.yml the recipe JitPack builds the Kotlin SDK with, and the go
+    // command puts LICENSE into the Go module. The package.json of the Go,
+    // Kotlin and Swift folders run only before commit R, which takes only
+    // listed outputs. Those of Python and C# stay: publish-py and publish-cs
+    // run them at the tag and upload generated/dist and bin/Release by glob.
+    // The READMEs of Go, Kotlin and Swift ship in no artifact. Tests and the
+    // build files of the examples stay: they run before commit R in the tree
+    // whose ignored outputs R takes.
+    dirs: [
+      'sdk',
+      'Package.swift',
+      'jitpack.yml',
+      'LICENSE',
+      ':(exclude)sdk/go/package.json',
+      ':(exclude)sdk/kotlin/package.json',
+      ':(exclude)sdk/swift/package.json',
+      ':(exclude)sdk/go/README.md',
+      ':(exclude)sdk/kotlin/README.md',
+      ':(exclude)sdk/swift/README.md',
+      ':(exclude)sdk/examples-location.json',
+      ':(exclude)sdk/typescript/examples',
+      ':(exclude)sdk/go/examples',
+      ':(exclude)sdk/kotlin/examples',
+      ':(exclude)sdk/swift/examples/Sources',
+      ':(exclude,glob)sdk/csharp/examples/*.cs',
+    ],
     // All six languages. An SDK release commits their code on commit R, the
     // target of the version tags (scripts/release-commit.mjs).
     untracked: notInGit('sdk'),
@@ -95,7 +162,14 @@ export const PACKAGES = [
     // (no `npm`). The eval suite under evals/ is not part of the plugin.
     product: 'plugin',
     label: 'plugin',
-    dirs: ['plugins/pachca', ':(exclude)plugins/pachca/evals'],
+    // Hosts read the marketplaces from main together with the plugin.
+    dirs: [
+      'plugins/pachca',
+      ':(exclude)plugins/pachca/evals',
+      '.claude-plugin/marketplace.json',
+      '.agents/plugins/marketplace.json',
+      '.cursor-plugin/marketplace.json',
+    ],
     untracked: notInGit('plugin'),
     ownChangelogs: [],
     // The four host manifests: the `plugin version` entry of the list.
@@ -113,7 +187,8 @@ export const PACKAGES = [
     // a changed manifest shows up as a changed build here.
     product: 'mcp',
     label: 'mcp-manifest',
-    dirs: ['packages/mcp-manifest'],
+    // server.json is the MCP Registry entry, published with an mcp release.
+    dirs: ['packages/mcp-manifest', 'server.json'],
     untracked: notInGit('mcp'),
     npm: '@pachca/mcp-manifest',
     // Repeats the version of the `mcp` entry, in English.

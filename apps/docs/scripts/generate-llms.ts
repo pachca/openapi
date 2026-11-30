@@ -2120,8 +2120,7 @@ function generateEnglishApiReference(): string {
 }
 
 /**
- * Generate the English-only documentation file for agents that read English
- * (Context7 also indexes it through context7.json).
+ * Generate the English-only documentation file for agents that read English.
  * Combines: Library Rules + How-to Guides (with SDK examples) + English API Reference.
  * Must stay under ~1M chars to avoid Context7's "File too large" filter.
  */

@@ -99,6 +99,16 @@ const OPENAI_YAML = 'agents/openai.yaml';
 /** Limits from the Agent Skills spec, tightened: a skill stays short and links out. */
 const MAX_DESCRIPTION = 1024;
 const MAX_LINES = 300;
+/**
+ * A knowledge skill also ships in `@pachca/mcp-manifest`, for a server that serves
+ * it over MCP (the Skills extension), where a client reads each file as a resource
+ * and runs nothing: so only Markdown, and Claude's limits for a skill from a server,
+ * 100 KB a file and 400 KB a skill.
+ */
+const MAX_FILE_BYTES = 100 * 1024;
+const MAX_SKILL_BYTES = 400 * 1024;
+/** The header the plugin's server config sends, so the server leaves out the skills the plugin brings. */
+const PLUGIN_CLIENT_HEADER = { 'X-Pachca-Client': 'plugin' };
 const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /**
  * Knowledge skills keep to the Agent Skills fields we use: uploads to the Claude app
@@ -126,6 +136,8 @@ export const SKILL_SUMMARIES: Record<string, string> = {
     'Вход: подключение агента через MCP, плагин или CLI, выбор токена, проверка подключения, отказ 401/403 или нет инструмента',
   'pachca-messaging':
     'Как писать: оформление, упоминания, куда отвечать, черновики, отложенные и повторяющиеся, файлы, пересылка, реакции, закрепы, правки',
+  'pachca-reports':
+    'Оформление результата для коллег: текст, карточка .md, самодостаточный .html, слайды PNG для телефона, PDF, как каждый показывается в чате',
   'pachca-search':
     'Поиск и пересказ: сообщения, чаты, сотрудники, тред целиком, разбор проблемы или замечаний из треда, дайджесты, решения и напоминания по итогам, кто в теге или чате',
   'pachca-watch-thread':
@@ -388,6 +400,15 @@ function checkMarkdown(md: string, label: string, ctx: CheckContext) {
 
   for (const m of md.matchAll(/(?<![\w/.])https:\/\/dev\.pachca\.com(\/[^\s)`'"<>,]*)/g)) {
     const urlPath = m[1].replace(/[.:;]+$/, '');
+    // A link that ends in a placeholder (`…/skills/<skill>`): some page sits under it.
+    if (md[(m.index ?? 0) + m[0].length] === '<' && urlPath.endsWith('/')) {
+      if (
+        ![...ctx.planned].some((p) => p.startsWith(urlPath)) &&
+        !fs.existsSync(path.join(PUBLIC_DIR, urlPath))
+      )
+        ctx.problems.push(`${label}: no page under ${m[0]}`);
+      continue;
+    }
     if (!sitePathExists(urlPath, ctx.planned))
       ctx.problems.push(`${label}: link to a missing page ${m[0]}`);
   }
@@ -445,6 +466,22 @@ function checkSkill(skill: Skill, ctx: CheckContext) {
     if (file !== 'SKILL.md' && file !== OPENAI_YAML && !skillMd.includes(`](${file}`)) {
       ctx.problems.push(`${where(file)}: not linked from SKILL.md`);
     }
+  }
+  if (!skill.command) {
+    let total = 0;
+    for (const [file, buf] of skill.files) {
+      total += buf.length;
+      if (file !== OPENAI_YAML && !file.endsWith('.md'))
+        ctx.problems.push(
+          `${where(file)}: a knowledge skill holds Markdown only, the MCP server serves it to clients that run nothing`
+        );
+      if (buf.length > MAX_FILE_BYTES)
+        ctx.problems.push(`${where(file)}: ${buf.length} bytes (max ${MAX_FILE_BYTES})`);
+    }
+    if (total > MAX_SKILL_BYTES)
+      ctx.problems.push(
+        `${SOURCE_REL}/${skill.name}: ${total} bytes in all (max ${MAX_SKILL_BYTES})`
+      );
   }
   for (const m of skill.description.matchAll(/→ (pachca(?:-[a-z]+)*)/g)) {
     if (!ctx.skills.has(m[1])) {
@@ -715,9 +752,13 @@ function checkPlugin(problems: string[]): PublishedFile[] {
   const claudeMcp = json.get('.mcp.json');
   if (
     claudeMcp &&
-    !isDeepStrictEqual(claudeMcp, { mcpServers: { pachca: { type: 'http', url: MCP_URL } } })
+    !isDeepStrictEqual(claudeMcp, {
+      mcpServers: { pachca: { type: 'http', url: MCP_URL, headers: PLUGIN_CLIENT_HEADER } },
+    })
   )
-    problems.push(`${rel('.mcp.json')}: only the pachca server, type http, ${MCP_URL}, no headers`);
+    problems.push(
+      `${rel('.mcp.json')}: only the pachca server, type http, ${MCP_URL}, header X-Pachca-Client: plugin`
+    );
   if (claude && 'mcpServers' in claude)
     problems.push(
       `${rel('.claude-plugin/plugin.json')}: no mcpServers here, Claude reads .mcp.json`
@@ -725,11 +766,14 @@ function checkPlugin(problems: string[]): PublishedFile[] {
   if (cursor) {
     // A plain string: Cursor fills in the variable, not this module.
     const expected = {
-      pachca: { url: MCP_URL, headers: { Authorization: 'Bearer ${PACHCA_TOKEN}' } },
+      pachca: {
+        url: MCP_URL,
+        headers: { Authorization: 'Bearer ${PACHCA_TOKEN}', ...PLUGIN_CLIENT_HEADER },
+      },
     };
     if (!isDeepStrictEqual(cursor.mcpServers, expected))
       problems.push(
-        `${rel('.cursor-plugin/plugin.json')}: mcpServers is the pachca server with the PACHCA_TOKEN header`
+        `${rel('.cursor-plugin/plugin.json')}: mcpServers is the pachca server with the PACHCA_TOKEN header and X-Pachca-Client: plugin`
       );
     const declared = Object.keys((at(cursor, 'variables', 'properties') as Json | undefined) ?? {});
     for (const m of JSON.stringify(cursor.mcpServers ?? {}).matchAll(
@@ -1086,7 +1130,7 @@ single source of truth; everything else is generated from it.
 | \`packages/cli\` | oclif CLI \`@pachca/cli\`, generated from OpenAPI |
 | \`packages/generator\` | Multi-language SDK generator |
 | \`packages/openapi-parser\` | Shared OpenAPI parser |
-| \`packages/mcp-manifest\` | npm package \`@pachca/mcp-manifest\`: the MCP tool manifest and its JSON Schema, copied from \`packages/spec\` by the build |
+| \`packages/mcp-manifest\` | npm package \`@pachca/mcp-manifest\`: the MCP tool manifest and its JSON Schema, copied from \`packages/spec\` by the build, and the knowledge skills of \`plugins/pachca/skills\` for a server that serves them |
 | \`apps/docs\` | Next.js 16 docs site (dev.pachca.com): \`content/\` MDX, \`lib/\`, \`scripts/\` generators, \`public/\` generated artifacts |
 | \`plugins/pachca\` | The Pachca plugin for Claude Code, the Claude app, Codex, VS Code and GitHub Copilot, and Cursor: hand-written skills, MCP configs and one manifest per host |
 | \`integrations/n8n\` | n8n community node |
@@ -1110,10 +1154,10 @@ Standard loop: edit source → \`npx turbo build\` → \`npx turbo check\` →
 | \`packages/spec/openapi.yaml\` (not in git, like the next three rows: \`npx turbo build\` writes them, and every CI job that needs them builds them) | \`packages/spec/typespec.tsp\` (then \`npx turbo build --filter=@pachca/spec --force\`) |
 | \`packages/spec/openapi.en.yaml\` | \`packages/spec/overlay.en.yaml\` + \`scripts/apply-overlay.ts\` (a changed Russian text also needs \`bun run overlay:fingerprints\` in \`packages/spec\`, which applies the overlay first) |
 | \`packages/spec/mcp-manifest.json\` | the spec + \`packages/spec/mcp-core.ts\`, \`mcp-tools.ts\`, \`scripts/generate-mcp-manifest.ts\` (then \`npx turbo run generate-mcp --filter=@pachca/spec\`: through turbo, so the spec it reads is rebuilt first) |
-| \`packages/mcp-manifest/mcp-manifest.json\`, \`mcp-manifest.schema.json\` | copies of \`packages/spec/mcp-manifest.json\` and \`mcp-manifest.schema.json\` (not in git: \`npx turbo build --filter=@pachca/mcp-manifest\` writes them); a changed manifest is a release: a new entry with product \`mcp\` on top of \`apps/docs/data/releases.json\` declares the version, as for every product, and the same version goes on top of \`packages/mcp-manifest/CHANGELOG.md\`, into its \`package.json\` and into the root \`server.json\` |
+| \`packages/mcp-manifest/mcp-manifest.json\`, \`mcp-manifest.schema.json\`, \`skills/**\` | copies of \`packages/spec/mcp-manifest.json\` and \`mcp-manifest.schema.json\`, and the knowledge skills of \`plugins/pachca/skills\` with the Markdown files their \`SKILL.md\` links (not in git: \`npx turbo build --filter=@pachca/mcp-manifest\` writes them); a changed manifest is a release: a new entry with product \`mcp\` on top of \`apps/docs/data/releases.json\` declares the version, as for every product, and the same version goes on top of \`packages/mcp-manifest/CHANGELOG.md\`, into its \`package.json\` and into the root \`server.json\`. A changed knowledge skill changes the package too, so it ships with an \`mcp\` release as well (a patch step: texts) |
 | \`apps/docs/public/llms*.txt\`, \`public/**/*.md\`, Postman collection (not in git: \`npx turbo build\` writes them, the site image builds them itself) | \`apps/docs/scripts/generate-llms.ts\` |
 | \`apps/docs/public/skill.md\`, \`public/.well-known/**\`, \`public/skills/*.zip\` (not in git, like the rows above), \`plugins/pachca/evals/mocks/pachca/_tools.json\`, and the \`version\` in \`plugins/pachca/plugin.json\`, \`.codex-plugin/plugin.json\`, \`.claude-plugin/plugin.json\`, \`.cursor-plugin/plugin.json\` | the hand-written plugin in \`plugins/pachca/\`, checked and published by \`apps/docs/scripts/skills/generate.ts\` (links, MCP tool and CLI command names, size, manifests in step); the version is the top entry with product \`plugin\` in \`apps/docs/data/releases.json\`, declared by hand |
-| \`packages/cli/src/commands/*/*.ts\` (except the hand-written \`auth/\`, \`config/\` and \`bots/listen-events.ts\`; the top-level \`src/commands/*.ts\` are hand-written too), \`src/data/*.json\` (except \`changelog.json\`), \`README.md\`, \`oclif.manifest.json\`, \`CHANGELOG.md\` (not in git: \`npx turbo build\` writes them, and every CI job that needs them builds them) | \`packages/cli/scripts/generate-cli.ts\` from the spec, then the CLI build (\`CHANGELOG.md\` from \`src/data/changelog.json\`) |
+| \`packages/cli/src/commands/*/*.ts\` (except the hand-written \`auth/\`, \`config/\`, \`bots/listen-events.ts\` and \`messages/watch.ts\`; the top-level \`src/commands/*.ts\` are hand-written too), \`src/data/*.json\` (except \`changelog.json\`), \`README.md\`, \`oclif.manifest.json\`, \`CHANGELOG.md\` (not in git: \`npx turbo build\` writes them, and every CI job that needs them builds them) | \`packages/cli/scripts/generate-cli.ts\` from the spec, then the CLI build (\`CHANGELOG.md\` from \`src/data/changelog.json\`) |
 | \`sdk/go/generated/**\`, \`sdk/kotlin/generated/**\`, \`sdk/swift/generated/**\` (except the hand-written \`go.mod\` and Gradle files) | \`packages/generator\` from \`packages/spec/openapi.yaml\` (\`npx turbo run generate\`) |
 | \`sdk/typescript/src/generated/**\`, \`sdk/python/generated/pachca/**\` (except the hand-written \`py.typed\`), \`sdk/csharp/generated/*.cs\` and \`examples.json\` (not in git: \`npx turbo run generate\` writes them, the SDK build and typecheck and the docs site depend on it, and the publish jobs generate them from the version tag; \`sdk/typescript/src/index.ts\`, \`pyproject.toml\`, \`Pachca.csproj\`, \`README.md\` and \`.gitignore\` there are hand-written) | \`packages/generator\` from \`packages/spec/openapi.yaml\` (\`npx turbo run generate --filter=@pachca/sdk\`, likewise \`@pachca/python\` and \`@pachca/csharp\`: through turbo, so the parser and the spec it reads are built first) |
 | \`integrations/n8n/nodes/Pachca/V2/**\`, \`nodes/Pachca/SharedRouter.ts\`, \`Pachca.node.ts\`, \`PachcaTrigger.node.ts\`, \`Pachca.node.json\`, \`PachcaTrigger.node.json\`, \`credentials/PachcaApi.credentials.ts\` (not in git: \`npx turbo build\` writes them, and every CI job that needs them generates them; \`nodes/Pachca/GenericFunctions.ts\`, \`nodes/Pachca/V1/**\` and the svg icons are hand-written) | \`integrations/n8n/scripts/generate-n8n.ts\` from \`packages/spec/openapi.en.yaml\` (then \`npx turbo run generate-n8n --filter=n8n-nodes-pachca\`: through turbo, so the parser and the spec it reads are rebuilt first) |

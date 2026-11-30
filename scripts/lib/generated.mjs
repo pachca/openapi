@@ -55,7 +55,9 @@ export const GENERATED = [
     files: ['packages/spec/mcp-manifest.json'],
   },
   {
-    // The schema is a copy of the hand-written packages/spec/mcp-manifest.schema.json.
+    // The schema is a copy of the hand-written packages/spec/mcp-manifest.schema.json,
+    // skills/ a copy of the plugin's knowledge skills (scripts/copy-skills.mjs), so
+    // a changed knowledge skill is a changed mcp build too.
     name: 'MCP manifest package copies',
     task: '@pachca/mcp-manifest#build',
     product: 'mcp',
@@ -63,6 +65,7 @@ export const GENERATED = [
     files: [
       'packages/mcp-manifest/mcp-manifest.json',
       'packages/mcp-manifest/mcp-manifest.schema.json',
+      'packages/mcp-manifest/skills/**',
     ],
   },
   {
@@ -76,6 +79,7 @@ export const GENERATED = [
       'packages/cli/src/commands/auth/*.ts',
       'packages/cli/src/commands/config/*.ts',
       'packages/cli/src/commands/bots/listen-events.ts',
+      'packages/cli/src/commands/messages/watch.ts',
     ],
   },
   {

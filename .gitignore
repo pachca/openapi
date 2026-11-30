@@ -105,27 +105,30 @@ obj/
 # The spec, its English version and the MCP manifest with the package copies.
 # `turbo build` writes them (packages/spec compiles typespec.tsp, applies the
 # overlay and generates the manifest, @pachca/mcp-manifest copies it with its
-# schema), and every job that needs them builds them itself. The schema
-# packages/spec/mcp-manifest.schema.json is hand-written and stays in git.
+# schema and the plugin's knowledge skills), and every job that needs them
+# builds them itself. The schema packages/spec/mcp-manifest.schema.json is
+# hand-written and stays in git.
 /packages/spec/openapi.yaml
 /packages/spec/openapi.en.yaml
 /packages/spec/mcp-manifest.json
 /packages/mcp-manifest/mcp-manifest.json
 /packages/mcp-manifest/mcp-manifest.schema.json
+/packages/mcp-manifest/skills/
 
 # The CLI outputs. `turbo build` writes them (packages/cli/scripts/generate-cli.ts
 # from the spec, then tsc, `oclif manifest`, patch-manifest.js and
 # emit-commands.ts), and every job that needs them builds them itself. Rules are
 # per file, because a folder ignored as a whole cannot re-include a file in it:
-# the hand-written commands (auth/, config/, bots/listen-events.ts and every
-# top-level src/commands/*.ts) and src/data/changelog.json stay in git. A new
-# hand-written command inside a generated section needs its own `!` line here,
-# in the generate-cli `outputs` in turbo.json and in .dockerignore, and an
-# `except` line in the list.
+# the hand-written commands (auth/, config/, bots/listen-events.ts,
+# messages/watch.ts and every top-level src/commands/*.ts) and
+# src/data/changelog.json stay in git. A new hand-written command inside a
+# generated section needs its own `!` line here, in the generate-cli `outputs`
+# in turbo.json and in .dockerignore, and an `except` line in the list.
 /packages/cli/src/commands/*/*.ts
 !/packages/cli/src/commands/auth/*.ts
 !/packages/cli/src/commands/config/*.ts
 !/packages/cli/src/commands/bots/listen-events.ts
+!/packages/cli/src/commands/messages/watch.ts
 /packages/cli/src/data/*.json
 !/packages/cli/src/data/changelog.json
 /packages/cli/src/data/*.tmp

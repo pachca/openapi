@@ -38,18 +38,19 @@ jobs:
         run: bun install --frozen-lockfile
 
       # Compiles the spec, applies the English overlay, generates the manifest
-      # in packages/spec and copies it with its schema into the package.
+      # in packages/spec and copies it with its schema into the package, with
+      # the knowledge skills of plugins/pachca/skills.
       - name: Build the manifest from the spec
         run: bunx turbo run build --filter=@pachca/mcp-manifest
 
       # The copies are not in git: the build above wrote them, and this is the
       # tarball npm would make from them.
-      - name: The package carries the manifest and its schema
-        run: node scripts/check-npm-pack.mjs packages/mcp-manifest mcp-manifest.json mcp-manifest.schema.json
+      - name: The package carries the manifest, its schema and the skills
+        run: node scripts/check-npm-pack.mjs packages/mcp-manifest mcp-manifest.json mcp-manifest.schema.json skills/pachca/SKILL.md
 
       # Ajv2020 on the files that ship, as a server validates them at start,
-      # and the major step when the schema_version major moves (against the
-      # `latest` release on npm).
+      # the skills against the plugin's knowledge skills, and the major step
+      # when the schema_version major moves (against the `latest` release on npm).
       - name: Validate the manifest against its schema and the versioning rule
         run: node scripts/check-mcp-manifest.mjs --against-npm
 
@@ -63,6 +64,7 @@ jobs:
           path: |
             packages/mcp-manifest/mcp-manifest.json
             packages/mcp-manifest/mcp-manifest.schema.json
+            packages/mcp-manifest/skills/
           if-no-files-found: error
           # `gh run rerun --failed` of the publish job reads this artifact.
           retention-days: 90
@@ -125,8 +127,8 @@ jobs:
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
 
-      # The manifest and its schema are not in git: they come from the validate
-      # job on this same commit, which built and checked them.
+      # The manifest, its schema and the skills copy are not in git: they come
+      # from the validate job on this same commit, which built and checked them.
       - name: Take the built files from the validate job
         uses: actions/download-artifact@v4
         with:
@@ -145,8 +147,8 @@ jobs:
 
       # npm publishes without complaint when a file named in `files` is
       # missing, and a published version cannot be replaced.
-      - name: The tarball carries the manifest, its schema and the version
-        run: node scripts/check-npm-pack.mjs packages/mcp-manifest --version "${{ needs.check-release.outputs.version }}" mcp-manifest.json mcp-manifest.schema.json
+      - name: The tarball carries the manifest, its schema, the skills and the version
+        run: node scripts/check-npm-pack.mjs packages/mcp-manifest --version "${{ needs.check-release.outputs.version }}" mcp-manifest.json mcp-manifest.schema.json skills/pachca/SKILL.md
 
       # Authenticated via OIDC (trusted publisher configured on npmjs), not a
       # token. Provenance is attached automatically, so --provenance is dropped.

@@ -17,7 +17,7 @@
 |-----|------|---------------|
 | [MCP-сервер](#mcp-сервер) | Сотруднику в программе с AI-агентом: инструмент на каждый метод API | набор инструментов: исходники в `packages/spec`, пакет `packages/mcp-manifest`; сам сервер работает в бэкенде Пачки |
 | [CLI](#cli) | Терминалу, скриптам, CI и агентам с терминалом | `packages/cli` |
-| [Скиллы и плагин](#скиллы-и-плагин) | Агенту с MCP-сервером, CLI или кодом на API: девять скиллов о задачах в Пачке из нескольких шагов и плагин «Пачка» для Claude Code, приложения Claude, Codex, VS Code и Cursor | `plugins/pachca` |
+| [Скиллы и плагин](#скиллы-и-плагин) | Агенту с MCP-сервером, CLI или кодом на API: десять скиллов о задачах в Пачке из нескольких шагов и плагин «Пачка» для Claude Code, приложения Claude, Codex, VS Code и Cursor | `plugins/pachca` |
 | [SDK](#sdk) и [генератор](#генератор) | Своему коду на TypeScript, Python, Go, Kotlin, Swift и C# | `sdk/`, `packages/generator` |
 | [n8n](#n8n) | Автоматизациям без кода | `integrations/n8n` |
 | [Документация](https://dev.pachca.com) и [файлы для агентов](#ai-интеграции) | Разработчикам и агентам: гайды, методы, `llms.txt`, Markdown каждой страницы | `apps/docs` |
@@ -66,6 +66,7 @@ pachca api POST /messages -F 'message[entity_id]=123' -f 'message[content]=Пр�
 |-------|------------------|
 | `pachca` | Вход в Пачку и переход к нужному скиллу: подключение через MCP, CLI или API, выбор токена, нет права или инструмента |
 | `pachca-messaging` | Написать, ответить в треде, упомянуть, черновик, отложенное, файл |
+| `pachca-reports` | Оформить результат для коллег: отчёт файлом `.md`, самодостаточный `.html`, слайды PNG для телефона, PDF |
 | `pachca-search` | Найти обсуждение, чат или сотрудника, пересказать тред, разобрать проблему или замечания из треда, дайджест, напоминания по итогам |
 | `pachca-watch-thread` | Следить за тредом через CLI и отвечать в нём, пока открыта сессия, а если треда нет, открыть тред под сообщением или создать самостоятельный тред с коллегой |
 | `pachca-admin` | Сотрудники, теги, участники чатов, доступ к API, журнал аудита, экспорт, DLP |
@@ -104,7 +105,7 @@ agent plugin marketplace add https://github.com/pachca/openapi
 
 Скилл можно вызвать и явно, например в Claude Code `/pachca-watch-thread`, а с плагином `/pachca:pachca-watch-thread`. Как это сделать в остальных программах, сказано в разделе [Вызов скилла](https://dev.pachca.com/guides/ai-agents/skills#vyzov-skilla) страницы «Скиллы».
 
-Скиллы пишутся руками в `plugins/pachca/skills/<name>/`. Сборка публикует их на dev.pachca.com (`/.well-known/agent-skills/index.json`, `/skill.md`) и проверяет ссылки, имена инструментов MCP и команд CLI. В скиллах только инструкции, кроме `pachca-watch-thread`: он запускает в фоне скрипт `scripts/watch.mjs` на Node.js, который следит за тредом через CLI, поэтому ему нужен `@pachca/cli` с входом `pachca auth login` или персональным токеном в переменной `PACHCA_TOKEN`. Прогоны плагина через `claude plugin eval` лежат в `plugins/pachca/evals`, как их запускать — в [CONTRIBUTING.md](CONTRIBUTING.md#agent-skills-and-the-plugin).
+Скиллы пишутся руками в `plugins/pachca/skills/<name>/`. Сборка публикует их на dev.pachca.com (`/.well-known/agent-skills/index.json`, `/skill.md`) и проверяет ссылки, имена инструментов MCP и команд CLI. В скиллах только инструкции. Скилл `pachca-watch-thread` следит за тредом командой CLI `pachca messages watch`, поэтому ему нужен `@pachca/cli` с входом `pachca auth login` или персональным токеном в переменной `PACHCA_TOKEN`. Прогоны плагина через `claude plugin eval` лежат в `plugins/pachca/evals`, как их запускать — в [CONTRIBUTING.md](CONTRIBUTING.md#agent-skills-and-the-plugin).
 
 ## n8n
 
@@ -261,7 +262,7 @@ bun turbo generate       # TypeSpec → openapi.yaml + SDK
 ├── integrations/
 │   └── n8n/               # n8n community node (генерируется из OpenAPI)
 ├── plugins/pachca/        # Плагин «Пачка»: скиллы (пишутся руками), настройки MCP, манифест для каждой программы
-│   ├── skills/            # 9 скиллов
+│   ├── skills/            # 10 скиллов
 │   └── evals/             # Прогоны плагина через claude plugin eval: routing, knowledge, actions
 ├── .claude-plugin/        # Маркетплейс для Claude Code, приложения Claude и GitHub Copilot
 ├── .cursor-plugin/        # Маркетплейс для Cursor

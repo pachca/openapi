@@ -9,6 +9,8 @@ Pachca is a team chat app: a workspace of employees with chats, channels, thread
 All of it is reachable through one public API, exposed three ways: the MCP server (a `pachca_*` tool per API
 method), the CLI `@pachca/cli` (a `pachca <section> <action>` command per method) and the REST API. This skill
 gets you connected, explains why something is or is not available, and routes you to the skill for the work.
+If `pachca_*` tools already answer (this skill came with the Pachca MCP server or the plugin), skip connecting:
+[Check the connection](#check-the-connection), [Diagnose a refusal](#diagnose-a-refusal).
 
 ## When to use
 
@@ -48,23 +50,14 @@ If MCP tools are already connected, use them. The CLI is the terminal alternativ
 
 Address `https://mcp.pachca.com/mcp`, transport Streamable HTTP. Choose how to sign in:
 
-| Way                                               | Fits                                                                                                                                                         | Acts as                   | Lifetime                 |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- | ------------------------ |
-| Browser, consent screen                           | Claude Code, the Claude app, VS Code, GitHub Copilot CLI, Codex, the ChatGPT desktop app (through Codex), Grok Bot (asked in its chat to connect the server) | the employee who approved | 1 hour, refreshes itself |
-| Personal token in `Authorization: Bearer <token>` | Cursor, SourceCraft Code Assistant, Qwen Code, GigaCode CLI, OpenCode, Devin Desktop, Cline, Kilo Code, Gemini CLI, nobody to sign in (CI)                   | the token owner           | until deleted            |
-| Bot token in `Authorization: Bearer <token>`      | an agent with no employee present: a server, Yandex AI Studio, GigaChat                                                                                      | the bot                   | until deleted            |
+| Way                                               | Fits                                                                                                                                                                       | Acts as                   | Lifetime                 |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------ |
+| Browser, consent screen                           | Claude Code, the Claude app, VS Code, GitHub Copilot CLI, Codex, the ChatGPT desktop app (through Codex), Grok Bot (asked in its chat to connect the server), Hermes Agent | the employee who approved | 1 hour, refreshes itself |
+| Personal token in `Authorization: Bearer <token>` | Cursor, SourceCraft Code Assistant, Qwen Code, GigaCode CLI, OpenCode, Devin Desktop, Cline, Kilo Code, Gemini CLI, nobody to sign in (CI)                                 | the token owner           | until deleted            |
+| Bot token in `Authorization: Bearer <token>`      | an agent with no employee present: a server, Yandex AI Studio, GigaChat                                                                                                    | the bot                   | until deleted            |
 
-**With the Pachca plugin** the server is already configured: do not add a second one by hand, do what the
-table says for your client. Check the list (`claude mcp list`, `codex mcp list`, `copilot mcp list`, `agent mcp list`
-in Cursor). In Claude Code a server added by hand at the same address hides the plugin's server.
-
-| Client                      | Plugin's server                    | Sign in                                                                                                                                 |
-| --------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code                 | `plugin:pachca:pachca`             | `/mcp`, or `claude mcp login plugin:pachca:pachca` in the terminal. Installed from the shell during a session: `/reload-plugins` first  |
-| Claude app, Cowork          | on the plugin's **Connectors** tab | **Add**, then **Connect** there. On Team and Enterprise the organization owner adds the connector first, members only press **Connect** |
-| VS Code, GitHub Copilot CLI | `pachca`                           | the browser opens on first use. To retry in Copilot CLI: `/mcp auth pachca`                                                             |
-| Cursor                      | `plugin-pachca-pachca`             | no sign-in: it sends the token from `PACHCA_TOKEN`. Put a personal token there, restart Cursor                                          |
-| Codex                       | `pachca`                           | `codex mcp login pachca` (`--no-browser` prints the link)                                                                               |
+**With the Pachca plugin** the server is already configured: never add a second one at the same address, sign in
+as [the plugin's table](references/mcp-clients.md#the-pachca-plugin) says for your client.
 
 **Without the plugin**, Claude Code and Codex:
 
@@ -278,6 +271,7 @@ not depend on it.
 | Task                                                                                             | Skill                 |
 | ------------------------------------------------------------------------------------------------ | --------------------- |
 | Write, reply, mention, draft, schedule, send files, reactions, pins, «Важное»                    | `pachca-messaging`    |
+| Shape a result for colleagues: an `.md` report, a self-contained `.html`, PNG slides, a PDF      | `pachca-reports`      |
 | Find messages, chats, people; read a thread; digests; decisions and reminders from a discussion  | `pachca-search`       |
 | Watch a thread from this session and reply in it as new messages come, through the CLI           | `pachca-watch-thread` |
 | Owner or admin: employees, tags, channels, roles, API access, all tokens, audit log, export, DLP | `pachca-admin`        |

@@ -22,6 +22,7 @@ const SITE = 'https://dev.pachca.com';
 export const SKILL_SECTIONS: Record<string, string> = {
   pachca: 'С чего начать',
   'pachca-messaging': 'Сообщения',
+  'pachca-reports': 'Оформление результата',
   'pachca-search': 'Поиск, пересказ и напоминания',
   'pachca-watch-thread': 'Слежение за тредом',
   'pachca-admin': 'Администрирование',

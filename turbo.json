@@ -189,6 +189,7 @@
         "!src/commands/auth/*.ts",
         "!src/commands/config/*.ts",
         "!src/commands/bots/listen-events.ts",
+        "!src/commands/messages/watch.ts",
         "src/data/*.json",
         "!src/data/changelog.json",
         "!src/data/commands.json",
@@ -559,13 +560,16 @@
       ],
       "inputs": [
         "package.json",
-        "../spec/mcp-manifest.schema.json"
+        "scripts/**",
+        "../spec/mcp-manifest.schema.json",
+        "../../plugins/pachca/skills/**"
       ],
       "outputs": [
         "mcp-manifest.json",
-        "mcp-manifest.schema.json"
+        "mcp-manifest.schema.json",
+        "skills/**"
       ],
-      "cache": true
+      "cache": false
     }
   }
 }

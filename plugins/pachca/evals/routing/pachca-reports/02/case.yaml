@@ -1,0 +1,21 @@
+schema_version: "1.1"
+name: route-pachca-reports-02
+description: "Routes to pachca-reports; sending it may also fire pachca-messaging, no other sibling fires"
+tags: [routing, pachca-reports]
+runs: 3
+execution:
+  prompt: "Собери разбор инцидента для Олега в Пачке: технические детали в файл, в сообщении только вывод"
+  max_turns: 3
+  allowed_tools: [Skill]
+graders:
+  - name: fires
+    type: tool_used
+    tool: Skill
+    input_match: "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?(?:pachca-reports)\""
+  - name: no-sibling
+    type: tool_used
+    tool: Skill
+    input_match: "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?pachca-(?!reports\"|messaging\")[a-z-]+\""
+    min: 0
+    max: 0
+    arm: both

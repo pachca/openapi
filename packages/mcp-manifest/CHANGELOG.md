@@ -2,10 +2,12 @@
 
 ## 1.12.1 (2026-11-30)
 
-Texts about chat search and form submissions. schema_version stays 1.2.0.
+Texts about chat search and form submissions, and the skills of the Pachca plugin in the package. schema_version stays 1.2.0.
 
 - `pachca_search_chats`: an emoji in a chat name counts as a word of its own, and when the query has words besides the emoji, a chat that matches only on the emoji is not returned.
 - `pachca_get_webhook_events`: each `file_input` file of a form submission may carry `proxy_url`, the same signed link through `api.pachca.com` for a server that cannot reach the storage domain.
+- Folder `skills/`: the ten skills of the Pachca plugin (`pachca`, `pachca-messaging`, `pachca-reports`, `pachca-search`, `pachca-watch-thread`, `pachca-admin`, `pachca-bots`, `pachca-ai-agent`, `pachca-oauth`, `pachca-api`), each a folder with `SKILL.md` and the Markdown files it links to, for a server that serves them through the Skills extension (`io.modelcontextprotocol/skills`). A connection that sends `X-Pachca-Client: plugin` has them from the plugin already.
+- File `url` in tool responses: the download method address comes for an encrypted file and for a file sent from the secure perimeter, other files come as a direct link.
 
 ## 1.12.0 (2026-11-25)
 

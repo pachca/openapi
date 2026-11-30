@@ -3234,7 +3234,7 @@ actions:
       description: File type
   - target: $.components.schemas.File.properties.url
     update:
-      description: "File download link. Usually it leads straight to the storage and is valid for up to 7 days, and the remaining time may be shorter — if such a link returns `403`, fetch the message again to get a fresh one. If the workspace has encryption enabled or a secure perimeter set, the link leads to [Download file](GET /files/{id}): such a file has to be fetched with an `Authorization` header, and the token needs the `files:read` scope."
+      description: "File download link. Usually it leads straight to the storage and is valid for up to 7 days, and the remaining time may be shorter — if such a link returns `403`, fetch the message again to get a fresh one. For an encrypted file or a file sent from the secure perimeter, the link leads to [Download file](GET /files/{id}): such a file has to be fetched with an `Authorization` header, and the token needs the `files:read` scope."
   - target: $.components.schemas.File.properties.width
     update:
       description: "Image width in pixels. `null` for files that are not images, and if the size was not supplied at upload time."

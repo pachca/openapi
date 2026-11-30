@@ -662,7 +662,7 @@
 		"$.components.schemas.File.properties.id.description": "90752baac74c34f0",
 		"$.components.schemas.File.properties.key.description": "44aa9bf03160aa2c",
 		"$.components.schemas.File.properties.name.description": "9a93d635f9b81460",
-		"$.components.schemas.File.properties.url.description": "0f823aff2e273e44",
+		"$.components.schemas.File.properties.url.description": "78ee718fe8180129",
 		"$.components.schemas.File.properties.width.description": "cde46c16cb2cf927",
 		"$.components.schemas.FileTarget.description": "9ed67abfd375df2a",
 		"$.components.schemas.FileTarget.x-enum-descriptions": "544b23410e4f6ed9",

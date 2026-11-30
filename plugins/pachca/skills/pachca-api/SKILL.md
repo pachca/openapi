@@ -131,7 +131,7 @@ In the CLI, `pachca upload <file>` does steps 1 and 2 and returns the `key`.
 Download:
 
 - A message attachment's `url` is a direct link that needs no auth, valid up to 7 days from issue and often less. Download right away; on `403` fetch the message again for a fresh link.
-- With encryption or the secure perimeter on, `url` points to the Download file method instead: it needs `Authorization` and `files:read`. The link itself tells you which case it is.
+- An encrypted file (encryption covers office documents up to 2 MB) or one sent from the secure perimeter has a `url` pointing to the Download file method instead: it needs `Authorization` and `files:read`. Other files keep a direct link, so tell the case by the link itself.
 - A protected file sent from the secure perimeter is served only to requests from a perimeter address. That is the address of your server, not of the employee whose token you use. Otherwise: `403` `confidential_download_denied`. The same code comes from any address for a file in which the antivirus found a virus (workspaces with the secure perimeter): another address does not help.
 - Download a file by its attachment `id`: `pachca_download_file` / `pachca files get <id> --save <path>`.
 

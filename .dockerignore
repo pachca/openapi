@@ -20,10 +20,12 @@ packages/spec/openapi.en.yaml
 packages/spec/mcp-manifest.json
 packages/mcp-manifest/mcp-manifest.json
 packages/mcp-manifest/mcp-manifest.schema.json
+packages/mcp-manifest/skills
 packages/cli/src/commands/*/*.ts
 !packages/cli/src/commands/auth/*.ts
 !packages/cli/src/commands/config/*.ts
 !packages/cli/src/commands/bots/listen-events.ts
+!packages/cli/src/commands/messages/watch.ts
 packages/cli/src/data/*.json
 !packages/cli/src/data/changelog.json
 packages/cli/README.md

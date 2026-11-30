@@ -1,8 +1,8 @@
 {
   "name": "pachca",
-  "version": "1.0.19",
+  "version": "1.1.0",
   "displayName": "Pachca",
-  "description": "Connect your AI agent to Pachca team chat: the MCP server with a tool per API method, plus nine skills, from summarizing a thread to watching one and replying in it.",
+  "description": "Connect your AI agent to Pachca team chat: the MCP server with a tool per API method, plus ten skills, from summarizing a thread to watching one and replying in it.",
   "author": {
     "name": "Pachca"
   },
@@ -14,7 +14,8 @@
     "pachca": {
       "url": "https://mcp.pachca.com/mcp",
       "headers": {
-        "Authorization": "Bearer ${PACHCA_TOKEN}"
+        "Authorization": "Bearer ${PACHCA_TOKEN}",
+        "X-Pachca-Client": "plugin"
       }
     }
   },

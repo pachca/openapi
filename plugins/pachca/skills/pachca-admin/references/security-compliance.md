@@ -276,7 +276,7 @@ active while the list is not empty.
 
 **Encryption on your own key** (Yandex KMS, Cloud.ru, Vault).
 
-- Encrypts message text and part of attachments, for new messages only.
+- Encrypts the text of new messages and, of attachments, only office documents up to 2 MB: `doc`, `docx`, `xls`, `xlsx`, `pptx`, `rtf`, `pages`, `numbers`, `odt` and the OpenDocument templates `ott`, `ots`, `otp`, `otg`, `oth`. Images, PDF, video, audio and voice messages, archives, other files (`ppt`, `ods` and `odp` included), larger documents, document previews (even of an encrypted document), link-preview images and avatars stay unencrypted. Name this scope when the owner asks whether files are protected.
 - Turning encryption off makes **older messages unreadable**. Pachca cannot
   recover them without the key.
 - **Сохранить изменения** updates the credentials for the current key. The
@@ -286,9 +286,9 @@ active while the list is not empty.
 - `400` `decryption_failed` usually means the key store is unreachable or the
   key was revoked. Key use is logged as `kms_encrypt` and `kms_decrypt`.
 
-With either setting, a protected file's `url` points to Pachca's file download
-method and needs the `Authorization` header and `files:read`; otherwise it is
-a direct storage link valid up to 7 days.
+An encrypted file, or one sent from the secure perimeter, has a `url` to the
+Pachca file download method: it needs the `Authorization` header and `files:read`.
+Other files, also in these workspaces, keep a direct storage link valid up to 7 days.
 
 ## Read more
 

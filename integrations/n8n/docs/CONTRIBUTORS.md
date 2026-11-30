@@ -3,10 +3,10 @@
 ## How to Contribute
 
 1. Fork the repository
-2. Create a feature branch from `main`
-3. Make your changes
+2. Create a feature branch from `develop`: every change lands there, and `main` holds what is released
+3. Make your changes, without a version or a changelog entry: the next release declares them
 4. Run `npx turbo build && npx turbo check` to verify
-5. Submit a pull request
+5. Submit a pull request into `develop` (the repository's `CONTRIBUTING.md` has the whole flow)
 
 ## Project Structure
 

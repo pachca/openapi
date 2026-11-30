@@ -205,7 +205,7 @@ into `evals/mocks/pachca/_tools.json` from the MCP manifest. Results go to
    changed, whether a release is declared, and the changed build files.
    Declare a release for exactly the products whose build changed
    (`docs/releases.md`). It also lists what users get, which the PR diff
-   cannot show because generated code is not in git: the operations, schemas
+   cannot show because the CLI and SDK code is not in git: the operations, schemas
    and MCP tools of the regenerated `openapi.yaml` and `mcp-manifest.json`,
    the CLI commands with their changed flags and args, the TypeScript SDK
    methods with their signatures and its types, the n8n operations, and the

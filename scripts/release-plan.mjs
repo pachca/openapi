@@ -3,7 +3,7 @@
 // Release gate: a published product's build changed ↔ a release is declared.
 //
 // Generated outputs (the TypeScript, Python and C# SDK, the CLI commands, the
-// n8n node, the MCP manifest copies) are not in git, so the diff of committed
+// MCP manifest copies) are not in git, so the diff of committed
 // files cannot tell whether a change touches a product: a spec change alone
 // changes no committed file of the CLI, yet changes the CLI that gets
 // published. This script compares what each product is built from instead:
@@ -11,9 +11,10 @@
 //   1. Check out the base and the head commit in two temporary worktrees.
 //   2. In each: `bun install --frozen-lockfile`, then regenerate every output
 //      (scripts/lib/regenerate.mjs, without the docs site).
-//   3. Per product (scripts/lib/products.mjs): hash its tracked files and its
-//      not-in-git outputs (its entries in scripts/lib/generated.mjs, the list
-//      of generated paths) after regeneration ("build"), leaving out its
+//   3. Per product (scripts/lib/products.mjs): hash its tracked files and all
+//      its outputs on disk, kept in git or not (its entries in
+//      scripts/lib/generated.mjs, the list of generated paths), after
+//      regeneration ("build"), leaving out its
 //      changelogs and version fields, which declare a release rather than
 //      change the code. The hash of the committed files before regeneration
 //      ("committed") is shown for reference only: a committed output that

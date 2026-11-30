@@ -57,9 +57,10 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # Neither the node nor the spec it is made from is in git. The turbo task
-      # builds the parser, compiles typespec.tsp, applies the English overlay
-      # and then runs the generator.
+      # The spec the node is made from is not in git, and the committed node
+      # must match the generator (check-generated-sync), so CI regenerates it:
+      # the turbo task builds the parser, compiles typespec.tsp, applies the
+      # English overlay and then runs the generator.
       - name: Generate n8n node
         run: bunx turbo run generate-n8n --filter=n8n-nodes-pachca
 
@@ -87,8 +88,8 @@ jobs:
           bun run tsc
           find nodes icons credentials \( -name '*.png' -o -name '*.svg' \) | while read f; do mkdir -p "dist/$(dirname "$f")" && cp "$f" "dist/$f"; done
 
-      # The package is built from the node generated above, with no committed
-      # copy to compare against: check what `npm publish` would ship.
+      # The package is built from the node generated above: check what
+      # `npm publish` would ship.
       - name: Check package contents
         working-directory: integrations/n8n
         run: bun run check:pack
@@ -123,9 +124,10 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # Neither the node nor the spec it is made from is in git. The turbo task
-      # builds the parser, compiles typespec.tsp, applies the English overlay
-      # and then runs the generator.
+      # The spec the node is made from is not in git, and the committed node
+      # must match the generator (check-generated-sync), so CI regenerates it:
+      # the turbo task builds the parser, compiles typespec.tsp, applies the
+      # English overlay and then runs the generator.
       - name: Generate n8n node
         run: bunx turbo run generate-n8n --filter=n8n-nodes-pachca
 
@@ -183,8 +185,8 @@ jobs:
       # A version this run published is attached from its own build, with the
       # tag on this commit. A version already on npm is attached from the
       # package npm serves, with the tag on the commit it was built from
-      # (`gitHead` in its npm metadata): the node's code is not in git, and that
-      # commit is what regenerates the published version.
+      # (`gitHead` in its npm metadata): that commit holds the source the
+      # published version was built from.
       - name: Make sure the GitHub Release exists
         if: steps.changes.outputs.version != ''
         working-directory: integrations/n8n
@@ -230,9 +232,9 @@ jobs:
       # Until 2.2.6 the scan always ran too early and stopped at "No package
       # metadata found": scanner 0.42.0 still exited 0, 0.43.0 exits 2. The
       # scanner lints the source of the commit in the npm provenance, fetched
-      # from GitHub, so only what is in git. The same rules run before merge in
-      # `bun run lint:scan` on the files git tracks, so a failure here means the
-      # scanner gained a rule since then.
+      # from GitHub, so only what is in git. `bun run lint:scan` runs the same
+      # version with the same rules before merge on a copy of the files git
+      # tracks. Bump the version here and in scripts/lint-scan.mjs together.
       - name: Scan community package
         if: steps.changes.outputs.should_publish == 'true'
         run: |
@@ -242,4 +244,4 @@ jobs:
             echo "n8n-nodes-pachca@${VERSION} is not served by npm yet, waiting"
             sleep 20
           done
-          npx @n8n/scan-community-package "n8n-nodes-pachca@${VERSION}"
+          npx --yes @n8n/scan-community-package@0.45.0 "n8n-nodes-pachca@${VERSION}"

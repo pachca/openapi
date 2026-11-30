@@ -10,12 +10,13 @@
 //                    whose top entry declares the version
 //   label            the name in reports
 //   dirs             the product's files: everything tracked under them, plus
-//                    its `untracked` outputs, is what release-plan hashes
+//                    all its outputs on disk (every entry of the product in
+//                    scripts/lib/generated.mjs, kept in git or not), is what
+//                    release-plan hashes after regenerating each checkout
 //   untracked        the product's generated outputs that are not in git:
 //                    its entries with `git: false` in scripts/lib/generated.mjs,
-//                    the one list of generated paths. release-plan hashes their
-//                    files after regenerating each checkout and fails when an
-//                    untracked file under `dirs` is neither one of them nor
+//                    the one list of generated paths. release-plan fails when
+//                    an untracked file under `dirs` is neither one of them nor
 //                    build noise, so a new output cannot slip past unseen
 //   npm              the package on npm, where the publish gate ships the top
 //                    version. A changed build under the base's top version

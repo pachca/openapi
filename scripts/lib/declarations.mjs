@@ -1,10 +1,14 @@
-// What counts as declaring a release, between two git refs. Shared by
-// scripts/check-changelog-sync.mjs (the gate) and scripts/release-plan.mjs, so
-// both apply the same rules: backfilled entries do not count, a date moving on a
-// version that was already there is not a release, a self-versioned package
-// declares a release with a changelog version its base did not have.
+// Which version a product declares, the release entries at a git ref, and
+// whether npm has a version. Shared by scripts/check-changelog-sync.mjs,
+// scripts/release-plan.mjs, scripts/check-release.mjs and
+// scripts/check-mcp-manifest.mjs, so all of them read the same entries:
+// backfilled ones do not count. What declares a release is decided in
+// release-plan: a top version the base does not have, or the base's top version
+// while npm does not have it yet.
 
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 export const RELEASES = 'apps/docs/data/releases.json';
 
@@ -12,20 +16,25 @@ function sh(cmd) {
   return execSync(cmd, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
 }
 
-/** File content at a ref, or null when the file does not exist there. */
-export function showFile(ref, file) {
-  try {
-    return sh(`git show ${ref}:${file}`);
-  } catch {
-    return null;
-  }
+/**
+ * The version a product declares: its top entry in releases.json on disk,
+ * backfilled ones aside, or null when it has none. Every product's version is
+ * declared there, and the publish gate, the checks and the docs build (for the
+ * plugin) all read this entry. A missing or broken releases.json throws: no
+ * check may pass for want of the file.
+ */
+export function declaredVersion(product) {
+  const file = fileURLToPath(new URL(`../../${RELEASES}`, import.meta.url));
+  const entry = JSON.parse(readFileSync(file, 'utf-8')).find(
+    (r) => r.product === product && !r.backfill
+  );
+  return entry?.version ?? null;
 }
 
-// Compare-relevant entries for a product. Entries marked `backfill: true`
-// are excluded — they document versions that were already published before
-// (e.g., a release that happened before the changelog-sync gate existed).
-// Backfilled entries appear on the public timeline but don't represent a new
-// release declaration, so they don't count toward "the changelog changed".
+// A product's entries at a git ref, newest first. Entries marked
+// `backfill: true` are excluded: they document versions that were already
+// published before (e.g., a release that happened before the changelog-sync
+// gate existed). They appear on the public timeline but declare nothing.
 export function releasesForProduct(ref, product) {
   try {
     return JSON.parse(sh(`git show ${ref}:${RELEASES}`))
@@ -37,65 +46,8 @@ export function releasesForProduct(ref, product) {
 }
 
 /**
- * Whether the release entries declare a release, rather than just fixing the
- * metadata of one that already shipped.
- *
- * A release slipping past midnight is normal: the entry is written on one day
- * and merged on the next, and the date then has to be corrected. That correction
- * touches no code, so without this the gate would demand a code change for a
- * pure date fix — and the only way to satisfy it would be to invent one.
- *
- * A release is declared when a version appears, disappears, or its list of
- * changes is edited. A date moving on a version that was already there is not.
- */
-export function declaresRelease(before, after) {
-  const byVersion = (list) => new Map(list.map((r) => [r.version, r]));
-  const prev = byVersion(before);
-  const next = byVersion(after);
-
-  if (prev.size !== next.size) return true;
-
-  for (const [version, entry] of next) {
-    const old = prev.get(version);
-    if (!old) return true;
-    if (JSON.stringify(old.changes) !== JSON.stringify(entry.changes)) return true;
-  }
-  return false;
-}
-
-/**
- * Whether a package's own changelog changed in substance, or only in its dates.
- *
- * Same reason as `declaresRelease`: a release written on one day and merged on
- * the next needs its date corrected, and that correction is not a release.
- * Dates are blanked on both sides before comparing — in the CLI's JSON entries
- * and in the `## 2.0.18 (2026-08-07)` headings of the n8n changelog.
- */
-export function contentChangedBeyondDate(base, head, file) {
-  const withoutDates = (text) =>
-    text.replace(/"date":\s*"[^"]*"/g, '"date":""').replace(/^(##\s+\S+)\s+\([^)]*\)/gm, '$1');
-
-  try {
-    return (
-      withoutDates(sh(`git show ${base}:${file}`)) !== withoutDates(sh(`git show ${head}:${file}`))
-    );
-  } catch {
-    // A file that is new or gone on either side is a real change.
-    return true;
-  }
-}
-
-/** Every `## X.Y.Z` heading of a markdown changelog, top first. */
-export function changelogVersions(text) {
-  if (!text) return [];
-  return [...text.matchAll(/^##\s+(\d+\.\d+\.\d+|\d{4}\.\d{1,2}\.\d+)\b/gm)].map((m) => m[1]);
-}
-
-/**
- * Whether a version of a package is on npm: true or false, or null when npm
- * could not be asked. `npm view` fails with E404 both for a version the
- * package does not have and for a package that is not there at all; an older
- * npm printed nothing for a missing version instead.
+ * Whether npm has `name@version`: true or false, or null when npm did not
+ * answer (only a real E404 means the version is not there).
  */
 export function npmHasVersion(name, version) {
   try {

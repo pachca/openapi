@@ -78,11 +78,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20.20.2
-      # The package is not on the portal: the version is in its package.json
-      # and has to be in its CHANGELOG.md.
-      - name: Check MCP manifest release (changelog-driven)
+      # The version is the top entry with product `mcp` (the server that runs
+      # the manifest) in releases.json, and it has to be in the package's
+      # CHANGELOG.md too.
+      - name: Check MCP manifest release (from releases.json)
         id: check
-        run: node scripts/check-release.mjs --product mcp-manifest --npm @pachca/mcp-manifest --package-dir packages/mcp-manifest >> "$GITHUB_OUTPUT"
+        run: node scripts/check-release.mjs --product mcp --npm @pachca/mcp-manifest --dir packages/mcp-manifest --changelog packages/mcp-manifest/CHANGELOG.md --changelog-type md >> "$GITHUB_OUTPUT"
 
       # Trusted publishing cannot create a package, so while it is not on npm
       # the publish is skipped and the run stays green.
@@ -125,13 +126,22 @@ jobs:
           package-manager-cache: false
 
       # The manifest and its schema are not in git: they come from the validate
-      # job on this same commit, which built and checked them. package.json
-      # already carries the version that check-release accepted.
+      # job on this same commit, which built and checked them.
       - name: Take the built files from the validate job
         uses: actions/download-artifact@v4
         with:
           name: mcp-manifest-package
           path: packages/mcp-manifest
+
+      # The version check-release accepted, from releases.json. package.json in
+      # git carries the same one (check-changelog-sync), so this writes the
+      # file back as it was, unless the two drifted.
+      - name: Set version (from releases.json)
+        working-directory: packages/mcp-manifest
+        run: |
+          VERSION="${{ needs.check-release.outputs.version }}"
+          node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json'));p.version='$VERSION';fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+          echo "Publishing @pachca/mcp-manifest@$VERSION"
 
       # npm publishes without complaint when a file named in `files` is
       # missing, and a published version cannot be replaced.

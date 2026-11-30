@@ -12,29 +12,44 @@
 //   2. In each: `bun install --frozen-lockfile`, then regenerate every output
 //      (scripts/lib/regenerate.mjs, without the docs site).
 //   3. Per product (scripts/lib/products.mjs): hash its tracked files and its
-//      `untracked` outputs after regeneration ("build"), leaving out its
+//      not-in-git outputs (its entries in scripts/lib/generated.mjs, the list
+//      of generated paths) after regeneration ("build"), leaving out its
 //      changelogs and version fields, which declare a release rather than
 //      change the code. The hash of the committed files before regeneration
 //      ("committed") is shown for reference only: a committed output that
 //      drifted from its generator is check-generated-sync's concern.
-//   4. Decide whether the change declares a release (scripts/lib/declarations.mjs):
-//      backfilled entries and moved dates do not count, a self-versioned package
-//      needs a changelog version its base did not have, unless the top version
-//      is not on npm yet (pending: the change goes out with it).
+//   4. Decide whether the change declares a release, by the product's top
+//      entry in releases.json, the version the publish gate ships: a top
+//      version the base does not have declares one. The base's top version
+//      declares one only for a product on npm, while npm does not have it yet
+//      (an earlier publish failed, or the package waits for its first
+//      publish): the change then goes out with it. The plugin has no registry
+//      and hosts take it from main, so its versions in main are out. A line
+//      added to an entry the base has, a moved date and a backfilled entry
+//      declare nothing: a changed build under a version that is out would
+//      never reach users.
 //
 // Fails when a product's build changed without a release declared, or a
-// release is declared without a build change. Also fails, on the head, when an
-// untracked file under a product is neither one of its `untracked` outputs nor
+// release is declared without a build change, or npm did not answer when it
+// had to be asked (fail closed: rerun). Also fails, on the head, when an
+// untracked file under a product is neither one of its not-in-git outputs nor
 // build noise (a new output missing from the list would otherwise go unseen),
 // or when .gitignore covers a tracked file inside an output path (a
 // hand-written file there would then be left out of git by accident).
+// scripts/check-generated-list.mjs checks the rest of the list on the current
+// checkout: .gitignore, .gitattributes, .dockerignore and the turbo outputs.
 //
-// The report is a table plus the changed files of each product (up to 20) and
-// the operations, schemas and MCP tools that the regenerated spec and manifest
-// add, change or remove (neither is in git, so a pull request diff does not
-// show them). It goes to stdout and, in GitHub Actions, to the job summary. A rebuilt bun.lock
-// that changes what a generator writes changes the build too, and needs a
-// release like any other change.
+// The report is a table plus the changed files of each product (up to 20).
+// Then what users get, which a pull request diff does not show because none of
+// it is in git (scripts/lib/surface.mjs reads it from both regenerated
+// checkouts): the operations, schemas and MCP tools that the spec and the
+// manifest add, change or remove; the CLI commands, with the changed flags
+// and args named; the methods, with their signatures, and the types of the
+// TypeScript SDK; the operations of the n8n node; the docs pages whose source
+// changed. Each list stops at 40 lines and says how many more there are. The
+// report goes to stdout and, in GitHub Actions, to the job summary. A rebuilt
+// bun.lock that changes what a generator writes changes the build too, and
+// needs a release like any other change.
 //
 // Usage: node scripts/release-plan.mjs [--base <ref>] [--head <ref>] [--keep <dir>]
 //   --base  origin/main by default; the plan starts from the merge-base of it
@@ -54,16 +69,22 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import {
-  changelogVersions,
-  contentChangedBeyondDate,
-  declaresRelease,
-  npmHasVersion,
-  releasesForProduct,
-  showFile,
-} from './lib/declarations.mjs';
+import { npmHasVersion, releasesForProduct } from './lib/declarations.mjs';
+import { isNoise, noiseExcludes, pathsOf, writes } from './lib/generated.mjs';
 import { PACKAGES } from './lib/products.mjs';
 import { regenerate } from './lib/regenerate.mjs';
+import {
+  CLI_MANIFEST,
+  ENDPOINTS,
+  N8N_DIR,
+  SDK_DIR,
+  code,
+  describeParts,
+  diffItems,
+  docsPages,
+  plain,
+  surface,
+} from './lib/surface.mjs';
 
 function arg(name) {
   const i = process.argv.indexOf(name);
@@ -119,48 +140,34 @@ const base = (() => {
   }
 })();
 
-// Untracked files that installing and building leave under product folders.
-const NOISE_DIRS = new Set([
-  'node_modules',
-  'dist',
-  '.turbo',
-  '__pycache__',
-  '.pytest_cache',
-  'bin',
-  'obj',
-  'build',
-  '.build',
-  '.gradle',
-]);
-const isNoise = (file) =>
-  file.split('/').some((segment) => NOISE_DIRS.has(segment)) ||
-  file.endsWith('.tsbuildinfo') ||
-  path.basename(file) === '.DS_Store';
-const inOutputs = (pkg, file) => {
-  const f = file.replace(/\/$/, '');
-  return pkg.untracked.some((u) => f === u || f.startsWith(`${u}/`));
-};
+/** Whether a file is one of the product's not-in-git outputs (scripts/lib/generated.mjs). */
+const isOutput = (pkg, file) => pkg.untracked.some((entry) => writes(entry, file));
 
 /** Product files in a checkout: tracked under its dirs, plus its untracked outputs on disk. */
 function productFiles(dir, pkg) {
   const tracked = list(`git ls-files -z -- ${quoted(pkg.dirs)}`, dir);
   // Without --exclude-standard, `--others` lists ignored files too.
   const outputs = pkg.untracked.length
-    ? list(`git ls-files -z --others -- ${quoted(pkg.untracked)}`, dir).filter((f) => !isNoise(f))
+    ? list(`git ls-files -z --others -- ${quoted([...pathsOf(pkg.untracked), ...noiseExcludes])}`, dir).filter(
+        (f) => isOutput(pkg, f),
+      )
     : [];
   return [...new Set([...tracked, ...outputs])].sort();
 }
 
-/** Files that declare a release rather than change the code. */
-function declarationFiles(pkg) {
-  return new Set([...(pkg.ownChangelogs ?? []), ...(pkg.selfVersioned ? [pkg.selfVersioned.changelog] : [])]);
+/** Files that carry the version in a `version` field (`manifest` in `versionSource`). */
+function versionFields(pkg) {
+  return new Set(
+    [pkg.versionSource ?? []]
+      .flat()
+      .filter((source) => source.type === 'manifest')
+      .flatMap((source) => source.files ?? [source.file]),
+  );
 }
 
-/** Content with version fields dropped where a version is written by hand or by the build. */
+/** Content with the version field dropped from a file that repeats the declared version. */
 function normalized(file, content, pkg) {
-  const dropVersion =
-    file === pkg.selfVersioned?.packageJson || (pkg.product === 'plugin' && path.basename(file) === 'plugin.json');
-  if (!dropVersion) return content;
+  if (!versionFields(pkg).has(file)) return content;
   try {
     const json = JSON.parse(content.toString('utf8'));
     delete json.version;
@@ -172,7 +179,7 @@ function normalized(file, content, pkg) {
 
 /** File → content hash of a product's files in a checkout. */
 function productDigest(dir, pkg) {
-  const skip = declarationFiles(pkg);
+  const skip = new Set(pkg.ownChangelogs);
   const files = new Map();
   for (const file of productFiles(dir, pkg)) {
     if (skip.has(file)) continue;
@@ -199,17 +206,17 @@ function changedFiles(before, after) {
 function outputProblems(dir) {
   const problems = [];
   for (const pkg of PACKAGES) {
-    const stray = list(`git ls-files -z --others --directory -- ${quoted(pkg.dirs)}`, dir).filter(
-      (f) => !isNoise(f) && !inOutputs(pkg, f),
+    const stray = list(`git ls-files -z --others -- ${quoted([...pkg.dirs, ...noiseExcludes])}`, dir).filter(
+      (f) => !isNoise(f) && !isOutput(pkg, f),
     );
     if (stray.length) {
       problems.push(
         `${pkg.label}: untracked file(s) after regeneration that are not listed as outputs: ${stray.slice(0, 5).join(', ')}.\n` +
-          '      Add the output path to `untracked` of the product in scripts/lib/products.mjs, or commit the file.',
+          '      Add them to the entry of the generator that writes them in scripts/lib/generated.mjs, or commit them.',
       );
     }
     if (pkg.untracked.length) {
-      const covered = list(`git ls-files -z -ci --exclude-standard -- ${quoted(pkg.untracked)}`, dir);
+      const covered = list(`git ls-files -z -ci --exclude-standard -- ${quoted(pathsOf(pkg.untracked))}`, dir);
       if (covered.length) {
         problems.push(
           `${pkg.label}: .gitignore covers tracked file(s) inside generated output paths: ${covered.slice(0, 5).join(', ')}.\n` +
@@ -222,27 +229,18 @@ function outputProblems(dir) {
 }
 
 /**
- * Whether the change from base to head declares a release of the product. For
- * a self-versioned package also whether its top version is still unreleased
- * (`pending`), and `npm: null` when npm could not be asked.
+ * Whether the change from base to head declares a release of the product (see
+ * step 4 in the header). npm is asked only when the build changed and the top
+ * version is the base's: `pending` when npm does not have it yet, `npm: null`
+ * when npm did not answer.
  */
 function declared(pkg, buildChanged) {
-  if (pkg.selfVersioned) {
-    const top = changelogVersions(showFile(head, pkg.selfVersioned.changelog))[0] ?? null;
-    const known = changelogVersions(showFile(base, pkg.selfVersioned.changelog));
-    const written = top !== null && !known.includes(top);
-    let npm;
-    if (buildChanged && !written && top !== null && top === known[0]) {
-      const name = JSON.parse(showFile(head, pkg.selfVersioned.packageJson) ?? '{}').name;
-      npm = name ? npmHasVersion(name, top) : null;
-    }
-    return { written, pending: npm === false, npm, top };
-  }
-  const own = (pkg.sourceChangelogs ?? []).some(
-    (file) => sh(`git diff --name-only ${base} ${head} -- '${file}'`) !== '' && contentChangedBeyondDate(base, head, file),
-  );
-  const entries = declaresRelease(releasesForProduct(base, pkg.product), releasesForProduct(head, pkg.product));
-  return { written: own || entries, pending: false };
+  const known = releasesForProduct(base, pkg.product).map((r) => r.version);
+  const top = releasesForProduct(head, pkg.product)[0]?.version ?? null;
+  if (top !== null && !known.includes(top)) return { written: true, top };
+  if (!buildChanged || !pkg.npm || top === null || top !== known[0]) return { written: false, top };
+  const npm = npmHasVersion(pkg.npm, top);
+  return { written: false, pending: npm === false, npm, top };
 }
 
 const active = new Set();
@@ -282,71 +280,6 @@ function keep(dir, label, digests) {
   }
 }
 
-const digestOf = (text) => createHash('sha256').update(text).digest('hex');
-
-/**
- * The API and the MCP tools of a regenerated checkout, item → content hash:
- * each operation and each component of packages/spec/openapi.yaml, each tool
- * and each top-level rule of packages/spec/mcp-manifest.json. Neither file is
- * in git, so the report lists what changed in them for review. It never
- * decides the verdict, and a file it cannot read gives no items.
- */
-function contract(dir) {
-  const items = new Map();
-  const spec = path.join(dir, 'packages/spec/openapi.yaml');
-  if (existsSync(spec)) {
-    // tsp writes block YAML with two-space indents: a path at 2, its methods
-    // at 4; a component group at 2 under `components:`, its members at 4.
-    let section = null;
-    let group = null;
-    let key = null;
-    let lines = [];
-    const flush = () => {
-      if (key) items.set(key, digestOf(lines.join('\n')));
-      key = null;
-      lines = [];
-    };
-    for (const line of readFileSync(spec, 'utf8').split('\n')) {
-      const top = /^([^\s#][^:]*):/.exec(line);
-      const second = /^ {2}(\S[^:]*):\s*$/.exec(line);
-      const third = /^ {4}(\S[^:]*):\s*$/.exec(line);
-      if (top) {
-        flush();
-        section = top[1];
-        continue;
-      }
-      if ((section === 'paths' || section === 'components') && second) {
-        flush();
-        group = second[1];
-        continue;
-      }
-      if (section === 'paths' && third && /^(get|put|post|delete|patch|head|options)$/.test(third[1])) {
-        flush();
-        key = `operation ${third[1].toUpperCase()} ${group}`;
-        continue;
-      }
-      if (section === 'components' && third) {
-        flush();
-        key = `${group === 'schemas' ? 'schema' : group} ${third[1]}`;
-        continue;
-      }
-      if (key) lines.push(line);
-    }
-    flush();
-  }
-  const manifestFile = path.join(dir, 'packages/spec/mcp-manifest.json');
-  if (existsSync(manifestFile)) {
-    try {
-      const { tools = [], generated_from: _, ...rules } = JSON.parse(readFileSync(manifestFile, 'utf8'));
-      for (const tool of tools) items.set(`tool ${tool.name}`, digestOf(JSON.stringify(tool)));
-      for (const [name, value] of Object.entries(rules)) items.set(`manifest ${name}`, digestOf(JSON.stringify(value)));
-    } catch {
-      // A manifest that does not parse fails its own build check.
-    }
-  }
-  return items;
-}
-
 /** Checks out `sha`, records the committed files, regenerates, records the build. */
 function snapshot(sha, label) {
   const dir = mkdtempSync(path.join(tmpdir(), `release-plan-${label}-`));
@@ -361,7 +294,7 @@ function snapshot(sha, label) {
     const build = Object.fromEntries(PACKAGES.map((p) => [p.product, productDigest(dir, p)]));
     if (KEEP) keep(dir, label, build);
     const problems = label === 'head' ? outputProblems(dir) : [];
-    return { git, build, problems, api: contract(dir) };
+    return { git, build, problems, surface: surface(dir) };
   } finally {
     removeWorktree(dir);
   }
@@ -388,13 +321,16 @@ for (const pkg of PACKAGES) {
   const git = !sameDigest(before.git[p], after.git[p]);
   const { written, pending, npm, top } = declared(pkg, build);
   let verdict = 'ok';
-  if (build && !written && pending) verdict = 'ok, goes out with the unreleased top version';
+  if (build && pending) verdict = `ok, goes out with ${top}, not on npm yet`;
   else if (build && !written) {
     verdict = 'needs a release entry';
-    if (npm === null) verdict += ` (npm did not answer: if ${top} on top of the CHANGELOG is not on npm yet, rerun)`;
+    if (npm === true) verdict += `: ${top} on top is on npm already, declare the next version`;
+    else if (npm === null) verdict += ` (npm did not answer: if ${top} on top is not on npm yet, rerun)`;
+    else if (!pkg.npm && top !== null) verdict += `: ${top} on top is in main already, declare the next version`;
   } else if (!build && written) verdict = 'release entry without a build change';
   if (!verdict.startsWith('ok')) mismatches++;
-  rows.push(`| ${pkg.label} | ${yes(build)} | ${yes(written)} | ${verdict} | ${yes(git)} |`);
+  const declaredCell = pending ? `${top}, not on npm yet` : yes(written);
+  rows.push(`| ${pkg.label} | ${yes(build)} | ${declaredCell} | ${verdict} | ${yes(git)} |`);
   if (build) {
     const changes = changedFiles(before.build[p], after.build[p]);
     details.push(
@@ -408,30 +344,96 @@ for (const pkg of PACKAGES) {
 }
 
 const problems = after.problems;
-const MAX_API = 40;
-const api = changedFiles(before.api, after.api);
+const MAX_ITEMS = 40;
+/** The first MAX_ITEMS lines, and a line that says how many more there are. */
+const capped = (lines) => [
+  ...lines.slice(0, MAX_ITEMS),
+  ...(lines.length > MAX_ITEMS ? [`- … and ${lines.length - MAX_ITEMS} more`] : []),
+];
+/** A report section, or nothing when no line changed. */
+const section = (title, intro, lines) => (lines.length ? ['', `#### ${title}`, '', intro, '', ...capped(lines)] : []);
+
+const view = { before: before.surface, after: after.surface };
+/** Diff lines of one reader, or a line saying why it was not compared. */
+function compared(name, file, line) {
+  const [was, now] = [view.before[name], view.after[name]];
+  if (!was || !now) {
+    const missing = [!was && 'base', !now && 'head'].filter(Boolean).join(' and ');
+    return [`- not compared: ${code(file)} is missing or could not be read in the ${missing}`];
+  }
+  return diffItems(was, now).map(line);
+}
+/** `- added <what>: <label>`, `- changed <what>: <parts>`, `- removed <what>`. */
+const itemLine =
+  (noun) =>
+  ({ change, key, item, parts }) => {
+    const what = change === 'added' ? plain(item.label) : change === 'changed' ? describeParts(parts) : '';
+    return `- ${change} ${noun}${code(key)}${what ? `: ${what}` : ''}`;
+  };
+/** A method or function by its signature; a type, class or constant by name. */
+function sdkLine({ change, key, item, old, parts }) {
+  const [kind, ...rest] = key.split(' ');
+  const name = rest.join(' ');
+  const shown = item.label ?? name;
+  if (change !== 'changed') return `- ${change} ${kind} ${code(shown)}`;
+  if (item.label && old.label && item.label !== old.label)
+    return `- changed ${kind} ${code(item.label)}, was ${code(old.label)}`;
+  return `- changed ${kind} ${code(shown)}: ${describeParts(parts) || (item.label ? 'body' : 'declaration')}`;
+}
+
+const api = view.before.api && view.after.api ? changedFiles(view.before.api, view.after.api) : null;
+let pageLines;
+try {
+  const { pages, unknown } = docsPages({ base, head, cwd: sh('git rev-parse --show-toplevel'), ...view });
+  pageLines = [
+    ...pages.map(({ change, page, url, sources }) => `- ${change} [${page}](${url}): ${sources.join(', ')}`),
+    ...unknown.map((operation) => `- operation ${code(operation)}: no page in ${code(ENDPOINTS)}`),
+  ];
+} catch (e) {
+  pageLines = [`- not compared: ${plain(e.message)}`];
+}
+
 const report = [
   `### Release plan ${base.slice(0, 8)}…${head.slice(0, 8)}`,
   '',
   '| Product | Build changed | Release declared | Verdict | Committed files changed |',
-  '|---|---|---|---|---|',
+  '| --- | --- | --- | --- | --- |',
   ...rows,
   '',
   'Build: the product regenerated from sources, which decides the verdict. Committed files: for reference only.',
   ...(details.length ? ['', '#### Changed build files', '', ...details] : []),
-  ...(api.length
-    ? [
-        '',
-        '#### API and MCP tools',
-        '',
-        'What changes in the regenerated `packages/spec/openapi.yaml` and `packages/spec/mcp-manifest.json`. Neither file is in git, so a pull request diff does not show it.',
-        '',
-        ...api.slice(0, MAX_API).map((c) => `- ${c.replace(/ (.*)$/, ' `$1`')}`),
-        ...(api.length > MAX_API ? [`- … and ${api.length - MAX_API} more`] : []),
-      ]
-    : []),
+  ...section(
+    'API and MCP tools',
+    'What changes in the regenerated `packages/spec/openapi.yaml` and `packages/spec/mcp-manifest.json`. Neither file is in git, so a pull request diff does not show it.',
+    api
+      ? api.map((c) => `- ${c.replace(/ (.*)$/, ' `$1`')}`)
+      : ['- not compared: the spec or the manifest could not be read'],
+  ),
+  ...section(
+    'CLI commands',
+    `Commands of the regenerated ${code(CLI_MANIFEST)}. A changed command names the flags, args and fields that changed.`,
+    compared('cli', CLI_MANIFEST, itemLine('')),
+  ),
+  ...section(
+    'TypeScript SDK',
+    `What the regenerated ${code(SDK_DIR)} exports: the methods of the client's services, with their signatures, and the types, classes, functions and constants.`,
+    compared('sdk', SDK_DIR, sdkLine),
+  ),
+  ...section(
+    'n8n node',
+    `Operations of the regenerated node in ${code(N8N_DIR)}, by resource, with their parameters.`,
+    compared('n8n', N8N_DIR, itemLine('operation ')),
+  ),
+  ...section(
+    'Docs pages',
+    'Pages of the site whose source changed: a file or a prompt in `apps/docs/content`, an entry in `apps/docs/data/releases.json`, an operation, or a schema the operation shows. Pages that changed only through a schema come last. A page that renders the spec through a component, such as the models or the limits, is listed only when its own file changed.',
+    pageLines,
+  ),
   ...(problems.length ? ['', '#### Generated outputs', '', ...problems.map((x) => `- ${x}`)] : []),
-].join('\n');
+]
+  .join('\n')
+  // One blank line between blocks: each product's file list ends with one.
+  .replace(/\n{3,}/g, '\n\n');
 
 console.log(report);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);

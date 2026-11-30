@@ -6,8 +6,9 @@
  *      JSON Schema 2020-12 validator (Ajv2020). These are the files that ship
  *      in the tarball, not the ones in packages/spec, so this is the check a
  *      server runs at start.
- *   2. With `--against-npm`: the version declared in the package's
- *      package.json keeps the versioning rule. When the `schema_version` major
+ *   2. With `--against-npm`: the version declared for the package, the top
+ *      entry with product `mcp` in apps/docs/data/releases.json, keeps the
+ *      versioning rule. When the `schema_version` major
  *      differs from the one in the `latest` release on npm, the server has to
  *      change before it loads the file, and when a tool or an argument of that
  *      release is gone, a client loses what it called: either way the declared
@@ -16,7 +17,12 @@
  *      that changed (response_format, refusals, files and the rest) is a minor
  *      step at least: the README keeps patch for texts a model reads.
  *      check-release only checks that the step is exact; which step is right is
- *      decided here.
+ *      decided here. When the declared version is the `latest` on npm, the
+ *      built manifest and schema must be the ones in its tarball: a change
+ *      under a version npm already has would never be published.
+ *
+ * That package.json, CHANGELOG.md and server.json repeat the version is checked
+ * by scripts/check-changelog-sync.mjs.
  *
  * The package files are copies of what packages/spec generates and are not in
  * git: `npx turbo build --filter=@pachca/mcp-manifest` writes them. Locally run
@@ -34,6 +40,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
+import { RELEASES, declaredVersion } from './lib/declarations.mjs';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const PKG_DIR = path.join(ROOT, 'packages', 'mcp-manifest');
@@ -122,18 +129,6 @@ if (!/^\d+\.\d+\.\d+$/.test(String(manifest.schema_version))) {
   problems.push(`schema_version "${manifest.schema_version}" is not X.Y.Z`);
 }
 
-// The catalog entry for the server (server.json at the repo root) carries the manifest's
-// version: a manifest release bumps it in the same PR, and it is published to the MCP
-// Registry after the package (docs/releases.md, «MCP Registry»).
-const packageVersion = readJson(path.join(PKG_DIR, 'package.json')).version;
-const serverJsonVersion = readJson(path.join(ROOT, 'server.json')).version;
-if (serverJsonVersion !== packageVersion) {
-  problems.push(
-    `server.json: version "${serverJsonVersion}" differs from packages/mcp-manifest/package.json "${packageVersion}"; ` +
-      'a manifest release bumps server.json in the same PR'
-  );
-}
-
 // 2. The versioning rule against the `latest` release on npm.
 function npm(args) {
   try {
@@ -167,18 +162,16 @@ function fileFromTar(tar, wanted) {
 }
 
 async function checkStep() {
-  const declared = readJson(path.join(PKG_DIR, 'package.json')).version;
+  const declared = declaredVersion('mcp');
   if (!/^\d+\.\d+\.\d+$/.test(String(declared))) {
-    problems.push(`packages/mcp-manifest/package.json: version "${declared}" is not X.Y.Z`);
+    problems.push(
+      `${RELEASES}: the top entry with product "mcp" declares "${declared}", not X.Y.Z`
+    );
     return;
   }
   const latest = npm(`view ${NPM_NAME} version`);
   if (!latest) {
     console.error(`[mcp-manifest] ${NPM_NAME} is not on npm yet: ${declared} is its first release`);
-    return;
-  }
-  if (latest === declared) {
-    console.error(`[mcp-manifest] ${declared} is already the latest on npm, no release to check`);
     return;
   }
   const tarball = npm(`view ${NPM_NAME}@${latest} dist.tarball`);
@@ -188,6 +181,31 @@ async function checkStep() {
     process.exit(1);
   }
   const tar = zlib.gunzipSync(Buffer.from(await response.arrayBuffer()));
+  if (latest === declared) {
+    // No new version: the files have to be the ones npm has, or the change
+    // never reaches npm, since check-release does not publish a version twice.
+    const differs = [
+      ['mcp-manifest.json', manifest],
+      ['mcp-manifest.schema.json', schema],
+    ]
+      .filter(([file, built]) => {
+        const shipped = fileFromTar(tar, `package/${file}`);
+        return (
+          !shipped ||
+          JSON.stringify(canonical(JSON.parse(shipped))) !== JSON.stringify(canonical(built))
+        );
+      })
+      .map(([file]) => file);
+    if (differs.length > 0) {
+      problems.push(
+        `${differs.join(' and ')} differ from ${NPM_NAME}@${declared} on npm, and ${RELEASES} ` +
+          `still declares ${declared}: a changed manifest needs a new version, one step above it`
+      );
+    } else {
+      console.error(`[mcp-manifest] ${declared} is the latest on npm and the built files match it`);
+    }
+    return;
+  }
   const published = fileFromTar(tar, 'package/mcp-manifest.json');
   if (!published) {
     // The bootstrap placeholder 0.0.0 (scripts/npm-bootstrap.mjs) is one.

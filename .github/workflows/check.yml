@@ -52,11 +52,21 @@ jobs:
         # Regenerates every output (scripts/lib/regenerate.mjs) and asserts
         # that no tracked or untracked generator output diverges from what's
         # checked in. Catches drift like a changed spec without the
-        # regenerated Go, Kotlin and Swift SDKs, or a changed AGENTS.md
-        # template or plugin without the rebuilt AGENTS.md or plugin version.
+        # regenerated Go, Kotlin and Swift SDKs, a changed AGENTS.md template
+        # without the rebuilt AGENTS.md, or a new plugin release entry without
+        # its version written into the plugin manifests.
         run: node scripts/check-generated-sync.mjs
         env:
           CI: '1'
+
+      - name: Generated paths agree with the list
+        # scripts/lib/generated.mjs is the one list of generated paths. On the
+        # tree the previous step rebuilt, checks with git and the files on disk
+        # that .gitignore, .gitattributes, .dockerignore and the turbo outputs
+        # agree with it: an output not in git is ignored and kept out of the
+        # docker context, a committed one is linguist-generated, a hand-written
+        # file among them is in git and never a turbo output.
+        run: node scripts/check-generated-list.mjs
 
       - name: Release plan (build ↔ release)
         # The release gate. Regenerates the merge-base with origin/main and the

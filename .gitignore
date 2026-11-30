@@ -76,10 +76,17 @@ bin/
 obj/
 *.user
 *.suo
+# Hand-written launchers in packages, not .NET build output.
+!/packages/cli/bin/
+!/packages/generator/bin/
 
 # Рабочие планы/черновики — не в репозитории
 *_PLAN.md
 /plans/
+
+# Generated outputs that are not in git. The list of generated paths is
+# scripts/lib/generated.mjs: scripts/check-generated-list.mjs fails when an
+# output there is not ignored here, or a tracked file is.
 
 # Docs site artifacts. `turbo build` writes them (apps/docs/scripts/generate-llms.ts
 # and scripts/skills/generate.ts) and the site image builds them itself, so they
@@ -112,8 +119,9 @@ obj/
 # per file, because a folder ignored as a whole cannot re-include a file in it:
 # the hand-written commands (auth/, config/, bots/listen-events.ts and every
 # top-level src/commands/*.ts) and src/data/changelog.json stay in git. A new
-# hand-written command inside a generated section needs its own `!` line here
-# and in the generate-cli `outputs` in turbo.json.
+# hand-written command inside a generated section needs its own `!` line here,
+# in the generate-cli `outputs` in turbo.json and in .dockerignore, and an
+# `except` line in the list.
 /packages/cli/src/commands/*/*.ts
 !/packages/cli/src/commands/auth/*.ts
 !/packages/cli/src/commands/config/*.ts
@@ -130,8 +138,8 @@ obj/
 # generates them itself. Rules are per path, anchored, so the copies tsc puts in
 # dist/ are not matched by name: nodes/Pachca/GenericFunctions.ts,
 # nodes/Pachca/V1/** and the svg icons are hand-written and stay in git. A new
-# generated file needs its own line here and in the generate-n8n `outputs` in
-# turbo.json.
+# generated file needs its own line here and in .dockerignore, and the
+# generate-n8n `outputs` in turbo.json must take it.
 /integrations/n8n/nodes/Pachca/V2/
 /integrations/n8n/nodes/Pachca/SharedRouter.ts
 /integrations/n8n/nodes/Pachca/Pachca.node.ts

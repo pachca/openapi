@@ -11,12 +11,24 @@ coverage
 /.turbo
 /.gitignore
 # Not in git: the build inside the image writes them, so a stale local copy
-# never reaches the context (see .gitignore).
+# never reaches the context (see .gitignore). The list of generated paths is
+# scripts/lib/generated.mjs, and scripts/check-generated-list.mjs fails when an
+# output that is not in git is missing here or a hand-written file among them
+# is left out.
 packages/spec/openapi.yaml
 packages/spec/openapi.en.yaml
 packages/spec/mcp-manifest.json
 packages/mcp-manifest/mcp-manifest.json
 packages/mcp-manifest/mcp-manifest.schema.json
+packages/cli/src/commands/*/*.ts
+!packages/cli/src/commands/auth/*.ts
+!packages/cli/src/commands/config/*.ts
+!packages/cli/src/commands/bots/listen-events.ts
+packages/cli/src/data/*.json
+!packages/cli/src/data/changelog.json
+packages/cli/README.md
+packages/cli/oclif.manifest.json
+packages/cli/CHANGELOG.md
 integrations/n8n/nodes/Pachca/V2
 integrations/n8n/nodes/Pachca/SharedRouter.ts
 integrations/n8n/nodes/Pachca/Pachca.node.ts
@@ -29,3 +41,12 @@ sdk/python/generated/pachca/*
 !sdk/python/generated/pachca/py.typed
 sdk/csharp/generated/*.cs
 sdk/csharp/generated/examples.json
+apps/docs/public/*.md
+apps/docs/public/llms*.txt
+apps/docs/public/pachca.postman_collection.json
+apps/docs/public/api
+apps/docs/public/guides
+apps/docs/public/updates
+apps/docs/public/skills
+apps/docs/public/.well-known/skills
+apps/docs/public/.well-known/agent-skills

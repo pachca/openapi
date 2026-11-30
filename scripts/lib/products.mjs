@@ -1,111 +1,119 @@
 // Published products and where their code, generated outputs and changelogs
 // live. Shared by scripts/release-plan.mjs (the gate: a product's build changed
 // ↔ a release is declared) and scripts/check-changelog-sync.mjs (versions
-// agree across the release entries and the packages' own changelogs).
+// agree across the release entries and the packages' own changelogs). Every
+// product declares a release with the top entry of its product in
+// apps/docs/data/releases.json.
 //
 // Fields:
+//   product          the product of its entries in apps/docs/data/releases.json,
+//                    whose top entry declares the version
+//   label            the name in reports
 //   dirs             the product's files: everything tracked under them, plus
 //                    its `untracked` outputs, is what release-plan hashes
-//   untracked        generated outputs under `dirs` that are not in git
-//                    (gitignored and made by the build). release-plan hashes
-//                    them after regenerating each checkout and fails when an
-//                    ignored file under `dirs` is neither listed here nor build
-//                    noise, so a new output cannot slip past unseen. Hand-written
-//                    files inside these paths stay in git.
-//   ownChangelogs    files that declare a release rather than change the code,
-//                    left out of the build hash
-//   sourceChangelogs the changelogs whose new entry declares a release (a
-//                    generated changelog changing alone declares nothing)
-//   versionSource    where the package's own latest version is read, which must
-//                    equal its latest entry in apps/docs/data/releases.json
-//   selfVersioned    released outside the portal: CHANGELOG.md declares a
-//                    release, package.json carries the version
-//   portalProduct    the portal product whose entry must carry the same version
+//   untracked        the product's generated outputs that are not in git:
+//                    its entries with `git: false` in scripts/lib/generated.mjs,
+//                    the one list of generated paths. release-plan hashes their
+//                    files after regenerating each checkout and fails when an
+//                    untracked file under `dirs` is neither one of them nor
+//                    build noise, so a new output cannot slip past unseen
+//   npm              the package on npm, where the publish gate ships the top
+//                    version. A changed build under the base's top version
+//                    passes release-plan only while npm does not have that
+//                    version yet. None for the plugin: hosts read it from main,
+//                    so a version in main is out, and a change needs a new one
+//   ownChangelogs    the package's own changelogs, left out of the build hash:
+//                    they record a release rather than change the code. The
+//                    release itself is declared in releases.json
+//   versionSource    the package's own files that repeat that version, one
+//                    `{file | files, type}` or a list of them. `type` is `json`
+//                    (the top entry of a JSON changelog), `md` (the top
+//                    `## X.Y.Z` heading of a markdown changelog) or `manifest`
+//                    (the `version` field of a JSON file, which release-plan
+//                    leaves out of the build hash). check-changelog-sync fails
+//                    when one of them says another version or none. `stamped`:
+//                    the docs build writes the version there, never by hand
+//   stepFromBase     no registry and so no check-release: a new latest version
+//                    in releases.json must be exactly one semver step above the
+//                    latest one at the base, checked by check-changelog-sync
+
+import { notInGit, stampedFields } from './generated.mjs';
 
 export const PACKAGES = [
   {
     product: 'cli',
     label: 'CLI',
     dirs: ['packages/cli'],
-    // Every file under src/commands except the hand-written ones (auth/,
-    // config/, bots/listen-events.ts and the top-level commands), and every
-    // file under src/data except changelog.json, which stay in git.
-    untracked: [
-      'packages/cli/src/commands',
-      'packages/cli/src/data',
-      'packages/cli/README.md',
-      'packages/cli/oclif.manifest.json',
-      'packages/cli/CHANGELOG.md',
-    ],
+    untracked: notInGit('cli'),
+    npm: '@pachca/cli',
+    // `CHANGELOG.md` is generated from `changelog.json` by patch-manifest.js.
     ownChangelogs: ['packages/cli/CHANGELOG.md', 'packages/cli/src/data/changelog.json'],
-    // `CHANGELOG.md` is generated from `changelog.json` by patch-manifest.js,
-    // so a diff there alone is a sync-fix, not a new release declaration.
-    sourceChangelogs: ['packages/cli/src/data/changelog.json'],
     versionSource: { file: 'packages/cli/src/data/changelog.json', type: 'json' },
   },
   {
     product: 'n8n',
     label: 'n8n',
     dirs: ['integrations/n8n'],
-    // Except nodes/Pachca/GenericFunctions.ts, nodes/Pachca/V1/** and the svg
-    // icons, which are hand-written and stay in git.
-    untracked: ['integrations/n8n/nodes', 'integrations/n8n/credentials'],
+    untracked: notInGit('n8n'),
+    npm: 'n8n-nodes-pachca',
+    // Kept by hand: no separate source.
     ownChangelogs: ['integrations/n8n/CHANGELOG.md'],
-    // n8n keeps its CHANGELOG.md by hand: no separate source.
-    sourceChangelogs: ['integrations/n8n/CHANGELOG.md'],
     versionSource: { file: 'integrations/n8n/CHANGELOG.md', type: 'md' },
   },
   {
     product: 'generator',
     label: 'generator',
     dirs: ['packages/generator', 'packages/openapi-parser'],
-    untracked: [],
+    untracked: notInGit('generator'),
+    npm: '@pachca/generator',
     ownChangelogs: [],
-    sourceChangelogs: [],
   },
   {
     product: 'sdk',
     label: 'SDK',
     dirs: ['sdk'],
-    // TypeScript, Python and C#. Except the hand-written pyproject.toml,
-    // pachca/py.typed, README.md, .gitignore and Pachca.csproj in them. The
-    // Go, Kotlin and Swift outputs stay in git.
-    untracked: ['sdk/typescript/src/generated', 'sdk/python/generated', 'sdk/csharp/generated'],
+    // TypeScript, Python and C#. The Go, Kotlin and Swift outputs stay in git.
+    untracked: notInGit('sdk'),
+    // One version for all six languages: npm, PyPI and NuGet get it together.
+    npm: '@pachca/sdk',
     ownChangelogs: [],
-    sourceChangelogs: [],
   },
   {
     // The plugin is not published to a registry: hosts read it from this
-    // repository. Its version is set by the docs build (one patch above the one
-    // in main once the plugin files change) and recorded in plugin-version.json,
-    // so a changed plugin needs a release entry with that version. The eval
-    // suite under evals/ is not part of the plugin.
+    // repository. Its version is declared by hand like every product's, as the
+    // top entry with product `plugin` in releases.json, and the docs build
+    // writes it into the four host manifests. Hosts take what is in main, so
+    // every plugin version in main is out, and a changed plugin needs a new
+    // top version: a line added to an entry already in main declares nothing
+    // (no `npm`). The eval suite under evals/ is not part of the plugin.
     product: 'plugin',
     label: 'plugin',
     dirs: ['plugins/pachca', ':(exclude)plugins/pachca/evals'],
-    untracked: [],
+    untracked: notInGit('plugin'),
     ownChangelogs: [],
-    sourceChangelogs: [],
-    versionSource: { file: 'apps/docs/scripts/skills/plugin-version.json', type: 'record' },
+    // The four host manifests: the `plugin version` entry of the list.
+    versionSource: { files: stampedFields('plugin', 'version'), type: 'manifest', stamped: true },
+    stepFromBase: true,
   },
   {
-    // Not on the portal: the version is in package.json and the history in
-    // CHANGELOG.md. The manifest and its schema are copied by the build from
-    // packages/spec and are not in git, so a changed manifest shows up as a
-    // changed build here and needs a new CHANGELOG entry.
-    product: 'mcp-manifest',
+    // @pachca/mcp-manifest. Its releases are those of the server that runs the
+    // manifest, product `mcp` on the portal: the top `mcp` entry declares the
+    // package version, as for every product, and the publish job writes it into
+    // package.json before packing. The English history in CHANGELOG.md ships in
+    // the tarball, and package.json and server.json at the repository root (the
+    // MCP Registry entry) carry the version in git too. The manifest and its
+    // schema are copied by the build from packages/spec and are not in git, so
+    // a changed manifest shows up as a changed build here.
+    product: 'mcp',
     label: 'mcp-manifest',
     dirs: ['packages/mcp-manifest'],
-    untracked: [
-      'packages/mcp-manifest/mcp-manifest.json',
-      'packages/mcp-manifest/mcp-manifest.schema.json',
+    untracked: notInGit('mcp'),
+    npm: '@pachca/mcp-manifest',
+    // Repeats the version of the `mcp` entry, in English.
+    ownChangelogs: ['packages/mcp-manifest/CHANGELOG.md'],
+    versionSource: [
+      { file: 'packages/mcp-manifest/CHANGELOG.md', type: 'md' },
+      { files: ['packages/mcp-manifest/package.json', 'server.json'], type: 'manifest' },
     ],
-    // The server that runs the manifest is on the portal as product `mcp`: a new
-    // manifest version needs a release entry there with the same version.
-    portalProduct: 'mcp',
-    selfVersioned: {
-      changelog: 'packages/mcp-manifest/CHANGELOG.md',
-      packageJson: 'packages/mcp-manifest/package.json',
-    },
   },
 ];

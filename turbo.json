@@ -260,11 +260,21 @@
         "!.next/cache/**",
         ".build/**",
         "dist/**",
-        "oclif.manifest.json",
-        "src/data/commands.json",
-        "CHANGELOG.md",
         "generated/bin/**",
         "generated/obj/**"
+      ],
+      "cache": true
+    },
+    "@pachca/cli#build": {
+      "dependsOn": [
+        "^build",
+        "generate-cli"
+      ],
+      "outputs": [
+        "dist/**",
+        "oclif.manifest.json",
+        "src/data/commands.json",
+        "CHANGELOG.md"
       ],
       "cache": true
     },

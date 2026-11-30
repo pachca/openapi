@@ -5,16 +5,14 @@
  *
  * A package is published for version V only when ALL hold:
  *   1. V is declared in the portal changelog apps/docs/data/releases.json
- *      (the latest entry for this product) — this is the single source of
- *      the version number. A package released outside the portal passes
- *      `--package-dir <dir>` instead: V is `version` in <dir>/package.json
- *      (MCP manifest).
+ *      (the latest entry for this product, backfilled ones aside) — this is
+ *      the single source of the version number. The MCP manifest's product
+ *      there is `mcp`, the server that runs it.
  *   2. V is NOT yet on npm (no duplicate re-publish), and it is exactly the
  *      next step after the `latest` dist-tag.
- *   3. If the package keeps its own changelog (CLI: changelog.json,
- *      n8n: CHANGELOG.md, with `--package-dir`: <dir>/CHANGELOG.md), V must
- *      also appear there. SDK and generator have no own changelog — the
- *      portal entry is enough.
+ *   3. If the package keeps its own changelog (CLI: changelog.json, n8n and
+ *      the MCP manifest: CHANGELOG.md), V must also appear there. SDK and
+ *      generator have no own changelog — the portal entry is enough.
  *   4. The package already exists on npm. Trusted publishing cannot create a
  *      package, so a first publish from CI would fail with a 404: the gate
  *      skips it with `first_publish=true`, and the package is bootstrapped by
@@ -31,8 +29,8 @@
  * Usage:
  *   node scripts/check-release.mjs --product cli --npm @pachca/cli \
  *     --dir packages/cli --changelog packages/cli/src/data/changelog.json --changelog-type json
- *   node scripts/check-release.mjs --product mcp-manifest --npm @pachca/mcp-manifest \
- *     --package-dir packages/mcp-manifest
+ *   node scripts/check-release.mjs --product mcp --npm @pachca/mcp-manifest \
+ *     --dir packages/mcp-manifest --changelog packages/mcp-manifest/CHANGELOG.md --changelog-type md
  *
  * Prints to stdout (GITHUB_OUTPUT format):
  *   version=<V>
@@ -43,6 +41,7 @@
 
 import fs from 'node:fs';
 import { execSync } from 'node:child_process';
+import { declaredVersion } from './lib/declarations.mjs';
 
 function arg(name) {
   const i = process.argv.indexOf(`--${name}`);
@@ -52,11 +51,8 @@ function arg(name) {
 const product = arg('product');
 const npmPkg = arg('npm');
 const dir = arg('dir');
-// A package released outside the portal: version from its package.json,
-// changelog check against its CHANGELOG.md (unless --changelog says otherwise).
-const packageDir = arg('package-dir');
-const changelog = arg('changelog') ?? (packageDir ? `${packageDir}/CHANGELOG.md` : undefined);
-const changelogType = arg('changelog-type') || (packageDir && !arg('changelog') ? 'md' : 'json');
+const changelog = arg('changelog');
+const changelogType = arg('changelog-type') || 'json';
 // Version format rule per library: 'calver' (CLI: YYYY.M.patch) or 'semver'.
 const versionRule = arg('version-rule') || 'semver';
 
@@ -157,29 +153,12 @@ function allPublishedVersions() {
   }
 }
 
-/** The declared version: package.json with --package-dir, releases.json otherwise. */
-function declaredVersion() {
-  if (packageDir) {
-    const pkg = JSON.parse(fs.readFileSync(`${packageDir}/package.json`, 'utf-8'));
-    if (pkg.name !== npmPkg) {
-      console.error(
-        `[check-release] ${product}: ${packageDir}/package.json is "${pkg.name}", not ${npmPkg}`
-      );
-      process.exit(1);
-    }
-    return pkg.version || null;
-  }
-  const releases = JSON.parse(fs.readFileSync('apps/docs/data/releases.json', 'utf-8'));
-  // releases.json is ordered newest-first; the first entry for a product is its
-  // current declared version.
-  return releases.find((r) => r.product === product)?.version ?? null;
-}
-
-const version = declaredVersion();
+// releases.json is ordered newest-first; the first entry for a product is its
+// current declared version.
+const version = declaredVersion(product);
 
 if (!version) {
-  const source = packageDir ? `${packageDir}/package.json` : 'releases.json';
-  console.error(`[check-release] ${product}: no version declared in ${source} → skip`);
+  console.error(`[check-release] ${product}: no version declared in releases.json → skip`);
   console.log('version=');
   console.log('should_publish=false');
   console.log('first_publish=false');
@@ -221,7 +200,7 @@ console.error(
     `onNpm=${onNpm} inChangelog=${inChangelog} firstPublish=${firstPublish} → publish=${shouldPublish}`
 );
 if (firstPublish) {
-  const bootstrapDir = packageDir ?? dir?.split(',')[0] ?? '<package-dir>';
+  const bootstrapDir = dir?.split(',')[0] ?? '<package-dir>';
   console.error(
     `[check-release] ${product}: ${npmPkg} is not on npm yet, and trusted publishing cannot ` +
       `create a package. First publish: run \`node scripts/npm-bootstrap.mjs ${bootstrapDir}\`, ` +

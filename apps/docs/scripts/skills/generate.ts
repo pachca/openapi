@@ -1,7 +1,6 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
 import * as yaml from 'js-yaml';
 
@@ -19,10 +18,12 @@ import * as yaml from 'js-yaml';
  *   `agents/openai.yaml` with `allow_implicit_invocation: false`, so they run only
  *   when the user calls them; they ship in the plugin only.
  *
- * Written into the plugin: the `version` of the four manifests, one patch above
- * the version in `main` once the plugin files (all but `evals/`) differ from the
- * ones in `main` (the content hash and version are kept in `plugin-version.json`
- * next to this module), and `evals/mocks/pachca/_tools.json` for the eval suite.
+ * Written into the plugin: the `version` of the four manifests, taken from the
+ * top entry with product `plugin` in `apps/docs/data/releases.json`, where it is
+ * declared by hand like the version of every product, and
+ * `evals/mocks/pachca/_tools.json` for the eval suite. Both come from the
+ * checkout alone, without git history, network or clock, so the same checkout
+ * builds the same files anywhere, the Docker build without `.git` included.
  *
  * Published, knowledge skills only:
  * - `/.well-known/agent-skills/index.json` — discovery index v0.2.0; a skill with
@@ -79,8 +80,6 @@ const VERSIONED_MANIFESTS = [
   '.claude-plugin/plugin.json',
   '.cursor-plugin/plugin.json',
 ];
-/** Files at the plugin root that ship and make up the version, next to `skills/**`. */
-const PLUGIN_ROOT_FILES = [...VERSIONED_MANIFESTS, '.mcp.json', 'README.md'];
 /** What may sit at the plugin root. A `bin/` would make the Claude app refuse the plugin. */
 const PLUGIN_LAYOUT = new Set([
   '.claude-plugin',
@@ -92,13 +91,8 @@ const PLUGIN_LAYOUT = new Set([
   'skills',
   'evals',
 ]);
-/**
- * Major.minor of the plugin version. The patch grows by one whenever the plugin
- * files change. Raise only for a breaking change: the patch then starts at 0.
- */
-const PLUGIN_VERSION_BASE = '1.0';
-/** The last content hash of the plugin and the version given to it. */
-const PLUGIN_VERSION_REL = 'apps/docs/scripts/skills/plugin-version.json';
+/** The release entries of every product: the top `plugin` entry is the plugin version. */
+const RELEASES_REL = 'apps/docs/data/releases.json';
 /** Codex metadata of a skill: interface and invocation policy. */
 const OPENAI_YAML = 'agents/openai.yaml';
 
@@ -551,118 +545,38 @@ function checkMarketplaces(description: unknown, problems: string[]): unknown {
 }
 
 /**
- * A hash of what the plugin ships (everything but `evals/`), with `version` cut
- * out of the manifests first, so writing the version back changes nothing.
+ * The plugin version: the top entry with product `plugin` in
+ * `apps/docs/data/releases.json`, backfilled entries aside. It is declared by hand
+ * with the release entry, like the version of every product, and the build only
+ * writes it into the manifests. Semver without pre-release or build metadata:
+ * every client keeps it intact. That a new version is one step above the one in
+ * `main` is checked by `scripts/check-changelog-sync.mjs`, and that a changed
+ * plugin comes with a new entry by `scripts/release-plan.mjs`.
  */
-function pluginHash(): string {
-  const files = [...PLUGIN_ROOT_FILES, ...listFiles(SOURCE_DIR).map((f) => `skills/${f}`)].sort();
-  const hash = crypto.createHash('sha256');
-  for (const f of files) {
-    const abs = path.join(PLUGIN_DIR, f);
-    if (!fs.existsSync(abs)) continue; // reported by checkPlugin
-    let data = fs.readFileSync(abs);
-    if (VERSIONED_MANIFESTS.includes(f)) {
-      try {
-        const { version: _version, ...rest } = JSON.parse(data.toString('utf8')) as Json;
-        data = Buffer.from(JSON.stringify(rest));
-      } catch {
-        continue; // reported by checkPlugin
-      }
-    }
-    hash.update(`${f}\0${data.length}\0`);
-    hash.update(data);
-  }
-  return hash.digest('hex').slice(0, 12);
-}
-
-/**
- * The commit the plugin version counts from: where this branch left `main`, so a
- * branch with several commits that change the plugin still releases the next
- * version after the one users have. On `main` itself that is HEAD. Without
- * `origin/main` (a shallow clone) HEAD stands in.
- */
-function versionBaseRef(): string {
-  try {
-    return execFileSync('git', ['merge-base', 'origin/main', 'HEAD'], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    return 'HEAD';
-  }
-}
-
-/** A file at the version base; null when it is not there or there is no git checkout. */
-function committedFile(rel: string): string | null {
-  try {
-    return execFileSync('git', ['show', `${versionBaseRef()}:${rel}`], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-  } catch {
+function pluginVersion(problems: string[]): string | null {
+  const releases: unknown = readJson(path.join(REPO_ROOT, RELEASES_REL), RELEASES_REL, problems);
+  if (releases === null) return null;
+  if (!Array.isArray(releases)) {
+    problems.push(`${RELEASES_REL}: not a list of release entries`);
     return null;
   }
-}
-
-/**
- * The version record to count from: the one in `main` (see `versionBaseRef`), so
- * rebuilding, a second commit or a reverted change does not move the version. Before the first
- * record, the committed `plugin.json` version. Outside a git checkout (the
- * Docker build has no `.git`) the files on disk stand in.
- */
-function baseVersionRecord(problems: string[]): Json | null {
-  const parse = (text: string, label: string): Json | null => {
-    try {
-      return JSON.parse(text) as Json;
-    } catch (e) {
-      problems.push(`${label}: not valid JSON (${(e as Error).message})`);
-      return null;
-    }
-  };
-  const record = committedFile(PLUGIN_VERSION_REL);
-  if (record !== null) return parse(record, `${PLUGIN_VERSION_REL} in main`);
-  const manifest = committedFile(`${PLUGIN_REL}/plugin.json`);
-  if (manifest !== null)
-    return { version: parse(manifest, `${PLUGIN_REL}/plugin.json in main`)?.version };
-  const recordAbs = path.join(REPO_ROOT, PLUGIN_VERSION_REL);
-  if (fs.existsSync(recordAbs)) return readJson(recordAbs, PLUGIN_VERSION_REL, problems);
-  return {
-    version: readJson(path.join(PLUGIN_DIR, 'plugin.json'), `${PLUGIN_REL}/plugin.json`, [])
-      ?.version,
-  };
-}
-
-/**
- * The plugin version: the one in `main` while the plugin files match it, the next
- * patch once they differ, so it only grows for clients that compare versions by
- * order and moves once per release, however many commits a branch has.
- * Semver without pre-release or build metadata: every client keeps it intact.
- */
-function pluginVersion(problems: string[]): { version: string; record: PublishedFile } {
-  const hash = pluginHash();
-  const recorded = baseVersionRecord(problems);
-  const last = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(recorded?.version));
-  const [major, minor] = PLUGIN_VERSION_BASE.split('.').map(Number);
-  let version = `${PLUGIN_VERSION_BASE}.0`;
-  if (last) {
-    const [lastMajor, lastMinor, lastPatch] = last.slice(1).map(Number);
-    if (lastMajor === major && lastMinor === minor) {
-      version = recorded?.hash === hash ? last[0] : `${PLUGIN_VERSION_BASE}.${lastPatch + 1}`;
-    } else if (lastMajor > major || (lastMajor === major && lastMinor > minor)) {
-      problems.push(
-        `${PLUGIN_VERSION_REL}: version ${last[0]} is above PLUGIN_VERSION_BASE ${PLUGIN_VERSION_BASE}; the version only grows`
-      );
-    }
+  const top = (releases as unknown[]).find(
+    (r) => at(r, 'product') === 'plugin' && at(r, 'backfill') !== true
+  );
+  if (top === undefined) {
+    problems.push(
+      `${RELEASES_REL}: no entry with product "plugin", the plugin version comes from it`
+    );
+    return null;
   }
-  return {
-    version,
-    record: {
-      path: PLUGIN_VERSION_REL,
-      content: JSON.stringify({ hash, version }, null, 2) + '\n',
-    },
-  };
+  const version = at(top, 'version');
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) {
+    problems.push(
+      `${RELEASES_REL}: the top plugin entry has version ${JSON.stringify(version)}, not X.Y.Z without pre-release or build metadata`
+    );
+    return null;
+  }
+  return version;
 }
 
 /** Writes the version into one manifest, touching nothing but that line. */
@@ -700,7 +614,7 @@ function stampVersion(f: string, version: string, problems: string[]): Published
 /**
  * The plugin around the skills: layout, the four manifests in step, one MCP
  * address, no secret outside Cursor's header, the marketplaces. Returns the
- * manifests with the version written in, and the version record.
+ * manifests with the version written in.
  */
 function checkPlugin(problems: string[]): PublishedFile[] {
   const rel = (p: string) => `${PLUGIN_REL}/${p}`;
@@ -833,11 +747,11 @@ function checkPlugin(problems: string[]): PublishedFile[] {
       );
   }
 
-  const { version, record } = pluginVersion(problems);
-  const stamped = VERSIONED_MANIFESTS.map((f) => stampVersion(f, version, problems)).filter(
+  const version = pluginVersion(problems);
+  if (version === null) return [];
+  return VERSIONED_MANIFESTS.map((f) => stampVersion(f, version, problems)).filter(
     (f): f is PublishedFile => f !== null
   );
-  return [...stamped, record];
 }
 
 // ---------------------------------------------------------------------------
@@ -1196,26 +1110,42 @@ Standard loop: edit source → \`npx turbo build\` → \`npx turbo check\` →
 | \`packages/spec/openapi.yaml\` (not in git, like the next three rows: \`npx turbo build\` writes them, and every CI job that needs them builds them) | \`packages/spec/typespec.tsp\` (then \`npx turbo build --filter=@pachca/spec --force\`) |
 | \`packages/spec/openapi.en.yaml\` | \`packages/spec/overlay.en.yaml\` + \`scripts/apply-overlay.ts\` (a changed Russian text also needs \`bun run overlay:fingerprints\` in \`packages/spec\`, which applies the overlay first) |
 | \`packages/spec/mcp-manifest.json\` | the spec + \`packages/spec/mcp-core.ts\`, \`mcp-tools.ts\`, \`scripts/generate-mcp-manifest.ts\` (then \`npx turbo run generate-mcp --filter=@pachca/spec\`: through turbo, so the spec it reads is rebuilt first) |
-| \`packages/mcp-manifest/mcp-manifest.json\`, \`mcp-manifest.schema.json\` | copies of \`packages/spec/mcp-manifest.json\` and \`mcp-manifest.schema.json\` (not in git: \`npx turbo build --filter=@pachca/mcp-manifest\` writes them); a changed manifest needs a new version on top of \`packages/mcp-manifest/CHANGELOG.md\` and in its \`package.json\`, and a release entry with product \`mcp\` and that version in \`apps/docs/data/releases.json\` (the package itself is not there) |
+| \`packages/mcp-manifest/mcp-manifest.json\`, \`mcp-manifest.schema.json\` | copies of \`packages/spec/mcp-manifest.json\` and \`mcp-manifest.schema.json\` (not in git: \`npx turbo build --filter=@pachca/mcp-manifest\` writes them); a changed manifest is a release: a new entry with product \`mcp\` on top of \`apps/docs/data/releases.json\` declares the version, as for every product, and the same version goes on top of \`packages/mcp-manifest/CHANGELOG.md\`, into its \`package.json\` and into the root \`server.json\` |
 | \`apps/docs/public/llms*.txt\`, \`public/**/*.md\`, Postman collection (not in git: \`npx turbo build\` writes them, the site image builds them itself) | \`apps/docs/scripts/generate-llms.ts\` |
-| \`apps/docs/public/skill.md\`, \`public/.well-known/**\`, \`public/skills/*.zip\` (not in git, like the rows above), \`plugins/pachca/evals/mocks/pachca/_tools.json\`, and the \`version\` in \`plugins/pachca/plugin.json\`, \`.codex-plugin/plugin.json\`, \`.claude-plugin/plugin.json\`, \`.cursor-plugin/plugin.json\` (recorded in \`apps/docs/scripts/skills/plugin-version.json\`) | the hand-written plugin in \`plugins/pachca/\`, checked and published by \`apps/docs/scripts/skills/generate.ts\` (links, MCP tool and CLI command names, size, manifests in step; the version is one patch above the one in \`main\` once the plugin files change) |
+| \`apps/docs/public/skill.md\`, \`public/.well-known/**\`, \`public/skills/*.zip\` (not in git, like the rows above), \`plugins/pachca/evals/mocks/pachca/_tools.json\`, and the \`version\` in \`plugins/pachca/plugin.json\`, \`.codex-plugin/plugin.json\`, \`.claude-plugin/plugin.json\`, \`.cursor-plugin/plugin.json\` | the hand-written plugin in \`plugins/pachca/\`, checked and published by \`apps/docs/scripts/skills/generate.ts\` (links, MCP tool and CLI command names, size, manifests in step); the version is the top entry with product \`plugin\` in \`apps/docs/data/releases.json\`, declared by hand |
 | \`packages/cli/src/commands/*/*.ts\` (except the hand-written \`auth/\`, \`config/\` and \`bots/listen-events.ts\`; the top-level \`src/commands/*.ts\` are hand-written too), \`src/data/*.json\` (except \`changelog.json\`), \`README.md\`, \`oclif.manifest.json\`, \`CHANGELOG.md\` (not in git: \`npx turbo build\` writes them, and every CI job that needs them builds them) | \`packages/cli/scripts/generate-cli.ts\` from the spec, then the CLI build (\`CHANGELOG.md\` from \`src/data/changelog.json\`) |
 | \`sdk/go/generated/**\`, \`sdk/kotlin/generated/**\`, \`sdk/swift/generated/**\` (except the hand-written \`go.mod\` and Gradle files) | \`packages/generator\` from \`packages/spec/openapi.yaml\` (\`npx turbo run generate\`) |
 | \`sdk/typescript/src/generated/**\`, \`sdk/python/generated/pachca/**\` (except the hand-written \`py.typed\`), \`sdk/csharp/generated/*.cs\` and \`examples.json\` (not in git: \`npx turbo run generate\` writes them, the SDK build and typecheck and the docs site depend on it, and the publish jobs generate them from the version tag; \`sdk/typescript/src/index.ts\`, \`pyproject.toml\`, \`Pachca.csproj\`, \`README.md\` and \`.gitignore\` there are hand-written) | \`packages/generator\` from \`packages/spec/openapi.yaml\` (\`npx turbo run generate --filter=@pachca/sdk\`, likewise \`@pachca/python\` and \`@pachca/csharp\`: through turbo, so the parser and the spec it reads are built first) |
 | \`integrations/n8n/nodes/Pachca/V2/**\`, \`nodes/Pachca/SharedRouter.ts\`, \`Pachca.node.ts\`, \`PachcaTrigger.node.ts\`, \`Pachca.node.json\`, \`PachcaTrigger.node.json\`, \`credentials/PachcaApi.credentials.ts\` (not in git: \`npx turbo build\` writes them, and every CI job that needs them generates them; \`nodes/Pachca/GenericFunctions.ts\`, \`nodes/Pachca/V1/**\` and the svg icons are hand-written) | \`integrations/n8n/scripts/generate-n8n.ts\` from \`packages/spec/openapi.en.yaml\` (then \`npx turbo run generate-n8n --filter=n8n-nodes-pachca\`: through turbo, so the parser and the spec it reads are rebuilt first) |
 | \`AGENTS.md\` (this file) | \`apps/docs/scripts/skills/generate.ts\` (\`generateAgentsMd()\`) |
 
+The table is for reading. The scripts read one list, \`scripts/lib/generated.mjs\`:
+for every output its files, whether it is in git, its product, the turbo task
+that writes it and the hand-written files among them (\`except\`).
+\`scripts/lib/products.mjs\` and \`check-generated-sync\` take their paths from it.
+\`scripts/check-generated-list.mjs\` (\`bun run check:generated-list\` after
+\`npx turbo build\`, in CI after \`check-generated-sync\`) fails when \`.gitignore\`,
+\`.gitattributes\`, \`.dockerignore\` or the turbo \`outputs\` disagree with it on the
+files on disk. A new output, or a new hand-written file among outputs, goes into
+the list first, and the check names every file that still needs a line.
+
 CI enforces this: \`scripts/check-generated-sync.mjs\` runs the SDK generators,
 \`bun turbo build\` and the n8n generator, and fails the PR if any committed generated
 path drifts from its source. \`.gitattributes\` marks the committed ones
 \`linguist-generated\`, so GitHub collapses them in PR diffs. Files that are
 not in git have no diff: read them on disk after the build, and the release
-plan in the CI job summary lists what changed in the API and the MCP tools.
+plan in the CI job summary lists what users get from them: the API and the
+MCP tools, the CLI commands, the TypeScript SDK, the n8n operations and the
+docs pages whose source changed.
 \`scripts/release-plan.mjs --strict\` (\`bun run check:release-plan\`) regenerates
 the base and the head and fails when a product's build changed without a
 release entry, or a release entry comes without a build change; its table and
-the changed build files are in the CI job summary. \`scripts/check-changelog-sync.mjs\`
-checks that a hand-written release names one version everywhere it is declared.
+the changed build files are in the CI job summary. A release entry is a top
+version the base does not have: a line added to an entry already in \`main\`
+counts only for a package whose top version npm does not have yet (the plan
+asks npm, and fails when npm does not answer). \`scripts/check-changelog-sync.mjs\`
+checks that a hand-written release names one version everywhere it is declared,
+and that a new plugin version is one semver step above the one in \`main\`.
 
 ## Repo-specific gotchas
 
@@ -1224,11 +1154,11 @@ checks that a hand-written release names one version everywhere it is declared.
 - After changing \`typespec.tsp\`, always \`npx turbo build --filter=@pachca/spec --force\` — otherwise \`openapi.yaml\` stays stale. It is not in git, so switching branches leaves the last build on disk too: run scripts that read the spec or the manifest through turbo (\`bun turbo dev\`, \`npx turbo run <task> --filter=...\`), not straight from a package folder.
 - Snapshot regeneration for \`packages/generator\` is a bulk snapshot rewrite. Use \`cd packages/generator && npm run regen-snapshots\` (backed by top-level \`scripts/regen-generator-snapshots.ts\`) instead of ad-hoc \`bun -e\` one-offs or the old \`bin/\` / \`tests/\` helpers.
 - Restart the docs dev server after changing component registrations or new TS/TSX files (Turbopack HMR misses them).
-- Hand-written files must stay out of a turbo task's \`outputs\` globs. On a cache **hit** turbo restores every declared output over the working tree, silently reverting hand edits — the package script alone keeps them, so it looks intermittent. \`generate-n8n\` declares \`nodes/**/*.ts\` and \`nodes/Pachca/*.node.json\`, so \`nodes/Pachca/GenericFunctions.ts\` and \`nodes/Pachca/V1/**\` are excluded by negation in \`turbo.json\`; keep new hand-written node files excluded too. Likewise the \`generate\` outputs of \`@pachca/sdk\`, \`@pachca/python\` and \`@pachca/csharp\` name only generated paths, so \`pyproject.toml\`, \`py.typed\`, \`Pachca.csproj\` and the READMEs next to them stay out.
-- A new file the n8n generator writes needs an anchored line in the n8n block of \`.gitignore\` and an entry in the \`generate-n8n\` outputs in \`turbo.json\` (\`check-generated-sync\` reports it as untracked until then). The package scripts \`lint\`, \`typecheck\`, \`test\`, \`build\` and \`dev:n8n\` in \`integrations/n8n\` need the generated node on disk: generate it first (\`npx turbo run generate-n8n --filter=n8n-nodes-pachca\`) or run them through turbo.
-- A hand-written CLI command inside a generated section of \`packages/cli/src/commands\` (like \`bots/listen-events.ts\`) needs a \`!\` line in \`.gitignore\` (the generated commands are ignored file by file) and a \`!\` entry in the \`generate-cli\` outputs in \`turbo.json\`. \`packages/cli/scripts/check-hand-written.mjs\` (part of \`turbo check\`) fails until both are there. The package scripts \`test\`, \`typecheck\` and \`dev\` in \`packages/cli\` need the generated commands on disk: build first (\`npx turbo build --filter=@pachca/cli\`) or run them through turbo.
+- Hand-written files must stay out of a turbo task's \`outputs\` globs, and every file the task generates inside its package folder must be in them. On a cache **hit** turbo restores every declared output over the working tree, silently reverting hand edits — the package script alone keeps them, so it looks intermittent — and leaves an undeclared output missing. \`generate-n8n\` declares \`nodes/**/*.ts\` and \`nodes/Pachca/*.node.json\`, so \`nodes/Pachca/GenericFunctions.ts\` and \`nodes/Pachca/V1/**\` are excluded by negation in \`turbo.json\`; keep new hand-written node files excluded too. Likewise the \`generate\` outputs of \`@pachca/sdk\`, \`@pachca/python\` and \`@pachca/csharp\` name only generated paths, so \`pyproject.toml\`, \`py.typed\`, \`Pachca.csproj\` and the READMEs next to them stay out, and the shared \`build\` task declares only build folders: the CLI's \`oclif.manifest.json\`, \`src/data/commands.json\` and \`CHANGELOG.md\` are outputs of \`@pachca/cli#build\`, so the hand-written \`CHANGELOG.md\` of n8n is none. \`bun run check:generated-list\` checks both directions on the files on disk.
+- A new file the n8n generator writes is already in the \`n8n node\` entry of \`scripts/lib/generated.mjs\` (it takes \`nodes/**\` and \`credentials/**\`). It needs an anchored line in the n8n block of \`.gitignore\`, a line in \`.dockerignore\` and an entry in the \`generate-n8n\` outputs in \`turbo.json\`: \`bun run check:generated-list\` names what is missing, and \`check-generated-sync\` reports it as untracked. A new hand-written file there goes into the entry's \`except\`. The package scripts \`lint\`, \`typecheck\`, \`test\`, \`build\` and \`dev:n8n\` in \`integrations/n8n\` need the generated node on disk: generate it first (\`npx turbo run generate-n8n --filter=n8n-nodes-pachca\`) or run them through turbo.
+- A hand-written CLI command inside a generated section of \`packages/cli/src/commands\` (like \`bots/listen-events.ts\`) needs a \`!\` line in \`.gitignore\` (the generated commands are ignored file by file) and a \`!\` entry in the \`generate-cli\` outputs in \`turbo.json\`. \`packages/cli/scripts/check-hand-written.mjs\` (part of \`turbo check\`) fails until both are there. It also goes into \`except\` of the \`CLI commands\` entry in \`scripts/lib/generated.mjs\` and gets a \`!\` line in \`.dockerignore\` (\`bun run check:generated-list\`). The package scripts \`test\`, \`typecheck\` and \`dev\` in \`packages/cli\` need the generated commands on disk: build first (\`npx turbo build --filter=@pachca/cli\`) or run them through turbo.
 - The TypeScript, Python and C# SDK code is generated on the fly, so a branch switch leaves the last generation on disk. The package scripts in \`sdk/typescript\` (\`build\`, \`typecheck\`, \`test:node\`, \`verify\`), the Python checks and \`dotnet build\` in \`sdk/csharp/generated\` need it there: generate it first (\`npx turbo run generate --filter=@pachca/sdk --filter=@pachca/python --filter=@pachca/csharp\`) or run them through turbo.
-- Never type the plugin \`version\`: once \`plugins/pachca\` (all but \`evals/\`) differs from the plugin in \`main\`, the docs build sets it one patch above the version in \`main\` and writes it into the four plugin manifests and \`apps/docs/scripts/skills/plugin-version.json\`. Rebuilding or a second commit does not raise it further. After changing the plugin, run \`npx turbo build\` and commit those files with the change. If the version did not change after you changed the plugin, rerun with \`--force\`.
+- The plugin \`version\` is declared like every product's: a plugin release is a new entry with product \`plugin\` on top of \`apps/docs/data/releases.json\`, exactly one semver step above the top \`plugin\` entry in \`main\` (patch, minor or major). The docs build writes that version into the four plugin manifests, so never type it there. After changing \`plugins/pachca\` (all but \`evals/\`), add the entry, run \`npx turbo build\` and commit the manifests with the change. Hosts take the plugin from \`main\`, so every plugin version there is out: \`scripts/release-plan.mjs\` fails on a changed plugin without a new top entry (a line added to an entry already in \`main\` does not count), and \`scripts/check-changelog-sync.mjs\` on a version that skips a step or goes down, or a manifest that does not carry it. The step is a patch for edits and new skills, a minor when a skill is split or merged, a major when one is removed or renamed (\`docs/releases.md\`, «Какой шаг выбирать»). If a manifest still shows the old version after the build, rerun with \`--force\`.
 
 ## Deep-dive docs (read before the relevant task)
 

@@ -17,7 +17,7 @@
 |-----|------|---------------|
 | [MCP-сервер](#mcp-сервер) | Сотруднику в программе с AI-агентом: инструмент на каждый метод API | набор инструментов: исходники в `packages/spec`, пакет `packages/mcp-manifest`; сам сервер работает в бэкенде Пачки |
 | [CLI](#cli) | Терминалу, скриптам, CI и агентам с терминалом | `packages/cli` |
-| [Скиллы и плагин](#скиллы-и-плагин) | Агенту с MCP-сервером, CLI или кодом на API: девять скиллов о задачах в Пачке из нескольких шагов и плагин «Пачка» для Claude Code, приложения Claude, Codex, VS Code и Cursor, и плагин «Пачка» для Claude Code, приложения Claude, Codex, VS Code и Cursor | `plugins/pachca` |
+| [Скиллы и плагин](#скиллы-и-плагин) | Агенту с MCP-сервером, CLI или кодом на API: девять скиллов о задачах в Пачке из нескольких шагов и плагин «Пачка» для Claude Code, приложения Claude, Codex, VS Code и Cursor | `plugins/pachca` |
 | [SDK](#sdk) и [генератор](#генератор) | Своему коду на TypeScript, Python, Go, Kotlin, Swift и C# | `sdk/`, `packages/generator` |
 | [n8n](#n8n) | Автоматизациям без кода | `integrations/n8n` |
 | [Документация](https://dev.pachca.com) и [файлы для агентов](#ai-интеграции) | Разработчикам и агентам: гайды, методы, `llms.txt`, Markdown каждой страницы | `apps/docs` |
@@ -204,21 +204,21 @@ bun turbo check          # lint, typecheck, knip, формат, тесты, пр
 bun turbo generate       # TypeSpec → openapi.yaml + SDK
 ```
 
-Перед PR прогоните шаги `check.yml`: `bun turbo check`, `bun run check:changelog`, `bun run check:docs-format`, `bun run check:markdown`, `bun run check:release-plan` (учитывает и незакоммиченные правки) и после коммита `CI=1 bun run check:generated` (без `CI=1` или `--force` проверка сгенерированных файлов локально пропускается). После правки спеки `bun run sdk:build` повторяет сборку SDK из `sdk.yml`, а `bun run check:mcp-manifest` проверяет пакет MCP-манифеста по схеме. Порядок работы и правила веток — в [CONTRIBUTING.md](CONTRIBUTING.md). AI-агенту, который работает в этом репозитории, — в [AGENTS.md](AGENTS.md) (`CLAUDE.md` ссылается на него). AGENTS.md генерирует сборка, руками его не правят.
+Перед PR прогоните шаги `check.yml`: `bun turbo check`, `bun run check:changelog`, `bun run check:docs-format`, `bun run check:markdown`, `bun run check:release-plan` (учитывает и незакоммиченные правки), после коммита `CI=1 bun run check:generated` (без `CI=1` или `--force` проверка сгенерированных файлов локально пропускается) и следом `bun run check:generated-list`. Последняя проверяет, что `.gitignore`, `.gitattributes`, `.dockerignore` и выходы задач turbo совпадают со списком сгенерированных путей `scripts/lib/generated.mjs`. После правки спеки `bun run sdk:build` повторяет сборку SDK из `sdk.yml`, а `bun run check:mcp-manifest` проверяет пакет MCP-манифеста по схеме. Порядок работы и правила веток — в [CONTRIBUTING.md](CONTRIBUTING.md). AI-агенту, который работает в этом репозитории, — в [AGENTS.md](AGENTS.md) (`CLAUDE.md` ссылается на него). AGENTS.md генерирует сборка, руками его не правят.
 
 ## CI/CD
 
 | Workflow | Триггер | Что делает |
 |----------|---------|------------|
-| `check.yml` | PR в `main` | Версии выпусков совпадают → `bun turbo check` → Prettier и markdownlint для доков → сгенерированные файлы совпадают с источниками → план выпуска: изменилась сборка продукта ↔ объявлен выпуск |
+| `check.yml` | PR в `main` | Версии выпусков совпадают → `bun turbo check` → Prettier и markdownlint для доков → сгенерированные файлы совпадают с источниками → `.gitignore`, `.gitattributes`, `.dockerignore` и `turbo.json` совпадают со списком сгенерированных путей → план выпуска: изменилась сборка продукта ↔ объявлен выпуск |
 | `sdk.yml` | Push и PR в `main` или вручную | Генерация и сборка SDK, тесты по языкам. На push: коммит, теги и публикация новой версии SDK и `@pachca/cli` |
 | `generator.yml` | Push и PR в `main` по путям генератора | Snapshot-тесты + npm publish `@pachca/generator` |
-| `mcp-manifest.yml` | Каждый PR в `main`, push в `main` по путям пакета или вручную | Сборка MCP-манифеста → проверка по схеме и архива `npm pack` → npm publish `@pachca/mcp-manifest` тех же файлов |
+| `mcp-manifest.yml` | Каждый PR и каждый push в `main` или вручную | Сборка MCP-манифеста → проверка по схеме и архива `npm pack` → версия из `releases.json` → npm publish `@pachca/mcp-manifest` тех же файлов |
 | `n8n.yml` | Push и PR в `main` по путям ноды и её источников (`typespec.tsp`, overlay, парсер) или вручную | Генерация ноды из спеки → tsc, lint, скан пакета, тесты → сборка и проверка состава пакета → npm publish → GitHub Release |
 | `deploy.yml` | Push в `main` или вручную | Docker build → GitLab registry → SSH deploy |
 | `gitlab.yml` | Push в `main` | Зеркало в GitLab |
 
-Пакет публикуется, только когда у него новая версия и запись в changelog: проверку `check-release` и правила версий описывает [docs/releases.md](docs/releases.md). Нужен ли выпуск после правки, в том числе одной спеки, решает план выпуска `scripts/release-plan.mjs`: он собирает продукты на `main` и в ветке и сравнивает сборки. Плагин в реестры не публикуется, программы берут его из этого репозитория. Его версию руками не меняют: сборка доков ставит её на патч выше, чем в `main`. Изменённому плагину нужна запись с product `plugin` и этой версией в `apps/docs/data/releases.json`, а новой версии `@pachca/mcp-manifest` — запись с product `mcp`, иначе `check-changelog-sync` падает. `server.json` выкладывают в реестр MCP вручную утилитой `mcp-publisher` после публикации манифеста с той же версией.
+Пакет публикуется, только когда у него новая версия и запись в changelog: проверку `check-release` и правила версий описывает [docs/releases.md](docs/releases.md). Нужен ли выпуск после правки, в том числе одной спеки, решает план выпуска `scripts/release-plan.mjs`: он собирает продукты на `main` и в ветке и сравнивает сборки. Плагин в реестры не публикуется, программы берут его из этого репозитория. Его версию объявляют записью с product `plugin` сверху `apps/docs/data/releases.json`, на один шаг выше, чем в `main`, а сборка доков пишет её в манифесты плагина. Версию `@pachca/mcp-manifest` объявляет запись с product `mcp` в том же файле, а `check-changelog-sync` падает, если его `CHANGELOG.md`, `package.json` или `server.json` говорят другое. `server.json` выкладывают в реестр MCP вручную утилитой `mcp-publisher` после публикации манифеста с той же версией.
 
 ## Контакты
 

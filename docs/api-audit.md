@@ -219,7 +219,7 @@ look-alike с другой формой ответа — оно, скорее в
 | **CLI**                                     | `packages/cli/src/data/changelog.json` (источник, генерирует CHANGELOG.md), `packages/cli/package.json` (фактически 0.0.0 — версия публикации берётся из changelog.json), `apps/docs/data/releases.json` (product: `cli`) | Изменения моделей ответа (новые поля в `users`/`chats`/`messages` и т.д. видны в JSON-выводе), новые/удалённые/переименованные команды, изменения параметров команд, исправления багов                                                   |
 | **SDK** (Go, Python, TS, Kotlin, Swift, C#) | `sdk/<lang>/package.json`, `apps/docs/data/releases.json` (product: `sdk` — единая запись на все языки)                                                                                                                   | Любые изменения OpenAPI-спецификации (модели запросов/ответов, эндпоинты, enum'ы, ошибки) — SDK генерируются из OpenAPI                                                                                                                  |
 | **Generator**                               | `packages/generator/package.json`, `apps/docs/data/releases.json` (product: `generator`)                                                                                                                                  | Изменения шаблонов генерации, новые языки, исправления генератора                                                                                                                                                                        |
-| **MCP-манифест**                            | `packages/mcp-manifest/CHANGELOG.md` (вручную, на английском) и поле `version` в `packages/mcp-manifest/package.json`. Записи в `releases.json` нет: пакет на портал не выходит                                           | Любая правка, после которой план выпуска показывает «Build changed» у mcp-manifest: методы, параметры, ответы, описания в спеке или в английском оверлее (манифест берёт тексты из английской спеки), правила в `packages/spec/mcp-*.ts` |
+| **MCP-манифест**                            | `apps/docs/data/releases.json` (product: `mcp`), та же версия сверху `packages/mcp-manifest/CHANGELOG.md` (вручную, на английском), в поле `version` его `package.json` и в `server.json`                                 | Любая правка, после которой план выпуска показывает «Build changed» у mcp-manifest: методы, параметры, ответы, описания в спеке или в английском оверлее (манифест берёт тексты из английской спеки), правила в `packages/spec/mcp-*.ts` |
 | **Docs (обновления)**                       | `apps/docs/content/updates/<дата>.md` (один файл на дату)                                                                                                                                                                 | Любые user-facing изменения API: новые методы, новые поля моделей, изменения nullable-типов, изменения вебхуков                                                                                                                          |
 
 #### Перед bump'ом — ОБЯЗАТЕЛЬНО проверить, что реально опубликовано
@@ -236,6 +236,8 @@ git tag --list 'n8n-v*' --sort=-v:refname | head -1
 
 Если **верхняя запись в changelog новее опубликованного** (npm/тег latest < changelog top) — релиз ещё не вышел. Тогда новое изменение **вкладывается в эту pending-запись** (дату при необходимости сдвинуть на дату изменения), новую версию **НЕ создавать**: иначе в `releases.json`/changelog окажется версия, которую gate не сможет опубликовать (она должна быть точным следующим шагом от `latest` dist-tag — см. [docs/releases.md](./releases.md)). Если опубликовано — новая версия корректна.
 
+План выпуска проверяет это сам. Изменение без новой версии сверху проходит, только если верхней версии ещё нет в npm. Пункт, дописанный в запись уже опубликованной версии, выпуском не считается: её второй раз не опубликуют. У плагина реестра нет, и каждая его версия в `main` уже вышла, поэтому изменённому плагину всегда нужна новая запись.
+
 То же правило для обновлений: если файл `apps/docs/content/updates/<дата>.md` за прошлую дату относится к ещё не выпущенному релизу — дописать в него и при необходимости переименовать на дату релиза (см. [updates-format §1, §10](./updates-format.md)), не плодить второй файл-дату.
 
 #### Чеклист для каждого изменения API
@@ -246,10 +248,10 @@ git tag --list 'n8n-v*' --sort=-v:refname | head -1
 - [ ] Если затронуты модели ответа → bump n8n + CLI + SDK
 - [ ] Если затронуты только webhook payloads → bump n8n
 - [ ] Если затронут процесс генерации → bump generator
-- [ ] Если план выпуска показывает «Build changed» у mcp-manifest → bump mcp-manifest: новая версия сверху `packages/mcp-manifest/CHANGELOG.md` и в его `package.json` (шаг — по правилу из [docs/releases.md](./releases.md): мажор при смене мажора `schema_version` или пропавшем инструменте либо аргументе)
-- [ ] Соответствующие записи в `apps/docs/data/releases.json` (по продукту, кроме MCP-манифеста) — **CI не обновляет этот файл**, добавлять вручную
+- [ ] Если план выпуска показывает «Build changed» у mcp-manifest → bump mcp-manifest: запись с product `mcp` в `releases.json`, та же версия сверху `packages/mcp-manifest/CHANGELOG.md`, в его `package.json` и в `server.json` (шаг — по правилу из [docs/releases.md](./releases.md): мажор при смене мажора `schema_version` или пропавшем инструменте либо аргументе)
+- [ ] Соответствующие записи в `apps/docs/data/releases.json` (по продукту) — **CI не обновляет этот файл**, добавлять вручную
 - [ ] Соответствующие записи в `*/CHANGELOG.md` или `*/changelog.json` пакета
-- [ ] Версия объявлена в `releases.json` (и в собственном changelog у CLI/n8n) по уровню изменения, подробно — в [releases.md, «Какой шаг выбирать»](./releases.md#какой-шаг-выбирать):
+- [ ] Версия объявлена в `releases.json` (и в собственном changelog у CLI, n8n и MCP-манифеста) по уровню изменения, подробно — в [releases.md, «Какой шаг выбирать»](./releases.md#какой-шаг-выбирать):
   - `-` (фикс, внешнее поведение прежнее) → patch
   - `+` (добавление: методы, модели, поля, значения enum, операции и фильтры ноды) → patch у SDK и n8n
   - `~` (обратно совместимое изменение существующего) → minor; ломающее — по правилу ниже
@@ -268,7 +270,9 @@ git tag --list 'n8n-v*' --sort=-v:refname | head -1
   которые видит узкий круг (отдельный тариф, роль владельца пространства),
   выпускается минором даже когда у потребителя не соберётся код.
   `package.json` пакета при этом не трогаем — версию туда проставляет CI из
-  `releases.json`.
+  `releases.json`. Исключение — MCP-манифест: версию в его `package.json` и в
+  `server.json` пишут вместе с записью, а `check-changelog-sync` проверяет, что
+  она та же.
 
 #### Файлы с захардкоженными версиями (всегда проверять при bump'е!)
 
@@ -292,29 +296,30 @@ git tag --list 'n8n-v*' --sort=-v:refname | head -1
 - `packages/cli/CHANGELOG.md` — из `src/data/changelog.json` (через `patch-manifest.js`)
 - `apps/docs/sitemap.xml`, `feed.xml` — динамические роуты
 
-Файлы `apps/docs/public` в git не хранятся: их пишет сборка, а образ сайта собирает их сам. Нет в git и сгенерированных выходов пакетов: `packages/spec/openapi.yaml`, `openapi.en.yaml` и `mcp-manifest.json`, копий манифеста в `packages/mcp-manifest`, команд и данных CLI (`packages/cli/src/commands` и `src/data`, кроме написанных руками, `README.md`, `oclif.manifest.json`, `CHANGELOG.md`), ноды n8n (`integrations/n8n/nodes` и `credentials`, кроме написанных руками `GenericFunctions.ts`, `V1/**` и иконок) и SDK на TypeScript, Python и C#. В git остаются SDK на Go, Swift и Kotlin, снапшоты тестов генератора, `AGENTS.md`, `plugins/pachca/evals/mocks/pachca/_tools.json` и версия плагина в его манифестах и `apps/docs/scripts/skills/plugin-version.json`.
+Файлы `apps/docs/public` в git не хранятся: их пишет сборка, а образ сайта собирает их сам. Нет в git и сгенерированных выходов пакетов: `packages/spec/openapi.yaml`, `openapi.en.yaml` и `mcp-manifest.json`, копий манифеста в `packages/mcp-manifest`, команд и данных CLI (`packages/cli/src/commands` и `src/data`, кроме написанных руками, `README.md`, `oclif.manifest.json`, `CHANGELOG.md`), ноды n8n (`integrations/n8n/nodes` и `credentials`, кроме написанных руками `GenericFunctions.ts`, `V1/**` и иконок) и SDK на TypeScript, Python и C#. В git остаются SDK на Go, Swift и Kotlin, снапшоты тестов генератора, `AGENTS.md`, `plugins/pachca/evals/mocks/pachca/_tools.json` и версия плагина в его манифестах.
 
 После bump'а пакета прогнать `npx turbo build` и **проверить** эти файлы на диске: `packages/cli/CHANGELOG.md`, файлы `apps/docs/public` и выходы пакетов из списка выше. Если там «зависшая» старая версия — значит регенерация не сработала, нужно дебажить.
 
 #### Кто задаёт версию пакета: мы вручную в `releases.json`
 
 Версия больше **не** считается авто-инкрементом из npm. Её объявляем мы:
-запись в `apps/docs/data/releases.json` (для CLI/n8n — продублировать в
-собственном changelog), а `scripts/check-release.mjs` валидирует её на
-публикации. Полные правила и алгоритм шага — [docs/releases.md](./releases.md).
+запись в `apps/docs/data/releases.json` (для CLI, n8n и MCP-манифеста —
+продублировать в собственном changelog), а `scripts/check-release.mjs`
+валидирует её на публикации. Полные правила и алгоритм шага —
+[docs/releases.md](./releases.md).
 
-| Пакет            | Источник версии                                                             | Что от нас требуется                                                                                                                                                                                                                                                                                     |
-| ---------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **n8n**          | `releases.json` (product `n8n`) + `integrations/n8n/CHANGELOG.md`           | Указать следующую semver-версию (patch+1 / minor+1.0 / major+1.0.0 от `latest` dist-tag) в обоих местах                                                                                                                                                                                                  |
-| **CLI**          | `releases.json` (product `cli`) + `packages/cli/src/data/changelog.json`    | Указать следующую CalVer-версию (`ГГГГ.М.патч+1` в том же месяце или `.0` в новом) в обоих местах. `package.json` остаётся `0.0.0` (версию на публикации проставляет CI из changelog)                                                                                                                    |
-| **SDK**          | `releases.json` (product `sdk`, одна запись на все языки)                   | Указать следующую semver-версию в releases.json — шаг от `latest` dist-tag `@pachca/sdk`, уровень по правилу из чеклиста выше (patch / minor / major). **Per-language `package.json` не трогать** (placeholder `0.0.0`). Публикуются все 6 языков вместе. `typespec.tsp` — источник спеки, не версии SDK |
-| **Generator**    | `releases.json` (product `generator`)                                       | Указать следующую semver-версию                                                                                                                                                                                                                                                                          |
-| **MCP-манифест** | `packages/mcp-manifest/package.json` + `packages/mcp-manifest/CHANGELOG.md` | Указать следующую semver-версию в обоих местах: мажор — смена мажора `schema_version` или пропавший инструмент либо аргумент, минор — новые или изменённые инструменты и аргументы, патч — только тексты. В `releases.json` не добавлять                                                                 |
+| Пакет            | Источник версии                                                          | Что от нас требуется                                                                                                                                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **n8n**          | `releases.json` (product `n8n`) + `integrations/n8n/CHANGELOG.md`        | Указать следующую semver-версию (patch+1 / minor+1.0 / major+1.0.0 от `latest` dist-tag) в обоих местах                                                                                                                                                                                                  |
+| **CLI**          | `releases.json` (product `cli`) + `packages/cli/src/data/changelog.json` | Указать следующую CalVer-версию (`ГГГГ.М.патч+1` в том же месяце или `.0` в новом) в обоих местах. `package.json` остаётся `0.0.0` (версию на публикации проставляет CI из changelog)                                                                                                                    |
+| **SDK**          | `releases.json` (product `sdk`, одна запись на все языки)                | Указать следующую semver-версию в releases.json — шаг от `latest` dist-tag `@pachca/sdk`, уровень по правилу из чеклиста выше (patch / minor / major). **Per-language `package.json` не трогать** (placeholder `0.0.0`). Публикуются все 6 языков вместе. `typespec.tsp` — источник спеки, не версии SDK |
+| **Generator**    | `releases.json` (product `generator`)                                    | Указать следующую semver-версию                                                                                                                                                                                                                                                                          |
+| **MCP-манифест** | `releases.json` (product `mcp`) + `packages/mcp-manifest/CHANGELOG.md`   | Указать следующую semver-версию в записи и сверху `CHANGELOG.md`, ту же версию в `packages/mcp-manifest/package.json` и `server.json`: мажор — смена мажора `schema_version` или пропавший инструмент либо аргумент, минор — новые или изменённые инструменты и аргументы, патч — только тексты          |
 
 #### Обязательные правила
 
 - В тот же аудит добавлять запись в `apps/docs/data/releases.json` для каждой публикации (CI это не делает) — версия = точный следующий шаг от `latest` dist-tag.
-- Версия в `releases.json` и в собственном changelog пакета (CLI/n8n) **обязаны совпадать** — иначе сборка упадёт на `check-changelog-sync`.
+- Версия в `releases.json` и в собственном changelog пакета (CLI, n8n, MCP-манифест) **обязаны совпадать** — иначе сборка упадёт на `check-changelog-sync`.
 - Менять код пакета без записи в changelog (и наоборот) нельзя — сборка упадёт.
 - При каждом bump'е n8n сверять install URL в `integrations/n8n/README.md` с актуальной версией.
 - Один файл `apps/docs/content/updates/<дата>.md` на дату; дубликаты дат запрещены.

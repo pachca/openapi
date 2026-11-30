@@ -2,6 +2,10 @@
 # out of language stats. The sources and generators are listed in AGENTS.md,
 # and scripts/check-generated-sync.mjs keeps them in sync. Hand-written files
 # inside the same folders are switched back with `-linguist-generated`.
+# scripts/check-generated-list.mjs fails when a committed output of the list
+# in scripts/lib/generated.mjs is not marked here, or another file is. A file
+# where the generator writes one JSON field (`field` in the list: the version
+# of the four plugin manifests) is written by hand otherwise and stays unmarked.
 
 # SDK: Go, Kotlin and Swift (the TypeScript, Python and C# code is not in git)
 sdk/go/generated/** linguist-generated
@@ -21,4 +25,3 @@ packages/app-sdk/src/generated/** linguist-generated
 # Agent instructions and the plugin's generated parts
 AGENTS.md linguist-generated
 plugins/pachca/evals/mocks/pachca/_tools.json linguist-generated
-apps/docs/scripts/skills/plugin-version.json linguist-generated

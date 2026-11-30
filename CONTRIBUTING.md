@@ -61,14 +61,39 @@ Edit **only** the source; never hand-edit generated output:
 | `packages/spec/openapi.yaml` (not in git) | `packages/spec/typespec.tsp` |
 | `packages/spec/openapi.en.yaml` (not in git) | the spec + `packages/spec/overlay.en.yaml`, `scripts/apply-overlay.ts` |
 | `packages/spec/mcp-manifest.json` (not in git) | the spec + `packages/spec/mcp-core.ts`, `mcp-tools.ts`, `scripts/generate-mcp-manifest.ts` |
-| `packages/mcp-manifest/mcp-manifest.json`, `mcp-manifest.schema.json` (not in git) | copies of `packages/spec/mcp-manifest.json` and the hand-written `packages/spec/mcp-manifest.schema.json` |
+| `packages/mcp-manifest/mcp-manifest.json`, `mcp-manifest.schema.json` (not in git) | copies of `packages/spec/mcp-manifest.json` and the hand-written `packages/spec/mcp-manifest.schema.json`; a changed manifest is a release: a new entry with product `mcp` on top of `apps/docs/data/releases.json` declares the version, and the same version goes on top of `packages/mcp-manifest/CHANGELOG.md`, into its `package.json` and into the root `server.json` |
 | `apps/docs/public/llms*.txt`, `public/**/*.md`, Postman collection (not in git) | `apps/docs/scripts/generate-llms.ts` + `apps/docs/content/**` |
-| `apps/docs/public/skill.md`, `public/.well-known/**`, `public/skills/*.zip` (not in git), the `version` in the plugin manifests and `apps/docs/scripts/skills/plugin-version.json` | `plugins/pachca/**` (hand-written) via `apps/docs/scripts/skills/generate.ts` |
+| `apps/docs/public/skill.md`, `public/.well-known/**`, `public/skills/*.zip` (not in git), the `version` in the plugin manifests | `plugins/pachca/**` (hand-written) via `apps/docs/scripts/skills/generate.ts`; the version from the top `plugin` entry in `apps/docs/data/releases.json` |
 | `packages/cli/src/commands/*/*.ts` (except the hand-written `auth/`, `config/`, `bots/listen-events.ts`; the top-level `src/commands/*.ts` are hand-written too), `src/data/*.json` (except `changelog.json`), `README.md`, `oclif.manifest.json`, `CHANGELOG.md` (all not in git) | the spec via `packages/cli/scripts/generate-cli.ts` and `README.template.md`, then the CLI build (`oclif manifest`, `patch-manifest.js` renders `CHANGELOG.md` from `src/data/changelog.json`, `emit-commands.ts`) |
 | `AGENTS.md` | `apps/docs/scripts/skills/generate.ts` |
 | `sdk/go/generated/**`, `sdk/kotlin/generated/**`, `sdk/swift/generated/**` (except hand-written `go.mod`, Gradle files) | `packages/generator` from `packages/spec/openapi.yaml` |
 | `sdk/typescript/src/generated/**`, `sdk/python/generated/pachca/**` (except hand-written `py.typed`), `sdk/csharp/generated/*.cs` and `examples.json` (not in git: `turbo run generate` writes them, the publish jobs generate them from the version tag) | `packages/generator` from `packages/spec/openapi.yaml` |
 | `integrations/n8n/nodes/Pachca/V2/**`, `nodes/Pachca/SharedRouter.ts`, `Pachca.node.ts`, `PachcaTrigger.node.ts`, `Pachca.node.json`, `PachcaTrigger.node.json`, `credentials/PachcaApi.credentials.ts` (not in git; `nodes/Pachca/GenericFunctions.ts`, `nodes/Pachca/V1/**` and the svg icons are hand-written) | `packages/spec/openapi.en.yaml` via `integrations/n8n/scripts/generate-n8n.ts` (`npx turbo run generate-n8n --filter=n8n-nodes-pachca`) |
+
+The table is for reading. The scripts read one list of generated paths,
+`scripts/lib/generated.mjs`: for every output its files, whether it is in git,
+the product that ships it, the turbo task that writes it and the hand-written
+files among them (`except`). `scripts/lib/products.mjs` (what
+`scripts/release-plan.mjs` hashes) and `scripts/check-generated-sync.mjs` take
+their paths from it. `.gitignore`, `.gitattributes`, `.dockerignore` and
+`turbo.json` cannot import it, so `scripts/check-generated-list.mjs`
+(`bun run check:generated-list`, after `npx turbo build`) checks them against it
+on the files on disk:
+
+- an output that is not in git is untracked, ignored by `.gitignore` and left
+  out of the docker context by `.dockerignore`;
+- a committed output is tracked, not ignored and `linguist-generated`, and no
+  other file is. An output where the generator writes one JSON field (`field`
+  in the list: the `version` of the four plugin manifests) is the exception:
+  the rest of the file is written by hand, so it is committed and not marked;
+- no tracked file is ignored, and an ignored file in an output folder belongs to
+  an entry (a new output the list does not know fails);
+- every file a task generates inside its package folder is among its turbo
+  `outputs`, and no hand-written file of a package is.
+
+A new generator output, or a new hand-written file among outputs, goes into the
+list first. The check then names every file that still needs a line, and CI runs
+it after `check-generated-sync`.
 
 After a build, review the regenerated files; a stale version
 sitting in a generated file means regeneration didn't run — debug it,
@@ -88,7 +113,9 @@ generated commands and data on disk: build the CLI first
 command inside a generated section (like `bots/listen-events.ts`) needs a `!`
 line in `.gitignore` and a `!` entry in the `generate-cli` outputs in
 `turbo.json`: `packages/cli/scripts/check-hand-written.mjs` (part of
-`turbo check`) fails until both are there.
+`turbo check`) fails until both are there. It also goes into `except` of the
+`CLI commands` entry in `scripts/lib/generated.mjs` and gets a `!` line in
+`.dockerignore`, which `bun run check:generated-list` checks.
 
 For `packages/generator` snapshot fixtures, use `npm run regen-snapshots`
 (backed by top-level `scripts/regen-generator-snapshots.ts`) instead of
@@ -113,16 +140,23 @@ such a root manifest before its own and then caps the plugin's MCP tools at
 `pachca_send_message`. The build fails on that.
 
 Everything in the plugin is written by hand except the `version` of its four
-manifests. Once the plugin files (all but `evals/`) differ from the ones in
-`main`, the docs build sets it one patch above the version in `main`, so a
-release gets the next version however many commits of the branch change the
-plugin, and rebuilding or reverting does not move it. The build keeps the
-content hash and version in `apps/docs/scripts/skills/plugin-version.json`. Do
-not edit either. Run `npx turbo build` and commit the manifests and that file
-with your change; if the version did not change, rerun with `--force`. A changed
-plugin also needs a release entry with product `plugin` and that version in
-`apps/docs/data/releases.json`: `scripts/release-plan.mjs` fails without it,
-and `scripts/check-changelog-sync.mjs` fails when the two versions differ.
+manifests. The version is declared like every product's: a plugin release is a
+new entry with product `plugin` on top of `apps/docs/data/releases.json`, one
+semver step above the top `plugin` entry in `main` (from `1.0.18` to `1.0.19`,
+`1.1.0` or `2.0.0`). Which step is in `docs/releases.md` («Какой шаг выбирать»):
+a patch for edits and new skills, a minor when a skill is split or merged, a
+major when one is removed or renamed. Hosts take the plugin from `main`, so
+every version in `main` is out: a changed plugin always needs a new entry, and
+a line added to an entry already in `main` declares nothing. The docs build
+reads the top entry and writes the version into the four manifests. It reads
+nothing but the checkout, so a commit gets the same version on any machine,
+without `.git` too. Do not edit the version in the manifests. Add the entry, run
+`npx turbo build` and commit the manifests with your change; if a manifest still
+shows the old version, rerun with `--force`. `scripts/release-plan.mjs` fails
+when the plugin files (all but `evals/`) change without a new top version, or a
+new one comes without such a change. `scripts/check-changelog-sync.mjs` fails on
+a version that skips a step or goes down, and on a manifest that does not carry
+it.
 
 Skills live in `skills/<name>/`. Knowledge skills are named `pachca` or
 `pachca-<topic>`, keep only `name` and `description` in the frontmatter, and the
@@ -162,15 +196,21 @@ into `evals/mocks/pachca/_tools.json` from the MCP manifest. Results go to
 
 1. Edit source.
 2. `npx turbo build`
-3. `npx turbo check` — fix until green.
+3. `npx turbo check` — fix until green. If you changed which files a generator
+   writes, or added a hand-written file among them, also run
+   `bun run check:generated-list`.
 4. `bun run check:release-plan`: it regenerates the merge-base with
    `origin/main` and your branch, uncommitted changes and new files included
    (in CI, the commit), and shows, per product, whether its build
    changed, whether a release is declared, and the changed build files.
    Declare a release for exactly the products whose build changed
-   (`docs/releases.md`). It also lists the operations, schemas and MCP tools
-   that the regenerated `openapi.yaml` and `mcp-manifest.json` add, change or
-   remove. Generated code that is not in git has no diff in the PR:
+   (`docs/releases.md`). It also lists what users get, which the PR diff
+   cannot show because generated code is not in git: the operations, schemas
+   and MCP tools of the regenerated `openapi.yaml` and `mcp-manifest.json`,
+   the CLI commands with their changed flags and args, the TypeScript SDK
+   methods with their signatures and its types, the n8n operations, and the
+   dev.pachca.com pages whose source changed. Each list stops at 40 lines
+   with an "and N more" line. For the code itself,
    `node scripts/release-plan.mjs --keep <dir>` keeps both builds, the spec
    and the manifest included, for `diff -r <dir>/base <dir>/head`. The docs site artifacts in
    `apps/docs/public` are not in git either: after the build read them on disk.

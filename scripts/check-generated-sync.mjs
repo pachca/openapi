@@ -4,36 +4,25 @@
 // source it was generated from. Run in CI (see `.github/workflows/check.yml`)
 // and locally via `bun run check:generated`.
 //
-// Why this exists: the repo has several generator → output relationships
+// Why this exists: the outputs that stay in git (scripts/lib/generated.mjs,
+// the one list of generated paths, entries with `git: true`) must match their
+// generators:
 //   - packages/spec/openapi.yaml           → sdk/{go,kotlin,swift}/generated
 //                                            (packages/generator)
-//   - plugins/pachca/** (by hand)          → the version in the plugin manifests
-//   - apps/docs/scripts/skills/generate.ts → AGENTS.md (template-driven)
+//   - apps/docs/data/releases.json         → the version in the plugin manifests
+//     (the top entry with product plugin)
+//   - apps/docs/scripts/skills/generate.ts → AGENTS.md (template-driven) and
+//                                            the plugin eval tool schemas
 //
-// The docs site artifacts (apps/docs/public: llms*.txt, page .md twins, the
-// published skills) are not in git at all: `turbo build` writes them and the
-// site image builds them itself. They are gitignored and not checked here.
-// The same goes for packages/spec/openapi.yaml, openapi.en.yaml and
-// mcp-manifest.json (made from typespec.tsp, the overlay and mcp-*.ts) and the
-// manifest copies in packages/mcp-manifest: every job that needs them builds
-// them, and scripts/release-plan.mjs sees a changed manifest as a changed
-// build of the package. Likewise the CLI outputs (the generated commands,
-// src/data/*.json except changelog.json, README.md, oclif.manifest.json and
-// CHANGELOG.md): the CLI build writes them, release-plan hashes them, and
-// packages/cli/scripts/check-hand-written.mjs keeps the hand-written commands
-// in the same folders in git. And the n8n node (nodes/Pachca/V2, SharedRouter.ts,
-// Pachca.node.ts, PachcaTrigger.node.ts, the codex *.node.json files and
-// credentials/PachcaApi.credentials.ts): CI generates it before every build and
-// publish, and release-plan hashes it. The integrations/n8n entries below stay:
-// they catch a new generated file missing from .gitignore (it shows up as
-// untracked) and a generator that rewrites the hand-written GenericFunctions.ts,
-// V1/** or the icons.
-// The TypeScript, Python and C# SDK code is not in git either
-// (sdk/typescript/src/generated, sdk/python/generated/pachca except py.typed,
-// the *.cs files and examples.json in sdk/csharp/generated): every task and
-// publish job that needs it runs `generate` first, and release-plan hashes
-// it. `sdk/*/generated/**` below still catches a generator that rewrites the
-// hand-written pyproject.toml, py.typed, README.md or Pachca.csproj there.
+// The outputs that are not in git (the spec, its English version, the MCP
+// manifest and its package copies, the CLI outputs, the n8n node, the
+// TypeScript, Python and C# SDK code, the docs site artifacts) have nothing
+// committed to drift from: every job that needs them builds them, and
+// scripts/release-plan.mjs hashes them. Their folders are still checked here:
+// a new generated file that .gitignore misses shows up untracked. So are the
+// hand-written files among the outputs (`except` in the list): a generator must
+// not rewrite them. The generator test snapshots are compared by the
+// generator's own tests and left out.
 //
 // Other developers (and other PRs) inherit any drift in the committed outputs:
 // a `turbo build` on someone else's branch suddenly produces unrelated diffs
@@ -50,6 +39,7 @@
 // note (a full rebuild is too slow for a default local `bun check`).
 
 import { execSync } from 'node:child_process';
+import { foldersOf, GENERATED, pathspec } from './lib/generated.mjs';
 import { regenerate } from './lib/regenerate.mjs';
 
 const FORCE = process.argv.includes('--force');
@@ -62,24 +52,16 @@ if (!IS_CI && !FORCE) {
   process.exit(0);
 }
 
-// Generated-file path specs. Anything matching these MUST equal what its
-// generator would produce from the current sources. Add new entries here
-// when introducing a new generator output.
+// Generated-file path specs, from the list: the committed outputs, the
+// hand-written files among all outputs, and every output path and folder of
+// the ones that are not in git. Anything matching these MUST equal what its
+// generator would produce from the current sources.
+const checked = GENERATED.filter((entry) => entry.checkedBy !== 'test');
 const GENERATED_PATHS = [
-  // SDK (packages/generator) and the n8n node
-  'sdk/*/generated/**',
-  'integrations/n8n/nodes/**',
-  'integrations/n8n/credentials/**',
-  // Root agent instructions and the plugin
-  'AGENTS.md',
-  'plugins/pachca/evals/mocks/pachca/_tools.json',
-  // The version field of the plugin manifests (the rest of each file is hand-written)
-  // and the record of the plugin content it was given for
-  'plugins/pachca/plugin.json',
-  'plugins/pachca/.claude-plugin/plugin.json',
-  'plugins/pachca/.codex-plugin/plugin.json',
-  'plugins/pachca/.cursor-plugin/plugin.json',
-  'apps/docs/scripts/skills/plugin-version.json',
+  ...new Set([
+    ...checked.flatMap((entry) => [...entry.files, ...(entry.except ?? [])]),
+    ...foldersOf(checked.filter((entry) => !entry.git)).map((folder) => `${folder}/**`),
+  ]),
 ];
 
 function sh(cmd) {
@@ -94,11 +76,12 @@ try {
   process.exit(1);
 }
 
-const pathSpec = GENERATED_PATHS.map((p) => `'${p}'`).join(' ');
+const pathSpec = GENERATED_PATHS.map((p) => `'${pathspec(p)}'`).join(' ');
 
 // Files known to git but different from HEAD after the rebuild.
 const modified = sh(`git diff HEAD --name-only -- ${pathSpec}`).split('\n').filter(Boolean);
-// Files the rebuild produced that aren't tracked yet (new MD twins, etc).
+// Files the rebuild produced that are neither tracked nor ignored: a new
+// committed output, or a new output of an entry not in git that .gitignore misses.
 const untracked = sh(`git ls-files --others --exclude-standard -- ${pathSpec}`)
   .split('\n')
   .filter(Boolean);
@@ -127,6 +110,8 @@ console.error(
     'Common culprits:',
     '  - edited the spec or packages/generator without regenerating the Go, Kotlin and Swift SDKs (sdk/{go,kotlin,swift}/generated)',
     '  - edited typespec.tsp without re-running `--filter=@pachca/spec --force`',
+    '  - a generator writes a new file that is not meant for git: add it to its entry in',
+    '    scripts/lib/generated.mjs and to .gitignore, then run `bun run check:generated-list`',
   ].join('\n'),
 );
 process.exit(1);

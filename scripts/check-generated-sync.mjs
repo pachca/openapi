@@ -106,7 +106,6 @@ console.error(
     '',
     'Each generator output must always match the source it was produced from.',
     'Common culprits:',
-    '  - edited the spec or packages/generator without regenerating the Go, Kotlin and Swift SDKs (sdk/{go,kotlin,swift}/generated)',
     '  - edited typespec.tsp without re-running `--filter=@pachca/spec --force`',
     '  - a generator writes a new file that is not meant for git: add it to its entry in',
     '    scripts/lib/generated.mjs and to .gitignore, then run `bun run check:generated-list`',

@@ -7,8 +7,7 @@
 //   1. The SDK generators (`generate` in each sdk/*), never their builds:
 //      compiling C#, Go, Kotlin, Python or Swift needs toolchains that have
 //      nothing to do with the generated code. They come first: the docs build
-//      reads the examples of every SDK, and the TypeScript, Python and C# ones
-//      are not in git. The generator imports the built parser, and a base
+//      reads the examples of every SDK, and none of them is in git. The generator imports the built parser, and a base
 //      checkout's turbo.json may lack the `generate` → parser build
 //      dependency, so the parser is built before them.
 //   2. `turbo build --force` of the packages whose build writes outputs: the spec

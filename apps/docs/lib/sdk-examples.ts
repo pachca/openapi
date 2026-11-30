@@ -30,8 +30,7 @@ type SdkLanguage = (typeof SDK_LANGUAGES)[number];
 let cached: Record<SdkLanguage, ExamplesJson> | null = null;
 
 /**
- * Reads a file the SDK generator writes. The TypeScript, Python and C# code is
- * not in git: a turbo task that reads it must depend on their `generate`
+ * Reads a file the SDK generator writes. The SDK code is not in git: a turbo task that reads it must depend on their `generate`
  * (turbo.json), and a script run by hand needs it generated first.
  */
 function readGenerated(fullPath: string): string {

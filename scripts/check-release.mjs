@@ -196,16 +196,16 @@ const formatOk = validFormat(core);
 // (1.1.4 → 1.1.6), republishes and going backwards.
 const published = latestPublished();
 let stepOk;
+let betaHint = null;
 if (beta) {
   const next = nextTag();
   const sameCore = next && next.replace(PRERELEASE, '') === core ? next.match(PRERELEASE) : null;
   const want = sameCore ? Number(sameCore[1]) + 1 : 1;
   stepOk = validIncrement(core, published) && Number(beta[1]) === want;
   if (!stepOk) {
-    console.error(
+    betaHint =
       `[check-release] ${product}: prerelease "${version}" needs a core that is a valid next step after npm ` +
-        `${published} and beta.${want} (next dist-tag: ${next ?? 'none'})`
-    );
+      `${published} and beta.${want} (next dist-tag: ${next ?? 'none'})`;
   }
 } else {
   stepOk = validIncrement(version, published);
@@ -249,6 +249,8 @@ if (!formatOk) {
     `[check-release] ${product}: version "${version}" violates ${versionRule} format rule`
   );
 }
+// A beta already on npm moves `next` past itself: no hint for what is published.
+if (betaHint && !onNpm) console.error(betaHint);
 if (!stepOk && !onNpm && !beta) {
   const next = allowedNext(published);
   const hint = next

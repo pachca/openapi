@@ -84,10 +84,20 @@ if (existing.length) {
     .filter(Boolean)
     .filter((file) => !isNoise(file) && entries.some((entry) => writes(entry, file)));
   files.push('packages/spec/openapi.yaml');
-  const languages = ['sdk/typescript/', 'sdk/python/', 'sdk/csharp/', 'sdk/go/', 'sdk/kotlin/', 'sdk/swift/'];
-  const missing = languages.filter((dir) => !files.some((file) => file.startsWith(dir)));
+  // The client of every language, not just any file: an R with only go.mod
+  // and examples.json would still `go build ./...` (no packages) and compile
+  // Kotlin (no sources), and a pushed tag never moves.
+  const clients = [
+    'sdk/typescript/src/generated/client.ts',
+    'sdk/python/generated/pachca/client.py',
+    'sdk/csharp/generated/Client.cs',
+    'sdk/go/generated/client.go',
+    'sdk/kotlin/generated/src/main/kotlin/com/pachca/Client.kt',
+    'sdk/swift/generated/Sources/Pachca/GeneratedSources/Client.swift',
+  ];
+  const missing = clients.filter((client) => !files.includes(client));
   if (missing.length) {
-    console.error(`[release-commit] no generated code under ${missing.join(', ')}: generate the SDKs first`);
+    console.error(`[release-commit] not generated: ${missing.join(', ')}. Generate the SDKs first`);
     process.exit(1);
   }
 

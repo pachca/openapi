@@ -29,6 +29,9 @@
 //      added to an entry the base has, a moved date and a backfilled entry
 //      declare nothing: a changed build under a version that is out would
 //      never reach users.
+//      A declared pre-release X.Y.Z-beta.N of a product the publish gate takes
+//      pre-releases of (`prereleases` in products.mjs) needs no build change:
+//      it tries the publishing.
 //
 // Fails when a product's build changed without a release declared, or a
 // release is declared without a build change, or npm did not answer when it
@@ -408,7 +411,9 @@ for (const pkg of PACKAGES) {
     const baseTop = releasesForProduct(base, pkg.product)[0]?.version ?? '';
     verdict = baseTop.startsWith(`${top}-beta.`)
       ? `ok, releases ${baseTop} as ${top}`
-      : 'release entry without a build change';
+      : pkg.prereleases && /-beta\.[1-9]\d*$/.test(top)
+        ? `ok, the pre-release ${top} tries the publishing`
+        : 'release entry without a build change';
   }
   if (!verdict.startsWith('ok')) mismatches++;
   const declaredCell = pending ? `${top}, not on npm yet` : yes(written);

@@ -219,9 +219,10 @@ bun turbo generate       # TypeSpec → openapi.yaml + SDK
 | `deploy.yml` | Push в `main` или вручную с `main` | Docker build → GitLab registry → SSH deploy |
 | `promote.yml` | Push в `develop` (влит релизный PR `release/*`) или вручную | Проверка, что `main` — предок `develop`, план выпуска против `main` → перемотка `main` токеном приложения выпуска |
 | `back-merge.yml` | Push в `main` и `develop` или вручную | Если `main` не в `develop` (после hotfix): ветка `back-merge/*` с `main`, PR в `develop` с автослиянием merge-коммитом |
+| `registries.yml` | Каждое утро в 05:23 UTC, push в `develop` по своим путям или вручную с `main` | Верхняя версия каждого пакета в `releases.json` на `main` против npm, PyPI, NuGet, тегов, GitHub Release, прокси Go, JitPack и реестра MCP → при расхождении прогон падает, бот пишет в чат команды в Пачке. После push и ручного запуска пишет всегда |
 | `gitlab.yml` | Push в `main` | Зеркало в GitLab |
 
-Пакет публикуется, только когда у него новая версия и запись в changelog: проверку `check-release` и правила версий описывает [docs/releases.md](docs/releases.md). Нужен ли выпуск после правки, в том числе одной спеки, решает план выпуска `scripts/release-plan.mjs`: он собирает продукты на `main` и в ветке и сравнивает сборки. Плагин в реестры не публикуется, программы берут его из этого репозитория. Его версию объявляют записью с product `plugin` сверху `apps/docs/data/releases.json`, на один шаг выше, чем в `main`, а сборка доков пишет её в манифесты плагина. Версию `@pachca/mcp-manifest` объявляет запись с product `mcp` в том же файле, а `check-changelog-sync` падает, если его `CHANGELOG.md`, `package.json` или `server.json` говорят другое. `server.json` выкладывают в реестр MCP вручную утилитой `mcp-publisher` после публикации манифеста с той же версией.
+Пакет публикуется, только когда у него новая версия и запись в changelog: проверку `check-release` и правила версий описывает [docs/releases.md](docs/releases.md). Нужен ли выпуск после правки, в том числе одной спеки, решает план выпуска `scripts/release-plan.mjs`: он собирает продукты на `main` и в ветке и сравнивает сборки. Плагин в реестры не публикуется, программы берут его из этого репозитория. Его версию объявляют записью с product `plugin` сверху `apps/docs/data/releases.json`, на один шаг выше, чем в `main`, а сборка доков пишет её в манифесты плагина. Версию `@pachca/mcp-manifest` объявляет запись с product `mcp` в том же файле, а `check-changelog-sync` падает, если его `CHANGELOG.md`, `package.json` или `server.json` говорят другое. `server.json` выкладывают в реестр MCP вручную утилитой `mcp-publisher` после публикации манифеста с той же версией. Что выпуск дошёл до всех реестров, каждое утро проверяет `registries.yml` ([docs/releases.md](docs/releases.md#проверка-реестров)).
 
 ## Контакты
 
@@ -275,7 +276,7 @@ bun turbo generate       # TypeSpec → openapi.yaml + SDK
 ├── llms-install.md        # Как агенту в Cline поставить MCP-сервер (для каталога Cline)
 ├── CONTRIBUTING.md        # Раскладка, пайплайн генерации, build/check, workflow
 ├── AGENTS.md              # Гайд для AI-агентов по работе с репозиторием (CLAUDE.md → симлинк)
-├── .github/workflows/     # CI/CD (check, sdk, generator, mcp-manifest, n8n, deploy, gitlab)
+├── .github/workflows/     # CI/CD (check, sdk, generator, mcp-manifest, n8n, deploy, promote, back-merge, registries, gitlab)
 ├── Package.swift          # Корневой Swift Package: указывает на sdk/swift/generated, SwiftPM ставит SDK из корня репозитория
 ├── jitpack.yml            # JitPack конфиг для Kotlin (JDK 17)
 ├── Dockerfile             # Multi-stage Docker-сборка docs

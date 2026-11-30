@@ -1,0 +1,63 @@
+name: Registries match releases.json
+
+# Once a day: did the version of every npm product declared on main (its top
+# entry in apps/docs/data/releases.json) reach npm, PyPI, NuGet, its tags, its
+# GitHub Release, the Go module proxy, JitPack and the MCP Registry?
+# scripts/check-registries.mjs lists what it compares. A release that broke
+# halfway is finished by the next run of its publish workflow on main, but none
+# runs by itself: main moves only at a release or a hotfix, and the MCP
+# Registry is published by hand. This run notices it.
+#
+# On a mismatch, or a registry answer it cannot read, the run fails and a
+# Pachca bot posts to the team chat it is in, through its incoming webhook. An
+# empty secret fails the run too. The webhook address is the secret
+# PACHCA_RELEASES_WEBHOOK of the `release` environment, which only main and
+# develop can use. docs/releases.md, «Проверка реестров».
+on:
+  schedule:
+    # 05:23 UTC, before the working day in Moscow. Not on the hour: GitHub
+    # delays and may drop scheduled runs at the top of the hour.
+    - cron: "23 5 * * *"
+  # A manual run posts its result even when all matches: the way to check the
+  # webhook after its address changed.
+  workflow_dispatch:
+  # A change to the check runs it at once and posts the result the same way.
+  push:
+    branches: [develop]
+    paths:
+      - .github/workflows/registries.yml
+      - scripts/check-registries.mjs
+
+concurrency:
+  group: registries
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check registries
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    steps:
+      # The script comes from the commit that runs; what it checks is always
+      # the releases.json of main, the released state.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.20.2
+
+      - name: Compare releases.json on main with the registries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACHCA_WEBHOOK_URL: ${{ secrets.PACHCA_RELEASES_WEBHOOK }}
+          ANNOUNCE: ${{ github.event_name != 'schedule' && '--announce' || '' }}
+        run: |
+          git fetch --no-tags origin main
+          node scripts/check-registries.mjs --ref origin/main $ANNOUNCE

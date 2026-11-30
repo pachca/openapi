@@ -241,7 +241,10 @@ into `evals/mocks/pachca/_tools.json` from the MCP manifest. Results go to
    git: an SDK release commits it on commit R, which the version tags point
    at (`scripts/release-commit.mjs`). Release tags
    (`v*`, `sdk/go/generated/v*`, `n8n-v*`) are created once and never moved
-   or deleted. The whole flow: `docs/releases.md`.
+   or deleted. Once a day `registries.yml` checks that the top version of each
+   npm package in `releases.json` on `main` reached its registries, tags and
+   GitHub Releases, and a Pachca bot reports to the team chat what did not.
+   The whole flow: `docs/releases.md`.
 
 ## Deep-dive docs
 

@@ -12,8 +12,10 @@ import { fileURLToPath } from 'node:url';
 
 export const RELEASES = 'apps/docs/data/releases.json';
 
+// releases.json grows by every release: no 1 MiB default buffer, whose
+// overflow the callers below would read as "no entries".
 function sh(cmd) {
-  return execSync(cmd, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+  return execSync(cmd, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }).trim();
 }
 
 /**

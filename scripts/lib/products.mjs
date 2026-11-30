@@ -1,7 +1,9 @@
 // Published products and where their code, generated outputs and changelogs
 // live. Shared by scripts/release-plan.mjs (the gate: a product's build changed
-// ↔ a release is declared) and scripts/check-changelog-sync.mjs (versions
-// agree across the release entries and the packages' own changelogs). Every
+// ↔ a release is declared), scripts/check-changelog-sync.mjs (versions agree
+// across the release entries and the packages' own changelogs) and
+// scripts/check-registries.mjs (the daily check that the top version of each
+// product with `npm` reached npm and its other registries). Every
 // product declares a release with the top entry of its product in
 // apps/docs/data/releases.json.
 //
@@ -22,7 +24,10 @@
 //                    version. A changed build under the base's top version
 //                    passes release-plan only while npm does not have that
 //                    version yet. None for the plugin: hosts read it from main,
-//                    so a version in main is out, and a change needs a new one
+//                    so a version in main is out, and a change needs a new one.
+//                    Only products with `npm` get the daily registry check,
+//                    which takes their publish workflow from the workflow that
+//                    runs scripts/check-release.mjs for the product
 //   ownChangelogs    the package's own changelogs, left out of the build hash:
 //                    they record a release rather than change the code. The
 //                    release itself is declared in releases.json

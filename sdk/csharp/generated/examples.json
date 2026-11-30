@@ -1,0 +1,643 @@
+{
+  "Client_Init": {
+    "usage": "using var client = new PachcaClient(\"YOUR_TOKEN\");",
+    "imports": [
+      "PachcaClient"
+    ]
+  },
+  "SecurityOperations_getAuditEvents": {
+    "usage": "var response = await client.Security.GetAuditEventsAsync(DateTimeOffset.Parse(\"2025-05-01T09:11:00.000Z\"), DateTimeOffset.Parse(\"2025-05-02T09:11:00.000Z\"), AuditEventKey.UserLogin, \"98765\", \"User\", \"98765\", \"User\", 1, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "GetAuditEventsResponse(Data: List<AuditEvent>, Meta: PaginationMeta)",
+    "imports": [
+      "AuditEventKey"
+    ]
+  },
+  "BotOperations_listBots": {
+    "usage": "var response = await client.Bots.ListBotsAsync(\"задач\", 1, \"eyJpZCI6MTczODgxNn0\");",
+    "output": "ListBotsResponse(Data: List<BotResponse>, Meta: PaginationMeta)"
+  },
+  "BotOperations_getBot": {
+    "usage": "var response = await client.Bots.GetBotAsync(1738816);",
+    "output": "BotResponse(Id: int, Name: string, Nickname: string, AvatarUrl: string?, CreatorId: int?, CreatedAt: DateTimeOffset, AuthorizedUsersCount: int, LastUsedAt: DateTimeOffset?, Webhook: BotWebhook(Name: string, Nickname: string, OutgoingUrl: string?, Events: List<BotEventName>, TriggerOn: BotTriggerOn, Commands: List<string>, Scopes: List<string>, Template: string?, TemplateEngine: BotTemplateEngine, ChallengeKey: string?, LinkPreviewEnabled: bool, IgnoreSelfMessages: bool, EventsHistoryEnabled: bool, SingleChat: bool, CanEdit: List<BotCanEdit>, WhoCanAdd: BotWhoCanAdd, Kind: BotWebhookKind?, UnfurlDomains: List<string>, LastRequestAt: DateTimeOffset?, Url: string?, SecretToken: string?, LastRequestBody: string?), OauthClientEnabled: bool, OauthClient: BotOAuthClient(ClientId: string, ClientSecretPreview: string, Confidential: bool, RedirectUris: List<string>, Scopes: List<string>)?, Promo: BotPromo(Description: string?, Published: bool, PromoImages: List<BotPromoImage(Key: string, Url: string)>)?, Permissions: BotPermissions(UpdateOauthClient: bool, RecreateToken: bool, Destroy: bool), ClientSecret: string?)"
+  },
+  "BotOperations_getBotScopes": {
+    "usage": "var response = await client.Bots.GetBotScopesAsync(1738816);",
+    "output": "BotScopeCatalog(Scopes: List<BotScopeCatalogItem(Id: string, Title: string, Group: string, Preset: List<string>)>, Groups: List<BotScopeCatalogGroup(Id: string, Title: string, Description: string)>, Presets: List<BotScopeCatalogPreset(Id: string, Title: string)>)"
+  },
+  "BotOperations_listBotTokens": {
+    "usage": "var response = await client.Bots.ListBotTokensAsync(1738816, 1, \"eyJpZCI6NDgyN30\");",
+    "output": "ListBotTokensResponse(Data: List<BotAccessToken>, Meta: PaginationMeta)"
+  },
+  "CompanyBotOperations_listCompanyBots": {
+    "usage": "var response = await client.Bots.ListCompanyBotsAsync(\"задач\", 1, \"eyJpZCI6MTczODgxNn0\");",
+    "output": "ListCompanyBotsResponse(Data: List<CompanyBotResponse>, Meta: PaginationMeta)"
+  },
+  "BotOperations_getWebhookEvents": {
+    "usage": "var response = await client.Bots.GetWebhookEventsAsync(1, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "GetWebhookEventsResponse(Data: List<WebhookEvent>, Meta: PaginationMeta)"
+  },
+  "BotOperations_getWebhookEvents_pollWebhookEvents": {
+    "usage": "await foreach (var webhookEvent in client.Bots.PollWebhookEventsAsync())\n{\n    _ = webhookEvent;\n}"
+  },
+  "BotOperations_getWebhookEvents_pollWebhookPayloads": {
+    "usage": "await foreach (var payload in client.Bots.PollWebhookPayloadsAsync<WebhookPayloadUnion>())\n{\n    _ = payload;\n}",
+    "imports": [
+      "WebhookPayloadUnion"
+    ]
+  },
+  "BotOperations_getWebhookEventsStream": {
+    "usage": "var response = await client.Bots.GetWebhookEventsStreamAsync();",
+    "output": "WebhookEventsStream(Url: string, ExpiresAt: DateTimeOffset)"
+  },
+  "BotOperations_selfRecreateBotToken": {
+    "usage": "var response = await client.Bots.SelfRecreateBotTokenAsync();",
+    "output": "BotSelfTokenResponse(Id: int, OauthClient: BotOAuthClient(ClientId: string, ClientSecretPreview: string, Confidential: bool, RedirectUris: List<string>, Scopes: List<string>)?, Webhook: BotSelfWebhook(Name: string, Nickname: string, OutgoingUrl: string?, Events: List<BotEventName>, TriggerOn: BotTriggerOn, Commands: List<string>, Scopes: List<string>, Template: string?, TemplateEngine: BotTemplateEngine, ChallengeKey: string?, LinkPreviewEnabled: bool, IgnoreSelfMessages: bool, EventsHistoryEnabled: bool, SingleChat: bool, CanEdit: List<BotCanEdit>, WhoCanAdd: BotWhoCanAdd), AccessToken: string)"
+  },
+  "BotOperations_createBot": {
+    "usage": "var request = new BotCreateRequest\n{\n    Webhook = new BotCreateRequestWebhook\n    {\n        Name = \"Бот задач\",\n        Nickname = \"tasks_bot\",\n        OutgoingUrl = \"https://example.com/tasks/new\",\n        Events = new List<BotEventName> { BotEventName.MessageNew },\n        TriggerOn = BotTriggerOn.Commands,\n        Commands = new List<string> { \"/task\" },\n        Scopes = new List<string> { \"messages:create\" }\n    },\n    OauthClient = new BotOAuthClientRequest\n    {\n        Confidential = true,\n        RedirectUris = new List<string> { \"https://example.com/oauth/callback\" },\n        Scopes = new List<string> { \"messages:read\" }\n    }\n};\nvar response = await client.Bots.CreateBotAsync(request);",
+    "output": "BotCreateResponse(Id: int, Name: string, Nickname: string, AvatarUrl: string?, CreatorId: int?, CreatedAt: DateTimeOffset, AuthorizedUsersCount: int, LastUsedAt: DateTimeOffset?, Webhook: BotWebhook(Name: string, Nickname: string, OutgoingUrl: string?, Events: List<BotEventName>, TriggerOn: BotTriggerOn, Commands: List<string>, Scopes: List<string>, Template: string?, TemplateEngine: BotTemplateEngine, ChallengeKey: string?, LinkPreviewEnabled: bool, IgnoreSelfMessages: bool, EventsHistoryEnabled: bool, SingleChat: bool, CanEdit: List<BotCanEdit>, WhoCanAdd: BotWhoCanAdd, Kind: BotWebhookKind?, UnfurlDomains: List<string>, LastRequestAt: DateTimeOffset?, Url: string?, SecretToken: string?, LastRequestBody: string?), OauthClientEnabled: bool, OauthClient: BotOAuthClient(ClientId: string, ClientSecretPreview: string, Confidential: bool, RedirectUris: List<string>, Scopes: List<string>)?, Promo: BotPromo(Description: string?, Published: bool, PromoImages: List<BotPromoImage(Key: string, Url: string)>)?, Permissions: BotPermissions(UpdateOauthClient: bool, RecreateToken: bool, Destroy: bool), ClientSecret: string?, AccessToken: string?)",
+    "imports": [
+      "BotCreateRequest",
+      "BotCreateRequestWebhook",
+      "BotEventName",
+      "BotOAuthClientRequest",
+      "BotTriggerOn"
+    ]
+  },
+  "BotOperations_recreateBotToken": {
+    "usage": "var response = await client.Bots.RecreateBotTokenAsync(1738816);",
+    "output": "BotCreateResponse(Id: int, Name: string, Nickname: string, AvatarUrl: string?, CreatorId: int?, CreatedAt: DateTimeOffset, AuthorizedUsersCount: int, LastUsedAt: DateTimeOffset?, Webhook: BotWebhook(Name: string, Nickname: string, OutgoingUrl: string?, Events: List<BotEventName>, TriggerOn: BotTriggerOn, Commands: List<string>, Scopes: List<string>, Template: string?, TemplateEngine: BotTemplateEngine, ChallengeKey: string?, LinkPreviewEnabled: bool, IgnoreSelfMessages: bool, EventsHistoryEnabled: bool, SingleChat: bool, CanEdit: List<BotCanEdit>, WhoCanAdd: BotWhoCanAdd, Kind: BotWebhookKind?, UnfurlDomains: List<string>, LastRequestAt: DateTimeOffset?, Url: string?, SecretToken: string?, LastRequestBody: string?), OauthClientEnabled: bool, OauthClient: BotOAuthClient(ClientId: string, ClientSecretPreview: string, Confidential: bool, RedirectUris: List<string>, Scopes: List<string>)?, Promo: BotPromo(Description: string?, Published: bool, PromoImages: List<BotPromoImage(Key: string, Url: string)>)?, Permissions: BotPermissions(UpdateOauthClient: bool, RecreateToken: bool, Destroy: bool), ClientSecret: string?, AccessToken: string?)"
+  },
+  "BotOperations_rotateBotClientSecret": {
+    "usage": "var response = await client.Bots.RotateBotClientSecretAsync(1738816);",
+    "output": "BotResponse(Id: int, Name: string, Nickname: string, AvatarUrl: string?, CreatorId: int?, CreatedAt: DateTimeOffset, AuthorizedUsersCount: int, LastUsedAt: DateTimeOffset?, Webhook: BotWebhook(Name: string, Nickname: string, OutgoingUrl: string?, Events: List<BotEventName>, TriggerOn: BotTriggerOn, Commands: List<string>, Scopes: List<string>, Template: string?, TemplateEngine: BotTemplateEngine, ChallengeKey: string?, LinkPreviewEnabled: bool, IgnoreSelfMessages: bool, EventsHistoryEnabled: bool, SingleChat: bool, CanEdit: List<BotCanEdit>, WhoCanAdd: BotWhoCanAdd, Kind: BotWebhookKind?, UnfurlDomains: List<string>, LastRequestAt: DateTimeOffset?, Url: string?, SecretToken: string?, LastRequestBody: string?), OauthClientEnabled: bool, OauthClient: BotOAuthClient(ClientId: string, ClientSecretPreview: string, Confidential: bool, RedirectUris: List<string>, Scopes: List<string>)?, Promo: BotPromo(Description: string?, Published: bool, PromoImages: List<BotPromoImage(Key: string, Url: string)>)?, Permissions: BotPermissions(UpdateOauthClient: bool, RecreateToken: bool, Destroy: bool), ClientSecret: string?)"
+  },
+  "BotOperations_createBotToken": {
+    "usage": "var request = new BotTokenCreateRequest { Name = \"Сервер уведомлений\", Scopes = new List<string> { \"messages:create\" } };\nvar response = await client.Bots.CreateBotTokenAsync(1738816, request);",
+    "output": "BotAccessToken(Id: long, Token: string, Name: string?, UserId: long, Scopes: List<string>, CreatedAt: DateTimeOffset, RevokedAt: DateTimeOffset?, ExpiresIn: int?, LastUsedAt: DateTimeOffset?, AuthorizedAt: DateTimeOffset?)",
+    "imports": [
+      "BotTokenCreateRequest"
+    ]
+  },
+  "BotOperations_reissueBotToken": {
+    "usage": "var response = await client.Bots.ReissueBotTokenAsync(1738816, 4827L);",
+    "output": "BotAccessToken(Id: long, Token: string, Name: string?, UserId: long, Scopes: List<string>, CreatedAt: DateTimeOffset, RevokedAt: DateTimeOffset?, ExpiresIn: int?, LastUsedAt: DateTimeOffset?, AuthorizedAt: DateTimeOffset?)"
+  },
+  "BotOperations_selfUpdateBotWebhook": {
+    "usage": "var request = new BotWebhookSelfUpdateRequest { Webhook = new BotWebhookSelfUpdateRequestWebhook { OutgoingUrl = \"https://example.com/tasks/new\" } };\nvar response = await client.Bots.SelfUpdateBotWebhookAsync(request);",
+    "output": "BotSelfResponse(Id: int, OauthClient: BotOAuthClient(ClientId: string, ClientSecretPreview: string, Confidential: bool, RedirectUris: List<string>, Scopes: List<string>)?, Webhook: BotSelfWebhook(Name: string, Nickname: string, OutgoingUrl: string?, Events: List<BotEventName>, TriggerOn: BotTriggerOn, Commands: List<string>, Scopes: List<string>, Template: string?, TemplateEngine: BotTemplateEngine, ChallengeKey: string?, LinkPreviewEnabled: bool, IgnoreSelfMessages: bool, EventsHistoryEnabled: bool, SingleChat: bool, CanEdit: List<BotCanEdit>, WhoCanAdd: BotWhoCanAdd))",
+    "imports": [
+      "BotWebhookSelfUpdateRequest",
+      "BotWebhookSelfUpdateRequestWebhook"
+    ]
+  },
+  "BotOperations_updateBot": {
+    "usage": "var request = new BotUpdateRequest\n{\n    Webhook = new BotUpdateRequestWebhook\n    {\n        Name = \"Бот задач\",\n        Nickname = \"tasks_bot\",\n        OutgoingUrl = \"https://example.com/tasks/new\",\n        Events = new List<BotEventName> { BotEventName.MessageNew },\n        TriggerOn = BotTriggerOn.Commands,\n        Commands = new List<string> { \"example\" },\n        Scopes = new List<string> { \"example\" },\n        Template = \"Заказ от {{ client }} на сумму {{ amount }} ₽\",\n        TemplateEngine = BotTemplateEngine.Liquid,\n        ChallengeKey = \"challenge\",\n        LinkPreviewEnabled = true,\n        IgnoreSelfMessages = false,\n        EventsHistoryEnabled = false,\n        WhoCanAdd = BotWhoCanAdd.Creator,\n        CanEdit = new List<BotCanEdit> { BotCanEdit.Admin },\n        SingleChat = false,\n        Kind = BotWebhookKind.Simple,\n        UnfurlDomains = new List<string> { \"example\" }\n    },\n    OauthClient = new BotOAuthClientRequest\n    {\n        Confidential = true,\n        RedirectUris = new List<string> { \"example\" },\n        Scopes = new List<string> { \"example\" }\n    },\n    Promo = new BotPromoRequest\n    {\n        Description = \"Собирает сводку по задачам Jira и присылает её в чат\",\n        Published = true,\n        PromoImages = new List<string> { \"example\" }\n    }\n};\nvar response = await client.Bots.UpdateBotAsync(1738816, request);",
+    "output": "BotResponse(Id: int, Name: string, Nickname: string, AvatarUrl: string?, CreatorId: int?, CreatedAt: DateTimeOffset, AuthorizedUsersCount: int, LastUsedAt: DateTimeOffset?, Webhook: BotWebhook(Name: string, Nickname: string, OutgoingUrl: string?, Events: List<BotEventName>, TriggerOn: BotTriggerOn, Commands: List<string>, Scopes: List<string>, Template: string?, TemplateEngine: BotTemplateEngine, ChallengeKey: string?, LinkPreviewEnabled: bool, IgnoreSelfMessages: bool, EventsHistoryEnabled: bool, SingleChat: bool, CanEdit: List<BotCanEdit>, WhoCanAdd: BotWhoCanAdd, Kind: BotWebhookKind?, UnfurlDomains: List<string>, LastRequestAt: DateTimeOffset?, Url: string?, SecretToken: string?, LastRequestBody: string?), OauthClientEnabled: bool, OauthClient: BotOAuthClient(ClientId: string, ClientSecretPreview: string, Confidential: bool, RedirectUris: List<string>, Scopes: List<string>)?, Promo: BotPromo(Description: string?, Published: bool, PromoImages: List<BotPromoImage(Key: string, Url: string)>)?, Permissions: BotPermissions(UpdateOauthClient: bool, RecreateToken: bool, Destroy: bool), ClientSecret: string?)",
+    "imports": [
+      "BotCanEdit",
+      "BotEventName",
+      "BotOAuthClientRequest",
+      "BotPromoRequest",
+      "BotTemplateEngine",
+      "BotTriggerOn",
+      "BotUpdateRequest",
+      "BotUpdateRequestWebhook",
+      "BotWebhookKind",
+      "BotWhoCanAdd"
+    ]
+  },
+  "BotOperations_updateBotAvatar": {
+    "usage": "var response = await client.Bots.UpdateBotAvatarAsync(1738816, Array.Empty<byte>());",
+    "output": "AvatarData(ImageUrl: string)"
+  },
+  "BotOperations_updateBotToken": {
+    "usage": "var request = new BotTokenUpdateRequest { Name = \"Сервер уведомлений\", Scopes = new List<string> { \"messages:create\" } };\nvar response = await client.Bots.UpdateBotTokenAsync(1738816, 4827L, request);",
+    "output": "BotAccessToken(Id: long, Token: string, Name: string?, UserId: long, Scopes: List<string>, CreatedAt: DateTimeOffset, RevokedAt: DateTimeOffset?, ExpiresIn: int?, LastUsedAt: DateTimeOffset?, AuthorizedAt: DateTimeOffset?)",
+    "imports": [
+      "BotTokenUpdateRequest"
+    ]
+  },
+  "BotOperations_deleteBot": {
+    "usage": "await client.Bots.DeleteBotAsync(1738816);"
+  },
+  "BotOperations_deleteBotAvatar": {
+    "usage": "await client.Bots.DeleteBotAvatarAsync(1738816);"
+  },
+  "BotOperations_deleteBotToken": {
+    "usage": "await client.Bots.DeleteBotTokenAsync(1738816, 4827L);"
+  },
+  "BotOperations_deleteWebhookEvent": {
+    "usage": "await client.Bots.DeleteWebhookEventAsync(\"01KAJZ2XDSS2S3DSW9EXJZ0TBV\");"
+  },
+  "ChatOperations_listChats": {
+    "usage": "var response = await client.Chats.ListChatsAsync(ChatSortField.Id, SortOrder.Desc, ChatAvailability.IsMember, true, DateTimeOffset.Parse(\"2025-01-01T00:00:00.000Z\"), DateTimeOffset.Parse(\"2025-02-01T00:00:00.000Z\"), false, 1, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "ListChatsResponse(Data: List<Chat>, Meta: PaginationMeta)",
+    "imports": [
+      "ChatAvailability",
+      "ChatSortField",
+      "SortOrder"
+    ]
+  },
+  "ChatOperations_getChat": {
+    "usage": "var response = await client.Chats.GetChatAsync(334);",
+    "output": "Chat(Id: int, Name: string, CreatedAt: DateTimeOffset, OwnerId: int, MemberIds: List<int>, GroupTagIds: List<int>, Channel: bool, Archived: bool, Personal: bool, @Public: bool, LastMessageAt: DateTimeOffset, MeetRoomUrl: string, AvatarUrl: string?)"
+  },
+  "ExportOperations_downloadExport": {
+    "usage": "var response = await client.Chats.DownloadExportAsync(22322);",
+    "output": "string"
+  },
+  "CompanyChatOperations_listCompanyChats": {
+    "usage": "var response = await client.Chats.ListCompanyChatsAsync(ChatActivity.Active, 1, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "ListCompanyChatsResponse(Data: List<Chat>, Meta: PaginationMeta)",
+    "imports": [
+      "ChatActivity"
+    ]
+  },
+  "ChatOperations_createChat": {
+    "usage": "var request = new ChatCreateRequest\n{\n    Chat = new ChatCreateRequestChat\n    {\n        Name = \"🤿 aqua\",\n        MemberIds = new List<int> { 123 },\n        GroupTagIds = new List<int> { 123 },\n        Channel = true,\n        @Public = false\n    }\n};\nvar response = await client.Chats.CreateChatAsync(request);",
+    "output": "CreateChatResponse(Data: Chat(Id: int, Name: string, CreatedAt: DateTimeOffset, OwnerId: int, MemberIds: List<int>, GroupTagIds: List<int>, Channel: bool, Archived: bool, Personal: bool, @Public: bool, LastMessageAt: DateTimeOffset, MeetRoomUrl: string, AvatarUrl: string?), Meta: CreateChatResponseMeta(NotFoundMemberIds: List<int>, NotFoundGroupTagIds: List<int>))",
+    "imports": [
+      "ChatCreateRequest",
+      "ChatCreateRequestChat"
+    ]
+  },
+  "ExportOperations_requestExport": {
+    "usage": "var request = new ExportRequest\n{\n    StartAt = \"2025-03-01\",\n    EndAt = \"2025-03-20\",\n    ChatIds = new List<int> { 1381521 }\n};\nvar response = await client.Chats.RequestExportAsync(request);",
+    "output": "ChatExport(Id: int)",
+    "imports": [
+      "ExportRequest"
+    ]
+  },
+  "ChatOperations_updateChat": {
+    "usage": "var request = new ChatUpdateRequest { Chat = new ChatUpdateRequestChat { Name = \"Бассейн\", @Public = true } };\nvar response = await client.Chats.UpdateChatAsync(334, request);",
+    "output": "Chat(Id: int, Name: string, CreatedAt: DateTimeOffset, OwnerId: int, MemberIds: List<int>, GroupTagIds: List<int>, Channel: bool, Archived: bool, Personal: bool, @Public: bool, LastMessageAt: DateTimeOffset, MeetRoomUrl: string, AvatarUrl: string?)",
+    "imports": [
+      "ChatUpdateRequest",
+      "ChatUpdateRequestChat"
+    ]
+  },
+  "ChatOperations_archiveChat": {
+    "usage": "await client.Chats.ArchiveChatAsync(334);"
+  },
+  "ChatOperations_updateChatAvatar": {
+    "usage": "var response = await client.Chats.UpdateChatAvatarAsync(334, Array.Empty<byte>());",
+    "output": "AvatarData(ImageUrl: string)"
+  },
+  "ChatOperations_markChatRead": {
+    "usage": "var response = await client.Chats.MarkChatReadAsync(334);",
+    "output": "ChatReadPosition(LastReadMessageId: int?)"
+  },
+  "ChatOperations_unarchiveChat": {
+    "usage": "await client.Chats.UnarchiveChatAsync(334);"
+  },
+  "ChatOperations_markChatUnread": {
+    "usage": "var request = new MarkChatUnreadRequest { MessageId = 1194275 };\nawait client.Chats.MarkChatUnreadAsync(334, request);",
+    "imports": [
+      "MarkChatUnreadRequest"
+    ]
+  },
+  "ChatOperations_deleteChatAvatar": {
+    "usage": "await client.Chats.DeleteChatAvatarAsync(334);"
+  },
+  "ChatMemberOperations_listMembers": {
+    "usage": "var response = await client.Members.ListMembersAsync(334, ChatMemberRoleFilter.All, 1, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "ListMembersResponse(Data: List<User>, Meta: PaginationMeta)",
+    "imports": [
+      "ChatMemberRoleFilter"
+    ]
+  },
+  "ChatMemberOperations_addTags": {
+    "usage": "var groupTagIds = new List<int> { 123 };\nawait client.Members.AddTagsAsync(334, groupTagIds);"
+  },
+  "ChatMemberOperations_addMembers": {
+    "usage": "var request = new AddMembersRequest { MemberIds = new List<int> { 123 }, Silent = true };\nawait client.Members.AddMembersAsync(334, request);",
+    "imports": [
+      "AddMembersRequest"
+    ]
+  },
+  "ChatMemberOperations_updateMemberRole": {
+    "usage": "await client.Members.UpdateMemberRoleAsync(334, 186, ChatMemberRole.Admin);",
+    "imports": [
+      "ChatMemberRole"
+    ]
+  },
+  "ChatMemberOperations_removeTag": {
+    "usage": "await client.Members.RemoveTagAsync(334, 86);"
+  },
+  "ChatMemberOperations_leaveChat": {
+    "usage": "await client.Members.LeaveChatAsync(334);"
+  },
+  "ChatMemberOperations_removeMember": {
+    "usage": "await client.Members.RemoveMemberAsync(334, 186);"
+  },
+  "PinnedMessageOperations_listPinnedMessages": {
+    "usage": "var response = await client.Messages.ListPinnedMessagesAsync(334, 25, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "ListPinnedMessagesResponse(Data: List<Message>, Meta: PaginationMeta)"
+  },
+  "CompanyMessageOperations_getMessageHistory": {
+    "usage": "var response = await client.Messages.GetMessageHistoryAsync(194275);",
+    "output": "GetMessageHistoryResponse(Data: List<MessageHistoryState>)"
+  },
+  "ChatMessageOperations_listChatMessages": {
+    "usage": "var response = await client.Messages.ListChatMessagesAsync(198, MessageSortField.Id, SortOrder.Desc, 1, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\", 194275);",
+    "output": "ListChatMessagesResponse(Data: List<Message>, Meta: PaginationMeta)",
+    "imports": [
+      "MessageSortField",
+      "SortOrder"
+    ]
+  },
+  "MessageOperations_getMessage": {
+    "usage": "var response = await client.Messages.GetMessageAsync(194275);",
+    "output": "Message(Id: int, EntityType: MessageEntityType, EntityId: int, ChatId: int, RootChatId: int, Content: string, UserId: int, CreatedAt: DateTimeOffset, Url: string, Files: List<File(Id: int, Key: string, Name: string, FileType: FileType, Url: string, Width: int?, Height: int?, DurationMs: int?)>, VoiceContent: VoiceContent(DurationMs: int, Waveform: string, Transcript: string?, TranscriptStatus: VoiceTranscriptStatus?)?, Buttons: List<List<Button(Text: string, Url: string?, Data: string?)>>?, Thread: MessageThread(Id: long, ChatId: long)?, Forwarding: Forwarding(OriginalMessageId: int, OriginalChatId: int, AuthorId: int, OriginalCreatedAt: DateTimeOffset, OriginalThreadId: int?, OriginalThreadMessageId: int?, OriginalThreadParentChatId: int?)?, ParentMessageId: int?, DisplayAvatarUrl: string?, DisplayName: string?, ChangedAt: DateTimeOffset?, DeletedAt: DateTimeOffset?, Important: bool, Source: MessageSource?, Application: MessageApplication(Id: int, Name: string)?)"
+  },
+  "MessageOperations_createMessage": {
+    "usage": "var request = new MessageCreateRequest { Message = new MessageCreateRequestMessage { EntityId = 334, Content = \"Вчера мы продали 756 футболок (что на 10% больше, чем в прошлое воскресенье)\" } };\nvar response = await client.Messages.CreateMessageAsync(request);",
+    "output": "Message(Id: int, EntityType: MessageEntityType, EntityId: int, ChatId: int, RootChatId: int, Content: string, UserId: int, CreatedAt: DateTimeOffset, Url: string, Files: List<File(Id: int, Key: string, Name: string, FileType: FileType, Url: string, Width: int?, Height: int?, DurationMs: int?)>, VoiceContent: VoiceContent(DurationMs: int, Waveform: string, Transcript: string?, TranscriptStatus: VoiceTranscriptStatus?)?, Buttons: List<List<Button(Text: string, Url: string?, Data: string?)>>?, Thread: MessageThread(Id: long, ChatId: long)?, Forwarding: Forwarding(OriginalMessageId: int, OriginalChatId: int, AuthorId: int, OriginalCreatedAt: DateTimeOffset, OriginalThreadId: int?, OriginalThreadMessageId: int?, OriginalThreadParentChatId: int?)?, ParentMessageId: int?, DisplayAvatarUrl: string?, DisplayName: string?, ChangedAt: DateTimeOffset?, DeletedAt: DateTimeOffset?, Important: bool, Source: MessageSource?, Application: MessageApplication(Id: int, Name: string)?)",
+    "imports": [
+      "MessageCreateRequest",
+      "MessageCreateRequestMessage"
+    ],
+    "examples": {
+      "Минимальный запрос": {
+        "usage": "var request = new MessageCreateRequest { Message = new MessageCreateRequestMessage { EntityId = 334, Content = \"Вчера мы продали 756 футболок (что на 10% больше, чем в прошлое воскресенье)\" } };\nvar response = await client.Messages.CreateMessageAsync(request);",
+        "imports": [
+          "MessageCreateRequest",
+          "MessageCreateRequestMessage"
+        ]
+      },
+      "Сообщение с кнопкой": {
+        "usage": "var request = new MessageCreateRequest\n{\n    Message = new MessageCreateRequestMessage\n    {\n        EntityType = MessageEntityType.Discussion,\n        EntityId = 334,\n        Content = \"Вчера мы продали 756 футболок (что на 10% больше, чем в прошлое воскресенье)\",\n        Buttons = new List<List<Button>> { new List<Button> { new Button { Text = \"Подробнее\", Url = \"https://example.com/details\" } } }\n    }\n};\nvar response = await client.Messages.CreateMessageAsync(request);",
+        "imports": [
+          "Button",
+          "MessageCreateRequest",
+          "MessageCreateRequestMessage",
+          "MessageEntityType"
+        ]
+      }
+    }
+  },
+  "LinkPreviewOperations_unfurl": {
+    "usage": "var request = new LinkPreviewsRequest\n{\n    LinkPreviews = new Dictionary<string, LinkPreview> { [\"key\"] = new LinkPreview\n    {\n        Title = \"Статья: Отправка файлов\",\n        Description = \"Пример отправки файлов на удаленный сервер\",\n        ImageUrl = \"https://example.com/img/landing.png\",\n        Image = new LinkPreviewImage\n        {\n            Key = \"attaches/files/93746/e354fd79-9jh6-f2hd-fj83-709dae24c763/${filename}\",\n            Name = \"files-to-server.jpg\",\n            Size = 695604\n        }\n    } }\n};\nawait client.Messages.UnfurlAsync(194275, request);",
+    "imports": [
+      "LinkPreview",
+      "LinkPreviewImage",
+      "LinkPreviewsRequest"
+    ]
+  },
+  "MessageOperations_pinMessage": {
+    "usage": "await client.Messages.PinMessageAsync(194275);"
+  },
+  "MessageOperations_updateMessage": {
+    "usage": "var request = new MessageUpdateRequest { Message = new MessageUpdateRequestMessage { Content = \"Вот попробуйте написать правильно это с первого раза: Будущий, Полощи, Прийти, Грейпфрут, Мозаика, Бюллетень, Дуршлаг, Винегрет.\", Buttons = new List<List<Button>> { new List<Button> { new Button { Text = \"Подробнее\", Url = \"https://example.com/details\" } } } } };\nvar response = await client.Messages.UpdateMessageAsync(194275, request);",
+    "output": "Message(Id: int, EntityType: MessageEntityType, EntityId: int, ChatId: int, RootChatId: int, Content: string, UserId: int, CreatedAt: DateTimeOffset, Url: string, Files: List<File(Id: int, Key: string, Name: string, FileType: FileType, Url: string, Width: int?, Height: int?, DurationMs: int?)>, VoiceContent: VoiceContent(DurationMs: int, Waveform: string, Transcript: string?, TranscriptStatus: VoiceTranscriptStatus?)?, Buttons: List<List<Button(Text: string, Url: string?, Data: string?)>>?, Thread: MessageThread(Id: long, ChatId: long)?, Forwarding: Forwarding(OriginalMessageId: int, OriginalChatId: int, AuthorId: int, OriginalCreatedAt: DateTimeOffset, OriginalThreadId: int?, OriginalThreadMessageId: int?, OriginalThreadParentChatId: int?)?, ParentMessageId: int?, DisplayAvatarUrl: string?, DisplayName: string?, ChangedAt: DateTimeOffset?, DeletedAt: DateTimeOffset?, Important: bool, Source: MessageSource?, Application: MessageApplication(Id: int, Name: string)?)",
+    "imports": [
+      "Button",
+      "MessageUpdateRequest",
+      "MessageUpdateRequestMessage"
+    ]
+  },
+  "MessageOperations_deleteMessage": {
+    "usage": "await client.Messages.DeleteMessageAsync(194275);"
+  },
+  "MessageOperations_unpinMessage": {
+    "usage": "await client.Messages.UnpinMessageAsync(194275);"
+  },
+  "CompanyOperations_getCompany": {
+    "usage": "var response = await client.Company.GetCompanyAsync();",
+    "output": "Company(Id: int, Name: string, OwnerId: int, ShowPersonalData: bool, UseGlobalThreads: bool, IntegrationsManagement: CompanyManagementAccess, ApiManagement: CompanyManagementAccess, Plan: string, ExportPersonalChats: bool?)"
+  },
+  "CompanyOperations_getInviteLink": {
+    "usage": "var response = await client.Company.GetInviteLinkAsync();",
+    "output": "InviteLink(Url: string, ExpiresAt: DateTimeOffset)"
+  },
+  "CompanyOperations_reissueInviteLink": {
+    "usage": "var response = await client.Company.ReissueInviteLinkAsync();",
+    "output": "InviteLink(Url: string, ExpiresAt: DateTimeOffset)"
+  },
+  "CompanyOperations_updateCompany": {
+    "usage": "var request = new CompanyUpdateRequest\n{\n    Name = \"Синий склад\",\n    ShowPersonalData = false,\n    UseGlobalThreads = true\n};\nvar response = await client.Company.UpdateCompanyAsync(request);",
+    "output": "Company(Id: int, Name: string, OwnerId: int, ShowPersonalData: bool, UseGlobalThreads: bool, IntegrationsManagement: CompanyManagementAccess, ApiManagement: CompanyManagementAccess, Plan: string, ExportPersonalChats: bool?)",
+    "imports": [
+      "CompanyUpdateRequest"
+    ]
+  },
+  "CommonOperations_listProperties": {
+    "usage": "var response = await client.CustomProperties.ListPropertiesAsync(SearchEntityType.User);",
+    "output": "ListPropertiesResponse(Data: List<CustomPropertyDefinition>)",
+    "imports": [
+      "SearchEntityType"
+    ]
+  },
+  "FileOperations_downloadFile": {
+    "usage": "var response = await client.Files.DownloadFileAsync(3560, FileTarget.Thumb);",
+    "output": "byte[]",
+    "imports": [
+      "FileTarget"
+    ]
+  },
+  "DirectUploadOperations_uploadFile": {
+    "usage": "var request = new FileUploadRequest\n{\n    ContentDisposition = \"example\",\n    Acl = \"example\",\n    Policy = \"example\",\n    XAmzCredential = \"example\",\n    XAmzAlgorithm = \"example\",\n    XAmzDate = \"example\",\n    XAmzSignature = \"example\",\n    Key = \"example\",\n    Bucket = \"example\",\n    File = Array.Empty<byte>()\n};\nawait client.Files.UploadFileAsync(\"https://example.com\", request);",
+    "imports": [
+      "FileUploadRequest"
+    ]
+  },
+  "UploadOperations_getUploadParams": {
+    "usage": "var response = await client.Files.GetUploadParamsAsync();",
+    "output": "UploadParams(ContentDisposition: string, Acl: string?, Policy: string, XAmzCredential: string, XAmzAlgorithm: string, XAmzDate: string, XAmzSignature: string, Key: string, Bucket: string?, DirectUrl: string)"
+  },
+  "DraftOperations_listDrafts": {
+    "usage": "var response = await client.Drafts.ListDraftsAsync(DraftType.All, MessageEntityType.Discussion, 334, 25, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "ListDraftsResponse(Data: List<Draft>, Meta: PaginationMeta)",
+    "imports": [
+      "DraftType",
+      "MessageEntityType"
+    ]
+  },
+  "DraftOperations_getDraft": {
+    "usage": "var response = await client.Drafts.GetDraftAsync(4821);",
+    "output": "Draft(Id: int, EntityType: MessageEntityType?, EntityId: int?, ChatId: int?, Content: string, ParentMessageId: int?, Files: List<File(Id: int, Key: string, Name: string, FileType: FileType, Url: string, Width: int?, Height: int?, DurationMs: int?)>, VoiceContent: VoiceContent(DurationMs: int, Waveform: string, Transcript: string?, TranscriptStatus: VoiceTranscriptStatus?)?, Schedule: DraftSchedule(StartDate: DateTimeOffset, EndDate: DateTimeOffset?, Repetition: DraftRepetition(Interval: DraftRepetitionInterval, Days: List<int>?, NthDay: int?))?, NextSendAt: DateTimeOffset?, CreatedAt: DateTimeOffset, UpdatedAt: DateTimeOffset)"
+  },
+  "DraftOperations_createDraft": {
+    "usage": "var request = new DraftCreateRequest\n{\n    Draft = new DraftCreateRequestDraft\n    {\n        EntityType = MessageEntityType.Discussion,\n        EntityId = 334,\n        Content = \"Отчёт за неделю: продажи выросли на 10%\"\n    }\n};\nvar response = await client.Drafts.CreateDraftAsync(request);",
+    "output": "Draft(Id: int, EntityType: MessageEntityType?, EntityId: int?, ChatId: int?, Content: string, ParentMessageId: int?, Files: List<File(Id: int, Key: string, Name: string, FileType: FileType, Url: string, Width: int?, Height: int?, DurationMs: int?)>, VoiceContent: VoiceContent(DurationMs: int, Waveform: string, Transcript: string?, TranscriptStatus: VoiceTranscriptStatus?)?, Schedule: DraftSchedule(StartDate: DateTimeOffset, EndDate: DateTimeOffset?, Repetition: DraftRepetition(Interval: DraftRepetitionInterval, Days: List<int>?, NthDay: int?))?, NextSendAt: DateTimeOffset?, CreatedAt: DateTimeOffset, UpdatedAt: DateTimeOffset)",
+    "imports": [
+      "DraftCreateRequest",
+      "DraftCreateRequestDraft",
+      "MessageEntityType"
+    ]
+  },
+  "DraftOperations_updateDraft": {
+    "usage": "var request = new DraftUpdateRequest\n{\n    Draft = new DraftUpdateRequestDraft\n    {\n        Content = \"Отчёт за неделю: продажи выросли на 10%\",\n        ParentMessageId = 196093,\n        Files = new List<DraftFileRequest> { new DraftFileRequest\n        {\n            Id = 3560,\n            Key = \"attaches/files/93746/e354fd79-4f3e-4b5a-9c8d-1a2b3c4d5e6f/logo.png\",\n            Name = \"logo.png\",\n            FileType = FileType.Image,\n            Size = 12345L,\n            Width = 800,\n            Height = 600,\n            DurationMs = 5400,\n            Waveform = \"4,8,12,20,16,10,6,3\"\n        } },\n        Schedule = new DraftScheduleRequest\n        {\n            StartDate = DateTimeOffset.Parse(\"2026-09-17T12:00:00.000Z\"),\n            EndDate = DateTimeOffset.Parse(\"2026-12-31T12:00:00.000Z\"),\n            Repetition = new DraftRepetitionRequest\n            {\n                Interval = DraftRepetitionInterval.Weekly,\n                Days = new List<int> { 123 },\n                NthDay = 2\n            }\n        }\n    }\n};\nvar response = await client.Drafts.UpdateDraftAsync(4821, request);",
+    "output": "Draft(Id: int, EntityType: MessageEntityType?, EntityId: int?, ChatId: int?, Content: string, ParentMessageId: int?, Files: List<File(Id: int, Key: string, Name: string, FileType: FileType, Url: string, Width: int?, Height: int?, DurationMs: int?)>, VoiceContent: VoiceContent(DurationMs: int, Waveform: string, Transcript: string?, TranscriptStatus: VoiceTranscriptStatus?)?, Schedule: DraftSchedule(StartDate: DateTimeOffset, EndDate: DateTimeOffset?, Repetition: DraftRepetition(Interval: DraftRepetitionInterval, Days: List<int>?, NthDay: int?))?, NextSendAt: DateTimeOffset?, CreatedAt: DateTimeOffset, UpdatedAt: DateTimeOffset)",
+    "imports": [
+      "DraftFileRequest",
+      "DraftRepetitionInterval",
+      "DraftRepetitionRequest",
+      "DraftScheduleRequest",
+      "DraftUpdateRequest",
+      "DraftUpdateRequestDraft",
+      "FileType"
+    ]
+  },
+  "DraftOperations_deleteDraft": {
+    "usage": "await client.Drafts.DeleteDraftAsync(4821);"
+  },
+  "GroupTagOperations_listTags": {
+    "usage": "var names = new List<string> { \"example\" };\nvar response = await client.GroupTags.ListTagsAsync(names, 1, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "ListTagsResponse(Data: List<GroupTag>, Meta: PaginationMeta)"
+  },
+  "GroupTagOperations_getTag": {
+    "usage": "var response = await client.GroupTags.GetTagAsync(9111);",
+    "output": "GroupTag(Id: int, Name: string, UsersCount: int)"
+  },
+  "GroupTagOperations_getTagUsers": {
+    "usage": "var response = await client.GroupTags.GetTagUsersAsync(9111, 1, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "GetTagUsersResponse(Data: List<User>, Meta: PaginationMeta)"
+  },
+  "GroupTagOperations_createTag": {
+    "usage": "var request = new GroupTagRequest { GroupTag = new GroupTagRequestGroupTag { Name = \"Новое название тега\" } };\nvar response = await client.GroupTags.CreateTagAsync(request);",
+    "output": "GroupTag(Id: int, Name: string, UsersCount: int)",
+    "imports": [
+      "GroupTagRequest",
+      "GroupTagRequestGroupTag"
+    ]
+  },
+  "GroupTagOperations_updateTag": {
+    "usage": "var request = new GroupTagRequest { GroupTag = new GroupTagRequestGroupTag { Name = \"Новое название тега\" } };\nvar response = await client.GroupTags.UpdateTagAsync(9111, request);",
+    "output": "GroupTag(Id: int, Name: string, UsersCount: int)",
+    "imports": [
+      "GroupTagRequest",
+      "GroupTagRequestGroupTag"
+    ]
+  },
+  "GroupTagOperations_deleteTag": {
+    "usage": "await client.GroupTags.DeleteTagAsync(9111);"
+  },
+  "ImportantMessageOperations_listImportantMessages": {
+    "usage": "var response = await client.ImportantMessages.ListImportantMessagesAsync(25, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "ListImportantMessagesResponse(Data: List<Message>, Meta: PaginationMeta)"
+  },
+  "ImportantMessageOperations_addMessageToImportant": {
+    "usage": "await client.ImportantMessages.AddMessageToImportantAsync(194275);"
+  },
+  "ImportantMessageOperations_removeMessageFromImportant": {
+    "usage": "await client.ImportantMessages.RemoveMessageFromImportantAsync(194275);"
+  },
+  "ReactionOperations_listReactions": {
+    "usage": "var response = await client.Reactions.ListReactionsAsync(194275, 1, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "ListReactionsResponse(Data: List<Reaction>, Meta: PaginationMeta)"
+  },
+  "ReactionOperations_addReaction": {
+    "usage": "var request = new ReactionRequest { Code = \"👍\", Name = \"agent-thinking\" };\nvar response = await client.Reactions.AddReactionAsync(7231942, request);",
+    "output": "Reaction(UserId: int, CreatedAt: DateTimeOffset, Code: string, Name: string)",
+    "imports": [
+      "ReactionRequest"
+    ]
+  },
+  "ReactionOperations_removeReaction": {
+    "usage": "await client.Reactions.RemoveReactionAsync(7231942, \"👍\", \"agent-thinking\");"
+  },
+  "ReadMemberOperations_listReadMembers": {
+    "usage": "var response = await client.ReadMembers.ListReadMembersAsync(194275, 300, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "ListReadMembersResponse(Data: List<int>, Meta: PaginationMeta)"
+  },
+  "ThreadOperations_listThreads": {
+    "usage": "var response = await client.Threads.ListThreadsAsync(DateTimeOffset.Parse(\"2025-01-01T00:00:00.000Z\"), DateTimeOffset.Parse(\"2025-02-01T00:00:00.000Z\"), 1, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "ListThreadsResponse(Data: List<Thread>, Meta: PaginationMeta)"
+  },
+  "ThreadOperations_getThread": {
+    "usage": "var response = await client.Threads.GetThreadAsync(265142);",
+    "output": "Thread(Id: long, ChatId: long, MessageId: long?, MessageChatId: long?, UpdatedAt: DateTimeOffset)"
+  },
+  "ThreadOperations_createThread": {
+    "usage": "var response = await client.Threads.CreateThreadAsync(154332686);",
+    "output": "Thread(Id: long, ChatId: long, MessageId: long?, MessageChatId: long?, UpdatedAt: DateTimeOffset)"
+  },
+  "ThreadOperations_createStandaloneThread": {
+    "usage": "var response = await client.Threads.CreateStandaloneThreadAsync();",
+    "output": "Thread(Id: long, ChatId: long, MessageId: long?, MessageChatId: long?, UpdatedAt: DateTimeOffset)"
+  },
+  "OAuthOperations_getTokenInfo": {
+    "usage": "var response = await client.Oauth.GetTokenInfoAsync();",
+    "output": "AccessTokenInfo(Id: long, Token: string, Name: string?, UserId: long, Scopes: List<OAuthScope>, CreatedAt: DateTimeOffset, RevokedAt: DateTimeOffset?, ExpiresIn: int?, LastUsedAt: DateTimeOffset?, AuthorizedAt: DateTimeOffset?)"
+  },
+  "OAuthFlowOperations_revokeToken": {
+    "usage": "var request = new OAuthRevokeRequest\n{\n    Token = \"pato_bm90X2FfcmVhbF90b2tlbg\",\n    ClientId = \"aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY\",\n    ClientSecret = \"dGhpc19pc19ub3RfYV9yZWFsX3NlY3JldA\"\n};\nawait client.Oauth.RevokeTokenAsync(request);",
+    "imports": [
+      "OAuthRevokeRequest"
+    ]
+  },
+  "OAuthFlowOperations_exchangeToken": {
+    "usage": "var request = new OAuthTokenRequest\n{\n    Code = \"ZmFrZV9hdXRoX2NvZGU\",\n    RedirectUri = \"https://bot.example.com/oauth/callback\",\n    ClientId = \"aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY\",\n    ClientSecret = \"dGhpc19pc19ub3RfYV9yZWFsX3NlY3JldA\",\n    CodeVerifier = \"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk\"\n};\nvar response = await client.Oauth.ExchangeTokenAsync(request);",
+    "output": "OAuthToken(AccessToken: string, TokenType: string, RefreshToken: string, Scope: string, CreatedAt: long)",
+    "imports": [
+      "OAuthTokenRequest"
+    ]
+  },
+  "ProfileOperations_getProfile": {
+    "usage": "var response = await client.Profile.GetProfileAsync();",
+    "output": "User(Id: int, FirstName: string?, LastName: string?, Nickname: string, Email: string?, PhoneNumber: string?, Department: string?, Title: string?, Role: UserRole, Suspended: bool, InviteStatus: InviteStatus, InviterId: int?, ListTags: List<string>, CustomProperties: List<CustomProperty(Id: int, Name: string, DataType: CustomPropertyDataType, Value: string?)>, UserStatus: UserStatus(Emoji: string, Title: string, ExpiresAt: DateTimeOffset?, IsAway: bool, AwayMessage: UserStatusAwayMessage(Text: string)?)?, Bot: bool, Sso: bool, CreatedAt: DateTimeOffset, LastActivityAt: DateTimeOffset?, TimeZone: string?, ImageUrl: string?)"
+  },
+  "ProfileOperations_getStatus": {
+    "usage": "var response = await client.Profile.GetStatusAsync();",
+    "output": "UserStatus(Emoji: string, Title: string, ExpiresAt: DateTimeOffset?, IsAway: bool, AwayMessage: UserStatusAwayMessage(Text: string)?)"
+  },
+  "ProfileOperations_updateProfile": {
+    "usage": "var request = new ProfileUpdateRequest\n{\n    User = new ProfileUpdateRequestUser\n    {\n        FirstName = \"Олег\",\n        LastName = \"Петров\",\n        PhoneNumber = \"+79001234567\",\n        Nickname = \"olegpetrov\",\n        Department = \"Отдел разработки\",\n        Title = \"Старший разработчик\",\n        TimeZone = \"Europe/Moscow\",\n        CustomProperties = new List<ProfileUpdateRequestCustomProperty> { new ProfileUpdateRequestCustomProperty { Id = 1678, Value = \"Санкт-Петербург\" } }\n    }\n};\nvar response = await client.Profile.UpdateProfileAsync(request);",
+    "output": "User(Id: int, FirstName: string?, LastName: string?, Nickname: string, Email: string?, PhoneNumber: string?, Department: string?, Title: string?, Role: UserRole, Suspended: bool, InviteStatus: InviteStatus, InviterId: int?, ListTags: List<string>, CustomProperties: List<CustomProperty(Id: int, Name: string, DataType: CustomPropertyDataType, Value: string?)>, UserStatus: UserStatus(Emoji: string, Title: string, ExpiresAt: DateTimeOffset?, IsAway: bool, AwayMessage: UserStatusAwayMessage(Text: string)?)?, Bot: bool, Sso: bool, CreatedAt: DateTimeOffset, LastActivityAt: DateTimeOffset?, TimeZone: string?, ImageUrl: string?)",
+    "imports": [
+      "ProfileUpdateRequest",
+      "ProfileUpdateRequestCustomProperty",
+      "ProfileUpdateRequestUser"
+    ]
+  },
+  "ProfileAvatarOperations_updateProfileAvatar": {
+    "usage": "var response = await client.Profile.UpdateProfileAvatarAsync(Array.Empty<byte>());",
+    "output": "AvatarData(ImageUrl: string)"
+  },
+  "ProfileOperations_updateStatus": {
+    "usage": "var request = new StatusUpdateRequest\n{\n    Status = new StatusUpdateRequestStatus\n    {\n        Emoji = \"🎮\",\n        Title = \"Очень занят\",\n        ExpiresAt = DateTimeOffset.Parse(\"2024-04-08T10:00:00.000Z\"),\n        IsAway = true,\n        AwayMessage = \"Вернусь после 15:00\"\n    }\n};\nvar response = await client.Profile.UpdateStatusAsync(request);",
+    "output": "UserStatus(Emoji: string, Title: string, ExpiresAt: DateTimeOffset?, IsAway: bool, AwayMessage: UserStatusAwayMessage(Text: string)?)",
+    "imports": [
+      "StatusUpdateRequest",
+      "StatusUpdateRequestStatus"
+    ]
+  },
+  "ProfileAvatarOperations_deleteProfileAvatar": {
+    "usage": "await client.Profile.DeleteProfileAvatarAsync();"
+  },
+  "ProfileOperations_deleteStatus": {
+    "usage": "await client.Profile.DeleteStatusAsync();"
+  },
+  "SearchOperations_searchChats": {
+    "usage": "var response = await client.Search.SearchChatsAsync(\"Разработка\", 10, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\", SortOrder.Desc, DateTimeOffset.Parse(\"2025-01-01T00:00:00.000Z\"), DateTimeOffset.Parse(\"2025-02-01T00:00:00.000Z\"), true, ChatSubtype.Discussion, false);",
+    "output": "SearchChatsResponse(Data: List<Chat>, Meta: SearchPaginationMeta)",
+    "imports": [
+      "ChatSubtype",
+      "SortOrder"
+    ]
+  },
+  "SearchOperations_searchMessages": {
+    "usage": "var chatIds = new List<int> { 123 };\nvar userIds = new List<int> { 123 };\nvar response = await client.Search.SearchMessagesAsync(\"футболки\", 10, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\", SortOrder.Desc, MessageSearchSort.CreatedAt, DateTimeOffset.Parse(\"2025-01-01T00:00:00.000Z\"), DateTimeOffset.Parse(\"2025-02-01T00:00:00.000Z\"), chatIds, userIds, true);",
+    "output": "SearchMessagesResponse(Data: List<Message>, Meta: SearchPaginationMeta)",
+    "imports": [
+      "MessageSearchSort",
+      "SortOrder"
+    ]
+  },
+  "SearchOperations_searchUsers": {
+    "usage": "var companyRoles = new List<UserRole> { UserRole.Admin };\nvar response = await client.Search.SearchUsersAsync(\"Олег\", 10, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\", SearchSortOrder.ByScore, SortOrder.Desc, DateTimeOffset.Parse(\"2025-01-01T00:00:00.000Z\"), DateTimeOffset.Parse(\"2025-02-01T00:00:00.000Z\"), companyRoles);",
+    "output": "SearchUsersResponse(Data: List<User>, Meta: SearchPaginationMeta)",
+    "imports": [
+      "SearchSortOrder",
+      "SortOrder",
+      "UserRole"
+    ]
+  },
+  "TaskOperations_listTasks": {
+    "usage": "var chatIds = new List<int> { 123 };\nvar performerIds = new List<int> { 123 };\nvar response = await client.Tasks.ListTasksAsync(Pachca.Sdk.TaskStatus.Undone, chatIds, performerIds, 12, 1, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "ListTasksResponse(Data: List<Task>, Meta: PaginationMeta)",
+    "imports": [
+      "TaskStatus"
+    ]
+  },
+  "TaskOperations_getTask": {
+    "usage": "var response = await client.Tasks.GetTaskAsync(22283);",
+    "output": "Task(Id: int, Kind: TaskKind, Content: string, DueAt: DateTimeOffset?, Priority: int, UserId: int, ChatId: int?, Status: TaskStatus, CreatedAt: DateTimeOffset, PerformerIds: List<int>, AllDay: bool, CustomProperties: List<CustomProperty(Id: int, Name: string, DataType: CustomPropertyDataType, Value: string?)>)"
+  },
+  "TaskOperations_createTask": {
+    "usage": "var request = new TaskCreateRequest\n{\n    Task = new TaskCreateRequestTask\n    {\n        Kind = TaskKind.Reminder,\n        Content = \"Забрать со склада 21 заказ\",\n        DueAt = DateTimeOffset.Parse(\"2020-06-05T12:00:00.000+03:00\"),\n        Priority = 2,\n        PerformerIds = new List<int> { 123 },\n        ChatId = 456,\n        AllDay = false,\n        CustomProperties = new List<TaskCreateRequestCustomProperty> { new TaskCreateRequestCustomProperty { Id = 78, Value = \"Синий склад\" } }\n    }\n};\nvar response = await client.Tasks.CreateTaskAsync(request);",
+    "output": "Task(Id: int, Kind: TaskKind, Content: string, DueAt: DateTimeOffset?, Priority: int, UserId: int, ChatId: int?, Status: TaskStatus, CreatedAt: DateTimeOffset, PerformerIds: List<int>, AllDay: bool, CustomProperties: List<CustomProperty(Id: int, Name: string, DataType: CustomPropertyDataType, Value: string?)>)",
+    "imports": [
+      "TaskCreateRequest",
+      "TaskCreateRequestCustomProperty",
+      "TaskCreateRequestTask",
+      "TaskKind"
+    ]
+  },
+  "TaskOperations_updateTask": {
+    "usage": "var request = new TaskUpdateRequest\n{\n    Task = new TaskUpdateRequestTask\n    {\n        Kind = TaskKind.Reminder,\n        Content = \"Забрать со склада 21 заказ\",\n        DueAt = DateTimeOffset.Parse(\"2020-06-05T12:00:00.000+03:00\"),\n        Priority = 2,\n        PerformerIds = new List<int> { 123 },\n        Status = Pachca.Sdk.TaskStatus.Done,\n        AllDay = false,\n        DoneAt = DateTimeOffset.Parse(\"2020-06-05T12:00:00.000Z\"),\n        CustomProperties = new List<TaskUpdateRequestCustomProperty> { new TaskUpdateRequestCustomProperty { Id = 78, Value = \"Синий склад\" } }\n    }\n};\nvar response = await client.Tasks.UpdateTaskAsync(22283, request);",
+    "output": "Task(Id: int, Kind: TaskKind, Content: string, DueAt: DateTimeOffset?, Priority: int, UserId: int, ChatId: int?, Status: TaskStatus, CreatedAt: DateTimeOffset, PerformerIds: List<int>, AllDay: bool, CustomProperties: List<CustomProperty(Id: int, Name: string, DataType: CustomPropertyDataType, Value: string?)>)",
+    "imports": [
+      "TaskKind",
+      "TaskStatus",
+      "TaskUpdateRequest",
+      "TaskUpdateRequestCustomProperty",
+      "TaskUpdateRequestTask"
+    ]
+  },
+  "TaskOperations_deleteTask": {
+    "usage": "await client.Tasks.DeleteTaskAsync(22283);"
+  },
+  "UserOperations_listUsers": {
+    "usage": "var response = await client.Users.ListUsersAsync(\"Олег\", 1, \"eyJpZCI6MTAsImRpciI6ImFzYyJ9\");",
+    "output": "ListUsersResponse(Data: List<User>, Meta: PaginationMeta)"
+  },
+  "UserOperations_getUser": {
+    "usage": "var response = await client.Users.GetUserAsync(12);",
+    "output": "User(Id: int, FirstName: string?, LastName: string?, Nickname: string, Email: string?, PhoneNumber: string?, Department: string?, Title: string?, Role: UserRole, Suspended: bool, InviteStatus: InviteStatus, InviterId: int?, ListTags: List<string>, CustomProperties: List<CustomProperty(Id: int, Name: string, DataType: CustomPropertyDataType, Value: string?)>, UserStatus: UserStatus(Emoji: string, Title: string, ExpiresAt: DateTimeOffset?, IsAway: bool, AwayMessage: UserStatusAwayMessage(Text: string)?)?, Bot: bool, Sso: bool, CreatedAt: DateTimeOffset, LastActivityAt: DateTimeOffset?, TimeZone: string?, ImageUrl: string?)"
+  },
+  "UserStatusOperations_getUserStatus": {
+    "usage": "var response = await client.Users.GetUserStatusAsync(12);",
+    "output": "UserStatus(Emoji: string, Title: string, ExpiresAt: DateTimeOffset?, IsAway: bool, AwayMessage: UserStatusAwayMessage(Text: string)?)"
+  },
+  "UserOperations_createUser": {
+    "usage": "var request = new UserCreateRequest\n{\n    User = new UserCreateRequestUser\n    {\n        FirstName = \"Олег\",\n        LastName = \"Петров\",\n        Email = \"olegp@example.com\",\n        PhoneNumber = \"+79001234567\",\n        Nickname = \"olegpetrov\",\n        Department = \"Продукт\",\n        Title = \"CIO\",\n        Role = UserCreateRole.User,\n        Suspended = false,\n        ListTags = new List<string> { \"example\" },\n        ChatIds = new List<int> { 123 },\n        CustomProperties = new List<UserCreateRequestCustomProperty> { new UserCreateRequestCustomProperty { Id = 1678, Value = \"Санкт-Петербург\" } }\n    },\n    SkipEmailNotify = false\n};\nvar response = await client.Users.CreateUserAsync(request);",
+    "output": "User(Id: int, FirstName: string?, LastName: string?, Nickname: string, Email: string?, PhoneNumber: string?, Department: string?, Title: string?, Role: UserRole, Suspended: bool, InviteStatus: InviteStatus, InviterId: int?, ListTags: List<string>, CustomProperties: List<CustomProperty(Id: int, Name: string, DataType: CustomPropertyDataType, Value: string?)>, UserStatus: UserStatus(Emoji: string, Title: string, ExpiresAt: DateTimeOffset?, IsAway: bool, AwayMessage: UserStatusAwayMessage(Text: string)?)?, Bot: bool, Sso: bool, CreatedAt: DateTimeOffset, LastActivityAt: DateTimeOffset?, TimeZone: string?, ImageUrl: string?)",
+    "imports": [
+      "UserCreateRequest",
+      "UserCreateRequestCustomProperty",
+      "UserCreateRequestUser",
+      "UserCreateRole"
+    ]
+  },
+  "UserOperations_updateUser": {
+    "usage": "var request = new UserUpdateRequest\n{\n    User = new UserUpdateRequestUser\n    {\n        FirstName = \"Олег\",\n        LastName = \"Петров\",\n        Email = \"olegpetrov@example.com\",\n        PhoneNumber = \"+79001234567\",\n        Nickname = \"olegpetrov\",\n        Department = \"Отдел разработки\",\n        Title = \"Старший разработчик\",\n        Role = UserRoleInput.User,\n        ChatIds = new List<int> { 123 },\n        Suspended = false,\n        ListTags = new List<string> { \"example\" },\n        CustomProperties = new List<UserUpdateRequestCustomProperty> { new UserUpdateRequestCustomProperty { Id = 1678, Value = \"Санкт-Петербург\" } }\n    }\n};\nvar response = await client.Users.UpdateUserAsync(12, request);",
+    "output": "User(Id: int, FirstName: string?, LastName: string?, Nickname: string, Email: string?, PhoneNumber: string?, Department: string?, Title: string?, Role: UserRole, Suspended: bool, InviteStatus: InviteStatus, InviterId: int?, ListTags: List<string>, CustomProperties: List<CustomProperty(Id: int, Name: string, DataType: CustomPropertyDataType, Value: string?)>, UserStatus: UserStatus(Emoji: string, Title: string, ExpiresAt: DateTimeOffset?, IsAway: bool, AwayMessage: UserStatusAwayMessage(Text: string)?)?, Bot: bool, Sso: bool, CreatedAt: DateTimeOffset, LastActivityAt: DateTimeOffset?, TimeZone: string?, ImageUrl: string?)",
+    "imports": [
+      "UserRoleInput",
+      "UserUpdateRequest",
+      "UserUpdateRequestCustomProperty",
+      "UserUpdateRequestUser"
+    ]
+  },
+  "UserAvatarOperations_updateUserAvatar": {
+    "usage": "var response = await client.Users.UpdateUserAvatarAsync(12, Array.Empty<byte>());",
+    "output": "AvatarData(ImageUrl: string)"
+  },
+  "UserStatusOperations_updateUserStatus": {
+    "usage": "var request = new StatusUpdateRequest\n{\n    Status = new StatusUpdateRequestStatus\n    {\n        Emoji = \"🎮\",\n        Title = \"Очень занят\",\n        ExpiresAt = DateTimeOffset.Parse(\"2024-04-08T10:00:00.000Z\"),\n        IsAway = true,\n        AwayMessage = \"Вернусь после 15:00\"\n    }\n};\nvar response = await client.Users.UpdateUserStatusAsync(12, request);",
+    "output": "UserStatus(Emoji: string, Title: string, ExpiresAt: DateTimeOffset?, IsAway: bool, AwayMessage: UserStatusAwayMessage(Text: string)?)",
+    "imports": [
+      "StatusUpdateRequest",
+      "StatusUpdateRequestStatus"
+    ]
+  },
+  "UserOperations_deleteUser": {
+    "usage": "await client.Users.DeleteUserAsync(12);"
+  },
+  "UserAvatarOperations_deleteUserAvatar": {
+    "usage": "await client.Users.DeleteUserAvatarAsync(12);"
+  },
+  "UserStatusOperations_deleteUserStatus": {
+    "usage": "await client.Users.DeleteUserStatusAsync(12);"
+  },
+  "FormOperations_submitViewResponse": {
+    "usage": "var request = new SubmitViewResponseRequest { SubmitId = \"791a056b-006c-49dd-834b-c633fde52fe8\", Errors = new Dictionary<string, string> { [\"key\"] = \"example\" } };\nvar response = await client.Views.SubmitViewResponseAsync(\"3f2b8c1e-7a4d-4e9b-9c2f-5d6a1b8e0f47\", request);",
+    "output": "SubmitViewResponseResult(Success: bool)",
+    "imports": [
+      "SubmitViewResponseRequest"
+    ]
+  },
+  "FormOperations_openView": {
+    "usage": "var request = new OpenViewRequest\n{\n    TriggerId = \"791a056b-006c-49dd-834b-c633fde52fe8\",\n    PrivateMetadata = \"{\\\"timeoff_id\\\":4378}\",\n    CallbackId = \"timeoff_request_form\",\n    View = new OpenViewRequestView\n    {\n        Title = \"Уведомление об отпуске\",\n        CloseText = \"Закрыть\",\n        SubmitText = \"Отправить заявку\",\n        Blocks = new List<ViewBlockUnion> { new ViewBlockHeader { Text = \"Основная информация\" } }\n    }\n};\nvar response = await client.Views.OpenViewAsync(request);",
+    "output": "OpenViewResult(Success: bool)",
+    "imports": [
+      "OpenViewRequest",
+      "OpenViewRequestView",
+      "ViewBlockHeader",
+      "ViewBlockUnion"
+    ]
+  }
+}

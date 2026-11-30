@@ -1,6 +1,6 @@
 ---
 name: pachca-watch-thread
-description: 'Следить за тредом Пачки и отвечать в нём, пока сессия открыта: агент узнаёт о новых сообщениях через CLI и отвечает в пределах вашей задачи. Только когда просят следить за тредом или дождаться ответа в нём. Когда: «следи за тредом», «отвечай в треде, если спросят», «спроси у коллеги в треде и дождись ответа», «веди тред, пока я работаю», "watch this thread", "reply in the thread when someone asks". Not for: a one-off reply → pachca-messaging; a retelling of a thread, its problem or remarks → pachca-search; a bot that answers in threads → pachca-ai-agent.'
+description: 'Следить за тредом Пачки и отвечать в нём, пока сессия открыта: агент узнаёт о новых сообщениях через CLI и отвечает в пределах вашей задачи. Только когда просят следить за тредом или дождаться ответа в нём. Каждый ответ в треде пишется по правилам pachca-messaging. Когда: «следи за тредом», «отвечай в треде, если спросят», «спроси у коллеги в треде и дождись ответа», «веди тред, пока я работаю», "watch this thread", "reply in the thread when someone asks". Not for: a one-off reply → pachca-messaging; a retelling of a thread, its problem or remarks → pachca-search; a bot that answers in threads → pachca-ai-agent.'
 ---
 
 # Watch a Pachca thread and reply

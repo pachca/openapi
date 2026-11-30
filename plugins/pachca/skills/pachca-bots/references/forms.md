@@ -33,7 +33,7 @@ The block types and their fields are in the `pachca_open_form` input schema and 
 
 The payload carries the values and your context:
 
-- `data` — `name` → value. `checkbox` gives an array, `file_input` gives an array of `{name, size, url}`.
+- `data` — `name` → value. `checkbox` gives an array, `file_input` gives an array of `{name, size, url, proxy_url?}`.
 - `callback_id`, `private_metadata`, `user_id` (who submitted).
 - `chat_id` — the chat of the button, fixed when the form was **opened**, not when submitted.
 - `view_id` — the opened form, the same across retries; `submit_id` — this submission attempt. The history path below needs both.
@@ -44,7 +44,7 @@ Answer in the HTTP response to the webhook:
 - `400` with `{"errors": {"<field name>": "<error text>"}}` → the texts show in red under those fields; the employee fixes and resubmits.
 - No answer in 3 s → the employee sees a submission error, the values stay, and they retry. The retry is a new submission with a new `submit_id` and the same `view_id`, and the values may have changed. If you saved data before missing the window, key the save on `view_id` (or on your own record id in `private_metadata`) and overwrite, so the retry updates the record instead of creating a second one.
 
-Files from `file_input`: download right away. The link works **2 hours**, the file is kept **one day** from submission and then deleted.
+Files from `file_input`: download right away. If your server cannot reach the host in `url`, download from `proxy_url`: the same signed link on api.pachca.com, no Authorization. It may be absent. Both links work **2 hours**, the file is kept **one day** from submission and then deleted.
 
 Verify the signature of the submission like any other event: [events.md](events.md).
 

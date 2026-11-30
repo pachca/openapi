@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.1 (2026-11-30)
+
+Texts about chat search and form submissions. schema_version stays 1.2.0.
+
+- `pachca_search_chats`: an emoji in a chat name counts as a word of its own, and when the query has words besides the emoji, a chat that matches only on the emoji is not returned.
+- `pachca_get_webhook_events`: each `file_input` file of a form submission may carry `proxy_url`, the same signed link through `api.pachca.com` for a server that cannot reach the storage domain.
+
 ## 1.12.0 (2026-11-25)
 
 A tool for the history of a message, a new scope and audit event, and the bot's catalog description in Markdown. schema_version stays 1.2.0.

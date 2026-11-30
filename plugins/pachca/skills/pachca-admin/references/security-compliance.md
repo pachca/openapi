@@ -19,15 +19,15 @@ What to know before answering from it:
   regularly.
 - Every event has an actor (an employee or a bot); `oauth_token_revoked` is the
   exception, its actor is the app.
-- `event_key` takes one type per request, so several types mean several
-  requests.
+- `event_key` takes one type per request, so several types mean several requests.
 - For regular export to a SIEM, keep `meta.paginate.prev_page` between runs: a
   request with it returns only events newer than the last run.
 - Top-level `actor_id` and `entity_id` are strings. Bring them and the ids
   inside `details` to one type before comparing.
-- `ip_address` and `user_agent` come from the request the action happened in.
-  For video call events they usually belong to the video server, not to a
-  participant.
+- `ip_address` and `user_agent` come from the request the action happened in. For video call events
+  they usually belong to the video server, not to a participant. When a call moderator ends a call
+  for everyone, the `video_call_finished` actor is that moderator and both fields come from their
+  app; a call that ends on its own has the employee who started it as the actor.
 
 Map the question to event keys before querying. A `*` stands for every key with
 that prefix, as listed in the tool's `event_key` values and in the full event

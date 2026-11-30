@@ -47,7 +47,7 @@ So when you quote, summarise or forward something you read, rewrite it in the su
 
 ## Rich documents as files
 
-For a table, a checklist, a diagram, a code review or anything long, attach a file instead of fighting the inline set. Through MCP, send it as content (base64) in the call if you wrote it yourself. The CLI and the REST API need an upload first, then the key (see [files.md](files.md)).
+For a table, a checklist, a diagram, a code review, a technical write-up for a colleague or anything long, attach a file instead of fighting the inline set. Through MCP, send it as content (base64) in the call if you wrote it yourself. The CLI and the REST API need an upload first, then the key (see [files.md](files.md)).
 
 **`.md` file.** Rendered as a formatted card in the chat with a full-screen view. The card appears when the `.md` is the only document in the message. Among several files it opens in the same viewer on click. Supported: headings, lists, quotes, links, images, tables, task checklists, code blocks with highlighting, `diff` blocks (added and removed lines coloured), `mermaid` diagrams. The `.md` extension in the file name turns the card on.
 

@@ -1051,6 +1051,8 @@ actions:
 
         Searches for conversations and channels by name, forgiving typos. It also finds the public chats of the workspace the caller has not joined, and of the private ones only those they belong to.
 
+        An emoji in a name counts as a word of its own: the query "🚀" finds the chats with that emoji in the name. When the query has words besides the emoji, a chat that matches only on the emoji is not returned.
+
         Direct messages are not searched by default. Pass `personal=true` and the search will go by the name of the other party rather than by the chat name.
 
         The method searches names, not content. To find where something was discussed or agreed, use [Search messages](GET /search/messages).
@@ -5071,7 +5073,7 @@ actions:
       description: "Whether the window was opened. Always `true` in a successful response."
   - target: $.components.schemas.ViewSubmitWebhookPayload.properties.data
     update:
-      description: "Submitted view field data. Key — block `name`, value — entered data. For a `file_input` block the value arrives as an array of objects with `name`, `size` and `url`, and the link is valid for 2 hours."
+      description: "Submitted view field data. Key — block `name`, value — entered data. For a `file_input` block the value arrives as an array of objects with `name`, `size`, `url` and `proxy_url`, and both links are valid for 2 hours. The `proxy_url` field may be absent: it is the same signed link through `api.pachca.com`, for a server that cannot reach the storage domain."
   - target: $.components.schemas.ViewSubmitWebhookPayload.properties.webhook_timestamp
     update:
       description: Webhook send date and time (UTC+0) in UNIX format

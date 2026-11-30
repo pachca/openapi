@@ -1,0 +1,139 @@
+name: Promote develop to main
+
+# main is the released state and moves only here (or by a hotfix PR): when a
+# release PR (release/* of this repository) is merged into develop, main is
+# fast-forwarded to that very commit, and the push to main publishes what the
+# release declared (sdk.yml, n8n.yml, generator.yml, mcp-manifest.yml) and
+# deploys the site (deploy.yml). docs/releases.md, «Как выпустить релиз».
+#
+# The push uses the token of the release GitHub App: it is the only actor the
+# main ruleset lets push, and unlike GITHUB_TOKEN its push starts the
+# workflows on main. Its key lives in the `release` environment, which only
+# main and develop can use, so a workflow on any other branch cannot mint it.
+on:
+  push:
+    branches: [develop]
+  # Promotes develop as it is: for a release with no product in it (the site
+  # code, a workflow) or a promote that failed. The same checks run.
+  workflow_dispatch:
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  promote:
+    name: Promote
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - name: Token of the release app
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          # git pushes with this token, not GITHUB_TOKEN.
+          token: ${{ steps.app.outputs.token }}
+
+      # A release goes out when its release PR merges, or when the back-merge
+      # that a hotfix forced merges after it: develop then declares a version
+      # main lacks. Any other push with such a version waiting means a
+      # promote failed: say so instead of passing green.
+      - name: Is there a release to promote?
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          git fetch --no-tags origin main
+          PENDING=$(node --input-type=module -e '
+            import { execFileSync } from "node:child_process";
+            const show = (ref) => JSON.parse(execFileSync("git", ["show", `${ref}:apps/docs/data/releases.json`]).toString());
+            const main = show("origin/main");
+            const dev = show("HEAD");
+            const out = [];
+            for (const product of new Set(dev.map((e) => e.product))) {
+              const top = dev.find((e) => e.product === product && !e.backfill);
+              const known = main.filter((e) => e.product === product && !e.backfill).map((e) => e.version);
+              if (top && !known.includes(top.version)) out.push(`${product} ${top.version}`);
+            }
+            console.log(out.join(", "));
+          ')
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The pull request this commit came from, of this repository.
+          HEAD_REF=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
+            --jq "[.[] | select(.merged_at != null and .base.ref == \"develop\" and .head.repo.full_name == \"${GITHUB_REPOSITORY}\")][0].head.ref // \"\"")
+          case "$HEAD_REF" in
+            release/*)
+              echo "release=true" >> "$GITHUB_OUTPUT" ;;
+            back-merge/*)
+              if [ -n "$PENDING" ]; then
+                echo "A back-merge landed while a release waits (${PENDING}): promoting it"
+                echo "release=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "release=false" >> "$GITHUB_OUTPUT"
+              fi ;;
+            *)
+              if [ -n "$PENDING" ]; then
+                echo "::error::develop declares ${PENDING}, which main lacks, but this push is not a release: a promote failed. Check the failed Promote run, then: gh workflow run promote.yml --ref develop"
+                exit 1
+              fi
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              echo "${GITHUB_SHA} is not a release: nothing to promote" ;;
+          esac
+
+      - uses: oven-sh/setup-bun@v2
+        if: steps.release.outputs.release == 'true'
+        with:
+          bun-version: 1.3.4
+
+      - uses: actions/setup-node@v4
+        if: steps.release.outputs.release == 'true'
+        with:
+          node-version: 20.20.2
+
+      - name: Install dependencies
+        if: steps.release.outputs.release == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: main is behind develop
+        if: steps.release.outputs.release == 'true'
+        run: |
+          set +e
+          git merge-base --is-ancestor origin/main HEAD
+          STATUS=$?
+          set -e
+          if [ "$STATUS" -eq 1 ]; then
+            echo "::error::main has commits develop lacks (a hotfix whose back-merge is not in develop yet). Merge the back-merge PR into develop: its merge promotes the release by itself. If it does not, run: gh workflow run promote.yml --ref develop"
+            exit 1
+          fi
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::git merge-base failed with exit ${STATUS}"
+            exit 1
+          fi
+
+      # The release PR passed the same plan, but develop may have moved since:
+      # what goes to main is exactly what is declared.
+      - name: Release plan against main
+        if: steps.release.outputs.release == 'true'
+        run: node scripts/release-plan.mjs --base origin/main --strict
+
+      # A fast-forward of main to this commit, never a force push: if main
+      # moved meanwhile, git refuses and the run fails.
+      - name: Fast-forward main
+        if: steps.release.outputs.release == 'true'
+        run: git push origin "${GITHUB_SHA}:refs/heads/main"

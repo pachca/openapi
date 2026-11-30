@@ -13,6 +13,9 @@ concurrency:
 jobs:
   build-site:
     name: Build & push image
+    # The site is the released state: only main deploys. A manual run from
+    # develop or another branch would put unreleased docs on dev.pachca.com.
+    if: github.ref == 'refs/heads/main'
     runs-on: self-hosted
     steps:
       - name: Checkout repo

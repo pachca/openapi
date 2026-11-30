@@ -1,15 +1,36 @@
 name: Check
 
 on:
+  # Tasks go into develop and hotfixes into main (docs/releases.md): both get
+  # every check. Which release plan applies is the PR route's call.
   pull_request:
     branches:
       - main
+      - develop
 
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  route:
+    name: PR route
+    # A PR into main comes only from hotfix/* of this repository, and a release
+    # PR (release/* into develop) must contain main: scripts/pr-route.mjs.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Route of this pull request
+        run: node scripts/pr-route.mjs --check
+        env:
+          # Branch names are untrusted input: through env, never inline.
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+
   check:
     name: Lint, typecheck, format
     runs-on: ubuntu-latest
@@ -28,6 +49,15 @@ jobs:
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
+
+      - name: Route (which release plan applies)
+        id: route
+        run: node scripts/pr-route.mjs >> "$GITHUB_OUTPUT"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
 
       - name: Release versions agree
         # Fast, before the long steps. The origin/main fetched here is also the
@@ -69,14 +99,24 @@ jobs:
         run: node scripts/check-generated-list.mjs
 
       - name: Release plan (build ↔ release)
-        # The release gate. Regenerates the merge-base with origin/main and the
-        # head, and fails when a product's build changed without a release
-        # entry, or a release entry comes without a build change: generated
-        # outputs are not in git, so the committed diff cannot tell. Runs even
-        # when an earlier step failed, so the table and the changed build files
-        # still reach the job summary.
-        if: ${{ !cancelled() }}
-        run: node scripts/release-plan.mjs --base origin/main --strict
+        # The release gate. Regenerates the merge-base with the route's base and
+        # the head and compares each product's build: generated outputs are not
+        # in git, so the committed diff cannot tell. A hotfix or a release PR,
+        # against origin/main: every changed build declares its release, and
+        # nothing else does. A task into develop, against origin/develop: builds
+        # may change, no release is declared. A back-merge: none, its versions
+        # are main's. Runs even when an earlier step failed, so the table and
+        # the changed build files still reach the job summary.
+        if: ${{ !cancelled() && steps.route.outputs.plan_mode != '' }}
+        run: |
+          if [ "$PLAN_MODE" = "task" ]; then
+            node scripts/release-plan.mjs --base "$PLAN_BASE" --task
+          else
+            node scripts/release-plan.mjs --base "$PLAN_BASE" --strict
+          fi
+        env:
+          PLAN_BASE: ${{ steps.route.outputs.plan_base }}
+          PLAN_MODE: ${{ steps.route.outputs.plan_mode }}
 
   site-image:
     name: Site image

@@ -11,16 +11,16 @@ everything else is generated.** Read this before changing anything.
 
 ## Layout
 
-| Path | What |
-|------|------|
-| `packages/spec` | TypeSpec (`typespec.tsp`) → `openapi.yaml`; English overlay, examples |
-| `packages/cli` | oclif CLI `@pachca/cli`, generated from OpenAPI |
-| `packages/generator` | Multi-language SDK generator |
-| `packages/openapi-parser` | Shared OpenAPI parser |
-| `packages/mcp-manifest` | npm package `@pachca/mcp-manifest`: the MCP tool manifest and its JSON Schema, copied from `packages/spec` by the build, and the knowledge skills of `plugins/pachca/skills` for a server that serves them |
-| `apps/docs` | Next.js 16 docs site (dev.pachca.com): `content/` MDX, `lib/`, `scripts/` generators, `public/` generated artifacts |
-| `n8n-nodes-pachca` / `integrations/n8n` | n8n community node |
-| `plugins/pachca` | The Pachca plugin for Claude Code, the Claude app, Codex, VS Code and GitHub Copilot, and Cursor: hand-written skills, MCP configs and one manifest per host; checked, versioned and published by `apps/docs/scripts/skills/generate.ts` |
+| Path                                    | What                                                                                                                                                                                                                                     |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/spec`                         | TypeSpec (`typespec.tsp`) → `openapi.yaml`; English overlay, examples                                                                                                                                                                    |
+| `packages/cli`                          | oclif CLI `@pachca/cli`, generated from OpenAPI                                                                                                                                                                                          |
+| `packages/generator`                    | Multi-language SDK generator                                                                                                                                                                                                             |
+| `packages/openapi-parser`               | Shared OpenAPI parser                                                                                                                                                                                                                    |
+| `packages/mcp-manifest`                 | npm package `@pachca/mcp-manifest`: the MCP tool manifest and its JSON Schema, copied from `packages/spec` by the build, and the knowledge skills of `plugins/pachca/skills` for a server that serves them                               |
+| `apps/docs`                             | Next.js 16 docs site (dev.pachca.com): `content/` MDX, `lib/`, `scripts/` generators, `public/` generated artifacts                                                                                                                      |
+| `n8n-nodes-pachca` / `integrations/n8n` | n8n community node                                                                                                                                                                                                                       |
+| `plugins/pachca`                        | The Pachca plugin for Claude Code, the Claude app, Codex, VS Code and GitHub Copilot, and Cursor: hand-written skills, MCP configs and one manifest per host; checked, versioned and published by `apps/docs/scripts/skills/generate.ts` |
 
 ## Build & check
 
@@ -34,14 +34,14 @@ bun turbo dev        # docs dev server (http://localhost:3000)
 
 Targeted regeneration:
 
-| Regenerate | Command |
-|------------|---------|
-| OpenAPI only (after editing `typespec.tsp`) | `npx turbo build --filter=@pachca/spec --force` |
-| MCP manifest and its npm copies | `npx turbo build --filter=@pachca/mcp-manifest` |
+| Regenerate                                                 | Command                                             |
+| ---------------------------------------------------------- | --------------------------------------------------- |
+| OpenAPI only (after editing `typespec.tsp`)                | `npx turbo build --filter=@pachca/spec --force`     |
+| MCP manifest and its npm copies                            | `npx turbo build --filter=@pachca/mcp-manifest`     |
 | llms / skill publishing and checks / postman / per-page md | `npx turbo run generate-llms --filter=@pachca/docs` |
-| CLI commands | `npx turbo run generate-cli --filter=@pachca/cli` |
-| Generator test snapshots | `cd packages/generator && npm run regen-snapshots` |
-| Everything (before commit) | `npx turbo build` |
+| CLI commands                                               | `npx turbo run generate-cli --filter=@pachca/cli`   |
+| Generator test snapshots                                   | `cd packages/generator && npm run regen-snapshots`  |
+| Everything (before commit)                                 | `npx turbo build`                                   |
 
 If the generator step fails with `Cannot find module @pachca/openapi-parser`:
 `bun install` → `npx turbo run build --filter=@pachca/openapi-parser --force`
@@ -56,19 +56,19 @@ typespec.tsp → openapi.yaml → (llms / cli / sdk / docs / n8n)
 
 Edit **only** the source; never hand-edit generated output:
 
-| Generated | Source of truth |
-|-----------|-----------------|
-| `packages/spec/openapi.yaml` (not in git) | `packages/spec/typespec.tsp` |
-| `packages/spec/openapi.en.yaml` (not in git) | the spec + `packages/spec/overlay.en.yaml`, `scripts/apply-overlay.ts` |
-| `packages/spec/mcp-manifest.json` (not in git) | the spec + `packages/spec/mcp-core.ts`, `mcp-tools.ts`, `scripts/generate-mcp-manifest.ts` |
-| `packages/mcp-manifest/mcp-manifest.json`, `mcp-manifest.schema.json`, `skills/**` (not in git) | copies of `packages/spec/mcp-manifest.json`, the hand-written `packages/spec/mcp-manifest.schema.json` and the knowledge skills of `plugins/pachca/skills` with the Markdown files their `SKILL.md` links; a changed manifest is a release: a new entry with product `mcp` on top of `apps/docs/data/releases.json` declares the version, and the same version goes on top of `packages/mcp-manifest/CHANGELOG.md`, into its `package.json` and into the root `server.json`. A changed knowledge skill changes the package too, so it ships with an `mcp` release as well (a patch step: texts) |
-| `apps/docs/public/llms*.txt`, `public/**/*.md`, Postman collection (not in git) | `apps/docs/scripts/generate-llms.ts` + `apps/docs/content/**` |
-| `apps/docs/public/skill.md`, `public/.well-known/**`, `public/skills/*.zip` (not in git), the `version` in the plugin manifests | `plugins/pachca/**` (hand-written) via `apps/docs/scripts/skills/generate.ts`; the version from the top `plugin` entry in `apps/docs/data/releases.json` |
-| `packages/cli/src/commands/*/*.ts` (except the hand-written `auth/`, `config/`, `bots/listen-events.ts`, `messages/watch.ts`; the top-level `src/commands/*.ts` are hand-written too), `src/data/*.json` (except `changelog.json`), `README.md`, `oclif.manifest.json`, `CHANGELOG.md` (all not in git) | the spec via `packages/cli/scripts/generate-cli.ts` and `README.template.md`, then the CLI build (`oclif manifest`, `patch-manifest.js` renders `CHANGELOG.md` from `src/data/changelog.json`, `emit-commands.ts`) |
-| `AGENTS.md` | `apps/docs/scripts/skills/generate.ts` |
-| `sdk/go/generated/**`, `sdk/kotlin/generated/**`, `sdk/swift/generated/**` (except hand-written `go.mod`, Gradle files) | `packages/generator` from `packages/spec/openapi.yaml` |
-| `sdk/typescript/src/generated/**`, `sdk/python/generated/pachca/**` (except hand-written `py.typed`), `sdk/csharp/generated/*.cs` and `examples.json` (not in git: `turbo run generate` writes them, the publish jobs generate them from the version tag) | `packages/generator` from `packages/spec/openapi.yaml` |
-| `integrations/n8n/nodes/Pachca/V2/**`, `nodes/Pachca/SharedRouter.ts`, `Pachca.node.ts`, `PachcaTrigger.node.ts`, `Pachca.node.json`, `PachcaTrigger.node.json`, `credentials/PachcaApi.credentials.ts` (in git: n8n's community package scanner lints the source of the release commit from GitHub; `nodes/Pachca/GenericFunctions.ts`, `nodes/Pachca/V1/**` and the svg icons are hand-written) | `packages/spec/openapi.en.yaml` via `integrations/n8n/scripts/generate-n8n.ts` (`npx turbo run generate-n8n --filter=n8n-nodes-pachca`) |
+| Generated                                                                                                                                                                                                                                                                                                                                                                                         | Source of truth                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/spec/openapi.yaml` (not in git)                                                                                                                                                                                                                                                                                                                                                         | `packages/spec/typespec.tsp`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `packages/spec/openapi.en.yaml` (not in git)                                                                                                                                                                                                                                                                                                                                                      | the spec + `packages/spec/overlay.en.yaml`, `scripts/apply-overlay.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `packages/spec/mcp-manifest.json` (not in git)                                                                                                                                                                                                                                                                                                                                                    | the spec + `packages/spec/mcp-core.ts`, `mcp-tools.ts`, `scripts/generate-mcp-manifest.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `packages/mcp-manifest/mcp-manifest.json`, `mcp-manifest.schema.json`, `skills/**` (not in git)                                                                                                                                                                                                                                                                                                   | copies of `packages/spec/mcp-manifest.json`, the hand-written `packages/spec/mcp-manifest.schema.json` and the knowledge skills of `plugins/pachca/skills` with the Markdown files their `SKILL.md` links; a changed manifest is a release: a new entry with product `mcp` on top of `apps/docs/data/releases.json` declares the version, and the same version goes on top of `packages/mcp-manifest/CHANGELOG.md`, into its `package.json` and into the root `server.json`. A changed knowledge skill changes the package too, so it ships with an `mcp` release as well (a patch step: texts) |
+| `apps/docs/public/llms*.txt`, `public/**/*.md`, Postman collection (not in git)                                                                                                                                                                                                                                                                                                                   | `apps/docs/scripts/generate-llms.ts` + `apps/docs/content/**`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `apps/docs/public/skill.md`, `public/.well-known/**`, `public/skills/*.zip` (not in git), the `version` in the plugin manifests                                                                                                                                                                                                                                                                   | `plugins/pachca/**` (hand-written) via `apps/docs/scripts/skills/generate.ts`; the version from the top `plugin` entry in `apps/docs/data/releases.json`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `packages/cli/src/commands/*/*.ts` (except the hand-written `auth/`, `config/`, `bots/listen-events.ts`, `messages/watch.ts`; the top-level `src/commands/*.ts` are hand-written too), `src/data/*.json` (except `changelog.json`), `README.md`, `oclif.manifest.json`, `CHANGELOG.md` (all not in git)                                                                                           | the spec via `packages/cli/scripts/generate-cli.ts` and `README.template.md`, then the CLI build (`oclif manifest`, `patch-manifest.js` renders `CHANGELOG.md` from `src/data/changelog.json`, `emit-commands.ts`)                                                                                                                                                                                                                                                                                                                                                                              |
+| `AGENTS.md`                                                                                                                                                                                                                                                                                                                                                                                       | `apps/docs/scripts/skills/generate.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `sdk/go/generated/**`, `sdk/kotlin/generated/**`, `sdk/swift/generated/**` (except hand-written `go.mod`, Gradle files)                                                                                                                                                                                                                                                                           | `packages/generator` from `packages/spec/openapi.yaml`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `sdk/typescript/src/generated/**`, `sdk/python/generated/pachca/**` (except hand-written `py.typed`), `sdk/csharp/generated/*.cs` and `examples.json` (not in git: `turbo run generate` writes them, the publish jobs generate them from the version tag)                                                                                                                                         | `packages/generator` from `packages/spec/openapi.yaml`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `integrations/n8n/nodes/Pachca/V2/**`, `nodes/Pachca/SharedRouter.ts`, `Pachca.node.ts`, `PachcaTrigger.node.ts`, `Pachca.node.json`, `PachcaTrigger.node.json`, `credentials/PachcaApi.credentials.ts` (in git: n8n's community package scanner lints the source of the release commit from GitHub; `nodes/Pachca/GenericFunctions.ts`, `nodes/Pachca/V1/**` and the svg icons are hand-written) | `packages/spec/openapi.en.yaml` via `integrations/n8n/scripts/generate-n8n.ts` (`npx turbo run generate-n8n --filter=n8n-nodes-pachca`)                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 The table is for reading. The scripts read one list of generated paths,
 `scripts/lib/generated.mjs`: for every output its files, whether it is in git,
@@ -146,15 +146,18 @@ semver step above the top `plugin` entry in `main` (from `1.0.18` to `1.0.19`,
 `1.1.0` or `2.0.0`). Which step is in `docs/releases.md` («Какой шаг выбирать»):
 a patch for edits and new skills, a minor when a skill is split or merged, a
 major when one is removed or renamed. Hosts take the plugin from `main`, so
-every version in `main` is out: a changed plugin always needs a new entry, and
-a line added to an entry already in `main` declares nothing. The docs build
-reads the top entry and writes the version into the four manifests. It reads
-nothing but the checkout, so a commit gets the same version on any machine,
-without `.git` too. Do not edit the version in the manifests. Add the entry, run
-`npx turbo build` and commit the manifests with your change; if a manifest still
-shows the old version, rerun with `--force`. `scripts/release-plan.mjs` fails
-when the plugin files (all but `evals/`) change without a new top version, or a
-new one comes without such a change. `scripts/check-changelog-sync.mjs` fails on
+every version in `main` is out: a plugin that changed since `main` needs a new
+entry when it is released, and a line added to an entry already in `main`
+declares nothing. A task into `develop` that changes the plugin adds no entry:
+the release PR declares the version for everything merged since `main`, and a
+hotfix declares it in its own PR. The docs build reads the top entry and writes
+the version into the four manifests. It reads nothing but the checkout, so a
+commit gets the same version on any machine, without `.git` too. Do not edit the
+version in the manifests. With the entry in place, run `npx turbo build` and
+commit the manifests with it; if a manifest still shows the old version, rerun
+with `--force`. On a release PR or a hotfix, `scripts/release-plan.mjs` fails
+when the plugin files (all but `evals/`) changed since `main` without a new top
+version, or a new one comes without such a change. `scripts/check-changelog-sync.mjs` fails on
 a version that skips a step or goes down, and on a manifest that does not carry
 it.
 
@@ -199,12 +202,14 @@ into `evals/mocks/pachca/_tools.json` from the MCP manifest. Results go to
 3. `npx turbo check` — fix until green. If you changed which files a generator
    writes, or added a hand-written file among them, also run
    `bun run check:generated-list`.
-4. `bun run check:release-plan`: it regenerates the merge-base with
-   `origin/main` and your branch, uncommitted changes and new files included
-   (in CI, the commit), and shows, per product, whether its build
-   changed, whether a release is declared, and the changed build files.
-   Declare a release for exactly the products whose build changed
-   (`docs/releases.md`). It also lists what users get, which the PR diff
+4. `bun run check:release-plan`: it regenerates the merge-base and your
+   branch, uncommitted changes and new files included (in CI, the commit),
+   and shows, per product, whether its build changed, whether a release is
+   declared, and the changed build files. The rule comes from the branch: a
+   task (any branch into `develop`) is compared with `origin/develop` and
+   declares no release; a `release/*` or `hotfix/*` branch is compared with
+   `origin/main` and declares a release for exactly the products whose build
+   changed (`docs/releases.md`). It also lists what users get, which the PR diff
    cannot show because the CLI and SDK code is not in git: the operations, schemas
    and MCP tools of the regenerated `openapi.yaml` and `mcp-manifest.json`,
    the CLI commands with their changed flags and args, the TypeScript SDK
@@ -214,24 +219,32 @@ into `evals/mocks/pachca/_tools.json` from the MCP manifest. Results go to
    `node scripts/release-plan.mjs --keep <dir>` keeps both builds, the spec
    and the manifest included, for `diff -r <dir>/base <dir>/head`. The docs site artifacts in
    `apps/docs/public` are not in git either: after the build read them on disk.
-5. Branch from `origin/main` (`git fetch origin main` first — local
-   `main` may be stale). Open a PR. **Never push to `main`**, even for
-   small fixes. The ruleset on `main` enforces it: a squash-merged pull
-   request only, with «Lint, typecheck, format», «Generate and build» and
-   «Build and validate» green on a branch that is up to date with `main`.
-   Nothing commits to `main` from CI, so the Go, Kotlin and Swift code a
-   pull request changes must be committed in it. Release tags (`v*`,
-   `sdk/go/generated/v*`, `n8n-v*`) are created once and never moved or
-   deleted.
+5. Branch from `origin/develop` (`git fetch origin develop` first) and open
+   the PR into `develop`. **Never push to `develop` or `main`.** A task
+   carries no versions: they go into the release PR. `main` is the released
+   state and moves only two ways: promote fast-forwards it to `develop` when
+   a release PR (`release/<date>` into `develop`) merges, and a hotfix PR
+   (`hotfix/<name>` from `origin/main` into `main`) lands a fix that must
+   ship now, with its versions. «PR route» rejects any other PR into `main`.
+   After a hotfix, `back-merge.yml` opens a `back-merge/*` PR into `develop`,
+   merged only with «Create a merge commit». The rulesets enforce the rest:
+   pull requests only, «PR route», «Lint, typecheck, format», «Generate and
+   build», «Build and validate» and «Site image» green on a branch that is up
+   to date with its base; `main` takes squash merges and the promote push of
+   the release app, `develop` takes squash merges and the back-merge's merge
+   commit. Nothing commits to either branch from CI, so the Go, Kotlin and
+   Swift code a pull request changes must be committed in it. Release tags
+   (`v*`, `sdk/go/generated/v*`, `n8n-v*`) are created once and never moved
+   or deleted. The whole flow: `docs/releases.md`.
 
 ## Deep-dive docs
 
-| Topic | Doc |
-|-------|-----|
-| API audit & sync with backend (the full canonical process) | [docs/api-audit.md](docs/api-audit.md) |
-| `updates.mdx` / `releases.json` / changelog format | [docs/updates-format.md](docs/updates-format.md) |
-| MDX/component conventions, Turbopack & TypeSpec gotchas, design system | [docs/docs-conventions.md](docs/docs-conventions.md) |
-| Publishing packages (CLI, n8n, generator, SDK, MCP manifest) and versions | [docs/releases.md](docs/releases.md) |
+| Topic                                                                     | Doc                                                  |
+| ------------------------------------------------------------------------- | ---------------------------------------------------- |
+| API audit & sync with backend (the full canonical process)                | [docs/api-audit.md](docs/api-audit.md)               |
+| `updates.mdx` / `releases.json` / changelog format                        | [docs/updates-format.md](docs/updates-format.md)     |
+| MDX/component conventions, Turbopack & TypeSpec gotchas, design system    | [docs/docs-conventions.md](docs/docs-conventions.md) |
+| Publishing packages (CLI, n8n, generator, SDK, MCP manifest) and versions | [docs/releases.md](docs/releases.md)                 |
 
 Agent-facing repo entry point: `AGENTS.md` (generated). Claude project
 instructions: `CLAUDE.md`.

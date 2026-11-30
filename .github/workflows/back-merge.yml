@@ -1,0 +1,128 @@
+name: Back-merge main into develop
+
+# After a hotfix, main has a commit develop lacks, and promote refuses to move
+# main until develop contains it. This workflow brings it over: a branch
+# back-merge/<main sha> from develop with main merged into it (a merge commit,
+# so main's commit becomes an ancestor of develop), and a pull request of that
+# branch into develop that merges itself, with a merge commit, once the checks
+# pass. docs/releases.md, «Ветки и релиз».
+#
+# Never a PR with head main: under the strict up-to-date rule such a PR could
+# only be updated by merging develop into main, which would ship unreleased
+# work. The PR head is the throwaway branch, so updating it touches nothing
+# else.
+#
+# On a conflict the branch is pushed at main's commit and the PR is opened
+# without auto-merge: resolve it in that PR (it merges develop into the
+# back-merge branch), then merge with «Create a merge commit». Never squash a
+# back-merge: main's commit would not become an ancestor of develop.
+#
+# Runs on push to main (a hotfix landed) and on push to develop (an open
+# back-merge PR fell behind, or one was closed or squashed by mistake), and
+# by hand.
+on:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: back-merge
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  back-merge:
+    name: Back-merge
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - name: Token of the release app
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Back-merge if main is not in develop
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          if ! git ls-remote --exit-code --heads origin develop >/dev/null; then
+            echo "No develop branch yet: nothing to back-merge"
+            exit 0
+          fi
+          git fetch --no-tags origin main develop
+          set +e
+          git merge-base --is-ancestor origin/main origin/develop
+          STATUS=$?
+          set -e
+          # Back-merge PRs of the bot whose main is already in develop (a newer
+          # back-merge carried it): close them, they would only be merged again.
+          BOT="${{ steps.app.outputs.app-slug }}[bot]"
+          gh pr list --base develop --state open --author "app/${{ steps.app.outputs.app-slug }}" \
+            --json number,headRefName,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository | not) | select(.headRefName | startswith("back-merge/")) | "\(.number) \(.headRefName)"' |
+          while read -r NUMBER HEAD; do
+            # The branch name carries the main commit the PR brings.
+            WANT=$(git rev-parse --verify --quiet "${HEAD#back-merge/}^{commit}" || true)
+            if [ -n "$WANT" ] && git merge-base --is-ancestor "$WANT" origin/develop; then
+              gh pr close "$NUMBER" --delete-branch --comment "main из этого PR уже в develop: закрываю." >/dev/null \
+                && echo "Closed stale back-merge PR #${NUMBER}"
+            fi
+          done
+          if [ "$STATUS" -eq 0 ]; then
+            echo "main is in develop: nothing to back-merge"
+            exit 0
+          fi
+          if [ "$STATUS" -ne 1 ]; then
+            echo "::error::git merge-base failed with exit ${STATUS}"
+            exit 1
+          fi
+
+          MAIN_SHA=$(git rev-parse origin/main)
+          BRANCH="back-merge/${MAIN_SHA:0:12}"
+          # The bot's own PR for this main: forks may name a branch the same.
+          OPEN=$(gh pr list --base develop --head "$BRANCH" --state open --author "app/${{ steps.app.outputs.app-slug }}" \
+            --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
+          if [ -n "$OPEN" ]; then
+            # Keep it up to date with develop: this merges develop into the
+            # back-merge branch, never into main. Auto-merge is armed again
+            # in case it was off (the repository setting came later, or a
+            # push by someone else turned it off).
+            if gh api -X PUT "repos/${GITHUB_REPOSITORY}/pulls/${OPEN}/update-branch" >/dev/null 2>&1; then
+              echo "Back-merge PR #${OPEN} updated with develop"
+            else
+              echo "::warning::Back-merge PR #${OPEN} could not be updated (a conflict?): resolve it in the PR"
+            fi
+            gh pr merge "$OPEN" --auto --merge >/dev/null 2>&1 || true
+            exit 0
+          fi
+
+          BOT_ID=$(gh api "/users/${BOT}" --jq .id)
+          git config user.name "$BOT"
+          git config user.email "${BOT_ID}+${BOT}@users.noreply.github.com"
+          git switch -c "$BRANCH" origin/develop
+          TITLE="Обратное слияние main (${MAIN_SHA:0:12}) в develop"
+          BODY="main получил коммит, которого нет в develop (hotfix). Этот PR сливает main в develop merge-коммитом: без этого promote не двинет main. Вливать только «Create a merge commit», не squash."
+          if git merge --no-ff --no-edit -m "$TITLE" origin/main; then
+            # The branch is the bot's: a closed PR may have left it behind.
+            git push --force origin "$BRANCH"
+            URL=$(gh pr create --base develop --head "$BRANCH" --title "$TITLE" --body "$BODY")
+            gh pr merge "$URL" --auto --merge
+            echo "Opened ${URL} with auto-merge"
+          else
+            git merge --abort
+            git push --force origin "origin/main:refs/heads/${BRANCH}"
+            URL=$(gh pr create --base develop --head "$BRANCH" --title "$TITLE" \
+              --body "${BODY} В слиянии конфликт: разрешите его в этом PR и влейте «Create a merge commit».")
+            echo "::error::main and develop conflict: resolve the conflict in ${URL}, then merge it with «Create a merge commit»"
+            exit 1
+          fi

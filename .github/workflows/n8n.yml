@@ -18,7 +18,7 @@ on:
       - 'turbo.json'
       - '.github/workflows/n8n.yml'
   pull_request:
-    branches: [main]
+    branches: [main, develop]
     paths:
       - 'integrations/n8n/**'
       - 'packages/spec/typespec.tsp'

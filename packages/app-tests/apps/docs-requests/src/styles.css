@@ -7,14 +7,17 @@ body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.4 system
 main { max-width: 36rem; margin: 0 auto; padding: 1rem; }
 nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 1rem; }
 a { color: var(--accent); }
-a[data-status="active"] { color: var(--fg); }
+nav a { color: var(--muted); text-decoration: none; }
+nav a[data-status="active"] { color: var(--fg); font-weight: 600; }
 h1 { font-size: 1.25rem; }
 h2 { font-size: 1rem; }
 ul { padding: 0; list-style: none; }
 li { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
 label { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.75rem; }
 label.row { flex-direction: row; align-items: flex-start; }
-input, select, textarea { font: inherit; padding: 0.4rem; }
-button { margin: 0.25rem 0.5rem 0 0; }
+button, input, select, textarea { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 0.5rem; }
+input, select, textarea { padding: 0.4rem 0.6rem; }
+button { margin: 0.5rem 0.5rem 0 0; padding: 0.25rem 0.75rem; font-size: 0.875rem; cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
 .muted { color: var(--muted); }
 .err { color: var(--err); }

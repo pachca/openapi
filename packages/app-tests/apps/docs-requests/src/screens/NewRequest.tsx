@@ -34,10 +34,10 @@ export function NewRequestScreen() {
   const others = approvers.filter((a) => a.userId !== me.id);
 
   return (
-    <form onSubmit={submit}>
+    <form className="panel form" onSubmit={submit}>
       <h1>Новая заявка</h1>
-      <label>
-        Тип
+      <label className="field">
+        <span>Тип</span>
         <select value={form.kind} onChange={set("kind")}>
           {Object.entries(KINDS).map(([kind, title]) => (
             <option key={kind} value={kind}>
@@ -46,16 +46,18 @@ export function NewRequestScreen() {
           ))}
         </select>
       </label>
-      <label>
-        С какого дня
-        <input type="date" value={form.startsOn} min={today()} onChange={set("startsOn")} required />
-      </label>
-      <label>
-        По какой день
-        <input type="date" value={form.endsOn} min={form.startsOn} onChange={set("endsOn")} required />
-      </label>
-      <label>
-        Кто согласует
+      <div className="two">
+        <label className="field">
+          <span>С какого дня</span>
+          <input type="date" value={form.startsOn} min={today()} onChange={set("startsOn")} required />
+        </label>
+        <label className="field">
+          <span>По какой день</span>
+          <input type="date" value={form.endsOn} min={form.startsOn} onChange={set("endsOn")} required />
+        </label>
+      </div>
+      <label className="field">
+        <span>Кто согласует</span>
         <select value={form.approver} onChange={set("approver")} required>
           <option value="">Выберите сотрудника</option>
           {others.map((a) => (
@@ -65,13 +67,17 @@ export function NewRequestScreen() {
           ))}
         </select>
       </label>
-      {others.length === 0 && <p className="muted">Согласующих добавляет администратор пространства в разделе «Настройки»</p>}
-      <label>
-        Комментарий
+      {others.length === 0 && <p className="muted small">Согласующих добавляет администратор пространства в разделе «Настройки»</p>}
+      <label className="field">
+        <span>Комментарий</span>
         <textarea value={form.comment} maxLength={500} onChange={set("comment")} />
       </label>
-      {error && <p className="err">{error}</p>}
-      <button disabled={busy || !form.approver}>Отправить на согласование</button>
+      <div className="actions">
+        {error && <p className="err">{error}</p>}
+        <button className="btn primary" disabled={busy || !form.approver}>
+          Отправить на согласование
+        </button>
+      </div>
     </form>
   );
 }

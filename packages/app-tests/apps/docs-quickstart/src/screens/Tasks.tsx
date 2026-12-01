@@ -28,19 +28,18 @@ export function TasksScreen() {
 
   return (
     <section>
-      <h1>Список дел</h1>
-      <form onSubmit={submit}>
+      <form className="add" onSubmit={submit}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Новое дело" autoComplete="off" />
-        <button disabled={!text.trim()}>Добавить</button>
+        <button className="btn primary" disabled={!text.trim()}>Добавить</button>
       </form>
       {error && <p className="err">{error}</p>}
       {tasks === undefined ? (
         <p className="muted">Загрузка…</p>
       ) : (
-        <ul>
+        <ul className="list">
           {tasks.map((t) => (
             <li key={t._id}>
-              <label>
+              <label className="check">
                 <input type="checkbox" checked={t.done} onChange={() => void attempt(() => toggle({ id: t._id }))} /> {t.text}
               </label>
             </li>

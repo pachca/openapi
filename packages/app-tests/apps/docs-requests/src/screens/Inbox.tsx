@@ -5,6 +5,7 @@ import { api } from "../../_generated/api";
 import { daysIn, period } from "../../shared/dates";
 import { KINDS } from "../../shared/kinds";
 import { errorText } from "../errors";
+import { Avatar } from "../ui/Avatar";
 
 export function InboxScreen() {
   const requests = useQuery(api.requests.inbox);
@@ -24,17 +25,26 @@ export function InboxScreen() {
 
   return (
     <section>
-      <h1>На согласование</h1>
       {error && <p className="err">{error}</p>}
-      {requests.length === 0 && <p className="muted">Заявок нет</p>}
-      <ul>
+      {requests.length === 0 && <p className="empty">Заявок на согласование нет</p>}
+      <ul className="list">
         {requests.map((r) => (
           <li key={r._id}>
-            <b>{r.authorName ?? "Сотрудник"}</b>: {KINDS[r.kind]}, {period(r.startsOn, r.endsOn)}, дней: {daysIn(r.startsOn, r.endsOn)}
-            {r.comment && <div className="muted">{r.comment}</div>}
-            <div>
-              <button onClick={() => answer(r._id, true)}>Согласовать</button>
-              <button onClick={() => answer(r._id, false)}>Отклонить</button>
+            <Avatar name={r.authorName ?? "Сотрудник"} size={40} />
+            <div className="grow">
+              <b>{r.authorName ?? "Сотрудник"}</b>
+              <p>
+                {KINDS[r.kind]}, {period(r.startsOn, r.endsOn)}, дней: {daysIn(r.startsOn, r.endsOn)}
+              </p>
+              {r.comment && <p className="muted">{r.comment}</p>}
+            </div>
+            <div className="buttons">
+              <button className="btn primary" onClick={() => answer(r._id, true)}>
+                Согласовать
+              </button>
+              <button className="btn" onClick={() => answer(r._id, false)}>
+                Отклонить
+              </button>
             </div>
           </li>
         ))}

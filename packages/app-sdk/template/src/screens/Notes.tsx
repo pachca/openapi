@@ -26,18 +26,17 @@ export function NotesScreen() {
 
   return (
     <section>
-      <h1>{"__NAME__"}</h1>
-      <form onSubmit={submit}>
+      <form className="add" onSubmit={submit}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Новая заметка" autoComplete="off" />
-        <button disabled={!text.trim()}>Добавить</button>
+        <button className="btn primary" disabled={!text.trim()}>Добавить</button>
       </form>
       {error && <p className="err">{error}</p>}
       {notes === undefined ? (
         <p className="muted">Загрузка…</p>
       ) : notes.length === 0 ? (
-        <p className="muted">Заметок пока нет</p>
+        <p className="empty">Заметок пока нет</p>
       ) : (
-        <ul>
+        <ul className="list">
           {notes.map((n) => (
             <li key={n._id}>
               <Link to="/notes/$id" params={{ id: String(n._id) }}>{n.text}</Link>

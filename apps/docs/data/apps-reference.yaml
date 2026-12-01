@@ -648,6 +648,6 @@ template:
   src/main.tsx: Точка входа экрана
   src/errors.ts: Текст ошибки для сотрудника
   src/router.tsx: Экраны и переходы
-  src/styles.css: Стили
+  src/styles.css: Цвета Пачки для обеих тем и готовые элементы
   src/screens/Notes.tsx: Список заметок
   src/screens/Note.tsx: Одна заметка

@@ -6,17 +6,32 @@ import { InboxScreen } from "./screens/Inbox";
 import { NewRequestScreen } from "./screens/NewRequest";
 import { RequestsScreen } from "./screens/Requests";
 import { SettingsScreen } from "./screens/Settings";
+import { Icon, PLUS } from "./ui/Dialog";
 
 function Layout() {
   const me = useQuery(api.approvers.me);
   const inbox = useQuery(api.requests.inbox, me?.isApprover ? {} : "skip");
   return (
     <main>
-      <nav>
-        <Link to="/">Мои заявки</Link>
-        <Link to="/new">Подать</Link>
-        {me?.isApprover && <Link to="/inbox">На согласование{inbox?.length ? ` (${inbox.length})` : ""}</Link>}
-        {me?.isAdmin && <Link to="/settings">Настройки</Link>}
+      <nav className="bar">
+        <div>
+          <Link className="chip" to="/">
+            Мои заявки
+          </Link>
+          {me?.isApprover && (
+            <Link className="chip" to="/inbox">
+              На согласование {inbox?.length ? <span>{inbox.length}</span> : null}
+            </Link>
+          )}
+          {me?.isAdmin && (
+            <Link className="chip" to="/settings">
+              Настройки
+            </Link>
+          )}
+        </div>
+        <Link className="btn primary" to="/new">
+          <Icon path={PLUS} /> Заявка
+        </Link>
       </nav>
       <Outlet />
     </main>
@@ -26,12 +41,15 @@ function Layout() {
 const root = createRootRoute({
   component: Layout,
   errorComponent: ({ error, reset }) => (
-    <p className="err">
-      {errorText(error)} <button onClick={reset}>Повторить</button>
-    </p>
+    <main>
+      <p className="err">{errorText(error)}</p>
+      <button className="btn" onClick={reset}>
+        Повторить
+      </button>
+    </main>
   ),
   notFoundComponent: () => (
-    <p>
+    <p className="empty">
       Такой страницы нет. <Link to="/">К заявкам</Link>
     </p>
   ),

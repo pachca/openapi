@@ -1,0 +1,28 @@
+@import "./ui/ui.css";
+
+.month { display: flex; align-items: center; gap: 2px; }
+.month b { min-width: 118px; text-align: center; font-weight: 500; }
+.row { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 12px; }
+.row + .row { margin-top: 8px; }
+.who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.who > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.days { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-width: 0; }
+.row.head .days { font-size: 12px; text-align: center; color: var(--muted); }
+.row.head .off { opacity: 0.5; }
+.row.head .now { color: var(--primary-text); font-weight: 600; opacity: 1; }
+.track { height: 36px; border-radius: 8px; background: var(--soft); overflow: hidden; }
+.track i { grid-row: 1; }
+.track i.off { background: var(--softer); }
+.track i.now { box-shadow: inset 2px 0 var(--primary); }
+.vacation { position: relative; grid-row: 1; min-width: 0; padding: 0 10px; border: 0; border-radius: 8px; color: var(--ink); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; white-space: nowrap; overflow: hidden; }
+.notes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.note { padding: 6px 12px; border-radius: 16px; background: light-dark(rgb(255 92 40 / 9%), rgb(255 92 40 / 18%)); color: light-dark(#c2410c, #ffb08f); font-size: 13px; font-weight: 500; }
+
+/* Боковая панель: имя над полосой, числа только через неделю */
+@media (max-width: 639px) {
+  .row { grid-template-columns: 1fr; gap: 4px; }
+  .row + .row { margin-top: 12px; }
+  .row.head > span, .row.head .days span:not(.week) { visibility: hidden; }
+  .row.head > span { display: none; }
+  .vacation { padding: 0; font-size: 0; }
+}

@@ -9,6 +9,7 @@
  *   - code in TypeScript comes from the compiled examples (<AppSource>);
  *   - commands, flags, members of `ctx`, API methods and hooks are real;
  *   - the version of the CLI and of Node is the one the SDK asks for;
+ *   - an icon of a card is in the icon map (a card shows nothing for an unknown one);
  *   - words the section does not use.
  */
 import * as fs from 'fs';
@@ -162,12 +163,20 @@ function check(file: string, body: string, prompt = false) {
 }
 
 const used = new Map<string, string[]>();
+const iconMap = /const iconMap[^{]*\{([^}]*)\}/.exec(
+  fs.readFileSync(path.join(DOCS, 'components/mdx/cards.tsx'), 'utf-8')
+);
+const cardIcons = new Set(iconMap?.[1].match(/\w+/g));
+
 for (const f of files) {
   const raw = fs.readFileSync(path.join(PAGES, f), 'utf-8');
   const at = `content/guides/apps/${f}`;
   const { data } = matter(raw);
   if (!data.title || !data.description) errors.push(`${at}: нужны title и description`);
   check(at, raw);
+  for (const [, icon] of raw.matchAll(/\sicon="([^"]+)"/g)) {
+    if (!cardIcons.has(icon)) errors.push(`${at}: иконки ${icon} нет в components/mdx/cards.tsx`);
+  }
   const tags = appsTags(raw);
   if ((raw.match(/<App(Ref|Source)\b/g) ?? []).length !== tags.length) {
     errors.push(`${at}: AppRef и AppSource стоят отдельной строкой, значения в двойных кавычках`);

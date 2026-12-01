@@ -19,7 +19,7 @@
 | [CLI](#cli) | Терминалу, скриптам, CI и агентам с терминалом | `packages/cli` |
 | [Скиллы и плагин](#скиллы-и-плагин) | Агенту с MCP-сервером, CLI или кодом на API: десять скиллов о задачах в Пачке из нескольких шагов и плагин «Пачка» для Claude Code, приложения Claude, Codex, VS Code и Cursor | `plugins/pachca` |
 | [SDK](#sdk) и [генератор](#генератор) | Своему коду на TypeScript, Python, Go, Kotlin, Swift и C# | `sdk/`, `packages/generator` |
-| [Приложения](https://dev.pachca.com/guides/apps/overview) | Экрану и коду внутри Пачки: автор пишет на TypeScript, Пачка выполняет, хранит данные и показывает коллегам | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, примеры в `packages/app-tests/apps` |
+| [Приложения](https://dev.pachca.com/guides/apps/overview) | Команде, которой нужен свой инструмент прямо в Пачке: заявки, график, реестр. Код пишет агент или разработчик, размещает и хранит данные Пачка | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, примеры в `packages/app-tests/apps` |
 | [n8n](#n8n) | Автоматизациям без кода | `integrations/n8n` |
 | [Документация](https://dev.pachca.com) и [файлы для агентов](#ai-интеграции) | Разработчикам и агентам: гайды, методы, `llms.txt`, Markdown каждой страницы | `apps/docs` |
 | [OpenAPI](https://dev.pachca.com/openapi.yaml) | Любым инструментам, которые читают OpenAPI | `packages/spec` |

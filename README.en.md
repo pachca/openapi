@@ -19,7 +19,7 @@ Everything for working with the API of [Pachca](https://pachca.com), a team chat
 | [CLI](#cli) | The terminal, scripts, CI and agents with a terminal | `packages/cli` |
 | [Skills and plugin](#skills-and-plugin) | An agent with the MCP server, the CLI or code on the API: ten skills on Pachca tasks that take several steps, and the Pachca plugin for Claude Code, the Claude app, Codex, VS Code and Cursor | `plugins/pachca` |
 | [SDKs](#sdk) and the [generator](#generator) | Your own code in TypeScript, Python, Go, Kotlin, Swift and C# | `sdk/`, `packages/generator` |
-| [Apps](https://dev.pachca.com/guides/apps/overview) | A screen and code inside Pachca: the author writes TypeScript, Pachca runs it, keeps the data and shows it to colleagues | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, examples in `packages/app-tests/apps` |
+| [Apps](https://dev.pachca.com/guides/apps/overview) | A team that needs its own tool right in Pachca: requests, a schedule, a register. An agent or a developer writes the code, Pachca hosts it and keeps the data | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, examples in `packages/app-tests/apps` |
 | [n8n](#n8n) | Automations without code | `integrations/n8n` |
 | [Docs](https://dev.pachca.com) and [files for agents](#ai-integrations) | Developers and agents: guides, methods, `llms.txt`, Markdown of every page | `apps/docs` |
 | [OpenAPI](https://dev.pachca.com/openapi.yaml) | Any tool that reads OpenAPI | `packages/spec` |

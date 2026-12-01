@@ -188,7 +188,10 @@ function generateLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>>, sizes: B
     ['Авторизация и выбор токена', '/api/authorization.md'],
     ['Отправить сообщение', '/api/messages/create.md'],
     ['Уведомления из внешней системы: входящий вебхук', '/guides/incoming-webhooks.md'],
-    ['Приложение с экраном и базой внутри Пачки', '/guides/apps/overview.md'],
+    [
+      'Приложение для своей команды внутри Пачки: заявки, график, реестр',
+      '/guides/apps/overview.md',
+    ],
     ['Создание бота: от создания до первого ответа', '/guides/bots/setup.md'],
     ['Общение с ботом: команды, упоминания, ответ в тред', '/guides/bots/conversations.md'],
     ['Боты: что выбрать под задачу', '/guides/bots/overview.md'],
@@ -2454,8 +2457,9 @@ function sweepOrphanMarkdown(dirs: string[], writtenPaths: string[]): string[] {
 function generateAppsSectionLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>>): string {
   let c = '# Приложения Пачки\n\n';
   c +=
-    '> Приложение — экран внутри Пачки и серверный код на TypeScript: автор пишет код, Пачка выполняет его, ' +
-    'хранит данные и показывает коллегам под их учётными записями. Своего сервера и базы не нужно. ' +
+    '> Приложение — рабочий инструмент команды внутри Пачки: заявки, графики, согласования, реестры. ' +
+    'Человек описывает задачу, агент или разработчик пишет код на TypeScript, а Пачка размещает приложение, ' +
+    'хранит его данные и показывает коллегам под их учётными записями. Своего сервера и базы не нужно. ' +
     'Каждая ссылка ведёт на `.md` (или добавь `Accept: text/markdown`).\n\n';
   c += `[Родительский индекс](${SITE_URL}/llms.txt)\n\n`;
 

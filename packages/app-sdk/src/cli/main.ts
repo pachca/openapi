@@ -4,6 +4,7 @@ import { ApiError, call, resolveApi } from './api.js';
 import { SETUP } from './setup.js';
 import { edit, logs, pull, remove, runBuild, runCheck, secret, ship } from './commands.js';
 import { CliError, EXIT, type Io } from './io.js';
+import { exclusive } from './state.js';
 import { noticeNewer, SdkOutdated, updateAndRerun } from './update.js';
 
 const HELP = `pachca-app ${SDK_VERSION}: команды разработки приложения Пачки. Запускайте из папки приложения: npx pachca-app <команда>
@@ -14,9 +15,10 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
       --name <название>     название нового приложения (по умолчанию pachca.name из package.json или имя папки)
       --approve-consent-screen <хэш>   человек подтвердил изменения прав, хостов и событий (хэш из отказа ship)
       --force               загрузить поверх версии из другой папки (только по решению человека)
-  pull <папка> --app <id>   исходники текущей версии в новую папку
-  logs [-n 50] [-f]         журнал приложения на платформе
-  secret set|list|rm NAME   секреты приложения, значение скрытым вводом или из stdin
+  pull <папка> --app <id>   исходники текущей версии в новую папку, копию с --mode <режим>
+  logs [-n 50] [-f]         журнал приложения на платформе, записи в stdout
+  secret set|rm NAME        задать (скрытым вводом или из stdin) или удалить секрет приложения
+  secret list               имена секретов
   edit [--name] [--icon] [--visibility private|link|public]
   delete                    удалить приложение целиком, необратимо (только человек в терминале)
 
@@ -27,7 +29,8 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
 
   Коды выхода: 0 готово, 1 прочая ошибка, 2 неверная команда или флаги, 3 проверка или сборка не прошла,
   4 нужно согласие человека на права, 5 SDK не подходит платформе, 6 платформа отклонила версию,
-  7 приложение обновили из другой папки, 8 нет ответа от Пачки (повтор той же команды безопасен)
+  7 приложение обновили из другой папки, 8 нет ответа от Пачки (повтор той же команды безопасен,
+  кроме ship --force: он загрузит ещё одну версию)
 
 ${SETUP}
 `;
@@ -84,15 +87,16 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
   if (cmd === 'check' || cmd === 'build') await noticeNewer(io, SDK_VERSION);
   switch (cmd) {
     case 'check':
-      return (await runCheck(io, mode)) ? 0 : EXIT.check;
+      return (await exclusive(io.cwd, () => runCheck(io, mode))) ? 0 : EXIT.check;
     case 'build':
-      await runBuild(io, mode);
+      await exclusive(io.cwd, () => runBuild(io, mode));
       return 0;
     case 'ship': {
       const a = await resolveApi(io, auth);
       await call(io, a, 'GET', '/apps');
       try {
-        return (await ship(io, a, { ...t, name: f.name, approve: f['approve-consent-screen'], force: Boolean(f.force) })) ? 0 : EXIT.consent;
+        const opts = { ...t, name: f.name, approve: f['approve-consent-screen'], force: Boolean(f.force) };
+        return (await exclusive(io.cwd, () => ship(io, a, opts))) ? 0 : EXIT.consent;
       } catch (e) {
         if (e instanceof SdkOutdated) return updateAndRerun(io, e, argv);
         throw e;
@@ -100,7 +104,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     }
     case 'pull': {
       if (!rest[0] || !f.app) throw new CliError('pull <новая папка> --app <id>', EXIT.usage);
-      await pull(io, await resolveApi(io, auth), rest[0], f.app, mode);
+      await pull(io, await resolveApi(io, auth), rest[0], f.app, f.mode);
       return 0;
     }
     case 'logs': {

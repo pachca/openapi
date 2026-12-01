@@ -173,8 +173,9 @@ export interface DbWriter<S extends Schema> extends DbReader<S> {
   delete<N extends TableName<S>>(table: N, id: Id<N>): Promise<void>;
 }
 
-/** Пользователь, открывший приложение (id в Пачке). Пусто, если вызов без токена (в проде функции без токена недоступны). */
+/** Сотрудник, который вызвал функцию со своего экрана. У заданий, вебхуков и событий Пачки сотрудника нет: `ctx.actor` там `null`. */
 export interface Actor {
+  /** id сотрудника в Пачке. */
   readonly id: string;
   /** Роль в компании: `owner`, `admin`, `user`, `multi_guest` или `guest`. */
   readonly role: "owner" | "admin" | "user" | "multi_guest" | "guest";
@@ -211,7 +212,7 @@ interface Def<K extends FunctionKind, A, R> {
 export type QueryDef<A = any, R = any> = Def<"query", A, R>;
 export type MutationDef<A = any, R = any> = Def<"mutation", A, R>;
 export type ActionDef<A = any, R = any> = Def<"action", A, R>;
-/** Внутренние функции вызывают только другие функции (`ctx.runQuery` и т. д.) и планировщик; клиент их не видит. */
+/** Внутренние функции клиент не видит: их вызывают другие функции (`ctx.runQuery`, `ctx.runMutation`) и планировщик, а `internalAction` только планировщик. */
 export type InternalQueryDef<A = any, R = any> = Def<"internalQuery", A, R>;
 export type InternalMutationDef<A = any, R = any> = Def<"internalMutation", A, R>;
 export type InternalActionDef<A = any, R = any> = Def<"internalAction", A, R>;
@@ -380,6 +381,8 @@ export interface ActionCtx<P extends PachcaSides<any, any> = PachcaSides> {
     status: number;
     /** `status` от 200 до 299. */
     ok: boolean;
+    /** Заголовки ответа, имя в любом регистре. `Set-Cookie`, `Content-Length` и `Content-Encoding` платформа не передаёт. */
+    headers: Headers;
     text(): Promise<string>;
     json(): Promise<unknown>;
   }>;
@@ -504,7 +507,7 @@ export type ApiFromModules<M> = {
   [Mod in keyof M]: { [Fn in keyof M[Mod] as RefOf<M[Mod][Fn]> extends never ? never : Fn]: RefOf<M[Mod][Fn]> };
 };
 
-/** `internal.<модуль>.<функция>` для внутренних функций: их зовут `ctx.runMutation(internal…)` и `ctx.scheduler`. */
+/** `internal.<модуль>.<функция>` для внутренних функций: их зовут `ctx.runQuery`, `ctx.runMutation` и `ctx.scheduler`, а `internalAction` только `ctx.scheduler`. */
 export type InternalFromModules<M> = {
   [Mod in keyof M]: { [Fn in keyof M[Mod] as InternalRefOf<M[Mod][Fn]> extends never ? never : Fn]: InternalRefOf<M[Mod][Fn]> };
 };
@@ -522,7 +525,7 @@ export interface ManifestInput {
   /**
    * Хосты, на которые фронт ходит из браузера: fetch, картинки, шрифты, стили, медиа (тайлы карт, CDN картинок, публичные API
    * без ключа). Точный хост или маска поддомена `*.example.com`, можно с портом, без схемы и пути. Скрипты всё равно только свои.
-   * Секреты сюда не подставляются: всё с ключом идёт серверным действием через `fetch`. Хосты показываются на экране согласия.
+   * Секреты сюда не подставляются: всё с ключом идёт серверным действием через `fetch`. Хосты показываются в списке прав при загрузке версии.
    */
   browser?: readonly string[];
   /**
@@ -531,8 +534,8 @@ export interface ManifestInput {
    * версии сбрасывает ключ.
    * ```ts
    * secrets: {
-   *   CDEK_KEY: { host: "api.cdek.ru", header: "Authorization", prefix: "Bearer " },
-   *   WEATHER_KEY: { host: "api.openweathermap.org", query: "appid" },
+   *   DELIVERY_KEY: { host: "api.example.com", header: "Authorization", prefix: "Bearer " },
+   *   RATES_KEY: { host: "rates.example.com", query: "key" },
    * }
    * ```
    */
@@ -541,12 +544,12 @@ export interface ManifestInput {
    * Входящие вебхуки внешних сервисов. Ключ это имя функции `webhook` и адрес `/_hooks/<ключ>` на хосте приложения.
    * Запрос проверяется подписью (`signature`: HMAC-SHA256 от тела, ключ это секрет приложения, `secret set`) и/или списком
    * адресов (`allow`). Нужна хотя бы одна проверка; если заданы обе, запрос должен пройти обе. Без подписи `allow` не может
-   * разрешать любой адрес (`/0`). Повторную доставку того же тела платформа отбрасывает (сутки). Нужна база (`db: true`).
+   * разрешать любой адрес (`/0`). Повторную доставку того же тела платформа отбрасывает (сутки).
    */
   webhooks?: Readonly<Record<string, WebhookAuth>>;
   /**
    * `events`: события Пачки, которые получает приложение (`pachcaEvent`): `message.new`, `button.click`, `view.submit`. Экран
-   * прав при загрузке версии показывает их человеку. Нужна база (`db: true`), на каждое событие ровно один обработчик.
+   * прав при загрузке версии показывает их человеку. На каждое событие ровно один обработчик.
    */
   pachca?: { bot?: readonly string[]; user?: readonly string[]; events?: readonly PachcaEventType[] };
   /** GET-пути без токена для функциональных приложений не нужны: статику платформа отдаёт публично сама. */

@@ -1074,6 +1074,42 @@ function collectRecordKeys(ir: IR): Set<string> {
   return keys;
 }
 
+/**
+ * Fields of request bodies that take any JSON: what is inside belongs to the
+ * caller, so it goes out with the keys it has. Only requests: a free-form field
+ * of a response is read with its keys in camelCase, as it always was.
+ */
+function collectFreeFormKeys(ir: IR): Set<string> {
+  const models = new Map(ir.models.map((m) => [m.name, m]));
+  const keys = new Set<string>();
+  const seen = new Set<string>();
+  const visit = (ft: IRFieldType | undefined): void => {
+    if (!ft) return;
+    if (ft.ref) visitModel(ft.ref);
+    visit(ft.items);
+    visit(ft.valueType);
+    ft.members?.forEach(visit);
+  };
+  const visitModel = (name: string): void => {
+    const model = models.get(name);
+    if (!model || seen.has(name)) return;
+    seen.add(name);
+    for (const f of model.fields) {
+      if (f.type.kind === 'record' && f.type.valueType?.primitive === 'any') {
+        keys.add(f.name);
+        keys.add(snakeToCamel(f.name));
+      }
+      visit(f.type);
+    }
+  };
+  for (const service of ir.services) {
+    for (const op of service.operations) {
+      if (op.requestBody?.schemaRef) visitModel(op.requestBody.schemaRef);
+    }
+  }
+  return keys;
+}
+
 function hasDirectCustomUnionField(model: IRModel, customUnionNames: Set<string>): boolean {
   return model.fields.some((field) =>
     (field.type.kind === 'union' || field.type.kind === 'model')
@@ -1193,6 +1229,14 @@ function generateUtils(ir: IR): string {
     lines.push(`const RECORD_KEYS = new Set([${keyList}]);`);
     lines.push('');
   }
+  const freeFormKeys = collectFreeFormKeys(ir);
+  const serializeRecord = 'RECORD_KEYS.has(k) ? serializeRecordWith(v, serialize) : serialize(v)';
+  if (freeFormKeys.size > 0) {
+    const keyList = [...freeFormKeys].map((k) => JSON.stringify(k)).join(', ');
+    lines.push('/** Request fields that take any JSON: it goes out as it is. */');
+    lines.push(`const FREE_FORM_KEYS = new Set([${keyList}]);`);
+    lines.push('');
+  }
   lines.push('function deserializeArray(obj: unknown, mapItem: (item: unknown) => unknown): unknown {');
   lines.push('  return Array.isArray(obj) ? obj.map(mapItem) : deserialize(obj);');
   lines.push('}');
@@ -1239,7 +1283,7 @@ function generateUtils(ir: IR): string {
     '      Object.entries(obj)',
     '        .filter(([, v]) => v !== undefined)',
     hasRecords
-      ? '        .map(([k, v]) => [camelToSnake(k), RECORD_KEYS.has(k) ? serializeRecordWith(v, serialize) : serialize(v)]),' 
+      ? `        .map(([k, v]) => [camelToSnake(k), ${freeFormKeys.size > 0 ? `FREE_FORM_KEYS.has(k) ? v : ${serializeRecord}` : serializeRecord}]),`
       : '        .map(([k, v]) => [camelToSnake(k), serialize(v)]),',
     '    );',
     '  }',

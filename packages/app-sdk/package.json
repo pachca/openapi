@@ -41,7 +41,7 @@
     "template"
   ],
   "engines": {
-    "node": ">=20.19"
+    "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
     "generate": "bun ../generator/bin/generator.ts --spec ../spec/openapi.yaml --output src/generated --lang apps",

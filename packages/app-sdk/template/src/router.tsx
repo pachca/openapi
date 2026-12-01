@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from "@tanstack/react-router";
+import { errorText } from "./errors";
 import { NotesScreen } from "./screens/Notes";
 import { NoteScreen } from "./screens/Note";
 
@@ -14,7 +15,7 @@ const root = createRootRoute({
   ),
   errorComponent: ({ error, reset }) => (
     <p className="err">
-      {error instanceof Error ? error.message : String(error)} <button onClick={reset}>Повторить</button>
+      {errorText(error)} <button onClick={reset}>Повторить</button>
     </p>
   ),
   notFoundComponent: () => <p>Такой страницы нет. <Link to="/">К заметкам</Link></p>,

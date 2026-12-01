@@ -1,9 +1,9 @@
-import { execFile } from 'node:child_process';
-import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile, spawn, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { copy, tmp } from './apps.js';
+import { copy, patch, tmp } from './apps.js';
 import { fakeApi, TOKEN, type FakeApi } from './fakeapi.js';
 
 const require = createRequire(import.meta.url);
@@ -15,18 +15,19 @@ let api: FakeApi;
 let dir: string;
 const home = tmp('cli-home');
 
+const envOf = (): Record<string, string | undefined> => ({
+  PATH: `${binDir}:/usr/bin:/bin`,
+  HOME: home,
+  XDG_CONFIG_HOME: home,
+  PACHCA_API_URL: api.url,
+  PACHCA_SKIP_NEW_VERSION_CHECK: '1',
+  NO_COLOR: '1',
+});
+
 type Run = { code: number; stdout: string; stderr: string };
 
 function run(args: string[], opts: { cwd?: string; env?: Record<string, string | undefined>; input?: string } = {}): Promise<Run> {
-  const env: Record<string, string | undefined> = {
-    PATH: `${binDir}:/usr/bin:/bin`,
-    HOME: home,
-    XDG_CONFIG_HOME: home,
-    PACHCA_API_URL: api.url,
-    PACHCA_SKIP_NEW_VERSION_CHECK: '1',
-    NO_COLOR: '1',
-    ...opts.env,
-  };
+  const env = { ...envOf(), ...opts.env };
   return new Promise((done) => {
     const child = execFile(process.execPath, [bin, ...args], { cwd: opts.cwd ?? dir, env: env as NodeJS.ProcessEnv, maxBuffer: 1 << 24 }, (error, stdout, stderr) =>
       done({ code: error ? Number(error.code ?? 1) : 0, stdout, stderr }),
@@ -37,14 +38,15 @@ function run(args: string[], opts: { cwd?: string; env?: Record<string, string |
 
 const stateOf = (d: string) => {
   const f = readdirSync(d).find((n) => /^\.pachca-app\..+\.json$/.test(n));
-  return f ? (JSON.parse(readFileSync(join(d, f), 'utf8')) as Record<string, { id: string; version: number }>) : {};
+  return f ? (JSON.parse(readFileSync(join(d, f), 'utf8')) as Record<string, { id: string; version: number; pending?: true }>) : {};
 };
+const creates = () => api.requests.filter((r) => r.method === 'POST' && r.path === '/apps');
 const uploads = () => api.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/versions'));
 
 beforeAll(async () => {
   api = await fakeApi();
   dir = copy('tasks', 'cli-tasks');
-  for (const d of ['cli-home', 'cli-pulled', 'cli-bin', 'cli-empty-path', 'cli-nobody']) rmSync(tmp(d), { recursive: true, force: true });
+  for (const d of ['cli-home', 'cli-pulled', 'cli-pulled-copy', 'cli-pulled-other', 'cli-pulled-denied', 'cli-bin', 'cli-empty-path', 'cli-nobody']) rmSync(tmp(d), { recursive: true, force: true });
   mkdirSync(join(home, 'pachca'), { recursive: true });
   mkdirSync(tmp('cli-empty-path'));
   writeFileSync(join(home, 'pachca', 'config.toml'), `active_profile = "admin"\n\n[profiles.admin]\ntype = "user"\ntoken = "${TOKEN}"\nuser = "Админ"\n`);
@@ -60,10 +62,16 @@ describe('ship', () => {
   test('новые права без терминала и без --approve-consent-screen: ничего не загружено, команда с хэшем', async () => {
     const r = await run(['ship', '--name', 'Задачи']);
     expect(r.code).toBe(4);
-    expect(r.stderr).toContain('Права         изменились');
+    expect(r.stderr).toContain('! Загрузка      ждёт согласия на права');
+    expect(r.stderr).not.toContain('ошибка');
+    expect(r.stderr).toContain('Права         приложение сможет:');
+    expect(r.stderr).not.toContain('изменились');
     expect(r.stderr).toContain('Отправка сообщений');
     consent = r.stderr.match(/npx pachca-app ship --approve-consent-screen (h[0-9a-f]+)/)?.[1] ?? '';
     expect(consent).not.toBe('');
+    expect(r.stderr).toContain(`--approve-consent-screen ${consent} --name Задачи\n`);
+    expect(creates()).toHaveLength(1);
+    expect(creates()[0]!.body!.id).toMatch(/^[0-9a-z]{12}$/);
     const [app] = [...api.apps.values()];
     expect(app).toMatchObject({ name: 'Задачи', version: 0 });
     expect(stateOf(dir)).toEqual({ production: { id: app!.id, version: 0 } });
@@ -83,6 +91,7 @@ describe('ship', () => {
     const [app] = [...api.apps.values()];
     expect(r.stdout).toBe(`${app!.id}\n`);
     expect(r.stderr).toContain('Таблица tasks создана');
+    expect(r.stderr).not.toContain('_scheduled');
     expect(stateOf(dir).production).toEqual({ id: app!.id, version: 1 });
     const body = uploads().at(-1)!.body as { manifest: { sdk: string; protocol: number }; source: Record<string, string>; base_version: number; approve: string };
     expect(body).toMatchObject({ base_version: 0, approve: consent });
@@ -98,13 +107,37 @@ describe('ship', () => {
     expect(uploads().at(-1)!.body).toMatchObject({ base_version: 1 });
     expect(uploads().at(-1)!.body).not.toHaveProperty('approve');
     expect(Object.values(stateOf(dir))[0]!.version).toBe(2);
+    expect(r.stderr).toContain('База          без изменений');
+  });
+
+  test('права поменялись, а список прежний или новый: команда согласия повторяет флаги запуска', async () => {
+    const [app] = [...api.apps.values()];
+    const approved = app!.consented;
+    app!.consented = 'другой манифест';
+    const r = await run(['ship', '--profile', 'admin', '--app', app!.id, '--name', 'Мои задачи', '--force']);
+    expect(r.code).toBe(4);
+    expect(r.stderr).toContain('Права         изменились, приложение сможет:');
+    expect(r.stderr).toContain(`npx pachca-app ship --approve-consent-screen ${consent} --name 'Мои задачи' --app ${app!.id} --force --profile admin\n`);
+    api.refusal = { status: 409, code: 'consent_required', message: 'Манифест изменился', payload: { hash: 'h1', items: [{ kind: 'net', text: 'Не ходит во внешнюю сеть', scope: '', new: false }] } };
+    try {
+      expect((await run(['ship'])).stderr).toContain('Права         прежние, изменилось другое в манифесте, приложение сможет:');
+    } finally {
+      api.refusal = undefined;
+      app!.consented = approved;
+    }
   });
 
   test('ответ на загрузку потерялся: повтор той же сборки безопасен', async () => {
     api.lose = true;
-    const r = await run(['ship']);
+    const r = await run(['ship', '--profile', 'admin']);
     expect(r.code).toBe(8);
-    expect(r.stderr).toContain('повтор той же сборки безопасен');
+    expect(r.stderr).toContain('без изменений в папке: npx pachca-app ship --profile admin. Повтор той же сборки безопасен');
+    expect(r.stderr).not.toContain('(npx pachca-app ship)');
+    api.lose = true;
+    const forced = await run(['ship', '--force']);
+    expect(forced.code).toBe(8);
+    expect(forced.stderr).not.toContain('безопасен');
+    expect(forced.stderr).toContain('С --force повтор загрузит ту же сборку ещё одной версией');
     expect(stateOf(dir).production!.version).toBe(2);
     const [app] = [...api.apps.values()];
     app!.version = 2;
@@ -113,21 +146,22 @@ describe('ship', () => {
   test('приложение загрузили из другой папки: version_conflict и путь через pull', async () => {
     const [app] = [...api.apps.values()];
     app!.version = 5;
-    const r = await run(['ship']);
+    const r = await run(['ship', '--mode', 'production', '--profile', 'admin']);
     expect(r.code).toBe(7);
     expect(r.stderr).toContain(`обновили до версии 5, а эта папка сделана от версии 2`);
-    expect(r.stderr).toContain(`npx pachca-app pull ../<папка> --app ${app!.id}`);
+    expect(r.stderr).toContain(`(npx pachca-app pull ../<папка> --app ${app!.id} --profile admin)`);
     expect(stateOf(dir).production!.version).toBe(2);
   });
 
   test('SDK ниже минимальной версии платформы: sdk_outdated и команда обновления, ничего не загружено', async () => {
     api.sdk = '2099.1.0';
     try {
-      const r = await run(['ship', '--force']);
+      const r = await run(['ship', '--force', '--profile', 'admin']);
       expect(r.code).toBe(5);
-      expect(r.stderr).toContain('не ниже 2099.1.0');
-      expect(r.stderr).toContain('npm install @pachca/app-sdk@latest');
-      expect(r.stderr).toContain('npx pachca-app ship');
+      expect(r.stderr).toContain('не ниже 2099.1.0. Обновите SDK и загрузите снова:\n\n  npm install @pachca/app-sdk@latest');
+      expect(r.stderr).toContain('\n  npx pachca-app ship --force --profile admin\n');
+      expect(r.stderr.match(/@pachca\/app-sdk@latest/g)).toHaveLength(1);
+      expect(r.stderr.match(/npx pachca-app ship/g)).toHaveLength(1);
       expect(stateOf(dir).production!.version).toBe(2);
     } finally {
       api.sdk = undefined;
@@ -138,10 +172,10 @@ describe('ship', () => {
     const errors = JSON.parse(readFileSync(require.resolve('@pachca/app-sdk/contract/errors.json'), 'utf8')) as { deploy: Record<string, number | string> };
     const coded = ['version_conflict', 'consent_required', 'sdk_outdated'];
     const fix: Record<string, string> = {
-      protocol_unsupported: 'npm i @pachca/app-sdk@latest',
-      manifest_invalid: 'manifest.json',
+      protocol_unsupported: 'затем npx pachca-app ship --force',
+      manifest_invalid: 'Исправьте manifest.ts',
       artifact_invalid: 'npx pachca-app check',
-      migration_blocked: 'приведите данные мутацией',
+      migration_blocked: 'https://dev.pachca.com/guides/apps/migrations',
       quota_exceeded: 'Квоту пространства',
     };
     const codes = Object.keys(errors.deploy).filter((c) => !c.startsWith('_') && !coded.includes(c));
@@ -162,12 +196,30 @@ describe('ship', () => {
     }
   });
 
+  test('сборка больше предела и права, которые не выдаются приложениям: отказ версии с подсказкой', async () => {
+    try {
+      api.refusal = { status: 413, code: 'too_long', message: 'Сборка с исходниками больше 32 МБ', payload: null };
+      const big = await run(['ship', '--force']);
+      expect(big.code).toBe(6);
+      expect(big.stderr).toContain('· Сборка с исходниками больше 32 МБ');
+      expect(big.stderr).toContain('Уменьшите папку приложения');
+      api.refusal = { status: 422, code: 'invalid', message: 'Скоуп webhooks:write не выдаётся приложениям', payload: null };
+      const scope = await run(['ship', '--force']);
+      expect(scope.code).toBe(6);
+      expect(scope.stderr).toContain('· Скоуп webhooks:write не выдаётся приложениям');
+      expect(scope.stderr).toContain('manifest.ts');
+      expect(stateOf(dir).production!.version).toBe(2);
+    } finally {
+      api.refusal = undefined;
+    }
+  });
+
   test('consent_required без payload (CLI Пачки без подробностей отказа): просьба обновить CLI, ничего не загружено', async () => {
     api.refusal = { status: 409, code: 'consent_required', message: 'Права изменились', payload: null };
     try {
       const r = await run(['ship', '--force']);
       expect(r.code).toBe(1);
-      expect(r.stderr).toContain('npm i -g @pachca/cli@latest');
+      expect(r.stderr).toContain('npm i -g @pachca/cli@latest, затем повторите npx pachca-app ship --force');
       expect(r.stderr).not.toContain('TypeError');
       expect(stateOf(dir).production!.version).toBe(2);
     } finally {
@@ -175,9 +227,13 @@ describe('ship', () => {
     }
   });
 
-  test('--force загружает поверх', async () => {
+  test('--force загружает поверх; изменения таблиц без служебной', async () => {
+    api.migrations = ['Таблица notes создана', '_scheduled.errorCode добавлено (string)', 'Индекс _scheduled.by_state пересоздан'];
     const r = await run(['ship', '--force']);
+    api.migrations = undefined;
     expect(r.code).toBe(0);
+    expect(r.stderr).toContain('База          \n    · Таблица notes создана\n');
+    expect(r.stderr).not.toContain('_scheduled');
     expect(stateOf(dir).production!.version).toBe(6);
   });
 
@@ -187,6 +243,27 @@ describe('ship', () => {
     const state = stateOf(dir);
     expect(Object.keys(state).sort()).toEqual(['production', 'staging']);
     expect(api.apps.get(state.staging!.id)!.name).toBe('cli-tasks (staging)');
+  });
+
+  test('в терминале: согласие на вопрос, отказ после него объясняется так же, как до', async () => {
+    const { ship } = (await import(join(dirname(bin), 'commands.js'))) as { ship: (io: unknown, a: unknown, opts: unknown) => Promise<unknown> };
+    const asked: string[] = [];
+    let err = '';
+    const versions = [
+      { code: 409, validation_code: 'consent_required', payload: { hash: 'h1', items: [{ kind: 'bot', text: 'Отправка сообщений', new: true }] } },
+      { code: 422, validation_code: 'migration_blocked', payload: { problems: ['tasks.text: 2 документа без значения'] } },
+    ];
+    const io = {
+      cwd: dir, env: { NO_COLOR: '1' }, tty: true, outTty: true, err: (t: string) => void (err += t), out: () => {},
+      ask: async (q: string) => (asked.push(q), 'да'),
+      exec: async () => ({ status: 1, stdout: '', stderr: JSON.stringify({ error: 'отказ', ...versions.shift() }), missing: false }),
+    };
+    const e = (await ship(io, { url: api.url }, { mode: 'production', force: false }).catch((x: unknown) => x)) as Error & { exitCode: number };
+    expect(asked).toHaveLength(1);
+    expect(err).toContain('! Загрузка      ждёт согласия на права\n');
+    expect(err).toContain('НОВОЕ Отправка сообщений');
+    expect(e.exitCode).toBe(6);
+    expect(e.message).toContain('· tasks.text: 2 документа без значения');
   });
 
   test('проверка не прошла: приложение не создаётся, ошибка tsc видна', async () => {
@@ -202,7 +279,209 @@ describe('ship', () => {
   });
 });
 
+describe('создание приложения', () => {
+  let folder: string;
+  const ship = (...args: string[]) => run(['ship', ...args], { cwd: folder });
+  beforeAll(() => {
+    folder = copy('tasks', 'cli-create');
+  });
+
+  test('отказ в создании: записи о приложении не остаётся', async () => {
+    api.create = 'invalid';
+    const r = await ship();
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain('Название слишком большой длины');
+    expect(stateOf(folder)).toEqual({});
+  });
+
+  test('ответ потерялся: id записан с пометкой, остальные команды просят повторить, повтор не создаёт второе', async () => {
+    const before = api.apps.size;
+    api.create = 'lost';
+    const r = await ship('--profile', 'admin', '--name', 'Мои задачи');
+    expect(r.code).toBe(8);
+    expect(r.stderr).toContain("npx pachca-app ship --name 'Мои задачи' --profile admin. Второе приложение не появится");
+    const { id } = stateOf(folder).production!;
+    expect(stateOf(folder)).toEqual({ production: { id, version: 0, pending: true } });
+    const logs = await run(['logs', '--profile', 'admin'], { cwd: folder });
+    expect(logs.code).toBe(1);
+    expect(logs.stderr).toContain('Создание приложения не подтверждено, ответ Пачки не пришёл: повторите npx pachca-app ship --profile admin');
+    expect((await ship()).code).toBe(4);
+    expect(creates().slice(-2).map((c) => c.body!.id)).toEqual([id, id]);
+    expect(api.apps.size).toBe(before + 1);
+    expect(stateOf(folder)).toEqual({ production: { id, version: 0 } });
+  });
+
+  test('запрос не дошёл: повтор создаёт приложение с тем же id', async () => {
+    api.create = 'unreachable';
+    expect((await ship('--mode', 'staging')).code).toBe(8);
+    const { id } = stateOf(folder).staging!;
+    expect(api.apps.has(id)).toBe(false);
+    expect((await ship('--mode', 'staging')).code).toBe(4);
+    expect(api.apps.has(id)).toBe(true);
+    expect(stateOf(folder).staging).toEqual({ id, version: 0 });
+  });
+
+  test('приложение создано под другим входом: второе не создаётся, пометка остаётся', async () => {
+    api.create = 'lost';
+    await ship('--mode', 'other');
+    const pending = stateOf(folder).other!;
+    const before = api.apps.size;
+    for (const [status, code, message] of [[403, 'not_authorized', 'Приватным приложением управляет только его автор'], [404, 'not_found', 'Не найдено']] as const) {
+      api.hidden = { status, code, message };
+      const r = await ship('--mode', 'other');
+      expect(r.code).toBe(1);
+      expect(r.stderr).toContain(message);
+      expect(r.stderr).toContain(`Приложение ${pending.id} создано под другим входом CLI Пачки`);
+    }
+    api.hidden = undefined;
+    expect(stateOf(folder).other).toEqual(pending);
+    expect(api.apps.size).toBe(before);
+  });
+
+  test('отказ во входе на повторе пометку не снимает', async () => {
+    const pending = stateOf(folder).other!;
+    api.create = 'denied';
+    const r = await ship('--mode', 'other');
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain('Токен отозван');
+    expect(stateOf(folder).other).toEqual(pending);
+    api.create = 'denied';
+    await ship('--mode', 'fresh');
+    expect(stateOf(folder)).not.toHaveProperty('fresh');
+  });
+
+  test('400 на повторе: пометка снимается, только если приложения и правда нет', async () => {
+    api.create = 'lost';
+    await ship('--mode', 'again');
+    const pending = stateOf(folder).again!;
+    const before = api.apps.size;
+    api.create = 'broken';
+    api.hidden = { status: 502, code: 'service_unavailable', message: 'Платформа приложений недоступна' };
+    const unknown = await ship('--mode', 'again');
+    api.hidden = undefined;
+    expect(unknown.stderr).toContain('Deadlock found');
+    expect(stateOf(folder).again).toEqual(pending);
+    api.create = 'broken';
+    expect((await ship('--mode', 'again')).code).toBe(4);
+    expect(stateOf(folder).again).toEqual({ id: pending.id, version: 0 });
+    expect(api.apps.size).toBe(before);
+    api.create = 'unreachable';
+    await ship('--mode', 'never');
+    expect(stateOf(folder).never).toMatchObject({ pending: true });
+    api.create = 'broken';
+    const absent = await ship('--mode', 'never');
+    expect(absent.code).toBe(1);
+    expect(absent.stderr).toContain('Deadlock found');
+    expect(stateOf(folder)).not.toHaveProperty('never');
+  });
+
+  test('503 при создании: приложение не создано, текст ответа без совета повторить', async () => {
+    api.create = 'unset';
+    const r = await ship('--mode', 'unset');
+    expect(r.code).toBe(8);
+    expect(r.stderr).toContain('Платформа приложений не настроена');
+    expect(r.stderr).not.toContain('могло создаться');
+    expect(stateOf(folder)).not.toHaveProperty('unset');
+  });
+
+  test('исходники больше предела: приложение не создаётся', async () => {
+    const big = copy('tasks', 'cli-big');
+    mkdirSync(join(big, 'public'), { recursive: true });
+    writeFileSync(join(big, 'public/v.bin'), Buffer.alloc(6 << 20, 1));
+    const before = creates().length;
+    const r = await run(['ship'], { cwd: big });
+    expect(r.code).toBe(3);
+    expect(r.stderr).toContain('исходники больше 5 МБ');
+    expect(creates()).toHaveLength(before);
+    expect(stateOf(big)).toEqual({});
+  });
+});
+
+describe('папка занята', () => {
+  let folder: string;
+  let lock: string;
+  beforeAll(() => {
+    folder = copy('tasks', 'cli-locked');
+    mkdirSync(join(folder, '_generated'));
+    lock = join(folder, '_generated', '.lock');
+  });
+
+  test.each(['check', 'build', 'ship'])('%s: в папке работает другой процесс, понятный отказ', async (command) => {
+    writeFileSync(lock, String(process.pid));
+    const r = await run([command], { cwd: folder });
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(`В этой папке уже работает pachca-app (процесс ${process.pid}). Дождитесь его и повторите команду`);
+    expect(existsSync(join(folder, 'dist'))).toBe(false);
+    expect(readFileSync(lock, 'utf8')).toBe(String(process.pid));
+  });
+
+  test('замок прерванной команды не мешает, после команды его нет', async () => {
+    const { pid } = spawnSync(process.execPath, ['-e', '']);
+    writeFileSync(lock, String(pid));
+    expect((await run(['check'], { cwd: folder })).code).toBe(0);
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  test('две загрузки разом: одна проходит, вторая отказывает, .pachca-app.json цел', async () => {
+    const codes = (await Promise.all([run(['ship'], { cwd: folder }), run(['ship', '--mode', 'staging'], { cwd: folder })])).map((r) => r.code);
+    expect(codes.sort()).toEqual([1, 4]);
+    expect(Object.keys(stateOf(folder))).toHaveLength(1);
+    expect(readdirSync(folder).filter((f) => f.includes('.tmp'))).toEqual([]);
+  });
+});
+
+test('предупреждения check: в выводе, код и загрузка прежние', async () => {
+  const warned = copy('tasks', 'cli-warned');
+  patch(warned, 'server/tasks.ts', 'return { total: tasks.length,', 'void fetch("https://api.example.com");\n    return { total: tasks.length,');
+  const text = /^ +! server\/tasks\.ts:\d+: глобальный fetch на платформе не работает/m;
+  const checked = await run(['check'], { cwd: warned });
+  expect(checked.code).toBe(0);
+  expect(checked.stderr).toMatch(text);
+  const shipped = await run(['ship'], { cwd: warned });
+  expect(shipped.code).toBe(4);
+  expect(shipped.stderr).toMatch(text);
+});
+
+describe('повреждённый .pachca-app.json', () => {
+  let folder: string;
+  const file = () => readdirSync(folder).find((f) => f.startsWith('.pachca-app'))!;
+  beforeAll(() => {
+    folder = tmp('cli-corrupted');
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(folder, { recursive: true });
+    const name = readdirSync(dir).find((n) => /^\.pachca-app\..+\.json$/.test(n))!;
+    writeFileSync(join(folder, name), '<<<<<<< HEAD\n{}\n');
+  });
+
+  test('команда называет файл, а не падает', async () => {
+    const r = await run(['logs'], { cwd: folder });
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(`Файл ${file()} повреждён`);
+    expect(r.stderr).not.toContain('SyntaxError');
+  });
+
+  test('pull в новую папку работает', async () => {
+    const r = await run(['pull', 'new', '--app', stateOf(dir).production!.id], { cwd: folder });
+    expect(r.stderr).toContain('Приложение записано рабочим');
+    expect(r.code).toBe(0);
+  });
+
+  test('pull туда, где лежит файл: обычный отказ', async () => {
+    writeFileSync(join(folder, 'manifest.ts'), '');
+    const r = await run(['pull', 'manifest.ts', '--app', stateOf(dir).production!.id], { cwd: folder });
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain('manifest.ts это файл, скачайте в новую папку');
+    expect(r.stderr).not.toContain('ENOTDIR');
+  });
+});
+
 describe('команды приложения папки', () => {
+  test('build: склонения, служебная таблица не в счёте', async () => {
+    const r = await run(['build']);
+    expect(r.code).toBe(0);
+    expect(r.stderr).toMatch(/Сборка dist: \d+ функци[яий]+, 1 таблица, режим production/);
+  });
+
   test('pull: исходники текущей версии в новую папку', async () => {
     const id = stateOf(dir).production!.id;
     const into = tmp('cli-pulled');
@@ -212,18 +491,59 @@ describe('команды приложения папки', () => {
     expect(JSON.parse(readFileSync(join(into, 'tsconfig.json'), 'utf8')).compilerOptions.strict).toBe(true);
     expect(JSON.parse(readFileSync(join(into, 'server/tsconfig.json'), 'utf8')).compilerOptions.lib).not.toContain('DOM');
     expect(stateOf(into)).toEqual({ production: { id, version: 6 } });
+    expect(r.stderr).toContain('Приложение записано рабочим (режим production). Копию скачивают с --mode <режим>');
     expect((await run(['pull', into, '--app', id])).stderr).toContain('не пустая');
+  });
+
+  test('pull копии: режим из папки, --mode важнее', async () => {
+    const { id } = stateOf(dir).staging!;
+    const copied = tmp('cli-pulled-copy');
+    const r = await run(['pull', copied, '--app', id, '--profile', 'admin']);
+    expect(r.code).toBe(0);
+    expect(stateOf(copied)).toEqual({ staging: { id, version: 1 } });
+    expect(r.stderr).toContain('Приложение записано копией режима staging: загружайте её npx pachca-app ship --mode staging --profile admin');
+    expect(r.stderr).toMatch(/Версия 1, \d+ файл(а|ов)? в /);
+    const other = tmp('cli-pulled-other');
+    await run(['pull', other, '--app', id, '--mode', 'production']);
+    expect(stateOf(other)).toEqual({ production: { id, version: 1 } });
+  });
+
+  test('конфликт у копии: подсказка pull с её режимом', async () => {
+    const { id } = stateOf(dir).staging!;
+    api.apps.get(id)!.version = 4;
+    const r = await run(['ship', '--mode', 'staging']);
+    api.apps.get(id)!.version = 1;
+    expect(r.code).toBe(7);
+    expect(r.stderr).toContain(`(npx pachca-app pull ../<папка> --app ${id} --mode staging)`);
+  });
+
+  test('pull без прав: про автора только у отказа по доступу', async () => {
+    const { id } = stateOf(dir).production!;
+    try {
+      api.denied = { code: 'access_denied', message: 'Доступ запрещён' };
+      const r = await run(['pull', tmp('cli-pulled-denied'), '--app', id]);
+      expect(r.code).toBe(1);
+      expect(r.stderr).toContain('403 Доступ запрещён');
+      expect(r.stderr).not.toContain('автор');
+    } finally {
+      api.denied = undefined;
+    }
   });
 
   test('logs: записи журнала от старых к новым', async () => {
     api.logs.push(
       { time: '2026-11-27T10:00:02Z', kind: 'fetch', text: 'GET https://api.example.com/b', allowed: false, reason: 'хоста нет в manifest.fetch' },
-      { time: '2026-11-27T10:00:01Z', kind: 'function', text: 'tasks.add', allowed: false, reason: '500' },
+      { time: '2026-11-27T10:00:01Z', kind: 'platform', text: 'загружена версия 2', allowed: true },
+      { time: '2026-11-27T10:00:00Z', kind: 'function', text: 'tasks.add', allowed: false, reason: '500' },
     );
     const r = await run(['logs', '-n', '10']);
     expect(r.code).toBe(0);
-    expect(r.stderr.indexOf('tasks.add')).toBeLessThan(r.stderr.indexOf('api.example.com/b'));
-    expect(r.stderr).toContain('хоста нет в manifest.fetch');
+    expect(r.stdout.indexOf('tasks.add')).toBeLessThan(r.stdout.indexOf('api.example.com/b'));
+    expect(r.stdout).toContain('хоста нет в manifest.fetch');
+    expect(r.stdout).toContain('! платформа загружена версия 2\n');
+    expect(r.stdout.split('\n').filter(Boolean)).toHaveLength(3);
+    expect(r.stderr).toContain('pachca-app logs');
+    expect(r.stderr).not.toContain('tasks.add');
     expect(api.requests.at(-1)!.path).toMatch(/\/logs\?n=10$/);
   });
 
@@ -242,6 +562,27 @@ describe('команды приложения папки', () => {
     expect((await run(['secret', 'set', 'crm'])).code).toBe(2);
   });
 
+  test('logs -f: записи идут по мере появления, закрытый читатель завершает команду', async () => {
+    const child = spawn(process.execPath, [bin, 'logs', '-f'], { cwd: dir, env: envOf() as NodeJS.ProcessEnv });
+    const done = new Promise<number | null>((r) => child.on('close', r));
+    const stop = setTimeout(() => child.kill('SIGKILL'), 20_000);
+    let err = '';
+    child.stderr.on('data', (c: Buffer) => (err += String(c)));
+    await new Promise<void>((r) => child.stdout.once('data', () => r()));
+    child.stdout.destroy();
+    api.logs.unshift({ time: '2026-11-27T10:00:03Z', kind: 'function', text: 'tasks.late', allowed: true });
+    expect(await done).toBe(0);
+    clearTimeout(stop);
+    expect(err).not.toContain('EPIPE');
+  });
+
+  test('secret: имя и подкоманда проверяются раньше приложения папки', async () => {
+    const empty = tmp('cli-home');
+    expect((await run(['secret', 'set', 'crm'], { cwd: empty })).code).toBe(2);
+    expect((await run(['secret', 'add', 'CRM_KEY'], { cwd: empty })).code).toBe(2);
+    expect((await run(['secret', 'set', 'CRM_KEY'], { cwd: empty })).stderr).toContain('ещё не загружалась');
+  });
+
   test('edit: доступ без новой версии', async () => {
     const r = await run(['edit', '--visibility', 'link', '--icon', '✅']);
     expect(r.code).toBe(0);
@@ -256,13 +597,15 @@ describe('команды приложения папки', () => {
     expect(r.stderr).toContain('подтверждает человек в своём терминале: npx pachca-app delete --mode staging');
     expect(api.apps.has(state.staging!.id)).toBe(true);
     expect(api.requests.some((q) => q.method === 'DELETE' && !q.path.includes('/secrets/'))).toBe(false);
+    const other = await run(['delete', '--app', state.staging!.id, '--profile', 'admin']);
+    expect(other.stderr).toContain(`npx pachca-app delete --app ${state.staging!.id} --profile admin. `);
     expect((await run(['delete', '--confirm', state.production!.id])).code).toBe(2);
   });
 
   test('папка без загрузки: команда объясняет, что сначала ship', async () => {
     const r = await run(['logs'], { cwd: tmp('cli-home') });
     expect(r.code).toBe(1);
-    expect(r.stderr).toContain('ещё не загружалась');
+    expect(r.stderr).toContain('ещё не загружалась: сначала npx pachca-app ship, или');
   });
 });
 

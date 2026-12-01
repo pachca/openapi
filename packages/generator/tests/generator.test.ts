@@ -1362,3 +1362,70 @@ describe('has_next in pagination meta', () => {
     expect(paginateHasNext(crud, 'PaginationMeta')).toBeUndefined();
   });
 });
+
+describe('free-form fields of a request body', () => {
+  const object = (properties: object, required: string[] = []) => ({ type: 'object', properties, required });
+  const spec = {
+    openapi: '3.0.0',
+    info: { title: 'Free form', version: '1' },
+    paths: {
+      '/apps/{id}/versions': {
+        post: {
+          operationId: 'AppOperations_createAppVersion',
+          tags: ['Apps'],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/AppVersionRequest' } } },
+          },
+          responses: {
+            '201': {
+              description: 'ok',
+              content: {
+                'application/json': {
+                  schema: object({ data: { $ref: '#/components/schemas/AppRelease' } }, ['data']),
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    components: {
+      schemas: {
+        AppVersionRequest: object(
+          {
+            base_version: { type: 'integer', format: 'int32' },
+            manifest: { type: 'object', additionalProperties: {} },
+            static: { type: 'object', additionalProperties: { type: 'string' } },
+          },
+          ['base_version', 'manifest', 'static'],
+        ),
+        AppRelease: object({ details: { type: 'object', additionalProperties: {} } }, ['details']),
+      },
+    },
+  };
+
+  it('TypeScript sends them as they are and still reads responses in camelCase', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gen-test-free-form-'));
+    try {
+      const file = path.join(dir, 'fixture.json');
+      fs.writeFileSync(file, JSON.stringify(spec));
+      generate(file, path.join(dir, 'out'), ['typescript']);
+      const js = ts.transpileModule(fs.readFileSync(path.join(dir, 'out', 'ts', 'utils.ts'), 'utf-8'), {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      }).outputText;
+      fs.writeFileSync(path.join(dir, 'utils.mjs'), js);
+      const { serialize, deserialize } = await import(pathToFileURL(path.join(dir, 'utils.mjs')).href);
+      const manifest = { secrets: { CRM_KEY: { host: 'api.example.com' } }, taskItems: [{ chatId: 1 }] };
+      expect(serialize({ baseVersion: 2, manifest, static: { 'assets/mainPage.js': 'YQ==' } })).toEqual({
+        base_version: 2,
+        manifest,
+        static: { 'assets/mainPage.js': 'YQ==' },
+      });
+      expect(deserialize({ details: { chat_ids: { first_one: 1 } } })).toEqual({ details: { chat_ids: { firstOne: 1 } } });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

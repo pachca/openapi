@@ -67,6 +67,7 @@ const NAMES = {
   n8n: 'нода n8n',
   generator: 'генератор',
   mcp: 'MCP-манифест',
+  apps: 'SDK приложений',
 };
 
 // releases.json grows by every release: no 1 MiB default buffer.
@@ -137,8 +138,7 @@ const transient = (status) => status === 0 || status === 408 || status === 429 |
 const failed = (what, status) =>
   transient(status) ? unknown(what, status ? `ответил ${status}` : 'не ответил') : broken(what, `ответил ${status}`);
 
-async function checkNpm(name, version) {
-  const what = 'npm';
+async function checkNpm(name, version, what = 'npm') {
   // The abbreviated document carries the versions and the dist-tags.
   const { status, body } = await get(`https://registry.npmjs.org/${name.replace('/', '%2f')}`, {
     accept: 'application/vnd.npm.install-v1+json',
@@ -150,7 +150,7 @@ async function checkNpm(name, version) {
   if (!doc.versions?.[version]) return missing(what, 'rerun');
   const tag = PRERELEASE.test(version) ? 'next' : 'latest';
   const tagged = doc['dist-tags']?.[tag];
-  if (tagged !== version) return { ...missing(what, 'dist-tag', tagged ? `${tag} на ${tagged}` : `метки ${tag} нет`), tag };
+  if (tagged !== version) return { ...missing(what, 'dist-tag', tagged ? `${tag} на ${tagged}` : `метки ${tag} нет`), tag, name };
   return ok(what);
 }
 
@@ -302,6 +302,7 @@ if (IN_CI && !WEBHOOK) {
 const top = topVersions(REF);
 const workflows = publishWorkflows(REF);
 const released = productsOn(REF);
+const listed = git('show', `${REF}:scripts/lib/products.mjs`);
 const fresh = await freshProducts(top);
 const report = [];
 
@@ -315,7 +316,9 @@ for (const pkg of PACKAGES.filter((p) => p.npm)) {
     report.push({ pkg, version: '', results: [broken('releases.json', `на ${REF} нет версии`)] });
     continue;
   }
-  const checks = [checkNpm(pkg.npm, version)];
+  // A package the ref does not list yet is not part of its release.
+  const also = (pkg.npmAlso ?? []).filter((name) => listed.includes(`'${name}'`));
+  const checks = [pkg.npm, ...also].map((name) => checkNpm(name, version, also.length ? `npm ${name}` : 'npm'));
   if (pkg.product === 'sdk') {
     checks.push(
       checkPypi(version),
@@ -412,7 +415,7 @@ function fixText(kind, entry, r) {
   return {
     rerun: workflow && `Допубликует \`gh workflow run ${workflow} --ref main\`.`,
     first: 'Первую версию публикуют по docs/releases.md, раздел «Новый пакет в npm».',
-    'dist-tag': `Workflow метку не двигает: её ставит владелец пакета в npm (\`npm dist-tag add ${pkg.npm}@${version} ${r.tag}\`), или опубликованную версию объявляют в releases.json.`,
+    'dist-tag': `Workflow метку не двигает: её ставит владелец пакета в npm (\`npm dist-tag add ${r.name}@${version} ${r.tag}\`), или опубликованную версию объявляют в releases.json.`,
     taken: `Версию ${version} в npm опубликовал не этот выпуск: workflow её не доделает. В releases.json объявляют следующую версию, docs/releases.md, раздел «Единый источник версии».`,
     go: 'Прокси Go не собирает модуль с тега: проверить коммит тега и go.mod, docs/releases.md, абзац «Коммит R».',
     'jitpack-log': `[Лог сборки Kotlin](${log}).`,

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -6,6 +6,8 @@ import { ApiError, call, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { cliSetupHint, type RunSync } from '../src/cli/setup.ts';
 import { remove } from '../src/cli/commands.ts';
 import { CliError, type ExecResult, type Io } from '../src/cli/io.ts';
+import { saveState } from '../src/cli/state.ts';
+import { command, plural, quote } from '../src/cli/text.ts';
 import { compareVersions, installCommand, noticeNewer, SdkOutdated, updateAndRerun } from '../src/cli/update.ts';
 
 type Call = { command: string; args: string[]; env?: Record<string, string>; input?: string };
@@ -29,6 +31,7 @@ function fakeIo(
     cwd: dir,
     env: { HOME: dir, ...opts.env },
     tty: opts.tty ?? false,
+    outTty: false,
     err: (t) => void (err += t),
     out: () => {},
     ask: async () => answers.shift() ?? '',
@@ -107,6 +110,57 @@ describe('CLI Пачки', () => {
     await expect(call(none.io, api, 'GET', '/apps')).rejects.toThrow('Нет входа в CLI Пачки');
     const scope = fakeIo({ exec: () => cliError({ error: 'insufficient_scope', type: 'PACHCA_SCOPE_ERROR', code: 403, scope: 'apps:read' }) });
     await expect(call(scope.io, api, 'GET', '/apps')).rejects.toThrow('нет прав apps:read и apps:write');
+    const role = fakeIo({ exec: () => cliError({ error: 'The current user role does not allow this action', message: 'role_forbidden', type: 'PACHCA_AUTH_ERROR', code: 403 }) });
+    const e = (await call(role.io, api, 'GET', '/apps').catch((x: unknown) => x)) as Error;
+    expect(e.message).toContain('Приложениями управляют владелец и администраторы пространства');
+    expect(e.message).not.toContain('нет прав apps:read');
+  });
+
+  test('403 с кодом: про автора только у отказа по доступу приложения, иначе текст ответа', async () => {
+    const refused = async (path: string, code: string, error: string) => {
+      const { io } = fakeIo({ exec: () => cliError({ error: `system: ${error}`, field: 'system', code: 403, type: 'PACHCA_API_ERROR', validation_code: code }) });
+      return (await call(io, api, 'GET', path).catch((x: unknown) => x)) as ApiError;
+    };
+    const hidden = await refused('/apps/k3x9q2m7a1bz', 'not_authorized', 'Приватным приложением управляет только его автор');
+    expect(hidden.message).toBe('GET /apps/k3x9q2m7a1bz: Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства');
+    const open = await refused('/apps/k3x9q2m7a1bz/logs', 'not_authorized', 'Действие запрещено');
+    expect(open.message).toContain('Действие запрещено. Приватным приложением управляет только его автор');
+    const denied = await refused('/apps/k3x9q2m7a1bz', 'access_denied', 'Доступ запрещён');
+    expect(denied).toMatchObject({ status: 403, code: 'access_denied', message: 'GET /apps/k3x9q2m7a1bz: 403 Доступ запрещён' });
+    const role = await refused('/apps', 'not_authorized', 'Действие запрещено');
+    expect(role).toMatchObject({ status: 403, code: 'not_authorized', text: 'Действие запрещено' });
+    expect(role.message).toMatch(/^GET \/apps: Действие запрещено\. Приложениями управляют владелец и администраторы пространства\. Войдите под ними: pachca auth login/);
+  });
+
+  test('несколько ошибок в ответе: все тексты и код первой', async () => {
+    const { io } = fakeIo({
+      exec: () => cliError({ error: 'Validation failed', code: 400, type: 'PACHCA_API_ERROR', errors: [{ message: 'Id уже существует', code: 'taken' }, { message: 'Название длинное', code: 'too_long' }] }),
+    });
+    const e = (await call(io, api, 'POST', '/apps', {}).catch((x: unknown) => x)) as ApiError;
+    expect(e).toMatchObject({ status: 400, code: 'taken', text: 'Id уже существует, Название длинное' });
+  });
+});
+
+describe('тексты', () => {
+  test('команда: все флаги запуска, значения с пробелами и кавычками в кавычках', () => {
+    expect(command('ship')).toBe('npx pachca-app ship');
+    expect(command('ship', { mode: 'production', app: 'k3x9q2m7a1bz' })).toBe('npx pachca-app ship --app k3x9q2m7a1bz');
+    expect(command('ship', { name: 'Мои задачи', mode: 'staging', approve: 'h1', force: true, profile: 'work', app: 'k3x9q2m7a1bz' })).toBe(
+      `npx pachca-app ship --approve-consent-screen h1 --name ${quote('Мои задачи')} --app k3x9q2m7a1bz --mode staging --force --profile work`,
+    );
+    expect(command('ship', { name: '-x' })).toBe('npx pachca-app ship --name=-x');
+    expect(quote('Мои задачи', 'linux')).toBe("'Мои задачи'");
+    expect(quote("it's $HOME", 'linux')).toBe("'it'\\''s $HOME'");
+    expect(quote('Мои "задачи"', 'win32')).toBe('"Мои \\"задачи\\""');
+    expect(quote('Задачи', 'linux')).toBe('Задачи');
+    expect(quote('', 'linux')).toBe("''");
+    expect(quote('=Отчёты', 'darwin')).toBe("'=Отчёты'");
+    expect(quote('a=b', 'darwin')).toBe('a=b');
+  });
+
+  test('склонения', () => {
+    const file = (n: number) => plural(n, 'файл', 'файла', 'файлов');
+    expect([1, 2, 5, 11, 21, 104].map(file)).toEqual(['1 файл', '2 файла', '5 файлов', '11 файлов', '21 файл', '104 файла']);
   });
 });
 
@@ -126,8 +180,9 @@ describe('свежесть SDK', () => {
   test('отказ платформы без терминала: команда обновления и остановка', async () => {
     const { io, dir, calls } = fakeIo();
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { '@pachca/app-sdk': '2026.12.1', '@pachca/app-react': '2026.12.1' } }));
-    const e = await updateAndRerun(io, outdated, ['ship']).catch((x: unknown) => x);
+    const e = await updateAndRerun(io, outdated, ['ship', '--mode', 'staging', '--name', 'Мои задачи', '--force']).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(CliError);
+    expect((e as Error).message).toContain(`\n  npx pachca-app ship --mode staging --name ${quote('Мои задачи')} --force`);
     expect((e as Error).message).toContain('не ниже 2026.12.2');
     expect((e as Error).message).toContain('npm install @pachca/app-sdk@latest @pachca/app-react@latest');
     expect(calls).toEqual([]);
@@ -172,10 +227,22 @@ describe('свежесть SDK', () => {
   });
 });
 
+test('.pachca-app.json пишется через временный файл: прерванная запись прежнего не испортит', () => {
+  const { dir } = fakeIo();
+  const file = join(dir, '.pachca-app.json');
+  saveState(dir, DEFAULT_API, 'production', 'k3x9q2m7a1bz', 1);
+  const before = statSync(file).ino;
+  saveState(dir, DEFAULT_API, 'staging', 'p7d2w8n4c6tx', 1);
+  expect(statSync(file).ino).not.toBe(before);
+  expect(readdirSync(dir)).toEqual(['.pachca-app.json']);
+  expect(Object.keys(JSON.parse(readFileSync(file, 'utf8')))).toEqual(['production', 'staging']);
+});
+
 describe('удаление', () => {
   const app = 'k3x9q2m7a1bz';
-  const setup = (answers: string[]) => {
-    const f = fakeIo({ tty: true, answers, exec: () => ({ stdout: 'null\n' }) });
+  const gone = () => cliError({ error: 'system: Не найдено', field: 'system', code: 404, type: 'PACHCA_API_ERROR', validation_code: 'not_found' });
+  const setup = (answers: string[], exec: () => Partial<ExecResult> = () => ({ stdout: 'null\n' })) => {
+    const f = fakeIo({ tty: true, answers, exec });
     writeFileSync(join(f.dir, '.pachca-app.json'), JSON.stringify({ production: { id: app, version: 3 } }));
     const deleted = () => f.execs.filter((c) => c.args[1] === 'DELETE').map((c) => c.args[2]);
     return { ...f, deleted, a: api };
@@ -192,5 +259,18 @@ describe('удаление', () => {
     const { io, deleted, a } = setup(['y']);
     await expect(remove(io, a, { mode: 'production' })).rejects.toThrow('отменено');
     expect(deleted()).toEqual([]);
+  });
+
+  test('повтор после потерянного ответа: приложения уже нет, запись стирается с согласия человека', async () => {
+    const { io, dir, a, err } = setup([app, 'y'], gone);
+    await remove(io, a, { mode: 'production' });
+    expect(err()).toContain(`Приложения ${app} под этим входом нет`);
+    expect(JSON.parse(readFileSync(join(dir, '.pachca-app.json'), 'utf8'))).toEqual({});
+  });
+
+  test('приложение не найдено, а человек не уверен, что оно удалено: запись остаётся', async () => {
+    const { io, dir, a } = setup([app, ''], gone);
+    await expect(remove(io, a, { mode: 'production' })).rejects.toThrow('404 Не найдено');
+    expect(JSON.parse(readFileSync(join(dir, '.pachca-app.json'), 'utf8'))).toEqual({ production: { id: app, version: 3 } });
   });
 });

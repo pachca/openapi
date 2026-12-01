@@ -1083,8 +1083,8 @@ function readOperations(problems: string[], oauthFlow: OperationKey[], notTools:
         oauthFlow.push(k);
         continue;
       }
-      // An operation whose request or answer only a program can use, or that a model must not run (an
-      // irreversible delete, a secret value), says so in the spec with the reason (`x-mcp-skip`).
+      // An operation whose request or answer only a program can use, or that a model must not run (a secret
+      // value set or removed), says so in the spec with the reason (`x-mcp-skip`).
       const skip = node['x-mcp-skip'];
       if (skip !== undefined) {
         if (typeof skip !== 'string' || !skip.trim()) problems.push(`${k}: x-mcp-skip needs the reason as a string`);

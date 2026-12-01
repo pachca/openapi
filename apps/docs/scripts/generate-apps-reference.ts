@@ -746,7 +746,8 @@ function versions() {
   const cli = variable(setup, 'MIN_CLI');
   if (!ts.isStringLiteral(cli)) missing('MIN_CLI', setup);
   const node = (json(path.join(SDK, 'package.json')) as { engines: { node: string } }).engines.node;
-  return { cli: (cli as ts.StringLiteral).text, node: node.replace('>=', '') };
+  // `^20.19.0 || >=22.12.0`: the oldest version of every branch the SDK runs on.
+  return { cli: (cli as ts.StringLiteral).text, node: node.match(/\d+\.\d+/g) ?? [] };
 }
 
 async function run() {

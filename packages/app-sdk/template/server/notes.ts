@@ -3,12 +3,15 @@ import { job, mutation, query } from "../_generated/server";
 
 export const list = query({
   args: {},
-  handler: (ctx) =>
-    ctx.db
+  handler: async (ctx) => {
+    if (!ctx.actor) throw new AppError("Нужен сотрудник: откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+    const owner = ctx.actor.id;
+    return ctx.db
       .query("notes")
-      .withIndex("by_owner", (q) => q.eq("owner", ctx.actor?.id ?? ""))
+      .withIndex("by_owner", (q) => q.eq("owner", owner))
       .order("desc")
-      .collect(),
+      .take(100);
+  },
 });
 
 export const get = query({
@@ -22,9 +25,10 @@ export const get = query({
 export const add = mutation({
   args: { text: v.string() },
   handler: async (ctx, args) => {
-    if (!ctx.actor) throw new AppError("нужен пользователь", { status: 401 });
-    if (args.text.length < 1 || args.text.length > 200) throw new AppError("текст от 1 до 200 символов", { status: 400 });
-    return ctx.db.insert("notes", { text: args.text, owner: ctx.actor.id });
+    if (!ctx.actor) throw new AppError("Нужен сотрудник: откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+    const text = args.text.trim();
+    if (text.length < 1 || text.length > 200) throw new AppError("Напишите от 1 до 200 символов", { code: "bad_text" });
+    return ctx.db.insert("notes", { text, owner: ctx.actor.id });
   },
 });
 
@@ -32,7 +36,7 @@ export const remove = mutation({
   args: { id: v.id("notes") },
   handler: async (ctx, args) => {
     const note = await ctx.db.get("notes", args.id);
-    if (!note || note.owner !== ctx.actor?.id) throw new AppError("заметка не найдена", { status: 404 });
+    if (!note || note.owner !== ctx.actor?.id) throw new AppError("Этой заметки уже нет", { code: "not_found", status: 404 });
     await ctx.db.delete("notes", args.id);
   },
 });
@@ -42,7 +46,7 @@ export const send = job({
   returns: v.object({ words: v.number() }),
   handler: async (_ctx, args) => {
     await new Promise((r) => setTimeout(r, 1500));
-    if (!args.text.trim()) throw new AppError("пустую заметку не отправить", { code: "empty" });
+    if (!args.text.trim()) throw new AppError("Пустую заметку не отправить", { code: "empty" });
     return { words: args.text.trim().split(/\s+/).length };
   },
 });

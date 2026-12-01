@@ -15,6 +15,7 @@ export class ApiError extends Error {
     readonly code?: string,
     readonly payload?: unknown,
     readonly lost = false,
+    readonly text = message,
   ) {
     super(message);
   }
@@ -28,7 +29,12 @@ export async function resolveApi(io: Io, flags: { profile?: string }): Promise<A
   return { url: (io.env.PACHCA_API_URL || DEFAULT_API).replace(/\/+$/, ''), profile: flags.profile };
 }
 
-type CliErrorBody = { error?: string; code?: number | null; type?: string; message?: string; validation_code?: string; payload?: unknown; hint?: string };
+const BY_ROLE = `Приложениями управляют владелец и администраторы пространства. Войдите под ними: ${LOGIN}`;
+
+type CliErrorBody = {
+  error?: string; code?: number | null; type?: string; message?: string; field?: string; validation_code?: string; payload?: unknown;
+  errors?: { field?: string; message: string; code?: string }[];
+};
 
 export async function call<T>(io: Io, a: Api, method: string, path: string, body?: unknown, opts: { timeout?: number } = {}): Promise<T> {
   const [route, search = ''] = path.split('?', 2);
@@ -58,21 +64,27 @@ function toError(method: string, path: string, stderr: string): Error {
     e = line ? (JSON.parse(line) as CliErrorBody) : {};
   } catch {
   }
-  const text = e.error ?? (stderr.trim().slice(0, 300) || 'CLI Пачки завершился с ошибкой');
+  const said = e.errors?.length ? e.errors.map((x) => x.message).join(', ') : e.field === 'system' ? e.error?.replace(/^system: /, '') : e.error;
+  const text = said || stderr.trim().slice(0, 300) || 'CLI Пачки завершился с ошибкой';
   const status = typeof e.code === 'number' ? e.code : 0;
+  const code = e.validation_code ?? e.errors?.[0]?.code;
   const auth = e.type === 'PACHCA_AUTH_ERROR' || e.type === 'PACHCA_SCOPE_ERROR' || status === 401 || status === 403;
-  if (auth && !e.validation_code) {
-    const fix = e.type === 'PACHCA_SCOPE_ERROR' || status === 403
-      ? `У входа CLI Пачки нет прав apps:read и apps:write. Войдите владельцем или администратором: ${LOGIN}`
-      : `Нет входа в CLI Пачки или он истёк: ${LOGIN}`;
+  if (auth && !code) {
+    const fix = e.message === 'role_forbidden'
+      ? BY_ROLE
+      : e.type === 'PACHCA_SCOPE_ERROR' || status === 403
+        ? `У входа CLI Пачки нет прав apps:read и apps:write. Войдите владельцем или администратором: ${LOGIN}`
+        : `Нет входа в CLI Пачки или он истёк: ${LOGIN}`;
     return new CliError(`${method} ${path}: ${text}. ${fix}\n${SETUP}`);
   }
-  if (status === 403) {
-    return new ApiError(
-      `${method} ${path}: ${text}. Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства`,
-      status, e.validation_code, e.payload,
-    );
+  // not_authorized у списка и создания это отказ по роли, у одного приложения по его доступу
+  if (status === 403 && code === 'not_authorized' && path === '/apps') {
+    return new ApiError(`${method} ${path}: ${text}. ${BY_ROLE}`, status, code, e.payload, false, text);
+  }
+  if (status === 403 && code === 'not_authorized' && path.startsWith('/apps/')) {
+    const who = text.includes('только его автор') ? text : `${text}. Приватным приложением управляет только его автор`;
+    return new ApiError(`${method} ${path}: ${who}, открытым ещё владелец и администраторы пространства`, status, code, e.payload, false, text);
   }
   const lost = e.type === 'PACHCA_TIMEOUT_ERROR' || e.type === 'PACHCA_NETWORK_ERROR' || status === 502 || status === 504;
-  return new ApiError(`${method} ${path}: ${status ? `${status} ` : ''}${text}`, status, e.validation_code, e.payload, lost);
+  return new ApiError(`${method} ${path}: ${status ? `${status} ` : ''}${text}`, status, code, e.payload, lost, text);
 }

@@ -41,9 +41,10 @@ export interface PachcaTransport extends PachcaFileMethods {
   request(call: TransportCall): Promise<TransportReply>;
 }
 
-/** Права из манифеста сборки. */
+/** Права из манифеста сборки. Остальные поля манифеста любые: без них манифест без `pachca` не подошёл бы под этот тип. */
 interface Granted {
   pachca?: { bot?: readonly string[]; user?: readonly string[]; events?: readonly string[] };
+  [field: string]: any;
 }
 
 const toCamel = (k: string) => k.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());

@@ -1,16 +1,33 @@
 import { isIP } from "node:net";
 
+type Secret = { host?: string; header?: string; prefix?: string; query?: string };
+type Webhook = { signature?: { header?: string; secret?: string }; allow?: readonly string[]; id?: { header?: string; json?: string } };
+
 export interface BuiltManifest {
+  description?: string;
   db?: boolean;
   fetch?: readonly string[];
-  secrets?: Readonly<Record<string, { host?: string }>>;
-  webhooks?: Readonly<Record<string, { signature?: { secret?: string }; allow?: readonly string[] }>>;
+  secrets?: Readonly<Record<string, Secret>>;
+  webhooks?: Readonly<Record<string, Webhook>>;
   pachca?: { events?: readonly string[] };
+  public?: readonly string[];
 }
 
 export type BuiltFunctions = Readonly<Record<string, { kind: string; event?: string }>>;
 
 const WEBHOOK_NAME = /^[a-z][A-Za-z0-9_]{0,63}$/;
+const HOST = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/;
+const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
+const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
+const QUERY_NAME = /^[A-Za-z0-9_.\-[\]]{1,64}$/;
+const PREFIX = /^[\x20-\x7e]{0,32}$/;
+const JSON_PATH = /^[A-Za-z_][A-Za-z0-9_]{0,63}(\.[A-Za-z0-9_]{1,64}){0,7}$/;
+const PUBLIC_PATH = /^\/[A-Za-z0-9._~/-]*(\/\*)?$/;
+/** Заголовки, которые ставит сама платформа: ключ в них не поместить. */
+const RESERVED_HEADERS = new Set(["host", "content-length", "connection", "transfer-encoding", "x-token"]);
+
+const SECRET_NAME_HINT = "заглавная латиница, цифры и _, с буквы, до 64 символов";
+const hostOf = (h: string | undefined) => (h ?? "").trim().toLowerCase();
 
 function prefixBits(entry: string): number | null {
   const [addr = "", bits, extra] = entry.trim().split("/");
@@ -22,15 +39,61 @@ function prefixBits(entry: string): number | null {
   return Number(bits);
 }
 
+/** Хосты, ключи и пределы манифеста: те же правила, по которым версию принимает платформа. */
+function fieldProblems(m: BuiltManifest): string[] {
+  const out: string[] = [];
+  if ([...(m.description ?? "")].length > 200) out.push("манифест: description: больше 200 символов");
+  if ((m.fetch?.length ?? 0) > 20) out.push("манифест: fetch: больше 20 хостов");
+  for (const raw of m.fetch ?? []) {
+    if (!HOST.test(hostOf(raw))) out.push(`манифест: fetch: "${raw}": нужен точный хост, можно с портом, без схемы, пути и маски`);
+  }
+  const secrets = Object.entries(m.secrets ?? {});
+  if (secrets.length > 20) out.push("манифест: secrets: больше 20 ключей");
+  const places = new Map<string, string>();
+  for (const [name, s] of secrets) {
+    const at = `манифест: secrets.${name}`;
+    if (!SECRET_NAME.test(name)) out.push(`${at}: имя это ${SECRET_NAME_HINT}`);
+    if (Boolean(s.header) === Boolean(s.query)) {
+      out.push(`${at}: нужно ровно одно место ключа: header (заголовок) или query (параметр адреса)`);
+      continue;
+    }
+    if (s.header) {
+      if (!HEADER_NAME.test(s.header) || RESERVED_HEADERS.has(s.header.toLowerCase())) out.push(`${at}: header «${s.header}» не подходит для ключа`);
+      if (!PREFIX.test(s.prefix ?? "")) out.push(`${at}: prefix это до 32 печатных символов ASCII`);
+    } else {
+      if (!QUERY_NAME.test(s.query!)) out.push(`${at}: query «${s.query}» не подходит как имя параметра`);
+      if (s.prefix) out.push(`${at}: prefix бывает только у header`);
+    }
+    const place = `${hostOf(s.host)} ${s.header ? `header:${s.header.toLowerCase()}` : `query:${s.query}`}`;
+    const other = places.get(place);
+    if (other) out.push(`${at}: то же место того же хоста, что у secrets.${other}`);
+    places.set(place, name);
+  }
+  if (Object.keys(m.webhooks ?? {}).length > 10) out.push("манифест: webhooks: больше 10 вебхуков");
+  for (const [name, w] of Object.entries(m.webhooks ?? {})) {
+    const at = `манифест: webhooks.${name}`;
+    if (w.signature && !HEADER_NAME.test(w.signature.header ?? "")) out.push(`${at}: signature.header это имя заголовка с подписью`);
+    if (w.signature && !SECRET_NAME.test(w.signature.secret ?? "")) out.push(`${at}: signature.secret это имя секрета: ${SECRET_NAME_HINT}`);
+    if (w.id && Boolean(w.id.header) === Boolean(w.id.json)) out.push(`${at}: id: нужно ровно одно из header и json`);
+    if (w.id?.header && !HEADER_NAME.test(w.id.header)) out.push(`${at}: id.header «${w.id.header}» не имя заголовка`);
+    if (w.id?.json && !JSON_PATH.test(w.id.json)) out.push(`${at}: id.json «${w.id.json}»: нужен путь вида id или data.event.id`);
+    if ((w.allow?.length ?? 0) > 20) out.push(`${at}: allow: больше 20 адресов`);
+  }
+  for (const raw of m.public ?? []) {
+    const p = raw.trim();
+    if (!PUBLIC_PATH.test(p) || p.length > 200 || p.includes("..") || p.includes("//")) out.push(`манифест: public: "${raw}": нужен путь от корня, в конце можно /*`);
+  }
+  return out;
+}
+
 /** Правила манифеста, которые платформа проверяет при загрузке версии вместе с функциями сборки. */
 export function manifestProblems(m: BuiltManifest, functions: BuiltFunctions): string[] {
-  const out: string[] = [];
+  const out = fieldProblems(m);
   const count = (pick: (name: string, f: { kind: string; event?: string }) => boolean) =>
     Object.entries(functions).filter(([n, f]) => pick(n, f)).length;
-  const fetch = new Set((m.fetch ?? []).map((h) => h.trim().toLowerCase()));
+  const fetch = new Set((m.fetch ?? []).map(hostOf));
   for (const [name, s] of Object.entries(m.secrets ?? {})) {
-    const host = (s.host ?? "").trim().toLowerCase();
-    if (!fetch.has(host)) out.push(`манифест: secrets.${name}: хост «${s.host ?? ""}» не объявлен в fetch`);
+    if (!fetch.has(hostOf(s.host))) out.push(`манифест: secrets.${name}: хост «${s.host ?? ""}» не объявлен в fetch`);
   }
   const hooks = Object.entries(m.webhooks ?? {});
   if (hooks.length && m.db === false) out.push("манифест: вебхуки ставятся в очередь базы приложения, уберите db: false");
@@ -55,6 +118,25 @@ export function manifestProblems(m: BuiltManifest, functions: BuiltFunctions): s
   }
   for (const [fn, f] of Object.entries(functions)) {
     if (f.kind === "pachcaEvent" && !events.includes(f.event ?? "")) out.push(`${fn}: обрабатывает событие «${f.event ?? ""}», которого нет в pachca.events манифеста`);
+  }
+  return out;
+}
+
+const FIELDS = ["description", "fetch", "browser", "secrets", "webhooks", "pachca", "public", "db"];
+const PACHCA_FIELDS = ["bot", "user", "events"];
+const SECRET_FIELDS = ["host", "header", "prefix", "query"];
+const WEBHOOK_FIELDS = ["signature", "allow", "id"];
+
+/** Что платформа примет, но читать или вызывать не будет: опечатки в полях манифеста и функции webhook без записи в нём. */
+export function manifestWarnings(m: BuiltManifest, functions: BuiltFunctions): string[] {
+  const unknown = (at: string, value: unknown, fields: readonly string[]) =>
+    Object.keys(value ?? {}).filter((k) => !fields.includes(k)).map((k) => `манифест: поля ${at}${k} нет, платформа его не читает`);
+  const out = [...unknown("", m, FIELDS), ...unknown("pachca.", m.pachca, PACHCA_FIELDS)];
+  for (const [name, s] of Object.entries(m.secrets ?? {})) out.push(...unknown(`secrets.${name}.`, s, SECRET_FIELDS));
+  for (const [name, w] of Object.entries(m.webhooks ?? {})) out.push(...unknown(`webhooks.${name}.`, w, WEBHOOK_FIELDS));
+  for (const [fn, f] of Object.entries(functions)) {
+    const name = fn.slice(fn.lastIndexOf(".") + 1);
+    if (f.kind === "webhook" && !Object.hasOwn(m.webhooks ?? {}, name)) out.push(`${fn}: обрабатывает вебхук «${name}», которого нет в webhooks манифеста: платформа его не вызовет`);
   }
   return out;
 }

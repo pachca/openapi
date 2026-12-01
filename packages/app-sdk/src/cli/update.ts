@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CliError, colors, confirm, type Io } from './io.js';
+import { CliError, colors, confirm, EXIT, type Io } from './io.js';
 
 const REGISTRY = 'https://registry.npmjs.org/-/package/@pachca/app-sdk/dist-tags';
 
@@ -72,7 +72,7 @@ export class SdkOutdated extends CliError {}
 export async function updateAndRerun(io: Io, e: SdkOutdated, argv: string[]): Promise<number> {
   const [cmd, args] = installCommand(io.cwd, packagesOf(io.cwd, 'latest'));
   const line = `${cmd} ${args.join(' ')}`;
-  const stop = new CliError(`${e.message}\n\n  ${line}\n  npx pachca-app ship`);
+  const stop = new CliError(`${e.message}\n\n  ${line}\n  npx pachca-app ship`, EXIT.sdk);
   if (io.env.PACHCA_APP_UPDATED || !io.tty) throw stop;
   io.err(`\n  ${colors(io).cyan('!')} ${e.message}\n`);
   if (!(await confirm(io, `  Обновить (${line}) и загрузить снова? [Y/n] `, true))) throw stop;

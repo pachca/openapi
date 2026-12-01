@@ -100,10 +100,22 @@ export function colors(io: Io) {
   return { dim: paint(io, 2), green: paint(io, 32), red: paint(io, 31), cyan: paint(io, 36), bold: paint(io, 1) };
 }
 
+/** Коды выхода pachca-app: по ним CI и агент отличают, что делать дальше (README, «Коды выхода»). */
+export const EXIT = {
+  error: 1,
+  usage: 2,
+  check: 3,
+  consent: 4,
+  sdk: 5,
+  refused: 6,
+  conflict: 7,
+  network: 8,
+} as const;
+
 export class CliError extends Error {
   constructor(
     message: string,
-    readonly exitCode = 1,
+    readonly exitCode: number = EXIT.error,
   ) {
     super(message);
   }

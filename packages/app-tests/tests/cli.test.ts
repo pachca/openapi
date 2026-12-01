@@ -59,7 +59,7 @@ describe('ship', () => {
 
   test('новые права без терминала и без --approve-consent-screen: ничего не загружено, команда с хэшем', async () => {
     const r = await run(['ship', '--name', 'Задачи']);
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(4);
     expect(r.stderr).toContain('Права         изменились');
     expect(r.stderr).toContain('Отправка сообщений');
     consent = r.stderr.match(/npx pachca-app ship --approve-consent-screen (h[0-9a-f]+)/)?.[1] ?? '';
@@ -71,7 +71,7 @@ describe('ship', () => {
 
   test('подтверждение чужого хэша: снова consent_required, ничего не загружено', async () => {
     const r = await run(['ship', '--approve-consent-screen', 'h0']);
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(4);
     expect(r.stderr).toContain(`--approve-consent-screen ${consent}`);
     expect([...api.apps.values()][0]!.version).toBe(0);
   });
@@ -103,7 +103,7 @@ describe('ship', () => {
   test('ответ на загрузку потерялся: повтор той же сборки безопасен', async () => {
     api.lose = true;
     const r = await run(['ship']);
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(8);
     expect(r.stderr).toContain('повтор той же сборки безопасен');
     expect(stateOf(dir).production!.version).toBe(2);
     const [app] = [...api.apps.values()];
@@ -114,7 +114,7 @@ describe('ship', () => {
     const [app] = [...api.apps.values()];
     app!.version = 5;
     const r = await run(['ship']);
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(7);
     expect(r.stderr).toContain(`обновили до версии 5, а эта папка сделана от версии 2`);
     expect(r.stderr).toContain(`npx pachca-app pull ../<папка> --app ${app!.id}`);
     expect(stateOf(dir).production!.version).toBe(2);
@@ -124,7 +124,7 @@ describe('ship', () => {
     api.sdk = '2099.1.0';
     try {
       const r = await run(['ship', '--force']);
-      expect(r.code).toBe(1);
+      expect(r.code).toBe(5);
       expect(r.stderr).toContain('не ниже 2099.1.0');
       expect(r.stderr).toContain('npm install @pachca/app-sdk@latest');
       expect(r.stderr).toContain('npx pachca-app ship');
@@ -150,7 +150,7 @@ describe('ship', () => {
       for (const code of codes) {
         api.refusal = { status: errors.deploy[code] as number, code, message: 'текст', payload: { problems: [`проблема ${code}`], accepted: code === 'protocol_unsupported' ? [4] : undefined } };
         const r = await run(['ship', '--force']);
-        expect(r.code).toBe(1);
+        expect(r.code).toBe(code === 'protocol_unsupported' ? 5 : 6);
         expect(r.stderr).toContain(`Загрузка отклонена (${code})`);
         expect(r.stderr).toContain(`проблема ${code}`);
         expect(r.stderr).toContain(fix[code]);
@@ -181,10 +181,11 @@ describe('ship', () => {
     writeFileSync(join(broken, 'server', 'oops.ts'), 'export const x: number = "строка";\n');
     const before = api.apps.size;
     const r = await run(['ship'], { cwd: broken });
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(3);
     expect(r.stderr).toContain('Проверка не прошла');
     expect(r.stderr).toContain('oops.ts');
     expect(api.apps.size).toBe(before);
+    expect((await run(['check'], { cwd: broken })).code).toBe(3);
   });
 });
 

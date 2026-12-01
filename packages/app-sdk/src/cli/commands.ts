@@ -3,7 +3,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS } from '../build/index.js';
 import type { App, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
 import { ApiError, call, DEFAULT_API, type Api } from './api.js';
-import { CliError, colors, confirm, step, type Io } from './io.js';
+import { CliError, colors, confirm, EXIT, step, type Io } from './io.js';
 import { appOf, forget, saveState, target } from './state.js';
 import { SdkOutdated } from './update.js';
 
@@ -57,7 +57,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
     const r = await check(dir, { mode: opts.mode });
     if (!r.ok) {
       for (const p of r.problems) log(p);
-      throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите');
+      throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите', EXIT.check);
     }
   });
   await step(io, 'Сборка', (log) => build(dir, { mode: opts.mode, skipCheck: true, log }), (r) => c.dim(r.mode));
@@ -103,13 +103,14 @@ const REFUSAL_FIX: Record<string, string> = {
   quota_exceeded: 'Квоту пространства не поднять из папки приложения: уберите лишнее (приложения, вебхуки) или попросите поддержку Пачки',
 };
 
-function refusalText(e: ApiError): string | undefined {
+function refusal(e: ApiError): CliError | undefined {
   const fix = e.code ? REFUSAL_FIX[e.code] : undefined;
   if (!fix) return undefined;
   const p = (e.payload ?? {}) as { problems?: string[]; accepted?: number[] };
   const problems = p.problems?.length ? p.problems : [e.message];
   const accepted = p.accepted?.length ? `\n  Платформа принимает протокол ${p.accepted.join(', ')}` : '';
-  return `Загрузка отклонена (${e.code}), ничего не загружено:\n${problems.map((x) => `  · ${x}`).join('\n')}${accepted}\n\n${fix}`;
+  const text = `Загрузка отклонена (${e.code}), ничего не загружено:\n${problems.map((x) => `  · ${x}`).join('\n')}${accepted}\n\n${fix}`;
+  return new CliError(text, e.code === 'protocol_unsupported' ? EXIT.sdk : EXIT.refused);
 }
 
 async function upload(io: Io, a: Api, app: string, opts: ShipOptions): Promise<AppRelease | undefined> {
@@ -123,7 +124,7 @@ async function upload(io: Io, a: Api, app: string, opts: ShipOptions): Promise<A
     } catch (e) {
       if (e instanceof ApiError && e.lost) {
         throw new CliError(`${e.message}\n\nОтвет на загрузку не пришёл, версия могла уже стать текущей. Повторите ту же команду без изменений в папке: ` +
-          'повтор той же сборки безопасен, платформа ответит той же версией');
+          'повтор той же сборки безопасен, платформа ответит той же версией', EXIT.network);
       }
       throw e;
     }
@@ -133,10 +134,10 @@ async function upload(io: Io, a: Api, app: string, opts: ShipOptions): Promise<A
     released = await step(io, 'Загрузка', () => send(opts.approve), (r) => `версия ${r.version}`);
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
-    if (e.code === 'version_conflict') throw new CliError(conflictText(app, base, (e.payload as { version?: number } | undefined)?.version));
-    if (e.code === 'sdk_outdated') throw new SdkOutdated(e.message);
-    const refusal = refusalText(e);
-    if (refusal) throw new CliError(refusal);
+    if (e.code === 'version_conflict') throw new CliError(conflictText(app, base, (e.payload as { version?: number } | undefined)?.version), EXIT.conflict);
+    if (e.code === 'sdk_outdated') throw new SdkOutdated(e.message, EXIT.sdk);
+    const refused = refusal(e);
+    if (refused) throw refused;
     if (e.code !== 'consent_required') throw e;
     const consent = e.payload as { hash: string; items?: AppPermissionItem[] };
     io.err(`  ${c.cyan('!')} ${'Права'.padEnd(14)}изменились, приложение сможет:\n`);
@@ -221,8 +222,8 @@ export async function secret(io: Io, a: Api, t: Target, sub: string | undefined,
     if (!list.length) io.err('  Секретов нет\n');
     return;
   }
-  if (sub !== 'set' && sub !== 'rm') throw new CliError('secret: set NAME, list или rm NAME', 2);
-  if (!name || !SECRET_NAME.test(name)) throw new CliError('Имя секрета: заглавные латинские буквы, цифры и _, например CRM_KEY', 2);
+  if (sub !== 'set' && sub !== 'rm') throw new CliError('secret: set NAME, list или rm NAME', EXIT.usage);
+  if (!name || !SECRET_NAME.test(name)) throw new CliError('Имя секрета: заглавные латинские буквы, цифры и _, например CRM_KEY', EXIT.usage);
   if (sub === 'rm') {
     await call(io, a, 'DELETE', `${base}/${name}`);
     io.err(`  Секрет ${name} удалён\n`);
@@ -238,10 +239,10 @@ const VISIBILITIES = ['private', 'link', 'public'];
 
 export async function edit(io: Io, a: Api, t: Target, patch: { name?: string; icon?: string; visibility?: string }): Promise<void> {
   if (patch.name === undefined && patch.icon === undefined && patch.visibility === undefined) {
-    throw new CliError('edit: укажите --name, --icon или --visibility', 2);
+    throw new CliError('edit: укажите --name, --icon или --visibility', EXIT.usage);
   }
   if (patch.visibility !== undefined && !VISIBILITIES.includes(patch.visibility)) {
-    throw new CliError(`edit: --visibility это ${VISIBILITIES.join(', ')}`, 2);
+    throw new CliError(`edit: --visibility это ${VISIBILITIES.join(', ')}`, EXIT.usage);
   }
   const app = appOf(io.cwd, a.url, t);
   const r = await call<App>(io, a, 'PUT', `/apps/${encodeURIComponent(app)}`, patch);

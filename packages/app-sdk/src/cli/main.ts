@@ -3,7 +3,7 @@ import { BuildError, SDK_VERSION } from '../build/index.js';
 import { ApiError, call, resolveApi } from './api.js';
 import { SETUP } from './setup.js';
 import { edit, logs, pull, remove, runBuild, runCheck, secret, ship } from './commands.js';
-import { CliError, type Io } from './io.js';
+import { CliError, EXIT, type Io } from './io.js';
 import { noticeNewer, SdkOutdated, updateAndRerun } from './update.js';
 
 const HELP = `pachca-app ${SDK_VERSION}: команды разработки приложения Пачки. Запускайте из папки приложения: npx pachca-app <команда>
@@ -24,6 +24,10 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
   --app <id>                другое приложение вместо приложения папки
   --profile <профиль>       профиль CLI Пачки
   PACHCA_API_URL            адрес API Пачки (по умолчанию https://api.pachca.com/api/shared/v1)
+
+  Коды выхода: 0 готово, 1 прочая ошибка, 2 неверная команда или флаги, 3 проверка или сборка не прошла,
+  4 нужно согласие человека на права, 5 SDK не подходит платформе, 6 платформа отклонила версию,
+  7 приложение обновили из другой папки, 8 нет ответа от Пачки (повтор той же команды безопасен)
 
 ${SETUP}
 `;
@@ -49,11 +53,13 @@ export async function main(argv: string[], io: Io): Promise<number> {
   } catch (e) {
     if (e instanceof CliError || e instanceof ApiError || e instanceof BuildError) {
       io.err(`\n  ${e.message}\n`);
-      return e instanceof CliError ? e.exitCode : 1;
+      if (e instanceof CliError) return e.exitCode;
+      if (e instanceof BuildError) return EXIT.check;
+      return e.lost || e.status >= 500 ? EXIT.network : EXIT.error;
     }
     if (e instanceof TypeError && 'code' in e && String(e.code).startsWith('ERR_PARSE_ARGS')) {
       io.err(`${e.message}\n\n${HELP}`);
-      return 2;
+      return EXIT.usage;
     }
     throw e;
   }
@@ -68,17 +74,17 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
   }
   if (f.help || !cmd) {
     io.err(HELP);
-    return f.help ? 0 : 2;
+    return f.help ? 0 : EXIT.usage;
   }
   const mode = f.mode ?? 'production';
-  if (!/^[a-z][a-z0-9-]{0,31}$/.test(mode)) throw new CliError('--mode: латиница в нижнем регистре, цифры и -, например staging', 2);
+  if (!/^[a-z][a-z0-9-]{0,31}$/.test(mode)) throw new CliError('--mode: латиница в нижнем регистре, цифры и -, например staging', EXIT.usage);
   const auth = { profile: f.profile };
   const t = { mode, app: f.app };
 
   if (cmd === 'check' || cmd === 'build') await noticeNewer(io, SDK_VERSION);
   switch (cmd) {
     case 'check':
-      return (await runCheck(io, mode)) ? 0 : 1;
+      return (await runCheck(io, mode)) ? 0 : EXIT.check;
     case 'build':
       await runBuild(io, mode);
       return 0;
@@ -86,20 +92,20 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
       const a = await resolveApi(io, auth);
       await call(io, a, 'GET', '/apps');
       try {
-        return (await ship(io, a, { ...t, name: f.name, approve: f['approve-consent-screen'], force: Boolean(f.force) })) ? 0 : 1;
+        return (await ship(io, a, { ...t, name: f.name, approve: f['approve-consent-screen'], force: Boolean(f.force) })) ? 0 : EXIT.consent;
       } catch (e) {
         if (e instanceof SdkOutdated) return updateAndRerun(io, e, argv);
         throw e;
       }
     }
     case 'pull': {
-      if (!rest[0] || !f.app) throw new CliError('pull <новая папка> --app <id>', 2);
+      if (!rest[0] || !f.app) throw new CliError('pull <новая папка> --app <id>', EXIT.usage);
       await pull(io, await resolveApi(io, auth), rest[0], f.app, mode);
       return 0;
     }
     case 'logs': {
       const n = Number(f.n ?? 50);
-      if (!Number.isInteger(n) || n < 1 || n > 200) throw new CliError('-n: число записей от 1 до 200', 2);
+      if (!Number.isInteger(n) || n < 1 || n > 200) throw new CliError('-n: число записей от 1 до 200', EXIT.usage);
       await logs(io, await resolveApi(io, auth), t, { n, follow: Boolean(f.follow) });
       return 0;
     }
@@ -114,6 +120,6 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
       return 0;
     default:
       io.err(`Нет команды ${cmd}\n\n${HELP}`);
-      return 2;
+      return EXIT.usage;
   }
 }

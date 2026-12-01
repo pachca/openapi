@@ -2,13 +2,20 @@ import { describe, it, expect, afterEach, beforeAll, afterAll } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import ts from 'typescript';
 import { generate, SUPPORTED_LANGS } from '../src/index.js';
 import { classifyEnumUsage, transform } from '../src/transform.js';
 import { paginateHasNext, unionRequiredShapes, type IRField, type IRFieldType, type IRModel } from '../src/ir.js';
 import { parseOpenAPI } from '@pachca/openapi-parser';
+
+const runFile = promisify(execFile);
+
+// Generating is synchronous: tests in a row never let the event loop turn, and
+// after a minute vitest gives up on its worker («Timeout calling "onTaskUpdate"»).
+afterEach(() => new Promise<void>((resolve) => setImmediate(resolve)));
 
 const TESTS_DIR = path.resolve(__dirname, '.');
 const SUITES = fs.readdirSync(TESTS_DIR).filter((d) => {
@@ -1009,7 +1016,7 @@ describe('unions without a discriminator: nested required keys', () => {
     expect(cs).toContain('if (value.TryGetProperty(key, out var inner) && MissingIn(nested, inner) is { } missing) return missing;');
   });
 
-  it.skipIf(!hasGo)('Go: scopes {} gives way, a model on its own stays lenient', () => {
+  it.skipIf(!hasGo)('Go: scopes {} gives way, a model on its own stays lenient', async () => {
     const mod = fs.mkdtempSync(path.join(os.tmpdir(), 'gen-test-union-nested-go-'));
     try {
       fs.mkdirSync(path.join(mod, 'pachca'));
@@ -1063,7 +1070,7 @@ describe('unions without a discriminator: nested required keys', () => {
           '',
         ].join('\n'),
       );
-      const output = execFileSync('go', ['run', '.'], { cwd: mod, encoding: 'utf-8' });
+      const { stdout: output } = await runFile('go', ['run', '.'], { cwd: mod });
       expect(output.trim().split('\n')).toEqual([
         'DetailsEmpty',
         'DetailsBot',
@@ -1328,7 +1335,7 @@ describe('Go snapshots compile', () => {
     .readdirSync(TESTS_DIR)
     .filter((name) => fs.existsSync(path.join(TESTS_DIR, name, 'snapshots', 'go', 'client.go')));
 
-  it.skipIf(!hasGo).each(fixtures)('%s', (name) => {
+  it.skipIf(!hasGo).each(fixtures)('%s', async (name) => {
     const mod = fs.mkdtempSync(path.join(os.tmpdir(), `gen-test-go-vet-${name}-`));
     try {
       const dir = path.join(TESTS_DIR, name, 'snapshots', 'go');
@@ -1336,7 +1343,7 @@ describe('Go snapshots compile', () => {
         fs.copyFileSync(path.join(dir, file), path.join(mod, file));
       }
       fs.writeFileSync(path.join(mod, 'go.mod'), `module example.com/fixture\n\ngo 1.22\n`);
-      execFileSync('go', ['vet', './...'], { cwd: mod, stdio: 'pipe' });
+      await runFile('go', ['vet', './...'], { cwd: mod });
     } finally {
       fs.rmSync(mod, { recursive: true, force: true });
     }

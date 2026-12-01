@@ -107,16 +107,37 @@ jobs:
         # may change, no release is declared. A back-merge: none, its versions
         # are main's. Runs even when an earlier step failed, so the table and
         # the changed build files still reach the job summary.
+        id: plan
         if: ${{ !cancelled() && steps.route.outputs.plan_mode != '' }}
         run: |
           if [ "$PLAN_MODE" = "task" ]; then
-            node scripts/release-plan.mjs --base "$PLAN_BASE" --task
+            node scripts/release-plan.mjs --base "$PLAN_BASE" --task --keep "$RUNNER_TEMP/plan"
           else
-            node scripts/release-plan.mjs --base "$PLAN_BASE" --strict
+            node scripts/release-plan.mjs --base "$PLAN_BASE" --strict --keep "$RUNNER_TEMP/plan"
           fi
         env:
           PLAN_BASE: ${{ steps.route.outputs.plan_base }}
           PLAN_MODE: ${{ steps.route.outputs.plan_mode }}
+
+      - uses: actions/setup-go@v5
+        if: ${{ !cancelled() && steps.plan.outcome != 'skipped' }}
+        with:
+          go-version: '1.26'
+          cache: false
+
+      - name: No breaking change of the API
+        # The spec the release plan regenerated at the base and the head. A
+        # removed operation, parameter or response field, a parameter that became
+        # required, a renamed operationId or tag (the method names of the SDKs,
+        # the CLI commands, the MCP tools, and the method table built into every
+        # app) fail. Agreed exceptions: .github/oasdiff/err-ignore.txt; a planned
+        # removal: `deprecated: true` with `x-sunset` first.
+        if: ${{ !cancelled() && steps.plan.outcome != 'skipped' }}
+        run: >-
+          go run github.com/oasdiff/oasdiff@v1.41.0 breaking
+          "$RUNNER_TEMP/plan/base/packages/spec/openapi.yaml" "$RUNNER_TEMP/plan/head/packages/spec/openapi.yaml"
+          --severity-levels .github/oasdiff/severity.txt --err-ignore .github/oasdiff/err-ignore.txt
+          --fail-on ERR --format githubactions
 
   site-image:
     name: Site image

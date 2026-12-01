@@ -1,0 +1,4 @@
+# Breaking changes of the spec agreed on purpose, one per line, as oasdiff
+# prints them: the method and path, then the text of the change. A removal
+# that is planned ahead goes the other way: `deprecated: true` with `x-sunset`,
+# and the operation may go once the date has passed.

@@ -1,0 +1,4 @@
+api-operation-id-removed ERR
+api-tag-removed ERR
+response-property-enum-value-added INFO
+response-mediatype-enum-value-added INFO

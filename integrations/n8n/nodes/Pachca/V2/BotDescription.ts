@@ -514,7 +514,7 @@ export const botFields: INodeProperties[] = [
 				name: 'oauthClient',
 				type: 'json',
 				default: "{}",
-				description: 'Settings of authorization on behalf of an employee. If authorization is disabled, the object enables it, and `null` disables it: authorizations granted by employees are revoked, the catalog page is deleted, and the bot\'s own tokens keep working. When the object enables authorization, again included, or makes the client server-side, `client_secret` carries the server-side client\'s existing secret. A new secret is issued by [Client secret rotation](POST /bots/{ID}/rotate_client_secret).',
+				description: 'Settings of authorization on behalf of an employee. If authorization is disabled, the object enables it, and `null` disables it: authorizations granted by employees are revoked, the catalog page is deleted, and the bot\'s own tokens keep working. When the object enables authorization, again included, or makes the client server-side, `client_secret` carries the server-side client\'s existing secret. A new secret is issued by [Client secret rotation](POST /bots/{ID}/rotate_client_secret). For an app\'s bot the object is changed only by uploading an app version: a change responds `400` with the `invalid` code.',
 			},
 			{
 				displayName: 'Outgoing URL',

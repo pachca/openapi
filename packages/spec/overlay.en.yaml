@@ -141,6 +141,8 @@ actions:
         Removes the bot from the workspace for good. All of the bot's tokens stop working at once, as do the authorizations employees granted to it. The bot is removed from all chats, and its webhooks and catalog page are deleted.
 
         Deletion is available to the bot's creator, and a workspace administrator if the bot's settings grant administrators edit access. Chat owners and admins cannot delete a bot, even if they are allowed to edit it. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        An app's bot is deleted only together with the app: this method responds `400` with the `invalid` code.
   - target: $.paths['/bots/{id}'].delete.parameters[?(@.name=='id')]
     update:
       description: Bot ID
@@ -2320,7 +2322,7 @@ actions:
       description: Bot update request
   - target: $.components.schemas.BotUpdateRequest.properties.webhook
     update:
-      description: Webhook parameters object of the bot to update
+      description: "Webhook parameters object of the bot to update. For an app's bot, scopes, the webhook and events are changed only by uploading an app version: changing them responds `400` with the `invalid` code, unchanged values pass."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.outgoing_url
     update:
       description: "Outgoing webhook URL: a public address with the `http` or `https` protocol. Otherwise the response is `400` on the `webhook.outgoing_url` field with the `webhook_url_invalid`, `webhook_url_unresolved` or `webhook_url_forbidden` code. An empty string clears the URL and keeps the other settings and the signing secret. An empty string together with an empty `events` and without `events_history_enabled: true` deletes the outgoing webhook: the event history is turned off, the other settings go back to their initial values, and a new `secret_token` is issued. More in the [Via the API](/guides/webhook/events#cherez-api) section."
@@ -2630,6 +2632,8 @@ actions:
         Allows a bot to change its own outgoing webhook `URL` using its own token — without an administrator and without knowing its own `id`. The webhook of the bot that owns the token is changed. An empty string in `outgoing_url` clears the URL: events stop coming to it, and with event history on they keep being stored there.
 
         The address of a bot with link unfurling (the `message_link_shared` event or the `trigger_on: unfurl` mode) is changed only by a workspace administrator or owner, with [Edit bot](PUT /bots/{id}). To such a bot this method responds `400` with the `forbidden` code to any new address, an empty string included.
+
+        The webhook of an app's bot is changed only by uploading an app version: a new address responds `400` with the `invalid` code.
 
   - target: $.paths['/bots/{id}/recreate_token'].post
     update:
@@ -5602,7 +5606,7 @@ actions:
       description: "New token scopes. The list is replaced as a whole and takes effect immediately, there is no need to reissue the token."
   - target: $.components.schemas.BotUpdateRequest.properties.oauth_client
     update:
-      description: "Settings of authorization on behalf of an employee. If authorization is disabled, the object enables it, and `null` disables it: authorizations granted by employees are revoked, the catalog page is deleted, and the bot's own tokens keep working. When the object enables authorization, again included, or makes the client server-side, `client_secret` carries the server-side client's existing secret. A new secret is issued by [Client secret rotation](POST /bots/{id}/rotate_client_secret)."
+      description: "Settings of authorization on behalf of an employee. If authorization is disabled, the object enables it, and `null` disables it: authorizations granted by employees are revoked, the catalog page is deleted, and the bot's own tokens keep working. When the object enables authorization, again included, or makes the client server-side, `client_secret` carries the server-side client's existing secret. A new secret is issued by [Client secret rotation](POST /bots/{id}/rotate_client_secret). For an app's bot the object is changed only by uploading an app version: a change responds `400` with the `invalid` code."
   - target: $.components.schemas.BotUpdateRequest.properties.promo
     update:
       description: "The bot's catalog page. Available only while authorization is enabled for the bot."

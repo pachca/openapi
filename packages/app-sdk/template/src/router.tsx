@@ -6,19 +6,20 @@ import { NoteScreen } from "./screens/Note";
 const root = createRootRoute({
   component: () => (
     <main>
-      <nav>
-        <Link to="/">Заметки</Link>
-        <a href="https://www.pachca.com/">pachca.com</a>
+      <nav className="bar">
+        <Link className="chip" to="/">Заметки</Link>
+        <a className="small" href="https://www.pachca.com/">pachca.com</a>
       </nav>
       <Outlet />
     </main>
   ),
   errorComponent: ({ error, reset }) => (
-    <p className="err">
-      {errorText(error)} <button onClick={reset}>Повторить</button>
-    </p>
+    <main>
+      <p className="err">{errorText(error)}</p>
+      <button className="btn" onClick={reset}>Повторить</button>
+    </main>
   ),
-  notFoundComponent: () => <p>Такой страницы нет. <Link to="/">К заметкам</Link></p>,
+  notFoundComponent: () => <p className="empty">Такой страницы нет. <Link to="/">К заметкам</Link></p>,
 });
 
 const notes = createRoute({ getParentRoute: () => root, path: "/", component: NotesScreen });

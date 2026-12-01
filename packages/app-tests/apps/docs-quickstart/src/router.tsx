@@ -9,11 +9,12 @@ const root = createRootRoute({
     </main>
   ),
   errorComponent: ({ error, reset }) => (
-    <p className="err">
-      {errorText(error)} <button onClick={reset}>Повторить</button>
-    </p>
+    <main>
+      <p className="err">{errorText(error)}</p>
+      <button className="btn" onClick={reset}>Повторить</button>
+    </main>
   ),
-  notFoundComponent: () => <p>Такой страницы нет. <Link to="/">На главную</Link></p>,
+  notFoundComponent: () => <p className="empty">Такой страницы нет. <Link to="/">На главную</Link></p>,
 });
 
 const tasks = createRoute({ getParentRoute: () => root, path: "/", component: TasksScreen });

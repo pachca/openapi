@@ -15,17 +15,18 @@ export function NoteScreen() {
   const [error, setError] = useState("");
 
   if (note === undefined) return <p className="muted">Загрузка…</p>;
-  if (note === null) return <p>Заметки нет. <Link to="/">К заметкам</Link></p>;
+  if (note === null) return <p className="empty">Заметки нет. <Link to="/">К заметкам</Link></p>;
 
   return (
-    <section>
+    <section className="panel">
       <h1>{note.text}</h1>
-      <p>
-        <button disabled={send.isRunning} onClick={() => send.start({ text: note.text })}>
+      <div className="actions">
+        <button className="btn primary" disabled={send.isRunning} onClick={() => send.start({ text: note.text })}>
           {send.isRunning ? "Отправляется…" : "Отправить"}
-        </button>{" "}
-        {send.state === "pending" && <button onClick={() => send.cancel()}>Отменить</button>}
+        </button>
+        {send.state === "pending" && <button className="btn" onClick={() => send.cancel()}>Отменить</button>}
         <button
+          className="btn danger"
           onClick={async () => {
             setError("");
             try {
@@ -38,7 +39,7 @@ export function NoteScreen() {
         >
           Удалить
         </button>
-      </p>
+      </div>
       {send.state === "success" && <p>Отправлено: {send.result?.words} слов</p>}
       {send.state === "canceled" && <p className="muted">Отправка отменена</p>}
       {send.error && <p className="err">{send.error.message}</p>}

@@ -19,9 +19,6 @@ integrations/n8n/nodes/Pachca/Pachca.node.json linguist-generated
 integrations/n8n/nodes/Pachca/PachcaTrigger.node.json linguist-generated
 integrations/n8n/credentials/PachcaApi.credentials.ts linguist-generated
 
-# Apps SDK
-packages/app-sdk/src/generated/** linguist-generated
-
 # Agent instructions and the plugin's generated parts
-AGENTS.md linguist-generated
+/AGENTS.md linguist-generated
 plugins/pachca/evals/mocks/pachca/_tools.json linguist-generated

@@ -21,7 +21,7 @@
  * them, and a service tool's permissions are read from the operations it calls.
  *
  * Every operation becomes a tool by construction, unless it is a declared chain
- * step, a step of the OAuth flow or declared no tool with a reason (`NOT_TOOLS`),
+ * step, a step of the OAuth flow or declared no tool with a reason (`x-mcp-skip`),
  * so a method added to the contract cannot end up nowhere. The build fails — it
  * does not warn — when:
  *
@@ -194,7 +194,6 @@ import {
   DESTRUCTIVE_EFFECTS,
   FILE_SOURCES,
   NAME_OVERRIDES,
-  NOT_TOOLS,
   READS_THAT_CHANGE,
   REFUSALS,
   RESPONSE_FORMAT,
@@ -876,6 +875,8 @@ const KNOWN_KEYWORDS = new Set([
   'x-replaces-set',
   // Who a scope is given to: read by `readOperations`.
   'x-scope-roles',
+  // Scopes embedded apps may be given: read by @pachca/app-sdk, not by tools.
+  'x-app-scopes',
   // An example key of a map, and how an SDK reads a union: for code, not for a model.
   'x-record-key-example',
   'x-union-deserializer',
@@ -1082,8 +1083,11 @@ function readOperations(problems: string[], oauthFlow: OperationKey[], notTools:
         oauthFlow.push(k);
         continue;
       }
-      // An operation whose answer only a program can use (`NOT_TOOLS`).
-      if (k in NOT_TOOLS) {
+      // An operation whose request or answer only a program can use, or that a model must not run (an
+      // irreversible delete, a secret value), says so in the spec with the reason (`x-mcp-skip`).
+      const skip = node['x-mcp-skip'];
+      if (skip !== undefined) {
+        if (typeof skip !== 'string' || !skip.trim()) problems.push(`${k}: x-mcp-skip needs the reason as a string`);
         notTools.push(k);
         continue;
       }
@@ -2163,7 +2167,7 @@ const HTTP_ONLY_SENTENCES = [
   /Most HTTP clients [^.]*\./g,
   // A tool sends GET; what a HEAD request answers is for a client that sends one.
   /A `HEAD` request to the same address[^\n]*/g,
-  // The stream is a link a program holds open, and no tool (`NOT_TOOLS`).
+  // The stream is a link a program holds open, and no tool (`x-mcp-skip`).
   /The same events can be received as they happen[^\n]*/g,
 ];
 /**
@@ -2584,10 +2588,6 @@ function build(): void {
   const notTools: OperationKey[] = [];
   const operations = readOperations(problems, oauthFlow, notTools);
   const byKey = new Map(operations.map((o) => [o.key, o]));
-  for (const [k, why] of Object.entries(NOT_TOOLS)) {
-    if (!notTools.includes(k)) problems.push(`NOT_TOOLS names ${k}, which is not an operation of the spec`);
-    if (!why.trim()) problems.push(`NOT_TOOLS names ${k} without a reason`);
-  }
 
   // A hand table keyed by an operation the spec no longer has is a rule that
   // silently stopped applying: a renamed path would lose its name, the reason a
@@ -4266,7 +4266,7 @@ function build(): void {
   console.log(
     `MCP manifest: ${tools.length} tools from ${operations.length} operations ` +
       `(${Object.keys(CHAIN_STEPS).length} folded as chain steps, ${Object.keys(STANDALONE_STEPS).length} of them also a tool), ${withProse} with written prose, ` +
-      `${scopes.size} scopes, ${TOOL_SCENARIOS.length} scenarios. Not tools, as steps of the OAuth flow: ${oauthFlow.join(', ') || 'none'}; by NOT_TOOLS: ${notTools.join(', ') || 'none'}. ` +
+      `${scopes.size} scopes, ${TOOL_SCENARIOS.length} scenarios. Not tools, as steps of the OAuth flow: ${oauthFlow.join(', ') || 'none'}; by x-mcp-skip: ${notTools.join(', ') || 'none'}. ` +
       `Listings: ${listings}. Per tool: median ~${median}, largest ${largest}; names of the widest listing ~${nameCost}; ` +
       `outputSchema of the set ~${answers}, not shown to the model.`,
   );

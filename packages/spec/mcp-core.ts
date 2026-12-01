@@ -92,7 +92,7 @@ export const TOOL_PREFIX = 'pachca_';
  * build fails when a name of the set does not match this pattern whole.
  */
 export const TOOL_NAME_IN_PROSE =
-  /\b(?:get|list|search|read|send|reply|create|update|save|delete|remove|add|pin|unpin|open|answer|archive|unarchive|leave|export|download|request|react|recreate|reissue|rotate|self|mark|submit|handle)_[a-z_]+\b/g;
+  /\b(?:get|list|search|read|send|reply|create|update|save|delete|remove|add|pin|unpin|open|answer|archive|unarchive|leave|export|download|request|react|recreate|reissue|rotate|self|mark|set|submit|handle)_[a-z_]+\b/g;
 
 export type ToolKind = 'read' | 'write';
 
@@ -229,22 +229,6 @@ export const STANDALONE_STEPS: Record<OperationKey, string> = {
     'the cloud storage Pachca keeps files in, a host outside pachca.com that changes with the provider; this form ' +
     'is the one answer of a tool that goes to an outside address, and only there. Then pass that key, with the ' +
     'name, file_type and size of the file, in files, or in the image key that sent you here.',
-};
-
-/**
- * Operations that are no tool, each with the reason.
- *
- * Every operation becomes a tool by construction, so a method added to the
- * contract cannot end up nowhere; the steps above and the steps of the OAuth
- * flow are the exceptions that have a shape of their own, and this table is the
- * one for an operation whose answer only a program can use. A link to such an
- * operation in the spec keeps its words, as a link to a chain step does. The
- * build fails when a key here is no operation of the spec or has no reason.
- */
-export const NOT_TOOLS: Record<OperationKey, string> = {
-  'GET /webhooks/events/stream':
-    'The answer is a link for a program to hold open as a stream of events. A model holds no connection, and the ' +
-    'link, which lets whoever has it read the bot’s events with no token, would only sit in its context.',
 };
 
 /**
@@ -882,6 +866,9 @@ export const REFUSALS: Record<string, string> = {
     'Rate limited: wait as long as the refusal says before repeating. Sending faster will not get the ' +
     'message through, and every call made while the daily cap on one sender’s messages to one chat ' +
     'holds lengthens its block, up to a day.',
+  '502':
+    'The service behind the method did not answer, and nothing was changed: try once more, then tell the ' +
+    'person.',
   '503':
     'Temporarily unavailable: try once more, then tell the person.',
   '504':

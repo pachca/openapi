@@ -203,4 +203,24 @@ export const PACKAGES = [
       { files: ['packages/mcp-manifest/package.json', 'server.json'], type: 'manifest' },
     ],
   },
+  {
+    // @pachca/app-sdk, @pachca/app-react and @pachca/create-app go out as one
+    // release under one number: the top `apps` entry. The packages keep 0.0.0
+    // in git, apps.yml writes the version into all three before packing.
+    product: 'apps',
+    label: 'apps',
+    dirs: [
+      'packages/app-sdk',
+      'packages/app-react',
+      'packages/create-app',
+      ':(exclude)packages/app-sdk/tests',
+      ':(exclude)packages/app-sdk/vitest.config.ts',
+      ':(exclude)packages/app-react/tests',
+      ':(exclude)packages/app-react/vitest.config.ts',
+    ],
+    untracked: notInGit('apps'),
+    npm: '@pachca/app-sdk',
+    prereleases: true,
+    ownChangelogs: [],
+  },
 ];

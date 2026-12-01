@@ -1,4 +1,4 @@
-export { parseOpenAPI } from './parser.js';
+export { loadOpenAPI, parseOpenAPI } from './parser.js';
 export type { ParseOptions } from './parser.js';
 
 export type {

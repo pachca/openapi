@@ -1,0 +1,56 @@
+{
+  "_comment": "Коды ошибок, на которые опирается собранное приложение (SDK, @pachca/app-react, код функций). Изменение кода или статуса требует подъёма версии протокола, см. contract/README.md.",
+  "function": {
+    "_comment": "Отказ вызова функции: ответ /_fn ({error, message} со статусом) и ошибка в result и transition шлюза ({code, message, status}).",
+    "invalid_args": 400,
+    "invalid_result": 500,
+    "unknown_function": 404,
+    "method_not_allowed": 405,
+    "read_only": 403,
+    "consent_required": 403,
+    "function_error": 500,
+    "app_error": 400
+  },
+  "gateway": {
+    "_comment": "Отказы, которые шлюз соединений даёт сам, без вызова функции.",
+    "unknown_function": 404,
+    "rate_limited": 429
+  },
+  "fatal": ["unauthorized", "version_changed", "protocol", "overloaded", "consent_required"],
+  "client": {
+    "_comment": "Коды, которые SDK создаёт сам, без ответа платформы; 0 значит без HTTP-статуса.",
+    "connection_lost": 0,
+    "version_changed": 409,
+    "launch_required": 401,
+    "closed": 0,
+    "host_unsupported": 0,
+    "bad_url": 0,
+    "bad_filename": 0,
+    "download_failed": 0
+  },
+  "job": {
+    "_comment": "Код упавшего задания без AppError. AppError (4xx) доходит своим кодом.",
+    "failed": "job_failed"
+  },
+  "pachca": {
+    "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет прав в манифесте (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
+    "scope_missing": 403,
+    "response_too_large": 502
+  },
+  "deploy": {
+    "_comment": "Отказы загрузки версии (тело {code, message, ...}), по ним pachca-app ведёт агента. sdk_outdated: сборка без manifest.sdk или на SDK ниже минимальной версии платформы. protocol_unsupported: протокол сборки платформа не выполняет, принимаемые версии в accepted. manifest_invalid, artifact_invalid, migration_blocked, quota_exceeded: что чинить, по строке в problems.",
+    "version_conflict": 409,
+    "consent_required": 409,
+    "sdk_outdated": 409,
+    "protocol_unsupported": 409,
+    "manifest_invalid": 422,
+    "artifact_invalid": 422,
+    "migration_blocked": 422,
+    "quota_exceeded": 422
+  },
+  "http": {
+    "_comment": "Ответы HTTP-входов приложения: тело {\"error\": код}.",
+    "launch_required": 401,
+    "outdated": 409
+  }
+}

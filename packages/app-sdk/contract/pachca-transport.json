@@ -1,0 +1,100 @@
+{
+  "_comment": "ctx.pachca: клиент SDK в сборке приложения собирает запрос по таблице методов и отдаёт его транспорту платформы (ctx.pachca.<сторона>.request). Транспорт отправляет его прокси платформы конвертом {as, method, path, query, body, file}: байты файла идут телом, а конверт в заголовке x-call. Таблица методов и проверки до запроса живут только в сборке, прокси методов не знает.",
+  "transport": ["request", "saveFile", "uploadFile"],
+  "manifest": { "pachca": { "bot": ["chats:read", "chats:update", "messages:create", "messages:read", "files:read", "tasks:read"], "user": ["chats:read"] } },
+  "calls": [
+    {
+      "what": "query в именах API, массив по правилу таблицы",
+      "side": "bot",
+      "method": "tasks.listTasks",
+      "args": { "query": { "chatIds": [1, 2], "limit": 5, "cursor": null } },
+      "request": { "method": "GET", "path": "/tasks", "query": { "chat_ids[]": ["1", "2"], "limit": "5" } },
+      "reply": { "status": 200, "data": { "data": [], "meta": { "paginate": { "next_page": "abc" } } } },
+      "result": { "data": [], "meta": { "paginate": { "nextPage": "abc" } } }
+    },
+    {
+      "what": "тело в snake_case, ответ целиком в camelCase",
+      "side": "bot",
+      "method": "messages.createMessage",
+      "args": { "body": { "message": { "entityType": "discussion", "entityId": 7, "content": "привет" } } },
+      "request": { "method": "POST", "path": "/messages", "body": { "message": { "entity_type": "discussion", "entity_id": 7, "content": "привет" } } },
+      "reply": { "status": 201, "data": { "data": { "id": 10, "entity_id": 7 } } },
+      "result": { "data": { "id": 10, "entityId": 7 } }
+    },
+    {
+      "what": "параметр пути кодируется",
+      "side": "user",
+      "method": "chats.getChat",
+      "role": "user",
+      "args": { "path": { "id": "a b&c" } },
+      "request": { "method": "GET", "path": "/chats/a%20b%26c" },
+      "reply": { "status": 404, "data": { "errors": [{ "code": "not_found", "message": "нет" }] } },
+      "error": { "name": "PachcaError", "status": 404, "code": "not_found" }
+    },
+    {
+      "what": "файл формы: uuid файла приложения",
+      "side": "bot",
+      "method": "chats.updateChatAvatar",
+      "args": { "path": { "id": 3 }, "body": { "image": "0b4e7c2e-6c1d-4a5e-9f1a-2b3c4d5e6f70" } },
+      "request": { "method": "PUT", "path": "/chats/3/avatar", "body": {}, "file": { "field": "image", "uuid": "0b4e7c2e-6c1d-4a5e-9f1a-2b3c4d5e6f70" } },
+      "reply": { "status": 200, "data": "" },
+      "result": null
+    },
+    {
+      "what": "файл формы: байты с именем",
+      "side": "bot",
+      "method": "chats.updateChatAvatar",
+      "args": { "path": { "id": 3 }, "body": { "image": { "data": "png", "name": "a.png", "contentType": "image/png" } } },
+      "request": { "method": "PUT", "path": "/chats/3/avatar", "body": {}, "file": { "field": "image", "name": "a.png", "contentType": "image/png", "data": "png" } },
+      "reply": { "status": 200, "data": "" },
+      "result": null
+    },
+    {
+      "what": "двоичный ответ приходит потоком",
+      "side": "bot",
+      "method": "files.downloadFile",
+      "args": { "path": { "id": 5 } },
+      "request": { "method": "GET", "path": "/files/5" },
+      "reply": { "status": 200, "download": "<поток>" },
+      "result": "<поток>"
+    },
+    {
+      "what": "отказ Пачки insufficient_scope: текст по-русски со скоупом метода",
+      "side": "bot",
+      "method": "messages.createMessage",
+      "args": { "body": { "message": { "entityId": 7, "content": "привет" } } },
+      "request": { "method": "POST", "path": "/messages", "body": { "message": { "entity_id": 7, "content": "привет" } } },
+      "reply": { "status": 403, "data": { "error": "insufficient_scope", "error_description": "Insufficient scope. Required: messages:create" } },
+      "error": {
+        "name": "PachcaError",
+        "status": 403,
+        "code": "insufficient_scope",
+        "message": "ctx.pachca.bot.messages.createMessage: у токена нет скоупа \"messages:create\". Он нужен в manifest.pachca.bot, права токену выдаёт загрузка версии"
+      }
+    }
+  ],
+  "refusals": [
+    {
+      "what": "скоупа нет в манифесте",
+      "side": "bot",
+      "method": "threads.createStandaloneThread",
+      "code": "scope_missing",
+      "message": "ctx.pachca.bot.threads.createStandaloneThread: добавьте \"threads:create\" в manifest.pachca.bot"
+    },
+    {
+      "what": "метод только для бота",
+      "side": "user",
+      "method": "messages.unfurl",
+      "code": "bot_only",
+      "message": "ctx.pachca.user.messages.unfurl: метод доступен только боту, вызывайте ctx.pachca.bot.messages.unfurl"
+    },
+    {
+      "what": "роль пользователя не подходит методу",
+      "side": "user",
+      "method": "chats.listChats",
+      "role": "guest",
+      "code": "role_forbidden",
+      "message": "ctx.pachca.user.chats.listChats: метод доступен ролям owner, admin, user, multi_guest, а у пользователя роль guest"
+    }
+  ]
+}

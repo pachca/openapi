@@ -40,6 +40,7 @@ sdk/go/generated/*.go
 sdk/go/generated/examples.json
 sdk/kotlin/generated/src
 sdk/swift/generated
+packages/app-sdk/src/generated
 apps/docs/public/*.md
 apps/docs/public/llms*.txt
 apps/docs/public/pachca.postman_collection.json

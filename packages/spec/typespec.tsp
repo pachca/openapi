@@ -537,6 +537,13 @@ enum ChatSubtype {
   webhook_url_unresolved: "Не удалось определить IP-адрес домена из адреса вебхука",
   webhook_url_forbidden: "Адрес вебхука ведёт во внутреннюю или зарезервированную сеть",
   blocked_by_sso: "Поле заполняется из SSO или нужно для входа через SSO, через API его не изменить (пояснения вы получите в поле message)",
+  version_conflict: "Текущая версия приложения не та, от которой сделана загрузка",
+  consent_required: "Права, хосты или события приложения изменились, а загрузка не подтверждает их",
+  sdk_outdated: "Приложение собрано на версии `@pachca/app-sdk`, которую платформа не принимает: причина и команда обновления — в `message`",  protocol_unsupported: "Платформа приложений не выполняет версию протокола сборки: принимаемые версии — в `payload.accepted`, проблема — в `payload.problems`",
+  manifest_invalid: "Манифест приложения или его связь с функциями не подходит: по проблеме на строку в `payload.problems`",
+  artifact_invalid: "Сборка приложения не подходит (функции, схема, статика, исходники): по проблеме на строку в `payload.problems`",
+  migration_blocked: "Данные приложения не подходят под схему новой версии: по проблеме на строку в `payload.problems`",
+  quota_exceeded: "Превышена квота пространства на приложения: проблема — в `payload.problems`, квота, предел и занятое — в `payload.quota`, `payload.limit`, `payload.used`",
 })
 enum ValidationErrorCode {
   @doc("Обязательное поле (не может быть пустым)")
@@ -724,6 +731,30 @@ enum ValidationErrorCode {
 
   @doc("Сервис временно недоступен, повторите запрос")
   service_unavailable: "service_unavailable",
+
+  @doc("Текущая версия приложения не та, от которой сделана загрузка")
+  version_conflict: "version_conflict",
+
+  @doc("Права, хосты или события приложения изменились, а загрузка не подтверждает их")
+  consent_required: "consent_required",
+
+  @doc("Приложение собрано на версии `@pachca/app-sdk`, которую платформа не принимает: причина и команда обновления — в `message`")
+  sdk_outdated: "sdk_outdated",
+
+  @doc("Платформа приложений не выполняет версию протокола сборки: принимаемые версии — в `payload.accepted`, проблема — в `payload.problems`")
+  protocol_unsupported: "protocol_unsupported",
+
+  @doc("Манифест приложения или его связь с функциями не подходит: по проблеме на строку в `payload.problems`")
+  manifest_invalid: "manifest_invalid",
+
+  @doc("Сборка приложения не подходит (функции, схема, статика, исходники): по проблеме на строку в `payload.problems`")
+  artifact_invalid: "artifact_invalid",
+
+  @doc("Данные приложения не подходят под схему новой версии: по проблеме на строку в `payload.problems`")
+  migration_blocked: "migration_blocked",
+
+  @doc("Превышена квота пространства на приложения: проблема — в `payload.problems`, квота, предел и занятое — в `payload.quota`, `payload.limit`, `payload.used`")
+  quota_exceeded: "quota_exceeded",
 }
 
 @doc("Тип аудит-события")
@@ -1937,7 +1968,12 @@ model InviteLink {
   drafts_write: "Создание, изменение и удаление черновиков и отложенных сообщений",
   important_messages_read: "Просмотр важных сообщений",
   important_messages_write: "Добавление сообщений в важные и удаление из важных",
+  apps_read: "Просмотр приложений, их журнала, исходников и имён секретов",
+  apps_write: "Создание, загрузка версий, изменение и удаление приложений и их секретов",
 })
+// Скоупы, которые бэкенд выдаёт приложениям (`app: true` в config/oauth_scopes.yml pachca-back). Копию этого списка
+// сверяет spec/lib/oauth_scopes_spec.rb бэкенда: меняйте его там в том же изменении.
+@extension("x-app-scopes", #["chats:read", "chats:create", "chats:update", "chats:mark_unread", "chats:mark_read", "chats:archive", "chats:leave", "search:chats", "chat_members:read", "chat_members:write", "messages:read", "messages:create", "messages:update", "messages:delete", "search:messages", "reactions:read", "reactions:write", "pins:write", "threads:read", "threads:create", "link_previews:write", "users:read", "search:users", "user_status:read", "group_tags:read", "profile:read", "profile_status:read", "profile_status:write", "custom_properties:read", "company:read", "tasks:read", "tasks:create", "tasks:update", "tasks:delete", "files:read", "uploads:write", "views:write"])
 @extension("x-scope-roles", #{
   chats_read: #["owner", "admin", "user", "multi_guest", "bot"],
   chats_create: #["owner", "admin", "user", "bot"],
@@ -2002,6 +2038,8 @@ model InviteLink {
   drafts_write: #["owner", "admin", "user", "multi_guest"],
   important_messages_read: #["owner", "admin", "user", "multi_guest"],
   important_messages_write: #["owner", "admin", "user", "multi_guest"],
+  apps_read: #["owner", "admin"],
+  apps_write: #["owner", "admin"],
 })
 enum OAuthScope {
   @doc("Просмотр чатов и списка чатов")
@@ -2192,6 +2230,12 @@ enum OAuthScope {
 
   @doc("Добавление сообщений в важные и удаление из важных")
   important_messages_write: "important_messages:write",
+
+  @doc("Просмотр приложений, их журнала, исходников и имён секретов. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.")
+  apps_read: "apps:read",
+
+  @doc("Создание, загрузка версий, изменение и удаление приложений и их секретов. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.")
+  apps_write: "apps:write",
 }
 
 @doc("Токен доступа")
@@ -2345,7 +2389,7 @@ model ApiErrorItem {
   @example(ValidationErrorCode.blank)
   code: ValidationErrorCode;
   
-  @doc("Дополнительные данные об ошибке. Содержимое зависит от кода ошибки: `{id: number}` — при ошибке кастомного свойства (идентификатор свойства), `{record: {type: string, id: number}, query: string}` — при ошибке авторизации, `{draft_id: number}` — когда черновик в этом чате уже есть, `{limit: number, remaining: number, reset_at: string}` — при исчерпанном суточном лимите писем-приглашений (`reset_at` — когда в окне освободится место). В большинстве случаев `null`.")
+  @doc("Дополнительные данные об ошибке. Содержимое зависит от кода ошибки: `{id: number}` — при ошибке кастомного свойства (идентификатор свойства), `{record: {type: string, id: number}, query: string}` — при ошибке авторизации, `{draft_id: number}` — когда черновик в этом чате уже есть, `{limit: number, remaining: number, reset_at: string}` — при исчерпанном суточном лимите писем-приглашений (`reset_at` — когда в окне освободится место), `{version: number}` — у `version_conflict` (номер текущей версии приложения), `{hash: string, items: AppPermissionItem[]}` — у `consent_required` (что изменилось в правах), `{problems: string[]}` — у отказов загрузки версии приложения `protocol_unsupported` (ещё `accepted: number[]`), `manifest_invalid`, `artifact_invalid`, `migration_blocked` и `quota_exceeded` (ещё `quota`, `limit`, `used`). В большинстве случаев `null`.")
   @example(null)
   payload: Record<unknown> | null;
 }
@@ -3883,14 +3927,14 @@ model BotCreateRequest {
 
 @doc("Запрос на обновление бота")
 model BotUpdateRequest {
-  @doc("Объект параметров вебхука редактируемого бота")
+  @doc("Объект параметров вебхука редактируемого бота. У бота приложения скоупы, вебхук и события меняет только загрузка версии приложения: их изменение отвечает `400` с кодом `invalid`, прежние значения проходят.")
   webhook?: {
-    @doc("Имя бота")
+    @doc("Имя бота. У бота приложения не меняется (`400` с кодом `invalid`): название меняет редактирование приложения.")
     @maxLength(255)
     @example("Бот задач")
     name?: string;
 
-    @doc("Никнейм бота: латинские буквы, цифры и `_`, в конце `_bot`, свободный в пространстве. Ник не по формату отвечает `400` на поле `bot.nickname` с кодом `invalid`, а занятый ник — с кодом `taken`.")
+    @doc("Никнейм бота: латинские буквы, цифры и `_`, в конце `_bot`, свободный в пространстве. Ник не по формату отвечает `400` на поле `bot.nickname` с кодом `invalid`, а занятый ник — с кодом `taken`. У бота приложения не меняется (`400` с кодом `invalid`): название меняет редактирование приложения.")
     @maxLength(255)
     @pattern("^[a-zA-Z0-9_]*_bot$")
     @example("tasks_bot")
@@ -3969,7 +4013,7 @@ model BotUpdateRequest {
     unfurl_domains?: string[];
   };
 
-  @doc("Настройки авторизации от имени сотрудника. Если авторизация выключена, объект её включает, а `null` выключает: выданные сотрудниками авторизации отзываются, страница в витрине удаляется, собственные токены бота продолжают работать. Когда объект включает авторизацию, в том числе повторно, или делает клиента серверным, в `client_secret` приходит прежний секрет серверного клиента. Новый секрет выпускает метод [Ротация секрета клиента](POST /bots/{id}/rotate_client_secret).")
+  @doc("Настройки авторизации от имени сотрудника. Если авторизация выключена, объект её включает, а `null` выключает: выданные сотрудниками авторизации отзываются, страница в витрине удаляется, собственные токены бота продолжают работать. Когда объект включает авторизацию, в том числе повторно, или делает клиента серверным, в `client_secret` приходит прежний секрет серверного клиента. Новый секрет выпускает метод [Ротация секрета клиента](POST /bots/{id}/rotate_client_secret). У бота приложения объект меняет только загрузка версии приложения: изменение отвечает `400` с кодом `invalid`.")
   oauth_client?: BotOAuthClientRequest | null;
 
   @doc("Страница бота в витрине. Доступна, только когда у бота включена авторизация.")
@@ -9899,6 +9943,8 @@ interface BotOperations {
 Убирает бота из пространства насовсем. Все токены бота сразу перестают работать, как и авторизации, выданные ему сотрудниками. Бот исключается из всех чатов, его вебхуки удаляются, страница в витрине тоже.
 
 Удаление доступно создателю бота, а также администратору пространства, если настройки бота открывают администраторам доступ к редактированию. Владельцы и администраторы чатов удалять бота не могут, даже если им разрешено его редактировать. Если создавать интеграции разрешено только администраторам, сотруднику без этой роли метод отвечает `403`, даже для его собственных ботов.
+
+Бот приложения удаляется только вместе с приложением: метод отвечает `400` с кодом `invalid`.
 """)
   @route("/bots/{id}")
   @delete
@@ -9908,6 +9954,9 @@ interface BotOperations {
     @path id: int32
   ): {
     @statusCode _: 204;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
   } | {
     @statusCode _: 401;
     @body body: OAuthError;
@@ -10011,6 +10060,8 @@ interface BotOperations {
 Метод позволяет боту самостоятельно изменить `URL` своего исходящего вебхука своим же токеном — без участия администратора и без знания собственного `id`. Меняется вебхук того бота, которому принадлежит токен. Пустая строка в `outgoing_url` стирает адрес: события перестают приходить на URL, а при включённой истории событий продолжают сохраняться в ней.
 
 Адрес бота с разворачиванием ссылок (событие `message_link_shared` или режим `trigger_on: unfurl`) меняет только администратор или владелец пространства методом [Редактирование бота](PUT /bots/{id}). Такому боту этот метод отвечает `400` с кодом `forbidden` на любой новый адрес, в том числе на пустую строку.
+
+Вебхук бота приложения меняет только загрузка версии приложения: новый адрес отвечает `400` с кодом `invalid`.
 """)
   @route("/bot/webhook")
   @put
@@ -10792,6 +10843,7 @@ interface BotOperations {
 
 Чтобы ничего не пропустить, после каждого подключения, в том числе после переподключения и смены ссылки, дождитесь подтверждения подписки и только потом прочитайте [Историю событий](GET /webhooks/events). Доставка в поток не гарантирована: обработанные события всё равно удаляйте методом [Удаление события истории](DELETE /webhooks/events/{id}), а повторы отсекайте по `id`. Если у бота есть адрес вебхука и запись удалена до повторной доставки на него, повтор приходит в поток ещё раз с новым `id`: такие повторы отсекают по ключу из `payload`, как в разделе [Идемпотентная обработка](/guides/webhook/handler#idempotentnaya-obrabotka). Подробнее — в разделе [События в реальном времени](/guides/webhook/polling#sobytiya-v-realnom-vremeni).
 """)
+  @extension("x-mcp-skip", "The answer is a link for a program to hold open as a stream of events. A model holds no connection, and the link, which lets whoever has it read the bot’s events with no token, would only sit in its context.")
   @route("/webhooks/events/stream")
   @get
   getWebhookEventsStream(): {
@@ -11301,6 +11353,731 @@ interface SecurityOperations {
   };
 }
 
+
+
+// ============================================================================
+// Apps (бета)
+// ============================================================================
+
+@doc("Кто может открыть приложение")
+@extension("x-enum-descriptions", #{
+  `private`: "Только автор приложения",
+  link: "Любой сотрудник пространства по ссылке, в обзоре приложений его нет",
+  public: "Любой сотрудник пространства по ссылке и в обзоре приложений",
+})
+enum AppVisibility {
+  `private`: "private",
+  link: "link",
+  public: "public",
+}
+
+@doc("Приложение")
+model PachcaApp {
+  @doc("Идентификатор приложения: 12 символов `[0-9a-z]`")
+  @example("k3x9q2m7a1bz")
+  id: string;
+
+  @doc("Название приложения. Оно же имя бота приложения.")
+  @example("Заметки")
+  name: string;
+
+  @doc("Иконка приложения: один эмодзи. `null`, пока не задана.")
+  @example("📝")
+  icon: string | null;
+
+  @doc("Идентификатор бота приложения. От его имени приложение пишет в чаты, его права задаёт манифест версии.")
+  @example(1738816)
+  bot_id: int64 | null;
+
+  @doc("Аватарка приложения: это аватарка его бота. `null`, пока не задана.")
+  @example(null)
+  avatar_url: string | null;
+
+  @doc("Кто может открыть приложение")
+  @example(AppVisibility.`private`)
+  visibility: AppVisibility;
+
+  @doc("Идентификатор сотрудника, который создал приложение.")
+  @example(12)
+  created_by_id: int64;
+
+  @doc("Номер текущей версии. Его выдаёт платформа приложений при каждой загрузке, `0`, пока версий нет.")
+  @example(3)
+  version: int32;
+
+  @doc("Хэш манифеста текущей версии. `null`, пока версий нет.")
+  @example("9f2c4e1a7b3d")
+  hash: string | null;
+
+  @doc("Дата и время создания приложения (ISO-8601, UTC+0) в формате YYYY-MM-DDThh:mm:ss.sssZ")
+  @example(utcDateTime.fromISO("2026-11-20T10:30:00.000Z"))
+  created_at: utcDateTime;
+}
+
+@doc("Запрос на создание приложения")
+model AppCreateRequest {
+  @doc("Название приложения")
+  @example("Заметки")
+  @maxLength(255)
+  name: string;
+
+  @doc("Свой идентификатор приложения: 12 символов `[0-9a-z]`. Без поля генерируется.")
+  @example("k3x9q2m7a1bz")
+  id?: string;
+}
+
+@doc("Запрос на изменение приложения")
+model AppUpdateRequest {
+  @doc("Название приложения. Меняется и у бота приложения.")
+  @example("Заметки команды")
+  @maxLength(255)
+  name?: string;
+
+  @doc("Иконка: один эмодзи, до 16 символов без пробелов. Пустая строка снимает иконку.")
+  @example("🗒️")
+  icon?: string;
+
+  @doc("Кто может открыть приложение")
+  @example(AppVisibility.link)
+  visibility?: AppVisibility;
+}
+
+@doc("Версия приложения: сборка из `dist` и исходники папки")
+model AppVersionRequest {
+  @doc("Код функций приложения (`dist/app.js`)")
+  @example("export default {};")
+  code: string;
+
+  @doc("Манифест сборки (`dist/manifest.json`): права, хосты, вебхуки, версии протокола и SDK")
+  @example(#{ protocol: 4, sdk: "2026.12.0" })
+  manifest: Record<unknown>;
+
+  @doc("Схема базы (`dist/schema.json`)")
+  @example(#{ tables: #{} })
+  schema: Record<unknown>;
+
+  @doc("Описания функций (`dist/functions.json`)")
+  @example(#{})
+  functions: Record<unknown>;
+
+  @doc("Статика фронта (`dist/static`): относительный путь и содержимое в base64")
+  @example(#{ `index.html`: "PCFkb2N0eXBlIGh0bWw+" })
+  static: Record<string>;
+
+  @doc("Исходники папки приложения: относительный путь и содержимое в base64, до 5 МБ. Платформа хранит их с версией и отдаёт методом [Исходники приложения](GET /apps/{id}/source).")
+  @example(#{ `schema.ts`: "aW1wb3J0IHsgZGVmaW5lU2NoZW1hIH0=" })
+  source?: Record<string>;
+
+  @doc("Номер версии, от которой сделана загрузка, `0` у первой")
+  @example(2)
+  @minValue(0)
+  base_version: int32;
+
+  @doc("Хэш манифеста из отказа `consent_required` (`payload.hash`): человек видел и подтвердил эти изменения прав, хостов и событий. Другой хэш снова получает `consent_required`.")
+  @example("f6a1bfb83b54c6c2")
+  approve?: string;
+
+  @doc("Загрузить, даже если текущая версия не `base_version`. Изменения из другой папки пропадут.")
+  @example(false)
+  force?: boolean;
+}
+
+@doc("Вид записи в списке прав приложения")
+@extension("x-enum-descriptions", #{
+  bot: "Право бота приложения",
+  user: "Право от имени пользователя",
+  event: "Событие Пачки, на которое подписан бот",
+  net: "Сеть: хост запросов, хост фронта, вебхук или ключ внешнего сервиса",
+  warn: "Предупреждение, например об опасной комбинации прав",
+})
+enum AppPermissionKind {
+  bot: "bot",
+  user: "user",
+  event: "event",
+  net: "net",
+  warn: "warn",
+}
+
+@doc("Право, хост или событие приложения для показа человеку, с пометками относительно прежней версии")
+model AppPermissionItem {
+  @doc("Вид записи")
+  @example(AppPermissionKind.bot)
+  kind: AppPermissionKind;
+
+  @doc("Описание для человека")
+  @example("Отправка сообщений")
+  text: string;
+
+  @doc("Скоуп, хост или событие")
+  @example("messages:create")
+  scope?: string;
+
+  @doc("Появилось в этой версии")
+  @example(true)
+  new?: boolean;
+
+  @doc("Было в прежней версии, в этой нет")
+  @example(false)
+  removed?: boolean;
+}
+
+@doc("Загруженная версия: она уже текущая")
+model AppRelease {
+  @doc("Номер новой текущей версии")
+  @example(3)
+  version: int32;
+
+  @doc("Хэш манифеста версии")
+  @example("9f2c4e1a7b3d")
+  hash: string;
+
+  @doc("Права, хосты и события версии с пометками относительно прежней")
+  items: AppPermissionItem[];
+
+  @doc("Что изменилось в базе приложения, строки для показа человеку. Пусто, если схема не менялась.")
+  @example(#["Таблица notes создана"])
+  migrations: string[];
+
+  @doc("Предупреждения автору, например о сборке на устаревающей версии протокола")
+  @example(#[])
+  warnings: string[];
+}
+
+@doc("Исходники текущей версии")
+model AppSource {
+  @doc("Номер версии")
+  @example(3)
+  version: int32;
+
+  @doc("Файлы папки приложения: относительный путь и содержимое в base64. Пусто, если версию загрузили без исходников.")
+  @example(#{ `schema.ts`: "aW1wb3J0IHsgZGVmaW5lU2NoZW1hIH0=" })
+  files: Record<string>;
+}
+
+@doc("Вид записи журнала приложения")
+@extension("x-enum-descriptions", #{
+  function: "Вызов функции приложения закончился ошибкой",
+  fetch: "Запрос функции во внешнюю сеть",
+  pachca: "Запрос к API Пачки",
+  webhook: "Вызов вебхука приложения",
+  csp: "Фронт приложения нарушил ограничения браузера",
+  event: "Событие Пачки для приложения не доставлено",
+  platform: "Загрузка версии или отказ в ней (с кодом отказа в `reason`), предупреждение платформы о версии",
+})
+enum AppLogKind {
+  function: "function",
+  fetch: "fetch",
+  pachca: "pachca",
+  webhook: "webhook",
+  csp: "csp",
+  event: "event",
+  platform: "platform",
+}
+
+@doc("Запись журнала приложения")
+model AppLogEntry {
+  @doc("Время записи (ISO-8601, UTC+0)")
+  @example(utcDateTime.fromISO("2026-11-20T10:31:00.000Z"))
+  time: utcDateTime;
+
+  @doc("Вид записи")
+  @example(AppLogKind.fetch)
+  kind: AppLogKind;
+
+  @doc("Что делало приложение: функция, адрес запроса или операция API Пачки")
+  @example("GET https://api.example.com/rates")
+  text: string;
+
+  @doc("Платформа разрешила действие и оно прошло. У `function` всегда `false`: записи есть только об ошибках.")
+  @example(true)
+  allowed: boolean;
+
+  @doc("Причина отказа, код ответа или начало ответа с ошибкой")
+  @example("200")
+  reason?: string;
+}
+
+@doc("Секрет приложения без значения")
+model AppSecret {
+  @doc("Имя секрета")
+  @example("CDEK_KEY")
+  name: string;
+
+  @doc("Секрет объявлен в манифесте текущей версии")
+  @example(true)
+  declared: boolean;
+
+  @doc("Значение задано")
+  @example(false)
+  set: boolean;
+}
+
+@doc("Секрет приложения")
+model AppSecretRequest {
+  @doc("Значение секрета, до 4 КБ")
+  @example("sk_live_51Hx")
+  @secret
+  value: string;
+}
+
+@route("/apps")
+@tag("Apps")
+interface AppOperations {
+  @extension("x-requirements", #{
+    scope: "apps:read",
+  })
+  @doc("""
+Список приложений
+
+Приложения пространства по порядку создания, одним списком без пагинации.
+
+
+Метод доступен владельцу и администраторам пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
+""")
+  @get
+  listApps(): {
+    @statusCode _: 200;
+    @body body: DataResponse<PachcaApp[]>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("""
+Новое приложение
+
+Создаёт приложение без версий и его бота без прав. Код загружают методом [Загрузка версии](POST /apps/{id}/versions), обычно командой `npx pachca-app ship` из папки приложения.
+
+Свой `id` не из 12 символов `[0-9a-z]` или уже занятый отвечает `400` с кодом `taken` или `invalid`, название длиннее 255 символов тоже `400`, без названия `422` с кодом `blank`, ничего не создаётся. Если платформа приложений не ответила, метод отвечает `502`, бот и приложение не остаются.
+
+Метод доступен владельцу и администраторам пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
+""")
+  @post
+  createApp(@body request: AppCreateRequest): {
+    @statusCode _: 201;
+    @body body: DataResponse<PachcaApp>;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+  })
+  @doc("""
+Информация о приложении
+
+Приложение пространства по его идентификатору. Приложение другого пространства отвечает `404`.
+
+Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
+""")
+  @route("/{id}")
+  @get
+  getApp(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<PachcaApp>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("""
+Редактирование приложения
+
+Меняет название, иконку и доступ без новой версии. Название меняется и у бота приложения. Пустое название или длиннее 255 символов, иконка длиннее 16 символов и неизвестный `visibility` отвечают `400`, ничего не меняется.
+
+Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
+""")
+  @route("/{id}")
+  @put
+  updateApp(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+    @body request: AppUpdateRequest
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<PachcaApp>;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("""
+Удаление приложения
+
+Удаляет приложение целиком и необратимо: версии, базу, файлы, секреты и бота приложения. Если платформа приложений не ответила, метод отвечает `502` и приложение остаётся, а его данные на платформе могли уже удалиться: повторите запрос, повтор безопасен.
+
+Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
+""")
+  @extension("x-mcp-skip", "Deletes the app with its versions, database, files and secrets for good. A person deletes an app on purpose with `pachca apps delete`; a model that only builds one has no reason to, and one wrong id loses data for good.")
+  @route("/{id}")
+  @delete
+  deleteApp(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("""
+Загрузка версии
+
+Загружает сборку приложения, и она сразу становится текущей версией. Сборку и запрос собирает команда `npx pachca-app ship` из папки приложения (пакет `@pachca/app-sdk`).
+
+Платформа приложений проверяет сборку, версию SDK, изменения прав и схему базы на существующих данных. Бот приложения получает права и подписку на события из манифеста версии.
+
+Ответ `409` ничего не загружает. Код `version_conflict`: текущая версия не `base_version`, приложение загрузили из другой папки, номер текущей версии в `payload.version`. Код `consent_required`: права, хосты или события изменились, а `approve` не равен хэшу манифеста этой сборки, хэш в `payload.hash`, список изменений в `payload.items`. Код `sdk_outdated`: сборка без версии SDK или на версии ниже минимальной, которую принимает платформа, причина и команда обновления в `message`. Код `protocol_unsupported`: платформа не выполняет версию протокола сборки, принимаемые версии в `payload.accepted`.
+
+Ответ `422` тоже ничего не загружает, проблемы в `payload.problems` по строке на проблему. Код `manifest_invalid`: манифест или его связь с функциями. Код `artifact_invalid`: сборка (функции, схема, статика, исходники). Код `migration_blocked`: данные приложения не подходят под схему новой версии, их сначала приводят мутацией. Код `quota_exceeded`: квота пространства на приложения или вебхуки, квота, предел и занятое в `payload.quota`, `payload.limit`, `payload.used`. Ошибка в самом запросе тоже `422`: без `code` с кодом `blank`, `base_version` не целое число от 0 или права, которые приложениям не выдаются, с кодом `invalid`. Тело больше 32 МБ отвечает `413` с кодом `too_long`.
+
+Если ответ не пришёл (таймаут, обрыв) или пришёл `502`, повторите ту же загрузку: та же сборка от того же `base_version` отвечает уже загруженной версией, а не `version_conflict`.
+
+Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
+""")
+  @extension("x-mcp-skip", "The body is a built app — its code, schema and static files in base64, up to 32 MB — that only the build of `@pachca/app-sdk` makes; a model writes no build by hand, and `npx pachca-app ship` sends it.")
+  @route("/{id}/versions")
+  @post
+  createAppVersion(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+    @body request: AppVersionRequest
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppRelease>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 409;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 413;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+  })
+  @doc("""
+Исходники приложения
+
+Исходники текущей версии, загруженные вместе с ней. По ним команда `npx pachca-app pull` восстанавливает папку приложения. Приложение без версий отвечает `404`.
+
+Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
+""")
+  @extension("x-mcp-skip", "The answer is every file of the app folder in base64, up to 5 MB, for `npx pachca-app pull` to write to disk; in a context it is only bytes nobody reads.")
+  @route("/{id}/source")
+  @get
+  getAppSource(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppSource>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+  })
+  @doc("""
+Журнал приложения
+
+Что делало приложение на платформе: ошибки функций, запросы в сеть и к API Пачки, вызовы вебхуков, нарушения ограничений фронта. Видно, что платформа разрешила и что заблокировала. Новые записи первыми.
+
+Журнал хранится в памяти платформы, последние 200 записей. После её перезапуска он пуст.
+
+Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
+""")
+  @route("/{id}/logs")
+  @get
+  listAppLogs(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+
+    @doc("Сколько записей вернуть. Целое число вне допустимых значений заменяется ближайшей границей.")
+    @query
+    @extension("example", 50)
+    @minValue(1)
+    @maxValue(200)
+    n?: int32 = 50
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppLogEntry[]>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+  })
+  @doc("""
+Список секретов приложения
+
+Секреты приложения: ключи внешних сервисов и секреты подписи вебхуков, объявленные манифестом текущей версии или заданные. Значения не возвращаются.
+
+Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
+""")
+  @route("/{id}/secrets")
+  @get
+  listAppSecrets(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppSecret[]>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("""
+Задание секрета приложения
+
+Создаёт или заменяет секрет. Секрет объявляет манифест приложения: ключ внешнего сервиса платформа сама добавляет в запросы функций к его хосту, а секретом подписи проверяет вызовы вебхука. Код приложения значения не видит.
+
+Имя не из `[A-Z][A-Z0-9_]`, длиннее 64 символов или значение больше 4 КБ отвечает `422` с кодом `invalid`, без значения `422` с кодом `blank`.
+
+Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
+""")
+  @extension("x-mcp-skip", "The body is the secret value itself. Through a tool it would pass through the model context and its logs; `npx pachca-app secret set` reads it from stdin or a hidden prompt.")
+  @route("/{id}/secrets/{name}")
+  @put
+  setAppSecret(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+
+    @doc("Имя секрета")
+    @extension("example", "API_KEY")
+    @path name: string,
+
+    @body request: AppSecretRequest
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("""
+Удаление секрета приложения
+
+Удаляет секрет. Удаление секрета, которого нет, не ошибка. Имя не из `[A-Z][A-Z0-9_]` или длиннее 64 символов отвечает `422` с кодом `invalid`.
+
+Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
+""")
+  @extension("x-mcp-skip", "Removes a secret value for good: it cannot be read back, only the person who knows it sets it again. Secrets are set and removed by a person: `npx pachca-app secret rm`.")
+  @route("/{id}/secrets/{name}")
+  @delete
+  deleteAppSecret(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+
+    @doc("Имя секрета")
+    @extension("example", "API_KEY")
+    @path name: string
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+}
 
 
 // ============================================================================

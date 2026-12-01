@@ -10,6 +10,8 @@ out/
 # Production
 build/
 dist/
+# Source of the SDK's build tooling, not build output.
+!packages/app-sdk/src/build/
 
 # Gradle
 .gradle/
@@ -156,3 +158,8 @@ obj/
 !/sdk/go/generated/go.mod
 /sdk/kotlin/generated/src/
 /sdk/swift/generated/
+
+# The API client of ctx.pachca in apps. `turbo run generate` writes it
+# (packages/generator --lang apps from the spec): the package build and tests
+# depend on that task.
+/packages/app-sdk/src/generated/

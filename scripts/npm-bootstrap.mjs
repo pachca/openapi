@@ -130,8 +130,10 @@ function publishingWorkflow() {
 const { owner, repo } = githubRepo();
 const workflowFile = publishingWorkflow();
 const workflow = path.basename(workflowFile);
-const workflowTitle =
-  fs.readFileSync(workflowFile, 'utf8').match(/^name:\s*["']?(.+?)["']?\s*$/m)?.[1] ?? workflow;
+const workflowText = fs.readFileSync(workflowFile, 'utf8');
+const workflowTitle = workflowText.match(/^name:\s*["']?(.+?)["']?\s*$/m)?.[1] ?? workflow;
+// The trusted publisher names the environment of the publishing job, when it has one.
+const environment = workflowText.match(/^\s+environment:\s*(\S+)\s*$/m)?.[1];
 
 // 4. The user's own npm login. A dry run needs none.
 if (!dryRun) {
@@ -200,7 +202,7 @@ Next steps:
        Organization or user:  ${owner}
        Repository:            ${repo}
        Workflow filename:     ${workflow}
-       Environment name:      (leave empty)
+       Environment name:      ${environment ?? '(leave empty)'}
 
   2. Within 48 hours, run the workflow on main: a trusted publisher that has not
      published within 48 hours expires (then add it again and rerun).

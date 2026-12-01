@@ -141,6 +141,8 @@ actions:
         Removes the bot from the workspace for good. All of the bot's tokens stop working at once, as do the authorizations employees granted to it. The bot is removed from all chats, and its webhooks and catalog page are deleted.
 
         Deletion is available to the bot's creator, and a workspace administrator if the bot's settings grant administrators edit access. Chat owners and admins cannot delete a bot, even if they are allowed to edit it. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        An app's bot is deleted only together with the app: this method responds `400` with the `invalid` code.
   - target: $.paths['/bots/{id}'].delete.parameters[?(@.name=='id')]
     update:
       description: Bot ID
@@ -1675,7 +1677,7 @@ actions:
       description: Error code
   - target: $.components.schemas.ApiErrorItem.properties.payload
     update:
-      description: "Additional error data. Content depends on the error code: `{id: number}` — for custom property errors (property ID), `{record: {type: string, id: number}, query: string}` — for authorization errors, `{draft_id: number}` — when a draft already exists in this chat, `{limit: number, remaining: number, reset_at: string}` — when the daily limit of invitation emails is used up (`reset_at` is when a slot frees up in the window). In most cases `null`."
+      description: "Additional error data. Content depends on the error code: `{id: number}` — for custom property errors (property ID), `{record: {type: string, id: number}, query: string}` — for authorization errors, `{draft_id: number}` — when a draft already exists in this chat, `{limit: number, remaining: number, reset_at: string}` — when the daily limit of invitation emails is used up (`reset_at` is when a slot frees up in the window), `{version: number}` — for `version_conflict` (the number of the current app version), `{hash: string, items: AppPermissionItem[]}` — for `consent_required` (what changed in the scopes), `{problems: string[]}` — for the app version upload refusals `protocol_unsupported` (also `accepted: number[]`), `manifest_invalid`, `artifact_invalid`, `migration_blocked` and `quota_exceeded` (also `quota`, `limit`, `used`). In most cases `null`."
   - target: $.components.schemas.AuditDetailsChatId
     update:
       description: 'For: tag_removed_from_chat'
@@ -2320,16 +2322,16 @@ actions:
       description: Bot update request
   - target: $.components.schemas.BotUpdateRequest.properties.webhook
     update:
-      description: Webhook parameters object of the bot to update
+      description: "Webhook parameters object of the bot to update. For an app's bot, scopes, the webhook and events are changed only by uploading an app version: changing them responds `400` with the `invalid` code, unchanged values pass."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.outgoing_url
     update:
       description: "Outgoing webhook URL: a public address with the `http` or `https` protocol. Otherwise the response is `400` on the `webhook.outgoing_url` field with the `webhook_url_invalid`, `webhook_url_unresolved` or `webhook_url_forbidden` code. An empty string clears the URL and keeps the other settings and the signing secret. An empty string together with an empty `events` and without `events_history_enabled: true` deletes the outgoing webhook: the event history is turned off, the other settings go back to their initial values, and a new `secret_token` is issued. More in the [Via the API](/guides/webhook/events#cherez-api) section."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.name
     update:
-      description: Bot name
+      description: "Bot name. Not changed for an app's bot (`400` with the `invalid` code): the name is changed by editing the app."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.nickname
     update:
-      description: "Bot nickname: Latin letters, digits, and `_`, ending with `_bot`, free in the workspace. A nickname in another format gets `400` on the `bot.nickname` field with the `invalid` code, and a taken nickname gets the `taken` code."
+      description: "Bot nickname: Latin letters, digits, and `_`, ending with `_bot`, free in the workspace. A nickname in another format gets `400` on the `bot.nickname` field with the `invalid` code, and a taken nickname gets the `taken` code. Not changed for an app's bot (`400` with the `invalid` code): the name is changed by editing the app."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.events
     update:
       description: Events the bot is subscribed to. The list is replaced as a whole.
@@ -2630,6 +2632,8 @@ actions:
         Allows a bot to change its own outgoing webhook `URL` using its own token — without an administrator and without knowing its own `id`. The webhook of the bot that owns the token is changed. An empty string in `outgoing_url` clears the URL: events stop coming to it, and with event history on they keep being stored there.
 
         The address of a bot with link unfurling (the `message_link_shared` event or the `trigger_on: unfurl` mode) is changed only by a workspace administrator or owner, with [Edit bot](PUT /bots/{id}). To such a bot this method responds `400` with the `forbidden` code to any new address, an empty string included.
+
+        The webhook of an app's bot is changed only by uploading an app version: a new address responds `400` with the `invalid` code.
 
   - target: $.paths['/bots/{id}/recreate_token'].post
     update:
@@ -3979,6 +3983,8 @@ actions:
         drafts_write: Create, edit, and delete drafts and scheduled messages
         important_messages_read: View important messages
         important_messages_write: Add messages to important and remove them from it
+        apps_read: View apps, their log, source and secret names
+        apps_write: Create, upload versions of, edit and delete apps and their secrets
   - target: $.components.schemas.OpenViewRequest
     update:
       description: View
@@ -4718,6 +4724,14 @@ actions:
         webhook_url_unresolved: The IP address of the domain in the webhook address could not be determined
         webhook_url_forbidden: The webhook address points to an internal or reserved network
         blocked_by_sso: "The field is filled in from SSO or is needed for signing in through SSO, and the API cannot change it (details come in the message field)"
+        version_conflict: The current version of the app is not the one the upload was made from
+        consent_required: "Scopes, hosts or events of the app changed, and the upload does not approve them"
+        sdk_outdated: "The app is built with a version of `@pachca/app-sdk` the platform does not accept: the reason and the update command come in `message`"
+        protocol_unsupported: "The apps platform does not run the protocol version of the build: the accepted versions come in `payload.accepted`, the problem in `payload.problems`"
+        manifest_invalid: "The app manifest or its link to the functions does not fit: one problem per line in `payload.problems`"
+        artifact_invalid: "The app build does not fit (functions, schema, static files, sources): one problem per line in `payload.problems`"
+        migration_blocked: "The app data does not fit the schema of the new version: one problem per line in `payload.problems`"
+        quota_exceeded: "The workspace quota for apps is exceeded: the problem comes in `payload.problems`, the quota, limit and usage in `payload.quota`, `payload.limit`, `payload.used`"
   - target: $.components.schemas.ViewBlock
     update:
       description: View block for forms (base model, use specific block types)
@@ -5592,7 +5606,7 @@ actions:
       description: "New token scopes. The list is replaced as a whole and takes effect immediately, there is no need to reissue the token."
   - target: $.components.schemas.BotUpdateRequest.properties.oauth_client
     update:
-      description: "Settings of authorization on behalf of an employee. If authorization is disabled, the object enables it, and `null` disables it: authorizations granted by employees are revoked, the catalog page is deleted, and the bot's own tokens keep working. When the object enables authorization, again included, or makes the client server-side, `client_secret` carries the server-side client's existing secret. A new secret is issued by [Client secret rotation](POST /bots/{id}/rotate_client_secret)."
+      description: "Settings of authorization on behalf of an employee. If authorization is disabled, the object enables it, and `null` disables it: authorizations granted by employees are revoked, the catalog page is deleted, and the bot's own tokens keep working. When the object enables authorization, again included, or makes the client server-side, `client_secret` carries the server-side client's existing secret. A new secret is issued by [Client secret rotation](POST /bots/{id}/rotate_client_secret). For an app's bot the object is changed only by uploading an app version: a change responds `400` with the `invalid` code."
   - target: $.components.schemas.BotUpdateRequest.properties.promo
     update:
       description: "The bot's catalog page. Available only while authorization is enabled for the bot."
@@ -5972,3 +5986,333 @@ actions:
   - target: "$.paths['/bots/{id}/avatar'].delete.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"
+  - target: $.paths['/apps'].get
+    update:
+      description: |-
+        List apps
+
+        Apps of the workspace in the order they were created, in one list without pagination.
+
+        Available to the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+  - target: $.paths['/apps'].post
+    update:
+      description: |-
+        New app
+
+        Creates an app with no versions and its bot with no scopes. The code is uploaded by [Upload version](POST /apps/{id}/versions), usually with the `npx pachca-app ship` command from the app folder.
+
+        A custom `id` that is not 12 characters `[0-9a-z]` or is already taken responds `400` with the `taken` or `invalid` code, a name longer than 255 characters responds `400` too, no name responds `422` with the `blank` code, and nothing is created. If the apps platform did not respond, the method responds `502`, and neither the bot nor the app remains.
+
+        Available to the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}'].get
+    update:
+      description: |-
+        App info
+
+        An app of the workspace by its ID. An app of another workspace responds `404`.
+
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}'].put
+    update:
+      description: |-
+        Edit app
+
+        Changes the name, the icon and the access without a new version. The name changes for the app's bot too. An empty name or one longer than 255 characters, an icon longer than 16 characters and an unknown `visibility` respond `400`, nothing changes.
+
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}'].delete
+    update:
+      description: |-
+        Delete app
+
+        Deletes the app entirely and irreversibly: its versions, database, files, secrets and the app's bot. If the apps platform did not respond, the method responds `502` and the app stays, while its data on the platform may already be deleted: repeat the request, repeating is safe.
+
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/versions'].post
+    update:
+      description: |-
+        Upload version
+
+        Uploads a build of the app, and it becomes the current version right away. The build and the request are made by the `npx pachca-app ship` command from the app folder (the `@pachca/app-sdk` package).
+
+        The apps platform checks the build, the SDK version, changes of scopes and the database schema against the existing data. The app's bot gets the scopes and the event subscription from the version manifest.
+
+        A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: scopes, hosts or events changed and `approve` is not the manifest hash of this build, the hash is in `payload.hash`, the list of changes is in `payload.items`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
+
+        A `422` response uploads nothing either, the problems are in `payload.problems`, one per line. The `manifest_invalid` code: the manifest or its link to the functions. The `artifact_invalid` code: the build (functions, schema, static files, sources). The `migration_blocked` code: the app data does not fit the schema of the new version, a mutation has to bring the data in line first. The `quota_exceeded` code: the workspace quota for apps or webhooks, the quota, limit and usage are in `payload.quota`, `payload.limit`, `payload.used`. An error in the request itself is a `422` too: no `code` with the `blank` code, `base_version` that is not an integer from 0 or scopes that are not granted to apps with the `invalid` code. A body larger than 32 MB responds `413` with the `too_long` code.
+
+        If no response arrived (timeout, dropped connection) or `502` came, repeat the same upload: the same build from the same `base_version` responds with the already uploaded version, not `version_conflict`.
+
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/source'].get
+    update:
+      description: |-
+        App source
+
+        The source of the current version, uploaded with it. The `npx pachca-app pull` command restores the app folder from it. An app with no versions responds `404`.
+
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/logs'].get
+    update:
+      description: |-
+        App log
+
+        What the app did on the platform: function errors, requests to the network and to the Pachca API, webhook calls, violations of the frontend restrictions. It shows what the platform allowed and what it blocked. Newest records first.
+
+        The log is kept in the platform's memory, the last 200 records. After the platform restarts it is empty.
+
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/secrets'].get
+    update:
+      description: |-
+        List app secrets
+
+        App secrets: keys of external services and webhook signature secrets, declared by the manifest of the current version or set. Values are not returned.
+
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/secrets/{name}'].put
+    update:
+      description: |-
+        Set app secret
+
+        Creates or replaces a secret. The app manifest declares the secret: the platform adds an external service key to the function requests to its host by itself, and checks webhook calls with a signature secret. The app code does not see the values.
+
+        A name not of `[A-Z][A-Z0-9_]`, longer than 64 characters, or a value larger than 4 KB responds `422` with the `invalid` code, no value responds `422` with the `blank` code.
+
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/secrets/{name}'].delete
+    update:
+      description: |-
+        Delete app secret
+
+        Deletes a secret. Deleting a secret that does not exist is not an error. A name not of `[A-Z][A-Z0-9_]` or longer than 64 characters responds `422` with the `invalid` code.
+
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/logs'].get.parameters[?(@.name=='n')]
+    update:
+      description: "Number of records to return. An integer outside the allowed range is replaced with the nearest bound."
+  - target: $.paths['/apps/{id}/secrets/{name}'].put.parameters[?(@.name=='name')]
+    update:
+      description: "Secret name"
+  - target: $.paths['/apps/{id}/secrets/{name}'].delete.parameters[?(@.name=='name')]
+    update:
+      description: "Secret name"
+  - target: $.paths['/apps/{id}'].get.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}'].put.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}'].delete.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/versions'].post.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/source'].get.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/logs'].get.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/secrets'].get.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/secrets/{name}'].put.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/secrets/{name}'].delete.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.components.schemas.PachcaApp
+    update:
+      description: "App"
+  - target: $.components.schemas.PachcaApp.properties.id
+    update:
+      description: "App ID: 12 characters `[0-9a-z]`"
+  - target: $.components.schemas.PachcaApp.properties.name
+    update:
+      description: "App name. It is also the name of the app's bot."
+  - target: $.components.schemas.PachcaApp.properties.icon
+    update:
+      description: "App icon: one emoji. `null` until set."
+  - target: $.components.schemas.PachcaApp.properties.bot_id
+    update:
+      description: "ID of the app's bot. The app writes to chats on its behalf, and the version manifest sets its scopes."
+  - target: $.components.schemas.PachcaApp.properties.avatar_url
+    update:
+      description: "App avatar: the avatar of its bot. `null` until set."
+  - target: $.components.schemas.PachcaApp.properties.visibility
+    update:
+      description: "Who can open the app"
+  - target: $.components.schemas.PachcaApp.properties.created_by_id
+    update:
+      description: "ID of the employee who created the app."
+  - target: $.components.schemas.PachcaApp.properties.version
+    update:
+      description: "Number of the current version. The apps platform assigns it on every upload, `0` while there are no versions."
+  - target: $.components.schemas.PachcaApp.properties.hash
+    update:
+      description: "Hash of the current version manifest. `null` while there are no versions."
+  - target: $.components.schemas.PachcaApp.properties.created_at
+    update:
+      description: "App creation date and time (ISO-8601, UTC+0) in YYYY-MM-DDThh:mm:ss.sssZ format"
+  - target: $.components.schemas.AppCreateRequest
+    update:
+      description: "App creation request"
+  - target: $.components.schemas.AppCreateRequest.properties.name
+    update:
+      description: "App name"
+  - target: $.components.schemas.AppCreateRequest.properties.id
+    update:
+      description: "App ID: 12 characters `[0-9a-z]`. Generated without the field."
+  - target: $.components.schemas.AppUpdateRequest
+    update:
+      description: "App update request"
+  - target: $.components.schemas.AppUpdateRequest.properties.name
+    update:
+      description: "App name. It changes for the app's bot too."
+  - target: $.components.schemas.AppUpdateRequest.properties.icon
+    update:
+      description: "Icon: one emoji, up to 16 characters without spaces. An empty string removes the icon."
+  - target: $.components.schemas.AppUpdateRequest.properties.visibility
+    update:
+      description: "Who can open the app"
+  - target: $.components.schemas.AppVersionRequest
+    update:
+      description: "App version: the build from `dist` and the source of the folder"
+  - target: $.components.schemas.AppVersionRequest.properties.code
+    update:
+      description: "Code of the app functions (`dist/app.js`)"
+  - target: $.components.schemas.AppVersionRequest.properties.manifest
+    update:
+      description: "Build manifest (`dist/manifest.json`): scopes, hosts, webhooks, protocol and SDK versions"
+  - target: $.components.schemas.AppVersionRequest.properties.schema
+    update:
+      description: "Database schema (`dist/schema.json`)"
+  - target: $.components.schemas.AppVersionRequest.properties.functions
+    update:
+      description: "Function descriptions (`dist/functions.json`)"
+  - target: $.components.schemas.AppVersionRequest.properties.static
+    update:
+      description: "Frontend static files (`dist/static`): relative path and content in base64"
+  - target: $.components.schemas.AppVersionRequest.properties.source
+    update:
+      description: "Source of the app folder: relative path and content in base64, up to 5 MB. The platform keeps it with the version and returns it with [App source](GET /apps/{id}/source)."
+  - target: $.components.schemas.AppVersionRequest.properties.base_version
+    update:
+      description: "Number of the version the upload is made from, `0` for the first one"
+  - target: $.components.schemas.AppVersionRequest.properties.approve
+    update:
+      description: "Manifest hash from the `consent_required` refusal (`payload.hash`): a person saw and approved these changes of scopes, hosts and events. Another hash gets `consent_required` again."
+  - target: $.components.schemas.AppVersionRequest.properties.force
+    update:
+      description: "Upload even if the current version is not `base_version`. Changes made from another folder are lost."
+  - target: $.components.schemas.AppPermissionItem
+    update:
+      description: "A scope, host or event of the app shown to a person, marked relative to the previous version"
+  - target: $.components.schemas.AppPermissionItem.properties.kind
+    update:
+      description: "Record kind"
+  - target: $.components.schemas.AppPermissionItem.properties.text
+    update:
+      description: "Description for a person"
+  - target: $.components.schemas.AppPermissionItem.properties.scope
+    update:
+      description: "Scope, host or event"
+  - target: $.components.schemas.AppPermissionItem.properties.new
+    update:
+      description: "Appeared in this version"
+  - target: $.components.schemas.AppPermissionItem.properties.removed
+    update:
+      description: "Was in the previous version, not in this one"
+  - target: $.components.schemas.AppRelease
+    update:
+      description: "Uploaded version: it is already current"
+  - target: $.components.schemas.AppRelease.properties.version
+    update:
+      description: "Number of the new current version"
+  - target: $.components.schemas.AppRelease.properties.hash
+    update:
+      description: "Hash of the version manifest"
+  - target: $.components.schemas.AppRelease.properties.items
+    update:
+      description: "Scopes, hosts and events of the version marked relative to the previous one"
+  - target: $.components.schemas.AppRelease.properties.migrations
+    update:
+      description: "What changed in the app database, lines to show a person. Empty if the schema did not change."
+  - target: $.components.schemas.AppRelease.properties.warnings
+    update:
+      description: "Warnings to the author, for example about a build on a protocol version that is going out of date"
+  - target: $.components.schemas.AppSource
+    update:
+      description: "Source of the current version"
+  - target: $.components.schemas.AppSource.properties.version
+    update:
+      description: "Version number"
+  - target: $.components.schemas.AppSource.properties.files
+    update:
+      description: "Files of the app folder: relative path and content in base64. Empty if the version was uploaded without source."
+  - target: $.components.schemas.AppLogEntry
+    update:
+      description: "App log record"
+  - target: $.components.schemas.AppLogEntry.properties.time
+    update:
+      description: "Record time (ISO-8601, UTC+0)"
+  - target: $.components.schemas.AppLogEntry.properties.kind
+    update:
+      description: "Record kind"
+  - target: $.components.schemas.AppLogEntry.properties.text
+    update:
+      description: "What the app did: a function, a request address or a Pachca API operation"
+  - target: $.components.schemas.AppLogEntry.properties.allowed
+    update:
+      description: "The platform allowed the action and it went through. Always `false` for `function`: records are made only about errors."
+  - target: $.components.schemas.AppLogEntry.properties.reason
+    update:
+      description: "Reason of the refusal, response code or the beginning of an error response"
+  - target: $.components.schemas.AppSecret
+    update:
+      description: "App secret without its value"
+  - target: $.components.schemas.AppSecret.properties.name
+    update:
+      description: "Secret name"
+  - target: $.components.schemas.AppSecret.properties.declared
+    update:
+      description: "The secret is declared in the manifest of the current version"
+  - target: $.components.schemas.AppSecret.properties.set
+    update:
+      description: "The value is set"
+  - target: $.components.schemas.AppSecretRequest
+    update:
+      description: "App secret"
+  - target: $.components.schemas.AppSecretRequest.properties.value
+    update:
+      description: "Secret value, up to 4 KB"
+  - target: $.components.schemas.AppVisibility
+    update:
+      description: "Who can open the app"
+      x-enum-descriptions:
+        private: "Only the app author"
+        link: "Any employee of the workspace by link, the app is not in the app overview"
+        public: "Any employee of the workspace by link and in the app overview"
+  - target: $.components.schemas.AppPermissionKind
+    update:
+      description: "Kind of a record in the app's list of scopes"
+      x-enum-descriptions:
+        bot: "A scope of the app's bot"
+        user: "A scope on behalf of the user"
+        event: "A Pachca event the bot is subscribed to"
+        net: "Network: a request host, a frontend host, a webhook or an external service key"
+        warn: "A warning, for example about a dangerous combination of scopes"
+  - target: $.components.schemas.AppLogKind
+    update:
+      description: "Kind of an app log record"
+      x-enum-descriptions:
+        function: "A call of an app function ended with an error"
+        fetch: "A function request to the external network"
+        pachca: "A request to the Pachca API"
+        webhook: "A call of the app's webhook"
+        csp: "The app frontend broke the browser restrictions"
+        event: "A Pachca event for the app was not delivered"
+        platform: "A version upload or its refusal (the refusal code is in `reason`), a platform warning about the version"

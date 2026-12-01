@@ -1,0 +1,4 @@
+_generated/
+dist/
+*.local
+node_modules/

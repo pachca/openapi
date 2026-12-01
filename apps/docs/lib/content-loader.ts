@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import matter from 'gray-matter';
+import { expandAppsReference } from './apps-reference';
 
 const CONTENT_DIR = path.join(process.cwd(), 'content');
 
@@ -44,6 +45,13 @@ export interface GuideData {
  * - getGuideData('updates') → content/updates.mdx
  */
 export function getGuideData(guidePath: string): GuideData | null {
+  const data = readGuide(guidePath);
+  // Outside the try of readGuide: a block the reference does not have must fail
+  // the build, not read as a missing page.
+  return data && { ...data, content: expandAppsReference(data.content) };
+}
+
+function readGuide(guidePath: string): GuideData | null {
   // Remove leading slash and 'guides/' prefix if present
   let fileName = guidePath.replace(/^\//, '').replace(/^guides\//, '');
 

@@ -1,9 +1,9 @@
 /**
  * Tab-based navigation configuration for the developer portal.
- * Six top-level tabs rendered under the logo in the header.
+ * Seven top-level tabs rendered under the logo in the header.
  */
 
-export type TabId = 'guides' | 'api' | 'cli' | 'sdk' | 'n8n' | 'updates';
+export type TabId = 'guides' | 'api' | 'apps' | 'cli' | 'sdk' | 'n8n' | 'updates';
 
 export interface TabConfig {
   id: TabId;
@@ -55,6 +55,14 @@ export const TABS: TabConfig[] = [
     hasSidebar: true,
   },
   {
+    id: 'apps',
+    title: 'Приложения',
+    shortTitle: 'Приложения',
+    prefix: '/guides/apps',
+    defaultHref: '/guides/apps/overview',
+    hasSidebar: true,
+  },
+  {
     id: 'cli',
     title: 'CLI',
     shortTitle: 'CLI',
@@ -90,7 +98,7 @@ export const TABS: TabConfig[] = [
 
 /**
  * Developer Guides sidebar — top-level tab "Руководства".
- * Excludes CLI, SDK, n8n (they live in their own tabs).
+ * Excludes apps, CLI, SDK, n8n (they live in their own tabs).
  * Home page is the first item.
  */
 export const GUIDE_SECTIONS: SidebarSection[] = [
@@ -194,6 +202,63 @@ export const GUIDE_SECTIONS: SidebarSection[] = [
     items: [
       { title: 'Права и роли', path: '/guides/permissions' },
       { title: 'Форматирование текста', path: '/guides/markdown' },
+    ],
+  },
+];
+
+/** Apps tab sidebar — все страницы под /guides/apps */
+export const APPS_SECTIONS: SidebarSection[] = [
+  {
+    title: 'Основы приложений',
+    items: [
+      { title: 'Обзор', path: '/guides/apps/overview' },
+      { title: 'Первое приложение', path: '/guides/apps/quickstart' },
+      { title: 'Как устроено', path: '/guides/apps/concepts' },
+      { title: 'Возможности и ограничения', path: '/guides/apps/capabilities' },
+      { title: 'Работа с агентом', path: '/guides/apps/agents' },
+      { title: 'Примеры и приёмы', path: '/guides/apps/examples' },
+    ],
+  },
+  {
+    title: 'Разработка',
+    items: [
+      { title: 'Данные', path: '/guides/apps/data' },
+      { title: 'Изменение схемы', path: '/guides/apps/migrations' },
+      { title: 'Сотрудник и доступ к данным', path: '/guides/apps/users' },
+      { title: 'Интерфейс', path: '/guides/apps/interface' },
+      { title: 'Файлы', path: '/guides/apps/files' },
+      { title: 'Задания и расписание', path: '/guides/apps/jobs' },
+      { title: 'Внешние сервисы', path: '/guides/apps/services' },
+      { title: 'API Пачки', path: '/guides/apps/pachca-api' },
+      { title: 'Бот и события', path: '/guides/apps/bot' },
+    ],
+  },
+  {
+    title: 'Запуск и поддержка',
+    items: [
+      { title: 'Версии и копии', path: '/guides/apps/versions' },
+      { title: 'Права и согласие', path: '/guides/apps/permissions' },
+      { title: 'Доступ и управление', path: '/guides/apps/access' },
+      { title: 'Отладка', path: '/guides/apps/debugging' },
+    ],
+  },
+  {
+    title: 'SDK и CLI',
+    items: [
+      { title: 'Папка приложения', path: '/guides/apps/project' },
+      { title: 'Команды', path: '/guides/apps/commands' },
+      { title: 'Манифест', path: '/guides/apps/manifest' },
+      { title: 'Функции и схема', path: '/guides/apps/functions' },
+      { title: 'Хуки и window.pachca', path: '/guides/apps/client' },
+      { title: 'Ошибки', path: '/guides/apps/errors' },
+      { title: 'Лимиты', path: '/guides/apps/limits' },
+    ],
+  },
+  {
+    title: 'Пространство',
+    items: [
+      { title: 'Сотруднику', path: '/guides/apps/use' },
+      { title: 'Администратору', path: '/guides/apps/admin' },
     ],
   },
 ];
@@ -307,7 +372,13 @@ export function getActiveTab(pathname: string): TabId | null {
  * Returns null for top-level pages. Used to disambiguate shared child titles like "Обзор".
  */
 export function getNestedParentTitle(pathname: string): string | null {
-  const allSections = [...GUIDE_SECTIONS, ...CLI_SECTIONS, ...SDK_SECTIONS, ...N8N_SECTIONS];
+  const allSections = [
+    ...GUIDE_SECTIONS,
+    ...APPS_SECTIONS,
+    ...CLI_SECTIONS,
+    ...SDK_SECTIONS,
+    ...N8N_SECTIONS,
+  ];
   for (const section of allSections) {
     for (const item of section.items) {
       if (!item.children) {
@@ -325,7 +396,7 @@ export function getNestedParentTitle(pathname: string): string | null {
 
 /**
  * Page title for places outside the sidebar (browser tab, search results): the
- * parent group, section prefix or CLI/SDK/n8n tab goes first, so a shared title
+ * parent group, section prefix or apps/CLI/SDK/n8n tab goes first, so a shared title
  * like "Обзор" reads as «MCP, Обзор» or «CLI, Обзор». Other pages keep their own title.
  */
 export function getContextualTitle(pathname: string, title: string): string {
@@ -333,7 +404,9 @@ export function getContextualTitle(pathname: string, title: string): string {
   if (parent) return `${parent}, ${title}`;
   const tab = getActiveTab(pathname);
   const tabTitle =
-    tab === 'cli' || tab === 'sdk' || tab === 'n8n' ? TABS.find((t) => t.id === tab)?.title : null;
+    tab === 'apps' || tab === 'cli' || tab === 'sdk' || tab === 'n8n'
+      ? TABS.find((t) => t.id === tab)?.title
+      : null;
   return tabTitle ? `${tabTitle}, ${title}` : title;
 }
 
@@ -343,6 +416,7 @@ export function getContextualTitle(pathname: string, title: string): string {
 export function getSectionTitle(pathname: string): string | null {
   const allSections = [
     { sections: GUIDE_SECTIONS },
+    { sections: APPS_SECTIONS },
     { sections: CLI_SECTIONS },
     { sections: SDK_SECTIONS },
     { sections: N8N_SECTIONS },

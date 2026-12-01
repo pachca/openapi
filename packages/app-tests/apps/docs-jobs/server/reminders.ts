@@ -1,0 +1,71 @@
+import { AppError, v } from "@pachca/app-sdk/server";
+import { internal } from "../_generated/api";
+import { internalAction, internalMutation, internalQuery, mutation, query } from "../_generated/server";
+
+const YEAR = 365 * 24 * 60 * 60 * 1000;
+
+export const list = query({
+  args: {},
+  handler: (ctx) => {
+    if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+    const owner = ctx.actor.id;
+    return ctx.db
+      .query("reminders")
+      .withIndex("by_owner", (q) => q.eq("owner", owner))
+      .order("desc")
+      .take(100);
+  },
+});
+
+export const add = mutation({
+  args: { text: v.string(), at: v.number() },
+  handler: async (ctx, args): Promise<void> => {
+    if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+    if (args.at <= Date.now()) throw new AppError("Это время уже прошло", { code: "past" });
+    if (args.at > Date.now() + YEAR) throw new AppError("Напомнить можно не позже чем через год", { code: "too_far" });
+    const id = await ctx.db.insert("reminders", { text: args.text, at: args.at, owner: ctx.actor.id, sent: false });
+    const job = await ctx.scheduler.runAt(args.at, internal.reminders.deliver, { id });
+    await ctx.db.patch("reminders", id, { job });
+  },
+});
+
+export const remove = mutation({
+  args: { id: v.id("reminders") },
+  handler: async (ctx, args) => {
+    const reminder = await ctx.db.get("reminders", args.id);
+    if (!reminder || reminder.owner !== ctx.actor?.id) {
+      throw new AppError("Напоминания нет", { code: "not_found", status: 404 });
+    }
+    if (reminder.job) await ctx.scheduler.cancel(reminder.job);
+    await ctx.db.delete("reminders", args.id);
+  },
+});
+
+export const deliver = internalAction({
+  args: { id: v.id("reminders") },
+  handler: async (ctx, args): Promise<void> => {
+    const reminder = await ctx.runQuery(internal.reminders.find, args);
+    if (!reminder || reminder.sent) return;
+    await ctx.pachca.bot.messages.createMessage({
+      body: { message: { entityType: "user", entityId: Number(reminder.owner), content: reminder.text } },
+    });
+    await ctx.runMutation(internal.reminders.markSent, args);
+  },
+});
+
+export const find = internalQuery({
+  args: { id: v.id("reminders") },
+  handler: (ctx, args) => ctx.db.get("reminders", args.id),
+});
+
+export const markSent = internalMutation({
+  args: { id: v.id("reminders") },
+  handler: async (ctx, args) => {
+    if (await ctx.db.get("reminders", args.id)) await ctx.db.patch("reminders", args.id, { sent: true });
+  },
+});
+
+export const unsent = internalQuery({
+  args: {},
+  handler: async (ctx) => (await ctx.db.query("reminders").withIndex("by_sent", (q) => q.eq("sent", false)).collect()).length,
+});

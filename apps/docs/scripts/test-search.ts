@@ -1043,7 +1043,7 @@ await test('real index: a query of signs only finds no sections and does not fai
 });
 
 await test('real index: a weak section of a page that did not match stays below the first ten', async () => {
-  for (const query of ['перезапуск', 'браузер', 'терминал']) {
+  for (const query of ['перезапуск', 'архив', 'терминал']) {
     const { results } = await search(query);
     const pages = results.filter((r) => !r.pageTitle);
     const floor = Math.min(...pages.slice(0, 10).map((r) => r.score ?? 0));
@@ -1053,6 +1053,32 @@ await test('real index: a weak section of a page that did not match stays below 
     assert.ok(orphans.length > 0, query);
     for (const r of orphans)
       assert.ok((r.score ?? 0) < floor, `${query}: ${r.url} ${r.score} ≥ ${floor}`);
+  }
+});
+
+await test('real index: the name of a section leads to its overview', async () => {
+  for (const [query, page] of [
+    ['приложения', '/guides/apps/overview'],
+    ['боты', '/guides/bots/overview'],
+    ['cli', '/guides/cli/overview'],
+    ['n8n', '/guides/n8n/overview'],
+  ]) {
+    const { results } = await search(query);
+    assert.equal(results[0]?.url, page, query);
+  }
+});
+
+await test('real index: names that come from the apps reference are found', async () => {
+  // They stand in the pages as <AppRef> and <AppSource>, not as text.
+  for (const [query, page] of [
+    ['invalid_args', '/guides/apps/errors'],
+    ['approve-consent-screen', '/guides/apps/commands'],
+    ['useJobStatus', '/guides/apps/client'],
+    ['migration_blocked', '/guides/apps/migrations'],
+  ]) {
+    const { results } = await search(query);
+    const top = results.slice(0, 10).map((r) => pageOf(r.url));
+    assert.ok(top.includes(page), `${query}: ${top.join(', ')}`);
   }
 });
 

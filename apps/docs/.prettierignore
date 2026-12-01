@@ -34,6 +34,7 @@ public/**/*.md
 public/**/*.txt
 public/.well-known/
 public/pachca.postman_collection.json
+data/apps-reference.json
 public/scenarios.json
 
 # Webmaster verification files — vendor expects byte-exact content from

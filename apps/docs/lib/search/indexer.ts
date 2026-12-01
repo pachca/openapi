@@ -8,6 +8,7 @@ import type { Schema, Endpoint } from '../openapi/types';
 import { loadUpdates } from '../updates-parser';
 import { getGuideSchema } from '../schemas/guide-schemas';
 import { getContextualTitle } from '../tabs-config';
+import { expandAppsReference } from '../apps-reference';
 import {
   expandQueryWithSynonyms,
   removeStopWords,
@@ -670,8 +671,9 @@ function loadAllGuides(): GuideMetadata[] {
           } else if (name === 'updates' && urlPrefix === '/guides') {
             // Skip — updates moved to content/updates.mdx
           } else {
-            const content = readContentFile(filePath);
-            if (content) {
+            const raw = readContentFile(filePath);
+            if (raw) {
+              const content = expandAppsReference(raw);
               guides.push(extractGuideMetadata(content, name, `${urlPrefix}/${name}`));
             }
           }
@@ -1257,6 +1259,9 @@ export async function search(
     // Exact title match is strongest signal
     const lowerTitle = item.title.toLowerCase();
     if (lowerTitle.includes(lowerQuery) || lowerTitle.includes(spacedQuery)) score += 10;
+    // The query is the name of a section: its overview goes first, above the
+    // pages and methods that only mention the word.
+    if (lowerTitle === `${lowerQuery}, обзор`) score += 10;
 
     // Content relevance: count how many query words match title+description (via stems + synonyms)
     if (!isCodeQuery) {

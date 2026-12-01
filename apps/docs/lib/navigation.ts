@@ -3,6 +3,7 @@ import { generateUrlFromOperation, generateTitle, groupEndpointsByTag } from './
 import type { NavigationSection, NavigationItem } from './openapi/types';
 import {
   GUIDE_SECTIONS,
+  APPS_SECTIONS,
   CLI_SECTIONS,
   SDK_SECTIONS,
   N8N_SECTIONS,
@@ -47,6 +48,7 @@ export function compareEndpointsForNav(
  */
 export async function generateNavigation(tab?: TabId): Promise<NavigationSection[]> {
   if (tab === 'guides') return generateGuidesNavigation();
+  if (tab === 'apps') return generateSectionNavigation(APPS_SECTIONS);
   if (tab === 'cli') return generateSectionNavigation(CLI_SECTIONS);
   if (tab === 'sdk') return generateSectionNavigation(SDK_SECTIONS);
   if (tab === 'n8n') return generateSectionNavigation(N8N_SECTIONS);
@@ -93,7 +95,7 @@ function generateSectionNavigation(sections: SidebarSection[]): NavigationSectio
 }
 
 /**
- * Developer Guides tab sidebar (no CLI/SDK/n8n — those are own tabs).
+ * Developer Guides tab sidebar (no apps/CLI/SDK/n8n — those are own tabs).
  */
 function generateGuidesNavigation(): NavigationSection[] {
   return generateSectionNavigation(GUIDE_SECTIONS);
@@ -224,12 +226,13 @@ async function generateApiNavigation(): Promise<NavigationSection[]> {
  */
 async function generateFullNavigation(): Promise<NavigationSection[]> {
   const guideNav = generateGuidesNavigation();
+  const appsNav = generateSectionNavigation(APPS_SECTIONS);
   const cliNav = generateSectionNavigation(CLI_SECTIONS);
   const sdkNav = generateSectionNavigation(SDK_SECTIONS);
   const n8nNav = generateSectionNavigation(N8N_SECTIONS);
   const updatesNav = generateUpdatesNavigation();
   const apiNav = await generateApiNavigation();
-  return [...guideNav, ...cliNav, ...sdkNav, ...n8nNav, ...updatesNav, ...apiNav];
+  return [...guideNav, ...appsNav, ...cliNav, ...sdkNav, ...n8nNav, ...updatesNav, ...apiNav];
 }
 
 /**

@@ -145,8 +145,34 @@
       ],
       "cache": true
     },
+    "@pachca/docs#generate-apps-reference": {
+      "dependsOn": [
+        "@pachca/spec#generate",
+        "@pachca/app-sdk#generate"
+      ],
+      "inputs": [
+        "scripts/generate-apps-reference.ts",
+        "lib/apps-reference.ts",
+        "lib/openapi/**",
+        "data/apps-reference.yaml",
+        "content/guides/apps/**",
+        "../../packages/app-sdk/src/**",
+        "../../packages/app-sdk/contract/**",
+        "../../packages/app-sdk/template/**",
+        "../../packages/app-sdk/package.json",
+        "../../packages/app-react/src/**",
+        "../../packages/app-tests/apps/**",
+        "!../../packages/app-tests/apps/*/_generated/**",
+        "!../../packages/app-tests/apps/*/dist/**"
+      ],
+      "outputs": [
+        "data/apps-reference.json"
+      ],
+      "cache": true
+    },
     "@pachca/docs#generate-llms": {
       "dependsOn": [
+        "@pachca/docs#generate-apps-reference",
         "@pachca/spec#generate",
         "@pachca/spec#overlay:apply",
         "@pachca/cli#build",
@@ -174,6 +200,7 @@
         "lib/**",
         "content/**",
         "data/releases.json",
+        "data/apps-reference.json",
         "../../packages/cli/src/data/*.json",
         "../../sdk/examples-location.json"
       ],
@@ -388,6 +415,7 @@
         "check-anchors",
         "check-inline-code",
         "check-agent-prompts",
+        "check-apps",
         "check-urls",
         "@pachca/spec#enum:check"
       ],
@@ -440,6 +468,21 @@
       "inputs": [
         "scripts/check-examples.mjs",
         "public/api/**"
+      ],
+      "cache": true
+    },
+    "check-apps": {
+      "dependsOn": [
+        "@pachca/docs#generate-apps-reference"
+      ],
+      "inputs": [
+        "scripts/check-apps.ts",
+        "lib/apps-reference.ts",
+        "lib/tabs-config.ts",
+        "data/apps-reference.*",
+        "content/guides/apps/**",
+        "content/prompts/app-*.md",
+        "../../packages/app-sdk/contract/ctx.json"
       ],
       "cache": true
     },
@@ -497,7 +540,8 @@
     },
     "@pachca/docs#test": {
       "dependsOn": [
-        "@pachca/spec#generate"
+        "@pachca/spec#generate",
+        "@pachca/docs#generate-apps-reference"
       ],
       "inputs": [
         "scripts/test-accept-markdown.ts",

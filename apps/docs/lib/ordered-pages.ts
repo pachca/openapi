@@ -6,6 +6,7 @@
 
 import {
   GUIDE_SECTIONS,
+  APPS_SECTIONS,
   CLI_SECTIONS,
   SDK_SECTIONS,
   N8N_SECTIONS,
@@ -39,11 +40,12 @@ export function getOrderedPages(): OrderedPage[] {
     });
   }
 
-  // All sidebar sections that live under /guides. CLI/SDK/n8n pages get a
+  // All sidebar sections that live under /guides. Apps/CLI/SDK/n8n pages get a
   // tab-level prefix ("CLI: Обзор" etc.) so titles read unambiguously in
   // llms.txt, browser tabs, and search results.
   const guideSidebars: { sections: SidebarSection[]; tabPrefix?: string }[] = [
     { sections: GUIDE_SECTIONS },
+    { sections: APPS_SECTIONS, tabPrefix: 'Приложения' },
     { sections: CLI_SECTIONS, tabPrefix: 'CLI' },
     { sections: SDK_SECTIONS, tabPrefix: 'SDK' },
     { sections: N8N_SECTIONS, tabPrefix: 'n8n' },

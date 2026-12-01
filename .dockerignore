@@ -50,3 +50,4 @@ apps/docs/public/updates
 apps/docs/public/skills
 apps/docs/public/.well-known/skills
 apps/docs/public/.well-known/agent-skills
+apps/docs/data/apps-reference.json

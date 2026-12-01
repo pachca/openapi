@@ -209,6 +209,16 @@ export const GENERATED = [
     ],
   },
   {
+    // apps/docs/scripts/generate-apps-reference.ts, from packages/app-sdk and
+    // packages/app-react, the texts in apps/docs/data/apps-reference.yaml and the
+    // code of the examples the pages show.
+    name: 'apps reference of the docs',
+    task: '@pachca/docs#generate-apps-reference',
+    product: null,
+    git: false,
+    files: ['apps/docs/data/apps-reference.json'],
+  },
+  {
     name: 'agent instructions',
     task: '@pachca/docs#generate-llms',
     product: null,

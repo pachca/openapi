@@ -11,7 +11,7 @@
 
 > English version: [README.en.md](README.en.md)
 
-Всё для работы с API [Пачки](https://pachca.com), корпоративного мессенджера: документация, MCP-сервер и скиллы для AI-агентов, CLI, SDK на шести языках и нода для n8n. API описан на TypeSpec, и из этого описания собирается остальное: OpenAPI, страницы методов, CLI, SDK, нода n8n, набор инструментов MCP-сервера и файлы для агентов. Скиллы пишутся руками, а сборка сверяет их с тем же описанием.
+Всё для работы с API [Пачки](https://pachca.com), корпоративного мессенджера: документация, MCP-сервер и скиллы для AI-агентов, CLI, SDK на шести языках, SDK приложений внутри Пачки и нода для n8n. API описан на TypeSpec, и из этого описания собирается остальное: OpenAPI, страницы методов, CLI, SDK, нода n8n, набор инструментов MCP-сервера и файлы для агентов. Скиллы пишутся руками, а сборка сверяет их с тем же описанием.
 
 | Что | Кому | В репозитории |
 |-----|------|---------------|
@@ -19,6 +19,7 @@
 | [CLI](#cli) | Терминалу, скриптам, CI и агентам с терминалом | `packages/cli` |
 | [Скиллы и плагин](#скиллы-и-плагин) | Агенту с MCP-сервером, CLI или кодом на API: десять скиллов о задачах в Пачке из нескольких шагов и плагин «Пачка» для Claude Code, приложения Claude, Codex, VS Code и Cursor | `plugins/pachca` |
 | [SDK](#sdk) и [генератор](#генератор) | Своему коду на TypeScript, Python, Go, Kotlin, Swift и C# | `sdk/`, `packages/generator` |
+| [Приложения](https://dev.pachca.com/guides/apps/overview) | Экрану и коду внутри Пачки: автор пишет на TypeScript, Пачка выполняет, хранит данные и показывает коллегам | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, примеры в `packages/app-tests/apps` |
 | [n8n](#n8n) | Автоматизациям без кода | `integrations/n8n` |
 | [Документация](https://dev.pachca.com) и [файлы для агентов](#ai-интеграции) | Разработчикам и агентам: гайды, методы, `llms.txt`, Markdown каждой страницы | `apps/docs` |
 | [OpenAPI](https://dev.pachca.com/openapi.yaml) | Любым инструментам, которые читают OpenAPI | `packages/spec` |
@@ -214,6 +215,7 @@ bun turbo generate       # TypeSpec → openapi.yaml + SDK
 | `check.yml` | PR в `main` и `develop` | Маршрут PR: в `main` только `hotfix/*`, релизный PR (`release/*`) содержит нынешний `main` → Версии выпусков совпадают → `bun turbo check` → Prettier и markdownlint для доков → сгенерированные файлы совпадают с источниками → `.gitignore`, `.gitattributes`, `.dockerignore` и `turbo.json` совпадают со списком сгенерированных путей → план выпуска: у задачи в `develop` без версий, у релизного PR и hotfix каждая изменившаяся сборка объявляет выпуск. Отдельно собирается образ сайта, без выкладки |
 | `sdk.yml` | Push в `main`, PR в `main` и `develop` или вручную | Генерация и сборка SDK, тесты по языкам. На push и ручном запуске с `main`: теги, публикация новой версии SDK и `@pachca/cli`, GitHub Release со спекой на теге `v<X>` |
 | `generator.yml` | Push в `main`, PR в `main` и `develop` по путям генератора или вручную | Snapshot-тесты + npm publish `@pachca/generator` |
+| `apps.yml` | Каждый PR в `main` и `develop`, push в `main` или вручную | Сборка и тесты пакетов приложений, проверка архивов установкой, npm publish `@pachca/app-react`, `@pachca/app-sdk`, `@pachca/create-app` |
 | `mcp-manifest.yml` | Каждый PR в `main` и `develop`, каждый push в `main` или вручную | Сборка MCP-манифеста → проверка по схеме и архива `npm pack` → версия из `releases.json` → npm publish `@pachca/mcp-manifest` тех же файлов |
 | `n8n.yml` | Push в `main`, PR в `main` и `develop` по путям ноды и её источников (`typespec.tsp`, overlay, парсер) или вручную | Генерация ноды из спеки → tsc, lint, скан пакета, тесты → сборка и проверка состава пакета → npm publish → GitHub Release |
 | `deploy.yml` | Push в `main` или вручную с `main` | Docker build → GitLab registry → SSH deploy |
@@ -253,6 +255,10 @@ bun turbo generate       # TypeSpec → openapi.yaml + SDK
 │   ├── spec/              # TypeSpec спецификация, английский оверлей, examples.ts, сборка MCP-манифеста (@pachca/spec)
 │   ├── generator/         # SDK код-генератор для 6 языков (@pachca/generator)
 │   ├── openapi-parser/    # Парсер OpenAPI-спеки (@pachca/openapi-parser)
+│   ├── app-sdk/           # SDK приложений Пачки и команды pachca-app (@pachca/app-sdk)
+│   ├── app-react/         # Хуки React для приложений (@pachca/app-react)
+│   ├── create-app/        # npm create @pachca/app
+│   ├── app-tests/         # Тесты SDK приложений на настоящих приложениях и примеры документации
 │   ├── mcp-manifest/      # MCP-манифест и его схема для npm (@pachca/mcp-manifest)
 │   └── cli/               # CLI для работы с API (@pachca/cli)
 ├── sdk/                   # SDK для 6 языков (генерируются @pachca/generator)

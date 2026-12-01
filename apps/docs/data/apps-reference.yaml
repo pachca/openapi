@@ -1,0 +1,633 @@
+# Texts of the «Приложения» reference: what the code of packages/app-sdk and
+# packages/app-react does not say. scripts/generate-apps-reference.ts puts them
+# next to the names it reads from the code and fails on a name without a text
+# and on a text without a name, so a new flag, field, hook or error code cannot
+# reach a release without a line here.
+
+commands:
+  check:
+    usage: npx pachca-app check [--mode <режим>]
+    text: Проверяет типы, права и хосты манифеста, импорты, связь функций с манифестом. Ничего не загружает
+    flags: [mode]
+  build:
+    usage: npx pachca-app build [--mode <режим>]
+    text: Проверяет и собирает приложение в `dist`. Ничего не загружает
+    flags: [mode]
+  ship:
+    usage: npx pachca-app ship [--mode <режим>]
+    text: Проверяет, собирает и загружает версию. В первый раз создаёт приложение
+    flags: [mode, name, approve-consent-screen, force, app, profile]
+    flagText:
+      name: 'Название нового приложения. Без флага берётся `pachca.name` из `package.json` или имя папки'
+  pull:
+    usage: npx pachca-app pull <папка> --app <id>
+    text: Скачивает исходники текущей версии в новую папку
+    flags: [app, mode, profile]
+    flagText: { mode: 'Режим, за которым запишется id в новой папке. Без флага рабочее приложение' }
+  logs:
+    usage: npx pachca-app logs [-n <число>] [-f]
+    text: Показывает журнал приложения
+    flags: ['n', follow, mode, app, profile]
+  secret:
+    usage: |-
+      npx pachca-app secret set <ИМЯ>
+      npx pachca-app secret list
+      npx pachca-app secret rm <ИМЯ>
+    text: Задаёт, перечисляет и удаляет секреты приложения
+    flags: [mode, app, profile]
+  edit:
+    usage: npx pachca-app edit [--name <название>] [--icon <эмодзи>] [--visibility <доступ>]
+    text: Меняет название, иконку и доступ без новой версии
+    flags: [name, icon, visibility, mode, app, profile]
+    flagText: { name: Новое название }
+  delete:
+    usage: npx pachca-app delete [--mode <режим>]
+    text: Удаляет приложение целиком. Спрашивает id приложения в терминале, без терминала ничего не удаляет
+    flags: [mode, app, profile]
+
+flags:
+  mode: 'Режим: сборка с `.env.<режим>` и отдельное приложение этого режима. Без флага `production`, рабочее приложение'
+  app: Действовать с приложением по его id, а не с приложением этой папки
+  name: Название. У `ship` это название нового приложения, без флага берётся `pachca.name` из `package.json` или имя папки
+  icon: Иконка приложения, эмодзи
+  visibility: 'Доступ: `private`, `link` или `public`'
+  profile: Профиль CLI Пачки, от имени которого выполняется команда
+  'n': Сколько записей показать, от 1 до 200. Без флага 50
+  follow: Ждать новых записей
+  approve-consent-screen: Хэш манифеста из отказа `ship`. Человек увидел список и согласился
+  force: Загрузить поверх версии из другой папки. Чужие изменения пропадут
+  help: Справка
+  version: Версия SDK
+
+exitCodes:
+  0: { text: Готово, todo: Продолжать }
+  1: { text: 'Прочая ошибка: нет CLI Пачки, входа или прав', todo: Прочитать текст ошибки }
+  2: { text: Неверная команда или флаги, todo: Исправить команду }
+  3: { text: Проверка или сборка не прошла, todo: Исправить код по выводу }
+  4:
+    {
+      text: 'Нужно согласие человека, версия не загружена',
+      todo: Показать список человеку и после его согласия выполнить команду из вывода,
+    }
+  5:
+    {
+      text: SDK не подходит платформе,
+      todo: 'Обновить `@pachca/app-sdk` и `@pachca/app-react`, загрузить снова',
+    }
+  6: { text: Платформа отклонила версию, todo: Исправить по коду отказа }
+  7:
+    {
+      text: Приложение загрузили из другой папки,
+      todo: Скачать текущую версию командой `pull` и перенести изменения,
+    }
+  8: { text: Нет ответа от Пачки или сбой сервера, todo: Повторить ту же команду }
+
+manifest:
+  description: Что делает приложение, одна фраза
+  fetch: Хосты, куда сервер ходит через `ctx.fetch`. Точное имя без маски, схемы и пути
+  browser: Хосты, куда ходит интерфейс из браузера. Точное имя или маска `*.example.com`
+  secrets: Ключи внешних сервисов и место, куда платформа их подставит
+  webhooks: Входящие вебхуки внешних сервисов и то, как проверить запрос
+  pachca: Права бота (`bot`), права от имени сотрудника (`user`) и события Пачки (`events`)
+manifestInternal:
+  public: служебное поле, приложению не нужно
+  db: сборка ставит сама по схеме
+
+v:
+  string: { ts: string, table: true, text: Строка }
+  number: { ts: number, table: true, text: Число }
+  boolean: { ts: boolean, table: true, text: Да или нет }
+  id:
+    {
+      ts: 'Id<"таблица">',
+      args: 'v.id("таблица")',
+      table: true,
+      text: 'Ссылка на документ. Что документ есть, не проверяется',
+    }
+  ref:
+    {
+      ts: 'Id<"таблица">',
+      args: 'v.ref("таблица")',
+      table: true,
+      text: 'Проверяемая ссылка на документ',
+    }
+  file: { ts: FileId, table: true, text: Файл приложения }
+  optional:
+    {
+      ts: 'тип или undefined',
+      args: 'v.optional(тип)',
+      table: true,
+      text: Поле можно не передавать,
+    }
+  object: { ts: '{ … }', args: 'v.object({ … })', table: false, text: Объект с заданными полями }
+  array: { ts: 'тип[]', args: 'v.array(тип)', table: false, text: Массив значений одного типа }
+
+builders:
+  query:
+    { who: Экран или другая функция, text: 'Прочитать данные. Значение на экране обновляется само' }
+  mutation: { who: 'Экран, другая функция или расписание', text: Записать данные одной транзакцией }
+  action:
+    {
+      who: Экран или расписание,
+      text: 'Сходить во внешний сервис или в API Пачки, когда повтор безвреден: поиск, чтение',
+    }
+  job:
+    {
+      who: Экран или расписание,
+      text: 'Внешний вызов, который нельзя повторять: письмо, платёж, запись в CRM',
+    }
+  internalQuery:
+    { who: Другая функция, text: 'Прочитать данные из действия, задания, вебхука или события' }
+  internalMutation:
+    {
+      who: Другая функция или расписание,
+      text: 'Записать данные из действия, задания, вебхука или события',
+    }
+  internalAction: { who: Расписание, text: Отложенная работа с сетью или API Пачки }
+  webhook: { who: Внешний сервис, text: Принять запрос внешнего сервиса }
+  pachcaEvent: { who: Пачка, text: 'Ответить на сообщение, нажатие кнопки или отправку формы' }
+
+ctx:
+  app: 'Приложение: `id` и `url`'
+  actor: 'Сотрудник: `id` и `role`'
+  db: База приложения
+  files: Файлы приложения
+  scheduler: Задания по расписанию
+  fetch: Запрос к внешнему сервису
+  pachca.bot: API Пачки от бота приложения
+  pachca.user: API Пачки от имени сотрудника
+  runQuery: Вызвать запрос
+  runMutation: Вызвать мутацию
+
+events:
+  message.new: Новое сообщение в чате, где есть бот приложения. Сообщения самого бота не приходят
+  button.click: Нажатие кнопки под сообщением бота
+  view.submit: Отправка формы, которую открыл бот
+
+jobStates:
+  pending: Ждёт запуска. Можно отменить
+  running: Выполняется. Отменить нельзя
+  success: Закончилось, результат в `result`
+  failed: Закончилось ошибкой, код и текст в `error`
+  canceled: Отменено до начала
+
+logKinds:
+  function: 'Упавшие задания, вебхуки и события'
+  fetch: Запросы `ctx.fetch` к внешним сервисам
+  pachca: Вызовы API Пачки через `ctx.pachca`
+  webhook: Принятые и отклонённые вебхуки
+  event: События Пачки
+  csp: Что браузер не дал сделать интерфейсу
+  platform: 'Загрузки версий, отказы в загрузке и предупреждения'
+
+# Codes of contract/errors.json by group, plus the codes only the platform
+# knows (source: platform): the API audit checks those by hand.
+errors:
+  function:
+    title: Вызов функции
+    codes:
+      invalid_args:
+        {
+          status: 400,
+          when: Аргументы не подходят под `args`,
+          todo: 'Исправить вызов, поле названо в тексте ошибки',
+        }
+      invalid_result:
+        { status: 500, when: Результат не подходит под `returns`, todo: Исправить функцию }
+      unknown_function:
+        {
+          status: 404,
+          when: 'Функции нет или с экрана её вызвать нельзя',
+          todo: 'Проверить имя и вид функции',
+        }
+      read_only:
+        { status: 403, when: Запрос попытался что-то изменить, todo: Перенести запись в мутацию }
+      consent_required:
+        {
+          status: 403,
+          when: Сотрудник не дал согласия на права,
+          todo: 'Ничего: Пачка сама покажет экран согласия',
+        }
+      function_error:
+        {
+          status: 500,
+          when: Функция упала с непредвиденной ошибкой,
+          todo: 'Исправить функцию. Ожидаемый отказ бросать как `AppError`',
+        }
+      app_error:
+        {
+          status: 400,
+          when: '`AppError` без своего кода',
+          todo: 'Задать код вторым аргументом `AppError`',
+        }
+      conflict:
+        {
+          status: 503,
+          when: 'Мутация несколько раз подряд столкнулась с другой записью',
+          todo: Повторить позже,
+          source: platform,
+        }
+      nondeterministic:
+        {
+          status: 500,
+          when: '`crypto.getRandomValues` или `crypto.randomUUID` в мутации',
+          todo: Создать значение в действии и передать мутации аргументом,
+          source: platform,
+        }
+      ref_missing:
+        {
+          status: 422,
+          when: 'Документа, на который указывает `v.ref`, нет',
+          todo: Проверить ссылку до записи,
+          source: platform,
+        }
+      ref_in_use:
+        {
+          status: 409,
+          when: 'На удаляемый документ ссылается `v.ref`',
+          todo: Удалить или поменять ссылки той же мутацией,
+          source: platform,
+        }
+      bad_ref:
+        {
+          status: 400,
+          when: 'В расписание или `runQuery`, `runMutation` передана функция не того вида',
+          todo: Проверить вид функции,
+          source: platform,
+        }
+      bad_time:
+        { status: 400, when: Время запуска не число, todo: Передать миллисекунды, source: platform }
+      too_deep:
+        {
+          status: 500,
+          when: Функции слишком глубоко вызывают друг друга,
+          todo: Сократить цепочку вызовов,
+          source: platform,
+        }
+      too_many_requests:
+        {
+          status: 429,
+          when: Экран отправил слишком много мутаций разом,
+          todo: 'Дождаться прежних, отправлять порциями',
+          source: platform,
+        }
+      rate_limited: { status: 429, when: Слишком часто, todo: Повторить позже, source: platform }
+      timeout:
+        {
+          status: 504,
+          when: Функция не успела,
+          todo: 'Разбить работу или перенести её в `job`',
+          source: platform,
+        }
+      app_unavailable:
+        {
+          status: 502,
+          when: Приложение не запустилось,
+          todo: 'Повторить, посмотреть `npx pachca-app logs`',
+          source: platform,
+        }
+  client:
+    title: Соединение и экран
+    codes:
+      connection_lost:
+        {
+          status: 0,
+          when: 'Связь оборвалась во время действия, чем оно кончилось, неизвестно',
+          todo: 'Показать человеку и дать повторить. Для действий, которые нельзя повторять, брать `job`',
+        }
+      version_changed:
+        {
+          status: 409,
+          when: Загружена новая версия,
+          todo: 'Ничего: Пачка предложит открыть приложение заново',
+        }
+      launch_required:
+        { status: 401, when: Приложение открыто не в Пачке, todo: Открыть по ссылке Пачки }
+      host_unsupported:
+        {
+          status: 0,
+          when: Эта Пачка не умеет скачивать файлы из приложения,
+          todo: 'Ничего: Пачка сама покажет плашку с кнопкой «Обновить страницу»',
+        }
+      bad_url:
+        {
+          status: 0,
+          when: 'В `pachca.download` передан не тот адрес',
+          todo: 'Взять адрес из `ctx.files.url` с `{ download: true }`',
+        }
+      bad_filename:
+        { status: 0, when: 'Для `Blob` не задано имя файла', todo: 'Передать `filename`' }
+      busy:
+        {
+          status: 0,
+          when: Уже открыто другое окно скачивания,
+          todo: Повторить после него,
+          source: client,
+        }
+      expired:
+        { status: 0, when: Адрес файла устарел, todo: Запросить адрес заново, source: client }
+      not_found:
+        { status: 0, when: Файла по этому адресу нет, todo: Проверить uuid, source: client }
+      download_failed: { status: 0, when: Скачать не получилось, todo: Повторить }
+  job:
+    title: Задание
+    codes:
+      job_failed: { when: Непредвиденная ошибка задания, todo: Посмотреть журнал, contract: failed }
+      no_function:
+        {
+          when: Функции больше нет в текущей версии,
+          todo: Вернуть функцию и поставить задание заново,
+          source: platform,
+        }
+      timeout:
+        { when: Задание не успело, todo: Разбить работу на несколько заданий, source: platform }
+      unavailable: { when: Приложение было недоступно, todo: Запустить заново, source: platform }
+      result_too_large:
+        {
+          when: Результат слишком большой,
+          todo: 'Записать данные в базу и вернуть id',
+          source: platform,
+        }
+      interrupted:
+        {
+          when: Выполнение прервалось на полпути,
+          todo: 'Проверить, что успело выполниться, и поставить заново',
+          source: platform,
+        }
+      start_failed: { when: Запуск не дошёл до платформы, todo: Повторить, source: client }
+  pachca:
+    title: API Пачки в коде
+    hideStatus: true
+    codes:
+      scope_missing:
+        {
+          status: 403,
+          when: Скоупа нет в манифесте,
+          todo: 'Добавить скоуп в `pachca.bot` или `pachca.user`',
+        }
+      response_too_large:
+        {
+          status: 502,
+          when: Ответ API слишком большой,
+          todo: 'Запрашивать страницами, `limit` и `cursor`',
+        }
+      bot_only:
+        {
+          when: Метод только для бота вызван от имени сотрудника,
+          todo: 'Вызвать через `ctx.pachca.bot`',
+          source: client,
+        }
+      role_forbidden:
+        {
+          when: Роль сотрудника не позволяет метод,
+          todo: 'Проверить `ctx.actor.role` до вызова',
+          source: client,
+        }
+      no_user:
+        {
+          when: 'Действие по расписанию обратилось к `ctx.pachca.user`',
+          todo: 'Вызвать через `ctx.pachca.bot`',
+          source: platform,
+        }
+  deploy:
+    title: Загрузка версии
+    codes:
+      version_conflict:
+        {
+          status: 409,
+          when: Приложение загрузили из другой папки,
+          todo: 'Скачать текущую версию командой `pull`, перенести изменения, загрузить оттуда',
+        }
+      consent_required:
+        {
+          status: 409,
+          when: 'Первая загрузка или изменение манифеста',
+          todo: Показать список человеку и загрузить после его согласия,
+        }
+      sdk_outdated:
+        {
+          status: 409,
+          when: SDK ниже минимальной версии,
+          todo: 'Обновить `@pachca/app-sdk` и `@pachca/app-react`',
+        }
+      protocol_unsupported:
+        {
+          status: 409,
+          when: Платформа не выполняет протокол этой сборки,
+          todo: 'Обновить `@pachca/app-sdk` и `@pachca/app-react`',
+        }
+      manifest_invalid:
+        {
+          status: 422,
+          when: Манифест или его связь с функциями,
+          todo: 'Исправить `manifest.ts` или функции',
+        }
+      artifact_invalid:
+        { status: 422, when: 'Функции, схема, статика или исходники', todo: Исправить код }
+      migration_blocked:
+        {
+          status: 422,
+          when: Данные не подходят под новую схему,
+          todo: 'Сначала привести данные мутацией, потом менять схему',
+        }
+      quota_exceeded:
+        {
+          status: 422,
+          when: 'Кончился предел пространства на приложения или вебхуки',
+          todo: 'Удалить ненужные приложения, копии или вебхуки',
+        }
+  file:
+    title: Файлы
+    platformOnly: true
+    codes:
+      unauthorized:
+        {
+          status: 401,
+          when: 'Нет сотрудника: загрузка из задания, вебхука или события',
+          todo: Загружать файл с экрана,
+        }
+      file_too_large: { status: 413, when: Файл больше предела, todo: Уменьшить файл }
+      quota_exceeded:
+        { status: 422, when: Место под файлы пространства кончилось, todo: Удалить ненужные файлы }
+      file_invalid:
+        {
+          status: 422,
+          when: 'Файл не подходит полю: не подтверждён, чужой или из другого приложения',
+          todo: 'Передать uuid из `pachca.files.upload`',
+        }
+      bad_filename:
+        { status: 422, when: Имя файла не подходит, todo: Убрать переводы строк и разделители пути }
+      bad_uuid:
+        { status: 422, when: Это не uuid файла, todo: 'Передать uuid из `pachca.files.upload`' }
+      bad_content_type:
+        {
+          status: 422,
+          when: Тип файла не вида `type/subtype`,
+          todo: Передать тип файла из браузера,
+        }
+      bad_size:
+        { status: 422, when: Размер файла не подходит, todo: Передать размер файла из браузера }
+      not_found: { status: 404, when: Файла нет, todo: Проверить uuid }
+      rate_limited: { status: 429, when: Загрузки идут слишком часто, todo: Повторить позже }
+      files_disabled: { status: 503, when: Файлы временно недоступны, todo: Повторить позже }
+# Codes of contract/errors.json that no author meets.
+errorsInternal: [method_not_allowed, protocol, overloaded, unauthorized, outdated, closed]
+
+# What the packages export. public: an author uses it, `sig` names the block with
+# its signature. internal: an author does not need it, with the reason.
+exports:
+  '@pachca/app-sdk':
+    public:
+      [
+        FunctionError,
+        OptimisticStore,
+        ConnectionStatus,
+        UploadOptions,
+        UploadError,
+        DownloadOptions,
+        DownloadStatus,
+        Files,
+        Pachca,
+        FileId,
+        FunctionRef,
+        Id,
+        UploadSession,
+        JobId,
+        JobState,
+        JobStatus,
+      ]
+    internal:
+      PROTOCOL: номер протокола для сборки
+      JobsApi: внутренние запросы хука useJob
+      MutationResult: тип результата внутри window.pachca
+  '@pachca/app-react':
+    public:
+      [
+        useQuery,
+        useMutation,
+        useAction,
+        useJob,
+        useJobStatus,
+        usePachca,
+        isFunctionError,
+        ReactMutation,
+        ReactJob,
+        JobStatusView,
+        JobError,
+        UseJobOptions,
+        PachcaEnv,
+        Theme,
+        FunctionError,
+        FunctionRef,
+        JobId,
+        JobState,
+        JobStatus,
+        OptimisticStore,
+      ]
+    internal: {}
+  '@pachca/app-sdk/server':
+    public:
+      [
+        v,
+        defineSchema,
+        defineTable,
+        defineManifest,
+        AppError,
+        PachcaError,
+        Actor,
+        AppInfo,
+        DbReader,
+        DbWriter,
+        QueryBuilder,
+        OrderedQuery,
+        IndexRange,
+        Scheduler,
+        FilesReader,
+        FilesWriter,
+        FileMetadata,
+        UploadSession,
+        QueryCtx,
+        MutationCtx,
+        ActionCtx,
+        BackgroundCtx,
+        WebhookRequest,
+        WebhookVerifyRequest,
+        WebhookVerifyReply,
+        WebhookAuth,
+        WebhookSignature,
+        WebhookId,
+        SecretPlace,
+        ManifestInput,
+        Id,
+        FileId,
+        Doc,
+        Infer,
+        MessageNewEvent,
+        ButtonClickEvent,
+        ViewSubmitEvent,
+        PachcaFileInput,
+        PachcaDownload,
+        PachcaSavedFile,
+        PachcaUploadedFile,
+        PachcaFileMethods,
+      ]
+    internal:
+      objectSchema: сборка описаний
+      createFunctions: вызывает сгенерированный код
+      FUNCTION_KINDS: список видов для сборки
+      FunctionKind: вид функции для сборки
+      JsonSchema: представление описаний
+      Validator: представление описаний
+      FieldsDef: представление описаний
+      IndexMap: представление схемы
+      Table: представление схемы
+      Tables: представление схемы
+      Schema: представление схемы
+      FunctionRef: ссылки на функции, их даёт _generated/api
+      ApiFromModules: типы сгенерированного кода
+      InternalFromModules: типы сгенерированного кода
+      QueryDef: представление функций
+      MutationDef: представление функций
+      ActionDef: представление функций
+      InternalQueryDef: представление функций
+      InternalMutationDef: представление функций
+      InternalActionDef: представление функций
+      WebhookDef: представление функций
+      PachcaEventDef: представление функций
+      JobDef: представление функций
+      PachcaClient: типы ctx.pachca
+      PachcaOp: типы ctx.pachca
+      PachcaSides: типы ctx.pachca
+      PachcaEvents: таблица событий, см. events
+      PachcaEventType: имена событий, см. events
+      PachcaEventApplication: поле события
+
+# Signatures that read worse than the code they come from: shown instead of the
+# printed declaration. `of` is the fingerprint of that declaration, so a changed
+# one fails the check and the text is read again.
+signatures:
+  useQuery: { code: 'useQuery(ref, args?: args | "skip"): значение | undefined', of: '1c28a98c' }
+  useMutation: { code: 'useMutation(ref): ReactMutation', of: 'c5970ad9' }
+  useAction: { code: 'useAction(ref): (args) => Promise<результат>', of: 'c98748fd' }
+  useJob: { code: 'useJob(ref, options?: UseJobOptions): ReactJob', of: '6a46c2e9' }
+  useJobStatus:
+    { code: 'useJobStatus(id: JobId | undefined | null): JobStatusView', of: 'ae4af613' }
+  usePachca: { code: 'usePachca(): PachcaEnv', of: '61fcbc80' }
+  isFunctionError: { code: 'isFunctionError(e: unknown): e is FunctionError', of: '99d11163' }
+
+template:
+  AGENTS.md: Правила для агента. Часть между метками обновляет SDK
+  index.html: Единственная страница экрана
+  manifest.ts: Права, хосты, ключи, события
+  schema.ts: Таблицы и индексы
+  tsconfig.json: Настройки TypeScript для редактора
+  gitignore: Что не попадает в git
+  server/notes.ts: 'Функции: запросы, мутации, задание'
+  server/bot.ts: Событие Пачки и ответ бота
+  server/hooks.ts: Вебхук внешнего сервиса
+  server/tsconfig.json: Настройки TypeScript сервера для редактора
+  src/main.tsx: Точка входа экрана
+  src/router.tsx: Экраны и переходы
+  src/styles.css: Стили
+  src/screens/Notes.tsx: Список заметок
+  src/screens/Note.tsx: Одна заметка

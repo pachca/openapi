@@ -224,6 +224,6 @@ jobs:
             if npm view "@pachca/${pkg}@${VERSION}" version 2>/dev/null; then
               echo "@pachca/${pkg}@${VERSION} already published, skipping"
             else
-              npm publish "apps/pachca-${pkg}-${VERSION}.tgz" --access public --tag "${DIST_TAG}"
+              npm publish "./apps/pachca-${pkg}-${VERSION}.tgz" --access public --tag "${DIST_TAG}"
             fi
           done

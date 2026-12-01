@@ -156,10 +156,10 @@ say so when you request it.
    `too_long`. Dates go as `YYYY-MM-DD` (a time after the date is dropped):
    another format gets `422` `invalid`. For a longer history, request
    consecutive periods.
-2. Export requests from one workspace have their own pause between them,
-   counted even while the previous export is still building
-   ([export guide](https://dev.pachca.com/guides/export.md)). An early request
-   returns `422` `rate_limit`, so space consecutive periods out.
+2. A workspace builds one export at a time, one ordered in the app included, with a
+   pause between requests too ([export guide](https://dev.pachca.com/guides/export.md)).
+   An early request returns `422` `rate_limit`, so for consecutive periods wait
+   until each archive is ready before ordering the next.
 3. It runs in the background. With raw HTTP send
    `Prefer: return=representation` to get `202` with the id in `data.id`;
    without it the answer is an empty `204`. SDK, CLI and n8n send the header

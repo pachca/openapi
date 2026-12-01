@@ -1401,7 +1401,7 @@
 		"$.paths['/chats'].post.responses['201'].content['application/json'].schema.properties.meta.description": "2de01d5e63c3cc60",
 		"$.paths['/chats'].post.responses['201'].content['application/json'].schema.properties.meta.properties.not_found_group_tag_ids.description": "5acdab113f134a19",
 		"$.paths['/chats'].post.responses['201'].content['application/json'].schema.properties.meta.properties.not_found_member_ids.description": "e3093a897772de8a",
-		"$.paths['/chats/exports'].post.description": "b0095be85cb5049d",
+		"$.paths['/chats/exports'].post.description": "5e7ac43f66ddaacc",
 		"$.paths['/chats/exports'].post.parameters[?(@.name=='Prefer')].description": "23370969b6bdfa53",
 		"$.paths['/chats/exports'].post.responses['202'].headers['Preference-Applied'].description": "27de86548f21bb3f",
 		"$.paths['/chats/exports/{id}'].get.description": "c4abcb57633c34a2",

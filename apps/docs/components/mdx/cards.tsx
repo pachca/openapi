@@ -70,6 +70,10 @@ import {
   Server,
   Wrench,
   Puzzle,
+  SquareKanban,
+  CalendarDays,
+  ChartBar,
+  Lightbulb,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -133,6 +137,10 @@ const iconMap: Record<string, LucideIcon> = {
   Server,
   Wrench,
   Puzzle,
+  SquareKanban,
+  CalendarDays,
+  ChartBar,
+  Lightbulb,
 };
 
 /** Icon mapping for guide pages by path */

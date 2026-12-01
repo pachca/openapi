@@ -231,6 +231,18 @@ related:
 
 Библиотеки компонентов у SDK нет. Берите любую для React, которая обходится без плагина сборки.
 
+### Вид как у Пачки
+
+Цвета Пачки для светлой и тёмной темы, кнопки, отбор, метки, поля, окно и кружок с инициалами лежат в папке [src/ui](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-purchases/src/ui) примеров. Скопируйте её в свою папку `src` и замените содержимое `src/styles.css`, дальше пишите свои правила:
+
+```css title="src/styles.css"
+@import "./ui/ui.css";
+```
+
+Как это выглядит, видно на странице [Обзор](/guides/apps/overview).
+
+### Tailwind
+
 Tailwind подключается через PostCSS:
 
 <Steps>

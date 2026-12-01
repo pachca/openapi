@@ -266,6 +266,14 @@ function dedent(text: string): string {
 export async function expandMdxComponents(content: string): Promise<string> {
   let result = content;
 
+  // <Tabs><Tab label="...">...</Tab>...</Tabs> -> every tab under its label
+  result = result.replace(/<Tabs>([\s\S]*?)<\/Tabs>/g, (_, inner: string) =>
+    inner.replace(
+      /\s*<Tab\s+label="([^"]+)">([\s\S]*?)<\/Tab>\s*/g,
+      (_tab, label: string, content: string) => `**${label}**\n\n${dedent(content).trim()}\n\n`
+    )
+  );
+
   // <Steps><Step title="...">...</Step>...</Steps> -> numbered steps
   result = result.replace(/<Steps>([\s\S]*?)<\/Steps>/g, (_, inner) => {
     let stepNum = 0;

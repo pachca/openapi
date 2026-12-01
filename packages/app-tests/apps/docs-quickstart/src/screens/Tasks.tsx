@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { isFunctionError, useMutation, useQuery } from "@pachca/app-react";
+import { useMutation, useQuery } from "@pachca/app-react";
 import { api } from "../../_generated/api";
+import { errorText } from "../errors";
 
 export function TasksScreen() {
   const tasks = useQuery(api.tasks.list);
@@ -15,7 +16,7 @@ export function TasksScreen() {
       await call();
       return true;
     } catch (err) {
-      setError(isFunctionError(err) ? err.message : String(err));
+      setError(errorText(err));
       return false;
     }
   };

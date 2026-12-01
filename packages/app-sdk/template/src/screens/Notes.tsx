@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { isFunctionError, useMutation, useQuery } from "@pachca/app-react";
+import { useMutation, useQuery } from "@pachca/app-react";
 import { api } from "../../_generated/api";
+import { errorText } from "../errors";
 
 export function NotesScreen() {
   const notes = useQuery(api.notes.list);
@@ -19,7 +20,7 @@ export function NotesScreen() {
       await add({ text });
       setText("");
     } catch (err) {
-      setError(isFunctionError(err) ? err.message : String(err));
+      setError(errorText(err));
     }
   };
 

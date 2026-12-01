@@ -1,10 +1,12 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomInt } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS } from '../build/index.js';
 import type { PachcaApp, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
 import { ApiError, call, DEFAULT_API, type Api } from './api.js';
 import { CliError, colors, confirm, EXIT, step, type Io } from './io.js';
-import { appOf, forget, saveState, target } from './state.js';
+import { appOf, forget, modeOf, saveState, target } from './state.js';
+import { command, plural, quote, type Flags } from './text.js';
 import { SdkOutdated } from './update.js';
 
 interface Target {
@@ -12,9 +14,14 @@ interface Target {
   app?: string;
 }
 
+// Изменения таблицы планировщика: defineSchema добавляет её сам, автору её показывать незачем
+const SERVICE_CHANGE = /^(Таблица |Индекс )?_scheduled\b/;
+
+const warn = (io: Io, text: string) => io.err(`  ${colors(io).cyan('!')} ${text}\n`);
+
 export async function runCheck(io: Io, mode: string): Promise<boolean> {
   const c = colors(io);
-  const r = await check(io.cwd, { mode });
+  const r = await check(io.cwd, { mode, log: (m) => warn(io, m) });
   if (r.ok) {
     io.err(`  ${c.green('✔')} Проверка прошла\n`);
     return true;
@@ -25,7 +32,10 @@ export async function runCheck(io: Io, mode: string): Promise<boolean> {
 
 export async function runBuild(io: Io, mode: string): Promise<void> {
   const r = await build(io.cwd, { mode, log: (m) => io.err(`${m}\n`) });
-  io.err(`  ${colors(io).green('✔')} Сборка ${relative(io.cwd, r.dist) || r.dist}: ${r.functions} функций, ${r.tables} таблиц, режим ${r.mode}\n`);
+  io.err(
+    `  ${colors(io).green('✔')} Сборка ${relative(io.cwd, r.dist) || r.dist}: ${plural(r.functions, 'функция', 'функции', 'функций')}, ` +
+      `${plural(r.tables, 'таблица', 'таблицы', 'таблиц')}, режим ${r.mode}\n`,
+  );
 }
 
 function appName(dir: string, flag?: string): string {
@@ -53,29 +63,32 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
   const base = appName(dir, opts.name);
   const name = opts.mode === 'production' ? base : `${base} (${opts.mode})`;
   io.err(`\n  ${c.cyan('◆')} ${c.bold('pachca-app')} ${c.dim('·')} ${name}\n\n`);
+  const warnings: string[] = [];
   await step(io, 'Проверка', async (log) => {
-    const r = await check(dir, { mode: opts.mode });
+    const r = await check(dir, { mode: opts.mode, log: (m) => void warnings.push(m) });
     if (!r.ok) {
       for (const p of r.problems) log(p);
       throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите', EXIT.check);
     }
   });
-  await step(io, 'Сборка', (log) => build(dir, { mode: opts.mode, skipCheck: true, log }), (r) => c.dim(r.mode));
-  let app = target(dir, a.url, opts).id;
-  const fresh = !app;
-  if (!app) {
-    app = await step(
-      io,
-      'Приложение',
-      async () => {
-        const id = (await call<PachcaApp>(io, a, 'POST', '/apps', { name })).id;
-        saveState(dir, a.url, opts.mode, id, 0);
-        return id;
-      },
-      (id) => `${id} ${c.dim('(новое)')}`,
-    );
-  } else io.err(`  ${c.green('✔')} ${'Приложение'.padEnd(14)}${app}\n`);
-  const released = await upload(io, a, app, opts);
+  for (const w of warnings.splice(0)) warn(io, w);
+  const release = await step(
+    io,
+    'Сборка',
+    async (log) => {
+      await build(dir, { mode: opts.mode, skipCheck: true, log: (m) => (warnings.push(m), log(m)) });
+      return { ...artifact(dir), source: sources(dir) };
+    },
+    () => c.dim(opts.mode),
+  );
+  for (const w of warnings) warn(io, w);
+  const known = target(dir, a.url, opts);
+  const fresh = !known.id || Boolean(known.pending);
+  const app = fresh
+    ? await step(io, 'Приложение', () => create(io, a, name, opts, known.id), (id) => `${id} ${c.dim('(новое)')}`)
+    : known.id!;
+  if (!fresh) io.err(`  ${c.green('✔')} ${'Приложение'.padEnd(14)}${app}\n`);
+  const released = await upload(io, a, app, release, opts);
   if (!released) return undefined;
   const web = a.url === DEFAULT_API ? `https://app.pachca.com/app/${encodeURIComponent(app)}` : undefined;
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
@@ -83,76 +96,148 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
   return app;
 }
 
+const ID_CHARS = '0123456789abcdefghijklmnopqrstuvwxyz';
+const newId = () => Array.from({ length: 12 }, () => ID_CHARS[randomInt(ID_CHARS.length)]).join('');
+
+/** Id придумываем сами и записываем до запроса: если ответ потеряется, повтор уйдёт с тем же id и не создаст второе приложение. */
+async function create(io: Io, a: Api, name: string, opts: ShipOptions, sent?: string): Promise<string> {
+  const id = sent ?? newId();
+  saveState(io.cwd, a.url, opts.mode, id, 0, true);
+  let taken = false;
+  const find = () => call<PachcaApp>(io, a, 'GET', `/apps/${id}`);
+  try {
+    await call<PachcaApp>(io, a, 'POST', '/apps', { name, id }).catch(async (e: unknown) => {
+      if (!(e instanceof ApiError)) throw e;
+      taken = e.code === 'taken' || e.code === 'already_exists';
+      if (taken) return find();
+      // 400 это и ответ на сбой внутри Пачки: о первой попытке он ничего не говорит, говорит само приложение
+      if (!sent || (e.status !== 400 && e.status !== 422)) throw e;
+      return find().catch((miss: unknown) => {
+        if (miss instanceof ApiError && miss.status === 404) forget(io.cwd, a.url, id);
+        throw e;
+      });
+    });
+  } catch (e) {
+    const status = e instanceof ApiError ? e.status : 0;
+    if (sent && taken && (status === 403 || status === 404)) {
+      throw new CliError(
+        `${(e as ApiError).message}\n\nПриложение ${id} создано под другим входом CLI Пачки: загрузите с тем же входом (--profile). ` +
+          'Если нужно новое приложение, удалите запись об этом id из .pachca-app.json',
+      );
+    }
+    // Отказ во входе, оплате или частоте на повторе ничего не говорит о первой попытке: приложение могло создаться
+    // 503 без потери ответа Пачка отдаёт до создания: платформа приложений у неё не настроена
+    const refused = e instanceof CliError || (status >= 400 && status < 500) || (status === 503 && !(e as ApiError).lost);
+    if (refused && !sent) forget(io.cwd, a.url, id);
+    if (refused || !(e instanceof ApiError) || !(e.lost || status >= 500)) throw e;
+    throw new CliError(
+      `${e.message}\n\nОтвет на создание приложения не пришёл, оно могло создаться. Повторите ту же команду: ` +
+        `${command('ship', flagsOf(a, opts))}. Второе приложение не появится, повтор уйдёт с тем же id`,
+      EXIT.network,
+    );
+  }
+  saveState(io.cwd, a.url, opts.mode, id, 0);
+  return id;
+}
+
+const flagsOf = (a: Api, opts: ShipOptions): Flags => ({
+  app: opts.app, mode: opts.mode, name: opts.name, approve: opts.approve, force: opts.force, profile: a.profile,
+});
+
 const itemLine = (io: Io, i: AppPermissionItem) => {
   const c = colors(io);
   return `${i.removed ? c.dim('убрано ') : i.new ? c.cyan('НОВОЕ ') : ''}${i.text}${i.scope && i.kind !== 'net' ? c.dim(` (${i.scope})`) : ''}`;
 };
 
-const conflictText = (app: string, base: number, current?: number) =>
+const conflictText = (app: string, base: number, current: number | undefined, flags: Flags) =>
   `Приложение ${app} обновили${current ? ` до версии ${current}` : ''}, а эта папка сделана от ${base ? `версии ${base}` : 'пустого приложения'}. ` +
-  `Скачайте текущую версию в новую папку (npx pachca-app pull ../<папка> --app ${app}), перенесите туда свои изменения и загрузите оттуда. ` +
+  `Скачайте текущую версию в новую папку (${command('pull ../<папка>', { app, mode: flags.mode, profile: flags.profile })}), ` +
+  'перенесите туда свои изменения и загрузите оттуда. ' +
   'Загрузить поверх (--force) можно только по решению человека: чужие изменения пропадут';
 
-const REFUSAL_FIX: Record<string, string> = {
-  protocol_unsupported: 'Соберите приложение на выпуске SDK: npm i @pachca/app-sdk@latest @pachca/app-react@latest, затем npx pachca-app ship. ' +
+const REFUSAL_FIX: Record<string, (ship: string) => string> = {
+  protocol_unsupported: (ship) => `Соберите приложение на выпуске SDK: npm i @pachca/app-sdk@latest @pachca/app-react@latest, затем ${ship}. ` +
     'Если в тексте сказано, что платформа ещё не поддерживает протокол, дождитесь её обновления',
-  manifest_invalid: 'Исправьте manifest.json или функции, на которые он ссылается, проверьте npx pachca-app check и загрузите снова',
-  artifact_invalid: 'Исправьте код приложения, проверьте npx pachca-app check и загрузите снова',
-  migration_blocked: 'Данные приложения не подходят под новую схему, код тут ни при чём. Сначала загрузите версию, где поле необязательное ' +
-    'или старого типа, приведите данные мутацией, затем загрузите новую схему (AGENTS.md, раздел «Схема»)',
-  quota_exceeded: 'Квоту пространства не поднять из папки приложения: уберите лишнее (приложения, вебхуки) или попросите поддержку Пачки',
+  manifest_invalid: () => 'Исправьте manifest.ts или функции, на которые он ссылается, проверьте npx pachca-app check и загрузите снова',
+  artifact_invalid: () => 'Исправьте код приложения, проверьте npx pachca-app check и загрузите снова',
+  migration_blocked: () => 'Данные приложения не подходят под новую схему, код тут ни при чём. Сначала загрузите версию, где поле необязательное ' +
+    'или старого типа, приведите данные мутацией, затем загрузите новую схему: https://dev.pachca.com/guides/apps/migrations',
+  quota_exceeded: () => 'Квоту пространства не поднять из папки приложения: уберите лишнее (приложения, вебхуки) или попросите поддержку Пачки',
+};
+// Отказы API до платформы: загрузка больше предела и права, которые приложениям не выдаются
+const STATUS_FIX: Record<number, string> = {
+  413: 'Уменьшите папку приложения, файлы загружаются в base64, это на треть больше их размера. Обычно место занимают картинки, шрифты, видео и тяжёлые зависимости',
+  422: 'Исправьте то, что названо выше (обычно это права в manifest.ts), проверьте npx pachca-app check и загрузите снова',
 };
 
-function refusal(e: ApiError): CliError | undefined {
-  const fix = e.code ? REFUSAL_FIX[e.code] : undefined;
+function refusal(e: ApiError, ship: string): CliError | undefined {
+  const fix = (e.code && REFUSAL_FIX[e.code]?.(ship)) || STATUS_FIX[e.status];
   if (!fix) return undefined;
   const p = (e.payload ?? {}) as { problems?: string[]; accepted?: number[] };
-  const problems = p.problems?.length ? p.problems : [e.message];
+  const problems = p.problems?.length ? p.problems : [e.text];
   const accepted = p.accepted?.length ? `\n  Платформа принимает протокол ${p.accepted.join(', ')}` : '';
-  const text = `Загрузка отклонена (${e.code}), ничего не загружено:\n${problems.map((x) => `  · ${x}`).join('\n')}${accepted}\n\n${fix}`;
+  const text = `Загрузка отклонена (${e.code ?? e.status}), ничего не загружено:\n${problems.map((x) => `  · ${x}`).join('\n')}${accepted}\n\n${fix}`;
   return new CliError(text, e.code === 'protocol_unsupported' ? EXIT.sdk : EXIT.refused);
 }
 
-async function upload(io: Io, a: Api, app: string, opts: ShipOptions): Promise<AppRelease | undefined> {
+// Пачка и платформа кончают отказ советом без флагов запуска, а команду целиком печатаем сами
+const withoutAdvice = (text: string) => text.replace(/\.?\s+(Обновите SDK в папке|Повторите загрузку той же сборкой)[\s\S]*$|\.$/, '');
+
+function lostUpload(a: Api, e: ApiError, opts: ShipOptions): CliError {
+  const same = command('ship', flagsOf(a, opts));
+  const next = opts.force
+    ? `С --force повтор загрузит ту же сборку ещё одной версией, поверх всего, что загрузили за это время. Сначала проверьте журнал, запись «загружена версия» ` +
+      `значит, что загрузка дошла: ${command('logs', { app: opts.app, mode: opts.mode, profile: a.profile })}`
+    : `Повторите ту же команду без изменений в папке: ${same}. Повтор той же сборки безопасен, платформа ответит той же версией`;
+  return new CliError(`${withoutAdvice(e.message)}\n\nОтвет на загрузку не пришёл, версия могла уже стать текущей. ${next}`, EXIT.network);
+}
+
+async function upload(io: Io, a: Api, app: string, release: object, opts: ShipOptions): Promise<AppRelease | undefined> {
   const c = colors(io);
   const dir = io.cwd;
   const { version: base } = target(dir, a.url, { app, mode: opts.mode });
-  const body = { ...artifact(dir), source: sources(dir), base_version: base, force: opts.force };
+  const body = { ...release, base_version: base, force: opts.force };
+  const same = command('ship', flagsOf(a, opts));
   const send = async (approve?: string) => {
     try {
-      return await call<AppRelease>(io, a, 'POST', `/apps/${encodeURIComponent(app)}/versions`, { ...body, approve }, { timeout: UPLOAD_TIMEOUT });
+      return await step(
+        io,
+        'Загрузка',
+        () => call<AppRelease>(io, a, 'POST', `/apps/${encodeURIComponent(app)}/versions`, { ...body, approve }, { timeout: UPLOAD_TIMEOUT }),
+        (r) => `версия ${r.version}`,
+        (e) => (e instanceof ApiError && e.code === 'consent_required' ? 'ждёт согласия на права' : undefined),
+      );
     } catch (e) {
-      if (e instanceof ApiError && e.lost) {
-        throw new CliError(`${e.message}\n\nОтвет на загрузку не пришёл, версия могла уже стать текущей. Повторите ту же команду без изменений в папке: ` +
-          'повтор той же сборки безопасен, платформа ответит той же версией', EXIT.network);
+      if (!(e instanceof ApiError)) throw e;
+      if (e.lost) throw lostUpload(a, e, opts);
+      if (e.code === 'version_conflict') {
+        throw new CliError(conflictText(app, base, (e.payload as { version?: number } | undefined)?.version, flagsOf(a, opts)), EXIT.conflict);
       }
-      throw e;
+      if (e.code === 'sdk_outdated') throw new SdkOutdated(withoutAdvice(e.text), EXIT.sdk);
+      throw refusal(e, same) ?? e;
     }
   };
   let released: AppRelease;
   try {
-    released = await step(io, 'Загрузка', () => send(opts.approve), (r) => `версия ${r.version}`);
+    released = await send(opts.approve);
   } catch (e) {
-    if (!(e instanceof ApiError)) throw e;
-    if (e.code === 'version_conflict') throw new CliError(conflictText(app, base, (e.payload as { version?: number } | undefined)?.version), EXIT.conflict);
-    if (e.code === 'sdk_outdated') throw new SdkOutdated(e.message, EXIT.sdk);
-    const refused = refusal(e);
-    if (refused) throw refused;
-    if (e.code !== 'consent_required') throw e;
+    if (!(e instanceof ApiError) || e.code !== 'consent_required') throw e;
     const consent = e.payload as { hash?: string; items?: AppPermissionItem[] } | undefined;
     if (!consent?.hash) {
       throw new CliError('Пачка просит согласия на права, но CLI Пачки не передал подробности отказа. Обновите CLI Пачки: ' +
-        'npm i -g @pachca/cli@latest, затем повторите npx pachca-app ship', EXIT.error);
+        `npm i -g @pachca/cli@latest, затем повторите ${same}`, EXIT.error);
     }
-    io.err(`  ${c.cyan('!')} ${'Права'.padEnd(14)}изменились, приложение сможет:\n`);
-    for (const i of consent.items ?? []) io.err(`    ${c.dim('·')} ${itemLine(io, i)}\n`);
+    const items = consent.items ?? [];
+    const title = !base ? '' : items.some((i) => i.new || i.removed) ? 'изменились, ' : 'прежние, изменилось другое в манифесте, ';
+    io.err(`  ${c.cyan('!')} ${'Права'.padEnd(14)}${title}приложение сможет:\n`);
+    for (const i of items) io.err(`    ${c.dim('·')} ${itemLine(io, i)}\n`);
     if (!(await confirm(io, `\n  Подтвердить эти права и загрузить? [y/N] `))) {
-      io.err(`\n  ${c.cyan('!')} Ничего не загружено. Покажите изменения человеку и после его согласия загрузите эту же сборку: ` +
-        `${c.bold(`npx pachca-app ship --approve-consent-screen ${consent.hash}`)}${opts.mode === 'production' ? '' : ` --mode ${opts.mode}`}\n` +
+      io.err(`\n  ${c.cyan('!')} Ничего не загружено. Покажите список человеку и после его согласия загрузите эту же сборку: ` +
+        `${c.bold(command('ship', { ...flagsOf(a, opts), approve: consent.hash }))}\n` +
         `  ${c.dim('Подтверждение относится только к этим изменениям: если права в папке поменяются, Пачка снова попросит согласия')}\n`);
       return undefined;
     }
-    released = await step(io, 'Загрузка', () => send(consent.hash), (r) => `версия ${r.version}`);
+    released = await send(consent.hash);
   }
   saveState(dir, a.url, opts.mode, app, released.version);
   for (const w of released.warnings) io.err(`    ${c.cyan('!')} ${w}\n`);
@@ -161,13 +246,16 @@ async function upload(io: Io, a: Api, app: string, opts: ShipOptions): Promise<A
     io.err(`  ${c.green('✔')} ${'Права'.padEnd(14)}${c.dim('подтверждены')}\n`);
     for (const i of changed) io.err(`    ${c.dim('·')} ${itemLine(io, i)}\n`);
   }
-  io.err(`  ${c.green('✔')} ${'База'.padEnd(14)}${released.migrations.length ? '' : c.dim('без изменений')}\n`);
-  for (const m of released.migrations) io.err(`    ${c.dim('·')} ${m}\n`);
+  const migrations = released.migrations.filter((m) => !SERVICE_CHANGE.test(m));
+  io.err(`  ${c.green('✔')} ${'База'.padEnd(14)}${migrations.length ? '' : c.dim('без изменений')}\n`);
+  for (const m of migrations) io.err(`    ${c.dim('·')} ${m}\n`);
   return released;
 }
 
-export async function pull(io: Io, a: Api, into: string, app: string, mode: string): Promise<void> {
+export async function pull(io: Io, a: Api, into: string, app: string, asked?: string): Promise<void> {
   const dir = resolve(io.cwd, into);
+  const mode = asked ?? modeOf(io.cwd, a.url, app) ?? 'production';
+  if (existsSync(dir) && !statSync(dir).isDirectory()) throw new CliError(`${into} это файл, скачайте в новую папку`);
   if (existsSync(dir) && readdirSync(dir).length) throw new CliError(`Папка ${into} не пустая, скачайте в новую`);
   const src = await call<AppSource>(io, a, 'GET', `/apps/${encodeURIComponent(app)}/source`);
   const names = Object.keys(src.files);
@@ -182,14 +270,20 @@ export async function pull(io: Io, a: Api, into: string, app: string, mode: stri
     if (!existsSync(join(dir, f)) && existsSync(dirname(join(dir, f)))) copyFileSync(join(TEMPLATE_DIR, f), join(dir, f));
   }
   saveState(dir, a.url, mode, app, src.version);
-  io.err(`  Версия ${src.version}, ${names.length} файлов в ${relative(io.cwd, dir) || '.'}. Дальше: cd ${into} && npm install\n`);
+  io.err(`  Версия ${src.version}, ${plural(names.length, 'файл', 'файла', 'файлов')} в ${relative(io.cwd, dir) || '.'}. Дальше: cd ${quote(into)} && npm install\n`);
+  io.err(
+    mode === 'production'
+      ? '  Приложение записано рабочим (режим production). Копию скачивают с --mode <режим>\n'
+      : `  Приложение записано копией режима ${mode}: загружайте её ${command('ship', { mode, profile: a.profile })}\n`,
+  );
 }
 
 const KIND_LABEL: Record<string, string> = { function: 'функция', fetch: 'сеть', pachca: 'Пачка', webhook: 'вебхук', csp: 'фронт', event: 'событие', platform: 'платформа' };
 
 export async function logs(io: Io, a: Api, t: Target, opts: { n: number; follow: boolean }): Promise<void> {
   const c = colors(io);
-  const app = appOf(io.cwd, a.url, t);
+  const o = colors(io, io.outTty);
+  const app = appOf(io.cwd, a, t);
   const seen = new Set<string>();
   const key = (e: AppLogEntry) => `${e.time}|${e.kind}|${e.text}`;
   const show = async (n: number) => {
@@ -198,9 +292,9 @@ export async function logs(io: Io, a: Api, t: Target, opts: { n: number; follow:
       if (seen.has(key(e))) continue;
       seen.add(key(e));
       const time = new Date(e.time).toLocaleTimeString('ru-RU', { hour12: false });
-      const mark = e.kind === 'platform' ? c.cyan('!') : e.allowed ? c.green('✔') : c.red('✖');
-      const reason = e.reason ? c.dim(`  ${e.reason.replace(/\s+/g, ' ')}`) : '';
-      io.err(`  ${c.dim(time)} ${mark} ${c.cyan((KIND_LABEL[e.kind] ?? e.kind).padEnd(9))}${e.text}${reason}\n`);
+      const mark = e.kind === 'platform' ? o.cyan('!') : e.allowed ? o.green('✔') : o.red('✖');
+      const reason = e.reason ? o.dim(`  ${e.reason.replace(/\s+/g, ' ')}`) : '';
+      io.out(`  ${o.dim(time)} ${mark} ${o.cyan((KIND_LABEL[e.kind] ?? e.kind).padEnd(9))} ${e.text}${reason}\n`);
     }
     return rows.length;
   };
@@ -215,8 +309,9 @@ export async function logs(io: Io, a: Api, t: Target, opts: { n: number; follow:
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 export async function secret(io: Io, a: Api, t: Target, sub: string | undefined, name: string | undefined): Promise<void> {
-  const app = appOf(io.cwd, a.url, t);
-  const base = `/apps/${encodeURIComponent(app)}/secrets`;
+  if (sub !== 'set' && sub !== 'rm' && sub !== 'list') throw new CliError('secret: set NAME, list или rm NAME', EXIT.usage);
+  if (sub !== 'list' && !(name && SECRET_NAME.test(name))) throw new CliError('Имя секрета: заглавные латинские буквы, цифры и _, например CRM_KEY', EXIT.usage);
+  const base = `/apps/${encodeURIComponent(appOf(io.cwd, a, t))}/secrets`;
   if (sub === 'list') {
     const list = await call<AppSecret[]>(io, a, 'GET', base);
     for (const s of list) {
@@ -226,8 +321,6 @@ export async function secret(io: Io, a: Api, t: Target, sub: string | undefined,
     if (!list.length) io.err('  Секретов нет\n');
     return;
   }
-  if (sub !== 'set' && sub !== 'rm') throw new CliError('secret: set NAME, list или rm NAME', EXIT.usage);
-  if (!name || !SECRET_NAME.test(name)) throw new CliError('Имя секрета: заглавные латинские буквы, цифры и _, например CRM_KEY', EXIT.usage);
   if (sub === 'rm') {
     await call(io, a, 'DELETE', `${base}/${name}`);
     io.err(`  Секрет ${name} удалён\n`);
@@ -248,17 +341,16 @@ export async function edit(io: Io, a: Api, t: Target, patch: { name?: string; ic
   if (patch.visibility !== undefined && !VISIBILITIES.includes(patch.visibility)) {
     throw new CliError(`edit: --visibility это ${VISIBILITIES.join(', ')}`, EXIT.usage);
   }
-  const app = appOf(io.cwd, a.url, t);
+  const app = appOf(io.cwd, a, t);
   const r = await call<PachcaApp>(io, a, 'PUT', `/apps/${encodeURIComponent(app)}`, patch);
   io.err(`  ${[r.icon, r.name].filter(Boolean).join(' ')}, доступ ${r.visibility}\n`);
 }
 
 export async function remove(io: Io, a: Api, t: Target): Promise<void> {
-  const app = appOf(io.cwd, a.url, t);
-  const mode = t.mode === 'production' ? '' : ` --mode ${t.mode}`;
+  const app = appOf(io.cwd, a, t);
   if (!io.tty) {
     throw new CliError(
-      `Удаление приложения ${app} необратимо, его подтверждает человек в своём терминале: npx pachca-app delete${mode}. ` +
+      `Удаление приложения ${app} необратимо, его подтверждает человек в своём терминале: ${command('delete', { app: t.app, mode: t.mode, profile: a.profile })}. ` +
         'Агент эту команду не выполняет, а только предлагает',
     );
   }
@@ -266,7 +358,13 @@ export async function remove(io: Io, a: Api, t: Target): Promise<void> {
   io.err(`\n  ${c.red('!')} Удалить приложение ${c.bold(app)} целиком: версии, базу, файлы, секреты и бота. Вернуть нельзя.\n`);
   const typed = (await io.ask(`  Чтобы удалить, введите id приложения: `)).trim();
   if (typed !== app) throw new CliError('Удаление отменено: id не совпал');
-  await call(io, a, 'DELETE', `/apps/${encodeURIComponent(app)}`);
+  try {
+    await call(io, a, 'DELETE', `/apps/${encodeURIComponent(app)}`);
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.status !== 404) throw e;
+    io.err(`\n  ${c.cyan('!')} Приложения ${app} под этим входом нет: оно уже удалено или создано в другом пространстве.\n`);
+    if (!(await confirm(io, '  Оно удалено, стереть его запись из папки? [y/N] '))) throw e;
+  }
   forget(io.cwd, a.url, app);
   io.err(`  Приложение ${app} удалено\n`);
 }

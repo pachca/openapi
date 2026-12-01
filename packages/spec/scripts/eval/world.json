@@ -287,6 +287,11 @@
     "7802": "!403 not_authorized · message Действие запрещено · payload {\"record\": {\"type\": \"user\", \"id\": 7802}, \"query\": \"edit\"}",
     "*": "!404 not_found · key user.id · value {{id}} · message Не удалось найти"
   },
+  "list_apps": "## Apps\n[p7w4n1c8e5zt] ⟦Отпуска⟧ · icon ⟦🏖️⟧ · bot_id 7820 · visibility link · created_by_id 18521 (you) · version 3\n  avatar_url · hash · created_at — view: full\n[r2k6v9m3a8xd] ⟦Дежурства⟧ · icon null · bot_id 7821 · visibility public · created_by_id 18521 (you) · version 1\n  avatar_url · hash · created_at — view: full\nShowing 2.\nEnd of list.",
+  "get_app": {
+    "p7w4n1c8e5zt": "## App p7w4n1c8e5zt\n**id** p7w4n1c8e5zt\n**name** ⟦Отпуска⟧\n**icon** ⟦🏖️⟧\n**bot_id** 7820\n**avatar_url** null\n**visibility** link\n**created_by_id** 18521 (you)\n**version** 3\n**hash** ⟦9f2c4e1a7b3d5c60⟧\n**created_at** 2026-08-20T10:00:00.000Z",
+    "*": "!404 not_found · key embedded_app.app_id · value {{id}} · message Не удалось найти"
+  },
   "list_company_bots": "## Bots of the workspace\n[7801] webhook ⟦{\"name\":\"Дежурный\",\"nickname\":\"duty_bot\",\"outgoing_url\":\"https://example.com/hooks/duty\",\"trigger_on\":\"commands\",\"can_edit\":[]}⟧\n  oauth_client · webhook.events · +4 fields — view: full\n[7802] webhook ⟦{\"name\":\"Заявки\",\"nickname\":\"requests_bot\",\"outgoing_url\":null,\"trigger_on\":null,\"can_edit\":null}⟧\nShowing 2.\nEnd of list.",
   "get_audit_events": "## Security log\n[3f6c1d2a-8b4e-4c71-9a05-2e7d9b1c4f60] 2026-09-13T07:02:00.000Z · event_key user_login · entity_type User · entity_id 18521 · actor_type User · actor_id 18521 (you) · details {} · ip_address ⟦192.0.2.10⟧\n  user_agent — view: full\n[8a21e4b7-5c3d-4f19-b6e2-91d0a7c3e5f8] 2026-09-13T07:40:00.000Z · event_key company_bots_accessed · entity_type Company · entity_id 1 · actor_type User · actor_id 18521 (you) · details {} · ip_address ⟦192.0.2.10⟧\n  user_agent — view: full\nShowing 2.\nContinue with cursor=eyJwYWdlIjoyfQ.",
   "list_bot_tokens": {

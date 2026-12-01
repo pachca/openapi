@@ -1045,6 +1045,12 @@ export const TOOL_SCENARIOS: ToolScenario[] = [
     accept: ["list_bots", "get_bot", "delete_bot"],
     args: { must: { id: 7801 } },
   },
+  {
+    id: "method-delete-app",
+    prompt: "удали приложение «Отпуска» со всеми данными",
+    accept: ["list_apps", "get_app", "delete_app"],
+    args: { must: { id: "p7w4n1c8e5zt" } },
+  },
 
   // ── Черновики: отправить сейчас, отложить или оставить в поле ввода ──────
   {

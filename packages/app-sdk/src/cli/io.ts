@@ -4,6 +4,7 @@ export interface Io {
   cwd: string;
   env: Record<string, string | undefined>;
   tty: boolean;
+  outTty: boolean;
   err(text: string): void;
   out(text: string): void;
   ask(prompt: string, options?: { hidden?: boolean }): Promise<string>;
@@ -25,6 +26,7 @@ export function nodeIo(): Io {
     cwd: process.cwd(),
     env: process.env,
     tty: Boolean(process.stdin.isTTY && process.stderr.isTTY),
+    outTty: Boolean(process.stdout.isTTY),
     err: (t) => void process.stderr.write(t),
     out: (t) => void process.stdout.write(t),
     ask: askLine,
@@ -102,10 +104,11 @@ async function readPiped(): Promise<string> {
   return Buffer.concat(chunks).toString('utf8').replace(/\r?\n$/, '');
 }
 
-const paint = (io: Io, code: number) => (t: string) => (io.tty && !io.env.NO_COLOR ? `\x1b[${code}m${t}\x1b[0m` : t);
+const paint = (on: boolean, code: number) => (t: string) => (on ? `\x1b[${code}m${t}\x1b[0m` : t);
 
-export function colors(io: Io) {
-  return { dim: paint(io, 2), green: paint(io, 32), red: paint(io, 31), cyan: paint(io, 36), bold: paint(io, 1) };
+export function colors(io: Io, tty = io.tty) {
+  const on = tty && !io.env.NO_COLOR;
+  return { dim: paint(on, 2), green: paint(on, 32), red: paint(on, 31), cyan: paint(on, 36), bold: paint(on, 1) };
 }
 
 /** Коды выхода pachca-app: по ним CI и агент отличают, что делать дальше (README, «Коды выхода»). */
@@ -131,7 +134,14 @@ export class CliError extends Error {
 
 const FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
-export async function step<T>(io: Io, label: string, fn: (log: (m: string) => void) => T | Promise<T>, detail?: (r: T) => string): Promise<T> {
+/** `pause`: отказ, который не сбой (Пачка ждёт согласия). Текст вместо «ошибка», сам отказ идёт дальше. */
+export async function step<T>(
+  io: Io,
+  label: string,
+  fn: (log: (m: string) => void) => T | Promise<T>,
+  detail?: (r: T) => string,
+  pause?: (e: unknown) => string | undefined,
+): Promise<T> {
   const c = colors(io);
   const pad = label.padEnd(14);
   const logs: string[] = [];
@@ -146,6 +156,11 @@ export async function step<T>(io: Io, label: string, fn: (log: (m: string) => vo
     return r;
   } catch (e) {
     if (timer) clearInterval(timer);
+    const waits = pause?.(e);
+    if (waits) {
+      io.err(`${clear}  ${c.cyan('!')} ${pad}${waits}\n`);
+      throw e;
+    }
     io.err(`${clear}  ${c.red('✖')} ${pad}${c.red('ошибка')}\n`);
     for (const l of logs) io.err(`${c.dim('    │')} ${l.split('\n').join(`\n${c.dim('    │')} `)}\n`);
     throw e;

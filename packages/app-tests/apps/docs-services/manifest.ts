@@ -7,5 +7,4 @@ export default defineManifest({
     CRM_KEY: { host: "crm.example.com", header: "Authorization", prefix: "Bearer " },
     RATES_KEY: { host: "api.example.com", query: "api_key" },
   },
-  pachca: {},
 });

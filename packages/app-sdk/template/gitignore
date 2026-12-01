@@ -1,4 +1,7 @@
 _generated/
 dist/
-*.local
 node_modules/
+
+# .env и .env.<режим> храните в git: без них приложение не собрать на другой машине, тайного в них нет.
+# Личное и тайное, например токен для CLI, только в .env.local и других *.local. Ключи сервисов: npx pachca-app secret set
+*.local

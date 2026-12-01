@@ -1,28 +1,30 @@
-import { build as esbuild, type BuildOptions as EsbuildOptions } from 'esbuild';
+import { build as esbuild, transform, type BuildOptions as EsbuildOptions } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { browserHostProblems } from '../hosts.js';
-import { manifestProblems, type BuiltManifest } from '../manifest.js';
+import { manifestProblems, manifestWarnings, type BuiltManifest } from '../manifest.js';
 import { PROTOCOL } from '../protocol.js';
 import { scopeProblems } from '../scopes.js';
-import { FUNCTION_KINDS, objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
-import { workerdImports } from './workerd.js';
+import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
+import { compilerOptions, isFile, tscBin, walk } from './files.js';
+import { builtSources, frontGraph } from './sources.js';
+import { hasInlineScript, staticPathError } from './static.js';
+import { syncAgents } from './template.js';
+import { globalFetchWarnings, workerdImports } from './workerd.js';
 
-import { syncAgents, TEMPLATE_DIR } from './template.js';
-
+export { TSCONFIGS } from './files.js';
 export { scaffold, TEMPLATE_DIR } from './template.js';
 export { cliSetupHint, type RunSync } from '../cli/setup.js';
+export { quote } from '../cli/text.js';
 
 const require = createRequire(import.meta.url);
 
 export const SDK_VERSION: string = (require('../../package.json') as { version: string }).version;
 
 const MODULE_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
-/** Конфиги типов шаблона: фронт (DOM и `window.pachca`) и сервер (среда workerd без DOM). `pull` кладёт их в папку. */
-export const TSCONFIGS = ['tsconfig.json', 'server/tsconfig.json'] as const;
 
 export class BuildError extends Error {
   override name = 'BuildError';
@@ -49,14 +51,13 @@ function generate(dir: string): string[] {
   const out = join(dir, '_generated');
   mkdirSync(out, { recursive: true });
   syncAgents(dir);
-  const options = (file: (typeof TSCONFIGS)[number]) => (JSON.parse(readFileSync(join(TEMPLATE_DIR, file), 'utf8')) as { compilerOptions: unknown }).compilerOptions;
   writeJson(join(out, 'tsconfig.json'), {
-    compilerOptions: options('tsconfig.json'),
+    compilerOptions: compilerOptions('tsconfig.json'),
     include: ['../**/*.ts', '../**/*.tsx', '../**/*.mts'],
     exclude: ['../dist', '../node_modules', '../_generated/.check'],
   });
   writeJson(join(out, 'tsconfig.server.json'), {
-    compilerOptions: options('server/tsconfig.json'),
+    compilerOptions: compilerOptions('server/tsconfig.json'),
     include: ['../server/**/*.ts', '../schema.ts', '../manifest.ts', 'server.ts', 'entry.ts'],
   });
   writeFileSync(join(out, 'window.d.ts'), `${HEADER}import type {} from "@pachca/app-sdk";\n`);
@@ -80,7 +81,7 @@ export const { query, mutation, action, internalQuery, internalMutation, interna
 /** Типизированные ссылки на функции: api.<модуль>.<функция>; api._jobs.get и api._jobs.cancel для статуса заданий. */
 export const api = anyApi as unknown as ApiFromModules<${typeOf}> & { _jobs: JobsApi };
 
-/** Ссылки на внутренние функции (internalQuery, internalMutation, internalAction): internal.<модуль>.<функция>. */
+/** Ссылки на внутренние функции: internal.<модуль>.<функция>. internalQuery и internalMutation зовут функции и планировщик, internalAction только планировщик. */
 export const internal = anyApi as unknown as InternalFromModules<${typeOf}>;
 `
   );
@@ -108,11 +109,58 @@ export const functions = Object.fromEntries(
 
 export interface CheckOptions {
   mode?: string;
+  /** Предупреждения: то, что платформа примет, но работать не будет. Результат проверки они не меняют. */
+  log?: (message: string) => void;
 }
 
 export interface CheckResult {
   ok: boolean;
   problems: string[];
+}
+
+function missingFile(dir: string): string | null {
+  if (!existsSync(join(dir, 'manifest.ts'))) return 'в этой папке нет manifest.ts: запустите из папки приложения';
+  if (!existsSync(join(dir, 'schema.ts'))) return 'в этой папке нет schema.ts: он нужен и приложению без таблиц, export default defineSchema({})';
+  return null;
+}
+
+const BUILDERS = /\bfrom "[^"\n]*\/_generated\/server(\.\w+)?"/;
+
+/**
+ * Функции в server/*.tsx, *.mts и *.cts: модулями функций становятся только *.ts, и без отказа такие функции исчезли бы молча.
+ * Файл из сборки сервера (`inputs`) модуль *.ts уже подключил. Остальные только читаем: это может быть посторонний скрипт.
+ */
+async function strayModules(dir: string, inputs: string[]): Promise<string[]> {
+  const serverDir = join(dir, 'server');
+  const out: string[] = [];
+  for (const file of existsSync(serverDir) ? readdirSync(serverDir).sort() : []) {
+    const [, name, ext] = /^([^_].*)\.(tsx|mts|cts)$/.exec(file) ?? [];
+    if (!name || name.endsWith('.d') || name.endsWith('.test') || inputs.includes(`server/${file}`)) continue;
+    const { code } = await transform(readFileSync(join(serverDir, file), 'utf8'), {
+      loader: ext === 'tsx' ? 'tsx' : 'ts', tsconfigRaw: '{}', logLevel: 'silent',
+    }).catch(() => ({ code: '' }));
+    if (BUILDERS.test(code) && /^export\b/m.test(code))
+      out.push(`server/${file}: функции собираются только из файлов .ts, переименуйте в server/${name}.ts`);
+  }
+  return out;
+}
+
+function publicProblems(dir: string): string[] {
+  const pub = join(dir, 'public');
+  if (!existsSync(pub)) return [];
+  return walk(pub).sort().flatMap((f) => {
+    if (!isFile(join(pub, f))) return [`public/${f}: символическая ссылка никуда не ведёт, исправьте или удалите её`];
+    const why = staticPathError(f);
+    return why ? [`public/${f}: ${why}. Переименуйте файл`] : [];
+  });
+}
+
+const INLINE = 'inline-скрипт заблокирует CSP платформы, перенесите код в';
+
+function publicWarnings(dir: string): string[] {
+  const html = join(dir, 'public', 'index.html');
+  if (existsSync(join(dir, 'index.html')) || !isFile(html) || !hasInlineScript(readFileSync(html, 'utf8'))) return [];
+  return [`public/index.html: ${INLINE} файл рядом и подключите его через src`];
 }
 
 function pairProblems(dir: string): string[] {
@@ -129,19 +177,32 @@ function pairProblems(dir: string): string[] {
 
 export async function check(dir: string, options: CheckOptions = {}): Promise<CheckResult> {
   dir = resolve(dir);
+  const missing = missingFile(dir);
+  if (missing) return { ok: false, problems: [missing] };
   const problems = generate(dir);
+  const warnings = publicWarnings(dir);
   const define = await envDefine(dir, options.mode ?? 'production');
   const tmp = join(dir, '_generated', '.check');
   try {
-    const mf = (await nodeBundle(dir, join(dir, 'manifest.ts'), join(tmp, 'manifest.mjs'), define)).default as ManifestShape;
-    problems.push(...pairProblems(dir), ...scopeProblems(mf.pachca), ...browserHostProblems(mf.browser));
-    const bundled = await esbuild({ ...serverBundle(dir, define, problems), write: false }).then(
-      () => true,
+    const mod = await nodeBundle(dir, join(dir, 'manifest.ts'), join(tmp, 'manifest.mjs'), define);
+    if (!isObject(mod.default)) return { ok: false, problems: [...problems, NO_MANIFEST] };
+    const mf = mod.default as ManifestShape;
+    problems.push(...pairProblems(dir), ...scopeProblems(mf.pachca), ...browserHostProblems(mf.browser), ...publicProblems(dir));
+    const schema = await nodeBundle(dir, join(dir, 'schema.ts'), join(tmp, 'schema.mjs'), define).catch(() => null);
+    if (schema && !isObject(schema.default)) problems.push(NO_SCHEMA);
+    const bundled = await esbuild({ ...serverBundle(dir, define, problems), write: false, metafile: true }).catch(
       (e: unknown) => void problems.push(bundleError(e))
     );
     if (bundled) {
-      const fns = await introspect(dir, tmp, define).catch((e: unknown) => void problems.push((e as Error).message));
-      if (fns) problems.push(...manifestProblems({ ...mf, db: mf.db !== false }, fns));
+      const inputs = Object.keys(bundled.metafile.inputs);
+      problems.push(...(await strayModules(dir, inputs)));
+      warnings.push(...(await globalFetchWarnings(dir, inputs)));
+      await introspect(dir, tmp, define)
+        .then((fns) => {
+          problems.push(...manifestProblems({ ...mf, db: mf.db !== false }, fns));
+          warnings.push(...manifestWarnings(mf, fns));
+        })
+        .catch((e: unknown) => problems.push((e as Error).message));
     }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -154,12 +215,12 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
     for (const e of out.split(/\n(?=\S)/)) typeErrors.add(e);
   }
   problems.push(...typeErrors);
+  for (const w of warnings) options.log?.(w);
   return { ok: problems.length === 0, problems };
 }
 
 export interface BuildOptions extends CheckOptions {
   skipCheck?: boolean;
-  log?: (message: string) => void;
 }
 
 export interface BuildResult {
@@ -178,8 +239,10 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
   dir = resolve(dir);
   const mode = options.mode ?? 'production';
   const log = options.log ?? ((m: string) => console.error(m));
+  const missing = missingFile(dir);
+  if (missing) throw new BuildError(missing);
   if (!options.skipCheck) {
-    const r = await check(dir, { mode });
+    const r = await check(dir, { mode, log });
     if (!r.ok) throw new BuildError(`check не прошёл:\n${r.problems.join('\n')}`);
   } else {
     const problems = generate(dir);
@@ -199,10 +262,13 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
   if (problems.length) throw new BuildError(problems.join('\n'));
 
   try {
+    problems.push(...(await strayModules(dir, Object.keys(server.metafile.inputs))));
+    if (problems.length) throw new BuildError(problems.join('\n'));
     const functions = await introspect(dir, tmp, define);
     writeJson(join(dist, 'functions.json'), functions);
 
-    const schemaMod = await nodeBundle(dir, join(dir, 'schema.ts'), join(tmp, 'schema.mjs'), define);
+    const schemaMod = await nodeBundle(dir, join(dir, 'schema.ts'), join(tmp, 'schema.mjs'), define, inputs);
+    if (!isObject(schemaMod.default)) throw new BuildError(NO_SCHEMA);
     type TableDef = { _fields: Record<string, Described>; _indexes: Record<string, string[]> };
     const tables: Record<string, unknown> = {};
     for (const [name, t] of Object.entries(schemaMod.default.tables as Record<string, TableDef>)) {
@@ -217,7 +283,7 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
     }
     writeJson(join(dist, 'schema.json'), { tables });
 
-    const mf = (await nodeBundle(dir, join(dir, 'manifest.ts'), join(tmp, 'manifest.mjs'), define)).default as ManifestShape;
+    const mf = (await nodeBundle(dir, join(dir, 'manifest.ts'), join(tmp, 'manifest.mjs'), define, inputs)).default as ManifestShape;
     const manifest: ManifestShape = { ...mf, protocol: PROTOCOL, sdk: SDK_VERSION };
     if (Object.keys(tables).length > 0) {
       if (manifest.db === false) throw new BuildError('манифест: db: false, но в schema.ts есть таблицы');
@@ -236,8 +302,10 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
         'нужен index.html: в Пачке приложение открывается только с него. Фронт это index.html в корне приложения (собирает Vite), ' +
           'а если интерфейс не нужен, положите в public/index.html страницу-заглушку с пояснением, что делает приложение'
       );
-    writeJson(join(dist, 'sources.json'), builtSources(dir, inputs));
-    return { functions: Object.keys(functions).length, tables: Object.keys(tables).length, mode, dist };
+    refuseStatic(dir, join(dist, 'static'));
+    writeJson(join(dist, 'sources.json'), await builtSources(dir, tmp, inputs, log));
+    const own = Object.keys(tables).filter((t) => !t.startsWith('_'));
+    return { functions: Object.keys(functions).length, tables: own.length, mode, dist };
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -274,13 +342,14 @@ const bundleError = (e: unknown) =>
     .map((m) => (m.location ? `${m.location.file}:${m.location.line}: ${m.text}` : m.text))
     .join('\n') || String(e);
 
-async function nodeBundle(dir: string, entry: string, outfile: string, define: Record<string, string>) {
-  await esbuild({
+async function nodeBundle(dir: string, entry: string, outfile: string, define: Record<string, string>, inputs: string[] = []) {
+  const { metafile } = await esbuild({
     entryPoints: [entry], outfile, bundle: true, format: 'esm', platform: 'node', target: 'es2022',
-    conditions: ['import'], logLevel: 'silent', absWorkingDir: dir, define,
+    conditions: ['import'], logLevel: 'silent', absWorkingDir: dir, define, metafile: true,
   }).catch((e: unknown) => {
     throw new BuildError(bundleError(e));
   });
+  inputs.push(...Object.keys(metafile.inputs).map((f) => resolve(dir, f)));
   return import(`${pathToFileURL(outfile).href}?t=${Date.now()}`);
 }
 
@@ -296,34 +365,36 @@ async function buildFront(dir: string, outDir: string, mode: string, log: (m: st
     info: () => {}, warn: log, warnOnce: log, error: log, clearScreen: () => {},
     hasErrorLogged: () => false, hasWarned: false,
   };
-  const out = await vite({
+  const graph = frontGraph(dir);
+  await vite({
     root: dir, mode, configFile: false, base: '/', logLevel: 'warn', customLogger, clearScreen: false,
+    plugins: [graph.plugin()],
+    worker: { plugins: () => [graph.plugin()] },
     build: {
-      outDir, emptyOutDir: true,
+      outDir, emptyOutDir: true, assetsInlineLimit: graph.asset,
       // "use client" в библиотеках React для браузерной сборки ничего не значит, предупреждение только шумит
       rolldownOptions: { onwarn: (w, warn) => void (w.code !== 'MODULE_LEVEL_DIRECTIVE' && warn(w)) },
     },
   });
-  const html = readFileSync(join(outDir, 'index.html'), 'utf8');
-  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
-    if (!/\bsrc\s*=/.test(m[1]!) && m[2]!.trim()) throw new BuildError('index.html: inline-скрипт заблокирует CSP платформы, перенесите код в модуль (src/…)');
-  }
-  return (Array.isArray(out) ? out : [out]).flatMap((o) =>
-    'output' in o ? o.output.flatMap((c) => (c.type === 'chunk' ? c.moduleIds : [])) : []
-  );
+  return graph.files();
 }
 
-function tscBin(): string {
-  return join(dirname(require.resolve('typescript/package.json')), 'bin', 'tsc');
+function refuseStatic(dir: string, staticDir: string): void {
+  const bad = walk(staticDir).flatMap((f) => {
+    const why = staticPathError(f);
+    if (!why) return [];
+    return [existsSync(join(dir, 'public', f)) ? `public/${f}: ${why}. Переименуйте файл` : `${f}: ${why}. Переименуйте исходный файл`];
+  });
+  if (bad.length) throw new BuildError(bad.join('\n'));
+  if (existsSync(join(dir, 'index.html')) && hasInlineScript(readFileSync(join(staticDir, 'index.html'), 'utf8')))
+    throw new BuildError(`index.html: ${INLINE} модуль (src/…)`);
 }
+
+const NO_MANIFEST = 'manifest.ts: нужен export default defineManifest({ … })';
+const NO_SCHEMA = 'schema.ts: нужен export default defineSchema({ … })';
+const isObject = (v: unknown) => typeof v === 'object' && v !== null;
 
 const writeJson = (file: string, value: unknown) => writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
-
-const walk = (base: string, dir = base): string[] =>
-  readdirSync(dir).flatMap((f) => {
-    const p = join(dir, f);
-    return statSync(p).isDirectory() ? walk(base, p) : [relative(base, p).split('\\').join('/')];
-  });
 
 export interface Artifact {
   code: string;
@@ -345,22 +416,8 @@ export function artifact(dir: string): Artifact {
   };
 }
 
-const SOURCE_FILES = [
-  'package.json', 'package-lock.json', 'bun.lock', 'bun.lockb', 'pnpm-lock.yaml', 'yarn.lock',
-  'manifest.ts', 'schema.ts', 'index.html', '.gitignore', 'AGENTS.md', 'README.md',
-];
 const SOURCE_MAX_BYTES = 5 << 20;
-
-function builtSources(dir: string, inputs: string[]): string[] {
-  const own = inputs
-    .map((f) => f.split('?')[0]!)
-    .filter((f) => f.startsWith(dir + sep) && existsSync(f) && statSync(f).isFile())
-    .map((f) => relative(dir, f).split(sep).join('/'))
-    .filter((f) => !f.split('/').some((s) => s === 'node_modules' || s === '_generated' || s === 'dist'));
-  const fixed = SOURCE_FILES.filter((f) => existsSync(join(dir, f)));
-  const pub = existsSync(join(dir, 'public')) ? walk(join(dir, 'public')).map((f) => `public/${f}`) : [];
-  return [...new Set([...fixed, ...own, ...pub])].sort();
-}
+const SOURCE_MAX_FILES = 1000;
 
 export function sources(dir: string): Record<string, string> {
   dir = resolve(dir);
@@ -368,7 +425,9 @@ export function sources(dir: string): Record<string, string> {
   if (!existsSync(list)) throw new BuildError('нет dist/sources.json: исходники версии перечисляет build, запустите его');
   const out: Record<string, string> = {};
   let total = 0;
-  for (const rel of JSON.parse(readFileSync(list, 'utf8')) as string[]) {
+  const listed = JSON.parse(readFileSync(list, 'utf8')) as string[];
+  if (listed.length > SOURCE_MAX_FILES) throw new BuildError(`исходников больше ${SOURCE_MAX_FILES} файлов: уберите лишнее из кода и public/`);
+  for (const rel of listed) {
     const file = join(dir, rel);
     if (lstatSync(file).isSymbolicLink()) continue;
     if ((total += statSync(file).size) > SOURCE_MAX_BYTES)

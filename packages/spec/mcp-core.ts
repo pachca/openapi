@@ -867,8 +867,8 @@ export const REFUSALS: Record<string, string> = {
     'message through, and every call made while the daily cap on one sender’s messages to one chat ' +
     'holds lengthens its block, up to a day.',
   '502':
-    'The service behind the method did not answer, and nothing was changed: try once more, then tell the ' +
-    'person.',
+    'The service behind the method did not answer: try once more, then tell the person. Nothing was changed, ' +
+    'unless the description of the method says what could have been.',
   '503':
     'Temporarily unavailable: try once more, then tell the person.',
   '504':

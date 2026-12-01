@@ -9,7 +9,7 @@ const dir = app('tasks');
 
 describe('apps/tasks', () => {
   beforeAll(async () => {
-    expect(await build(dir, { log: () => {} })).toMatchObject({ functions: 16, tables: 2, mode: 'production' });
+    expect(await build(dir, { log: () => {} })).toMatchObject({ functions: 16, tables: 1, mode: 'production' });
   });
 
   test('functions.json: виды функций', () => {

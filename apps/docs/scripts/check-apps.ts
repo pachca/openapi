@@ -25,7 +25,7 @@ const SDK = path.resolve(DOCS, '../../packages/app-sdk');
 
 const { blocks, versions } = JSON.parse(
   fs.readFileSync(path.join(DOCS, 'data/apps-reference.json'), 'utf-8')
-) as { blocks: Record<string, string>; versions: { cli: string; node: string } };
+) as { blocks: Record<string, string>; versions: { cli: string; node: string[] } };
 const texts = yaml.load(fs.readFileSync(path.join(DOCS, 'data/apps-reference.yaml'), 'utf-8')) as {
   commands: Record<string, unknown>;
   flags: Record<string, unknown>;
@@ -140,7 +140,9 @@ function check(file: string, body: string, prompt = false) {
       }
     }
     for (const m of line.matchAll(/Node(?:\.js)?\s+(\d+(?:\.\d+)+)/g)) {
-      if (m[1] !== versions.node) errors.push(`${at}: Node ${m[1]}, а SDK просит ${versions.node}`);
+      if (!versions.node.includes(m[1])) {
+        errors.push(`${at}: Node ${m[1]}, а SDK просит ${versions.node.join(' или ')}`);
+      }
     }
     if (fenceLang === null && !mermaid && !line.startsWith('related:')) {
       // A flag named on its own, without the command before it.

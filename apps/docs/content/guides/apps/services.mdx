@@ -95,7 +95,7 @@ related:
 
 ## Ответ и ошибки
 
-Ответ — это `status`, `ok`, `text()` и `json()`. `ok` равен `true` при статусе от 200 до 299.
+Ответ — это `status`, `ok`, `headers`, `text()` и `json()`. `ok` равен `true` при статусе от 200 до 299, заголовок читают так: `res.headers.get("Retry-After")`.
 
 | Что случилось | Что получит код |
 | --- | --- |
@@ -120,7 +120,7 @@ related:
 | Заголовки | Обычный объект `{ "Content-Type": "application/json" }`, экземпляр `Headers` не подойдёт. Служебные заголовки платформа не передаёт, список в [Манифесте](/guides/apps/manifest#pole-secrets) |
 | Тело запроса | Строка. Объект переводите сами: `JSON.stringify` |
 | Тело ответа | Только текст. Картинка, PDF или архив придут испорченными |
-| Cookie | Сервис, которому нужна сессия в cookie, не подойдёт: `Set-Cookie` до кода не доходит |
+| Заголовки ответа | Доходят все, кроме `Content-Length`, `Content-Encoding` и `Set-Cookie`: сервис, которому нужна сессия в cookie, не подойдёт |
 | Размер | Предел есть у запроса и у ответа, см. [Лимиты](/guides/apps/limits) |
 | Повторы | Их нет. Сервис ответил 429 или 503, повторяет ваш код |
 
@@ -151,8 +151,8 @@ related:
 Каждый `ctx.fetch` — это строка вида «сеть» в [журнале](/guides/apps/debugging): метод, адрес, статус ответа или причина отказа.
 
 ```text
-  14:02:11 ✔ сеть     GET https://crm.example.com/contacts?text=test  200
-  14:03:40 ✖ сеть     GET https://api.example.com/rates?code=USD  ключ RATES_KEY для api.example.com не задан: npx pachca-app secret set RATES_KEY
+  14:02:11 ✔ сеть      GET https://crm.example.com/contacts?text=test  200
+  14:03:40 ✖ сеть      GET https://api.example.com/rates?code=USD  ключ RATES_KEY для api.example.com не задан: npx pachca-app secret set RATES_KEY
 ```
 
 Адрес записан таким, каким его написал код, вместе с параметрами. Ключа там нет: платформа добавляет его позже. Тел запроса и ответа в журнале нет. Личные данные передавайте в теле, а не в адресе.

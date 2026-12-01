@@ -47,6 +47,8 @@
 //                    Only products with `npm` get the daily registry check,
 //                    which takes their publish workflow from the workflow that
 //                    runs scripts/check-release.mjs for the product
+//   npmAlso          the other npm packages of the same release, under the same
+//                    version: the daily registry check asks npm for each
 //   ownChangelogs    the package's own changelogs, left out of the build hash:
 //                    they record a release rather than change the code. The
 //                    release itself is declared in releases.json
@@ -220,6 +222,7 @@ export const PACKAGES = [
     ],
     untracked: notInGit('apps'),
     npm: '@pachca/app-sdk',
+    npmAlso: ['@pachca/app-react', '@pachca/create-app'],
     prereleases: true,
     ownChangelogs: [],
   },

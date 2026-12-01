@@ -1971,6 +1971,8 @@ model InviteLink {
   apps_read: "Просмотр кастомных приложений, их журнала, исходников и имён секретов",
   apps_write: "Создание, загрузка версий, изменение и удаление кастомных приложений и их секретов",
 })
+// Скоупы, которые бэкенд выдаёт приложениям (`app: true` в config/oauth_scopes.yml pachca-back). Копию этого списка
+// сверяет spec/lib/oauth_scopes_spec.rb бэкенда: меняйте его там в том же изменении.
 @extension("x-app-scopes", #["chats:read", "chats:create", "chats:update", "chats:mark_unread", "chats:mark_read", "chats:archive", "chats:leave", "search:chats", "chat_members:read", "chat_members:write", "messages:read", "messages:create", "messages:update", "messages:delete", "search:messages", "reactions:read", "reactions:write", "pins:write", "threads:read", "threads:create", "link_previews:write", "users:read", "search:users", "user_status:read", "group_tags:read", "profile:read", "profile_status:read", "profile_status:write", "custom_properties:read", "company:read", "tasks:read", "tasks:create", "tasks:update", "tasks:delete", "files:read", "uploads:write", "views:write"])
 @extension("x-scope-roles", #{
   chats_read: #["owner", "admin", "user", "multi_guest", "bot"],

@@ -348,6 +348,13 @@
       ],
       "cache": true
     },
+    "@pachca/app-sdk#typecheck": {
+      "dependsOn": [
+        "^build",
+        "generate"
+      ],
+      "cache": true
+    },
     "@pachca/spec#typecheck": {
       "dependsOn": [
         "^build"

@@ -14,6 +14,10 @@ COPY packages/generator/package.json packages/generator/package.json
 # Every workspace of bun.lock: with a manifest missing, --frozen-lockfile sees a
 # different workspace set and refuses to install.
 COPY packages/mcp-manifest/package.json packages/mcp-manifest/package.json
+COPY packages/app-sdk/package.json packages/app-sdk/package.json
+COPY packages/app-react/package.json packages/app-react/package.json
+COPY packages/app-tests/package.json packages/app-tests/package.json
+COPY packages/create-app/package.json packages/create-app/package.json
 COPY integrations/n8n/package.json integrations/n8n/package.json
 COPY sdk/typescript/package.json sdk/typescript/package.json
 COPY sdk/python/package.json sdk/python/package.json

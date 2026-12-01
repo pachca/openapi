@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS } from '../build/index.js';
-import type { App, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
+import type { PachcaApp, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
 import { ApiError, call, DEFAULT_API, type Api } from './api.js';
 import { CliError, colors, confirm, EXIT, step, type Io } from './io.js';
 import { appOf, forget, saveState, target } from './state.js';
@@ -68,7 +68,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
       io,
       'Приложение',
       async () => {
-        const id = (await call<App>(io, a, 'POST', '/apps', { name })).id;
+        const id = (await call<PachcaApp>(io, a, 'POST', '/apps', { name })).id;
         saveState(dir, a.url, opts.mode, id, 0);
         return id;
       },
@@ -139,7 +139,11 @@ async function upload(io: Io, a: Api, app: string, opts: ShipOptions): Promise<A
     const refused = refusal(e);
     if (refused) throw refused;
     if (e.code !== 'consent_required') throw e;
-    const consent = e.payload as { hash: string; items?: AppPermissionItem[] };
+    const consent = e.payload as { hash?: string; items?: AppPermissionItem[] } | undefined;
+    if (!consent?.hash) {
+      throw new CliError('Пачка просит согласия на права, но CLI Пачки не передал подробности отказа. Обновите CLI Пачки: ' +
+        'npm i -g @pachca/cli@latest, затем повторите npx pachca-app ship', EXIT.error);
+    }
     io.err(`  ${c.cyan('!')} ${'Права'.padEnd(14)}изменились, приложение сможет:\n`);
     for (const i of consent.items ?? []) io.err(`    ${c.dim('·')} ${itemLine(io, i)}\n`);
     if (!(await confirm(io, `\n  Подтвердить эти права и загрузить? [y/N] `))) {
@@ -245,7 +249,7 @@ export async function edit(io: Io, a: Api, t: Target, patch: { name?: string; ic
     throw new CliError(`edit: --visibility это ${VISIBILITIES.join(', ')}`, EXIT.usage);
   }
   const app = appOf(io.cwd, a.url, t);
-  const r = await call<App>(io, a, 'PUT', `/apps/${encodeURIComponent(app)}`, patch);
+  const r = await call<PachcaApp>(io, a, 'PUT', `/apps/${encodeURIComponent(app)}`, patch);
   io.err(`  ${[r.icon, r.name].filter(Boolean).join(' ')}, доступ ${r.visibility}\n`);
 }
 

@@ -237,7 +237,8 @@ export const STANDALONE_STEPS: Record<OperationKey, string> = {
  * Every operation becomes a tool by construction, so a method added to the
  * contract cannot end up nowhere; the steps above and the steps of the OAuth
  * flow are the exceptions that have a shape of their own, and this table is the
- * one for an operation whose answer only a program can use. A link to such an
+ * one for an operation whose request or answer only a program can use, or that a
+ * model must not run (an irreversible delete, a secret value). A link to such an
  * operation in the spec keeps its words, as a link to a chain step does. The
  * build fails when a key here is no operation of the spec or has no reason.
  */
@@ -251,6 +252,12 @@ export const NOT_TOOLS: Record<OperationKey, string> = {
   'GET /apps/{id}/source':
     'The answer is every file of the app folder in base64, up to 5 MB, for `npx pachca-app pull` to write ' +
     'to disk; in a context it is only bytes nobody reads.',
+  'DELETE /apps/{id}':
+    'Deletes the app with its versions, database, files and secrets for good. A person deletes an app on purpose ' +
+    'with `pachca apps delete`; a model that only builds one has no reason to, and one wrong id loses data for good.',
+  'PUT /apps/{id}/secrets/{name}':
+    'The body is the secret value itself. Through a tool it would pass through the model context and its logs; ' +
+    '`npx pachca-app secret set` reads it from stdin or a hidden prompt.',
 };
 
 /**

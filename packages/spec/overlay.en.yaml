@@ -5987,9 +5987,9 @@ actions:
       description: |-
         List apps
 
-        Custom apps of the workspace in the order they were created, in one list without pagination.
+        Apps of the workspace in the order they were created, in one list without pagination.
 
-        Available to the workspace owner and administrators. The Custom apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+        Available to the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
   - target: $.paths['/apps'].post
     update:
       description: |-
@@ -5997,9 +5997,9 @@ actions:
 
         Creates an app with no versions and its bot with no scopes. The code is uploaded by [Upload version](POST /apps/{id}/versions), usually with the `npx pachca-app ship` command from the app folder.
 
-        A custom `id` that is not 12 characters `[0-9a-z]` or is already taken responds `400` with the `taken` or `invalid` code, and nothing is created. If the apps platform did not respond, the method responds `502`, and neither the bot nor the app remains.
+        A custom `id` that is not 12 characters `[0-9a-z]` or is already taken responds `400` with the `taken` or `invalid` code, a name longer than 255 characters responds `400` too, no name responds `422` with the `blank` code, and nothing is created. If the apps platform did not respond, the method responds `502`, and neither the bot nor the app remains.
 
-        Available to the workspace owner and administrators. The Custom apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+        Available to the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].get
     update:
       description: |-
@@ -6007,23 +6007,23 @@ actions:
 
         An app of the workspace by its ID. An app of another workspace responds `404`.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Custom apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].put
     update:
       description: |-
         Edit app
 
-        Changes the name, the icon and the access without a new version. The name changes for the app's bot too. An empty name, an icon longer than 16 characters and an unknown `visibility` respond `400`, nothing changes.
+        Changes the name, the icon and the access without a new version. The name changes for the app's bot too. An empty name or one longer than 255 characters, an icon longer than 16 characters and an unknown `visibility` respond `400`, nothing changes.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Custom apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].delete
     update:
       description: |-
         Delete app
 
-        Deletes the app entirely and irreversibly: its versions, database, files, secrets and the app's bot. If the apps platform did not respond, the method responds `502`, nothing is deleted, and the request can be repeated.
+        Deletes the app entirely and irreversibly: its versions, database, files, secrets and the app's bot. If the apps platform did not respond, the method responds `502` and the app stays, while its data on the platform may already be deleted: repeat the request, repeating is safe.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Custom apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/versions'].post
     update:
       description: |-
@@ -6033,13 +6033,13 @@ actions:
 
         The apps platform checks the build, the SDK version, changes of scopes and the database schema against the existing data. The app's bot gets the scopes and the event subscription from the version manifest.
 
-        A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: scopes, hosts or events changed and `approve` does not contain the hash of these changes, the hash is in `payload.hash`, the list of changes is in `payload.items`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
+        A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: scopes, hosts or events changed and `approve` is not the manifest hash of this build, the hash is in `payload.hash`, the list of changes is in `payload.items`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
 
-        A `422` response uploads nothing either, the problems are in `payload.problems`, one per line. The `manifest_invalid` code: the manifest or its link to the functions. The `artifact_invalid` code: the build (functions, schema, static files, sources). The `migration_blocked` code: the app data does not fit the schema of the new version, a mutation has to bring the data in line first. The `quota_exceeded` code: the workspace quota for apps or webhooks, the quota, limit and usage are in `payload.quota`, `payload.limit`, `payload.used`. An error in the request itself (no `code`, `base_version` is not a number) is a `422` with the `invalid` code. A body larger than 32 MB responds `413` with the `too_long` code.
+        A `422` response uploads nothing either, the problems are in `payload.problems`, one per line. The `manifest_invalid` code: the manifest or its link to the functions. The `artifact_invalid` code: the build (functions, schema, static files, sources). The `migration_blocked` code: the app data does not fit the schema of the new version, a mutation has to bring the data in line first. The `quota_exceeded` code: the workspace quota for apps or webhooks, the quota, limit and usage are in `payload.quota`, `payload.limit`, `payload.used`. An error in the request itself is a `422` too: no `code` with the `blank` code, `base_version` that is not an integer from 0 or scopes that are not granted to apps with the `invalid` code. A body larger than 32 MB responds `413` with the `too_long` code.
 
-        If no response arrived (timeout, dropped connection), repeat the same upload: the same build from the same `base_version` responds with the already uploaded version, not `version_conflict`.
+        If no response arrived (timeout, dropped connection) or `502` came, repeat the same upload: the same build from the same `base_version` responds with the already uploaded version, not `version_conflict`.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Custom apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/source'].get
     update:
       description: |-
@@ -6047,7 +6047,7 @@ actions:
 
         The source of the current version, uploaded with it. The `npx pachca-app pull` command restores the app folder from it. An app with no versions responds `404`.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Custom apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/logs'].get
     update:
       description: |-
@@ -6057,7 +6057,7 @@ actions:
 
         The log is kept in the platform's memory, the last 200 records. After the platform restarts it is empty.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Custom apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets'].get
     update:
       description: |-
@@ -6065,7 +6065,7 @@ actions:
 
         App secrets: keys of external services and webhook signature secrets, declared by the manifest of the current version or set. Values are not returned.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Custom apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets/{name}'].put
     update:
       description: |-
@@ -6073,17 +6073,17 @@ actions:
 
         Creates or replaces a secret. The app manifest declares the secret: the platform adds an external service key to the function requests to its host by itself, and checks webhook calls with a signature secret. The app code does not see the values.
 
-        A name not of `[A-Z][A-Z0-9_]`, longer than 64 characters, or a value larger than 4 KB responds `422` with the `invalid` code.
+        A name not of `[A-Z][A-Z0-9_]`, longer than 64 characters, or a value larger than 4 KB responds `422` with the `invalid` code, no value responds `422` with the `blank` code.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Custom apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets/{name}'].delete
     update:
       description: |-
         Delete app secret
 
-        Deletes a secret. Deleting a secret that does not exist is not an error.
+        Deletes a secret. Deleting a secret that does not exist is not an error. A name not of `[A-Z][A-Z0-9_]` or longer than 64 characters responds `422` with the `invalid` code.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Custom apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
+        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is available to workspaces in the beta program, you can join at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/logs'].get.parameters[?(@.name=='n')]
     update:
       description: "Number of records to return. An integer outside the allowed range is replaced with the nearest bound."
@@ -6120,37 +6120,37 @@ actions:
   - target: $.paths['/apps/{id}/secrets/{name}'].delete.parameters[?(@.name=='id')]
     update:
       description: "App ID"
-  - target: $.components.schemas.App
+  - target: $.components.schemas.PachcaApp
     update:
-      description: "Custom app"
-  - target: $.components.schemas.App.properties.id
+      description: "App"
+  - target: $.components.schemas.PachcaApp.properties.id
     update:
       description: "App ID: 12 characters `[0-9a-z]`"
-  - target: $.components.schemas.App.properties.name
+  - target: $.components.schemas.PachcaApp.properties.name
     update:
       description: "App name. It is also the name of the app's bot."
-  - target: $.components.schemas.App.properties.icon
+  - target: $.components.schemas.PachcaApp.properties.icon
     update:
       description: "App icon: one emoji. `null` until set."
-  - target: $.components.schemas.App.properties.bot_id
+  - target: $.components.schemas.PachcaApp.properties.bot_id
     update:
       description: "ID of the app's bot. The app writes to chats on its behalf, and the version manifest sets its scopes."
-  - target: $.components.schemas.App.properties.avatar_url
+  - target: $.components.schemas.PachcaApp.properties.avatar_url
     update:
       description: "App avatar: the avatar of its bot. `null` until set."
-  - target: $.components.schemas.App.properties.visibility
+  - target: $.components.schemas.PachcaApp.properties.visibility
     update:
       description: "Who can open the app"
-  - target: $.components.schemas.App.properties.created_by_id
+  - target: $.components.schemas.PachcaApp.properties.created_by_id
     update:
       description: "ID of the employee who created the app."
-  - target: $.components.schemas.App.properties.version
+  - target: $.components.schemas.PachcaApp.properties.version
     update:
       description: "Number of the current version. The apps platform assigns it on every upload, `0` while there are no versions."
-  - target: $.components.schemas.App.properties.hash
+  - target: $.components.schemas.PachcaApp.properties.hash
     update:
       description: "Hash of the current version manifest. `null` while there are no versions."
-  - target: $.components.schemas.App.properties.created_at
+  - target: $.components.schemas.PachcaApp.properties.created_at
     update:
       description: "App creation date and time (ISO-8601, UTC+0) in YYYY-MM-DDThh:mm:ss.sssZ format"
   - target: $.components.schemas.AppCreateRequest
@@ -6161,7 +6161,7 @@ actions:
       description: "App name"
   - target: $.components.schemas.AppCreateRequest.properties.id
     update:
-      description: "Custom app ID: 12 characters `[0-9a-z]`. Generated without the field."
+      description: "App ID: 12 characters `[0-9a-z]`. Generated without the field."
   - target: $.components.schemas.AppUpdateRequest
     update:
       description: "App update request"

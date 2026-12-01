@@ -1084,7 +1084,7 @@ function readOperations(problems: string[], oauthFlow: OperationKey[], notTools:
         oauthFlow.push(k);
         continue;
       }
-      // An operation whose answer only a program can use (`NOT_TOOLS`).
+      // An operation a model has no use for or must not run (`NOT_TOOLS`).
       if (k in NOT_TOOLS) {
         notTools.push(k);
         continue;

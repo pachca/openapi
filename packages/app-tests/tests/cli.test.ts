@@ -162,6 +162,19 @@ describe('ship', () => {
     }
   });
 
+  test('consent_required без payload (CLI Пачки без подробностей отказа): просьба обновить CLI, ничего не загружено', async () => {
+    api.refusal = { status: 409, code: 'consent_required', message: 'Права изменились', payload: null };
+    try {
+      const r = await run(['ship', '--force']);
+      expect(r.code).toBe(1);
+      expect(r.stderr).toContain('npm i -g @pachca/cli@latest');
+      expect(r.stderr).not.toContain('TypeError');
+      expect(stateOf(dir).production!.version).toBe(2);
+    } finally {
+      api.refusal = undefined;
+    }
+  });
+
   test('--force загружает поверх', async () => {
     const r = await run(['ship', '--force']);
     expect(r.code).toBe(0);

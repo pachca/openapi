@@ -2,6 +2,7 @@
   "name": "@pachca/create-app",
   "version": "0.0.0",
   "description": "Новое приложение Пачки: npm create @pachca/app",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "create-app": "./dist/bin.js"

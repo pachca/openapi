@@ -2,6 +2,7 @@
   "name": "@pachca/app-react",
   "version": "0.0.0",
   "description": "React-хуки приложений Пачки поверх window.pachca, который подставляет платформа",
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": {

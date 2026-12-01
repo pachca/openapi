@@ -2,6 +2,7 @@
   "name": "@pachca/app-sdk",
   "version": "0.0.0",
   "description": "SDK приложений Пачки: типы window.pachca и ctx, описание схемы и функций, ссылки на функции, сборка и шаблон",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "pachca-app": "./dist/cli/bin.js"
@@ -55,8 +56,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
-    "vitest": "^3.1.1",
-    "yaml": "^2.9.1"
+    "vitest": "^3.1.1"
   },
   "repository": {
     "type": "git",

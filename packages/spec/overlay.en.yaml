@@ -2328,10 +2328,10 @@ actions:
       description: "Outgoing webhook URL: a public address with the `http` or `https` protocol. Otherwise the response is `400` on the `webhook.outgoing_url` field with the `webhook_url_invalid`, `webhook_url_unresolved` or `webhook_url_forbidden` code. An empty string clears the URL and keeps the other settings and the signing secret. An empty string together with an empty `events` and without `events_history_enabled: true` deletes the outgoing webhook: the event history is turned off, the other settings go back to their initial values, and a new `secret_token` is issued. More in the [Via the API](/guides/webhook/events#cherez-api) section."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.name
     update:
-      description: Bot name
+      description: "Bot name. Not changed for an app's bot (`400` with the `invalid` code): the name is changed by editing the app."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.nickname
     update:
-      description: "Bot nickname: Latin letters, digits, and `_`, ending with `_bot`, free in the workspace. A nickname in another format gets `400` on the `bot.nickname` field with the `invalid` code, and a taken nickname gets the `taken` code."
+      description: "Bot nickname: Latin letters, digits, and `_`, ending with `_bot`, free in the workspace. A nickname in another format gets `400` on the `bot.nickname` field with the `invalid` code, and a taken nickname gets the `taken` code. Not changed for an app's bot (`400` with the `invalid` code): the name is changed by editing the app."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.events
     update:
       description: Events the bot is subscribed to. The list is replaced as a whole.

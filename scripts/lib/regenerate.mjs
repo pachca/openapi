@@ -41,6 +41,7 @@ const SDK_PACKAGES = {
   '@pachca/kotlin': 'sdk/kotlin',
   '@pachca/swift': 'sdk/swift',
   '@pachca/csharp': 'sdk/csharp',
+  '@pachca/app-sdk': 'packages/app-sdk',
 };
 const N8N_GENERATOR = 'integrations/n8n/scripts/generate-n8n.ts';
 

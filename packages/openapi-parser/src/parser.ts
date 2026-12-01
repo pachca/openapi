@@ -11,6 +11,11 @@ export interface ParseOptions {
   format?: 'yaml';
 }
 
+/** Read an OpenAPI document from a YAML file as is, without parsing it into endpoints and schemas. */
+export function loadOpenAPI(file: string): OpenAPIDocument {
+  return yaml.load(fs.readFileSync(file, 'utf-8')) as OpenAPIDocument;
+}
+
 /**
  * Parse an OpenAPI 3.0 specification.
  *

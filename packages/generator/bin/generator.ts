@@ -3,7 +3,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { generate, SUPPORTED_LANGS } from '../src/index.js';
+import { generate, TARGETS } from '../src/index.js';
 
 const DEFAULT_SPEC_URL = 'https://dev.pachca.com/openapi.yaml';
 
@@ -11,7 +11,7 @@ function usage(): never {
   console.error(`Usage: @pachca/generator [--spec <path|url>] --output <dir> --lang <langs> [--examples]`);
   console.error(`  --spec      Path or URL to OpenAPI YAML spec (default: ${DEFAULT_SPEC_URL})`);
   console.error(`  --output    Output directory`);
-  console.error(`  --lang      Comma-separated languages: ${SUPPORTED_LANGS.join(', ')}`);
+  console.error(`  --lang      Comma-separated languages: ${TARGETS.join(', ')}`);
   console.error(`  --examples  Generate examples.json with sample input/output`);
   process.exit(1);
 }
@@ -69,8 +69,8 @@ async function parseArgs(): Promise<{ spec: string; output: string; langs: strin
 
   const langs = lang.split(',').map((l) => l.trim());
   for (const l of langs) {
-    if (!SUPPORTED_LANGS.includes(l)) {
-      console.error(`Unknown language: ${l}. Supported: ${SUPPORTED_LANGS.join(', ')}`);
+    if (!TARGETS.includes(l)) {
+      console.error(`Unknown language: ${l}. Supported: ${TARGETS.join(', ')}`);
       process.exit(1);
     }
   }

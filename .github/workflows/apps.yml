@@ -1,0 +1,163 @@
+name: Apps SDK
+
+on:
+  # Every push to main and every pull request: the API client of ctx.pachca is
+  # generated from the spec, which is not in git, so path filters cannot tell
+  # whether a change reaches the packages. check-release decides whether a push
+  # publishes.
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.20.2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Test the packages
+        run: bunx turbo run test --filter=@pachca/app-sdk --filter=@pachca/app-react --filter=@pachca/app-tests
+
+  check-release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      should_publish: ${{ steps.check.outputs.should_publish }}
+      version: ${{ steps.check.outputs.version }}
+      dist_tag: ${{ steps.check.outputs.dist_tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.20.2
+      - name: Check apps release
+        id: check
+        run: node scripts/check-release.mjs --product apps --npm @pachca/app-sdk --version-rule calver --allow-prerelease >> "$GITHUB_OUTPUT"
+
+      - name: First publish needs a bootstrap
+        if: steps.check.outputs.first_publish == 'true'
+        run: |
+          MSG="First publish: run scripts/npm-bootstrap.mjs for each package, add the trusted publishers, then run this workflow"
+          echo "::notice title=@pachca/app-sdk is not on npm yet::${MSG} (docs/releases.md)"
+          {
+            echo "### @pachca/app-sdk is not on npm yet"
+            echo
+            echo "${MSG}:"
+            echo
+            echo "1. \`node scripts/npm-bootstrap.mjs packages/app-sdk\`, the same for \`packages/app-react\` and \`packages/create-app\`"
+            echo "2. Trusted publisher on npmjs.com for each: GitHub Actions, \`pachca\` / \`openapi\`, workflow \`apps.yml\`, no environment"
+            echo "3. Within 48 hours: \`gh workflow run apps.yml --ref main\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.check-release.outputs.should_publish == 'true'
+    needs: [test, check-release]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: publish-apps
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.4
+      # setup-node v7 is what makes trusted publishing work (see mcp-manifest.yml).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.21.0
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+      - run: bun install --frozen-lockfile
+
+      # The packages keep 0.0.0 in the repository. The release number goes into
+      # all three, and `workspace:*` (which npm does not rewrite) becomes that
+      # exact number: app-react and the apps create-app makes take the SDK of
+      # their own release.
+      - name: Set the version (from releases.json)
+        env:
+          VERSION: ${{ needs.check-release.outputs.version }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            for (const dir of ["packages/app-sdk", "packages/app-react", "packages/create-app"]) {
+              const file = `${dir}/package.json`;
+              const p = JSON.parse(fs.readFileSync(file, "utf8"));
+              p.version = process.env.VERSION;
+              for (const deps of [p.dependencies, p.peerDependencies]) {
+                for (const name of Object.keys(deps ?? {})) if (deps[name].startsWith("workspace:")) deps[name] = process.env.VERSION;
+              }
+              fs.writeFileSync(file, JSON.stringify(p, null, 2) + "\n");
+            }
+          '
+
+      - name: Build
+        run: bunx turbo run build --filter=@pachca/app-sdk --filter=@pachca/app-react --filter=@pachca/create-app
+
+      # The platform accepts a build by its protocol, not by the SDK number: an SDK
+      # with a protocol the production platform does not run yet would be refused
+      # on every ship. A release needs the current or a legacy protocol there
+      # (/_info of the platform, APPS_PLATFORM_URL).
+      - name: The platform runs this protocol
+        env:
+          PLATFORM_URL: ${{ vars.APPS_PLATFORM_URL }}
+        run: |
+          node --input-type=module -e '
+            const { PROTOCOL } = await import("./packages/app-sdk/dist/protocol.js");
+            if (!process.env.PLATFORM_URL) throw new Error("repository variable APPS_PLATFORM_URL is not set");
+            const r = await fetch(new URL("/_info", process.env.PLATFORM_URL));
+            if (!r.ok) throw new Error(`GET /_info: HTTP ${r.status}`);
+            const info = await r.json();
+            const ok = [info.protocol, ...info.legacy];
+            if (!ok.includes(PROTOCOL)) throw new Error(`protocol ${PROTOCOL} is not on the platform yet (it runs ${JSON.stringify(info)}): roll the platform out first`);
+            console.log(`protocol ${PROTOCOL}: the platform runs it (${JSON.stringify(info)})`);
+          '
+
+      # pachca-app refuses a CLI older than MIN_CLI, and the CLI of the same
+      # release is published by sdk.yml in parallel: wait for it, so the SDK
+      # never goes out without a CLI it accepts.
+      - name: The CLI this SDK needs is on npm
+        run: |
+          MIN_CLI=$(node --input-type=module -e 'const { MIN_CLI } = await import("./packages/app-sdk/dist/cli/setup.js"); console.log(MIN_CLI)')
+          for i in $(seq 1 30); do
+            if npm view "@pachca/cli@${MIN_CLI}" version >/dev/null 2>&1; then
+              echo "@pachca/cli@${MIN_CLI} is on npm"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::@pachca/cli@${MIN_CLI} is not on npm after 15 minutes: publish the CLI, then rerun this workflow"
+          exit 1
+
+      - name: Publish to npm (idempotent)
+        env:
+          VERSION: ${{ needs.check-release.outputs.version }}
+          DIST_TAG: ${{ needs.check-release.outputs.dist_tag }}
+        run: |
+          for pkg in create-app app-react app-sdk; do
+            if npm view "@pachca/${pkg}@${VERSION}" version 2>/dev/null; then
+              echo "@pachca/${pkg}@${VERSION} already published, skipping"
+            else
+              (cd "packages/${pkg}" && npm publish --access public --tag "${DIST_TAG}" --ignore-scripts)
+            fi
+          done

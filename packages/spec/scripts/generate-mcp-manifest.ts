@@ -876,6 +876,8 @@ const KNOWN_KEYWORDS = new Set([
   'x-replaces-set',
   // Who a scope is given to: read by `readOperations`.
   'x-scope-roles',
+  // Scopes embedded apps may be given: read by @pachca/app-sdk, not by tools.
+  'x-app-scopes',
   // An example key of a map, and how an SDK reads a union: for code, not for a model.
   'x-record-key-example',
   'x-union-deserializer',

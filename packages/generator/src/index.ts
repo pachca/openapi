@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { parseOpenAPI } from '@pachca/openapi-parser';
+import { loadOpenAPI, parseOpenAPI } from '@pachca/openapi-parser';
+import { generateApps, type AppsSpec } from './apps.js';
 import { transform } from './transform.js';
 import type { GenerateOptions, LanguageGenerator } from './lang/types.js';
 import { TypeScriptGenerator } from './lang/typescript.js';
@@ -21,8 +22,23 @@ const generators: Record<string, LanguageGenerator> = {
 };
 
 export const SUPPORTED_LANGS = Object.keys(generators);
+/** Языки и `apps`: клиент API Пачки для встроенных приложений (`@pachca/app-sdk`), типы и таблица методов прямо в outputDir. */
+export const TARGETS = [...SUPPORTED_LANGS, 'apps'];
+
+
+function writeApps(specPath: string, outputDir: string): void {
+  const { source, ops, scopes } = generateApps(loadOpenAPI(specPath) as unknown as AppsSpec);
+  fs.mkdirSync(outputDir, { recursive: true });
+  fs.writeFileSync(path.join(outputDir, 'pachca.ts'), source);
+  fs.writeFileSync(path.join(outputDir, 'ops.json'), JSON.stringify(ops, null, 1) + '\n');
+  fs.writeFileSync(path.join(outputDir, 'scopes.json'), JSON.stringify(scopes, null, 1) + '\n');
+  console.log(`  apps → ${outputDir} (${Object.keys(ops).length} методов)`);
+}
 
 export function generate(specPath: string, outputDir: string, langs: string[], options?: GenerateOptions): void {
+  if (langs.includes('apps')) writeApps(specPath, outputDir);
+  langs = langs.filter((l) => l !== 'apps');
+  if (!langs.length) return;
   // 1. Parse OpenAPI spec
   const spec = parseOpenAPI(specPath);
   console.log(`Parsed ${spec.info.title} v${spec.info.version}`);

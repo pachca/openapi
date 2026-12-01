@@ -1,0 +1,28 @@
+{
+  "ok": [
+    { "name": "вебхук с подписью и своей функцией", "manifest": { "db": true, "webhooks": { "orders": { "signature": { "header": "X-Signature", "secret": "ORDERS_SECRET" } } } }, "functions": { "hooks.orders": { "kind": "webhook" } } },
+    { "name": "любой адрес, но с подписью", "manifest": { "db": true, "webhooks": { "orders": { "signature": { "header": "X-Signature", "secret": "ORDERS_SECRET" }, "allow": ["0.0.0.0/0"] } } }, "functions": { "hooks.orders": { "kind": "webhook" } } },
+    { "name": "вебхук только по адресам", "manifest": { "db": true, "webhooks": { "alerts": { "allow": ["10.0.0.0/8", "127.0.0.1", "::1"] } } }, "functions": { "hooks.alerts": { "kind": "webhook" } } },
+    { "name": "событие со своей функцией", "manifest": { "db": true, "pachca": { "events": ["message.new"] } }, "functions": { "bot.onMessage": { "kind": "pachcaEvent", "event": "message.new" } } },
+    { "name": "ключ подключения на хост из fetch", "manifest": { "db": true, "fetch": ["api.example.com"], "secrets": { "API_KEY": { "host": "api.example.com", "header": "Authorization", "prefix": "Bearer " } } }, "functions": { "items.list": { "kind": "query" } } }
+  ],
+  "bad": [
+    { "name": "вебхук без функции", "manifest": { "db": true, "webhooks": { "orders": { "allow": ["10.0.0.0/8"] } } }, "functions": { "items.list": { "kind": "query" } } },
+    { "name": "функция вебхука другого вида", "manifest": { "db": true, "webhooks": { "orders": { "allow": ["10.0.0.0/8"] } } }, "functions": { "hooks.orders": { "kind": "action" } } },
+    { "name": "две функции одного вебхука", "manifest": { "db": true, "webhooks": { "orders": { "allow": ["10.0.0.0/8"] } } }, "functions": { "a.orders": { "kind": "webhook" }, "b.orders": { "kind": "webhook" } } },
+    { "name": "вебхук без базы", "manifest": { "db": false, "webhooks": { "orders": { "allow": ["10.0.0.0/8"] } } }, "functions": { "hooks.orders": { "kind": "webhook" } } },
+    { "name": "вебхук без подписи и адресов", "manifest": { "db": true, "webhooks": { "orders": {} } }, "functions": { "hooks.orders": { "kind": "webhook" } } },
+    { "name": "любой IPv4 без подписи", "manifest": { "db": true, "webhooks": { "orders": { "allow": ["0.0.0.0/0"] } } }, "functions": { "hooks.orders": { "kind": "webhook" } } },
+    { "name": "любой IPv6 без подписи", "manifest": { "db": true, "webhooks": { "orders": { "allow": ["::/0"] } } }, "functions": { "hooks.orders": { "kind": "webhook" } } },
+    { "name": "сеть /0 с адресом без подписи", "manifest": { "db": true, "webhooks": { "orders": { "allow": ["10.1.2.3/0"] } } }, "functions": { "hooks.orders": { "kind": "webhook" } } },
+    { "name": "allow не адрес", "manifest": { "db": true, "webhooks": { "orders": { "allow": ["example.com"] } } }, "functions": { "hooks.orders": { "kind": "webhook" } } },
+    { "name": "allow с неверной длиной префикса", "manifest": { "db": true, "webhooks": { "orders": { "allow": ["10.0.0.0/33"] } } }, "functions": { "hooks.orders": { "kind": "webhook" } } },
+    { "name": "имя вебхука с заглавной буквы", "manifest": { "db": true, "webhooks": { "Orders": { "allow": ["10.0.0.0/8"] } } }, "functions": { "hooks.Orders": { "kind": "webhook" } } },
+    { "name": "секрет подписи уже ключ подключения", "manifest": { "db": true, "fetch": ["api.example.com"], "secrets": { "ORDERS_SECRET": { "host": "api.example.com", "header": "Authorization" } }, "webhooks": { "orders": { "signature": { "header": "X-Signature", "secret": "ORDERS_SECRET" } } } }, "functions": { "hooks.orders": { "kind": "webhook" } } },
+    { "name": "событие без функции", "manifest": { "db": true, "pachca": { "events": ["message.new"] } }, "functions": { "items.list": { "kind": "query" } } },
+    { "name": "две функции одного события", "manifest": { "db": true, "pachca": { "events": ["message.new"] } }, "functions": { "a.on": { "kind": "pachcaEvent", "event": "message.new" }, "b.on": { "kind": "pachcaEvent", "event": "message.new" } } },
+    { "name": "функция события без подписки", "manifest": { "db": true }, "functions": { "bot.onClick": { "kind": "pachcaEvent", "event": "button.click" } } },
+    { "name": "событие без базы", "manifest": { "db": false, "pachca": { "events": ["message.new"] } }, "functions": { "bot.onMessage": { "kind": "pachcaEvent", "event": "message.new" } } },
+    { "name": "ключ подключения на хост не из fetch", "manifest": { "db": true, "fetch": ["api.example.com"], "secrets": { "API_KEY": { "host": "other.example.com", "header": "Authorization" } } }, "functions": { "items.list": { "kind": "query" } } }
+  ]
+}

@@ -128,6 +128,13 @@ export const GENERATED = [
     files: ['sdk/typescript/src/generated/**'],
   },
   {
+    name: 'apps API client',
+    task: '@pachca/app-sdk#generate',
+    product: 'apps',
+    git: false,
+    files: ['packages/app-sdk/src/generated/**'],
+  },
+  {
     name: 'Python SDK',
     task: '@pachca/python#generate',
     product: 'sdk',

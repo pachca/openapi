@@ -1,0 +1,85 @@
+import { expect, test } from 'vitest';
+import fixture from '../contract/pachca-transport.json' with { type: 'json' };
+import { pachcaClient, withPachca, type PachcaTransport, type TransportCall } from '../src/client.ts';
+import { PachcaError } from '../src/pachca.ts';
+import { same } from './contract.ts';
+
+function transport(reply: unknown) {
+  const sent: TransportCall[] = [];
+  const t: PachcaTransport = {
+    request: async (c) => {
+      sent.push(c);
+      return reply as Awaited<ReturnType<PachcaTransport['request']>>;
+    },
+    uploadFile: async () => ({ key: 'k', name: 'a.txt', size: 1, fileType: 'file' }),
+    saveFile: async () => ({ id: 'f' as never, name: 'a.txt', size: 1, contentType: 'text/plain' }),
+  };
+  return { t, sent };
+}
+
+const method = (client: Record<string, unknown>, name: string) => {
+  const [s, m] = name.split('.') as [string, string];
+  return (client[s] as Record<string, (a?: unknown) => Promise<unknown>>)[m]!;
+};
+
+for (const c of fixture.calls) {
+  test(`pachca-transport.json: ${c.what}`, async () => {
+    const { t, sent } = transport(c.reply);
+    const run = method(pachcaClient(t, c.side as 'bot' | 'user', fixture.manifest, c.role), c.method)(c.args);
+    if (c.error) {
+      const e = (await run.catch((x: unknown) => x)) as PachcaError;
+      same('pachca-transport.json', `${c.method}: ошибка`, [e instanceof PachcaError, e.status, e.code, e.message], [true, c.error.status, c.error.code, 'message' in c.error ? c.error.message : e.message]);
+    } else {
+      same('pachca-transport.json', `${c.method}: результат`, (await run) ?? null, c.result);
+    }
+    same('pachca-transport.json', `${c.method}: запрос транспорту`, sent, [c.request]);
+  });
+}
+
+for (const r of fixture.refusals) {
+  test(`pachca-transport.json: отказ до запроса, ${r.what}`, async () => {
+    const { t, sent } = transport({ status: 200 });
+    const e = (await method(pachcaClient(t, r.side as 'bot' | 'user', fixture.manifest, r.role), r.method)().catch((x: unknown) => x)) as Error & {
+      code: string;
+    };
+    same('pachca-transport.json', `${r.method}: отказ`, [e.code, e.message], [r.code, r.message]);
+    expect(sent).toStrictEqual([]);
+  });
+}
+
+test('profile:read у пользователя есть, если манифест даёт ему любые права', async () => {
+  const { t, sent } = transport({ status: 200, data: { data: { id: 1 } } });
+  await method(pachcaClient(t, 'user', { pachca: { user: ['chats:read'] } }, 'user'), 'profile.getProfile')();
+  expect(sent).toHaveLength(1);
+});
+
+test('withPachca: ctx.pachca из транспорта, сторона собирается при обращении, файловые методы платформы', async () => {
+  const { t } = transport({ status: 200 });
+  let touched = 0;
+  const raw = {
+    bot: t,
+    get user(): PachcaTransport {
+      touched++;
+      throw new Error('ctx.pachca.user недоступен');
+    },
+  };
+  const def = withPachca({ kind: 'action', handler: async (ctx: any, _args: unknown) => [typeof ctx.pachca.bot.chats.listChats, await ctx.pachca.bot.uploadFile('x')] }, fixture.manifest);
+  expect(def.kind).toBe('action');
+  expect(await def.handler({ pachca: raw, actor: null }, {})).toStrictEqual(['function', { key: 'k', name: 'a.txt', size: 1, fileType: 'file' }]);
+  expect(touched).toBe(0);
+  const query = withPachca({ handler: (ctx: any, _args: unknown) => ctx }, fixture.manifest);
+  expect(query.handler({ actor: null }, {})).toStrictEqual({ actor: null });
+});
+
+test('pachca-transport.json: стороны ctx.pachca от платформы', () => {
+  same('pachca-transport.json', 'методы транспорта', Object.keys(transport(null).t).sort(), fixture.transport);
+});
+
+test('ответ Пачки с ошибкой у файловых методов платформы становится PachcaError', async () => {
+  const { t } = transport({ status: 200 });
+  t.uploadFile = async () => {
+    throw Object.assign(new Error('Пачка ответила 403'), { name: 'PachcaError', status: 403, body: { errors: [{ code: 'forbidden', message: 'нельзя' }] } });
+  };
+  const e = (await (pachcaClient(t, 'bot', fixture.manifest).uploadFile as (f: string) => Promise<unknown>)('x').catch((x: unknown) => x)) as PachcaError;
+  expect([e instanceof PachcaError, e.status, e.code, e.message]).toStrictEqual([true, 403, 'forbidden', 'нельзя']);
+});

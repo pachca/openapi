@@ -44,6 +44,21 @@
       ],
       "cache": true
     },
+    "@pachca/app-sdk#generate": {
+      "dependsOn": [
+        "@pachca/spec#generate",
+        "@pachca/openapi-parser#build"
+      ],
+      "inputs": [
+        "../spec/openapi.yaml",
+        "../generator/src/**",
+        "../generator/bin/**"
+      ],
+      "outputs": [
+        "src/generated/**"
+      ],
+      "cache": true
+    },
     "@pachca/python#generate": {
       "dependsOn": [
         "setup",
@@ -573,6 +588,33 @@
         "skills/**"
       ],
       "cache": false
+    },
+    "@pachca/app-sdk#test": {
+      "dependsOn": [
+        "generate"
+      ],
+      "inputs": [
+        "src/**",
+        "tests/**",
+        "contract/**",
+        "../spec/openapi.yaml",
+        "../generator/src/**"
+      ],
+      "cache": true
+    },
+    "@pachca/app-tests#test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "apps/**",
+        "tests/**",
+        "vitest.config.ts",
+        "tsconfig.json",
+        "!apps/*/_generated/**",
+        "!apps/*/dist/**"
+      ],
+      "cache": true
     }
   }
 }

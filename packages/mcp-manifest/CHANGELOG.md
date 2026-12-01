@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.13.0 (2026-12-01)
+
+Tools for Pachca apps, and texts about app bots and exports. schema_version stays 1.2.0.
+
+- New tools of the Apps section: `pachca_list_apps`, `pachca_create_app`, `pachca_get_app`, `pachca_update_app`, `pachca_delete_app`, `pachca_list_app_logs` and `pachca_list_app_secrets`. Uploading a version and writing secrets stay with a person through `npx pachca-app` and the CLI.
+- `pachca_update_bot`, `pachca_delete_bot` and `pachca_self_update_bot_webhook`: the name, webhook, events and OAuth client of an app's bot are changed by the app, and the bot is deleted together with it.
+- `pachca_request_export`: a workspace builds one export at a time, the next one is ordered once the previous archive is ready.
+- `pachca_get_token_info`: scopes `apps:read` and `apps:write`.
+
 ## 1.12.1 (2026-11-30)
 
 Texts about chat search and form submissions, and the skills of the Pachca plugin in the package. schema_version stays 1.2.0.

@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 2.2.15 (2026-12-01)
+
+### Changes
+
+- Bot field hints are clarified, operations and fields are the same as in 2.2.14
+
 ## 2.2.14 (2026-11-30)
 
 ### Changes

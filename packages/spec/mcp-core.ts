@@ -258,6 +258,9 @@ export const NOT_TOOLS: Record<OperationKey, string> = {
   'PUT /apps/{id}/secrets/{name}':
     'The body is the secret value itself. Through a tool it would pass through the model context and its logs; ' +
     '`npx pachca-app secret set` reads it from stdin or a hidden prompt.',
+  'DELETE /apps/{id}/secrets/{name}':
+    'Removes a secret value for good: it cannot be read back, only the person who knows it sets it again. ' +
+    'Secrets are set and removed by a person: `npx pachca-app secret rm`.',
 };
 
 /**

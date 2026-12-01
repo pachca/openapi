@@ -92,6 +92,9 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
   if (!released) return undefined;
   const web = a.url === DEFAULT_API ? `https://app.pachca.com/app/${encodeURIComponent(app)}` : undefined;
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
+  if (fresh && opts.mode === 'production') {
+    io.err(`  Доступ private: открывает только автор. Открыть коллегам: ${c.bold('npx pachca-app edit --visibility link|public')}\n\n`);
+  }
   io.out(`${app}\n`);
   return app;
 }

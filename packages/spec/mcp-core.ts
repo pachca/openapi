@@ -232,38 +232,6 @@ export const STANDALONE_STEPS: Record<OperationKey, string> = {
 };
 
 /**
- * Operations that are no tool, each with the reason.
- *
- * Every operation becomes a tool by construction, so a method added to the
- * contract cannot end up nowhere; the steps above and the steps of the OAuth
- * flow are the exceptions that have a shape of their own, and this table is the
- * one for an operation whose request or answer only a program can use, or that a
- * model must not run (an irreversible delete, a secret value). A link to such an
- * operation in the spec keeps its words, as a link to a chain step does. The
- * build fails when a key here is no operation of the spec or has no reason.
- */
-export const NOT_TOOLS: Record<OperationKey, string> = {
-  'GET /webhooks/events/stream':
-    'The answer is a link for a program to hold open as a stream of events. A model holds no connection, and the ' +
-    'link, which lets whoever has it read the bot’s events with no token, would only sit in its context.',
-  'POST /apps/{id}/versions':
-    'The body is a built app — its code, schema and static files in base64, up to 32 MB — that only the build ' +
-    'of `@pachca/app-sdk` makes; a model writes no build by hand, and `npx pachca-app ship` sends it.',
-  'GET /apps/{id}/source':
-    'The answer is every file of the app folder in base64, up to 5 MB, for `npx pachca-app pull` to write ' +
-    'to disk; in a context it is only bytes nobody reads.',
-  'DELETE /apps/{id}':
-    'Deletes the app with its versions, database, files and secrets for good. A person deletes an app on purpose ' +
-    'with `pachca apps delete`; a model that only builds one has no reason to, and one wrong id loses data for good.',
-  'PUT /apps/{id}/secrets/{name}':
-    'The body is the secret value itself. Through a tool it would pass through the model context and its logs; ' +
-    '`npx pachca-app secret set` reads it from stdin or a hidden prompt.',
-  'DELETE /apps/{id}/secrets/{name}':
-    'Removes a secret value for good: it cannot be read back, only the person who knows it sets it again. ' +
-    'Secrets are set and removed by a person: `npx pachca-app secret rm`.',
-};
-
-/**
  * Fields that take keys of uploads already made, lifted out to an argument of
  * their own that the server fills by uploading.
  *

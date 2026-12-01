@@ -10843,6 +10843,7 @@ interface BotOperations {
 
 Чтобы ничего не пропустить, после каждого подключения, в том числе после переподключения и смены ссылки, дождитесь подтверждения подписки и только потом прочитайте [Историю событий](GET /webhooks/events). Доставка в поток не гарантирована: обработанные события всё равно удаляйте методом [Удаление события истории](DELETE /webhooks/events/{id}), а повторы отсекайте по `id`. Если у бота есть адрес вебхука и запись удалена до повторной доставки на него, повтор приходит в поток ещё раз с новым `id`: такие повторы отсекают по ключу из `payload`, как в разделе [Идемпотентная обработка](/guides/webhook/handler#idempotentnaya-obrabotka). Подробнее — в разделе [События в реальном времени](/guides/webhook/polling#sobytiya-v-realnom-vremeni).
 """)
+  @extension("x-mcp-skip", "The answer is a link for a program to hold open as a stream of events. A model holds no connection, and the link, which lets whoever has it read the bot’s events with no token, would only sit in its context.")
   @route("/webhooks/events/stream")
   @get
   getWebhookEventsStream(): {
@@ -11767,6 +11768,7 @@ interface AppOperations {
 
 Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
 """)
+  @extension("x-mcp-skip", "Deletes the app with its versions, database, files and secrets for good. A person deletes an app on purpose with `pachca apps delete`; a model that only builds one has no reason to, and one wrong id loses data for good.")
   @route("/{id}")
   @delete
   deleteApp(
@@ -11813,6 +11815,7 @@ interface AppOperations {
 
 Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
 """)
+  @extension("x-mcp-skip", "The body is a built app — its code, schema and static files in base64, up to 32 MB — that only the build of `@pachca/app-sdk` makes; a model writes no build by hand, and `npx pachca-app ship` sends it.")
   @route("/{id}/versions")
   @post
   createAppVersion(
@@ -11862,6 +11865,7 @@ interface AppOperations {
 
 Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
 """)
+  @extension("x-mcp-skip", "The answer is every file of the app folder in base64, up to 5 MB, for `npx pachca-app pull` to write to disk; in a context it is only bytes nobody reads.")
   @route("/{id}/source")
   @get
   getAppSource(
@@ -11990,6 +11994,7 @@ interface AppOperations {
 
 Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
 """)
+  @extension("x-mcp-skip", "The body is the secret value itself. Through a tool it would pass through the model context and its logs; `npx pachca-app secret set` reads it from stdin or a hidden prompt.")
   @route("/{id}/secrets/{name}")
   @put
   setAppSecret(
@@ -12037,6 +12042,7 @@ interface AppOperations {
 
 Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства. Раздел «Приложения» доступен пространствам из бета-программы, записаться можно на https://pachca.com/custom-apps.
 """)
+  @extension("x-mcp-skip", "Removes a secret value for good: it cannot be read back, only the person who knows it sets it again. Secrets are set and removed by a person: `npx pachca-app secret rm`.")
   @route("/{id}/secrets/{name}")
   @delete
   deleteAppSecret(

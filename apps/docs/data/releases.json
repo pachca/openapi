@@ -1,5 +1,102 @@
 [
   {
+    "product": "mcp",
+    "version": "1.13.0",
+    "date": "2026-12-01",
+    "changes": [
+      {
+        "type": "+",
+        "description": "Инструменты раздела «Приложения»: `pachca_list_apps`, `pachca_create_app`, `pachca_get_app`, `pachca_update_app`, `pachca_list_app_logs` и `pachca_list_app_secrets`. Загрузку версии, удаление приложения и запись секретов делает человек через `npx pachca-app` и CLI."
+      },
+      {
+        "type": "~",
+        "description": "`pachca_update_bot`, `pachca_delete_bot` и `pachca_self_update_bot_webhook`: у бота приложения название, вебхук, события и OAuth-клиент меняет приложение, а удаляется бот вместе с ним"
+      },
+      {
+        "type": "~",
+        "description": "`pachca_request_export`: экспорт пространства собирается по одному, следующий заказывают, когда готов архив предыдущего"
+      }
+    ]
+  },
+  {
+    "product": "plugin",
+    "version": "1.1.1",
+    "date": "2026-12-01",
+    "changes": [
+      {
+        "type": "~",
+        "description": "`pachca-admin` и `pachca-api`: экспорт пространства собирается по одному, и следующий период заказывают, когда готов архив предыдущего"
+      }
+    ]
+  },
+  {
+    "product": "n8n",
+    "version": "2.2.15",
+    "date": "2026-12-01",
+    "changes": [
+      {
+        "type": "~",
+        "description": "Подсказки полей бота уточнены, операции и поля те же, что в 2.2.14"
+      }
+    ]
+  },
+  {
+    "product": "cli",
+    "version": "2026.12.0",
+    "date": "2026-12-01",
+    "changes": [
+      {
+        "type": "+",
+        "description": "Команды `pachca apps`: список, создание, просмотр, редактирование и удаление приложений, загрузка версии, исходники, журнал и секреты. Значение секрета `pachca apps set-secret` читает из stdin или скрытого ввода."
+      },
+      {
+        "type": "~",
+        "description": "Ошибка API в выводе несёт `payload` из ответа, например список изменений прав при `consent_required`"
+      }
+    ]
+  },
+  {
+    "product": "sdk",
+    "version": "1.11.2",
+    "date": "2026-12-01",
+    "changes": [
+      {
+        "type": "+",
+        "description": "Сервис `apps`: список, создание, редактирование и удаление приложений, загрузка версии, исходники, журнал и секреты, скоупы `apps:read` и `apps:write` и коды отказов загрузки версии"
+      }
+    ]
+  },
+  {
+    "product": "generator",
+    "version": "1.5.0",
+    "date": "2026-12-01",
+    "changes": [
+      {
+        "type": "+",
+        "description": "Язык `apps`: типы и таблица методов клиента API для приложений Пачки, его собирает `@pachca/app-sdk`"
+      }
+    ]
+  },
+  {
+    "product": "apps",
+    "version": "2026.12.0",
+    "date": "2026-12-01",
+    "changes": [
+      {
+        "type": "+",
+        "description": "`npm create @pachca/app` создаёт приложение с функциями, базой, интерфейсом на React и инструкцией для ИИ-агента в `AGENTS.md`"
+      },
+      {
+        "type": "+",
+        "description": "`npx pachca-app`: проверка, сборка и загрузка версии в Пачку, журнал, секреты, исходники и настройки приложения"
+      },
+      {
+        "type": "+",
+        "description": "`@pachca/app-react`: хуки для живых запросов, мутаций и заданий в интерфейсе приложения"
+      }
+    ]
+  },
+  {
     "product": "sdk",
     "version": "1.11.2-beta.1",
     "date": "2026-11-30",

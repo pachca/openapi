@@ -2,7 +2,7 @@ import { build, check } from '@pachca/app-sdk/build';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { app, copy, patch } from './apps.js';
+import { copy, patch } from './apps.js';
 
 const TASKS = 'server/tasks.ts';
 const SCREEN = 'src/screens/Tasks.tsx';
@@ -37,7 +37,8 @@ const cases: [string, string, string, string, string?][] = [
 
 describe('check', () => {
   test('чистое приложение проходит', async () => {
-    expect(await check(app('tasks'))).toEqual({ ok: true, problems: [] });
+    // Копия: build.test собирает apps/tasks на месте параллельно, а check тоже пишет в _generated
+    expect(await check(copy('tasks', 'check-clean'))).toEqual({ ok: true, problems: [] });
   });
 
   test('свой tsconfig.json не ослабляет проверку типов', async () => {

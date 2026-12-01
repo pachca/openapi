@@ -1,0 +1,19 @@
+import { internal } from "../_generated/api";
+import { pachcaEvent } from "../_generated/server";
+
+// «/дежурный 2026-12-01»: бот отвечает именем из списка сотрудников
+export const onMessage = pachcaEvent("message.new", {
+  handler: async (ctx, event): Promise<void> => {
+    const day = /^\/дежурный\s+(\d{4}-\d{2}-\d{2})/.exec(event.content)?.[1];
+    if (!day) return;
+    const duty = await ctx.runQuery(internal.duties.onDay, { day });
+    let content = `На ${day} дежурного нет`;
+    if (duty) {
+      const { data } = await ctx.pachca.bot.users.getUser({ path: { id: Number(duty.userId) } });
+      content = `${day} дежурит ${data.firstName} ${data.lastName}`;
+    }
+    await ctx.pachca.bot.messages.createMessage({
+      body: { message: { entityType: "discussion", entityId: event.chat_id, content } },
+    });
+  },
+});

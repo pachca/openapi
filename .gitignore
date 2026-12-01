@@ -103,6 +103,8 @@ obj/
 /apps/docs/public/skills/
 /apps/docs/public/.well-known/skills/
 /apps/docs/public/.well-known/agent-skills/
+# The reference blocks of the «Приложения» pages (generate-apps-reference).
+/apps/docs/data/apps-reference.json
 
 # The spec, its English version and the MCP manifest with the package copies.
 # `turbo build` writes them (packages/spec compiles typespec.tsp, applies the

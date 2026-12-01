@@ -1,0 +1,6 @@
+:root { --bg: #fff; --fg: #1f2329; --muted: #8a9099; }
+:root[data-pachca-theme="dark"] { --bg: #1e1f22; --fg: #e8eaed; --muted: #9aa0a6; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.4 system-ui, sans-serif; }
+main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+.muted { color: var(--muted); }
+.done { text-decoration: line-through; }

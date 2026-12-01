@@ -57,7 +57,7 @@ const PRODUCT_LINKS: Record<ReleaseProduct, (v: string) => string> = {
   sdk: () => '/guides/sdk/overview',
   generator: (v) => `https://www.npmjs.com/package/@pachca/generator/v/${v}`,
   n8n: (v) => `https://www.npmjs.com/package/n8n-nodes-pachca/v/${v}`,
-  apps: (v) => `https://www.npmjs.com/package/@pachca/app-sdk/v/${v}`,
+  apps: () => '/guides/apps/overview',
 };
 
 const CHANGE_TYPE_ICONS: Record<string, { icon: string; color: string }> = {

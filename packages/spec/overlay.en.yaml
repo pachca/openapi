@@ -290,7 +290,7 @@ actions:
 
         When the archive is ready, a webhook with the identifier in the `export_id` field arrives at the address from `webhook_url`. The employee who ordered it receives an email and a notification in Pachca with a link of the form `/full_exports/{id}` — the number in it is the identifier.
 
-        The workspace can order the next export 90 seconds after the previous one, even if that one is still being assembled. An earlier request responds `422` with the `rate_limit` code. A request rejected because of its period, chat list or date format does not start the pause.
+        The workspace can order the next export once the archive of the previous one is assembled, and no sooner than 90 seconds after the last request. Otherwise the method responds `422` with the `rate_limit` code. A refusal because of an archive still being assembled starts the pause too, and a refusal because of the period, chat list or date format does not. An export not assembled within three hours no longer holds up the next one.
 
         The address in `webhook_url` must be reachable from the internet over `http` or `https`, otherwise the method responds `422` with the `invalid_webhook_url` code and the export does not start. An address with a typo, without a host, with another scheme or with an IP address from a private range is rejected before the pause, and the corrected request can be sent at once. A host name that does not resolve or leads to a private address (for example, `localhost`) is checked only after the request has started the pause, so the corrected request can be sent only after it.
   - target: $.paths['/chats/exports'].post.parameters[?(@.name=='Prefer')]

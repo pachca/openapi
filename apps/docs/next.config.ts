@@ -49,9 +49,10 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Section indexes /api/llms.txt, /guides/llms.txt, /updates/llms.txt: the
-        // proxy skips .txt, so their headers come from here, as for /llms.txt.
-        source: '/:section(api|guides|updates)/llms\\.txt',
+        // Section indexes /api/llms.txt, /guides/llms.txt, /guides/apps/llms.txt,
+        // /updates/llms.txt: the proxy skips .txt, so their headers come from here,
+        // as for /llms.txt.
+        source: '/:section(api|guides|guides/apps|updates)/llms\\.txt',
         headers: [
           { key: 'Content-Type', value: 'text/plain; charset=utf-8' },
           { key: 'Access-Control-Allow-Origin', value: '*' },

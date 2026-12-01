@@ -14,6 +14,8 @@ import {
 import { sortTagsByOrder } from '../lib/guides-config';
 import { TAG_TRANSLATIONS } from '../lib/tag-translations';
 import { getOrderedPages } from '../lib/ordered-pages';
+import { APPS_SECTIONS } from '../lib/tabs-config';
+import { getGuideData } from '../lib/content-loader';
 import type { Endpoint } from '../lib/openapi/types';
 import { generateRequestExample, generateExample } from '../lib/openapi/example-generator';
 import { publishSkills, SKILL_SUMMARIES } from './skills/generate';
@@ -33,7 +35,14 @@ const SITE_URL = 'https://dev.pachca.com';
 const ROOT_UPDATES = 5;
 /** The root llms.txt must fit an agent's read: AFDocs warns above 50 000 characters. */
 const LLMS_TXT_MAX_CHARS = 50_000;
+/** Tags whose methods stay out of the root index: their tab's index lists them. */
 const ROOT_HIDDEN_TAGS = new Set(['Apps']);
+/**
+ * Tabs with pages of their own under /guides. The root index names only their
+ * overview, the rest is in /guides/llms.txt (and /guides/apps/llms.txt): the
+ * root file has no room for every page of every tab.
+ */
+const ROOT_OVERVIEW_ONLY = ['/guides/apps/', '/guides/cli/', '/guides/sdk/', '/guides/n8n/'];
 
 function groupByTag(endpoints: Endpoint[]) {
   const grouped = new Map<string, Endpoint[]>();
@@ -79,6 +88,7 @@ function generateLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>>, sizes: B
   content +=
     `> Индексы разделов (только нужный срез): [/api/llms.txt](${SITE_URL}/api/llms.txt) — методы и основы API, ` +
     `[/guides/llms.txt](${SITE_URL}/guides/llms.txt) — руководства, ` +
+    `[/guides/apps/llms.txt](${SITE_URL}/guides/apps/llms.txt) — приложения внутри Пачки, ` +
     `[/updates/llms.txt](${SITE_URL}/updates/llms.txt) — обновления по датам.\n\n`;
 
   // Compact self-contained essentials so an agent reading only llms.txt
@@ -178,6 +188,10 @@ function generateLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>>, sizes: B
     ['Авторизация и выбор токена', '/api/authorization.md'],
     ['Отправить сообщение', '/api/messages/create.md'],
     ['Уведомления из внешней системы: входящий вебхук', '/guides/incoming-webhooks.md'],
+    [
+      'Приложение для своей команды внутри Пачки: заявки, график, реестр',
+      '/guides/apps/overview.md',
+    ],
     ['Создание бота: от создания до первого ответа', '/guides/bots/setup.md'],
     ['Общение с ботом: команды, упоминания, ответ в тред', '/guides/bots/conversations.md'],
     ['Боты: что выбрать под задачу', '/guides/bots/overview.md'],
@@ -387,8 +401,17 @@ function generateLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>>, sizes: B
     `прежний формат и файлы скиллов по отдельности: \`${SITE_URL}/.well-known/skills/index.json\`.\n\n`;
 
   content += '## Руководства\n\n';
-  content += `Длинные описания здесь сокращены, полные — в [/guides/llms.txt](${SITE_URL}/guides/llms.txt).\n\n`;
+  content +=
+    `Длинные описания здесь сокращены, полные — в [/guides/llms.txt](${SITE_URL}/guides/llms.txt). ` +
+    `От разделов «Приложения», CLI, SDK и n8n здесь только обзор, остальные их страницы там же, ` +
+    `а «Приложения» целиком — в [/guides/apps/llms.txt](${SITE_URL}/guides/apps/llms.txt).\n\n`;
   for (const guide of guidePages) {
+    if (
+      ROOT_OVERVIEW_ONLY.some((p) => guide.path.startsWith(p)) &&
+      !guide.path.endsWith('/overview')
+    ) {
+      continue;
+    }
     // Homepage twin is /index.md. `/.md` only resolved thanks to a rewrite in
     // next.config.ts — point at the real file instead of leaning on it.
     const mdPath = guide.path === '/' ? '/index.md' : `${guide.path}.md`;
@@ -525,7 +548,11 @@ function insertLlmsDocumentMap(content: string): string {
       idx: skillsIdx,
     },
     { name: 'Руководства', desc: 'Страницы-руководства (Markdown по `.md`)', idx: guidesIdx },
-    { name: 'API-методы', desc: 'Все методы API, сгруппированы по разделам', idx: apiIdx },
+    {
+      name: 'API-методы',
+      desc: 'Методы API по разделам, методы приложений — в /api/llms.txt',
+      idx: apiIdx,
+    },
     { name: 'Обновления', desc: 'Журнал обновлений по датам', idx: updIdx },
     { name: 'Дополнительно', desc: 'Прочие ссылки и контакты', idx: addIdx },
   ];
@@ -1667,7 +1694,7 @@ function insertDocumentMap(content: string): string {
     `| How-to Guides — рецепты задач с кодом TS/Python | ${L(howIdx)}–${L(guidesIdx) - 1} |`
   );
   rows.push(
-    `| Руководства — гайды: SDK, вебхуки, боты, формы, n8n, CLI | ${L(guidesIdx)}–${L(apiIdx) - 1} |`
+    `| Руководства — гайды: приложения, SDK, вебхуки, боты, формы, n8n, CLI | ${L(guidesIdx)}–${L(apiIdx) - 1} |`
   );
   for (let k = 0; k < guides.length; k++) {
     const end = k < guides.length - 1 ? L(guides[k + 1].idx) - 1 : L(apiIdx) - 1;
@@ -2283,7 +2310,7 @@ function generateGuidesSectionLlmsTxt(): string {
 
   let c = '# Пачка — руководства\n\n';
   c +=
-    '> Индекс раздела «Руководства»: гайды по интеграции (боты, вебхуки, формы, SDK, CLI, n8n, MCP, AI-агенты). ' +
+    '> Индекс раздела «Руководства»: гайды по интеграции (боты, приложения, вебхуки, формы, SDK, CLI, n8n, MCP, AI-агенты). ' +
     'Каждая ссылка ведёт на `.md` (или добавь `Accept: text/markdown`).\n\n';
   c += `[Родительский индекс](${SITE_URL}/llms.txt)\n\n`;
 
@@ -2325,6 +2352,9 @@ async function main() {
 
   writeFile('public/guides/llms.txt', generateGuidesSectionLlmsTxt());
   console.log('✓ public/guides/llms.txt');
+
+  writeFile('public/guides/apps/llms.txt', generateAppsSectionLlmsTxt(api));
+  console.log('✓ public/guides/apps/llms.txt');
 
   writeFile('public/updates/llms.txt', generateUpdatesSectionLlmsTxt());
   console.log('✓ public/updates/llms.txt');
@@ -2391,7 +2421,7 @@ async function main() {
   assertGeneratedMarkdownIntegrity(llmsTxt);
 
   console.log(
-    `\nTotal: ${7 + skillFiles.length + endpointFiles.length + guideFiles.length + updateFiles.length} files generated`
+    `\nTotal: ${8 + skillFiles.length + endpointFiles.length + guideFiles.length + updateFiles.length} files generated`
   );
 }
 
@@ -2421,6 +2451,55 @@ function sweepOrphanMarkdown(dirs: string[], writtenPaths: string[]): string[] {
   return removed;
 }
 
+/** Section sub-index served at `/guides/apps/llms.txt` — the whole «Приложения»
+ *  tab: how an agent starts, what only a person does, every page by section and
+ *  the /apps methods. An agent that builds an app reads this file first. */
+function generateAppsSectionLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>>): string {
+  let c = '# Приложения Пачки\n\n';
+  c +=
+    '> Приложение — рабочий инструмент команды внутри Пачки: заявки, графики, согласования, реестры. ' +
+    'Человек описывает задачу, агент или разработчик пишет код на TypeScript, а Пачка размещает приложение, ' +
+    'хранит его данные и показывает коллегам под их учётными записями. Своего сервера и базы не нужно. ' +
+    'Каждая ссылка ведёт на `.md` (или добавь `Accept: text/markdown`).\n\n';
+  c += `[Родительский индекс](${SITE_URL}/llms.txt)\n\n`;
+
+  c += '## С чего начать агенту\n\n';
+  c += `1. Сверь задачу с [Возможности и ограничения](${SITE_URL}/guides/apps/capabilities.md) до кода.\n`;
+  c +=
+    '2. Задача похожа на заявки, согласование или напоминания? Возьми готовое приложение: ' +
+    `[Примеры и приёмы](${SITE_URL}/guides/apps/examples.md).\n`;
+  c += '3. Создай папку: `npm create @pachca/app@latest <папка> -- --name "<Название>"`.\n';
+  c += '4. Прочитай `AGENTS.md` в созданной папке и работай по нему.\n';
+  c += '5. Проверяй код: `npx pachca-app check`.\n';
+  c +=
+    '6. Загружай копию для проверки: `npx pachca-app ship --mode staging`. Код выхода 4 — нужно согласие ' +
+    'человека на права: покажи список и повтори команду из вывода после его «да». Первая загрузка ' +
+    'спрашивает согласие всегда, у копии и у рабочего приложения отдельно.\n\n';
+  c +=
+    '**Только человек:** вход в CLI, согласие на права, значения секретов, доступ коллегам, `--force`, ' +
+    `загрузка в рабочее приложение без его «да» и удаление. Подробнее — [Работа с агентом](${SITE_URL}/guides/apps/agents.md).\n\n`;
+
+  for (const section of APPS_SECTIONS) {
+    c += `## ${section.title}\n`;
+    for (const item of section.items) {
+      const data = getGuideData(item.path.replace('/guides/', ''));
+      if (!data) continue;
+      c += `- [${data.frontmatter.title}](${SITE_URL}${item.path}.md): ${data.frontmatter.description ?? ''}\n`;
+    }
+    c += '\n';
+  }
+
+  const endpoints = groupByTag(api.endpoints).get('Apps') ?? [];
+  if (endpoints.length > 0) {
+    c += '## Методы API\n';
+    for (const endpoint of endpoints) {
+      c += `- [${generateTitle(endpoint)}](${SITE_URL}${generateUrlFromOperation(endpoint)}.md): ${endpoint.method} ${endpoint.path}\n`;
+    }
+    c += '\n';
+  }
+  return c;
+}
+
 /**
  * Build-time guards (afdocs regressions): every generated page .md must have
  * balanced code fences and no leaked registered MDX component tag, and every
@@ -2439,7 +2518,7 @@ function assertGeneratedMarkdownIntegrity(llmsTxt: string) {
   walk(publicDir);
 
   const LEAK_TAGS =
-    /<(Limit|Card|CardGroup|Tree|TreeFile|TreeFolder|Step|Steps|Tabs|Tab|Accordion|SchemaBlock|PackageBadge|Mermaid|CodeBlock|Info|Warning|Danger|Callout|Image|ImageCard|HttpCodes|ErrorSchema|Updates|GuideCards|ApiCards|ParamsTable|HomeHero|McpTools|CliCommands|Prompts|Prompt|AgentPrompt)\b/;
+    /<(Limit|Card|CardGroup|Tree|TreeFile|TreeFolder|Step|Steps|Tabs|Tab|Accordion|SchemaBlock|PackageBadge|Mermaid|CodeBlock|Info|Warning|Danger|Callout|Image|ImageCard|HttpCodes|ErrorSchema|Updates|GuideCards|ApiCards|ParamsTable|HomeHero|McpTools|CliCommands|Prompts|Prompt|AgentPrompt|AppRef|AppSource)\b/;
   const errors: string[] = [];
 
   for (const file of mdFiles) {

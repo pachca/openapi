@@ -218,6 +218,10 @@ describe('команды приложения папки', () => {
     expect((await run(['secret', 'set', 'CRM_KEY'], { input: 'sk_test\n' })).code).toBe(0);
     expect(api.requests.at(-1)).toMatchObject({ method: 'PUT', body: { value: 'sk_test' } });
     expect((await run(['secret', 'list'])).stdout).toBe('CRM_KEY\n');
+    expect((await run(['secret', 'set', 'PEM_KEY'], { input: '-----BEGIN-----\nabc\n-----END-----\n' })).code).toBe(0);
+    expect(api.requests.at(-1)).toMatchObject({ body: { value: '-----BEGIN-----\nabc\n-----END-----' } });
+    expect((await run(['secret', 'set', 'EMPTY_KEY'], { input: '' })).code).not.toBe(0);
+    expect((await run(['secret', 'rm', 'PEM_KEY'])).code).toBe(0);
     expect((await run(['secret', 'set', 'OLD_KEY'], { input: 'x\n' })).code).toBe(0);
     expect((await run(['secret', 'list'])).stdout).toBe('CRM_KEY\nOLD_KEY\tне объявлен в манифесте текущей версии\n');
     expect((await run(['secret', 'rm', 'OLD_KEY'])).code).toBe(0);

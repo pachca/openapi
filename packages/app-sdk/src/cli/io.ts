@@ -60,6 +60,8 @@ export function nodeIo(): Io {
 }
 
 function askLine(prompt: string, options: { hidden?: boolean } = {}): Promise<string> {
+  // Скрытое значение из канала (секрет) читается целиком: в нём бывают переводы строк (ключ PEM), срезается только последний.
+  if (options.hidden && !process.stdin.isTTY) return readPiped();
   return new Promise((done) => {
     const stdin = process.stdin;
     const raw = Boolean(options.hidden && stdin.isTTY);
@@ -92,6 +94,12 @@ function askLine(prompt: string, options: { hidden?: boolean } = {}): Promise<st
     stdin.on('end', finish);
     stdin.resume();
   });
+}
+
+async function readPiped(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString('utf8').replace(/\r?\n$/, '');
 }
 
 const paint = (io: Io, code: number) => (t: string) => (io.tty && !io.env.NO_COLOR ? `\x1b[${code}m${t}\x1b[0m` : t);

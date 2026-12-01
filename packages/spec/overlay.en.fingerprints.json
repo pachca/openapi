@@ -927,7 +927,7 @@
 		"$.components.schemas.OAuthRevokeRequest.properties.token.description": "f07c528382889c5d",
 		"$.components.schemas.OAuthRevokeRequest.properties.token_type_hint.description": "c7f67547543c472f",
 		"$.components.schemas.OAuthScope.description": "192f9dc0fc8f6da7",
-		"$.components.schemas.OAuthScope.x-enum-descriptions": "76d77cc1f019f1fd",
+		"$.components.schemas.OAuthScope.x-enum-descriptions": "74bbaaa6180f3570",
 		"$.components.schemas.OAuthToken.description": "45246b4bf4f92b47",
 		"$.components.schemas.OAuthToken.properties.access_token.description": "91d5572dc47697bf",
 		"$.components.schemas.OAuthToken.properties.created_at.description": "c9f28bb436e2774f",

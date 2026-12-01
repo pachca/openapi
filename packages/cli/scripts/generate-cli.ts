@@ -411,6 +411,16 @@ function fixedHeadersLine(endpoint: Endpoint): string | undefined {
   return headers.length > 0 ? `      headers: { ${headers.join(', ')} },` : undefined;
 }
 
+function secretBodyField(p: CommandGenParams): BodyField | undefined {
+  const secrets = p.bodyFields.filter((f) => f.format === 'password');
+  if (secrets.length > 1) throw new Error(`${p.endpoint.method} ${p.endpoint.path}: больше одного поля format: password, stdin только один`);
+  if (secrets[0] && p.stdinField) throw new Error(`${p.endpoint.method} ${p.endpoint.path}: секрет и текст из stdin в одной команде`);
+  if (secrets[0] && (secrets[0].type !== 'string' || !secrets[0].required)) {
+    throw new Error(`${p.endpoint.method} ${p.endpoint.path}: поле format: password поддерживается только обязательной строкой`);
+  }
+  return secrets[0];
+}
+
 function generateCommandCode(p: CommandGenParams): string {
   const headersLine = fixedHeadersLine(p.endpoint);
   if (headersLine && p.hasPagination) {
@@ -430,8 +440,10 @@ function generateCommandCode(p: CommandGenParams): string {
     }
   }
   const requiredBodyFlags: { flagName: string; description: string; type: string }[] = [];
+  const secretField = secretBodyField(p);
   for (const field of p.bodyFields) {
     if (p.hasBinaryField && field.format === 'binary') continue;
+    if (field === secretField) continue;
     if (field.required) {
       requiredBodyFlags.push({
         flagName: toKebabCase(field.name),
@@ -448,7 +460,7 @@ function generateCommandCode(p: CommandGenParams): string {
     `import { BaseCommand } from '../../base-command.js';`,
   ];
 
-  if (p.isDelete || hasRequiredFlags) {
+  if (p.isDelete || hasRequiredFlags || secretField) {
     imports.push(`import * as clack from '@clack/prompts';`);
   }
   if (p.hasBinaryField) {
@@ -581,6 +593,7 @@ function generateCommandCode(p: CommandGenParams): string {
     }),`);
       continue;
     }
+    if (field === secretField) continue;
 
     const flagName = toKebabCase(field.name);
     const flagType = getOclifFlagType({ type: field.type, enum: field.enum } as Schema);
@@ -670,6 +683,29 @@ function generateCommandCode(p: CommandGenParams): string {
     // also send an empty text.
     runBodyLines.push(`      const piped = Buffer.concat(chunks).toString('utf-8').trimEnd();`);
     runBodyLines.push(`      if (piped) flags['${flagName}'] = piped;`);
+    runBodyLines.push(`    }`);
+  }
+
+  // Секрет (`format: password`) флагом не бывает, иначе он остаётся в истории оболочки и списке процессов:
+  // значение из stdin или скрытым вводом в терминале.
+  if (secretField) {
+    const label = JSON.stringify(secretField.description || secretField.name);
+    runBodyLines.push('');
+    runBodyLines.push(`    let secret = '';`);
+    runBodyLines.push(`    if (!process.stdin.isTTY) {`);
+    runBodyLines.push(`      const chunks: Buffer[] = [];`);
+    runBodyLines.push(`      for await (const chunk of process.stdin) chunks.push(chunk as Buffer);`);
+    runBodyLines.push(`      secret = Buffer.concat(chunks).toString('utf-8').replace(/\\r?\\n$/, '');`);
+    runBodyLines.push(`    } else if (this.isInteractive()) {`);
+    runBodyLines.push(`      const value = await clack.password({ message: ${label} });`);
+    runBodyLines.push(`      if (clack.isCancel(value)) { process.stderr.write('Отменено.\\n'); this.exit(0); }`);
+    runBodyLines.push(`      secret = value;`);
+    runBodyLines.push(`    }`);
+    runBodyLines.push(`    if (!secret) {`);
+    runBodyLines.push(`      this.validationError(`);
+    runBodyLines.push(`        [{ message: ${JSON.stringify('Значение не передано')}, flag: ${JSON.stringify(secretField.name)} }],`);
+    runBodyLines.push(`        { hint: ${JSON.stringify(`Передайте его через stdin: printf '%s' "$VALUE" | pachca ${p.section} ${p.action}${p.pathParams.map((a) => ` <${a.name}>`).join('')}`)} },`);
+    runBodyLines.push(`      );`);
     runBodyLines.push(`    }`);
   }
 
@@ -799,8 +835,11 @@ function generateCommandCode(p: CommandGenParams): string {
     if (field.format === 'binary') continue;
     const flagName = toKebabCase(field.name);
     let entry: string;
+    if (field === secretField) {
+      entry = `      ${field.name}: secret,`;
+    }
     // Parse JSON array/object flags
-    if (field.type === 'array' || field.type === 'object') {
+    else if (field.type === 'array' || field.type === 'object') {
       entry = `      ${field.name}: flags['${flagName}'] ? this.parseJSON(flags['${flagName}'], '${flagName}') : undefined,`;
     } else {
       entry = `      ${field.name}: flags['${flagName}'],`;

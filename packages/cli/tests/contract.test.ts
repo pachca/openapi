@@ -51,19 +51,19 @@ function extractBodyFields(requestBody?: Endpoint['requestBody']) {
     if (innerResolved.properties) {
       const fields = Object.entries(innerResolved.properties)
         .filter(([, v]) => !v.readOnly)
-        .map(([name, p]) => ({ name, type: getSchemaType(p), enum: p.enum, isSibling: false }));
+        .map(([name, p]) => ({ name, type: getSchemaType(p), format: p.format, enum: p.enum, isSibling: false }));
 
       for (const key of topKeys) {
         if (key === wrapperKey) continue;
         const p = resolveAllOf(properties[key]);
-        fields.push({ name: key, type: getSchemaType(p), enum: p.enum, isSibling: true });
+        fields.push({ name: key, type: getSchemaType(p), format: p.format, enum: p.enum, isSibling: true });
       }
       return fields;
     }
   }
 
   return Object.entries(properties).filter(([, v]) => !v.readOnly)
-    .map(([name, p]) => ({ name, type: getSchemaType(p), enum: p.enum, isSibling: false }));
+    .map(([name, p]) => ({ name, type: getSchemaType(p), format: p.format, enum: p.enum, isSibling: false }));
 }
 
 const MULTIPART_WIRE_NAMES: Record<string, string> = {
@@ -158,6 +158,14 @@ describe('contract tests', () => {
       const bodyFields = extractBodyFields(endpoint.requestBody);
       for (const field of bodyFields) {
         const kebabName = toKebabCase(field.name);
+        if (field.format === 'password') {
+          it(`body ${field.name} (секрет) → stdin или скрытый ввод, без флага`, () => {
+            expect(hasFlag(cmd.content, kebabName)).toBe(false);
+            expect(cmd.content).toContain('process.stdin');
+            expect(cmd.content).toContain('clack.password');
+          });
+          continue;
+        }
         it(`body ${field.name} → --${kebabName}`, () => {
           expect(hasFlag(cmd.content, kebabName)).toBe(true);
         });

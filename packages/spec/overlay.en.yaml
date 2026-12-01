@@ -3979,8 +3979,8 @@ actions:
         drafts_write: Create, edit, and delete drafts and scheduled messages
         important_messages_read: View important messages
         important_messages_write: Add messages to important and remove them from it
-        apps_read: View custom apps, their log, source and secret names
-        apps_write: Create, upload versions of, edit and delete custom apps and their secrets
+        apps_read: View apps, their log, source and secret names
+        apps_write: Create, upload versions of, edit and delete apps and their secrets
   - target: $.components.schemas.OpenViewRequest
     update:
       description: View

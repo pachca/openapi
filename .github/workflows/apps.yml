@@ -47,7 +47,8 @@ jobs:
       # (releases.json, 0.0.0 on a task branch) goes into all three, with
       # `workspace:*` rewritten to it.
       - name: Set the version
-        run: node scripts/apps-version.mjs --declared
+        id: version
+        run: echo "version=$(node scripts/apps-version.mjs --declared)" | tee -a "$GITHUB_OUTPUT"
 
       - name: Build
         run: bunx turbo run build --filter=@pachca/app-sdk --filter=@pachca/app-react --filter=@pachca/create-app
@@ -65,6 +66,13 @@ jobs:
       # left in package.json goes unseen.
       - name: A new app from the tarballs passes check and build
         run: node scripts/apps-pack-test.mjs "$RUNNER_TEMP/apps"
+
+      # The publish job runs the same script on these tarballs: a publish
+      # command npm refuses fails here, before the release is merged.
+      - name: Publish dry run
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/apps-publish.mjs "$RUNNER_TEMP/apps" "$VERSION" "$([[ "$VERSION" == *-* ]] && echo next || echo latest)" --dry-run
 
       # What the publish job compares with the platform and npm.
       - name: Protocol, contract and the CLI this SDK needs
@@ -149,6 +157,11 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/apps-publish.mjs
+          sparse-checkout-cone-mode: false
+
       # setup-node v7 is what makes trusted publishing work (see mcp-manifest.yml).
       - uses: actions/setup-node@v7
         with:
@@ -212,18 +225,8 @@ jobs:
           echo "::error::@pachca/cli@${MIN_CLI} is not on npm after 15 minutes: publish the CLI, then rerun this workflow"
           exit 1
 
-      # app-react first, create-app last: `npm create @pachca/app@latest` and the
-      # update in pachca-app reach a release only once what it installs is out.
-      # A package already out is skipped, so a rerun finishes a broken release.
       - name: Publish to npm (idempotent)
         env:
           VERSION: ${{ needs.check-release.outputs.version }}
           DIST_TAG: ${{ needs.check-release.outputs.dist_tag }}
-        run: |
-          for pkg in app-react app-sdk create-app; do
-            if npm view "@pachca/${pkg}@${VERSION}" version 2>/dev/null; then
-              echo "@pachca/${pkg}@${VERSION} already published, skipping"
-            else
-              npm publish "apps/pachca-${pkg}-${VERSION}.tgz" --access public --tag "${DIST_TAG}"
-            fi
-          done
+        run: node scripts/apps-publish.mjs apps "$VERSION" "$DIST_TAG"

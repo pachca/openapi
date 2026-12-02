@@ -753,11 +753,21 @@ export function install(preview: AnyPreview | undefined, kinds: Kinds, options: 
   }
 
   const hook: PreviewHook = { shot: stand.shot, events: stand.events, lastMutation: performance.now(), mutated: false, idle: () => stand.idle(), held: () => stand.held() };
-  new MutationObserver((records) => {
+  // Экран начал рисоваться, когда меняется <body>. Ссылки на модули в <head> и тему на <html> ставят сборка и заглушка,
+  // а <div id="root"> в <body> вставляет разбор HTML: заглушка ставится до <html> и видит его. Код модулей приложения
+  // выполняется после разбора (readyState interactive), поэтому правки до этого не считаются
+  let parsed = doc.readyState !== "loading";
+  const observer = new MutationObserver((records) => {
     hook.lastMutation = performance.now();
-    // Экран начал рисоваться, когда меняется <body>: ссылки на модули в <head> и тема на <html> ставят сборка и заглушка
-    if (!hook.mutated && records.some((r) => !!doc.body && doc.body.contains(r.target))) hook.mutated = true;
-  }).observe(doc, { subtree: true, childList: true, attributes: true, characterData: true });
+    if (parsed && !hook.mutated && records.some((r) => !!doc.body && doc.body.contains(r.target))) hook.mutated = true;
+  });
+  observer.observe(doc, { subtree: true, childList: true, attributes: true, characterData: true });
+  if (!parsed)
+    doc.addEventListener("readystatechange", () => {
+      if (parsed || doc.readyState === "loading") return;
+      observer.takeRecords();
+      parsed = true;
+    });
   Object.defineProperty(win, "__pachcaPreview", { value: hook, enumerable: false, writable: false, configurable: false });
 
   console.info(BANNER);

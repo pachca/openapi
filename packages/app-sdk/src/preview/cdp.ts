@@ -417,7 +417,10 @@ class CdpPage implements ShooterPage {
   readonly #options: PageOptions;
   readonly #events: PageEvent[] = [];
   readonly #inflight = new Set<string>();
-  readonly #loads = new Set<() => void>();
+  /** Ждущие `load`: id загрузчика документа, без id при сбое или закрытии вкладки. */
+  readonly #loads = new Set<(loaderId?: string) => void>();
+  /** Документы этой вкладки, у которых уже был `load`, с последнего перехода. */
+  readonly #loaded = new Set<string>();
   readonly #off: () => void;
   #closed = false;
   #crashed = false;
@@ -456,6 +459,7 @@ class CdpPage implements ShooterPage {
   async #init(): Promise<void> {
     const o = this.#options;
     await Promise.all([this.#send('Page.enable'), this.#send('Runtime.enable'), this.#send('Log.enable'), this.#send('Network.enable')]);
+    await this.#send('Page.setLifecycleEventsEnabled', { enabled: true });
     await this.#metrics(o.height);
     // Вкладка считается в фокусе, как единственная на экране: снимки идут в нескольких сразу
     await this.#send('Emulation.setFocusEmulationEnabled', { enabled: true });
@@ -485,8 +489,11 @@ class CdpPage implements ShooterPage {
     if (e.sessionId !== this.#session) return;
     const p = e.params;
     switch (e.method) {
-      case 'Page.loadEventFired':
-        for (const done of [...this.#loads]) done();
+      // load с id загрузчика: переход ждёт свой документ, а не позднюю загрузку about:blank новой вкладки
+      case 'Page.lifecycleEvent':
+        if (p.name !== 'load' || typeof p.loaderId !== 'string') return;
+        this.#loaded.add(p.loaderId);
+        for (const done of [...this.#loads]) done(p.loaderId);
         return;
       case 'Network.requestWillBeSent':
         this.#inflight.add(p.requestId);
@@ -520,14 +527,23 @@ class CdpPage implements ShooterPage {
     }
   }
 
+  /**
+   * Переход и `load` его документа, как ждёт Puppeteer: по id загрузчика из ответа Page.navigate (переадресация его
+   * не меняет). Если load пришёл раньше ответа, он уже в #loaded.
+   */
   async navigate(url: string): Promise<void> {
-    let done!: () => void;
+    this.#loaded.clear();
+    let want: string | undefined;
+    let done!: (loaderId?: string) => void;
     let timer: NodeJS.Timeout | undefined;
     const loaded = new Promise<void>((resolve, reject) => {
-      done = () => {
+      const finish = () => {
         this.#loads.delete(done);
         clearTimeout(timer);
         resolve();
+      };
+      done = (loaderId) => {
+        if (loaderId === undefined || (want !== undefined && loaderId === want)) finish();
       };
       this.#loads.add(done);
       timer = setTimeout(() => {
@@ -537,8 +553,11 @@ class CdpPage implements ShooterPage {
     });
     loaded.catch(() => {});
     try {
-      const r = await this.#send<{ errorText?: string }>('Page.navigate', { url });
+      const r = await this.#send<{ errorText?: string; loaderId?: string }>('Page.navigate', { url });
       if (r.errorText) throw new Error(`страница не открылась: ${r.errorText}`);
+      // Без id переход внутри документа: загрузки не будет
+      if (!r.loaderId || this.#loaded.has(r.loaderId)) done();
+      else want = r.loaderId;
     } catch (e) {
       done();
       throw e;

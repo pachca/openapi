@@ -2,11 +2,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { PassThrough } from 'node:stream';
+import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { NoBrowserError, openShooter } from '../src/preview/browser.ts';
-import type { Shooter } from '../src/preview/cdp.ts';
+import { CdpConnection, CdpShooter, type Launched, type Shooter } from '../src/preview/cdp.ts';
+import { probeExpression, type Probe } from '../src/preview/measure.ts';
 import { previewFiles, shoot, type PlannedShot, type ShootResult } from '../src/preview/shots.ts';
 
 /**
@@ -47,6 +50,8 @@ const PAGES: Record<string, string> = {
   '/boom': `${HEAD}${CSS}</head><body><p>Сбой</p><script src="/assets/boom.js"></script></body></html>`,
   '/lost': `${HEAD}${CSS}</head><body><img src="/assets/lost.png" alt="" width="10" height="10"></body></html>`,
   '/card': `${HEAD}${CSS}</head><body><button><div>Техника</div><div>Ноутбук для дизайнера</div><div>189 990 ₽</div></button></body></html>`,
+  // Настоящая заглушка Пачки до <html>, как ставит сервер просмотра, и приложение, которое рисует экран не сразу
+  '/late': `<script src="/_pachca/stand-in.js"></script><!doctype html><html lang="ru"><head><meta charset="utf-8"><script type="module">setTimeout(() => { document.getElementById('root').textContent = 'Готово'; }, 1000);</script></head><body><div id="root"></div></body></html>`,
 };
 
 const BOOM = `export function boom(): void {
@@ -57,6 +62,7 @@ setTimeout(boom, 0);
 `;
 
 let shooter: Shooter | undefined;
+let standIn = '';
 let server: Server;
 let origin = '';
 let app = '';
@@ -78,6 +84,12 @@ beforeAll(async () => {
   mkdirSync(join(app, 'src/screens'), { recursive: true });
   writeFileSync(join(app, 'src/screens/Boom.ts'), BOOM);
   await build({ entryPoints: [join(app, 'src/screens/Boom.ts')], bundle: true, format: 'iife', outfile: join(statics, 'assets/boom.js'), sourcemap: 'external', logLevel: 'silent' });
+  const bridge = join(dirname(fileURLToPath(import.meta.url)), '../src/preview/bridge.ts');
+  const stand = await build({
+    stdin: { contents: `import { install } from ${JSON.stringify(bridge)};\ninstall(undefined, {}, { mode: 'shots' });`, resolveDir: app, loader: 'js' },
+    bundle: true, format: 'iife', platform: 'browser', target: 'es2022', write: false, logLevel: 'silent',
+  });
+  standIn = stand.outputFiles[0]!.text;
 
   server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
@@ -93,6 +105,7 @@ beforeAll(async () => {
     // Как сервер просмотра: полный Chrome сам просит значок вкладки, без файла ответ пустой
     if (url.pathname === '/favicon.ico') return void res.writeHead(204).end();
     if (url.pathname === '/_pachca/sdk.js') return send('text/javascript', SDK);
+    if (url.pathname === '/_pachca/stand-in.js') return send('text/javascript', standIn);
     if (url.pathname === '/app.js') return send('text/javascript', APP);
     if (url.pathname === '/assets/boom.js') return send('text/javascript', readFileSync(join(statics, 'assets/boom.js')));
     const page = PAGES[url.pathname];
@@ -209,6 +222,26 @@ describe('снимки в настоящем браузере', () => {
     expect(r.shots[0]!.views[0]!.problems).toContainEqual({ kind: 'click', step: 1, label: 'Нет такой', candidates: ['Техника Ноутбук для дизайнера 189 990 ₽'] });
   }, 60_000);
 
+  test('экран начат, когда его рисует приложение, а не разбор HTML: <div id="root"> из разметки не считается', async ({ skip }) => {
+    if (!shooter) return skip();
+    const page = await shooter.open({ width: 350, height: 720, scale: 1, touch: false, theme: 'light' });
+    try {
+      await page.navigate(`${origin}/late`);
+      const before = await page.evaluate<Probe>(probeExpression());
+      expect(before.ready).toBe(true);
+      expect(before.started).toBe(false);
+      let after = before;
+      for (const until = Date.now() + 5000; !after.started && Date.now() < until; ) {
+        await new Promise((r) => setTimeout(r, 100));
+        after = await page.evaluate<Probe>(probeExpression());
+      }
+      expect(after.started).toBe(true);
+      expect(await page.evaluate<string>('document.getElementById("root").textContent')).toBe('Готово');
+    } finally {
+      await page.close();
+    }
+  }, 30_000);
+
   test('--tall: окно растёт на скрытое ниже, не выше 4000', async ({ skip }) => {
     if (!shooter) return skip();
     const r = await shoot({ origin, shooter, shots: [SHOTS[4]!], views: ['panel'], tall: true });
@@ -217,4 +250,48 @@ describe('снимки в настоящем браузере', () => {
     expect(v.scrollBelow).toBe(0);
     expect(ihdr(v.png!)).toEqual([700, v.height * 2]);
   }, 60_000);
+});
+
+/* ---------------- Переход ждёт свой документ ---------------- */
+
+describe('переход по каналу отладки', () => {
+  /** Поддельный браузер: на Page.navigate сначала поздний load пустой вкладки, потом ответ, потом load нового документа. */
+  function fakeBrowser(lateMs: number) {
+    const toBrowser = new PassThrough();
+    const fromBrowser = new PassThrough();
+    const cdp = new CdpConnection(toBrowser, fromBrowser);
+    const sent: string[] = [];
+    const emit = (m: object) => fromBrowser.write(`${JSON.stringify(m)}\0`);
+    let rest = '';
+    toBrowser.on('data', (chunk: Buffer) => {
+      const parts = (rest + chunk.toString('utf8')).split('\0');
+      rest = parts.pop()!;
+      for (const raw of parts) {
+        const m = JSON.parse(raw) as { id: number; method: string; sessionId?: string };
+        sent.push(m.method);
+        const reply = (result: object) => emit({ id: m.id, result, ...(m.sessionId ? { sessionId: m.sessionId } : {}) });
+        if (m.method === 'Target.createBrowserContext') reply({ browserContextId: 'C' });
+        else if (m.method === 'Target.createTarget') reply({ targetId: 'T' });
+        else if (m.method === 'Target.attachToTarget') reply({ sessionId: 'S' });
+        else if (m.method === 'Page.navigate') {
+          emit({ method: 'Page.lifecycleEvent', sessionId: 'S', params: { frameId: 'F', loaderId: 'BLANK', name: 'load', timestamp: 1 } });
+          reply({ frameId: 'F', loaderId: 'DOC' });
+          setTimeout(() => {
+            sent.push('load DOC');
+            emit({ method: 'Page.lifecycleEvent', sessionId: 'S', params: { frameId: 'F', loaderId: 'DOC', name: 'load', timestamp: 2 } });
+          }, lateMs);
+        } else reply({});
+      }
+    });
+    const shooter = new CdpShooter({ cdp, close: async () => {} } as unknown as Launched, 'поддельный');
+    return { shooter, sent };
+  }
+
+  test('поздний load пустой вкладки не завершает переход, load документа перехода завершает', async () => {
+    const { shooter, sent } = fakeBrowser(150);
+    const page = await shooter.open({ width: 350, height: 720, scale: 1, touch: false, theme: 'light' });
+    expect(sent).toContain('Page.setLifecycleEventsEnabled');
+    await page.navigate('http://127.0.0.1:1/');
+    expect(sent.at(-1)).toBe('load DOC');
+  });
 });

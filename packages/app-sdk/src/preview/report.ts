@@ -16,7 +16,7 @@ export type Problem =
   | { kind: 'missing'; name: string; args: unknown }
   | { kind: 'sample'; name: string; message: string }
   | { kind: 'refused'; name: string; code: 'unknown_function' | 'method_not_allowed' }
-  | { kind: 'click'; step: number; label: string; candidates: string[]; diag?: string }
+  | { kind: 'click'; step: number; label: string; candidates: string[] }
   | { kind: 'csp'; directive: string; blocked: string }
   | { kind: 'unsettled'; ms: number };
 
@@ -94,7 +94,7 @@ export function problemLine(p: Problem, width: number): string {
     case 'click':
       return p.candidates.length
         ? `шаг ${p.step}: нет кнопки «${p.label}». На экране: ${p.candidates.map((c) => `«${c}»`).join(', ')}`
-        : `шаг ${p.step}: нет кнопки «${p.label}», на экране нет кнопок и ссылок${p.diag ? ` (${p.diag})` : ''}`;
+        : `шаг ${p.step}: нет кнопки «${p.label}», на экране нет кнопок и ссылок`;
     case 'csp':
       return `${p.blocked} закрыт и в Пачке (${p.directive}): хосты экранов перечисляют в manifest.browser`;
     case 'unsettled':

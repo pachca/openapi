@@ -342,7 +342,7 @@ async function shootView(
           target = await page.evaluate<Target>(targetExpression(label));
         }
         if ('candidates' in target) {
-          steps.push({ kind: 'click', step: i + 1, label, candidates: target.candidates, ...(target.diag ? { diag: target.diag } : {}) });
+          steps.push({ kind: 'click', step: i + 1, label, candidates: target.candidates });
           break;
         }
         await page.click(target.x, target.y);

@@ -24,7 +24,7 @@ export interface Probe {
   motion: boolean;
 }
 
-export type Target = { x: number; y: number } | { candidates: string[]; diag?: string };
+export type Target = { x: number; y: number } | { candidates: string[] };
 
 export interface Offender {
   kind: 'overflow' | 'clipped';
@@ -168,21 +168,7 @@ function findTarget(label: string): Target {
     if (name === label) found.push(el);
     else if (name && names.length < 15 && !names.includes(name)) names.push(name);
   }
-  if (!found.length) {
-    if (names.length) return { candidates: names };
-    // Кнопок не видно совсем: что видит браузер, чтобы отличить пустой экран от невидимого
-    const all = Array.from(document.querySelectorAll('*')).filter((el) => roleOf(el));
-    const clear = all.filter((el) => {
-      for (let n: Element | null = el; n; n = n.parentElement) if (getComputedStyle(n).opacity === '0') return true;
-      return false;
-    }).length;
-    const anims = typeof document.getAnimations === 'function' ? document.getAnimations() : [];
-    const states = anims.slice(0, 5).map((a) => `${a.playState}${a.pending ? ' pending' : ''} ${Math.round(Number(a.currentTime ?? 0))}`).join(', ');
-    return {
-      candidates: names,
-      diag: `вкладка ${document.visibilityState}, кнопок в DOM ${all.length}, из них прозрачных ${clear}, текста ${(document.body?.innerText ?? '').length}, анимаций ${anims.length}${states ? `: ${states}` : ''}`,
-    };
-  }
+  if (!found.length) return { candidates: names };
   const el = found.find(onTop) ?? found[0]!;
   el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
   return centre(el);

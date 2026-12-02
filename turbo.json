@@ -482,7 +482,9 @@
         "data/apps-reference.*",
         "content/guides/apps/**",
         "content/prompts/app-*.md",
-        "../../packages/app-sdk/contract/ctx.json"
+        "../../packages/app-sdk/contract/ctx.json",
+        "../../packages/app-react/src/ui/index.ts",
+        "../../packages/app-react/src/ui/css/00-tokens.css"
       ],
       "cache": true
     },
@@ -660,6 +662,7 @@
       "inputs": [
         "apps/**",
         "tests/**",
+        "../../plugins/pachca/skills/pachca-apps/**",
         "vitest.config.ts",
         "tsconfig.json",
         "!apps/*/_generated/**",

@@ -1,0 +1,57 @@
+# Without a terminal on the person's computer
+
+Decide by the tools you have in this session, not by the name of your program.
+
+| Where you are                             | Talks to Pachca                                        | Builds the folder                                                    | Uploads                                        |
+| ----------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------- | ---------------------------------------------- |
+| A chat with `pachca_*` tools and no shell | By MCP                                                 | No                                                                   | No                                             |
+| A chat with a code sandbox                | By MCP only                                            | Yes, if the npm registry answers: `npm view @pachca/app-sdk version` | No: the sign-in stays on the person's computer |
+| A cloud session of a coding agent         | By the token in its environment, if the network allows | Yes                                                                  | Yes, with that token                           |
+| A chat with neither                       | No                                                     | No                                                                   | No: hand over the agreed task as text          |
+
+A terminal is often one step away: if the person has a program with an agent and a terminal on their computer, offer to continue there.
+
+## Asked to build an app, with no shell
+
+Say it in the first line: here you prepare the app, a program with a terminal builds and uploads it. Then do the part that decides the result: the first answer with its questions ([first-version.md](first-version.md)), the capabilities page, the ready app to start from, the look, the rights and hosts it will need.
+
+Hand over one block to paste into that program, opened in an empty folder:
+
+```text
+Собери приложение Пачки по этому описанию. Прочитай https://dev.pachca.com/guides/apps/agents.md
+и https://dev.pachca.com/guides/apps/examples.md, а в созданной папке AGENTS.md.
+
+Название и зачем: …
+Кто пользуется, будут ли гости: …
+Записи и их поля: …
+Кто что видит и меняет: …
+Экраны и что на каждом: …
+Вид: дизайн-система Пачки / свой стиль (цвета, шрифт, логотип, картинка)
+Сообщения бота: кому, о чём, когда
+Внешние сервисы и каким нужен ключ: …
+Готовое приложение за основу: …
+Что приняли по умолчанию: …
+В конце дай ссылку на копию и скажи, что проверить.
+```
+
+Nobody on the team has such a program: the text is enough for a developer to start from, and any colleague may build and check the folder. The owner or an administrator uploads it and becomes the author.
+
+Leave `pachca_create_app` out of this: it makes a private app without code that the folder built later does not know. Colleagues see «Нет доступа к приложению», its author «Приложение ещё не загружено».
+
+## A chat with a code sandbox
+
+The registry answered: create the folder, read its `AGENTS.md`, write the code, run `check` and `build`, they need no sign-in. Give the folder as an archive without `node_modules`, `_generated`, `dist` and `*.local`, and the commands for the person's terminal in order: unpack, `npm install`, `npx pachca-app check`, once `npm install -g @pachca/cli` and `pachca auth login`, then `npx pachca-app ship --mode staging`. Every next archive is unpacked over the same folder, and the files you removed are named for deletion: `.pachca-app.json`, written there by the first `ship`, has to stay, or the next one makes another app with an empty base. Tokens stay out of the sandbox.
+
+## A cloud session
+
+- The CLI takes a ready token from `PACHCA_TOKEN`: a personal token of the owner or an administrator with `apps:read` and `apps:write` only, put by the person into the environment settings of the session. A bot token does not carry these rights. A private app needs its author's token.
+- The machine is temporary: commit `.pachca-app.json` right after the first `ship`, also when it stopped at consent, and after every upload. A session that starts without it makes a second app with an empty base.
+- Exit code 4: bring the list to the person in your reply and end the turn. The printed command fits this manifest, so leave the folder as it is until the answer.
+- No network to Pachca: build and check here, push the branch and give the person the commands for their computer: take the branch, `npm install`, once `npm install -g @pachca/cli` and `pachca auth login`, then `npx pachca-app ship --mode staging`. After it, also when it stopped at consent, they commit and push `.pachca-app.json`: the next session goes on from it.
+- Upload on every push is CI: «Загрузка из CI» at <https://dev.pachca.com/guides/apps/versions.md>.
+
+## What MCP gives an existing app
+
+- Look: `pachca_list_apps`, `pachca_get_app`, `pachca_list_app_logs`, `pachca_list_app_secrets` (names only). Change by the person's answer: `pachca_update_app` (name, icon, access). On a direct request: `pachca_delete_app`.
+- This is enough for a review of the workspace's apps, for «не открывается», for access and for the cause of a failed job: [existing-app.md](existing-app.md). The repair of code, the sources and the values of secrets go to the program with the folder.
+- A function of an app cannot be called from outside. If the app's bot has a command, write it in a chat with the bot.

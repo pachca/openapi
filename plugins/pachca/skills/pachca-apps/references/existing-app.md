@@ -1,0 +1,104 @@
+# An app that already exists
+
+## Find the app and the folder
+
+1. The id is in the link: `https://app.pachca.com/app/<id>`, or `app_id=<id>` for the side panel. By name: `pachca_list_apps` (`pachca apps list`). A copy carries its mode in brackets, «Дежурства (staging)».
+2. The folder is the one whose `.pachca-app.json` holds this id. Compare its version with `version` of `pachca_get_app`: equal → work here; the app is ahead → «Someone else's version» below, before touching the code.
+3. No folder anywhere: take the sources of the current version into a new one. `AGENTS.md` with the notes comes back, `.env*` and files that are not part of the build do not.
+
+   ```bash
+   npx -p @pachca/app-sdk pachca-app pull duty-new --app <id>
+   ```
+
+   The id of a copy («… (staging)» in its name): add `--mode staging`, otherwise the folder takes it for the working app.
+
+   This folder knows only the app it was taken from: after the working app's id the next `ship --mode staging` in it makes a new copy with its own base, bot and consent. Say so before uploading.
+
+4. A private app answers only to its author, an open one also to the owner and administrators. The sign-in is not theirs: say whose is needed.
+5. Read the folder's `AGENTS.md`, «Заметки этого приложения» first.
+
+## A change: «добавь фильтр», «поменяй тексты»
+
+- Repeat the change in one line and say whether a question will come. A changed manifest brings the list of rights to the one who uploads. Any change of `pachca.user`, a smaller set too, asks every employee at the next opening, and only removing all of it asks nobody. Screens, functions and the schema ask nobody. A changed host of a key drops its value: the person enters it again.
+- The copy first, then the person looks, then the working app after their yes, small edits included: there is one live version, and an error is corrected by the next one.
+- An upload stops the windows colleagues have open: a bar offers **Перезагрузить**, nothing is saved from there any more, and unsaved input can only be copied before pressing it. Gather edits into one upload and offer a quiet hour.
+- After the upload: commit with `.pachca-app.json`, one line on what changed, a post to colleagues only if they must act or will be surprised.
+- «Сделай в нашем стиле», «верни как в Пачке»: `src/styles.css` and the logo change, the screens stay: [look.md](look.md). No line `@import "@pachca/app-react/ui.css"` there: first «An app made before the components» below.
+- «Верни как было»: the previous code goes up as the next version, «Вернуть прежний код» at <https://dev.pachca.com/guides/apps/versions.md>. The records stay as they are. No history: say it and repair forward.
+
+## A new field, and records that already exist
+
+- The question to the person is about the old records: «В 40 старых заявках срока нет. Оставить пустым или поставить всем …?» By default leave empty, the screen shows «не указан».
+- An optional field is one version. Required for old records, a rename or another type is several, with a transfer by a button: tell them the number of steps and at which one they press. The steps: <https://dev.pachca.com/guides/apps/migrations.md>.
+- The copy has its own records, so its upload passing does not prove that the working app's data fit. A refusal there changes nothing for colleagues.
+- Data has no undo and no export command, and an earlier version of the code brings none of it back. Before a function that deletes or rewrites records of the working app: say how many and which, offer to take them out first (the screen builds a file, or the bot sends it), try it in the copy, wait for a yes, and let the person start it from a button that checks the role.
+
+## A colleague cannot open it
+
+Ask for one thing: a screenshot of what is written instead of the app, the link they pressed and where they opened it. Check `visibility` and `version` yourself.
+
+| What they see                                                                        | What it is                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Opened outside the web version: a phone app, Outlook, the app's own address in a tab | Apps open in the web version of Pachca: open the link in a browser signed in to it                                                                                                              |
+| «Нет доступа к приложению»                                                           | First compare the id in the link with the working app: a link to the copy shows this too, send the right one. Otherwise the app is private: to whom to open it is the person's answer, in words |
+| The same, the private app belongs to another administrator                           | Only its author opens it and changes its access, the owner of the workspace cannot either: name the author (`created_by_id` in `pachca_list_apps`)                                              |
+| «Приложение ещё не загружено»                                                        | The first upload stopped at consent                                                                                                                                                             |
+| «Приложение не найдено»                                                              | Deleted, or another workspace                                                                                                                                                                   |
+| «Приложение устарело»                                                                | Update the SDK in the folder and upload                                                                                                                                                         |
+| No **Приложения** in the menu                                                        | The section is not enabled in that workspace, or the browser window is narrow: the link works there                                                                                             |
+| A refusal in the app's own words                                                     | The role check in its code: see whether it is intended. The ready apps refuse guests                                                                                                            |
+| «Не удалось открыть приложение» each time after **Разрешить**                        | The app has `pachca.user`, and their role cannot give these rights: a guest none of them, a multi-guest depending on the rights. Trying again does not help                                     |
+| The same once, or without a consent question                                         | A lost connection or a failure: **Попробовать снова**                                                                                                                                           |
+
+Every label with its action: <https://dev.pachca.com/guides/apps/use.md>, causes for the author: <https://dev.pachca.com/guides/apps/debugging.md>.
+
+## A wrong screen or wrong data
+
+- Ask once: a screenshot, what they did before, what they expected, main window or side panel. The address tells the copy from the working app.
+- The log has jobs, events, network and what the browser blocked. An error of a function called from the screen is only on that screen: ask for its text and code. Codes: <https://dev.pachca.com/guides/apps/errors.md>.
+- Name the cause with its proof (a place in the code, a log record, the output of a command), or say there is none yet.
+- Separate a wrong screen from wrong data before changing anything.
+- The screen looks broken: find what is drawn past the components (own markup, a rule on a tag in `src/styles.css`, a missing first line there) and build it from the components of a block of [screens.md](screens.md).
+- The bot is silent: it must be in the chat (the author adds it), the event must be in the manifest of the current version, and where both bots sit the copy's may be the one that answers.
+
+## An app made before the components
+
+Its `src/styles.css` has no line `@import "@pachca/app-react/ui.css"`: its own rules draw the screens, on tags (`main`, `button`) or on its own classes, and `src/errors.ts` turns a refusal into text. Such an app keeps working as it is, after an update of the SDK too.
+
+Ask once: «Оставить вид как есть или собрать экраны в дизайн-системе Пачки? Приложение будет выглядеть её частью». Keep: a new screen copies the markup of the old ones. Move: the steps below, each ends with `check`, and the copy goes up after the last one.
+
+1. Update both packages in the folder: `npm install @pachca/app-sdk@latest @pachca/app-react@latest`. Result: `check` passes.
+2. Put `@import "@pachca/app-react/ui.css";` as the first line of `src/styles.css` and delete its rules on tags (`body`, `main`, `nav`, `a`, `ul`, `li`, `button`, `input`): such a rule repaints the components too. Result: `check` passes, the old screens still work.
+3. In `src/router.tsx` replace `<main>` with `Page`, its links with `NavTabs` and `NavTab`, its error screen with `ErrorScreen` in `defaultErrorComponent` of `createRouter`, as in the router of [screens.md](screens.md): each section has its own address and `/` redirects to the first.
+4. Move the screens one at a time to the blocks of [screens.md](screens.md), the main one first. A window with `<dialog>` moves whole, with its fields: a choice list inside the old window cannot be clicked.
+5. Delete what no screen uses any more: the old rules of `src/styles.css`, `src/errors.ts` (`errorText` comes from `@pachca/app-react/ui`), `src/ui` if it is there. Result: `check` and `build` pass.
+
+## Someone else's version
+
+- Exit code 7, or the app is ahead of the folder. Nothing is lost and nothing is uploaded: say that first. Who uploaded is in the log.
+- Look in git first, then `pull` into a new folder and move the edits there: «Если версию загрузили без вас» at <https://dev.pachca.com/guides/apps/versions.md>. Show the person what both sides changed. Both changed the same thing → they decide between two variants in words.
+- So that it does not repeat: one repository, `.pachca-app.json` committed after each upload, a copy for each author under its own name, access by link or for everyone, because a private app is uploaded only by its author.
+
+## The working app broke, or someone saw what is not theirs
+
+- Save the evidence first: `npx pachca-app logs -n 200` (or `pachca_list_app_logs`). The log keeps the last 200 records and is empty after the platform restarts.
+- Choose with the person: a repair through the copy, or the previous code from git as a new version.
+- A leak: offer to close the app to `private` while it is repaired. The screen shuts for everyone but the author, the data, the bot and the schedule stay. Closing an app of another author gives it away: only that author can open, change or delete it afterwards, so say it before the call. Other brakes: revoking consents, removing the bot from a chat.
+
+## What apps the workspace has
+
+- Pachca has no screen for managing apps: the list, access, log and deletion come from the tools, `pachca apps` commands and the API, so this works in full without a terminal. Read only, change nothing.
+- The steps of the review are the prompt on <https://dev.pachca.com/guides/apps/admin.md>. A `403` on another author's private app is the rule, the owner of the workspace gets it as well.
+- Mark and offer an action for each: the author left or was demoted, a private app others work with, access for everyone with guests in the workspace, an unknown host in the log, a key not set, a forgotten copy (quotas are shared by the whole workspace), an app without a version.
+- Consents employees gave and the audit log → `pachca-admin`. In the log an app shows only by the events of its bot: «Журнал аудита» at <https://dev.pachca.com/guides/apps/admin.md>.
+
+## The author leaves
+
+- An app cannot be handed over. Before demoting, suspending, making a guest or deleting an administrator find their apps by `created_by_id` in `pachca_list_apps`: a private app without its author is managed by nobody, the owner included.
+- What the author does while they are here and what is left when it is too late: «Если автор уйдёт» at <https://dev.pachca.com/guides/apps/access.md>. Make the list of apps, of chats their bots are in and of names of secrets.
+
+## Close or delete
+
+- Choose by what has to stop: «Как закрыть приложение» at <https://dev.pachca.com/guides/apps/admin.md>. Only deletion cannot be undone: offer closing first and say what it leaves running.
+- Before deletion: the person asked for this app, you read it with `pachca_get_app` and named it, its id and whether it is the copy. They know that the base, files, secrets and the bot go, and that records are taken out beforehand by the app itself.
+- With a terminal give `npx pachca-app delete` (the copy: `--mode staging`) for the person's own window: it clears the record in `.pachca-app.json` itself. Without one call `pachca_delete_app`, leave the program's confirmation on, and have that record removed by hand where the folder is. Otherwise this file is edited only when the text of a refusal says so.

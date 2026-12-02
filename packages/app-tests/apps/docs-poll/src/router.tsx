@@ -1,20 +1,13 @@
 import { createRootRoute, createRouter } from "@tanstack/react-router";
+import { ErrorScreen } from "@pachca/app-react/ui";
 import { Poll } from "./screens/Poll";
-import { errorText } from "./errors";
 
-const root = createRootRoute({
-  component: Poll,
-  errorComponent: ({ error, reset }) => (
-    <main>
-      <p className="err">{errorText(error)}</p>
-      <button className="btn" onClick={reset}>
-        Повторить
-      </button>
-    </main>
-  ),
+const root = createRootRoute({ component: Poll });
+
+export const router = createRouter({
+  routeTree: root,
+  defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} onRetry={reset} />,
 });
-
-export const router = createRouter({ routeTree: root });
 
 declare module "@tanstack/react-router" {
   interface Register {

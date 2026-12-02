@@ -1,99 +1,11 @@
-/* Вид как у Пачки: цвета обеих тем и готовые элементы (.bar, .chip, .btn, .tag, .avatar, .panel, .field, dialog).
-   Тему окна платформа ставит атрибутом <html data-pachca-theme="light|dark"> и меняет на лету, в коде её читает usePachca(). */
-/* light-dark(светлая, тёмная): какую взять, решает color-scheme */
+@import "@pachca/app-react/ui.css";
+
+/* Свои правила пишите ниже импорта, они сильнее правил компонентов.
+   Свой стиль: раскомментируйте и впишите свои значения, цвета парой light-dark(светлая тема, тёмная тема).
+   Свой шрифт подключают файлом .woff2 в src/ через @font-face, без файла --pachca-font не задавайте.
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(oklch(100% 0.003 275), oklch(22.7% 0.006 240));
-  --fg: light-dark(oklch(32.8% 0.006 275), oklch(95% 0.005 240));
-  --muted: light-dark(oklch(56.4% 0.011 275), oklch(75% 0.01 240));
-  --line: light-dark(oklch(91.9% 0.006 275), oklch(34% 0.008 240));
-  --soft: light-dark(oklch(96.4% 0.005 275), oklch(26% 0.008 240));
-  --softer: light-dark(oklch(93.6% 0.007 275), oklch(30.5% 0.009 240));
-  --card: light-dark(#fff, oklch(30.5% 0.01 240));
-  --panel: light-dark(#fff, oklch(26% 0.008 240));
-  --primary: light-dark(oklch(54.8% 0.25 270.5), oklch(53.9% 0.19 278));
-  --primary-fg: #fff;
-  --primary-text: light-dark(oklch(54.8% 0.25 270.5), oklch(74% 0.13 278));
-  --primary-soft: light-dark(oklch(54.8% 0.25 270.5 / 12%), oklch(53.9% 0.19 278 / 24%));
-  --danger: light-dark(oklch(56% 0.2 25), oklch(74% 0.15 25));
-  --ok: light-dark(#1c7a43, #8fdcae);
-  --ok-soft: light-dark(#e4f5ea, #1f3a2a);
-  --wait: light-dark(#8f5b00, #f0c878);
-  --wait-soft: light-dark(#fff0d6, #3d321b);
-  --no: light-dark(#b3261e, #ffb4a9);
-  --no-soft: light-dark(#fde7e5, #44231f);
-  --ink: #1d1d1f; /* текст на цветных плашках, одинаковый в обеих темах */
-}
-:root[data-pachca-theme="light"] { color-scheme: light; }
-:root[data-pachca-theme="dark"] { color-scheme: dark; }
-
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/20px ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-main { max-width: 820px; margin: 0 auto; padding: 16px; }
-@media (min-width: 640px) { main { padding: 16px 20px 24px; } }
-h1, h2, p, ul { margin: 0; padding: 0; }
-h1 { font-size: 20px; line-height: 28px; font-weight: 500; }
-h2 { font-size: 15px; line-height: 20px; font-weight: 500; }
-ul { list-style: none; }
-h1, h2, p, b, dd { min-width: 0; overflow-wrap: anywhere; }
-a { color: var(--primary-text); }
-.muted { color: var(--muted); }
-.small { font-size: 13px; line-height: 18px; }
-.err { color: var(--danger); margin-bottom: 12px; }
-.empty { padding: 40px 16px; text-align: center; color: var(--muted); }
-
-/* Строка над содержимым: отбор слева, действие справа */
-.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 16px; }
-.bar > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-
-button, input, select, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; }
-button:disabled { opacity: 0.5; cursor: default; }
-:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-
-.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; background: transparent; font-size: 13px; font-weight: 500; text-decoration: none; color: var(--fg); }
-.chip.on, .chip[data-status="active"] { border-color: transparent; background: var(--primary-soft); color: var(--primary-text); }
-span.chip { cursor: default; }
-
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font-size: 13px; font-weight: 500; text-decoration: none; color: var(--fg); }
-.btn:hover:not(:disabled) { background: var(--soft); }
-.btn.primary { border-color: transparent; background: var(--primary); color: var(--primary-fg); }
-.btn.primary:hover:not(:disabled) { background: var(--primary); filter: brightness(1.06); }
-.btn.danger { color: var(--danger); }
-.btn.wide { width: 100%; }
-.icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
-.icon:hover { background: var(--softer); }
-
-.tag { display: inline-flex; align-items: center; min-height: 20px; padding: 0 8px; border-radius: 10px; background: var(--softer); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; }
-.tag.ok { background: var(--ok-soft); color: var(--ok); }
-.tag.wait { background: var(--wait-soft); color: var(--wait); }
-.tag.no { background: var(--no-soft); color: var(--no); }
-
-.avatar { display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 600; letter-spacing: 0.01em; user-select: none; }
-.avatars { display: inline-flex; gap: 2px; }
-
-.panel { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-@media (min-width: 640px) { .panel { padding: 20px; } }
-
-dialog { width: min(440px, calc(100vw - 32px)); padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); box-shadow: 0 16px 50px rgb(0 0 0 / 18%); }
-dialog::backdrop { background: rgb(0 0 0 / 32%); }
-.sheet { max-height: calc(100dvh - 48px); padding: 20px; overflow-y: auto; }
-.sheet > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
-
-.field { display: block; margin-top: 14px; }
-.field > span { display: block; margin-bottom: 4px; font-size: 13px; line-height: 18px; color: var(--muted); }
-.field input, .field select, .field textarea { display: block; width: 100%; min-height: 36px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
-.field textarea { min-height: 84px; resize: vertical; }
-
-/* Список карточек */
-.list > li { border: 1px solid var(--line); border-radius: 12px; }
-.list > li + li { margin-top: 8px; }
-.list > li > a { display: block; padding: 12px 16px; border-radius: 12px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
-.list > li > .check { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
-.list > li > a:hover { background: var(--soft); }
-
-/* Поле и кнопка в одну строку */
-.add { display: flex; gap: 8px; margin-bottom: 16px; }
-.add input { flex: 1; min-width: 0; min-height: 36px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
-.add .btn { min-height: 36px; }
+  --pachca-primary: light-dark(#0a7d4f, #34c98a);
+  --pachca-primary-fg: light-dark(#fff, #06291a);
+  --pachca-radius: 8px;
+  --pachca-radius-button: 8px;
+} */

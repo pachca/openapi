@@ -264,6 +264,45 @@ function dedent(text: string): string {
  * This is used when generating raw .md files from .mdx sources
  */
 export async function expandMdxComponents(content: string): Promise<string> {
+  const { text, restore } = maskFences(content);
+  return restore(await expandTags(text));
+}
+
+/**
+ * Code blocks are not MDX: `<Tabs>` or `<Card title=…>` in an example of React code
+ * must reach the `.md` page as it is written. A block is replaced by a one-line mark
+ * that keeps its indent, so the handlers still dedent it with the text around, and
+ * comes back with the indent the mark has in the end.
+ */
+function maskFences(content: string): { text: string; restore: (text: string) => string } {
+  const blocks: string[] = [];
+  const lines = content.split('\n');
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const open = /^([ \t]*)(`{3,}|~{3,})(.*)$/.exec(lines[i]);
+    const close = open && !open[3].includes('`') ? new RegExp(`^[ \\t]*${open[2]}[ \\t]*$`) : null;
+    const end = close ? lines.findIndex((line, n) => n > i && close.test(line)) : -1;
+    if (!open || end < 0) {
+      out.push(lines[i]);
+      continue;
+    }
+    out.push(`${open[1]}@@code-block-${blocks.length}@@`);
+    blocks.push(dedent(lines.slice(i, end + 1).join('\n')));
+    i = end;
+  }
+  return {
+    text: out.join('\n'),
+    restore: (text) =>
+      text.replace(/^(.*?)@@code-block-(\d+)@@/gm, (_, before: string, n: string) =>
+        blocks[Number(n)]
+          .split('\n')
+          .map((line, i) => (i === 0 ? before + line : line && before.replace(/\S/g, ' ') + line))
+          .join('\n')
+      ),
+  };
+}
+
+async function expandTags(content: string): Promise<string> {
   let result = content;
 
   // <Tabs><Tab label="...">...</Tab>...</Tabs> -> every tab under its label

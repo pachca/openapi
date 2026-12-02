@@ -46,7 +46,7 @@ related:
 
 - **Аргументы** сравниваются по содержимому: новый объект с теми же значениями подписку не меняет. Другие значения — это новый запрос, и до ответа снова будет `undefined`.
 - **`"skip"`** вместо аргументов не подписывается ни на что, значение `undefined`.
-- **Ошибка** [FunctionError](#functionerror) бросается при отрисовке. Её ловит `errorComponent` роутера или ваш Error Boundary.
+- **Ошибка** [FunctionError](#functionerror) бросается при отрисовке. Её ловит `defaultErrorComponent` роутера или ваш Error Boundary.
 - **Одинаковые запросы** в разных компонентах — это одна подписка.
 
 <AppSource app="docs-interface" file="src/Title.tsx" />

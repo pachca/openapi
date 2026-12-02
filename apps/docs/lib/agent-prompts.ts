@@ -28,6 +28,7 @@ export const SKILL_SECTIONS: Record<string, string> = {
   'pachca-admin': 'Администрирование',
   'pachca-bots': 'Боты и интеграции',
   'pachca-ai-agent': 'AI-агент в Пачке',
+  'pachca-apps': 'Приложения',
   'pachca-oauth': 'Работа от имени сотрудника',
   'pachca-api': 'API в скриптах и сервисах',
 };

@@ -1,0 +1,80 @@
+import { useContext, type ComponentProps, type FocusEvent, type MouseEvent, type PointerEvent, type ReactElement } from "react";
+import { Icon } from "./Icon.js";
+import { Spinner } from "./Spinner.js";
+import type { IconName } from "./icons.js";
+import { useBusy } from "./internal/busy.js";
+import { cx } from "./internal/cx.js";
+import { withRender } from "./internal/slot.js";
+import { TipContext, useTip } from "./internal/tip.js";
+
+export interface IconButtonProps extends Omit<ComponentProps<"button">, "onClick" | "type" | "children"> {
+  /** Значок */
+  icon: IconName;
+  /** Что делает кнопка: подсказка под указателем и имя для экранного диктора */
+  label: string;
+  /** Цвет значка. @default "muted" */
+  tone?: "muted" | "primary" | "danger";
+  /** `sm` для плотных строк. @default "md" */
+  size?: "md" | "sm";
+  /** Показать, что действие идёт. Если `onClick` вернул промис, кнопка показывает это сама */
+  busy?: boolean;
+  /** Видна, но не нажимается */
+  disabled?: boolean;
+  /** Может вернуть промис: пока он не завершится, второй раз не нажать, отказ покажет уведомление */
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => unknown;
+  /** Ссылка роутера вместо кнопки: `render={<Link to="/settings" />}` */
+  render?: ReactElement;
+}
+
+/** Кнопка из одного значка: действие в строке, закрыть, ещё. Подпись видна подсказкой. */
+export function IconButton({
+  icon,
+  label,
+  tone = "muted",
+  size = "md",
+  busy = false,
+  disabled,
+  onClick,
+  onPointerOver,
+  onPointerOut,
+  onPointerDown,
+  onFocus,
+  onBlur,
+  render,
+  className,
+  ...rest
+}: IconButtonProps) {
+  const [running, run] = useBusy();
+  const waiting = busy || running;
+  const inTooltip = useContext(TipContext);
+  const [tip, hint] = useTip(inTooltip ? null : label, false);
+  const props = {
+    ...rest,
+    className: cx("pui-icon-button", `pui-icon-button-${size}`, tone !== "muted" && `pui-icon-button-${tone}`, className),
+    "aria-label": label,
+    "aria-busy": waiting || undefined,
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (waiting) return event.preventDefault();
+      if (onClick) void run(() => onClick(event));
+    },
+    onPointerOver: (event: PointerEvent<HTMLButtonElement>) => (onPointerOver?.(event), tip.onPointerOver(event)),
+    onPointerOut: (event: PointerEvent<HTMLButtonElement>) => (onPointerOut?.(event), tip.onPointerOut(event)),
+    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => (tip.onPointerDown(), onPointerDown?.(event)),
+    onFocus: (event: FocusEvent<HTMLButtonElement>) => (onFocus?.(event), tip.onFocus(event)),
+    onBlur: (event: FocusEvent<HTMLButtonElement>) => (onBlur?.(event), tip.onBlur()),
+    children: (
+      <>
+        <span className="pui-button-label">
+          <Icon name={icon} size={20} />
+        </span>
+        {waiting && <Spinner size={18} className="pui-button-spinner" />}
+      </>
+    ),
+  };
+  return (
+    <>
+      {render && !disabled ? withRender(render, props as never) : <button {...props} type="button" disabled={disabled} />}
+      {hint}
+    </>
+  );
+}

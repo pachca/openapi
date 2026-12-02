@@ -17,9 +17,9 @@
 |-----|------|---------------|
 | [MCP-сервер](#mcp-сервер) | Сотруднику в программе с AI-агентом: инструмент на каждый метод API | набор инструментов: исходники в `packages/spec`, пакет `packages/mcp-manifest`; сам сервер работает в бэкенде Пачки |
 | [CLI](#cli) | Терминалу, скриптам, CI и агентам с терминалом | `packages/cli` |
-| [Скиллы и плагин](#скиллы-и-плагин) | Агенту с MCP-сервером, CLI или кодом на API: десять скиллов о задачах в Пачке из нескольких шагов и плагин «Пачка» для Claude Code, приложения Claude, Codex, VS Code и Cursor | `plugins/pachca` |
+| [Скиллы и плагин](#скиллы-и-плагин) | Агенту с MCP-сервером, CLI или кодом на API: одиннадцать скиллов о задачах в Пачке из нескольких шагов и плагин «Пачка» для Claude Code, приложения Claude, Codex, VS Code и Cursor | `plugins/pachca` |
 | [SDK](#sdk) и [генератор](#генератор) | Своему коду на TypeScript, Python, Go, Kotlin, Swift и C# | `sdk/`, `packages/generator` |
-| [Приложения](https://dev.pachca.com/guides/apps/overview) | Команде, которой нужен свой инструмент прямо в Пачке: заявки, график, реестр. Код пишет агент или разработчик, размещает и хранит данные Пачка | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, примеры в `packages/app-tests/apps` |
+| [Приложения](https://dev.pachca.com/guides/apps/overview) | Команде, которой нужен свой инструмент прямо в Пачке: заявки, график, реестр. Код пишет агент или разработчик, экраны собираются из готовых компонентов в дизайн-системе Пачки, размещает и хранит данные Пачка | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, примеры в `packages/app-tests/apps` |
 | [n8n](#n8n) | Автоматизациям без кода | `integrations/n8n` |
 | [Документация](https://dev.pachca.com) и [файлы для агентов](#ai-интеграции) | Разработчикам и агентам: гайды, методы, `llms.txt`, Markdown каждой страницы | `apps/docs` |
 | [OpenAPI](https://dev.pachca.com/openapi.yaml) | Любым инструментам, которые читают OpenAPI | `packages/spec` |
@@ -61,7 +61,7 @@ pachca api POST /messages -F 'message[entity_id]=123' -f 'message[content]=Пр�
 
 ## Скиллы и плагин
 
-Скиллы — знание о задачах в Пачке из нескольких шагов: пересказать тред целиком и по порядку, собрать дайджест, подключить программу и выбрать токен, сделать бота, OAuth-приложение или скрипт. Правила каждого метода и общие правила поведения агент с MCP-сервером берёт уже из описаний инструментов и инструкций сервера. Скиллы подробнее разбирают переписку с коллегами, а агенту с CLI, API или SDK заранее подсказывают, что важно для задачи. Инструмент MCP или команда CLI рассказывают про один метод API, а скилл — как связать вызовы в задачу. Справочник по аргументам агент берёт из описаний инструментов MCP-сервера, `pachca <команда> --help` и страниц методов, поэтому скиллы его не повторяют. Скиллы работают с любым способом доступа: MCP-сервер, CLI, API или SDK. Агент берёт скилл сам, когда задача ему подходит.
+Скиллы — знание о задачах в Пачке из нескольких шагов: пересказать тред целиком и по порядку, собрать дайджест, подключить программу и выбрать токен, сделать бота, приложение или скрипт. Правила каждого метода и общие правила поведения агент с MCP-сервером берёт уже из описаний инструментов и инструкций сервера. Скиллы подробнее разбирают переписку с коллегами, а агенту с CLI, API или SDK заранее подсказывают, что важно для задачи. Инструмент MCP или команда CLI рассказывают про один метод API, а скилл — как связать вызовы в задачу. Справочник по аргументам агент берёт из описаний инструментов MCP-сервера, `pachca <команда> --help` и страниц методов, поэтому скиллы его не повторяют. Скиллы работают с любым способом доступа: MCP-сервер, CLI, API или SDK. Агент берёт скилл сам, когда задача ему подходит.
 
 | Скилл | Когда пригодится |
 |-------|------------------|
@@ -73,7 +73,8 @@ pachca api POST /messages -F 'message[entity_id]=123' -f 'message[content]=Пр�
 | `pachca-admin` | Сотрудники, теги, участники чатов, доступ к API, журнал аудита, экспорт, DLP |
 | `pachca-bots` | Бот или интеграция: вебхуки, события, токены, кнопки, формы, разворачивание ссылок |
 | `pachca-ai-agent` | AI-агент, который живёт в Пачке и отвечает в тредах |
-| `pachca-oauth` | Приложение от имени каждого сотрудника |
+| `pachca-apps` | Приложение внутри Пачки: собрать из готового примера, загрузить копию, открыть коллегам, доработать, разобрать отказ |
+| `pachca-oauth` | Бот или сервис от имени каждого сотрудника |
 | `pachca-api` | Скрипты, SDK и CI: пагинация, лимиты, ошибки, файлы |
 
 Скиллы ставит одна команда, ей нужен Node.js 22.20 или новее. Можно и попросить агента: «Поставь скиллы Пачки: npx skills add https://dev.pachca.com -g -a <эта программа> -y».
@@ -106,7 +107,7 @@ agent plugin marketplace add https://github.com/pachca/openapi
 
 Скилл можно вызвать и явно, например в Claude Code `/pachca-watch-thread`, а с плагином `/pachca:pachca-watch-thread`. Как это сделать в остальных программах, сказано в разделе [Вызов скилла](https://dev.pachca.com/guides/ai-agents/skills#vyzov-skilla) страницы «Скиллы».
 
-Скиллы пишутся руками в `plugins/pachca/skills/<name>/`. Сборка публикует их на dev.pachca.com (`/.well-known/agent-skills/index.json`, `/skill.md`) и проверяет ссылки, имена инструментов MCP и команд CLI. В скиллах только инструкции. Скилл `pachca-watch-thread` следит за тредом командой CLI `pachca messages watch`, поэтому ему нужен `@pachca/cli` с входом `pachca auth login` или персональным токеном в переменной `PACHCA_TOKEN`. Прогоны плагина через `claude plugin eval` лежат в `plugins/pachca/evals`, как их запускать — в [CONTRIBUTING.md](CONTRIBUTING.md#agent-skills-and-the-plugin).
+Скиллы пишутся руками в `plugins/pachca/skills/<name>/`. Сборка публикует их на dev.pachca.com (`/.well-known/agent-skills/index.json`, `/skill.md`) и проверяет ссылки, имена инструментов MCP и команд CLI. В скиллах только инструкции. Скилл `pachca-watch-thread` следит за тредом командой CLI `pachca messages watch`, поэтому ему нужен `@pachca/cli` с входом `pachca auth login` или персональным токеном в переменной `PACHCA_TOKEN`. Скиллу `pachca-apps` для сборки приложения нужен Node.js 22.12 или новее (из ветки 20 подойдёт 20.19 и выше), а для загрузки ещё `@pachca/cli` 2026.12.0 или новее со входом владельца или администратора. Прогоны плагина через `claude plugin eval` лежат в `plugins/pachca/evals`, как их запускать — в [CONTRIBUTING.md](CONTRIBUTING.md#agent-skills-and-the-plugin).
 
 ## n8n
 
@@ -256,7 +257,7 @@ bun turbo generate       # TypeSpec → openapi.yaml + SDK
 │   ├── generator/         # SDK код-генератор для 6 языков (@pachca/generator)
 │   ├── openapi-parser/    # Парсер OpenAPI-спеки (@pachca/openapi-parser)
 │   ├── app-sdk/           # SDK приложений Пачки и команды pachca-app (@pachca/app-sdk)
-│   ├── app-react/         # Хуки React для приложений (@pachca/app-react)
+│   ├── app-react/         # Хуки и компоненты React для приложений (@pachca/app-react, @pachca/app-react/ui)
 │   ├── create-app/        # npm create @pachca/app
 │   ├── app-tests/         # Тесты SDK приложений на настоящих приложениях и примеры документации
 │   ├── mcp-manifest/      # MCP-манифест и его схема для npm (@pachca/mcp-manifest)
@@ -271,7 +272,7 @@ bun turbo generate       # TypeSpec → openapi.yaml + SDK
 ├── integrations/
 │   └── n8n/               # n8n community node (генерируется из OpenAPI)
 ├── plugins/pachca/        # Плагин «Пачка»: скиллы (пишутся руками), настройки MCP, манифест для каждой программы
-│   ├── skills/            # 10 скиллов
+│   ├── skills/            # 11 скиллов
 │   └── evals/             # Прогоны плагина через claude plugin eval: routing, knowledge, actions
 ├── .claude-plugin/        # Маркетплейс для Claude Code, приложения Claude и GitHub Copilot
 ├── .cursor-plugin/        # Маркетплейс для Cursor
@@ -455,6 +456,8 @@ FlexSearch с `tokenize: 'forward'`. Русский язык: синонимы (
 ```
 
 Просьбы к агенту и что он сделает показываются компонентом `<Prompts>`, а не таблицей.
+
+Блоки кода обработчики `lib/mdx-expander.ts` не трогают: `<Tabs>` или `<Card title=…>` в примере на React доходит до `.md` и `llms-full.txt` как написан.
 
 ### Как добавить новый гайд
 

@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@pachca/app-react";
+import { Heading, IconButton, List, ListItem } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 
 export function Queue() {
@@ -6,23 +7,24 @@ export function Queue() {
   const failed = useQuery(api.queue.list, { state: "failed" });
   const cancel = useMutation(api.queue.cancel);
   return (
-    <section>
-      <h2>Ждут</h2>
-      <ul>
+    <>
+      <Heading>Ждут</Heading>
+      <List label="Ждут" empty="Очередь пуста">
         {waiting?.map((j) => (
-          <li key={j._id}>
-            {j.fn}, {new Date(j.runAt).toLocaleString("ru")} <button onClick={() => cancel({ id: j._id })}>Отменить</button>
-          </li>
+          <ListItem
+            key={j._id}
+            title={j.fn}
+            meta={new Date(j.runAt).toLocaleString("ru")}
+            end={<IconButton icon="x" label="Отменить" onClick={() => cancel({ id: j._id })} />}
+          />
         ))}
-      </ul>
-      <h2>Не выполнились</h2>
-      <ul>
+      </List>
+      <Heading>Не выполнились</Heading>
+      <List label="Не выполнились" empty="Ошибок нет">
         {failed?.map((j) => (
-          <li key={j._id}>
-            {j.fn}: {j.errorCode} {j.error}
-          </li>
+          <ListItem key={j._id} title={j.fn} description={`${j.errorCode}: ${j.error}`} />
         ))}
-      </ul>
-    </section>
+      </List>
+    </>
   );
 }

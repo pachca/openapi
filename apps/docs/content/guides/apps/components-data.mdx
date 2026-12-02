@@ -1,0 +1,194 @@
+---
+title: Списки, таблицы и карточки
+description: "Записи приложения Пачки на экране из готовых компонентов: список и строка списка, подгрузка, таблица, доска с перетаскиванием, карточка, сведения о записи, строка настроек, показатели и полоса выполнения, метки, счётчики, сотрудники и аватары"
+related:
+  - { path: /guides/apps/components, title: Компоненты }
+  - { path: /guides/apps/components-forms, title: Формы и поля }
+  - { path: /guides/apps/interface, title: Интерфейс }
+  - { path: /guides/apps/data, title: Данные }
+---
+
+# Списки, таблицы и карточки
+
+Записи приложения показывают списком, таблицей или доской, а одну запись карточкой со сведениями. Компоненты берут данные прямо из `useQuery`: пока ответа нет, они рисуют заготовки строк, а пустой ответ показывают так, как вы передали в `empty`. Общие правила компонентов описаны на странице [Компоненты](/guides/apps/components#obschie-pravila).
+
+| Что показать | Компонент |
+| --- | --- |
+| Записи одна под другой: название, пояснение, метка, кнопка | [`List`](#list) и [`ListItem`](#listitem) |
+| Записи со столбцами, чтобы сравнить | [`Table`](#table) |
+| Записи по этапам, которые двигают перетаскиванием | [`Board`](#board) и [`BoardCard`](#boardcard) |
+| Одну запись целиком | [`Card`](#card) и [`Facts`](#facts) |
+| Настройки | [`Card`](#card) и [`SettingsRow`](#settingsrow) |
+| Итоги и доли | [`Stat`](#stat), [`Progress`](#progress) |
+| Состояние, категорию, число новых | [`Tag`](#tag), [`Badge`](#badge), [`Dot`](#dot), [`EmojiIcon`](#emojiicon) |
+| Сотрудника | [`Person`](#person), [`Avatar`](#avatar), [`AvatarGroup`](#avatargroup) |
+
+В узкой боковой панели компоненты перестраиваются сами: лишние столбцы таблицы прячутся, колонки доски прокручиваются вбок, а в строке списка сумма и кнопка с текстом уходят под описание. Строка списка перестраивается внутри [`Page`](/guides/apps/components#page).
+
+## Список
+
+### List
+
+<AppRef id="ui:List" />
+
+<ImageCard src="/images/apps/ui/list.webp" alt="Список из трёх сотрудников с аватарами и крестиком справа у каждого" caption="List" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="ListExample" imports="no" />
+
+### ListItem
+
+<AppRef id="ui:ListItem" />
+
+<ImageCard src="/images/apps/ui/list-item.webp" alt="Две строки списка: «Монитор 27 дюймов» с меткой «Ждёт», сроком «до 10 декабря» и кнопкой «Согласовать», «Пропуск в новый офис» со счётчиком 2, под названиями имена сотрудников" caption="ListItem" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="ListItemExample" imports="no" />
+
+### LoadMore
+
+<AppRef id="ui:LoadMore" />
+
+<ImageCard src="/images/apps/ui/load-more.webp" alt="Список из пяти заявок и кнопка «Показать ещё» под ним" caption="LoadMore" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="LoadMoreExample" imports="no" />
+
+Функция отдаёт на одну запись больше, чем просили, и по ней экран узнаёт, есть ли продолжение: [Показать ещё](/guides/apps/data#pokazat-eschyo).
+
+## Таблица
+
+### Table
+
+<AppRef id="ui:Table" />
+
+<ImageCard src="/images/apps/ui/table.webp" alt="Таблица счетов со столбцами «Счёт», «Оплата», «Ответственный» и «Сумма»: метки «Ждёт» и «Оплачен», сотрудники с аватарами, суммы справа" caption="Table" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="TableExample" imports="no" />
+
+## Доска
+
+Карточку перетаскивают мышью или переносят из меню на самой карточке. Она сразу встаёт в новую колонку, а если промис `onMove` отклонён, возвращается на место и сотрудник видит отказ. Кто вправе двигать карточку, решает функция сервера: `canMove` только прячет перетаскивание у тех, кому оно не положено.
+
+### Board
+
+<AppRef id="ui:Board" />
+
+<ImageCard src="/images/apps/ui/board.webp" alt="Доска из трёх колонок «Новые», «В работе» и «Готово», в каждой по карточке с названием и аватаром" caption="Board" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="BoardExample" imports="no" />
+
+### BoardCard
+
+<AppRef id="ui:BoardCard" />
+
+<ImageCard src="/images/apps/ui/board-card.webp" alt="Две карточки доски: метка «Техника» или «Офис», название, сумма и аватары сотрудников" caption="BoardCard" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="BoardCardExample" imports="no" />
+
+Доска целиком, с колонками из общего файла и переносом до ответа сервера, есть в примере [Заявки на закупку](/guides/apps/examples#zayavki-na-zakupku).
+
+## Карточка и сведения
+
+### Card
+
+<AppRef id="ui:Card" />
+
+<ImageCard src="/images/apps/ui/card.webp" alt="Две карточки: «Переезд в новый офис» с датой, текстом и кнопкой «Изменить» в заголовке и «Архив заявок», которая открывается целиком" caption="Card" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="CardExample" imports="no" />
+
+### Facts
+
+<AppRef id="ui:Facts" />
+
+<ImageCard src="/images/apps/ui/facts.webp" alt="Карточка «Ноутбуки для отдела продаж»: состояние «Ждёт согласования» меткой, автор Анна Орлова с аватаром, сумма 1 248 000 ₽ и прочерк у договора" caption="Facts в карточке" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="FactsExample" imports="no" />
+
+### SettingsRow
+
+<AppRef id="ui:SettingsRow" />
+
+<ImageCard src="/images/apps/ui/settings-row.webp" alt="Карточка «Уведомления»: строка «Новая заявка» с включённым переключателем и строка «Сводка за день» со списком «В 10:00»" caption="SettingsRow" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="SettingsRowExample" imports="no" />
+
+## Показатели
+
+### Stat
+
+<AppRef id="ui:Stat" />
+
+<ImageCard src="/images/apps/ui/stat.webp" alt="Три показателя в ряд: «Открытые заявки 28» с пояснением, «Бюджет декабря 62%» с полосой и «Среднее время ответа 3 ч 20 мин»" caption="Stat в Grid" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="StatExample" imports="no" />
+
+### Progress
+
+<AppRef id="ui:Progress" />
+
+<ImageCard src="/images/apps/ui/progress.webp" alt="Карточка «Онбординг» с полосой «Пройдено шагов», заполненной на 12 из 20" caption="Progress" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="ProgressExample" imports="no" />
+
+## Метки и значки
+
+Цвет меток, кружков и колонок доски задают одним из пяти слов: `gray`, `blue`, `green`, `yellow`, `red`. У метки есть ещё `purple`. Метке и кружку можно дать и свой цвет свойством `color`, например для категорий из данных. Цвет текста метки тогда подберётся сам в обеих темах.
+
+### Tag
+
+<AppRef id="ui:Tag" />
+
+<ImageCard src="/images/apps/ui/tag.webp" alt="Метки разных цветов: «Черновик», «Ждёт», «В работе», «Готово», «Отказ», «Важно» и оранжевая «Маркетинг»" caption="Tag" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="TagExample" imports="no" />
+
+### Badge
+
+<AppRef id="ui:Badge" />
+
+<ImageCard src="/images/apps/ui/badge.webp" alt="Счётчики рядом с подписями: «На согласовании» 3 и «Непрочитанные» 99+ на синем фоне, «Участники» 24 на сером" caption="Badge" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="BadgeExample" imports="no" />
+
+### Dot
+
+<AppRef id="ui:Dot" />
+
+<ImageCard src="/images/apps/ui/dot.webp" alt="Цветные кружки перед словами: зелёный «На связи», жёлтый «На встрече», серый «Не в сети», оранжевый «Маркетинг»" caption="Dot" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="DotExample" imports="no" />
+
+### EmojiIcon
+
+<AppRef id="ui:EmojiIcon" />
+
+<ImageCard src="/images/apps/ui/emoji-icon.webp" alt="Список из двух строк: пальма у «Отпуск» и домик у «Удалённая работа», под каждым названием пояснение" caption="EmojiIcon" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="EmojiIconExample" imports="no" />
+
+## Сотрудники
+
+Имя и фото сотрудника экран берёт у своей функции, а функция из своей таблицы: [Справочник сотрудников](/guides/apps/data#spravochnik-sotrudnikov). Фото появятся, если хост их адресов есть в поле `browser` манифеста: [Фото сотрудников](/guides/apps/interface#foto-sotrudnikov). Без фото рисуются инициалы на цветном фоне, цвет у одного имени всегда один.
+
+### Person
+
+<AppRef id="ui:Person" />
+
+<ImageCard src="/images/apps/ui/person.webp" alt="Три сотрудника: Анна Орлова с маленьким аватаром, Марат Галеев с должностью «Системный администратор», Ольга Серова с меткой «Гость» и подписью «Подрядчик»" caption="Person" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="PersonExample" imports="no" />
+
+### Avatar
+
+<AppRef id="ui:Avatar" />
+
+<ImageCard src="/images/apps/ui/avatar.webp" alt="Шесть аватаров: инициалы «АО», «МГ», «ДТ» и «ИС» разного размера на цветном фоне, квадратный аватар «З» и круглый со значком бота" caption="Avatar" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="AvatarExample" imports="no" />
+
+### AvatarGroup
+
+<AppRef id="ui:AvatarGroup" />
+
+<ImageCard src="/images/apps/ui/avatar-group.webp" alt="Две группы аватаров внахлёст: три маленьких и «+2», четыре крупных и «+1»" caption="AvatarGroup" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="AvatarGroupExample" imports="no" />

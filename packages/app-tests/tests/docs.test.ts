@@ -1,4 +1,4 @@
-import { build, check } from '@pachca/app-sdk/build';
+import { build, check, TEMPLATE_DIR } from '@pachca/app-sdk/build';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -14,11 +14,16 @@ describe.concurrent('примеры документации', () => {
     await build(dir, { skipCheck: true, log: () => {} });
   });
 
-  // Вид и имена сотрудников у примеров общие. Пример берут целиком, поэтому копии лежат в каждом и не расходятся.
-  const shared = ['src/ui/ui.css', 'src/ui/Avatar.tsx', 'src/ui/Dialog.tsx', 'src/useMe.ts', 'src/errors.ts', 'server/people.ts'];
-  test.each(shared)('общий файл %s', (file) => {
-    const same = names.map((name) => join(app(name), file)).filter((path) => existsSync(join(path.slice(0, -file.length), 'src/ui')) && existsSync(path));
-    expect(same.length).toBeGreaterThan(1);
-    for (const path of same) expect(readFileSync(path, 'utf8'), path).toBe(readFileSync(same[0]!, 'utf8'));
+  // Имена сотрудников у примеров общие. Пример берут целиком, поэтому копии лежат в каждом.
+  const withPeople = names.filter((name) => existsSync(join(app(name), 'src/useMe.ts')));
+  test.each(['src/useMe.ts', 'server/people.ts'])('общий файл %s', (file) => {
+    expect(withPeople.length).toBeGreaterThan(1);
+    const source = readFileSync(join(app(withPeople[0]!), file), 'utf8');
+    for (const name of withPeople) expect(readFileSync(join(app(name), file), 'utf8'), name).toBe(source);
+  });
+
+  // Страница «Первое приложение» говорит, что эти файлы заготовки остаются как есть
+  test.each(['src/main.tsx', 'src/styles.css'])('docs-quickstart: %s из заготовки', (file) => {
+    expect(readFileSync(join(app('docs-quickstart'), file), 'utf8')).toBe(readFileSync(join(TEMPLATE_DIR, file), 'utf8'));
   });
 });

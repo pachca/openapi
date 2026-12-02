@@ -1,25 +1,26 @@
 ---
 name: pachca-reports
-description: 'Оформить результат для коллег в Пачке: выбрать форму (текст сообщения, файл .md карточкой, самодостаточный .html, слайды PNG, PDF) и собрать её так, чтобы она показалась в чате целиком и читалась с телефона. Когда: «отправь отчёт файлом .md», «оформи отчёт для команды в Пачке», «пришли коллеге разбор файлом», «сделай презентацию для чата в Пачке», «покажи план команде в Пачке слайдами», «сделай карточки для команды в Пачке», «чтобы в Пачке читалось с телефона», «оформи итоги в html для чата», "send the report as an .md file", "make slides for the team chat", "a deck for colleagues in Pachca", "format the results for the chat". Not for: sending a file that already exists, uploads, the files field, editing attachments → pachca-messaging; building an AI agent bot (webhook, thread context) → pachca-ai-agent; uploads from code → pachca-api.'
+description: 'Оформить результат для коллег в Пачке: выбрать форму (текст сообщения, файл .md карточкой, самодостаточный .html, слайды PNG, PDF) и собрать её так, чтобы она показалась в чате целиком и читалась с телефона. Когда: «отправь отчёт файлом .md», «оформи отчёт для команды в Пачке», «пришли коллеге разбор файлом», «сделай презентацию для чата в Пачке», «покажи план команде в Пачке слайдами», «сделай карточки для команды в Пачке», «чтобы в Пачке читалось с телефона», «оформи итоги в html для чата», "send the report as an .md file", "make slides for the team chat", "a deck for colleagues in Pachca", "format the results for the chat". Not for: a tool colleagues reopen, fill in or vote in → pachca-apps; sending a file that already exists, uploads, the files field, editing attachments → pachca-messaging; building an AI agent bot (webhook, thread context) → pachca-ai-agent; uploads from code → pachca-api.'
 ---
 
 # Shaping a result for colleagues
 
 ## When to use
 
-When a result goes to colleagues in Pachca and does not fit a short message: a report, a technical write-up, a review, meeting notes, a plan or a result to show the team, a dashboard, a deck. This skill picks the form and builds it. Sending it (where to post, when to ask first, the upload, the `files` field, at most 10 files, editing) follows the `pachca-messaging` skill.
+When a result goes to colleagues in Pachca and does not fit a short message: a report, a technical write-up, a review, meeting notes, a plan or a result to show the team, a dashboard for one period, a deck. This skill picks the form and builds it. Sending it (where to post, when to ask first, the upload, the `files` field, at most 10 files, editing) follows the `pachca-messaging` skill.
 
 The user's preference comes first: a form they ask for, or a rule in the instructions their program reads (`AGENTS.md`, `CLAUDE.md` or the program's own rules). Otherwise pick by the table below.
 
 ## Pick the form
 
-| Result                                                                                            | Form                                          |
-| ------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| A conclusion and a few points                                                                     | Message text, by the `pachca-messaging` rules |
-| Tables, checklists, a long report, a code review, a diagram, a technical write-up for a colleague | An `.md` file, shown as a card                |
-| An exact layout: a dashboard, a report in your own styling, a presentation read on a computer     | A self-contained `.html` file                 |
-| A plan or a result to show the team, flipped through on a phone                                   | PNG slides                                    |
-| A deck that must stay one file, to forward outside Pachca or to print                             | A PDF                                         |
+| Result                                                                                                              | Form                                          |
+| ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| A conclusion and a few points                                                                                       | Message text, by the `pachca-messaging` rules |
+| Tables, checklists, a long report, a code review, a diagram, a technical write-up for a colleague                   | An `.md` file, shown as a card                |
+| An exact layout: a dashboard for one day or period, a report in your own styling, a presentation read on a computer | A self-contained `.html` file                 |
+| A plan or a result to show the team, flipped through on a phone                                                     | PNG slides                                    |
+| A deck that must stay one file, to forward outside Pachca or to print                                               | A PDF                                         |
+| Numbers or records the team keeps reopening, filling in or refreshing                                               | A Pachca app (→ `pachca-apps`)                |
 
 - Take the simplest form that carries the result: text, then `.md`, then `.html` or slides. A table or a checklist is reason enough for `.md`: message text does not render lists or tables.
 - Text over 40,000 bytes in UTF-8 (about 20,000 Cyrillic characters) does not fit a message: send it as `.md`.

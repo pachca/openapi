@@ -161,6 +161,7 @@ the turn that receives it, find the employee and ask, without calling
 | Chats archived     | No                              | No                                                                             |
 | Tokens             | Stop working, revive on restore | Dead for good                                                                  |
 | Bots they created  | Keep running, tokens work       | Keep running, tokens work                                                      |
+| Apps they created  | Run, a private one waits        | Run, a private one is opened and managed by nobody, the owner included         |
 
 Order of work:
 
@@ -187,8 +188,11 @@ Order of work:
 5. Bots they created. A bot does not stop with its creator: it stays in its
    chats, its tokens keep working, and those tokens are not on the
    **All tokens** tab. Find the bots by `creator_id` in `pachca_list_bots`.
-   That list shows only bots you may edit, and a new bot is editable only by
-   its creator, so also ask the employee. While the employee is still active,
+   Skip the bots of Pachca apps (`bot_id` in `pachca_list_apps`, step 6): editing
+   and deleting them answers `400` `invalid`, and suspending or deleting them with
+   the employee methods below breaks the app.
+   The list of bots shows only those you may edit, and a new bot is editable only
+   by its creator, so also ask the employee. While the employee is still active,
    have them add `admin` to `can_edit` (`pachca_update_bot`; the list is
    replaced as a whole, so send the current values plus `admin`; the default
    list view leaves `can_edit` out, so read it with `pachca_get_bot`) on every
@@ -199,14 +203,20 @@ Order of work:
    `pachca_update_user` with `suspended: true` (reversible: its tokens answer `403` `access_denied`, its incoming webhook answers `403`, and its outgoing webhook creates no events, not even in the event history; missed events never arrive after the bot is restored) or
    `pachca_delete_user` (final: like `pachca_delete_bot`, it revokes all of the
    bot's tokens). Before deleting, ask and offer the suspension.
-6. Suspend or delete (`pachca_update_user` with `suspended`, or
+6. Pachca apps they created: an app cannot be handed over, and a private one is
+   managed by its author only. Before suspending, deleting, demoting or making a
+   guest find their apps by `created_by_id` in `pachca_list_apps`. While the
+   employee is still here, ask them to change the access of the needed ones to
+   `link` or `public` and to add their bots to the chats they will need
+   (→ `pachca-apps`).
+7. Suspend or delete (`pachca_update_user` with `suspended`, or
    `pachca_delete_user`). The Owner can be neither suspended nor deleted
    (`403`): to offboard the Owner, they first hand over ownership in the web
    interface (see SKILL.md). A repeated delete returns `404`.
-7. Tokens: ask an Administrator to revoke the employee's access on the
+8. Tokens: ask an Administrator to revoke the employee's access on the
    **All tokens** tab (Integrations > API). Suspended employees' tokens revive
    if access returns, so revoke them too. There is no tool for this tab.
-8. Optional on Corporation: the Owner reviews their recent logins and token
+9. Optional on Corporation: the Owner reviews their recent logins and token
    events in the audit log.
 
 After suspension the employee still appears in the employee list with

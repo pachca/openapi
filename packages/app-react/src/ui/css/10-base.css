@@ -1,0 +1,68 @@
+@layer pachca {
+  *, ::before, ::after { box-sizing: border-box; }
+  html { text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }
+  body { position: relative; margin: 0; background: var(--pui-background-secondary); color: var(--pui-foreground); font: 14px/20px var(--pachca-font); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; scrollbar-color: var(--pui-border) transparent; }
+  #root { isolation: isolate; }
+  h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+  h1, h2, h3 { font-size: inherit; line-height: inherit; font-weight: 500; }
+  ul, ol { list-style: none; }
+  b, strong { font-weight: 500; }
+  button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+  img, svg { vertical-align: top; }
+  img { max-width: 100%; }
+  a { color: var(--pui-foreground-primary); font-weight: 500; text-decoration: none; }
+  a:hover { filter: brightness(1.1); }
+  ::placeholder { color: var(--pui-muted); opacity: 1; }
+  ::selection { background: var(--pui-selection); color: var(--pui-selection-foreground); }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+  :where(a, button, [tabindex]):focus-visible { outline: 2px solid var(--pui-foreground-primary); outline-offset: 2px; }
+
+  .pui-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0; white-space: nowrap; }
+  .pui-icon { flex: none; display: block; }
+
+  .pui-spinner { display: inline-block; flex: none; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; color: var(--pui-muted-icon); animation: pui-spin 0.75s linear infinite, pui-fade-in 0.35s 0.15s backwards; }
+  @keyframes pui-spin { to { rotate: 360deg; } }
+  @keyframes pui-fade-in { from { opacity: 0; } }
+  @keyframes pui-pulse { 50% { opacity: 0.5; } }
+
+  /* Кнопка */
+  .pui-button { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 0; max-width: 100%; min-height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: var(--pachca-radius-button); background: transparent; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; text-decoration: none; transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease), border-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
+  .pui-button:hover { filter: none; }
+  .pui-button-sm { min-height: 32px; padding: 0 10px; font-size: 13px; line-height: 16px; }
+  .pui-button-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; transition: opacity 0.15s 0.15s; }
+  .pui-button-primary { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
+  .pui-button-primary:hover { background: var(--pui-primary-accent); }
+  .pui-button-secondary { border-color: var(--pui-border); background: var(--pui-button); box-shadow: var(--pui-shadow-sm); }
+  .pui-button-secondary:hover { background: light-dark(var(--pui-accent), var(--pui-button-accent)); border-color: light-dark(var(--pui-border), transparent); }
+  .pui-button-danger { background: var(--pui-destructive); color: var(--pui-destructive-foreground); }
+  .pui-button-danger:hover { background: var(--pui-destructive-accent); }
+  /* У залитой кнопки в вебе рамки нет: прозрачная рамка здесь берёт пиксель у отступа, чтобы ширина совпала */
+  .pui-button-primary, .pui-button-danger { padding-inline: 13px; }
+  .pui-button-sm:is(.pui-button-primary, .pui-button-danger) { padding-inline: 9px; }
+  .pui-button-ghost { padding: 0 10px; border-radius: var(--pui-radius-s); color: var(--pui-foreground-primary); }
+  .pui-button-ghost:hover { background: light-dark(var(--pui-accent), var(--pui-button)); }
+  .pui-button-link { min-height: 20px; padding: 0; border: 0; color: var(--pui-foreground-primary); }
+  .pui-button-link:hover { filter: brightness(1.1); }
+  .pui-button:disabled { background: var(--pui-button-disabled); border-color: transparent; box-shadow: none; color: var(--pui-foreground-disabled); }
+  .pui-button-ghost:disabled, .pui-button-link:disabled { background: transparent; }
+  .pui-button[aria-busy="true"] { cursor: default; }
+  .pui-button[aria-busy="true"] > .pui-button-label { opacity: 0; }
+  .pui-button-spinner { position: absolute; inset: 0; margin: auto; color: inherit; }
+  /* Пока сотрудник отвечает на confirm, кнопка ещё ничего не делает */
+  body:has(> .pui-portal > .pui-confirm) [aria-busy="true"] > .pui-button-label { opacity: 1; }
+  body:has(> .pui-portal > .pui-confirm) .pui-button-spinner { visibility: hidden; }
+  .pui-wide { width: 100%; }
+  .pui-link { padding: 0; border: 0; background: none; color: var(--pui-foreground-primary); font-weight: 500; text-align: left; }
+  .pui-link:hover { filter: brightness(1.1); }
+
+  /* Подпись, подсказка и ошибка поля */
+  .pui-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .pui-field-label { font-size: 13px; line-height: 16px; font-weight: 500; }
+  .pui-field-star { font-weight: 400; color: var(--pui-destructive); }
+  .pui-field-hint { font-size: 13px; line-height: 16px; color: var(--pui-muted); }
+  .pui-field-error { font-size: 13px; line-height: 16px; color: var(--pui-destructive); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pui-button, .pui-button-label { transition: none; }
+  }
+}

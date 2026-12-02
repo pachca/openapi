@@ -1,0 +1,71 @@
+import { useRef, type KeyboardEvent } from "react";
+import type { Base } from "./internal/base.js";
+import { runReported } from "./internal/busy.js";
+import { cx } from "./internal/cx.js";
+import { useIndicator } from "./internal/indicator.js";
+
+export interface TabItem<V extends string = string> {
+  /** Значение вкладки, его получает `onChange` */
+  value: V;
+  /** Название */
+  label: string;
+  /** Число рядом с названием. Строка для «50+» */
+  count?: number | string;
+}
+
+export interface TabsProps<V extends string = string> extends Base<HTMLDivElement> {
+  /** Что выбрано */
+  value: V;
+  /** Получает значение выбранной вкладки */
+  onChange: (value: V) => unknown;
+  /** Вкладки по порядку */
+  items: readonly TabItem<V>[];
+  /** Что переключают вкладки, для экранного диктора: «Заявки» */
+  label: string;
+}
+
+/** Вкладки внутри экрана: что показать из нескольких списков. Для разделов приложения с адресами есть `NavTabs`. */
+export function Tabs<V extends string>({ value, onChange, items, label, className, style, id, ref }: TabsProps<V>) {
+  const list = useRef<HTMLDivElement>(null);
+  const bar = useIndicator(list);
+  const reachable = items.some((item) => item.value === value) ? value : items[0]?.value;
+
+  // Как в base-ui: стрелки водят фокус, выбирает Enter или пробел
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const tabs = [...(list.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])];
+    const at = tabs.indexOf(event.target as HTMLElement);
+    if (at < 0 || event.metaKey || event.ctrlKey || event.altKey) return;
+    const last = tabs.length - 1;
+    const to = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    tabs[to]?.focus();
+  };
+
+  return (
+    <div ref={ref} id={id} className={cx("pui-tabs", className)} style={style}>
+      <div ref={list} className="pui-tabs-list" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+        {items.map((item) => {
+          const selected = item.value === value;
+          return (
+            <button
+              key={item.value}
+              type="button"
+              role="tab"
+              className="pui-tab"
+              aria-selected={selected}
+              tabIndex={item.value === reachable ? 0 : -1}
+              onClick={() => {
+                if (!selected) runReported(() => onChange(item.value));
+              }}
+            >
+              {item.label}
+              {item.count !== undefined && <span className="pui-tab-count">{item.count}</span>}
+            </button>
+          );
+        })}
+        <span ref={bar} className="pui-tabs-bar" aria-hidden="true" hidden />
+      </div>
+    </div>
+  );
+}

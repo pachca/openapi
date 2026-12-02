@@ -198,9 +198,9 @@ const stored = {
  * остаются видны, пока не вызван `reset` или новый `start`.
  *
  *   const send = useJob(api.mail.send);
- *   <button disabled={send.isRunning} onClick={() => send.start({ to, text })}>Отправить</button>
- *   {send.state === "success" && <p>Отправлено, id {send.result?.id}</p>}
- *   {send.error && <p>{send.error.message}</p>}
+ *   <Button busy={send.isRunning} onClick={() => send.start({ to, text })}>Отправить</Button>
+ *   {send.state === "success" && <Banner tone="green">Отправлено</Banner>}
+ *   {send.error && <Banner tone="red">{send.error.message}</Banner>}
  */
 export function useJob<F extends AnyRef<"job">>(ref: F, options?: UseJobOptions): ReactJob<F> {
   type R = ResultOf<F>;

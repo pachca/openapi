@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@pachca/app-react";
 import type { Id } from "@pachca/app-sdk";
+import { Card, Grid, List, ListItem, Loading, Text } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 
 export function SplitScreen() {
@@ -9,11 +10,19 @@ export function SplitScreen() {
   const request = useQuery(api.requests.get, selected ? { id: selected } : "skip");
 
   return (
-    <div>
-      {requests?.map((r) => (
-        <button key={r._id} onClick={() => setSelected(r._id)}>{r.title}</button>
-      ))}
-      {!selected ? <p>Выберите заявку</p> : request === undefined ? <p>Загрузка…</p> : <h2>{request?.title ?? "Заявки нет"}</h2>}
-    </div>
+    <Grid min={280}>
+      <List label="Заявки">
+        {requests?.map((r) => (
+          <ListItem key={r._id} title={r.title} onClick={() => setSelected(r._id)} />
+        ))}
+      </List>
+      {!selected ? (
+        <Text tone="muted">Выберите заявку</Text>
+      ) : request === undefined ? (
+        <Loading />
+      ) : (
+        <Card title={request?.title ?? "Заявки нет"} />
+      )}
+    </Grid>
   );
 }

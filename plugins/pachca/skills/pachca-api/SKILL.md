@@ -16,6 +16,8 @@ The judgment around calling the Pachca REST API from a script, a service, CI, an
 - Choosing a token and scopes for a new script or integration.
 - You do not know which method does the job.
 
+`@pachca/sdk` is for code on your own server. Code inside a Pachca app uses `@pachca/app-sdk` (→ `pachca-apps`).
+
 With MCP tools connected, a one-off action is just a tool call. The rules below still hold underneath: every tool call is an API request under the same token, scopes and limits.
 
 Bulk work belongs in a shell or a script, not in a chain of tool calls: a full list, an export to a file, a walk over thousands of records, a large attachment. Through MCP every page passes through your context and you would copy the records into the file yourself. List records come cut to main fields unless `view` is `full`, an answer has a size cap, and a file over the cap comes back as its size only. With a terminal, run `pachca users list --all -o csv > users.csv` or `pachca files get <id> --save <path>` and read only the result. The CLI signs in separately from MCP: check `pachca auth status`, else `pachca auth login`. Without a terminal, say that a full export needs one, or page through and keep only what the answer needs. A walk sees only what the token sees: its own chats and the open conversations and channels. The Owner on the «Корпорация» plan can also list every conversation and channel of the workspace, closed ones included (not direct chats or threads), but not read them: messages of closed chats the token is not in come only through the message export, which also needs the Owner and that plan → pachca-admin.

@@ -180,7 +180,7 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   const missing = missingFile(dir);
   if (missing) return { ok: false, problems: [missing] };
   const problems = generate(dir);
-  const warnings = publicWarnings(dir);
+  const warnings = [...publicWarnings(dir), ...styleWarnings(dir)];
   const define = await envDefine(dir, options.mode ?? 'production');
   const tmp = join(dir, '_generated', '.check');
   try {
@@ -359,6 +359,16 @@ async function envDefine(dir: string, mode: string): Promise<Record<string, stri
   return { 'import.meta.env': JSON.stringify(env) };
 }
 
+/** Компоненты без своих стилей выглядят голой разметкой, а ни типы, ни сборка этого не видят. */
+function styleWarnings(dir: string): string[] {
+  const src = join(dir, 'src');
+  if (!existsSync(src)) return [];
+  const texts = walk(src).filter((f) => /\.(tsx?|jsx?|css)$/.test(f)).map((f) => readFileSync(join(src, f), 'utf8'));
+  const used = texts.some((t) => /from\s*["']@pachca\/app-react\/ui["']/.test(t));
+  const styled = texts.some((t) => t.includes('@pachca/app-react/ui.css'));
+  return used && !styled ? ['компоненты подключены без стилей: добавьте первой строкой в src/styles.css @import "@pachca/app-react/ui.css";'] : [];
+}
+
 async function buildFront(dir: string, outDir: string, mode: string, log: (m: string) => void): Promise<string[]> {
   const { build: vite } = await import('vite');
   const customLogger = {
@@ -372,6 +382,8 @@ async function buildFront(dir: string, outDir: string, mode: string, log: (m: st
     worker: { plugins: () => [graph.plugin()] },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: graph.asset,
+      // React, роутер и компоненты вместе больше порога Vite в 500 КБ, а предел платформы 10 МБ на сборку
+      chunkSizeWarningLimit: 2000,
       // "use client" в библиотеках React для браузерной сборки ничего не значит, предупреждение только шумит
       rolldownOptions: { onwarn: (w, warn) => void (w.code !== 'MODULE_LEVEL_DIRECTIVE' && warn(w)) },
     },

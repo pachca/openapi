@@ -1,6 +1,7 @@
 import { Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
 import type { Id } from "@pachca/app-sdk";
+import { Button, Card, Empty, Loading, Tag } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { OrderStatus } from "../OrderStatus";
 
@@ -10,14 +11,17 @@ export function RequestScreen() {
   const valid = Number.isInteger(id); // в ссылке может быть что угодно
   const request = useQuery(api.requests.get, valid ? { id } : "skip");
 
-  if (valid && request === undefined) return <p className="muted">Загрузка…</p>;
-  if (!request) return <p>Заявки нет. <Link to="/">К списку</Link></p>;
+  if (valid && request === undefined) return <Loading />;
+  if (!request) return <Empty title="Заявки нет" action={<Button render={<Link to="/requests" />}>К заявкам</Button>} />;
 
   return (
-    <section>
-      <h1>{request.title}</h1>
-      <p>{request.done ? "Куплено" : "В работе"}</p>
-      <OrderStatus id={request._id} order={request.order} />
-    </section>
+    <>
+      <Button variant="ghost" icon="arrow-left" render={<Link to="/requests" />}>
+        К заявкам
+      </Button>
+      <Card title={request.title} actions={<Tag tone={request.done ? "green" : "blue"}>{request.done ? "Куплено" : "В работе"}</Tag>}>
+        <OrderStatus id={request._id} order={request.order} />
+      </Card>
+    </>
   );
 }

@@ -1,9 +1,10 @@
-import { useState } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useJob, useMutation, useQuery } from "@pachca/app-react";
+import { Banner, Button, Card, Empty, IconButton, Loading, Page, Row, Text, confirm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
-import { errorText } from "../errors";
+
+const day = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 export function NoteScreen() {
   const { id } = useParams({ from: "/notes/$id" });
@@ -12,38 +13,34 @@ export function NoteScreen() {
   const remove = useMutation(api.notes.remove);
   const send = useJob(api.notes.send, { key: `note:${id}` });
   const navigate = useNavigate();
-  const [error, setError] = useState("");
 
-  if (note === undefined) return <p className="muted">Загрузка…</p>;
-  if (note === null) return <p className="empty">Заметки нет. <Link to="/">К заметкам</Link></p>;
+  if (note === undefined) return <Loading />;
+  if (note === null) return <Empty title="Заметки нет" action={<Button render={<Link to="/notes" />}>К заметкам</Button>} />;
 
+  const onRemove = async () => {
+    if (!(await confirm({ title: "Удаление заметки", text: "Действие нельзя отменить.", confirm: "Удалить", danger: true }))) return;
+    await remove({ id: noteId });
+    await navigate({ to: "/notes" });
+  };
+
+  // Вложенный Page только сужает колонку экрана, вкладки остаются у общего
   return (
-    <section className="panel">
-      <h1>{note.text}</h1>
-      <div className="actions">
-        <button className="btn primary" disabled={send.isRunning} onClick={() => send.start({ text: note.text })}>
-          {send.isRunning ? "Отправляется…" : "Отправить"}
-        </button>
-        {send.state === "pending" && <button className="btn" onClick={() => send.cancel()}>Отменить</button>}
-        <button
-          className="btn danger"
-          onClick={async () => {
-            setError("");
-            try {
-              await remove({ id: noteId });
-              await navigate({ to: "/" });
-            } catch (e) {
-              setError(errorText(e));
-            }
-          }}
-        >
-          Удалить
-        </button>
-      </div>
-      {send.state === "success" && <p>Отправлено: {send.result?.words} слов</p>}
-      {send.state === "canceled" && <p className="muted">Отправка отменена</p>}
-      {send.error && <p className="err">{send.error.message}</p>}
-      {error && <p className="err">{error}</p>}
-    </section>
+    <Page width="narrow">
+      <Button variant="ghost" icon="arrow-left" render={<Link to="/notes" />}>
+        Все заметки
+      </Button>
+      <Card title="Заметка" description={day.format(note._creationTime)} actions={<IconButton icon="trash-2" label="Удалить" tone="danger" onClick={onRemove} />}>
+        <Text>{note.text}</Text>
+        <Row>
+          <Button variant="primary" busy={send.isRunning} onClick={() => send.start({ text: note.text })}>
+            Отправить
+          </Button>
+          {send.state === "pending" && <Button onClick={() => send.cancel()}>Отменить</Button>}
+        </Row>
+        {send.state === "success" && <Banner tone="green">Отправлено слов: {send.result?.words}</Banner>}
+        {send.state === "canceled" && <Banner tone="gray">Отправка отменена</Banner>}
+        {send.error && <Banner tone="red">{send.error.message}</Banner>}
+      </Card>
+    </Page>
   );
 }

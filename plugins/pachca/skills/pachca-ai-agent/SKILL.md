@@ -36,6 +36,7 @@ Not this skill:
 | ---------------------------------------------------------------------------------------- | -------------------------- |
 | The agent lives in Pachca: called by @mention in a chat or thread, or written to in a DM | Bot (this skill)           |
 | An employee works from a program with an agent: Claude, Cursor, VS Code                  | MCP server (`pachca`)      |
+| Colleagues ask a model on a screen inside Pachca and keep the answers, no server         | An app (`pachca-apps`)     |
 | An agent runs commands in a terminal and saves context                                   | CLI                        |
 | You write your own integration or service                                                | API and SDK (`pachca-api`) |
 

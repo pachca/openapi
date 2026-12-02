@@ -1,11 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
+import { AvatarGroup, Button, Card, Empty, Heading, Icon, Loading, Page, Stack, Stat, Tag, Text, Toolbar } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { today, until } from "../../shared/dates";
-import { errorText } from "../errors";
-import { Avatar } from "../ui/Avatar";
-import { Icon, PLUS } from "../ui/Dialog";
 import { useMe } from "../useMe";
 import { NewPoll } from "./NewPoll";
 
@@ -17,63 +15,47 @@ export function Poll() {
   const vote = useMutation(api.polls.vote);
   const remind = useMutation(api.polls.remind);
   const [adding, setAdding] = useState(false);
-  const [error, setError] = useState("");
 
-  if (me === undefined || poll === undefined) return <main className="muted">Загрузка…</main>;
-
-  const run = async (job: Promise<unknown>) => {
-    setError("");
-    try {
-      await job;
-    } catch (e) {
-      setError(errorText(e));
-    }
-  };
+  if (me === undefined || poll === undefined) return <Page><Loading /></Page>;
   const closed = poll !== null && poll.closesOn < today();
 
   return (
-    <main>
-      <div className="bar">
-        <div>{poll && <span className="chip on">{closed ? "Опрос завершён" : `Опрос открыт ${until(poll.closesOn, today())}`}</span>}</div>
-        {me.isAdmin && (
-          <button className="btn primary" onClick={() => setAdding(true)}>
-            <Icon path={PLUS} /> Вопрос
-          </button>
-        )}
-      </div>
-      {error && <p className="err">{error}</p>}
+    <Page>
+      <Toolbar actions={me.isAdmin && <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Вопрос</Button>}>
+        {poll && <Tag tone={closed ? "gray" : "blue"}>{closed ? "Опрос завершён" : `Опрос открыт ${until(poll.closesOn, today())}`}</Tag>}
+      </Toolbar>
       {poll === null ? (
-        <p className="empty">Опросов пока нет</p>
+        <Empty icon="chart-column" title="Опросов пока нет" description={me.isAdmin ? "Задайте коллегам первый вопрос" : "Вопрос задаёт администратор пространства"} />
       ) : (
         <div className="poll">
-          <section className="panel">
-            <h1>{poll.question}</h1>
-            <p className="muted small">Можно выбрать один вариант</p>
-            <div className="options">
+          <Card>
+            <Stack gap={4}>
+              <Heading level={1}>{poll.question}</Heading>
+              <Text tone="muted" size="sm">Можно выбрать один вариант</Text>
+            </Stack>
+            <Stack gap={8}>
               {poll.options.map((option) => (
-                <Option key={option.id} option={option} total={poll.total} disabled={closed} onVote={(id) => run(vote({ option: id }))} />
+                <Option key={option.id} option={option} total={poll.total} disabled={closed} onVote={() => vote({ option: option.id })} />
               ))}
-            </div>
-          </section>
-          <section className="panel side">
-            <p className="muted small">Участие</p>
-            <p className="count">
-              {poll.total} из {poll.total + poll.waiting}
-            </p>
-            <div className="meter">
-              <i style={{ width: `${(poll.total / Math.max(1, poll.total + poll.waiting)) * 100}%` }} />
-            </div>
-            <p className="muted small">{poll.waiting === 0 ? "Ответили все" : (COUNT[poll.waiting] ?? `Ещё не ответили: ${poll.waiting}`)}</p>
+            </Stack>
+          </Card>
+          <Card>
+            <Stat
+              label="Участие"
+              value={`${poll.total} из ${poll.total + poll.waiting}`}
+              hint={poll.waiting === 0 ? "Ответили все" : (COUNT[poll.waiting] ?? `Ещё не ответили: ${poll.waiting}`)}
+              progress={{ value: poll.total, max: poll.total + poll.waiting }}
+            />
             {poll.canRemind && poll.waiting > 0 && !closed && (
-              <button className="btn wide" disabled={poll.remindedOn === today()} onClick={() => run(remind({ id: poll.id }))}>
+              <Button wide disabled={poll.remindedOn === today()} onClick={() => remind({ id: poll.id })}>
                 {poll.remindedOn === today() ? "Сегодня напомнили" : "Напомнить"}
-              </button>
+              </Button>
             )}
-          </section>
+          </Card>
         </div>
       )}
       {adding && <NewPoll onClose={() => setAdding(false)} />}
-    </main>
+    </Page>
   );
 }
 
@@ -81,25 +63,21 @@ type OptionProps = {
   option: { id: Id<"options">; label: string; votes: number; voters: string[]; mine: boolean };
   total: number;
   disabled: boolean;
-  onVote: (id: Id<"options">) => void;
+  onVote: () => Promise<unknown>;
 };
 
 function Option({ option, total, disabled, onVote }: OptionProps) {
   const percent = total ? Math.round((option.votes / total) * 100) : 0;
   return (
-    <button className={option.mine ? "option mine" : "option"} aria-pressed={option.mine} disabled={disabled} onClick={() => onVote(option.id)}>
-      <i style={{ width: `${percent}%` }} />
-      <span className="mark">{option.mine && <Icon path="M5 12l5 5 9-10" size={13} />}</span>
+    <Button className="option" wide aria-pressed={option.mine} disabled={disabled} onClick={onVote}>
+      <i className="bar" style={{ width: `${percent}%` }} />
+      <span className="mark">{option.mine && <Icon name="check" size={14} />}</span>
       <span className="label">
         {option.label}
         {option.mine && <small>Ваш голос</small>}
       </span>
-      <span className="avatars">
-        {option.voters.map((name, i) => (
-          <Avatar key={i} name={name} />
-        ))}
-      </span>
+      <AvatarGroup className="voters" people={option.voters.map((name) => ({ name }))} />
       <span className="percent">{percent}%</span>
-    </button>
+    </Button>
   );
 }

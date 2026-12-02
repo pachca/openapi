@@ -13,5 +13,10 @@ export function Chart({ values }: { values: number[] }) {
     values.forEach((value, i) => g.fillRect(i * 20, 100 - value, 16, value));
   }, [theme, values]);
 
-  return <canvas ref={canvas} width={300} height={100} />;
+  return (
+    <figure className="chart">
+      <canvas ref={canvas} width={300} height={100} />
+      <figcaption className="chart-note">Заявки по неделям</figcaption>
+    </figure>
+  );
 }

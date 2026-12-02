@@ -1,0 +1,92 @@
+# The look: Pachca's design system or the person's own style
+
+## Which one
+
+The look is one line of the first answer, the line in step 2 of the skill. Go on without waiting for a discussion.
+
+- **Pachca's design system, recommended.** The app looks like a part of Pachca, and the apps of one workspace look alike. There is nothing to do: the components look so already.
+- **Their own style.** The team has its colour and font, or the person simply wants it. The same components take five values, a font file and a logo. The screens do not change.
+
+No answer means Pachca's design system. Write the answer into «Заметки этого приложения» of `AGENTS.md`.
+
+## Own style
+
+Take what the person sent: the main colour, the font, the logo, or a picture (their site, a brand page, a screen they like). From a picture take by eye the colour of its main buttons and links, the font of its text, the corners of its cards and of its buttons. Write the five values to the person in one line and go on.
+
+| Variable                 | What it paints                                                    | In Pachca's design system |
+| ------------------------ | ----------------------------------------------------------------- | ------------------------- |
+| `--pachca-primary`       | The main button, the chosen tab, filter and row, links, the focus | Violet                    |
+| `--pachca-primary-fg`    | Text and icon on the main button                                  | White                     |
+| `--pachca-font`          | Every text                                                        | The system font           |
+| `--pachca-radius`        | Cards. Fields, windows and tables take a part of it               | `10px`                    |
+| `--pachca-radius-button` | Buttons                                                           | `999px`, round            |
+
+<!-- prettier-ignore-start -->
+
+The whole `src/styles.css` of an own style. The first line stays as it is, your own classes go below `:root`.
+
+```css
+@import "@pachca/app-react/ui.css";
+
+@font-face {
+  font-family: "Golos Text";
+  src: url("./golos.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --pachca-primary: light-dark(#0a7d4f, #34c98a);
+  --pachca-primary-fg: light-dark(#fff, #06291a);
+  --pachca-font: "Golos Text", system-ui, sans-serif;
+  --pachca-radius: 8px;
+  --pachca-radius-button: 8px;
+}
+```
+
+1. A colour is a pair, `light-dark(light theme, dark theme)`. In the dark theme take a lighter shade of the same colour. The text on the main button reads in both themes: white on a dark colour, near black on a light one.
+2. A font needs its `.woff2` file in `src/`, next to `styles.css`. Without the file the name falls back to the system font. Take a file from the person or one whose licence allows it. No file: leave `--pachca-font` out.
+3. The style has one theme only: add `:root[data-pachca-theme] { color-scheme: light; }` after `:root` and tell the person that the app stays light in the dark theme of Pachca.
+4. A picture of a whole screen: build its order from components (`Page`, `Toolbar`, `Card`, `List`, `Table`) and its distinctive things (a cover, a coloured strip) with your own classes. Tell the person in one line what differs from the picture.
+5. Several apps of one team: the same `:root` block in each, the values in the notes.
+
+## Logo
+
+A logo is two files in `src/`: `logo.svg` (or `.png`) for the light theme and `logo-dark.svg` that reads on a dark background. Ask the person for both: a logo in one dark colour vanishes in the dark theme. It stands left of the tabs, in `src/router.tsx`:
+
+```tsx
+import { usePachca } from "@pachca/app-react";
+import logo from "./logo.svg";
+import logoDark from "./logo-dark.svg";
+
+function Layout() {
+  const { theme } = usePachca();
+  return (
+    <Page
+      tabs={
+        <>
+          <img src={theme === "dark" ? logoDark : logo} alt="" height={24} style={{ marginLeft: 10 }} />
+          <NavTabs>
+            <NavTab render={<Link to="/contracts" />}>Договоры</NavTab>
+          </NavTabs>
+        </>
+      }
+    >
+      <Outlet />
+    </Page>
+  );
+}
+```
+
+<!-- prettier-ignore-end -->
+
+Keep the other lines of your `Layout` and every `NavTab`. An app with one screen has its `Page` in the file of the screen, `src/screens/<Screen>.tsx`: the imports there start with `"../`, and the logo goes in as `tabs={<div><img … /></div>}` (a lone `img` in `tabs` is stretched). A wrong path fails `build`, `check` does not see it. The icon of the app in the menu stays an emoji or the avatar of its bot.
+
+Result: `npx pachca-app build` passes. In the copy the person looks at the logo, the main button, a chosen tab and a form, in both themes and in the side panel.
+
+## Own markup
+
+Something no component covers (a timeline, notes on a board): your own classes in `src/styles.css` below `:root`, colours by `--pachca-fg`, `--pachca-muted`, `--pachca-line`, `--pachca-card`, `--pachca-primary-text`, `--pachca-primary-soft`, `--pachca-green`, `--pachca-yellow`, `--pachca-red`. They follow both themes and the own style. A colour written as a hex stays the same in the dark theme: write it as a `light-dark()` pair. Never a rule on a tag (`button`, `a`, `input`, `main`): it repaints the components too. A chart takes its colours from the same variables, a canvas reads the theme from `usePachca().theme`. A second component library brings its own look into the app: take the components of Pachca.
+
+## Back to Pachca's design system
+
+«Верни как в Пачке»: delete from `src/styles.css` the `@font-face`, the `:root` block and the rule with `data-pachca-theme`, keep the first line and your own classes. Delete the logo `<img>`, its imports and `usePachca` if nothing else uses it, then the files of the logo and the font. Result: `check` and `build` pass, and `grep -rn "pachca-primary:" src` finds nothing.

@@ -1,0 +1,98 @@
+import { useState } from "react";
+import {
+  Board,
+  Combobox,
+  DateRangeInput,
+  Filter,
+  FilterMulti,
+  IconButton,
+  Input,
+  Menu,
+  MultiSelect,
+  NumberInput,
+  RadioGroup,
+  Select,
+  Switch,
+  Table,
+  Tabs,
+  confirm,
+  toast,
+  useForm,
+  type IconName,
+  type Option,
+  type Options,
+  type PersonOption,
+  type Tone,
+} from "../src/ui/index.ts";
+
+type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+const is = <T extends true>(_: T) => {};
+type Status = "new" | "done";
+interface Item {
+  _id: string;
+  title: string;
+  status: Status;
+}
+declare const items: Item[] | undefined;
+const STATUS: Record<Status, string> = { new: "Новая", done: "Готово" };
+const TONES: Record<Status, Tone> = { new: "blue", done: "green" };
+const list: Option<Status>[] = [{ value: "new", label: "Новая" }];
+const options: Options<Status> = list;
+const people: PersonOption[] = [{ id: "1", name: "Анна Орлова", avatar: null }];
+const icon: IconName = "plus";
+
+export function Types() {
+  const [status, setStatus] = useState<Status | "">("");
+  const [picked, setPicked] = useState<Status[]>([]);
+  const [tab, setTab] = useState<Status>("new");
+  const form = useForm({ title: "", status: "" as Status | "", days: null as number | null, urgent: false, from: "", to: "", tags: [] as Status[] });
+  is<Eq<typeof form.values.days, number | null>>(true);
+  is<Eq<typeof form.changed, boolean>>(true);
+  form.set("days", 3);
+  form.set({ from: "2026-12-02", to: "2026-12-03" });
+  // @ts-expect-error такого поля в форме нет
+  form.field("name");
+  // @ts-expect-error значение другого вида
+  form.set("days", "3");
+  is<Eq<ReturnType<typeof confirm>, Promise<boolean>>>(true);
+  toast("Готово", { tone: "success", action: { label: "Отменить", onClick: () => {} } });
+  // @ts-expect-error такого значка нет
+  const wrong: IconName = "no-such-icon";
+
+  return (
+    <>
+      <Input label="Название" {...form.field("title")} />
+      {/* @ts-expect-error без подписи поля не бывает */}
+      <Input value="" onChange={() => {}} />
+      {/* @ts-expect-error без подписи кнопки из значка не бывает */}
+      <IconButton icon={icon} />
+      <NumberInput label="Дни" {...form.field("days")} />
+      {/* @ts-expect-error поле числа не для строки */}
+      <NumberInput label="Название" {...form.field("title")} />
+      <Select label="Состояние" options={STATUS} {...form.field("status")} />
+      <Select label="Состояние" options={options} value={status} onChange={setStatus} />
+      <Select label="Состояние" options={list} value={status} onChange={(next) => is<Eq<typeof next, Status>>(true)} />
+      <Combobox label="Состояние" options={STATUS} value={status} onChange={setStatus} />
+      <MultiSelect label="Состояния" options={STATUS} {...form.field("tags")} />
+      <RadioGroup label="Состояние" options={STATUS} value={status} onChange={setStatus} />
+      <Filter label="Состояние" options={{ ...STATUS }} value={status} onChange={setStatus} />
+      <FilterMulti label="Состояния" options={[{ value: "new", label: "Новые", count: 2 }]} value={picked} onChange={setPicked} />
+      <Tabs label="Заявки" items={[{ value: "new", label: "Новые", count: 2 }]} value={tab} onChange={setTab} />
+      <Switch label="Срочно" {...form.check("urgent")} />
+      <DateRangeInput label="Отпуск" from={form.values.from} to={form.values.to} onChange={form.set} />
+      <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[picked.length > 0 && { label: "Удалить", tone: "red", onSelect: () => confirm({ title: "Удаление", confirm: "Удалить" }) }, "divider"]} />
+      <Table label="Заявки" rows={items} rowKey={(row) => row._id} onRowClick={(row) => is<Eq<typeof row, Item>>(true)} columns={[{ title: "Название", cell: (row) => row.title }]} />
+      <Board
+        label="Заявки"
+        items={items}
+        columns={[{ id: "new", title: STATUS.new, tone: TONES.new }]}
+        columnOf={(item) => item.status}
+        itemKey={(item) => item._id}
+        card={(item) => item.title}
+        onMove={async (item, column) => is<Eq<[typeof item, typeof column], [Item, string]>>(true)}
+      />
+      {people.length}
+      {wrong}
+    </>
+  );
+}

@@ -1,0 +1,91 @@
+/* Компоненты приложений Пачки: @pachca/app-react/ui.
+   Всё лежит в слое pachca, поэтому любое ваше правило его перекрывает.
+   Порядок слоёв записан здесь, чтобы с Tailwind его утилиты были сильнее компонентов, а его сброс слабее. */
+@layer theme, base, pachca, components, utilities;
+
+/* Тему окна ставит платформа: <html data-pachca-theme="light|dark">. Вне слоя, чтобы её не перебило чужое правило */
+:root { color-scheme: light dark; }
+:root[data-pachca-theme="light"] { color-scheme: light; }
+:root[data-pachca-theme="dark"] { color-scheme: dark; }
+
+@layer pachca {
+  :root {
+    /* Свой стиль: этих значений хватает, остальное считается от них */
+    --pachca-primary: light-dark(oklch(54.82% 0.2498 270.55), oklch(53.91% 0.19 278));
+    --pachca-primary-fg: light-dark(#fff, oklch(98% 0.005 240));
+    --pachca-font: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    --pachca-radius: 10px;
+    --pachca-radius-button: 999px;
+
+    /* Для своей вёрстки рядом с компонентами */
+    --pachca-bg: var(--pui-background-secondary);
+    --pachca-fg: var(--pui-foreground);
+    --pachca-muted: var(--pui-muted);
+    --pachca-line: var(--pui-border);
+    --pachca-soft: var(--pui-accent);
+    --pachca-softer: var(--pui-accent-elevated);
+    --pachca-card: var(--pui-card);
+    --pachca-primary-text: var(--pui-foreground-primary);
+    --pachca-primary-soft: var(--pui-primary-soft);
+    --pachca-green: light-dark(oklch(48% 0.1 160), oklch(72.95% 0.137 163.3));
+    --pachca-yellow: var(--pui-foreground-yellow);
+    --pachca-red: var(--pui-destructive);
+    --pachca-ink: oklch(22% 0.01 275);
+    --pachca-shadow: var(--pui-shadow-md);
+
+    /* Цвета веба Пачки. Имена внутренние */
+    --pui-background: light-dark(oklch(100% 0.003 274.97), oklch(22.7% 0.0063 240));
+    --pui-background-secondary: light-dark(oklch(97.95% 0.0054 274.97), oklch(22.7% 0.0063 240));
+    --pui-background-search: light-dark(oklch(95.85% 0.005 274.97), oklch(26.7% 0.01 240));
+    --pui-foreground: light-dark(oklch(32.81% 0.006 274.97), oklch(95% 0.005 240));
+    --pui-foreground-primary: light-dark(var(--pachca-primary), color-mix(in oklab, var(--pachca-primary) 70%, white));
+    --pui-foreground-disabled: light-dark(oklch(64.98% 0.007 274.97), oklch(50% 0.01 240));
+    --pui-foreground-yellow: light-dark(oklch(54% 0.13 70), oklch(81.1% 0.154 70.7));
+    --pui-muted: light-dark(oklch(56.38% 0.011 274.97), oklch(75% 0.01 240));
+    --pui-muted-icon: light-dark(oklch(64.98% 0.007 274.97), oklch(62.84% 0.01 240));
+    --pui-primary-accent: light-dark(color-mix(in oklab, var(--pachca-primary) 91%, black), color-mix(in oklab, var(--pachca-primary) 88%, white));
+    --pui-primary-soft: light-dark(color-mix(in oklab, var(--pachca-primary) 10%, transparent), color-mix(in oklab, var(--pachca-primary) 26%, transparent));
+    --pui-primary-banner: color-mix(in oklab, var(--pachca-primary) 12%, transparent);
+    --pui-card: light-dark(oklch(100% 0 274.97), oklch(28.7% 0.01 240));
+    --pui-card-low: light-dark(oklch(99.1% 0.002 274.97), oklch(25.7% 0.008 240));
+    --pui-card-high: light-dark(oklch(100% 0.003 274.97), oklch(32.7% 0.015 240));
+    --pui-card-accent: light-dark(oklch(97.5% 0.003 274.97), oklch(90% 0.01 240 / 8%));
+    --pui-accent: light-dark(oklch(97.95% 0.0054 274.97), oklch(27.77% 0.0068 240));
+    --pui-accent-elevated: light-dark(oklch(95.85% 0.005 274.97), oklch(32.49% 0.0078 240));
+    --pui-button: light-dark(oklch(100% 0 274.97), oklch(90% 0.01 240 / 8%));
+    --pui-button-accent: light-dark(oklch(97.5% 0.003 274.97), oklch(90% 0.01 240 / 14%));
+    --pui-button-disabled: light-dark(oklch(95.85% 0.005 274.97), oklch(25.35% 0.0048 240));
+    --pui-border: light-dark(oklch(91.92% 0.006 274.97), oklch(34% 0.0077 240));
+    --pui-border-accent: light-dark(oklch(87.31% 0.0042 274.97), oklch(39.32% 0.015 240));
+    --pui-border-elevated: light-dark(oklch(82.87% 0.004 274.97), oklch(45% 0.02 240));
+    --pui-destructive: light-dark(oklch(60% 0.16 22), oklch(69.02% 0.16 22.2));
+    --pui-destructive-accent: light-dark(oklch(55% 0.16 22), oklch(64% 0.16 22.2));
+    --pui-destructive-foreground: light-dark(#fff, oklch(98% 0.005 240));
+    --pui-destructive-banner: color-mix(in oklab, var(--pui-destructive) 12%, transparent);
+    --pui-yellow: light-dark(oklch(85% 0.14 85), oklch(81.1% 0.154 70.7));
+    --pui-yellow-banner: light-dark(oklch(85% 0.14 85 / 18%), oklch(81.1% 0.154 70.7 / 12%));
+    --pui-green: light-dark(oklch(75% 0.12 160), oklch(72.95% 0.137 163.3));
+    --pui-green-banner: color-mix(in oklab, var(--pui-green) 16%, transparent);
+    --pui-purple: light-dark(oklch(54% 0.24 298), oklch(72% 0.17 290));
+    --pui-purple-banner: color-mix(in oklab, var(--pui-purple) 12%, transparent);
+    --pui-tooltip: light-dark(oklch(32.81% 0.006 274.97), oklch(32.62% 0.0077 240));
+    --pui-tooltip-foreground: light-dark(#fff, oklch(98% 0.005 240));
+    --pui-selection: #b2d7ff;
+    --pui-selection-foreground: #191d1e;
+    --pui-skeleton: linear-gradient(to right, var(--pui-card-high), var(--pui-accent-elevated), var(--pui-card-high));
+
+    --pui-radius-xs: calc(var(--pachca-radius) * 0.4);
+    --pui-radius-s: calc(var(--pachca-radius) * 0.6);
+    --pui-radius-m: calc(var(--pachca-radius) * 0.8);
+    --pui-radius-l: var(--pachca-radius);
+
+    --pui-shadow-xs: 0 1px 2px rgb(0 0 0 / 5%);
+    --pui-shadow-sm: 0 3px 6px rgb(0 0 0 / 3%);
+    --pui-shadow-md: 0 1px 3px rgb(0 0 0 / 8%);
+    --pui-shadow-lg: 0 3px 6px rgb(0 0 0 / 5%);
+    --pui-shadow-toast: 0 0 2px rgb(0 0 0 / 4%), 0 4px 11px rgb(0 0 0 / 4%), 0 28px 42px rgb(0 0 0 / 10%);
+
+    --pui-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --pui-ease-out: cubic-bezier(0, 0, 0.2, 1);
+  }
+}

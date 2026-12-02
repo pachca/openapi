@@ -1,49 +1,22 @@
-import { useState, type FormEvent } from "react";
+import { useRef } from "react";
 import { useMutation } from "@pachca/app-react";
+import { DateRangeInput, FormDialog, useForm } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
-import { errorText } from "../errors";
-import { Dialog } from "../ui/Dialog";
 
-export function NewVacation({ onClose, onAdded }: { onClose: () => void; onAdded: (from: string) => void }) {
+/** `onClose` получает первый день отпуска, если его добавили, пока окно было открыто. */
+export function NewVacation({ onClose }: { onClose: (from?: string) => void }) {
   const add = useMutation(api.vacations.add);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const form = useForm({ from: "", to: "" });
+  const added = useRef<string>(undefined);
 
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const dialog = e.currentTarget.closest("dialog"); // пока мутация идёт, это окно могли закрыть и открыть другое
-    setError("");
-    setBusy(true);
-    try {
-      await add({ from, to });
-      if (dialog?.open) onAdded(from);
-      dialog?.close();
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
+  const submit = async () => {
+    await add(form.values);
+    added.current = form.values.from;
   };
 
   return (
-    <Dialog title="Новый отпуск" onClose={onClose}>
-      <form onSubmit={submit}>
-        {error && <p className="err">{error}</p>}
-        <label className="field">
-          <span>Первый день</span>
-          <input type="date" value={from} min="2000-01-01" max="2099-12-31" onChange={(e) => setFrom(e.target.value)} required />
-        </label>
-        <label className="field">
-          <span>Последний день</span>
-          <input type="date" value={to} min={from || "2000-01-01"} max="2099-12-31" onChange={(e) => setTo(e.target.value)} required />
-        </label>
-        <div className="actions">
-          <button className="btn primary" disabled={busy}>
-            Добавить
-          </button>
-        </div>
-      </form>
-    </Dialog>
+    <FormDialog title="Новый отпуск" submit="Добавить" onSubmit={submit} onClose={() => onClose(added.current)}>
+      <DateRangeInput label="Первый и последний день" required min="2000-01-01" max="2099-12-31" {...form.values} onChange={form.set} />
+    </FormDialog>
   );
 }

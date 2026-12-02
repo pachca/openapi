@@ -1,34 +1,37 @@
-import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
+import type { Id } from "@pachca/app-sdk";
+import { Avatar, Button, confirm, IconButton, List, ListItem, Page, Row } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 import { download, exportTitles } from "./download";
-import { UploadForm, uploadErrorText } from "./UploadForm";
+import { UploadForm } from "./UploadForm";
 
 export function Documents() {
   const documents = useQuery(api.documents.list);
   const remove = useMutation(api.documents.remove);
-  const [error, setError] = useState("");
-  const run = (work: Promise<unknown>) => {
-    setError("");
-    work.catch((e) => setError(uploadErrorText(e)));
+
+  const drop = async (id: Id<"documents">, title: string) => {
+    if (!(await confirm({ title: "Удаление документа", text: `«${title}» пропадёт у всех.`, confirm: "Удалить", danger: true }))) return;
+    await remove({ id });
   };
 
-  if (documents === undefined) return <p>Загрузка…</p>;
   return (
-    <main>
+    <Page width="narrow" actions={<Button icon="download" onClick={() => exportTitles(documents?.map((d) => d.title) ?? [])}>Список в CSV</Button>}>
       <UploadForm />
-      <button onClick={() => run(exportTitles(documents.map((d) => d.title)))}>Список в CSV</button>
-      {error && <p>{error}</p>}
-      <ul>
-        {documents.map((d) => (
-          <li key={d._id}>
-            {d.image && <img src={d.image} alt="" width={64} />}
-            {d.title}
-            <button onClick={() => run(download(d._id))}>Скачать</button>
-            <button onClick={() => run(remove({ id: d._id }))}>Удалить</button>
-          </li>
+      <List label="Документы" empty="Документов пока нет">
+        {documents?.map((d) => (
+          <ListItem
+            key={d._id}
+            title={d.title}
+            start={<Avatar name={d.title} src={d.image} shape="square" decorative />}
+            end={
+              <Row gap={4}>
+                <IconButton icon="download" label="Скачать" onClick={() => download(d._id)} />
+                <IconButton icon="trash-2" label="Удалить" tone="danger" onClick={() => drop(d._id, d.title)} />
+              </Row>
+            }
+          />
         ))}
-      </ul>
-    </main>
+      </List>
+    </Page>
   );
 }

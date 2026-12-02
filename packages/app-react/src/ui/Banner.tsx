@@ -1,0 +1,37 @@
+import type { ReactNode } from "react";
+import { Icon } from "./Icon.js";
+import { IconButton } from "./IconButton.js";
+import type { Base, Tone } from "./internal/base.js";
+import { cx } from "./internal/cx.js";
+
+export interface BannerProps extends Base<HTMLDivElement> {
+  /** Текст, с `title` он вторая строка */
+  children?: ReactNode;
+  /** `blue` пояснение, `yellow` предупреждение, `red` ошибка, `green` получилось, `gray` просто заметка. @default "blue" */
+  tone?: Tone;
+  /** Первая строка, главное */
+  title?: ReactNode;
+  /** Кнопки справа, в узком окне под текстом: `Button` с `size="sm"` */
+  actions?: ReactNode;
+  /** Показать крестик. Может вернуть промис */
+  onClose?: () => unknown;
+}
+
+const ICONS = { blue: "info", gray: "info", yellow: "triangle-alert", red: "triangle-alert", green: "circle-check" } as const;
+
+/** Сообщение внутри страницы, карточки или окна. О результате действия сообщает `toast`. */
+export function Banner({ children, tone = "blue", title, actions, onClose, className, style, id, ref }: BannerProps) {
+  return (
+    <div ref={ref} id={id} style={style} className={cx("pui-banner", `pui-banner-${tone}`, onClose && "pui-banner-closable", className)} role={tone === "red" ? "alert" : "status"}>
+      <div className="pui-banner-body">
+        <Icon name={ICONS[tone]} className="pui-banner-icon" />
+        <div className="pui-banner-text">
+          {title && <p className="pui-banner-title">{title}</p>}
+          {children && <div className={title ? undefined : "pui-banner-title"}>{children}</div>}
+        </div>
+      </div>
+      {actions && <div className="pui-banner-actions">{actions}</div>}
+      {onClose && <IconButton icon="x" label="Закрыть" size="sm" className="pui-banner-close" onClick={() => onClose()} />}
+    </div>
+  );
+}

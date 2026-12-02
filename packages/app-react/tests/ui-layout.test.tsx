@@ -1,0 +1,529 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { act, useState, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { Button } from "../src/ui/Button.tsx";
+import { Badge } from "../src/ui/Badge.tsx";
+import { Card } from "../src/ui/Card.tsx";
+import { Divider } from "../src/ui/Divider.tsx";
+import { Empty } from "../src/ui/Empty.tsx";
+import { Facts } from "../src/ui/Facts.tsx";
+import { Grid } from "../src/ui/Grid.tsx";
+import { Heading } from "../src/ui/Heading.tsx";
+import { List } from "../src/ui/List.tsx";
+import { ListItem } from "../src/ui/ListItem.tsx";
+import { LoadMore } from "../src/ui/LoadMore.tsx";
+import { Page } from "../src/ui/Page.tsx";
+import { Progress } from "../src/ui/Progress.tsx";
+import { Row } from "../src/ui/Row.tsx";
+import { SettingsRow } from "../src/ui/SettingsRow.tsx";
+import { Stack } from "../src/ui/Stack.tsx";
+import { Stat } from "../src/ui/Stat.tsx";
+import { Text } from "../src/ui/Text.tsx";
+import { Toolbar } from "../src/ui/Toolbar.tsx";
+import { Tooltip } from "../src/ui/Tooltip.tsx";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let el: HTMLElement;
+let root: Root;
+let errors: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  el = document.createElement("div");
+  document.body.append(el);
+  root = createRoot(el);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  el.remove();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const show = (node: ReactNode) => act(async () => root.render(node));
+const $ = <E extends HTMLElement = HTMLElement>(selector: string): E => {
+  const found = el.querySelector<E>(selector);
+  assert.ok(found, selector);
+  return found;
+};
+const click = (target: HTMLElement) =>
+  act(async () => {
+    target.click();
+  });
+const deferred = () => {
+  let resolve!: () => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<void>((ok, no) => {
+    resolve = ok;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+};
+const toasts = () => [...document.querySelectorAll(".pui-toast")].map((toast) => toast.textContent).join(" ");
+
+test("Page: вкладки и кнопки в верхней строке, содержимое в main", async () => {
+  await show(
+    <Page tabs={<b>вкладки</b>} actions={<Button>Заявка</Button>} width="narrow">
+      <p>содержимое</p>
+    </Page>
+  );
+  expect($("main").textContent).toBe("содержимое");
+  expect($(".pui-page-tabs").textContent).toBe("вкладки");
+  expect($(".pui-page-actions button").textContent).toBe("Заявка");
+  expect(el.querySelector(".pui-page-narrow")).not.toBeNull();
+});
+
+test("Page: без вкладок и кнопок верхней строки нет, экран внутри экрана не рисует второй main", async () => {
+  await show(
+    <Page>
+      <Page actions={<Button>Заявка</Button>}>внутри</Page>
+    </Page>
+  );
+  expect(el.querySelectorAll("main")).toHaveLength(1);
+  expect(el.querySelectorAll(".pui-page-head")).toHaveLength(1);
+  expect(el.querySelectorAll(".pui-page-inside")).toHaveLength(1);
+});
+
+test("Page: узкий экран внутри общего экрана с вкладками остаётся узким", async () => {
+  await show(
+    <Page>
+      <Page width="narrow">настройки</Page>
+    </Page>
+  );
+  expect($(".pui-page-inside > .pui-page-body > .pui-page-narrow").textContent).toBe("настройки");
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const reset = css.indexOf(".pui-page-inside > .pui-page-body > .pui-page-column { max-width: none;");
+  expect(css.indexOf(".pui-page-inside > .pui-page-body > .pui-page-narrow { max-width: 800px; }")).toBeGreaterThan(reset);
+});
+
+test("Toolbar: без фильтров и кнопок строки нет", async () => {
+  await show(
+    <Page>
+      <Toolbar actions={false}>{null}</Toolbar>
+      <Text>Список</Text>
+    </Page>
+  );
+  expect(document.querySelector(".pui-toolbar")).toBeNull();
+});
+
+test("раскладка принимает класс, стиль и ref, свой стиль сильнее", async () => {
+  const refs: Record<string, HTMLElement | null> = {};
+  const keep = (name: string) => (node: HTMLElement | null) => void (refs[name] = node);
+  await show(
+    <Page ref={keep("page")} className="mine">
+      <Toolbar ref={keep("toolbar")} actions={<Button>Главная</Button>}>
+        фильтры
+      </Toolbar>
+      <Stack ref={keep("stack")} gap={8} style={{ gap: 1 }} />
+      <Row ref={keep("row")} justify="between" align="end" wrap={false} />
+      <Grid ref={keep("grid")} min={300} gap={4} />
+      <Heading ref={keep("heading")}>Часть</Heading>
+      <Text ref={keep("text")} />
+      <Divider ref={keep("line")} />
+      <Divider ref={keep("word")} label="или" />
+      <Card ref={keep("card")} />
+      <SettingsRow ref={keep("settings")} title="Строка" />
+      <List ref={keep("list")}>
+        <ListItem ref={keep("item")} title="Запись" />
+      </List>
+      <Facts ref={keep("facts")} items={[]} />
+      <Stat ref={keep("stat")} label="Всего" value={1} />
+      <Progress ref={keep("progress")} label="Готово" value={1} />
+      <LoadMore ref={keep("more")} hasMore onLoad={() => {}} />
+    </Page>
+  );
+  for (const [name, node] of Object.entries(refs)) assert.ok(node instanceof HTMLElement, name);
+  expect(refs["page"]?.classList.contains("mine")).toBe(true);
+  expect(refs["stack"]?.style.gap).toBe("1px");
+  expect(refs["row"]?.className).toBe("pui-row pui-row-between pui-row-align-end");
+  expect(refs["grid"]?.style.getPropertyValue("--pui-grid-min")).toBe("300px");
+  expect(refs["more"]?.className).toBe("pui-load-more");
+  expect(errors.mock.calls).toEqual([]);
+});
+
+test("Heading: уровень это тег, id у самого заголовка", async () => {
+  await show(
+    <Heading id="open" level={3} actions={<Button>Прочитать</Button>}>
+      Открытые
+    </Heading>
+  );
+  expect($("h3").id).toBe("open");
+  expect($("h3").textContent).toBe("Открытые");
+});
+
+test("Text: абзац или span, ограничение строк", async () => {
+  await show(
+    <>
+      <Text tone="red" size="sm" strong lines={2}>
+        текст
+      </Text>
+      <Text as="span">внутри</Text>
+    </>
+  );
+  expect($("p").className).toBe("pui-text pui-text-red pui-text-sm pui-text-strong pui-lines");
+  expect($("span").textContent).toBe("внутри");
+});
+
+test("Card: заголовок подписывает карточку, без содержимого тела нет", async () => {
+  await show(<Card title="Доступ" description="Кто видит" actions={<Button>Изменить</Button>} />);
+  const card = $("section");
+  expect(el.querySelector(`#${CSS.escape(card.getAttribute("aria-labelledby")!)}`)?.textContent).toBe("Доступ");
+  expect(el.querySelector(".pui-card-body")).toBeNull();
+  await show(<Card>текст</Card>);
+  expect(el.querySelector("section")).toBeNull();
+  expect($(".pui-card-body").textContent).toBe("текст");
+});
+
+test("Card с onClick: открывает кнопка с названием, кнопка внутри работает сама", async () => {
+  const open = vi.fn();
+  const like = vi.fn();
+  await show(
+    <Card title="Идея" onClick={open}>
+      <Button onClick={like}>Нравится</Button>
+    </Card>
+  );
+  const [title, inner] = [...el.querySelectorAll("button")];
+  expect(title!.textContent).toBe("Идея");
+  expect(title!.type).toBe("button");
+  await click(inner!);
+  expect(like).toHaveBeenCalledTimes(1);
+  expect(open).not.toHaveBeenCalled();
+  await click(title!);
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(open).toHaveBeenCalledWith();
+});
+
+test("Card: onClick и render без title предупреждают автора, карточка не делает вид, что открывается", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const open = vi.fn();
+  await show(<Card onClick={open}>Текст</Card>);
+  expect(el.querySelector("button")).toBeNull();
+  expect(el.querySelector(".pui-card-opens")).toBeNull();
+  expect(warn.mock.calls).toEqual([["@pachca/app-react/ui: Card: onClick и render работают только вместе с title. Без заголовка карточка не открывается"]]);
+});
+
+test("ListItem: без обработчика это не кнопка", async () => {
+  await show(
+    <List label="Заявки">
+      <ListItem title="Кресло" description="Иван" meta="02.12.2026" />
+    </List>
+  );
+  expect(el.querySelector("button, a")).toBeNull();
+  expect($("ul").getAttribute("aria-label")).toBe("Заявки");
+  expect($("li").textContent).toBe("КреслоИван02.12.2026");
+});
+
+test("ListItem: строка открывается, кнопка справа не открывает строку, вложенных кнопок нет", async () => {
+  const open = vi.fn();
+  const approve = vi.fn();
+  await show(
+    <List>
+      <ListItem title="Кресло" onClick={open} end={<Button onClick={approve}>Одобрить</Button>} />
+    </List>
+  );
+  expect(el.querySelector("button button, a button, button a")).toBeNull();
+  const [row, button] = [...el.querySelectorAll("button")];
+  expect(row!.textContent).toBe("Кресло");
+  await click(button!);
+  expect(approve).toHaveBeenCalledTimes(1);
+  expect(open).not.toHaveBeenCalled();
+  await click(row!);
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(open).toHaveBeenCalledWith();
+});
+
+test("ListItem: пока промис идёт, второй раз не открыть", async () => {
+  const wait = deferred();
+  const open = vi.fn(() => wait.promise);
+  await show(
+    <List>
+      <ListItem title="Кресло" onClick={open} />
+    </List>
+  );
+  await click($("button"));
+  expect($("button").getAttribute("aria-busy")).toBe("true");
+  expect(el.querySelector(".pui-spinner")).not.toBeNull();
+  await click($("button"));
+  expect(open).toHaveBeenCalledTimes(1);
+  await act(async () => wait.resolve());
+  expect($("button").getAttribute("aria-busy")).toBeNull();
+  expect(el.querySelector(".pui-spinner")).toBeNull();
+});
+
+test("ListItem: отказ показывает уведомление, строку можно нажать снова", async () => {
+  const open = vi.fn(() => Promise.reject(new Error("секрет")));
+  await show(
+    <List>
+      <ListItem title="Кресло" onClick={open} />
+    </List>
+  );
+  await click($("button"));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  expect(toasts()).toContain("Не получилось. Повторите");
+  expect(toasts()).not.toContain("секрет");
+  await click($("button"));
+  expect(open).toHaveBeenCalledTimes(2);
+});
+
+test("ListItem: render отдаёт вид ссылке роутера, её свойства и обработчик на месте", async () => {
+  const own = vi.fn((event: { preventDefault(): void }) => event.preventDefault());
+  const open = vi.fn();
+  await show(
+    <List>
+      <ListItem title="Кресло" onClick={open} render={<a href="/items/1" className="router" aria-current="page" onClick={own} />} />
+    </List>
+  );
+  const link = $<HTMLAnchorElement>("a");
+  expect(link.textContent).toBe("Кресло");
+  expect(link.getAttribute("href")).toBe("/items/1");
+  expect(link.getAttribute("aria-current")).toBe("page");
+  expect(link.classList.contains("router") && link.classList.contains("pui-open")).toBe(true);
+  expect(el.querySelector("button")).toBeNull();
+  await click(link);
+  expect(own).toHaveBeenCalledTimes(1);
+  expect(open).toHaveBeenCalledTimes(1);
+});
+
+test("List: undefined это загрузка, пустой массив это пусто", async () => {
+  const rows: string[] | undefined = undefined;
+  await show(<List empty="Заявок нет">{(rows as string[] | undefined)?.map((row) => <ListItem key={row} title={row} />)}</List>);
+  expect($("ul").getAttribute("aria-busy")).toBe("true");
+  expect(el.textContent).toBe("");
+  await show(<List empty="Заявок нет">{[]}</List>);
+  expect(el.textContent).toBe("Заявок нет");
+  expect($("ul").getAttribute("aria-busy")).toBeNull();
+  await show(<List>{[]}</List>);
+  expect(el.querySelector("ul")).toBeNull();
+  await show(<List empty="Заявок нет">{["Кресло"].map((row) => <ListItem key={row} title={row} />)}</List>);
+  expect(el.textContent).toBe("Кресло");
+});
+
+test("List: Empty стоит внутри карточки списка, вторая обводка не нужна", async () => {
+  await show(<List empty={<Empty title="Заявок нет" />}>{[]}</List>);
+  expect($(".pui-list > .pui-list-empty > .pui-empty").textContent).toBe("Заявок нет");
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  expect(css).toContain(":is(.pui-table-none, .pui-list-empty) .pui-empty { border: 0; }");
+});
+
+test("кнопка в столбце не растягивается и под подсказкой", async () => {
+  await show(
+    <Stack>
+      <Tooltip content="Раз в час">
+        <Button>Обновить</Button>
+      </Tooltip>
+    </Stack>
+  );
+  expect(el.querySelector(".pui-stack > .pui-tooltip > .pui-button:not(.pui-wide)")).not.toBeNull();
+  // Класс и стиль получает обёртка, id и ref элемент внутри: обёртка сама места не занимает
+  const inner = { current: null as HTMLElement | null };
+  await show(
+    <Tooltip content="Раз в час" className="mine" style={{ color: "red" }} id="refresh" ref={inner}>
+      <Button>Обновить</Button>
+    </Tooltip>
+  );
+  expect([$(".pui-tooltip").className, $(".pui-tooltip").style.color, $(".pui-button").id, inner.current]).toEqual(["pui-tooltip mine", "red", "refresh", $(".pui-button")]);
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toMatch(/ > \.pui-tooltip\) > :is\(\.pui-button:not\(\.pui-wide\),.*\{ align-self: flex-start; \}/);
+});
+
+function Toggles({ kind }: { kind: "native" | "role" | "two" }) {
+  const [on, setOn] = useState(false);
+  return (
+    <SettingsRow title="Уведомлять" description={<a href="#help">Подробнее</a>}>
+      {kind === "role" ? (
+        <span role="switch" aria-checked={on} tabIndex={0} onClick={() => setOn(!on)} />
+      ) : (
+        <input type="checkbox" role="switch" checked={on} onChange={() => setOn(!on)} />
+      )}
+      {kind === "two" && <input type="checkbox" />}
+      <output>{String(on)}</output>
+    </SettingsRow>
+  );
+}
+
+test("SettingsRow: нажатие на текст переключает единственный переключатель, ссылка в пояснении нет", async () => {
+  for (const kind of ["native", "role"] as const) {
+    await show(<Toggles key={kind} kind={kind} />);
+    await click($(".pui-settings-title"));
+    expect($("output").textContent).toBe("true");
+    await click($("a"));
+    expect($("output").textContent).toBe("true");
+    await click($(".pui-settings-description"));
+    expect($("output").textContent).toBe("false");
+  }
+});
+
+test("SettingsRow: двух переключателей и кнопки нажатие на текст не трогает", async () => {
+  await show(<Toggles kind="two" />);
+  await click($(".pui-settings-title"));
+  expect($("output").textContent).toBe("false");
+  const remove = vi.fn();
+  await show(
+    <SettingsRow title="Архив">
+      <Button onClick={remove}>Удалить</Button>
+    </SettingsRow>
+  );
+  await click($(".pui-settings-title"));
+  expect(remove).not.toHaveBeenCalled();
+});
+
+test("Facts: название и значение парами, пустое значение тире, ноль это значение", async () => {
+  await show(
+    <Facts
+      items={[
+        { label: "Сотрудник", value: <b>Анна</b> },
+        { label: "Срок", value: "" },
+        { label: "Чат", value: null },
+        { label: "Дней", value: 0 },
+      ]}
+    />
+  );
+  expect([...el.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Сотрудник", "Срок", "Чат", "Дней"]);
+  expect([...el.querySelectorAll("dd")].map((dd) => dd.textContent)).toEqual(["Анна", "—", "—", "0"]);
+});
+
+test("Stat: число с разрядами, текст как есть, полоса подписана названием", async () => {
+  await show(<Stat label="Бюджет" value={12500} hint="за месяц" progress={{ value: 3, max: 12 }} />);
+  expect($(".pui-stat-value").textContent!.replace(/\s/g, " ")).toBe("12 500");
+  const bar = $('[role="progressbar"]');
+  expect(bar.getAttribute("aria-label")).toBe("Бюджет");
+  expect(bar.getAttribute("aria-valuenow")).toBe("3");
+  expect(bar.getAttribute("aria-valuemax")).toBe("12");
+  await show(<Stat label="Итог" value="12 / 20" />);
+  expect($(".pui-stat-value").textContent).toBe("12 / 20");
+  await show(<Stat label="Итог" value={undefined} />);
+  expect($(".pui-stat-value").textContent).toBe("—");
+  for (const empty of ["", null, false]) {
+    await show(<Stat label="Итог" value={empty} />);
+    expect($(".pui-stat-value").textContent).toBe("—");
+  }
+  await show(<Stat label="Итог" value={0} />);
+  expect($(".pui-stat-value").textContent).toBe("0");
+});
+
+test("Badge: больше max показано как «max+»", async () => {
+  await show(<Badge value={150} max={9} />);
+  expect($(".pui-badge").textContent).toBe("9+");
+});
+
+test("Progress: значение в пределах от нуля до max", async () => {
+  const at = async (value: number, max?: number) => {
+    await show(<Progress label="Готово" value={value} {...(max !== undefined && { max })} />);
+    return `${$(".pui-progress-fill").style.width} ${$('[role="progressbar"]').getAttribute("aria-valuenow")}`;
+  };
+  expect(await at(42)).toBe("42% 42");
+  expect(await at(1, 4)).toBe("25% 1");
+  expect(await at(20, 10)).toBe("100% 10");
+  expect(await at(-1, 10)).toBe("0% 0");
+  expect(await at(5, 0)).toBe("0% 0");
+  expect(await at(NaN, 10)).toBe("0% 0");
+});
+
+class FakeObserver {
+  static all: FakeObserver[] = [];
+  open = false;
+  constructor(readonly callback: (entries: { isIntersecting: boolean }[]) => void) {
+    FakeObserver.all.push(this);
+  }
+  observe() {
+    this.open = true;
+    queueMicrotask(() => this.open && FakeObserver.visible && this.callback([{ isIntersecting: true }]));
+  }
+  disconnect() {
+    this.open = false;
+  }
+  static visible = true;
+}
+
+const settle = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+
+test("LoadMore: без продолжения пусто, кнопка грузит и ждёт", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const wait = deferred();
+  const load = vi.fn(() => wait.promise);
+  await show(<LoadMore hasMore={false} onLoad={load} />);
+  expect(el.innerHTML).toBe("");
+  await show(<LoadMore hasMore onLoad={load} />);
+  await click($("button"));
+  await click($("button"));
+  expect(load).toHaveBeenCalledTimes(1);
+  expect($("button").getAttribute("aria-busy")).toBe("true");
+  await act(async () => wait.resolve());
+  expect($("button").getAttribute("aria-busy")).toBeNull();
+});
+
+test("LoadMore: грузит сам, пока строки добавляются, и останавливается, когда перестали", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  FakeObserver.visible = true;
+  let rows = 1;
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top: rows * 100 }) as DOMRect);
+  const load = vi.fn();
+  function App() {
+    const [count, setCount] = useState(1);
+    rows = count;
+    return (
+      <LoadMore
+        hasMore
+        onLoad={async () => {
+          load();
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          if (count < 3) setCount(count + 1);
+        }}
+      />
+    );
+  }
+  await show(<App />);
+  for (let i = 0; i < 6; i++) await settle();
+  expect(load).toHaveBeenCalledTimes(3);
+});
+
+test("LoadMore: после отказа сам не повторяет, кнопка работает", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  FakeObserver.visible = true;
+  const load = vi.fn(() => Promise.reject(new Error("нет связи")));
+  await show(<LoadMore hasMore onLoad={load} />);
+  for (let i = 0; i < 4; i++) await settle();
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(toasts()).toContain("Не получилось. Повторите");
+  await click($("button"));
+  await settle();
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
+test("LoadMore: пока конец списка не виден, не грузит", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  FakeObserver.visible = false;
+  const load = vi.fn();
+  await show(<LoadMore hasMore onLoad={load} />);
+  await settle();
+  expect(load).not.toHaveBeenCalled();
+});
+
+test("синхронный onLoad не зацикливается", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  FakeObserver.visible = true;
+  const load = vi.fn();
+  function App() {
+    const [limit, setLimit] = useState(20);
+    return (
+      <LoadMore
+        hasMore
+        onLoad={() => {
+          load();
+          setLimit(limit + 20);
+        }}
+      />
+    );
+  }
+  await show(<App />);
+  for (let i = 0; i < 4; i++) await settle();
+  expect(load).toHaveBeenCalledTimes(1);
+});

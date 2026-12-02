@@ -1,0 +1,127 @@
+import { cloneElement, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Menu as BaseMenu } from "@base-ui/react/menu";
+import { Button } from "./Button.js";
+import { Icon } from "./Icon.js";
+import { IconButton } from "./IconButton.js";
+import type { IconName } from "./icons.js";
+import type { Base } from "./internal/base.js";
+import { useBusy } from "./internal/busy.js";
+import { cx } from "./internal/cx.js";
+
+export interface MenuAction {
+  /** Действие: «Изменить», «Удалить» */
+  label: string;
+  /** Значок перед текстом */
+  icon?: IconName;
+  /** Вторая строка под названием */
+  description?: string;
+  /** `red` для удаления, такое действие ставьте последним */
+  tone?: "red";
+  /** Виден, но не нажимается */
+  disabled?: boolean;
+  /** Галочка справа: пункт это настройка, включённая или нет */
+  checked?: boolean;
+  /** Приглушённое справа: сочетание клавиш, число */
+  end?: ReactNode;
+  /** Может вернуть промис: пока он не завершится, меню не откроется второй раз, отказ покажет уведомление */
+  onSelect?: () => unknown;
+  /** Ссылка роутера вместо действия: `render={<Link to="/settings" />}` */
+  render?: ReactElement;
+}
+
+/** Пункт, черта `"divider"` или пусто: условие пишите прямо в списке, `canEdit && { … }`. */
+export type MenuItem = MenuAction | "divider" | false | null | undefined;
+
+export interface MenuProps extends Base<HTMLDivElement> {
+  /** Кнопка, открывающая меню: `IconButton` со значком `ellipsis` или `Button` */
+  trigger: ReactElement;
+  /** Пункты: обычные действия, черта, удаление */
+  items: readonly MenuItem[];
+  /** По какому краю кнопки встаёт меню. @default `"end"` у `IconButton`, иначе `"start"` */
+  align?: "start" | "end";
+}
+
+/** Меню действий по кнопке. Закрывается после выбора. */
+export function Menu({ trigger, items, align, className, style, id, ref }: MenuProps) {
+  const [busy, run] = useBusy();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const shown = tidy(items);
+  const showsBusy = trigger.type === IconButton || trigger.type === Button;
+
+  const select = (item: MenuAction) => {
+    // Фокус на кнопку до действия: откройся им окно, по закрытии фокус вернётся сюда
+    button.current?.focus({ preventScroll: true });
+    if (item.onSelect) void run(() => item.onSelect!());
+  };
+
+  return (
+    <BaseMenu.Root modal={false} open={open && !busy} onOpenChange={(next) => setOpen(next && !busy)}>
+      <BaseMenu.Trigger
+        ref={button}
+        render={busy && showsBusy ? cloneElement(trigger, { busy } as object) : trigger}
+        disabled={Boolean((trigger.props as { disabled?: boolean }).disabled)}
+      />
+      <BaseMenu.Portal className="pui-portal">
+        <BaseMenu.Positioner
+          className="pui-positioner"
+          positionMethod="fixed"
+          sideOffset={8}
+          collisionPadding={8}
+          align={align ?? (trigger.type === IconButton ? "end" : "start")}
+        >
+          <BaseMenu.Popup ref={ref} id={id} className={cx("pui-popup pui-menu", className)} style={style}>
+            {shown.map((item, i) =>
+              item === "divider" ? (
+                <div key={i} className="pui-menu-divider" role="separator" />
+              ) : (
+                <Item key={i} item={item} onSelect={() => select(item)} />
+              )
+            )}
+          </BaseMenu.Popup>
+        </BaseMenu.Positioner>
+      </BaseMenu.Portal>
+    </BaseMenu.Root>
+  );
+}
+
+function Item({ item, onSelect }: { item: MenuAction; onSelect: () => void }) {
+  const { label, icon, description, tone, disabled, checked, end, render } = item;
+  const className = cx("pui-menu-item", tone === "red" && "pui-menu-item-red", description && "pui-menu-item-tall");
+  const content = (
+    <>
+      {icon && <Icon name={icon} />}
+      <span className="pui-menu-text">
+        <span className="pui-menu-label">{label}</span>
+        {description && <span className="pui-menu-description">{description}</span>}
+      </span>
+      {end !== undefined && <span className="pui-menu-end">{end}</span>}
+      {checked && <Icon name="check" className="pui-menu-check" />}
+    </>
+  );
+  if (render && !disabled) {
+    return (
+      <BaseMenu.LinkItem className={className} label={label} render={render} closeOnClick onClick={onSelect}>
+        {content}
+      </BaseMenu.LinkItem>
+    );
+  }
+  const setting = checked === undefined ? {} : { role: "menuitemcheckbox", "aria-checked": checked };
+  return (
+    <BaseMenu.Item {...setting} className={className} label={label} disabled={disabled} onClick={onSelect}>
+      {content}
+    </BaseMenu.Item>
+  );
+}
+
+/** Убрать пустые пункты и черты, которым после этого нечего разделять. */
+function tidy(items: readonly MenuItem[]): (MenuAction | "divider")[] {
+  const shown: (MenuAction | "divider")[] = [];
+  for (const item of items) {
+    if (!item) continue;
+    if (item === "divider" && (shown.length === 0 || shown[shown.length - 1] === "divider")) continue;
+    shown.push(item);
+  }
+  if (shown[shown.length - 1] === "divider") shown.pop();
+  return shown;
+}

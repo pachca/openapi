@@ -7,7 +7,8 @@
  *   - every page is in the menu and every menu item is a page;
  *   - every reference block stands on exactly one page;
  *   - code in TypeScript comes from the compiled examples (<AppSource>);
- *   - commands, flags, members of `ctx`, API methods and hooks are real;
+ *   - commands, flags, members of `ctx`, API methods, hooks and the style variables of
+ *     the components are real;
  *   - the version of the CLI and of Node is the one the SDK asks for;
  *   - an icon of a card is in the icon map (a card shows nothing for an unknown one);
  *   - words the section does not use.
@@ -22,6 +23,7 @@ import { APPS_SECTIONS } from '../lib/tabs-config';
 const DOCS = path.resolve(__dirname, '..');
 const PAGES = path.join(DOCS, 'content/guides/apps');
 const SDK = path.resolve(DOCS, '../../packages/app-sdk');
+const UI = path.resolve(DOCS, '../../packages/app-react/src/ui');
 
 const { blocks, versions } = JSON.parse(
   fs.readFileSync(path.join(DOCS, 'data/apps-reference.json'), 'utf-8')
@@ -58,7 +60,10 @@ for (const page of menu) {
 
 // ---- pages and prompts ------------------------------------------------------
 
-const hooks = new Set(texts.exports['@pachca/app-react'].public.filter((n) => n.startsWith('use')));
+const hooks = new Set([
+  ...texts.exports['@pachca/app-react'].public.filter((n) => n.startsWith('use')),
+  ...(fs.readFileSync(path.join(UI, 'index.ts'), 'utf-8').match(/\buse[A-Z]\w+/g) ?? []),
+]);
 const REACT = new Set([
   ...['useState', 'useEffect', 'useMemo', 'useRef', 'useCallback'],
   ...['useNavigate', 'useParams', 'useSearch', 'useRouter'],
@@ -73,6 +78,14 @@ const members: Record<string, Set<string>> = {
 const ctxTop = new Set(Object.keys(texts.ctx).map((k) => k.split('.')[0]));
 const flags = new Set(Object.keys(texts.flags).map((f) => (f.length === 1 ? `-${f}` : `--${f}`)));
 flags.add('-f').add('-h').add('-v');
+/** Style variables of the components: `--pachca-primary` in the text is not a flag of a command. */
+const variables = new Set(
+  [
+    ...fs
+      .readFileSync(path.join(UI, 'css/00-tokens.css'), 'utf-8')
+      .matchAll(/(--pachca-[a-z-]+):/g),
+  ].map((m) => m[1])
+);
 
 /** Words of the section: what to write instead. */
 const WORDS: [RegExp, string][] = [
@@ -147,7 +160,9 @@ function check(file: string, body: string, prompt = false) {
     if (fenceLang === null && !mermaid && !line.startsWith('related:')) {
       // A flag named on its own, without the command before it.
       for (const m of line.matchAll(/`(--[a-z][a-z-]*)[^`]*`/g)) {
-        if (!flags.has(m[1])) errors.push(`${at}: у pachca-app нет флага ${m[1]}`);
+        if (!flags.has(m[1]) && !variables.has(m[1])) {
+          errors.push(`${at}: у pachca-app нет флага ${m[1]}, в стилях компонентов нет переменной`);
+        }
       }
       const prose = line.replace(/`[^`]*`/g, '');
       for (const [word, instead] of WORDS) {

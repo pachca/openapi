@@ -1,51 +1,34 @@
-import { useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
+import { Card, Checkbox, Empty, Form, Input, List, ListItem, useForm } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
-import { errorText } from "../errors";
 
 export function TasksScreen() {
   const tasks = useQuery(api.tasks.list);
   const add = useMutation(api.tasks.add);
   const toggle = useMutation(api.tasks.toggle);
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
+  const form = useForm({ text: "" });
 
-  const attempt = async (call: () => Promise<unknown>) => {
-    setError("");
-    try {
-      await call();
-      return true;
-    } catch (err) {
-      setError(errorText(err));
-      return false;
-    }
-  };
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (await attempt(() => add({ text }))) setText("");
+  const submit = async () => {
+    await add(form.values);
+    form.reset();
   };
 
   return (
-    <section>
-      <form className="add" onSubmit={submit}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Новое дело" autoComplete="off" />
-        <button className="btn primary" disabled={!text.trim()}>Добавить</button>
-      </form>
-      {error && <p className="err">{error}</p>}
-      {tasks === undefined ? (
-        <p className="muted">Загрузка…</p>
-      ) : (
-        <ul className="list">
-          {tasks.map((t) => (
-            <li key={t._id}>
-              <label className="check">
-                <input type="checkbox" checked={t.done} onChange={() => void attempt(() => toggle({ id: t._id }))} /> {t.text}
-              </label>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <>
+      <Card>
+        <Form submit="Добавить" onSubmit={submit}>
+          <Input label="Новое дело" hideLabel placeholder="Новое дело" required maxLength={200} {...form.field("text")} />
+        </Form>
+      </Card>
+      <List label="Дела" empty={<Empty title="Дел пока нет" description="Напишите первое в поле выше" />}>
+        {tasks?.map((task) => (
+          <ListItem
+            key={task._id}
+            title={task.text}
+            start={<Checkbox label={task.text} hideLabel checked={task.done} onChange={() => toggle({ id: task._id })} />}
+          />
+        ))}
+      </List>
+    </>
   );
 }

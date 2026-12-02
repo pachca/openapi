@@ -1,0 +1,406 @@
+---
+title: Компоненты
+description: "Готовые компоненты экрана приложения на React в дизайн-системе Пачки: импорт и стили, какой компонент взять под задачу, общие правила (значения, промис и отказ, подписи, загрузка, ссылки, значки), раскладка экрана, кнопки и меню, вкладки и отбор, окна, вопрос перед удалением, уведомления, пустой экран и ошибка, переход на компоненты"
+related:
+  - { path: /guides/apps/components-forms, title: Формы и поля }
+  - { path: /guides/apps/components-data, title: "Списки, таблицы и карточки" }
+  - { path: /guides/apps/interface, title: Интерфейс }
+  - { path: /guides/apps/examples, title: Примеры и приёмы }
+---
+
+# Компоненты
+
+Экран приложения не нужно верстать: его собирают из готовых компонентов дизайн-системы Пачки, от страницы с вкладками до окна с формой. Компоненты выглядят как сама Пачка в светлой и тёмной теме и в узкой боковой панели, работают с клавиатуры, а загрузку и отказ сервера показывают сами.
+
+<ImageCard src="/images/apps/ui/screen.webp" alt="Экран приложения из компонентов: вкладки «Список», «Доска», «Таблица», «Сводка» и «Настройки», ряд отбора «Все», «Новая», «В работе», «Готово», синяя кнопка «Запись» и список записей с аватарами, метками состояния и суммами" caption="Экран, собранный из компонентов" maxWidth={900} />
+
+Здесь общие правила, раскладка, действия и ответ экрана. Поля и формы описаны на странице [Формы и поля](/guides/apps/components-forms), списки, таблицы и карточки на странице [Списки, таблицы и карточки](/guides/apps/components-data).
+
+## Подключение
+
+Компоненты лежат в пакете `@pachca/app-react`, который уже стоит в папке после `npm create @pachca/app`. Их импортируют из `@pachca/app-react/ui`, а стили подключает первая строка `src/styles.css`:
+
+```css title="src/styles.css"
+@import "@pachca/app-react/ui.css";
+```
+
+Экран заметок из заготовки целиком: форма, список и пустое состояние без своей вёрстки. Общий `Page` с вкладкой стоит в `src/router.tsx`, а `Page` этого экрана только сужает колонку, подробнее в разделе [Page](#page).
+
+<AppSource app="template" file="src/screens/Notes.tsx" />
+
+- **Без строки со стилями** компоненты работают, но выглядят как голый HTML. `check` тогда предупреждает строкой со знаком `!`, а `build` печатает то же предупреждение без знака.
+- **Вид меняют переменными** после этой строки, а не правками компонентов: [Свой стиль](/guides/apps/interface#svoy-stil).
+- **Приложение без компонентов** переводят на них по шагам: [Переход на компоненты](#perehod-na-komponenty).
+
+## Какой компонент взять
+
+| Что нужно показать | Компонент |
+| --- | --- |
+| Экран с разделами и главной кнопкой | [`Page`](#page), [`NavTabs`](#navtabs) |
+| Строку над списком: поиск, отбор, кнопку | [`Toolbar`](#toolbar), [`SearchInput`](/guides/apps/components-forms#searchinput), [`Filter`](#filter) |
+| Записи одна под другой | [`List`](/guides/apps/components-data#list) |
+| Записи со столбцами, чтобы сравнить | [`Table`](/guides/apps/components-data#table) |
+| Записи по этапам, которые меняют перетаскиванием | [`Board`](/guides/apps/components-data#board) |
+| Одну запись целиком | [`Card`](/guides/apps/components-data#card) и [`Facts`](/guides/apps/components-data#facts) |
+| Итоги и доли | [`Stat`](/guides/apps/components-data#stat) в [`Grid`](#grid) |
+| Новую запись или правку | [`FormDialog`](/guides/apps/components-forms#formdialog), на экране [`Form`](/guides/apps/components-forms#form) |
+| Настройки приложения | [`SettingsRow`](/guides/apps/components-data#settingsrow) в карточке |
+| Действие над записью | [`Button`](#button), [`IconButton`](#iconbutton), [`Menu`](#menu) |
+| Вопрос перед удалением | [`confirm`](#confirm) |
+| Итог действия | [`toast`](#toast) |
+| Сообщение, которое остаётся на экране | [`Banner`](#banner) |
+| Записей пока нет | [`Empty`](#empty) |
+| Экран не открылся | [`ErrorScreen`](#errorscreen) |
+| Состояние, категорию, сотрудника | [`Tag`](/guides/apps/components-data#tag), [`Person`](/guides/apps/components-data#person) |
+
+Готовые экраны целиком, от списка до настроек, лежат в примере [docs-screens](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-screens/src/screens): возьмите нужный и подставьте свои поля.
+
+## Общие правила
+
+### Как читать таблицы свойств
+
+| В таблице | Что это значит |
+| --- | --- |
+| `имя?` | Свойство можно не передавать |
+| `"primary"` \| `"secondary"` | Одно из значений |
+| `ReactNode` | Текст или любая разметка, в том числе другие компоненты |
+| `ReactElement` | Один элемент, например `<Link to="/" />` |
+| `() => unknown` | Обработчик. Он может вернуть промис |
+| `T`, `V` | Тип ваших записей или значений: его выводит TypeScript |
+
+### Значения вместо событий
+
+Поле получает `value` и сообщает новое значение в `onChange(value)`: событие браузера разбирать не нужно. Варианты, строки и столбцы передают данными: `options`, `items`, `rows`, `columns`. Значения всей формы держит [`useForm`](/guides/apps/components-forms#useform). Даты приходят строкой `2026-12-02`, время строкой `10:30`.
+
+### Промис и отказ
+
+Обработчик может вернуть промис: `onClick={() => remove({ id })}`. Пока промис не завершился, кнопка показывает, что действие идёт, и второй раз не нажимается. Если он отклонён, сотрудник увидит уведомление с текстом отказа, а в форме строку над кнопкой. Свои `try/catch` и признаки занятости для этого не нужны.
+
+| Обработчик | У кого |
+| --- | --- |
+| `onClick` | `Button`, `IconButton`, `ListItem`, `Card`, кнопка в `toast` |
+| `onSubmit` | `Form`, `FormDialog` |
+| `onChange` | Поля выбора, `Checkbox`, `Switch` |
+| `onSelect` | Пункт `Menu` |
+| `onMove` | `Board`: карточка встаёт на новое место сразу, а при отказе возвращается |
+
+Текст отказа подбирает [`errorText`](#errortext): текст `AppError` вашей функции показывает как есть, отказы платформы переводит, о сбое говорит общими словами. Как отказывает функция, сказано в разделе [Своя ошибка с кодом](/guides/apps/errors#svoya-oshibka-s-kodom).
+
+### Подписи
+
+Полю нужна подпись `label`: без неё `check` не пройдёт. Необязательна она только у строки поиска, там её заменяет лупа. Подпись, понятную из места, прячут свойством `hideLabel`: с экрана она пропадёт, а экранный диктор её прочитает. Кнопке из одного значка подпись тоже обязательна, она видна подсказкой при наведении.
+
+### Загрузка и пустой ответ
+
+Пока `useQuery` не ответил, его значение `undefined`. Отдайте его компоненту как есть: `List`, `Table` и `Board` нарисуют заготовки строк, поля выбора покажут, что варианты загружаются. Экрану одной записи на это время нужен [`Loading`](#loading). Пустой ответ это другое состояние, его показывает [`Empty`](#empty).
+
+### Ссылки
+
+Кнопка, вкладка, строка списка, карточка и пункт меню становятся ссылкой роутера свойством `render`: `render={<Link to="/archive" />}`. Компоненты роутер не знают, поэтому подойдёт любой. Ссылки на чаты и сайты остаются обычным тегом `<a href>`: [Ссылки и переходы](/guides/apps/interface#ssylki-i-perehody).
+
+### Значок по имени
+
+Значок задают именем: `icon="plus"`. Имена из набора перечислены в разделе [Значки](#znachki), неизвестное имя `check` не пропустит.
+
+### Своё поверх готового
+
+Каждый компонент принимает `className`, `style` и `ref`. Свои правила пишите в `src/styles.css` ниже строки с импортом: они сильнее правил компонентов. Правило на тег, например на `button` или `a`, перекрасит и компоненты, поэтому своей вёрстке давайте свои классы.
+
+## Экран и раскладка
+
+### Page
+
+<AppRef id="ui:Page" />
+
+В заготовке общий `Page` один на всё приложение: он стоит в корне роутера вокруг всех экранов, поэтому вкладки и кнопки не пропадают при переходе.
+
+- **Адрес раздела.** У каждого раздела свой адрес: список `/requests`, а запись под ним, `/requests/$id`. Тогда вкладка раздела остаётся выбранной и на экране записи. Вкладка на `/` выбрана только на самом `/`, поэтому `/` переводит на первый раздел: `beforeLoad: () => { throw redirect({ to: "/requests" }) }`.
+- **Своя ширина экрана.** Экран формы, записи или настроек оборачивает себя во вложенный `<Page width="narrow">` без `tabs` и `actions`. Вложенный `Page` только сужает колонку, а вкладки, кнопки и прокрутка остаются у общего.
+- **Экран записи.** Назад к списку ведёт кнопка `variant="ghost"` со значком `arrow-left` и ссылкой на раздел в `render`. Одно редкое действие над записью, например удаление, это [`IconButton`](#iconbutton) в `actions` карточки, а несколько уходят в [`Menu`](#menu) по кнопке со значком `ellipsis`.
+
+<ImageCard src="/images/apps/ui/page.webp" alt="Экран приложения: вверху вкладки «Заявки», «Архив», «Настройки» и синяя кнопка «Заявка», ниже список из трёх заявок с именами сотрудников и сроками" caption="Page с вкладками, кнопкой и списком" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/layout.tsx" symbol="PageExample" imports="no" />
+
+### Toolbar
+
+<AppRef id="ui:Toolbar" />
+
+<ImageCard src="/images/apps/ui/toolbar.webp" alt="Строка над списком: поиск «Поиск заявок…», выбор «Открытые» или «Готовые» и синяя кнопка «Заявка» справа" caption="Toolbar" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/layout.tsx" symbol="ToolbarExample" imports="no" />
+
+### Stack
+
+<AppRef id="ui:Stack" />
+
+<ImageCard src="/images/apps/ui/stack.webp" alt="Сотрудник Дарья Титова с должностью, под ним текст заявки и приглушённое время «Сегодня, 12:40», с ровными отступами" caption="Stack" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/layout.tsx" symbol="StackExample" imports="no" />
+
+### Row
+
+<AppRef id="ui:Row" />
+
+<ImageCard src="/images/apps/ui/row.webp" alt="Строка: Марат Галеев с аватаром и подписью «Просит доступ к аналитике», справа кнопки «Отклонить» и «Согласовать»" caption="Row" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/layout.tsx" symbol="RowExample" imports="no" />
+
+### Grid
+
+<AppRef id="ui:Grid" />
+
+<ImageCard src="/images/apps/ui/grid.webp" alt="Три карточки в ряд: «Техника», «Доступы» и «Офис» с числом заявок" caption="Grid" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/layout.tsx" symbol="GridExample" imports="no" />
+
+### Heading
+
+<AppRef id="ui:Heading" />
+
+<ImageCard src="/images/apps/ui/heading.webp" alt="Заголовки трёх уровней: «Отпуск в декабре», «Кого не будет» с кнопкой «Дни» справа и «Отдел продаж»" caption="Heading" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/layout.tsx" symbol="HeadingExample" imports="no" />
+
+### Text
+
+<AppRef id="ui:Text" />
+
+<ImageCard src="/images/apps/ui/text.webp" alt="Крупная строка «Переезд в новый офис», абзац текста, приглушённая строка «Изменено вчера в 18:20» и красная «Срок прошёл 28 ноября»" caption="Text" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/layout.tsx" symbol="TextExample" imports="no" />
+
+### Divider
+
+<AppRef id="ui:Divider" />
+
+<ImageCard src="/images/apps/ui/divider.webp" alt="Текст, линия и кнопка «Новая заявка», ниже линия с надписью «или» и кнопка «Повторить прошлую»" caption="Divider" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/layout.tsx" symbol="DividerExample" imports="no" />
+
+## Действия
+
+### Button
+
+<AppRef id="ui:Button" />
+
+<ImageCard src="/images/apps/ui/button.webp" alt="Кнопки: синяя «Заявка» с плюсом, «Отменить» на белом фоне, красная «Удалить», «Скачать» со значком без фона и маленькая «Открыть архив»" caption="Button" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/actions.tsx" symbol="ButtonExample" imports="no" />
+
+### IconButton
+
+<AppRef id="ui:IconButton" />
+
+<ImageCard src="/images/apps/ui/icon-button.webp" alt="Три кнопки-значка: синяя звезда, шестерёнка и красная корзина" caption="IconButton" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/actions.tsx" symbol="IconButtonExample" imports="no" />
+
+### Menu
+
+<AppRef id="ui:Menu" />
+
+<ImageCard src="/images/apps/ui/menu.webp" alt="Открытое меню по кнопке с тремя точками: «Изменить», «Без уведомлений», «Открыть архив» и после черты красное «Удалить»" caption="Menu" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/actions.tsx" symbol="MenuExample" imports="no" />
+
+### Tooltip
+
+<AppRef id="ui:Tooltip" />
+
+<ImageCard src="/images/apps/ui/tooltip.webp" alt="Кнопка «Обновить» и тёмная подсказка под ней «Отчёт обновляется каждый час»" caption="Tooltip" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/actions.tsx" symbol="TooltipExample" imports="no" />
+
+### Popover
+
+<AppRef id="ui:Popover" />
+
+<ImageCard src="/images/apps/ui/popover.webp" alt="Кнопка «Вид» и открытая под ней панель «Что показать» с флажками «Мои заявки» и «Завершённые»" caption="Popover" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/actions.tsx" symbol="PopoverExample" imports="no" />
+
+### Kbd
+
+<AppRef id="ui:Kbd" />
+
+<ImageCard src="/images/apps/ui/kbd.webp" alt="Строка «Нажмите ⌘ ↵, чтобы отправить, или Esc, чтобы закрыть», клавиши выделены серым фоном" caption="Kbd" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/actions.tsx" symbol="KbdExample" imports="no" />
+
+## Что показать
+
+Вкладки и отбор решают, какие записи на экране. Раздел со своим адресом показывают вкладкой `NavTabs`: на него ведёт [ссылка на экран приложения](/guides/apps/interface#ssylka-na-ekran-prilozheniya), например из сообщения бота. Вкладки внутри экрана `Tabs` и отбор `Filter` хранят выбор в состоянии экрана.
+
+### Tabs
+
+<AppRef id="ui:Tabs" />
+
+<ImageCard src="/images/apps/ui/tabs.webp" alt="Вкладки «Мои», «Ждут ответа 3» и «Готовые 50+», под ними карточка выбранной вкладки" caption="Tabs" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/views.tsx" symbol="TabsExample" imports="no" />
+
+### NavTabs
+
+<AppRef id="ui:NavTabs" />
+
+<ImageCard src="/images/apps/ui/nav-tabs.webp" alt="Вкладки «Заявки», «Архив» и «Настройки», первая подчёркнута" caption="NavTabs" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/views.tsx" symbol="NavTabsExample" imports="no" />
+
+### NavTab
+
+<AppRef id="ui:NavTab" />
+
+<ImageCard src="/images/apps/ui/nav-tab.webp" alt="Две вкладки с числами: выбранная «Мои заявки 4» и «Завершённые 50+»" caption="NavTab с числом" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/views.tsx" symbol="NavTabExample" imports="no" />
+
+### Filter
+
+<AppRef id="ui:Filter" />
+
+<ImageCard src="/images/apps/ui/filter.webp" alt="Ряд кнопок с числами: выбрана «Все 23», рядом «Новые 4», «В работе 7» и «Готовые 12»" caption="Filter" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/views.tsx" symbol="FilterExample" imports="no" />
+
+### FilterMulti
+
+<AppRef id="ui:FilterMulti" />
+
+<ImageCard src="/images/apps/ui/filter-multi.webp" alt="Дни недели кнопками от «Пн» до «Вс», выбраны понедельник, среда и пятница" caption="FilterMulti" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/views.tsx" symbol="FilterMultiExample" imports="no" />
+
+## Ответ экрана
+
+Что видит сотрудник после действия и пока данных нет:
+
+| Что случилось | Компонент |
+| --- | --- |
+| Действие прошло | [`toast`](#toast). Отказ компоненты показывают сами |
+| Нужно подтвердить удаление | [`confirm`](#confirm) |
+| Важное, что остаётся на экране | [`Banner`](#banner) |
+| Данные загружаются | [`Loading`](#loading), [`Skeleton`](#skeleton), [`Spinner`](#spinner) |
+| Записей нет | [`Empty`](#empty) |
+| Экран не открылся | [`ErrorScreen`](#errorscreen) |
+
+Окна браузера `alert`, `confirm` и `prompt` во фрейме Пачки [не открываются](/guides/apps/interface#chto-freymu-mozhno-i-nelzya): вместо них `confirm` из этого раздела и [`FormDialog`](/guides/apps/components-forms#formdialog).
+
+### Dialog
+
+<AppRef id="ui:Dialog" />
+
+<ImageCard src="/images/apps/ui/dialog.webp" alt="Окно «Монитор 27 дюймов» поверх экрана: автор Дарья Титова, срок 10 декабря, сумма 32 900 ₽ и кнопка «Закрыть»" caption="Dialog" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="DialogExample" imports="no" />
+
+Окно с формой для новой записи или правки собирают [`FormDialog`](/guides/apps/components-forms#formdialog): он сам закроется после успешной отправки.
+
+### confirm
+
+<AppRef id="ui:confirm" />
+
+<ImageCard src="/images/apps/ui/confirm.webp" alt="Окно «Удаление заявки» поверх экрана: «Заявка «Монитор 27 дюймов» пропадёт у всех. Действие нельзя отменить.» и кнопки «Отменить» и красная «Удалить»" caption="Вопрос перед удалением" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="ConfirmExample" imports="no" />
+
+### toast
+
+<AppRef id="ui:toast" />
+
+<ImageCard src="/images/apps/ui/toast.webp" alt="Два уведомления в правом нижнем углу: «Заявка отправлена» со значком и «Заявка удалена» с кнопкой «Вернуть»" caption="Уведомления" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="ToastExample" imports="no" />
+
+Отказ обработчика компоненты показывают уведомлением сами, вызывать `toast` для него не нужно.
+
+### Banner
+
+<AppRef id="ui:Banner" />
+
+<ImageCard src="/images/apps/ui/banner.webp" alt="Три сообщения: синее «Заявки за декабрь принимаем до 25 числа», жёлтое «Две заявки ждут вашего согласия» с кнопкой «Открыть» и зелёное «Отпуск согласован» с крестиком" caption="Banner" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="BannerExample" imports="no" />
+
+### Empty
+
+<AppRef id="ui:Empty" />
+
+<ImageCard src="/images/apps/ui/empty.webp" alt="Пустой блок: значок, «Заявок пока нет», пояснение и синяя кнопка «Заявка»" caption="Empty" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="EmptyExample" imports="no" />
+
+Списку, таблице и доске пустое состояние передают свойством `empty`, тогда они сами решат, когда его показать.
+
+### Loading
+
+<AppRef id="ui:Loading" />
+
+<AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="LoadingExample" imports="no" />
+
+### Spinner
+
+<AppRef id="ui:Spinner" />
+
+<AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="SpinnerExample" imports="no" />
+
+### Skeleton
+
+<AppRef id="ui:Skeleton" />
+
+<AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="SkeletonExample" imports="no" />
+
+### ErrorScreen
+
+<AppRef id="ui:ErrorScreen" />
+
+<ImageCard src="/images/apps/ui/error-screen.webp" alt="Экран ошибки: значок предупреждения, «Что-то пошло не так», «Обновите страницу или попробуйте позже» и кнопка «Попробовать снова»" caption="ErrorScreen" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="ErrorScreenExample" imports="no" />
+
+Ошибку `useQuery` бросает при отрисовке, и её показывает `defaultErrorComponent` роутера: экран ошибки встаёт на место экрана, а вкладки общего `Page` остаются. Кнопка «Попробовать снова» отправит запросы экрана заново. Как это записать в `createRouter`, видно в разделе [Экраны](/guides/apps/interface#ekrany).
+
+### errorText
+
+<AppRef id="ui:errorText" />
+
+Компоненты вызывают его сами. Ваш код зовёт `errorText`, когда отказ показывает своя разметка, например сводка ошибок по строкам загруженного файла:
+
+<ImageCard src="/images/apps/ui/error-text.webp" alt="Кнопка «Загрузить список», под ней красная строка «Строка 2: Название от 1 до 120 символов»" caption="Свой текст отказа" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="ErrorTextExample" imports="no" />
+
+Свой код отказа, например `slot_taken`, проверяют по полю `code`: [Своя ошибка с кодом](/guides/apps/errors#svoya-oshibka-s-kodom).
+
+## Значки
+
+### Icon
+
+<AppRef id="ui:Icon" />
+
+<ImageCard src="/images/apps/ui/icon.webp" alt="Значки календаря, сотрудников, сообщения, графика и настроек, затем скрепка перед «договор.pdf»" caption="Icon" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/icons.tsx" symbol="IconExample" imports="no" />
+
+## Переход на компоненты
+
+Приложение со своей вёрсткой или с классами папки `src/ui` работает и без компонентов: в его `src/styles.css` нет строки с `ui.css`. Переводить его не обязательно. Если решили перевести:
+
+<Steps>
+  <Step title="Обновите оба пакета">
+    `@pachca/app-sdk` и `@pachca/app-react` одной версией: [Обновление SDK](/guides/apps/versions#obnovlenie-sdk).
+  </Step>
+  <Step title="Подключите стили">
+    Поставьте `@import "@pachca/app-react/ui.css";` первой строкой `src/styles.css` и уберите правила на теги: `button`, `input`, `main` и другие. Почему, сказано в разделе [Своё поверх готового](#svoyo-poverh-gotovogo).
+  </Step>
+  <Step title="Оберните экраны в Page">
+    В корне роутера `<main>` замените на `Page`, а `ErrorScreen` поставьте в `defaultErrorComponent` у `createRouter`. Экраны с узкой колонкой оберните во вложенный `<Page width="narrow">`.
+  </Step>
+  <Step title="Переносите экраны по одному">
+    Старые и новые экраны работают рядом. Своё окно `<dialog>` заменяйте сразу вместе с полями внутри: выпадающий список компонентов внутри него не нажимается.
+  </Step>
+  <Step title="Уберите старое">
+    Когда экраны перенесены, удалите папку `src/ui`, файл `src/errors.ts` и классы, которые больше никто не использует.
+  </Step>
+</Steps>

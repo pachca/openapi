@@ -1,10 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useAction, useMutation, useQuery } from "@pachca/app-react";
+import { Avatar, Button, Card, Input, List, ListItem, Loading, PeopleSelect, Row, SettingsRow, Switch, Text } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { period } from "../../shared/dates";
 import { KINDS } from "../../shared/kinds";
-import { errorText } from "../errors";
-import { Avatar } from "../ui/Avatar";
 
 type Found = { userId: string; name: string; title: string };
 
@@ -19,96 +18,72 @@ export function SettingsScreen() {
   const toggle = useMutation(api.digest.toggle);
   const [text, setText] = useState("");
   const [found, setFound] = useState<Found[]>([]);
-  const [error, setError] = useState("");
 
-  const run = async (job: () => Promise<unknown>) => {
-    setError("");
-    try {
-      await job();
-    } catch (e) {
-      setError(errorText(e));
-    }
-  };
-
-  const find = (e: FormEvent) => {
-    e.preventDefault();
-    void run(async () => setFound(await search({ text })));
-  };
-
-  if (approvers === undefined || digest === undefined || waiting === undefined) return <p className="muted">Загрузка…</p>;
+  if (approvers === undefined || digest === undefined || waiting === undefined) return <Loading />;
 
   return (
     <>
-      {error && <p className="err">{error}</p>}
-      <section className="panel">
-        <h2>Кто согласует</h2>
-        <ul>
+      <Card title="Кто согласует">
+        <List label="Согласующие">
           {approvers.map((a) => (
-            <li className="line" key={a._id}>
-              <Avatar name={a.name} size={28} />
-              <span className="grow">{a.name}</span>
-              <button className="btn" onClick={() => run(() => remove({ id: a._id }))}>
-                Убрать
-              </button>
-            </li>
+            <ListItem
+              key={a._id}
+              start={<Avatar name={a.name} decorative />}
+              title={a.name}
+              end={
+                <Button size="sm" onClick={() => remove({ id: a._id })}>
+                  Убрать
+                </Button>
+              }
+            />
           ))}
-        </ul>
-        <form className="search" onSubmit={find}>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Имя, фамилия или отдел" aria-label="Найти сотрудника" />
-          <button className="btn" disabled={!text.trim()}>
-            Найти
-          </button>
+        </List>
+        {/* Enter в поле нажимает «Найти» */}
+        <form onSubmit={(e) => e.preventDefault()}>
+          <Row>
+            <Input label="Найти сотрудника" hideLabel placeholder="Имя, фамилия или отдел" value={text} onChange={setText} />
+            <Button type="submit" disabled={!text.trim()} onClick={async () => setFound(await search({ text }))}>
+              Найти
+            </Button>
+          </Row>
         </form>
-        <ul>
+        <List label="Найденные сотрудники">
           {found.map((u) => (
-            <li className="line" key={u.userId}>
-              <Avatar name={u.name} size={28} />
-              <span className="grow">
-                {u.name} <span className="muted">{u.title}</span>
-              </span>
-              <button className="btn primary" onClick={() => run(() => add({ userId: u.userId }))}>
-                Добавить
-              </button>
-            </li>
+            <ListItem
+              key={u.userId}
+              start={<Avatar name={u.name} decorative />}
+              title={u.name}
+              description={u.title}
+              end={
+                <Button variant="primary" size="sm" onClick={() => add({ userId: u.userId })}>
+                  Добавить
+                </Button>
+              }
+            />
           ))}
-        </ul>
-      </section>
-      <section className="panel">
-        <h2>Ждут решения</h2>
-        {waiting.length === 0 && <p className="muted">Заявок нет</p>}
-        <ul>
-          {waiting.map((r) => (
-            <li className="line" key={r._id}>
-              <span className="grow">
-                {r.authorName ?? "Сотрудник"}: {KINDS[r.kind]}, {period(r.startsOn, r.endsOn)}
-              </span>
-              <select
-                aria-label="Кто согласует"
-                value={approvers.some((a) => a.userId === r.approver) ? r.approver : ""}
-                onChange={(e) => run(() => reassign({ id: r._id, approver: e.target.value }))}
-              >
-                <option value="" disabled>
-                  Выберите согласующего
-                </option>
-                {approvers
-                  .filter((a) => a.userId !== r.author)
-                  .map((a) => (
-                    <option key={a._id} value={a.userId}>
-                      {a.name}
-                    </option>
-                  ))}
-              </select>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="panel">
-        <h2>Утренняя сводка</h2>
-        <label className="check">
-          <input type="checkbox" checked={digest.on} onChange={(e) => run(() => toggle({ on: e.target.checked }))} />
-          По будням в 10:00 бот напоминает согласующим о заявках без решения
-        </label>
-      </section>
+        </List>
+      </Card>
+      <Card title="Ждут решения">
+        {waiting.length === 0 && <Text tone="muted">Заявок нет</Text>}
+        {waiting.map((r) => (
+          <SettingsRow key={r._id} title={r.authorName ?? "Сотрудник"} description={`${KINDS[r.kind]}, ${period(r.startsOn, r.endsOn)}`}>
+            <PeopleSelect
+              label="Кто согласует"
+              required
+              placeholder="Выберите согласующего"
+              style={{ width: 240 }}
+              value={approvers.some((a) => a.userId === r.approver) ? r.approver : ""}
+              options={approvers.filter((a) => a.userId !== r.author).map((a) => ({ id: a.userId, name: a.name }))}
+              onChange={(approver) => reassign({ id: r._id, approver })}
+            />
+          </SettingsRow>
+        ))}
+      </Card>
+      <Card>
+        <SettingsRow title="Утренняя сводка" description="По будням в 10:00 бот напоминает согласующим о заявках без решения">
+          <Switch label="Утренняя сводка" checked={digest.on} onChange={(on) => toggle({ on })} />
+        </SettingsRow>
+      </Card>
     </>
   );
 }

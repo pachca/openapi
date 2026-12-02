@@ -1,23 +1,29 @@
-@import "./ui/ui.css";
+@import "@pachca/app-react/ui.css";
 
+/* Стикеры: в тёмной теме приглушены, но светлые, поэтому текст на них всегда тёмный */
 .ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 16px; padding: 4px; }
-.idea { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; min-height: 140px; padding: 14px; border-radius: 6px; color: var(--ink); box-shadow: 0 2px 6px rgb(0 0 0 / 8%); }
+.idea { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; min-height: 140px; padding: 14px; border-radius: calc(var(--pachca-radius) * 0.6); color: var(--pachca-ink); box-shadow: 0 2px 6px rgb(0 0 0 / 8%); }
 .idea:nth-child(6n + 1) { rotate: -1.2deg; }
 .idea:nth-child(6n + 2) { rotate: 0.8deg; }
 .idea:nth-child(6n + 3) { rotate: -0.5deg; }
 .idea:nth-child(6n + 4) { rotate: 1.2deg; }
 .idea:nth-child(6n + 5) { rotate: -0.8deg; }
 .idea:nth-child(6n + 6) { rotate: 0.5deg; }
-.idea:nth-child(4n + 1) { background: #fff1b8; }
-.idea:nth-child(4n + 2) { background: #d6e4ff; }
-.idea:nth-child(4n + 3) { background: #d3f0dc; }
-.idea:nth-child(4n + 4) { background: #ffd9e4; }
+.idea:nth-child(4n + 1) { background: light-dark(#fff1b8, #e9d998); }
+.idea:nth-child(4n + 2) { background: light-dark(#d6e4ff, #b7c9ea); }
+.idea:nth-child(4n + 3) { background: light-dark(#d3f0dc, #b1d8bd); }
+.idea:nth-child(4n + 4) { background: light-dark(#ffd9e4, #e8bac8); }
 .idea p { font-size: 15px; line-height: 21px; overflow-wrap: anywhere; }
 .idea footer { display: flex; align-items: center; justify-content: space-between; }
-.vote { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: rgb(255 255 255 / 55%); font-size: 13px; font-weight: 500; color: inherit; }
+
+.vote { min-height: 28px; border: 0; background: rgb(255 255 255 / 55%); box-shadow: none; color: inherit; }
 .vote:hover { background: rgb(255 255 255 / 85%); }
-.vote.on { background: var(--ink); color: #fff; }
-.idea .icon { position: absolute; top: 6px; right: 6px; color: inherit; opacity: 0; }
-.idea .icon:hover { background: rgb(255 255 255 / 60%); }
-.idea:hover .icon, .idea .icon:focus-visible { opacity: 0.6; }
-@media (hover: none) { .idea .icon { opacity: 0.6; } }
+.vote[aria-pressed="true"] { background: var(--pachca-ink); color: #fff; }
+/* Голос виден сразу, поэтому кружок ожидания не нужен */
+.vote[aria-busy="true"] > :first-child { opacity: 1; }
+.vote[aria-busy="true"] > :last-child { display: none; }
+
+.remove { position: absolute; top: -8px; right: -8px; border-radius: 50%; background: var(--pachca-card); box-shadow: var(--pachca-shadow); opacity: 0; }
+.remove:hover { color: var(--pachca-fg); }
+.idea:hover .remove, .remove:focus-visible { opacity: 1; }
+@media (hover: none) { .remove { opacity: 1; } }

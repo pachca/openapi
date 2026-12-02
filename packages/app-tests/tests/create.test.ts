@@ -141,13 +141,32 @@ describe('код заготовки', () => {
     (globalThis as { pachca?: unknown }).pachca = { FunctionError };
     const { router } = await load('src/router.tsx');
     const screen = (error: unknown) =>
-      renderToStaticMarkup(createElement(router.routeTree.options.errorComponent, { error, reset: () => {} }));
+      renderToStaticMarkup(createElement(router.options.defaultErrorComponent, { error, reset: () => {} }));
     expect(screen(new FunctionError(404, 'not_found', 'Этой заметки уже нет'))).toContain('Этой заметки уже нет');
     for (const e of [new FunctionError(500, 'function_error', 'SECRET at line 5'), new TypeError('SECRET is undefined')]) {
-      expect(screen(e)).toContain('Не получилось');
+      expect(screen(e)).toContain('Что-то пошло не так');
       expect(screen(e)).not.toContain('SECRET');
     }
     expect(screen(new FunctionError(429, 'rate_limited', 'rate limit exceeded'))).not.toContain('rate limit');
+  });
+
+  test('роутер: «/» ведёт в раздел заметок, его вкладка выбрана и на экране заметки', async () => {
+    const { createMemoryHistory, isRedirect, RouterProvider } = await import('@tanstack/react-router');
+    const { router } = await load('src/router.tsx');
+    let to: unknown;
+    try {
+      router.routesById['/'].options.beforeLoad();
+    } catch (e) {
+      to = isRedirect(e) && e.options.to;
+    }
+    expect(to).toBe('/notes');
+    const tab = async (path: string) => {
+      router.update({ ...router.options, history: createMemoryHistory({ initialEntries: [path] }) });
+      await router.load();
+      return /<a[^>]*aria-current="page"[^>]*>Заметки</.test(renderToStaticMarkup(createElement(RouterProvider, { router })));
+    };
+    expect(await tab('/notes')).toBe(true);
+    expect(await tab('/notes/3')).toBe(true);
   });
 
   test('.gitignore: сборка и личное, файлы режимов остаются в git', () => {

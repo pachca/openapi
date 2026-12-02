@@ -8,8 +8,8 @@ export const FIRST_COLUMN = Object.keys(COLUMNS)[0]!;
 export const LAST_COLUMN = Object.keys(COLUMNS).at(-1)!;
 
 /** На что тратим. Цвет метки сотрудники видят на карточке. */
-export const CATEGORIES: Record<string, { name: string; tone: string }> = {
-  hardware: { name: "Техника", tone: "#e8edff" },
-  office: { name: "Офис", tone: "#e4f5ea" },
-  software: { name: "Программы", tone: "#fff0d6" },
+export const CATEGORIES: Record<string, { name: string; tone: "gray" | "blue" | "green" | "yellow" | "red" | "purple" }> = {
+  hardware: { name: "Техника", tone: "blue" },
+  office: { name: "Офис", tone: "green" },
+  software: { name: "Программы", tone: "yellow" },
 };

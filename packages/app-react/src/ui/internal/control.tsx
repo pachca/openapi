@@ -1,0 +1,61 @@
+import type { MouseEvent, ReactNode, Ref } from "react";
+import { cx } from "./cx.js";
+
+interface ControlBoxProps {
+  invalid?: boolean | undefined;
+  disabled?: boolean | undefined;
+  readOnly?: boolean | undefined;
+  open?: boolean | undefined;
+  start?: ReactNode;
+  end?: ReactNode;
+  className?: string | undefined;
+  ref?: Ref<HTMLDivElement>;
+  onClick?: ((event: MouseEvent<HTMLDivElement>) => void) | undefined;
+  children: ReactNode;
+}
+
+/** Рамка поля ввода: место слева, сам ввод, место справа. Нажатие на любую её часть ставит курсор в поле. */
+export function ControlBox({ invalid, disabled, readOnly, open, start, end, className, ref, onClick, children }: ControlBoxProps) {
+  return (
+    <div
+      ref={ref}
+      className={cx("pui-control", !!start && "pui-control-has-start", !!end && "pui-control-has-end", className)}
+      data-invalid={invalid || undefined}
+      data-disabled={disabled || undefined}
+      data-readonly={readOnly || undefined}
+      data-open={open || undefined}
+      onMouseDown={(event) => {
+        const pressed = (event.target as Element).closest("input, button, a");
+        if (pressed && event.currentTarget.contains(pressed)) return;
+        event.preventDefault();
+        event.currentTarget.querySelector("input")?.focus();
+      }}
+      onClick={onClick}
+    >
+      {start && <span className="pui-control-start">{start}</span>}
+      {children}
+      {end && <span className="pui-control-end">{end}</span>}
+    </div>
+  );
+}
+
+/** Маленький крестик «Очистить» внутри поля. Клавиатуре он не нужен: поле очищается само, стиранием текста. */
+export function ClearButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="pui-control-clear"
+      tabIndex={-1}
+      aria-label="Очистить"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+    >
+      <svg width={20} height={20} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+        <path d="m7 7 6 6m0-6-6 6" />
+      </svg>
+    </button>
+  );
+}

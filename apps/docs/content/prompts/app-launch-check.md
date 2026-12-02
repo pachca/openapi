@@ -1,6 +1,7 @@
 ---
 title: Проверить с агентом
 does: Агент пройдёт чек-лист по коду приложения и скажет, что исправить, прежде чем открывать его коллегам
+skill: pachca-apps
 mcp: false
 hint: Вставьте промпт в чат с ИИ-агентом, открытым в папке приложения
 pages: [guides/apps/access, guides/apps/users, guides/apps/permissions]

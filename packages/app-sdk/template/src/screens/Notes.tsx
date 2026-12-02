@@ -1,8 +1,7 @@
-import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
+import { Card, Empty, Form, Input, List, ListItem, Page, Text, useForm } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
-import { errorText } from "../errors";
 
 export function NotesScreen() {
   const notes = useQuery(api.notes.list);
@@ -10,40 +9,28 @@ export function NotesScreen() {
     const list = store.getQuery(api.notes.list, {});
     if (list) store.setQuery(api.notes.list, {}, [{ _id: -Date.now(), _creationTime: Date.now(), text, owner: "" } as (typeof list)[number], ...list]);
   });
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
+  const form = useForm({ text: "" });
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError("");
-    try {
-      await add({ text });
-      setText("");
-    } catch (err) {
-      setError(errorText(err));
-    }
+  const submit = async () => {
+    await add(form.values);
+    form.reset();
   };
 
   return (
-    <section>
-      <form className="add" onSubmit={submit}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Новая заметка" autoComplete="off" />
-        <button className="btn primary" disabled={!text.trim()}>Добавить</button>
-      </form>
-      {error && <p className="err">{error}</p>}
-      {notes === undefined ? (
-        <p className="muted">Загрузка…</p>
-      ) : notes.length === 0 ? (
-        <p className="empty">Заметок пока нет</p>
-      ) : (
-        <ul className="list">
-          {notes.map((n) => (
-            <li key={n._id}>
-              <Link to="/notes/$id" params={{ id: String(n._id) }}>{n.text}</Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <Page width="narrow">
+      <Card>
+        <Form submit="Добавить" onSubmit={submit}>
+          <Input label="Новая заметка" hideLabel placeholder="Новая заметка" required maxLength={200} {...form.field("text")} />
+        </Form>
+      </Card>
+      <List label="Заметки" empty={<Empty title="Заметок пока нет" description="Напишите первую в поле выше" />}>
+        {notes?.map((note) => (
+          <ListItem key={note._id} title={note.text} render={<Link to="/notes/$id" params={{ id: String(note._id) }} />} />
+        ))}
+      </List>
+      <Text tone="muted" size="sm">
+        Из чата с ботом приложения заметку добавляет сообщение «/note» с текстом. <a href="https://dev.pachca.com/guides/apps/bot">Как добавить бота</a>
+      </Text>
+    </Page>
   );
 }

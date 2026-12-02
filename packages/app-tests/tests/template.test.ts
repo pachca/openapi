@@ -1,6 +1,8 @@
 import { build, check, scaffold, TEMPLATE_DIR } from '@pachca/app-sdk/build';
+import * as ui from '@pachca/app-react/ui';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { beforeAll, expect, test } from 'vitest';
 import { json, tmp } from './apps.js';
 
@@ -53,6 +55,27 @@ test('AGENTS.md без меток: блок SDK добавляется в нач
   rmSync(path);
   await check(dir);
   expect(existsSync(path)).toBe(false);
+});
+
+// Агент, который подгружает AGENTS.md сам, берёт начало файла (Codex по умолчанию 32 КБ): совет дочитать файл должен туда попасть.
+test('AGENTS.md: совет прочитать файл целиком в первых 32 КБ', () => {
+  const text = `${START}\n${sdkText()}`;
+  const at = text.indexOf('прочитайте его целиком частями по 100 строк');
+  expect(at).toBeGreaterThan(0);
+  expect(Buffer.byteLength(text.slice(0, at + 200))).toBeLessThan(32 * 1024);
+  expect(Buffer.byteLength(text)).toBeGreaterThan(32 * 1024);
+});
+
+test('AGENTS.md называет все компоненты, а в скобках их свойства', () => {
+  const dist = dirname(createRequire(import.meta.url).resolve('@pachca/app-react/ui'));
+  const section = sdkText().split('\n## ').find((part) => part.startsWith('Вид и тема'))!;
+  expect(Object.keys(ui).filter((name) => !new RegExp(`\\b${name}\\b`).test(section))).toEqual([]);
+  const listed = [...section.replace(/\{[^{}]*\}(\[\])?/g, '').matchAll(/\b([A-Z]\w+)\(([^()]*)\)/g)].filter(([, name]) => name! in ui);
+  expect(listed.length).toBeGreaterThan(40);
+  for (const [, name, props] of listed) {
+    const types = readFileSync(join(dist, `${name}.d.ts`), 'utf8');
+    for (const [prop] of props!.replace(/: [^,]*/g, '').matchAll(/\w+/g)) expect(types, `${name}: ${prop}`).toMatch(new RegExp(`\\b${prop}\\??:`));
+  }
 });
 
 test('собирается: заметки, задание, вебхук и событие Пачки', async () => {

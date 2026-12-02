@@ -17,9 +17,9 @@ Everything for working with the API of [Pachca](https://pachca.com), a team chat
 |------|----------|--------------|
 | [MCP server](#mcp-server) | An employee in a program with an AI agent: one tool per API method | tool set: sources in `packages/spec`, package `packages/mcp-manifest`; the server itself runs in Pachca's backend |
 | [CLI](#cli) | The terminal, scripts, CI and agents with a terminal | `packages/cli` |
-| [Skills and plugin](#skills-and-plugin) | An agent with the MCP server, the CLI or code on the API: ten skills on Pachca tasks that take several steps, and the Pachca plugin for Claude Code, the Claude app, Codex, VS Code and Cursor | `plugins/pachca` |
+| [Skills and plugin](#skills-and-plugin) | An agent with the MCP server, the CLI or code on the API: eleven skills on Pachca tasks that take several steps, and the Pachca plugin for Claude Code, the Claude app, Codex, VS Code and Cursor | `plugins/pachca` |
 | [SDKs](#sdk) and the [generator](#generator) | Your own code in TypeScript, Python, Go, Kotlin, Swift and C# | `sdk/`, `packages/generator` |
-| [Apps](https://dev.pachca.com/guides/apps/overview) | A team that needs its own tool right in Pachca: requests, a schedule, a register. An agent or a developer writes the code, Pachca hosts it and keeps the data | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, examples in `packages/app-tests/apps` |
+| [Apps](https://dev.pachca.com/guides/apps/overview) | A team that needs its own tool right in Pachca: requests, a schedule, a register. An agent or a developer writes the code, screens are built from ready components in Pachca's design system, Pachca hosts it and keeps the data | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, examples in `packages/app-tests/apps` |
 | [n8n](#n8n) | Automations without code | `integrations/n8n` |
 | [Docs](https://dev.pachca.com) and [files for agents](#ai-integrations) | Developers and agents: guides, methods, `llms.txt`, Markdown of every page | `apps/docs` |
 | [OpenAPI](https://dev.pachca.com/openapi.yaml) | Any tool that reads OpenAPI | `packages/spec` |
@@ -61,7 +61,7 @@ An agent that can run commands does everything through the CLI that it does thro
 
 ## Skills and plugin
 
-Skills are know-how for Pachca tasks that take several steps: retelling a whole thread in order, a digest, connecting a client and picking a token, building a bot, an OAuth app or a script. An agent on the MCP server already gets each method's rules and the general rules of conduct from the tool descriptions and the server instructions. The skills go deeper into messaging colleagues, and tell an agent on the CLI, the API or an SDK up front what matters for the task. An MCP tool or a CLI command describes one API method, and a skill tells how to chain calls into a task. The argument reference comes from the MCP tool descriptions, `pachca <command> --help` and the method pages, so the skills do not repeat it. Skills work with any access path: the MCP server, the CLI, the API or an SDK. The agent picks a skill by itself when a task matches it.
+Skills are know-how for Pachca tasks that take several steps: retelling a whole thread in order, a digest, connecting a client and picking a token, building a bot, an app or a script. An agent on the MCP server already gets each method's rules and the general rules of conduct from the tool descriptions and the server instructions. The skills go deeper into messaging colleagues, and tell an agent on the CLI, the API or an SDK up front what matters for the task. An MCP tool or a CLI command describes one API method, and a skill tells how to chain calls into a task. The argument reference comes from the MCP tool descriptions, `pachca <command> --help` and the method pages, so the skills do not repeat it. Skills work with any access path: the MCP server, the CLI, the API or an SDK. The agent picks a skill by itself when a task matches it.
 
 | Skill | Use it for |
 |-------|------------|
@@ -73,7 +73,8 @@ Skills are know-how for Pachca tasks that take several steps: retelling a whole 
 | `pachca-admin` | Employees, tags, chat members, API access, audit log, export, DLP |
 | `pachca-bots` | A bot or integration: webhooks, events, tokens, buttons, forms, link unfurling |
 | `pachca-ai-agent` | An AI agent that lives in Pachca and answers in threads |
-| `pachca-oauth` | An app acting on behalf of each employee |
+| `pachca-apps` | An app inside Pachca: building it from a ready example, uploading a copy, opening it to colleagues, changing it, sorting out a refusal |
+| `pachca-oauth` | A bot or service acting on behalf of each employee |
 | `pachca-api` | Scripts, SDKs and CI: pagination, limits, errors, files |
 
 One command installs the skills; it needs Node.js 22.20 or newer. You can also ask the agent: "Install the Pachca skills: npx skills add https://dev.pachca.com -g -a <this program> -y".
@@ -106,7 +107,7 @@ In Cursor the plugin's server connects with a personal token from the `PACHCA_TO
 
 You can also call a skill directly, such as `/pachca-watch-thread` in Claude Code, or `/pachca:pachca-watch-thread` with the plugin. How to do it in other programs is in the [Calling a skill](https://dev.pachca.com/guides/ai-agents/skills#vyzov-skilla) section of the Skills page (in Russian).
 
-Skills are written by hand in `plugins/pachca/skills/<name>/`. The build publishes them on dev.pachca.com (`/.well-known/agent-skills/index.json`, `/skill.md`) and checks their links and the MCP tool and CLI command names. Skills hold instructions only. `pachca-watch-thread` watches the thread with the CLI command `pachca messages watch`, so it needs `@pachca/cli` signed in with `pachca auth login` or a personal token in the `PACHCA_TOKEN` variable. Plugin evals for `claude plugin eval` live in `plugins/pachca/evals`; how to run them is in [CONTRIBUTING.md](CONTRIBUTING.md#agent-skills-and-the-plugin).
+Skills are written by hand in `plugins/pachca/skills/<name>/`. The build publishes them on dev.pachca.com (`/.well-known/agent-skills/index.json`, `/skill.md`) and checks their links and the MCP tool and CLI command names. Skills hold instructions only. `pachca-watch-thread` watches the thread with the CLI command `pachca messages watch`, so it needs `@pachca/cli` signed in with `pachca auth login` or a personal token in the `PACHCA_TOKEN` variable. `pachca-apps` needs Node.js 22.12 or newer (20.19 or newer in branch 20) to build an app and, to upload it, `@pachca/cli` 2026.12.0 or newer signed in as the owner or an administrator. Plugin evals for `claude plugin eval` live in `plugins/pachca/evals`; how to run them is in [CONTRIBUTING.md](CONTRIBUTING.md#agent-skills-and-the-plugin).
 
 ## n8n
 

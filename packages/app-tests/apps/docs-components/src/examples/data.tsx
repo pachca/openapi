@@ -1,0 +1,345 @@
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@pachca/app-react";
+import {
+  Avatar,
+  AvatarGroup,
+  Badge,
+  Board,
+  BoardCard,
+  Button,
+  Card,
+  Dot,
+  EmojiIcon,
+  Empty,
+  Facts,
+  Grid,
+  IconButton,
+  List,
+  ListItem,
+  LoadMore,
+  Person,
+  Progress,
+  Row,
+  Select,
+  SettingsRow,
+  Stack,
+  Stat,
+  Switch,
+  Table,
+  Tag,
+  Text,
+  toast,
+} from "@pachca/app-react/ui";
+import { api } from "../../_generated/api";
+
+export function ListExample() {
+  const [people, setPeople] = useState(["Анна Орлова", "Марат Галеев", "Дарья Титова"]);
+  return (
+    <List label="Кто дежурит" empty={<Empty icon="users" title="Дежурных пока нет" />}>
+      {people.map((name) => (
+        <ListItem
+          key={name}
+          title={name}
+          start={<Avatar name={name} />}
+          end={
+            <IconButton
+              icon="x"
+              label="Убрать"
+              onClick={() => setPeople(people.filter((one) => one !== name))}
+            />
+          }
+        />
+      ))}
+    </List>
+  );
+}
+
+export function ListItemExample() {
+  return (
+    <List label="Заявки">
+      <ListItem
+        title="Монитор 27 дюймов"
+        tag={<Tag tone="yellow">Ждёт</Tag>}
+        description="Дарья Титова"
+        meta="до 10 декабря"
+        start={<EmojiIcon emoji="🖥️" />}
+        end={<Button size="sm">Согласовать</Button>}
+        onClick={() => toast("Открыли заявку")}
+      />
+      <ListItem
+        title="Пропуск в новый офис"
+        tag={<Badge value={2} />}
+        description="Анна Орлова"
+        start={<EmojiIcon emoji="🪪" />}
+        render={<Link to="/archive" />}
+      />
+    </List>
+  );
+}
+
+export function LoadMoreExample() {
+  const [limit, setLimit] = useState(20);
+  const page = useQuery(api.requests.page, { limit });
+  const [shown, setShown] = useState(page);
+  if (page && page !== shown) setShown(page); // пока грузится длинный список, на экране прежний
+
+  return (
+    <>
+      <List label="Заявки" empty="Заявок пока нет">
+        {shown?.requests.map((request) => (
+          <ListItem key={request._id} title={request.title} />
+        ))}
+      </List>
+      <LoadMore hasMore={shown?.more ?? false} onLoad={() => setLimit(limit + 20)} />
+    </>
+  );
+}
+
+export function TableExample() {
+  const rows = [
+    { id: 1, title: "Ноутбуки для продаж", paid: false, owner: "Анна Орлова", sum: 1248000 },
+    { id: 2, title: "Аренда зала", paid: true, owner: "Игорь Смирнов", sum: 86500 },
+    { id: 3, title: "Продление лицензий", paid: true, owner: "Марат Галеев", sum: 319900 },
+  ];
+  return (
+    <Table
+      label="Счета"
+      rows={rows}
+      rowKey={(row) => row.id}
+      onRowClick={(row) => toast(row.title)}
+      columns={[
+        { title: "Счёт", cell: (row) => row.title },
+        { title: "Оплата", cell: (row) => (row.paid ? <Tag tone="green">Оплачен</Tag> : <Tag>Ждёт</Tag>) },
+        { title: "Ответственный", cell: (row) => <Person name={row.owner} />, hideInPanel: true },
+        { title: "Сумма", cell: (row) => `${row.sum.toLocaleString("ru-RU")} ₽`, align: "right" },
+      ]}
+    />
+  );
+}
+
+export function BoardExample() {
+  const [cards, setCards] = useState([
+    { id: 1, title: "Монитор 27 дюймов", status: "new", owner: "Дарья Титова" },
+    { id: 2, title: "Доступ к аналитике", status: "work", owner: "Марат Галеев" },
+    { id: 3, title: "Пропуск в новый офис", status: "done", owner: "Анна Орлова" },
+  ]);
+  return (
+    <Board
+      label="Заявки"
+      items={cards}
+      columns={[
+        { id: "new", title: "Новые", tone: "yellow" },
+        { id: "work", title: "В работе", tone: "blue" },
+        { id: "done", title: "Готово", tone: "green" },
+      ]}
+      columnOf={(card) => card.status}
+      itemKey={(card) => card.id}
+      onMove={(card, status) => setCards(cards.map((one) => (one.id === card.id ? { ...one, status } : one)))}
+      card={(card) => <BoardCard title={card.title} end={<Avatar name={card.owner} size={20} />} />}
+    />
+  );
+}
+
+export function BoardCardExample() {
+  const people = [{ name: "Анна Орлова" }, { name: "Марат Галеев" }, { name: "Игорь Смирнов" }];
+  const cards = [
+    { id: "a", column: "new", kind: "Техника", title: "Ноутбуки для отдела продаж", sum: "1 248 000 ₽" },
+    { id: "b", column: "work", kind: "Офис", title: "Аренда зала на встречу клиентов", sum: "86 500 ₽" },
+  ];
+  return (
+    <Board
+      label="Закупки"
+      items={cards}
+      columns={[
+        { id: "new", title: "Новые", tone: "yellow" },
+        { id: "work", title: "В работе", tone: "blue" },
+      ]}
+      columnOf={(card) => card.column}
+      itemKey={(card) => card.id}
+      card={({ kind, title, sum }) => (
+        <BoardCard tag={<Tag>{kind}</Tag>} title={title} meta={sum} end={<AvatarGroup people={people} />} />
+      )}
+    />
+  );
+}
+
+export function CardExample() {
+  return (
+    <Stack>
+      <Card
+        title="Переезд в новый офис"
+        description="14 декабря"
+        actions={
+          <Button size="sm" icon="pencil">
+            Изменить
+          </Button>
+        }
+      >
+        <Text>Подпишите коробки и оставьте их у своего стола до вечера пятницы.</Text>
+      </Card>
+      <Card
+        title="Архив заявок"
+        description="Открывается по нажатию на карточку"
+        render={<Link to="/archive" />}
+      />
+    </Stack>
+  );
+}
+
+export function SettingsRowExample() {
+  const [notify, setNotify] = useState(true);
+  const [hour, setHour] = useState("10");
+  return (
+    <Card title="Уведомления" description="О чём бот пишет сотрудникам">
+      <SettingsRow title="Новая заявка" description="Сообщение согласующим, как только она появилась">
+        <Switch label="Новая заявка" checked={notify} onChange={setNotify} />
+      </SettingsRow>
+      <SettingsRow title="Сводка за день">
+        <Select
+          label="Время сводки"
+          value={hour}
+          onChange={setHour}
+          options={{ 10: "В 10:00", 18: "В 18:00" }}
+        />
+      </SettingsRow>
+    </Card>
+  );
+}
+
+export function FactsExample() {
+  return (
+    <Card title="Ноутбуки для отдела продаж">
+      <Facts
+        items={[
+          { label: "Состояние", value: <Tag tone="yellow">Ждёт согласования</Tag> },
+          { label: "Автор", value: <Person name="Анна Орлова" /> },
+          { label: "Сумма", value: "1 248 000 ₽" },
+          { label: "Договор", value: "" },
+        ]}
+      />
+    </Card>
+  );
+}
+
+export function StatExample() {
+  return (
+    <Grid>
+      <Stat label="Открытые заявки" value={28} hint="на 4 больше, чем вчера" />
+      <Stat
+        label="Бюджет декабря"
+        value="62%"
+        hint="осталось 1 240 000 ₽"
+        progress={{ value: 62, max: 100 }}
+      />
+      <Stat label="Среднее время ответа" value="3 ч 20 мин" />
+    </Grid>
+  );
+}
+
+export function ProgressExample() {
+  return (
+    <Card title="Онбординг">
+      <Stack gap={8}>
+        <Row justify="between">
+          <Text>Пройдено шагов</Text>
+          <Text tone="muted">12 из 20</Text>
+        </Row>
+        <Progress label="Пройдено шагов" value={12} max={20} />
+      </Stack>
+    </Card>
+  );
+}
+
+export function TagExample() {
+  return (
+    <Row>
+      <Tag>Черновик</Tag>
+      <Tag tone="yellow">Ждёт</Tag>
+      <Tag tone="blue">В работе</Tag>
+      <Tag tone="green">Готово</Tag>
+      <Tag tone="red">Отказ</Tag>
+      <Tag tone="purple">Важно</Tag>
+      <Tag color="#f4a261">Маркетинг</Tag>
+    </Row>
+  );
+}
+
+export function BadgeExample() {
+  return (
+    <Row gap={16}>
+      <Text as="span">
+        На согласовании <Badge value={3} />
+      </Text>
+      <Text as="span">
+        Непрочитанные <Badge value={128} />
+      </Text>
+      <Text as="span">
+        Участники <Badge value={24} tone="muted" />
+      </Text>
+    </Row>
+  );
+}
+
+export function DotExample() {
+  return (
+    <Row gap={16}>
+      <Row>
+        <Dot tone="green" /> На связи
+      </Row>
+      <Row>
+        <Dot tone="yellow" /> На встрече
+      </Row>
+      <Row>
+        <Dot tone="gray" /> Не в сети
+      </Row>
+      <Row>
+        <Dot color="#f4a261" /> Маркетинг
+      </Row>
+    </Row>
+  );
+}
+
+export function AvatarExample() {
+  return (
+    <Row gap={16}>
+      <Avatar name="Анна Орлова" size={20} />
+      <Avatar name="Марат Галеев" size={28} />
+      <Avatar name="Дарья Титова" />
+      <Avatar name="Игорь Смирнов" size={48} />
+      <Avatar name="Заявки" shape="square" size={48} />
+      <Avatar name="Бот заявок" icon="bot" size={48} />
+    </Row>
+  );
+}
+
+export function AvatarGroupExample() {
+  const people = ["Анна Орлова", "Марат Галеев", "Дарья Титова", "Игорь Смирнов", "Ольга Серова"].map(
+    (name) => ({ name })
+  );
+  return (
+    <Row gap={24}>
+      <AvatarGroup people={people} />
+      <AvatarGroup people={people} size={36} max={4} />
+    </Row>
+  );
+}
+
+export function PersonExample() {
+  return (
+    <Row gap={24}>
+      <Person name="Анна Орлова" />
+      <Person name="Марат Галеев" description="Системный администратор" />
+      <Person name="Ольга Серова" description="Подрядчик" tag={<Tag>Гость</Tag>} />
+    </Row>
+  );
+}
+
+export function EmojiIconExample() {
+  return (
+    <List label="Виды заявок">
+      <ListItem title="Отпуск" description="От недели, с согласованием" start={<EmojiIcon emoji="🌴" />} />
+      <ListItem title="Удалённая работа" description="Согласие не нужно" start={<EmojiIcon emoji="🏠" />} />
+    </List>
+  );
+}

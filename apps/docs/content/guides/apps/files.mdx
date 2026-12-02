@@ -61,12 +61,12 @@ related:
 
 <AppSource app="docs-files" file="server/documents.ts" symbol="createUpload" imports="no" />
 
-На экране передайте его параметром `createSession`. Там же ход загрузки, отмена и ошибки:
+На экране передайте его параметром `createSession`. Там же ход загрузки и отмена, а поле [`FileInput`](/guides/apps/components-forms#fileinput) само показывает отказ и предлагает повторить:
 
 <AppSource app="docs-files" file="src/UploadForm.tsx" />
 
 - **Мутация проверяет то же самое.** Параметр `createSession` выбирает экран, и загрузка без него тоже работает. Действие нужно, чтобы сотрудник не ждал впустую, а решает мутация: `checkUpload` стоит и в `add`.
-- **Отказ действия** приходит как `FunctionError` с вашим кодом, сбой самой загрузки как [`UploadError`](/guides/apps/errors#zagruzka-fayla-s-ekrana). Текст для сотрудника даёт `errorText` [со страницы Ошибки](/guides/apps/errors#svoya-oshibka-s-kodom).
+- **Отказ действия** приходит как `FunctionError` с вашим кодом, и поле покажет его текст. Сбой самой загрузки, в том числе отмена, приходит как [`UploadError`](/guides/apps/errors#zagruzka-fayla-s-ekrana), и поле напишет «Не загрузился».
 - **Мутация не приняла файл.** Он уже загружен и занимает место, поэтому экран удаляет его отдельной мутацией `discard`. Мутация удаляет файл, только если его загрузил этот же сотрудник и ни один документ на него не ссылается:
 
 <AppSource app="docs-files" file="server/documents.ts" symbol="discard" imports="no" />

@@ -646,8 +646,7 @@ template:
   server/hooks.ts: Вебхук внешнего сервиса
   server/tsconfig.json: Настройки TypeScript сервера для редактора
   src/main.tsx: Точка входа экрана
-  src/errors.ts: Текст ошибки для сотрудника
-  src/router.tsx: Экраны и переходы
-  src/styles.css: Цвета Пачки для обеих тем и готовые элементы
-  src/screens/Notes.tsx: Список заметок
-  src/screens/Note.tsx: Одна заметка
+  src/router.tsx: Разделы, переходы и экран ошибки
+  src/styles.css: Подключает стили компонентов. Здесь же свои цвета, шрифт и стили экранов
+  src/screens/Notes.tsx: Список заметок и форма новой
+  src/screens/Note.tsx: 'Одна заметка: отправка и удаление'

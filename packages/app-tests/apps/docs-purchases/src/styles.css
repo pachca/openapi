@@ -1,15 +1,1 @@
-@import "./ui/ui.css";
-
-.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(212px, 1fr); align-items: start; gap: 12px; overflow-x: auto; }
-.column { min-height: 160px; padding: 10px; border-radius: 12px; background: var(--soft); }
-.column.over { outline: 2px dashed var(--primary); outline-offset: -2px; }
-.column > header { display: flex; justify-content: space-between; padding: 0 4px; margin-bottom: 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
-.column ul { display: grid; gap: 8px; }
-.card { padding: 12px; border-radius: 8px; cursor: pointer; background: var(--card); box-shadow: 0 1px 2px var(--shade);}
-.card:hover { box-shadow: 0 2px 8px rgb(0 0 0 / 10%); }
-.card .tag { color: var(--ink); margin-bottom: 8px; }
-.card b { display: block; font-weight: 500; }
-.card footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; color: var(--muted); font-size: 13px; }
-.facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: center; }
-.facts dt { color: var(--muted); }
-.facts dd { display: flex; align-items: center; gap: 8px; margin: 0; }
+@import "@pachca/app-react/ui.css";

@@ -1,31 +1,21 @@
 import { useState } from "react";
 import { useJobStatus, useMutation, type JobId } from "@pachca/app-react";
 import type { Id } from "@pachca/app-sdk";
+import { Button, Stack, Text } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
-import { errorText } from "./errors";
 
 export function Tell({ id }: { id: Id<"bookings"> }) {
   const send = useMutation(api.announce.send);
   const [job, setJob] = useState<JobId>();
-  const [refused, setRefused] = useState("");
   const status = useJobStatus(job);
-  const error = refused || status.error?.message;
 
-  const submit = async () => {
-    setRefused("");
-    try {
-      setJob(await send({ id }));
-    } catch (e) {
-      setRefused(errorText(e));
-    }
-  };
-
+  // Отказ мутации покажет кнопка, ошибку задания экран показывает сам
   return (
-    <div>
-      <button disabled={status.isRunning} onClick={submit}>
+    <Stack gap={8}>
+      <Button busy={status.isRunning} onClick={async () => setJob(await send({ id }))}>
         Прислать мне бронь
-      </button>
-      {error && <p role="alert">{error}</p>}
-    </div>
+      </Button>
+      {status.error && <Text tone="red">{status.error.message}</Text>}
+    </Stack>
   );
 }

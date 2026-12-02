@@ -1,0 +1,358 @@
+import { useState } from "react";
+import { useMutation } from "@pachca/app-react";
+import {
+  Button,
+  Card,
+  Checkbox,
+  Combobox,
+  DateInput,
+  DateRangeInput,
+  Field,
+  FileInput,
+  Form,
+  FormDialog,
+  Icon,
+  IconButton,
+  Input,
+  MultiSelect,
+  NumberInput,
+  PeopleMultiSelect,
+  PeopleSelect,
+  RadioGroup,
+  Row,
+  SearchInput,
+  SegmentedControl,
+  Select,
+  Stack,
+  Switch,
+  Textarea,
+  TimeInput,
+  toast,
+  useForm,
+} from "@pachca/app-react/ui";
+import { api } from "../../_generated/api";
+
+export function UseFormExample() {
+  const form = useForm({ title: "Монитор", count: 2 as number | null, urgent: false });
+  return (
+    <Card>
+      <Form
+        submit="Сохранить"
+        disabled={!form.changed}
+        onSubmit={() => form.reset(form.values)}
+        actions={<Button onClick={() => form.reset()}>Отменить</Button>}
+      >
+        <Row align="start">
+          <Input label="Что купить" required {...form.field("title")} />
+          <NumberInput label="Сколько" unit="шт." min={1} {...form.field("count")} />
+        </Row>
+        <Checkbox label="Срочно" {...form.check("urgent")} />
+      </Form>
+    </Card>
+  );
+}
+
+export function FormExample() {
+  const add = useMutation(api.requests.add);
+  const form = useForm({ title: "", reason: "" });
+
+  const submit = async () => {
+    await add({ title: form.values.title, reason: form.values.reason });
+    form.reset();
+    toast("Заявка отправлена", { tone: "success" });
+  };
+  return (
+    <Card title="Новая заявка">
+      <Form submit="Отправить" onSubmit={submit}>
+        <Input label="Что нужно" required maxLength={120} {...form.field("title")} />
+        <Textarea label="Зачем" hint="Руководитель увидит это в сообщении" {...form.field("reason")} />
+      </Form>
+    </Card>
+  );
+}
+
+export function FormDialogExample() {
+  const add = useMutation(api.requests.add);
+  const [adding, setAdding] = useState(false);
+  const form = useForm({ title: "", days: null as number | null });
+  return (
+    <>
+      <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
+        Заявка
+      </Button>
+      {adding && (
+        <FormDialog
+          title="Новая заявка"
+          submit="Создать"
+          onSubmit={() => add({ title: form.values.title, days: form.values.days ?? undefined })}
+          onClose={() => setAdding(false)}
+        >
+          <Input label="Название" required {...form.field("title")} />
+          <NumberInput label="Когда нужно" unit="дней" min={1} {...form.field("days")} />
+        </FormDialog>
+      )}
+    </>
+  );
+}
+
+export function FieldExample() {
+  const [stars, setStars] = useState(4);
+  return (
+    <Field label="Как прошла встреча" hint="Оценку увидит только организатор">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <IconButton
+          key={n}
+          icon="star"
+          label={`Оценка ${n}`}
+          tone={n <= stars ? "primary" : "muted"}
+          onClick={() => setStars(n)}
+        />
+      ))}
+    </Field>
+  );
+}
+
+export function InputExample() {
+  const form = useForm({ title: "Монитор 27 дюймов", email: "orlova@", link: "" });
+  return (
+    <Stack>
+      <Input label="Название" required maxLength={120} {...form.field("title")} />
+      <Row align="start">
+        <Input label="Почта для счёта" type="email" error="Укажите почту целиком" {...form.field("email")} />
+        <Input
+          label="Ссылка на товар"
+          type="url"
+          placeholder="https://"
+          start={<Icon name="link" />}
+          {...form.field("link")}
+        />
+      </Row>
+    </Stack>
+  );
+}
+
+export function TextareaExample() {
+  const [text, setText] = useState(
+    "Монитор мигает второй день, работать невозможно. Нужен такой же или 27 дюймов."
+  );
+  return (
+    <Textarea
+      label="Что случилось"
+      hint="Чем подробнее, тем быстрее поможем"
+      maxLength={1000}
+      value={text}
+      onChange={setText}
+    />
+  );
+}
+
+export function NumberInputExample() {
+  const form = useForm({ sum: 48000 as number | null, days: null as number | null });
+  return (
+    <Row align="start">
+      <NumberInput label="Бюджет" unit="₽" min={0} required {...form.field("sum")} />
+      <NumberInput
+        label="Срок"
+        unit="дней"
+        min={1}
+        max={30}
+        hint="Не больше 30 дней"
+        {...form.field("days")}
+      />
+    </Row>
+  );
+}
+
+export function SearchInputExample() {
+  const [query, setQuery] = useState("монитор");
+  return (
+    <SearchInput label="Поиск заявок" placeholder="Название или автор…" value={query} onChange={setQuery} />
+  );
+}
+
+export function DateInputExample() {
+  const [date, setDate] = useState("2026-12-10");
+  return <DateInput label="Когда нужно" required min="2026-12-02" value={date} onChange={setDate} />;
+}
+
+export function DateRangeInputExample() {
+  const [range, setRange] = useState({ from: "2026-12-28", to: "2027-01-08" });
+  return (
+    <DateRangeInput
+      label="Отпуск"
+      hint="Руководитель получит заявку сразу"
+      from={range.from}
+      to={range.to}
+      onChange={setRange}
+    />
+  );
+}
+
+export function TimeInputExample() {
+  const [time, setTime] = useState("10:00");
+  return (
+    <TimeInput label="Во сколько прислать сводку" min="08:00" max="20:00" value={time} onChange={setTime} />
+  );
+}
+
+export function SelectExample() {
+  const [kind, setKind] = useState<"vacation" | "dayoff" | "remote" | "">("");
+  return (
+    <Select
+      label="Вид заявки"
+      required
+      value={kind}
+      onChange={setKind}
+      options={[
+        { value: "vacation", label: "Отпуск", description: "От недели, с согласованием" },
+        { value: "dayoff", label: "Отгул", description: "Один день за свой счёт" },
+        { value: "remote", label: "Удалённая работа" },
+      ]}
+    />
+  );
+}
+
+export function ComboboxExample() {
+  const [city, setCity] = useState("");
+  return (
+    <Combobox
+      label="Город"
+      placeholder="Выберите город"
+      value={city}
+      onChange={setCity}
+      options={{
+        msk: "Москва",
+        spb: "Санкт-Петербург",
+        kzn: "Казань",
+        nsk: "Новосибирск",
+        ekb: "Екатеринбург",
+        nn: "Нижний Новгород",
+      }}
+    />
+  );
+}
+
+export function MultiSelectExample() {
+  const [topics, setTopics] = useState(["access", "hardware"]);
+  return (
+    <MultiSelect
+      label="О чём уведомлять"
+      value={topics}
+      onChange={setTopics}
+      options={{
+        access: "Доступы",
+        hardware: "Техника",
+        software: "Программы",
+        office: "Офис",
+        trips: "Командировки",
+      }}
+    />
+  );
+}
+
+export function PeopleSelectExample() {
+  const [owner, setOwner] = useState("");
+  const people = [
+    { id: "1", name: "Анна Орлова", description: "Бухгалтер" },
+    { id: "2", name: "Марат Галеев", description: "Системный администратор" },
+    { id: "3", name: "Дарья Титова", description: "Дизайнер" },
+    { id: "4", name: "Игорь Смирнов", description: "Руководитель отдела продаж" },
+  ];
+  return <PeopleSelect label="Ответственный" required options={people} value={owner} onChange={setOwner} />;
+}
+
+export function PeopleMultiSelectExample() {
+  const [approvers, setApprovers] = useState(["1", "4"]);
+  const people = [
+    { id: "1", name: "Анна Орлова", description: "Бухгалтер" },
+    { id: "2", name: "Марат Галеев", description: "Системный администратор" },
+    { id: "3", name: "Дарья Титова", description: "Дизайнер" },
+    { id: "4", name: "Игорь Смирнов", description: "Руководитель отдела продаж" },
+  ];
+  return (
+    <PeopleMultiSelect
+      label="Кто согласует"
+      hint="Достаточно согласия одного"
+      options={people}
+      value={approvers}
+      onChange={setApprovers}
+    />
+  );
+}
+
+export function CheckboxExample() {
+  const form = useForm({ urgent: true, rules: false });
+  return (
+    <Stack gap={12}>
+      <Checkbox label="Срочно" hint="Исполнитель получит сообщение сразу" {...form.check("urgent")} />
+      <Checkbox label="Правила закупок прочитаны" required {...form.check("rules")} />
+    </Stack>
+  );
+}
+
+export function SwitchExample() {
+  const [digest, setDigest] = useState(true);
+  return (
+    <Switch
+      label="Утренняя сводка"
+      hint="По будням в 10:00 бот пишет, что ждёт решения"
+      checked={digest}
+      onChange={setDigest}
+    />
+  );
+}
+
+export function RadioGroupExample() {
+  const [access, setAccess] = useState<"all" | "team" | "author">("team");
+  return (
+    <RadioGroup
+      label="Кто видит заявки"
+      value={access}
+      onChange={setAccess}
+      options={[
+        { value: "all", label: "Все сотрудники" },
+        { value: "team", label: "Отдел", description: "Автор, его коллеги по отделу и согласующие" },
+        { value: "author", label: "Только автор" },
+      ]}
+    />
+  );
+}
+
+export function SegmentedControlExample() {
+  const [period, setPeriod] = useState<"week" | "month" | "quarter">("month");
+  return (
+    <SegmentedControl
+      label="Период отчёта"
+      value={period}
+      onChange={setPeriod}
+      options={{ week: "Неделя", month: "Месяц", quarter: "Квартал" }}
+    />
+  );
+}
+
+export function FileInputExample() {
+  const add = useMutation(api.requests.add);
+  const form = useForm({ title: "", files: [] as File[] });
+
+  // Файлы загружаются до мутации, в базу она пишет их идентификаторы
+  const submit = async () => {
+    const files = await Promise.all(form.values.files.map((file) => pachca.files.upload(file)));
+    await add({ title: form.values.title, files });
+    form.reset();
+  };
+  return (
+    <Card>
+      <Form submit="Отправить" onSubmit={submit}>
+        <Input label="Договор" required placeholder="Аренда зала" {...form.field("title")} />
+        <FileInput
+          label="Файлы"
+          required
+          multiple
+          accept=".pdf,.docx"
+          maxSize={10 * 1024 * 1024}
+          {...form.field("files")}
+        />
+      </Form>
+    </Card>
+  );
+}

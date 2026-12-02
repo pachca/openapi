@@ -1,13 +1,13 @@
 ---
 name: pachca-oauth
-description: 'Авторизация от имени сотрудника в Пачке (OAuth 2.0 с PKCE): когда боту нужен собственный токен сотрудника, вкладка OAuth, адреса возврата и набор прав, ссылка на авторизацию, обмен кода на токен, проверка владельца токена, хранение токена каждого сотрудника, повторная авторизация, отзыв доступа, список проверок перед запуском. Когда: «бот от имени сотрудника», «авторизация от имени сотрудника», «OAuth в Пачке», «client_id и client_secret», «redirect URI», «обменять код на токен», «PKCE», «экран согласия моего бота», «кнопка Предоставить доступ», «сотрудник отозвал доступ», «токен сотрудника вернул 401 или 403», "Pachca OAuth", "act on behalf of a user", "authorization code flow", "exchange code for token", "my bot''s OAuth consent screen", "per-user token for my bot". Not for: a bot acting as itself, webhooks, showcase, a leaked bot token → pachca-bots; MCP sign-in, a 401/403 from an MCP tool or the CLI → pachca; your own token in a script → pachca-api; revoking access on the All tokens tab → pachca-admin.'
+description: 'Авторизация от имени сотрудника в Пачке (OAuth 2.0 с PKCE): когда боту нужен токен сотрудника, вкладка OAuth, адреса возврата и набор прав, ссылка на авторизацию, обмен кода, проверка владельца и хранение токена, повторная авторизация, отзыв доступа, проверки перед запуском. Когда: «бот от имени сотрудника», «авторизация от имени сотрудника», «OAuth в Пачке», «client_id и client_secret», «redirect URI», «обменять код на токен», «PKCE», «экран согласия моего бота», «вход через Пачку на нашем сайте», «кнопка Предоставить доступ», «сотрудник отозвал доступ», «токен сотрудника вернул 401 или 403», "Pachca OAuth", "act on behalf of a user", "authorization code flow", "exchange code for token", "my bot''s OAuth consent screen", "per-user token for my bot". Not for: an app inside Pachca → pachca-apps; a bot acting as itself, webhooks, showcase, a leaked bot token → pachca-bots; MCP sign-in, a 401/403 from MCP or the CLI → pachca; your own token in a script → pachca-api; revoking on the All tokens tab → pachca-admin.'
 ---
 
 # Pachca: acting on behalf of an employee (OAuth)
 
 An employee grants a bot their own rights on a consent screen. The bot gets a token per
 employee and calls the API as that employee. For your own integration the OAuth client in
-Pachca is always a bot: it is the **OAuth** tab of the bot card. A bot is the app. Two kinds of
+Pachca is always a bot: it is the **OAuth** tab of the bot card. Two kinds of
 client need no registration: the CLI login and MCP clients that sign in through the browser
 with a client metadata document. Their tokens live an hour and renew themselves, unlike a bot's
 employee token (→ `pachca`).
@@ -17,11 +17,15 @@ employee token (→ `pachca`).
 - A bot needs the employee's own data or must act under their name: a digest of their chats,
   a reminder set as them, their tracker tasks answered from Pachca.
 - A service acts for many employees and each must agree and be able to revoke.
+- Employees sign in to your own site or service with Pachca: a confidential client whose page holds
+  the consent link. Bind `state` to the browser session, the employee is `user_id` of token info. No
+  DM, outgoing webhook or bot token is needed: of the launch checklist only stage 4 applies.
 - A browser, mobile or CLI app on the employee's device needs their token (public client).
 - Something in an existing flow breaks: no button, refusal instead of consent, `invalid_grant`,
   `401` or `403` with an employee token.
 
-Not this skill: the bot acting as itself (→ `pachca-bots`), your own agent connecting to the
+Not this skill: an app opened inside Pachca (its manifest asks for rights and Pachca shows the
+consent itself, → `pachca-apps`), the bot acting as itself (→ `pachca-bots`), your own agent connecting to the
 MCP server through the browser (→ `pachca`), a script under your own name (→ `pachca-api`),
 revoking someone's access on the **Все токены** tab (→ `pachca-admin`).
 

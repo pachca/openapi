@@ -1,0 +1,79 @@
+import type { Base } from "./internal/base.js";
+import { runReported } from "./internal/busy.js";
+import { cx } from "./internal/cx.js";
+import { useOwnRef } from "./internal/refs.js";
+import { Icon } from "./Icon.js";
+import { Spinner } from "./Spinner.js";
+
+export interface SearchInputProps extends Base<HTMLInputElement> {
+  /** Что ищут */
+  value: string;
+  /** Новый текст после каждой буквы, пустая строка после крестика или Esc */
+  onChange: (value: string) => unknown;
+  /** Что ищут, для экранного диктора: «Поиск заявок». @default "Поиск" */
+  label?: string;
+  /** Текст в пустой строке. @default "Поиск…" */
+  placeholder?: string;
+  /** Показать, что ответ ещё грузится */
+  busy?: boolean;
+  /** Поиск пока недоступен */
+  disabled?: boolean;
+  /** Поставить курсор сюда, когда экран открылся */
+  autoFocus?: boolean;
+  /** Имя поля, его передаёт `form.field` */
+  name?: string;
+}
+
+/** Строка поиска над списком: лупа, крестик, Esc очищает. Подпись не видна, её заменяет лупа. */
+export function SearchInput({ value, onChange, label = "Поиск", placeholder = "Поиск…", busy, disabled, autoFocus, name, className, style, id, ref }: SearchInputProps) {
+  const [own, attach] = useOwnRef(ref);
+  const clear = () => {
+    runReported(() => onChange(""));
+    own.current?.focus();
+  };
+  return (
+    <div
+      className={cx("pui-search", className)}
+      style={style}
+      data-disabled={disabled || undefined}
+      onMouseDown={(event) => {
+        const pressed = (event.target as Element).closest("input, button");
+        if (pressed && event.currentTarget.contains(pressed)) return;
+        event.preventDefault();
+        own.current?.focus();
+      }}
+    >
+      {busy ? <Spinner size={18} className="pui-search-spinner" /> : <Icon name="search" className="pui-search-icon" />}
+      <input
+        ref={attach}
+        id={id}
+        name={name}
+        className="pui-search-input"
+        type="text"
+        role="searchbox"
+        inputMode="search"
+        enterKeyHint="search"
+        aria-label={label}
+        aria-keyshortcuts="Escape"
+        autoComplete="off"
+        placeholder={placeholder}
+        value={value}
+        disabled={disabled}
+        autoFocus={autoFocus}
+        onChange={(event) => runReported(() => onChange(event.target.value))}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.preventDefault(); // ищет по мере набора, форму вокруг не отправляет
+          if (event.key !== "Escape" || !value) return;
+          event.preventDefault();
+          event.stopPropagation(); // окно вокруг не закрывается
+          clear();
+        }}
+      />
+      {value && !disabled && (
+        <button type="button" className="pui-search-clear" tabIndex={-1} aria-label="Очистить" onMouseDown={(event) => event.preventDefault()} onClick={clear}>
+          <Icon name="x" />
+        </button>
+      )}
+    </div>
+  );
+}

@@ -1,21 +1,25 @@
-@import "./ui/ui.css";
+@import "@pachca/app-react/ui.css";
 
+/* Вопрос и участие: рядом в широком окне, друг под другом в узком */
 .poll { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
-@media (min-width: 720px) { .poll { grid-template-columns: minmax(0, 1fr) 216px; } }
-.options { display: grid; gap: 10px; margin-top: 16px; }
-.option { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 8px; background: transparent; text-align: left; overflow: hidden; isolation: isolate; }
-.option:not(:disabled):hover { border-color: var(--muted); }
-.option:disabled { opacity: 1; }
-.option.mine { border-color: var(--primary); }
-.option > i { position: absolute; inset: 0 auto 0 0; z-index: -1; background: light-dark(var(--soft), var(--softer)); transition: width 0.3s; }
-.option.mine > i { background: var(--primary-soft); }
-.mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid var(--muted); border-radius: 50%; background: var(--card); color: var(--primary-fg); }
-.mine .mark { border-color: var(--primary); background: var(--primary); }
-.label { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
-.label small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--primary-text); white-space: nowrap; }
-.percent { min-width: 40px; text-align: right; font-size: 15px; font-weight: 500; }
-@media (max-width: 479px) { .option .avatars { display: none; } }
-.count { margin: 8px 0 12px; font-size: 24px; line-height: 32px; font-weight: 500; }
-.meter { height: 6px; margin-bottom: 12px; border-radius: 3px; background: var(--softer); overflow: hidden; }
-.meter i { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
-.side .btn { margin-top: 16px; }
+@container (min-width: 720px) { .poll { grid-template-columns: minmax(0, 1fr) 216px; } }
+
+/* Вариант ответа: кнопка, под текстом которой лежит полоса с долей голосов */
+.option { min-height: 52px; padding: 8px 16px; overflow: hidden; isolation: isolate; border-color: var(--pachca-line); border-radius: calc(var(--pachca-radius) * 0.8); background: none; box-shadow: none; white-space: normal; text-align: left; }
+.option:not(:disabled):hover { border-color: var(--pachca-muted); background: none; }
+.option[aria-pressed="true"], .option[aria-pressed="true"]:not(:disabled):hover { border-color: var(--pachca-primary-text); }
+.option:disabled { color: var(--pachca-fg); }
+.option > :first-child { flex: 1; gap: 12px; }
+.option .bar { position: absolute; inset: 0 auto 0 0; z-index: -1; background: var(--pachca-softer); transition: width 0.3s; }
+.option[aria-pressed="true"] .bar { background: var(--pachca-primary-soft); }
+.option .mark { display: flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid var(--pachca-muted); border-radius: 50%; background: var(--pachca-card); color: var(--pachca-primary-fg); }
+.option[aria-pressed="true"] .mark { border-color: var(--pachca-primary); background: var(--pachca-primary); }
+.option .label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.option small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--pachca-primary-text); white-space: nowrap; }
+.option .percent { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+.option .voters > * + * { margin-left: 2px; }
+@container (max-width: 479px) { .option .voters { display: none; } }
+/* Пока голос сохраняется, строка видна, а кружок ожидания стоит на месте отметки */
+.option[aria-busy="true"] > :first-child { opacity: 1; }
+.option[aria-busy="true"] > :last-child { inset: 0 auto 0 17px; }
+@media (prefers-reduced-motion: reduce) { .option .bar { transition: none; } }

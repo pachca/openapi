@@ -1,0 +1,162 @@
+import { useState } from "react";
+import type { ErrorComponentProps } from "@tanstack/react-router";
+import { useMutation, useQuery } from "@pachca/app-react";
+import {
+  Banner,
+  Button,
+  Card,
+  confirm,
+  Dialog,
+  Empty,
+  ErrorScreen,
+  errorText,
+  Facts,
+  Loading,
+  Person,
+  Row,
+  Skeleton,
+  Spinner,
+  Stack,
+  Stat,
+  Text,
+  toast,
+} from "@pachca/app-react/ui";
+import { api } from "../../_generated/api";
+
+export function DialogExample() {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Открыть заявку</Button>
+      {open && (
+        <Dialog title="Монитор 27 дюймов" onClose={close} actions={<Button onClick={close}>Закрыть</Button>}>
+          <Facts
+            items={[
+              { label: "Автор", value: <Person name="Дарья Титова" /> },
+              { label: "Срок", value: "10 декабря" },
+              { label: "Сумма", value: "32 900 ₽" },
+            ]}
+          />
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+export function ConfirmExample() {
+  const request = useQuery(api.requests.last);
+  const remove = useMutation(api.requests.remove);
+  if (!request) return <Text tone="muted">Заявок пока нет</Text>;
+
+  const drop = async () => {
+    const text = `Заявка «${request.title}» пропадёт у всех. Действие нельзя отменить.`;
+    if (!(await confirm({ title: "Удаление заявки", text, confirm: "Удалить", danger: true }))) return;
+    await remove({ id: request._id });
+    toast("Заявка удалена", { tone: "success" });
+  };
+  return (
+    <Button icon="trash-2" onClick={drop}>
+      Удалить заявку
+    </Button>
+  );
+}
+
+export function ToastExample() {
+  const add = useMutation(api.requests.add);
+  const restore = () => add({ title: "Монитор" });
+  return (
+    <Row>
+      <Button onClick={() => toast("Заявка отправлена", { tone: "success" })}>Отправить</Button>
+      <Button onClick={() => toast("Заявка удалена", { action: { label: "Вернуть", onClick: restore } })}>
+        Удалить
+      </Button>
+    </Row>
+  );
+}
+
+export function BannerExample() {
+  const [shown, setShown] = useState(true);
+  return (
+    <Stack gap={12}>
+      <Banner>Заявки за декабрь принимаем до 25 числа</Banner>
+      <Banner
+        tone="yellow"
+        title="Две заявки ждут вашего согласия"
+        actions={<Button size="sm">Открыть</Button>}
+      >
+        Срок первой истекает сегодня в 18:00
+      </Banner>
+      {shown && <Banner tone="green" title="Отпуск согласован" onClose={() => setShown(false)} />}
+    </Stack>
+  );
+}
+
+export function EmptyExample() {
+  return (
+    <Empty
+      icon="clipboard-list"
+      title="Заявок пока нет"
+      description="Здесь появятся заявки отдела: на технику, доступы и пропуска"
+      action={
+        <Button variant="primary" icon="plus">
+          Заявка
+        </Button>
+      }
+    />
+  );
+}
+
+export function LoadingExample() {
+  const page = useQuery(api.requests.page, { limit: 200 });
+  if (page === undefined) return <Loading>Собираем отчёт</Loading>;
+  return <Stat label="Заявки" value={page.requests.length} />;
+}
+
+export function SpinnerExample() {
+  return (
+    <Row>
+      <Spinner />
+      <Text tone="muted">Ищем свободную переговорную</Text>
+    </Row>
+  );
+}
+
+export function SkeletonExample() {
+  return (
+    <Card title="Кто дежурит">
+      <Skeleton avatar />
+    </Card>
+  );
+}
+
+/** В роутер: `createRouter({ routeTree, defaultErrorComponent: ErrorScreenExample })` */
+export function ErrorScreenExample({ error, reset }: ErrorComponentProps) {
+  return <ErrorScreen error={error} onRetry={reset} />;
+}
+
+export function ErrorTextExample() {
+  const add = useMutation(api.requests.add);
+  const [failed, setFailed] = useState<string[]>([]);
+
+  // Строка с ошибкой не мешает остальным, поэтому отказы собираем сами
+  const load = async () => {
+    const problems: string[] = [];
+    for (const [i, title] of ["Монитор", " ", "Гарнитура"].entries()) {
+      await add({ title }).catch((error) => problems.push(`Строка ${i + 1}: ${errorText(error)}`));
+    }
+    setFailed(problems);
+  };
+  return (
+    <Stack gap={12}>
+      <Button icon="upload" onClick={load}>
+        Загрузить список
+      </Button>
+      {failed.map((text) => (
+        <Text key={text} tone="red">
+          {text}
+        </Text>
+      ))}
+    </Stack>
+  );
+}

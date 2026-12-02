@@ -1,38 +1,35 @@
-import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
+import { Card, DateInput, Form, Input, List, ListItem, Row, TimeInput, useForm } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
-import { errorText } from "./errors";
 
 export function Reminder() {
   const add = useMutation(api.reminders.add);
   const reminders = useQuery(api.reminders.list);
-  const [text, setText] = useState("");
-  const [when, setWhen] = useState("");
-  const [error, setError] = useState("");
+  const form = useForm({ text: "", day: "", time: "10:00" });
+
+  // День и время без пояса: браузер прочтёт их во времени сотрудника
   const save = async () => {
-    setError("");
-    try {
-      await add({ text, at: new Date(when).getTime() });
-      setText("");
-    } catch (e) {
-      setError(errorText(e));
-    }
+    const { text, day, time } = form.values;
+    await add({ text, at: new Date(`${day}T${time}`).getTime() });
+    form.reset();
   };
+
   return (
-    <section>
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="О чём напомнить" />
-      <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
-      <button disabled={!text || !when} onClick={save}>
-        Напомнить
-      </button>
-      {error && <p>{error}</p>}
-      <ul>
+    <>
+      <Card>
+        <Form submit="Напомнить" onSubmit={save}>
+          <Input label="О чём напомнить" required {...form.field("text")} />
+          <Row align="start">
+            <DateInput label="День" required {...form.field("day")} />
+            <TimeInput label="Время" required {...form.field("time")} />
+          </Row>
+        </Form>
+      </Card>
+      <List label="Напоминания" empty="Напоминаний нет">
         {reminders?.map((r) => (
-          <li key={r._id}>
-            {new Date(r.at).toLocaleString("ru")}: {r.text}
-          </li>
+          <ListItem key={r._id} title={r.text} meta={new Date(r.at).toLocaleString("ru")} />
         ))}
-      </ul>
-    </section>
+      </List>
+    </>
   );
 }

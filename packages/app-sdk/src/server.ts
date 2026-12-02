@@ -169,6 +169,7 @@ export interface DbReader<S extends Schema> {
 }
 export interface DbWriter<S extends Schema> extends DbReader<S> {
   insert<N extends TableName<S>>(table: N, doc: Infer<FieldsOf<S, N>>): Promise<Id<N>>;
+  /** Меняет названные поля. Необязательное поле очищает только `null`: `undefined` и пропущенное поле оставляют прежнее значение. */
   patch<N extends TableName<S>>(table: N, id: Id<N>, fields: PatchOf<FieldsOf<S, N>>): Promise<void>;
   delete<N extends TableName<S>>(table: N, id: Id<N>): Promise<void>;
 }

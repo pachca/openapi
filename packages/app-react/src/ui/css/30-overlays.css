@@ -1,0 +1,129 @@
+@layer pachca {
+  :root {
+    --pui-backdrop: light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 70%));
+    --pui-backdrop-nested: light-dark(rgb(0 0 0 / 5%), rgb(0 0 0 / 20%));
+  }
+
+  /* Кнопка из одного значка */
+  .pui-icon-button { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted); -webkit-user-select: none; user-select: none; }
+  .pui-icon-button-sm { padding: 2px; }
+  .pui-icon-button-primary { color: var(--pui-foreground-primary); }
+  .pui-icon-button-danger { color: var(--pui-destructive); }
+  .pui-icon-button:hover, .pui-icon-button[aria-expanded="true"] { background: color-mix(in oklab, currentcolor 12%, transparent); filter: none; }
+  .pui-icon-button-primary:hover, .pui-icon-button-primary[aria-expanded="true"] { background: var(--pui-primary-banner); }
+  .pui-icon-button:disabled { background: transparent; opacity: 0.5; }
+  .pui-icon-button[aria-busy="true"] { cursor: default; }
+  .pui-icon-button[aria-busy="true"] > .pui-button-label { opacity: 0; }
+
+  /* Подсказка */
+  .pui-tooltip { display: contents; }
+  .pui-tip { position: fixed; z-index: 1001; box-sizing: border-box; width: max-content; max-width: min(300px, 100vw - 10px); padding: 6px 8px; border-radius: var(--pui-radius-s); background: var(--pui-tooltip); box-shadow: var(--pui-shadow-sm); color: var(--pui-tooltip-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-wrap: balance; overflow-wrap: break-word; pointer-events: none; transform-origin: var(--pui-tip-arrow, 50%) 100%; animation: pui-tip-in 0.15s var(--pui-ease); }
+  .pui-tip[data-side="bottom"] { transform-origin: var(--pui-tip-arrow, 50%) 0; }
+  .pui-tip-arrow { position: absolute; bottom: -8px; left: calc(var(--pui-tip-arrow, 50%) - 10px); rotate: 180deg; fill: var(--pui-tooltip); }
+  .pui-tip[data-side="bottom"] > .pui-tip-arrow { top: -8px; bottom: auto; rotate: none; }
+  .pui-tip[data-instant] { animation: none; }
+  .pui-tip[data-leaving] { opacity: 0; scale: 0.95; animation: none; transition: opacity 0.15s var(--pui-ease), scale 0.15s var(--pui-ease); }
+  @keyframes pui-tip-in { from { opacity: 0; scale: 0.95; } }
+
+  /* Всплывающие панели: меню, панель у кнопки */
+  .pui-positioner { z-index: 1000; }
+  .pui-popup { max-width: var(--available-width); max-height: var(--available-height); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-lg); color: var(--pui-foreground); transform-origin: var(--transform-origin); transition: opacity 0.15s var(--pui-ease-out), scale 0.15s var(--pui-ease-out); scrollbar-width: thin; }
+  .pui-popup[data-starting-style], .pui-popup[data-ending-style] { opacity: 0; scale: 0.97; }
+  .pui-popup[data-ending-style] { transition-duration: 0.1s; pointer-events: none; }
+  .pui-popup:focus-visible { outline: none; }
+
+  .pui-menu { min-width: min(220px, var(--available-width)); padding: 4px; }
+  .pui-menu-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: var(--pui-radius-s); color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+  .pui-menu-item:hover { filter: none; }
+  .pui-menu-item:focus-visible { outline: none; }
+  .pui-menu-item[data-highlighted] { background: var(--pui-card-accent); }
+  .pui-menu-item[data-disabled] { background: none; opacity: 0.5; cursor: default; }
+  .pui-menu-item-red { color: var(--pui-destructive); }
+  .pui-menu-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+  .pui-menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-menu-description { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; overflow-wrap: anywhere; }
+  .pui-menu-end { flex: none; margin-left: auto; color: var(--pui-muted); }
+  .pui-menu-check { color: var(--pui-foreground-primary); }
+  .pui-menu-divider { height: 1px; margin: 4px -4px; background: var(--pui-border); }
+  .pui-menu:has(.pui-menu-item-tall) { max-width: min(320px, var(--available-width)); }
+  .pui-menu-item-tall { align-items: flex-start; max-width: 320px; }
+
+  .pui-popover { display: flex; flex-direction: column; gap: 16px; padding: 20px; container: pui / inline-size; }
+  .pui-popover > * { flex: none; }
+  .pui-popover > p { overflow-wrap: anywhere; }
+  .pui-popover-title { font-size: 14px; line-height: 20px; font-weight: 500; }
+
+  /* Окно */
+  .pui-dialog-backdrop { position: fixed; inset: 0; z-index: 1000; min-height: 100dvh; background: var(--pui-backdrop); animation: pui-fade-in 0.2s var(--pui-ease-out); }
+  .pui-dialog-backdrop[data-pui-stacked] { background: transparent; }
+  @supports (-webkit-touch-callout: none) {
+    .pui-dialog-backdrop { position: absolute; }
+  }
+  .pui-dialog { position: fixed; top: 64px; right: 0; left: 0; z-index: 1000; display: flex; flex-direction: column; width: 420px; max-width: calc(100% - 32px); max-height: calc(100dvh - 128px); margin: 0 auto; overflow: hidden; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-md); color: var(--pui-foreground); animation: pui-dialog-in 0.2s cubic-bezier(0.2, 0, 0, 1); }
+  @keyframes pui-dialog-in { from { opacity: 0; scale: 0.96; } }
+  .pui-dialog:focus-visible { outline: none; }
+  .pui-dialog-lg { width: 520px; }
+  .pui-dialog-xl { width: 760px; }
+  .pui-confirm { width: 400px; }
+  .pui-dialog::after { position: absolute; inset: 0; background: var(--pui-backdrop-nested); opacity: 0; content: ""; pointer-events: none; transition: opacity 0.2s; }
+  .pui-dialog[data-pui-covered]::after { opacity: 1; }
+  .pui-dialog-header { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 20px 16px; }
+  .pui-dialog-title { min-width: 0; font-size: 18px; line-height: 26px; font-weight: 500; overflow-wrap: anywhere; }
+  .pui-dialog-body { display: flex; flex: 0 1 auto; flex-direction: column; gap: 16px; min-height: 0; margin-block: -4px; padding: 4px 20px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; container: pui / inline-size; }
+  .pui-dialog-body > * { flex: none; }
+  .pui-dialog-body > p { overflow-wrap: anywhere; }
+  .pui-dialog-body > .pui-tabs { max-width: none; margin-inline: -20px; padding-inline: 20px; }
+  .pui-dialog-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 20px; }
+  .pui-dialog-footer:empty { padding-bottom: 0; }
+  .pui-confirm > .pui-dialog-header { padding-bottom: 10px; }
+  /* Содержимое уходит под края: растворяется в верхних и нижних 16 px, пока есть что прокручивать */
+  @supports (animation-timeline: scroll()) {
+    .pui-dialog-body { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--pui-fade-top), #000 calc(100% - var(--pui-fade-bottom)), transparent); mask-image: linear-gradient(to bottom, transparent, #000 var(--pui-fade-top), #000 calc(100% - var(--pui-fade-bottom)), transparent); animation: pui-fade-top linear both, pui-fade-bottom linear both; animation-timeline: scroll(self), scroll(self); animation-range: 0 16px, calc(100% - 16px) 100%; }
+  }
+  @property --pui-fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
+  @property --pui-fade-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
+  @keyframes pui-fade-top { from { --pui-fade-top: 0px; } to { --pui-fade-top: 16px; } }
+  @keyframes pui-fade-bottom { from { --pui-fade-bottom: 16px; } to { --pui-fade-bottom: 0px; } }
+  .pui-dialog-ghost, .pui-dialog-ghost * { animation: none; pointer-events: none; }
+  @media (max-width: 719.98px), (max-height: 560px) {
+    .pui-dialog { top: 16px; max-height: calc(100dvh - 32px); }
+  }
+
+  /* Вкладки */
+  .pui-tabs { min-width: 0; max-width: 100%; border-bottom: 1px solid var(--pui-border); }
+  .pui-tabs-list { position: relative; display: flex; align-items: center; margin-inline: -10px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; white-space: nowrap; }
+  .pui-tabs-list::-webkit-scrollbar { display: none; }
+  .pui-tab { flex: none; padding: 12px 10px; border: 0; border-radius: 0; background: none; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none; }
+  .pui-tab:hover, .pui-tab:is([aria-selected="true"], [aria-current="page"]) { color: var(--pui-foreground); filter: none; }
+  .pui-tab:focus-visible { border-radius: var(--pui-radius-s); outline-offset: -2px; }
+  .pui-tab-count { margin-left: 6px; color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
+  .pui-tabs-bar { position: absolute; bottom: 0; height: 2px; background: var(--pachca-primary); transition: left 0.25s var(--pui-ease), width 0.25s var(--pui-ease); }
+  .pui-toolbar .pui-tabs { border-bottom: 0; }
+  .pui-page-tabs .pui-tabs { border-bottom: 0; }
+  .pui-page-tabs .pui-tabs-list { height: 54px; margin-inline: 0; }
+  .pui-page-tabs .pui-tab { padding-block: 17px; }
+
+  /* Клавиша */
+  .pui-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; min-height: 20px; padding: 2px; border-bottom: 1px solid var(--pui-border); border-radius: var(--pui-radius-xs); background: var(--pui-background-search); color: var(--pui-foreground); font: 13px/16px var(--pachca-font); }
+  .pui-tip .pui-kbd { background: color-mix(in oklab, currentcolor 12%, transparent); border-color: transparent; color: inherit; }
+
+  /* Уведомления */
+  .pui-toasts { position: fixed; right: 24px; bottom: 24px; z-index: 10000; pointer-events: none; }
+  .pui-toast { position: absolute; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; width: max-content; min-width: 200px; max-width: min(340px, 100vw - 48px); padding: 10px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-toast); color: var(--pui-foreground); pointer-events: auto; transform: translateY(calc(var(--pui-toast-offset, 0px) * -1)); transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1); animation: pui-toast-in 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+  .pui-toast[data-leaving] { opacity: 0; pointer-events: none; }
+  .pui-toast > .pui-icon { margin-bottom: auto; }
+  .pui-toast-text { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
+  .pui-toast-text > p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; white-space: pre-line; }
+  .pui-toast-text > .pui-link { margin-top: 8px; }
+  .pui-toast > .pui-icon-button { width: 24px; height: 24px; margin-bottom: auto; padding: 0; }
+  .pui-toast > .pui-icon-button > .pui-icon { stroke-width: 3.2; }
+  @keyframes pui-toast-in { from { opacity: 0; translate: 0 150%; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pui-popup[data-starting-style], .pui-popup[data-ending-style] { scale: none; }
+    .pui-tip[data-leaving] { scale: none; }
+    .pui-tip, .pui-dialog, .pui-toast { animation-name: pui-fade-in; }
+    .pui-tabs-bar, .pui-toast { transition: none; }
+    .pui-dialog-ghost * { animation: none; }
+  }
+}

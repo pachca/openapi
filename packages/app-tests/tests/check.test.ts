@@ -214,6 +214,16 @@ export const inline = action({ args: {}, handler: async () => (await fetch("data
     expect(await checked(dir)).toEqual({ ok: true, problems: [], warnings: [] });
   });
 
+  test('компоненты без ui.css: предупреждение, версию платформа примет', async () => {
+    const dir = copy('docs-quickstart', 'check-components');
+    const text = 'компоненты подключены без стилей: добавьте первой строкой в src/styles.css @import "@pachca/app-react/ui.css";';
+    expect(await checked(dir)).toEqual({ ok: true, problems: [], warnings: [] });
+    patch(dir, 'src/styles.css', '@import "@pachca/app-react/ui.css";\n', '');
+    expect(await checked(dir)).toEqual({ ok: true, problems: [], warnings: [text] });
+    patch(dir, 'src/main.tsx', 'import "./styles.css";', 'import "@pachca/app-react/ui.css";\nimport "./styles.css";');
+    expect(await checked(dir)).toEqual({ ok: true, problems: [], warnings: [] });
+  });
+
   test.each([
     ['manifest.ts', 'export const x = 1;\n', 'manifest.ts: нужен export default defineManifest({ … })'],
     ['schema.ts', 'export const x = 1;\n', 'schema.ts: нужен export default defineSchema({ … })'],

@@ -1,0 +1,595 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { StrictMode, act, useState, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { Avatar } from "../src/ui/Avatar.tsx";
+import { AvatarGroup } from "../src/ui/AvatarGroup.tsx";
+import { Badge } from "../src/ui/Badge.tsx";
+import { Banner } from "../src/ui/Banner.tsx";
+import { Board } from "../src/ui/Board.tsx";
+import { BoardCard } from "../src/ui/BoardCard.tsx";
+import { Dot } from "../src/ui/Dot.tsx";
+import { EmojiIcon } from "../src/ui/EmojiIcon.tsx";
+import { Empty } from "../src/ui/Empty.tsx";
+import { ErrorScreen } from "../src/ui/ErrorScreen.tsx";
+import { Loading } from "../src/ui/Loading.tsx";
+import { Person } from "../src/ui/Person.tsx";
+import { Skeleton } from "../src/ui/Skeleton.tsx";
+import { Table } from "../src/ui/Table.tsx";
+import { Tag } from "../src/ui/Tag.tsx";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | undefined;
+let place: HTMLElement;
+
+async function render(node: ReactNode) {
+  if (!root) {
+    place = document.createElement("div");
+    document.body.append(place);
+    root = createRoot(place);
+  }
+  await act(async () => root!.render(<StrictMode>{node}</StrictMode>));
+  return place;
+}
+
+const wait = (ms: number) => act(async () => void (await new Promise((done) => setTimeout(done, ms))));
+const $ = <E extends HTMLElement = HTMLElement>(selector: string, inside: ParentNode = document): E => {
+  const found = inside.querySelector<E>(selector);
+  assert(found, `нет ${selector}`);
+  return found;
+};
+const all = (selector: string, inside: ParentNode = document) => [...inside.querySelectorAll<HTMLElement>(selector)];
+const text = (el: Element) => el.textContent ?? "";
+const byText = (selector: string, value: string) => {
+  const found = all(selector).find((el) => text(el) === value);
+  assert(found, `нет «${value}»`);
+  return found;
+};
+const toasts = () => all(".pui-toast:not([data-leaving]) p").map(text);
+
+async function press(el: Element) {
+  await act(async () => {
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])
+      el.dispatchEvent(new (type.startsWith("pointer") ? PointerEvent : MouseEvent)(type, { bubbles: true, cancelable: true, button: 0 }));
+  });
+}
+const key = (el: Element, name: string) =>
+  act(async () => void el.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })));
+
+/** Обещание, которое завершает сам тест. */
+function deferred() {
+  let resolve!: () => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<void>((yes, no) => ((resolve = yes), (reject = no)));
+  return { promise, resolve: () => act(async () => resolve()), reject: () => act(async () => reject(new Error("нет"))) };
+}
+
+beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => {}));
+afterEach(async () => {
+  // Отказ автору пишется в консоль ошибкой, строки пишет React: их быть не должно
+  expect(vi.mocked(console.error).mock.calls.filter(([first]) => typeof first === "string")).toEqual([]);
+  await act(async () => root?.unmount());
+  root = undefined;
+  place?.remove();
+  for (const button of all(".pui-toast button[aria-label='Закрыть']")) await press(button);
+  vi.restoreAllMocks();
+});
+
+// ---------------------------------------------------------------- Avatar, Person, Tag…
+
+test("Avatar: буквы, имя для диктора, один цвет у одного имени", async () => {
+  const el = await render(
+    <>
+      <Avatar name="Анна Смирнова" />
+      <Avatar name="  анна   смирнова  " size={20} />
+      <Avatar name="Анна Смирнова" size={88} />
+      <Avatar name="Отпуска команды" shape="square" />
+      <Avatar name="ООО «Ромашка»" />
+      <Avatar name="" />
+      <Avatar name="Бот" icon="bot" decorative />
+    </>
+  );
+  const list = all(".pui-avatar", el);
+  expect(list.map(text)).toEqual(["АС", "АС", "АС", "О", "ОР", "", ""]);
+  expect(list[0]!.getAttribute("role")).toBe("img");
+  expect(list[0]!.getAttribute("aria-label")).toBe("Анна Смирнова");
+  const color = (i: number) => list[i]!.className.match(/pui-avatar-c\d/)?.[0];
+  expect(color(0)).toBeDefined();
+  expect(color(2)).toBe(color(0));
+  expect(list[6]!.getAttribute("aria-hidden")).toBe("true");
+  expect(list[6]!.getAttribute("aria-label")).toBeNull();
+  expect(list[6]!.querySelector("svg")).not.toBeNull();
+});
+
+test("Avatar: картинка не загрузилась, остаются буквы, новая картинка пробуется заново", async () => {
+  const el = await render(<Avatar name="Иван Петров" src="/a.png" />);
+  expect(text($(".pui-avatar", el))).toBe("");
+  await act(async () => void $("img", el).dispatchEvent(new Event("error")));
+  expect(el.querySelector("img")).toBeNull();
+  expect(text($(".pui-avatar", el))).toBe("ИП");
+  await render(<Avatar name="Иван Петров" src="/b.png" />);
+  await act(async () => void $("img", el).dispatchEvent(new Event("load")));
+  expect($("img", el).className).toBe("pui-shown");
+  await render(<Avatar name="Иван Петров" src={null} />);
+  expect(text($(".pui-avatar", el))).toBe("ИП");
+});
+
+test("Person: имя читается один раз, вторая строка и метка на месте", async () => {
+  const el = await render(<Person name="Анна Смирнова" description="Дизайнер" tag={<Tag>Гость</Tag>} />);
+  expect(all("[aria-label]", el)).toHaveLength(0);
+  expect(text($(".pui-person-text", el))).toBe("Анна СмирноваГостьДизайнер");
+  expect($(".pui-avatar", el).className).toContain("pui-avatar-36");
+});
+
+test("AvatarGroup: первые три и число остальных, имена всех", async () => {
+  const people = ["Анна", "Иван", "Мария", "Олег", "Юлия"].map((name) => ({ name }));
+  const el = await render(<AvatarGroup people={people} />);
+  expect(all(".pui-avatar", el)).toHaveLength(3);
+  expect(text($(".pui-avatars-rest", el))).toBe("+2");
+  expect($(".pui-avatars", el).getAttribute("aria-label")).toBe("Анна, Иван, Мария, Олег, Юлия");
+  await render(<AvatarGroup people={[]} />);
+  expect(text(el)).toBe("");
+});
+
+test("Badge, Dot, Tag, EmojiIcon", async () => {
+  const el = await render(
+    <>
+      <Badge value={0} />
+      <Badge value={7} />
+      <Badge value={100} />
+      <Badge value={1200} max={999} />
+      <Dot />
+      <Dot label="Непрочитано" />
+      <Tag color="#ffe08a">Техника</Tag>
+      <EmojiIcon emoji="🏖" />
+    </>
+  );
+  expect(all(".pui-badge", el).map(text)).toEqual(["7", "99+", "999+"]);
+  const dots = all(".pui-dot", el);
+  expect(dots.map((dot) => dot.getAttribute("aria-label"))).toEqual([null, "Непрочитано"]);
+  expect(dots[0]!.getAttribute("aria-hidden")).toBe("true");
+  expect($(".pui-tag", el).style.getPropertyValue("--pui-own")).toBe("#ffe08a");
+  expect($(".pui-emoji", el).getAttribute("aria-hidden")).toBe("true");
+});
+
+// ---------------------------------------------------------------- Banner, Empty, Loading, ErrorScreen
+
+test("Banner: ошибка объявляется сразу, крестик закрывает один раз и сообщает об отказе", async () => {
+  const closing = deferred();
+  const onClose = vi.fn(() => closing.promise);
+  const el = await render(
+    <Banner tone="red" title="Не удалось" actions={<button>Повторить</button>} onClose={onClose}>
+      Проверьте связь
+    </Banner>
+  );
+  expect($(".pui-banner", el).getAttribute("role")).toBe("alert");
+  expect(text(el)).toContain("Не удалось");
+  expect(text(el)).toContain("Проверьте связь");
+  const cross = $("button[aria-label='Закрыть']", el);
+  await press(cross);
+  await press(cross);
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(onClose).toHaveBeenCalledWith();
+  await closing.reject();
+  expect(toasts()).toEqual(["Не получилось. Повторите"]);
+  await render(<Banner>Пояснение</Banner>);
+  expect($(".pui-banner", el).getAttribute("role")).toBe("status");
+  expect(el.querySelector("button")).toBeNull();
+});
+
+test("Empty, Loading, Skeleton", async () => {
+  const el = await render(
+    <>
+      <Empty title="Заявок пока нет" description="Создайте первую" icon="plus" action={<button>Создать</button>} />
+      <Loading>Считаем</Loading>
+      <Skeleton lines={4} avatar />
+    </>
+  );
+  expect(text($(".pui-empty", el))).toBe("Заявок пока нетСоздайте первуюСоздать");
+  expect($(".pui-loading", el).getAttribute("role")).toBe("status");
+  expect(all(".pui-skeleton .pui-skeleton-line", el)).toHaveLength(4);
+  expect($(".pui-skeleton", el).getAttribute("aria-label")).toBe("Загрузка");
+});
+
+test("ErrorScreen: отказ своим текстом и без повтора, сбой общей фразой с повтором без аргументов", async () => {
+  class FunctionError extends Error {
+    constructor(readonly status: number, readonly code: string, message: string) {
+      super(message);
+    }
+  }
+  (globalThis as { pachca?: unknown }).pachca = { FunctionError };
+  const onRetry = vi.fn();
+  const said = () => [$("[role=alert] p", place).textContent, place.querySelector("button")?.textContent ?? null];
+  // Отказ по правилу приложения: повтор даст тот же ответ, кнопки нет
+  await render(<ErrorScreen error={new FunctionError(403, "forbidden", "Раздел доступен только руководителям")} onRetry={onRetry} />);
+  expect(said()).toEqual(["Раздел доступен только руководителям", null]);
+  await render(<ErrorScreen error={new FunctionError(404, "not_found", "Заявки нет")} onRetry={onRetry} />);
+  expect(said()).toEqual(["Заявки нет", null]);
+  await render(<ErrorScreen error={new FunctionError(409, "version_changed", "outdated")} onRetry={onRetry} />);
+  expect(said()).toEqual(["Вышла новая версия. Перезагрузите приложение", null]);
+  // Частота и сбой проходят со второго раза
+  await render(<ErrorScreen error={new FunctionError(429, "rate_limited", "Too many")} onRetry={onRetry} />);
+  expect(said()).toEqual(["Слишком часто. Повторите через несколько секунд", "Попробовать снова"]);
+  await render(<ErrorScreen error={new FunctionError(500, "function_error", "boom at line 3")} onRetry={onRetry} />);
+  expect(said()).toEqual(["Обновите страницу или попробуйте позже", "Попробовать снова"]);
+  await render(<ErrorScreen error={new TypeError("x is undefined")} onRetry={onRetry} />);
+  expect(said()).toEqual(["Обновите страницу или попробуйте позже", "Попробовать снова"]);
+  await press($("button", place));
+  expect(onRetry.mock.calls).toEqual([[]]);
+  await render(<ErrorScreen error={new TypeError("x is undefined")} />);
+  expect(text(place)).not.toContain("undefined");
+  expect(place.querySelector("button")).toBeNull();
+  delete (globalThis as { pachca?: unknown }).pachca;
+});
+
+// ---------------------------------------------------------------- Table
+
+type Row = { id: number; title: string; sum: number | null };
+const ROWS: Row[] = [
+  { id: 1, title: "Ноутбуки", sum: 412000 },
+  { id: 2, title: "Кофе", sum: null },
+];
+const COLUMNS = [
+  { title: "Заявка", cell: (row: Row) => row.title },
+  { title: "Сумма", cell: (row: Row) => row.sum, align: "right" as const, width: 120 },
+  { title: "Срок", cell: () => "", hideInPanel: true },
+];
+const cells = (el: ParentNode) => all("tbody tr", el).map((row) => all("td", row).map(text));
+
+test("Table: загрузка, пусто, строки, прочерк вместо пустого", async () => {
+  const table = (rows: Row[] | undefined, empty?: ReactNode) => (
+    <Table label="Заявки" rows={rows} columns={COLUMNS} rowKey={(row) => row.id} empty={empty} />
+  );
+  const el = await render(table(undefined));
+  expect($("table", el).getAttribute("aria-label")).toBe("Заявки");
+  expect($("table", el).getAttribute("aria-busy")).toBe("true");
+  expect(all("tbody tr", el)).toHaveLength(3);
+  await render(table([]));
+  expect(cells(el)).toEqual([["Пока ничего нет"]]);
+  await render(table([], "Заявок нет"));
+  expect(cells(el)).toEqual([["Заявок нет"]]);
+  await render(table(ROWS));
+  expect($("table", el).getAttribute("aria-busy")).toBeNull();
+  expect(cells(el)).toEqual([
+    ["Ноутбуки", "412000", "—"],
+    ["Кофе", "—", "—"],
+  ]);
+  expect(all("th", el).map(text)).toEqual(["Заявка", "Сумма", "Срок"]);
+  expect(all("th", el).every((th) => th.getAttribute("scope") === "col")).toBe(true);
+  expect(el.querySelector("tbody button")).toBeNull();
+  expect(all("td", el)[1]!.style.getPropertyValue("--pui-width")).toBe("120px");
+});
+
+test("Table: строка открывается из любой ячейки и кнопкой, кнопка внутри строки её не открывает", async () => {
+  const onRowClick = vi.fn();
+  const inner = vi.fn();
+  const el = await render(
+    <Table
+      label="Заявки"
+      rows={ROWS}
+      columns={[...COLUMNS, { title: "Действия", hideTitle: true, cell: () => <button onClick={inner}>Удалить</button> }]}
+      rowKey={(row) => row.id}
+      onRowClick={(row) => onRowClick(row.title)}
+    />
+  );
+  await press(all("td", el)[1]!);
+  expect(onRowClick.mock.calls).toEqual([["Ноутбуки"]]);
+  const open = byText("tbody button", "Кофе");
+  expect(open.getAttribute("type")).toBe("button");
+  await press(open);
+  expect(onRowClick.mock.calls).toEqual([["Ноутбуки"], ["Кофе"]]);
+  await press(byText("tbody button", "Удалить"));
+  expect(inner).toHaveBeenCalledTimes(1);
+  expect(onRowClick).toHaveBeenCalledTimes(2);
+  expect(text(all("th", el)[3]!)).toBe("Действия");
+});
+
+test("Table: кнопка строки в первом столбце, который виден и в панели", async () => {
+  const el = await render(
+    <Table
+      label="Заявки"
+      rows={ROWS}
+      columns={[{ title: "Номер", cell: (row) => row.id, hideInPanel: true }, ...COLUMNS]}
+      rowKey={(row) => row.id}
+      onRowClick={() => {}}
+    />
+  );
+  expect(all("tbody button", el).map(text)).toEqual(["Ноутбуки", "Кофе"]);
+});
+
+test("Table: пока промис идёт, второй раз не открыть, отказ уведомлением", async () => {
+  const opening = deferred();
+  const onRowClick = vi.fn(() => opening.promise);
+  const el = await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} onRowClick={onRowClick} />);
+  await press(all("tbody button", el)[0]!);
+  await press(all("tbody button", el)[0]!);
+  expect(onRowClick).toHaveBeenCalledTimes(1);
+  expect(all("tbody tr", el)[0]!.getAttribute("aria-busy")).toBe("true");
+  await opening.reject();
+  expect(toasts()).toEqual(["Не получилось. Повторите"]);
+  expect(all("tbody tr", el)[0]!.getAttribute("aria-busy")).toBeNull();
+});
+
+test("Table: ссылка роутера получает ровно одно нажатие, откуда бы его ни сделали", async () => {
+  const followed = vi.fn();
+  const el = await render(
+    <Table
+      label="Заявки"
+      rows={ROWS}
+      columns={COLUMNS}
+      rowKey={(row) => row.id}
+      rowLink={(row) => (
+        <a
+          href={`#${row.id}`}
+          onClick={(event) => {
+            event.preventDefault();
+            followed(row.id, event.metaKey);
+          }}
+        />
+      )}
+    />
+  );
+  expect(all("tbody a", el).map((a) => a.getAttribute("href"))).toEqual(["#1", "#2"]);
+  await press(all("tbody a", el)[0]!);
+  await press(all("tbody tr", el)[1]!.lastElementChild!);
+  await act(async () => void all("td", el)[1]!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true })));
+  expect(followed.mock.calls).toEqual([
+    [1, false],
+    [2, false],
+    [1, true],
+  ]);
+});
+
+test("Table: обычная ссылка, которая сама ничего не отменяет, тоже нажимается один раз", async () => {
+  const followed = vi.fn();
+  const el = await render(
+    <Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} rowLink={(row) => <a href="#x" onClick={() => followed(row.id)} />} />
+  );
+  await press(all("tbody a", el)[0]!);
+  await press(all("td", el)[1]!);
+  expect(followed.mock.calls).toEqual([[1], [1]]);
+});
+
+// ---------------------------------------------------------------- Board
+
+type Item = { id: number; title: string; status: string; locked?: boolean };
+const ITEMS: Item[] = [
+  { id: 1, title: "Ноутбуки", status: "new" },
+  { id: 2, title: "Кофе", status: "new" },
+  { id: 3, title: "Стулья", status: "done", locked: true },
+];
+const STATUSES = [
+  { id: "new", title: "Новые", tone: "blue" as const },
+  { id: "work", title: "В работе" },
+  { id: "done", title: "Готово" },
+];
+
+interface DeskProps {
+  items?: Item[] | undefined;
+  onMove?: (item: Item, column: string) => unknown;
+  onOpen?: (item: Item) => unknown;
+  empty?: ReactNode;
+  inner?: () => void;
+}
+
+const Desk = ({ inner, ...props }: DeskProps) => (
+  <Board
+    label="Заявки"
+    items={"items" in props ? props.items : ITEMS}
+    columns={STATUSES}
+    columnOf={(item) => item.status}
+    itemKey={(item) => item.id}
+    card={(item) => <BoardCard title={item.title} end={inner && <button onClick={inner}>Лайк</button>} />}
+    canMove={(item) => !item.locked}
+    onMove={props.onMove}
+    onOpen={props.onOpen}
+    empty={props.empty}
+  />
+);
+
+const where = () => all("section").map((column) => [text($("h3", column)), ...all(".pui-board-title", column).map(text)].join(" "));
+const counts = () => all(".pui-board-count").map(text);
+const cardOf = (title: string) => {
+  const found = all(".pui-board-title").find((el) => text(el) === title)?.closest<HTMLElement>("li");
+  assert(found, `нет карточки «${title}»`);
+  return found;
+};
+const column = (title: string) => byText("h3", title).closest<HTMLElement>("section")!;
+const said = () => text(all(".pui-board > [role=status]").at(-1)!);
+
+function dragEvent(type: string, data: Record<string, unknown>) {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "dataTransfer", { value: data });
+  return event;
+}
+
+async function drag(title: string, to: string) {
+  const data = { effectAllowed: "", dropEffect: "", setData: vi.fn() };
+  const card = cardOf(title);
+  await act(async () => void card.dispatchEvent(dragEvent("dragstart", data)));
+  await wait(5);
+  const over = dragEvent("dragover", data);
+  await act(async () => void column(to).dispatchEvent(over));
+  const highlighted = all(".pui-board-target").map((el) => text($("h3", el)));
+  if (over.defaultPrevented) await act(async () => void column(to).dispatchEvent(dragEvent("drop", data)));
+  await act(async () => void card.dispatchEvent(dragEvent("dragend", data)));
+  return { allowed: over.defaultPrevented, highlighted, data };
+}
+
+test("Board: колонки, счётчики, загрузка, пусто", async () => {
+  const el = await render(<Desk />);
+  expect(where()).toEqual(["Новые Ноутбуки Кофе", "В работе", "Готово Стулья"]);
+  expect(counts()).toEqual(["2", "0", "1"]);
+  expect(all("li[draggable=true]", el)).toHaveLength(0);
+  expect(el.querySelector("button")).toBeNull();
+  await render(<Desk items={undefined} />);
+  expect(where()).toEqual(["Новые", "В работе", "Готово"]);
+  expect(counts()).toEqual([]);
+  expect(all(".pui-board-blank", el).length).toBeGreaterThan(0);
+  expect($("[role=group]", el).getAttribute("aria-busy")).toBe("true");
+  expect($("[role=group]", el).getAttribute("aria-label")).toBe("Заявки");
+  await render(<Desk items={[]} empty={<p>Заявок нет</p>} />);
+  expect(text($(".pui-board", el))).toBe("Заявок нет");
+  await render(<Desk items={[]} />);
+  expect(counts()).toEqual(["0", "0", "0"]);
+});
+
+test("Board: перетаскивание вызывает onMove один раз, карточка стоит на новом месте и остаётся там до новых данных", async () => {
+  const moving = deferred();
+  const onMove = vi.fn(() => moving.promise);
+  await render(<Desk onMove={onMove} />);
+  const { highlighted, data } = await drag("Кофе", "В работе");
+  expect(highlighted).toEqual(["В работе"]);
+  expect(data.setData).toHaveBeenCalledWith("text/plain", "Кофе");
+  expect(onMove.mock.calls).toEqual([[ITEMS[1], "work"]]);
+  expect(where()).toEqual(["Новые Ноутбуки", "В работе Кофе", "Готово Стулья"]);
+  expect(counts()).toEqual(["1", "1", "1"]);
+  expect(cardOf("Кофе").getAttribute("aria-busy")).toBe("true");
+  expect(cardOf("Кофе").getAttribute("draggable")).toBe("false");
+  await drag("Кофе", "Готово");
+  expect(onMove).toHaveBeenCalledTimes(1);
+  await moving.resolve();
+  expect(where()).toEqual(["Новые Ноутбуки", "В работе Кофе", "Готово Стулья"]);
+  expect(cardOf("Кофе").getAttribute("aria-busy")).toBeNull();
+  expect(said()).toBe("«Кофе» теперь в колонке «В работе»");
+  expect(all(".pui-board-target")).toHaveLength(0);
+  const items = ITEMS.map((item) => (item.id === 2 ? { ...item, status: "work" } : item));
+  await render(<Desk items={items} onMove={onMove} />);
+  expect(where()).toEqual(["Новые Ноутбуки", "В работе Кофе", "Готово Стулья"]);
+  // дальше место решают данные
+  await render(<Desk items={ITEMS} onMove={onMove} />);
+  expect(where()).toEqual(["Новые Ноутбуки Кофе", "В работе", "Готово Стулья"]);
+});
+
+test("Board: отказ возвращает карточку и показывает уведомление", async () => {
+  const moving = deferred();
+  await render(<Desk onMove={() => moving.promise} />);
+  await drag("Кофе", "Готово");
+  expect(where()).toEqual(["Новые Ноутбуки", "В работе", "Готово Кофе Стулья"]);
+  await moving.reject();
+  expect(where()).toEqual(["Новые Ноутбуки Кофе", "В работе", "Готово Стулья"]);
+  expect(toasts()).toEqual(["Не получилось. Повторите"]);
+  expect(said()).toBe("");
+});
+
+test("Board: коллега переместил карточку раньше, место решают данные", async () => {
+  const moving = deferred();
+  const onMove = () => moving.promise;
+  await render(<Desk onMove={onMove} />);
+  await drag("Кофе", "В работе");
+  await render(<Desk items={ITEMS.map((item) => (item.id === 2 ? { ...item, status: "done" } : item))} onMove={onMove} />);
+  expect(where()).toEqual(["Новые Ноутбуки", "В работе", "Готово Кофе Стулья"]);
+  await moving.reject();
+  expect(where()).toEqual(["Новые Ноутбуки", "В работе", "Готово Кофе Стулья"]);
+});
+
+test("Board: ошибка, брошенная сразу, тоже возвращает карточку", async () => {
+  await render(
+    <Desk
+      onMove={() => {
+        throw new Error("нельзя");
+      }}
+    />
+  );
+  await drag("Кофе", "Готово");
+  expect(where()).toEqual(["Новые Ноутбуки Кофе", "В работе", "Готово Стулья"]);
+  expect(toasts()).toEqual(["Не получилось. Повторите"]);
+});
+
+test("Board: состояние автора меняется сразу, без промиса", async () => {
+  function Screen() {
+    const [items, setItems] = useState(ITEMS);
+    return <Desk items={items} onMove={(item, status) => setItems((list) => list.map((one) => (one.id === item.id ? { ...one, status } : one)))} />;
+  }
+  await render(<Screen />);
+  await drag("Кофе", "Готово");
+  await drag("Кофе", "В работе");
+  await drag("Кофе", "Новые");
+  expect(where()).toEqual(["Новые Ноутбуки Кофе", "В работе", "Готово Стулья"]);
+});
+
+test("Board: в свою колонку и чужим перетаскиванием onMove не зовётся, canMove запрещает", async () => {
+  const onMove = vi.fn();
+  await render(<Desk onMove={onMove} />);
+  const same = await drag("Кофе", "Новые");
+  expect(same.highlighted).toEqual([]);
+  const locked = await drag("Стулья", "Новые");
+  expect(locked.allowed).toBe(false);
+  expect(cardOf("Стулья").getAttribute("draggable")).toBe("false");
+  expect(cardOf("Стулья").querySelector("button")).toBeNull();
+  const over = dragEvent("dragover", {});
+  await act(async () => void column("Готово").dispatchEvent(over));
+  expect(over.defaultPrevented).toBe(false);
+  expect(onMove).not.toHaveBeenCalled();
+});
+
+test("Board: меню карточки перемещает, нажатие на меню карточку не открывает", async () => {
+  const moving = deferred();
+  const onMove = vi.fn(() => moving.promise);
+  const onOpen = vi.fn();
+  await render(<Desk onMove={onMove} onOpen={onOpen} />);
+  await press($("button[aria-label='Переместить']", cardOf("Кофе")));
+  await wait(400);
+  expect(all("[role=menuitem]").map(text)).toEqual(["Переместить в «В работе»", "Переместить в «Готово»"]);
+  await press(byText("[role=menuitem]", "Переместить в «Готово»"));
+  await wait(100);
+  expect(onMove.mock.calls).toEqual([[ITEMS[1], "done"]]);
+  expect(where()).toEqual(["Новые Ноутбуки", "В работе", "Готово Кофе Стулья"]);
+  expect(cardOf("Кофе").contains(document.activeElement)).toBe(true);
+  await moving.reject();
+  await wait(100);
+  expect(where()).toEqual(["Новые Ноутбуки Кофе", "В работе", "Готово Стулья"]);
+  expect(cardOf("Кофе").contains(document.activeElement)).toBe(true);
+  expect(toasts()).toEqual(["Не получилось. Повторите"]);
+  expect(onOpen).not.toHaveBeenCalled();
+});
+
+test("Board: карточка открывается нажатием, Enter и пробелом, кнопка внутри неё карточку не открывает", async () => {
+  const onOpen = vi.fn();
+  const inner = vi.fn();
+  await render(<Desk onOpen={(item) => onOpen(item.title)} inner={inner} />);
+  await press($(".pui-board-title", cardOf("Кофе")));
+  const open = $("[role=button]", cardOf("Ноутбуки"));
+  expect(open.tabIndex).toBe(0);
+  expect(text(document.getElementById(open.getAttribute("aria-labelledby")!)!)).toContain("Ноутбуки");
+  await key(open, "Enter");
+  await key(open, " ");
+  await key(open, "a");
+  await press(open);
+  expect(onOpen.mock.calls).toEqual([["Кофе"], ["Ноутбуки"], ["Ноутбуки"], ["Ноутбуки"]]);
+  await press(byText("button", "Лайк"));
+  expect(inner).toHaveBeenCalledTimes(1);
+  expect(onOpen).toHaveBeenCalledTimes(4);
+});
+
+test("Board: три колонки помещаются в окно 720 без прокрутки, и с полосой прокрутки страницы тоже", () => {
+  const column = Number(/--pui-column: (\d+)px/.exec(readFileSync("src/ui/css/60-data.css", "utf8"))?.[1]);
+  assert(3 * column + 2 * 12 <= 720 - 2 * 20 - 17);
+});
+
+test("Board: пустая доска, на которую пришли карточки, узнаёт, что шире окна: до прокрутки дойти клавиатурой", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => 350);
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains("pui-board-scroll") ? 1156 : 350;
+  });
+  const el = await render(<Desk items={[]} empty={<p>Заявок нет</p>} />);
+  expect(el.querySelector(".pui-board-scroll")).toBeNull();
+  await render(<Desk />);
+  await wait(0);
+  const scroll = $(".pui-board-scroll", el);
+  expect(scroll.getAttribute("tabindex")).toBe("0");
+  expect(scroll.hasAttribute("data-after")).toBe(true);
+});
+
+test("Board: отказ onOpen уведомлением, второй раз не открыть, пока идёт первый", async () => {
+  const opening = deferred();
+  const onOpen = vi.fn(() => opening.promise);
+  await render(<Desk onOpen={onOpen} />);
+  await press(cardOf("Кофе"));
+  await press(cardOf("Кофе"));
+  expect(onOpen).toHaveBeenCalledTimes(1);
+  await opening.reject();
+  expect(toasts()).toEqual(["Не получилось. Повторите"]);
+});

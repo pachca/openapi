@@ -31,7 +31,7 @@ related:
 
     Если плагин «Пачка» стоит в другой программе на этом компьютере, сначала проверьте в разделе [Установка скиллов](/guides/ai-agents/skills#ustanovka-skillov), куда ставить скиллы: с флагом `-g` команда часто кладёт их в папку, которую читает и программа с плагином, и там каждый скилл окажется дважды. Агент плагин в другой программе не видит, поэтому перед командой с `-g` он спрашивает, стоит ли плагин «Пачка» в Claude Code, Codex, Cursor или VS Code.
 
-    Скиллы Пачки уже стоят, если в программе есть скилл `pachca-watch-thread`. Прежние скиллы, например `pachca-chats` и `pachca-messages`, удалите в любом случае, а если `pachca-watch-thread` нет, поставьте новые, как в разделе [Установка скиллов](/guides/ai-agents/skills#ustanovka-skillov).
+    Скиллы Пачки уже стоят, если в программе есть скилл `pachca-apps`. Прежние скиллы, например `pachca-chats` и `pachca-messages`, удалите в любом случае, а если `pachca-apps` нет, поставьте новые, как в разделе [Установка скиллов](/guides/ai-agents/skills#ustanovka-skillov).
   </Step>
   <Step title="Проверьте подключение">
     Попросите агента «Покажи мой профиль в Пачке»: он ответит вашим именем и ролью. Если агент не находит инструмент, попросите «Найди инструмент `pachca_get_my_card` и покажи мой профиль в Пачке»: по точному имени он найдёт инструмент и там, где программа прячет инструменты MCP за поиском. Что ещё можно поручить — в разделе [Что можно поручить агенту](/guides/ai-agents/overview#chto-mozhno-poruchit-agentu).
@@ -418,7 +418,7 @@ hermes mcp add pachca --url https://mcp.pachca.com/mcp --auth header
 Скиллы Hermes ставит своей командой в свою папку `~/.hermes/skills/`, поэтому с плагином «Пачка» в других программах они не задваиваются:
 
 ```bash
-for s in pachca pachca-messaging pachca-reports pachca-search pachca-watch-thread pachca-bots pachca-ai-agent pachca-admin pachca-api pachca-oauth; do hermes skills install "https://dev.pachca.com/.well-known/skills/$s" --yes; done
+for s in pachca pachca-messaging pachca-reports pachca-search pachca-watch-thread pachca-bots pachca-ai-agent pachca-admin pachca-apps pachca-api pachca-oauth; do hermes skills install "https://dev.pachca.com/.well-known/skills/$s" --yes; done
 ```
 
 Так Hermes получает инструменты Пачки. Переписываться с ним в чатах Пачки, как в его каналах Telegram или Slack, нельзя: подключения Пачки как канала у Hermes нет.

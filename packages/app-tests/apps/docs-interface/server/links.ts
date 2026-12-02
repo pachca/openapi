@@ -8,7 +8,7 @@ export const links = query({
     return {
       app: ctx.app.url,
       request: `${ctx.app.url}/requests/${id}`,
-      done: `${ctx.app.url}/${encodeURIComponent("?status=done")}`,
+      done: `${ctx.app.url}/requests${encodeURIComponent("?status=done")}`,
     };
   },
 });

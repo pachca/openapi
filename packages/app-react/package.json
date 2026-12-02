@@ -1,7 +1,7 @@
 {
   "name": "@pachca/app-react",
   "version": "0.0.0",
-  "description": "React-хуки приложений Пачки поверх window.pachca, который подставляет платформа",
+  "description": "React для приложений Пачки: хуки поверх window.pachca и компоненты в дизайн-системе Пачки",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -9,23 +9,34 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "default": "./dist/ui/index.js"
+    },
+    "./ui.css": "./dist/ui.css",
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "THIRD_PARTY_LICENSES"
+  ],
+  "sideEffects": [
+    "./dist/ui.css"
   ],
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && cat src/ui/css/*.css > dist/ui.css",
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit && vitest run"
   },
   "peerDependencies": {
-    "react": ">=19"
+    "react": ">=19",
+    "react-dom": ">=19"
   },
   "dependencies": {
+    "@base-ui/react": "1.9.0",
     "@pachca/app-sdk": "workspace:*"
   },
   "devDependencies": {

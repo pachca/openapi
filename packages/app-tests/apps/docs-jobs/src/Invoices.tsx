@@ -1,42 +1,32 @@
 import { useState } from "react";
 import { useJobStatus, useMutation, useQuery } from "@pachca/app-react";
 import type { Id, JobId } from "@pachca/app-sdk";
+import { Button, List, ListItem, Row, Text } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
-import { errorText } from "./errors";
 
 export function Invoices() {
   const invoices = useQuery(api.invoices.list);
   return (
-    <ul>
+    <List label="Счета" empty="Счетов нет">
       {invoices?.map((i) => (
-        <li key={i._id}>
-          {i.company} <Pay invoice={i._id} />
-        </li>
+        <ListItem key={i._id} title={i.company} end={<Pay invoice={i._id} />} />
       ))}
-    </ul>
+    </List>
   );
 }
 
 export function Pay({ invoice }: { invoice: Id<"invoices"> }) {
   const pay = useMutation(api.invoices.pay);
   const [job, setJob] = useState<JobId>();
-  const [refused, setRefused] = useState("");
   const status = useJobStatus(job);
-  const start = async () => {
-    setRefused("");
-    try {
-      setJob(await pay({ invoice }));
-    } catch (e) {
-      setRefused(errorText(e));
-    }
-  };
+  // Отказ мутации, например не администратору, кнопка покажет уведомлением
   return (
-    <>
-      <button disabled={status.isRunning} onClick={start}>
+    <Row>
+      {status.state === "success" && <Text tone="muted">Оплачено</Text>}
+      {status.error && <Text tone="red">{status.error.message}</Text>}
+      <Button size="sm" busy={status.isRunning} onClick={async () => setJob(await pay({ invoice }))}>
         Оплатить
-      </button>
-      {status.state === "success" && "Оплачено"}
-      {refused || status.error?.message}
-    </>
+      </Button>
+    </Row>
   );
 }

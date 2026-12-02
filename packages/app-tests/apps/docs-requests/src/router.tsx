@@ -1,66 +1,59 @@
-import { createRootRoute, createRoute, createRouter, Link, Outlet } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
+import { Button, Empty, ErrorScreen, NavTab, NavTabs, Page } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
-import { errorText } from "./errors";
 import { InboxScreen } from "./screens/Inbox";
 import { NewRequestScreen } from "./screens/NewRequest";
 import { RequestsScreen } from "./screens/Requests";
 import { SettingsScreen } from "./screens/Settings";
-import { Icon, PLUS } from "./ui/Dialog";
 
 function Layout() {
   const me = useQuery(api.approvers.me);
   const inbox = useQuery(api.requests.inbox, me?.isApprover ? {} : "skip");
   return (
-    <main>
-      <nav className="bar">
-        <div>
-          <Link className="chip" to="/">
-            Мои заявки
-          </Link>
+    <Page
+      width="narrow"
+      tabs={
+        <NavTabs>
+          <NavTab render={<Link to="/requests" />}>Мои заявки</NavTab>
           {me?.isApprover && (
-            <Link className="chip" to="/inbox">
-              На согласование {inbox?.length ? <span>{inbox.length}</span> : null}
-            </Link>
+            <NavTab render={<Link to="/inbox" />} count={inbox?.length || undefined}>
+              На согласование
+            </NavTab>
           )}
-          {me?.isAdmin && (
-            <Link className="chip" to="/settings">
-              Настройки
-            </Link>
-          )}
-        </div>
-        <Link className="btn primary" to="/new">
-          <Icon path={PLUS} /> Заявка
-        </Link>
-      </nav>
+          {me?.isAdmin && <NavTab render={<Link to="/settings" />}>Настройки</NavTab>}
+        </NavTabs>
+      }
+      actions={
+        <Button variant="primary" icon="plus" render={<Link to="/requests/new" />}>
+          Заявка
+        </Button>
+      }
+    >
       <Outlet />
-    </main>
+    </Page>
   );
 }
 
-const root = createRootRoute({
-  component: Layout,
-  errorComponent: ({ error, reset }) => (
-    <main>
-      <p className="err">{errorText(error)}</p>
-      <button className="btn" onClick={reset}>
-        Повторить
-      </button>
-    </main>
-  ),
-  notFoundComponent: () => (
-    <p className="empty">
-      Такой страницы нет. <Link to="/">К заявкам</Link>
-    </p>
-  ),
-});
+const root = createRootRoute({ component: Layout });
 
-const requests = createRoute({ getParentRoute: () => root, path: "/", component: RequestsScreen });
-const create = createRoute({ getParentRoute: () => root, path: "/new", component: NewRequestScreen });
+const home = createRoute({
+  getParentRoute: () => root,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/requests" });
+  },
+});
+const requests = createRoute({ getParentRoute: () => root, path: "/requests", component: RequestsScreen });
+const create = createRoute({ getParentRoute: () => root, path: "/requests/new", component: NewRequestScreen });
 const inbox = createRoute({ getParentRoute: () => root, path: "/inbox", component: InboxScreen });
 const settings = createRoute({ getParentRoute: () => root, path: "/settings", component: SettingsScreen });
 
-export const router = createRouter({ routeTree: root.addChildren([requests, create, inbox, settings]) });
+export const router = createRouter({
+  routeTree: root.addChildren([home, requests, create, inbox, settings]),
+  defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} onRetry={reset} />,
+  defaultNotFoundComponent: () => <Empty title="Такой страницы нет" action={<Button render={<Link to="/requests" />}>К заявкам</Button>} />,
+});
 
 declare module "@tanstack/react-router" {
   interface Register {

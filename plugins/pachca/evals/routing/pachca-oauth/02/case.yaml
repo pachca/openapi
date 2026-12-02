@@ -4,7 +4,7 @@ description: "Routes to pachca-oauth, no sibling skill fires"
 tags: [routing, pachca-oauth]
 runs: 3
 execution:
-  prompt: "Как сделать OAuth с PKCE для приложения Пачки?"
+  prompt: "Как сделать OAuth с PKCE для нашего сервиса со входом через Пачку?"
   max_turns: 3
   allowed_tools: [Skill]
 graders:

@@ -2,7 +2,7 @@
 
 ## Find the app and the folder
 
-1. The id is in the link: `https://app.pachca.com/app/<id>`, or `app_id=<id>` for the side panel. By name: `pachca_list_apps` (`pachca apps list`). A copy carries its mode in brackets, «Дежурства (staging)».
+1. The id is in the link: `https://app.pachca.com/app/<id>`, or `app_id=<id>` for the sidebar. By name: `pachca_list_apps` (`pachca apps list`). A copy carries its mode in brackets, «Дежурства (staging)».
 2. The folder is the one whose `.pachca-app.json` holds this id. Compare its version with `version` of `pachca_get_app`: equal → work here; the app is ahead → «Someone else's version» below, before touching the code.
 3. No folder anywhere: take the sources of the current version into a new one. `AGENTS.md` with the notes comes back, `.env*` and files that are not part of the build do not.
 
@@ -55,7 +55,7 @@ Every label with its action: <https://dev.pachca.com/guides/apps/use.md>, causes
 
 ## A wrong screen or wrong data
 
-- Ask once: a screenshot, what they did before, what they expected, where it was open: the main window or the side panel of Pachca on a computer, or a phone. The address tells the copy from the working app.
+- Ask once: a screenshot, what they did before, what they expected, where the app was shown: full screen or in the sidebar of Pachca on a computer, or in the Pachca mobile app. The address tells the copy from the working app.
 - The log has jobs, events, network and what the browser blocked. An error of a function called from the screen is only on that screen: ask for its text and code. Codes: <https://dev.pachca.com/guides/apps/errors.md>.
 - Name the cause with its proof (a place in the code, a log record, the output of a command), or say there is none yet.
 - Separate a wrong screen from wrong data before changing anything.

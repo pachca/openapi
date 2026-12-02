@@ -1,14 +1,14 @@
-// Стенд `/_pachca/stand/`: приложение сразу в трёх размерах окна Пачки. Без inline-кода: скрипт и стили отдельными файлами
-// (CSP стенда только свои).
+// Стенд `/_pachca/stand/` показывает приложение сразу в сайдбаре, в мобильном приложении и в основном окне Пачки.
+// Без inline-кода, скрипт и стили отдельными файлами (CSP стенда только свои).
 import type { PreviewSite } from './site.js';
 import { VIEWS } from './views.js';
 
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const FRAMES = [
-  { view: VIEWS.panel, caption: 'Боковая панель' },
-  { view: VIEWS.phone, caption: 'Телефон' },
-  { view: VIEWS.window, caption: 'Окно' },
+  { view: VIEWS.panel, caption: 'Сайдбар' },
+  { view: VIEWS.phone, caption: 'Мобильное приложение' },
+  { view: VIEWS.window, caption: 'Основное окно' },
 ] as const;
 
 export function standPage(site: Pick<PreviewSite, 'title' | 'shots' | 'hasPreview'>): string {
@@ -47,7 +47,7 @@ export function standPage(site: Pick<PreviewSite, 'title' | 'shots' | 'hasPrevie
     <form id="go"><label>Адрес экрана <input id="path" value="/" spellcheck="false" autocomplete="off"></label> <button type="submit">Открыть</button></form>
   </header>
   <p class="note">Функции не выполняются: ответы из preview.ts. В Пачку ничего не уходит. После правок остановите просмотр и запустите снова.</p>
-  <p class="note">Касание и телефон без наведения показывают снимки <code>--shots</code> и телефон в копии: в браузере компьютера мышь остаётся мышью. Каждый фрейм со своими примерами: добавленное в одном не появится в другом.</p>${noPreview}
+  <p class="note">Касание без наведения, как в мобильном приложении Пачки, видно на снимках <code>--shots</code> и в копии приложения на телефоне. В браузере компьютера мышь остаётся мышью. У каждого фрейма свои примеры, и добавленное в одном не появится в другом.</p>${noPreview}
   <main class="frames">
     ${frames}
   </main>

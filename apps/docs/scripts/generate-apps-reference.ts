@@ -362,8 +362,8 @@ function commands() {
 
 /** Where Pachca opens the app at the width of a view: by the name without `-dark`. */
 const VIEW_PLACE: Record<string, string> = {
-  panel: 'Боковая панель Пачки',
-  phone: 'Приложение Пачки на телефоне',
+  panel: 'Сайдбар Пачки на компьютере',
+  phone: 'Мобильное приложение Пачки',
   window: 'Основное окно Пачки на компьютере',
 };
 

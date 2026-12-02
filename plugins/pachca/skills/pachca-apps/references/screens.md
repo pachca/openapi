@@ -1,6 +1,6 @@
 # Screens from components
 
-Every screen is made of the components of `@pachca/app-react/ui`. The blocks below are whole files of the ready app `docs-screens`, and the part of its server that pages a list. `check` and `build` pass on that app. Copy a block, put in your fields and texts, keep the components. Both themes, the 350-pixel side panel and a phone screen, the keyboard, loading, a busy button and a refusal are inside the components: they carry them, and the snapshots of `npx pachca-app preview --shots` confirm it. Every block keeps these rules, keep them in your screens too:
+Every screen is made of the components of `@pachca/app-react/ui`. The blocks below are whole files of the ready app `docs-screens`, and the part of its server that pages a list. `check` and `build` pass on that app. Copy a block, put in your fields and texts, keep the components. The components adapt by themselves to the app shown full screen, in the 350-pixel sidebar next to the chat or in the Pachca mobile app, where they take touch. Both themes, the keyboard, loading, a busy button and a refusal are inside them, and the snapshots of `npx pachca-app preview --shots` confirm it. Every block keeps these rules, keep them in your screens too:
 
 1. Data from `useQuery` goes in as it is, `undefined` too: `List`, `Table`, `Board`, the charts and the calendars draw the loading themselves. A screen of one record returns `<Loading />` while it is `undefined`. No records: `Empty` that says what to do first. A failed query: `ErrorScreen` of the router.
 2. A handler returns the promise of the call: `onClick={() => remove({ id })}`. The button shows it is busy, a refusal comes as a toast, in a form as a line above the button. No `try`, `catch` or busy flag of your own.
@@ -244,7 +244,7 @@ export function CardScreen() {
 
 ## Table
 
-`src/screens/Table.tsx`. It scrolls sideways by itself. In the side panel and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideInPanel: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer.
+`src/screens/Table.tsx`. It scrolls sideways by itself. In the sidebar and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideInPanel: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer.
 
 ```tsx
 import { useState } from "react";

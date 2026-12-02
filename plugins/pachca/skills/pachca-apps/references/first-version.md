@@ -49,7 +49,8 @@ Take in silence, name only what may surprise.
 Сделаю приложение «Дежурства»: сверху «Сегодня дежурит …», ниже календарь на месяц,
 у каждого дежурного своя строка, в ней закрашены его дни. Коллеги открывают его
 в Пачке на компьютере и на телефоне. За основу возьму готовый календарь отпусков:
-он уже выглядит как Пачка и работает в боковой панели и на телефоне.
+он уже выглядит как Пачка и работает во весь экран, в сайдбаре рядом с чатом
+и в мобильном приложении Пачки.
 
 Три вопроса. Напишите «давай», и сделаю как в скобках.
 1. Дежурят по дням или по неделям? (по рабочим дням, один сотрудник)
@@ -84,7 +85,7 @@ What the plan turns into:
 - «Заявки на отпуск, руководитель согласует кнопкой»: `docs-requests`. Ask who approves whom. Offer the calendar of `docs-vacations` as the second screen.
 - «Реестр договоров»: `docs-screens`, its table and card, files up to 10 MB. Ask who sees the files: by default the owner, administrators and the one responsible. The reminder before the end comes from the daily chain of `server/digest.ts` in `docs-requests` and a table of its own, `reminders: defineTable({ item: v.id("items"), on: v.string() }).index("by_on", ["on"])`: the mutation that sets the date writes the row, `remove` deletes it with the contract (with `v.id` deleting the contract is never refused with `ref_in_use`). An index query takes only equalities but returns rows sorted by its fields: the morning query reads `withIndex("by_on").order("asc").take(100)` and stops at the first `on` later than `today()` of `shared/dates.ts`, so a date that fell on a weekend comes on Monday. The bot writes about these contracts, then a mutation deletes their rows. A job per contract will not do: one set more than a year ahead is refused together with the record.
 - «Сводка по заявкам для руководителя»: `docs-screens`, its `src/screens/Numbers.tsx` grows. On top `Stat` with `trend`, below a `Card` per chart: `BarChart` of the sums by month, `stacked` by department, `LineChart` of new requests by day, `DonutChart` of the shares. A record keeps its `month` with an index, the query reads the period by it and returns the sums, not the records. Ask who sees the money: by default the owner and administrators, the query refuses the others and the tab is hidden from them.
-- «Бронь переговорок»: `docs-screens` with `CalendarWeek` as in step 3 of the skill. Ask which rooms and hours: by default a list of rooms an administrator keeps on the settings screen and 8:00–20:00 (`hours`). The author and administrators change or cancel a booking. The person's check adds two steps: book the same time twice and see the refusal, open the side panel and see one day instead of the week.
+- «Бронь переговорок»: `docs-screens` with `CalendarWeek` as in step 3 of the skill. Ask which rooms and hours: by default a list of rooms an administrator keeps on the settings screen and 8:00–20:00 (`hours`). The author and administrators change or cancel a booking. The person's check adds two steps: book the same time twice and see the refusal, open the sidebar and see one day instead of the week.
 - «Статусы заказов из нашей системы»: ask for the API documentation. The host goes into the list of rights, the person enters the key by a ready command, in the copy and in the working app separately.
 
 ## The first screen
@@ -107,7 +108,7 @@ You see no Pachca window, and you do not need one for this list:
 - Nothing the employee needs lives only in a `Tooltip` or the hint of an `IconButton`: a touch on a phone does not open them. A shortcut shown with `Kbd` only repeats a button, and an action on hover, right click or drag also gets a button or a `Menu` item: a phone has no keyboard shortcuts, hover, right click or drag. Own markup that holds 350 pixels holds a phone too.
 - The samples of `preview.ts` cover what breaks a layout: a long surname first, an empty comment, a long text, zero records, a record of another employee. A dashboard gets several months and one with zero, a calendar two events at the same hour and one over several days. Dates around today come from `day()`. The states are shots of their own: empty with `[]`, loading with `pending`, a refusal with `fail`, another role with `actor`.
 
-Then `npx pachca-app preview --shots` until exit 0, and the PNGs of every changed screen, at least `panel` and `phone`: the panel width, the dark theme and touch on a phone are on them. What snapshots cannot show (the functions with real data, the bot, Pachca around the app, the real phone) the person looks at in the copy.
+Then `npx pachca-app preview --shots` until exit 0, and the PNGs of every changed screen, at least `panel` and `phone`: the sidebar width, the dark theme and touch on a phone are on them. What snapshots cannot show (the functions with real data, the bot, Pachca around the app, the real phone) the person looks at in the copy.
 
 ## The person's check
 
@@ -118,10 +119,10 @@ Then `npx pachca-app preview --shots` until exit 0, and the PNGs of every change
    и завтрашний день: вы появитесь в календаре.
 2. Выберите тот же день ещё раз: приложение откажет и объяснит почему.
 3. Переключите месяц стрелкой: записи на месте.
-4. На компьютере откройте приложение в боковой панели (кнопка в шапке) и в тёмной
-   теме Пачки.
+4. На компьютере откройте приложение в сайдбаре рядом с чатом
+   (кнопка «Открыть в боковой панели» в шапке) и в тёмной теме Пачки.
 5. Пришлите ссылку себе в личный чат Пачки и нажмите её с телефона: копия откроется
-   во весь экран в приложении Пачки.
+   во весь экран в мобильном приложении Пачки.
 
 Что поменять: что видно сразу, слова на кнопках, кто что может? Если что-то выглядит
 не так, пришлите скриншот.

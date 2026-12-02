@@ -744,9 +744,10 @@ export function install(preview: AnyPreview | undefined, kinds: Kinds, options: 
   }
 
   const hook: PreviewHook = { shot: stand.shot, events: stand.events, lastMutation: performance.now(), mutated: false, idle: () => stand.idle() };
-  new MutationObserver(() => {
+  new MutationObserver((records) => {
     hook.lastMutation = performance.now();
-    hook.mutated = true;
+    // Экран начал рисоваться, когда меняется <body>: ссылки на модули в <head> и тема на <html> ставят сборка и заглушка
+    if (!hook.mutated && records.some((r) => !!doc.body && doc.body.contains(r.target))) hook.mutated = true;
   }).observe(doc, { subtree: true, childList: true, attributes: true, characterData: true });
   Object.defineProperty(win, "__pachcaPreview", { value: hook, enumerable: false, writable: false, configurable: false });
 

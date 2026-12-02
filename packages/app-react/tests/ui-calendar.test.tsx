@@ -578,6 +578,11 @@ test("Timeline: листают месяцы, пусто, загрузка, мн�
   expect(byLabel("Отпуска отдела").getAttribute("aria-busy")).toBe("true");
   expect(all(".pui-timeline-wait")).toHaveLength(3);
   expect(all(".pui-timeline-bar")).toHaveLength(0);
+  // Строки из того же запроса: пока его нет, загрузка, а не «Пока ничего нет»
+  await render(<Line rows={[]} events={undefined} />);
+  expect(byLabel("Отпуска отдела").getAttribute("aria-busy")).toBe("true");
+  expect(all(".pui-timeline-empty .pui-spinner")).toHaveLength(1);
+  expect(text($(".pui-timeline-empty"))).not.toContain("Пока ничего нет");
 
   const many = Array.from({ length: 60 }, (_, index) => ({ id: index, name: `Сотрудник ${index + 1}` }));
   await render(<Line rows={many} events={many.map((row) => ({ id: row.id, row: row.id, start: "2026-12-10" }))} />);
@@ -642,7 +647,10 @@ test("Steps: больше шести шагов всегда столбиком,
 test("CSS календарей: только слой pachca, без цветов в правилах и без @media для раскладки", () => {
   const css = readFileSync("src/ui/css/76-calendars.css", "utf8");
   expect(css.startsWith("@layer pachca {")).toBe(true);
-  expect(css.match(/@media[^{]*/g)).toEqual(["@media (prefers-reduced-motion: reduce) "]);
+  // Раскладка по ширине контейнера, @media только про указатель и уменьшенное движение
+  const media = css.match(/@media[^{]*/g) ?? [];
+  expect(media).toContain("@media (prefers-reduced-motion: reduce) ");
+  expect(media.filter((query) => !/^@media \((hover: (hover|none)|pointer: coarse|prefers-reduced-motion: reduce)\) $/.test(query))).toEqual([]);
   const rules = css.replace(/:root \{[\s\S]*?\n {2}\}/, "");
   expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|oklch\(|light-dark\(/i);
 });

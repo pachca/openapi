@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "./Icon.js";
 import type { IconName } from "./icons.js";
 import type { Base } from "./internal/base.js";
+import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { useDetails } from "./internal/details.js";
 import { useOwnRef } from "./internal/refs.js";
@@ -27,7 +28,7 @@ export interface AccordionProps extends Base<HTMLDivElement> {
   /** Открытые разделы, если ими управляет приложение */
   open?: readonly string[];
   /** Сотрудник открыл или закрыл раздел */
-  onOpenChange?: (open: string[]) => void;
+  onOpenChange?: (open: string[]) => unknown;
   /** Какие открыты сначала, если приложение не управляет. @default [] */
   defaultOpen?: readonly string[];
   /** Открыт только один: открытие другого закрывает прежний. @default false */
@@ -47,7 +48,7 @@ export function Accordion({ items, open, onOpenChange, defaultOpen = NONE, singl
     const rest = current.filter((one) => one !== itemId);
     const changed = next ? (single ? [itemId] : [...rest, itemId]) : rest;
     if (open === undefined) setOwn(changed);
-    onOpenChange?.(changed);
+    runReported(() => onOpenChange?.(changed));
   };
 
   if (items.length === 0) return null;

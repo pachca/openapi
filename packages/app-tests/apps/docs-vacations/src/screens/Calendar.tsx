@@ -34,7 +34,7 @@ export function Calendar() {
         rows={people}
         events={bars}
         onEventClick={(bar) => setOpenId(bar.id)}
-        empty={vacations === undefined ? <Loading /> : "В этом месяце отпусков нет"}
+        empty="В этом месяце отпусков нет"
         actions={
           <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
             Отпуск

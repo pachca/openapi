@@ -51,7 +51,7 @@ export interface BarChartProps<T> extends Base<HTMLElement> {
   height?: number;
   /** Подписать значения над столбцами одного ряда. @default false */
   values?: boolean;
-  /** Нажатие на столбец */
+  /** Нажатие на столбец. На телефоне первое касание показывает значение, второе нажимает */
   onClick?: (row: T) => unknown;
   /** Что показать без данных. @default "Нет данных" */
   empty?: ReactNode;
@@ -133,6 +133,8 @@ export function BarChart<T>({
     const found = (event.target as Element).closest<HTMLElement>("[data-index]");
     return found ? Number(found.dataset.index) : null;
   };
+  // Палец сначала показывает значение: нажимает второе касание того же столбца
+  const armed = useRef(true);
   const locate = (): TipAnchor | null => {
     const place = plot.current?.querySelector<HTMLElement>(`[data-index="${active.index}"]`);
     if (!place) return null;
@@ -158,14 +160,22 @@ export function BarChart<T>({
           onKeyDown: active.onKeyDown,
           onBlur: () => active.set(null),
           onPointerMove: (event: PointerEvent<HTMLElement>) => active.set(pick(event)),
-          onPointerDown: (event: PointerEvent<HTMLElement>) => active.set(pick(event)),
+          onPointerDown: (event: PointerEvent<HTMLElement>) => {
+            // Палец, который ведут по графику, переходит от столбца к столбцу
+            if (event.pointerType === "touch") (event.target as Element).releasePointerCapture?.(event.pointerId);
+            const index = pick(event);
+            armed.current = event.pointerType !== "touch" || (index !== null && index === active.index);
+            active.set(index);
+          },
           onPointerLeave: (event: PointerEvent<HTMLElement>) => {
             if (event.pointerType !== "touch") active.set(null);
           },
-          onClick: (event: { target: EventTarget }) => {
-            const index = pick(event);
-            if (index !== null) click?.(index);
-          },
+          onClick: click
+            ? (event: { target: EventTarget }) => {
+                const index = pick(event);
+                if (index !== null && armed.current) click(index);
+              }
+            : undefined,
         }
       : undefined;
 

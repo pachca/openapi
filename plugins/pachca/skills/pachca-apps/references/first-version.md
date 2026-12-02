@@ -90,7 +90,7 @@ What the plan turns into:
 ## The first screen
 
 - It answers the question colleagues come with, without a click: who is on duty today, what waits for me, where my request is.
-- One main action per screen, a `Button variant="primary"` on the right of `Toolbar`, worded as a verb or a noun («Подать заявку», «Заявка»). Filters on the left. One rare action of a record is an `IconButton` on its card, several go into a `Menu` behind an `IconButton` with `icon="ellipsis"`. The way back is a `ghost` button to the section.
+- One main action per screen, a `Button variant="primary"` on the right of `Toolbar` (on a calendar screen in the calendar's `actions`), worded as a verb or a noun («Подать заявку», «Заявка»). Filters on the left. One rare action of a record is an `IconButton` on its card, several go into a `Menu` behind an `IconButton` with `icon="ellipsis"`. The way back is a `ghost` button to the section.
 - A form asks only what the app cannot know: the author and the time come by themselves.
 - Different roles see the same screen with fewer actions. Settings live on their own screen. The server checks anyway.
 - Colour carries one meaning everywhere, the tone of `Tag`: waiting `yellow`, in progress `blue`, done `green`, refused `red`. Texts as in Pachca: short, no ids or codes, an error says what happened and what to do next.

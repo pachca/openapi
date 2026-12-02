@@ -1,12 +1,14 @@
-import { useId, useMemo, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { Icon } from "./Icon.js";
 import { Person } from "./Person.js";
+import { Spinner } from "./Spinner.js";
 import type { Base, Tone } from "./internal/base.js";
 import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { addDays, addMonths, monthOf, monthTitle, today, weekday } from "./internal/dates.js";
 import { ScheduleHead } from "./internal/scheduleHead.js";
 import { dayNumber, dayText, lanes, monthProp, periodText, spanOf, toneClass, type ScheduleTone, type Span } from "./internal/schedule.js";
+import { focusVisible } from "./internal/touch.js";
 import { warnOnce } from "./internal/warn.js";
 
 /** Строка шкалы: сотрудник, переговорка, машина. */
@@ -41,14 +43,14 @@ export interface TimelineProps<E extends TimelineEvent, R extends TimelineRow = 
   /** Месяц `YYYY-MM` */
   month: string;
   /** Листают месяцы: загрузите полосы нового месяца */
-  onMonthChange: (month: string) => void;
+  onMonthChange: (month: string) => unknown;
   /** Строки: сотрудники, переговорки, машины */
   rows: readonly R[];
-  /** Полосы. Пока `undefined`, строки мигают заготовкой */
+  /** Полосы. Пока `undefined`, строки мигают заготовкой, а без строк видна загрузка */
   events: readonly E[] | undefined;
-  /** Нажатие на полосу */
+  /** Нажатие на полосу. Без него на телефоне касание полосы показывает её надпись и период под строкой */
   onEventClick?: (event: E) => unknown;
-  /** Нажатие на свободный день строки: например, добавить отпуск с этого дня */
+  /** Нажатие на свободный день строки: например, добавить отпуск с этого дня. На телефоне первое касание показывает день, повторное касание того же дня выбирает его */
   onDayClick?: (cell: { row: R; date: string }) => unknown;
   /** Кнопки справа над шкалой */
   actions?: ReactNode;
@@ -96,7 +98,11 @@ export function Timeline<E extends TimelineEvent, R extends TimelineRow = Timeli
   }, [first]);
   const count = days.length;
   const loading = events === undefined;
-  const [hover, setHover] = useState<{ row: number; day: number; icon: boolean } | null>(null);
+  const [hover, setHover] = useState<{ row: number; day: number; icon: boolean; touch?: boolean; x?: number } | null>(null);
+  // Чем нажали дорожку: палец сначала показывает день, а выбирает повторным касанием
+  const pointer = useRef("mouse");
+  // Полоса, которую нажали пальцем: её надпись видна под строкой, на узкой шкале полосы без текста
+  const [said, setSaid] = useState<E["id"] | null>(null);
   const [focus, setFocus] = useState<{ row: number; day: number; icon: boolean } | null>(null);
 
   const bars = useMemo(() => {
@@ -151,29 +157,40 @@ export function Timeline<E extends TimelineEvent, R extends TimelineRow = Timeli
     if (!onDayClick || !event.currentTarget.contains(event.target as Node) || onBar(event.target)) return;
     const at = dayAt(event, event.currentTarget);
     if (focus?.row === index) setFocus({ row: index, ...at });
+    if (pointer.current === "touch") {
+      // День шириной в несколько пикселей: выбирает касание того же дня или в том же месте, любое другое переносит отметку
+      if (hover?.row === index && hover.touch && (hover.day === at.day || Math.abs(event.clientX - (hover.x ?? -99)) <= 6)) {
+        setHover(null);
+        pick(row, hover.day);
+      } else setHover({ row: index, ...at, touch: true, x: event.clientX });
+      return;
+    }
     pick(row, at.day);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>, row: R, index: number) => {
-    if (event.target !== event.currentTarget || !focus) return;
+    if (event.target !== event.currentTarget) return;
+    // Дорожку нажали мышью или пальцем, а потом взялись за клавиатуру: отсчёт от сегодня
+    const at = focus ?? { row: index, day: Math.max(0, todayIndex), icon: event.currentTarget.getBoundingClientRect().width / count >= 16 };
     const moves: Record<string, () => number> = {
-      ArrowLeft: () => focus.day - 1,
-      ArrowRight: () => focus.day + 1,
+      ArrowLeft: () => at.day - 1,
+      ArrowRight: () => at.day + 1,
       Home: () => 0,
       End: () => count - 1,
     };
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      pick(row, focus.day);
+      if (focus) pick(row, focus.day);
+      else setFocus(at);
       return;
     }
     const move = moves[event.key];
     if (!move) return;
     event.preventDefault();
-    setFocus({ ...focus, row: index, day: Math.max(0, Math.min(count - 1, move())) });
+    setFocus({ ...at, row: index, day: Math.max(0, Math.min(count - 1, move())) });
   };
 
-  const ghost = (day: number, icon: boolean, keyboard: boolean) => (
-    <span className="pui-timeline-ghost" data-focus={keyboard || undefined} style={{ gridColumn: day + 1 }} aria-hidden="true">
+  const ghost = (day: number, icon: boolean, keyboard: boolean, touch = false) => (
+    <span className="pui-timeline-ghost" data-focus={keyboard || undefined} data-touch={touch || undefined} style={{ gridColumn: day + 1 }} aria-hidden="true">
       {icon && <Icon name="plus" size={16} />}
     </span>
   );
@@ -200,7 +217,7 @@ export function Timeline<E extends TimelineEvent, R extends TimelineRow = Timeli
       />
       <div className="pui-timeline" style={{ "--pui-timeline-days": count } as CSSProperties}>
         {rows.length === 0 ? (
-          <div className="pui-timeline-empty">{empty}</div>
+          <div className="pui-timeline-empty">{loading ? <Spinner /> : empty}</div>
         ) : (
           <>
             <div className="pui-timeline-days" aria-hidden="true">
@@ -211,7 +228,12 @@ export function Timeline<E extends TimelineEvent, R extends TimelineRow = Timeli
                     key={day}
                     data-weekend={weekday(day) > 4 || undefined}
                     data-today={index === todayIndex || undefined}
-                    data-mark={index === todayIndex || (MARKS.has(index) && (todayIndex < 0 || Math.abs(index - todayIndex) > 2)) || undefined}
+                    data-mark={
+                      ((index === todayIndex || (MARKS.has(index) && (todayIndex < 0 || Math.abs(index - todayIndex) > 2))) &&
+                        !(hover?.touch && index !== hover.day && Math.abs(index - hover.day) <= 2)) ||
+                      undefined
+                    }
+                    data-hover={(hover?.touch && hover.day === index) || undefined}
                   >
                     {index + 1}
                   </span>
@@ -222,6 +244,7 @@ export function Timeline<E extends TimelineEvent, R extends TimelineRow = Timeli
               const list = bars.get(row.id) ?? [];
               const laneCount = list.reduce((most, bar) => Math.max(most, bar.lane + 1), 1);
               const tone = ROW_TONES[index % ROW_TONES.length];
+              const tapped = list.find((bar) => bar.event.id === said);
               return (
                 <div key={row.id} className="pui-timeline-row">
                   <Person className="pui-timeline-name" name={row.name} src={row.src} />
@@ -231,12 +254,13 @@ export function Timeline<E extends TimelineEvent, R extends TimelineRow = Timeli
                     role="group"
                     aria-label={row.name}
                     tabIndex={onDayClick ? 0 : undefined}
-                    onPointerMove={(event) => onPointerMove(event, index)}
-                    onPointerLeave={() => setHover(null)}
-                    onClick={(event) => onTrackClick(event, row, index)}
+                    onPointerDown={(event) => (pointer.current = event.pointerType)}
+                    onPointerMove={onDayClick ? (event) => event.pointerType !== "touch" && onPointerMove(event, index) : undefined}
+                    onPointerLeave={onDayClick ? (event) => event.pointerType !== "touch" && setHover(null) : undefined}
+                    onClick={onDayClick ? (event) => onTrackClick(event, row, index) : undefined}
                     onKeyDown={(event) => onKeyDown(event, row, index)}
                     onFocus={(event) => {
-                      if (event.target !== event.currentTarget || !onDayClick) return;
+                      if (event.target !== event.currentTarget || !onDayClick || !focusVisible(event.currentTarget)) return;
                       const rect = event.currentTarget.getBoundingClientRect();
                       setFocus({ row: index, day: Math.max(0, todayIndex), icon: rect.width / count >= 16 });
                     }}
@@ -253,7 +277,7 @@ export function Timeline<E extends TimelineEvent, R extends TimelineRow = Timeli
                         />
                       ) : null
                     )}
-                    {hover?.row === index && !(focus?.row === index && focus.day === hover.day) && ghost(hover.day, hover.icon, false)}
+                    {hover?.row === index && !(focus?.row === index && focus.day === hover.day) && ghost(hover.day, hover.icon, false, hover.touch)}
                     {focus?.row === index && ghost(focus.day, focus.icon, true)}
                     {!loading &&
                       list.map((bar) => {
@@ -273,13 +297,19 @@ export function Timeline<E extends TimelineEvent, R extends TimelineRow = Timeli
                             <span>{words}</span>
                           </button>
                         ) : (
-                          <div key={event.id} {...props}>
+                          <div key={event.id} {...props} onClick={() => pointer.current === "touch" && setSaid(said === event.id ? null : event.id)}>
                             <span aria-hidden="true">{words}</span>
                             <span className="pui-hidden">{text}</span>
                           </div>
                         );
                       })}
                   </div>
+                  {tapped && (
+                    <p className="pui-timeline-said" aria-hidden="true">
+                      {tapped.event.title ? `${tapped.event.title}, ` : ""}
+                      {periodText(tapped.span.from, tapped.span.to)}
+                    </p>
+                  )}
                 </div>
               );
             })}

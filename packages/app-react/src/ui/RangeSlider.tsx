@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { Base } from "./internal/base.js";
+import { runReported } from "./internal/busy.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
-import { formatValue, Marks, pageJump, rangeText, ratioOf, sliderField, SliderValue, snap, useCommit, valueAt, within } from "./internal/sliderTrack.js";
+import { formatValue, Marks, pageJump, rangeText, ratioOf, sliderField, SliderValue, snap, useCommit, useTrackPress, within } from "./internal/sliderTrack.js";
 import { warnOnce } from "./internal/warn.js";
 
 export interface NumberRange {
@@ -15,7 +16,7 @@ export interface RangeSliderProps extends FieldBase, Base<HTMLDivElement> {
   /** Отрезок */
   value: NumberRange;
   /** Новый отрезок при каждом шаге */
-  onChange: (value: NumberRange) => void;
+  onChange: (value: NumberRange) => unknown;
   /** Отпустили ползунок: сохранить или искать. Может вернуть промис */
   onCommit?: (value: NumberRange) => unknown;
   /** Наименьшее. @default 0 */
@@ -34,7 +35,7 @@ export interface RangeSliderProps extends FieldBase, Base<HTMLDivElement> {
 
 type End = "from" | "to";
 
-/** Два ползунка на одной полосе: цена от и до, диапазон дат в днях, часы работы. */
+/** Два ползунка на одной полосе: цена от и до, диапазон дат в днях, часы работы. На телефоне полосу тянут пальцем в любом месте: едет ближний ползунок, а из одной точки тот, в чью сторону повели. */
 export function RangeSlider({
   value,
   onChange,
@@ -53,12 +54,10 @@ export function RangeSlider({
 }: RangeSliderProps) {
   const ids = useField(field);
   const commit = useCommit(onCommit);
-  const box = useRef<HTMLDivElement>(null);
   const inputs = { from: useRef<HTMLInputElement>(null), to: useRef<HTMLInputElement>(null) };
   const [dragging, setDragging] = useState<End | null>(null);
   const [hovered, setHovered] = useState<End | null>(null);
   const by = useRef<"pointer" | "key" | null>(null);
-  const pulling = useRef<End | null>(null); // тянут от голой полосы: ползунок ведём сами
 
   let from = within("RangeSlider", "value.from", value.from, min, max);
   let to = within("RangeSlider", "value.to", value.to, min, max);
@@ -79,7 +78,7 @@ export function RangeSlider({
       end === "from" ? { from: Math.max(min, Math.min(raw, now.to - minGap)), to: now.to } : { from: now.from, to: Math.min(max, Math.max(raw, now.from + minGap)) };
     if (next.from === now.from && next.to === now.to) return;
     latest.current.range = next;
-    latest.current.onChange(next);
+    runReported(() => latest.current.onChange(next));
   };
 
   useEffect(() => {
@@ -95,10 +94,34 @@ export function RangeSlider({
     return () => all.forEach((element) => element?.removeEventListener("change", changed));
   }, [inputs.from, inputs.to]);
 
+  // Нажатие на полосу мимо ползунков, а на телефоне любое касание: ближний ползунок переезжает сюда и тянется дальше
+  const press = useTrackPress<End>({
+    disabled: field.disabled,
+    min,
+    max,
+    step,
+    pick: (raw, dx) => {
+      const now = latest.current.range;
+      // Из одной точки едет тот, в чью сторону повели
+      if (now.from === now.to && dx !== 0) return dx < 0 ? "from" : "to";
+      return Math.abs(raw - now.from) < Math.abs(raw - now.to) || (raw < now.from && now.from === now.to) ? "from" : "to";
+    },
+    move,
+    start: (end) => {
+      by.current = "pointer";
+      setDragging(end);
+      inputs[end].current?.focus({ preventScroll: true });
+    },
+    stop: () => {
+      setDragging(null);
+      commit.now(latest.current.range);
+    },
+  });
+
   useEffect(() => {
     if (!dragging) return;
     const stop = () => {
-      if (!pulling.current) setDragging(null);
+      if (!press.active()) setDragging(null);
     };
     window.addEventListener("pointerup", stop);
     window.addEventListener("pointercancel", stop);
@@ -159,7 +182,6 @@ export function RangeSlider({
       >
         <div className="pui-slider-track">
           <div
-            ref={box}
             className="pui-slider-box"
             data-disabled={field.disabled || undefined}
             onPointerDown={(event) => {
@@ -168,19 +190,10 @@ export function RangeSlider({
               const target = event.target as Element;
               const end = target === inputs.from.current ? "from" : target === inputs.to.current ? "to" : null;
               if (end) return setDragging(end);
-              // Нажали на полосу мимо ползунков: ближний переезжает сюда и тянется дальше
-              event.preventDefault();
-              const raw = valueAt(event.currentTarget, event.clientX, min, max, step);
-              const now = latest.current.range;
-              const near: End = Math.abs(raw - now.from) < Math.abs(raw - now.to) || (raw < now.from && now.from === now.to) ? "from" : "to";
-              move(near, raw);
-              pulling.current = near;
-              setDragging(near);
-              event.currentTarget.setPointerCapture?.(event.pointerId);
-              inputs[near].current?.focus({ preventScroll: true });
+              press.onPointerDown(event);
             }}
             onPointerMove={(event) => {
-              if (pulling.current) return move(pulling.current, valueAt(event.currentTarget, event.clientX, min, max, step));
+              if (press.onPointerMove(event)) return;
               if (event.pointerType !== "mouse" || dragging) return;
               const rect = event.currentTarget.getBoundingClientRect();
               const span = rect.width - 14;
@@ -190,18 +203,8 @@ export function RangeSlider({
               if (next !== hovered) setHovered(next);
             }}
             onPointerLeave={() => hovered && setHovered(null)}
-            onPointerUp={() => {
-              if (!pulling.current) return;
-              pulling.current = null;
-              setDragging(null);
-              commit.now(latest.current.range);
-            }}
-            onPointerCancel={() => {
-              if (!pulling.current) return;
-              pulling.current = null;
-              setDragging(null);
-              commit.now(latest.current.range);
-            }}
+            onPointerUp={press.onPointerUp}
+            onPointerCancel={press.onPointerCancel}
           >
             <div className="pui-slider-rail" />
             {thumb("from")}

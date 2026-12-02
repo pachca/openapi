@@ -29,12 +29,12 @@ export interface CalendarMonthProps<E extends CalendarEvent> extends Base<HTMLDi
   /** Месяц `YYYY-MM` */
   month: string;
   /** Листают месяцы: загрузите события нового месяца */
-  onMonthChange: (month: string) => void;
+  onMonthChange: (month: string) => unknown;
   /** События. Пока `undefined`, календарь показывает загрузку */
   events: readonly E[] | undefined;
   /** Нажатие на событие */
   onEventClick?: (event: E) => unknown;
-  /** Нажатие на день: например, создать событие на эту дату */
+  /** Нажатие на день: например, создать событие на эту дату. В узком месте и на телефоне день выбирают в маленьком месяце над списком */
   onDayClick?: (date: string) => unknown;
   /** Кнопки справа над календарём */
   actions?: ReactNode;
@@ -92,7 +92,7 @@ function placeWeek<E extends CalendarEvent>(week: readonly string[], dated: read
   return { items, days };
 }
 
-/** Месяц сеткой с событиями: понедельник первым, сегодня выделено, лишнее под «ещё N». В узком месте превращается в список по дням. */
+/** Месяц сеткой с событиями: понедельник первым, сегодня выделено, лишнее под «ещё N». В узком месте превращается в список по дням, с `onDayClick` над списком маленький месяц для выбора дня. */
 export function CalendarMonth<E extends CalendarEvent>({
   label,
   month: given,
@@ -111,6 +111,8 @@ export function CalendarMonth<E extends CalendarEvent>({
   const titleId = useId();
   const grid = useRef<HTMLDivElement>(null);
   const focusing = useRef(false);
+  // Сетка, где листают стрелками: большая или маленький месяц узкого места
+  const keysIn = useRef<HTMLElement | null>(null);
   const [cursor, setCursor] = useState(now);
   const active = monthOf(cursor) === month ? cursor : monthOf(now) === month ? now : `${month}-01`;
 
@@ -128,17 +130,17 @@ export function CalendarMonth<E extends CalendarEvent>({
   useEffect(() => {
     if (!focusing.current) return;
     focusing.current = false;
-    grid.current?.querySelector<HTMLElement>(`.pui-month-day[data-date="${active}"]`)?.focus();
+    (keysIn.current ?? grid.current)?.querySelector<HTMLElement>(`[data-date="${active}"]`)?.focus();
   }, [active, month]);
 
   const go = (next: string) => {
     setCursor(next);
     focusing.current = true;
-    if (monthOf(next) !== month) onMonthChange(monthOf(next));
+    if (monthOf(next) !== month) runReported(() => onMonthChange(monthOf(next)));
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
-    if (!event.currentTarget.contains(target) || !target.classList.contains("pui-month-day")) return;
+    if (!event.currentTarget.contains(target) || !(target.classList.contains("pui-month-day") || target.classList.contains("pui-month-mini-day"))) return;
     const moves: Record<string, () => string> = {
       ArrowLeft: () => addDays(active, -1),
       ArrowRight: () => addDays(active, 1),
@@ -152,6 +154,7 @@ export function CalendarMonth<E extends CalendarEvent>({
     const move = moves[event.key];
     if (!move) return;
     event.preventDefault();
+    keysIn.current = event.currentTarget;
     go(move());
   };
   const onCellClick = (event: MouseEvent<HTMLDivElement>, day: string) => {
@@ -310,7 +313,7 @@ export function CalendarMonth<E extends CalendarEvent>({
                     className={cx("pui-month-cell", onDayClick && "pui-month-clickable")}
                     data-weekend={column > 4 || undefined}
                     data-outside={monthOf(day) !== month || undefined}
-                    onClick={(event) => onCellClick(event, day)}
+                    onClick={onDayClick ? (event) => onCellClick(event, day) : undefined}
                   >
                     {onDayClick ? (
                       <button
@@ -335,6 +338,44 @@ export function CalendarMonth<E extends CalendarEvent>({
         {loading && <Spinner className="pui-sched-spinner" />}
       </div>
       <div className="pui-month-agenda">
+        {onDayClick && (
+          <div className="pui-month-mini" role="grid" aria-labelledby={titleId} onKeyDown={onKeyDown}>
+            <div className="pui-month-mini-row" role="row">
+              {WEEKDAYS_SHORT.map((name, index) => (
+                <span key={name} role="columnheader" aria-label={WEEKDAYS[index]}>
+                  {name}
+                </span>
+              ))}
+            </div>
+            {weeks.map((week, row) => (
+              <div key={week[0]} className="pui-month-mini-row" role="row">
+                {week.map((day, column) => {
+                  const count = placed[row]!.days[column]!.length;
+                  return (
+                    <span key={day} role="gridcell">
+                      <button
+                        type="button"
+                        className="pui-month-mini-day"
+                        data-date={day}
+                        tabIndex={day === active ? 0 : -1}
+                        data-outside={monthOf(day) !== month || undefined}
+                        aria-current={day === now ? "date" : undefined}
+                        aria-label={`${longDate(day)}${count ? `, ${plural(count, "событие", "события", "событий")}` : ""}`}
+                        onClick={() => {
+                          setCursor(day);
+                          runReported(() => onDayClick(day));
+                        }}
+                      >
+                        {Number(day.slice(8))}
+                        {count > 0 && <i className="pui-month-mini-dot" aria-hidden="true" />}
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
         {agenda.map(([day, list]) => (
           <section key={day} className="pui-month-group">
             <h3 className={cx("pui-month-group-title", day === now && "pui-month-group-today")}>{weekdayTitle(day, { short: true, markToday: true })}</h3>

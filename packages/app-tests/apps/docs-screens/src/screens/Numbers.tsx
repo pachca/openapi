@@ -7,10 +7,16 @@ import { money, STATUSES, TONES } from "../../shared/items";
 const monthOf = (item: { _creationTime: number }) => new Date(item._creationTime).toLocaleDateString("sv-SE").slice(0, 7);
 
 export function NumbersScreen() {
+  // Считает на экране 500 последних записей (items.list). Когда их больше, у записи поле месяца с индексом, и запрос отдаёт суммы за период, а не записи
   const items = useQuery(api.items.list);
   if (items === undefined) return <Loading />;
   const total = (list: typeof items) => list.reduce((sum, x) => sum + x.sum, 0);
-  const months = [...new Set(items.map(monthOf))].sort().slice(-12);
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - 5 + i);
+    return d.toLocaleDateString("sv-SE").slice(0, 7);
+  });
 
   return (
     <>

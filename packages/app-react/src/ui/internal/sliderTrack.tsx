@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type PointerEvent } from "react";
 import { Spinner } from "../Spinner.js";
 import { runReported, useBusy } from "./busy.js";
 import { cx } from "./cx.js";
@@ -74,6 +74,98 @@ export function valueAt(box: Element, clientX: number, min: number, max: number,
   const span = rect.width - 14;
   const ratio = span > 0 ? Math.min(1, Math.max(0, (clientX - rect.left - 7) / span)) : 0;
   return snap(min + ratio * (max - min), min, max, step);
+}
+
+interface TrackPressOptions<K extends string> {
+  /** Ползунок недоступен */
+  disabled: boolean | undefined;
+  min: number;
+  max: number;
+  step: number;
+  /** Какой ползунок поедет к значению `raw`. `dx` куда повели палец, 0 у нажатия без движения */
+  pick: (raw: number, dx: number) => K;
+  /** Поставить ползунок на значение */
+  move: (end: K, raw: number) => void;
+  /** Ползунок поехал: число над ним, фокус на его поле */
+  start: (end: K) => void;
+  /** Отпустили: сохранить последнее значение */
+  stop: () => void;
+}
+
+export interface TrackPress {
+  /** Ползунок сейчас ведут от полосы */
+  active: () => boolean;
+  onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
+  /** `true`, если движение относится к нажатию на полосу */
+  onPointerMove: (event: PointerEvent<HTMLDivElement>) => boolean;
+  onPointerUp: (event: PointerEvent<HTMLDivElement>) => void;
+  onPointerCancel: (event: PointerEvent<HTMLDivElement>) => void;
+}
+
+/**
+ * Нажатие на полосу мимо родного поля. Мышь ставит ближний ползунок сюда и тянет дальше.
+ * Палец: на iOS родной ползунок ловит касание только точно на кружке, поэтому на телефоне поля касаний не ловят и полосу ведёт компонент.
+ * Касание без движения ставит ближний ползунок, движение вбок от 4 px тянет его, вертикальное браузер отдаёт прокрутке экрана.
+ */
+export function useTrackPress<K extends string>(options: TrackPressOptions<K>): TrackPress {
+  const press = useRef<{ id: number; x: number; y: number; end: K | null } | null>(null);
+  const latest = useRef(options);
+  useLayoutEffect(() => {
+    latest.current = options;
+  });
+  const at = (box: Element, x: number) => valueAt(box, x, latest.current.min, latest.current.max, latest.current.step);
+  const begin = (box: Element, end: K, x: number) => {
+    latest.current.move(end, at(box, x));
+    latest.current.start(end);
+  };
+  const own = (event: PointerEvent<HTMLDivElement>) => {
+    const now = press.current;
+    return now && now.id === event.pointerId ? now : null;
+  };
+
+  return {
+    active: () => press.current !== null,
+    onPointerDown: (event) => {
+      if (latest.current.disabled || event.button !== 0 || event.target instanceof HTMLInputElement) return;
+      event.preventDefault();
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      const now = { id: event.pointerId, x: event.clientX, y: event.clientY, end: null as K | null };
+      press.current = now;
+      // Мышь тянет сразу. Палец ждёт первого движения: это может быть прокрутка экрана
+      if (event.pointerType === "mouse") {
+        now.end = latest.current.pick(at(event.currentTarget, event.clientX), 0);
+        begin(event.currentTarget, now.end, event.clientX);
+      }
+    },
+    onPointerMove: (event) => {
+      const now = own(event);
+      if (!now) return false;
+      if (now.end) {
+        latest.current.move(now.end, at(event.currentTarget, event.clientX));
+        return true;
+      }
+      const dx = event.clientX - now.x;
+      if (Math.abs(dx) < 4 || Math.abs(dx) <= Math.abs(event.clientY - now.y)) return true;
+      now.end = latest.current.pick(at(event.currentTarget, now.x), dx);
+      begin(event.currentTarget, now.end, event.clientX);
+      return true;
+    },
+    onPointerUp: (event) => {
+      const now = own(event);
+      if (!now) return;
+      press.current = null;
+      // Касание без движения: ближний ползунок встаёт сюда
+      if (!now.end) begin(event.currentTarget, latest.current.pick(at(event.currentTarget, event.clientX), 0), event.clientX);
+      latest.current.stop();
+    },
+    onPointerCancel: (event) => {
+      const now = own(event);
+      if (!now) return;
+      press.current = null;
+      // Жест забрала прокрутка экрана: ничего не меняется, а если ползунок уже ехал, он остаётся, где его оставили
+      if (now.end) latest.current.stop();
+    },
+  };
 }
 
 export interface Commit<V> {

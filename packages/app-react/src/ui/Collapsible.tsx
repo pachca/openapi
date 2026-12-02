@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Icon } from "./Icon.js";
 import type { Base } from "./internal/base.js";
+import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { useDetails } from "./internal/details.js";
 import { useOwnRef } from "./internal/refs.js";
@@ -15,7 +16,7 @@ export interface CollapsibleProps extends Base<HTMLDetailsElement> {
   /** Открыто ли, если этим управляет приложение */
   open?: boolean;
   /** Сотрудник открыл или закрыл */
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean) => unknown;
   /** Открыто сначала, если приложение не управляет. @default false */
   defaultOpen?: boolean;
 }
@@ -29,7 +30,7 @@ export function Collapsible({ title, children, meta, open, onOpenChange, default
 
   const set = (next: boolean) => {
     if (open === undefined) setOwn(next);
-    onOpenChange?.(next);
+    runReported(() => onOpenChange?.(next));
   };
 
   return (

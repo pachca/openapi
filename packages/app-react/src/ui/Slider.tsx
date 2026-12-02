@@ -1,14 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Base } from "./internal/base.js";
+import { runReported } from "./internal/busy.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
 import { useOwnRef } from "./internal/refs.js";
-import { formatValue, Marks, pageJump, ratioOf, sliderField, SliderValue, snap, useCommit, within } from "./internal/sliderTrack.js";
+import { formatValue, Marks, pageJump, ratioOf, sliderField, SliderValue, snap, useCommit, useTrackPress, within } from "./internal/sliderTrack.js";
 
 export interface SliderProps extends FieldBase, Base<HTMLInputElement> {
   /** Число */
   value: number;
   /** Новое число при каждом шаге, пока тянут ползунок или жмут стрелки */
-  onChange: (value: number) => void;
+  onChange: (value: number) => unknown;
   /** Отпустили ползунок или закончили стрелками: сохранить. Может вернуть промис */
   onCommit?: (value: number) => unknown;
   /** Наименьшее. @default 0 */
@@ -25,7 +26,7 @@ export interface SliderProps extends FieldBase, Base<HTMLInputElement> {
   name?: string;
 }
 
-/** Ползунок для числа в пределах: громкость, процент, порог. Стрелки двигают на шаг, PageUp и PageDown на десятую часть. */
+/** Ползунок для числа в пределах: громкость, процент, порог. Стрелки двигают на шаг, PageUp и PageDown на десятую часть. На телефоне полосу тянут пальцем в любом месте, касание ставит ползунок туда. */
 export function Slider({ value, onChange, onCommit, min = 0, max = 100, step = 1, format = formatValue, marks, name, className, style, id, ref, ...field }: SliderProps) {
   const ids = useField(field, id);
   const [input, attach] = useOwnRef(ref);
@@ -35,6 +36,32 @@ export function Slider({ value, onChange, onCommit, min = 0, max = 100, step = 1
   const shown = within("Slider", "value", value, min, max);
   const ratio = ratioOf(shown, min, max);
   const text = format(shown);
+  // Последнее число, которое поставил палец: родное change после такого перетаскивания не приходит
+  const current = useRef(shown);
+  useLayoutEffect(() => {
+    current.current = shown;
+  });
+  const press = useTrackPress<"value">({
+    disabled: field.disabled,
+    min,
+    max,
+    step,
+    pick: () => "value",
+    move: (_, raw) => {
+      if (raw === current.current) return;
+      current.current = raw;
+      runReported(() => onChange(raw));
+    },
+    start: () => {
+      by.current = "pointer";
+      setDragging(true);
+      input.current?.focus({ preventScroll: true });
+    },
+    stop: () => {
+      setDragging(false);
+      commit.now(current.current);
+    },
+  });
 
   // Родное change приходит, когда ползунок отпустили, и после каждой клавиши
   const latest = useRef({ commit, by });
@@ -70,7 +97,13 @@ export function Slider({ value, onChange, onCommit, min = 0, max = 100, step = 1
     <FieldFrame {...field} ids={ids} {...sliderField(className, style, field.hideLabel, [format(min), format(max)])}>
       <div className="pui-slider" style={{ "--pui-fill": `${ratio * 100}%`, "--pui-ratio": ratio } as CSSProperties}>
         <div className="pui-slider-track">
-          <div className="pui-slider-box">
+          <div
+            className="pui-slider-box"
+            onPointerDown={press.onPointerDown}
+            onPointerMove={press.onPointerMove}
+            onPointerUp={press.onPointerUp}
+            onPointerCancel={press.onPointerCancel}
+          >
             <input
               {...ids.control}
               aria-required={undefined}
@@ -87,7 +120,7 @@ export function Slider({ value, onChange, onCommit, min = 0, max = 100, step = 1
               aria-busy={commit.busy || undefined}
               onChange={(event) => {
                 const next = Number(event.currentTarget.value);
-                if (next !== value) onChange(next);
+                if (next !== value) runReported(() => onChange(next));
               }}
               onPointerDown={(event) => {
                 by.current = "pointer";
@@ -99,7 +132,7 @@ export function Slider({ value, onChange, onCommit, min = 0, max = 100, step = 1
                 event.preventDefault();
                 const next = snap(shown + pageJump(min, max, step) * (event.key === "PageUp" ? 1 : -1), min, max, step);
                 if (next === shown) return;
-                onChange(next);
+                runReported(() => onChange(next));
                 commit.later(next);
               }}
               onBlur={() => {

@@ -46,7 +46,9 @@
   .pui-month-cell[data-weekend] { background: var(--pui-sched-weekend); }
   .pui-month-clickable { cursor: pointer; }
   .pui-month-day { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; border: 0; border-radius: 12px; background: transparent; color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  button.pui-month-day:hover { background: var(--pui-card-accent); }
+  @media (hover: hover) {
+    button.pui-month-day:hover { background: var(--pui-card-accent); }
+  }
   .pui-month-cell[data-outside] > .pui-month-day { color: var(--pui-foreground-disabled); }
   .pui-month-cell > .pui-month-day[aria-current="date"] { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
   .pui-month-event, .pui-month-more { --pui-month-in: 4px; --pui-month-out: 4px; position: absolute; top: calc(30px + var(--pui-month-lane) * 22px); left: calc(var(--pui-month-col) * 100% / 7 + var(--pui-month-in)); display: flex; align-items: center; gap: 6px; width: calc(var(--pui-month-span, 1) * 100% / 7 - var(--pui-month-in) - var(--pui-month-out)); height: 20px; padding: 0 6px; overflow: hidden; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; white-space: nowrap; }
@@ -54,18 +56,27 @@
   .pui-month-bar { background: var(--pui-sched-fill); }
   .pui-month-bar:is([data-cont="start"], [data-cont="both"]) { --pui-month-in: 2px; border-start-start-radius: 0; border-end-start-radius: 0; }
   .pui-month-bar:is([data-cont="end"], [data-cont="both"]) { --pui-month-out: 2px; border-start-end-radius: 0; border-end-end-radius: 0; }
-  button.pui-month-bar:hover { background: color-mix(in oklab, var(--pui-sched-fill), var(--pui-sched-solid) 12%); }
-  button.pui-month-timed:hover { background: var(--pui-card-accent); }
+  @media (hover: hover) {
+    button.pui-month-bar:hover { background: color-mix(in oklab, var(--pui-sched-fill), var(--pui-sched-solid) 12%); }
+  }
+  @media (hover: hover) {
+    button.pui-month-timed:hover { background: var(--pui-card-accent); }
+  }
   .pui-month-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--pui-sched-solid); }
   .pui-month-time { flex: none; color: var(--pui-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
   .pui-month-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .pui-month-more { color: var(--pui-muted); }
-  .pui-month-more:hover, .pui-month-more[aria-expanded="true"] { color: var(--pui-foreground); }
+  .pui-month-more[aria-expanded="true"] { color: var(--pui-foreground); }
+  @media (hover: hover) {
+    .pui-month-more:hover { color: var(--pui-foreground); }
+  }
   :is(.pui-month-event, .pui-month-more):focus-visible { z-index: 1; outline-offset: 0; }
   /* Все события дня в окне «ещё N» */
   .pui-month-list { display: flex; flex-direction: column; margin: -4px -12px -8px; }
   .pui-month-list-row { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 6px 8px; border: 0; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); font-weight: 400; text-align: left; }
-  button.pui-month-list-row:hover { background: var(--pui-card-accent); }
+  @media (hover: hover) {
+    button.pui-month-list-row:hover { background: var(--pui-card-accent); }
+  }
   button.pui-month-list-row:focus-visible { outline-offset: -2px; }
   .pui-month-swatch { flex: none; width: 8px; height: 8px; margin-inline: 2px; border-radius: 50%; background: var(--pui-sched-solid); }
   .pui-month-swatch-bar { width: 12px; height: 12px; margin-inline: 0; border-radius: 3px; background: var(--pui-sched-fill); box-shadow: inset 2px 0 var(--pui-sched-solid); }
@@ -80,13 +91,27 @@
   .pui-month-group-title { padding: 12px 16px 4px; color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 500; }
   .pui-month-group-today { color: var(--pui-foreground-primary); }
   .pui-month-item { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-width: 0; padding: 8px 16px; border: 0; background: none; color: var(--pui-foreground); font-weight: 400; text-align: left; }
-  button.pui-month-item:hover { background: var(--pui-card-accent); }
+  @media (hover: hover) {
+    button.pui-month-item:hover { background: var(--pui-card-accent); }
+  }
   button.pui-month-item:focus-visible { outline-offset: -2px; }
   .pui-month-mark { flex: none; width: 3px; height: 20px; border-radius: 2px; background: var(--pui-sched-solid); }
   .pui-month-item-text { display: flex; flex-direction: column; min-width: 0; }
   .pui-month-item-title { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .pui-month-item-meta { color: var(--pui-muted); font-size: 13px; line-height: 16px; }
   .pui-month-none { padding: 20px 20px 12px; color: var(--pui-muted); text-align: center; }
+  /* Узкое место с выбором дня: маленький месяц над списком, день нажимается на 44 px */
+  .pui-month-mini { display: none; }
+  .pui-month-mini-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .pui-month-mini-row:first-child { height: 24px; align-items: center; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-weight: 500; text-align: center; }
+  .pui-month-mini-day { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 44px; padding: 0; border: 0; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .pui-month-mini-day[data-outside] { color: var(--pui-foreground-disabled); }
+  .pui-month-mini-day[aria-current="date"] { color: var(--pui-foreground-primary); }
+  .pui-month-mini-day:focus-visible { outline-offset: -2px; }
+  .pui-month-mini-dot { position: absolute; bottom: 6px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--pui-muted-icon); }
+  @media (hover: hover) {
+    .pui-month-mini-day:hover { background: var(--pui-card-accent); }
+  }
 
   /* Неделя по часам */
   .pui-week { position: relative; display: flex; flex-direction: column; overflow: clip; border-radius: var(--pui-radius-l); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
@@ -99,7 +124,9 @@
   .pui-week-day[data-today] > .pui-week-number { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
   .pui-week-strip { display: grid; flex: none; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 8px; border-bottom: 1px solid var(--pui-border); }
   .pui-week-pick { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 5px 0; border: 1px solid transparent; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); }
-  .pui-week-pick:hover { background: var(--pui-card-accent); }
+  @media (hover: hover) {
+    .pui-week-pick:hover { background: var(--pui-card-accent); }
+  }
   .pui-week-pick-number { font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .pui-week-pick[data-today] { border-color: var(--pui-border); }
   .pui-week-pick[aria-pressed="true"] { border-color: transparent; background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
@@ -111,7 +138,9 @@
   .pui-week-bar:is([data-cont="start"], [data-cont="both"]) { margin-left: 0; border-start-start-radius: 0; border-end-start-radius: 0; }
   .pui-week-bar:is([data-cont="end"], [data-cont="both"]) { margin-right: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
   .pui-week-look { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  button.pui-week-bar:hover { background: color-mix(in oklab, var(--pui-sched-fill), var(--pui-sched-solid) 12%); }
+  @media (hover: hover) {
+    button.pui-week-bar:hover { background: color-mix(in oklab, var(--pui-sched-fill), var(--pui-sched-solid) 12%); }
+  }
   .pui-week-bar:focus-visible { outline-offset: 1px; }
   .pui-week-body { flex: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .pui-week-grid { position: relative; height: calc(24 * 48px); }
@@ -123,13 +152,17 @@
   .pui-week-off { position: absolute; right: 0; left: 0; background: var(--pui-sched-off); pointer-events: none; }
   .pui-week-ghost { position: absolute; right: 6px; left: 0; z-index: 1; overflow: hidden; padding: 2px 6px; border-radius: var(--pui-radius-xs); background: var(--pui-card-accent); box-shadow: inset 0 0 0 1px var(--pui-border); color: var(--pui-muted); font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }
   .pui-week-ghost[data-focus] { outline: 2px solid var(--pui-foreground-primary); outline-offset: -2px; box-shadow: none; }
+  .pui-week-ghost[data-touch] { display: flex; align-items: flex-start; gap: 4px; color: var(--pui-foreground); }
+  .pui-week-ghost[data-touch] > .pui-icon { margin-top: 2px; }
   .pui-week-now { position: absolute; right: 0; left: 0; z-index: 2; height: 2px; margin-top: -1px; background: var(--pachca-primary); pointer-events: none; }
   .pui-week-now::before { position: absolute; top: -3px; left: -4.5px; width: 8px; height: 8px; border-radius: 50%; background: var(--pachca-primary); content: ""; }
   .pui-week-event { position: absolute; display: flex; flex-direction: column; min-width: 0; padding: 2px 6px 2px 9px; overflow: hidden; border: 0; border-radius: var(--pui-radius-xs); background: var(--pui-sched-fill); box-shadow: inset 3px 0 0 var(--pui-sched-solid); color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; }
   .pui-week-event:not(.pui-week-roomy) { justify-content: center; padding-block: 0; }
   .pui-week-event:is([data-cut="top"], [data-cut="both"]) { border-start-start-radius: 0; border-start-end-radius: 0; }
   .pui-week-event:is([data-cut="bottom"], [data-cut="both"]) { border-end-start-radius: 0; border-end-end-radius: 0; }
-  button.pui-week-event:hover { background: color-mix(in oklab, var(--pui-sched-fill), var(--pui-sched-solid) 12%); }
+  @media (hover: hover) {
+    button.pui-week-event:hover { background: color-mix(in oklab, var(--pui-sched-fill), var(--pui-sched-solid) 12%); }
+  }
   .pui-week-event:focus-visible { z-index: 3; outline-offset: 1px; }
   .pui-week-look { display: contents; }
   .pui-week-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: var(--pui-week-lines); overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 6 3 3; }
@@ -156,14 +189,20 @@
   .pui-timeline-cell[data-today] { box-shadow: inset 2px 0 var(--pachca-primary); }
   .pui-timeline-ghost { grid-row: 1 / -1; display: flex; align-items: center; justify-content: center; background: color-mix(in oklab, var(--pui-foreground) 8%, transparent); color: var(--pui-muted); pointer-events: none; }
   .pui-timeline-ghost[data-focus] { outline: 2px solid var(--pui-foreground-primary); outline-offset: -2px; border-radius: var(--pui-radius-xs); }
+  /* Первое касание пальцем: день отмечен цветом, а не серым, как выходные */
+  .pui-timeline-ghost[data-touch] { background: var(--pui-primary-soft); box-shadow: inset 0 0 0 2px var(--pachca-primary); border-radius: var(--pui-radius-xs); color: var(--pui-foreground-primary); }
   .pui-timeline-bar { position: relative; z-index: 1; display: flex; align-items: center; min-width: 0; padding: 0 10px; overflow: hidden; border: 0; border-radius: var(--pui-radius-m); background: var(--pui-sched-bar); color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; white-space: nowrap; }
   .pui-timeline-bar > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .pui-timeline-bar:is([data-clipped="start"], [data-clipped="both"]) { border-start-start-radius: 0; border-end-start-radius: 0; }
   .pui-timeline-bar:is([data-clipped="end"], [data-clipped="both"]) { border-start-end-radius: 0; border-end-end-radius: 0; }
   .pui-timeline-short { padding: 0; font-size: 0; }
-  button.pui-timeline-bar:hover { background-image: linear-gradient(var(--pui-sched-hover), var(--pui-sched-hover)); }
+  @media (hover: hover) {
+    button.pui-timeline-bar:hover { background-image: linear-gradient(var(--pui-sched-hover), var(--pui-sched-hover)); }
+  }
   .pui-timeline-bar:focus-visible { outline-offset: -2px; }
   .pui-timeline-empty { padding: 4px 0; color: var(--pui-muted); text-align: center; }
+  /* Полоса, которую нажали пальцем: её надпись и период под дорожкой */
+  .pui-timeline-said { grid-column: 2; min-width: 0; overflow: hidden; color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 
   /* Цепочка шагов */
   .pui-steps { container: pui / inline-size; width: 100%; min-width: 0; }
@@ -192,7 +231,9 @@
   .pui-steps-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
   .pui-steps-person { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; color: var(--pui-foreground); }
   .pui-steps-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-steps-note { position: relative; display: -webkit-box; margin-top: 6px; padding: 6px 10px 6px 12px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; border-radius: var(--pui-radius-s); background: var(--pui-accent); overflow-wrap: anywhere; }
+  .pui-steps-note { position: relative; margin-top: 6px; padding: 6px 10px 6px 12px; overflow: hidden; border-radius: var(--pui-radius-s); background: var(--pui-accent); overflow-wrap: anywhere; }
+  /* Обрезается текст внутри: у самой заметки отступ, и пятая строка выглядывала бы в нём */
+  .pui-steps-note-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
   .pui-steps-note::before { position: absolute; top: 0; bottom: 0; left: 0; width: 3px; border-radius: var(--pui-radius-s) 0 0 var(--pui-radius-s); background: var(--pui-border-elevated); content: ""; }
   .pui-steps-note-red { background: var(--pui-destructive-banner); }
   .pui-steps-note-red::before { background: var(--pui-destructive); }
@@ -213,11 +254,13 @@
   }
   @container pui (max-width: 999.98px) {
     .pui-timeline-numbers > :not([data-mark]) { visibility: hidden; }
+    .pui-timeline-numbers > [data-hover] { visibility: visible; color: var(--pui-foreground); font-weight: 500; }
   }
   @container pui (max-width: 719.98px) {
     .pui-timeline { gap: 12px; }
     .pui-timeline-days, .pui-timeline-row { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
     .pui-timeline-corner { display: none; }
+    .pui-timeline-said { grid-column: 1; }
   }
   /* В колонке уже 115 пикселей время оставляет названию две буквы: время остаётся в подписи для диктора */
   @container pui (max-width: 799.98px) {
@@ -230,6 +273,11 @@
     .pui-week-bars { grid-template-columns: minmax(0, 1fr); }
     .pui-week-bars > .pui-week-bar { grid-row: auto; grid-column: 1 / -1; margin: 0 4px; border-radius: var(--pui-radius-xs); }
     .pui-week-bar[data-off], .pui-week-allday[data-none] { display: none; }
+    /* Один день на телефоне: полосы на весь день выше, чтобы палец не попадал в соседнюю */
+    @media (pointer: coarse) {
+      .pui-week-bars { grid-auto-rows: 32px; row-gap: 4px; }
+      .pui-week-bar { line-height: 32px; }
+    }
   }
   @container pui (max-width: 559.98px) {
     .pui-timeline-bar { padding: 0; font-size: 0; }
@@ -237,12 +285,26 @@
   @container pui (max-width: 479.98px) {
     .pui-month { display: none; }
     .pui-month-agenda { display: block; }
+    .pui-month-mini { display: block; padding: 8px 8px 4px; border-bottom: 1px solid var(--pui-border); }
     .pui-timeline-track { grid-template-rows: repeat(var(--pui-timeline-lanes), 32px); }
   }
   @container pui (max-width: 383.98px) {
     .pui-sched-title { min-width: 0; }
     .pui-timeline { padding: 12px 16px 16px; }
     .pui-timeline-days { margin: -12px -16px 0; padding: 12px 16px 4px; }
+  }
+
+  /* Касание: отклик, пока палец на месте */
+  @media (hover: none) {
+    button.pui-month-item:active, button.pui-month-list-row:active, button.pui-month-timed:active, .pui-month-mini-day:active, .pui-week-pick:not([aria-pressed="true"]):active { background: var(--pui-card-accent); }
+    button.pui-month-bar:active, button.pui-week-bar:active, button.pui-week-event:active { background: color-mix(in oklab, var(--pui-sched-fill), var(--pui-sched-solid) 12%); }
+    button.pui-timeline-bar:active { background-image: linear-gradient(var(--pui-sched-hover), var(--pui-sched-hover)); }
+    /* Без наведения подсказки нет: заметка шага видна целиком */
+    .pui-steps-note-text { display: block; -webkit-line-clamp: none; }
+  }
+  /* Палец: часы прокручиваются внутри, на краю прокрутка переходит к экрану. Высота не больше 70% экрана, строка над календарём остаётся видна */
+  @media (pointer: coarse) {
+    .pui-week-body { overscroll-behavior-y: auto; max-height: 70dvh; }
   }
 
   @media (prefers-reduced-motion: reduce) {

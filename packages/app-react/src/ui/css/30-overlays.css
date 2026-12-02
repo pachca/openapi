@@ -9,8 +9,17 @@
   .pui-icon-button-sm { padding: 2px; }
   .pui-icon-button-primary { color: var(--pui-foreground-primary); }
   .pui-icon-button-danger { color: var(--pui-destructive); }
-  .pui-icon-button:hover, .pui-icon-button[aria-expanded="true"] { background: color-mix(in oklab, currentcolor 12%, transparent); filter: none; }
-  .pui-icon-button-primary:hover, .pui-icon-button-primary[aria-expanded="true"] { background: var(--pui-primary-banner); }
+  .pui-icon-button:hover { filter: none; }
+  .pui-icon-button[aria-expanded="true"] { background: color-mix(in oklab, currentcolor 12%, transparent); }
+  .pui-icon-button-primary[aria-expanded="true"] { background: var(--pui-primary-banner); }
+  @media (hover: hover) {
+    .pui-icon-button:hover { background: color-mix(in oklab, currentcolor 12%, transparent); }
+    .pui-icon-button-primary:hover { background: var(--pui-primary-banner); }
+  }
+  @media (hover: none) {
+    .pui-icon-button:active { background: color-mix(in oklab, currentcolor 12%, transparent); }
+    .pui-icon-button-primary:active { background: var(--pui-primary-banner); }
+  }
   .pui-icon-button:disabled { background: transparent; opacity: 0.5; }
   .pui-icon-button[aria-busy="true"] { cursor: default; }
   .pui-icon-button[aria-busy="true"] > .pui-button-label { opacity: 0; }
@@ -47,6 +56,18 @@
   .pui-menu-divider { height: 1px; margin: 4px -4px; background: var(--pui-border); }
   .pui-menu:has(.pui-menu-item-tall) { max-width: min(320px, var(--available-width)); }
   .pui-menu-item-tall { align-items: flex-start; max-width: 320px; }
+  /* Под пальцем base-ui пункт не подсвечивает: отклик даёт :active, строка не ниже 44 px.
+     Сочетание клавиш на телефоне не нажать: оно не показано, число в конце остаётся */
+  @media (hover: none) {
+    .pui-menu-item:active:not([data-disabled]) { background: var(--pui-card-accent); }
+  }
+  @media (pointer: coarse) {
+    .pui-menu-item { min-height: 44px; }
+  }
+  @media (hover: none) and (pointer: coarse) {
+    .pui-menu-end:has(> .pui-kbd):not(:has(> :not(.pui-kbd))) { display: none; }
+    .pui-button-label > .pui-kbd { display: none; }
+  }
 
   .pui-popover { display: flex; flex-direction: column; gap: 16px; padding: 20px; container: pui / inline-size; }
   .pui-popover > * { flex: none; }
@@ -86,7 +107,11 @@
   @keyframes pui-fade-bottom { from { --pui-fade-bottom: 16px; } to { --pui-fade-bottom: 0px; } }
   .pui-dialog-ghost, .pui-dialog-ghost * { animation: none; pointer-events: none; }
   @media (max-width: 719.98px), (max-height: 560px) {
-    .pui-dialog { top: 16px; max-height: calc(100dvh - 32px); }
+    .pui-dialog { top: max(16px, env(safe-area-inset-top)); max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom))); }
+  }
+  /* Место нажатия кнопки внизу содержимого выходит за неё до 12 px: запас снизу, чтобы окно из-за него не прокручивалось */
+  @media (pointer: coarse) {
+    .pui-dialog-body { padding-bottom: 12px; margin-bottom: -12px; }
   }
 
   /* Вкладки */
@@ -94,7 +119,15 @@
   .pui-tabs-list { position: relative; display: flex; align-items: center; margin-inline: -10px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; white-space: nowrap; }
   .pui-tabs-list::-webkit-scrollbar { display: none; }
   .pui-tab { flex: none; padding: 12px 10px; border: 0; border-radius: 0; background: none; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none; }
-  .pui-tab:hover, .pui-tab:is([aria-selected="true"], [aria-current="page"]) { color: var(--pui-foreground); filter: none; }
+  .pui-tab { -webkit-user-select: none; user-select: none; }
+  .pui-tab:hover { filter: none; }
+  @media (hover: hover) {
+    .pui-tab:hover { color: var(--pui-foreground); }
+  }
+  .pui-tab:is([aria-selected="true"], [aria-current="page"]) { color: var(--pui-foreground); }
+  @media (hover: none) {
+    .pui-tab:active { color: var(--pui-foreground); }
+  }
   .pui-tab:focus-visible { border-radius: var(--pui-radius-s); outline-offset: -2px; }
   .pui-tab-count { margin-left: 6px; color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
   .pui-tabs-bar { position: absolute; bottom: 0; height: 2px; background: var(--pachca-primary); transition: left 0.25s var(--pui-ease), width 0.25s var(--pui-ease); }
@@ -118,6 +151,11 @@
   .pui-toast > .pui-icon-button { width: 24px; height: 24px; margin-bottom: auto; padding: 0; }
   .pui-toast > .pui-icon-button > .pui-icon { stroke-width: 3.2; }
   @keyframes pui-toast-in { from { opacity: 0; translate: 0 150%; } }
+  /* На телефоне уведомления внизу во всю ширину, над системной полосой */
+  @media (max-width: 479.98px) and (pointer: coarse) {
+    .pui-toasts { right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); }
+    .pui-toast { left: 0; width: auto; min-width: 0; max-width: none; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .pui-popup[data-starting-style], .pui-popup[data-ending-style] { scale: none; }

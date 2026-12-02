@@ -29,7 +29,8 @@
   .pui-chart-y { position: relative; padding-right: 8px; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; text-align: right; }
   .pui-chart-ysize { display: block; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
   .pui-chart-ytick { position: absolute; right: 8px; translate: 0 50%; white-space: nowrap; }
-  .pui-chart-plot { position: relative; min-width: 0; border-radius: 2px; }
+  /* Палец ведёт подсказку вдоль графика, вертикальный жест прокручивает экран */
+  .pui-chart-plot { position: relative; min-width: 0; border-radius: 2px; touch-action: pan-y; }
   .pui-chart-lines { position: absolute; inset: 0; pointer-events: none; }
   .pui-chart-gridline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--pui-border); translate: 0 50%; }
   .pui-chart-zero { border-top-color: var(--pui-border-elevated); }
@@ -158,6 +159,12 @@
   .pui-stat-trend { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 12px; min-width: 0; }
   .pui-stat-trend > .pui-stat-value { min-width: 0; }
   .pui-stat-trend > .pui-spark { flex: 0 1 96px; min-width: 48px; }
+
+  /* Палец: долгое касание показывает значение, а не выделяет подписи. Строки нажимаемой легенды по 44 px */
+  @media (pointer: coarse) {
+    .pui-chart-plot, .pui-donut-body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .pui-chart-clickable .pui-donut-legend > li { min-height: 44px; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .pui-bar-bar, .pui-bar-bands .pui-bar-stack, .pui-bar-horizontal .pui-bar-stack, .pui-line-svg, .pui-donut-ring > svg { animation: pui-fade-in 0.15s backwards; }

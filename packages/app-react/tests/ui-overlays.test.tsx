@@ -663,10 +663,10 @@ test("toast: уходит через 5 секунд, под указателем
     await act(async () => toast("Сохранено"));
     await act(async () => void vi.advanceTimersByTime(4900));
     assert.deepEqual(toasts(), ["Сохранено"]);
-    await act(async () => void $(".pui-toast").dispatchEvent(new MouseEvent("mouseover", { bubbles: true, relatedTarget: document.body })));
+    await act(async () => void $(".pui-toast").dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse", relatedTarget: document.body })));
     await act(async () => void vi.advanceTimersByTime(9000));
     assert.deepEqual(toasts(), ["Сохранено"]);
-    await act(async () => void $(".pui-toast").dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body })));
+    await act(async () => void $(".pui-toast").dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse", relatedTarget: document.body })));
     await act(async () => void vi.advanceTimersByTime(5100));
     assert.deepEqual(toasts(), []);
     await act(async () => void vi.advanceTimersByTime(600));

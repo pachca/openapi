@@ -9,6 +9,7 @@ import { cx } from "./internal/cx.js";
 import { useEdges } from "./internal/edges.js";
 import { pressedItself } from "./internal/press.js";
 import { reportError } from "./internal/toasts.js";
+import { isTouch } from "./internal/touch.js";
 
 export interface BoardColumn {
   /** Значение, по которому карточка попадает в колонку */
@@ -52,7 +53,7 @@ interface Move {
 // Сколько ждать новых данных после успешного перемещения, прежде чем поверить старым
 const SETTLE_MS = 3000;
 
-/** Доска по колонкам: карточки перетаскивают мышью или перемещают из меню карточки. Отказ возвращает карточку сам. */
+/** Доска по колонкам: карточки перетаскивают мышью или перемещают из меню карточки, на телефоне только из меню. Отказ возвращает карточку сам. */
 export function Board<T>({ label, items, columns, columnOf, itemKey, card, onOpen, onMove, canMove, empty, className, style, id, ref }: BoardProps<T>) {
   const prefix = useId();
   const scroll = useRef<HTMLDivElement>(null);
@@ -63,6 +64,8 @@ export function Board<T>({ label, items, columns, columnOf, itemKey, card, onOpe
   const [dragged, setDragged] = useState<string>();
   const [target, setTarget] = useState<string>();
   const [said, setSaid] = useState("");
+  // Перетаскивание пальцем ненадёжно и спорит с прокруткой: на телефоне карточку перемещают из её меню
+  const [touch] = useState(isTouch);
   const dragging = useRef<string>(undefined);
   const running = useRef(new Set<string>());
   const refocus = useRef<string>(undefined);
@@ -190,7 +193,8 @@ export function Board<T>({ label, items, columns, columnOf, itemKey, card, onOpe
 
   const renderCard = (item: T, column: string) => {
     const key = keyOf(item);
-    const canDrag = movable(item);
+    const canMoveCard = movable(item);
+    const canDrag = canMoveCard && !touch;
     const waiting = moves.get(key)?.done === false;
     return (
       <li
@@ -199,7 +203,7 @@ export function Board<T>({ label, items, columns, columnOf, itemKey, card, onOpe
         className={cx(
           "pui-board-card",
           onOpen && "pui-board-clickable",
-          canDrag && "pui-board-movable",
+          canMoveCard && "pui-board-movable",
           dragged === key && "pui-board-dragged",
           waiting && "pui-board-waiting"
         )}
@@ -231,7 +235,7 @@ export function Board<T>({ label, items, columns, columnOf, itemKey, card, onOpe
         <div id={`${prefix}-card-${key}`} className="pui-board-content">
           {card(item)}
         </div>
-        {canDrag && (
+        {canMoveCard && (
           <div className="pui-board-menu">
             <Menu
               trigger={<IconButton icon="ellipsis" label="Переместить" size="sm" disabled={waiting} />}

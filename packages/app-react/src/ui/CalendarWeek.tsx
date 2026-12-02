@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { Icon } from "./Icon.js";
 import { Spinner } from "./Spinner.js";
 import type { Base } from "./internal/base.js";
 import { runReported } from "./internal/busy.js";
@@ -24,6 +25,7 @@ import {
   type Span,
 } from "./internal/schedule.js";
 import { fromMinutes } from "./internal/times.js";
+import { focusVisible } from "./internal/touch.js";
 import { warnOnce } from "./internal/warn.js";
 
 /** Свободное время, которое нажали. */
@@ -40,12 +42,12 @@ export interface CalendarWeekProps<E extends CalendarEvent> extends Base<HTMLDiv
   /** День `YYYY-MM-DD`: показана его неделя, в узком месте только он */
   date: string;
   /** Листают недели или дни. Загрузите события недели `weekStart(date)` */
-  onDateChange: (date: string) => void;
+  onDateChange: (date: string) => unknown;
   /** События. Пока `undefined`, календарь показывает загрузку */
   events: readonly E[] | undefined;
   /** Нажатие на событие */
   onEventClick?: (event: E) => unknown;
-  /** Нажатие на свободное время: например, забронировать с этого времени */
+  /** Нажатие на свободное время: например, забронировать с этого времени. На телефоне первое касание показывает время, повторное касание по нему выбирает его */
   onSlotClick?: (slot: CalendarSlot) => unknown;
   /** Рабочие часы: остальные затенены, прокрутка начинается с первого. @default [8, 20] */
   hours?: readonly [number, number];
@@ -116,7 +118,9 @@ export function CalendarWeek<E extends CalendarEvent>({
   const body = useRef<HTMLDivElement>(null);
   const focusing = useRef(false);
   const scrolledFor = useRef("");
-  const [hover, setHover] = useState<{ day: string; minute: number } | null>(null);
+  const [hover, setHover] = useState<{ day: string; minute: number; touch?: boolean } | null>(null);
+  // Чем нажали колонку: палец сначала показывает время, а выбирает повторным касанием
+  const pointer = useRef("mouse");
   const [slot, setSlot] = useState(workStart * 60);
   const [focused, setFocused] = useState(false);
   const [minuteNow, setMinuteNow] = useState(nowMinute);
@@ -213,14 +217,28 @@ export function CalendarWeek<E extends CalendarEvent>({
     if (!onSlotClick || !event.currentTarget.contains(event.target as Node) || onEvent(event.target)) return;
     const minute = slotAt(event, event.currentTarget);
     setSlot(minute);
+    if (pointer.current === "touch") {
+      // Выбирает касание внутри показанного времени, любое другое переносит его
+      const y = event.clientY - event.currentTarget.getBoundingClientRect().top;
+      if (hover?.touch && hover.day === day && y >= hover.minute * PX && y <= hover.minute * PX + Math.max(LOWEST, slotStep * PX)) {
+        setHover(null);
+        pick(day, hover.minute);
+      } else setHover({ day, minute, touch: true });
+      return;
+    }
     pick(day, minute);
   };
   const goDay = (next: string) => {
     focusing.current = true;
-    onDateChange(next);
+    runReported(() => onDateChange(next));
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
+    // Колонку нажали мышью или пальцем, а потом взялись за клавиатуру: сначала показать, где время
+    if (!focused) {
+      setFocused(true);
+      if (event.key === "Enter" || event.key === " ") return event.preventDefault();
+    }
     const moves: Record<string, () => void> = {
       ArrowLeft: () => goDay(addDays(date, -1)),
       ArrowRight: () => goDay(addDays(date, 1)),
@@ -239,13 +257,15 @@ export function CalendarWeek<E extends CalendarEvent>({
     move();
   };
 
-  const ghost = (minute: number, keyboard: boolean) => (
+  const ghost = (minute: number, keyboard: boolean, touch = false) => (
     <span
       className="pui-week-ghost"
       data-focus={keyboard || undefined}
+      data-touch={touch || undefined}
       style={{ top: minute * PX + 1, height: Math.max(LOWEST, slotStep * PX) - 2 }}
       aria-hidden="true"
     >
+      {touch && <Icon name="plus" size={12} />}
       {timeText(minute)}
     </span>
   );
@@ -352,7 +372,7 @@ export function CalendarWeek<E extends CalendarEvent>({
               aria-pressed={day === date}
               aria-label={weekdayTitle(day)}
               data-today={day === now || undefined}
-              onClick={() => onDateChange(day)}
+              onClick={() => runReported(() => onDateChange(day))}
             >
               <span className="pui-week-weekday">{WEEKDAYS_SHORT[index]}</span>
               <span className="pui-week-pick-number">{Number(day.slice(8))}</span>
@@ -407,11 +427,12 @@ export function CalendarWeek<E extends CalendarEvent>({
                   data-day={day}
                   data-chosen={day === date || undefined}
                   tabIndex={onSlotClick ? (day === date ? 0 : -1) : undefined}
-                  onPointerMove={(event) => onPointerMove(event, day)}
-                  onPointerLeave={() => setHover(null)}
-                  onClick={(event) => onColumnClick(event, day)}
+                  onPointerDown={onSlotClick ? (event) => (pointer.current = event.pointerType) : undefined}
+                  onPointerMove={onSlotClick ? (event) => event.pointerType !== "touch" && onPointerMove(event, day) : undefined}
+                  onPointerLeave={onSlotClick ? (event) => event.pointerType !== "touch" && setHover(null) : undefined}
+                  onClick={onSlotClick ? (event) => onColumnClick(event, day) : undefined}
                   onKeyDown={onKeyDown}
-                  onFocus={(event) => event.target === event.currentTarget && setFocused(true)}
+                  onFocus={(event) => event.target === event.currentTarget && focusVisible(event.currentTarget) && setFocused(true)}
                   onBlur={(event) => event.target === event.currentTarget && setFocused(false)}
                 >
                   {weekend ? (
@@ -422,7 +443,7 @@ export function CalendarWeek<E extends CalendarEvent>({
                       {workEnd < 24 && <span className="pui-week-off" style={{ top: workEnd * HOUR, bottom: 0 }} />}
                     </>
                   )}
-                  {hover?.day === day && !(focused && day === date && hover.minute === slot) && ghost(hover.minute, false)}
+                  {hover?.day === day && !(focused && day === date && hover.minute === slot) && ghost(hover.minute, false, hover.touch)}
                   {focused && day === date && ghost(slot, true)}
                   {day === now && <span className="pui-week-now" style={{ top: minuteNow * PX }} />}
                   {pieces[index]!.map(piece)}

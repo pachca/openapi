@@ -27,7 +27,7 @@ export interface StepItem {
   person?: StepPerson;
   /** Когда: `YYYY-MM-DD` или `YYYY-MM-DDTHH:MM` */
   date?: string;
-  /** Комментарий: причина отказа, замечание */
+  /** Комментарий: причина отказа, замечание. Длинный обрезан до четырёх строк и весь виден в подсказке под указателем, на телефоне виден целиком */
   note?: ReactNode;
   /** Своё слово состояния вместо обычного */
   status?: string;
@@ -102,7 +102,7 @@ export function Steps({ label, items, kind = "approval", className, style, id, r
                 )}
                 {item.note != null && item.note !== "" && (
                   <div className={cx("pui-steps-note", state === "rejected" && "pui-steps-note-red")} title={typeof item.note === "string" ? item.note : undefined}>
-                    {item.note}
+                    <div className="pui-steps-note-text">{item.note}</div>
                   </div>
                 )}
               </div>

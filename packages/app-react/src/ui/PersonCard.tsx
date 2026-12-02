@@ -3,6 +3,7 @@ import { Popover } from "@base-ui/react/popover";
 import { Avatar } from "./Avatar.js";
 import { Tag } from "./Tag.js";
 import type { Base } from "./internal/base.js";
+import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { DialogContext } from "./internal/dialogContext.js";
 import { setOpener } from "./internal/layers.js";
@@ -24,7 +25,7 @@ export interface PersonCardPerson {
   away?: string;
   /** В сети: `online` зелёная точка, `away` жёлтая */
   presence?: "online" | "away" | "offline";
-  /** Когда был в сети, `YYYY-MM-DDTHH:MM` или строка ISO: показано, если не в сети */
+  /** Когда был в сети, `YYYY-MM-DDTHH:MM` или строка ISO с поясом: показано, если не в сети */
   lastSeen?: string;
   /** Почта */
   email?: string;
@@ -44,12 +45,12 @@ export interface PersonCardProps extends Base<HTMLDivElement> {
   /** Кнопки внизу: «Написать», «Профиль». Нажатие закрывает карточку */
   actions?: ReactNode;
   /** Карточку открыли или закрыли: удобно загрузить сотрудника только при открытии */
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean) => unknown;
 }
 
 const DELAY = 450;
 
-/** Карточка сотрудника при наведении на его имя или аватар: должность, статус, контакты и кнопки, как в Пачке. */
+/** Карточка сотрудника при наведении или нажатии на его имя или аватар: должность, статус, контакты и кнопки, как в Пачке. */
 export function PersonCard({ person, children, actions, onOpenChange, className, style, id, ref }: PersonCardProps) {
   const [open, setOpen] = useState(false);
   const current = useRef(false);
@@ -64,7 +65,7 @@ export function PersonCard({ person, children, actions, onOpenChange, className,
     if (current.current === next) return;
     current.current = next;
     setOpen(next);
-    notify.current?.(next);
+    runReported(() => notify.current?.(next));
   }, []);
   const handle = useMemo(() => ({ close: () => change(false), footer: null }), [change]);
   useEffect(() => {

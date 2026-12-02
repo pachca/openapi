@@ -21,7 +21,7 @@ export interface DonutChartProps<T> extends Base<HTMLElement> {
   format?: ChartFormat;
   /** Подпись под суммой в центре. @default "Всего" */
   centerLabel?: string;
-  /** Нажатие на часть */
+  /** Нажатие на часть. На телефоне первое касание показывает значение, второе нажимает */
   onClick?: (row: T) => unknown;
   /** Что показать без данных. @default "Нет данных" */
   empty?: ReactNode;
@@ -101,6 +101,8 @@ export function DonutChart<T>({
     const found = (event.target as Element).closest<HTMLElement>("[data-index]");
     return found ? Number(found.dataset.index) : null;
   };
+  // Палец сначала показывает значение: нажимает второе касание той же части
+  const armed = useRef(true);
   const focus =
     state === "ready"
       ? {
@@ -111,14 +113,20 @@ export function DonutChart<T>({
           onKeyDown: active.onKeyDown,
           onBlur: () => active.set(null),
           onPointerMove: (event: PointerEvent<HTMLElement>) => active.set(pick(event)),
-          onPointerDown: (event: PointerEvent<HTMLElement>) => active.set(pick(event)),
+          onPointerDown: (event: PointerEvent<HTMLElement>) => {
+            const index = pick(event);
+            armed.current = event.pointerType !== "touch" || (index !== null && index === active.index);
+            active.set(index);
+          },
           onPointerLeave: (event: PointerEvent<HTMLElement>) => {
             if (event.pointerType !== "touch") active.set(null);
           },
-          onClick: (event: { target: EventTarget }) => {
-            const index = pick(event);
-            if (index !== null) enter(index);
-          },
+          onClick: onClick
+            ? (event: { target: EventTarget }) => {
+                const index = pick(event);
+                if (index !== null && armed.current) enter(index);
+              }
+            : undefined,
         }
       : undefined;
   const clickable = Boolean(onClick);

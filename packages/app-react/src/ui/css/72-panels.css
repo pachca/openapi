@@ -13,7 +13,12 @@
   .pui-accordion-item + .pui-accordion-item { border-top: 1px solid var(--pui-border); }
   .pui-accordion-summary { display: flex; align-items: center; gap: 12px; padding: 14px 20px; color: var(--pui-foreground); list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
   .pui-accordion-summary::-webkit-details-marker { display: none; }
-  .pui-accordion-summary:hover { background: var(--pui-card-accent); }
+  @media (hover: hover) {
+    .pui-accordion-summary:hover { background: var(--pui-card-accent); }
+  }
+  @media (hover: none) {
+    .pui-accordion-summary:active { background: var(--pui-card-accent); }
+  }
   .pui-accordion-summary:focus-visible { outline: 2px solid var(--pui-foreground-primary); outline-offset: -2px; }
   .pui-accordion-item:first-child > .pui-accordion-summary:focus-visible { border-radius: var(--pui-radius-s) var(--pui-radius-s) 0 0; }
   .pui-accordion-item:last-child:not([open]) > .pui-accordion-summary:focus-visible { border-radius: 0 0 var(--pui-radius-s) var(--pui-radius-s); }
@@ -26,12 +31,12 @@
   .pui-accordion-title { flex: 1 1 12em; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: break-word; }
   .pui-accordion-meta { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
   .pui-accordion-item[data-disabled] > .pui-accordion-summary { background: none; cursor: default; opacity: 0.5; }
-  .pui-accordion-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 20px; border-top: 1px solid var(--pui-border); font-size: 14px; line-height: 20px; container: pui / inline-size; }
+  .pui-accordion-panel { --pui-accordion-x: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px var(--pui-accordion-x); border-top: 1px solid var(--pui-border); font-size: 14px; line-height: 20px; container: pui / inline-size; }
   .pui-accordion-panel > * { flex: none; }
   .pui-accordion-panel > p { overflow-wrap: anywhere; }
   /* Список внутри раздела: строки раздела, а не своя карточка */
-  .pui-accordion-panel > .pui-list { margin: -16px -20px; overflow: visible; border-radius: 0; background: none; box-shadow: none; }
-  .pui-accordion-panel > .pui-list > .pui-list-item { padding: 14px 20px; }
+  .pui-accordion-panel > .pui-list { margin: -16px calc(-1 * var(--pui-accordion-x)); overflow: visible; border-radius: 0; background: none; box-shadow: none; }
+  .pui-accordion-panel > .pui-list > .pui-list-item { padding: 14px var(--pui-accordion-x); }
 
   /* Скрытая часть под заголовком со стрелкой */
   .pui-collapsible { min-width: 0; interpolate-size: allow-keywords; }
@@ -40,7 +45,16 @@
   .pui-collapsible-summary:focus-visible { outline: 2px solid var(--pui-foreground-primary); outline-offset: 2px; }
   .pui-collapsible-chevron { color: var(--pui-muted-icon); rotate: -90deg; transition: rotate 0.15s var(--pui-ease), color 0.15s var(--pui-ease); }
   .pui-collapsible[open] > .pui-collapsible-summary > .pui-collapsible-chevron { rotate: none; }
-  .pui-collapsible-summary:hover > .pui-collapsible-chevron { color: var(--pui-foreground); }
+  @media (hover: hover) {
+    .pui-collapsible-summary:hover > .pui-collapsible-chevron { color: var(--pui-foreground); }
+  }
+  @media (hover: none) {
+    .pui-collapsible-summary:active > .pui-collapsible-chevron { color: var(--pui-foreground); }
+  }
+  /* Палец: заголовок нажимается на 44 px, содержимое ниже не сдвигается */
+  @media (pointer: coarse) {
+    .pui-collapsible-summary { padding-block: 12px; margin-block: -6px; }
+  }
   .pui-collapsible-title { min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
   .pui-collapsible-meta { flex: none; margin-left: 2px; color: var(--pui-muted); font-size: 13px; line-height: 16px; white-space: nowrap; }
   .pui-collapsible-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin-top: 6px; padding-left: 26px; }
@@ -51,13 +65,13 @@
   :is(.pui-accordion-item, .pui-collapsible)[open]::details-content { block-size: auto; }
 
   @container pui (max-width: 383.98px) {
-    .pui-accordion-summary, .pui-accordion-panel { padding-inline: 16px; }
-    .pui-accordion-panel > .pui-list { margin-inline: -16px; }
-    .pui-accordion-panel > .pui-list > .pui-list-item { padding-inline: 16px; }
+    /* Отступ по ширине всего раздела: панель сама контейнер, поэтому список берёт отступ из переменной */
+    .pui-accordion-summary { padding-inline: 16px; }
+    .pui-accordion-panel { --pui-accordion-x: 16px; }
   }
 
   /* Панель справа поверх экрана */
-  .pui-sheet { --pui-sheet-width: 400px; position: fixed; inset: 0 0 0 auto; z-index: 1000; display: flex; flex-direction: column; width: min(var(--pui-sheet-width), 100%); border-left: 1px solid var(--pui-border); background: var(--pui-background); box-shadow: var(--pui-sheet-shadow); color: var(--pui-foreground); animation: pui-sheet-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
+  .pui-sheet { --pui-sheet-width: 400px; position: fixed; inset: 0 0 0 auto; z-index: 1000; display: flex; flex-direction: column; width: min(var(--pui-sheet-width), 100%); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0; border-left: 1px solid var(--pui-border); background: var(--pui-background); box-shadow: var(--pui-sheet-shadow); color: var(--pui-foreground); animation: pui-sheet-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
   @keyframes pui-sheet-in { from { translate: 100% 0; } }
   .pui-sheet:focus-visible { outline: none; }
   .pui-sheet-lg { --pui-sheet-width: 560px; }
@@ -71,6 +85,10 @@
   .pui-sheet-title { overflow: hidden; font-size: 15px; line-height: 20px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .pui-sheet-description { overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
   .pui-sheet-actions { display: flex; flex: none; align-items: center; gap: 4px; margin-left: 8px; }
+  /* Места нажатия соседних кнопок по 44 px не заходят друг на друга */
+  @media (pointer: coarse) {
+    .pui-sheet-actions { gap: 16px; }
+  }
   .pui-sheet-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 20px; min-height: 0; padding: 20px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; container: pui / inline-size; }
   .pui-sheet-body > * { flex: none; }
   .pui-sheet-body > p { overflow-wrap: anywhere; }
@@ -87,6 +105,7 @@
   /* Окно Пачки уже узкое: панель занимает его целиком, как окно на телефоне */
   @media (max-width: 479.98px) {
     .pui-sheet { width: 100%; border-left: 0; box-shadow: none; }
+    .pui-sheet { padding-left: env(safe-area-inset-left, 0px); }
   }
   @media (max-width: 383.98px) {
     .pui-sheet-header { padding-inline: 12px; }
@@ -106,8 +125,8 @@
   .pui-slider-input::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--pui-slider-fill); }
   .pui-slider-input::-webkit-slider-thumb { box-sizing: border-box; width: 14px; height: 14px; margin-top: -4px; border: 1px solid var(--pui-border); border-radius: 50%; background: var(--pui-slider-thumb); box-shadow: var(--pui-slider-shadow); cursor: grab; transition: box-shadow 0.15s var(--pui-ease); -webkit-appearance: none; appearance: none; }
   .pui-slider-input::-moz-range-thumb { box-sizing: border-box; width: 14px; height: 14px; border: 1px solid var(--pui-border); border-radius: 50%; background: var(--pui-slider-thumb); box-shadow: var(--pui-slider-shadow); cursor: grab; transition: box-shadow 0.15s var(--pui-ease); }
-  .pui-slider-input:not(:disabled)::-webkit-slider-thumb:hover, .pui-slider-input:not(:disabled):active::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--pui-primary-banner), var(--pui-slider-shadow); }
-  .pui-slider-input:not(:disabled)::-moz-range-thumb:hover, .pui-slider-input:not(:disabled):active::-moz-range-thumb { box-shadow: 0 0 0 4px var(--pui-primary-banner), var(--pui-slider-shadow); }
+  .pui-slider-input:not(:disabled):active::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--pui-primary-banner), var(--pui-slider-shadow); }
+  .pui-slider-input:not(:disabled):active::-moz-range-thumb { box-shadow: 0 0 0 4px var(--pui-primary-banner), var(--pui-slider-shadow); }
   .pui-slider-input:active::-webkit-slider-thumb { cursor: grabbing; }
   .pui-slider-input:active::-moz-range-thumb { cursor: grabbing; }
   .pui-slider-input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--pui-card), 0 0 0 4px var(--pui-foreground-primary); }
@@ -140,6 +159,21 @@
   .pui-slider-range .pui-slider-input::-moz-range-progress { background: transparent; }
   .pui-slider-range .pui-slider-input::-webkit-slider-thumb { pointer-events: auto; }
   .pui-slider-range .pui-slider-input::-moz-range-thumb { pointer-events: auto; }
+
+  /* Палец. На iOS родной ползунок ловит касание только точно на кружке: полосу ведёт сам компонент,
+     поле и кружок касания не ловят. Полосу берут и на 12 px выше и ниже, подписи под ней нажатие не перехватывают */
+  @media (pointer: coarse) {
+    .pui-slider-box { touch-action: pan-y; }
+    .pui-slider-box::before { content: ""; position: absolute; inset: -12px 0; }
+    .pui-slider-input { pointer-events: none; }
+    .pui-slider .pui-slider-input::-webkit-slider-thumb { pointer-events: none; }
+    .pui-slider .pui-slider-input::-moz-range-thumb { pointer-events: none; }
+    .pui-slider-marks { pointer-events: none; }
+  }
+  @media (hover: hover) {
+    .pui-slider-input:not(:disabled)::-webkit-slider-thumb:hover { box-shadow: 0 0 0 4px var(--pui-primary-banner), var(--pui-slider-shadow); }
+    .pui-slider-input:not(:disabled)::-moz-range-thumb:hover { box-shadow: 0 0 0 4px var(--pui-primary-banner), var(--pui-slider-shadow); }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     :is(.pui-accordion-item, .pui-collapsible)::details-content { transition: none; }

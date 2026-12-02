@@ -1,6 +1,7 @@
 import type { Base } from "./internal/base.js";
 import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
+import { isTouch } from "./internal/touch.js";
 import { useOwnRef } from "./internal/refs.js";
 import { Icon } from "./Icon.js";
 import { Spinner } from "./Spinner.js";
@@ -56,13 +57,20 @@ export function SearchInput({ value, onChange, label = "Поиск", placeholder
         aria-label={label}
         aria-keyshortcuts="Escape"
         autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         placeholder={placeholder}
         value={value}
         disabled={disabled}
         autoFocus={autoFocus}
         onChange={(event) => runReported(() => onChange(event.target.value))}
         onKeyDown={(event) => {
-          if (event.key === "Enter") event.preventDefault(); // ищет по мере набора, форму вокруг не отправляет
+          if (event.key === "Enter") {
+            event.preventDefault(); // ищет по мере набора, форму вокруг не отправляет
+            // На телефоне «Найти» прячет клавиатуру: она закрывает половину найденного
+            if (isTouch()) event.currentTarget.blur();
+          }
           if (event.key !== "Escape" || !value) return;
           event.preventDefault();
           event.stopPropagation(); // окно вокруг не закрывается

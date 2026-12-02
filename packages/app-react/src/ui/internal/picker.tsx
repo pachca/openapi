@@ -71,6 +71,9 @@ export function SinglePicker({ value, onChange, items, placeholder, unknown, nam
               {...control}
               ref={inputRef}
               className="pui-picker-input"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               data-chosen={(said !== "" && !search.open) || undefined}
               placeholder={said || (value && !items ? "" : placeholder)}
               aria-describedby={cx(said !== "" && saidId, control["aria-describedby"]) || undefined}
@@ -164,6 +167,9 @@ export function MultiPicker({ value, onChange, items, placeholder, unknown, look
                 {...ids.control}
                 ref={inputRef}
                 className="pui-picker-input"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 placeholder={value.length === 0 ? placeholder : ""}
                 aria-busy={busy || undefined}
                 onKeyDown={keepForm(search.open)}

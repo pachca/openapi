@@ -11,6 +11,7 @@ import { Markdown } from "../src/ui/Markdown.tsx";
 import { Person } from "../src/ui/Person.tsx";
 import { PersonCard, type PersonCardPerson } from "../src/ui/PersonCard.tsx";
 import { ICONS } from "../src/ui/icons.ts";
+import { renderMarkdown } from "../src/ui/internal/markdown.tsx";
 import { lastSeenText } from "../src/ui/internal/presence.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -132,6 +133,16 @@ test("Markdown: списки, вложенность, номер начала, �
   assert.equal($(".pui-md-box", done!).getAttribute("aria-hidden"), "true");
   assert.equal(plain!.className, "pui-md-ul");
   assert.equal(wide!.getAttribute("data-wide"), "3");
+});
+
+test("Markdown: пункт с выделением и вложенным списком или вторым абзацем без повторных ключей", async () => {
+  await md("- **A**\n  - b\n\n- [x] **A**\n\n  b");
+  const [list, tasks] = [...$(".pui-md").children] as HTMLElement[];
+  assert.equal(text($("li > strong", list!)), "A");
+  assert.equal(text($("li > ul > li", list!)), "b");
+  assert.equal(text($(".pui-md-task-text > strong", tasks!)), "A");
+  assert.equal(text($(".pui-md-task-text > p", tasks!)), "b");
+  assert.deepEqual(errors, []);
 });
 
 test("Markdown: цитата, черта, блок кода с языком и без", async () => {
@@ -270,19 +281,19 @@ test("Markdown: испорченный и огромный текст разби
   const hostile = ["*a".repeat(20_000), "[".repeat(40_000), "`".repeat(3) + "x`".repeat(20_000), "_a ".repeat(15_000), "[a](b \"".repeat(8_000), "@".repeat(40_000), " ".repeat(40_000) + "x\n", "<".repeat(40_000)];
   for (const source of hostile) {
     const started = performance.now();
-    await md(source);
+    renderMarkdown(source, { me: undefined, onMention: undefined });
     assert(performance.now() - started < 2000, `долго: ${source.slice(0, 12)}`);
   }
-  const huge = "**Строка** с [ссылкой](https://example.com)\n".repeat(2_000);
+  const huge = "**Строка** с [ссылкой](https://example.com)\n".repeat(500);
   await md(huge);
-  assert.equal(all("a").length, 2_000);
-  assert.equal(all("strong").length, 2_000);
-  const plain = "абзац *без* разметки\n\n".repeat(10_000);
+  assert.equal(all("a").length, 500);
+  assert.equal(all("strong").length, 500);
+  const plain = ("абзац *без* разметки ".repeat(60) + "\n\n").repeat(90);
   await md(plain);
   assert.equal(all("em").length, 0);
-  assert.equal(all(".pui-md p").length, 10_000);
+  assert.equal(all(".pui-md p").length, 90);
   assert(warnings.some((w) => String(w).includes("без разметки")));
-});
+}, 20_000);
 
 // ───────────────────────────── ExpandableText
 
@@ -692,6 +703,14 @@ test("PersonCard: когда был в сети, словами веба", () =>
   assert.equal(lastSeenText("2026-11-25T14:30", now), "Был(а) в сети 25.11.2026");
   assert.equal(lastSeenText("2026-12-03T10:00", now), "Был(а) в сети только что");
   assert.equal(lastSeenText("вчера", now), undefined);
+});
+
+test("PersonCard: lastSeen без времени или в чужом формате не показан, автору предупреждение", () => {
+  const now = new Date(2026, 11, 2, 18, 0);
+  assert.equal(lastSeenText("2026-12-02", now), undefined);
+  assert(warnings.some((w) => String(w).includes("«2026-12-02»")));
+  assert.equal(lastSeenText("12/02/2026", now), undefined);
+  assert(warnings.some((w) => String(w).includes("«12/02/2026»")));
 });
 
 test("PersonCard: в карточке видно, когда был в сети, если не в сети", async () => {

@@ -330,12 +330,12 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Графики   BarChart(label, data, category, series: { label, value, tone }[], stacked, orientation, format, onClick),
               LineChart(label, data, category, series, area), DonutChart(label, data, category, value), Sparkline(label, values)
               в строке таблицы. format: number | currency | percent
-    Календари CalendarWeek(label, date, onDateChange, events, onEventClick, onSlotClick, hours), CalendarMonth(label, month,
-              onMonthChange, events, onEventClick, onDayClick), Timeline(label, month, onMonthChange, rows, events, onDayClick),
-              weekStart(дата) даёт понедельник для запроса недели
+    Календари CalendarWeek(label, date, onDateChange, events, onEventClick, onSlotClick, hours, actions), CalendarMonth(label,
+              month, onMonthChange, events, onEventClick, onDayClick, actions), Timeline(label, month, onMonthChange, rows, events,
+              onDayClick, actions), weekStart(дата) даёт понедельник для запроса недели
     Значения  Tag(tone: gray | blue | green | yellow | red), Badge(value), Dot(tone), Person(name, src, description),
               Avatar(name, src), AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг
-              Person или Avatar: карточка сотрудника при наведении
+              Person или Avatar: карточка сотрудника при наведении или нажатии
     Текст     Markdown(text, size: md | sm, me, onMention) как в Пачке, HTML в тексте остаётся текстом, ExpandableText(lines,
               onMore) режет длинное до «Подробнее», CopyField(value, mono) значение с кнопкой «Скопировать»
     Действия  Button(variant: primary | secondary | ghost | danger | link, size: sm, icon, busy, onClick | render),
@@ -354,7 +354,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               Empty(title, description, icon, action), Loading, Skeleton, Spinner, ErrorScreen(error, onRetry), errorText(ошибка)
 
 - Общий `Page` с `NavTabs` один, в корне роутера. Экран со своей шириной оборачивает себя во вложенный `<Page width="narrow">`: он
-  только сужает колонку. Шапку с названием рисует Пачка. Кнопка `primary` на экране одна.
+  только сужает колонку. Шапку с названием рисует Пачка. Кнопка `primary` на экране одна, у календаря она в его `actions`.
 - У раздела свой адрес, `/` переводит на первый (`beforeLoad: () => { throw redirect({ to: "/notes" }) }`), запись лежит под ним
   (`/notes/$id`): так вкладка `<Link to="/notes" />` выбрана и на записи. Вкладка на `/` выбрана только на `/`.
 - На экране записи назад ведёт `<Button variant="ghost" icon="arrow-left" render={<Link to="/notes" />}>`, одно редкое действие это
@@ -375,9 +375,9 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   столбик на части, `orientation="horizontal"` для длинных подписей), `LineChart` показывает ход по дням, `DonutChart` доли целого
   (мелкие сложит в «Другое» сам). Подсказку, легенду, заготовку на `undefined` и таблицу значений для экранного диктора график рисует
   сам, свою таблицу ради диктора не добавляйте. Запрос отдаёт посчитанные суммы за период, а не все записи.
-- Даты: `CalendarWeek` для брони по часам (переговорки, машины), `CalendarMonth` для событий по дням (дежурства, мероприятия),
-  `Timeline` для того, кто когда (отпуска, командировки: строка на сотрудника). В узком месте неделя становится днём, месяц списком.
-  Событие `{ id, title, start, end, tone }`, у полосы `Timeline` ещё `row` (`id` строки): день `"2026-12-02"`, время
+- Даты: `CalendarWeek` для брони по часам (переговорки, машины), `CalendarMonth` для событий по дням (мероприятия, сроки, релизы),
+  `Timeline` для того, кто когда (отпуска, дежурства, командировки: строка на сотрудника). В узком месте неделя становится днём,
+  месяц списком. Событие `{ id, title, start, end, tone }`, у полосы `Timeline` ещё `row` (`id` строки): день `"2026-12-02"`, время
   `"2026-12-02T14:30"` без пояса, так и храните. Запрос берёт неделю или месяц по индексу равенством (у записи поле дня или месяца,
   многодневная кладёт строку на каждый месяц). `onSlotClick` и `onDayClick` открывают форму, мутация отказывает при пересечении.
 - Длинное описание: `<ExpandableText><Markdown text={…} /></ExpandableText>`. Подробности, после которых сотрудник вернётся туда же

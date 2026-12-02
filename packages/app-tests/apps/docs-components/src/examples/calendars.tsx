@@ -11,20 +11,19 @@ import {
 
 export function CalendarMonthExample() {
   const [month, setMonth] = useState("2026-12");
-  const duty: CalendarEvent[] = [
-    { id: 1, title: "Дежурит Марат", start: "2026-11-30", end: "2026-12-06" },
-    { id: 2, title: "Релиз", start: "2026-12-03T18:00", end: "2026-12-03T20:00", tone: "purple" },
-    { id: 3, title: "Дежурит Анна", start: "2026-12-07", end: "2026-12-13", tone: "green" },
-    { id: 4, title: "Аудит", start: "2026-12-10T22:00", end: "2026-12-10T23:30", tone: "yellow" },
-    { id: 5, title: "Дежурит Игорь", start: "2026-12-14", end: "2026-12-20" },
-    { id: 6, title: "Дежурит Дарья", start: "2026-12-21", end: "2026-12-27", tone: "green" },
+  const events: CalendarEvent[] = [
+    { id: 1, title: "Релиз", start: "2026-12-03T18:00", end: "2026-12-03T20:00", tone: "purple" },
+    { id: 2, title: "Конференция", start: "2026-12-08", end: "2026-12-10", tone: "green" },
+    { id: 3, title: "Аудит", start: "2026-12-10T22:00", end: "2026-12-10T23:30", tone: "yellow" },
+    { id: 4, title: "Отчёт", start: "2026-12-15", tone: "red" },
+    { id: 5, title: "Ретро", start: "2026-12-21T11:00", end: "2026-12-21T12:30" },
   ];
   return (
     <CalendarMonth
-      label="Дежурства"
+      label="Релизы и сроки"
       month={month}
       onMonthChange={setMonth}
-      events={duty}
+      events={events}
       onEventClick={(event) => toast(event.title)}
     />
   );

@@ -3,6 +3,7 @@ import { Combobox as Parts } from "@base-ui/react/combobox";
 import { Icon } from "../Icon.js";
 import { ChoiceText, Tick, emptyText, matches, type ChoiceItem } from "./choice.js";
 import { cx } from "./cx.js";
+import { isTouch } from "./touch.js";
 
 // Сколько строк рисовать сразу: остальные добавляются, когда до них долистали
 const STEP = 50;
@@ -33,6 +34,7 @@ export function useSearch(items: readonly ChoiceItem[] | undefined, chosen: stri
   const [open, setOpen] = useState(false);
   const [query, setQueryText] = useState("");
   const [limit, setLimit] = useState(STEP);
+  const [touch] = useState(isTouch);
   const collection = useMemo(
     () =>
       Parts.createItems<ChoiceItem, string>(items ?? [], {
@@ -66,7 +68,8 @@ export function useSearch(items: readonly ChoiceItem[] | undefined, chosen: stri
       items: collection as never,
       filter: matches,
       limit: shown,
-      autoHighlight: true,
+      // Пальцем список открывают, чтобы листать: первая строка подсвечивается, только когда что-то набрали
+      autoHighlight: !touch || query !== "",
       inputValue: query,
       modal: false,
       onItemHighlighted: (_, details) => {
@@ -118,7 +121,7 @@ export function SearchField({ query, onClear }: { query: string; onClear: () => 
       <svg className="pui-icon" width="20" height="20" viewBox="-2.667 -2.667 29.333 29.333" fill="none" stroke="currentColor" strokeWidth="2.347" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="m21 21-4.34-4.34M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0" />
       </svg>
-      <Parts.Input ref={input} className="pui-choice-search-input" placeholder="Поиск…" aria-label="Поиск" />
+      <Parts.Input ref={input} className="pui-choice-search-input" placeholder="Поиск…" aria-label="Поиск" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
       {query !== "" && (
         <button
           type="button"

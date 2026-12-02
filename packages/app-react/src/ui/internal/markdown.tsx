@@ -1,7 +1,7 @@
 // Разбор Markdown в элементы React. HTML не строится вовсе: что бы ни было в тексте, на экран попадает текстом.
 // Строчный разбор идёт по индексам за один проход, без регулярных выражений над всем текстом,
 // поэтому длинный или нарочно испорченный текст не подвешивает страницу.
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { CopyButton } from "../CopyButton.js";
 import { Icon } from "../Icon.js";
 import { runReported } from "./busy.js";
@@ -689,7 +689,10 @@ const inline = (text: string, view: MarkdownView) => inlineNodes(parseInline(tex
 function itemNodes(item: Item, view: MarkdownView): ReactNode {
   const [first, ...rest] = item.c;
   // Короткий пункт без абзаца, как в сообщениях Пачки
-  const content = first?.t === "p" ? [...inline(first.v, view), ...blockNodes(rest, view)] : blockNodes(item.c, view);
+  const content =
+    first?.t === "p"
+      ? [<Fragment key="text">{inline(first.v, view)}</Fragment>, ...blockNodes(rest, view)]
+      : blockNodes(item.c, view);
   if (item.task === undefined) return content;
   const done = item.task === "x";
   return (

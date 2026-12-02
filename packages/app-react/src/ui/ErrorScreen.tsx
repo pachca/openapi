@@ -20,7 +20,7 @@ export function ErrorScreen({ error, onRetry, className, style, id, ref }: Error
       </span>
       <div className="pui-error-screen-text">
         <h2>Что-то пошло не так</h2>
-        <p>{ownText(error) ?? "Обновите страницу или попробуйте позже"}</p>
+        <p>{ownText(error) ?? "Откройте приложение заново или попробуйте позже"}</p>
       </div>
       {onRetry && retryHelps(error) && (
         <Button icon="rotate-cw" onClick={() => onRetry()}>

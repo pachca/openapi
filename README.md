@@ -5,6 +5,7 @@
 [![npm](https://img.shields.io/npm/v/@pachca/cli)](https://www.npmjs.com/package/@pachca/cli)
 [![npm](https://img.shields.io/npm/v/@pachca/generator)](https://www.npmjs.com/package/@pachca/generator)
 [![npm](https://img.shields.io/npm/v/@pachca/mcp-manifest)](https://www.npmjs.com/package/@pachca/mcp-manifest)
+[![npm](https://img.shields.io/npm/v/@pachca/app-sdk)](https://www.npmjs.com/package/@pachca/app-sdk)
 [![npm](https://img.shields.io/npm/v/n8n-nodes-pachca)](https://www.npmjs.com/package/n8n-nodes-pachca)
 [![PyPI](https://img.shields.io/pypi/v/pachca-sdk)](https://pypi.org/project/pachca-sdk/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -19,7 +20,7 @@
 | [CLI](#cli) | Терминалу, скриптам, CI и агентам с терминалом | `packages/cli` |
 | [Скиллы и плагин](#скиллы-и-плагин) | Агенту с MCP-сервером, CLI или кодом на API: одиннадцать скиллов о задачах в Пачке из нескольких шагов и плагин «Пачка» для Claude Code, приложения Claude, Codex, VS Code и Cursor | `plugins/pachca` |
 | [SDK](#sdk) и [генератор](#генератор) | Своему коду на TypeScript, Python, Go, Kotlin, Swift и C# | `sdk/`, `packages/generator` |
-| [Приложения](https://dev.pachca.com/guides/apps/overview) | Команде, которой нужен свой инструмент прямо в Пачке: заявки, график, реестр. Код пишет агент или разработчик, экраны собираются из готовых компонентов в дизайн-системе Пачки, размещает и хранит данные Пачка | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, примеры в `packages/app-tests/apps` |
+| [Приложения](#приложения) | Команде, которой нужен свой инструмент прямо в Пачке: заявки, график, реестр. Код пишет агент или разработчик, экраны собираются из готовых компонентов в дизайн-системе Пачки, размещает и хранит данные Пачка | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, примеры в `packages/app-tests/apps` |
 | [n8n](#n8n) | Автоматизациям без кода | `integrations/n8n` |
 | [Документация](https://dev.pachca.com) и [файлы для агентов](#ai-интеграции) | Разработчикам и агентам: гайды, методы, `llms.txt`, Markdown каждой страницы | `apps/docs` |
 | [OpenAPI](https://dev.pachca.com/openapi.yaml) | Любым инструментам, которые читают OpenAPI | `packages/spec` |
@@ -169,6 +170,32 @@ npx @pachca/generator --output ./generated --lang typescript,python,go,kotlin,sw
 | `--examples` | Генерировать `examples.json` с примерами вызовов |
 
 **Документация**: https://dev.pachca.com/guides/sdk/overview
+
+## Приложения
+
+Приложение — это экраны на React и серверные функции на TypeScript, которые размещает Пачка. Она хранит данные приложения, а сотрудники открывают его прямо в Пачке на компьютере и в приложении для iOS и Android. Экраны собираются из [готовых компонентов](https://dev.pachca.com/guides/apps/components) `@pachca/app-react/ui` в дизайн-системе Пачки. Приложение собирает агент со скиллом [`pachca-apps`](#скиллы-и-плагин) или разработчик.
+
+```bash
+# Новое приложение из заготовки или из готового примера
+npm create @pachca/app@latest notes -- --name "Заметки"
+npm create @pachca/app@latest vacations -- --from vacations
+npm create @pachca/app@latest -- --list   # список готовых примеров
+
+cd vacations
+npx pachca-app check            # типы, права манифеста, хосты, импорты
+npx pachca-app preview --shots  # экраны на примерах данных из preview.ts и снимки PNG для агента
+npx pachca-app ship             # проверка, сборка и загрузка версии в Пачку
+```
+
+| Пакет | Что внутри |
+|-------|------------|
+| [`@pachca/create-app`](packages/create-app) | Заготовка и шесть готовых примеров для `--from` |
+| [`@pachca/app-sdk`](packages/app-sdk) | Строители функций, схема данных, клиент API Пачки для функций, команда `pachca-app` |
+| [`@pachca/app-react`](packages/app-react) | Хуки для экранов и компоненты `@pachca/app-react/ui` |
+
+Нужен Node.js 22.12 или новее, из ветки 20 подойдёт 20.19 и выше. Загружает приложение владелец или администратор пространства, для `ship` нужен `@pachca/cli` 2026.12.0 или новее со входом `pachca auth login`. Команды `check`, `build` и `preview` работают на компьютере без входа и без Пачки.
+
+**Документация**: [dev.pachca.com/guides/apps](https://dev.pachca.com/guides/apps/overview) · **Быстрый старт**: [dev.pachca.com/guides/apps/quickstart](https://dev.pachca.com/guides/apps/quickstart) · **Компоненты**: [dev.pachca.com/guides/apps/components](https://dev.pachca.com/guides/apps/components) · **Просмотр на компьютере**: [dev.pachca.com/guides/apps/preview](https://dev.pachca.com/guides/apps/preview)
 
 ## Тестирование
 

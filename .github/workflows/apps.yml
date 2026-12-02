@@ -47,6 +47,17 @@ jobs:
           PACHCA_PREVIEW_SHOTS: required
         run: bunx turbo run test --filter=@pachca/app-sdk --filter=@pachca/app-react --filter=@pachca/app-tests
 
+      # What preview --shots saw when a test failed: the PNGs and report.json of
+      # the example copies the tests made.
+      - name: Keep the preview shots of a failed test
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-shots
+          path: packages/app-tests/.tmp/**/.preview/
+          if-no-files-found: ignore
+          retention-days: 7
+
       # The packages keep 0.0.0 in the repository: the declared release number
       # (releases.json, 0.0.0 on a task branch) goes into all three, with
       # `workspace:*` rewritten to it.

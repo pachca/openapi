@@ -118,7 +118,7 @@
   .pui-slider { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
   .pui-slider-track { flex: 1 1 auto; min-width: 0; }
   .pui-slider-box { position: relative; height: 20px; }
-  .pui-slider-input { --pui-slider-fill: var(--pachca-primary); --pui-slider-rest: var(--pui-accent-elevated); display: block; width: 100%; height: 20px; margin: 0; padding: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
+  .pui-slider-input { --pui-slider-fill: var(--pui-primary-mark); --pui-slider-rest: var(--pui-accent-elevated); display: block; width: 100%; height: 20px; margin: 0; padding: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
   .pui-slider-input:focus-visible { outline: none; }
   .pui-slider-input::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--pui-slider-fill) var(--pui-fill), var(--pui-slider-rest) var(--pui-fill)); }
   .pui-slider-input::-moz-range-track { height: 6px; border-radius: 999px; background: var(--pui-slider-rest); }
@@ -149,7 +149,7 @@
   .pui-slider-mark[data-hidden] { visibility: hidden; }
 
   /* Два ползунка на одной полосе: полоса общая, у самих полей она прозрачная и не ловит нажатия */
-  .pui-slider-range .pui-slider-box { --pui-slider-fill: var(--pachca-primary); --pui-slider-rest: var(--pui-accent-elevated); cursor: pointer; touch-action: pan-y; }
+  .pui-slider-range .pui-slider-box { --pui-slider-fill: var(--pui-primary-mark); --pui-slider-rest: var(--pui-accent-elevated); cursor: pointer; touch-action: pan-y; }
   .pui-slider-range .pui-slider-box[data-disabled] { --pui-slider-fill: var(--pui-border-elevated); --pui-slider-rest: var(--pui-button-disabled); cursor: default; }
   .pui-slider-rail { position: absolute; inset: 7px 0; border-radius: 999px; background: linear-gradient(to right, var(--pui-slider-rest) var(--pui-from), var(--pui-slider-fill) var(--pui-from) var(--pui-to), var(--pui-slider-rest) var(--pui-to)); }
   .pui-slider-range .pui-slider-input { position: absolute; inset: 0; pointer-events: none; }

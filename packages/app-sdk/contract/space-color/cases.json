@@ -1,0 +1,19 @@
+{
+  "_comment": "Цвет пространства: настройка пространства (тон, насыщенность, светлота) даёт четыре входа CSS. Платформа пишет css без слоя первым элементом <head> до первого кадра и переписывает его при смене цвета. inputs null и пустой css значат стандартные цвета. Расчёт в space-color.mjs. Порт на другом языке сверяет c и tint с точностью 0.0001, остальное точно.",
+  "cases": [
+    { "name": "Стандартный цвет", "theme": { "hue": 271, "chroma": 0.22, "lightness": 0.5482 }, "inputs": { "l": 0.5482, "c": 0.2501, "h": 271, "tint": 1 }, "css": ":root{--pachca-space-l:0.5482;--pachca-space-c:0.2501;--pachca-space-h:271;--pachca-space-tint:1}" },
+    { "name": "Зелёный", "theme": { "hue": 155, "chroma": 0.15, "lightness": 0.56 }, "inputs": { "l": 0.56, "c": 0.1392, "h": 155, "tint": 1 }, "css": ":root{--pachca-space-l:0.56;--pachca-space-c:0.1392;--pachca-space-h:155;--pachca-space-tint:1}" },
+    { "name": "Очень светлый жёлтый", "theme": { "hue": 95, "chroma": 0.16, "lightness": 0.9 }, "inputs": { "l": 0.9, "c": 0.1589, "h": 95, "tint": 1 }, "css": ":root{--pachca-space-l:0.9;--pachca-space-c:0.1589;--pachca-space-h:95;--pachca-space-tint:1}" },
+    { "name": "Очень тёмный синий", "theme": { "hue": 262, "chroma": 0.12, "lightness": 0.28 }, "inputs": { "l": 0.28, "c": 0.138, "h": 262, "tint": 0.5 }, "css": ":root{--pachca-space-l:0.28;--pachca-space-c:0.138;--pachca-space-h:262;--pachca-space-tint:0.5}" },
+    { "name": "Серый", "theme": { "hue": 271, "chroma": 0, "lightness": 0.5 }, "inputs": { "l": 0.5, "c": 0, "h": 271, "tint": 0 }, "css": ":root{--pachca-space-l:0.5;--pachca-space-c:0;--pachca-space-h:271;--pachca-space-tint:0}" },
+    { "name": "Граница: тёмный текст на кнопке", "theme": { "hue": 95, "chroma": 0.16, "lightness": 0.6 }, "inputs": { "l": 0.6, "c": 0.124, "h": 95, "tint": 1 }, "css": ":root{--pachca-space-l:0.6;--pachca-space-c:0.124;--pachca-space-h:95;--pachca-space-tint:1}" },
+    { "name": "Граница: белый текст на кнопке", "theme": { "hue": 95, "chroma": 0.16, "lightness": 0.5999 }, "inputs": { "l": 0.5999, "c": 0.1239, "h": 95, "tint": 1 }, "css": ":root{--pachca-space-l:0.5999;--pachca-space-c:0.1239;--pachca-space-h:95;--pachca-space-tint:1}" },
+    { "name": "Без светлоты", "theme": { "hue": 200, "chroma": 0.1, "lightness": null }, "inputs": { "l": 0.5482, "c": 0.0938, "h": 200, "tint": 1 }, "css": ":root{--pachca-space-l:0.5482;--pachca-space-c:0.0938;--pachca-space-h:200;--pachca-space-tint:1}" },
+    { "name": "Самый насыщенный синий", "theme": { "hue": 264, "chroma": 0.37, "lightness": 0.45 }, "inputs": { "l": 0.45, "c": 0.3134, "h": 264, "tint": 1 }, "css": ":root{--pachca-space-l:0.45;--pachca-space-c:0.3134;--pachca-space-h:264;--pachca-space-tint:1}" },
+    { "name": "Тон переходит через 360", "theme": { "hue": 359.999, "chroma": 0.5, "lightness": 1 }, "inputs": { "l": 1, "c": 0.0002, "h": 0, "tint": 0.0028 }, "css": ":root{--pachca-space-l:1;--pachca-space-c:0.0002;--pachca-space-h:0;--pachca-space-tint:0.0028}" },
+    { "name": "Отрицательные значения", "theme": { "hue": -30, "chroma": -0.1, "lightness": -0.2 }, "inputs": { "l": 0, "c": 0, "h": 330, "tint": 0 }, "css": ":root{--pachca-space-l:0;--pachca-space-c:0;--pachca-space-h:330;--pachca-space-tint:0}" },
+    { "name": "Округление", "theme": { "hue": 12.3456, "chroma": 0.111, "lightness": 0.66666 }, "inputs": { "l": 0.6667, "c": 0.1276, "h": 12.35, "tint": 1 }, "css": ":root{--pachca-space-l:0.6667;--pachca-space-c:0.1276;--pachca-space-h:12.35;--pachca-space-tint:1}" },
+    { "name": "Без настройки", "theme": null, "inputs": null, "css": "" },
+    { "name": "Тон строкой", "theme": { "hue": "271", "chroma": 0.22, "lightness": 0.5 }, "inputs": null, "css": "" }
+  ]
+}

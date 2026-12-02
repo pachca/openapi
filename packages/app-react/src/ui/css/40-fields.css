@@ -111,13 +111,13 @@
     --pui-file-foreground: #fff;
   }
   .pui-files { display: flex; flex-direction: column; gap: 4px; min-width: 0; border-radius: var(--pui-radius-s); }
-  .pui-files-over { outline: 2px dashed var(--pachca-primary); outline-offset: 4px; }
+  .pui-files-over { outline: 2px dashed var(--pui-primary-mark); outline-offset: 4px; }
   .pui-files-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; width: 100%; padding: 32px; border: 2px dashed var(--pui-border); border-radius: var(--pui-radius-m); background: transparent; color: var(--pui-muted); text-align: center; text-wrap: balance; transition: border-color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); }
   @media (hover: hover) {
     .pui-files-zone:hover { border-color: var(--pui-muted-icon); }
   }
   .pui-files-zone[data-invalid] { border-color: var(--pui-destructive); }
-  .pui-files-zone-over { border-color: var(--pachca-primary); background: color-mix(in oklab, var(--pachca-primary) 5%, transparent); }
+  .pui-files-zone-over { border-color: var(--pui-primary-mark); background: color-mix(in oklab, var(--pachca-primary) 5%, transparent); }
   .pui-files-zone:disabled { border-color: var(--pui-border); color: var(--pui-foreground-disabled); pointer-events: none; }
   .pui-files-limits { font-size: 13px; line-height: 16px; }
   .pui-files-add { align-self: flex-start; margin-top: 4px; }

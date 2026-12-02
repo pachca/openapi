@@ -60,7 +60,7 @@
   .pui-tag { display: inline-flex; flex: none; max-width: 100%; padding: 2px 8px; border-radius: 16px; font-size: 12px; line-height: 16px; font-weight: 500; vertical-align: middle; }
   .pui-tag-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-tag-gray { background: var(--pui-accent-elevated); color: var(--pui-muted); }
-  .pui-tag-blue { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
+  .pui-tag-blue { background: var(--pui-tone-blue-soft); color: var(--pui-tone-blue-text); }
   .pui-tag-green { background: var(--pui-green-banner); color: var(--pachca-green); }
   .pui-tag-yellow { background: var(--pui-yellow-banner); color: var(--pui-foreground-yellow); }
   .pui-tag-red { background: var(--pui-destructive-banner); color: var(--pui-destructive); }
@@ -73,8 +73,8 @@
   .pui-badge-muted { background: var(--pui-accent-elevated); color: var(--pui-muted); }
 
   .pui-dot { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; vertical-align: middle; }
-  .pui-dot::before { width: 8px; height: 8px; border-radius: 50%; background: var(--pui-own, var(--pachca-primary)); content: ""; }
-  .pui-dot-blue::before { background: var(--pachca-primary); }
+  .pui-dot::before { width: 8px; height: 8px; border-radius: 50%; background: var(--pui-own, var(--pui-tone-blue-mark)); content: ""; }
+  .pui-dot-blue::before { background: var(--pui-tone-blue-mark); }
   .pui-dot-gray::before { background: var(--pui-muted-icon); }
   .pui-dot-green::before { background: var(--pui-green); }
   .pui-dot-yellow::before { background: var(--pui-yellow); }
@@ -82,7 +82,7 @@
 
   /* Сообщение внутри страницы */
   .pui-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; position: relative; padding: 10px 20px; border-radius: var(--pui-radius-m); font-size: 13px; line-height: 16px; }
-  .pui-banner-blue { background: var(--pui-primary-banner); --pui-banner-icon: var(--pachca-primary); }
+  .pui-banner-blue { background: var(--pui-tone-blue-banner); --pui-banner-icon: var(--pui-tone-blue-mark); }
   .pui-banner-yellow { background: var(--pui-yellow-banner); --pui-banner-icon: var(--pui-yellow); }
   .pui-banner-red { background: var(--pui-destructive-banner); --pui-banner-icon: var(--pui-destructive); }
   .pui-banner-green { background: var(--pui-green-banner); --pui-banner-icon: var(--pui-green); }

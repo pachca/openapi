@@ -10,9 +10,10 @@
 
 @layer pachca {
   :root {
-    /* Свой стиль: этих значений хватает, остальное считается от них */
-    --pachca-primary: light-dark(oklch(54.82% 0.2498 270.55), oklch(53.91% 0.19 278));
-    --pachca-primary-fg: light-dark(#fff, oklch(98% 0.005 240));
+    /* Свой стиль: этих значений хватает, остальное считается от них. Свой цвет вне слоя заменяет цвет пространства вместе
+       со сбросом входов --pachca-space-* значением initial */
+    --pachca-primary: light-dark(oklch(var(--pachca-space-l, 0.5482) var(--pachca-space-c, 0.2498) var(--pachca-space-h, 270.55)), oklch(var(--pachca-space-l, 0.5391) var(--pachca-space-c, 0.19) var(--pachca-space-h, 278)));
+    --pachca-primary-fg: var(--pui-space-on-primary, light-dark(#fff, oklch(98% 0.005 240)));
     --pachca-font: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
     --pachca-radius: 10px;
     --pachca-radius-button: 999px;
@@ -33,31 +34,66 @@
     --pachca-ink: oklch(22% 0.01 275);
     --pachca-shadow: var(--pui-shadow-md);
 
+    /* Цвет пространства. Платформа пишет четыре входа до первого кадра: --pachca-space-l, -c, -h (основной цвет, уже в sRGB)
+       и -tint (0..1, насколько серые берут оттенок), расчёт в @pachca/app-sdk/contract/space-color/space-color.mjs. Без входов всё ниже
+       равно стандартным цветам Пачки: они стоят запасными значениями в var(). Сами входы здесь не объявляются, иначе это
+       правило стёрло бы значения платформы */
+    --pui-hue: var(--pachca-space-h, 274.97);
+    --pui-hue-dark: var(--pachca-space-h, 240);
+    --pui-tint: var(--pachca-space-tint, 1);
+    --pui-tint-c: var(--pachca-space-c, 0);
+    /* Только при цвете пространства: без входов эти переменные недействительны, и токен берёт значение после запятой.
+       Текст на главной кнопке тёмный от светлоты 0.6: с неё тёмный текст читается лучше белого. Ссылка на светлом не светлее 0.53, на тёмном не темнее 0.68.
+       Полоса выбранной вкладки, точки и шкалы на светлом не светлее 0.62, на тёмном не темнее 0.55 */
+    --pui-space-on-primary: light-dark(oklch(clamp(20%, calc((0.6 - var(--pachca-space-l)) * 1000000%), 100%) 0 0), oklch(clamp(20%, calc((0.6 - var(--pachca-space-l)) * 1000000%), 98%) calc(0.005 * var(--pachca-space-tint)) var(--pachca-space-h)));
+    --pui-space-link: color-mix(in oklab, var(--pachca-primary), black calc(max(0, 1 - 0.53 / var(--pachca-space-l)) * 100%));
+    --pui-space-link-dark: color-mix(in oklab, var(--pachca-primary), white calc(max(0.3, (0.68 - var(--pachca-space-l)) / (1 - var(--pachca-space-l))) * 100%));
+    --pui-space-mark: color-mix(in oklab, var(--pachca-primary), black calc(max(0, 1 - 0.62 / var(--pachca-space-l)) * 100%));
+    --pui-space-mark-dark: color-mix(in oklab, var(--pachca-primary), white calc(max(0, (0.55 - var(--pachca-space-l)) / (1 - var(--pachca-space-l))) * 100%));
+    /* Синий тон меток, точек, плашек, графиков и календарей. Он стандартный, если тон цвета пространства ближе 30° к красному,
+       зелёному или фиолетовому, 42° к бирюзовому, 21° к жёлтому или цвет пространства серый: иначе синий слился бы с ними */
+    --pui-space-standard-tone: clamp(0, (clamp(0, (cos((var(--pachca-space-h) - 22) * 1deg) - 0.866) * 1000000, 1) + clamp(0, (cos((var(--pachca-space-h) - 64) * 1deg) - 0.934) * 1000000, 1) + clamp(0, (cos((var(--pachca-space-h) - 85) * 1deg) - 0.934) * 1000000, 1) + clamp(0, (cos((var(--pachca-space-h) - 166) * 1deg) - 0.866) * 1000000, 1) + clamp(0, (cos((var(--pachca-space-h) - 212) * 1deg) - 0.743) * 1000000, 1) + clamp(0, (cos((var(--pachca-space-h) - 294) * 1deg) - 0.866) * 1000000, 1)) * clamp(0, (var(--pachca-space-c) - 0.04) * 1000000, 1) + clamp(0, (0.04 - var(--pachca-space-c)) * 1000000, 1), 1);
+    --pui-space-tone: color-mix(in oklab, var(--pachca-primary), var(--pui-standard-primary) calc(var(--pui-space-standard-tone) * 100%));
+    --pui-space-tone-text: color-mix(in oklab, var(--pui-foreground-primary), light-dark(var(--pui-standard-primary), color-mix(in oklab, var(--pui-standard-primary) 70%, white)) calc(var(--pui-space-standard-tone) * 100%));
+    --pui-space-tone-soft: color-mix(in oklab, var(--pui-primary-soft), light-dark(color-mix(in oklab, var(--pui-standard-primary) 10%, transparent), color-mix(in oklab, var(--pui-standard-primary) 26%, transparent)) calc(var(--pui-space-standard-tone) * 100%));
+    --pui-space-tone-banner: color-mix(in oklab, var(--pui-primary-banner), color-mix(in oklab, var(--pui-standard-primary) 12%, transparent) calc(var(--pui-space-standard-tone) * 100%));
+    --pui-space-tone-mark: color-mix(in oklab, var(--pui-primary-mark), var(--pui-standard-primary) calc(var(--pui-space-standard-tone) * 100%));
+
     /* Цвета веба Пачки. Имена внутренние */
-    --pui-background: light-dark(oklch(100% 0.003 274.97), oklch(22.7% 0.0063 240));
-    --pui-background-secondary: light-dark(oklch(97.95% 0.0054 274.97), oklch(22.7% 0.0063 240));
-    --pui-background-search: light-dark(oklch(95.85% 0.005 274.97), oklch(26.7% 0.01 240));
-    --pui-foreground: light-dark(oklch(32.81% 0.006 274.97), oklch(95% 0.005 240));
-    --pui-foreground-primary: light-dark(var(--pachca-primary), color-mix(in oklab, var(--pachca-primary) 70%, white));
-    --pui-foreground-disabled: light-dark(oklch(64.98% 0.007 274.97), oklch(50% 0.01 240));
+    --pui-background: light-dark(oklch(100% calc(0.003 * var(--pui-tint)) var(--pui-hue)), oklch(22.7% min(0.02, calc(var(--pui-tint) * (0.0063 + var(--pui-tint-c) * 0.012))) var(--pui-hue-dark)));
+    --pui-background-secondary: light-dark(oklch(97.95% calc(0.0054 * var(--pui-tint)) var(--pui-hue)), oklch(22.7% min(0.02, calc(var(--pui-tint) * (0.0063 + var(--pui-tint-c) * 0.012))) var(--pui-hue-dark)));
+    --pui-background-search: light-dark(oklch(95.85% calc(0.005 * var(--pui-tint)) var(--pui-hue)), oklch(26.7% min(0.03, calc(var(--pui-tint) * (0.01 + var(--pui-tint-c) * 0.04))) var(--pui-hue-dark)));
+    --pui-foreground: light-dark(oklch(32.81% calc(0.006 * var(--pui-tint)) var(--pui-hue)), oklch(95% min(0.016, calc(var(--pui-tint) * (0.005 + var(--pui-tint-c) * 0.03))) var(--pui-hue-dark)));
+    --pui-foreground-primary: light-dark(var(--pui-space-link, var(--pachca-primary)), var(--pui-space-link-dark, color-mix(in oklab, var(--pachca-primary) 70%, white)));
+    --pui-foreground-disabled: light-dark(oklch(64.98% calc(0.007 * var(--pui-tint)) var(--pui-hue)), oklch(50% min(0.045, calc(var(--pui-tint) * (0.01 + var(--pui-tint-c) * 0.08))) var(--pui-hue-dark)));
     --pui-foreground-yellow: light-dark(oklch(54% 0.13 70), oklch(81.1% 0.154 70.7));
-    --pui-muted: light-dark(oklch(56.38% 0.011 274.97), oklch(75% 0.01 240));
-    --pui-muted-icon: light-dark(oklch(64.98% 0.007 274.97), oklch(62.84% 0.01 240));
+    --pui-muted: light-dark(oklch(56.38% calc(0.011 * var(--pui-tint)) var(--pui-hue)), oklch(75% min(0.045, calc(var(--pui-tint) * (0.01 + var(--pui-tint-c) * 0.08))) var(--pui-hue-dark)));
+    --pui-muted-icon: light-dark(oklch(64.98% calc(0.007 * var(--pui-tint)) var(--pui-hue)), oklch(62.84% min(0.045, calc(var(--pui-tint) * (0.01 + var(--pui-tint-c) * 0.08))) var(--pui-hue-dark)));
     --pui-primary-accent: light-dark(color-mix(in oklab, var(--pachca-primary) 91%, black), color-mix(in oklab, var(--pachca-primary) 88%, white));
-    --pui-primary-soft: light-dark(color-mix(in oklab, var(--pachca-primary) 10%, transparent), color-mix(in oklab, var(--pachca-primary) 26%, transparent));
-    --pui-primary-banner: color-mix(in oklab, var(--pachca-primary) 12%, transparent);
-    --pui-card: light-dark(oklch(100% 0 274.97), oklch(28.7% 0.01 240));
-    --pui-card-low: light-dark(oklch(99.1% 0.002 274.97), oklch(25.7% 0.008 240));
-    --pui-card-high: light-dark(oklch(100% 0.003 274.97), oklch(32.7% 0.015 240));
-    --pui-card-accent: light-dark(oklch(97.5% 0.003 274.97), oklch(90% 0.01 240 / 8%));
-    --pui-accent: light-dark(oklch(97.95% 0.0054 274.97), oklch(27.77% 0.0068 240));
-    --pui-accent-elevated: light-dark(oklch(95.85% 0.005 274.97), oklch(32.49% 0.0078 240));
-    --pui-button: light-dark(oklch(100% 0 274.97), oklch(90% 0.01 240 / 8%));
-    --pui-button-accent: light-dark(oklch(97.5% 0.003 274.97), oklch(90% 0.01 240 / 14%));
-    --pui-button-disabled: light-dark(oklch(95.85% 0.005 274.97), oklch(25.35% 0.0048 240));
-    --pui-border: light-dark(oklch(91.92% 0.006 274.97), oklch(34% 0.0077 240));
-    --pui-border-accent: light-dark(oklch(87.31% 0.0042 274.97), oklch(39.32% 0.015 240));
-    --pui-border-elevated: light-dark(oklch(82.87% 0.004 274.97), oklch(45% 0.02 240));
+    --pui-primary-soft: light-dark(color-mix(in oklab, var(--pui-space-link, var(--pachca-primary)) 10%, transparent), color-mix(in oklab, var(--pui-space-mark-dark, var(--pachca-primary)) 26%, transparent));
+    --pui-primary-banner: color-mix(in oklab, var(--pui-primary-mark) 12%, transparent);
+    /* Полоса, точка, шкала без текста на них: очень светлый цвет пространства на светлом фоне темнеет, очень тёмный на тёмном светлеет */
+    --pui-primary-mark: light-dark(var(--pui-space-mark, var(--pachca-primary)), var(--pui-space-mark-dark, var(--pachca-primary)));
+    --pui-primary-mark-accent: light-dark(color-mix(in oklab, var(--pui-primary-mark) 91%, black), color-mix(in oklab, var(--pui-primary-mark) 88%, white));
+    /* Синий тон: tone="blue" и цвет по умолчанию у меток, точек, плашек, первого ряда графиков и событий календаря */
+    --pui-standard-primary: light-dark(oklch(54.82% 0.2498 270.55), oklch(53.91% 0.19 278));
+    --pui-tone-blue: var(--pui-space-tone, var(--pachca-primary));
+    --pui-tone-blue-text: var(--pui-space-tone-text, var(--pui-foreground-primary));
+    --pui-tone-blue-soft: var(--pui-space-tone-soft, var(--pui-primary-soft));
+    --pui-tone-blue-banner: var(--pui-space-tone-banner, var(--pui-primary-banner));
+    --pui-tone-blue-mark: var(--pui-space-tone-mark, var(--pui-primary-mark));
+    --pui-card: light-dark(oklch(100% 0 274.97), oklch(28.7% min(0.03, calc(var(--pui-tint) * (0.01 + var(--pui-tint-c) * 0.04))) var(--pui-hue-dark)));
+    --pui-card-low: light-dark(oklch(99.1% calc(0.002 * var(--pui-tint)) var(--pui-hue)), oklch(25.7% min(0.03, calc(var(--pui-tint) * (0.008 + var(--pui-tint-c) * 0.04))) var(--pui-hue-dark)));
+    --pui-card-high: light-dark(oklch(100% calc(0.003 * var(--pui-tint)) var(--pui-hue)), oklch(32.7% min(0.03, calc(var(--pui-tint) * (0.015 + var(--pui-tint-c) * 0.04))) var(--pui-hue-dark)));
+    --pui-card-accent: light-dark(oklch(97.5% calc(0.003 * var(--pui-tint)) var(--pui-hue)), oklch(90% min(0.045, calc(var(--pui-tint) * (0.01 + var(--pui-tint-c) * 0.08))) var(--pui-hue-dark) / 8%));
+    --pui-accent: light-dark(oklch(97.95% calc(0.0054 * var(--pui-tint)) var(--pui-hue)), oklch(27.77% min(0.03, calc(var(--pui-tint) * (0.0068 + var(--pui-tint-c) * 0.04))) var(--pui-hue-dark)));
+    --pui-accent-elevated: light-dark(oklch(95.85% calc(0.005 * var(--pui-tint)) var(--pui-hue)), oklch(32.49% min(0.03, calc(var(--pui-tint) * (0.0078 + var(--pui-tint-c) * 0.04))) var(--pui-hue-dark)));
+    --pui-button: light-dark(oklch(100% 0 274.97), oklch(90% min(0.045, calc(var(--pui-tint) * (0.01 + var(--pui-tint-c) * 0.08))) var(--pui-hue-dark) / 8%));
+    --pui-button-accent: light-dark(oklch(97.5% calc(0.003 * var(--pui-tint)) var(--pui-hue)), oklch(90% min(0.045, calc(var(--pui-tint) * (0.01 + var(--pui-tint-c) * 0.08))) var(--pui-hue-dark) / 14%));
+    --pui-button-disabled: light-dark(oklch(95.85% calc(0.005 * var(--pui-tint)) var(--pui-hue)), oklch(25.35% min(0.03, calc(var(--pui-tint) * (0.0048 + var(--pui-tint-c) * 0.04))) var(--pui-hue-dark)));
+    --pui-border: light-dark(oklch(91.92% calc(0.006 * var(--pui-tint)) var(--pui-hue)), oklch(34% min(0.045, calc(var(--pui-tint) * (0.0077 + var(--pui-tint-c) * 0.08))) var(--pui-hue-dark)));
+    --pui-border-accent: light-dark(oklch(87.31% calc(0.0042 * var(--pui-tint)) var(--pui-hue)), oklch(39.32% min(0.045, calc(var(--pui-tint) * (0.015 + var(--pui-tint-c) * 0.08))) var(--pui-hue-dark)));
+    --pui-border-elevated: light-dark(oklch(82.87% calc(0.004 * var(--pui-tint)) var(--pui-hue)), oklch(45% min(0.045, calc(var(--pui-tint) * (0.02 + var(--pui-tint-c) * 0.08))) var(--pui-hue-dark)));
     --pui-destructive: light-dark(oklch(60% 0.16 22), oklch(69.02% 0.16 22.2));
     --pui-destructive-accent: light-dark(oklch(55% 0.16 22), oklch(64% 0.16 22.2));
     --pui-destructive-foreground: light-dark(#fff, oklch(98% 0.005 240));
@@ -68,8 +104,8 @@
     --pui-green-banner: color-mix(in oklab, var(--pui-green) 16%, transparent);
     --pui-purple: light-dark(oklch(54% 0.24 298), oklch(72% 0.17 290));
     --pui-purple-banner: color-mix(in oklab, var(--pui-purple) 12%, transparent);
-    --pui-tooltip: light-dark(oklch(32.81% 0.006 274.97), oklch(32.62% 0.0077 240));
-    --pui-tooltip-foreground: light-dark(#fff, oklch(98% 0.005 240));
+    --pui-tooltip: light-dark(oklch(32.81% calc(0.006 * var(--pui-tint)) var(--pui-hue)), oklch(32.62% min(0.045, calc(var(--pui-tint) * (0.0077 + var(--pui-tint-c) * 0.08))) var(--pui-hue-dark)));
+    --pui-tooltip-foreground: light-dark(#fff, oklch(98% min(0.016, calc(var(--pui-tint) * (0.005 + var(--pui-tint-c) * 0.03))) var(--pui-hue-dark)));
     --pui-selection: #b2d7ff;
     --pui-selection-foreground: #191d1e;
     --pui-skeleton: linear-gradient(to right, var(--pui-card-high), var(--pui-accent-elevated), var(--pui-card-high));

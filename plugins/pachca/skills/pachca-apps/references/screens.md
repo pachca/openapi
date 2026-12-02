@@ -1,6 +1,6 @@
 # Screens from components
 
-Every screen is made of the components of `@pachca/app-react/ui`. The blocks below are whole files of the ready app `docs-screens`, and the part of its server that pages a list. `check` and `build` pass on that app. Copy a block, put in your fields and texts, keep the components. Both themes, the 350-pixel side panel, the keyboard, loading, a busy button and a refusal are inside the components: there is nothing to draw or to measure.
+Every screen is made of the components of `@pachca/app-react/ui`. The blocks below are whole files of the ready app `docs-screens`, and the part of its server that pages a list. `check` and `build` pass on that app. Copy a block, put in your fields and texts, keep the components. Both themes, the 350-pixel side panel and a phone screen, the keyboard, loading, a busy button and a refusal are inside the components: there is nothing to draw or to measure.
 
 Every block keeps these rules, keep them in your screens too:
 
@@ -19,7 +19,7 @@ Every block keeps these rules, keep them in your screens too:
 | A form to add a record, with a file                                   | [Form in a window](#form-in-a-window)                                 |
 | One record in full: its fields, its file, deletion                    | [Record](#record)                                                     |
 | Many fields to compare: a register, a price list                      | [Table](#table)                                                       |
-| Records move through steps, a card is dragged                         | `src/screens/Board.tsx` of `docs-screens`: `Board` of `BoardCard`     |
+| Records move through steps, a card changes its column                 | `src/screens/Board.tsx` of `docs-screens`: `Board` of `BoardCard`     |
 | How many and how much, by status                                      | `src/screens/Numbers.tsx` of `docs-screens`: `Grid` of `Stat`         |
 | Settings for administrators: a switch, employees found in Pachca      | `src/screens/Settings.tsx` and `server/settings.ts` of `docs-screens` |
 
@@ -245,7 +245,7 @@ export function CardScreen() {
 
 ## Table
 
-`src/screens/Table.tsx`. It scrolls sideways by itself. In the side panel keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideInPanel: true`. A sum in rubles is long, so it waits for the record or the main window.
+`src/screens/Table.tsx`. It scrolls sideways by itself. In the side panel and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideInPanel: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer.
 
 ```tsx
 import { useState } from "react";

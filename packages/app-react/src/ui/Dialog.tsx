@@ -17,7 +17,7 @@ export interface DialogProps extends Base<HTMLDivElement> {
   children?: ReactNode;
   /** Кнопки внизу справа: сначала «Отменить», последней главная */
   actions?: ReactNode;
-  /** Ширина: `md` 420, `lg` 520, `xl` 760. В узкой панели окно занимает её ширину с отступами. @default "md" */
+  /** Ширина: `md` 420, `lg` 520, `xl` 760. В узкой панели и на телефоне окно занимает всю ширину с отступами. @default "md" */
   size?: "md" | "lg" | "xl";
 }
 

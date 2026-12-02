@@ -48,8 +48,8 @@ Take in silence, name only what may surprise.
 ```text
 Сделаю приложение «Дежурства»: сверху «Сегодня дежурит …», ниже календарь на месяц,
 у каждого дежурного своя строка, в ней закрашены его дни. Коллеги открывают его
-в веб-версии Пачки. За основу возьму готовый календарь отпусков: он уже выглядит
-как Пачка и работает в боковой панели.
+в Пачке на компьютере и на телефоне. За основу возьму готовый календарь отпусков:
+он уже выглядит как Пачка и работает в боковой панели и на телефоне.
 
 Три вопроса. Напишите «давай», и сделаю как в скобках.
 1. Дежурят по дням или по неделям? (по рабочим дням, один сотрудник)
@@ -102,6 +102,7 @@ You see no Pachca window, and you do not need one for this list:
 - Screens import from `@pachca/app-react/ui` only. No `src/ui` folder, no `src/errors.ts`, no rule on a tag in `src/styles.css`. Own markup only where no component fits, with own classes and colours by `--pachca-*`.
 - No `try`/`catch` around a call and no busy flag: a handler returns the promise, a form shows the refusal itself. Deleting asks `confirm` first.
 - Icon buttons are `IconButton` with `label`. A list that grows is read in parts: a query with `limit` reads `take(limit + 1)`, the screen shows `LoadMore`, as in the List of [screens.md](screens.md#list).
+- Nothing the employee needs lives only in a `Tooltip` or the hint of an `IconButton`: a touch on a phone does not open them. A shortcut shown with `Kbd` only repeats a button, and an action on hover, right click or drag also gets a button or a `Menu` item: a phone has no keyboard shortcuts, hover, right click or drag. Own markup that holds 350 pixels holds a phone too.
 - Sample records in the copy cover what breaks a layout: a long surname, an empty comment, a long text, zero records, a record of another employee.
 
 Where your program can drive the person's browser signed in to Pachca, offer to open the copy there and look at the panel width and the dark theme yourself. Otherwise the person looks.
@@ -115,7 +116,10 @@ Where your program can drive the person's browser signed in to Pachca, offer to 
    и завтрашний день: вы появитесь в календаре.
 2. Выберите тот же день ещё раз: приложение откажет и объяснит почему.
 3. Переключите месяц стрелкой: записи на месте.
-4. Откройте приложение в боковой панели (кнопка в шапке) и в тёмной теме Пачки.
+4. На компьютере откройте приложение в боковой панели (кнопка в шапке) и в тёмной
+   теме Пачки.
+5. Пришлите ссылку себе в личный чат Пачки и нажмите её с телефона: копия откроется
+   во весь экран в приложении Пачки.
 
 Что поменять: что видно сразу, слова на кнопках, кто что может? Если что-то выглядит
 не так, пришлите скриншот.

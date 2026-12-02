@@ -15,7 +15,7 @@ export interface TooltipProps extends Omit<Base<HTMLSpanElement>, "id" | "ref"> 
   ref?: Ref<HTMLElement>;
 }
 
-/** Подсказка под указателем и при переходе с клавиатуры. У `IconButton` она уже есть. */
+/** Подсказка под указателем и при переходе с клавиатуры, от касания на телефоне не открывается. У `IconButton` она уже есть. */
 export function Tooltip({ content, children, className, style, ...passed }: TooltipProps) {
   const [tip, hint] = useTip(content, true);
   // Tooltip может стоять триггером меню: свойства триггера нужны самой кнопке

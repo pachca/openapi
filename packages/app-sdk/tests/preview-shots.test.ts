@@ -66,7 +66,7 @@ function fakeShooter(screens: Record<string, Screen>, browser = 'Google Chrome 1
         },
         async evaluate<T>(expression: string): Promise<T> {
           const s = screenOf(url);
-          if (expression === probeExpression()) return { ready: true, started: true, idle: true, quiet: true, fonts: true, images: true, motion: true, ...s.probe } as T;
+          if (expression === probeExpression()) return { ready: true, started: true, loading: false, idle: true, quiet: true, fonts: true, images: true, motion: true, ...s.probe } as T;
           if (expression === TOUCH_EXPRESSION) return (s.touch ?? options.touch) as T;
           if (expression === EVENTS_EXPRESSION) return (s.events ?? []) as T;
           if (expression === measureExpression())
@@ -178,7 +178,7 @@ describe('снимки', () => {
 
   test('шаги: найденная кнопка нажимается, ненайденная останавливает шаги, снимок всё равно сделан', async () => {
     const s = fakeShooter({ new: { targets: { 'Отпуск': { x: 10, y: 20 } } } });
-    const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('new', '/', ['Отпуск', 'Нет такой', 'Сохранить'])], views: ['panel'] });
+    const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('new', '/', ['Отпуск', 'Нет такой', 'Сохранить'])], views: ['panel'], settleMs: 300 });
     expect(s.log.clicks).toEqual([{ url: `${ORIGIN}/_pachca/shot/new?theme=light`, x: 10, y: 20 }]);
     const v = r.shots[0]!.views[0]!;
     expect(v.problems).toEqual([{ kind: 'click', step: 2, label: 'Нет такой', candidates: ['Назад'] }]);
@@ -323,7 +323,7 @@ describe('отчёт', () => {
       }
       return page;
     })(s.open.bind(s));
-    const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('calendar'), shot('new', '/', ['Отпуск'])], views: ['panel', 'phone'] });
+    const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('calendar'), shot('new', '/', ['Отпуск'])], views: ['panel', 'phone'], settleMs: 300 });
     r.unanswered.push({ name: 'vacations.remove', kind: 'mutation', shots: ['new'] });
     const files = previewFiles(r, { sdk: '1.2.3', mode: 'production', title: 'Отпуска отдела', hasPreview: true });
     expect(files.text).toBe(

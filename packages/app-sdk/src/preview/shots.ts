@@ -286,7 +286,7 @@ async function settle(page: ShooterPage, capMs: number): Promise<number | undefi
     } catch {
       probe = undefined;
     }
-    if (probe && probe.ready && probe.started !== false && probe.idle && probe.quiet && probe.fonts && probe.images && probe.motion !== false && page.inflight() === 0) return undefined;
+    if (probe && probe.ready && probe.started !== false && probe.loading !== true && probe.idle && probe.quiet && probe.fonts && probe.images && probe.motion !== false && page.inflight() === 0) return undefined;
     const spent = Date.now() - started;
     if (spent >= capMs) return spent;
     await new Promise((r) => setTimeout(r, Math.min(50, capMs - spent)));
@@ -334,7 +334,13 @@ async function shootView(
         throw new CliError(`касание в этом браузере не включилось: ${shooter.browser}`, EXIT.error);
       }
       for (const [i, label] of job.shot.click.entries()) {
-        const target = await page.evaluate<Target>(targetExpression(label));
+        // Кнопку ждём, как Playwright: на занятой машине экран дорисовывается после того, как DOM на миг замолчал
+        let target = await page.evaluate<Target>(targetExpression(label));
+        for (const started = Date.now(); 'candidates' in target && Date.now() - started < cap; ) {
+          await new Promise((r) => setTimeout(r, 100));
+          await wait();
+          target = await page.evaluate<Target>(targetExpression(label));
+        }
         if ('candidates' in target) {
           steps.push({ kind: 'click', step: i + 1, label, candidates: target.candidates, ...(target.diag ? { diag: target.diag } : {}) });
           break;

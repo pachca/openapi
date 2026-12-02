@@ -61,6 +61,8 @@ export interface StandIn {
   emit(event: PreviewEvent, key?: string): void;
   /** Резолвится, когда нет ни таймера доставки, ни ответа в пути. Вызовы, которые держит `pending`, не считаются. */
   idle(): Promise<void>;
+  /** Сколько запросов пример держит в загрузке нарочно (`pending`): такая загрузка и есть снимок. */
+  held(): number;
 }
 
 type AnyPreview = Preview<any>;
@@ -575,6 +577,11 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
     shot: shot ? env.shot : undefined,
     emit,
     idle: () => (inflight === 0 ? Promise.resolve() : new Promise<void>((r) => waiters.push(r))),
+    held: () => {
+      let n = 0;
+      for (const sub of subs.values()) if (sub.state === "pending") n++;
+      return n;
+    },
   };
 }
 
@@ -595,6 +602,8 @@ export interface PreviewHook {
   /** Приложение уже правило DOM: без этого тишина значит «код ещё не выполнился», а не «экран готов». */
   mutated: boolean;
   idle(): Promise<void>;
+  /** Сколько запросов пример держит в загрузке нарочно (`pending`): такая загрузка и есть снимок. */
+  held(): number;
 }
 
 const COOKIE = "pachca-preview-shot";
@@ -743,7 +752,7 @@ export function install(preview: AnyPreview | undefined, kinds: Kinds, options: 
     win.addEventListener("pagehide", flush);
   }
 
-  const hook: PreviewHook = { shot: stand.shot, events: stand.events, lastMutation: performance.now(), mutated: false, idle: () => stand.idle() };
+  const hook: PreviewHook = { shot: stand.shot, events: stand.events, lastMutation: performance.now(), mutated: false, idle: () => stand.idle(), held: () => stand.held() };
   new MutationObserver((records) => {
     hook.lastMutation = performance.now();
     // Экран начал рисоваться, когда меняется <body>: ссылки на модули в <head> и тема на <html> ставят сборка и заглушка

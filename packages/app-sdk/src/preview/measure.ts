@@ -14,6 +14,8 @@ export interface Probe {
   ready: boolean;
   /** Код экрана уже отрисовал что-то: страница с модулем, который ещё не тронул DOM, не готова, как бы тихо ни было. */
   started: boolean;
+  /** На экране индикатор загрузки, а пример ничего не держит в загрузке нарочно: экран ещё догружается. */
+  loading: boolean;
   idle: boolean;
   quiet: boolean;
   fonts: boolean;
@@ -86,6 +88,7 @@ async function probePage(quietMs: number, motionMs: number): Promise<Probe> {
   return {
     ready: document.readyState === 'complete',
     started: !document.querySelector('script[type="module"]') || !hook || hook.mutated !== false,
+    loading: !!document.querySelector('.pui-loading, [aria-busy="true"]') && !(hook && typeof hook.held === 'function' && hook.held() > 0),
     idle,
     quiet: now - last >= quietMs,
     fonts: !document.fonts || document.fonts.status === 'loaded',

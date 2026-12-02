@@ -11,7 +11,7 @@ import { CdpShooter, launchChromium, LaunchError, type Launched, type LaunchOpti
  */
 
 /** Версия в подсказке скачивания. Подходит любая: поиск берёт самую новую оболочку в кэше. */
-export const PLAYWRIGHT_VERSION = '1.58.2';
+export const PLAYWRIGHT_VERSION = '1.65.1';
 /** Chromium ниже этой версии не берём: протокол и эмуляция касания проверены от неё. */
 export const MIN_CHROMIUM = 120;
 // Первый запуск браузера на занятой машине (CI, несколько снимков сразу) бывает дольше 10 с

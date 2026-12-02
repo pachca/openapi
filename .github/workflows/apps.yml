@@ -46,12 +46,8 @@ jobs:
       # runner without a GPU draws no frames until asked for a screenshot, so screens are
       # shot before they render. The version matches PLAYWRIGHT_VERSION in
       # packages/app-sdk/src/preview/browser.ts.
-      # Playwright 1.58.2 does not know ubuntu-latest (26.04) yet: take its 24.04 build,
-      # which runs there; the runner already has the libraries Chrome needs.
       - name: Browser for preview shots
-        env:
-          PLAYWRIGHT_HOST_PLATFORM_OVERRIDE: ubuntu24.04-x64
-        run: npx -y playwright@1.58.2 install chromium-headless-shell
+        run: npx -y playwright@1.65.1 install chromium-headless-shell
 
       - name: Test the packages
         env:

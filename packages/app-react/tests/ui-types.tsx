@@ -1,6 +1,8 @@
 import { useState } from "react";
 import {
+  BarChart,
   Board,
+  CalendarMonth,
   Combobox,
   DateRangeInput,
   Filter,
@@ -11,10 +13,13 @@ import {
   MultiSelect,
   NumberInput,
   RadioGroup,
+  RangeSlider,
   Select,
+  Slider,
   Switch,
   Table,
   Tabs,
+  Timeline,
   confirm,
   toast,
   useForm,
@@ -22,6 +27,7 @@ import {
   type Option,
   type Options,
   type PersonOption,
+  type CalendarEvent,
   type Tone,
 } from "../src/ui/index.ts";
 
@@ -34,6 +40,15 @@ interface Item {
   status: Status;
 }
 declare const items: Item[] | undefined;
+interface Booking extends CalendarEvent {
+  room: string;
+}
+declare const bookings: Booking[] | undefined;
+interface Worker {
+  id: number;
+  name: string;
+  team: string;
+}
 const STATUS: Record<Status, string> = { new: "Новая", done: "Готово" };
 const TONES: Record<Status, Tone> = { new: "blue", done: "green" };
 const list: Option<Status>[] = [{ value: "new", label: "Новая" }];
@@ -91,6 +106,22 @@ export function Types() {
         card={(item) => item.title}
         onMove={async (item, column) => is<Eq<[typeof item, typeof column], [Item, string]>>(true)}
       />
+      <BarChart label="Заявки" data={items} category={(row) => row.title} series={[{ label: "Заявки", value: (row) => row.title.length }]} onClick={(row) => is<Eq<typeof row, Item>>(true)} />
+      {/* @ts-expect-error у графика есть подпись для диктора */}
+      <BarChart data={items} category={(row) => row.title} series={[]} />
+      <CalendarMonth label="Бронь" month="2026-12" onMonthChange={() => {}} events={bookings} onEventClick={(event) => is<Eq<typeof event, Booking>>(true)} />
+      <Timeline
+        label="Отпуска"
+        month="2026-12"
+        onMonthChange={() => {}}
+        rows={[{ id: 1, name: "Анна Орлова", team: "Продажи" }] satisfies Worker[]}
+        events={[]}
+        onDayClick={({ row, date }) => is<Eq<[typeof row, typeof date], [Worker, string]>>(true)}
+      />
+      <Slider label="Громкость" value={form.values.days ?? 0} onChange={(next) => form.set("days", next)} />
+      {/* @ts-expect-error у ползунка есть подпись */}
+      <Slider value={1} onChange={() => {}} />
+      <RangeSlider label="Цена" value={{ from: 0, to: 10 }} onChange={(next) => is<Eq<typeof next, { from: number; to: number }>>(true)} />
       {people.length}
       {wrong}
     </>

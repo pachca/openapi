@@ -114,9 +114,7 @@ related:
 
 <AppSource app="docs-interface" file="src/Links.tsx" symbol="Links" />
 
-Буфер обмена браузера фрейму закрыт, поэтому копирует старый способ через выделение:
-
-<AppSource app="docs-interface" file="src/copyText.ts" />
+Буфер обмена браузера фрейму закрыт. Кнопка [`CopyButton`](/guides/apps/components#copybutton) и поле [`CopyField`](/guides/apps/components-forms#copyfield) копируют через выделение текста, поэтому работают и во фрейме.
 
 ### Ссылка на экран приложения
 
@@ -243,7 +241,7 @@ related:
 | `alert`, `confirm`, `prompt` | Нет | [`confirm`](/guides/apps/components#confirm), [`toast`](/guides/apps/components#toast), окно [`FormDialog`](/guides/apps/components-forms#formdialog) |
 | Печать, `window.print` | Нет | Файл через `pachca.download` |
 | Новые окна и вкладки из кода | Нет | Ссылка `<a href>`, которую нажмёт человек |
-| `navigator.clipboard` | Нет | Функция `copyText` выше |
+| `navigator.clipboard` | Нет | [`CopyButton`](/guides/apps/components#copybutton), [`CopyField`](/guides/apps/components-forms#copyfield) |
 | Полный экран | Нет | Основное окно вместо боковой панели. На телефоне приложение и так во весь экран |
 | Камера, микрофон, запись экрана, геолокация, датчики, USB, Bluetooth | Нет | Файл через `<input type="file">`, о телефоне в разделе [Экран на телефоне](#ekran-na-telefone) |
 | Уведомления браузера | Нет | [Сообщение бота](/guides/apps/bot) |

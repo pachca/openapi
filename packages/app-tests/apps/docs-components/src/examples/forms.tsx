@@ -5,6 +5,7 @@ import {
   Card,
   Checkbox,
   Combobox,
+  CopyField,
   DateInput,
   DateRangeInput,
   Field,
@@ -19,10 +20,12 @@ import {
   PeopleMultiSelect,
   PeopleSelect,
   RadioGroup,
+  RangeSlider,
   Row,
   SearchInput,
   SegmentedControl,
   Select,
+  Slider,
   Stack,
   Switch,
   Textarea,
@@ -354,5 +357,62 @@ export function FileInputExample() {
         />
       </Form>
     </Card>
+  );
+}
+
+export function SliderExample() {
+  const form = useForm({ remind: 24, warn: 80 });
+  return (
+    <Card title="Напоминания">
+      <Stack gap={20}>
+        <Slider
+          label="Напомнить о сроке за"
+          min={1}
+          max={72}
+          marks={[1, 24, 48, 72]}
+          format={(hours) => `${hours} ч`}
+          {...form.field("remind")}
+        />
+        <Slider
+          label="Предупредить, когда потрачено"
+          min={50}
+          max={100}
+          step={5}
+          format={(share) => `${share}%`}
+          {...form.field("warn")}
+        />
+      </Stack>
+    </Card>
+  );
+}
+
+export function RangeSliderExample() {
+  const [sum, setSum] = useState({ from: 10000, to: 150000 });
+  return (
+    <RangeSlider
+      label="Сумма заявки"
+      hint="Заявки в этих пределах согласует один руководитель"
+      min={0}
+      max={200000}
+      step={5000}
+      minGap={5000}
+      marks={[0, 100000, 200000]}
+      format={(rubles) => `${rubles.toLocaleString("ru-RU")} ₽`}
+      value={sum}
+      onChange={setSum}
+    />
+  );
+}
+
+export function CopyFieldExample() {
+  return (
+    <Stack>
+      <CopyField
+        label="Адрес для календаря"
+        hint="Вставьте его в свой календарь, чтобы видеть сроки заявок"
+        value="https://example.com/calendar/requests.ics"
+      />
+      <CopyField label="Номер счёта" mono value="INV-2026-00142" />
+    </Stack>
   );
 }

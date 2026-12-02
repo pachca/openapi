@@ -1,6 +1,6 @@
 ---
 title: Формы и поля
-description: "Формы приложения Пачки из готовых компонентов: useForm, форма на экране и в окне, проверка полей и отказ сервера, общие свойства полей, текст, число, поиск, дата, период и время, выбор из списка, сотрудники, флажок и переключатель, файлы, своё поле"
+description: "Формы приложения Пачки из готовых компонентов: useForm, форма на экране и в окне, проверка полей и отказ сервера, общие свойства полей, текст, число, поиск, ползунок и отрезок от и до, дата, период и время, выбор из списка, сотрудники, флажок и переключатель, файлы, значение с кнопкой «Скопировать», своё поле"
 related:
   - { path: /guides/apps/components, title: Компоненты }
   - { path: /guides/apps/components-data, title: "Списки, таблицы и карточки" }
@@ -98,6 +98,30 @@ related:
 <AppSource app="docs-components" file="src/examples/forms.tsx" symbol="SearchInputExample" imports="no" />
 
 Над списком строку поиска ставят в [`Toolbar`](/guides/apps/components#toolbar).
+
+## Ползунок
+
+Ползунок подходит для числа в известных пределах, когда точное значение не так важно, как место на шкале: порог, процент, срок напоминания. Точную сумму удобнее ввести в [`NumberInput`](#numberinput). Ползунок двигают мышью, пальцем и стрелками, а `PageUp` и `PageDown` двигают его на десятую часть шкалы.
+
+`onChange` получает число на каждом шаге, а `onCommit` один раз, когда ползунок отпустили или перестали жать стрелки. Сохранять настройку удобно в `onCommit`: он может вернуть промис, и отказ сотрудник увидит уведомлением.
+
+### Slider
+
+<AppRef id="ui:Slider" />
+
+<ImageCard src="/images/apps/ui/slider.webp" alt="Карточка «Напоминания»: ползунок «Напомнить о сроке за» на 24 ч с подписями 1 ч, 24 ч, 48 ч и 72 ч под шкалой и ползунок «Предупредить, когда потрачено» на 80%" caption="Slider в форме" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/forms.tsx" symbol="SliderExample" imports="no" />
+
+### RangeSlider
+
+<AppRef id="ui:RangeSlider" />
+
+<ImageCard src="/images/apps/ui/range-slider.webp" alt="Шкала «Сумма заявки» с двумя ползунками, между ними синий отрезок, справа «10 000 – 150 000 ₽», под шкалой 0 ₽, 100 000 ₽ и 200 000 ₽ и пояснение" caption="RangeSlider" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/forms.tsx" symbol="RangeSliderExample" imports="no" />
+
+У каждого из двух ползунков своё имя для экранного диктора: «Сумма заявки, от» и «Сумма заявки, до».
 
 ## Дата и время
 
@@ -249,6 +273,18 @@ related:
 <AppSource app="docs-components" file="src/examples/forms.tsx" symbol="FileInputExample" imports="no" />
 
 Поле только выбирает файлы. Загружает их `pachca.files.upload`, а мутация получает идентификаторы, проверяет, что файлы загрузил тот же сотрудник, и пишет их в базу. Массивов в таблице нет, поэтому у заявки с несколькими файлами строка на каждый файл в своей таблице. Подробнее на странице [Файлы](/guides/apps/files#prinyat-fayl).
+
+## Значение для копирования
+
+### CopyField
+
+<AppRef id="ui:CopyField" />
+
+<ImageCard src="/images/apps/ui/copy-field.webp" alt="Поле «Адрес для календаря» с адресом и значком копирования справа, пояснение под ним и поле «Номер счёта» моноширинным шрифтом" caption="CopyField" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/forms.tsx" symbol="CopyFieldExample" imports="no" />
+
+Поле только для чтения: адрес, ключ, номер, который сотрудник вставит в другое место. Нажатие на значение выделяет его целиком. Отдельная кнопка без поля это [`CopyButton`](/guides/apps/components#copybutton).
 
 ## Своё поле
 

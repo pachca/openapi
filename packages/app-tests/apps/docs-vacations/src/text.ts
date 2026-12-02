@@ -1,10 +1,8 @@
 import { isWeekend } from "../shared/dates";
 
-const MONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
 const OF_MONTH = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const MANY = ["", "", "двое", "трое", "четверо", "пятеро", "шестеро", "семеро"];
 
-export const monthName = (month: string): string => `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
 export const ofMonth = (month: string): string => OF_MONTH[Number(month.slice(5)) - 1]!;
 
 /** Период для людей: 3–11 декабря, 21 дек – 3 янв или 4 декабря. */

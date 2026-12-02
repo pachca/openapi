@@ -1,0 +1,151 @@
+@layer pachca {
+  :root {
+    /* Ползунок белый в обеих темах, как в вебе. Тень карточки в тёмной теме не видна, её цвет прозрачный */
+    --pui-slider-thumb: #fff;
+    --pui-slider-shadow: 0 1px 3px light-dark(rgb(0 0 0 / 8%), transparent), 0 3px 6px rgb(0 0 0 / 3%);
+    /* Тень окна, которое выезжает справа на телефоне */
+    --pui-sheet-shadow: 0 20px 40px rgb(0 0 0 / 20%);
+  }
+
+  /* Разделы, которые открываются по заголовку */
+  .pui-accordion { display: flex; flex-direction: column; min-width: 0; overflow: clip; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); interpolate-size: allow-keywords; container: pui / inline-size; }
+  :is(.pui-card, .pui-dialog) .pui-accordion { background: transparent; }
+  .pui-accordion-item + .pui-accordion-item { border-top: 1px solid var(--pui-border); }
+  .pui-accordion-summary { display: flex; align-items: center; gap: 12px; padding: 14px 20px; color: var(--pui-foreground); list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+  .pui-accordion-summary::-webkit-details-marker { display: none; }
+  .pui-accordion-summary:hover { background: var(--pui-card-accent); }
+  .pui-accordion-summary:focus-visible { outline: 2px solid var(--pui-foreground-primary); outline-offset: -2px; }
+  .pui-accordion-item:first-child > .pui-accordion-summary:focus-visible { border-radius: var(--pui-radius-s) var(--pui-radius-s) 0 0; }
+  .pui-accordion-item:last-child:not([open]) > .pui-accordion-summary:focus-visible { border-radius: 0 0 var(--pui-radius-s) var(--pui-radius-s); }
+  .pui-accordion-item:only-child:not([open]) > .pui-accordion-summary:focus-visible { border-radius: var(--pui-radius-s); }
+  .pui-accordion-chevron { color: var(--pui-muted-icon); rotate: -90deg; transition: rotate 0.15s var(--pui-ease); }
+  .pui-accordion-item[open] > .pui-accordion-summary > .pui-accordion-chevron { rotate: none; }
+  .pui-accordion-icon { color: var(--pui-muted-icon); }
+  /* Длинное пояснение справа, которому тесно рядом с заголовком, уходит под него */
+  .pui-accordion-text { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; min-width: 0; }
+  .pui-accordion-title { flex: 1 1 12em; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: break-word; }
+  .pui-accordion-meta { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-accordion-item[data-disabled] > .pui-accordion-summary { background: none; cursor: default; opacity: 0.5; }
+  .pui-accordion-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 20px; border-top: 1px solid var(--pui-border); font-size: 14px; line-height: 20px; container: pui / inline-size; }
+  .pui-accordion-panel > * { flex: none; }
+  .pui-accordion-panel > p { overflow-wrap: anywhere; }
+  /* Список внутри раздела: строки раздела, а не своя карточка */
+  .pui-accordion-panel > .pui-list { margin: -16px -20px; overflow: visible; border-radius: 0; background: none; box-shadow: none; }
+  .pui-accordion-panel > .pui-list > .pui-list-item { padding: 14px 20px; }
+
+  /* Скрытая часть под заголовком со стрелкой */
+  .pui-collapsible { min-width: 0; interpolate-size: allow-keywords; }
+  .pui-collapsible-summary { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 0; border-radius: var(--pui-radius-xs); color: var(--pui-foreground); list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+  .pui-collapsible-summary::-webkit-details-marker { display: none; }
+  .pui-collapsible-summary:focus-visible { outline: 2px solid var(--pui-foreground-primary); outline-offset: 2px; }
+  .pui-collapsible-chevron { color: var(--pui-muted-icon); rotate: -90deg; transition: rotate 0.15s var(--pui-ease), color 0.15s var(--pui-ease); }
+  .pui-collapsible[open] > .pui-collapsible-summary > .pui-collapsible-chevron { rotate: none; }
+  .pui-collapsible-summary:hover > .pui-collapsible-chevron { color: var(--pui-foreground); }
+  .pui-collapsible-title { min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
+  .pui-collapsible-meta { flex: none; margin-left: 2px; color: var(--pui-muted); font-size: 13px; line-height: 16px; white-space: nowrap; }
+  .pui-collapsible-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin-top: 6px; padding-left: 26px; }
+  .pui-collapsible-panel > * { flex: none; }
+
+  /* Открытие плавно по высоте там, где браузер это умеет; где нет, раздел открывается сразу */
+  :is(.pui-accordion-item, .pui-collapsible)::details-content { block-size: 0; overflow: clip; transition: block-size 0.2s var(--pui-ease), content-visibility 0.2s allow-discrete; }
+  :is(.pui-accordion-item, .pui-collapsible)[open]::details-content { block-size: auto; }
+
+  @container pui (max-width: 383.98px) {
+    .pui-accordion-summary, .pui-accordion-panel { padding-inline: 16px; }
+    .pui-accordion-panel > .pui-list { margin-inline: -16px; }
+    .pui-accordion-panel > .pui-list > .pui-list-item { padding-inline: 16px; }
+  }
+
+  /* Панель справа поверх экрана */
+  .pui-sheet { --pui-sheet-width: 400px; position: fixed; inset: 0 0 0 auto; z-index: 1000; display: flex; flex-direction: column; width: min(var(--pui-sheet-width), 100%); border-left: 1px solid var(--pui-border); background: var(--pui-background); box-shadow: var(--pui-sheet-shadow); color: var(--pui-foreground); animation: pui-sheet-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
+  @keyframes pui-sheet-in { from { translate: 100% 0; } }
+  .pui-sheet:focus-visible { outline: none; }
+  .pui-sheet-lg { --pui-sheet-width: 560px; }
+  .pui-sheet-xl { --pui-sheet-width: 720px; }
+  .pui-sheet::after { position: absolute; inset: 0; background: var(--pui-backdrop-nested); opacity: 0; content: ""; pointer-events: none; transition: opacity 0.2s; }
+  .pui-sheet[data-pui-covered]::after { opacity: 1; }
+  .pui-sheet-header { display: flex; flex: none; align-items: center; gap: 12px; min-height: 60px; padding: 11px 20px 10px; border-bottom: 1px solid var(--pui-border); }
+  .pui-sheet-back { margin: 0 -4px 0 -6px; }
+  .pui-sheet-start { display: flex; flex: none; }
+  .pui-sheet-heading { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+  .pui-sheet-title { overflow: hidden; font-size: 15px; line-height: 20px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-sheet-description { overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-sheet-actions { display: flex; flex: none; align-items: center; gap: 4px; margin-left: 8px; }
+  .pui-sheet-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 20px; min-height: 0; padding: 20px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; container: pui / inline-size; }
+  .pui-sheet-body > * { flex: none; }
+  .pui-sheet-body > p { overflow-wrap: anywhere; }
+  .pui-sheet-body > .pui-tabs { max-width: none; margin-inline: -20px; padding-inline: 20px; }
+  /* Фон панели белый, как у карточек: карточки, списки и таблицы отделяет обводка, а не тень, углы как у окна */
+  .pui-sheet-body { --pui-surface-radius: var(--pui-radius-s); }
+  .pui-sheet-body :is(.pui-card, .pui-stat), .pui-sheet-body > :is(.pui-list, .pui-table) { border: 1px solid var(--pui-border); box-shadow: none; }
+  .pui-sheet-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--pui-border); }
+  .pui-sheet-footer:empty { display: none; }
+  /* Содержимое уходит под края: растворяется в верхних и нижних 16 px, пока есть что прокручивать */
+  @supports (animation-timeline: scroll()) {
+    .pui-sheet-body { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--pui-fade-top), #000 calc(100% - var(--pui-fade-bottom)), transparent); mask-image: linear-gradient(to bottom, transparent, #000 var(--pui-fade-top), #000 calc(100% - var(--pui-fade-bottom)), transparent); animation: pui-fade-top linear both, pui-fade-bottom linear both; animation-timeline: scroll(self), scroll(self); animation-range: 0 16px, calc(100% - 16px) 100%; }
+  }
+  /* Окно Пачки уже узкое: панель занимает его целиком, как окно на телефоне */
+  @media (max-width: 479.98px) {
+    .pui-sheet { width: 100%; border-left: 0; box-shadow: none; }
+  }
+  @media (max-width: 383.98px) {
+    .pui-sheet-header { padding-inline: 12px; }
+    .pui-sheet-body { padding: 12px; }
+    .pui-sheet-body > .pui-tabs { margin-inline: -12px; padding-inline: 12px; }
+    .pui-sheet-footer { padding-inline: 12px; }
+  }
+
+  /* Ползунок */
+  .pui-slider { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+  .pui-slider-track { flex: 1 1 auto; min-width: 0; }
+  .pui-slider-box { position: relative; height: 20px; }
+  .pui-slider-input { --pui-slider-fill: var(--pachca-primary); --pui-slider-rest: var(--pui-accent-elevated); display: block; width: 100%; height: 20px; margin: 0; padding: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
+  .pui-slider-input:focus-visible { outline: none; }
+  .pui-slider-input::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--pui-slider-fill) var(--pui-fill), var(--pui-slider-rest) var(--pui-fill)); }
+  .pui-slider-input::-moz-range-track { height: 6px; border-radius: 999px; background: var(--pui-slider-rest); }
+  .pui-slider-input::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--pui-slider-fill); }
+  .pui-slider-input::-webkit-slider-thumb { box-sizing: border-box; width: 14px; height: 14px; margin-top: -4px; border: 1px solid var(--pui-border); border-radius: 50%; background: var(--pui-slider-thumb); box-shadow: var(--pui-slider-shadow); cursor: grab; transition: box-shadow 0.15s var(--pui-ease); -webkit-appearance: none; appearance: none; }
+  .pui-slider-input::-moz-range-thumb { box-sizing: border-box; width: 14px; height: 14px; border: 1px solid var(--pui-border); border-radius: 50%; background: var(--pui-slider-thumb); box-shadow: var(--pui-slider-shadow); cursor: grab; transition: box-shadow 0.15s var(--pui-ease); }
+  .pui-slider-input:not(:disabled)::-webkit-slider-thumb:hover, .pui-slider-input:not(:disabled):active::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--pui-primary-banner), var(--pui-slider-shadow); }
+  .pui-slider-input:not(:disabled)::-moz-range-thumb:hover, .pui-slider-input:not(:disabled):active::-moz-range-thumb { box-shadow: 0 0 0 4px var(--pui-primary-banner), var(--pui-slider-shadow); }
+  .pui-slider-input:active::-webkit-slider-thumb { cursor: grabbing; }
+  .pui-slider-input:active::-moz-range-thumb { cursor: grabbing; }
+  .pui-slider-input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--pui-card), 0 0 0 4px var(--pui-foreground-primary); }
+  .pui-slider-input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--pui-card), 0 0 0 4px var(--pui-foreground-primary); }
+  .pui-slider-input:disabled, .pui-slider-box[data-disabled] { --pui-slider-fill: var(--pui-border-elevated); --pui-slider-rest: var(--pui-button-disabled); cursor: default; }
+  .pui-slider-input:disabled::-webkit-slider-thumb { border-color: var(--pui-border-elevated); background: var(--pui-button-disabled); box-shadow: none; cursor: default; }
+  .pui-slider-input:disabled::-moz-range-thumb { border-color: var(--pui-border-elevated); background: var(--pui-button-disabled); box-shadow: none; cursor: default; }
+  .pui-slider-bubble { position: absolute; bottom: calc(100% + 6px); left: calc(var(--pui-fill) + (0.5 - var(--pui-ratio)) * 14px); z-index: 2; padding: 4px 8px; border-radius: var(--pui-radius-s); background: var(--pui-tooltip); box-shadow: var(--pui-shadow-sm); color: var(--pui-tooltip-foreground); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; translate: -50% 0; animation: pui-fade-in 0.1s var(--pui-ease-out); }
+  /* Число справа в строке подписи; подпись не заходит под него */
+  .pui-slider-field { position: relative; }
+  .pui-slider-field > .pui-field-label { padding-right: calc(var(--pui-slider-value) + 12px); }
+  .pui-slider-value { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 6px; color: var(--pui-foreground); font-size: 13px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pui-slider-value[data-disabled] { color: var(--pui-foreground-disabled); }
+  /* Подпись спрятана: число справа от полосы */
+  .pui-slider-inline .pui-slider-value { position: static; flex: none; justify-content: flex-end; min-width: var(--pui-slider-value); font-size: 14px; line-height: 20px; }
+  .pui-slider-marks { position: relative; height: 16px; margin-top: 4px; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pui-slider-mark { position: absolute; top: 0; left: calc(7px + var(--pui-at) * (100% - 14px)); translate: -50% 0; }
+  .pui-slider-mark[data-edge="start"] { translate: -7px 0; }
+  .pui-slider-mark[data-edge="end"] { translate: calc(7px - 100%) 0; }
+  .pui-slider-mark[data-hidden] { visibility: hidden; }
+
+  /* Два ползунка на одной полосе: полоса общая, у самих полей она прозрачная и не ловит нажатия */
+  .pui-slider-range .pui-slider-box { --pui-slider-fill: var(--pachca-primary); --pui-slider-rest: var(--pui-accent-elevated); cursor: pointer; touch-action: pan-y; }
+  .pui-slider-range .pui-slider-box[data-disabled] { --pui-slider-fill: var(--pui-border-elevated); --pui-slider-rest: var(--pui-button-disabled); cursor: default; }
+  .pui-slider-rail { position: absolute; inset: 7px 0; border-radius: 999px; background: linear-gradient(to right, var(--pui-slider-rest) var(--pui-from), var(--pui-slider-fill) var(--pui-from) var(--pui-to), var(--pui-slider-rest) var(--pui-to)); }
+  .pui-slider-range .pui-slider-input { position: absolute; inset: 0; pointer-events: none; }
+  .pui-slider-range .pui-slider-input[data-front] { z-index: 1; }
+  .pui-slider-range .pui-slider-input::-webkit-slider-runnable-track { background: transparent; }
+  .pui-slider-range .pui-slider-input::-moz-range-track { background: transparent; }
+  .pui-slider-range .pui-slider-input::-moz-range-progress { background: transparent; }
+  .pui-slider-range .pui-slider-input::-webkit-slider-thumb { pointer-events: auto; }
+  .pui-slider-range .pui-slider-input::-moz-range-thumb { pointer-events: auto; }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.pui-accordion-item, .pui-collapsible)::details-content { transition: none; }
+    .pui-accordion-chevron, .pui-collapsible-chevron { transition: none; }
+    .pui-sheet { animation-name: pui-fade-in; }
+    .pui-slider-input::-webkit-slider-thumb { transition: none; }
+    .pui-slider-input::-moz-range-thumb { transition: none; }
+  }
+}

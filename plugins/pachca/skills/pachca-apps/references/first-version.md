@@ -79,10 +79,12 @@ What the plan turns into:
 5. `post` reads the channel and today's duty (the rows of this month by `by_month`) and writes one message, `waiting` goes away. A `Switch` in a `SettingsRow` of the settings screen calls `toggle`. The settings screen needs the router of [screens.md](screens.md): the calendar gets a tab, the settings another.
 6. Manifest: `bot: ["users:read", "messages:create"], events: ["message.new"]`.
 
-## Three more tasks, what changes
+## More tasks, what changes
 
 - «Заявки на отпуск, руководитель согласует кнопкой»: `docs-requests`. Ask who approves whom. Offer the calendar of `docs-vacations` as the second screen.
 - «Реестр договоров»: `docs-screens`, its table and card, files up to 10 MB. Ask who sees the files: by default the owner, administrators and the one responsible. The reminder before the end comes from the daily chain of `server/digest.ts` in `docs-requests` and a table of its own, `reminders: defineTable({ item: v.id("items"), on: v.string() }).index("by_on", ["on"])`: the mutation that sets the date writes the row, `remove` deletes it with the contract (with `v.id` deleting the contract is never refused with `ref_in_use`). An index query takes only equalities but returns rows sorted by its fields: the morning query reads `withIndex("by_on").order("asc").take(100)` and stops at the first `on` later than `today()` of `shared/dates.ts`, so a date that fell on a weekend comes on Monday. The bot writes about these contracts, then a mutation deletes their rows. A job per contract will not do: one set more than a year ahead is refused together with the record.
+- «Сводка по заявкам для руководителя»: `docs-screens`, its `src/screens/Numbers.tsx` grows. On top `Stat` with `trend`, below a `Card` per chart: `BarChart` of the sums by month, `stacked` by department, `LineChart` of new requests by day, `DonutChart` of the shares. A record keeps its `month` with an index, the query reads the period by it and returns the sums, not the records. Ask who sees the money: by default the owner and administrators, the query refuses the others and the tab is hidden from them.
+- «Бронь переговорок»: `docs-screens` with `CalendarWeek` as in step 4 of the skill. Ask which rooms and hours: by default a list of rooms an administrator keeps on the settings screen and 8:00–20:00 (`hours`). The author and administrators change or cancel a booking. The person's check adds two steps: book the same time twice and see the refusal, open the side panel and see one day instead of the week.
 - «Статусы заказов из нашей системы»: ask for the API documentation. The host goes into the list of rights, the person enters the key by a ready command, in the copy and in the working app separately.
 
 ## The first screen
@@ -103,7 +105,7 @@ You see no Pachca window, and you do not need one for this list:
 - No `try`/`catch` around a call and no busy flag: a handler returns the promise, a form shows the refusal itself. Deleting asks `confirm` first.
 - Icon buttons are `IconButton` with `label`. A list that grows is read in parts: a query with `limit` reads `take(limit + 1)`, the screen shows `LoadMore`, as in the List of [screens.md](screens.md#list).
 - Nothing the employee needs lives only in a `Tooltip` or the hint of an `IconButton`: a touch on a phone does not open them. A shortcut shown with `Kbd` only repeats a button, and an action on hover, right click or drag also gets a button or a `Menu` item: a phone has no keyboard shortcuts, hover, right click or drag. Own markup that holds 350 pixels holds a phone too.
-- Sample records in the copy cover what breaks a layout: a long surname, an empty comment, a long text, zero records, a record of another employee.
+- Sample records in the copy cover what breaks a layout: a long surname, an empty comment, a long text, zero records, a record of another employee. A dashboard gets several months and one with zero, a calendar two events at the same hour and one over several days.
 
 Where your program can drive the person's browser signed in to Pachca, offer to open the copy there and look at the panel width and the dark theme yourself. Otherwise the person looks.
 

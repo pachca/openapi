@@ -1,0 +1,105 @@
+import { addDays, BarChart, Card, DonutChart, LineChart, Sparkline, Table } from "@pachca/app-react/ui";
+
+export function BarChartExample() {
+  const months = [
+    { month: "2026-07", tech: 180000, soft: 150000, office: 40000 },
+    { month: "2026-08", tech: 240000, soft: 150000, office: 38000 },
+    { month: "2026-09", tech: 610000, soft: 165000, office: 72000 },
+    { month: "2026-10", tech: 455000, soft: 170000, office: 66000 },
+    { month: "2026-11", tech: 380000, soft: 170000, office: 58000 },
+    { month: "2026-12", tech: 520000, soft: 185000, office: 110000 },
+  ];
+  return (
+    <Card title="Расходы по месяцам" description="Второе полугодие 2026">
+      <BarChart
+        label="Расходы по месяцам"
+        data={months}
+        category={(row) => row.month}
+        stacked
+        format="currency"
+        series={[
+          { label: "Техника", value: (row) => row.tech },
+          { label: "Программы", value: (row) => row.soft },
+          { label: "Офис", value: (row) => row.office },
+        ]}
+      />
+    </Card>
+  );
+}
+
+export function LineChartExample() {
+  const created = [31, 28, 35, 40, 38, 44, 46, 41];
+  const closed = [27, 30, 29, 36, 39, 40, 43, 45];
+  const weeks = created.map((count, i) => ({
+    week: addDays("2026-10-12", i * 7),
+    created: count,
+    closed: closed[i],
+  }));
+  return (
+    <Card title="Заявки по неделям">
+      <LineChart
+        label="Заявки по неделям"
+        data={weeks}
+        category={(row) => row.week}
+        series={[
+          { label: "Создано", value: (row) => row.created },
+          { label: "Закрыто", value: (row) => row.closed },
+        ]}
+      />
+    </Card>
+  );
+}
+
+export function DonutChartExample() {
+  const teams = [
+    { team: "Продажи", sum: 612000 },
+    { team: "Разработка", sum: 488500 },
+    { team: "Маркетинг", sum: 251000 },
+    { team: "Бухгалтерия", sum: 96400 },
+    { team: "Офис", sum: 41200 },
+  ];
+  return (
+    <Card title="Расходы по отделам" description="Декабрь 2026">
+      <DonutChart
+        label="Расходы по отделам"
+        data={teams}
+        category={(row) => row.team}
+        value={(row) => row.sum}
+        format="currency"
+      />
+    </Card>
+  );
+}
+
+export function SparklineExample() {
+  const teams = [
+    { team: "Служба поддержки", hours: [2.1, 1.9, 1.7, 1.6, 1.5, 1.4] },
+    { team: "Бухгалтерия", hours: [4.2, 4.8, 5.1, 5, 5.4, 5.5] },
+    { team: "Юристы", hours: [12, 11.5, 10.8, 9.9, 9.6, 9.2] },
+  ];
+  const last = (hours: number[]) => hours[hours.length - 1]!;
+  return (
+    <Table
+      label="Время ответа"
+      rows={teams}
+      rowKey={(row) => row.team}
+      columns={[
+        { title: "Отдел", cell: (row) => row.team },
+        {
+          title: "За 6 недель",
+          cell: (row) => (
+            <Sparkline
+              label={`Время ответа, ${row.team}`}
+              values={row.hours}
+              tone={last(row.hours) > row.hours[0]! ? "red" : "green"}
+              width={96}
+              height={24}
+            />
+          ),
+          hideInPanel: true,
+        },
+        { title: "Сейчас", cell: (row) => `${last(row.hours).toLocaleString("ru-RU")} ч`, align: "right" },
+      ]}
+    />
+  );
+}

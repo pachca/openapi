@@ -1,6 +1,6 @@
 ---
 name: pachca-apps
-description: 'Приложения Пачки (Pachca apps): инструмент под задачу команды с экраном, данными и ботом, который коллеги открывают прямо в Пачке. Подходит ли задача, что спросить, готовый пример и экраны, дизайн-система Пачки или свой стиль, копия, согласие на права, доступ коллегам, правки, разбор отказа, приложения пространства, работа без терминала. Когда: «сделай приложение для заявок», «канбан в Пачке», «календарь отпусков», «график дежурств», «опрос с голосованием», «реестр договоров», «бронь переговорных», «согласование закупок», «доработай приложение», «открой приложение коллегам», «приложение не открывается», «какие у нас приложения», «удали приложение», "build a Pachca app", "internal tool in Pachca", "update our app", "the app does not open", "pachca-app ship". Not for: a bot or a form on your own server → pachca-bots; your site or service with Pachca sign-in → pachca-oauth; an AI agent in threads → pachca-ai-agent; a report or page to read → pachca-reports; posting the link → pachca-messaging.'
+description: 'Приложения Пачки (Pachca apps): инструмент под задачу команды с экраном, данными и ботом, который коллеги открывают прямо в Пачке. Подходит ли задача, что спросить, готовый пример и экраны, дизайн-система Пачки или свой стиль, копия, согласие на права, доступ коллегам, правки, разбор отказа, приложения пространства, работа без терминала. Когда: «сделай приложение для заявок», «канбан в Пачке», «календарь отпусков», «график дежурств», «опрос с голосованием», «реестр договоров», «дашборд», «бронь переговорных», «согласование закупок», «доработай приложение», «открой приложение коллегам», «приложение не открывается», «какие у нас приложения», «удали приложение», "build a Pachca app", "internal tool in Pachca", "update our app", "the app does not open", "pachca-app ship". Not for: a bot or a form on your own server → pachca-bots; your site or service with Pachca sign-in → pachca-oauth; an AI agent in threads → pachca-ai-agent; a report or page to read → pachca-reports; posting the link → pachca-messaging.'
 ---
 
 # Pachca apps
@@ -18,7 +18,7 @@ The person may not be a developer. Speak of screens, records and who sees what. 
 
 ## When to use
 
-- Someone asks for a tool their team will keep using in Pachca: requests with approval, a board, a calendar, a duty schedule, a poll with results, a register, bookings.
+- Someone asks for a tool their team will keep using in Pachca: requests with approval, a board, a calendar, a duty schedule, a poll with results, a register, a dashboard, bookings.
 - The current folder is an app: `package.json` depends on `@pachca/app-sdk`, next to `manifest.ts` and `schema.ts`.
 - Someone asks about an app that already exists: a change, why it does not open, who sees it, where its code is, what apps the workspace has → [existing-app.md](references/existing-app.md).
 
@@ -68,23 +68,24 @@ The look is one line of that message, with a recommendation: «Вид: в диз
 npm create @pachca/app@latest duty -- --name "Дежурства"
 ```
 
-Read the `AGENTS.md` it made, whole and in parts of 100 lines (`sed -n 1,100p AGENTS.md`, then `101,200p` and on to the end): it is about 60 KB, and one read is cut. Write what was agreed under «Заметки этого приложения» at its end: who changes what, the look, where the bot posts. The next session starts from there. Outside any repository run `git init` in the app folder and say so in a line. Commit after step 6 and after every upload, `.pachca-app.json` included: the previous code and the tie to the app come back only from commits.
+Read the `AGENTS.md` it made, whole and in parts of 100 lines (`sed -n 1,100p AGENTS.md`, then `101,200p` and on to the end): it is about 65 KB, and one read is cut. Write what was agreed under «Заметки этого приложения» at its end: who changes what, the look, where the bot posts. The next session starts from there. Outside any repository run `git init` in the app folder and say so in a line. Commit after step 6 and after every upload, `.pachca-app.json` included: the previous code and the tie to the app come back only from commits.
 
 **4. Put the nearest ready app into it.** Choose by the shape of the main screen, not by the topic. A ready app already has its screens made of the components of Pachca's design system, and the checks of rights.
 
-| The main screen                                                      | Ready app               | Folder           | Its constants                                                                                                                      |
-| -------------------------------------------------------------------- | ----------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Cards move through steps: purchases, hiring, releases                | «Заявки на закупку»     | `docs-purchases` | Columns and categories in `shared/board.ts`                                                                                        |
-| Who is when, by whole days: vacations, duty, trips                   | «Отпуска отдела»        | `docs-vacations` | The longest leave, 60 days, in `server/vacations.ts`                                                                               |
-| Everyone answers one thing and sees the result                       | «Приоритеты команды»    | `docs-poll`      | The time zone in `shared/dates.ts`, the reminder text in `server/polls.ts`                                                         |
-| Short cards from everyone, the best rise                             | «Мозговой штурм»        | `docs-ideas`     | The topic and the length of an idea in `shared/board.ts`                                                                           |
-| One asks, another decides: leave, access, IT requests                | «Заявки и согласование» | `docs-requests`  | Kinds in `shared/kinds.ts`, their icons in `src/looks.ts`, the time zone in `shared/dates.ts`, message texts in `server/notify.ts` |
-| A list, a register with a card, a table, a summary, any other screen | «Типовые экраны»        | `docs-screens`   | Fields in `schema.ts` and `server/items.ts`, statuses and their colours in `shared/items.ts`                                       |
-| No screen: only a bot or a schedule                                  | The template itself     | none             | Its examples, removed as below                                                                                                     |
+| The main screen                                                                              | Ready app               | Folder           | Its constants                                                                                                                      |
+| -------------------------------------------------------------------------------------------- | ----------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Cards move through steps: purchases, hiring, releases                                        | «Заявки на закупку»     | `docs-purchases` | Columns and categories in `shared/board.ts`                                                                                        |
+| Who is when, by whole days: vacations, duty, trips                                           | «Отпуска отдела»        | `docs-vacations` | The longest leave, 60 days, in `server/vacations.ts`                                                                               |
+| Everyone answers one thing and sees the result                                               | «Приоритеты команды»    | `docs-poll`      | The time zone in `shared/dates.ts`, the reminder text in `server/polls.ts`                                                         |
+| Short cards from everyone, the best rise                                                     | «Мозговой штурм»        | `docs-ideas`     | The topic and the length of an idea in `shared/board.ts`                                                                           |
+| One asks, another decides: leave, access, IT requests                                        | «Заявки и согласование» | `docs-requests`  | Kinds in `shared/kinds.ts`, their icons in `src/looks.ts`, the time zone in `shared/dates.ts`, message texts in `server/notify.ts` |
+| Bookings by the hour: meeting rooms, a car, a consultation                                   | «Типовые экраны»        | `docs-screens`   | Fields in `schema.ts` and `server/items.ts`, the list becomes `CalendarWeek` as below                                              |
+| A list, a register with a card, a table, a dashboard of numbers and charts, any other screen | «Типовые экраны»        | `docs-screens`   | Fields in `schema.ts` and `server/items.ts`, statuses and their colours in `shared/items.ts`                                       |
+| No screen: only a bot or a schedule                                                          | The template itself     | none             | Its examples, removed as below                                                                                                     |
 
 In `docs-screens` delete the screens you do not need together with their routes and tabs in `src/router.tsx`, and point the redirect from `/` at the first section left. Its settings screen works: a switch and a list of employees found in Pachca, for administrators.
 
-Bookings by the hour (a meeting room): `docs-screens` with a list of one day. The mutation reads the bookings of this room and date by an index and refuses an overlap with anyone's.
+Bookings by the hour: the list screen of `docs-screens` becomes `CalendarWeek` of one room with a `Filter` of rooms above it, a free slot opens the form with its date and time, a booking opens in `Sheet`. A booking keeps `room`, `date` and its times as strings, the query of a week reads its seven days by the index `["room", "date"]`, and the mutation reads the bookings of this room and date and refuses an overlap with anyone's.
 
 Run in the folder that holds the app folder (here `duty` takes `docs-vacations`):
 

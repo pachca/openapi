@@ -229,6 +229,7 @@ export const APPS_SECTIONS: SidebarSection[] = [
       { title: 'Компоненты', path: '/guides/apps/components' },
       { title: 'Формы и поля', path: '/guides/apps/components-forms' },
       { title: 'Списки, таблицы и карточки', path: '/guides/apps/components-data' },
+      { title: 'Графики и календари', path: '/guides/apps/components-charts' },
       { title: 'Файлы', path: '/guides/apps/files' },
       { title: 'Задания и расписание', path: '/guides/apps/jobs' },
       { title: 'Внешние сервисы', path: '/guides/apps/services' },

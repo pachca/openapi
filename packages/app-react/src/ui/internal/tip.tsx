@@ -22,12 +22,16 @@ let hiddenAt = -NEXT;
 let byKeyboard = false; // фокус перешёл с клавиатуры, а не вернулся после закрытия меню или окна
 let listening = false;
 
-function listen() {
+/** Начать следить, откуда приходит фокус: с клавиатуры или от указателя. */
+export function listen() {
   if (listening) return;
   listening = true;
   document.addEventListener("keydown", (e) => void (byKeyboard = e.key === "Tab" || e.key.startsWith("Arrow")), true);
   document.addEventListener("pointerdown", () => void (byKeyboard = false), true);
 }
+
+/** Фокус пришёл с клавиатуры, а не от нажатия и не вернулся после закрытия окна. Работает после `listen()`. */
+export const focusByKeyboard = (): boolean => byKeyboard;
 
 /** Внутри `Tooltip` кнопка из значка свою подсказку не показывает. */
 export const TipContext = createContext(false);

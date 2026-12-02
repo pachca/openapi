@@ -1,0 +1,63 @@
+import type { CSSProperties } from "react";
+import type { Base } from "./internal/base.js";
+import { formatValue, numberOf, type ChartFormat, type ChartTone } from "./internal/chart.js";
+import { cx } from "./internal/cx.js";
+
+export interface SparklineProps extends Base<HTMLSpanElement> {
+  /** Что за величина: для экранного диктора */
+  label: string;
+  /** Значения по порядку. `null` пропускает точку */
+  values: readonly (number | null)[];
+  /** Цвет линии. @default "blue" */
+  tone?: ChartTone;
+  /** Залить под линией. @default true */
+  area?: boolean;
+  /** Ширина в пикселях. По умолчанию во всю ширину места */
+  width?: number;
+  /** Высота в пикселях. @default 32 */
+  height?: number;
+  /** Числа в подписи для диктора. @default "number" */
+  format?: ChartFormat;
+}
+
+const unit = (part: number) => Math.round(part * 10000) / 10;
+
+/** Маленькая линия без осей: как менялась величина. Ставьте рядом с числом или в `Stat` через `trend`. */
+export function Sparkline({ label, values, tone = "blue", area = true, width, height = 32, format = "number", className, style, id, ref }: SparklineProps) {
+  const points = values.map((value) => numberOf(value));
+  const numbers = points.filter((value): value is number => value !== null);
+  if (numbers.length < 2) return null;
+  const low = Math.min(...numbers);
+  const high = Math.max(...numbers);
+  const count = points.length;
+  const xOf = (index: number) => index / (count - 1);
+  const yOf = (value: number) => (high > low ? 1 - (value - low) / (high - low) : 0.5);
+  const runs: number[][] = [[]];
+  points.forEach((value, index) => (value === null ? runs.push([]) : runs[runs.length - 1]!.push(index)));
+  const lines = runs.filter((run) => run.length > 1);
+  const point = (index: number) => `${unit(xOf(index))},${unit(yOf(points[index]!))}`;
+  const line = lines.map((run) => `M${run.map(point).join("L")}`).join("");
+  const fill = lines.map((run) => `M${unit(xOf(run[0]!))},1000L${run.map(point).join("L")}L${unit(xOf(run[run.length - 1]!))},1000Z`).join("");
+  let last = count - 1;
+  while (points[last] === null) last -= 1;
+  const said = `${label}: последнее значение ${formatValue(points[last], format)}, наименьшее ${formatValue(low, format)}, наибольшее ${formatValue(high, format)}`;
+
+  return (
+    <span
+      ref={ref}
+      id={id}
+      className={cx("pui-spark", `pui-chart-${tone}`, className)}
+      style={{ width: width === undefined ? undefined : `${width}px`, height: `${height}px`, ...style } as CSSProperties}
+      role="img"
+      aria-label={said}
+    >
+      <span className="pui-spark-box" aria-hidden="true">
+        <svg className="pui-spark-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+          {area && <path className="pui-spark-fill" d={fill} />}
+          <path className="pui-spark-line" d={line} />
+        </svg>
+        <span className="pui-spark-dot" style={{ left: `${xOf(last) * 100}%`, top: `${yOf(points[last]!) * 100}%` }} />
+      </span>
+    </span>
+  );
+}

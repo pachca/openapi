@@ -6,7 +6,9 @@ import {
   Button,
   Card,
   confirm,
+  CopyButton,
   Dialog,
+  EmojiIcon,
   Empty,
   ErrorScreen,
   errorText,
@@ -14,10 +16,12 @@ import {
   Loading,
   Person,
   Row,
+  Sheet,
   Skeleton,
   Spinner,
   Stack,
   Stat,
+  Tag,
   Text,
   toast,
 } from "@pachca/app-react/ui";
@@ -158,5 +162,41 @@ export function ErrorTextExample() {
         </Text>
       ))}
     </Stack>
+  );
+}
+
+export function SheetExample() {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Подробнее о заявке</Button>
+      {open && (
+        <Sheet
+          title="Монитор 27 дюймов"
+          description="№ 142 · Отдел продаж"
+          start={<EmojiIcon emoji="🖥️" />}
+          headerActions={<CopyButton value="https://example.com/requests/142" label="Скопировать ссылку" />}
+          onClose={close}
+          actions={
+            <>
+              <Button onClick={close}>Отклонить</Button>
+              <Button variant="primary" onClick={close}>
+                Согласовать
+              </Button>
+            </>
+          }
+        >
+          <Facts
+            items={[
+              { label: "Состояние", value: <Tag tone="yellow">Ждёт согласования</Tag> },
+              { label: "Автор", value: <Person name="Дарья Титова" /> },
+              { label: "Срок", value: "10 декабря" },
+              { label: "Сумма", value: "32 900 ₽" },
+            ]}
+          />
+        </Sheet>
+      )}
+    </>
   );
 }

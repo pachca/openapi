@@ -4,6 +4,7 @@ import { useMutation } from "@pachca/app-react";
 import {
   Button,
   Checkbox,
+  CopyButton,
   IconButton,
   Kbd,
   Menu,
@@ -90,5 +91,16 @@ export function KbdExample() {
     <Text tone="muted">
       Нажмите <Kbd>⌘</Kbd> <Kbd>↵</Kbd>, чтобы отправить, или <Kbd>Esc</Kbd>, чтобы закрыть
     </Text>
+  );
+}
+
+export function CopyButtonExample() {
+  const link = "https://example.com/requests/142";
+  return (
+    <Row>
+      <Text as="span">Ссылка на заявку</Text>
+      <CopyButton value={link} label="Скопировать ссылку" />
+      <CopyButton value={link} variant="button" label="Скопировать ссылку" />
+    </Row>
   );
 }

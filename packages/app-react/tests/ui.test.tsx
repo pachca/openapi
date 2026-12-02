@@ -54,14 +54,16 @@ const Link = ({ to, onClick, ...rest }: ComponentProps<"a"> & { to: string }) =>
 test("из @pachca/app-react/ui видно всё, что обещано, и ничего лишнего", () => {
   expect(Object.keys(ui).sort()).toEqual(
     [
-      ["Page", "Toolbar", "Stack", "Row", "Grid", "Heading", "Text", "Divider"],
-      ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Kbd"],
-      ["Tabs", "NavTabs", "NavTab", "Filter", "FilterMulti"],
-      ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
+      ["Page", "Toolbar", "Stack", "Row", "Grid", "Heading", "Text", "Divider", "Markdown", "ExpandableText"],
+      ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Kbd", "CopyButton"],
+      ["Tabs", "NavTabs", "NavTab", "Filter", "FilterMulti", "Accordion", "Collapsible"],
+      ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
       ["Select", "Combobox", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "SegmentedControl", "FileInput"],
-      ["List", "ListItem", "LoadMore", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress"],
-      ["Tag", "Badge", "Dot", "Avatar", "AvatarGroup", "Person", "EmojiIcon"],
-      ["Dialog", "confirm", "toast", "Banner", "Empty", "Loading", "Spinner", "Skeleton", "ErrorScreen", "errorText", "Icon"],
+      ["List", "ListItem", "LoadMore", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "Steps"],
+      ["Tag", "Badge", "Dot", "Avatar", "AvatarGroup", "Person", "PersonCard", "EmojiIcon"],
+      ["BarChart", "LineChart", "DonutChart", "Sparkline"],
+      ["CalendarMonth", "CalendarWeek", "Timeline", "weekStart"],
+      ["Dialog", "Sheet", "confirm", "toast", "Banner", "Empty", "Loading", "Spinner", "Skeleton", "ErrorScreen", "errorText", "Icon"],
     ]
       .flat()
       .sort()

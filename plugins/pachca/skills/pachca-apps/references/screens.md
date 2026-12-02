@@ -1,27 +1,26 @@
 # Screens from components
 
-Every screen is made of the components of `@pachca/app-react/ui`. The blocks below are whole files of the ready app `docs-screens`, and the part of its server that pages a list. `check` and `build` pass on that app. Copy a block, put in your fields and texts, keep the components. Both themes, the 350-pixel side panel and a phone screen, the keyboard, loading, a busy button and a refusal are inside the components: there is nothing to draw or to measure.
+Every screen is made of the components of `@pachca/app-react/ui`. The blocks below are whole files of the ready app `docs-screens`, and the part of its server that pages a list. `check` and `build` pass on that app. Copy a block, put in your fields and texts, keep the components. Both themes, the 350-pixel side panel and a phone screen, the keyboard, loading, a busy button and a refusal are inside the components: there is nothing to draw or to measure. Every block keeps these rules, keep them in your screens too:
 
-Every block keeps these rules, keep them in your screens too:
-
-1. Data from `useQuery` goes in as it is, `undefined` too: `List`, `Table` and `Board` draw the loading themselves. A screen of one record returns `<Loading />` while it is `undefined`.
+1. Data from `useQuery` goes in as it is, `undefined` too: `List`, `Table`, `Board`, the charts and the calendars draw the loading themselves. A screen of one record returns `<Loading />` while it is `undefined`. No records: `Empty` that says what to do first. A failed query: `ErrorScreen` of the router.
 2. A handler returns the promise of the call: `onClick={() => remove({ id })}`. The button shows it is busy, a refusal comes as a toast, in a form as a line above the button. No `try`, `catch` or busy flag of your own.
-3. No records: `Empty` that says what to do first. A failed query: `ErrorScreen` of the router.
-4. One `Button variant="primary"` per screen, in `actions` of `Toolbar`. Filters stand on the left of it.
-5. A window is open while it is drawn: `{adding && <NewItem onClose={() => setAdding(false)} />}`. Deleting asks `confirm` first.
+3. One `Button variant="primary"` per screen, in `actions` of `Toolbar`. Filters stand on the left of it.
+4. A window is open while it is drawn: `{adding && <NewItem onClose={() => setAdding(false)} />}`. Deleting asks `confirm` first.
 
 ## Which block
 
-| The screen shows                                                      | Take                                                                  |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Several sections with tabs, a screen of one record at its own address | [Router](#router)                                                     |
-| Records one under another, each with a status, a filter above them    | [List](#list)                                                         |
-| A form to add a record, with a file                                   | [Form in a window](#form-in-a-window)                                 |
-| One record in full: its fields, its file, deletion                    | [Record](#record)                                                     |
-| Many fields to compare: a register, a price list                      | [Table](#table)                                                       |
-| Records move through steps, a card changes its column                 | `src/screens/Board.tsx` of `docs-screens`: `Board` of `BoardCard`     |
-| How many and how much, by status                                      | `src/screens/Numbers.tsx` of `docs-screens`: `Grid` of `Stat`         |
-| Settings for administrators: a switch, employees found in Pachca      | `src/screens/Settings.tsx` and `server/settings.ts` of `docs-screens` |
+| The screen shows                                                      | Take                                                                                                                                            |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Several sections with tabs, a screen of one record at its own address | [Router](#router)                                                                                                                               |
+| Records one under another, each with a status, a filter above them    | [List](#list)                                                                                                                                   |
+| A form to add a record, with a file                                   | [Form in a window](#form-in-a-window)                                                                                                           |
+| One record in full: its fields, its file, deletion                    | [Record](#record)                                                                                                                               |
+| Many fields to compare: a register, a price list                      | [Table](#table)                                                                                                                                 |
+| Records move through steps, a card changes its column                 | `src/screens/Board.tsx` of `docs-screens`: `Board` of `BoardCard`                                                                               |
+| How many and how much: a dashboard                                    | `Grid` of `Stat` with `trend` (`src/screens/Numbers.tsx` of `docs-screens`), below it a `Card` per chart: `BarChart`, `LineChart`, `DonutChart` |
+| Time: bookings by the hour, events by days, who is away when          | `CalendarWeek` for bookings, `CalendarMonth` for duty and events, `Timeline` for vacations and trips                                            |
+| Who has approved a record and who is next                             | `Steps` in the `Card` of the record. Requests with approval as a whole: `docs-requests`                                                         |
+| Settings for administrators: a switch, employees found in Pachca      | `src/screens/Settings.tsx` and `server/settings.ts` of `docs-screens`                                                                           |
 
 Other shapes are ready apps: one employee asks and another approves in `docs-requests`, a month by days in `docs-vacations`, notes with likes in `docs-ideas`, a vote with shares in `docs-poll`. The blocks call the rest of `server/items.ts` (`list`, `get`, `add`, `discard`, `remove`, `fileUrl`, each record with `ownerName` and `canEdit`). It needs `schema.ts`, `server/people.ts`, `server/notify.ts`, `server/lib/access.ts` and the bot rights `users:read` and `messages:create` in `manifest.ts`, the router needs `src/useMe.ts`. These files and every file the table names are in the copy of the repository from step 4 of the skill, or come by `curl -sL https://raw.githubusercontent.com/pachca/openapi/main/packages/app-tests/apps/docs-screens/<path>`.
 
@@ -286,13 +285,14 @@ export function TableScreen() {
 
 ## All components by purpose
 
-- Screen: `Page`, `Toolbar`, `Card`, `Stack`, `Row`, `Grid`, `Heading`, `Text`, `Divider`
+- Screen: `Page`, `Toolbar`, `Card`, `Stack`, `Row`, `Grid`, `Heading`, `Text`, `Divider`, `Accordion` and `Collapsible` (parts that open by a click), `Markdown` (a text as Pachca shows it, HTML in it stays text) in `ExpandableText` (a long text cut to «Подробнее»)
 - Sections and filters: `NavTabs`, `NavTab`, `Tabs`, `Filter`, `FilterMulti`, `SearchInput`
-- Records: `List`, `ListItem`, `LoadMore`, `Table`, `Board`, `BoardCard`, `Facts`, `SettingsRow`, `Stat`, `Progress`
-- Values: `Tag`, `Badge`, `Dot`, `Person`, `Avatar`, `AvatarGroup`, `EmojiIcon`, `Icon`, `Kbd`
-- Actions: `Button`, `IconButton`, `Menu`, `Popover`, `Tooltip`
-- Form: `useForm`, `Form`, `FormDialog`, `Field` (around a control of your own), `Input`, `Textarea`, `NumberInput`, `DateInput` (dates from `today` and `addDays`), `DateRangeInput`, `TimeInput`, `FileInput`, `Checkbox`, `Switch`
+- Records: `List`, `ListItem`, `LoadMore`, `Table`, `Board`, `BoardCard`, `Facts`, `SettingsRow`, `Stat`, `Progress`, `Steps`
+- Charts and calendars: `BarChart`, `LineChart`, `DonutChart`, `Sparkline` (a small line in a table row, in `Stat` it is `trend`), `CalendarWeek`, `CalendarMonth`, `Timeline`, `weekStart` (the Monday for the query of a week)
+- Values: `Tag`, `Badge`, `Dot`, `Person`, `PersonCard` (an employee's card on hovering `Person` or `Avatar`), `Avatar`, `AvatarGroup`, `EmojiIcon`, `Icon`, `Kbd`
+- Actions: `Button`, `IconButton`, `CopyButton`, `Menu`, `Popover`, `Tooltip`
+- Form: `useForm`, `Form`, `FormDialog`, `Field` (around a control of your own), `Input`, `Textarea`, `NumberInput`, `Slider`, `RangeSlider`, `DateInput` (dates from `today` and `addDays`), `DateRangeInput`, `TimeInput`, `FileInput`, `Checkbox`, `Switch`, `CopyField` (a value to copy: an address, a key)
 - Choice: `Select`, `Combobox`, `MultiSelect`, `RadioGroup`, `SegmentedControl`, `PeopleSelect`, `PeopleMultiSelect`
-- Answer: `Dialog`, `confirm`, `toast`, `Banner`, `Empty`, `Loading`, `Skeleton`, `Spinner`, `ErrorScreen`, `errorText`
+- Answer: `Dialog`, `Sheet` (a panel on the right with the details of a record), `confirm`, `toast`, `Banner`, `Empty`, `Loading`, `Skeleton`, `Spinner`, `ErrorScreen`, `errorText`
 
-Their main props: «Вид и тема» in `AGENTS.md` of the app folder, all props: `node_modules/@pachca/app-react/dist/ui/<Name>.d.ts`. `check` names a prop that does not exist. A short example of each: `src/examples/*.tsx` of the app `docs-components` in the same repository. Something no component covers (a timeline, a chart): your own markup with your own classes in `src/styles.css`, colours by `--pachca-*`, as in `docs-vacations`.
+Their main props and the rules of a dashboard and of the calendars: «Вид и тема» in `AGENTS.md` of the app folder, all props: `node_modules/@pachca/app-react/dist/ui/<Name>.d.ts`. `check` names a prop that does not exist. A short example of each: `src/examples/*.tsx` of the app `docs-components` in the same repository. A chart draws its legend, tooltip, loading and the table for a screen reader itself: no chart library and no table of your own for it. Something no component covers (notes on a board, a seat map): your own markup with your own classes in `src/styles.css`, colours by `--pachca-*`.

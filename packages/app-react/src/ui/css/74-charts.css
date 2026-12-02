@@ -1,0 +1,168 @@
+/* Графики: столбцы, линии, кольцо, маленькая линия у показателя */
+@layer pachca {
+  :root {
+    /* Цвета рядов по порядку. Тона веба, светлота подобрана так, чтобы метки читались на карточке в обеих темах */
+    --pui-chart-blue: light-dark(var(--pachca-primary), color-mix(in oklab, var(--pachca-primary) 85%, white));
+    --pui-chart-green: light-dark(oklch(62% 0.14 170), oklch(66% 0.137 163));
+    --pui-chart-yellow: light-dark(oklch(65% 0.15 64), oklch(67% 0.15 65));
+    --pui-chart-purple: light-dark(oklch(54% 0.24 298), oklch(66% 0.17 298));
+    --pui-chart-red: light-dark(oklch(60% 0.16 22), oklch(66% 0.16 22));
+    --pui-chart-cyan: light-dark(oklch(60% 0.11 215), oklch(66% 0.11 210));
+    --pui-chart-gray: var(--pui-muted-icon);
+  }
+  .pui-chart-blue { --pui-chart-color: var(--pui-chart-blue); }
+  .pui-chart-green { --pui-chart-color: var(--pui-chart-green); }
+  .pui-chart-yellow { --pui-chart-color: var(--pui-chart-yellow); }
+  .pui-chart-purple { --pui-chart-color: var(--pui-chart-purple); }
+  .pui-chart-red { --pui-chart-color: var(--pui-chart-red); }
+  .pui-chart-cyan { --pui-chart-color: var(--pui-chart-cyan); }
+  .pui-chart-gray { --pui-chart-color: var(--pui-chart-gray); }
+
+  /* Рамка: легенда, ось значений слева, поле, подписи снизу */
+  .pui-chart { container: pui / inline-size; display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 0; }
+  .pui-chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .pui-chart-legend > li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; line-height: 16px; color: var(--pui-foreground); }
+  .pui-chart-key { display: inline-block; flex: none; background: var(--pui-chart-color); }
+  .pui-chart-key-bar { width: 10px; height: 10px; border-radius: 3px; }
+  .pui-chart-key-line { width: 12px; height: 2px; border-radius: 1px; }
+  .pui-chart-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: var(--pui-chart-height, 240px) auto; min-width: 0; }
+  .pui-chart-y { position: relative; padding-right: 8px; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; text-align: right; }
+  .pui-chart-ysize { display: block; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
+  .pui-chart-ytick { position: absolute; right: 8px; translate: 0 50%; white-space: nowrap; }
+  .pui-chart-plot { position: relative; min-width: 0; border-radius: 2px; }
+  .pui-chart-lines { position: absolute; inset: 0; pointer-events: none; }
+  .pui-chart-gridline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--pui-border); translate: 0 50%; }
+  .pui-chart-zero { border-top-color: var(--pui-border-elevated); }
+  .pui-chart-x { position: relative; grid-column: 2; height: 16px; margin-top: 8px; color: var(--pui-muted); font-size: 12px; line-height: 16px; white-space: nowrap; }
+  .pui-chart-xtick { position: absolute; top: 0; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+  .pui-chart-xtick[data-align="middle"] { translate: -50% 0; }
+  .pui-chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 12px; color: var(--pui-muted); font-size: 14px; line-height: 20px; text-align: center; }
+  .pui-chart-clickable :is(.pui-bar-band, .pui-bar-row, .pui-donut-seg, .pui-donut-legend > li:not(.pui-donut-other)) { cursor: pointer; }
+
+  /* Заготовка, пока грузится */
+  .pui-chart-wait { position: absolute; inset: 0; display: flex; animation: pui-fade-in 0.35s 0.2s backwards; }
+  .pui-chart-wait > span { display: flex; flex: 1 1 0; align-items: flex-end; justify-content: center; min-width: 0; }
+  .pui-chart-wait-bar { width: 24px; max-width: 60%; border-radius: 4px 4px 0 0; background: var(--pui-accent-elevated); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .pui-chart-wait-line { display: block; height: 10px; border-radius: 4px; background: var(--pui-skeleton); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+
+  /* Подсказка над столбцом или точкой */
+  .pui-chart-tip { position: fixed; z-index: 1001; display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 4px 6px; max-width: min(240px, 100vw - 10px); padding: 8px 10px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-lg); color: var(--pui-foreground); pointer-events: none; animation: pui-fade-in 0.1s var(--pui-ease-out); }
+  .pui-chart-tip-title { grid-column: 1 / -1; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-weight: 500; }
+  .pui-chart-tip-row { display: contents; }
+  .pui-chart-tip .pui-chart-key-bar { width: 8px; height: 8px; border-radius: 2px; }
+  .pui-chart-tip-value { justify-self: end; font-size: 13px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pui-chart-tip-label { min-width: 0; overflow: hidden; color: var(--pui-muted); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-chart-tip-total > .pui-chart-tip-label { color: var(--pui-foreground); font-weight: 500; }
+
+  /* Столбцы */
+  .pui-bar-hover { position: absolute; top: 0; bottom: 0; background: var(--pui-card-accent); pointer-events: none; }
+  .pui-bar-bands { position: absolute; inset: 0; display: flex; }
+  .pui-bar-band { position: relative; display: flex; flex: 1 1 0; justify-content: center; min-width: 0; }
+  .pui-bar-group { display: flex; justify-content: center; gap: 2px; width: 80%; }
+  .pui-bar-dense .pui-bar-group { gap: 1px; width: 100%; }
+  .pui-bar-slot { position: relative; flex: 0 1 24px; min-width: 2px; }
+  .pui-bar-bar { position: absolute; left: 0; right: 0; border-radius: 4px 4px 0 0; background: var(--pui-chart-color); transform-origin: 50% 100%; animation: pui-bar-grow 0.4s cubic-bezier(0.2, 0, 0, 1) backwards; transition: height 0.3s var(--pui-ease), bottom 0.3s var(--pui-ease); }
+  .pui-bar-negative { border-radius: 0 0 4px 4px; transform-origin: 50% 0; }
+  .pui-bar-bands .pui-bar-stack { transform-origin: 50% calc(100% - var(--pui-bar-zero, 0%)); animation: pui-bar-grow 0.4s cubic-bezier(0.2, 0, 0, 1) backwards; }
+  .pui-bar-seg { border-radius: 0; animation: none; }
+  .pui-bar-seg.pui-bar-gap { border-top: 2px solid transparent; background-clip: padding-box; }
+  .pui-bar-seg.pui-bar-negative.pui-bar-gap { border-top: 0; border-bottom: 2px solid transparent; }
+  .pui-bar-seg.pui-bar-end { border-radius: 4px 4px 0 0; }
+  .pui-bar-seg.pui-bar-end.pui-bar-gap { border-radius: 4px 4px 0 0 / 6px 6px 0 0; }
+  .pui-bar-seg.pui-bar-negative.pui-bar-end { border-radius: 0 0 4px 4px; }
+  .pui-bar-seg.pui-bar-negative.pui-bar-end.pui-bar-gap { border-radius: 0 0 4px 4px / 0 0 6px 6px; }
+  .pui-bar-cap { position: absolute; left: 50%; translate: -50% 0; color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; animation: pui-fade-in 0.15s 0.25s backwards; transition: bottom 0.3s var(--pui-ease), top 0.3s var(--pui-ease); }
+  @keyframes pui-bar-grow { from { scale: 1 0; } }
+  @keyframes pui-bar-grow-x { from { scale: 0 1; } }
+
+  /* Столбцы лёжа: подпись слева, столбец и число справа */
+  /* Подсветка строки шире текста на 6 px с каждой стороны, рамка фокуса вокруг неё */
+  .pui-bar-rows { margin-inline: -6px; }
+  .pui-bar-list { display: flex; flex-direction: column; gap: 4px; }
+  .pui-bar-row { position: relative; display: grid; grid-template-columns: var(--pui-bar-label) minmax(0, 1fr); align-items: center; gap: 12px; min-height: 28px; padding: 2px 6px; border-radius: 4px; }
+  .pui-bar-row[data-active] { background: var(--pui-card-accent); }
+  .pui-bar-name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; color: var(--pui-foreground); font-size: 13px; line-height: 16px; }
+  .pui-bar-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-bar-head { display: none; flex: none; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pui-bar-area { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; margin-left: var(--pui-bar-left, 0); margin-right: var(--pui-bar-right, 0); }
+  .pui-bar-line { position: relative; height: 16px; }
+  .pui-bar-area > .pui-bar-line:not(:only-child) { height: 10px; }
+  .pui-bar-hbar { top: 0; bottom: 0; right: auto; border-radius: 0 4px 4px 0; transform-origin: 0 50%; animation-name: pui-bar-grow-x; transition: width 0.3s var(--pui-ease), left 0.3s var(--pui-ease); }
+  .pui-bar-hbar.pui-bar-negative { border-radius: 4px 0 0 4px; transform-origin: 100% 50%; }
+  .pui-bar-horizontal .pui-bar-stack { transform-origin: var(--pui-bar-zero, 0%) 50%; animation: pui-bar-grow-x 0.4s cubic-bezier(0.2, 0, 0, 1) backwards; }
+  .pui-bar-horizontal .pui-bar-seg { animation: none; }
+  .pui-bar-horizontal .pui-bar-seg.pui-bar-gap { border-top: 0; border-left: 2px solid transparent; }
+  .pui-bar-horizontal .pui-bar-seg.pui-bar-negative.pui-bar-gap { border-bottom: 0; border-left: 0; border-right: 2px solid transparent; }
+  .pui-bar-horizontal .pui-bar-seg.pui-bar-end { border-radius: 0 4px 4px 0; }
+  .pui-bar-horizontal .pui-bar-seg.pui-bar-end.pui-bar-gap { border-radius: 0 6px 6px 0 / 0 4px 4px 0; }
+  .pui-bar-horizontal .pui-bar-seg.pui-bar-negative.pui-bar-end { border-radius: 4px 0 0 4px; }
+  .pui-bar-horizontal .pui-bar-seg.pui-bar-negative.pui-bar-end.pui-bar-gap { border-radius: 6px 0 0 6px / 4px 0 0 4px; }
+  .pui-bar-value { position: absolute; top: 50%; translate: 0 -50%; color: var(--pui-foreground); font-size: 13px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pui-bar-area > .pui-bar-line:not(:only-child) .pui-bar-value { font-size: 12px; line-height: 12px; }
+  .pui-bar-zero { position: absolute; top: -4px; bottom: -4px; border-left: 1px solid var(--pui-border-elevated); translate: -50% 0; }
+  .pui-bar-rows > .pui-chart-empty { position: static; min-height: 120px; }
+  .pui-bar-wait > .pui-chart-wait-line:last-child { height: 16px; border-radius: 0 4px 4px 0; }
+  @container pui (max-width: 479.98px) {
+    .pui-bar-list { gap: 10px; }
+    .pui-bar-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .pui-bar-solo .pui-bar-head { display: block; }
+    .pui-bar-solo .pui-bar-value { display: none; }
+    .pui-bar-solo .pui-bar-area { margin-inline: 0; }
+  }
+
+  /* Линии */
+  .pui-line-area { position: absolute; inset: 0 4px; }
+  .pui-line .pui-chart-x { margin-inline: 4px; }
+  .pui-line-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: pui-line-reveal 0.6s var(--pui-ease-out) backwards; }
+  .pui-line-path { fill: none; stroke: var(--pui-chart-color); stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .pui-line-fill { fill: var(--pui-chart-color); fill-opacity: 0.1; stroke: none; }
+  .pui-line-cross { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--pui-border-elevated); translate: -50% 0; pointer-events: none; }
+  .pui-line-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--pui-chart-color); box-shadow: 0 0 0 2px var(--pui-card); translate: -50% -50%; pointer-events: none; animation: pui-fade-in 0.2s 0.45s backwards; }
+  .pui-line-hover { animation: none; }
+  @keyframes pui-line-reveal { from { clip-path: inset(0 100% 0 0); } }
+
+  /* Кольцо */
+  .pui-donut-body { display: flex; align-items: center; gap: 24px; min-width: 0; border-radius: 4px; }
+  .pui-donut-ring { position: relative; flex: none; width: 160px; height: 160px; }
+  .pui-donut-ring > svg { display: block; width: 100%; height: 100%; overflow: visible; animation: pui-donut-in 0.4s cubic-bezier(0.2, 0, 0, 1) backwards; }
+  .pui-donut-seg { fill: none; stroke: var(--pui-chart-color); stroke-width: 12px; transition: opacity 0.15s var(--pui-ease); }
+  .pui-donut-ring[data-active] .pui-donut-seg:not([data-active]) { opacity: 0.35; }
+  .pui-donut-wait, .pui-donut-none { fill: none; stroke: var(--pui-accent-elevated); stroke-width: 12px; }
+  .pui-donut-wait { animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .pui-donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 18%; text-align: center; pointer-events: none; }
+  .pui-donut-center > b { font-size: 18px; line-height: 26px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pui-donut-center > b.pui-donut-long { font-size: 15px; line-height: 20px; }
+  .pui-donut-center > span { color: var(--pui-muted); font-size: 12px; line-height: 16px; }
+  .pui-donut-center > .pui-donut-empty { font-size: 14px; line-height: 20px; }
+  .pui-donut-legend { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; max-width: 360px; }
+  div.pui-donut-legend { gap: 12px; }
+  .pui-donut-legend > li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 40px; align-items: center; gap: 8px; min-height: 24px; margin-inline: -6px; padding-inline: 6px; border-radius: 4px; }
+  .pui-donut-legend > li[data-active] { background: var(--pui-card-accent); }
+  .pui-donut-name { min-width: 0; overflow: hidden; color: var(--pui-foreground); font-size: 13px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-donut-value { color: var(--pui-foreground); font-size: 13px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .pui-donut-share { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  @keyframes pui-donut-in { from { opacity: 0; rotate: -8deg; } }
+  @container pui (max-width: 479.98px) {
+    .pui-donut-body { flex-direction: column; align-items: stretch; gap: 16px; }
+    .pui-donut-ring { align-self: center; width: 136px; height: 136px; }
+    .pui-donut-legend { max-width: none; }
+  }
+
+  /* Маленькая линия */
+  .pui-spark { position: relative; display: block; flex: none; width: 100%; height: 32px; }
+  .pui-spark-box { position: absolute; inset: 3px 3px 3px 0; }
+  .pui-spark-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .pui-spark-line { fill: none; stroke: var(--pui-chart-color); stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .pui-spark-fill { fill: var(--pui-chart-color); fill-opacity: 0.12; stroke: none; }
+  .pui-spark-dot { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--pui-chart-color); translate: -50% -50%; }
+  .pui-stat-trend { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 12px; min-width: 0; }
+  .pui-stat-trend > .pui-stat-value { min-width: 0; }
+  .pui-stat-trend > .pui-spark { flex: 0 1 96px; min-width: 48px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pui-bar-bar, .pui-bar-bands .pui-bar-stack, .pui-bar-horizontal .pui-bar-stack, .pui-line-svg, .pui-donut-ring > svg { animation: pui-fade-in 0.15s backwards; }
+    .pui-bar-seg, .pui-bar-horizontal .pui-bar-seg { animation: none; }
+    .pui-bar-bar, .pui-bar-cap { transition: none; }
+    .pui-chart-wait-bar, .pui-chart-wait-line, .pui-donut-wait { animation: none; }
+  }
+}

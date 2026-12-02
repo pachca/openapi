@@ -5,6 +5,7 @@
 [![npm](https://img.shields.io/npm/v/@pachca/cli)](https://www.npmjs.com/package/@pachca/cli)
 [![npm](https://img.shields.io/npm/v/@pachca/generator)](https://www.npmjs.com/package/@pachca/generator)
 [![npm](https://img.shields.io/npm/v/@pachca/mcp-manifest)](https://www.npmjs.com/package/@pachca/mcp-manifest)
+[![npm](https://img.shields.io/npm/v/@pachca/app-sdk)](https://www.npmjs.com/package/@pachca/app-sdk)
 [![npm](https://img.shields.io/npm/v/n8n-nodes-pachca)](https://www.npmjs.com/package/n8n-nodes-pachca)
 [![PyPI](https://img.shields.io/pypi/v/pachca-sdk)](https://pypi.org/project/pachca-sdk/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -19,7 +20,7 @@ Everything for working with the API of [Pachca](https://pachca.com), a team chat
 | [CLI](#cli) | The terminal, scripts, CI and agents with a terminal | `packages/cli` |
 | [Skills and plugin](#skills-and-plugin) | An agent with the MCP server, the CLI or code on the API: eleven skills on Pachca tasks that take several steps, and the Pachca plugin for Claude Code, the Claude app, Codex, VS Code and Cursor | `plugins/pachca` |
 | [SDKs](#sdk) and the [generator](#generator) | Your own code in TypeScript, Python, Go, Kotlin, Swift and C# | `sdk/`, `packages/generator` |
-| [Apps](https://dev.pachca.com/guides/apps/overview) | A team that needs its own tool right in Pachca: requests, a schedule, a register. An agent or a developer writes the code, screens are built from ready components in Pachca's design system, Pachca hosts it and keeps the data | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, examples in `packages/app-tests/apps` |
+| [Apps](#apps) | A team that needs its own tool right in Pachca: requests, a schedule, a register. An agent or a developer writes the code, screens are built from ready components in Pachca's design system, Pachca hosts it and keeps the data | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, examples in `packages/app-tests/apps` |
 | [n8n](#n8n) | Automations without code | `integrations/n8n` |
 | [Docs](https://dev.pachca.com) and [files for agents](#ai-integrations) | Developers and agents: guides, methods, `llms.txt`, Markdown of every page | `apps/docs` |
 | [OpenAPI](https://dev.pachca.com/openapi.yaml) | Any tool that reads OpenAPI | `packages/spec` |
@@ -169,6 +170,32 @@ npx @pachca/generator --output ./generated --lang typescript,python,go,kotlin,sw
 | `--examples` | Generate `examples.json` with call examples |
 
 **Docs**: https://dev.pachca.com/guides/sdk/overview
+
+## Apps
+
+An app is React screens and server functions in TypeScript that Pachca hosts. Pachca keeps the app's data, and employees open the app right in Pachca on a computer and in the Pachca app for iOS and Android. Screens are built from [ready components](https://dev.pachca.com/guides/apps/components) `@pachca/app-react/ui` in Pachca's design system. An agent with the [`pachca-apps`](#skills-and-plugin) skill or a developer builds the app.
+
+```bash
+# A new app from the template or from a ready example
+npm create @pachca/app@latest notes -- --name "Notes"
+npm create @pachca/app@latest vacations -- --from vacations
+npm create @pachca/app@latest -- --list   # the ready examples
+
+cd vacations
+npx pachca-app check            # types, manifest scopes, hosts, imports
+npx pachca-app preview --shots  # screens on sample data from preview.ts and PNG shots for the agent
+npx pachca-app ship             # check, build and upload a version to Pachca
+```
+
+| Package | What's inside |
+|---------|---------------|
+| [`@pachca/create-app`](packages/create-app) | The template and six ready examples for `--from` |
+| [`@pachca/app-sdk`](packages/app-sdk) | Function builders, the data schema, the Pachca API client for functions, the `pachca-app` command |
+| [`@pachca/app-react`](packages/app-react) | Hooks for screens and the `@pachca/app-react/ui` components |
+
+Node.js 22.12 or newer is required (20.19 or newer in branch 20). The workspace owner or an administrator uploads the app: `ship` needs `@pachca/cli` 2026.12.0 or newer signed in with `pachca auth login`. `check`, `build` and `preview` run on your computer without a sign-in and without Pachca.
+
+**Docs (in Russian)**: [dev.pachca.com/guides/apps](https://dev.pachca.com/guides/apps/overview) · **Quickstart**: [dev.pachca.com/guides/apps/quickstart](https://dev.pachca.com/guides/apps/quickstart) · **Components**: [dev.pachca.com/guides/apps/components](https://dev.pachca.com/guides/apps/components) · **Preview on your computer**: [dev.pachca.com/guides/apps/preview](https://dev.pachca.com/guides/apps/preview)
 
 ## Testing
 

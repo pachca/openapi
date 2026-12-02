@@ -81,7 +81,7 @@ function Layout() {
 
 Keep the other lines of your `Layout` and every `NavTab`. An app with one screen has its `Page` in the file of the screen, `src/screens/<Screen>.tsx`: the imports there start with `"../`, and the logo goes in as `tabs={<div><img … /></div>}` (a lone `img` in `tabs` is stretched). A wrong path fails `build`, `check` does not see it. The icon of the app in the menu stays an emoji or the avatar of its bot.
 
-Result: `npx pachca-app build` passes. In the copy the person looks at the logo, the main button, a chosen tab and a form, in both themes, in the side panel and on the phone.
+Result: `npx pachca-app build` passes, and `npx pachca-app preview --shots --view all` shows the logo, the main button, a chosen tab and a form in both themes, in the side panel and on the phone: look at the PNGs first. Then the person looks at the same in the copy.
 
 ## Own markup
 

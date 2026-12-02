@@ -1,6 +1,7 @@
 import { build, check, TEMPLATE_DIR } from '@pachca/app-sdk/build';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { app, copy } from './apps.js';
 
@@ -26,4 +27,15 @@ describe.concurrent('примеры документации', () => {
   test.each(['src/main.tsx', 'src/styles.css'])('docs-quickstart: %s из заготовки', (file) => {
     expect(readFileSync(join(app('docs-quickstart'), file), 'utf8')).toBe(readFileSync(join(TEMPLATE_DIR, file), 'utf8'));
   });
+});
+
+// Готовые приложения для `npm create @pachca/app -- --from`: папка из списка create-app, с примерами для preview
+test('примеры create-app: папки docs-* с preview.ts', () => {
+  const list = JSON.parse(readFileSync(fileURLToPath(new URL('../../create-app/examples.json', import.meta.url)), 'utf8')) as { name: string; dir: string }[];
+  expect(list.length).toBeGreaterThan(0);
+  for (const { name, dir } of list) {
+    expect(dir, name).toBe(`docs-${name}`);
+    expect(names, name).toContain(dir);
+    expect(existsSync(join(app(dir), 'preview.ts')), name).toBe(true);
+  }
 });

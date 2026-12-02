@@ -163,7 +163,8 @@
         "../../packages/app-react/src/**",
         "../../packages/app-tests/apps/**",
         "!../../packages/app-tests/apps/*/_generated/**",
-        "!../../packages/app-tests/apps/*/dist/**"
+        "!../../packages/app-tests/apps/*/dist/**",
+        "!../../packages/app-tests/apps/*/.preview/**"
       ],
       "outputs": [
         "data/apps-reference.json"
@@ -308,6 +309,27 @@
         "dist/**",
         "generated/bin/**",
         "generated/obj/**"
+      ],
+      "cache": true
+    },
+    "@pachca/create-app#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../app-tests/apps/docs-purchases/**",
+        "../app-tests/apps/docs-vacations/**",
+        "../app-tests/apps/docs-poll/**",
+        "../app-tests/apps/docs-ideas/**",
+        "../app-tests/apps/docs-requests/**",
+        "../app-tests/apps/docs-screens/**",
+        "!../app-tests/apps/*/_generated/**",
+        "!../app-tests/apps/*/dist/**",
+        "!../app-tests/apps/*/.preview/**"
+      ],
+      "outputs": [
+        "dist/**"
       ],
       "cache": true
     },
@@ -482,6 +504,8 @@
         "data/apps-reference.*",
         "content/guides/apps/**",
         "content/prompts/app-*.md",
+        "../../packages/create-app/examples.json",
+        "../../packages/create-app/src/options.ts",
         "../../packages/app-sdk/contract/ctx.json",
         "../../packages/app-react/src/ui/index.ts",
         "../../packages/app-react/src/ui/css/00-tokens.css"
@@ -653,6 +677,11 @@
         "../spec/openapi.yaml",
         "../generator/src/**"
       ],
+      "passThroughEnv": [
+        "PACHCA_PREVIEW_SHOTS",
+        "PACHCA_APP_BROWSER",
+        "PLAYWRIGHT_BROWSERS_PATH"
+      ],
       "cache": true
     },
     "@pachca/app-tests#test": {
@@ -666,7 +695,13 @@
         "vitest.config.ts",
         "tsconfig.json",
         "!apps/*/_generated/**",
-        "!apps/*/dist/**"
+        "!apps/*/dist/**",
+        "!apps/*/.preview/**"
+      ],
+      "passThroughEnv": [
+        "PACHCA_PREVIEW_SHOTS",
+        "PACHCA_APP_BROWSER",
+        "PLAYWRIGHT_BROWSERS_PATH"
       ],
       "cache": true
     }

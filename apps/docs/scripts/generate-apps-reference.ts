@@ -2,7 +2,8 @@
  * Reference of the «Приложения» pages from the code they describe.
  *
  * Reads packages/app-sdk (commands, flags, exit codes, manifest fields, `v`,
- * function builders, `ctx`, events, error codes, API methods and scopes),
+ * function builders, `ctx`, events, error codes, API methods and scopes, the
+ * views of `pachca-app preview --shots`),
  * packages/app-react (hooks and the components of src/ui), the template of a new
  * app and the example apps docs-* of packages/app-tests, takes the texts from data/apps-reference.yaml and
  * writes data/apps-reference.json: Markdown blocks that lib/apps-reference.ts puts
@@ -23,6 +24,7 @@ import ts from 'typescript';
 import { generateTitle } from '../lib/openapi/mapper';
 import { parseOpenAPI } from '../lib/openapi/parser';
 import { appSourceKey, appsTags } from '../lib/apps-reference';
+import { DEFAULT_VIEWS, VIEWS } from '../../../packages/app-sdk/src/preview/views';
 
 const DOCS = path.resolve(__dirname, '..');
 const PACKAGES = path.resolve(DOCS, '../../packages');
@@ -115,6 +117,7 @@ const events = sourceFile(path.join(SDK, 'src/events.ts'));
 const jobs = sourceFile(path.join(SDK, 'src/jobs.ts'));
 const pachca = sourceFile(path.join(SDK, 'src/pachca.ts'));
 const hooks = sourceFile(path.join(PACKAGES, 'app-react/src/index.ts'));
+const preview = sourceFile(path.join(SDK, 'src/preview/index.ts'));
 
 function missing(what: string, file: ts.SourceFile): never {
   throw new Error(
@@ -340,7 +343,42 @@ const FLAG_VALUE: Record<string, string> = {
   visibility: 'доступ',
   profile: 'профиль',
   'approve-consent-screen': 'хэш',
+  view: 'виды',
+  port: 'порт',
 };
+
+// ---- views of preview --shots -----------------------------------------------
+
+/** Where Pachca opens the app at the width of a view: by the name without `-dark`. */
+const VIEW_PLACE: Record<string, string> = {
+  panel: 'Боковая панель Пачки',
+  phone: 'Приложение Пачки на телефоне',
+  window: 'Основное окно Пачки на компьютере',
+};
+
+/** The table of views, read from packages/app-sdk/src/preview/views.ts itself. */
+function previewViews() {
+  const defaults = new Set<string>(DEFAULT_VIEWS);
+  const rows = Object.entries(VIEWS).map(([name, v]) => {
+    const place = VIEW_PLACE[name.replace(/-dark$/, '')];
+    if (!place) {
+      problems.push(
+        `apps/docs/scripts/generate-apps-reference.ts: add view ${name} to VIEW_PLACE (new in packages/app-sdk/src/preview/views.ts)`
+      );
+    }
+    return [
+      code(name),
+      `${place ?? name}, ${v.theme === 'dark' ? 'тёмная' : 'светлая'} тема`,
+      `${v.width} × ${v.height}, PNG ${v.width * v.scale} × ${v.height * v.scale}`,
+      v.touch ? 'Касание, без наведения' : 'Мышь',
+      defaults.has(name) ? 'да' : 'нет',
+    ];
+  });
+  blocks['preview-views'] = table(
+    ['Вид', 'Где открыто', 'Окно и снимок, px', 'Ввод', 'Без `--view`'],
+    rows
+  );
+}
 
 // ---- manifest, schema, functions -------------------------------------------
 
@@ -598,6 +636,7 @@ function signatures() {
     '@pachca/app-sdk': client,
     '@pachca/app-react': hooks,
     '@pachca/app-sdk/server': server,
+    '@pachca/app-sdk/preview': preview,
   };
   for (const [name, file] of Object.entries(entries)) {
     const described = texts.exports[name];
@@ -608,7 +647,7 @@ function signatures() {
       path.relative(path.resolve(DOCS, '../..'), file.fileName)
     );
   }
-  const files = [client, hooks, server, pachca, events, jobs];
+  const files = [client, hooks, server, pachca, events, jobs, preview];
   for (const name of new Set(Object.values(texts.exports).flatMap((e) => e.public))) {
     const source = files.map((f) => printed(f, name)).find((p) => p !== null);
     const short = texts.signatures[name];
@@ -1029,6 +1068,7 @@ function versions() {
 
 async function run() {
   commands();
+  previewViews();
   manifest();
   validators();
   functions();

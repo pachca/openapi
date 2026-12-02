@@ -1,3 +1,4 @@
 apps/*/_generated/
 apps/*/dist/
+apps/*/.preview/
 .tmp/

@@ -3,14 +3,16 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { browserHostProblems } from '../hosts.js';
 import { manifestProblems, manifestWarnings, type BuiltManifest } from '../manifest.js';
 import { PROTOCOL } from '../protocol.js';
 import { scopeProblems } from '../scopes.js';
-import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
+import { objectSchema, type JsonSchema } from '../server.js';
 import { compilerOptions, isFile, tscBin, walk } from './files.js';
-import { builtSources, frontGraph } from './sources.js';
+import {
+  BuildError, bundleError, bundleInputs, buildFront, envDefine, INLINE, introspect, nodeBundle, refuseStatic, type FunctionInfo,
+} from './internal.js';
+import { builtSources } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
 import { syncAgents } from './template.js';
 import { globalFetchWarnings, workerdImports } from './workerd.js';
@@ -26,9 +28,7 @@ export const SDK_VERSION: string = (require('../../package.json') as { version: 
 
 const MODULE_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
 
-export class BuildError extends Error {
-  override name = 'BuildError';
-}
+export { BuildError };
 
 function modules(dir: string): { modules: string[]; problems: string[] } {
   const serverDir = join(dir, 'server');
@@ -111,11 +111,15 @@ export interface CheckOptions {
   mode?: string;
   /** Предупреждения: то, что платформа примет, но работать не будет. Результат проверки они не меняют. */
   log?: (message: string) => void;
+  /** Вернуть функции приложения и их вид (`CheckResult.functions`): `preview` берёт их без второй сборки сервера. */
+  functions?: boolean;
 }
 
 export interface CheckResult {
   ok: boolean;
   problems: string[];
+  /** Функции приложения и их вид, если просили (`functions: true`) и сборка сервера прошла. */
+  functions?: Record<string, { kind: string }>;
 }
 
 function missingFile(dir: string): string | null {
@@ -155,8 +159,6 @@ function publicProblems(dir: string): string[] {
   });
 }
 
-const INLINE = 'inline-скрипт заблокирует CSP платформы, перенесите код в';
-
 function publicWarnings(dir: string): string[] {
   const html = join(dir, 'public', 'index.html');
   if (existsSync(join(dir, 'index.html')) || !isFile(html) || !hasInlineScript(readFileSync(html, 'utf8'))) return [];
@@ -183,6 +185,7 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   const warnings = [...publicWarnings(dir), ...styleWarnings(dir)];
   const define = await envDefine(dir, options.mode ?? 'production');
   const tmp = join(dir, '_generated', '.check');
+  let functions: Record<string, { kind: string }> | undefined;
   try {
     const mod = await nodeBundle(dir, join(dir, 'manifest.ts'), join(tmp, 'manifest.mjs'), define);
     if (!isObject(mod.default)) return { ok: false, problems: [...problems, NO_MANIFEST] };
@@ -199,6 +202,7 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
       warnings.push(...(await globalFetchWarnings(dir, inputs)));
       await introspect(dir, tmp, define)
         .then((fns) => {
+          functions = fns;
           problems.push(...manifestProblems({ ...mf, db: mf.db !== false }, fns));
           warnings.push(...manifestWarnings(mf, fns));
         })
@@ -216,7 +220,7 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   }
   problems.push(...typeErrors);
   for (const w of warnings) options.log?.(w);
-  return { ok: problems.length === 0, problems };
+  return { ok: problems.length === 0, problems, ...(options.functions && functions ? { functions } : {}) };
 }
 
 export interface BuildOptions extends CheckOptions {
@@ -232,8 +236,6 @@ export interface BuildResult {
 
 type Described = { schema: JsonSchema; optional: boolean };
 type ManifestShape = Omit<BuiltManifest, 'pachca'> & { pachca?: { bot?: string[]; user?: string[]; events?: string[] }; browser?: string[] } & Record<string, unknown>;
-type Def = { kind: string; args: FieldsDef; returns?: Described; body?: Described; verify?: unknown; event?: string };
-type FunctionInfo = { kind: string; args?: JsonSchema; returns?: JsonSchema; body?: JsonSchema; verify?: true; event?: string };
 
 export async function build(dir: string, options: BuildOptions = {}): Promise<BuildResult> {
   dir = resolve(dir);
@@ -303,30 +305,14 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
           'а если интерфейс не нужен, положите в public/index.html страницу-заглушку с пояснением, что делает приложение'
       );
     refuseStatic(dir, join(dist, 'static'));
+    // Примеры ответов для preview уходят с исходниками версии вместе с тем, что они берут из shared/
+    if (existsSync(join(dir, 'preview.ts'))) inputs.push(...(await bundleInputs(dir, join(dir, 'preview.ts'), define)));
     writeJson(join(dist, 'sources.json'), await builtSources(dir, tmp, inputs, log));
     const own = Object.keys(tables).filter((t) => !t.startsWith('_'));
     return { functions: Object.keys(functions).length, tables: own.length, mode, dist };
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-}
-
-async function introspect(dir: string, tmp: string, define: Record<string, string>): Promise<Record<string, FunctionInfo>> {
-  const entry = await nodeBundle(dir, join(dir, '_generated/entry.ts'), join(tmp, 'entry.mjs'), define);
-  const functions: Record<string, FunctionInfo> = {};
-  for (const [name, def] of Object.entries(entry.functions as Record<string, Def>)) {
-    if (!/^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$/.test(name)) throw new BuildError(`${name}: имя функции это латиница, цифры и _, с буквы`);
-    const fromPlatform = def.kind === 'webhook' || def.kind === 'pachcaEvent';
-    functions[name] = {
-      kind: def.kind,
-      ...(fromPlatform ? {} : { args: objectSchema(def.args) }),
-      ...(def.kind === 'webhook' && def.body ? { body: def.body.schema } : {}),
-      ...(def.kind === 'webhook' && typeof def.verify === 'function' ? { verify: true as const } : {}),
-      ...(def.kind === 'pachcaEvent' && def.event ? { event: def.event } : {}),
-      ...(def.returns ? { returns: def.returns.schema } : {}),
-    };
-  }
-  return functions;
 }
 
 function serverBundle(dir: string, define: Record<string, string>, problems: string[]): EsbuildOptions {
@@ -337,28 +323,6 @@ function serverBundle(dir: string, define: Record<string, string>, problems: str
   };
 }
 
-const bundleError = (e: unknown) =>
-  ((e as { errors?: { text: string; location?: { file: string; line: number } | null }[] }).errors ?? [])
-    .map((m) => (m.location ? `${m.location.file}:${m.location.line}: ${m.text}` : m.text))
-    .join('\n') || String(e);
-
-async function nodeBundle(dir: string, entry: string, outfile: string, define: Record<string, string>, inputs: string[] = []) {
-  const { metafile } = await esbuild({
-    entryPoints: [entry], outfile, bundle: true, format: 'esm', platform: 'node', target: 'es2022',
-    conditions: ['import'], logLevel: 'silent', absWorkingDir: dir, define, metafile: true,
-  }).catch((e: unknown) => {
-    throw new BuildError(bundleError(e));
-  });
-  inputs.push(...Object.keys(metafile.inputs).map((f) => resolve(dir, f)));
-  return import(`${pathToFileURL(outfile).href}?t=${Date.now()}`);
-}
-
-async function envDefine(dir: string, mode: string): Promise<Record<string, string>> {
-  const { loadEnv } = await import('vite');
-  const env = { ...loadEnv(mode, dir, 'VITE_'), MODE: mode, DEV: false, PROD: true, BASE_URL: '/', SSR: false };
-  return { 'import.meta.env': JSON.stringify(env) };
-}
-
 /** Компоненты без своих стилей выглядят голой разметкой, а ни типы, ни сборка этого не видят. */
 function styleWarnings(dir: string): string[] {
   const src = join(dir, 'src');
@@ -367,39 +331,6 @@ function styleWarnings(dir: string): string[] {
   const used = texts.some((t) => /from\s*["']@pachca\/app-react\/ui["']/.test(t));
   const styled = texts.some((t) => t.includes('@pachca/app-react/ui.css'));
   return used && !styled ? ['компоненты подключены без стилей: добавьте первой строкой в src/styles.css @import "@pachca/app-react/ui.css";'] : [];
-}
-
-async function buildFront(dir: string, outDir: string, mode: string, log: (m: string) => void): Promise<string[]> {
-  const { build: vite } = await import('vite');
-  const customLogger = {
-    info: () => {}, warn: log, warnOnce: log, error: log, clearScreen: () => {},
-    hasErrorLogged: () => false, hasWarned: false,
-  };
-  const graph = frontGraph(dir);
-  await vite({
-    root: dir, mode, configFile: false, base: '/', logLevel: 'warn', customLogger, clearScreen: false,
-    plugins: [graph.plugin()],
-    worker: { plugins: () => [graph.plugin()] },
-    build: {
-      outDir, emptyOutDir: true, assetsInlineLimit: graph.asset,
-      // React, роутер и компоненты вместе больше порога Vite в 500 КБ, а предел платформы 10 МБ на сборку
-      chunkSizeWarningLimit: 2000,
-      // "use client" в библиотеках React для браузерной сборки ничего не значит, предупреждение только шумит
-      rolldownOptions: { onwarn: (w, warn) => void (w.code !== 'MODULE_LEVEL_DIRECTIVE' && warn(w)) },
-    },
-  });
-  return graph.files();
-}
-
-function refuseStatic(dir: string, staticDir: string): void {
-  const bad = walk(staticDir).flatMap((f) => {
-    const why = staticPathError(f);
-    if (!why) return [];
-    return [existsSync(join(dir, 'public', f)) ? `public/${f}: ${why}. Переименуйте файл` : `${f}: ${why}. Переименуйте исходный файл`];
-  });
-  if (bad.length) throw new BuildError(bad.join('\n'));
-  if (existsSync(join(dir, 'index.html')) && hasInlineScript(readFileSync(join(staticDir, 'index.html'), 'utf8')))
-    throw new BuildError(`index.html: ${INLINE} модуль (src/…)`);
 }
 
 const NO_MANIFEST = 'manifest.ts: нужен export default defineManifest({ … })';

@@ -4,6 +4,7 @@ import { ApiError, call, resolveApi } from './api.js';
 import { SETUP } from './setup.js';
 import { edit, logs, pull, remove, runBuild, runCheck, secret, ship } from './commands.js';
 import { CliError, EXIT, type Io } from './io.js';
+import { preview } from './preview.js';
 import { exclusive } from './state.js';
 import { noticeNewer, SdkOutdated, updateAndRerun } from './update.js';
 
@@ -11,6 +12,12 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
 
   check                     типы, скоупы манифеста, хосты, импорты
   build                     сборка в dist
+  preview [снимок|/путь …]  экраны на этом компьютере: ответы функций из preview.ts, функции и Пачка не участвуют
+      --shots               снимки PNG и отчёт в .preview вместо сервера, затем выход
+      --view <виды>         panel, panel-dark, phone, phone-dark, window, window-dark или all
+                            (по умолчанию panel, panel-dark, phone, window)
+      --tall                снимок во всю высоту прокрутки
+      --port <порт>         порт сервера на 127.0.0.1 (по умолчанию первый свободный от 4178)
   ship                      проверка, сборка, создание приложения (первый раз) и загрузка версии
       --name <название>     название нового приложения (по умолчанию pachca.name из package.json или имя папки)
       --approve-consent-screen <хэш>   человек подтвердил изменения прав, хостов и событий (хэш из отказа ship)
@@ -26,8 +33,9 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
   --app <id>                другое приложение вместо приложения папки
   --profile <профиль>       профиль CLI Пачки
   PACHCA_API_URL            адрес API Пачки (по умолчанию https://api.pachca.com/api/shared/v1)
+  PACHCA_APP_BROWSER        путь к браузеру для снимков, его пробуют первым: до Chrome, Edge, Chromium, Яндекс Браузера и Brave
 
-  Коды выхода: 0 готово, 1 прочая ошибка, 2 неверная команда или флаги, 3 проверка или сборка не прошла,
+  Коды выхода: 0 готово, 1 прочая ошибка, 2 неверная команда или флаги, 3 проверка, сборка или снимки нашли ошибку,
   4 нужно согласие человека на права, 5 SDK не подходит платформе, 6 платформа отклонила версию,
   7 приложение обновили из другой папки, 8 нет ответа от Пачки (повтор той же команды безопасен,
   кроме ship --force: он загрузит ещё одну версию)
@@ -46,6 +54,10 @@ const OPTIONS = {
   follow: { type: 'boolean', short: 'f' },
   'approve-consent-screen': { type: 'string' },
   force: { type: 'boolean' },
+  shots: { type: 'boolean' },
+  view: { type: 'string', multiple: true },
+  tall: { type: 'boolean' },
+  port: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
 } as const;
@@ -84,13 +96,21 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
   const auth = { profile: f.profile };
   const t = { mode, app: f.app };
 
-  if (cmd === 'check' || cmd === 'build') await noticeNewer(io, SDK_VERSION);
+  if (cmd === 'check' || cmd === 'build' || cmd === 'preview') await noticeNewer(io, SDK_VERSION);
   switch (cmd) {
     case 'check':
       return (await exclusive(io.cwd, () => runCheck(io, mode))) ? 0 : EXIT.check;
     case 'build':
       await exclusive(io.cwd, () => runBuild(io, mode));
       return 0;
+    case 'preview':
+      try {
+        return await preview(io, { mode, targets: rest, shots: Boolean(f.shots), views: f.view, tall: Boolean(f.tall), port: f.port });
+      } catch (e) {
+        if (!(e instanceof CliError) || e.exitCode !== EXIT.usage) throw e;
+        io.err(`${e.message}\n\n${HELP}`);
+        return EXIT.usage;
+      }
     case 'ship': {
       const a = await resolveApi(io, auth);
       await call(io, a, 'GET', '/apps');

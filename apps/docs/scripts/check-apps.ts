@@ -8,7 +8,8 @@
  *   - every reference block stands on exactly one page;
  *   - code in TypeScript comes from the compiled examples (<AppSource>);
  *   - commands, flags, members of `ctx`, API methods, hooks and the style variables of
- *     the components are real;
+ *     the components are real, and so are the flags of `npm create @pachca/app`;
+ *   - every ready app taken with `--from <имя>` is in packages/create-app/examples.json;
  *   - the version of the CLI and of Node is the one the SDK asks for;
  *   - an icon of a card is in the icon map (a card shows nothing for an unknown one);
  *   - words the section does not use.
@@ -19,6 +20,7 @@ import * as yaml from 'js-yaml';
 import matter from 'gray-matter';
 import { appSourceKey, appsTags } from '../lib/apps-reference';
 import { APPS_SECTIONS } from '../lib/tabs-config';
+import { OPTIONS as CREATE_OPTIONS } from '../../../packages/create-app/src/options';
 
 const DOCS = path.resolve(__dirname, '..');
 const PAGES = path.join(DOCS, 'content/guides/apps');
@@ -40,6 +42,14 @@ const contract = JSON.parse(
 const ops = JSON.parse(
   fs.readFileSync(path.join(SDK, 'src/generated/ops.json'), 'utf-8')
 ) as Record<string, unknown>;
+/** Ready apps of `npm create @pachca/app -- --from <имя>`. */
+const examples = new Set(
+  (
+    JSON.parse(
+      fs.readFileSync(path.resolve(DOCS, '../../packages/create-app/examples.json'), 'utf-8')
+    ) as { name: string }[]
+  ).map((e) => e.name)
+);
 
 const errors: string[] = [];
 
@@ -78,6 +88,8 @@ const members: Record<string, Set<string>> = {
 const ctxTop = new Set(Object.keys(texts.ctx).map((k) => k.split('.')[0]));
 const flags = new Set(Object.keys(texts.flags).map((f) => (f.length === 1 ? `-${f}` : `--${f}`)));
 flags.add('-f').add('-h').add('-v');
+/** A flag named on its own may also be one of `npm create @pachca/app`: `--from`, `--list`. */
+const loneFlags = new Set([...flags, ...Object.keys(CREATE_OPTIONS).map((f) => `--${f}`)]);
 /** Style variables of the components: `--pachca-primary` in the text is not a flag of a command. */
 const variables = new Set(
   [
@@ -143,6 +155,13 @@ function check(file: string, body: string, prompt = false) {
     }
     if (/<Mermaid/.test(line)) mermaid = true;
     commandsIn(line, at);
+    for (const m of line.matchAll(/--from[ =]([a-z][\w-]*)/g)) {
+      if (!examples.has(m[1].replace(/^docs-/, ''))) {
+        errors.push(
+          `${at}: примера ${m[1]} нет в packages/create-app/examples.json, есть: ${[...examples].join(', ')}`
+        );
+      }
+    }
     ctxIn(line, at);
     for (const m of line.matchAll(/\b(use[A-Z]\w+)/g)) {
       if (!hooks.has(m[1]) && !REACT.has(m[1])) errors.push(`${at}: хука ${m[1]} нет`);
@@ -160,8 +179,10 @@ function check(file: string, body: string, prompt = false) {
     if (fenceLang === null && !mermaid && !line.startsWith('related:')) {
       // A flag named on its own, without the command before it.
       for (const m of line.matchAll(/`(--[a-z][a-z-]*)[^`]*`/g)) {
-        if (!flags.has(m[1]) && !variables.has(m[1])) {
-          errors.push(`${at}: у pachca-app нет флага ${m[1]}, в стилях компонентов нет переменной`);
+        if (!loneFlags.has(m[1]) && !variables.has(m[1])) {
+          errors.push(
+            `${at}: у pachca-app и npm create нет флага ${m[1]}, в стилях компонентов нет переменной`
+          );
         }
       }
       const prose = line.replace(/`[^`]*`/g, '');

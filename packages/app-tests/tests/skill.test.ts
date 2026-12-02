@@ -73,3 +73,17 @@ test('screens.md и look.md не называют классов вёрстки 
 test('приложения, которые называет скилл, есть в репозитории', () => {
   for (const file of files) for (const [name] of text(file).matchAll(/\bdocs-[a-z]+\b/g)) expect(existsSync(app(name)), `${file}: ${name}`).toBe(true);
 });
+
+test('примеры, которые скилл, доки и AGENTS.md заготовки берут через --from, есть в create-app', () => {
+  const list = new Set((JSON.parse(readFileSync(fileURLToPath(new URL('../../create-app/examples.json', import.meta.url)), 'utf8')) as { name: string }[]).map((e) => e.name));
+  const docs = fileURLToPath(new URL('../../../apps/docs/content', import.meta.url));
+  const tree = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? tree(join(dir, e.name)) : /\.mdx?$/.test(e.name) ? [join(dir, e.name)] : []));
+  const texts = [
+    ...files.map((f) => [f, text(f)] as const),
+    ...[join(docs, 'guides/apps'), join(docs, 'prompts')].filter(existsSync).flatMap(tree).map((f) => [f, readFileSync(f, 'utf8')] as const),
+    ['template/AGENTS.md', readFileSync(join(TEMPLATE_DIR, 'AGENTS.md'), 'utf8')] as const,
+  ];
+  for (const [file, body] of texts)
+    for (const [, name] of body.matchAll(/--from[ =]([a-z][\w-]*)/g)) expect(list.has(name!.replace(/^docs-/, '')), `${file}: --from ${name}`).toBe(true);
+});

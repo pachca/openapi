@@ -40,8 +40,31 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # The runner has Google Chrome, which `pachca-app preview --shots` finds
+      # by itself: the snapshot tests of the examples run instead of skipping.
+      # preview --shots takes Playwright's chrome-headless-shell first. Full Chrome on a
+      # runner without a GPU draws no frames until asked for a screenshot, so screens are
+      # shot before they render. The version matches PLAYWRIGHT_VERSION in
+      # packages/app-sdk/src/preview/browser.ts.
+      - name: Browser for preview shots
+        run: npx -y playwright@1.65.1 install chromium-headless-shell
+
       - name: Test the packages
+        env:
+          PACHCA_PREVIEW_SHOTS: required
         run: bunx turbo run test --filter=@pachca/app-sdk --filter=@pachca/app-react --filter=@pachca/app-tests
+
+      # What preview --shots saw when a test failed: the PNGs and report.json of
+      # the example copies the tests made.
+      - name: Keep the preview shots of a failed test
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-shots
+          path: packages/app-tests/.tmp/*/.preview/
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 7
 
       # The packages keep 0.0.0 in the repository: the declared release number
       # (releases.json, 0.0.0 on a task branch) goes into all three, with
@@ -63,8 +86,9 @@ jobs:
 
       # What npm gets, installed as an author gets it: the tests above ran in
       # the workspace, where a file missing from `files` or a `workspace:*`
-      # left in package.json goes unseen.
-      - name: A new app from the tarballs passes check and build
+      # left in package.json goes unseen. An app from an example also takes
+      # snapshots with preview, and no browser package gets installed.
+      - name: New apps from the tarballs pass check, build and preview
         run: node scripts/apps-pack-test.mjs "$RUNNER_TEMP/apps"
 
       # The publish job runs the same script on these tarballs: a publish

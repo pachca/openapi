@@ -68,6 +68,13 @@ jobs:
         env:
           CHANGELOG_SYNC_BASE: origin/main
 
+      # preview --shots takes Playwright's chrome-headless-shell first. Full Chrome on a
+      # runner without a GPU draws no frames until asked for a screenshot, so screens are
+      # shot before they render. The version matches PLAYWRIGHT_VERSION in
+      # packages/app-sdk/src/preview/browser.ts.
+      - name: Browser for preview shots
+        run: npx -y playwright@1.65.1 install chromium-headless-shell
+
       - name: Run checks
         run: bun turbo check
 

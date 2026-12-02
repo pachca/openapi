@@ -1,14 +1,14 @@
-import { build } from '@pachca/app-sdk/build';
-import { create, packageManager, VERSION } from '@pachca/create-app';
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { build, check, scaffold, TEMPLATE_DIR } from '@pachca/app-sdk/build';
+import { create, EXAMPLES_DIR, examples, packageManager, UsageError, VERSION } from '@pachca/create-app';
+import { execFile, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { json, tmp } from './apps.js';
+import { app, json, tmp } from './apps.js';
 
 const dir = tmp('Created App');
 const installed: string[] = [];
@@ -172,7 +172,7 @@ describe('код заготовки', () => {
   test('.gitignore: сборка и личное, файлы режимов остаются в git', () => {
     spawnSync('git', ['init', '-q'], { cwd: made });
     const ignored = (f: string) => spawnSync('git', ['check-ignore', '-q', f], { cwd: made }).status === 0;
-    expect(['.env.local', '.env.staging.local', 'node_modules/x', 'dist/app.js', '_generated/api.ts'].filter((f) => !ignored(f))).toEqual([]);
+    expect(['.env.local', '.env.staging.local', 'node_modules/x', 'dist/app.js', '_generated/api.ts', '.preview/x.png'].filter((f) => !ignored(f))).toEqual([]);
     expect(['.env', '.env.staging', '.env.example', '.pachca-app.json', 'package-lock.json'].filter(ignored)).toEqual([]);
     rmSync(join(made, '.git'), { recursive: true, force: true });
   });
@@ -236,7 +236,9 @@ test('bin: следующие шаги ведут сначала в копию',
   const r = runBin([made]);
   expect(r.status).toBe(0);
   const steps = [...r.stderr.matchAll(/npx pachca-app (\S+(?: --mode staging)?)/g)].map((m) => m[1]);
-  expect(steps).toEqual(['check', 'ship --mode staging', 'ship']);
+  expect(steps).toEqual(['check', 'preview', 'ship --mode staging', 'ship']);
+  expect(r.stderr).not.toContain('из примера');
+  expect(r.stderr).not.toContain('описание примера');
 });
 
 test.each([['Мои заявки', "'Мои заявки'"], ["it's", "'it'\\''s'"], ['=заявки', "'=заявки'"], ['заявки', 'заявки']])('bin: cd в папку «%s»', (name, quoted) => {
@@ -269,4 +271,169 @@ test.each([
   expect(r.stderr).toContain(why);
   expect(r.stderr).toContain('повторите ту же команду');
   expect(existsSync(made)).toBe(false);
+});
+
+// Готовые приложения `--from`: список один, packages/create-app/examples.json. Сборка create-app кладёт их в dist/examples.
+const LIST = JSON.parse(readFileSync(fileURLToPath(new URL('../../create-app/examples.json', import.meta.url)), 'utf8')) as { name: string; dir: string }[];
+const NOT_SOURCE = ['_generated', 'dist', '.preview', 'node_modules'];
+/** Файлы папки путями через `/`; `source`: без того, что приложение не хранит в исходниках. */
+const files = (root: string, source = false, rel = ''): string[] =>
+  readdirSync(join(root, rel))
+    .filter((f) => !source || !(NOT_SOURCE.includes(f) || f.startsWith('.')))
+    .flatMap((f) => {
+      const p = rel ? `${rel}/${f}` : f;
+      return statSync(join(root, p)).isDirectory() ? files(root, source, p) : [p];
+    })
+    .sort();
+const sdkBin = join(dirname(createRequire(import.meta.url).resolve('@pachca/app-sdk/package.json')), 'dist', 'cli', 'bin.js');
+const withoutTitle = (html: string) => html.replace(/<title>[^<]*<\/title>/, '');
+
+test('в пакете ровно примеры из examples.json, по порядку, с названием и описанием', () => {
+  expect(examples().map((e) => e.name)).toEqual(LIST.map((e) => e.name));
+  for (const e of examples()) {
+    expect(e.title, e.name).toMatch(/\S/);
+    expect(e.description, e.name).toMatch(/\S/);
+  }
+  expect(readdirSync(EXAMPLES_DIR).sort()).toEqual([...LIST.map((e) => e.name), 'index.json'].sort());
+  for (const { name, dir } of LIST) expect(files(join(EXAMPLES_DIR, name)), name).toEqual(files(app(dir), true));
+});
+
+test('turbo.json: сборка create-app зависит ровно от папок примеров', () => {
+  const turbo = JSON.parse(readFileSync(fileURLToPath(new URL('../../../turbo.json', import.meta.url)), 'utf8'));
+  const inputs: string[] = turbo.tasks['@pachca/create-app#build'].inputs;
+  const dirs = inputs.map((i) => /^\.\.\/app-tests\/apps\/([^*/!]+)\/\*\*$/.exec(i)?.[1]).filter(Boolean);
+  expect(dirs).toEqual(LIST.map((e) => e.dir));
+  expect(inputs).toEqual(expect.arrayContaining(['!../app-tests/apps/*/_generated/**', '!../app-tests/apps/*/dist/**', '!../app-tests/apps/*/.preview/**']));
+});
+
+describe.concurrent('из готового приложения', () => {
+  test.each(LIST)('$name: код примера, из шаблона только файлы проекта, check и build проходят', async ({ name, dir: from }) => {
+    const made = tmp(`create-from-${name}`);
+    rmSync(made, { recursive: true, force: true });
+    const title = `Проверка «${name}» & <${name}>`;
+    await create(made, { from: name, name: title, install: () => {}, log: () => {} });
+    const example = join(EXAMPLES_DIR, name);
+    const own = files(example);
+    const project = ['.gitignore', 'AGENTS.md', 'package.json', ...['tsconfig.json', 'server/tsconfig.json'].filter((f) => !own.includes(f))];
+    expect(files(made)).toEqual([...own, ...project].sort());
+    for (const f of own.filter((f) => f !== 'index.html')) expect(readFileSync(join(made, f)).equals(readFileSync(join(example, f))), f).toBe(true);
+    expect(own).toContain('preview.ts');
+    // код заготовки не лёг: ни заметок, ни её бота
+    expect(existsSync(join(made, 'server/notes.ts'))).toBe(false);
+    expect(existsSync(join(made, 'src/screens/Notes.tsx'))).toBe(false);
+    if (existsSync(join(made, 'server/bot.ts'))) {
+      expect(readFileSync(join(made, 'server/bot.ts'), 'utf8')).not.toBe(readFileSync(join(TEMPLATE_DIR, 'server/bot.ts'), 'utf8'));
+    }
+    const html = readFileSync(join(made, 'index.html'), 'utf8');
+    expect(html).toContain(`<title>Проверка «${name}» &#38; &#60;${name}&#62;</title>`);
+    expect(withoutTitle(html)).toBe(withoutTitle(readFileSync(join(app(from), 'index.html'), 'utf8')));
+    expect(readFileSync(join(made, '.gitignore'), 'utf8')).toBe(readFileSync(join(TEMPLATE_DIR, 'gitignore'), 'utf8'));
+    expect(readFileSync(join(made, 'AGENTS.md'), 'utf8')).toContain(`Начато с примера \`${name}\` (\`npm create @pachca/app@latest <папка> -- --from ${name}\`)`);
+    expect(JSON.parse(readFileSync(join(made, 'package.json'), 'utf8')).pachca).toEqual({ name: title });
+    expect(await check(made)).toMatchObject({ ok: true, problems: [] });
+    await build(made, { skipCheck: true, log: () => {} });
+  });
+});
+
+// Без браузера на компьютере снимки пропускаются, в CI (PACHCA_PREVIEW_SHOTS=required) обязательны.
+describe('снимки готовых приложений', () => {
+  test.for(LIST)('$name: preview --shots в 350 и на телефоне без ошибок', async ({ name }, ctx) => {
+    const made = tmp(`create-from-${name}`);
+    // Асинхронно, как в preview.test.ts: снимки шести примеров подряд через spawnSync держали процесс тестов больше минуты
+    const r = await new Promise<{ status: number | null; stdout: string; stderr: string }>((done) => {
+      execFile(process.execPath, [sdkBin, 'preview', '--shots', '--view', 'panel,phone'], { cwd: made, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' }, timeout: 110_000, maxBuffer: 1 << 24 }, (error, stdout, stderr) =>
+        done({ status: error ? (typeof error.code === 'number' ? error.code : null) : 0, stdout, stderr }),
+      );
+    });
+    if (r.status === 1 && /нет браузера/.test(r.stderr) && process.env.PACHCA_PREVIEW_SHOTS !== 'required') return ctx.skip();
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0);
+    const report = JSON.parse(readFileSync(join(made, '.preview', 'report.json'), 'utf8')) as {
+      problems: number;
+      shots: { name: string; views: { view: string }[] }[];
+    };
+    expect(report.problems).toBe(0);
+    expect(report.shots.length).toBeGreaterThan(0);
+    for (const shot of report.shots) expect(shot.views.map((v) => v.view), shot.name).toEqual(['panel', 'phone']);
+    const pngs = readdirSync(join(made, '.preview')).filter((f) => f.endsWith('.png'));
+    expect(pngs.sort()).toEqual(report.shots.flatMap((s) => [`${s.name}.panel.png`, `${s.name}.phone.png`]).sort());
+  });
+});
+
+test('scaffold с примером: без index.html в корне название в public/, недостающие tsconfig из шаблона, лишнее не берётся', () => {
+  const example = tmp('scaffold-example-src');
+  const made = tmp('scaffold-example');
+  for (const d of [example, made]) rmSync(d, { recursive: true, force: true });
+  const put = (f: string, text: string) => {
+    mkdirSync(dirname(join(example, f)), { recursive: true });
+    writeFileSync(join(example, f), text);
+  };
+  put('public/index.html', '<!doctype html><title>Пример</title><p>бот</p>');
+  put('manifest.ts', 'export default {};\n');
+  put('schema.ts', 'export default {};\n');
+  for (const f of ['.env', '.env.local', '_generated/api.ts', 'dist/app.js', '.preview/a.png', 'node_modules/x/index.js', 'package.json', 'AGENTS.md']) put(f, 'не из примера');
+  scaffold(made, { name: 'Бот <команды> $& $1', example: { dir: example, name: 'bot' } });
+  expect(files(made)).toEqual(['.gitignore', 'AGENTS.md', 'manifest.ts', 'public/index.html', 'schema.ts', 'server/tsconfig.json', 'tsconfig.json']);
+  expect(readFileSync(join(made, 'public/index.html'), 'utf8')).toBe('<!doctype html><title>Бот &#60;команды&#62; $&#38; $1</title><p>бот</p>');
+  expect(readFileSync(join(made, 'tsconfig.json'), 'utf8')).toBe(readFileSync(join(TEMPLATE_DIR, 'tsconfig.json'), 'utf8'));
+  expect(readFileSync(join(made, 'AGENTS.md'), 'utf8')).not.toContain('не из примера');
+  expect(() => scaffold(made, { name: 'x', example: { dir: example, name: 'bot' } })).toThrow(/уже есть .*manifest\.ts/);
+});
+
+test('--from docs-vacations: имя папки примера тоже подходит, название из примера', async () => {
+  const made = tmp('create-from-docs');
+  rmSync(made, { recursive: true, force: true });
+  await create(made, { from: 'docs-vacations', install: () => {}, log: () => {} });
+  const vacations = examples().find((e) => e.name === 'vacations')!;
+  expect(JSON.parse(readFileSync(join(made, 'package.json'), 'utf8')).pachca).toEqual({ name: vacations.title });
+  expect(readFileSync(join(made, 'index.html'), 'utf8')).toContain(`<title>${vacations.title}</title>`);
+  expect(readFileSync(join(made, 'AGENTS.md'), 'utf8')).toContain('Начато с примера `vacations`');
+});
+
+test('неизвестный пример: UsageError до установки, папка не создана', async () => {
+  const made = tmp('create-from-unknown');
+  rmSync(made, { recursive: true, force: true });
+  const installed: string[] = [];
+  const e = await create(made, { from: 'nope', install: (d) => void installed.push(d), log: () => {} }).catch((e: unknown) => e);
+  expect(e).toBeInstanceOf(UsageError);
+  expect((e as Error).message).toBe(`Нет примера nope. Есть: ${LIST.map((x) => x.name).join(', ')}`);
+  expect(existsSync(made)).toBe(false);
+  expect(installed).toEqual([]);
+});
+
+test('bin: --list без папки, примеры по порядку в stdout', () => {
+  const r = runBin(['--list']);
+  expect(r.status).toBe(0);
+  const lines = r.stdout.trim().split('\n');
+  expect(lines.map((l) => l.split(' ')[0])).toEqual(LIST.map((e) => e.name));
+  for (const [i, e] of examples().entries()) expect(lines[i]).toBe(`${e.name.padEnd(12)}${e.title}: ${e.description}`);
+});
+
+test('bin: -h показывает и примеры', () => {
+  const r = runBin(['-h']);
+  expect(r.status).toBe(0);
+  expect(r.stderr).toContain('npm create @pachca/app@latest <папка> -- --name "Название" [--from <пример>]');
+  expect(r.stderr).toContain('npm create @pachca/app@latest -- --list');
+  for (const e of LIST) expect(r.stderr).toContain(`  ${e.name} `);
+});
+
+test('bin: --from неизвестного примера, код 2 и папки нет', () => {
+  const made = tmp('create-from-bin-nope');
+  rmSync(made, { recursive: true, force: true });
+  const r = runBin([made, '--from', 'nope']);
+  expect(r.status).toBe(2);
+  expect(r.stderr).toContain(`Нет примера nope. Есть: ${LIST.map((x) => x.name).join(', ')}`);
+  expect(r.stderr).toContain('npm create @pachca/app@latest <папка>');
+  expect(existsSync(made)).toBe(false);
+});
+
+test('bin: --from, следующие шаги с просмотром и напоминанием об описании', () => {
+  const made = tmp('create-from-bin');
+  rmSync(made, { recursive: true, force: true });
+  const r = runBin([made, '--from', 'vacations', '--name', 'Дежурства']);
+  expect(r.status, r.stderr).toBe(0);
+  const title = examples().find((e) => e.name === 'vacations')!.title;
+  expect(r.stderr).toContain(`, из примера «${title}»`);
+  expect([...r.stderr.matchAll(/npx pachca-app (\S+(?: --mode staging)?)/g)].map((m) => m[1])).toEqual(['check', 'preview', 'ship --mode staging', 'ship']);
+  expect(r.stderr).toContain('\n\nДо первой загрузки впишите своё описание в manifest.ts: сейчас там описание примера.\nКак устроено приложение');
+  expect(readFileSync(join(made, 'index.html'), 'utf8')).toContain('<title>Дежурства</title>');
 });

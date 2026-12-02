@@ -14,7 +14,7 @@ export type { FunctionError, FunctionRef, JobId, JobState, JobStatus, Optimistic
 
 const client = (): Pachca => {
   const p = (globalThis as { pachca?: Pachca }).pachca;
-  if (!p) throw new Error("window.pachca нет: приложение открывается только в Пачке (npx pachca-app ship)");
+  if (!p) throw new Error("window.pachca нет: приложение открывается только в Пачке (npx pachca-app ship) или в npx pachca-app preview");
   return p;
 };
 

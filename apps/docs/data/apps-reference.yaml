@@ -13,6 +13,14 @@ commands:
     usage: npx pachca-app build [--mode <режим>]
     text: Проверяет и собирает приложение в `dist`. Ничего не загружает
     flags: [mode]
+  preview:
+    usage: |-
+      npx pachca-app preview [--port <порт>] [--mode <режим>]
+      npx pachca-app preview --shots [снимок|/путь …] [--view <виды>] [--tall] [--mode <режим>]
+    text: Показывает экраны на этом компьютере с ответами из `preview.ts`, с `--shots` снимает их в PNG с отчётом. Функции не выполняет, ничего не загружает
+    flags: [shots, view, tall, port, mode]
+    flagText:
+      mode: 'Режим: сборка экранов с `.env.<режим>`. Без флага `production`'
   ship:
     usage: npx pachca-app ship [--mode <режим>]
     text: Проверяет, собирает и загружает версию. В первый раз создаёт приложение
@@ -57,6 +65,10 @@ flags:
   follow: Ждать новых записей
   approve-consent-screen: Хэш манифеста из отказа `ship`. Человек увидел список и согласился
   force: Загрузить поверх версии из другой папки. Чужие изменения пропадут
+  shots: 'Снимки PNG и отчёт в папку `.preview` вместо сервера, затем выход'
+  view: 'Виды снимков через запятую, `all` значит все шесть. Без флага виды, отмеченные в таблице видов'
+  tall: Снимок во всю высоту прокрутки, а не только первый экран
+  port: 'Порт сервера на 127.0.0.1. Без флага первый свободный, начиная с 4178'
   help: Справка
   version: Версия SDK
 
@@ -64,7 +76,11 @@ exitCodes:
   0: { text: Готово, todo: Продолжать }
   1: { text: 'Прочая ошибка: нет CLI Пачки, входа или прав', todo: Прочитать текст ошибки }
   2: { text: Неверная команда или флаги, todo: Исправить команду }
-  3: { text: Проверка или сборка не прошла, todo: Исправить код по выводу }
+  3:
+    {
+      text: 'Проверка, сборка или снимки нашли ошибку',
+      todo: Исправить код по выводу и запустить снова,
+    }
   4:
     {
       text: 'Нужно согласие человека, версия не загружена',
@@ -620,6 +636,25 @@ exports:
       PachcaEvents: таблица событий, см. events
       PachcaEventType: имена событий, см. events
       PachcaEventApplication: поле события
+  '@pachca/app-sdk/preview':
+    public:
+      [
+        definePreview,
+        Preview,
+        Shot,
+        PreviewData,
+        AnswerOf,
+        Plain,
+        PreviewCtx,
+        Actor,
+        pending,
+        Pending,
+        fail,
+        Failure,
+        file,
+        day,
+      ]
+    internal: {}
 
 # Signatures that read worse than the code they come from: shown instead of the
 # printed declaration. `of` is the fingerprint of that declaration, so a changed
@@ -633,12 +668,28 @@ signatures:
     { code: 'useJobStatus(id: JobId | undefined | null): JobStatusView', of: 'ae4af613' }
   usePachca: { code: 'usePachca(): PachcaEnv', of: '61fcbc80' }
   isFunctionError: { code: 'isFunctionError(e: unknown): e is FunctionError', of: '99d11163' }
+  pending: { code: 'const pending: Pending', of: 'e3b0c442' }
+  Plain:
+    code: |-
+      // T, где Id<"таблица"> и JobId это number, а FileId это string
+      type Plain<T>
+    of: '4d1f9fa6'
+  AnswerOf:
+    code: |-
+      type AnswerOf<Ref> =
+        | Plain<результат>
+        | Pending
+        | Failure
+        | ((args: Plain<аргументы>, ctx: PreviewCtx) => Plain<результат> | Pending | Failure)
+      // у мутации и действия функция может вернуть и Promise<Plain<результат>>
+    of: '489dbdca'
 
 template:
   AGENTS.md: Правила для агента. Часть между метками обновляет SDK
   index.html: Единственная страница экрана
   manifest.ts: Права, хосты, ключи, события
   schema.ts: Таблицы и индексы
+  preview.ts: 'Примеры ответов функций и снимки для `npx pachca-app preview`'
   tsconfig.json: Настройки TypeScript для редактора
   gitignore: Что не попадает в git
   server/notes.ts: 'Функции: запросы, мутации, задание'

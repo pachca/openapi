@@ -6,6 +6,8 @@ import { ApiError, call, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { cliSetupHint, type RunSync } from '../src/cli/setup.ts';
 import { remove } from '../src/cli/commands.ts';
 import { CliError, type ExecResult, type Io } from '../src/cli/io.ts';
+import { main } from '../src/cli/main.ts';
+import { eventLine } from '../src/cli/preview.ts';
 import { saveState } from '../src/cli/state.ts';
 import { command, plural, quote } from '../src/cli/text.ts';
 import { compareVersions, installCommand, noticeNewer, SdkOutdated, updateAndRerun } from '../src/cli/update.ts';
@@ -272,5 +274,55 @@ describe('удаление', () => {
     const { io, dir, a } = setup([app, ''], gone);
     await expect(remove(io, a, { mode: 'production' })).rejects.toThrow('404 Не найдено');
     expect(JSON.parse(readFileSync(join(dir, '.pachca-app.json'), 'utf8'))).toEqual({ production: { id: app, version: 3 } });
+  });
+});
+
+describe('preview: флаги', () => {
+  const run = async (...argv: string[]) => {
+    const f = fakeIo({ fetch: () => new Response('{"latest":"0.0.0"}') });
+    const code = await main(argv, f.io);
+    return { code, err: f.err() };
+  };
+
+  test.each([
+    [['preview', '--view', 'huge'], '--view работает только со снимками'],
+    [['preview', '--shots', '--view', 'huge'], '--view: нет вида huge'],
+    [['preview', '--shots', '--view', 'panel,tiny'], '--view: нет вида tiny'],
+    [['preview', '/x'], 'снимок или адрес выбирают только для снимков'],
+    [['preview', 'calendar'], 'снимок или адрес выбирают только для снимков'],
+    [['preview', '--tall'], '--tall работает только со снимками'],
+    [['preview', '--port', '0'], '--port: число от 1 до 65535'],
+    [['preview', '--port', '70000'], '--port: число от 1 до 65535'],
+    [['preview', '--port', 'abc'], '--port: число от 1 до 65535'],
+    [['preview', '--shots', '--port', '4178'], '--port только для экранов в браузере'],
+    [['preview', 'Bad_Name', '--shots'], 'Bad_Name: это не имя снимка'],
+    [['preview', '--shots', '//evil'], 'адрес экрана начинается с одной /'],
+    [['preview', '--shots', `/${'a'.repeat(1024)}`], 'длиннее 1024 знаков'],
+  ])('%j: код 2, текст и справка', async (argv, text) => {
+    const { code, err } = await run(...argv);
+    expect(code).toBe(2);
+    expect(err).toContain(text);
+    expect(err).toContain('pachca-app');
+    expect(err).toMatch(/^ {2}preview \[снимок\|\/путь …\]/m);
+  });
+
+  test('справка: строка preview, флаги снимков и браузер для них', async () => {
+    const { code, err } = await run('--help');
+    expect(code).toBe(0);
+    expect(err).toMatch(/^ {2}preview\b/m);
+    for (const flag of ['--shots', '--view <виды>', '--tall', '--port <порт>', 'PACHCA_APP_BROWSER']) expect(err).toContain(flag);
+    expect(err).toContain('3 проверка, сборка или снимки нашли ошибку');
+  });
+
+  test('строки событий в терминале: ✖ для поломок, ! для заметок', () => {
+    expect(eventLine({ kind: 'missing', name: 'vacations.inMonth', args: { month: '2026-12' } })).toEqual({
+      problem: true,
+      text: 'нет примера: vacations.inMonth {"month":"2026-12"}',
+    });
+    expect(eventLine({ kind: 'error', message: 'TypeError: x' })).toEqual({ problem: true, text: 'ошибка на странице: TypeError: x' });
+    expect(eventLine({ kind: 'link', href: 'https://example.com/' }).text).toBe(
+      'ссылка https://example.com/: в Пачке её открыло бы окно Пачки, здесь открыта в новой вкладке'
+    );
+    expect(eventLine({ kind: 'unanswered', name: 'people.hello', fn: 'action' })).toEqual({ problem: false, text: 'без примера, ответ undefined: people.hello' });
   });
 });

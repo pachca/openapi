@@ -3,6 +3,9 @@ import { existsSync, mkdirSync, readdirSync, rmdirSync, rmSync, statSync, writeF
 import { createRequire } from 'node:module';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { EXAMPLES_DIR, example, examples } from './examples.js';
+
+export { EXAMPLES_DIR, example, examples, type Example } from './examples.js';
 
 const require = createRequire(import.meta.url);
 
@@ -10,8 +13,15 @@ export const VERSION: string = (require('../package.json') as { version: string 
 
 export interface CreateOptions {
   name?: string;
+  /** Готовое приложение вместо заготовки: имя из `examples()`. */
+  from?: string;
   install?: (dir: string) => void;
   log?: (line: string) => void;
+}
+
+/** Неверный вызов, как неверные флаги: код 2. Папка ещё не тронута. */
+export class UsageError extends Error {
+  override name = 'UsageError';
 }
 
 const slug = (s: string) =>
@@ -60,12 +70,16 @@ function undo(dir: string, created: boolean, names: string[]): string[] {
 export async function create(target: string, options: CreateOptions = {}): Promise<string> {
   const dir = resolve(target);
   const log = options.log ?? ((l: string) => console.error(l));
+  const from = options.from === undefined ? undefined : example(options.from);
+  if (options.from !== undefined && !from) {
+    throw new UsageError(`Нет примера ${options.from}. Есть: ${examples().map((e) => e.name).join(', ')}`);
+  }
   const created = !existsSync(dir);
   if (!created && !statSync(dir).isDirectory()) throw new Error(`${target} это файл, а нужна новая папка`);
   if (!created && readdirSync(dir).length) {
     throw new Error(`Папка ${target} не пустая. Если в ней только остаток прерванной установки, удалите её и повторите команду, иначе выберите другую`);
   }
-  const name = options.name?.trim() || basename(dir);
+  const name = options.name?.trim() || from?.title || basename(dir);
   mkdirSync(dir, { recursive: true });
   const pkg = {
     name: slug(basename(dir)),
@@ -93,7 +107,7 @@ export async function create(target: string, options: CreateOptions = {}): Promi
     (options.install ?? defaultInstall)(dir);
     const sdk = await sdkBuild(dir);
     before = readdirSync(dir);
-    sdk.scaffold(dir, { name });
+    sdk.scaffold(dir, { name, example: from && { dir: join(EXAMPLES_DIR, from.name), name: from.name } });
   } catch (e) {
     // scaffold пишет синхронно: новое в папке после его сбоя положил он сам
     const scaffolded = before ? readdirSync(dir).filter((f) => !before!.includes(f)) : [];
@@ -107,7 +121,7 @@ export async function create(target: string, options: CreateOptions = {}): Promi
 }
 
 interface SdkBuild {
-  scaffold(dir: string, o: { name: string }): void;
+  scaffold(dir: string, o: { name: string; example?: { dir: string; name: string } }): void;
   cliSetupHint(): string;
   quote(value: string): string;
 }

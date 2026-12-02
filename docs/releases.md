@@ -45,14 +45,27 @@
 (`scripts/apps-version.mjs`, тот же скрипт зовёт платформа для своей копии
 SDK), собирает и пакует их, а затем `scripts/apps-pack-test.mjs` ставит архивы
 как автор: `create-app` из архива создаёт приложение, SDK и хуки ставятся из
-архивов, `pachca-app check` и `build` проходят. Job `publish` в environment
-`release` публикует эти же архивы в порядке `app-react`, `app-sdk`,
-`create-app`: точка входа новых авторов выходит последней. Публикует их
+архивов, `pachca-app check` и `build` проходят. То же с приложением из примера
+(`--from vacations`), у которого ещё проходит `pachca-app preview --shots`, а
+пакетов браузера (`playwright`, `puppeteer`) в `node_modules` нет. Job
+`publish` в environment `release` публикует эти же архивы в порядке
+`app-react`, `app-sdk`, `create-app`: точка входа новых авторов выходит
+последней. Публикует их
 `scripts/apps-publish.mjs`, и job `build` каждого PR прогоняет его на своих
 архивах с `--dry-run`: команду, от которой npm откажется, ловит релизный PR, а
 не публикация. Релиз публикуется,
 пока хотя бы одного из трёх пакетов нет в npm с этой версией, уже вышедшие
 пропускаются, поэтому сорвавшуюся публикацию доводит перезапуск.
+
+Шесть готовых приложений из `packages/create-app/examples.json` (папки
+`packages/app-tests/apps/docs-*`) уходят внутри `@pachca/create-app`: сборка
+пакета копирует их в `dist/examples`
+(`packages/create-app/scripts/copy-examples.mjs`), и автор берёт пример
+командой `npm create @pachca/app@latest <папка> -- --from <имя>`. Поэтому эти
+папки входят в продукт `apps` в `scripts/lib/products.mjs` (без `_generated` и
+`.preview`, которые оставляют `check` и `preview`), а правка такого примера
+меняет сборку `apps`: следующий релизный PR объявляет `apps`, как после правки
+кода пакетов. Остальные примеры `docs-*` на сборку `apps` не влияют.
 
 Правка API Пачки выходит релизом `apps` без выкатки платформы: методов API
 платформа не знает. Перед публикацией job спрашивает `/_info` боевой платформы

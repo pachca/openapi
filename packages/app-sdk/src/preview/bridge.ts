@@ -592,6 +592,8 @@ export interface PreviewHook {
   readonly shot: string | undefined;
   readonly events: PreviewEvent[];
   lastMutation: number;
+  /** Приложение уже правило DOM: без этого тишина значит «код ещё не выполнился», а не «экран готов». */
+  mutated: boolean;
   idle(): Promise<void>;
 }
 
@@ -741,9 +743,10 @@ export function install(preview: AnyPreview | undefined, kinds: Kinds, options: 
     win.addEventListener("pagehide", flush);
   }
 
-  const hook: PreviewHook = { shot: stand.shot, events: stand.events, lastMutation: performance.now(), idle: () => stand.idle() };
+  const hook: PreviewHook = { shot: stand.shot, events: stand.events, lastMutation: performance.now(), mutated: false, idle: () => stand.idle() };
   new MutationObserver(() => {
     hook.lastMutation = performance.now();
+    hook.mutated = true;
   }).observe(doc, { subtree: true, childList: true, attributes: true, characterData: true });
   Object.defineProperty(win, "__pachcaPreview", { value: hook, enumerable: false, writable: false, configurable: false });
 

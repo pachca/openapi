@@ -66,7 +66,7 @@ function fakeShooter(screens: Record<string, Screen>, browser = 'Google Chrome 1
         },
         async evaluate<T>(expression: string): Promise<T> {
           const s = screenOf(url);
-          if (expression === probeExpression()) return { ready: true, idle: true, quiet: true, fonts: true, images: true, motion: true, ...s.probe } as T;
+          if (expression === probeExpression()) return { ready: true, started: true, idle: true, quiet: true, fonts: true, images: true, motion: true, ...s.probe } as T;
           if (expression === TOUCH_EXPRESSION) return (s.touch ?? options.touch) as T;
           if (expression === EVENTS_EXPRESSION) return (s.events ?? []) as T;
           if (expression === measureExpression())

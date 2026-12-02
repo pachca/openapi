@@ -20,6 +20,10 @@ export const LAUNCH_ARGS = [
   '--no-default-browser-check',
   '--disable-extensions',
   '--disable-background-networking',
+  // Снимки идут в нескольких вкладках сразу: фоновую вкладку Chrome придерживает, и экран в ней не успевает отрисоваться
+  '--disable-background-timer-throttling',
+  '--disable-backgrounding-occluded-windows',
+  '--disable-renderer-backgrounding',
   '--disable-component-update',
   '--disable-sync',
   '--disable-default-apps',

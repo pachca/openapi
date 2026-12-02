@@ -259,7 +259,7 @@ async function settle(page: ShooterPage, capMs: number): Promise<number | undefi
     } catch {
       probe = undefined;
     }
-    if (probe && probe.ready && probe.idle && probe.quiet && probe.fonts && probe.images && probe.motion !== false && page.inflight() === 0) return undefined;
+    if (probe && probe.ready && probe.started !== false && probe.idle && probe.quiet && probe.fonts && probe.images && probe.motion !== false && page.inflight() === 0) return undefined;
     const spent = Date.now() - started;
     if (spent >= capMs) return spent;
     await new Promise((r) => setTimeout(r, Math.min(50, capMs - spent)));

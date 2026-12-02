@@ -12,6 +12,8 @@ export const SETTLE_MS = 5000;
 
 export interface Probe {
   ready: boolean;
+  /** Код экрана уже отрисовал что-то: страница с модулем, который ещё не тронул DOM, не готова, как бы тихо ни было. */
+  started: boolean;
   idle: boolean;
   quiet: boolean;
   fonts: boolean;
@@ -83,6 +85,7 @@ async function probePage(quietMs: number, motionMs: number): Promise<Probe> {
   };
   return {
     ready: document.readyState === 'complete',
+    started: !document.querySelector('script[type="module"]') || !hook || hook.mutated !== false,
     idle,
     quiet: now - last >= quietMs,
     fonts: !document.fonts || document.fonts.status === 'loaded',

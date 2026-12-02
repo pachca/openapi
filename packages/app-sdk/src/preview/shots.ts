@@ -358,12 +358,25 @@ async function shootView(
           m = await page.evaluate<Measured>(measureExpression());
         }
       }
+      // Отчёт описывает то, что на снимке: замер после снимка совпадает с замером до него. Иначе экран менялся,
+      // например на занятой машине Linux страница дорисовалась к кадру снимка, и снимок повторяется на готовом экране
+      for (const started = Date.now(); ; ) {
+        view.png = await page.screenshot();
+        const after = await page.evaluate<Measured>(measureExpression());
+        if (JSON.stringify(after) === JSON.stringify(m)) break;
+        m = after;
+        if (Date.now() - started >= cap) {
+          unsettled = cap;
+          break;
+        }
+        await wait();
+        m = await page.evaluate<Measured>(measureExpression());
+      }
       layout.push(...m.problems);
       view.scrollBelow = m.below;
       for (const s of m.scrollers) view.notes.push(`по ширине прокручивается ${s}`);
       for (const t of m.ellipsis) view.notes.push(`обрезано: «${t}»`);
       if (m.below > 0) view.notes.push(`ниже в прокрутке ещё ${m.below} px`);
-      view.png = await page.screenshot();
     } catch (e) {
       if (e instanceof CliError) throw e;
       // Упавшая вкладка уже названа ошибкой страницы

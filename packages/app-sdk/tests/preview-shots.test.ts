@@ -18,6 +18,8 @@ interface Screen {
   measure?: Partial<Measured>;
   /** Измерение после роста окна (`--tall`). */
   tall?: Partial<Measured>;
+  /** Измерение после первого снимка: страница дорисовалась к кадру снимка. */
+  drawn?: Partial<Measured>;
   targets?: Record<string, Target>;
   events?: unknown[];
   page?: PageEvent[];
@@ -36,12 +38,13 @@ interface Log {
   busy: number;
   maxBusy: number;
   shooterClosed: boolean;
+  screenshots: number;
 }
 
 const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
 
 function fakeShooter(screens: Record<string, Screen>, browser = 'Google Chrome 143'): Shooter & { log: Log } {
-  const log: Log = { opened: [], urls: [], clicks: [], resized: [], closed: 0, busy: 0, maxBusy: 0, shooterClosed: false };
+  const log: Log = { opened: [], urls: [], clicks: [], resized: [], closed: 0, busy: 0, maxBusy: 0, shooterClosed: false, screenshots: 0 };
   const screenOf = (url: string) => {
     const u = new URL(url);
     const key = u.searchParams.get('to') ?? u.pathname.replace('/_pachca/shot/', '');
@@ -56,6 +59,7 @@ function fakeShooter(screens: Record<string, Screen>, browser = 'Google Chrome 1
       log.maxBusy = Math.max(log.maxBusy, log.busy);
       let url = '';
       let grown = false;
+      let shots = 0;
       const page: ShooterPage = {
         async navigate(to) {
           url = to;
@@ -70,7 +74,7 @@ function fakeShooter(screens: Record<string, Screen>, browser = 'Google Chrome 1
           if (expression === TOUCH_EXPRESSION) return (s.touch ?? options.touch) as T;
           if (expression === EVENTS_EXPRESSION) return (s.events ?? []) as T;
           if (expression === measureExpression())
-            return { width: options.width, touch: options.touch, problems: [], scrollers: [], ellipsis: [], below: 0, ...s.measure, ...(grown ? s.tall : {}) } as T;
+            return { width: options.width, touch: options.touch, problems: [], scrollers: [], ellipsis: [], below: 0, ...s.measure, ...(grown ? s.tall : {}), ...(shots > 0 ? s.drawn : {}) } as T;
           for (const [label, target] of Object.entries(s.targets ?? {})) if (expression === targetExpression(label)) return target as T;
           return { candidates: ['Назад'] } as T;
         },
@@ -82,6 +86,8 @@ function fakeShooter(screens: Record<string, Screen>, browser = 'Google Chrome 1
           log.resized.push(height);
         },
         async screenshot() {
+          shots++;
+          log.screenshots++;
           return PNG;
         },
         inflight: () => 0,
@@ -266,6 +272,15 @@ describe('снимки', () => {
       [1140, 0, []],
       [4000, 5280, ['ниже в прокрутке ещё 5280 px']],
     ]);
+  });
+
+  test('страница дорисовалась к кадру снимка: снимок повторяется, отчёт по готовому экрану', async () => {
+    const overflow = { kind: 'overflow' as const, px: 130, element: 'div.pui-page-column', text: 'Декабрь 2026' };
+    const s = fakeShooter({ a: { drawn: { problems: [overflow] } }, b: {} });
+    const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('a'), shot('b')], views: ['panel'] });
+    expect(r.shots.map((x) => x.views[0]!.problems)).toEqual([[overflow], []]);
+    // a: снимок, другой замер, снимок на готовом экране; b: один снимок
+    expect(s.log.screenshots).toBe(3);
   });
 
   test('экран не успокоился: снимок как есть и unsettled, сбой перехода: проблема без PNG', async () => {

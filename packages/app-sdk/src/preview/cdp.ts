@@ -274,7 +274,7 @@ export async function launchChromium(exe: string, options: LaunchOptions = {}): 
       await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(() => {});
     })());
 
-  const timeoutMs = options.timeoutMs ?? 10_000;
+  const timeoutMs = options.timeoutMs ?? 30_000;
   try {
     const version = await Promise.race([
       cdp.send<{ product?: string; userAgent?: string }>('Browser.getVersion', {}, undefined, timeoutMs),

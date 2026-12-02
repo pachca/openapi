@@ -14,7 +14,8 @@ import { CdpShooter, launchChromium, LaunchError, type Launched, type LaunchOpti
 export const PLAYWRIGHT_VERSION = '1.58.2';
 /** Chromium ниже этой версии не берём: протокол и эмуляция касания проверены от неё. */
 export const MIN_CHROMIUM = 120;
-export const LAUNCH_TIMEOUT_MS = 10_000;
+// Первый запуск браузера на занятой машине (CI, несколько снимков сразу) бывает дольше 10 с
+export const LAUNCH_TIMEOUT_MS = 30_000;
 
 export interface Candidate {
   exe: string;

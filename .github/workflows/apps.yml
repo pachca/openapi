@@ -56,6 +56,7 @@ jobs:
           name: preview-shots
           path: packages/app-tests/.tmp/**/.preview/
           if-no-files-found: ignore
+          include-hidden-files: true
           retention-days: 7
 
       # The packages keep 0.0.0 in the repository: the declared release number

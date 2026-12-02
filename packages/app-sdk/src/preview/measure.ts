@@ -91,7 +91,8 @@ async function probePage(quietMs: number, motionMs: number): Promise<Probe> {
     fonts: !document.fonts || document.fonts.status === 'loaded',
     images: Array.from(document.images).every((img) => img.complete || (img.loading === 'lazy' && !inView(img))),
     motion: !(typeof document.getAnimations === 'function' ? document.getAnimations() : []).some((a) => {
-      if (a.playState !== 'running' || !a.effect) return false;
+      // Анимация, которая ещё не стартовала (вкладка не рисовала кадр), держит экран в начальном виде, например прозрачным
+      if ((a.playState !== 'running' && !a.pending) || !a.effect) return false;
       const t = a.effect.getComputedTiming();
       const end = Number(t.endTime);
       return Number.isFinite(end) && end <= motionMs && Number(t.localTime ?? 0) < end;

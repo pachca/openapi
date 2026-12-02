@@ -434,7 +434,8 @@ class CdpPage implements ShooterPage {
     const { browserContextId } = await cdp.send<{ browserContextId: string }>('Target.createBrowserContext', { disposeOnDetach: true });
     let page: CdpPage | undefined;
     try {
-      const { targetId } = await cdp.send<{ targetId: string }>('Target.createTarget', { url: 'about:blank', browserContextId });
+      // Своё окно у каждой вкладки: безголовый Chrome на Linux не рисует кадры в фоновой вкладке, и анимации в ней не идут
+      const { targetId } = await cdp.send<{ targetId: string }>('Target.createTarget', { url: 'about:blank', browserContextId, newWindow: true });
       const { sessionId } = await cdp.send<{ sessionId: string }>('Target.attachToTarget', { targetId, flatten: true });
       page = new CdpPage(cdp, browserContextId, sessionId, options);
       await page.#init();
@@ -456,6 +457,8 @@ class CdpPage implements ShooterPage {
     const o = this.#options;
     await Promise.all([this.#send('Page.enable'), this.#send('Runtime.enable'), this.#send('Log.enable'), this.#send('Network.enable')]);
     await this.#metrics(o.height);
+    // Вкладка считается в фокусе, как единственная на экране: снимки идут в нескольких сразу
+    await this.#send('Emulation.setFocusEmulationEnabled', { enabled: true });
     if (o.touch) await this.#send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await this.#send('Emulation.setEmulatedMedia', {
       features: [

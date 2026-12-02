@@ -7,7 +7,7 @@ import { compilerOptions, isFile, tscBin, walk } from './files.js';
 
 const SOURCE_FILES = [
   'package.json', 'package-lock.json', 'bun.lock', 'bun.lockb', 'pnpm-lock.yaml', 'yarn.lock',
-  'manifest.ts', 'schema.ts', 'index.html', '.gitignore', 'AGENTS.md', 'README.md',
+  'manifest.ts', 'schema.ts', 'preview.ts', 'index.html', '.gitignore', 'AGENTS.md', 'README.md',
 ];
 const POSTCSS = /^(postcss\.config\.[cm]?[jt]s|\.postcssrc(\.(json|ya?ml|[cm]?[jt]s))?)$/;
 const STYLE = /\.(css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/;

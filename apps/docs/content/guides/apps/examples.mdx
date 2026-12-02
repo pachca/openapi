@@ -45,43 +45,39 @@ related:
 
 ## Взять пример себе
 
-Готовое приложение не устанавливают: его код кладут в свою папку и загружают как своё. Команды показаны на «Заявках и согласовании», с другим примером в них меняется только имя папки.
+Готовый пример берут командой создания папки: с флагом `--from` она кладёт в новую папку код готового приложения целиком, и вы загружаете его как своё. Команды показаны на «Заявках и согласовании», с другим примером в них меняются имя папки и имя после `--from`.
 
-| Приложение | Папка в репозитории | Что просит у Пачки |
-| --- | --- | --- |
-| Заявки на закупку | [docs-purchases](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-purchases) | Бот узнаёт имена сотрудников |
-| Отпуска отдела | [docs-vacations](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-vacations) | Бот узнаёт имена сотрудников |
-| Приоритеты команды | [docs-poll](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-poll) | Бот узнаёт имена и пишет сообщения |
-| Мозговой штурм | [docs-ideas](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-ideas) | Бот узнаёт имена сотрудников |
-| Заявки и согласование | [docs-requests](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-requests) | Бот узнаёт имена, пишет и правит сообщения, получает нажатия кнопок |
-| Типовые экраны | [docs-screens](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-screens) | Бот узнаёт имена и пишет сообщения |
+| Приложение | Имя для `--from` | Код | Что просит у Пачки |
+| --- | --- | --- | --- |
+| Заявки на закупку | `purchases` | [docs-purchases](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-purchases) | Бот узнаёт имена сотрудников |
+| Отпуска отдела | `vacations` | [docs-vacations](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-vacations) | Бот узнаёт имена сотрудников |
+| Приоритеты команды | `poll` | [docs-poll](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-poll) | Бот узнаёт имена и пишет сообщения |
+| Мозговой штурм | `ideas` | [docs-ideas](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-ideas) | Бот узнаёт имена сотрудников |
+| Заявки и согласование | `requests` | [docs-requests](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-requests) | Бот узнаёт имена, пишет и правит сообщения, получает нажатия кнопок |
+| Типовые экраны | `screens` | [docs-screens](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-screens) | Бот узнаёт имена и пишет сообщения |
 
 <Info>
   Раздел «Приложения» пока включают пространству по запросу на странице [pachca.com/custom-apps](https://pachca.com/custom-apps). Взять код, собрать и проверить его можно уже сейчас. Доступ, роль владельца или администратора и вход в CLI понадобятся на шаге «Загрузите копию и проверьте»: [Что понадобится](/guides/apps/quickstart#chto-ponadobitsya).
 </Info>
 
-На странице не весь код: экраны, стили и часть функций есть только в репозитории.
-
 <Steps>
   <Step title="Создайте папку">
-    Заготовка поставит SDK и зависимости нужных версий.
+    Команда поставит SDK и зависимости нужных версий и положит в папку код примера той же версии.
 
     ```bash
-    npm create @pachca/app@latest requests -- --name "Заявки"
-    ```
-  </Step>
-  <Step title="Замените код на код примера">
-    Он лежит в репозитории `pachca/openapi`, в папке `packages/app-tests/apps/docs-requests`. Папки `server` и `src` из заготовки сначала удалите, иначе её файлы останутся рядом и `check` не пройдёт.
-
-    ```bash
-    git clone --depth 1 https://github.com/pachca/openapi.git pachca-openapi
-    rm -r requests/server requests/src
-    cp -R pachca-openapi/packages/app-tests/apps/docs-requests/. requests/
+    npm create @pachca/app@latest requests -- --from requests --name "Заявки"
     cd requests
     npx pachca-app check
     ```
 
-    Код примера принёс свои `index.html` и `manifest.ts`. До первой загрузки впишите своё название в `<title>` и своё описание в `description`: поменяете описание позже, и Пачка снова попросит подтвердить права. Название самого приложения осталось вашим, из `--name`.
+    Название из `--name` уже стоит в `<title>` страницы. Описание в `description` файла `manifest.ts` осталось от примера: до первой загрузки впишите своё. Поменяете его позже, и Пачка снова попросит подтвердить права. Список примеров печатает `npm create @pachca/app@latest -- --list`.
+  </Step>
+  <Step title="Посмотрите экраны">
+    ```bash
+    npx pachca-app preview
+    ```
+
+    Экраны откроются в браузере сразу в боковой панели, на телефоне и в окне, с примерами записей из `preview.ts`. Функции при этом не выполняются, в Пачку ничего не уходит. Подробнее на странице [Просмотр на компьютере](/guides/apps/preview).
   </Step>
   <Step title="Загрузите копию и проверьте">
     ```bash
@@ -103,7 +99,7 @@ related:
     | Заявки и согласование | Типы заявок в `shared/kinds.ts`, значки к ним в `src/looks.ts`, пояс в `shared/dates.ts`, тексты сообщений в `server/notify.ts` |
     | Типовые экраны | Поля записи в `schema.ts` и `server/items.ts`, состояния и их цвета в `shared/items.ts` |
 
-    Экраны примеров собраны из компонентов в дизайн-системе Пачки. Свои цвета и шрифт задают в `src/styles.css`: [Свой стиль](/guides/apps/interface#svoy-stil). Код примеров рассчитан на компоненты: в папке, созданной до них, сначала обновите оба пакета, [Обновление SDK](/guides/apps/versions#obnovlenie-sdk).
+    Экраны примеров собраны из компонентов в дизайн-системе Пачки. Свои цвета и шрифт задают в `src/styles.css`: [Свой стиль](/guides/apps/interface#svoy-stil). Поменяли функцию, поправьте и её примеры в `preview.ts`: `check` сверяет их с кодом.
 
     Когда всё готово, загрузите рабочее приложение и [откройте его коллегам](/guides/apps/access).
   </Step>

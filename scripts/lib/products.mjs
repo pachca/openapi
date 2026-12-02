@@ -68,7 +68,12 @@
 //                    in releases.json must be exactly one semver step above the
 //                    latest one at the base, checked by check-changelog-sync
 
+import { readFileSync } from 'node:fs';
 import { notInGit, stampedFields } from './generated.mjs';
+
+// The ready apps that @pachca/create-app ships in dist/examples
+// (`npm create @pachca/app -- --from <name>`): the same list drives its build.
+const EXAMPLES = JSON.parse(readFileSync(new URL('../../packages/create-app/examples.json', import.meta.url), 'utf8'));
 
 export const PACKAGES = [
   {
@@ -208,17 +213,23 @@ export const PACKAGES = [
   {
     // @pachca/app-sdk, @pachca/app-react and @pachca/create-app go out as one
     // release under one number: the top `apps` entry. The packages keep 0.0.0
-    // in git, apps.yml writes the version into all three before packing.
+    // in git, apps.yml writes the version into all three before packing. The
+    // examples of packages/create-app/examples.json ship inside create-app, so
+    // an edit to one of those app-tests folders is an `apps` build change.
+    // What `pachca-app check`, `build` and `preview` leave in them is not.
     product: 'apps',
     label: 'apps',
     dirs: [
       'packages/app-sdk',
       'packages/app-react',
       'packages/create-app',
+      ...EXAMPLES.map((e) => `packages/app-tests/apps/${e.dir}`),
       ':(exclude)packages/app-sdk/tests',
       ':(exclude)packages/app-sdk/vitest.config.ts',
       ':(exclude)packages/app-react/tests',
       ':(exclude)packages/app-react/vitest.config.ts',
+      ':(exclude,glob)packages/app-tests/apps/*/_generated/**',
+      ':(exclude,glob)packages/app-tests/apps/*/.preview/**',
     ],
     untracked: notInGit('apps'),
     npm: '@pachca/app-sdk',

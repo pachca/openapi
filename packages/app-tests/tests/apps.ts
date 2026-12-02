@@ -9,7 +9,7 @@ export const tmp = (name: string) => join(root, '.tmp', name);
 export function copy(from: string, name: string): string {
   const dir = tmp(name);
   rmSync(dir, { recursive: true, force: true });
-  cpSync(app(from), dir, { recursive: true, filter: (src) => !/[/\\](_generated|dist)$/.test(src) });
+  cpSync(app(from), dir, { recursive: true, filter: (src) => !/[/\\](_generated|dist|\.preview)$/.test(src) });
   return dir;
 }
 

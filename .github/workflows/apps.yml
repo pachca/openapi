@@ -40,7 +40,11 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # The runner has Google Chrome, which `pachca-app preview --shots` finds
+      # by itself: the snapshot tests of the examples run instead of skipping.
       - name: Test the packages
+        env:
+          PACHCA_PREVIEW_SHOTS: required
         run: bunx turbo run test --filter=@pachca/app-sdk --filter=@pachca/app-react --filter=@pachca/app-tests
 
       # The packages keep 0.0.0 in the repository: the declared release number
@@ -63,8 +67,9 @@ jobs:
 
       # What npm gets, installed as an author gets it: the tests above ran in
       # the workspace, where a file missing from `files` or a `workspace:*`
-      # left in package.json goes unseen.
-      - name: A new app from the tarballs passes check and build
+      # left in package.json goes unseen. An app from an example also takes
+      # snapshots with preview, and no browser package gets installed.
+      - name: New apps from the tarballs pass check, build and preview
         run: node scripts/apps-pack-test.mjs "$RUNNER_TEMP/apps"
 
       # The publish job runs the same script on these tarballs: a publish

@@ -1,0 +1,77 @@
+// Стенд `/_pachca/stand/`: приложение сразу в трёх размерах окна Пачки. Без inline-кода: скрипт и стили отдельными файлами
+// (CSP стенда только свои).
+import type { PreviewSite } from './site.js';
+import { VIEWS } from './views.js';
+
+const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const FRAMES = [
+  { view: VIEWS.panel, caption: 'Боковая панель' },
+  { view: VIEWS.phone, caption: 'Телефон' },
+  { view: VIEWS.window, caption: 'Окно' },
+] as const;
+
+export function standPage(site: Pick<PreviewSite, 'title' | 'shots' | 'hasPreview'>): string {
+  // Стенд берёт у снимка ответы и сотрудника, а шаги click нажимают руками: подсказка в списке
+  const options = site.shots
+    .map((s) => {
+      const steps = s.click.length ? ` · нажмите ${s.click.map((c) => `«${c}»`).join(', ')}` : '';
+      return `<option value="${esc(s.name)}">${esc(`${s.name} · ${s.path}${steps}`)}</option>`;
+    })
+    .join('');
+  const frames = FRAMES.map(
+    (f) =>
+      `<figure><figcaption>${f.caption} · ${f.view.width}</figcaption>` +
+      `<iframe data-frame title="${f.caption}" width="${f.view.width}" height="${f.view.height}"></iframe></figure>`
+  ).join('\n    ');
+  const noPreview = site.hasPreview
+    ? ''
+    : '\n  <p class="note warn">preview.ts нет: экраны без примеров ответов, пример в AGENTS.md («Проверка и отладка»).</p>';
+  return `<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${esc(site.title)} · просмотр</title>
+  <link rel="stylesheet" href="/_pachca/stand.css">
+  <script src="/_pachca/stand.js" defer></script>
+</head>
+<body>
+  <header class="bar">
+    <strong class="name">${esc(site.title)}</strong>
+    <span class="theme" role="radiogroup" aria-label="Тема">
+      <label><input type="radio" name="theme" value="light"> Светлая</label>
+      <label><input type="radio" name="theme" value="dark"> Тёмная</label>
+    </span>
+    <label>Снимок <select id="shot"><option value="">без снимка</option>${options}</select></label>
+    <form id="go"><label>Адрес экрана <input id="path" value="/" spellcheck="false" autocomplete="off"></label> <button type="submit">Открыть</button></form>
+  </header>
+  <p class="note">Функции не выполняются: ответы из preview.ts. В Пачку ничего не уходит. После правок остановите просмотр и запустите снова.</p>
+  <p class="note">Касание и телефон без наведения показывают снимки <code>--shots</code> и телефон в копии: в браузере компьютера мышь остаётся мышью. Каждый фрейм со своими примерами: добавленное в одном не появится в другом.</p>${noPreview}
+  <main class="frames">
+    ${frames}
+  </main>
+</body>
+</html>
+`;
+}
+
+export const STAND_CSS = `:root { color-scheme: light dark; --bg: #f4f5f7; --fg: #1f2329; --muted: #6b6f7a; --line: #d9dce3; --frame: #ffffff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #17191d; --fg: #e8eaee; --muted: #9aa0ab; --line: #343842; --frame: #1f2227; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px 24px 32px; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: 8px; }
+.name { font-size: 16px; margin-right: 8px; }
+.theme { display: inline-flex; gap: 12px; }
+form { display: inline-flex; gap: 8px; align-items: center; margin: 0; }
+input[type="text"], input:not([type]), select { font: inherit; color: inherit; background: var(--frame); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+input:not([type]) { width: 220px; }
+button { font: inherit; color: inherit; background: var(--frame); border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+.note { margin: 4px 0; color: var(--muted); max-width: 960px; }
+.note.warn { color: #b26b00; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+.frames { display: flex; gap: 24px; align-items: flex-start; overflow-x: auto; padding: 16px 0 8px; }
+figure { margin: 0; flex: none; }
+figcaption { color: var(--muted); margin-bottom: 6px; }
+iframe { display: block; border: 1px solid var(--line); border-radius: 8px; background: var(--frame); }
+`;

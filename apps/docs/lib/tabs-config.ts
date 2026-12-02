@@ -240,6 +240,7 @@ export const APPS_SECTIONS: SidebarSection[] = [
   {
     title: 'Запуск и поддержка',
     items: [
+      { title: 'Просмотр на компьютере', path: '/guides/apps/preview' },
       { title: 'Версии и копии', path: '/guides/apps/versions' },
       { title: 'Права и согласие', path: '/guides/apps/permissions' },
       { title: 'Доступ и управление', path: '/guides/apps/access' },

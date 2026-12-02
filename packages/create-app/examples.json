@@ -1,0 +1,8 @@
+[
+  { "name": "purchases", "dir": "docs-purchases" },
+  { "name": "vacations", "dir": "docs-vacations" },
+  { "name": "poll", "dir": "docs-poll" },
+  { "name": "ideas", "dir": "docs-ideas" },
+  { "name": "requests", "dir": "docs-requests" },
+  { "name": "screens", "dir": "docs-screens" }
+]

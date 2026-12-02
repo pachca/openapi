@@ -28,6 +28,10 @@
       "types": "./dist/client.d.ts",
       "default": "./dist/client.js"
     },
+    "./preview": {
+      "types": "./dist/preview/index.d.ts",
+      "default": "./dist/preview/index.js"
+    },
     "./pachca": {
       "types": "./dist/generated/pachca.d.ts",
       "default": "./dist/generated/pachca.js"

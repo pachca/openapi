@@ -40,7 +40,7 @@ Leave `pachca_create_app` out of this: it makes a private app without code that 
 
 ## A chat with a code sandbox
 
-The registry answered: create the folder, read its `AGENTS.md`, write the code, run `check` and `build`, they need no sign-in. Give the folder as an archive without `node_modules`, `_generated`, `dist` and `*.local`, and the commands for the person's terminal in order: unpack, `npm install`, `npx pachca-app check`, once `npm install -g @pachca/cli` and `pachca auth login`, then `npx pachca-app ship --mode staging`. Every next archive is unpacked over the same folder, and the files you removed are named for deletion: `.pachca-app.json`, written there by the first `ship`, has to stay, or the next one makes another app with an empty base. Tokens stay out of the sandbox.
+The registry answered: create the folder (`--from` for a ready app), read its `AGENTS.md`, write the code, run `check` and `build`, they need no sign-in. `npx pachca-app preview` serves the screens in the sandbox too, and `--shots` works only where a browser is installed: without one say that the look is checked in the copy. Give the folder as an archive without `node_modules`, `_generated`, `dist`, `.preview` and `*.local`, and the commands for the person's terminal in order: unpack, `npm install`, `npx pachca-app check`, once `npm install -g @pachca/cli` and `pachca auth login`, then `npx pachca-app ship --mode staging`. Every next archive is unpacked over the same folder, and the files you removed are named for deletion: `.pachca-app.json`, written there by the first `ship`, has to stay, or the next one makes another app with an empty base. Tokens stay out of the sandbox.
 
 ## A cloud session
 

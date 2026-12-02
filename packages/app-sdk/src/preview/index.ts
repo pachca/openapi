@@ -1,0 +1,119 @@
+// Примеры ответов функций для `npx pachca-app preview`: экраны на этом компьютере без Пачки и без функций.
+// Модуль выполняется и в Node (pachca-app читает снимки), и в браузере (подменный window.pachca), поэтому без DOM и Node.
+import type { Actor, FunctionRef } from "../server.js";
+
+export type { Actor };
+
+declare const PENDING: unique symbol;
+declare const FAILURE: unique symbol;
+
+/** Ответа нет: запрос в загрузке, мутация и действие не завершаются, задание выполняется. */
+export interface Pending {
+  readonly [PENDING]: true;
+}
+
+/** Отказ функции: экран получает FunctionError с этим кодом и статусом, как от AppError в Пачке. */
+export interface Failure {
+  readonly [FAILURE]: true;
+  readonly code: string;
+  readonly message: string;
+  readonly status: number;
+}
+
+/** Номер записи числом, uuid файла строкой: без меток Id, FileId и JobId. */
+export type Plain<T> =
+  T extends number & { readonly __table: string } ? number
+  : T extends string & { readonly __file: true } ? string
+  : T extends readonly (infer U)[] ? Plain<U>[]
+  : T extends object ? { [K in keyof T]: Plain<T[K]> }
+  : T;
+
+/** Что видит ответ: «текущий сотрудник» просмотра. На клиенте Пачки сотрудника нет, его знают только функции (ctx.actor). */
+export interface PreviewCtx {
+  readonly actor: Actor;
+}
+
+type Fn<A, T> = (args: Plain<A>, ctx: PreviewCtx) => T;
+type QueryAnswer<A, R> = Plain<R> | Pending | Failure | Fn<A, Plain<R> | Pending | Failure>;
+type CallAnswer<A, R> = Plain<R> | Pending | Failure | Fn<A, Plain<R> | Pending | Failure | Promise<Plain<R>>>;
+type JobAnswer<A, R> = Plain<R> | Pending | Failure | Fn<A, Plain<R> | Pending | Failure>;
+
+/** Ответ на ссылку `api.<модуль>.<функция>`: значение, функция от аргументов, `pending` или `fail(…)`. */
+export type AnswerOf<Ref> = Ref extends FunctionRef<infer K, infer A, infer R>
+  ? K extends "query" ? QueryAnswer<A, R> : K extends "job" ? JobAnswer<A, R> : CallAnswer<A, R>
+  : never;
+
+/** Повторяет api.<модуль>.<функция>: лишний модуль или функция, чужие аргументы и форма ответа не компилируются. */
+export type PreviewData<Api> = {
+  readonly [M in Exclude<keyof Api, "_jobs">]?: { readonly [F in keyof Api[M]]?: AnswerOf<Api[M][F]> };
+};
+
+export interface Shot<Api> {
+  readonly path: `/${string}`;
+  /** [a-z0-9-], до 41 знака. По умолчанию из адреса: "/" → index, "/notes/1" → notes-1. */
+  readonly name?: string;
+  /** Другой сотрудник для этого снимка. */
+  readonly actor?: Actor;
+  /** Ответы поверх общих, только для этого снимка. */
+  readonly data?: PreviewData<Api>;
+  /** По очереди: кнопка, ссылка, вкладка или пункт меню с такой подписью. */
+  readonly click?: readonly string[];
+}
+
+export interface Preview<Api> {
+  /** По умолчанию { id: "1", role: "admin" }. */
+  readonly actor?: Actor;
+  readonly data: PreviewData<Api>;
+  readonly shots?: readonly Shot<Api>[];
+}
+
+/** Примеры ответов для `npx pachca-app preview`: `export default definePreview(api, { data, shots })` в `preview.ts`. */
+export function definePreview<Api>(api: Api, preview: NoInfer<Preview<Api>>): Preview<Api> {
+  void api;
+  return preview;
+}
+
+/** Ключи из общего реестра: `preview.ts` и подменный `window.pachca` узнают ответы и из разных копий модуля. */
+const PENDING_KEY = Symbol.for("pachca.preview.pending");
+const FAILURE_KEY = Symbol.for("pachca.preview.failure");
+
+/** Ответа нет: запрос остаётся в загрузке, мутация и действие не завершаются, задание выполняется. */
+export const pending: Pending = Object.freeze({ [PENDING_KEY]: true }) as unknown as Pending;
+
+/** Отказ функции с кодом, текстом и статусом (по умолчанию 400), как `AppError` в Пачке. */
+export function fail(code: string, message?: string, status = 400): Failure {
+  if (!Number.isInteger(status) || status < 0 || status > 599) throw new Error(`fail("${code}"): статус от 0 до 599`);
+  return Object.freeze({ [FAILURE_KEY]: true, code, message: message ?? code, status }) as unknown as Failure;
+}
+
+/** Хэш FNV-1a: одно имя всегда даёт один uuid. */
+function fnv(text: string, seed: number): number {
+  let h = seed >>> 0;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+/** uuid версии 4 из имени: один и тот же при каждом запуске. */
+function fileUuid(name: string): string {
+  const hex = [0x811c9dc5, 0x050c5d1f, 0x2d4a5b6c, 0x1b873593].map((s) => fnv(name, s).toString(16).padStart(8, "0")).join("");
+  const variant = ((parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** Файл-пример: адрес как у ctx.files.url, сервер просмотра отдаёт заглушку (картинка с именем или текст). */
+export function file(name: string): { id: string; url: string; downloadUrl: string } {
+  const id = fileUuid(name);
+  const url = `/_files/${id}?exp=4102444800&sig=preview&name=${encodeURIComponent(name)}`;
+  return { id, url, downloadUrl: `${url}&dl=1` };
+}
+
+/** Дата ГГГГ-ММ-ДД со сдвигом в днях от сегодняшней по часам компьютера: примеры всегда вокруг сегодняшнего дня. */
+export function day(offset = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}

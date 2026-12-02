@@ -20,7 +20,7 @@
 ## A change: «добавь фильтр», «поменяй тексты»
 
 - Repeat the change in one line and say whether a question will come. A changed manifest brings the list of rights to the one who uploads. Any change of `pachca.user`, a smaller set too, asks every employee at the next opening, and only removing all of it asks nobody. Screens, functions and the schema ask nobody. A changed host of a key drops its value: the person enters it again.
-- The copy first, then the person looks, then the working app after their yes, small edits included: there is one live version, and an error is corrected by the next one.
+- The shots first (`npx pachca-app preview --shots` until exit 0, the PNGs of changed screens), then the copy, then the person looks, then the working app after their yes, small edits included: there is one live version, and an error is corrected by the next one. An app without `preview.ts` gets one first, with samples of the queries its screens call (the template's `AGENTS.md`, «Проверка и отладка»). Add `.preview/` to `.gitignore` if it is missing.
 - An upload stops the windows colleagues have open: a bar offers **Перезагрузить**, nothing is saved from there any more, and unsaved input can only be copied before pressing it. Gather edits into one upload and offer a quiet hour.
 - After the upload: commit with `.pachca-app.json`, one line on what changed, a post to colleagues only if they must act or will be surprised.
 - «Сделай в нашем стиле», «верни как в Пачке»: `src/styles.css` and the logo change, the screens stay: [look.md](look.md). No line `@import "@pachca/app-react/ui.css"` there: first «An app made before the components» below.

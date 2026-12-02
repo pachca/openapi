@@ -9,6 +9,8 @@ The look is one line of the first answer, the line in step 2 of the skill. Go on
 
 No answer means Pachca's design system. Write the answer into «Заметки этого приложения» of `AGENTS.md`.
 
+`npx pachca-app preview --shots` shoots the screens in Pachca's standard colours, and with `--space 155,0.15,0.56` in a workspace colour. The three numbers are the hue («Оттенок» in the workspace settings), the saturation and the lightness.
+
 ## Own style
 
 Take what the person sent: the main colour, the font, the logo, or a picture (their site, a brand page, a screen they like). From a picture take by eye the colour of its main buttons and links, the font of its text, the corners of its cards and of its buttons. Write the five values to the person in one line and go on.
@@ -49,7 +51,7 @@ The whole `src/styles.css` of an own style. The first line stays as it is, your 
 ```
 
 1. A colour is a pair, `light-dark(light theme, dark theme)`. In the dark theme take a lighter shade of the same colour. The text on the main button reads in both themes: white on a dark colour, near black on a light one.
-2. The five lines `--pachca-space-l`, `-c`, `-h`, `-tint` and `-chroma` set to `initial` turn the workspace colour off. Keep them with an own colour. When only the font or the corners change, drop them together with the colour lines.
+2. The five lines `--pachca-space-l`, `-c`, `-h`, `-tint` and `-chroma` set to `initial` turn the workspace colour off. Keep them with an own colour, then the shots with `--space` show the own colour too. When only the font or the corners change, drop them together with the colour lines.
 3. A font needs its `.woff2` file in `src/`, next to `styles.css`. Without the file the name falls back to the system font. Take a file from the person or one whose licence allows it. No file: leave `--pachca-font` out.
 4. The style has one theme only: add `:root[data-pachca-theme] { color-scheme: light; }` after `:root` and tell the person that the app stays light in the dark theme of Pachca.
 5. A picture of a whole screen: build its order from components (`Page`, `Toolbar`, `Card`, `List`, `Table`) and its distinctive things (a cover, a coloured strip) with your own classes. Tell the person in one line what differs from the picture.
@@ -95,4 +97,4 @@ Something no component covers (notes on a board, a seat map): your own classes i
 
 ## Back to Pachca's design system
 
-«Верни как в Пачке»: delete from `src/styles.css` the `@font-face`, the `:root` block and the rule with `data-pachca-theme`, keep the first line and your own classes. Delete the logo `<img>`, its imports and `usePachca` if nothing else uses it, then the files of the logo and the font. Result: `check` and `build` pass, and `grep -rn "pachca-primary:" src` finds nothing.
+«Верни как в Пачке»: delete from `src/styles.css` the `@font-face`, the `:root` block and the rule with `data-pachca-theme`, keep the first line and your own classes. Delete the logo `<img>`, its imports and `usePachca` if nothing else uses it, then the files of the logo and the font. Result: `check` and `build` pass, and `grep -rn -e "pachca-primary:" -e "pachca-space-" src` finds nothing.

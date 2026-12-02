@@ -1,6 +1,7 @@
 // Сервер просмотра на сайте в памяти: документ со скриптом и темой, CSP как у платформы, снимки, заглушки файлов, защита.
 import { request } from 'node:http';
 import { afterAll, describe, expect, test } from 'vitest';
+import { spaceColorCss } from '../contract/space-color/space-color.mjs';
 import type { PreviewEvent } from '../src/preview/bridge.ts';
 import { appCsp } from '../src/preview/csp.ts';
 import { PortBusyError, previewServer, themed, withScript, type PreviewServer } from '../src/preview/server.ts';
@@ -74,7 +75,9 @@ describe('документ', () => {
   });
 
   test('цвет пространства: правило :root сразу за sdk.js, как его ставит Пачка', async () => {
-    const css = ':root{--pachca-space-l:0.56;--pachca-space-c:0.1392;--pachca-space-h:155;--pachca-space-tint:1}';
+    // Правило с пятью входами из расчёта пакета, то же, что пишет sdk.js Пачки
+    const css = spaceColorCss({ hue: 155, chroma: 0.15, lightness: 0.56 });
+    expect(css).toMatch(/^:root\{--pachca-space-l:[^;]+;--pachca-space-c:[^;]+;--pachca-space-h:155;--pachca-space-tint:1;--pachca-space-chroma:0\.15\}$/);
     const s = await previewServer(site, { mode: 'shots', spaceCss: css });
     servers.push(s);
     const r = await call(s.port, '/');

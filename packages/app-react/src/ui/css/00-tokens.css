@@ -34,26 +34,27 @@
     --pachca-ink: oklch(22% 0.01 275);
     --pachca-shadow: var(--pui-shadow-md);
 
-    /* Цвет пространства. Платформа пишет пять входов до первого кадра: --pachca-space-l, -c, -h (основной цвет, уже в sRGB),
-       -tint (0..1, насколько серые берут оттенок) и -chroma (насыщенность из настройки пространства), расчёт в
-       @pachca/app-sdk/contract/space-color/space-color.mjs. С ними каждый токен ниже равен цвету веба Пачки с тем же цветом
-       пространства в той же теме: формулы те же, что у веба в схеме цвета пространства, имена его переменных в скобках.
-       Переменные --pui-space-* без любого из пяти входов недействительны, и токен берёт значение после запятой: стандартный цвет.
-       Сами входы здесь не объявляются, иначе это правило стёрло бы значения платформы */
+    /* Цвет пространства. Платформа пишет до первого кадра пять входов:
+       --pachca-space-l, -c, -h (основной цвет, уже в sRGB), -tint (0..1, насколько подкрашены серые)
+       и -chroma (насыщенность из настройки пространства). Расчёт в @pachca/app-sdk/contract/space-color/space-color.mjs.
+       С ними каждый токен ниже равен цвету веба Пачки с тем же цветом пространства в той же теме, формулы как в вебе Пачки.
+       Без любого из пяти входов переменные --pui-space-* недействительны, и токен берёт стандартный цвет после запятой.
+       Компоненты входы только читают и сами их не объявляют. Платформа пишет входы правилом без слоя, потому что правило
+       в слое pachca раньше ui.css поставило бы этот слой первым, и сброс Tailwind оказался бы сильнее компонентов */
     --pui-space-gate: calc((var(--pachca-space-l) + var(--pachca-space-c) + var(--pachca-space-h) + var(--pachca-space-tint) + var(--pachca-space-chroma)) * 0);
-    --pui-space-hue: calc(var(--pachca-space-h) + var(--pui-space-gate)); /* --_th, --_pH, --_dh */
-    --pui-space-pl: var(--pachca-space-l); /* --_pL */
-    --pui-space-pc: var(--pachca-space-c); /* --_pC */
-    --pui-space-tw: var(--pachca-space-tint); /* --_tw */
-    --pui-space-nc: clamp(0, calc(var(--pachca-space-chroma) * 0.015), 0.005); /* --_nc светлой темы */
-    --pui-space-nc-dark: clamp(0, calc(var(--pachca-space-chroma) * 0.03), 0.012); /* --_nc тёмной темы */
-    --pui-space-pct: calc(var(--pui-space-pc) * var(--pui-space-tw)); /* --_pCt */
+    --pui-space-hue: calc(var(--pachca-space-h) + var(--pui-space-gate));
+    --pui-space-pl: var(--pachca-space-l);
+    --pui-space-pc: var(--pachca-space-c);
+    --pui-space-tw: var(--pachca-space-tint);
+    --pui-space-nc: clamp(0, calc(var(--pachca-space-chroma) * 0.015), 0.005); /* насыщенность серых в светлой теме */
+    --pui-space-nc-dark: clamp(0, calc(var(--pachca-space-chroma) * 0.03), 0.012); /* насыщенность серых в тёмной теме */
+    --pui-space-pct: calc(var(--pui-space-pc) * var(--pui-space-tw));
     --pui-space-dcs: clamp(calc(0.0028 * var(--pui-space-tw)), calc(var(--pui-space-nc-dark) + var(--pui-space-pct) * 0.032), 0.042);
     --pui-space-dcs-plus: clamp(calc(0.004 * var(--pui-space-tw)), calc(var(--pui-space-nc-dark) + var(--pui-space-pct) * 0.032 + 0.004), 0.048);
     --pui-space-dcm: clamp(calc(0.0065 * var(--pui-space-tw)), calc(var(--pui-space-nc-dark) * 1.65 + var(--pui-space-pct) * 0.072), 0.036);
     --pui-space-dcb: clamp(calc(0.008 * var(--pui-space-tw)), calc(var(--pui-space-nc-dark) * 2.1 + var(--pui-space-pct) * 0.095), 0.044);
     --pui-space-dc-strong: clamp(calc(0.011 * var(--pui-space-tw)), calc(var(--pui-space-nc-dark) * 2.5 + var(--pui-space-pct) * 0.12), 0.052);
-    --pui-space-pfgl: clamp(20%, calc((0.75 - var(--pui-space-pl)) * 100000%), 100%); /* --_pfgL: текст на кнопке тёмный от светлоты 0.75 */
+    --pui-space-pfgl: clamp(20%, calc((0.75 - var(--pui-space-pl)) * 100000%), 100%); /* текст на кнопке тёмный, если светлота основного цвета от 0.75 */
 
     --pui-space-primary: oklch(calc(var(--pui-space-pl) * 100%) var(--pui-space-pc) var(--pui-space-hue));
     --pui-space-on-primary: light-dark(oklch(var(--pui-space-pfgl) 0 var(--pui-space-hue)), oklch(98% clamp(calc(0.003 * var(--pui-space-tw)), calc(var(--pui-space-pct) * 0.028 + var(--pui-space-nc-dark) * 0.35), 0.012) var(--pui-space-hue)));
@@ -86,8 +87,9 @@
     --pui-space-yellow: oklch(81.1% 0.154 calc(70.7 + var(--pui-space-gate)));
     --pui-space-yellow-banner: oklch(81.1% 0.154 calc(70.7 + var(--pui-space-gate)) / 12%);
     --pui-space-green: oklch(72.95% 0.137 calc(163.3 + var(--pui-space-gate)));
-    /* Синий тон графиков и календарей, которых в вебе нет: стандартный синий, если тон цвета пространства ближе 30° к красному,
-       зелёному или фиолетовому, 42° к бирюзовому, 21° к жёлтому или цвет пространства серый, иначе ряды и события слились бы */
+    /* Основной цвет графиков и календарей, которых в вебе нет. Он становится стандартным синим, если оттенок цвета пространства
+       ближе 30° к красному, зелёному или фиолетовому, 42° к бирюзовому, 21° к жёлтому или цвет пространства серый.
+       Иначе ряды и события слились бы */
     --pui-space-standard-tone: clamp(0, (clamp(0, (cos((var(--pui-space-hue) - 22) * 1deg) - 0.866) * 1000000, 1) + clamp(0, (cos((var(--pui-space-hue) - 64) * 1deg) - 0.934) * 1000000, 1) + clamp(0, (cos((var(--pui-space-hue) - 85) * 1deg) - 0.934) * 1000000, 1) + clamp(0, (cos((var(--pui-space-hue) - 166) * 1deg) - 0.866) * 1000000, 1) + clamp(0, (cos((var(--pui-space-hue) - 212) * 1deg) - 0.743) * 1000000, 1) + clamp(0, (cos((var(--pui-space-hue) - 294) * 1deg) - 0.866) * 1000000, 1)) * clamp(0, (var(--pui-space-pc) - 0.04) * 1000000, 1) + clamp(0, (0.04 - var(--pui-space-pc)) * 1000000, 1), 1);
 
     /* Цвета веба Пачки. Имена внутренние. После запятой цвет стандартной схемы веба, без цвета пространства */
@@ -101,12 +103,12 @@
     --pui-muted: var(--pui-space-muted, light-dark(oklch(56.38% 0.011 274.97), oklch(75% 0.01 240)));
     --pui-muted-icon: var(--pui-space-muted-icon, light-dark(oklch(64.98% 0.007 274.97), oklch(62.84% 0.01 240)));
     --pui-primary-accent: var(--pui-space-primary-accent, light-dark(color-mix(in oklab, var(--pachca-primary) 91%, black), color-mix(in oklab, var(--pachca-primary) 88%, white)));
-    /* Фон выбранного в тёмной теме: треть основного цвета на тёмно-сером, из стандартного ровно цвет веба */
+    /* Фон выбранного в тёмной теме это треть основного цвета на тёмно-сером. Стандартный основной цвет даёт ровно цвет веба */
     --pui-primary-soft: var(--pui-space-primary-soft, light-dark(color-mix(in oklab, var(--pachca-primary) 10%, transparent), color-mix(in oklab, var(--pachca-primary) 32.63157895%, oklch(19.78421875% 0 0))));
     --pui-primary-banner: var(--pui-space-primary-banner, color-mix(in oklab, var(--pachca-primary) 12%, transparent));
     /* Обводка фокуса: основной цвет в обеих темах, как у веба */
     --pui-focus: var(--pui-space-primary, var(--pachca-primary));
-    /* Стандартный основной цвет: синий графиков и календарей возвращается к нему по --pui-space-standard-tone */
+    /* Стандартный основной цвет. К нему возвращаются графики и календари по --pui-space-standard-tone */
     --pui-standard-primary: light-dark(oklch(54.82% 0.2498 270.55), oklch(53.91% 0.19 278));
     --pui-card: var(--pui-space-card, light-dark(oklch(100% 0 274.97), oklch(28.7% 0.01 240)));
     --pui-card-low: var(--pui-space-card-low, light-dark(oklch(99.1% 0.002 274.97), oklch(25.7% 0.008 240)));
@@ -154,8 +156,8 @@
     --pui-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   }
 
-  /* Ссылки и наведение на главную кнопку без цвета пространства: формулы веба для цвета пространства,
-     подогнанные так, что стандартный основной цвет даёт ровно стандартные цвета веба, а свой выводится по ним же.
+  /* Ссылки и наведение на главную кнопку без цвета пространства считаются по формулам веба для цвета пространства.
+     Формулы подогнаны так, что стандартный основной цвет даёт ровно стандартные цвета веба, а свой выводится по ним же.
      Браузер без относительного цвета берёт приближения выше */
   @supports (color: oklch(from red min(calc(l + 0.1), 0.85) calc(c * 0.5) h)) {
     :root {

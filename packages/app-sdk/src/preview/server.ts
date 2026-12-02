@@ -13,6 +13,8 @@ export interface ServerOptions {
   /** Порты по порядку, берётся первый свободный. 0 значит любой свободный, он же по умолчанию. */
   ports?: readonly number[];
   onEvent?: (event: PreviewEvent) => void;
+  /** Правило `:root` с входами цвета пространства: ставится сразу за sdk.js, как его ставит Пачка. */
+  spaceCss?: string;
 }
 
 export interface PreviewServer {
@@ -139,7 +141,8 @@ export async function previewServer(site: PreviewSite, options: ServerOptions): 
   const documentFor = (theme: 'light' | 'dark' | undefined) => {
     let doc = site.files.get('index.html')!.toString('utf8');
     if (theme) doc = themed(doc, theme);
-    return withScript(doc, `<script src="/_pachca/sdk.js" data-mode="${options.mode}"></script>`);
+    const space = options.spaceCss ? `<style id="pachca-space">${options.spaceCss}</style>` : '';
+    return withScript(doc, `<script src="/_pachca/sdk.js" data-mode="${options.mode}"></script>${space}`);
   };
 
   const events = (req: IncomingMessage, res: ServerResponse, host: string) => {

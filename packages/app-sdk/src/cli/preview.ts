@@ -21,6 +21,8 @@ export interface PreviewOptions {
   views?: readonly string[];
   tall: boolean;
   port?: string;
+  /** Цвет пространства `тон,насыщенность,светлота`, как в настройках Пачки: экраны в нём, как их покажет Пачка. */
+  space?: string;
 }
 
 /** Первые порты сервера: стенд обычно на 4178, второй просмотр рядом встаёт на следующий. */
@@ -28,6 +30,19 @@ const PORTS = Array.from({ length: 11 }, (_, i) => 4178 + i);
 const FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
 const usage = (text: string) => new CliError(text, EXIT.usage);
+
+/** Правило `:root` с входами цвета пространства, как его пишет sdk.js Пачки. Расчёт из `contract/space-color` пакета. */
+async function spaceCss(value: string | undefined): Promise<string | undefined> {
+  if (value === undefined) return undefined;
+  const m = /^\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*$/.exec(value);
+  const [hue, chroma, lightness] = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [NaN, NaN, NaN];
+  if (!(hue >= 0 && hue <= 360 && chroma >= 0 && chroma <= 1 && lightness >= 0 && lightness <= 1))
+    throw usage('--space: тон 0–360, насыщенность 0–1 и светлота 0–1 через запятую, как в настройках Пачки, например 155,0.15,0.56');
+  const mod = (await import(new URL('../../contract/space-color/space-color.mjs', import.meta.url).href)) as {
+    spaceColorCss(theme: { hue: number; chroma: number; lightness: number }): string;
+  };
+  return mod.spaceColorCss({ hue, chroma, lightness });
+}
 
 /** Флаги до сборки: всё, что можно проверить без preview.ts. */
 function validate(o: PreviewOptions): { views: ReturnType<typeof parseViews>['views']; port?: number } {
@@ -162,10 +177,11 @@ const stopSignal = () =>
     process.once('SIGTERM', stop);
   });
 
-async function serveSite(io: Io, site: PreviewSite, port: number | undefined): Promise<number> {
+async function serveSite(io: Io, site: PreviewSite, port: number | undefined, space: string | undefined): Promise<number> {
   const c = colors(io);
   const server = await previewServer(site, {
     mode: 'serve',
+    spaceCss: space,
     ports: port === undefined ? [...PORTS, 0] : [port],
     onEvent: (e) => {
       const line = eventLine(e);
@@ -192,9 +208,15 @@ async function serveSite(io: Io, site: PreviewSite, port: number | undefined): P
   return 0;
 }
 
-async function shootSite(io: Io, site: PreviewSite, o: PreviewOptions, views: ReturnType<typeof parseViews>['views']): Promise<number> {
+async function shootSite(
+  io: Io,
+  site: PreviewSite,
+  o: PreviewOptions,
+  views: ReturnType<typeof parseViews>['views'],
+  space: string | undefined,
+): Promise<number> {
   const planned = selectShots(o.targets, site.shots);
-  const server = await previewServer(site, { mode: 'shots' });
+  const server = await previewServer(site, { mode: 'shots', spaceCss: space });
   try {
     const result = await phase(
       io,
@@ -221,14 +243,15 @@ async function shootSite(io: Io, site: PreviewSite, o: PreviewOptions, views: Re
  */
 export async function preview(io: Io, o: PreviewOptions): Promise<number> {
   const { views, port } = validate(o);
+  const space = await spaceCss(o.space);
   const c = colors(io);
   io.err(`\n  ${c.cyan('◆')} ${c.bold('pachca-app preview')} ${c.dim('·')} функции не выполняются, в Пачку ничего не уходит\n\n`);
   if (o.shots)
     return exclusive(io.cwd, async () => {
       // Отчёт прошлого запуска не переживает проверку, сборку или снимки, которые не прошли. Только в папке приложения
       if (existsSync(join(io.cwd, 'manifest.ts'))) await rm(join(io.cwd, PREVIEW_DIR), { recursive: true, force: true, maxRetries: 3 });
-      return shootSite(io, await buildSite(io, o.mode), o, views);
+      return shootSite(io, await buildSite(io, o.mode), o, views, space);
     });
   const site = await exclusive(io.cwd, () => buildSite(io, o.mode));
-  return serveSite(io, site, port);
+  return serveSite(io, site, port, space);
 }

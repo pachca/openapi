@@ -6,10 +6,13 @@ export function Chart({ values }: { values: number[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const g = canvas.current?.getContext("2d");
-    if (!g) return;
+    const el = canvas.current;
+    const g = el?.getContext("2d");
+    if (!el || !g) return;
     g.clearRect(0, 0, 300, 100);
-    g.fillStyle = theme === "dark" ? "#6aa5ff" : "#2e7cf6";
+    // Готовый цвет: у canvas в стилях color: var(--pachca-primary).
+    // Он читается при каждой отрисовке, график перерисовывается при смене темы и данных
+    g.fillStyle = getComputedStyle(el).color;
     values.forEach((value, i) => g.fillRect(i * 20, 100 - value, 16, value));
   }, [theme, values]);
 

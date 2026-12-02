@@ -2,10 +2,16 @@
 
 /* Свои правила пишите ниже импорта, они сильнее правил компонентов.
    Свой стиль: раскомментируйте и впишите свои значения, цвета парой light-dark(светлая тема, тёмная тема).
+   Без своего цвета компоненты окрашены в цвет пространства. Свой цвет заменяет его вместе со строками --pachca-space-…: initial.
    Свой шрифт подключают файлом .woff2 в src/ через @font-face, без файла --pachca-font не задавайте.
 :root {
   --pachca-primary: light-dark(#0a7d4f, #34c98a);
   --pachca-primary-fg: light-dark(#fff, #06291a);
+  --pachca-space-l: initial;
+  --pachca-space-c: initial;
+  --pachca-space-h: initial;
+  --pachca-space-tint: initial;
+  --pachca-space-chroma: initial;
   --pachca-radius: 8px;
   --pachca-radius-button: 8px;
 } */

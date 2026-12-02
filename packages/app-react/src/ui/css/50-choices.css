@@ -100,7 +100,7 @@
 
   .pui-check { position: relative; display: flex; min-width: 0; }
   .pui-check-place { position: relative; display: flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; }
-  .pui-check-place > input:focus-visible { outline: 2px solid var(--pui-foreground-primary); outline-offset: 2px; }
+  .pui-check-place > input:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 2px; }
   .pui-check-place[data-busy] > :is(input, .pui-tick-marks) { opacity: 0; transition: opacity 0.15s 0.15s; }
   .pui-check-spinner { position: absolute; inset: 0; margin: auto; }
   .pui-check-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
@@ -143,7 +143,7 @@
     .pui-segment-place:hover > .pui-segment { color: var(--pui-muted); }
   }
   .pui-segment-input:checked + .pui-segment { background: var(--pui-card); color: var(--pui-foreground); }
-  .pui-segment-input:focus-visible + .pui-segment { outline: 2px solid var(--pui-foreground-primary); outline-offset: -2px; }
+  .pui-segment-input:focus-visible + .pui-segment { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-segment-input:disabled { cursor: default; }
   .pui-segment-input:disabled + .pui-segment { color: var(--pui-foreground-disabled); }
   .pui-segments[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--pui-destructive); }
@@ -161,7 +161,7 @@
     .pui-chip:active, .pui-chip-place:active > .pui-chip { border-color: var(--pui-button-accent); background: var(--pui-card-accent); }
   }
   .pui-segment-input:checked + .pui-chip, .pui-chip[aria-pressed="true"] { border-color: var(--pui-primary-soft); background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
-  .pui-segment-input:focus-visible + .pui-chip, .pui-chip:focus-visible { outline: 2px solid var(--pui-foreground-primary); outline-offset: -2px; }
+  .pui-segment-input:focus-visible + .pui-chip, .pui-chip:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-segment-input:disabled + .pui-chip, .pui-chip:disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); }
   /* Выбранное в недоступном фильтре остаётся видно, как в недоступном SegmentedControl */
   .pui-segment-input:disabled:checked + .pui-chip, .pui-chip:disabled[aria-pressed="true"] { background: var(--pui-primary-soft); color: var(--pui-foreground-disabled); }

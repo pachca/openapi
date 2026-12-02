@@ -4,22 +4,24 @@
 
 The look is one line of the first answer, the line in step 2 of the skill. Go on without waiting for a discussion.
 
-- **Pachca's design system, recommended.** The app looks like a part of Pachca, and the apps of one workspace look alike. There is nothing to do: the components look so already.
-- **Their own style.** The team has its colour and font, or the person simply wants it. The same components take five values, a font file and a logo. The screens do not change.
+- **Pachca's design system, recommended.** The app looks like a part of Pachca, and the apps of one workspace look alike. There is nothing to do: the components look so already and take the workspace colour by themselves, the same as Pachca around the app.
+- **Their own style.** The team has its colour and font, or the person simply wants it. The same components take five values, a font file and a logo. The screens do not change, and the own colour replaces the workspace colour.
 
 No answer means Pachca's design system. Write the answer into «Заметки этого приложения» of `AGENTS.md`.
+
+`npx pachca-app preview --shots` shoots the screens in Pachca's standard colours, and with `--space 155,0.15,0.56` in a workspace colour. The three numbers are the hue («Оттенок» in the workspace settings), the saturation and the lightness.
 
 ## Own style
 
 Take what the person sent: the main colour, the font, the logo, or a picture (their site, a brand page, a screen they like). From a picture take by eye the colour of its main buttons and links, the font of its text, the corners of its cards and of its buttons. Write the five values to the person in one line and go on.
 
-| Variable                 | What it paints                                                    | In Pachca's design system |
-| ------------------------ | ----------------------------------------------------------------- | ------------------------- |
-| `--pachca-primary`       | The main button, the chosen tab, filter and row, links, the focus | Violet                    |
-| `--pachca-primary-fg`    | Text and icon on the main button                                  | White                     |
-| `--pachca-font`          | Every text                                                        | The system font           |
-| `--pachca-radius`        | Cards. Fields, windows and tables take a part of it               | `10px`                    |
-| `--pachca-radius-button` | Buttons                                                           | `999px`, round            |
+| Variable                 | What it paints                                                    | In Pachca's design system                              |
+| ------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------ |
+| `--pachca-primary`       | The main button, the chosen tab, filter and row, links, the focus | The workspace colour, Pachca's blue by default         |
+| `--pachca-primary-fg`    | Text and icon on the main button                                  | White, near black on a light colour in the light theme |
+| `--pachca-font`          | Every text                                                        | The system font                                        |
+| `--pachca-radius`        | Cards. Fields, windows and tables take a part of it               | `10px`                                                 |
+| `--pachca-radius-button` | Buttons                                                           | `999px`, round                                         |
 
 <!-- prettier-ignore-start -->
 
@@ -37,6 +39,11 @@ The whole `src/styles.css` of an own style. The first line stays as it is, your 
 :root {
   --pachca-primary: light-dark(#0a7d4f, #34c98a);
   --pachca-primary-fg: light-dark(#fff, #06291a);
+  --pachca-space-l: initial;
+  --pachca-space-c: initial;
+  --pachca-space-h: initial;
+  --pachca-space-tint: initial;
+  --pachca-space-chroma: initial;
   --pachca-font: "Golos Text", system-ui, sans-serif;
   --pachca-radius: 8px;
   --pachca-radius-button: 8px;
@@ -44,10 +51,11 @@ The whole `src/styles.css` of an own style. The first line stays as it is, your 
 ```
 
 1. A colour is a pair, `light-dark(light theme, dark theme)`. In the dark theme take a lighter shade of the same colour. The text on the main button reads in both themes: white on a dark colour, near black on a light one.
-2. A font needs its `.woff2` file in `src/`, next to `styles.css`. Without the file the name falls back to the system font. Take a file from the person or one whose licence allows it. No file: leave `--pachca-font` out.
-3. The style has one theme only: add `:root[data-pachca-theme] { color-scheme: light; }` after `:root` and tell the person that the app stays light in the dark theme of Pachca.
-4. A picture of a whole screen: build its order from components (`Page`, `Toolbar`, `Card`, `List`, `Table`) and its distinctive things (a cover, a coloured strip) with your own classes. Tell the person in one line what differs from the picture.
-5. Several apps of one team: the same `:root` block in each, the values in the notes.
+2. The five lines `--pachca-space-l`, `-c`, `-h`, `-tint` and `-chroma` set to `initial` turn the workspace colour off. Keep them with an own colour, then the shots with `--space` show the own colour too. When only the font or the corners change, drop them together with the colour lines.
+3. A font needs its `.woff2` file in `src/`, next to `styles.css`. Without the file the name falls back to the system font. Take a file from the person or one whose licence allows it. No file: leave `--pachca-font` out.
+4. The style has one theme only: add `:root[data-pachca-theme] { color-scheme: light; }` after `:root` and tell the person that the app stays light in the dark theme of Pachca.
+5. A picture of a whole screen: build its order from components (`Page`, `Toolbar`, `Card`, `List`, `Table`) and its distinctive things (a cover, a coloured strip) with your own classes. Tell the person in one line what differs from the picture.
+6. Several apps of one team: the same `:root` block in each, the values in the notes.
 
 ## Logo
 
@@ -85,8 +93,8 @@ Result: `npx pachca-app build` passes, and `npx pachca-app preview --shots --vie
 
 ## Own markup
 
-Something no component covers (notes on a board, a seat map): your own classes in `src/styles.css` below `:root`, colours by `--pachca-fg`, `--pachca-muted`, `--pachca-line`, `--pachca-card`, `--pachca-primary-text`, `--pachca-primary-soft`, `--pachca-green`, `--pachca-yellow`, `--pachca-red`. They follow both themes and the own style. A colour written as a hex stays the same in the dark theme: write it as a `light-dark()` pair. Never a rule on a tag (`button`, `a`, `input`, `main`): it repaints the components too. Charts and calendars are components (`BarChart`, `CalendarWeek` and the rest): their first colour is `--pachca-primary`, so they take the own style too. A canvas reads the theme from `usePachca().theme`. A second component library brings its own look into the app: take the components of Pachca.
+Something no component covers (notes on a board, a seat map): your own classes in `src/styles.css` below `:root`, colours by `--pachca-fg`, `--pachca-muted`, `--pachca-line`, `--pachca-card`, `--pachca-primary-text`, `--pachca-primary-soft`, `--pachca-green`, `--pachca-yellow`, `--pachca-red`. They follow both themes and the own style, the neutral and primary ones also the workspace colour. A colour written as a hex stays the same in the dark theme: write it as a `light-dark()` pair. Never a rule on a tag (`button`, `a`, `input`, `main`): it repaints the components too. Charts and calendars are components (`BarChart`, `CalendarWeek` and the rest): their first colour is the main colour, so they take the own style too. In the workspace colour it stays Pachca's blue when that colour is grey or close to one of their other colours. A canvas reads the theme from `usePachca().theme` and a ready colour from `getComputedStyle(el).color` of an element styled `color: var(--pachca-primary)`, read at each draw: `usePachca` reports theme changes only (`getPropertyValue` returns a formula, not a colour). A second component library brings its own look into the app: take the components of Pachca.
 
 ## Back to Pachca's design system
 
-«Верни как в Пачке»: delete from `src/styles.css` the `@font-face`, the `:root` block and the rule with `data-pachca-theme`, keep the first line and your own classes. Delete the logo `<img>`, its imports and `usePachca` if nothing else uses it, then the files of the logo and the font. Result: `check` and `build` pass, and `grep -rn "pachca-primary:" src` finds nothing.
+«Верни как в Пачке»: delete from `src/styles.css` the `@font-face`, the `:root` block and the rule with `data-pachca-theme`, keep the first line and your own classes. Delete the logo `<img>`, its imports and `usePachca` if nothing else uses it, then the files of the logo and the font. Result: `check` and `build` pass, and `grep -rn -e "pachca-primary:" -e "pachca-space-" src` finds nothing.

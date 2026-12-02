@@ -5,7 +5,7 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { check, SDK_VERSION } from '../build/index.js';
 import type { PreviewEvent } from '../preview/bridge.js';
-import { PREVIEW_DIR, writePreviewDir } from '../preview/report.js';
+import { inSpace, PREVIEW_DIR, spaceText, writePreviewDir, type SpaceColor } from '../preview/report.js';
 import { PortBusyError, previewServer } from '../preview/server.js';
 import { selectShots, shoot, previewFiles, shotsDetail, SHOT_NAME } from '../preview/shots.js';
 import { pathError, PATH_MAX, previewBuild, type PreviewSite } from '../preview/site.js';
@@ -21,6 +21,8 @@ export interface PreviewOptions {
   views?: readonly string[];
   tall: boolean;
   port?: string;
+  /** Цвет пространства `оттенок,насыщенность,светлота`, три числа как в настройках пространства. Экраны в нём такие, как их покажет Пачка. */
+  space?: string;
 }
 
 /** Первые порты сервера: стенд обычно на 4178, второй просмотр рядом встаёт на следующий. */
@@ -28,6 +30,30 @@ const PORTS = Array.from({ length: 11 }, (_, i) => 4178 + i);
 const FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
 const usage = (text: string) => new CliError(text, EXIT.usage);
+
+/** Путь к расчёту цвета пространства от этого файла. Из src/cli и из dist/cli он одинаково ведёт в `contract` пакета. */
+export const SPACE_COLOR_MODULE = '../../contract/space-color/space-color.mjs';
+
+/** Цвет из `--space` и правило `:root` с его входами, как его пишет sdk.js Пачки. */
+interface Space {
+  theme: SpaceColor;
+  css: string;
+}
+
+/** Цвет пространства из значения `--space`. Без флага `undefined`, неверное значение даёт ошибку с кодом 2. */
+export async function spaceColor(value: string | undefined): Promise<Space | undefined> {
+  if (value === undefined) return undefined;
+  const m = /^\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*$/.exec(value);
+  const [hue, chroma, lightness] = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [NaN, NaN, NaN];
+  if (!(hue >= 0 && hue <= 360 && chroma >= 0 && chroma <= 1 && lightness >= 0 && lightness <= 1))
+    throw usage(
+      '--space: три числа через запятую (оттенок, насыщенность, светлота), как в настройках пространства, например 155,0.15,0.56. ' +
+        'Оттенок от 0 до 360, насыщенность и светлота от 0 до 1',
+    );
+  const mod = (await import(new URL(SPACE_COLOR_MODULE, import.meta.url).href)) as { spaceColorCss(theme: SpaceColor): string };
+  const theme = { hue, chroma, lightness };
+  return { theme, css: mod.spaceColorCss(theme) };
+}
 
 /** Флаги до сборки: всё, что можно проверить без preview.ts. */
 function validate(o: PreviewOptions): { views: ReturnType<typeof parseViews>['views']; port?: number } {
@@ -162,10 +188,11 @@ const stopSignal = () =>
     process.once('SIGTERM', stop);
   });
 
-async function serveSite(io: Io, site: PreviewSite, port: number | undefined): Promise<number> {
+async function serveSite(io: Io, site: PreviewSite, port: number | undefined, space: Space | undefined): Promise<number> {
   const c = colors(io);
   const server = await previewServer(site, {
     mode: 'serve',
+    spaceCss: space?.css,
     ports: port === undefined ? [...PORTS, 0] : [port],
     onEvent: (e) => {
       const line = eventLine(e);
@@ -179,6 +206,7 @@ async function serveSite(io: Io, site: PreviewSite, port: number | undefined): P
   const stand = `${o}/_pachca/stand/`;
   const names = site.shots.map((s) => s.name);
   io.err(`  ${c.cyan('◆')} Экраны: ${c.bold(stand)}   ${c.dim('(Ctrl+C остановит)')}\n`);
+  if (space) io.err(`    Экраны ${spaceText(space.theme)}.\n`);
   // Через /_pachca/shot/?to= адрес стирает снимок, выбранный раньше на стенде: приложение целиком с общими ответами
   io.err(`    Приложение целиком: ${o}/_pachca/shot/?to=/&theme=light · ${o}/_pachca/shot/?to=/&theme=dark\n`);
   if (names.length) io.err(`    Снимки из preview.ts: ${o}/_pachca/shot/<имя> (${names.join(', ')})\n`);
@@ -192,9 +220,15 @@ async function serveSite(io: Io, site: PreviewSite, port: number | undefined): P
   return 0;
 }
 
-async function shootSite(io: Io, site: PreviewSite, o: PreviewOptions, views: ReturnType<typeof parseViews>['views']): Promise<number> {
+async function shootSite(
+  io: Io,
+  site: PreviewSite,
+  o: PreviewOptions,
+  views: ReturnType<typeof parseViews>['views'],
+  space: Space | undefined,
+): Promise<number> {
   const planned = selectShots(o.targets, site.shots);
-  const server = await previewServer(site, { mode: 'shots' });
+  const server = await previewServer(site, { mode: 'shots', spaceCss: space?.css });
   try {
     const result = await phase(
       io,
@@ -206,7 +240,10 @@ async function shootSite(io: Io, site: PreviewSite, o: PreviewOptions, views: Re
         }),
       shotsDetail,
     );
-    const files = previewFiles(result, { sdk: SDK_VERSION, mode: o.mode, title: site.title, hasPreview: site.hasPreview });
+    const text = { title: site.title, hasPreview: site.hasPreview };
+    const plain = previewFiles(result, { sdk: SDK_VERSION, mode: o.mode, ...text });
+    // Снимки с --space и без него различаются по report.json и report.txt
+    const files = space ? inSpace(plain, space.theme, text) : plain;
     await writePreviewDir(site.dir, files);
     io.out(files.text);
     return files.report.problems > 0 ? EXIT.check : 0;
@@ -221,14 +258,15 @@ async function shootSite(io: Io, site: PreviewSite, o: PreviewOptions, views: Re
  */
 export async function preview(io: Io, o: PreviewOptions): Promise<number> {
   const { views, port } = validate(o);
+  const space = await spaceColor(o.space);
   const c = colors(io);
   io.err(`\n  ${c.cyan('◆')} ${c.bold('pachca-app preview')} ${c.dim('·')} функции не выполняются, в Пачку ничего не уходит\n\n`);
   if (o.shots)
     return exclusive(io.cwd, async () => {
       // Отчёт прошлого запуска не переживает проверку, сборку или снимки, которые не прошли. Только в папке приложения
       if (existsSync(join(io.cwd, 'manifest.ts'))) await rm(join(io.cwd, PREVIEW_DIR), { recursive: true, force: true, maxRetries: 3 });
-      return shootSite(io, await buildSite(io, o.mode), o, views);
+      return shootSite(io, await buildSite(io, o.mode), o, views, space);
     });
   const site = await exclusive(io.cwd, () => buildSite(io, o.mode));
-  return serveSite(io, site, port);
+  return serveSite(io, site, port, space);
 }

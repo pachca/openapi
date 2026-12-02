@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest';
 import { CliError } from '../src/cli/io.ts';
 import { CdpConnection, CdpError, stackFromText, type PageEvent, type PageOptions, type Shooter, type ShooterPage } from '../src/preview/cdp.ts';
 import { EVENTS_EXPRESSION, measureExpression, probeExpression, TOUCH_EXPRESSION, targetExpression, type Measured, type Probe, type Target } from '../src/preview/measure.ts';
-import { problemLine, reportText, stackMapper, writePreviewDir, type PreviewReport, type Problem } from '../src/preview/report.ts';
+import { inSpace, problemLine, reportText, stackMapper, writePreviewDir, type PreviewReport, type Problem } from '../src/preview/report.ts';
 import { pathSlug } from '../src/preview/bridge.ts';
 import { cspFromLog, previewFiles, readEvent, SHOT_NAME, selectShots, shoot, shotsDetail, type PlannedShot } from '../src/preview/shots.ts';
 import type { View } from '../src/preview/views.ts';
@@ -409,6 +409,28 @@ describe('отчёт', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  test('в цвете пространства: строка в заголовке и поле space сразу за mode', () => {
+    const report: PreviewReport = { version: 1, sdk: '1', browser: 'Chromium 140', mode: 'production', shots: [{ name: 'index', path: '/', click: [], views: [] }], unanswered: [], problems: 0 };
+    report.shots[0]!.views.push({ view: 'panel', file: '.preview/index.panel.png', width: 350, height: 720, scale: 2, touch: false, theme: 'light', scrollBelow: 0, problems: [], notes: [] });
+    const o = { title: 'Заметки', hasPreview: true };
+    const images = new Map([['.preview/index.panel.png', PNG]]);
+    const files = inSpace({ report, text: reportText(report, o), images }, { hue: 155, chroma: 0.15, lightness: 0.56 }, o);
+    expect(Object.keys(files.report)).toEqual(['version', 'sdk', 'browser', 'mode', 'space', 'shots', 'unanswered', 'problems']);
+    expect(files.report).toEqual({ ...report, space: { hue: 155, chroma: 0.15, lightness: 0.56 } });
+    expect(files.images).toBe(images);
+    expect(files.text).toBe(
+      [
+        '◆ preview --shots: Заметки, режим production, Chromium 140, 1 снимок × 1 вид',
+        '  Снимки в цвете пространства 155,0.15,0.56 (оттенок, насыщенность, светлота).',
+        '  Функции не выполнялись: ответы из preview.ts.',
+        '.preview/index.panel.png',
+        'Снимков 1 в .preview, проблем нет. Код 0',
+        '',
+      ].join('\n'),
+    );
+    expect(reportText(report, o)).not.toContain('цвете пространства');
   });
 
   test('.preview стирается и пишется заново: только PNG, report.txt и report.json', async () => {

@@ -1,13 +1,14 @@
-import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { ApiError, call, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { cliSetupHint, type RunSync } from '../src/cli/setup.ts';
 import { remove } from '../src/cli/commands.ts';
 import { CliError, type ExecResult, type Io } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
-import { eventLine } from '../src/cli/preview.ts';
+import { eventLine, SPACE_COLOR_MODULE, spaceColor } from '../src/cli/preview.ts';
 import { saveState } from '../src/cli/state.ts';
 import { command, plural, quote } from '../src/cli/text.ts';
 import { compareVersions, installCommand, noticeNewer, SdkOutdated, updateAndRerun } from '../src/cli/update.ts';
@@ -277,6 +278,10 @@ describe('удаление', () => {
   });
 });
 
+const SPACE_ERROR =
+  '--space: три числа через запятую (оттенок, насыщенность, светлота), как в настройках пространства, например 155,0.15,0.56. Оттенок от 0 до 360, насыщенность и светлота от 0 до 1';
+const cases = (JSON.parse(readFileSync(new URL('../contract/space-color/cases.json', import.meta.url), 'utf8')) as { cases: { name: string; css: string }[] }).cases;
+
 describe('preview: флаги', () => {
   const run = async (...argv: string[]) => {
     const f = fakeIo({ fetch: () => new Response('{"latest":"0.0.0"}') });
@@ -298,6 +303,16 @@ describe('preview: флаги', () => {
     [['preview', 'Bad_Name', '--shots'], 'Bad_Name: это не имя снимка'],
     [['preview', '--shots', '//evil'], 'адрес экрана начинается с одной /'],
     [['preview', '--shots', `/${'a'.repeat(1024)}`], 'длиннее 1024 знаков'],
+    [['preview', '--space', '155,0.15'], SPACE_ERROR],
+    [['preview', '--space', '155,0.15,0.56,1'], SPACE_ERROR],
+    [['preview', '--space', ''], SPACE_ERROR],
+    [['preview', '--space', '400,0.15,0.56'], SPACE_ERROR],
+    [['preview', '--space', '155,1.5,0.56'], SPACE_ERROR],
+    [['preview', '--space', '155,0.15,1.2'], SPACE_ERROR],
+    [['preview', '--space=-30,0.15,0.56'], SPACE_ERROR],
+    [['preview', '--space', 'abc'], SPACE_ERROR],
+    [['preview', '--space', '155,NaN,0.56'], SPACE_ERROR],
+    [['preview', '--shots', '--space', '155°,0.15,0.56'], SPACE_ERROR],
   ])('%j: код 2, текст и справка', async (argv, text) => {
     const { code, err } = await run(...argv);
     expect(code).toBe(2);
@@ -310,8 +325,42 @@ describe('preview: флаги', () => {
     const { code, err } = await run('--help');
     expect(code).toBe(0);
     expect(err).toMatch(/^ {2}preview\b/m);
-    for (const flag of ['--shots', '--view <виды>', '--tall', '--port <порт>', 'PACHCA_APP_BROWSER']) expect(err).toContain(flag);
+    for (const flag of ['--shots', '--view <виды>', '--tall', '--port <порт>', '--space <о,н,с>', 'PACHCA_APP_BROWSER']) expect(err).toContain(flag);
+    expect(err).toContain('(оттенок, насыщенность, светлота)');
     expect(err).toContain('3 проверка, сборка или снимки нашли ошибку');
+  });
+
+  test('--space с верным цветом проходит флаги, дальше проверка папки без справки', async () => {
+    for (const argv of [['preview', '--space', '155,0.15,0.56'], ['preview', '--shots', '--space', '271,0.22,0.5482']]) {
+      const { code, err } = await run(...argv);
+      expect(code).toBe(3);
+      expect(err).toContain('нет manifest.ts');
+      expect(err).not.toContain('--space:');
+      expect(err).not.toMatch(/^ {2}preview \[снимок\|\/путь …\]/m);
+    }
+  });
+
+  test('--space: три числа с пробелами дают тот же css, что расчёт пакета, без флага цвета нет', async () => {
+    const green = cases.find((c) => c.name === 'Зелёный')!;
+    expect(await spaceColor(' 155 , 0.15 , 0.56 ')).toEqual({ theme: { hue: 155, chroma: 0.15, lightness: 0.56 }, css: green.css });
+    expect(await spaceColor('0,0,0')).toEqual({ theme: { hue: 0, chroma: 0, lightness: 0 }, css: expect.stringMatching(/^:root\{--pachca-space-l:0;/) });
+    expect((await spaceColor('360,1,1'))?.css).toContain('--pachca-space-h:0;');
+    expect(await spaceColor(undefined)).toBeUndefined();
+    await expect(spaceColor('155,0.15')).rejects.toMatchObject({ exitCode: 2, message: expect.stringContaining(SPACE_ERROR) });
+  });
+
+  test('--space: расчёт находится и из собранного CLI, contract входит в пакет', () => {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { bin: Record<string, string>; files: string[] };
+    const build = JSON.parse(readFileSync(new URL('../tsconfig.build.json', import.meta.url), 'utf8')) as { compilerOptions: object };
+    // dist повторяет src (rootDir src) и CLI лежит в dist/cli, поэтому путь от preview.js тот же, что от preview.ts
+    expect(build.compilerOptions).toMatchObject({ rootDir: 'src', outDir: 'dist' });
+    expect(pkg.bin['pachca-app']).toBe('./dist/cli/bin.js');
+    expect(pkg.files).toContain('contract');
+    for (const dir of ['../src/cli/', '../dist/cli/']) {
+      const file = fileURLToPath(new URL(SPACE_COLOR_MODULE, new URL(dir, import.meta.url)));
+      expect(file).toBe(fileURLToPath(new URL('../contract/space-color/space-color.mjs', import.meta.url)));
+      expect(existsSync(file)).toBe(true);
+    }
   });
 
   test('строки событий в терминале: ✖ для поломок, ! для заметок', () => {

@@ -15,10 +15,10 @@ commands:
     flags: [mode]
   preview:
     usage: |-
-      npx pachca-app preview [--port <порт>] [--mode <режим>]
-      npx pachca-app preview --shots [снимок|/путь …] [--view <виды>] [--tall] [--mode <режим>]
+      npx pachca-app preview [--port <порт>] [--space <о,н,с>] [--mode <режим>]
+      npx pachca-app preview --shots [снимок|/путь …] [--view <виды>] [--tall] [--space <о,н,с>] [--mode <режим>]
     text: Показывает экраны на этом компьютере с ответами из `preview.ts`, с `--shots` снимает их в PNG с отчётом. Функции не выполняет, ничего не загружает
-    flags: [shots, view, tall, port, mode]
+    flags: [shots, view, tall, port, space, mode]
     flagText:
       mode: 'Режим: сборка экранов с `.env.<режим>`. Без флага `production`'
   ship:
@@ -69,8 +69,25 @@ flags:
   view: 'Виды снимков через запятую, `all` значит все шесть. Без флага виды, отмеченные в таблице видов'
   tall: Снимок во всю высоту прокрутки, а не только первый экран
   port: 'Порт сервера на 127.0.0.1. Без флага первый свободный, начиная с 4178'
+  space: 'Экраны и снимки в цвете пространства. Три числа `оттенок,насыщенность,светлота` из настроек Пачки, например `155,0.15,0.56`'
   help: Справка
   version: Версия SDK
+
+# What stands after a flag that takes a value, in its row of the flags table:
+# `--port <порт>`. One for every flag of OPTIONS with `type: 'string'`, and the
+# same in each `usage` above.
+flagValues:
+  mode: режим
+  app: id
+  name: название
+  icon: эмодзи
+  visibility: доступ
+  profile: профиль
+  'n': число
+  approve-consent-screen: хэш
+  view: виды
+  port: порт
+  space: 'о,н,с'
 
 exitCodes:
   0: { text: Готово, todo: Продолжать }

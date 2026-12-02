@@ -7,6 +7,10 @@
   border-radius: var(--pachca-radius);
   background: var(--pachca-card);
 }
+/* Цвет для кода: график на canvas читает его через getComputedStyle */
+.chart canvas {
+  color: var(--pachca-primary);
+}
 .chart-note {
   color: var(--pachca-muted);
 }

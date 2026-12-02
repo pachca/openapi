@@ -1,8 +1,12 @@
 /* Графики: столбцы, линии, кольцо, маленькая линия у показателя */
 @layer pachca {
   :root {
-    /* Цвета рядов по порядку. Тона веба, светлота подобрана так, чтобы метки читались на карточке в обеих темах */
-    --pui-chart-blue: light-dark(var(--pachca-primary), color-mix(in oklab, var(--pachca-primary) 85%, white));
+    /* Цвета рядов по порядку. Тона веба, светлота подобрана так, чтобы метки читались на карточке в обеих темах.
+       Первый ряд синий. При цвете пространства он этого цвета, на светлом не светлее 0.53, на тёмном не темнее 0.6, а если цвет
+       пространства серый или похож на цвета других рядов, остаётся стандартным синим (--pui-space-standard-tone в 00-tokens.css) */
+    --pui-chart-blue: light-dark(var(--pui-space-chart, var(--pachca-primary)), var(--pui-space-chart-dark, color-mix(in oklab, var(--pachca-primary) 85%, white)));
+    --pui-space-chart: color-mix(in oklab, color-mix(in oklab, var(--pachca-primary), black calc(max(0, 1 - 0.53 / var(--pui-space-pl)) * 100%)), var(--pui-standard-primary) calc(var(--pui-space-standard-tone) * 100%));
+    --pui-space-chart-dark: color-mix(in oklab, color-mix(in oklab, var(--pachca-primary), white calc(max(0.15, (0.6 - var(--pui-space-pl)) / (1 - var(--pui-space-pl))) * 100%)), color-mix(in oklab, var(--pui-standard-primary) 85%, white) calc(var(--pui-space-standard-tone) * 100%));
     --pui-chart-green: light-dark(oklch(62% 0.14 170), oklch(66% 0.137 163));
     --pui-chart-yellow: light-dark(oklch(65% 0.15 64), oklch(67% 0.15 65));
     --pui-chart-purple: light-dark(oklch(54% 0.24 298), oklch(66% 0.17 298));

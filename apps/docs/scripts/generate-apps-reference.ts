@@ -37,6 +37,7 @@ interface Texts {
     { usage: string; text: string; flags: string[]; flagText?: Record<string, string> }
   >;
   flags: Record<string, string>;
+  flagValues: Record<string, string>;
   exitCodes: Record<string, { text: string; todo: string }>;
   manifest: Record<string, string>;
   manifestInternal: Record<string, string>;
@@ -293,20 +294,42 @@ function commands() {
     'OPTIONS of packages/app-sdk/src/cli/main.ts'
   );
 
+  same(
+    'flagValues',
+    [...options].filter(([, o]) => o.value).map(([name]) => name),
+    Object.keys(texts.flagValues),
+    "OPTIONS of packages/app-sdk/src/cli/main.ts with type: 'string'"
+  );
+
   const flagName = (name: string) => {
     const o = options.get(name)!;
-    if (name.length === 1) return code(`-${name} <число>`);
-    const long = `--${name}${o.value ? ` <${FLAG_VALUE[name] ?? 'значение'}>` : ''}`;
+    const value = o.value ? ` <${texts.flagValues[name]}>` : '';
+    if (name.length === 1) return code(`-${name}${value}`);
+    const long = `--${name}${value}`;
     return o.short ? `${code(`-${o.short}`)}, ${code(long)}` : code(long);
   };
   const flagRows = (c: Texts['commands'][string]) =>
     c.flags.map((f) => [flagName(f), c.flagText?.[f] ?? texts.flags[f]]);
+
+  /** HELP, the usage lines and the flags table show one value of a flag: `--space <о,н,с>` in all three. */
+  const sameValues = (where: string, text: string) => {
+    for (const [, flag, value] of text.matchAll(/(?<![\w-])--?([a-z][a-z-]*) <([^>]+)>/g)) {
+      const expected = texts.flagValues[flag];
+      if (expected !== undefined && expected !== value) {
+        problems.push(
+          `${where}: ${flag} <${value}>, flagValues.${flag} of ${TEXTS} is <${expected}>`
+        );
+      }
+    }
+  };
+  sameValues('HELP of packages/app-sdk/src/cli/main.ts', help);
 
   for (const [name, c] of Object.entries(texts.commands)) {
     for (const f of c.flags) {
       if (!options.has(f))
         problems.push(`${TEXTS}: commands.${name}.flags: no flag ${f} in OPTIONS`);
     }
+    sameValues(`${TEXTS}: commands.${name}.usage`, c.usage);
     if (!new RegExp(`^  ${name}\\b`, 'm').test(help)) {
       problems.push(`packages/app-sdk/src/cli/main.ts: HELP has no line for ${name}`);
     }
@@ -334,18 +357,6 @@ function commands() {
     Object.entries(texts.exitCodes).map(([n, e]) => [n, e.text, e.todo])
   );
 }
-
-const FLAG_VALUE: Record<string, string> = {
-  mode: 'режим',
-  app: 'id',
-  name: 'название',
-  icon: 'эмодзи',
-  visibility: 'доступ',
-  profile: 'профиль',
-  'approve-consent-screen': 'хэш',
-  view: 'виды',
-  port: 'порт',
-};
 
 // ---- views of preview --shots -----------------------------------------------
 

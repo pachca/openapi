@@ -18,6 +18,7 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
                             (по умолчанию panel, panel-dark, phone, window)
       --tall                снимок во всю высоту прокрутки
       --port <порт>         порт сервера на 127.0.0.1 (по умолчанию первый свободный от 4178)
+      --space <т,н,с>       экраны в цвете пространства: тон, насыщенность, светлота, например 155,0.15,0.56
   ship                      проверка, сборка, создание приложения (первый раз) и загрузка версии
       --name <название>     название нового приложения (по умолчанию pachca.name из package.json или имя папки)
       --approve-consent-screen <хэш>   человек подтвердил изменения прав, хостов и событий (хэш из отказа ship)
@@ -58,6 +59,7 @@ const OPTIONS = {
   view: { type: 'string', multiple: true },
   tall: { type: 'boolean' },
   port: { type: 'string' },
+  space: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
 } as const;
@@ -105,7 +107,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
       return 0;
     case 'preview':
       try {
-        return await preview(io, { mode, targets: rest, shots: Boolean(f.shots), views: f.view, tall: Boolean(f.tall), port: f.port });
+        return await preview(io, { mode, targets: rest, shots: Boolean(f.shots), views: f.view, tall: Boolean(f.tall), port: f.port, space: f.space });
       } catch (e) {
         if (!(e instanceof CliError) || e.exitCode !== EXIT.usage) throw e;
         io.err(`${e.message}\n\n${HELP}`);

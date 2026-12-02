@@ -73,6 +73,16 @@ describe('документ', () => {
     expect(r.headers['x-content-type-options']).toBe('nosniff');
   });
 
+  test('цвет пространства: правило :root сразу за sdk.js, как его ставит Пачка', async () => {
+    const css = ':root{--pachca-space-l:0.56;--pachca-space-c:0.1392;--pachca-space-h:155;--pachca-space-tint:1}';
+    const s = await previewServer(site, { mode: 'shots', spaceCss: css });
+    servers.push(s);
+    const r = await call(s.port, '/');
+    expect(r.body.startsWith(`<!doctype html><script src="/_pachca/sdk.js" data-mode="shots"></script><style id="pachca-space">${css}</style>`)).toBe(true);
+    const plain = await start('shots');
+    expect((await call(plain.port, '/')).body).not.toContain('pachca-space');
+  });
+
   test('?theme=dark: атрибут на <html> и color-scheme после <head>', async () => {
     const s = await start('serve');
     const r = await call(s.port, '/notes/1?theme=dark');

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.13.1 (2026-12-02)
+
+A skill for Pachca apps in the package, and six other skills hand app tasks over to it. The tools are unchanged and schema_version stays 1.2.0.
+
+- Folder `skills/`: the new skill `pachca-apps`, its `SKILL.md` and the five Markdown files it links to. With it the agent builds a Pachca app from a request in words, opens it to colleagues and makes the next changes. The folder has eleven skills now.
+- `pachca`, `pachca-ai-agent`, `pachca-api`, `pachca-bots`, `pachca-oauth` and `pachca-reports` hand tasks about apps over to `pachca-apps`. `pachca-bots` also says that the bot of an app refuses manual changes with `400` `invalid`, only its avatar is edited, and only the app's author adds it to chats.
+- `pachca-admin`: before suspending, deleting, demoting or making a guest of an employee, the agent finds their apps by `created_by_id` in `pachca_list_apps`, since an app cannot be handed over and only its author manages a private one. The bots of apps stay out of offboarding, and the audit log shows an app through the events of its bot.
+- `pachca-oauth`: employees signing in to your own site or service with Pachca.
+
 ## 1.13.0 (2026-12-01)
 
 Tools for Pachca apps, and texts about app bots and exports. schema_version stays 1.2.0.

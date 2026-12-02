@@ -54,7 +54,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: preview-shots
-          path: packages/app-tests/.tmp/**/.preview/
+          path: packages/app-tests/.tmp/*/.preview/
           if-no-files-found: ignore
           include-hidden-files: true
           retention-days: 7

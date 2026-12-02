@@ -18,7 +18,7 @@ export interface AvatarGroupProps extends Base<HTMLSpanElement> {
   size?: 20 | 28 | 36;
 }
 
-/** Несколько сотрудников внахлёст: участники, исполнители, кто проголосовал. */
+/** Несколько сотрудников внахлёст: участники, исполнители, кто проголосовал. Имена видны только в подсказке под указателем, на телефоне подсказки нет: если важно, кто это, напишите имена текстом там, где запись открывается. */
 export function AvatarGroup({ people, max = 3, size = 20, className, style, id, ref }: AvatarGroupProps) {
   if (people.length === 0) return null;
   const rest = people.slice(max);

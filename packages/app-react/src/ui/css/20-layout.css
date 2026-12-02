@@ -10,6 +10,8 @@
   .pui-page-head > .pui-page-tabs .pui-tabs-list { align-items: flex-start; height: 55px; }
   .pui-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-height: 54px; margin-left: auto; padding: 9px 20px; }
   .pui-page-body { position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow: auto; background: var(--pui-background-secondary); scrollbar-width: thin; }
+  /* Прокрутка экрана на краю не тянет за собой Пачку вокруг */
+  .pui-page:not(.pui-page-inside) > .pui-page-body { overscroll-behavior-y: contain; }
   .pui-page-column { --pui-gutter: 20px; display: flex; flex: 1 0 auto; flex-direction: column; gap: var(--pui-gutter); width: 100%; margin: 0 auto; padding: var(--pui-gutter); }
   .pui-page-wide { max-width: calc(1120px + 2 * var(--pui-gutter)); }
   .pui-page-narrow { max-width: calc(800px + 2 * var(--pui-gutter)); }
@@ -30,7 +32,12 @@
   @container pui (max-width: 479.98px) {
     .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) { flex-wrap: nowrap; }
     .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) .pui-button-with-icon { width: 36px; padding: 0; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: var(--pui-shadow-sm); color: var(--pui-foreground); font-size: 0; }
-    .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) .pui-button-with-icon:hover { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
+    @media (hover: hover) {
+      .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) .pui-button-with-icon:hover { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
+    }
+    @media (hover: none) {
+      .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) .pui-button-with-icon:active { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
+    }
     .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) .pui-button-with-icon:disabled { border-color: transparent; background: var(--pui-button-disabled); box-shadow: none; color: var(--pui-foreground-disabled); }
     .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) .pui-button-with-icon > .pui-button-label { gap: 0; }
   }
@@ -107,7 +114,12 @@
   .pui-card-opens > .pui-card-head:not(:last-child) { padding-bottom: 0; border-bottom: 0; }
   .pui-card-opens > .pui-card-body { padding-top: 12px; }
   .pui-card-opens > .pui-card-head .pui-card-description { font-size: 14px; line-height: 20px; color: var(--pui-foreground); }
-  .pui-card-opens:hover { background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }
+  @media (hover: hover) {
+    .pui-card-opens:hover { background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }
+  }
+  @media (hover: none) {
+    .pui-card-opens:has(> .pui-card-head .pui-open:active) { background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }
+  }
   /* Карточка внутри карточки */
   .pui-card .pui-table { border: 1px solid var(--pui-border); box-shadow: none; }
   .pui-card-none > .pui-card-body > .pui-table { border: 0; border-radius: 0; }
@@ -121,6 +133,10 @@
   .pui-open:hover { filter: none; }
   .pui-open::after { content: ""; position: absolute; inset: 0; }
   .pui-open:focus-visible { outline: 0; }
+  /* На телефоне долгое нажатие на строку не начинает выделять её название */
+  @media (hover: none) {
+    :is(.pui-open, .pui-table-open), .pui-board-clickable { -webkit-user-select: none; user-select: none; }
+  }
   .pui-open:focus-visible::after { outline: 2px solid var(--pui-foreground-primary); outline-offset: -2px; border-radius: inherit; }
   .pui-open[aria-current]::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--pui-card-accent); }
   .pui-open[aria-busy="true"] { cursor: default; }
@@ -153,7 +169,9 @@
   .pui-list { --pui-list-radius: var(--pui-surface-radius, var(--pui-radius-l)); display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: var(--pui-list-radius); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
   .pui-list-item { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; transition: background-color 0.15s var(--pui-ease); }
   .pui-list-item + .pui-list-item { border-top: 1px solid var(--pui-border); }
-  .pui-list-item-opens:hover { background: var(--pui-card-accent); }
+  @media (hover: hover) {
+    .pui-list-item-opens:hover { background: var(--pui-card-accent); }
+  }
   .pui-list-item:first-child { --pui-corner: var(--pui-list-radius) var(--pui-list-radius) 0 0; }
   .pui-list-item:last-child { --pui-corner: 0 0 var(--pui-list-radius) var(--pui-list-radius); }
   .pui-list-item:only-child { --pui-corner: var(--pui-list-radius); }
@@ -188,15 +206,27 @@
   .pui-card .pui-list-empty { padding: 0; }
   .pui-card-md > .pui-card-body .pui-list { gap: 10px; }
   .pui-card-md > .pui-card-body .pui-list-item { --pui-corner: var(--pui-radius-s); gap: 8px; padding: 10px; border: 0; border-radius: var(--pui-radius-s); background: light-dark(var(--pui-button-accent), color-mix(in oklab, var(--pui-button-accent) 14%, transparent)); }
-  .pui-card-md > .pui-card-body .pui-list-item-opens:hover { background: var(--pui-card-accent); }
+  @media (hover: hover) {
+    .pui-card-md > .pui-card-body .pui-list-item-opens:hover { background: var(--pui-card-accent); }
+  }
   .pui-card-none > .pui-card-body > .pui-list > .pui-list-item { --pui-corner: 0; padding-inline: 20px; }
   .pui-card-none > .pui-card-body > .pui-list > .pui-list-empty { padding: 12px 20px; }
 
   /* Список в окне */
   .pui-dialog .pui-list { margin-inline: -10px; overflow: visible; border-radius: 0; background: none; box-shadow: none; }
   .pui-dialog .pui-list .pui-list-item { --pui-corner: var(--pui-radius-s); gap: 8px 13px; padding: 8px 10px; border: 0; border-radius: var(--pui-radius-s); }
-  .pui-dialog .pui-list-item-opens:hover { background: var(--pui-button-accent); }
+  @media (hover: hover) {
+    .pui-dialog .pui-list-item-opens:hover { background: var(--pui-button-accent); }
+  }
   .pui-dialog .pui-list-empty { padding: 8px 10px; }
+  /* Касание: строка подсвечена, пока палец на ней, и на плашке не ниже 44 px */
+  @media (hover: none) {
+    .pui-list-item-opens:has(.pui-open:active), .pui-card-md > .pui-card-body .pui-list-item-opens:has(.pui-open:active) { background: var(--pui-card-accent); }
+    .pui-dialog .pui-list-item-opens:has(.pui-open:active) { background: var(--pui-button-accent); }
+  }
+  @media (pointer: coarse) {
+    .pui-card-md > .pui-card-body .pui-list-item-opens, .pui-dialog .pui-list .pui-list-item-opens { min-height: 44px; }
+  }
   .pui-dialog :is(.pui-card, .pui-stat) { --pui-card-radius: var(--pui-radius-s); border: 1px solid var(--pui-border); box-shadow: none; }
 
   /* Сведения */

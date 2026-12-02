@@ -81,11 +81,11 @@ function Layout() {
 
 Keep the other lines of your `Layout` and every `NavTab`. An app with one screen has its `Page` in the file of the screen, `src/screens/<Screen>.tsx`: the imports there start with `"../`, and the logo goes in as `tabs={<div><img … /></div>}` (a lone `img` in `tabs` is stretched). A wrong path fails `build`, `check` does not see it. The icon of the app in the menu stays an emoji or the avatar of its bot.
 
-Result: `npx pachca-app build` passes. In the copy the person looks at the logo, the main button, a chosen tab and a form, in both themes and in the side panel.
+Result: `npx pachca-app build` passes. In the copy the person looks at the logo, the main button, a chosen tab and a form, in both themes, in the side panel and on the phone.
 
 ## Own markup
 
-Something no component covers (a timeline, notes on a board): your own classes in `src/styles.css` below `:root`, colours by `--pachca-fg`, `--pachca-muted`, `--pachca-line`, `--pachca-card`, `--pachca-primary-text`, `--pachca-primary-soft`, `--pachca-green`, `--pachca-yellow`, `--pachca-red`. They follow both themes and the own style. A colour written as a hex stays the same in the dark theme: write it as a `light-dark()` pair. Never a rule on a tag (`button`, `a`, `input`, `main`): it repaints the components too. A chart takes its colours from the same variables, a canvas reads the theme from `usePachca().theme`. A second component library brings its own look into the app: take the components of Pachca.
+Something no component covers (notes on a board, a seat map): your own classes in `src/styles.css` below `:root`, colours by `--pachca-fg`, `--pachca-muted`, `--pachca-line`, `--pachca-card`, `--pachca-primary-text`, `--pachca-primary-soft`, `--pachca-green`, `--pachca-yellow`, `--pachca-red`. They follow both themes and the own style. A colour written as a hex stays the same in the dark theme: write it as a `light-dark()` pair. Never a rule on a tag (`button`, `a`, `input`, `main`): it repaints the components too. Charts and calendars are components (`BarChart`, `CalendarWeek` and the rest): their first colour is `--pachca-primary`, so they take the own style too. A canvas reads the theme from `usePachca().theme`. A second component library brings its own look into the app: take the components of Pachca.
 
 ## Back to Pachca's design system
 

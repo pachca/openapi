@@ -7,6 +7,7 @@ import { fromText, maskDate, toText, within } from "./dates.js";
 import { FieldPopup } from "./fieldPopup.js";
 import type { FieldIds } from "./field.js";
 import { useOwnRef } from "./refs.js";
+import { isTouch } from "./touch.js";
 
 interface DateControlProps {
   control: FieldIds["control"];
@@ -27,8 +28,6 @@ interface DateControlProps {
   name?: string | undefined;
   inputRef?: Ref<HTMLInputElement> | undefined;
 }
-
-const isTouch = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
 /** Поле даты: набирают «02.12.2026» или выбирают день в календаре. */
 export function DateControl({

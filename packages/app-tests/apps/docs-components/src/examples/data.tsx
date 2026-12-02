@@ -19,12 +19,14 @@ import {
   ListItem,
   LoadMore,
   Person,
+  PersonCard,
   Progress,
   Row,
   Select,
   SettingsRow,
   Stack,
   Stat,
+  Steps,
   Switch,
   Table,
   Tag,
@@ -200,7 +202,10 @@ export function SettingsRowExample() {
           label="Время сводки"
           value={hour}
           onChange={setHour}
-          options={{ 10: "В 10:00", 18: "В 18:00" }}
+          options={[
+            { value: "10", label: "В 10:00" },
+            { value: "18", label: "В 18:00" },
+          ]}
         />
       </SettingsRow>
     </Card>
@@ -225,7 +230,12 @@ export function FactsExample() {
 export function StatExample() {
   return (
     <Grid>
-      <Stat label="Открытые заявки" value={28} hint="на 4 больше, чем вчера" />
+      <Stat
+        label="Открытые заявки"
+        value={28}
+        hint="на 4 больше, чем вчера"
+        trend={[19, 22, 21, 25, 24, 28]}
+      />
       <Stat
         label="Бюджет декабря"
         value="62%"
@@ -341,5 +351,58 @@ export function EmojiIconExample() {
       <ListItem title="Отпуск" description="От недели, с согласованием" start={<EmojiIcon emoji="🌴" />} />
       <ListItem title="Удалённая работа" description="Согласие не нужно" start={<EmojiIcon emoji="🏠" />} />
     </List>
+  );
+}
+
+export function StepsExample() {
+  return (
+    <Card title="Ноутбуки для отдела продаж">
+      <Steps
+        label="Согласование заявки"
+        items={[
+          {
+            title: "Руководитель",
+            state: "done",
+            person: { name: "Игорь Смирнов" },
+            date: "2026-12-01T10:12",
+          },
+          {
+            title: "Бухгалтерия",
+            state: "current",
+            person: { name: "Анна Орлова" },
+            note: "Проверяю, хватает ли бюджета на декабрь",
+          },
+          { title: "Финансовый директор", state: "waiting", person: { name: "Ольга Серова" } },
+          { title: "Оплата", state: "waiting" },
+        ]}
+      />
+    </Card>
+  );
+}
+
+export function PersonCardExample() {
+  return (
+    <PersonCard
+      person={{
+        name: "Анна Орлова",
+        nickname: "orlova",
+        title: "Бухгалтер",
+        presence: "online",
+        email: "orlova@example.com",
+        phone: "+7 900 100-20-30",
+        tags: ["Финансы", "Москва"],
+      }}
+      actions={
+        <Button
+          size="sm"
+          icon="user-plus"
+          onClick={() => toast("Анна Орлова отвечает за заявку", { tone: "success" })}
+        >
+          Назначить ответственной
+        </Button>
+      }
+    >
+      <Person name="Анна Орлова" description="Согласует заявки на технику" />
+    </PersonCard>
   );
 }

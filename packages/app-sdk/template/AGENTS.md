@@ -313,36 +313,48 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 ## Вид и тема
 
 Экраны собирайте из компонентов дизайн-системы Пачки: `import { Button, Form, Input } from "@pachca/app-react/ui"`, а первой строкой
-`src/styles.css` стоит `@import "@pachca/app-react/ui.css";`. Обе темы, боковая панель, клавиатура, загрузка и ошибки в них уже есть.
+`src/styles.css` стоит `@import "@pachca/app-react/ui.css";`. Обе темы, боковая панель и экран телефона, клавиатура, загрузка и ошибки в них уже есть.
 В скобках главные свойства, все с пояснениями в `node_modules/@pachca/app-react/dist/ui/<Имя>.d.ts`, значки в `icons.d.ts` там же.
 
     Экран     Page(tabs, actions, width: wide | narrow | full), Toolbar(actions), Card(title, description, actions, onClick),
               Heading(level, actions), Text(tone, size, lines), Stack, Row(justify, align), Grid(min), Divider
-    Разделы   NavTabs с <NavTab render={<Link to="/notes" />} count> по адресам, Tabs(label, value, onChange, items) внутри экрана
+    Разделы   NavTabs с <NavTab render={<Link to="/notes" />} count> по адресам, Tabs(label, value, onChange, items) внутри экрана,
+              раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta)
     Отбор     Filter и FilterMulti(label, value, onChange, options), SearchInput(value, onChange)
     Список    List(label, empty) с <ListItem title tag description meta start end onClick render />, LoadMore(hasMore, onLoad)
     Таблица   Table(label, rows, rowKey, columns: { title, cell, align, hideInPanel }[], onRowClick | rowLink, empty)
     Доска     Board(label, items, itemKey, columns: { id, title, tone }[], columnOf, card, onOpen, onMove), в card
               <BoardCard title tag meta end />
-    Запись    Facts(items: { label, value }[]), SettingsRow(title, description) с полем внутри, Stat(label, value, hint, progress),
-              Progress(label, value, max)
+    Запись    Facts(items: { label, value }[]), SettingsRow(title, description) с полем внутри, Stat(label, value, hint, progress,
+              trend), Progress(label, value, max), Steps(label, items: { title, state, person, date, note }[], kind) шаги
+    Графики   BarChart(label, data, category, series: { label, value, tone }[], stacked, orientation, format, onClick),
+              LineChart(label, data, category, series, area), DonutChart(label, data, category, value), Sparkline(label, values)
+              в строке таблицы. format: number | currency | percent
+    Календари CalendarWeek(label, date, onDateChange, events, onEventClick, onSlotClick, hours, actions), CalendarMonth(label,
+              month, onMonthChange, events, onEventClick, onDayClick, actions), Timeline(label, month, onMonthChange, rows, events,
+              onDayClick, actions), weekStart(дата) даёт понедельник для запроса недели
     Значения  Tag(tone: gray | blue | green | yellow | red), Badge(value), Dot(tone), Person(name, src, description),
-              Avatar(name, src), AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd
+              Avatar(name, src), AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг
+              Person или Avatar: карточка сотрудника при наведении или нажатии
+    Текст     Markdown(text, size: md | sm, me, onMention) как в Пачке, HTML в тексте остаётся текстом, ExpandableText(lines,
+              onMore) режет длинное до «Подробнее», CopyField(value, mono) значение с кнопкой «Скопировать»
     Действия  Button(variant: primary | secondary | ghost | danger | link, size: sm, icon, busy, onClick | render),
-              IconButton(icon, label), Menu(trigger, items: { label, icon, onSelect }[]), Popover(trigger), Tooltip(content)
+              IconButton(icon, label), Menu(trigger, items: { label, icon, onSelect }[]), Popover(trigger), Tooltip(content),
+              CopyButton(value, label, variant: icon | button)
     Форма     form = useForm({ title: "", days: null as number | null }), Form(submit, onSubmit, actions) на экране,
               FormDialog(title, submit, onSubmit, onClose) в окне, в полях {...form.field("title")}, во флажках {...form.check("ok")}
     Поля      Input(type, placeholder, maxLength), Textarea, NumberInput(min, max, unit), DateInput "2026-12-02" (today(),
               addDays(дата, дни)), DateRangeInput(from, to), TimeInput "10:30", FileInput(value, multiple, maxSize), Checkbox и
-              Switch(checked), Field вокруг своего поля. У каждого label (обязателен), hint, required, hideLabel
+              Switch(checked), Slider(value, onChange, onCommit, min, max, step, format, marks), RangeSlider(value: { from, to },
+              minGap), Field вокруг своего поля. У каждого label (обязателен), hint, required, hideLabel
     Выбор     Select, Combobox с поиском, MultiSelect, RadioGroup, SegmentedControl: options это { open: "Открыта" } или
               { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, avatar, description }[]
-    Ответ     Dialog(title, actions, onClose), await confirm({ title, text, confirm, danger }), toast(text, { tone: "success" }),
-              Banner(tone, title, actions), Empty(title, description, icon, action), Loading, Skeleton, Spinner,
-              ErrorScreen(error, onRetry), errorText(ошибка)
+    Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, actions, headerActions) панель справа,
+              await confirm({ title, text, confirm, danger }), toast(text, { tone: "success" }), Banner(tone, title, actions),
+              Empty(title, description, icon, action), Loading, Skeleton, Spinner, ErrorScreen(error, onRetry), errorText(ошибка)
 
 - Общий `Page` с `NavTabs` один, в корне роутера. Экран со своей шириной оборачивает себя во вложенный `<Page width="narrow">`: он
-  только сужает колонку. Шапку с названием рисует Пачка. Кнопка `primary` на экране одна.
+  только сужает колонку. Шапку с названием рисует Пачка. Кнопка `primary` на экране одна, у календаря она в его `actions`.
 - У раздела свой адрес, `/` переводит на первый (`beforeLoad: () => { throw redirect({ to: "/notes" }) }`), запись лежит под ним
   (`/notes/$id`): так вкладка `<Link to="/notes" />` выбрана и на записи. Вкладка на `/` выбрана только на `/`.
 - На экране записи назад ведёт `<Button variant="ghost" icon="arrow-left" render={<Link to="/notes" />}>`, одно редкое действие это
@@ -353,13 +365,31 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   `<Loading />`. Пусто: `Empty` с первым действием. Ошибка: `ErrorScreen` в `defaultErrorComponent` роутера, вкладки остаются. Данные.
 - Окно открыто, пока отрисовано: `{adding && <FormDialog … onClose={() => setAdding(false)} />}`, после успеха закроется само.
   Перед удалением спросите: `if (!(await confirm({ …, danger: true }))) return`. Экран должен работать от 350 пикселей.
+- Экран должен работать и на телефоне: тот же код без отдельной сборки открывается в приложении Пачки для iOS и Android во весь экран
+  шириной около 360–430 пикселей, почти как боковая панель. Наведения, правой кнопки мыши, перетаскивания и сочетаний клавиш там нет:
+  `Tooltip` и подсказка `IconButton` от касания не открываются, поэтому важного в них не держите, действие по наведению, правой кнопке
+  или перетаскиванию повторите кнопкой или пунктом `Menu`, а сочетание (`Kbd`) только дополняет кнопку. Проверка: после `ship` автор
+  присылает себе в личный чат Пачки ссылку из строки `web` и нажимает её на телефоне. Подробнее: «Экран на телефоне» на
+  https://dev.pachca.com/guides/apps/interface.md.
+- Сводка: сверху `Grid` из `Stat` с `trend`, ниже `Card` на каждый график. `BarChart` сравнивает месяцы и отделы (`stacked` делит
+  столбик на части, `orientation="horizontal"` для длинных подписей), `LineChart` показывает ход по дням, `DonutChart` доли целого
+  (мелкие сложит в «Другое» сам). Подсказку, легенду, заготовку на `undefined` и таблицу значений для экранного диктора график рисует
+  сам, свою таблицу ради диктора не добавляйте. Запрос отдаёт посчитанные суммы за период, а не все записи.
+- Даты: `CalendarWeek` для брони по часам (переговорки, машины), `CalendarMonth` для событий по дням (мероприятия, сроки, релизы),
+  `Timeline` для того, кто когда (отпуска, дежурства, командировки: строка на сотрудника). В узком месте неделя становится днём,
+  месяц списком. Событие `{ id, title, start, end, tone }`, у полосы `Timeline` ещё `row` (`id` строки): день `"2026-12-02"`, время
+  `"2026-12-02T14:30"` без пояса, так и храните. Запрос берёт неделю или месяц по индексу равенством (у записи поле дня или месяца,
+  многодневная кладёт строку на каждый месяц). `onSlotClick` и `onDayClick` открывают форму, мутация отказывает при пересечении.
+- Длинное описание: `<ExpandableText><Markdown text={…} /></ExpandableText>`. Подробности, после которых сотрудник вернётся туда же
+  (бронь в календаре, строка сводки), открывает `Sheet`, запись со своим адресом остаётся экраном. Цепочку согласующих на записи
+  рисует `Steps`: состояния `done`, `current`, `waiting`, `rejected`, `skipped`, причина отказа в `note`.
 - Дизайн-система Пачки это рекомендация, а не требование. Свой стиль это пять переменных в `:root` после импорта: `--pachca-primary`
   (главная кнопка, выбранное), `--pachca-primary-fg` (текст на ней, читаемый в обеих темах), `--pachca-font`, `--pachca-radius`,
   `--pachca-radius-button`, цвета парой `light-dark(светлая, тёмная)`. Логотип положите в `src` и поставьте в `tabs` перед вкладками.
   Если тема у стиля одна, добавьте после импорта `:root[data-pachca-theme] { color-scheme: light; }`.
 - Своя вёрстка рядом с компонентами: свои классы (правило на тег `button` или `a` перекрасит и компоненты), цвета `--pachca-fg`, `-bg`,
   `-muted`, `-line`, `-soft`, `-softer`, `-card`, `-primary-text`, `-primary-soft`, `-green`, `-yellow`, `-red`, `-ink`, `-shadow`. Тема
-  окна в `<html data-pachca-theme="light|dark">`, коду (графики, canvas) её даёт `usePachca().theme`.
+  окна в `<html data-pachca-theme="light|dark">`, коду (canvas) её даёт `usePachca().theme`.
 - В `src/styles.css` нет строки с `ui.css`: приложение сделано до компонентов. Спросите человека, оставить вид (менять нечего) или
   перейти: обновите оба пакета, поставьте импорт первой строкой, уберите правила на теги (`button`, `input`, `main`…), `<main>` в
   роутере замените на `Page`, переносите экраны по одному (окно `<dialog>` сразу с полями: список выбора в нём не нажать), в конце

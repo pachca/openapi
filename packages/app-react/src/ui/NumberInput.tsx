@@ -11,7 +11,7 @@ export interface NumberInputProps extends FieldBase, Base<HTMLInputElement> {
   value: number | null;
   /** Новое число, `null` когда поле очистили */
   onChange: (value: number | null) => unknown;
-  /** Меньше форма не отправит */
+  /** Меньше форма не отправит. Для отрицательных чисел задайте `min` меньше нуля: тогда на телефоне откроется обычная клавиатура, в цифровой клавиатуре iPhone минуса нет */
   min?: number;
   /** Больше форма не отправит */
   max?: number;
@@ -98,7 +98,7 @@ export function NumberInput({
           className="pui-control-input"
           name={name}
           type="text"
-          inputMode={decimals(step) ? "decimal" : "numeric"}
+          inputMode={min !== undefined && min < 0 ? "text" : decimals(step) ? "decimal" : "numeric"}
           autoComplete="off"
           value={draft ?? formatNumber(value)}
           placeholder={placeholder}

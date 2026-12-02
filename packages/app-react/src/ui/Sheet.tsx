@@ -1,0 +1,71 @@
+import type { ReactNode } from "react";
+import { Dialog as BaseDialog } from "@base-ui/react/dialog";
+import { IconButton } from "./IconButton.js";
+import type { Base } from "./internal/base.js";
+import { cx } from "./internal/cx.js";
+import { DialogContext } from "./internal/dialogContext.js";
+import { returnTarget } from "./internal/layers.js";
+import { useOverlay } from "./internal/overlay.js";
+
+export interface SheetProps extends Base<HTMLDivElement> {
+  /** Заголовок: название записи */
+  title: ReactNode;
+  /** Строка под заголовком: номер, автор, дата */
+  description?: ReactNode;
+  /** Закрыть: Esc, крестик или нажатие мимо панели (на телефоне панель с формой касанием мимо не закрывается). Уберите панель из разметки */
+  onClose: () => unknown;
+  /** Содержимое. Длинное прокручивается внутри панели */
+  children?: ReactNode;
+  /** Слева от заголовка: `Avatar` или `EmojiIcon` размера 36 */
+  start?: ReactNode;
+  /** Кнопки-значки в шапке перед крестиком: изменить, ещё */
+  headerActions?: ReactNode;
+  /** Кнопки внизу справа, последней главная */
+  actions?: ReactNode;
+  /** Стрелка «Назад» слева в шапке */
+  onBack?: () => unknown;
+  /** Ширина: `md` 400, `lg` 560, `xl` 720. В узком окне панель во всю ширину. @default "md" */
+  size?: "md" | "lg" | "xl";
+}
+
+/** Панель справа поверх экрана с подробностями записи. Открыта, пока отрисована. В боковой панели Пачки занимает всю ширину. */
+export function Sheet({ title, description, onClose, children, start, headerActions, actions, onBack, size = "md", className, style, id, ref }: SheetProps) {
+  const { opener, layer, setFooter, handle, setPopup, setBackdrop, onOpenChange } = useOverlay(onClose, ref, "slide");
+
+  return (
+    <BaseDialog.Root open onOpenChange={onOpenChange}>
+      <BaseDialog.Portal className="pui-portal">
+        <BaseDialog.Backdrop ref={setBackdrop} className="pui-dialog-backdrop" />
+        <BaseDialog.Popup
+          ref={setPopup}
+          id={id}
+          className={cx("pui-sheet", `pui-sheet-${size}`, className)}
+          style={style}
+          data-pui-layer=""
+          // Фокус на самой панели: диктор читает заголовок, а клавиатура телефона не выезжает
+          initialFocus={() => layer.popup}
+          finalFocus={() => returnTarget(opener) ?? true}
+        >
+          <DialogContext value={handle}>
+            <div className="pui-sheet-header">
+              {onBack && <IconButton icon="chevron-left" label="Назад" className="pui-sheet-back" onClick={() => onBack()} />}
+              {start && <span className="pui-sheet-start">{start}</span>}
+              <div className="pui-sheet-heading">
+                <BaseDialog.Title className="pui-sheet-title">{title}</BaseDialog.Title>
+                {description && <BaseDialog.Description className="pui-sheet-description">{description}</BaseDialog.Description>}
+              </div>
+              <div className="pui-sheet-actions">
+                {headerActions}
+                <IconButton icon="x" label="Закрыть" onClick={handle.close} />
+              </div>
+            </div>
+            <div className="pui-sheet-body">{children}</div>
+            <div ref={setFooter} className="pui-sheet-footer">
+              {actions}
+            </div>
+          </DialogContext>
+        </BaseDialog.Popup>
+      </BaseDialog.Portal>
+    </BaseDialog.Root>
+  );
+}

@@ -26,7 +26,7 @@ export interface IconButtonProps extends Omit<ComponentProps<"button">, "onClick
   render?: ReactElement;
 }
 
-/** Кнопка из одного значка: действие в строке, закрыть, ещё. Подпись видна подсказкой. */
+/** Кнопка из одного значка: действие в строке, закрыть, ещё. Подпись видна подсказкой под указателем, от касания подсказка не открывается. */
 export function IconButton({
   icon,
   label,

@@ -11,7 +11,7 @@ export interface TextareaProps extends FieldBase, Base<HTMLTextAreaElement> {
   onChange: (value: string) => unknown;
   /** Высота пустого поля в строках. @default 3 */
   rows?: number;
-  /** Расти вместе с текстом. Если выключить, высоту тянут за угол. @default true */
+  /** Расти вместе с текстом. Если выключить, на компьютере высоту тянут за угол, на телефоне текст прокручивается внутри поля. @default true */
   autosize?: boolean;
   /** Пример значения, пока поле пустое */
   placeholder?: string;

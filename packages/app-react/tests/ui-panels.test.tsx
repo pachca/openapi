@@ -1,0 +1,610 @@
+import { readFileSync } from "node:fs";
+import { afterEach, expect, test, vi } from "vitest";
+import { StrictMode, act, useState, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { Accordion, type AccordionItem } from "../src/ui/Accordion.js";
+import { Button } from "../src/ui/Button.js";
+import { Collapsible } from "../src/ui/Collapsible.js";
+import { Form } from "../src/ui/Form.js";
+import { Input } from "../src/ui/Input.js";
+import { RangeSlider, type NumberRange } from "../src/ui/RangeSlider.js";
+import { Sheet } from "../src/ui/Sheet.js";
+import { Slider } from "../src/ui/Slider.js";
+import { confirm } from "../src/ui/confirm.js";
+import { formatValue, rangeText } from "../src/ui/internal/sliderTrack.js";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** Разряды и рубль через неразрывный пробел, как пишет Intl: «12 500», «4 990 ₽». */
+const nb = (text: string) => text.replace(/(?<=\d) (?=[\d₽])/g, "\u00a0");
+
+const pause = (ms = 0) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
+const cleanups: (() => void)[] = [];
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0)) act(cleanup);
+  await pause(20);
+  for (const child of [...document.body.children]) if (!child.classList.contains("pui-host")) child.remove(); // место уведомлений одно на страницу
+  vi.restoreAllMocks();
+});
+
+async function render(node: ReactNode) {
+  const el = document.createElement("div");
+  document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => root.render(<StrictMode>{node}</StrictMode>));
+  cleanups.push(() => root.unmount());
+  return { el, rerender: (next: ReactNode) => act(async () => root.render(<StrictMode>{next}</StrictMode>)), unmount: () => act(async () => root.unmount()) };
+}
+
+const all = <E extends Element = HTMLElement>(selector: string) =>
+  [...document.querySelectorAll<E>(selector)].filter((e) => selector.includes("pui-toast") || !e.closest(".pui-host"));
+const one = <E extends Element = HTMLElement>(selector: string) => {
+  const found = all<E>(selector);
+  expect(found, selector).toHaveLength(1);
+  return found[0]!;
+};
+const button = (text: string) => {
+  const found = all<HTMLButtonElement>("button").find((b) => b.textContent === text || b.getAttribute("aria-label") === text);
+  expect(found, text).toBeTruthy();
+  return found!;
+};
+const labelled = (text: string) => {
+  const label = all<HTMLLabelElement>("label").find((l) => l.textContent?.replace(" *", "") === text);
+  expect(label, text).toBeTruthy();
+  return document.getElementById(label!.htmlFor) as HTMLInputElement;
+};
+const named = (text: string) => one<HTMLInputElement>(`[aria-label="${text}"]`);
+async function key(element: Element, name: string, more: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...more });
+  await act(async () => void element.dispatchEvent(event));
+  return event;
+}
+async function click(element: Element) {
+  await act(async () => {
+    for (const name of ["pointerdown", "mousedown", "pointerup", "mouseup"]) {
+      element.dispatchEvent(new (name.startsWith("p") ? PointerEvent : MouseEvent)(name, { bubbles: true, cancelable: true }));
+    }
+    (element as HTMLElement).click();
+  });
+}
+const focused = () => document.activeElement as HTMLElement;
+const toasts = () => all(".pui-toast:not([data-leaving])").map((t) => t.textContent);
+
+/** Ползунок сдвинули: браузер пишет новое значение и шлёт input, а отпустили или нажали клавишу: change. */
+async function slide(input: HTMLInputElement, value: number, how: "drag" | "key" | "release" = "drag") {
+  await act(async () => {
+    if (how === "drag") input.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerType: "mouse" }));
+    if (how === "key") input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, String(value));
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+const release = (input: HTMLInputElement) =>
+  act(async () => {
+    window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+const changed = (input: HTMLInputElement) => act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
+
+function deferred<T = void>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
+function Held<V>({ start, seen, children }: { start: V; seen?: (value: V) => void; children: (value: V, set: (value: V) => void) => ReactNode }) {
+  const [value, setValue] = useState(start);
+  return children(value, (next) => {
+    seen?.(next);
+    setValue(next);
+  });
+}
+
+// ───────────────────────────── Accordion, Collapsible
+
+const SECTIONS: AccordionItem[] = [
+  { id: "chats", title: "Чаты", meta: "4", children: <p>Читать чаты</p> },
+  { id: "messages", title: "Сообщения", icon: "message-square", children: <p>Отправлять сообщения</p> },
+  { id: "admin", title: "Администрирование", meta: "Нужна роль владельца", disabled: true, children: <p>Скрыто</p> },
+];
+const sections = () => all<HTMLDetailsElement>(".pui-accordion-item");
+const opened = () => sections().map((d) => d.open);
+const summary = (title: string) => {
+  const found = all(".pui-accordion-summary, .pui-collapsible-summary").find((s) => s.textContent?.startsWith(title));
+  expect(found, title).toBeTruthy();
+  return found!;
+};
+
+test("Accordion: разделы на родных details, заголовок открывает и закрывает, onOpenChange получает список", async () => {
+  const seen = vi.fn();
+  await render(<Accordion items={SECTIONS} onOpenChange={seen} />);
+  expect(sections().map((d) => d.tagName)).toEqual(["DETAILS", "DETAILS", "DETAILS"]);
+  expect(all(".pui-accordion-summary").map((s) => s.tagName)).toEqual(["SUMMARY", "SUMMARY", "SUMMARY"]);
+  expect(opened()).toEqual([false, false, false]);
+  expect(all(".pui-accordion-meta").map((m) => m.textContent)).toEqual(["4", "Нужна роль владельца"]);
+  expect(all(".pui-accordion-item:nth-child(2) .pui-icon")).toHaveLength(2);
+  await click(summary("Чаты"));
+  await click(summary("Сообщения"));
+  expect(opened()).toEqual([true, true, false]);
+  await click(summary("Чаты"));
+  expect(opened()).toEqual([false, true, false]);
+  expect(seen.mock.calls).toEqual([[["chats"]], [["chats", "messages"]], [["messages"]]]);
+});
+
+test("Accordion: недоступный раздел виден, но не открывается", async () => {
+  const seen = vi.fn();
+  await render(<Accordion items={SECTIONS} onOpenChange={seen} />);
+  expect(summary("Администрирование").getAttribute("aria-disabled")).toBe("true");
+  await click(summary("Администрирование"));
+  expect(opened()).toEqual([false, false, false]);
+  expect(seen).not.toHaveBeenCalled();
+});
+
+test("Accordion: открытыми управляет приложение, без его согласия ничего не меняется", async () => {
+  const seen = vi.fn();
+  const { rerender } = await render(<Accordion items={SECTIONS} open={["messages"]} onOpenChange={seen} />);
+  expect(opened()).toEqual([false, true, false]);
+  await click(summary("Чаты"));
+  expect(seen.mock.calls).toEqual([[["messages", "chats"]]]);
+  expect(opened()).toEqual([false, true, false]);
+  await rerender(<Accordion items={SECTIONS} open={["chats", "messages"]} onOpenChange={seen} />);
+  expect(opened()).toEqual([true, true, false]);
+});
+
+test("Accordion: single оставляет открытым один, defaultOpen с первым из списка", async () => {
+  const seen = vi.fn();
+  await render(<Accordion items={SECTIONS} single defaultOpen={["messages", "chats"]} onOpenChange={seen} />);
+  expect(opened()).toEqual([false, true, false]);
+  await click(summary("Чаты"));
+  expect(opened()).toEqual([true, false, false]);
+  expect(seen.mock.calls).toEqual([[["chats"]]]);
+});
+
+test("Accordion: раздел, который открыл сам браузер (поиск по странице), сообщается, а отказ приложения его закрывает", async () => {
+  const seen = vi.fn();
+  await render(<Accordion items={SECTIONS} open={[]} onOpenChange={seen} />);
+  const first = sections()[0]!;
+  await act(async () => void (first.open = true)); // happy-dom, как браузер, шлёт toggle сам
+  expect(seen.mock.calls).toEqual([[["chats"]]]);
+  expect(first.open).toBe(false);
+
+  cleanups.splice(0).forEach((c) => act(c));
+  await render(<Accordion items={SECTIONS} />);
+  const again = sections()[1]!;
+  await act(async () => void (again.open = true)); // happy-dom, как браузер, шлёт toggle сам
+  expect(opened()).toEqual([false, true, false]);
+  await click(summary("Сообщения"));
+  expect(opened()).toEqual([false, false, false]);
+});
+
+test("Accordion: без разделов ничего не рисует, сотни разделов рисует все", async () => {
+  const { el, rerender } = await render(<Accordion items={[]} />);
+  expect(el.innerHTML).toBe("");
+  const many = Array.from({ length: 300 }, (_, i) => ({ id: `s${i}`, title: `Раздел ${i + 1}`, children: <p>{i}</p> }));
+  await rerender(<Accordion items={many} single defaultOpen={["s5"]} />);
+  expect(sections()).toHaveLength(300);
+  await click(summary("Раздел 300"));
+  expect(opened().filter(Boolean)).toHaveLength(1);
+  expect(sections()[299]!.open).toBe(true);
+});
+
+test("Accordion: класс, стиль, id и ref на корне", async () => {
+  const ref = { current: null as HTMLDivElement | null };
+  await render(<Accordion items={SECTIONS} className="mine" style={{ marginTop: 3 }} id="scopes" ref={ref} />);
+  const root = one(".pui-accordion");
+  expect([root.className, root.style.marginTop, root.id, ref.current]).toEqual(["pui-accordion mine", "3px", "scopes", root]);
+});
+
+test("Collapsible: открывается по заголовку, сам или по воле приложения", async () => {
+  const seen = vi.fn();
+  await render(
+    <Collapsible title="Дополнительные настройки" meta="3" onOpenChange={seen}>
+      <p>Код проекта</p>
+    </Collapsible>
+  );
+  const details = one<HTMLDetailsElement>("details.pui-collapsible");
+  expect(details.open).toBe(false);
+  expect(one(".pui-collapsible-meta").textContent).toBe("3");
+  await click(summary("Дополнительные настройки"));
+  expect(details.open).toBe(true);
+  await click(summary("Дополнительные настройки"));
+  expect(details.open).toBe(false);
+  expect(seen.mock.calls).toEqual([[true], [false]]);
+
+  cleanups.splice(0).forEach((c) => act(c));
+  const held = vi.fn();
+  await render(
+    <Collapsible title="Подробности" open={false} onOpenChange={held}>
+      <p>Текст</p>
+    </Collapsible>
+  );
+  await click(summary("Подробности"));
+  expect(held.mock.calls).toEqual([[true]]);
+  expect(one<HTMLDetailsElement>("details.pui-collapsible").open).toBe(false);
+});
+
+test("Collapsible: defaultOpen, ref на details", async () => {
+  const ref = { current: null as HTMLDetailsElement | null };
+  await render(
+    <Collapsible title="Подробности" defaultOpen ref={ref}>
+      <p>Текст</p>
+    </Collapsible>
+  );
+  expect(ref.current?.open).toBe(true);
+  expect(ref.current?.querySelector(".pui-collapsible-panel")?.textContent).toBe("Текст");
+});
+
+// ───────────────────────────── Slider
+
+test("Slider: подпись связана с полосой, onChange получает числа, число справа и для диктора отформатировано", async () => {
+  const seen = vi.fn();
+  await render(<Held start={12500} seen={seen}>{(value, set) => <Slider label="Лимит" hint="Выше согласует руководитель" value={value} onChange={set} max={50000} step={500} />}</Held>);
+  const input = labelled("Лимит");
+  expect([input.type, input.min, input.max, input.step, input.value]).toEqual(["range", "0", "50000", "500", "12500"]);
+  expect(document.getElementById(input.getAttribute("aria-describedby")!)?.textContent).toBe("Выше согласует руководитель");
+  expect(input.getAttribute("aria-valuetext")).toBe(nb("12 500"));
+  expect(one(".pui-slider-value").textContent).toBe(nb("12 500"));
+  expect(one<HTMLElement>(".pui-slider").style.getPropertyValue("--pui-fill")).toBe("25%");
+  await slide(input, 20000);
+  expect(seen.mock.calls).toEqual([[20000]]);
+  expect(input.getAttribute("aria-valuetext")).toBe(nb("20 000"));
+  expect(one<HTMLElement>(".pui-slider").style.getPropertyValue("--pui-fill")).toBe("40%");
+});
+
+test("Slider: пока тянут, над ползунком число, а onCommit один раз, когда отпустили", async () => {
+  const commit = vi.fn();
+  await render(<Held start={40}>{(value, set) => <Slider label="Громкость" value={value} onChange={set} onCommit={commit} format={(n) => `${n}%`} />}</Held>);
+  const input = labelled("Громкость");
+  await slide(input, 45);
+  await slide(input, 50);
+  expect(one(".pui-slider-bubble").textContent).toBe("50%");
+  expect(commit).not.toHaveBeenCalled();
+  await release(input);
+  expect(commit.mock.calls).toEqual([[50]]);
+  expect(all(".pui-slider-bubble")).toHaveLength(0);
+});
+
+test("Slider: стрелками сохраняет через паузу после последней клавиши, уход с поля сохраняет сразу", async () => {
+  const commit = vi.fn();
+  await render(<Held start={40}>{(value, set) => <Slider label="Громкость" value={value} onChange={set} onCommit={commit} />}</Held>);
+  const input = labelled("Громкость");
+  for (const value of [41, 42, 43]) {
+    await slide(input, value, "key");
+    await changed(input);
+    await pause(100);
+  }
+  expect(all(".pui-slider-bubble")).toHaveLength(0);
+  expect(commit).not.toHaveBeenCalled();
+  await pause(450);
+  expect(commit.mock.calls).toEqual([[43]]);
+  await act(async () => input.focus());
+  await slide(input, 44, "key");
+  await changed(input);
+  await act(async () => input.blur());
+  expect(commit.mock.calls).toEqual([[43], [44]]);
+  await pause(450);
+  expect(commit).toHaveBeenCalledTimes(2);
+});
+
+test("Slider: PageUp и PageDown двигают на десятую часть, не дальше краёв", async () => {
+  const seen = vi.fn();
+  await render(<Held start={95} seen={seen}>{(value, set) => <Slider label="Порог" value={value} onChange={set} />}</Held>);
+  const input = labelled("Порог");
+  expect((await key(input, "PageDown")).defaultPrevented).toBe(true);
+  await key(input, "PageUp");
+  await key(input, "PageUp");
+  expect(seen.mock.calls).toEqual([[85], [95], [100]]);
+  await key(input, "PageUp");
+  expect(seen).toHaveBeenCalledTimes(3);
+});
+
+test("Slider: промис onCommit занимает поле, следующее сохранение ждёт его и уходит последним значением, отказ уведомлением", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const first = deferred();
+  const calls: number[] = [];
+  const commit = (value: number) => {
+    calls.push(value);
+    return calls.length === 1 ? first.promise : Promise.reject(new Error("нет"));
+  };
+  await render(<Held start={10}>{(value, set) => <Slider label="Громкость" value={value} onChange={set} onCommit={commit} />}</Held>);
+  const input = labelled("Громкость");
+  await slide(input, 20);
+  await release(input);
+  expect(input.getAttribute("aria-busy")).toBe("true");
+  expect(all(".pui-slider-value .pui-spinner")).toHaveLength(1);
+  expect(input.disabled).toBe(false);
+  await slide(input, 30);
+  await release(input);
+  await slide(input, 40);
+  await release(input);
+  expect(calls).toEqual([20]);
+  await act(async () => first.resolve());
+  await pause(10);
+  expect(calls).toEqual([20, 40]);
+  expect(input.getAttribute("aria-busy")).toBeNull();
+  expect(toasts()).toContain("Не получилось. Повторите");
+});
+
+test("Slider: ползунок убрали, пока сохранение ждало паузы, значение всё равно сохраняется", async () => {
+  const commit = vi.fn();
+  const { unmount } = await render(<Held start={1}>{(value, set) => <Slider label="Громкость" value={value} onChange={set} onCommit={commit} />}</Held>);
+  const input = labelled("Громкость");
+  await slide(input, 2, "key");
+  await changed(input);
+  await unmount();
+  expect(commit.mock.calls).toEqual([[2]]);
+});
+
+test("Slider: недоступный, без видимой подписи, подписи под полосой, значение вне пределов показано у края", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await render(
+    <>
+      <Slider label="Доля" value={30} onChange={() => {}} disabled />
+      <Slider label="Без подписи" hideLabel value={150} onChange={() => {}} marks={[0, 50, 100, 200]} format={(n) => `${n}%`} />
+    </>
+  );
+  const off = labelled("Доля");
+  expect(off.disabled).toBe(true);
+  expect(all(".pui-slider-value[data-disabled]")).toHaveLength(1);
+  const alone = labelled("Без подписи");
+  expect(alone.closest(".pui-field")?.querySelector("label")?.className).toContain("pui-hidden");
+  expect(alone.closest(".pui-field")?.className).toContain("pui-slider-inline");
+  expect([alone.value, alone.getAttribute("aria-valuetext")]).toEqual(["100", "100%"]);
+  expect(warn.mock.calls.flat().join(" ")).toContain("Slider: value 150 вне пределов 0…100");
+  expect(all(".pui-slider-mark").map((m) => m.textContent)).toEqual(["0%", "50%", "100%"]);
+  expect(all(".pui-slider-mark").map((m) => m.dataset["edge"])).toEqual(["start", undefined, "end"]);
+  expect(alone.hasAttribute("aria-required")).toBe(false);
+});
+
+test("Slider: форма получает значение по имени, ref на полосе", async () => {
+  const ref = { current: null as HTMLInputElement | null };
+  await render(
+    <form>
+      <Slider label="Громкость" name="volume" value={70} onChange={() => {}} ref={ref} />
+    </form>
+  );
+  const form = one<HTMLFormElement>("form");
+  expect(new FormData(form).get("volume")).toBe("70");
+  expect(ref.current).toBe(labelled("Громкость"));
+});
+
+test("числа ползунков: разряды неразрывным пробелом, общая единица отрезка один раз", () => {
+  expect([formatValue(4990), formatValue(12500), formatValue(1234.5), formatValue(Number.NaN)]).toEqual([nb("4 990"), nb("12 500"), nb("1 234,5"), "—"]);
+  expect(rangeText(nb("1 000 ₽"), nb("5 000 ₽"))).toBe(nb("1 000 – 5 000 ₽"));
+  expect(rangeText("10%", "50%")).toBe("10 – 50%");
+  expect(rangeText("9:00", "18:00")).toBe("9:00 – 18:00");
+  expect(rangeText("—", "—")).toBe("— – —");
+});
+
+// ───────────────────────────── RangeSlider
+
+const rub = (n: number) => `${formatValue(n)}\u00a0₽`;
+
+test("RangeSlider: группа с подписью, у ползунков свои имена «от» и «до», число справа одной строкой", async () => {
+  await render(<RangeSlider label="Цена" hint="Без доставки" value={{ from: 1000, to: 5000 }} onChange={() => {}} max={10000} step={100} format={rub} />);
+  const group = one('[role="group"]');
+  expect(document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent).toBe("Цена");
+  const [from, to] = [named("Цена, от"), named("Цена, до")];
+  expect([from.value, to.value]).toEqual(["1000", "5000"]);
+  expect([from.getAttribute("aria-valuetext"), to.getAttribute("aria-valuetext")]).toEqual([nb("1 000 ₽"), nb("5 000 ₽")]);
+  expect(document.getElementById(from.getAttribute("aria-describedby")!)?.textContent).toBe("Без доставки");
+  expect(from.id).not.toBe(to.id);
+  expect(one(".pui-slider-value").textContent).toBe(nb("1 000 – 5 000 ₽"));
+  expect([group.style.getPropertyValue("--pui-from"), group.style.getPropertyValue("--pui-to")]).toEqual(["10%", "50%"]);
+});
+
+test("RangeSlider: начало не заходит за конец ближе minGap, ползунок останавливается", async () => {
+  const seen = vi.fn();
+  await render(<Held<NumberRange> start={{ from: 20, to: 60 }} seen={seen}>{(value, set) => <RangeSlider label="Цена" value={value} onChange={set} minGap={10} />}</Held>);
+  await slide(named("Цена, от"), 45);
+  await slide(named("Цена, от"), 80);
+  await slide(named("Цена, до"), 10);
+  expect(seen.mock.calls).toEqual([[{ from: 45, to: 60 }], [{ from: 50, to: 60 }]]);
+  expect([named("Цена, от").value, named("Цена, до").value]).toEqual(["50", "60"]);
+  await key(named("Цена, до"), "PageUp");
+  expect(seen.mock.calls.at(-1)).toEqual([{ from: 50, to: 70 }]);
+});
+
+test("RangeSlider: onCommit один раз, когда отпустили ползунок", async () => {
+  const commit = vi.fn();
+  await render(<Held<NumberRange> start={{ from: 20, to: 60 }}>{(value, set) => <RangeSlider label="Цена" value={value} onChange={set} onCommit={commit} />}</Held>);
+  const to = named("Цена, до");
+  await slide(to, 70);
+  await slide(to, 75);
+  expect(one(".pui-slider-bubble").textContent).toBe("75");
+  expect(commit).not.toHaveBeenCalled();
+  await release(to);
+  expect(commit.mock.calls).toEqual([[{ from: 20, to: 75 }]]);
+});
+
+test("RangeSlider: нажатие на полосу мимо ползунков двигает ближний и тянет его дальше, отпустили: сохранить", async () => {
+  const commit = vi.fn();
+  await render(<Held<NumberRange> start={{ from: 20, to: 60 }}>{(value, set) => <RangeSlider label="Часы" value={value} onChange={set} onCommit={commit} />}</Held>);
+  const box = one(".pui-slider-box");
+  box.getBoundingClientRect = () => ({ left: 0, right: 214, width: 214, top: 0, bottom: 20, height: 20, x: 0, y: 0, toJSON: () => ({}) });
+  const at = (type: string, ratio: number) => act(async () => void box.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: 7 + ratio * 200, pointerType: "mouse" })));
+  await at("pointerdown", 0.75);
+  expect(named("Часы, до").value).toBe("75");
+  expect(focused()).toBe(named("Часы, до"));
+  await at("pointermove", 0.9);
+  expect(named("Часы, до").value).toBe("90");
+  await at("pointerup", 0.9);
+  expect(commit.mock.calls).toEqual([[{ from: 20, to: 90 }]]);
+  await at("pointerdown", 0.1);
+  await at("pointerup", 0.1);
+  expect(commit.mock.calls.at(-1)).toEqual([{ from: 10, to: 90 }]);
+});
+
+test("RangeSlider: ползунки в одной точке у края, сверху тот, который можно сдвинуть", async () => {
+  const { rerender } = await render(<RangeSlider label="Цена" value={{ from: 100, to: 100 }} onChange={() => {}} />);
+  expect(named("Цена, от").hasAttribute("data-front")).toBe(true);
+  expect(named("Цена, до").hasAttribute("data-front")).toBe(false);
+  await rerender(<RangeSlider label="Цена" value={{ from: 0, to: 0 }} onChange={() => {}} />);
+  expect(named("Цена, до").hasAttribute("data-front")).toBe(true);
+});
+
+test("RangeSlider: недоступный, перепутанные концы показаны по порядку", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await render(<RangeSlider label="Цена" value={{ from: 70, to: 30 }} onChange={() => {}} disabled />);
+  expect([named("Цена, от").value, named("Цена, до").value]).toEqual(["30", "70"]);
+  expect([named("Цена, от").disabled, named("Цена, до").disabled]).toEqual([true, true]);
+  expect(one(".pui-slider-box").hasAttribute("data-disabled")).toBe(true);
+  expect(warn.mock.calls.flat().join(" ")).toContain("RangeSlider: value.from больше value.to");
+});
+
+// ───────────────────────────── Sheet
+
+function WithSheet({ onClose, stays, children, actions }: { onClose?: () => unknown; stays?: boolean; children?: ReactNode; actions?: ReactNode }) {
+  const [shown, show] = useState(false);
+  return (
+    <>
+      <button id="open" onClick={() => show(true)}>
+        открыть
+      </button>
+      {shown && (
+        <Sheet
+          title="Ноутбук для дизайнера"
+          description="№ 1042"
+          actions={actions}
+          headerActions={<button aria-label="Изменить">✎</button>}
+          onClose={() => {
+            onClose?.();
+            if (!stays) show(false);
+          }}
+        >
+          {children}
+        </Sheet>
+      )}
+    </>
+  );
+}
+const openSheet = async () => {
+  const opener = one<HTMLButtonElement>("#open");
+  await act(async () => opener.focus());
+  await click(opener);
+  await pause(60);
+};
+
+test("Sheet: в портале с ролью окна, заголовок и строка под ним названы, фокус на панели и обратно", async () => {
+  const { el } = await render(<WithSheet>подробности</WithSheet>);
+  await openSheet();
+  const sheet = one('[role="dialog"]');
+  expect(el.contains(sheet)).toBe(false);
+  expect(sheet.className).toContain("pui-sheet pui-sheet-md");
+  expect(document.getElementById(sheet.getAttribute("aria-labelledby")!)?.textContent).toBe("Ноутбук для дизайнера");
+  expect(document.getElementById(sheet.getAttribute("aria-describedby")!)?.textContent).toBe("№ 1042");
+  expect(focused()).toBe(sheet);
+  expect(one(".pui-sheet-body").textContent).toBe("подробности");
+  expect(all(".pui-sheet-actions button").map((b) => b.getAttribute("aria-label"))).toEqual(["Изменить", "Закрыть"]);
+  expect(one(".pui-sheet-footer").childElementCount).toBe(0);
+  await click(button("Закрыть"));
+  await pause(60);
+  expect(all('[role="dialog"]')).toHaveLength(0);
+  expect(focused().id).toBe("open");
+});
+
+test("Sheet: autoFocus автора сильнее фокуса на панели", async () => {
+  await render(
+    <WithSheet>
+      <input id="first" />
+      <input id="second" autoFocus />
+    </WithSheet>
+  );
+  await openSheet();
+  expect(focused().id).toBe("second");
+});
+
+test("Sheet: Esc и нажатие на фон просят закрыть, панель открыта, пока её рисуют", async () => {
+  const closed = vi.fn();
+  await render(<WithSheet onClose={closed} stays />);
+  await openSheet();
+  await key(focused(), "Escape");
+  await pause(30);
+  expect(closed).toHaveBeenCalledTimes(1);
+  expect(all('[role="dialog"]')).toHaveLength(1);
+  await click(one(".pui-dialog-backdrop"));
+  await pause(30);
+  expect(closed).toHaveBeenCalledTimes(2);
+  await click(one(".pui-sheet-body"));
+  expect(closed).toHaveBeenCalledTimes(2);
+});
+
+test("Sheet: кнопки внизу, «Назад» в шапке, ширина, класс и ref", async () => {
+  const back = vi.fn();
+  const ref = { current: null as HTMLDivElement | null };
+  await render(
+    <Sheet title="Изменить" onClose={() => {}} onBack={back} size="lg" className="mine" ref={ref} start={<span className="face" />} actions={<Button variant="primary">Сохранить</Button>}>
+      текст
+    </Sheet>
+  );
+  await pause(30);
+  const sheet = one('[role="dialog"]');
+  expect(ref.current).toBe(sheet);
+  expect(sheet.className).toBe("pui-sheet pui-sheet-lg mine");
+  expect(one(".pui-sheet-footer").textContent).toBe("Сохранить");
+  expect(one(".pui-sheet-header > :first-child").getAttribute("aria-label")).toBe("Назад");
+  expect(one(".pui-sheet-start > .face")).toBeTruthy();
+  await click(button("Назад"));
+  expect(back).toHaveBeenCalledTimes(1);
+});
+
+test("Sheet: форма внутри ставит кнопку в низ панели и закрывает панель после успеха", async () => {
+  const closed = vi.fn();
+  const sent = deferred();
+  const submit = vi.fn(() => sent.promise);
+  await render(
+    <WithSheet onClose={closed}>
+      <Form submit="Сохранить изменения" onSubmit={submit}>
+        <Held start="Ноутбук">{(value, set) => <Input label="Название" value={value} onChange={set} />}</Held>
+      </Form>
+    </WithSheet>
+  );
+  await openSheet();
+  expect(one(".pui-sheet-footer").textContent).toBe("Сохранить изменения");
+  await click(button("Сохранить изменения"));
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(closed).not.toHaveBeenCalled();
+  await act(async () => sent.resolve());
+  await pause(30);
+  expect(closed).toHaveBeenCalledTimes(1);
+  expect(all('[role="dialog"]')).toHaveLength(0);
+});
+
+test("confirm поверх панели: Esc закрывает только вопрос, панель под ним притемнена", async () => {
+  const closed = vi.fn();
+  const answers: boolean[] = [];
+  await render(<WithSheet onClose={closed} actions={<Button id="ask" onClick={async () => void answers.push(await confirm({ title: "Удалить заявку?", confirm: "Удалить" }))}>Удалить</Button>} />);
+  await openSheet();
+  await click(one("#ask"));
+  await pause(60);
+  expect(all('[role="dialog"] h2').map((h) => h.textContent)).toEqual(["Ноутбук для дизайнера", "Удалить заявку?"]);
+  expect(one(".pui-sheet").hasAttribute("data-pui-covered")).toBe(true);
+  await act(async () => focused().blur());
+  await key(document.body, "Escape");
+  await pause(60);
+  expect(answers).toEqual([false]);
+  expect(closed).not.toHaveBeenCalled();
+  expect(one(".pui-sheet").hasAttribute("data-pui-covered")).toBe(false);
+  await key(focused(), "Escape");
+  await pause(30);
+  expect(closed).toHaveBeenCalledTimes(1);
+});
+
+// ───────────────────────────── вид в узком окне
+
+test("css панелей: узкое окно, уменьшенное движение, цвета только переменными", () => {
+  const css = readFileSync("src/ui/css/72-panels.css", "utf8");
+  expect(css.startsWith("@layer pachca {")).toBe(true);
+  expect(css).toMatch(/@container pui \(max-width: 383\.98px\) \{[^}]*\.pui-accordion-summary \{ padding-inline: 16px; \}\s*\.pui-accordion-panel \{ --pui-accordion-x: 16px; \}/);
+  // Список в разделе берёт отступ раздела из переменной: панель сама контейнер, и её ширина отступ не решает
+  expect(css).toMatch(/\.pui-accordion-panel > \.pui-list \{ margin: -16px calc\(-1 \* var\(--pui-accordion-x\)\);/);
+  expect(css).toMatch(/@media \(max-width: 479\.98px\) \{\s*\.pui-sheet \{ width: 100%; border-left: 0; box-shadow: none; \}/);
+  expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^]*\.pui-sheet \{ animation-name: pui-fade-in; \}/);
+  const rules = css.replace(/:root \{[^}]*\}/, "").replace(/mask-image: [^;]*;/g, "");
+  expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|oklch\(|hsl\(/i);
+  expect(rules).not.toMatch(/--pui-[a-z-]*\d/);
+});

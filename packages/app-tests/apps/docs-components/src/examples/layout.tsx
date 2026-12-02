@@ -4,11 +4,13 @@ import {
   Button,
   Card,
   Divider,
+  ExpandableText,
   Filter,
   Grid,
   Heading,
   List,
   ListItem,
+  Markdown,
   NavTab,
   NavTabs,
   Page,
@@ -17,6 +19,7 @@ import {
   SearchInput,
   Stack,
   Text,
+  toast,
   Toolbar,
 } from "@pachca/app-react/ui";
 
@@ -147,5 +150,38 @@ export function DividerExample() {
         Повторить прошлую
       </Button>
     </Stack>
+  );
+}
+
+export function MarkdownExample() {
+  const text = [
+    "Монитор нужен **к понедельнику**: на старом мигает половина экрана.",
+    "",
+    "- 27 дюймов, матовый экран",
+    "- подставка с регулировкой высоты",
+    "",
+    "> Подойдёт и монитор со склада, если он исправен.",
+    "",
+    "Модель: https://example.com/monitor-27, вопросы к @galeev",
+  ].join("\n");
+  return (
+    <Card title="Монитор 27 дюймов">
+      <Markdown text={text} onMention={(nickname) => toast(`Профиль @${nickname}`)} />
+    </Card>
+  );
+}
+
+export function ExpandableTextExample() {
+  const text =
+    "Переезжаем 14 декабря. Подпишите коробки своим именем и номером стола, а технику оставьте на месте: " +
+    "её перевезёт подрядчик и подключит к утру понедельника. Личные вещи заберите до вечера пятницы. " +
+    "Пропуска в новый офис выдадут на ресепшене, ключи от шкафчиков у администратора. " +
+    "Если что-то потеряется при переезде, напишите в канал «Офис».";
+  return (
+    <Card title="Переезд в новый офис">
+      <ExpandableText lines={3}>
+        <Text>{text}</Text>
+      </ExpandableText>
+    </Card>
   );
 }

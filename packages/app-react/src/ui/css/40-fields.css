@@ -4,7 +4,9 @@
     min-width: 0; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: light-dark(var(--pui-background), transparent); box-shadow: var(--pui-shadow-sm); color: var(--pui-foreground); font-size: 14px; line-height: 20px; transition: border-color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); outline: 0;
   }
   .pui-control { display: flex; align-items: center; width: 100%; min-height: 36px; cursor: text; }
-  .pui-control:hover, .pui-textarea:hover, .pui-own-field > :is(input, textarea, select):hover { border-color: var(--pui-border-accent); }
+  @media (hover: hover) {
+    .pui-control:hover, .pui-textarea:hover, .pui-own-field > :is(input, textarea, select):hover { border-color: var(--pui-border-accent); }
+  }
   .pui-control:focus-within, .pui-control[data-open], .pui-textarea:focus, .pui-own-field > :is(input, textarea, select):focus { border-color: var(--pui-border-elevated); }
   .pui-control[data-invalid], .pui-textarea[data-invalid], .pui-own-field > [aria-invalid="true"]:is(input, textarea, select) { border-color: var(--pui-destructive); }
   .pui-control:is([data-disabled], [data-readonly]), .pui-textarea:is(:disabled, :read-only), .pui-own-field > :is(input, textarea, select):disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); cursor: default; }
@@ -20,7 +22,9 @@
   .pui-control-has-end > .pui-control-input { padding-right: 3px; }
   .pui-control-unit { padding-right: 11px; white-space: nowrap; }
   .pui-control-clear { display: flex; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted-icon); }
-  .pui-control-clear:hover { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
+  @media (hover: hover) {
+    .pui-control-clear:hover { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
+  }
   .pui-control-input::-webkit-search-cancel-button { display: none; }
   .pui-control-input:-webkit-autofill { -webkit-text-fill-color: currentColor; box-shadow: 0 0 0 100px var(--pui-card) inset; caret-color: currentColor; }
 
@@ -35,14 +39,18 @@
 
   /* Поиск */
   .pui-search { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 360px; min-width: 0; height: 36px; padding: 0 3px 0 10px; border: 1px solid transparent; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); cursor: text; transition: border-color 0.15s var(--pui-ease); }
-  .pui-search:hover { border-color: var(--pui-border-accent); }
+  @media (hover: hover) {
+    .pui-search:hover { border-color: var(--pui-border-accent); }
+  }
   .pui-search:focus-within { border-color: var(--pui-border-elevated); }
   .pui-search[data-disabled] { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); pointer-events: none; }
   .pui-search-icon { color: var(--pui-muted-icon); }
   .pui-search-spinner { margin: 0 1px; animation: pui-spin 0.75s linear infinite, pui-fade-in 0.1s 0.35s backwards; }
   .pui-search-input { flex: 1; min-width: 0; min-height: 34px; padding: 6px 0; border: 0; background: transparent; outline: 0; font-weight: 500; text-overflow: ellipsis; }
   .pui-search-clear { display: flex; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted); }
-  .pui-search-clear:hover { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
+  @media (hover: hover) {
+    .pui-search-clear:hover { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
+  }
 
   /* Дата и время */
   .pui-date .pui-control-start, .pui-time .pui-control-start { color: var(--pui-muted-icon); }
@@ -58,7 +66,9 @@
   .pui-calendar-head { display: flex; align-items: center; height: 32px; margin: -1px 4px 10px; }
   .pui-calendar-title { flex: 1; text-align: center; font-weight: 500; white-space: nowrap; }
   .pui-calendar-arrow { display: flex; flex: none; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted-icon); }
-  .pui-calendar-arrow:hover { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
+  @media (hover: hover) {
+    .pui-calendar-arrow:hover { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
+  }
   .pui-calendar-arrow:disabled { opacity: 0.4; pointer-events: none; }
   .pui-calendar-weekdays { display: grid; grid-template-columns: repeat(7, 34px); text-align: center; color: var(--pui-muted); }
   .pui-calendar-week { display: grid; grid-template-columns: repeat(7, 34px); margin-top: 4px; }
@@ -67,7 +77,9 @@
   .pui-calendar-cell[data-today] { border-color: var(--pui-border); }
   .pui-calendar-cell[aria-selected="true"] { background: var(--pui-primary-soft); }
   .pui-calendar-day { display: block; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--pui-radius-s); background: transparent; color: var(--pui-foreground); font-weight: 500; text-align: center; }
-  .pui-calendar-day:hover { background: var(--pui-card-accent); }
+  @media (hover: hover) {
+    .pui-calendar-day:hover { background: var(--pui-card-accent); }
+  }
   .pui-calendar-day:focus-visible { outline-offset: -1px; }
   .pui-calendar-cell[data-outside] > .pui-calendar-day { color: var(--pui-muted); }
   .pui-calendar-cell[aria-selected="true"] > .pui-calendar-day { background: transparent; color: var(--pui-foreground-primary); }
@@ -75,7 +87,10 @@
 
   .pui-time-popup { width: var(--anchor-width); max-height: min(240px, var(--available-height)); padding: 4px; scrollbar-width: thin; }
   .pui-time-row { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 8px 10px; border-radius: var(--pui-radius-s); font-weight: 500; scroll-margin: 4px; cursor: pointer; -webkit-user-select: none; user-select: none; }
-  .pui-time-row:hover, .pui-time-row[data-active], .pui-time-row[aria-selected="true"] { background: var(--pui-card-accent); }
+  .pui-time-row:is([data-active], [aria-selected="true"]) { background: var(--pui-card-accent); }
+  @media (hover: hover) {
+    .pui-time-row:hover { background: var(--pui-card-accent); }
+  }
   .pui-time-check { color: var(--pui-foreground-primary); }
 
   /* Файлы */
@@ -98,7 +113,9 @@
   .pui-files { display: flex; flex-direction: column; gap: 4px; min-width: 0; border-radius: var(--pui-radius-s); }
   .pui-files-over { outline: 2px dashed var(--pachca-primary); outline-offset: 4px; }
   .pui-files-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; width: 100%; padding: 32px; border: 2px dashed var(--pui-border); border-radius: var(--pui-radius-m); background: transparent; color: var(--pui-muted); text-align: center; text-wrap: balance; transition: border-color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); }
-  .pui-files-zone:hover { border-color: var(--pui-muted-icon); }
+  @media (hover: hover) {
+    .pui-files-zone:hover { border-color: var(--pui-muted-icon); }
+  }
   .pui-files-zone[data-invalid] { border-color: var(--pui-destructive); }
   .pui-files-zone-over { border-color: var(--pachca-primary); background: color-mix(in oklab, var(--pachca-primary) 5%, transparent); }
   .pui-files-zone:disabled { border-color: var(--pui-border); color: var(--pui-foreground-disabled); pointer-events: none; }
@@ -126,7 +143,9 @@
   .pui-file-size { font-size: 13px; line-height: 16px; color: var(--pui-muted); }
   .pui-file-failed { font-size: 13px; line-height: 16px; color: var(--pui-destructive); }
   .pui-file-failed > button { padding: 0; border: 0; background: none; color: inherit; font-weight: 500; text-align: left; }
-  .pui-file-failed > button:hover { text-decoration: underline; }
+  @media (hover: hover) {
+    .pui-file-failed > button:hover { text-decoration: underline; }
+  }
 
   /* Форма */
   .pui-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -135,6 +154,26 @@
   .pui-form-alert { font-size: 13px; line-height: 16px; color: var(--pui-destructive); overflow-wrap: anywhere; }
   .pui-form-footer-dialog { flex: 1 1 100%; margin-top: 0; }
   .pui-form-footer-dialog > .pui-form-actions { justify-content: flex-end; }
+
+  /* Касание: отклик, пока палец на месте */
+  @media (hover: none) {
+    .pui-control-clear:active, .pui-search-clear:active, .pui-calendar-arrow:active { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
+    .pui-calendar-day:active, .pui-time-row:active { background: var(--pui-card-accent); }
+    .pui-files-zone:active { border-color: var(--pui-muted-icon); }
+    .pui-file-failed > button:active { text-decoration: underline; }
+  }
+  /* Палец. Текст в поле не меньше 16 px, иначе iOS увеличивает страницу при фокусе. Места нажатия от 44 px */
+  @media (pointer: coarse) {
+    .pui-control-input, .pui-textarea, .pui-search-input, .pui-own-field > :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) { font-size: 16px; }
+    .pui-control-clear, .pui-search-clear, .pui-calendar-arrow { position: relative; }
+    :is(.pui-control-clear, .pui-search-clear, .pui-calendar-arrow)::after { content: ""; position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; translate: -50% -50%; }
+    .pui-calendar { width: 308px; }
+    .pui-calendar-weekdays, .pui-calendar-week { grid-template-columns: repeat(7, 44px); }
+    .pui-calendar-cell { width: 44px; height: 44px; }
+    .pui-calendar-day { width: 42px; height: 42px; }
+    .pui-time-row { height: 44px; }
+    .pui-file-failed > button { padding-block: 12px; margin-block: -12px; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .pui-control, .pui-textarea, .pui-search, .pui-files-zone { transition: none; }

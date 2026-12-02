@@ -632,8 +632,16 @@ function signatures() {
 
 const UI = path.join(PACKAGES, 'app-react/src/ui');
 const FIELDS = '/guides/apps/components-forms#obschie-svoystva-poley';
-/** Types of src/ui/internal that several components share: one block each, not a table in every component. */
-const SHARED = ['internal/options.ts', 'internal/people.tsx'];
+/**
+ * Types of src/ui/internal that several components share: one block each, not a table in every
+ * component. Only what index.ts exports: the rest of these files is for the library itself.
+ */
+const SHARED = [
+  'internal/options.ts',
+  'internal/people.tsx',
+  'internal/chart.ts',
+  'internal/schedule.ts',
+];
 
 /** A cell of a table ends without a period, as the other tables of the section. */
 const sentences = (text: string) => text.replace(/\.$/, '');
@@ -755,6 +763,10 @@ function partsOf(node: ts.InterfaceDeclaration, file: ts.SourceFile, where: stri
     }
   };
   visit(node.members.filter(ts.isPropertySignature).map((m) => typeText(m.type, file)));
+  // A type the data must fit: `Timeline<E extends TimelineEvent, R extends TimelineRow>`
+  visit(
+    (node.typeParameters ?? []).flatMap((p) => (p.constraint ? [p.constraint.getText(file)] : []))
+  );
   return parts;
 }
 
@@ -835,11 +847,21 @@ function components() {
     field,
     path.relative(repo, field.fileName)
   );
-  // Shared types of the choice fields: a block each.
+  // Shared types of the fields, the charts and the calendars: a block each.
+  const published = new Set(
+    index.statements.flatMap((s) =>
+      ts.isExportDeclaration(s) && s.exportClause && ts.isNamedExports(s.exportClause)
+        ? s.exportClause.elements.map((e) => e.name.text)
+        : []
+    )
+  );
   for (const f of SHARED) {
     const shared = sourceFile(path.join(UI, f));
+    const where = path.relative(repo, shared.fileName);
+    const heads = new Set<string>();
+    let first = '';
     for (const d of shared.statements) {
-      if (!ts.isInterfaceDeclaration(d)) continue;
+      if (!ts.isInterfaceDeclaration(d) || !published.has(d.name.text)) continue;
       const exported = ts.getModifiers(d)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
       if (!exported) continue;
       const alias = shared.statements.find(
@@ -850,10 +872,27 @@ function components() {
       const head = alias
         ? `${code(alias.name.text)} это ${code(alias.type.getText(shared).replace(/\s+/g, ' '))}. Поля ${code(d.name.text)}:`
         : `Поля ${code(d.name.text)}:`;
-      blocks[`ui:${d.name.text}`] = [
-        head,
-        propsTable(d, shared, path.relative(repo, shared.fileName), 'Поле'),
-      ].join('\n\n');
+      if (alias) heads.add(alias.name.text);
+      first ||= `ui:${d.name.text}`;
+      blocks[`ui:${d.name.text}`] = [head, propsTable(d, shared, where, 'Поле')].join('\n\n');
+    }
+    // The other public types of the file go under its first block: `ChartTone`, `ChartFormat`.
+    for (const a of shared.statements) {
+      if (
+        !first ||
+        !ts.isTypeAliasDeclaration(a) ||
+        !published.has(a.name.text) ||
+        heads.has(a.name.text)
+      ) {
+        continue;
+      }
+      const { text } = doc(a);
+      if (/[<{]/.test(text.replace(/`[^`]*`/g, ''))) {
+        problems.push(`${where}: JSDoc of ${a.name.text} has < or { outside backticks`);
+      }
+      const value = a.type.getText(shared).replace(/\s+/g, ' ');
+      blocks[first] +=
+        `\n\n${[`${code(a.name.text)} это ${code(value)}.`, ...(text ? [text] : [])].join(' ')}`;
     }
   }
 }

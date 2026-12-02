@@ -8,6 +8,10 @@ export { Heading, type HeadingProps } from "./Heading.js";
 export { Text, type TextProps } from "./Text.js";
 export { Divider, type DividerProps } from "./Divider.js";
 
+// Текст
+export { Markdown, type MarkdownProps } from "./Markdown.js";
+export { ExpandableText, type ExpandableTextProps } from "./ExpandableText.js";
+
 // Действия
 export { Button, type ButtonProps } from "./Button.js";
 export { IconButton, type IconButtonProps } from "./IconButton.js";
@@ -15,6 +19,7 @@ export { Menu, type MenuProps, type MenuAction, type MenuItem } from "./Menu.js"
 export { Tooltip, type TooltipProps } from "./Tooltip.js";
 export { Popover, type PopoverProps } from "./Popover.js";
 export { Kbd, type KbdProps } from "./Kbd.js";
+export { CopyButton, type CopyButtonProps } from "./CopyButton.js";
 
 // Что показать
 export { Tabs, type TabsProps, type TabItem } from "./Tabs.js";
@@ -22,6 +27,8 @@ export { NavTabs, type NavTabsProps } from "./NavTabs.js";
 export { NavTab, type NavTabProps } from "./NavTab.js";
 export { Filter, type FilterProps, type FilterOption } from "./Filter.js";
 export { FilterMulti, type FilterMultiProps } from "./FilterMulti.js";
+export { Accordion, type AccordionProps, type AccordionItem } from "./Accordion.js";
+export { Collapsible, type CollapsibleProps } from "./Collapsible.js";
 
 // Форма и поля
 export { useForm, type FormState, type FormField, type FormCheck } from "./useForm.js";
@@ -31,6 +38,9 @@ export { Field, type FieldProps } from "./Field.js";
 export { Input, type InputProps } from "./Input.js";
 export { Textarea, type TextareaProps } from "./Textarea.js";
 export { NumberInput, type NumberInputProps } from "./NumberInput.js";
+export { Slider, type SliderProps } from "./Slider.js";
+export { RangeSlider, type RangeSliderProps, type NumberRange } from "./RangeSlider.js";
+export { CopyField, type CopyFieldProps } from "./CopyField.js";
 export { SearchInput, type SearchInputProps } from "./SearchInput.js";
 export { DateInput, type DateInputProps } from "./DateInput.js";
 export { DateRangeInput, type DateRangeInputProps, type DateRange } from "./DateRangeInput.js";
@@ -61,6 +71,7 @@ export { SettingsRow, type SettingsRowProps } from "./SettingsRow.js";
 export { Facts, type FactsProps, type Fact } from "./Facts.js";
 export { Stat, type StatProps, type StatProgress } from "./Stat.js";
 export { Progress, type ProgressProps } from "./Progress.js";
+export { Steps, type StepsProps, type StepItem, type StepState, type StepPerson } from "./Steps.js";
 export { Tag, type TagProps } from "./Tag.js";
 export { Badge, type BadgeProps } from "./Badge.js";
 export { Dot, type DotProps } from "./Dot.js";
@@ -68,10 +79,25 @@ export { type Tone } from "./internal/base.js";
 export { Avatar, type AvatarProps } from "./Avatar.js";
 export { AvatarGroup, type AvatarGroupProps, type AvatarGroupPerson } from "./AvatarGroup.js";
 export { Person, type PersonProps } from "./Person.js";
+export { PersonCard, type PersonCardProps, type PersonCardPerson } from "./PersonCard.js";
 export { EmojiIcon, type EmojiIconProps } from "./EmojiIcon.js";
+
+// Графики
+export { BarChart, type BarChartProps } from "./BarChart.js";
+export { LineChart, type LineChartProps } from "./LineChart.js";
+export { DonutChart, type DonutChartProps } from "./DonutChart.js";
+export { Sparkline, type SparklineProps } from "./Sparkline.js";
+export { type ChartSeries, type ChartTone, type ChartFormat } from "./internal/chart.js";
+
+// Календари
+export { CalendarMonth, type CalendarMonthProps } from "./CalendarMonth.js";
+export { CalendarWeek, type CalendarWeekProps, type CalendarSlot } from "./CalendarWeek.js";
+export { Timeline, type TimelineProps, type TimelineRow, type TimelineEvent } from "./Timeline.js";
+export { type CalendarEvent, weekStart } from "./internal/schedule.js";
 
 // Ответ экрана
 export { Dialog, type DialogProps } from "./Dialog.js";
+export { Sheet, type SheetProps } from "./Sheet.js";
 export { confirm, type ConfirmOptions } from "./confirm.js";
 export { toast, type ToastOptions, type ToastAction } from "./toast.js";
 export { Banner, type BannerProps } from "./Banner.js";

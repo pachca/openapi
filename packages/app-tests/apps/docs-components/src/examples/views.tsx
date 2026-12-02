@@ -1,6 +1,23 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Filter, FilterMulti, List, ListItem, NavTab, NavTabs, Stack, Tabs } from "@pachca/app-react/ui";
+import {
+  Accordion,
+  Card,
+  Collapsible,
+  Filter,
+  FilterMulti,
+  Input,
+  List,
+  ListItem,
+  NavTab,
+  NavTabs,
+  Stack,
+  Switch,
+  Tabs,
+  Text,
+  Textarea,
+  useForm,
+} from "@pachca/app-react/ui";
 
 export function TabsExample() {
   const [tab, setTab] = useState<"mine" | "waiting" | "done">("mine");
@@ -73,5 +90,52 @@ export function FilterMultiExample() {
       onChange={setDays}
       options={{ mon: "Пн", tue: "Вт", wed: "Ср", thu: "Чт", fri: "Пт", sat: "Сб", sun: "Вс" }}
     />
+  );
+}
+
+export function AccordionExample() {
+  const [chat, setChat] = useState(true);
+  return (
+    <Accordion
+      defaultOpen={["notify"]}
+      items={[
+        {
+          id: "notify",
+          title: "Напоминания",
+          icon: "bell",
+          meta: chat ? "Включены" : "Выключены",
+          children: <Switch label="Писать согласующему в чат" checked={chat} onChange={setChat} />,
+        },
+        {
+          id: "order",
+          title: "Кто согласует",
+          icon: "list-checks",
+          meta: "3 шага",
+          children: <Text>Руководитель, бухгалтерия, финансовый директор</Text>,
+        },
+        {
+          id: "access",
+          title: "Доступ",
+          icon: "lock",
+          meta: "Только владелец",
+          disabled: true,
+          children: null,
+        },
+      ]}
+    />
+  );
+}
+
+export function CollapsibleExample() {
+  const form = useForm({ title: "", note: "" });
+  return (
+    <Card title="Новая заявка">
+      <Stack>
+        <Input label="Что нужно" required {...form.field("title")} />
+        <Collapsible title="Дополнительно" meta="необязательно">
+          <Textarea label="Комментарий для бухгалтерии" {...form.field("note")} />
+        </Collapsible>
+      </Stack>
+    </Card>
   );
 }

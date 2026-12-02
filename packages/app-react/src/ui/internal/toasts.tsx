@@ -91,8 +91,9 @@ function Toast({ toast }: { toast: ToastData }) {
       className={cx("pui-toast", toast.tone && `pui-toast-${toast.tone}`)}
       role={toast.tone === "error" ? "alert" : "status"}
       data-leaving={toast.leaving || undefined}
-      onMouseEnter={() => hold("pointer", true)}
-      onMouseLeave={() => hold("pointer", false)}
+      // Палец держит уведомление, только пока лежит на нём: касание уходит сразу, как его подняли
+      onPointerEnter={() => hold("pointer", true)}
+      onPointerLeave={() => hold("pointer", false)}
       onFocus={() => hold("focus", true)}
       onBlur={() => hold("focus", false)}
     >

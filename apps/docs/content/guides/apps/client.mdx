@@ -223,7 +223,7 @@ related:
 
 ### pachca.download
 
-Просит Пачку сохранить файл на компьютер человека. Первым параметром передают адрес из `ctx.files.url(id, { download: true })` или `Blob`. Промис вернёт [DownloadStatus](#downloadstatus), отказ придёт как [FunctionError](#functionerror), а сбой загрузки `Blob` как [UploadError](#uploaderror). Примеры в разделе [Скачать](/guides/apps/files#skachat), коды в разделе [Соединение и экран](/guides/apps/errors#soedinenie-i-ekran).
+Просит Пачку сохранить файл на компьютер или телефон сотрудника: Пачка спросит его, прежде чем сохранить. Первым параметром передают адрес из `ctx.files.url(id, { download: true })` или `Blob`. Промис вернёт [DownloadStatus](#downloadstatus), отказ придёт как [FunctionError](#functionerror), а сбой загрузки `Blob` как [UploadError](#uploaderror). Примеры в разделе [Скачать](/guides/apps/files#skachat), коды в разделе [Соединение и экран](/guides/apps/errors#soedinenie-i-ekran).
 
 ### FunctionError
 

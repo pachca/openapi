@@ -9,6 +9,7 @@ import { runReported, useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { accepts, acceptText, kindOf, sizeText } from "./internal/files.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
+import { isTouch } from "./internal/touch.js";
 
 export interface FileInputProps extends FieldBase, Base<HTMLDivElement> {
   /** Выбранные файлы, если их хранит форма. Без `value` поле хранит их само */
@@ -27,7 +28,7 @@ export interface FileInputProps extends FieldBase, Base<HTMLDivElement> {
   name?: string;
 }
 
-/** Поле для файлов: перетащить или выбрать. Само проверяет размер и вид, показывает выбранное и даёт убрать. */
+/** Поле для файлов: перетащить или выбрать. На телефоне перетаскивания нет: нажатие на поле предлагает фото, камеру или файл. Само проверяет размер и вид, показывает выбранное и даёт убрать. */
 export function FileInput({
   value,
   onChange,
@@ -46,6 +47,8 @@ export function FileInput({
   const [refused, setRefused] = useState<string>();
   const [failed, setFailed] = useState<string>();
   const [over, setOver] = useState(false);
+  // На телефоне файл не перетащить: вся область открывает выбор фото, камеры или файла
+  const [touch] = useState(isTouch);
   const [busy, run] = useBusy((error) => {
     console.error(error);
     setFailed(isFunctionError(error) ? errorText(error) : "Не загрузился");
@@ -150,7 +153,7 @@ export function FileInput({
             onClick={pick}
           >
             <Icon name="upload" size={28} />
-            <span>{multiple ? "Перетащите файлы или выберите" : "Перетащите файл или выберите"}</span>
+            <span>{touch ? (multiple ? "Выберите файлы" : "Выберите файл") : multiple ? "Перетащите файлы или выберите" : "Перетащите файл или выберите"}</span>
             {limits && <span className="pui-files-limits">{limits}</span>}
           </button>
         ) : (

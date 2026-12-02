@@ -34,7 +34,7 @@ function lettersOf(name: string, count: number): string {
   return words.map((word) => word.match(/[\p{L}\p{N}]/u)?.[0] ?? [...word][0] ?? "").join("").toUpperCase();
 }
 
-/** Картинка сотрудника, чата, бота или приложения. Без картинки рисует буквы на цветном фоне. */
+/** Картинка сотрудника, чата, бота или приложения. Без картинки рисует буквы на цветном фоне. Имя видно в подсказке под указателем, на телефоне подсказки нет: аватар сотрудника без имени рядом оберните в `PersonCard`, она открывается и касанием. */
 export function Avatar({ name, src, size = 36, shape = "circle", icon, decorative = false, className, style, id, ref }: AvatarProps) {
   const [shown, setShown] = useState<string>();
   const [failed, setFailed] = useState<string>();

@@ -213,9 +213,9 @@ test("ErrorScreen: отказ своим текстом и без повтора
   await render(<ErrorScreen error={new FunctionError(429, "rate_limited", "Too many")} onRetry={onRetry} />);
   expect(said()).toEqual(["Слишком часто. Повторите через несколько секунд", "Попробовать снова"]);
   await render(<ErrorScreen error={new FunctionError(500, "function_error", "boom at line 3")} onRetry={onRetry} />);
-  expect(said()).toEqual(["Обновите страницу или попробуйте позже", "Попробовать снова"]);
+  expect(said()).toEqual(["Откройте приложение заново или попробуйте позже", "Попробовать снова"]);
   await render(<ErrorScreen error={new TypeError("x is undefined")} onRetry={onRetry} />);
-  expect(said()).toEqual(["Обновите страницу или попробуйте позже", "Попробовать снова"]);
+  expect(said()).toEqual(["Откройте приложение заново или попробуйте позже", "Попробовать снова"]);
   await press($("button", place));
   expect(onRetry.mock.calls).toEqual([[]]);
   await render(<ErrorScreen error={new TypeError("x is undefined")} />);

@@ -1,20 +1,21 @@
 ---
 title: Компоненты
-description: "Готовые компоненты экрана приложения на React в дизайн-системе Пачки: импорт и стили, какой компонент взять под задачу, общие правила (значения, промис и отказ, подписи, загрузка, ссылки, значки), раскладка экрана, кнопки и меню, вкладки и отбор, окна, вопрос перед удалением, уведомления, пустой экран и ошибка, переход на компоненты"
+description: "Готовые компоненты экрана приложения на React в дизайн-системе Пачки: импорт и стили, какой компонент взять под задачу, общие правила (значения, промис и отказ, подписи, загрузка, ссылки, значки), раскладка экрана, текст в Markdown и длинный текст, кнопки, меню и кнопка «Скопировать», вкладки, отбор и разделы, которые раскрываются, окна и панель справа, вопрос перед удалением, уведомления, пустой экран и ошибка, переход на компоненты"
 related:
   - { path: /guides/apps/components-forms, title: Формы и поля }
   - { path: /guides/apps/components-data, title: "Списки, таблицы и карточки" }
+  - { path: /guides/apps/components-charts, title: Графики и календари }
   - { path: /guides/apps/interface, title: Интерфейс }
   - { path: /guides/apps/examples, title: Примеры и приёмы }
 ---
 
 # Компоненты
 
-Экран приложения не нужно верстать: его собирают из готовых компонентов дизайн-системы Пачки, от страницы с вкладками до окна с формой. Компоненты выглядят как сама Пачка в светлой и тёмной теме и в узкой боковой панели, работают с клавиатуры, а загрузку и отказ сервера показывают сами.
+Экран приложения не нужно верстать: его собирают из готовых компонентов дизайн-системы Пачки, от страницы с вкладками до окна с формой. Компоненты выглядят как сама Пачка в светлой и тёмной теме, подстраиваются под узкую боковую панель и экран телефона, работают с клавиатуры, а загрузку и отказ сервера показывают сами.
 
 <ImageCard src="/images/apps/ui/screen.webp" alt="Экран приложения из компонентов: вкладки «Список», «Доска», «Таблица», «Сводка» и «Настройки», ряд отбора «Все», «Новая», «В работе», «Готово», синяя кнопка «Запись» и список записей с аватарами, метками состояния и суммами" caption="Экран, собранный из компонентов" maxWidth={900} />
 
-Здесь общие правила, раскладка, действия и ответ экрана. Поля и формы описаны на странице [Формы и поля](/guides/apps/components-forms), списки, таблицы и карточки на странице [Списки, таблицы и карточки](/guides/apps/components-data).
+Здесь общие правила, раскладка, действия и ответ экрана. Поля и формы описаны на странице [Формы и поля](/guides/apps/components-forms), списки, таблицы и карточки на странице [Списки, таблицы и карточки](/guides/apps/components-data), графики и календари на странице [Графики и календари](/guides/apps/components-charts).
 
 ## Подключение
 
@@ -40,11 +41,18 @@ related:
 | Строку над списком: поиск, отбор, кнопку | [`Toolbar`](#toolbar), [`SearchInput`](/guides/apps/components-forms#searchinput), [`Filter`](#filter) |
 | Записи одна под другой | [`List`](/guides/apps/components-data#list) |
 | Записи со столбцами, чтобы сравнить | [`Table`](/guides/apps/components-data#table) |
-| Записи по этапам, которые меняют перетаскиванием | [`Board`](/guides/apps/components-data#board) |
+| Записи по этапам, которые переносят из колонки в колонку | [`Board`](/guides/apps/components-data#board) |
 | Одну запись целиком | [`Card`](/guides/apps/components-data#card) и [`Facts`](/guides/apps/components-data#facts) |
+| Подробности записи сбоку, не уходя со списка | [`Sheet`](#sheet) |
+| Кто и когда согласует запись | [`Steps`](/guides/apps/components-data#steps) |
 | Итоги и доли | [`Stat`](/guides/apps/components-data#stat) в [`Grid`](#grid) |
+| Сравнение по месяцам, доли, изменение во времени | [`BarChart`](/guides/apps/components-charts#barchart), [`DonutChart`](/guides/apps/components-charts#donutchart), [`LineChart`](/guides/apps/components-charts#linechart) |
+| Дежурства, брони, отпуска по дням | [`CalendarMonth`](/guides/apps/components-charts#calendarmonth), [`CalendarWeek`](/guides/apps/components-charts#calendarweek), [`Timeline`](/guides/apps/components-charts#timeline) |
+| Описание в Markdown, длинный текст | [`Markdown`](#markdown), [`ExpandableText`](#expandabletext) |
 | Новую запись или правку | [`FormDialog`](/guides/apps/components-forms#formdialog), на экране [`Form`](/guides/apps/components-forms#form) |
-| Настройки приложения | [`SettingsRow`](/guides/apps/components-data#settingsrow) в карточке |
+| Настройки приложения | [`SettingsRow`](/guides/apps/components-data#settingsrow) в карточке, редкие в [`Accordion`](#accordion) или [`Collapsible`](#collapsible) |
+| Число в пределах: порог, процент, цена от и до | [`Slider`](/guides/apps/components-forms#slider), [`RangeSlider`](/guides/apps/components-forms#rangeslider) |
+| Адрес, ключ или номер, который копируют | [`CopyField`](/guides/apps/components-forms#copyfield), [`CopyButton`](#copybutton) |
 | Действие над записью | [`Button`](#button), [`IconButton`](#iconbutton), [`Menu`](#menu) |
 | Вопрос перед удалением | [`confirm`](#confirm) |
 | Итог действия | [`toast`](#toast) |
@@ -52,6 +60,7 @@ related:
 | Записей пока нет | [`Empty`](#empty) |
 | Экран не открылся | [`ErrorScreen`](#errorscreen) |
 | Состояние, категорию, сотрудника | [`Tag`](/guides/apps/components-data#tag), [`Person`](/guides/apps/components-data#person) |
+| Контакты сотрудника по наведению или нажатию на имя | [`PersonCard`](/guides/apps/components-data#personcard) |
 
 Готовые экраны целиком, от списка до настроек, лежат в примере [docs-screens](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-screens/src/screens): возьмите нужный и подставьте свои поля.
 
@@ -88,7 +97,7 @@ related:
 
 ### Подписи
 
-Полю нужна подпись `label`: без неё `check` не пройдёт. Необязательна она только у строки поиска, там её заменяет лупа. Подпись, понятную из места, прячут свойством `hideLabel`: с экрана она пропадёт, а экранный диктор её прочитает. Кнопке из одного значка подпись тоже обязательна, она видна подсказкой при наведении.
+Полю нужна подпись `label`: без неё `check` не пройдёт. Необязательна она только у строки поиска, там её заменяет лупа. Подпись, понятную из места, прячут свойством `hideLabel`: с экрана она пропадёт, а экранный диктор её прочитает. Кнопке из одного значка подпись тоже обязательна: её читает экранный диктор, а в Пачке на компьютере она видна подсказкой при наведении. На телефоне подсказка от касания не открывается: [Экран на телефоне](/guides/apps/interface#ekran-na-telefone).
 
 ### Загрузка и пустой ответ
 
@@ -170,6 +179,26 @@ related:
 
 <AppSource app="docs-components" file="src/examples/layout.tsx" symbol="TextExample" imports="no" />
 
+### Markdown
+
+<AppRef id="ui:Markdown" />
+
+<ImageCard src="/images/apps/ui/markdown.webp" alt="Карточка «Монитор 27 дюймов»: строка с жирным «к понедельнику», список из двух пунктов, цитата на синем фоне и строка со ссылкой и упоминанием @galeev" caption="Markdown в карточке" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/layout.tsx" symbol="MarkdownExample" imports="no" />
+
+Текст сотрудника, ответ ИИ или сообщение из Пачки можно показывать как есть: HTML внутри остаётся текстом, а ссылкой становятся только адреса `https`, `http` и `mailto`. Пачка откроет из них только `https`, подробнее в разделе [Ссылки и переходы](/guides/apps/interface#ssylki-i-perehody). Картинки по ссылкам не загружаются, на их месте ссылка. Заголовок `#` в тексте становится заголовком третьего уровня, поэтому не спорит с заголовком экрана и карточки.
+
+### ExpandableText
+
+<AppRef id="ui:ExpandableText" />
+
+<ImageCard src="/images/apps/ui/expandable-text.webp" alt="Карточка «Переезд в новый офис»: три строки текста, последняя тает, под ними ссылка «Подробнее»" caption="ExpandableText" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/layout.tsx" symbol="ExpandableTextExample" imports="no" />
+
+Короткий текст показан целиком и без «Подробнее». Полный текст в отдельной панели открывают через `onMore`, например в [`Sheet`](#sheet).
+
 ### Divider
 
 <AppRef id="ui:Divider" />
@@ -195,6 +224,16 @@ related:
 <ImageCard src="/images/apps/ui/icon-button.webp" alt="Три кнопки-значка: синяя звезда, шестерёнка и красная корзина" caption="IconButton" maxWidth={720} />
 
 <AppSource app="docs-components" file="src/examples/actions.tsx" symbol="IconButtonExample" imports="no" />
+
+### CopyButton
+
+<AppRef id="ui:CopyButton" />
+
+<ImageCard src="/images/apps/ui/copy-button.webp" alt="Строка «Ссылка на заявку», значок копирования и кнопка с галочкой и словом «Скопировано» после нажатия" caption="CopyButton значком и кнопкой" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/actions.tsx" symbol="CopyButtonExample" imports="no" />
+
+Буфер обмена браузера фрейму закрыт, поэтому кнопка копирует через выделение текста, а где так нельзя, через буфер обмена. Значение в поле с кнопкой справа показывает [`CopyField`](/guides/apps/components-forms#copyfield).
 
 ### Menu
 
@@ -230,7 +269,7 @@ related:
 
 ## Что показать
 
-Вкладки и отбор решают, какие записи на экране. Раздел со своим адресом показывают вкладкой `NavTabs`: на него ведёт [ссылка на экран приложения](/guides/apps/interface#ssylka-na-ekran-prilozheniya), например из сообщения бота. Вкладки внутри экрана `Tabs` и отбор `Filter` хранят выбор в состоянии экрана.
+Вкладки и отбор решают, какие записи на экране. Раздел со своим адресом показывают вкладкой `NavTabs`: на него ведёт [ссылка на экран приложения](/guides/apps/interface#ssylka-na-ekran-prilozheniya), например из сообщения бота. Вкладки внутри экрана `Tabs` и отбор `Filter` хранят выбор в состоянии экрана. Редкие настройки и подробности прячут под заголовок: несколько разделов в `Accordion`, один в `Collapsible`.
 
 ### Tabs
 
@@ -272,6 +311,24 @@ related:
 
 <AppSource app="docs-components" file="src/examples/views.tsx" symbol="FilterMultiExample" imports="no" />
 
+### Accordion
+
+<AppRef id="ui:Accordion" />
+
+<ImageCard src="/images/apps/ui/accordion.webp" alt="Три раздела друг под другом: открытые «Напоминания» с пометкой «Включены» и переключателем «Писать согласующему в чат», закрытые «Кто согласует» с пометкой «3 шага» и бледный «Доступ» с пометкой «Только владелец»" caption="Accordion" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/views.tsx" symbol="AccordionExample" imports="no" />
+
+Поиск по странице в браузере открывает раздел, в котором нашёл текст.
+
+### Collapsible
+
+<AppRef id="ui:Collapsible" />
+
+<ImageCard src="/images/apps/ui/collapsible.webp" alt="Форма «Новая заявка»: поле «Что нужно», под ним открытый заголовок «Дополнительно» с пометкой «необязательно» и поле «Комментарий для бухгалтерии»" caption="Collapsible в форме" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/views.tsx" symbol="CollapsibleExample" imports="no" />
+
 ## Ответ экрана
 
 Что видит сотрудник после действия и пока данных нет:
@@ -296,6 +353,16 @@ related:
 <AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="DialogExample" imports="no" />
 
 Окно с формой для новой записи или правки собирают [`FormDialog`](/guides/apps/components-forms#formdialog): он сам закроется после успешной отправки.
+
+### Sheet
+
+<AppRef id="ui:Sheet" />
+
+<ImageCard src="/images/apps/ui/sheet.webp" alt="Панель справа поверх затемнённого экрана: эмодзи монитора, «Монитор 27 дюймов», «№ 142 · Отдел продаж», кнопки копирования и закрытия, сведения о заявке и внизу кнопки «Отклонить» и «Согласовать»" caption="Sheet" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="SheetExample" imports="no" />
+
+Панель подходит для подробностей записи, которые смотрят, не уходя со списка, таблицы или календаря. В боковой панели Пачки и на телефоне она занимает всю ширину. Форма внутри ставит свои кнопки вниз панели и закрывает её после успешной отправки, как в `Dialog`. Запись, на которую ведёт ссылка, лучше показать отдельным экраном со своим адресом: [Page](#page).
 
 ### confirm
 
@@ -355,7 +422,7 @@ related:
 
 <AppRef id="ui:ErrorScreen" />
 
-<ImageCard src="/images/apps/ui/error-screen.webp" alt="Экран ошибки: значок предупреждения, «Что-то пошло не так», «Обновите страницу или попробуйте позже» и кнопка «Попробовать снова»" caption="ErrorScreen" maxWidth={720} />
+<ImageCard src="/images/apps/ui/error-screen.webp" alt="Экран ошибки: значок предупреждения, «Что-то пошло не так», «Откройте приложение заново или попробуйте позже» и кнопка «Попробовать снова»" caption="ErrorScreen" maxWidth={720} />
 
 <AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="ErrorScreenExample" imports="no" />
 

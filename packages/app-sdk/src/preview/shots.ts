@@ -1,7 +1,7 @@
 import { CliError, EXIT } from '../cli/io.js';
 import { plural } from '../cli/text.js';
 import { pathSlug, type PreviewEvent } from './bridge.js';
-import { openShooter } from './browser.js';
+import { openShooter, PLAYWRIGHT_VERSION } from './browser.js';
 import type { Frame, PageEvent, Shooter, ShooterPage } from './cdp.js';
 import {
   EVENTS_EXPRESSION,
@@ -206,6 +206,14 @@ export async function shoot(o: ShootOptions): Promise<ShootResult> {
   const jobs: Job[] = o.shots.flatMap((shot) => views.map((view) => ({ shot, view, index: 0 })));
   jobs.forEach((j, i) => (j.index = i));
   const shooter = o.shooter ?? (await openShooter(o.env ?? process.env));
+  if (!o.shooter) {
+    try {
+      await framesCheck(shooter);
+    } catch (e) {
+      await shooter.close();
+      throw e;
+    }
+  }
   const at = stackMapper(o.sourceMaps);
   const results: { view: ViewShot; unanswered: Read['unanswered'][] }[] = new Array(jobs.length);
   let fatal: unknown;
@@ -240,6 +248,25 @@ export async function shoot(o: ShootOptions): Promise<ShootResult> {
     shots[o.shots.indexOf(job.shot)]!.views.push(r.view);
   });
   return { browser: shooter.browser, shots, unanswered };
+}
+
+// Два кадра подряд за 3 с: браузер рисует. Без кадров экран снимается до отрисовки, а анимации и requestAnimationFrame стоят
+const FRAME_CHECK =
+  'new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done(true))); setTimeout(() => done(false), 3000); })';
+
+/** Браузер, который не рисует кадры (полный Chrome на Linux без видеокарты), даёт неготовые снимки: лучше сказать сразу. */
+async function framesCheck(shooter: Shooter): Promise<void> {
+  const page = await shooter.open({ width: 350, height: 720, scale: 1, touch: false, theme: 'light' });
+  try {
+    const drawn = await page.evaluate<boolean>(FRAME_CHECK, 5000).catch(() => false);
+    if (!drawn)
+      throw new CliError(
+        `браузер не рисует кадры: ${shooter.browser}. Так ведёт себя полный Chrome на Linux без видеокарты, снимки в нём выходят до отрисовки экрана. Поставьте браузер только для снимков:\n  npx -y playwright@${PLAYWRIGHT_VERSION} install chromium-headless-shell`,
+        EXIT.error,
+      );
+  } finally {
+    await page.close();
+  }
 }
 
 function shotUrl(origin: string, shot: PlannedShot, theme: string): string {

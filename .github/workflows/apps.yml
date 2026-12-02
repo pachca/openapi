@@ -42,6 +42,13 @@ jobs:
 
       # The runner has Google Chrome, which `pachca-app preview --shots` finds
       # by itself: the snapshot tests of the examples run instead of skipping.
+      # preview --shots takes Playwright's chrome-headless-shell first. Full Chrome on a
+      # runner without a GPU draws no frames until asked for a screenshot, so screens are
+      # shot before they render. The version matches PLAYWRIGHT_VERSION in
+      # packages/app-sdk/src/preview/browser.ts.
+      - name: Browser for preview shots
+        run: npx -y playwright@1.58.2 install --with-deps chromium-headless-shell
+
       - name: Test the packages
         env:
           PACHCA_PREVIEW_SHOTS: required

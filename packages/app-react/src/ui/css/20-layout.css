@@ -137,7 +137,7 @@
   @media (hover: none) {
     :is(.pui-open, .pui-table-open), .pui-board-clickable { -webkit-user-select: none; user-select: none; }
   }
-  .pui-open:focus-visible::after { outline: 2px solid var(--pui-foreground-primary); outline-offset: -2px; border-radius: inherit; }
+  .pui-open:focus-visible::after { outline: 2px solid var(--pui-focus); outline-offset: -2px; border-radius: inherit; }
   .pui-open[aria-current]::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--pui-card-accent); }
   .pui-open[aria-busy="true"] { cursor: default; }
   .pui-card-open:focus-visible::after { border-radius: var(--pui-card-radius); }
@@ -242,7 +242,7 @@
   .pui-stat > .pui-progress { margin-top: 8px; }
   .pui-card .pui-stat { padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .pui-progress { width: 100%; height: 4px; overflow: hidden; border-radius: 999px; background: var(--pui-primary-soft); }
-  .pui-progress-fill { height: 100%; border-radius: inherit; background: var(--pui-primary-mark); transition: width 0.3s var(--pui-ease); }
+  .pui-progress-fill { height: 100%; border-radius: inherit; background: var(--pachca-primary); transition: width 0.3s var(--pui-ease); }
 
   .pui-load-more { display: flex; justify-content: center; padding: 12px; }
 

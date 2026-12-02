@@ -1,17 +1,30 @@
 // Цвет пространства для компонентов @pachca/app-react/ui: три числа настройки пространства (тон, насыщенность, светлота, как
-// их выбирает администратор) дают четыре входа CSS. Платформа пишет их на страницу приложения до первого кадра и переписывает
+// их выбирает администратор) дают пять входов CSS. Платформа пишет их на страницу приложения до первого кадра и переписывает
 // при смене цвета, компоненты выводят из них свои цвета (`src/ui/css/00-tokens.css` пакета @pachca/app-react).
-// Насыщенность в пределах sRGB и подкраска серых перенесены из веба Пачки строка в строку. Эталон: cases.json рядом.
+// Входы те же числа, что веб Пачки ставит своим переменным цвета пространства, без округления: с ними компоненты выглядят
+// так же, как Пачка вокруг приложения. Насыщенность в пределах sRGB и подкраска серых перенесены из веба строка в строку.
+// Эталон: cases.json рядом.
 
 /** Стандартный цвет пространства Пачки. Стандартная схема значит «цвета не передавать», а не эти числа. */
 export const DEFAULT_SPACE_THEME = Object.freeze({ hue: 271, chroma: 0.22, lightness: 0.5482 });
 
-/** Предел ползунка насыщенности в настройке пространства. */
-const CHROMA_MAX = 0.37;
+/** Предел насыщенности в настройке пространства: столько принимает API, веб берёт число как есть. */
+const CHROMA_MAX = 1;
 
-const round4 = (x) => Math.round(x * 1e4) / 1e4;
-const round2 = (x) => Math.round(x * 100) / 100;
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/** Число для CSS: та же запись, что у `String`, но без экспоненты (`1.5e-7` становится `0.00000015`), значение то же. */
+function plain(n) {
+  const s = String(n);
+  const m = /^(-?)(\d)(?:\.(\d+))?e([+-]\d+)$/.exec(s);
+  if (!m) return s;
+  const [, sign, lead, rest = '', exp] = m;
+  const digits = lead + rest;
+  const point = 1 + Number(exp);
+  if (point <= 0) return `${sign}0.${'0'.repeat(-point)}${digits}`;
+  if (point >= digits.length) return sign + digits + '0'.repeat(point - digits.length);
+  return `${sign}${digits.slice(0, point)}.${digits.slice(point)}`;
+}
 
 function oklchToLinearRgb(L, C, H) {
   const a = C * Math.cos((H * Math.PI) / 180);
@@ -70,30 +83,35 @@ export function primarySurfaceTintInfluence(L, C) {
 }
 
 /**
- * Четыре входа CSS из настройки пространства. `null` для пустой или неверной настройки: тогда компоненты в стандартных цветах.
- * Тон приводится к [0, 360) и округляется до 0.01, светлота к [0, 1] до 0.0001 (без неё 0.5482), насыщенность к [0, 0.37].
+ * Пять входов CSS из настройки пространства. `null` для пустой или неверной настройки: тогда компоненты в стандартных цветах.
+ * Числа не округляются. Тон в [0, 360) остаётся как есть, остальной приводится к [0, 360). Светлота приводится к [0, 1]
+ * (без неё 0.5482), насыщенность настройки к [0, 1]. `c` это насыщенность основного цвета в sRGB, `chroma` насыщенность
+ * настройки: от неё подкраска серых.
  * @param {{ hue: number, chroma: number, lightness?: number | null } | null | undefined} theme
- * @returns {{ l: number, c: number, h: number, tint: number } | null}
+ * @returns {{ l: number, c: number, h: number, tint: number, chroma: number } | null}
  */
 export function spaceColorInputs(theme) {
   if (theme == null || typeof theme !== 'object') return null;
   if (!finite(theme.hue) || !finite(theme.chroma)) return null;
   if (theme.lightness != null && !finite(theme.lightness)) return null;
-  const h = round2(((theme.hue % 360) + 360) % 360) % 360;
-  const l = round4(Math.min(Math.max(theme.lightness ?? DEFAULT_SPACE_THEME.lightness, 0), 1));
+  let h = theme.hue % 360;
+  if (h < 0) h += 360;
+  if (h === 360 || Object.is(h, -0)) h = 0;
+  const l = Math.min(Math.max(theme.lightness ?? DEFAULT_SPACE_THEME.lightness, 0), 1);
   const chroma = Math.min(Math.max(theme.chroma, 0), CHROMA_MAX);
   const c = gamutMapChroma(l, Math.min(chroma * 1.15, 0.5), h);
-  return { l, c: round4(c), h, tint: round4(primarySurfaceTintInfluence(l, c)) };
+  return { l, c, h, tint: primarySurfaceTintInfluence(l, c), chroma };
 }
 
 /**
- * Правило CSS с четырьмя входами, без слоя: `:root{--pachca-space-l:…;--pachca-space-c:…;--pachca-space-h:…;--pachca-space-tint:…}`.
- * Пустая строка для пустой или неверной настройки. Числа в кратчайшей записи без экспоненты.
+ * Правило CSS с пятью входами, без слоя:
+ * `:root{--pachca-space-l:…;--pachca-space-c:…;--pachca-space-h:…;--pachca-space-tint:…;--pachca-space-chroma:…}`.
+ * Пустая строка для пустой или неверной настройки. Числа как у `String`, но без экспоненты.
  * @param {{ hue: number, chroma: number, lightness?: number | null } | null | undefined} theme
  * @returns {string}
  */
 export function spaceColorCss(theme) {
   const v = spaceColorInputs(theme);
   if (!v) return '';
-  return `:root{--pachca-space-l:${v.l};--pachca-space-c:${v.c};--pachca-space-h:${v.h};--pachca-space-tint:${v.tint}}`;
+  return `:root{--pachca-space-l:${plain(v.l)};--pachca-space-c:${plain(v.c)};--pachca-space-h:${plain(v.h)};--pachca-space-tint:${plain(v.tint)};--pachca-space-chroma:${plain(v.chroma)}}`;
 }

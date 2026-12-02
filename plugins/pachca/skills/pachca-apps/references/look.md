@@ -4,7 +4,7 @@
 
 The look is one line of the first answer, the line in step 2 of the skill. Go on without waiting for a discussion.
 
-- **Pachca's design system, recommended.** The app looks like a part of Pachca, and the apps of one workspace look alike. There is nothing to do: the components look so already and take the workspace colour by themselves.
+- **Pachca's design system, recommended.** The app looks like a part of Pachca, and the apps of one workspace look alike. There is nothing to do: the components look so already and take the workspace colour by themselves, the same as Pachca around the app.
 - **Their own style.** The team has its colour and font, or the person simply wants it. The same components take five values, a font file and a logo. The screens do not change, and the own colour replaces the workspace colour.
 
 No answer means Pachca's design system. Write the answer into «Заметки этого приложения» of `AGENTS.md`.
@@ -13,13 +13,13 @@ No answer means Pachca's design system. Write the answer into «Заметки �
 
 Take what the person sent: the main colour, the font, the logo, or a picture (their site, a brand page, a screen they like). From a picture take by eye the colour of its main buttons and links, the font of its text, the corners of its cards and of its buttons. Write the five values to the person in one line and go on.
 
-| Variable                 | What it paints                                                    | In Pachca's design system                      |
-| ------------------------ | ----------------------------------------------------------------- | ---------------------------------------------- |
-| `--pachca-primary`       | The main button, the chosen tab, filter and row, links, the focus | The workspace colour, Pachca's blue by default |
-| `--pachca-primary-fg`    | Text and icon on the main button                                  | White, near black on a light colour            |
-| `--pachca-font`          | Every text                                                        | The system font                                |
-| `--pachca-radius`        | Cards. Fields, windows and tables take a part of it               | `10px`                                         |
-| `--pachca-radius-button` | Buttons                                                           | `999px`, round                                 |
+| Variable                 | What it paints                                                    | In Pachca's design system                              |
+| ------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------ |
+| `--pachca-primary`       | The main button, the chosen tab, filter and row, links, the focus | The workspace colour, Pachca's blue by default         |
+| `--pachca-primary-fg`    | Text and icon on the main button                                  | White, near black on a light colour in the light theme |
+| `--pachca-font`          | Every text                                                        | The system font                                        |
+| `--pachca-radius`        | Cards. Fields, windows and tables take a part of it               | `10px`                                                 |
+| `--pachca-radius-button` | Buttons                                                           | `999px`, round                                         |
 
 <!-- prettier-ignore-start -->
 
@@ -41,6 +41,7 @@ The whole `src/styles.css` of an own style. The first line stays as it is, your 
   --pachca-space-c: initial;
   --pachca-space-h: initial;
   --pachca-space-tint: initial;
+  --pachca-space-chroma: initial;
   --pachca-font: "Golos Text", system-ui, sans-serif;
   --pachca-radius: 8px;
   --pachca-radius-button: 8px;
@@ -48,7 +49,7 @@ The whole `src/styles.css` of an own style. The first line stays as it is, your 
 ```
 
 1. A colour is a pair, `light-dark(light theme, dark theme)`. In the dark theme take a lighter shade of the same colour. The text on the main button reads in both themes: white on a dark colour, near black on a light one.
-2. The four lines `--pachca-space-l`, `-c`, `-h` and `-tint` set to `initial` turn the workspace colour off. Keep them with an own colour. When only the font or the corners change, drop them together with the colour lines.
+2. The five lines `--pachca-space-l`, `-c`, `-h`, `-tint` and `-chroma` set to `initial` turn the workspace colour off. Keep them with an own colour. When only the font or the corners change, drop them together with the colour lines.
 3. A font needs its `.woff2` file in `src/`, next to `styles.css`. Without the file the name falls back to the system font. Take a file from the person or one whose licence allows it. No file: leave `--pachca-font` out.
 4. The style has one theme only: add `:root[data-pachca-theme] { color-scheme: light; }` after `:root` and tell the person that the app stays light in the dark theme of Pachca.
 5. A picture of a whole screen: build its order from components (`Page`, `Toolbar`, `Card`, `List`, `Table`) and its distinctive things (a cover, a coloured strip) with your own classes. Tell the person in one line what differs from the picture.

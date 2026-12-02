@@ -1,16 +1,22 @@
-/** Настройка цвета пространства: тон 0..360, насыщенность 0..0.37, светлота 0..1. */
+/** Настройка цвета пространства: тон 0..360, насыщенность 0..1, светлота 0..1. */
 export interface SpaceTheme {
   hue: number;
   chroma: number;
   lightness?: number | null;
 }
 
-/** Четыре входа CSS: `--pachca-space-l`, `-c`, `-h`, `-tint`. */
+/** Пять входов CSS: `--pachca-space-l`, `-c`, `-h`, `-tint`, `-chroma`. */
 export interface SpaceColorInputs {
+  /** Светлота основного цвета 0..1. */
   l: number;
+  /** Насыщенность основного цвета в пределах sRGB. */
   c: number;
+  /** Тон 0..360. */
   h: number;
+  /** Насколько серые берут оттенок основного цвета, 0..1. */
   tint: number;
+  /** Насыщенность из настройки пространства 0..1: от неё подкраска серых. */
+  chroma: number;
 }
 
 export declare const DEFAULT_SPACE_THEME: Readonly<{ hue: number; chroma: number; lightness: number }>;

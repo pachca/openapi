@@ -23,7 +23,9 @@ test("цвет пространства: входы и css совпадают с
 
 test("цвет пространства: css это одно правило :root без слоя, числа без экспоненты", () => {
   const num = String.raw`-?\d+(\.\d+)?`;
-  const rule = new RegExp(`^:root\\{--pachca-space-l:${num};--pachca-space-c:${num};--pachca-space-h:${num};--pachca-space-tint:${num}\\}$`);
+  const rule = new RegExp(
+    `^:root\\{--pachca-space-l:${num};--pachca-space-c:${num};--pachca-space-h:${num};--pachca-space-tint:${num};--pachca-space-chroma:${num}\\}$`,
+  );
   for (const c of fixture.cases) if (c.css) assert.match(c.css, rule, c.name);
   assert.doesNotMatch(fixture.cases.map((c) => c.css).join(""), /@layer|\d[eE][+-]?\d/);
 });
@@ -35,12 +37,14 @@ test("цвет пространства: входы в своих предела
         const v = spaceColorInputs({ hue, chroma, lightness });
         assert.ok(v, `${hue} ${chroma} ${lightness}`);
         assert.ok(v.h >= 0 && v.h < 360 && v.l >= 0 && v.l <= 1 && v.c >= 0 && v.c <= 0.5 && v.tint >= 0 && v.tint <= 1);
+        assert.ok(v.chroma >= 0 && v.chroma <= 1);
+        assert.doesNotMatch(spaceColorCss({ hue, chroma, lightness }), /\d[eE][+-]?\d/);
       }
 });
 
 test("цвет пространства: стандартные числа дают входы, а не null", () => {
   // Стандартная схема значит «клиент ничего не передал»: веб красит эти же числа в схеме пространства иначе
-  assert.deepEqual(spaceColorInputs(DEFAULT_SPACE_THEME), { l: 0.5482, c: 0.2501, h: 271, tint: 1 });
+  assert.deepEqual(spaceColorInputs(DEFAULT_SPACE_THEME), { l: 0.5482, c: 0.250096923828125, h: 271, tint: 1, chroma: 0.22 });
   assert.equal(spaceColorInputs(undefined), null);
   assert.equal(spaceColorInputs({ hue: Number.NaN, chroma: 0.2 }), null);
   assert.equal(spaceColorInputs({ hue: 10, chroma: Number.POSITIVE_INFINITY }), null);
@@ -55,4 +59,16 @@ test("цвет пространства: насыщенность в sRGB и п�
   assert.equal(primarySurfaceTintInfluence(0.11, 0.2), 0);
   assert.equal(primarySurfaceTintInfluence(0.45, 0.055), 1);
   assert.ok(Math.abs(primarySurfaceTintInfluence(0.28, 0.138) - 0.5) < 1e-9);
+});
+
+test("цвет пространства: числа как у веба, без округления, и css даёт те же числа", () => {
+  const theme = { hue: 264.05213377, chroma: 0.1733912, lightness: 0.45231187 };
+  const v = spaceColorInputs(theme)!;
+  const c = gamutMapChroma(theme.lightness, Math.min(theme.chroma * 1.15, 0.5), theme.hue);
+  assert.deepEqual(v, { l: theme.lightness, c, h: theme.hue, tint: primarySurfaceTintInfluence(theme.lightness, c), chroma: theme.chroma });
+  for (const k of fixture.cases) {
+    if (!k.inputs) continue;
+    const written = Object.fromEntries([...k.css.matchAll(/--pachca-space-([a-z]+):([^;}]+)/g)].map((m) => [m[1]!, Number(m[2])]));
+    assert.deepEqual(written, k.inputs, k.name);
+  }
 });

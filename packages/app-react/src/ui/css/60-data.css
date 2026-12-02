@@ -60,7 +60,7 @@
   .pui-tag { display: inline-flex; flex: none; max-width: 100%; padding: 2px 8px; border-radius: 16px; font-size: 12px; line-height: 16px; font-weight: 500; vertical-align: middle; }
   .pui-tag-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-tag-gray { background: var(--pui-accent-elevated); color: var(--pui-muted); }
-  .pui-tag-blue { background: var(--pui-tone-blue-soft); color: var(--pui-tone-blue-text); }
+  .pui-tag-blue { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
   .pui-tag-green { background: var(--pui-green-banner); color: var(--pachca-green); }
   .pui-tag-yellow { background: var(--pui-yellow-banner); color: var(--pui-foreground-yellow); }
   .pui-tag-red { background: var(--pui-destructive-banner); color: var(--pui-destructive); }
@@ -73,8 +73,8 @@
   .pui-badge-muted { background: var(--pui-accent-elevated); color: var(--pui-muted); }
 
   .pui-dot { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; vertical-align: middle; }
-  .pui-dot::before { width: 8px; height: 8px; border-radius: 50%; background: var(--pui-own, var(--pui-tone-blue-mark)); content: ""; }
-  .pui-dot-blue::before { background: var(--pui-tone-blue-mark); }
+  .pui-dot::before { width: 8px; height: 8px; border-radius: 50%; background: var(--pui-own, var(--pachca-primary)); content: ""; }
+  .pui-dot-blue::before { background: var(--pachca-primary); }
   .pui-dot-gray::before { background: var(--pui-muted-icon); }
   .pui-dot-green::before { background: var(--pui-green); }
   .pui-dot-yellow::before { background: var(--pui-yellow); }
@@ -82,7 +82,7 @@
 
   /* Сообщение внутри страницы */
   .pui-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; position: relative; padding: 10px 20px; border-radius: var(--pui-radius-m); font-size: 13px; line-height: 16px; }
-  .pui-banner-blue { background: var(--pui-tone-blue-banner); --pui-banner-icon: var(--pui-tone-blue-mark); }
+  .pui-banner-blue { background: var(--pui-primary-banner); --pui-banner-icon: var(--pachca-primary); }
   .pui-banner-yellow { background: var(--pui-yellow-banner); --pui-banner-icon: var(--pui-yellow); }
   .pui-banner-red { background: var(--pui-destructive-banner); --pui-banner-icon: var(--pui-destructive); }
   .pui-banner-green { background: var(--pui-green-banner); --pui-banner-icon: var(--pui-green); }
@@ -128,7 +128,7 @@
   /* Таблица */
   .pui-table { container: pui / inline-size; position: relative; display: flex; flex-direction: column; width: 100%; min-height: 0; overflow: hidden; border-radius: var(--pui-radius-m); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
   .pui-table-scroll { min-height: 0; overflow: auto; overscroll-behavior-x: contain; scrollbar-width: thin; border-radius: inherit; }
-  .pui-table-scroll:focus-visible { outline: 2px solid var(--pui-foreground-primary); outline-offset: -2px; }
+  .pui-table-scroll:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-table table { width: 100%; border-collapse: separate; border-spacing: 0; }
   .pui-table th, .pui-table td { overflow: hidden; max-width: 320px; padding: 0 16px; border-bottom: 1px solid var(--pui-border); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
   .pui-table th { position: sticky; top: 0; z-index: 4; height: 50px; background: var(--pui-card); color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 500; }
@@ -186,7 +186,7 @@
   /* Доска */
   .pui-board { container: pui / inline-size; position: relative; width: 100%; }
   .pui-board-scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; border-radius: var(--pui-radius-l); }
-  .pui-board-scroll:focus-visible { outline: 2px solid var(--pui-foreground-primary); outline-offset: -2px; }
+  .pui-board-scroll:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-board-columns { --pui-column: 212px; display: grid; grid-auto-columns: minmax(var(--pui-column), 1fr); grid-auto-flow: column; gap: 12px; min-width: calc(var(--pui-columns) * (var(--pui-column) + 12px) - 12px); }
   .pui-board-column { display: flex; flex-direction: column; min-width: 0; min-height: 140px; padding: 8px; border-radius: var(--pui-radius-l); background: light-dark(var(--pui-background-search), var(--pui-card-low)); transition: background-color 0.15s var(--pui-ease), box-shadow 0.15s var(--pui-ease); }
   .pui-board-target { background: var(--pui-primary-soft); box-shadow: inset 0 0 0 1px var(--pui-foreground-primary); }

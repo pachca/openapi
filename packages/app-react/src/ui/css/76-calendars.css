@@ -1,14 +1,18 @@
 @layer pachca {
   :root {
+    /* Синий событий. При цвете пространства он этого цвета, на светлом не светлее 0.62, на тёмном не темнее 0.55, а если цвет
+       пространства серый или похож на зелёный, жёлтый, красный, фиолетовый или бирюзовый событий, остаётся стандартным синим */
+    --pui-sched-tone: var(--pui-space-sched-tone, var(--pachca-primary));
+    --pui-space-sched-tone: color-mix(in oklab, light-dark(color-mix(in oklab, var(--pachca-primary), black calc(max(0, 1 - 0.62 / var(--pui-space-pl)) * 100%)), color-mix(in oklab, var(--pachca-primary), white calc(max(0, (0.55 - var(--pui-space-pl)) / (1 - var(--pui-space-pl))) * 100%))), var(--pui-standard-primary) calc(var(--pui-space-standard-tone) * 100%));
     /* Заливки событий: цвет на фоне карточки, в тёмной теме гуще */
-    --pui-sched-blue: light-dark(color-mix(in oklab, var(--pui-tone-blue-mark) 14%, var(--pui-card)), color-mix(in oklab, var(--pui-tone-blue-mark) 30%, var(--pui-card)));
+    --pui-sched-blue: light-dark(color-mix(in oklab, var(--pui-sched-tone) 14%, var(--pui-card)), color-mix(in oklab, var(--pui-sched-tone) 30%, var(--pui-card)));
     --pui-sched-green: light-dark(color-mix(in oklab, var(--pui-green) 18%, var(--pui-card)), color-mix(in oklab, var(--pui-green) 30%, var(--pui-card)));
     --pui-sched-yellow: light-dark(color-mix(in oklab, var(--pui-yellow) 22%, var(--pui-card)), color-mix(in oklab, var(--pui-yellow) 30%, var(--pui-card)));
     --pui-sched-purple: light-dark(color-mix(in oklab, var(--pui-purple) 14%, var(--pui-card)), color-mix(in oklab, var(--pui-purple) 30%, var(--pui-card)));
     --pui-sched-red: light-dark(color-mix(in oklab, var(--pui-destructive) 14%, var(--pui-card)), color-mix(in oklab, var(--pui-destructive) 30%, var(--pui-card)));
     --pui-sched-gray: light-dark(color-mix(in oklab, var(--pui-muted-icon) 14%, var(--pui-card)), color-mix(in oklab, var(--pui-muted-icon) 30%, var(--pui-card)));
     /* Полосы шкалы лежат на серой дорожке: заливка гуще */
-    --pui-sched-blue-bar: light-dark(color-mix(in oklab, var(--pui-tone-blue-mark) 22%, var(--pui-card)), color-mix(in oklab, var(--pui-tone-blue-mark) 32%, var(--pui-card)));
+    --pui-sched-blue-bar: light-dark(color-mix(in oklab, var(--pui-sched-tone) 22%, var(--pui-card)), color-mix(in oklab, var(--pui-sched-tone) 32%, var(--pui-card)));
     --pui-sched-green-bar: light-dark(color-mix(in oklab, var(--pui-green) 26%, var(--pui-card)), color-mix(in oklab, var(--pui-green) 32%, var(--pui-card)));
     --pui-sched-yellow-bar: light-dark(color-mix(in oklab, var(--pui-yellow) 36%, var(--pui-card)), color-mix(in oklab, var(--pui-yellow) 32%, var(--pui-card)));
     --pui-sched-purple-bar: light-dark(color-mix(in oklab, var(--pui-purple) 22%, var(--pui-card)), color-mix(in oklab, var(--pui-purple) 32%, var(--pui-card)));
@@ -20,7 +24,7 @@
   }
 
   /* Цвет события: заливка, полоса шкалы и сплошной цвет */
-  .pui-sched-blue { --pui-sched-fill: var(--pui-sched-blue); --pui-sched-bar: var(--pui-sched-blue-bar); --pui-sched-solid: var(--pui-tone-blue-mark); }
+  .pui-sched-blue { --pui-sched-fill: var(--pui-sched-blue); --pui-sched-bar: var(--pui-sched-blue-bar); --pui-sched-solid: var(--pui-sched-tone); }
   .pui-sched-green { --pui-sched-fill: var(--pui-sched-green); --pui-sched-bar: var(--pui-sched-green-bar); --pui-sched-solid: var(--pui-green); }
   .pui-sched-yellow { --pui-sched-fill: var(--pui-sched-yellow); --pui-sched-bar: var(--pui-sched-yellow-bar); --pui-sched-solid: var(--pui-yellow); }
   .pui-sched-purple { --pui-sched-fill: var(--pui-sched-purple); --pui-sched-bar: var(--pui-sched-purple-bar); --pui-sched-solid: var(--pui-purple); }
@@ -151,11 +155,11 @@
   .pui-week-col:focus-visible { outline: none; }
   .pui-week-off { position: absolute; right: 0; left: 0; background: var(--pui-sched-off); pointer-events: none; }
   .pui-week-ghost { position: absolute; right: 6px; left: 0; z-index: 1; overflow: hidden; padding: 2px 6px; border-radius: var(--pui-radius-xs); background: var(--pui-card-accent); box-shadow: inset 0 0 0 1px var(--pui-border); color: var(--pui-muted); font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }
-  .pui-week-ghost[data-focus] { outline: 2px solid var(--pui-foreground-primary); outline-offset: -2px; box-shadow: none; }
+  .pui-week-ghost[data-focus] { outline: 2px solid var(--pui-focus); outline-offset: -2px; box-shadow: none; }
   .pui-week-ghost[data-touch] { display: flex; align-items: flex-start; gap: 4px; color: var(--pui-foreground); }
   .pui-week-ghost[data-touch] > .pui-icon { margin-top: 2px; }
-  .pui-week-now { position: absolute; right: 0; left: 0; z-index: 2; height: 2px; margin-top: -1px; background: var(--pui-primary-mark); pointer-events: none; }
-  .pui-week-now::before { position: absolute; top: -3px; left: -4.5px; width: 8px; height: 8px; border-radius: 50%; background: var(--pui-primary-mark); content: ""; }
+  .pui-week-now { position: absolute; right: 0; left: 0; z-index: 2; height: 2px; margin-top: -1px; background: var(--pachca-primary); pointer-events: none; }
+  .pui-week-now::before { position: absolute; top: -3px; left: -4.5px; width: 8px; height: 8px; border-radius: 50%; background: var(--pachca-primary); content: ""; }
   .pui-week-event { position: absolute; display: flex; flex-direction: column; min-width: 0; padding: 2px 6px 2px 9px; overflow: hidden; border: 0; border-radius: var(--pui-radius-xs); background: var(--pui-sched-fill); box-shadow: inset 3px 0 0 var(--pui-sched-solid); color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; }
   .pui-week-event:not(.pui-week-roomy) { justify-content: center; padding-block: 0; }
   .pui-week-event:is([data-cut="top"], [data-cut="both"]) { border-start-start-radius: 0; border-start-end-radius: 0; }
@@ -186,11 +190,11 @@
   .pui-timeline-wait { animation: pui-fade-in 0.35s 0.2s backwards, pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
   .pui-timeline-cell { grid-row: 1 / -1; }
   .pui-timeline-cell[data-weekend] { background: color-mix(in oklab, var(--pui-foreground) 6%, transparent); }
-  .pui-timeline-cell[data-today] { box-shadow: inset 2px 0 var(--pui-primary-mark); }
+  .pui-timeline-cell[data-today] { box-shadow: inset 2px 0 var(--pachca-primary); }
   .pui-timeline-ghost { grid-row: 1 / -1; display: flex; align-items: center; justify-content: center; background: color-mix(in oklab, var(--pui-foreground) 8%, transparent); color: var(--pui-muted); pointer-events: none; }
-  .pui-timeline-ghost[data-focus] { outline: 2px solid var(--pui-foreground-primary); outline-offset: -2px; border-radius: var(--pui-radius-xs); }
+  .pui-timeline-ghost[data-focus] { outline: 2px solid var(--pui-focus); outline-offset: -2px; border-radius: var(--pui-radius-xs); }
   /* Первое касание пальцем: день отмечен цветом, а не серым, как выходные */
-  .pui-timeline-ghost[data-touch] { background: var(--pui-primary-soft); box-shadow: inset 0 0 0 2px var(--pui-primary-mark); border-radius: var(--pui-radius-xs); color: var(--pui-foreground-primary); }
+  .pui-timeline-ghost[data-touch] { background: var(--pui-primary-soft); box-shadow: inset 0 0 0 2px var(--pachca-primary); border-radius: var(--pui-radius-xs); color: var(--pui-foreground-primary); }
   .pui-timeline-bar { position: relative; z-index: 1; display: flex; align-items: center; min-width: 0; padding: 0 10px; overflow: hidden; border: 0; border-radius: var(--pui-radius-m); background: var(--pui-sched-bar); color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; white-space: nowrap; }
   .pui-timeline-bar > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .pui-timeline-bar:is([data-clipped="start"], [data-clipped="both"]) { border-start-start-radius: 0; border-end-start-radius: 0; }
@@ -213,12 +217,12 @@
   .pui-steps-marker { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--pui-card); box-shadow: inset 0 0 0 1px var(--pui-border-elevated); color: var(--pui-muted); font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .pui-steps-marker > .pui-icon { stroke-width: 3; }
   .pui-steps-done .pui-steps-marker { background: var(--pachca-primary); box-shadow: none; color: var(--pachca-primary-fg); }
-  .pui-steps-current .pui-steps-marker { box-shadow: inset 0 0 0 2px var(--pui-primary-mark); }
-  .pui-steps-pin { width: 8px; height: 8px; border-radius: 50%; background: var(--pui-primary-mark); }
+  .pui-steps-current .pui-steps-marker { box-shadow: inset 0 0 0 2px var(--pachca-primary); }
+  .pui-steps-pin { width: 8px; height: 8px; border-radius: 50%; background: var(--pachca-primary); }
   .pui-steps-rejected .pui-steps-marker { background: var(--pui-destructive); box-shadow: none; color: var(--pui-destructive-foreground); }
   .pui-steps-skipped .pui-steps-marker { background: var(--pui-accent-elevated); box-shadow: none; color: var(--pui-muted); }
   .pui-steps-line { position: absolute; top: 28px; bottom: 4px; left: 11px; width: 2px; border-radius: 1px; background: var(--pui-border); }
-  .pui-steps-done .pui-steps-line { background: var(--pui-primary-mark); }
+  .pui-steps-done .pui-steps-line { background: var(--pachca-primary); }
   .pui-steps-item:last-child .pui-steps-line { display: none; }
   .pui-steps-body { display: flex; flex-direction: column; min-width: 0; padding-top: 2px; }
   .pui-steps-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }

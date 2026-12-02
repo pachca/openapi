@@ -95,7 +95,7 @@ const variables = new Set(
   [
     ...fs
       .readFileSync(path.join(UI, 'css/00-tokens.css'), 'utf-8')
-      .matchAll(/(--pachca-[a-z-]+)[:,]/g),
+      .matchAll(/(--pachca-[a-z-]+):/g),
   ].map((m) => m[1])
 );
 

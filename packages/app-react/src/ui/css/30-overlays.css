@@ -130,7 +130,7 @@
   }
   .pui-tab:focus-visible { border-radius: var(--pui-radius-s); outline-offset: -2px; }
   .pui-tab-count { margin-left: 6px; color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
-  .pui-tabs-bar { position: absolute; bottom: 0; height: 2px; background: var(--pui-primary-mark); transition: left 0.25s var(--pui-ease), width 0.25s var(--pui-ease); }
+  .pui-tabs-bar { position: absolute; bottom: 0; height: 2px; background: var(--pachca-primary); transition: left 0.25s var(--pui-ease), width 0.25s var(--pui-ease); }
   .pui-toolbar .pui-tabs { border-bottom: 0; }
   .pui-page-tabs .pui-tabs { border-bottom: 0; }
   .pui-page-tabs .pui-tabs-list { height: 54px; margin-inline: 0; }

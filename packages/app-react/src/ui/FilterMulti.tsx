@@ -20,7 +20,7 @@ export interface FilterMultiProps<V extends string = string> extends Base<HTMLDi
   disabled?: boolean;
 }
 
-/** Ряд кнопок, выбрать можно несколько. В узкой панели прокручивается вбок. */
+/** Ряд кнопок, выбрать можно несколько. Когда приложение открыто в сайдбаре, прокручивается вбок. */
 export function FilterMulti<V extends string>({ label, hideLabel = true, value, onChange, options, disabled, className, style, id, ref }: FilterMultiProps<V>) {
   const list = toOptions(options) as readonly FilterOption<V>[];
   const [pending, toggle] = usePending((one: V) => {

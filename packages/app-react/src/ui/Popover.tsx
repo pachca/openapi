@@ -12,7 +12,7 @@ export interface PopoverProps extends Base<HTMLDivElement> {
   title?: string;
   /** Содержимое. Функция получает `close`, чтобы закрыть панель самой */
   children: ReactNode | ((close: () => void) => ReactNode);
-  /** Ширина в пикселях, в узкой панели не шире её. @default 282 */
+  /** Ширина в пикселях. Когда приложение открыто в сайдбаре, панель не шире его. @default 282 */
   width?: number;
   /** По какому краю кнопки встаёт панель. @default "start" */
   align?: "start" | "center" | "end";

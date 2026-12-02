@@ -28,7 +28,7 @@ export interface SheetProps extends Base<HTMLDivElement> {
   size?: "md" | "lg" | "xl";
 }
 
-/** Панель справа поверх экрана с подробностями записи. Открыта, пока отрисована. В боковой панели Пачки занимает всю ширину. */
+/** Панель справа поверх экрана с подробностями записи. Открыта, пока отрисована. Когда приложение открыто в сайдбаре Пачки, панель занимает всю ширину. */
 export function Sheet({ title, description, onClose, children, start, headerActions, actions, onBack, size = "md", className, style, id, ref }: SheetProps) {
   const { opener, layer, setFooter, handle, setPopup, setBackdrop, onOpenChange } = useOverlay(onClose, ref, "slide");
 

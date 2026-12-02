@@ -34,7 +34,7 @@ export interface FilterProps<V extends string = string> extends Base<HTMLDivElem
   disabled?: boolean;
 }
 
-/** Ряд кнопок над списком, выбрана одна: какие записи показать. В узкой панели прокручивается вбок. */
+/** Ряд кнопок над списком, выбрана одна: какие записи показать. Когда приложение открыто в сайдбаре, прокручивается вбок. */
 export function Filter<V extends string>({ label, hideLabel = true, value, onChange, options, disabled, className, style, id, ref }: FilterProps<V>) {
   const group = useId();
   const [pending, choose] = usePending(onChange);

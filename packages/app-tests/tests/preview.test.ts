@@ -1,5 +1,5 @@
 import { build } from '@pachca/app-sdk/build';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -11,10 +11,16 @@ const bin = join(dirname(createRequire(import.meta.url).resolve('@pachca/app-sdk
 const ENV = { NO_COLOR: '1', CI: '1', BROWSER: 'none' };
 
 type Run = { code: number | null; stdout: string; stderr: string };
-const run = (dir: string, args: string[], env: Record<string, string | undefined> = {}): Run => {
-  const r = spawnSync(process.execPath, [bin, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, ...ENV, ...env }, timeout: 110_000 });
-  return { code: r.status, stdout: r.stdout, stderr: r.stderr };
-};
+/**
+ * Команда асинхронно: пока она идёт, процесс тестов отвечает vitest. С spawnSync снимки подряд держали его больше минуты,
+ * и vitest падал с «Timeout calling "onTaskUpdate"» при всех пройденных тестах.
+ */
+const run = (dir: string, args: string[], env: Record<string, string | undefined> = {}): Promise<Run> =>
+  new Promise((done) => {
+    execFile(process.execPath, [bin, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, ...ENV, ...env }, timeout: 110_000, maxBuffer: 1 << 24 }, (error, stdout, stderr) =>
+      done({ code: error ? (typeof error.code === 'number' ? error.code : null) : 0, stdout, stderr }),
+    );
+  });
 const shown = (r: Run) => `${r.stdout}\n${r.stderr}`;
 
 describe('preview: экраны в браузере', () => {
@@ -51,7 +57,7 @@ describe('preview: экраны в браузере', () => {
       expect((await fetch(`${origin}/assets/nope.js`)).status).toBe(404);
 
       // сервер работает, папка свободна: check не ждёт замка
-      const checked = run(dir, ['check']);
+      const checked = await run(dir, ['check']);
       expect(checked.code, shown(checked)).toBe(0);
     } finally {
       child.kill('SIGINT');
@@ -63,7 +69,7 @@ describe('preview: экраны в браузере', () => {
 });
 
 describe('preview.ts сверяется с функциями', () => {
-  test('переименованная функция: check и preview --shots с кодом 3 называют preview.ts, отчёта прошлого запуска нет', () => {
+  test('переименованная функция: check и preview --shots с кодом 3 называют preview.ts, отчёта прошлого запуска нет', async () => {
     const dir = copy('docs-vacations', 'preview-drift');
     patch(dir, 'preview.ts', 'inMonth: ({ month }) =>', 'inMonthOld: ({ month }) =>');
     // отчёт прошлого чистого запуска: после отказа проверки его быть не должно
@@ -72,27 +78,27 @@ describe('preview.ts сверяется с функциями', () => {
     writeFileSync(join(dir, '.preview', 'report.json'), '{"problems":0}\n');
     writeFileSync(join(dir, '.preview', 'calendar.panel.png'), 'png');
     for (const args of [['check'], ['preview', '--shots']]) {
-      const r = run(dir, args);
+      const r = await run(dir, args);
       expect(r.code, shown(r)).toBe(3);
       expect(r.stderr, args.join(' ')).toMatch(/preview\.ts[:(]\d+/);
     }
     expect(existsSync(join(dir, '.preview'))).toBe(false);
   });
 
-  test('не папка приложения: preview --shots чужую .preview не стирает', () => {
+  test('не папка приложения: preview --shots чужую .preview не стирает', async () => {
     const dir = tmp('preview-not-app');
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(join(dir, '.preview'), { recursive: true });
     writeFileSync(join(dir, '.preview', 'keep.txt'), 'своё\n');
-    const r = run(dir, ['preview', '--shots']);
+    const r = await run(dir, ['preview', '--shots']);
     expect(r.code, shown(r)).toBe(3);
     expect(readFileSync(join(dir, '.preview', 'keep.txt'), 'utf8')).toBe('своё\n');
   });
 
-  test('код из server/ в preview.ts: отказ с кодом 3, функции в просмотре не выполняются', () => {
+  test('код из server/ в preview.ts: отказ с кодом 3, функции в просмотре не выполняются', async () => {
     const dir = copy('docs-vacations', 'preview-server-import');
     patch(dir, 'preview.ts', 'import { api } from "./_generated/api";', 'import { api } from "./_generated/api";\nimport "./server/vacations";');
-    const r = run(dir, ['preview', '--shots']);
+    const r = await run(dir, ['preview', '--shots']);
     expect(r.code, shown(r)).toBe(3);
     expect(r.stderr).toMatch(/preview\.ts:3: не берите код из server\//);
   });
@@ -126,18 +132,18 @@ describe('preview --shots', () => {
   const report = (d: string): Report => JSON.parse(readFileSync(join(d, '.preview', 'report.json'), 'utf8'));
   const width = (png: Buffer) => png.readUInt32BE(16);
 
-  beforeAll(() => {
+  beforeAll(async () => {
     copy('docs-vacations', 'preview-shots');
-    first = run(dir, ['preview', '--shots', '--view', 'panel,phone']);
+    first = await run(dir, ['preview', '--shots', '--view', 'panel,phone']);
     browser = !(first.code === 1 && first.stderr.includes('нет браузера'));
     if (!browser && required) throw new Error(`PACHCA_PREVIEW_SHOTS=required, а браузера нет:\n${first.stderr}`);
   });
 
   /** Сломанная копия: правка, снимок calendar в нужных видах, проблемы по видам. */
-  const broken = (name: string, change: (d: string) => void, views = 'panel,phone') => {
+  const broken = async (name: string, change: (d: string) => void, views = 'panel,phone') => {
     const d = copy('docs-vacations', `preview-broken-${name}`);
     change(d);
-    const r = run(d, ['preview', '--shots', 'calendar', '--view', views]);
+    const r = await run(d, ['preview', '--shots', 'calendar', '--view', views]);
     expect(r.code, shown(r)).toBe(3);
     const rep = report(d);
     return { r, rep, problems: (view: string) => rep.shots[0]!.views.find((v) => v.view === view)!.problems };
@@ -160,25 +166,25 @@ describe('preview --shots', () => {
     expect(first.stdout).toContain('Снимков 10 в .preview, проблем нет. Код 0');
   });
 
-  test('второй запуск: тот же отчёт, кроме браузера', (ctx) => {
+  test('второй запуск: тот же отчёт, кроме браузера', async (ctx) => {
     if (!browser) return ctx.skip();
     const before = { ...report(dir), browser: '' };
-    const again = run(dir, ['preview', '--shots', '--view', 'panel,phone']);
+    const again = await run(dir, ['preview', '--shots', '--view', 'panel,phone']);
     expect(again.code, shown(again)).toBe(0);
     expect({ ...report(dir), browser: '' }).toEqual(before);
   });
 
-  test('вёрстка шире экрана внутри страницы набора: overflow в 350 и 390, в окне 1100 нет', (ctx) => {
+  test('вёрстка шире экрана внутри страницы набора: overflow в 350 и 390, в окне 1100 нет', async (ctx) => {
     if (!browser) return ctx.skip();
-    const { problems } = broken('overflow', (d) => writeFileSync(join(d, 'src/styles.css'), `${readFileSync(join(d, 'src/styles.css'), 'utf8')}\n.pui-page-column { min-width: 480px; }\n`), 'panel,phone,window');
+    const { problems } = await broken('overflow', (d) => writeFileSync(join(d, 'src/styles.css'), `${readFileSync(join(d, 'src/styles.css'), 'utf8')}\n.pui-page-column { min-width: 480px; }\n`), 'panel,phone,window');
     expect(problems('panel').map((p) => p.kind)).toContain('overflow');
     expect(problems('phone').map((p) => p.kind)).toContain('overflow');
     expect(problems('window')).toEqual([]);
   });
 
-  test('экран падает: ошибка на странице с местом в src/', (ctx) => {
+  test('экран падает: ошибка на странице с местом в src/', async (ctx) => {
     if (!browser) return ctx.skip();
-    const { problems } = broken('throw', (d) =>
+    const { problems } = await broken('throw', (d) =>
       patch(d, 'src/screens/Calendar.tsx', 'export function Calendar() {', 'export function Calendar() {\n  if (globalThis.location) throw new Error("сломано для проверки");'),
     );
     const console = problems('panel').filter((p) => p.kind === 'console');
@@ -186,39 +192,39 @@ describe('preview --shots', () => {
     expect(console.some((p) => String(p.message).includes('сломано для проверки') && /^src\/screens\/Calendar\.tsx:\d+:\d+$/.test(String(p.at)))).toBe(true);
   });
 
-  test('шаг без кнопки: click с тем, что есть на экране', (ctx) => {
+  test('шаг без кнопки: click с тем, что есть на экране', async (ctx) => {
     if (!browser) return ctx.skip();
-    const { problems } = broken('click', (d) => patch(d, 'preview.ts', '{ path: "/", name: "calendar" }', '{ path: "/", name: "calendar", click: ["Нет такой"] }'));
+    const { problems } = await broken('click', (d) => patch(d, 'preview.ts', '{ path: "/", name: "calendar" }', '{ path: "/", name: "calendar", click: ["Нет такой"] }'));
     expect(problems('panel')).toContainEqual(expect.objectContaining({ kind: 'click', step: 1, label: 'Нет такой', candidates: expect.arrayContaining(['Отпуск']) }));
   });
 
-  test('картинка с хоста не из manifest.browser: csp, как в Пачке', (ctx) => {
+  test('картинка с хоста не из manifest.browser: csp, как в Пачке', async (ctx) => {
     if (!browser) return ctx.skip();
-    const { problems } = broken('csp', (d) => patch(d, 'index.html', '<div id="root"></div>', '<img src="https://example.com/x.png" alt="" />\n    <div id="root"></div>'));
+    const { problems } = await broken('csp', (d) => patch(d, 'index.html', '<div id="root"></div>', '<img src="https://example.com/x.png" alt="" />\n    <div id="root"></div>'));
     expect(problems('panel')).toContainEqual(expect.objectContaining({ kind: 'csp', directive: expect.stringContaining('img-src'), blocked: expect.stringContaining('https://example.com/x.png') }));
   });
 
-  test('запрос без примера: missing с именем функции', (ctx) => {
+  test('запрос без примера: missing с именем функции', async (ctx) => {
     if (!browser) return ctx.skip();
-    const { r, problems } = broken('missing', (d) =>
+    const { r, problems } = await broken('missing', (d) =>
       patch(d, 'preview.ts', '      me: (_args, { actor }) => ({ id: actor.id, isAdmin: actor.role === "owner" || actor.role === "admin" }),\n', ''),
     );
     expect(problems('panel')).toContainEqual(expect.objectContaining({ kind: 'missing', name: 'people.me' }));
     expect(r.stdout).toContain('✖ нет примера: people.me');
   });
 
-  test('пример падает: sample с текстом ошибки', (ctx) => {
+  test('пример падает: sample с текстом ошибки', async (ctx) => {
     if (!browser) return ctx.skip();
-    const { problems } = broken('sample', (d) => patch(d, 'preview.ts', 'hello: () => {},', 'hello: () => {\n        throw new Error("пример сломан");\n      },'));
+    const { problems } = await broken('sample', (d) => patch(d, 'preview.ts', 'hello: () => {},', 'hello: () => {\n        throw new Error("пример сломан");\n      },'));
     expect(problems('panel')).toContainEqual({ kind: 'sample', name: 'people.hello', message: 'пример сломан' });
   });
 
   // На macOS и Windows браузеры ищутся по папкам программ, PATH их не прячет
-  test.skipIf(process.platform !== 'linux')('браузера нет: код 1 и команда, которая его скачает', () => {
+  test.skipIf(process.platform !== 'linux')('браузера нет: код 1 и команда, которая его скачает', async () => {
     const d = copy('docs-vacations', 'preview-no-browser');
     const empty = tmp('preview-no-browser-cache');
     mkdirSync(empty, { recursive: true });
-    const r = run(d, ['preview', '--shots'], { PACHCA_APP_BROWSER: '/nonexistent', PLAYWRIGHT_BROWSERS_PATH: empty, PATH: '', HOME: empty });
+    const r = await run(d, ['preview', '--shots'], { PACHCA_APP_BROWSER: '/nonexistent', PLAYWRIGHT_BROWSERS_PATH: empty, PATH: '', HOME: empty });
     expect(r.code, shown(r)).toBe(1);
     expect(r.stderr).toContain('✖ снимки');
     expect(r.stderr).toContain('нет браузера');

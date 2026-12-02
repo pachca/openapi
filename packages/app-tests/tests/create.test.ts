@@ -1,6 +1,6 @@
 import { build, check, scaffold, TEMPLATE_DIR } from '@pachca/app-sdk/build';
 import { create, EXAMPLES_DIR, examples, packageManager, UsageError, VERSION } from '@pachca/create-app';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -337,13 +337,13 @@ describe.concurrent('из готового приложения', () => {
 
 // Без браузера на компьютере снимки пропускаются, в CI (PACHCA_PREVIEW_SHOTS=required) обязательны.
 describe('снимки готовых приложений', () => {
-  test.for(LIST)('$name: preview --shots в 350 и на телефоне без ошибок', ({ name }, ctx) => {
+  test.for(LIST)('$name: preview --shots в 350 и на телефоне без ошибок', async ({ name }, ctx) => {
     const made = tmp(`create-from-${name}`);
-    const r = spawnSync(process.execPath, [sdkBin, 'preview', '--shots', '--view', 'panel,phone'], {
-      cwd: made,
-      encoding: 'utf8',
-      env: { ...process.env, NO_COLOR: '1' },
-      timeout: 110_000,
+    // Асинхронно, как в preview.test.ts: снимки шести примеров подряд через spawnSync держали процесс тестов больше минуты
+    const r = await new Promise<{ status: number | null; stdout: string; stderr: string }>((done) => {
+      execFile(process.execPath, [sdkBin, 'preview', '--shots', '--view', 'panel,phone'], { cwd: made, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' }, timeout: 110_000, maxBuffer: 1 << 24 }, (error, stdout, stderr) =>
+        done({ status: error ? (typeof error.code === 'number' ? error.code : null) : 0, stdout, stderr }),
+      );
     });
     if (r.status === 1 && /нет браузера/.test(r.stderr) && process.env.PACHCA_PREVIEW_SHOTS !== 'required') return ctx.skip();
     expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0);

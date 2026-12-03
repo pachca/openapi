@@ -1321,7 +1321,7 @@
 		"$.paths['/apps/{id}'].delete.parameters[?(@.name=='id')].description": "09521707008afe07",
 		"$.paths['/apps/{id}'].get.description": "5735ce8c9137c713",
 		"$.paths['/apps/{id}'].get.parameters[?(@.name=='id')].description": "09521707008afe07",
-		"$.paths['/apps/{id}'].put.description": "5b518f55b0b6c87f",
+		"$.paths['/apps/{id}'].put.description": "778dd2be74a9ab4f",
 		"$.paths['/apps/{id}'].put.parameters[?(@.name=='id')].description": "09521707008afe07",
 		"$.paths['/apps/{id}/logs'].get.description": "9f79ced3fa44f8cb",
 		"$.paths['/apps/{id}/logs'].get.parameters[?(@.name=='id')].description": "09521707008afe07",

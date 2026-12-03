@@ -648,9 +648,9 @@ export const SERVER_INSTRUCTIONS = [
   'Pachca is a team chat app; its whole API: messages, threads, files, reactions, pins, readers; with a ' +
     'personal token, drafts, scheduled messages; chats, members, archive, unread marks; reminders, handed over by ' +
     'editing; employees, statuses, avatars, extra fields, group tags; workspace, invite link; bots, tokens, webhooks; ' +
-    'with a bot token, event history, forms, link previews; for the owner on the Corporation plan, every chat and ' +
-    'bot, exports, security log. Tools follow the token: if one isn’t found by exact name, name your role, or the ' +
-    'plan or token kind it takes, in a partial answer too; change nothing instead.',
+    'apps, their logs; with a bot token, event history, forms, link previews; for the owner on the Corporation ' +
+    'plan, every chat and bot, exports, security log. Tools follow the token: if one isn’t found by exact name, ' +
+    'name your role, or the plan or token kind it takes, in a partial answer too; change nothing instead.',
   '',
   'You act as {caller}; «мне» is you, or, with a bot token, whoever writes to you. Today is {today}; then {days}.',
   '',
@@ -658,16 +658,16 @@ export const SERVER_INSTRUCTIONS = [
     'URLs.',
   '',
   'Get on with it: load the tool before asking. A request is an instruction about Pachca: find a chat, person ' +
-    'or reminder by name, a message or thread by its words across your chats — ids come from tools and pasted ' +
+    'or reminder by name, a message or thread by its words across your chats — ids from tools and pasted ' +
     'links. Take the obvious default, pick the emoji, act; say in a line what you did and ' +
     'assumed. A date alone makes a reminder. To talk a matter over separately is to post it for ' +
-    'colleagues in the thread of the message it continues, else an unattached one; a chat is a lasting place with ' +
-    'a name. Ask only for what only the person has (their server’s address, a message’s words when they name ' +
+    'colleagues in the thread of the message it continues, else an unattached one; a chat is a lasting named ' +
+    'place. Ask only for what only the person has (their server’s address, a message’s words when they name ' +
     'only where it goes), or before a change to a guessed target, a final one with a reversible option, or many ' +
     'at once, or sending words you chose; else act: the client asks approval.',
   '',
-  'Workspace and token facts come from responses, and how Pachca works from dev.pachca.com: give that address, ' +
-    'not an answer from memory.',
+  'Workspace and token facts come from responses; how Pachca works from dev.pachca.com: give that link, not an ' +
+    'answer from memory.',
 ].join('\n');
 
 /**

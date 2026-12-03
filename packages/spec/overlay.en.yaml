@@ -6019,6 +6019,8 @@ actions:
 
         Changes the name, the icon and the access without a new version. The name changes for the app's bot too. An empty name or one longer than 255 characters, an icon longer than 16 characters and an unknown `visibility` respond `400`, nothing changes.
 
+        When an owner or administrator closes another employee's app to `private`, they can no longer open it. Only the author can make it `link` or `public` again or delete it.
+
         A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].delete
     update:

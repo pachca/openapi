@@ -32,10 +32,6 @@
       "types": "./dist/preview/index.d.ts",
       "default": "./dist/preview/index.js"
     },
-    "./space-color": {
-      "types": "./dist/space-color.d.ts",
-      "default": "./dist/space-color.js"
-    },
     "./pachca": {
       "types": "./dist/generated/pachca.d.ts",
       "default": "./dist/generated/pachca.js"

@@ -4,7 +4,7 @@ import { SourceMap } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { plural } from '../cli/text.js';
-import type { SpaceColorValue } from '../space-color.js';
+import type { SpaceColorValue } from './space-color.js';
 import type { Frame } from './cdp.js';
 import type { View } from './views.js';
 

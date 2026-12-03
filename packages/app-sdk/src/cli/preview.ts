@@ -12,7 +12,7 @@ import { pathError, PATH_MAX, previewBuild, type PreviewSite } from '../preview/
 import { parseViews, VIEWS } from '../preview/views.js';
 import { CliError, colors, EXIT, step, type Io } from './io.js';
 import { exclusive } from './state.js';
-import { parseSpaceColor, spaceColorCss, type SpaceColorValue } from '../space-color.js';
+import { parseSpaceColor, spaceColorCss, type SpaceColorValue } from '../preview/space-color.js';
 
 export interface PreviewOptions {
   mode: string;

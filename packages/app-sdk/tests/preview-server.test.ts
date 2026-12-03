@@ -1,7 +1,7 @@
 // Сервер просмотра на сайте в памяти: документ со скриптом и темой, CSP как у платформы, снимки, заглушки файлов, защита.
 import { request } from 'node:http';
 import { afterAll, describe, expect, test } from 'vitest';
-import { spaceColorCss } from '../src/space-color.js';
+import { spaceColorCss } from '../src/preview/space-color.js';
 import type { PreviewEvent } from '../src/preview/bridge.ts';
 import { appCsp } from '../src/preview/csp.ts';
 import { PortBusyError, previewServer, themed, withScript, type PreviewServer } from '../src/preview/server.ts';

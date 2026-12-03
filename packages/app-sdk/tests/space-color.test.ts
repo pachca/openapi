@@ -10,7 +10,7 @@ import {
   spaceColorInputs,
   type SpaceColor,
   type SpaceColorInputs,
-} from "../src/space-color.js";
+} from "../src/preview/space-color.js";
 
 type Case = { name: string; color: SpaceColor | null; inputs: SpaceColorInputs | null; css: string };
 const fixture = JSON.parse(readFileSync(new URL("../contract/space-color/cases.json", import.meta.url), "utf8")) as { cases: Case[] };

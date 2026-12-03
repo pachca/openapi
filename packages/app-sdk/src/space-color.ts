@@ -77,14 +77,16 @@ export function gamutMapChroma(L: number, C: number, H: number): number {
 }
 
 /**
- * Значение параметра `space_color` и флага `--space-color`: `оттенок,насыщенность,светлота`, например `155,0.15,0.56`.
- * Оттенок от 0 до 360, насыщенность и светлота от 0 до 1, пробелы вокруг чисел можно. Иначе `null`.
+ * Значение параметра `space_color`: `оттенок,насыщенность,светлота` из настройки пространства как есть, например `271,0.22,0.5482`.
+ * Хост передаёт сырые числа, приводит их к пределам `spaceColorInputs`. Здесь проверяется только запись: три конечных числа
+ * через запятую, пробелы вокруг можно. Иначе `null`.
  */
 export function parseSpaceColor(value: string): SpaceColorValue | null {
-  const m = /^\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*$/.exec(value);
+  const NUM = String.raw`\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*`;
+  const m = new RegExp(`^${NUM},${NUM},${NUM}$`).exec(value);
   if (!m) return null;
   const [hue, chroma, lightness] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  return hue <= 360 && chroma <= 1 && lightness <= 1 ? { hue, chroma, lightness } : null;
+  return finite(hue) && finite(chroma) && finite(lightness) ? { hue, chroma, lightness } : null;
 }
 
 /**
@@ -113,5 +115,5 @@ export function spaceColorInputs(color: SpaceColor | null | undefined): SpaceCol
 export function spaceColorCss(color: SpaceColor | null | undefined): string {
   const v = spaceColorInputs(color);
   if (!v) return '';
-  return `${LAYER_ORDER}@layer pachca{:root{--pui-space-l:${plain(v.l)};--pui-space-c:${plain(v.c)};--pui-space-h:${plain(v.h)}}}`;
+  return `${LAYER_ORDER}@layer pachca{:root{--pui-space-primary-l:${plain(v.l)};--pui-space-primary-c:${plain(v.c)};--pui-space-primary-h:${plain(v.h)}}}`;
 }

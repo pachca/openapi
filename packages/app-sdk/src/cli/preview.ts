@@ -45,8 +45,8 @@ export const SPACE_COLOR_ERROR =
 /** Цвет пространства из значения `--space-color`. Без флага `undefined`, неверное значение даёт ошибку с кодом 2. */
 export function spaceColor(value: string | undefined): Space | undefined {
   if (value === undefined) return undefined;
-  const color = parseSpaceColor(value);
-  if (!color) throw usage(SPACE_COLOR_ERROR);
+  const color = /^[\s\d.,]*$/.test(value) ? parseSpaceColor(value) : null;
+  if (!color || color.hue > 360 || color.chroma > 1 || color.lightness > 1) throw usage(SPACE_COLOR_ERROR);
   return { color, css: spaceColorCss(color) };
 }
 

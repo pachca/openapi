@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFile
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { ApiError, call, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { cliSetupHint, type RunSync } from '../src/cli/setup.ts';
 import { remove } from '../src/cli/commands.ts';
@@ -206,13 +206,18 @@ describe('свежесть SDK', () => {
     expect(calls).toEqual([]);
   });
 
-  test('check и build: новая версия в npm только предупреждение', async () => {
+  test('новая версия в npm: предупреждение с командой обновления пакетов папки', async () => {
     const fresh = fakeIo({ fetch: registry({ latest: '2026.12.2' }) });
     await noticeNewer(fresh.io, '2026.12.1');
-    expect(fresh.err()).toContain('Вышел @pachca/app-sdk 2026.12.2');
+    expect(fresh.err()).toContain('Вышел @pachca/app-sdk 2026.12.2, в папке 2026.12.1. Обновите SDK: npm install @pachca/app-sdk@2026.12.2\n');
+    const pair = fakeIo({ fetch: registry({ latest: '2026.12.2' }) });
+    writeFileSync(join(pair.dir, 'package.json'), JSON.stringify({ dependencies: { '@pachca/app-sdk': '2026.12.1', '@pachca/app-react': '2026.12.1' } }));
+    writeFileSync(join(pair.dir, 'bun.lock'), '');
+    await noticeNewer(pair.io, '2026.12.1');
+    expect(pair.err()).toContain('Обновите оба пакета: bun add @pachca/app-sdk@2026.12.2 @pachca/app-react@2026.12.2\n');
     const beta = fakeIo({ fetch: registry({ latest: '2026.12.1', next: '2026.12.2-beta.3' }) });
     await noticeNewer(beta.io, '2026.12.2-beta.1');
-    expect(beta.err()).toContain('2026.12.2-beta.3');
+    expect(beta.err()).toContain('npm install @pachca/app-sdk@2026.12.2-beta.3');
     const same = fakeIo({ fetch: registry({ latest: '2026.12.1', next: '2026.12.2-beta.3' }) });
     await noticeNewer(same.io, '2026.12.1');
     expect(same.err()).toBe('');
@@ -220,6 +225,22 @@ describe('свежесть SDK', () => {
     await noticeNewer(down.io, '2026.12.1');
     expect(down.err()).toContain('проверка пропущена');
     await noticeNewer(fakeIo({ fetch: () => { throw new Error('не должен спрашивать npm'); } }).io, '0.0.0');
+  });
+
+  test('ship тоже пишет о новой версии, до обращения к Пачке', async () => {
+    vi.resetModules();
+    vi.doMock('../src/build/index.ts', async (original) => ({ ...(await original<object>()), SDK_VERSION: '2026.12.1' }));
+    try {
+      const { main: released } = await import('../src/cli/main.ts');
+      const { io, err } = fakeIo({ fetch: registry({ latest: '2026.12.2' }), exec: () => ({ missing: true, status: null }) });
+      expect(await released(['ship'], io)).toBe(1);
+      const notice = err().indexOf('Вышел @pachca/app-sdk 2026.12.2, в папке 2026.12.1. Обновите SDK: npm install @pachca/app-sdk@2026.12.2');
+      expect(notice).toBeGreaterThan(-1);
+      expect(err().indexOf('CLI Пачки не установлен')).toBeGreaterThan(notice);
+    } finally {
+      vi.doUnmock('../src/build/index.ts');
+      vi.resetModules();
+    }
   });
 
   test('менеджер пакетов по lock-файлу', () => {
@@ -326,6 +347,7 @@ describe('preview: флаги', () => {
     expect(err).toMatch(/^ {2}preview\b/m);
     for (const flag of ['--shots', '--view <виды>', '--tall', '--port <порт>', '--space-color <о,н,с>', 'PACHCA_APP_BROWSER']) expect(err).toContain(flag);
     expect(err).toContain('(оттенок, насыщенность, светлота)');
+    expect(err).toMatch(/--tall +снимок во всю высоту прокрутки, до 4000 пикселей\n/);
     expect(err).toContain('3 проверка, сборка или снимки нашли ошибку');
   });
 

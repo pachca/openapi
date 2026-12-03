@@ -7,7 +7,7 @@ import { cx } from "./internal/cx.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
 
 export interface FieldProps extends FieldBase, Base<HTMLDivElement> {
-  /** Свой элемент ввода. Подпись, подсказку и ошибку поле свяжет с ним само. Несколько элементов, в том числе в `Row` или `div`, станут группой с этой подписью */
+  /** Свой элемент ввода. Подпись, подсказку и ошибку поле свяжет с ним само. Несколько элементов, в том числе в `Row` или `div`, станут группой с этой подписью. Форма проверит `required`, только когда внутри один родной `input`, `select` или `textarea`. Иначе, пока значения нет, не давайте отправить форму свойством `disabled` у `Form` или `FormDialog` */
   children: ReactNode;
 }
 

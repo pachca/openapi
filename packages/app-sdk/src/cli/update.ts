@@ -61,10 +61,15 @@ export function installCommand(dir: string, packages: string[]): [string, string
   return ['npm', ['install', ...packages]];
 }
 
+/** Строка о новой версии в npm перед check, build, preview и ship. В ней команда, которая ставит эту версию всем пакетам Пачки в папке. */
 export async function noticeNewer(io: Io, current: string): Promise<void> {
   if (current === '0.0.0') return;
   const latest = await newerVersion(io, current);
-  if (latest) io.err(`\n  ${colors(io).cyan('!')} Вышел @pachca/app-sdk ${latest}, в папке ${current}. Примет ли Пачка эту сборку, скажет ship\n`);
+  if (!latest) return;
+  const packages = packagesOf(io.cwd, latest);
+  const [cmd, args] = installCommand(io.cwd, packages);
+  const what = packages.length > 1 ? 'оба пакета' : 'SDK';
+  io.err(`\n  ${colors(io).cyan('!')} Вышел @pachca/app-sdk ${latest}, в папке ${current}. Обновите ${what}: ${cmd} ${args.join(' ')}\n`);
 }
 
 /** Платформа не принимает SDK папки (`sdk_outdated`): ниже её минимальной версии. Лечится последней версией. */

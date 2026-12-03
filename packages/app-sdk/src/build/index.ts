@@ -4,7 +4,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rm
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
 import { browserHostProblems } from '../hosts.js';
-import { manifestProblems, manifestWarnings, type BuiltManifest } from '../manifest.js';
+import { builtDb, manifestProblems, manifestWarnings, type BuiltManifest } from '../manifest.js';
 import { PROTOCOL } from '../protocol.js';
 import { scopeProblems } from '../scopes.js';
 import { objectSchema, type JsonSchema } from '../server.js';
@@ -193,6 +193,8 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
     problems.push(...pairProblems(dir), ...scopeProblems(mf.pachca), ...browserHostProblems(mf.browser), ...publicProblems(dir));
     const schema = await nodeBundle(dir, join(dir, 'schema.ts'), join(tmp, 'schema.mjs'), define).catch(() => null);
     if (schema && !isObject(schema.default)) problems.push(NO_SCHEMA);
+    const tables: string[] = isObject(schema?.default) && isObject(schema.default.tables) ? Object.keys(schema.default.tables) : [];
+    if (mf.db === false && tables.length > 0) problems.push(DB_OFF_WITH_TABLES);
     const bundled = await esbuild({ ...serverBundle(dir, define, problems), write: false, metafile: true }).catch(
       (e: unknown) => void problems.push(bundleError(e))
     );
@@ -203,7 +205,7 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
       await introspect(dir, tmp, define)
         .then((fns) => {
           functions = fns;
-          problems.push(...manifestProblems({ ...mf, db: mf.db !== false }, fns));
+          problems.push(...manifestProblems({ ...mf, db: builtDb(mf, tables) }, fns));
           warnings.push(...manifestWarnings(mf, fns));
         })
         .catch((e: unknown) => problems.push((e as Error).message));
@@ -287,10 +289,9 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
 
     const mf = (await nodeBundle(dir, join(dir, 'manifest.ts'), join(tmp, 'manifest.mjs'), define, inputs)).default as ManifestShape;
     const manifest: ManifestShape = { ...mf, protocol: PROTOCOL, sdk: SDK_VERSION };
-    if (Object.keys(tables).length > 0) {
-      if (manifest.db === false) throw new BuildError('манифест: db: false, но в schema.ts есть таблицы');
-      manifest.db = true;
-    }
+    if (manifest.db === false && Object.keys(tables).length > 0) throw new BuildError(DB_OFF_WITH_TABLES);
+    const db = builtDb(manifest, Object.keys(tables));
+    if (db !== undefined) manifest.db = db;
     const refused = manifestProblems(manifest, functions);
     if (refused.length) throw new BuildError(refused.join('\n'));
     writeJson(join(dist, 'manifest.json'), manifest);
@@ -335,6 +336,7 @@ function styleWarnings(dir: string): string[] {
 
 const NO_MANIFEST = 'manifest.ts: нужен export default defineManifest({ … })';
 const NO_SCHEMA = 'schema.ts: нужен export default defineSchema({ … })';
+const DB_OFF_WITH_TABLES = 'манифест: db: false, но в schema.ts есть таблицы';
 const isObject = (v: unknown) => typeof v === 'object' && v !== null;
 
 const writeJson = (file: string, value: unknown) => writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);

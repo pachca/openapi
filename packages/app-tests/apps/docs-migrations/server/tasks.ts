@@ -1,7 +1,7 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 
-const DEFAULT_PRIORITY = 3;
+export const DEFAULT_PRIORITY = 3;
 
 export const list = query({
   args: {},

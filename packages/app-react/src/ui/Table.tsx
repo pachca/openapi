@@ -41,7 +41,7 @@ export interface TableProps<T> extends Base<HTMLDivElement> {
 const SKELETON_ROWS = 3;
 const OWN = ".pui-table-open";
 
-/** Таблица: строки и столбцы данными. Широкая прокручивается внутри себя, в узком месте прячет лишние столбцы. */
+/** Таблица: строки и столбцы данными. Широкая прокручивается внутри себя, в узком месте прячет столбцы с `hideInPanel`. */
 export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, empty = "Пока ничего нет", className, style, id, ref }: TableProps<T>) {
   const scroll = useRef<HTMLDivElement>(null);
   const overflow = useEdges(scroll);

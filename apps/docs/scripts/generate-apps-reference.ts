@@ -826,10 +826,54 @@ function iconNames(): string[] {
   return object(icons, 'ICONS').properties.map(keyName);
 }
 
+/**
+ * The line that sends a field to the shared properties: `extends FieldBase` gets all of them,
+ * `extends Omit<FieldBase, "a" | "b">` all but the ones it leaves out, named after «кроме».
+ * Any other form of `FieldBase` in `extends` fails the run: the line would promise properties
+ * the component does not have.
+ */
+function fieldBaseLine(
+  props: ts.InterfaceDeclaration,
+  file: ts.SourceFile,
+  where: string,
+  fieldBase: ts.InterfaceDeclaration
+): string | undefined {
+  const types = props.heritageClauses?.flatMap((h) => [...h.types]) ?? [];
+  const parent = types.find((t) => /\bFieldBase\b/.test(t.getText(file)));
+  if (!parent) return undefined;
+  const line = `И [общие свойства полей](${FIELDS})`;
+  const name = parent.expression.getText(file);
+  if (name === 'FieldBase' && !parent.typeArguments) return `${line}.`;
+  const [base, keys, ...rest] = parent.typeArguments ?? [];
+  const form = `${props.name.text} extends FieldBase or Omit<FieldBase, "…" | "…">`;
+  if (
+    name !== 'Omit' ||
+    rest.length > 0 ||
+    !base ||
+    !keys ||
+    !ts.isTypeReferenceNode(base) ||
+    base.typeName.getText(file) !== 'FieldBase' ||
+    base.typeArguments
+  ) {
+    return missing(form, file);
+  }
+  const omitted = (ts.isUnionTypeNode(keys) ? [...keys.types] : [keys]).map((k) =>
+    ts.isLiteralTypeNode(k) && ts.isStringLiteral(k.literal) ? k.literal.text : missing(form, file)
+  );
+  const own = new Set(fieldBase.members.map(keyName));
+  for (const key of omitted) {
+    if (!own.has(key))
+      problems.push(`${where}: ${props.name.text} omits ${key}, FieldBase has no such property`);
+  }
+  return `${line}, кроме ${omitted.map(code).join(', ')}.`;
+}
+
 /** A block per public component or function of src/ui: what it is for and its properties. */
 function components() {
   const repo = path.resolve(DOCS, '../..');
   const index = sourceFile(path.join(UI, 'index.ts'));
+  const field = sourceFile(path.join(UI, 'internal/field.tsx'));
+  const fieldBase = interfaceOf(field, 'FieldBase');
   for (const s of index.statements) {
     if (!ts.isExportDeclaration(s) || !s.exportClause || !ts.isNamedExports(s.exportClause)) {
       missing('only `export { … } from "./…"`', index);
@@ -882,8 +926,8 @@ function components() {
         const rows = propsTable(props, file, where);
         if (rows) parts.push(rows);
         parts.push(...partsOf(props, file, where));
-        const parents = props.heritageClauses?.map((h) => h.getText(file)).join(' ') ?? '';
-        if (/\bFieldBase\b/.test(parents)) parts.push(`И [общие свойства полей](${FIELDS}).`);
+        const shared = fieldBaseLine(props, file, where, fieldBase);
+        if (shared) parts.push(shared);
       } else if (result) {
         parts.push(`Что возвращает, ${code(returned)}:`, propsTable(result, file, where, 'Поле'));
       }
@@ -891,12 +935,7 @@ function components() {
       blocks[`ui:${title}`] = parts.join('\n\n');
     }
   }
-  const field = sourceFile(path.join(UI, 'internal/field.tsx'));
-  blocks['ui:fields'] = propsTable(
-    interfaceOf(field, 'FieldBase'),
-    field,
-    path.relative(repo, field.fileName)
-  );
+  blocks['ui:fields'] = propsTable(fieldBase, field, path.relative(repo, field.fileName));
   // Shared types of the fields, the charts and the calendars: a block each.
   const published = new Set(
     index.statements.flatMap((s) =>

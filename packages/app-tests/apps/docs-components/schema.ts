@@ -9,4 +9,6 @@ export default defineSchema({
   }),
   // Файлы заявки: в таблице поле хранит один файл, поэтому строка на файл
   attachments: defineTable({ request: v.id("requests"), file: v.file() }).index("by_request", ["request"]),
+  // Настройки сотрудника, строка на каждого
+  settings: defineTable({ owner: v.string(), digest: v.boolean() }).index("by_owner", ["owner"]),
 });

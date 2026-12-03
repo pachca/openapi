@@ -247,6 +247,36 @@ test("Field: несколько элементов в div, Row или фрагм
   expect(error.mock.calls).toEqual([]); // фрагмент не получает id и aria
 });
 
+test("Field: required форма проверяет у одного родного элемента, у группы не даёт отправить только disabled", async () => {
+  const send = vi.fn();
+  const { rerender } = await render(
+    <Form submit="Создать" onSubmit={send}>
+      <Field label="Код" required>
+        <input type="text" defaultValue="" />
+      </Field>
+    </Form>
+  );
+  await click(button("Создать"));
+  expect(send).not.toHaveBeenCalled();
+  expect(one(".pui-field-error").textContent).toBe("Пожалуйста, заполните это поле");
+
+  const stars = (disabled: boolean) => (
+    <Form key="stars" submit="Оценить" onSubmit={send} disabled={disabled}>
+      <Field label="Оценка" required>
+        <button type="button">1</button>
+        <button type="button">2</button>
+      </Field>
+    </Form>
+  );
+  await rerender(stars(false));
+  expect(one(".pui-field-label").textContent).toBe("Оценка *");
+  await click(button("Оценить"));
+  expect(send).toHaveBeenCalledTimes(1);
+  await rerender(stars(true));
+  await click(button("Оценить"));
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
 // NumberInput
 
 test("числа: запятая, пробелы, пустое поле это null", () => {

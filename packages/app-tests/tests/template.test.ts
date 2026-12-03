@@ -3,6 +3,7 @@ import * as ui from '@pachca/app-react/ui';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { beforeAll, expect, test } from 'vitest';
 import { json, tmp } from './apps.js';
 
@@ -76,6 +77,23 @@ test('AGENTS.md называет все компоненты, а в скобка
     const types = readFileSync(join(dist, `${name}.d.ts`), 'utf8');
     for (const [prop] of props!.replace(/: [^,]*/g, '').matchAll(/\w+/g)) expect(types, `${name}: ${prop}`).toMatch(new RegExp(`\\b${prop}\\??:`));
   }
+});
+
+// Переход на компоненты в AGENTS.md ставит экран ошибки так же, как роутер заготовки: свой errorComponent корня важнее общего.
+test('AGENTS.md: экран ошибки при переходе на компоненты как в роутере заготовки', () => {
+  const router = readFileSync(join(TEMPLATE_DIR, 'src', 'router.tsx'), 'utf8');
+  const line = router.match(/defaultErrorComponent: .*\/>/)?.[0];
+  expect(line).toBeDefined();
+  expect(router).not.toMatch(/\berrorComponent\b/);
+  expect(sdkText()).toContain(`\`${line}\``);
+});
+
+test('AGENTS.md: адрес вебхука как на странице манифеста', () => {
+  const page = readFileSync(fileURLToPath(new URL('../../../apps/docs/content/guides/apps/manifest.mdx', import.meta.url)), 'utf8');
+  const address = /https:\/\/pachca-app-<id>\.[a-z.-]+\/_hooks\/<имя>/;
+  const site = page.match(address)?.[0];
+  expect(site).toBeDefined();
+  expect(sdkText().match(address)?.[0]).toBe(site);
 });
 
 test('собирается: заметки, задание, вебхук и событие Пачки', async () => {

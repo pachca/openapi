@@ -16,7 +16,10 @@ export const addDeal = job({
   args: { contact: v.string(), title: v.string() },
   returns: v.object({ id: v.string() }),
   handler: async (ctx, args) => {
-    const { id } = (await crm(ctx, "/deals", args)) as { id: string };
+    // по этому ключу CRM узнаёт повтор и не создаёт сделку дважды,
+    // а название закодировано, потому что кириллица в заголовке недопустима
+    const key = `${ctx.app.id}-deal-${args.contact}-${encodeURIComponent(args.title)}`;
+    const { id } = (await crm(ctx, "/deals", args, { "Idempotency-Key": key })) as { id: string };
     return { id };
   },
 });

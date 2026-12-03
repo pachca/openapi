@@ -299,6 +299,15 @@ test("Table: кнопка строки в первом столбце, кото�
   expect(all("tbody button", el).map(text)).toEqual(["Ноутбуки", "Кофе"]);
 });
 
+test("Table: в узком месте прячутся только столбцы с hideInPanel, остальные остаются", async () => {
+  const el = await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} />);
+  const hidden = (cell: HTMLElement) => cell.classList.contains("pui-hide-in-panel");
+  expect(all("th", el).map(hidden)).toEqual([false, false, true]);
+  for (const row of all("tbody tr", el)) expect(all("td", row).map(hidden)).toEqual([false, false, true]);
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  expect(css).toMatch(/@container pui \(max-width: 511\.98px\) \{\s*\.pui-hide-in-panel \{ display: none; \}/);
+});
+
 test("Table: пока промис идёт, второй раз не открыть, отказ уведомлением", async () => {
   const opening = deferred();
   const onRowClick = vi.fn(() => opening.promise);

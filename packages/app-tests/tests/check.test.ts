@@ -104,6 +104,15 @@ describe('check', () => {
     expect(await check(dir)).toEqual({ ok: true, problems: [] });
   });
 
+  test('db: false при таблицах в схеме: check отказывает тем же текстом, что build', async () => {
+    const dir = copy('reference', 'check-db-off');
+    writeFileSync(join(dir, 'manifest.ts'), 'import { defineManifest } from "@pachca/app-sdk/server";\n\nexport default defineManifest({ db: false });\n');
+    writeFileSync(join(dir, 'server/items.ts'), 'import { query } from "../_generated/server";\n\nexport const one = query({ args: {}, handler: () => 1 });\n');
+    const text = 'манифест: db: false, но в schema.ts есть таблицы';
+    expect((await check(dir)).problems).toContain(text);
+    await expect(build(dir, { skipCheck: true, log: () => {} })).rejects.toThrow(text);
+  });
+
   test.each(['tsx', 'mts', 'cts'])('функции в server/*.%s не исчезают молча', async (ext) => {
     const dir = copy('reference', `check-stray-${ext}`);
     writeFileSync(join(dir, `server/more.${ext}`), 'import { query } from "../_generated/server";\n\nexport const two = query({ args: {}, handler: () => 2 });\n');

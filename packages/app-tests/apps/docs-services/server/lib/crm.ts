@@ -1,11 +1,16 @@
 import { AppError, type ActionCtx } from "@pachca/app-sdk/server";
 
 /** Запрос к CRM: любой отказ становится понятным текстом для человека. */
-export async function crm(ctx: Pick<ActionCtx, "fetch">, path: string, body?: unknown): Promise<unknown> {
+export async function crm(
+  ctx: Pick<ActionCtx, "fetch">,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<unknown> {
   const res = await ctx
     .fetch(`https://crm.example.com${path}`, {
       method: body ? "POST" : "GET",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...headers },
       body: body ? JSON.stringify(body) : undefined,
     })
     .catch(() => null); // не дошли: причина останется в журнале

@@ -67,13 +67,13 @@ related:
 
 | Пакет | Зачем | Правило |
 | --- | --- | --- |
-| `@pachca/app-sdk` | Типы и строители функций, сборка, команды `pachca-app` | Точная версия. С ним ставятся TypeScript, Vite и остальные инструменты сборки |
+| `@pachca/app-sdk` | Типы и строители функций, сборка, команды `pachca-app` | `npm create` пишет точную версию. С этим пакетом ставятся TypeScript, Vite и остальные инструменты сборки |
 | `@pachca/app-react` | Хуки и [компоненты](/guides/apps/components) экрана | Та же версия, что у `@pachca/app-sdk`, иначе `check` не пройдёт |
 | `react`, `react-dom` | Экран | React 19 или новее |
 | `@tanstack/react-router` | Экраны и ссылки между ними | Можно заменить другим роутером |
 | `vite`, `@types/react`, `@types/react-dom` | Типы для редактора и проверки | Только для разработки |
 
-React не обязателен. Экран без библиотек вызывает функции через [window.pachca](/guides/apps/client), пакеты `react`, `@pachca/app-react` и роутер тогда не нужны. Как обновлять SDK, сказано в разделе [Обновление SDK](/guides/apps/versions#obnovlenie-sdk).
+React не обязателен. Экран без библиотек вызывает функции через [window.pachca](/guides/apps/client), пакеты `react`, `react-dom`, `@pachca/app-react` и роутер тогда не нужны. Как обновлять SDK, сказано в разделе [Обновление SDK](/guides/apps/versions#obnovlenie-sdk).
 
 ### Пакеты npm
 

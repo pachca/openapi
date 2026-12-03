@@ -171,7 +171,7 @@ pachca auth login
 
 | Что вы видели | Где это в коде |
 | --- | --- |
-| Список прав при загрузке | Право бота, событие и вебхук в `manifest.ts` |
+| Список прав при загрузке | Право бота, событие и вебхук в `manifest.ts`. Путь `/_hooks/incoming` из списка входит в адрес вебхука, весь адрес показан в разделе [Поле webhooks](/guides/apps/manifest#pole-webhooks) |
 | Таблица `notes` в строке «База» | Поля `text` и `owner`, а также индекс по владельцу в `schema.ts` |
 | Список и кнопка «Добавить» | `src/screens/Notes.tsx` вызывает `notes.list` и `notes.add` из `server/notes.ts` |
 | Ответ бота на `/note` | `server/bot.ts` |
@@ -222,7 +222,7 @@ pachca auth login
 
 <AppSource app="docs-quickstart" file="src/router.tsx" />
 
-Файлы `index.html`, `src/main.tsx` и `src/styles.css` остаются как есть. Экран собран из [компонентов](/guides/apps/components), поэтому своей вёрстки и стилей в нём нет. Название в `index.html` и `manifest.ts` команда уже подставила из `--name`. После правок запустите `npx pachca-app check`. Он назовёт всё, что ещё ссылается на удалённое.
+Файлы `index.html`, `src/main.tsx` и `src/styles.css` остаются как есть. Экран собран из [компонентов](/guides/apps/components), поэтому своей вёрстки и стилей в нём нет. Название из `--name` команда уже подставила в `<title>` файла `index.html` и в поле `description` файла `manifest.ts`. Название приложения в Пачке от `description` не зависит, его меняет команда [edit](/guides/apps/commands#komanda-edit). После правок запустите `npx pachca-app check`. Он назовёт всё, что ещё ссылается на удалённое.
 
 Если папка ещё не в git, выполните в ней `git init` и сохраняйте каждую загрузку вместе с файлом `.pachca-app.json`, потому что прежний код приложения [возвращают](/guides/apps/versions#vernut-prezhniy-kod) только из истории git.
 

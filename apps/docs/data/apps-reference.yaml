@@ -67,7 +67,7 @@ flags:
   force: Загрузить поверх версии из другой папки. Чужие изменения пропадут
   shots: 'Снимки PNG и отчёт в папку `.preview` вместо сервера, затем выход'
   view: 'Виды снимков через запятую, `all` значит все шесть. Без флага виды, отмеченные в таблице видов'
-  tall: Снимок во всю высоту прокрутки, а не только первый экран
+  tall: Снимок во всю высоту прокрутки, а не только первый экран. Высота снимка не больше 4000 пикселей
   port: 'Порт сервера на 127.0.0.1. Без флага первый свободный, начиная с 4178'
   space-color: 'Экраны и снимки в цвете пространства. Три числа `оттенок,насыщенность,светлота` из настроек Пачки, например `155,0.15,0.56`'
   help: Справка
@@ -238,8 +238,6 @@ errors:
           when: 'Функции нет или с экрана её вызвать нельзя',
           todo: 'Проверить имя и вид функции',
         }
-      read_only:
-        { status: 403, when: Запрос попытался что-то изменить, todo: Перенести запись в мутацию }
       consent_required:
         {
           status: 403,
@@ -523,7 +521,8 @@ errors:
       rate_limited: { status: 429, when: Загрузки идут слишком часто, todo: Повторить позже }
       files_disabled: { status: 503, when: Файлы временно недоступны, todo: Повторить позже }
 # Codes of contract/errors.json that no author meets.
-errorsInternal: [method_not_allowed, protocol, overloaded, unauthorized, outdated, closed]
+errorsInternal:
+  [method_not_allowed, read_only, protocol, overloaded, unauthorized, outdated, closed]
 
 # What the packages export. public: an author uses it, `sig` names the block with
 # its signature. internal: an author does not need it, with the reason.

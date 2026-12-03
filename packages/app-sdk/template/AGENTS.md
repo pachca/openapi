@@ -19,8 +19,8 @@
 
     npx pachca-app check                          # проверки до ship (см. «Проверка и отладка»)
     npx pachca-app build                          # сборка в dist без загрузки
-    npx pachca-app preview --shots [снимок|/путь …] [--view …] [--tall] [--space <о,н,с>]   # снимки экранов с примерами из preview.ts: .preview/*.png и отчёт
-    npx pachca-app preview [--space <о,н,с>]      # те же экраны в браузере, адрес открывается только на этом компьютере
+    npx pachca-app preview --shots [снимок|/путь …] [--view …] [--tall] [--space-color <о,н,с>]   # снимки экранов с примерами из preview.ts: .preview/*.png и отчёт
+    npx pachca-app preview [--space-color <о,н,с>] # те же экраны в браузере, адрес открывается только на этом компьютере
     npx pachca-app ship --mode staging            # проверочная копия
     npx pachca-app ship                           # рабочее приложение
     npx pachca-app logs [-n 50] [-f]              # журнал: задания, сеть, API Пачки, вебхуки, события, запреты браузера
@@ -398,16 +398,15 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   рисует `Steps`: состояния `done`, `current`, `waiting`, `rejected`, `skipped`, причина отказа в `note`.
 - Дизайн-система Пачки это рекомендация, а не требование. Свой стиль это пять переменных в `:root` после импорта: `--pachca-primary`
   (главная кнопка, выбранное), `--pachca-primary-fg` (текст на ней, читаемый в обеих темах), `--pachca-font`, `--pachca-radius`,
-  `--pachca-radius-button`, цвета парой `light-dark(светлая, тёмная)`. Со своим цветом в том же `:root` пять строк сброса цвета
-  пространства: `--pachca-space-l: initial;`, `--pachca-space-c: initial;`, `--pachca-space-h: initial;`,
-  `--pachca-space-tint: initial;`, `--pachca-space-chroma: initial;`. Без них фон, ссылки и фокус останутся в цвете пространства.
+  `--pachca-radius-button`, цвета парой `light-dark(светлая, тёмная)`. Свой `--pachca-primary` заменяет цвет пространства целиком:
+  ссылки, фокус и выбранное считаются от него, а фоны в цвете пространства берут его оттенок.
   Логотип положите в `src` и поставьте в `tabs` перед вкладками. Если тема у стиля одна, добавьте после импорта
   `:root[data-pachca-theme] { color-scheme: light; }`.
 - Цвет пространства, если сотрудник видит Пачку в нём, компоненты и переменные фона, текста, линий и основного цвета ниже берут сами,
   до первого кадра и на лету, и выглядят так же, как Пачка вокруг приложения. Основной цвет в своей вёрстке берите переменной, а не
   значением `#…`, иначе он не последует за цветом пространства. Сам `--pachca-primary` без просьбы не задавайте, иначе компоненты
   разойдутся с цветом пространства Пачки вокруг. Как экраны выглядят в цвете пространства, показывает
-  `npx pachca-app preview --shots --space <о,н,с>` (см. «Проверка и отладка»).
+  `npx pachca-app preview --shots --space-color <о,н,с>` (см. «Проверка и отладка»).
 - Своя вёрстка рядом с компонентами: свои классы (правило на тег `button` или `a` перекрасит и компоненты), цвета `--pachca-fg`, `-bg`,
   `-muted`, `-line`, `-soft`, `-softer`, `-card`, `-primary-text`, `-primary-soft`, `-green`, `-yellow`, `-red`, `-ink`, `-shadow`. Тема
   окна в `<html data-pachca-theme="light|dark">`, коду (canvas) её даёт `usePachca().theme`, а готовый цвет `getComputedStyle(el).color`
@@ -490,7 +489,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   компьютера (`PACHCA_APP_BROWSER`, Chrome, Edge, Chromium, Яндекс Браузер, Brave). Его нет: код 1 и команда, которая один раз скачает
   браузер для снимков: спросите, прежде чем её запускать. `npx pachca-app preview` без `--shots` поднимает те же экраны на
   127.0.0.1 (адрес стенда в stdout) до Ctrl+C, правки видны после перезапуска. Экраны и снимки в стандартных цветах Пачки, а
-  `npx pachca-app preview --space <о,н,с>` показывает их в цвете пространства, с `--shots` снимает в нём. Три числа через запятую
+  `npx pachca-app preview --space-color <о,н,с>` показывает их в цвете пространства, с `--shots` снимает в нём. Три числа через запятую
   это оттенок (0–360), насыщенность (0–1) и светлота (0–1), например `155,0.15,0.56`. Копия после снимков всё равно нужна, потому что
   функции, права, бот и настоящий телефон проверяются только в Пачке.
 - `preview.ts` в корне папки: `export default definePreview(api, { actor?, data, shots? })` из `@pachca/app-sdk/preview`. `data`

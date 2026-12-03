@@ -311,7 +311,7 @@ function commands() {
   const flagRows = (c: Texts['commands'][string]) =>
     c.flags.map((f) => [flagName(f), c.flagText?.[f] ?? texts.flags[f]]);
 
-  /** HELP, the usage lines and the flags table show one value of a flag: `--space <о,н,с>` in all three. */
+  /** HELP, the usage lines and the flags table show one value of a flag: `--space-color <о,н,с>` in all three. */
   const sameValues = (where: string, text: string) => {
     for (const [, flag, value] of text.matchAll(/(?<![\w-])--?([a-z][a-z-]*) <([^>]+)>/g)) {
       const expected = texts.flagValues[flag];

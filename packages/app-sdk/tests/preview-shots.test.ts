@@ -411,14 +411,14 @@ describe('отчёт', () => {
     );
   });
 
-  test('в цвете пространства: строка в заголовке и поле space сразу за mode', () => {
+  test('в цвете пространства: строка в заголовке и поле spaceColor сразу за mode', () => {
     const report: PreviewReport = { version: 1, sdk: '1', browser: 'Chromium 140', mode: 'production', shots: [{ name: 'index', path: '/', click: [], views: [] }], unanswered: [], problems: 0 };
     report.shots[0]!.views.push({ view: 'panel', file: '.preview/index.panel.png', width: 350, height: 720, scale: 2, touch: false, theme: 'light', scrollBelow: 0, problems: [], notes: [] });
     const o = { title: 'Заметки', hasPreview: true };
     const images = new Map([['.preview/index.panel.png', PNG]]);
     const files = inSpace({ report, text: reportText(report, o), images }, { hue: 155, chroma: 0.15, lightness: 0.56 }, o);
-    expect(Object.keys(files.report)).toEqual(['version', 'sdk', 'browser', 'mode', 'space', 'shots', 'unanswered', 'problems']);
-    expect(files.report).toEqual({ ...report, space: { hue: 155, chroma: 0.15, lightness: 0.56 } });
+    expect(Object.keys(files.report)).toEqual(['version', 'sdk', 'browser', 'mode', 'spaceColor', 'shots', 'unanswered', 'problems']);
+    expect(files.report).toEqual({ ...report, spaceColor: { hue: 155, chroma: 0.15, lightness: 0.56 } });
     expect(files.images).toBe(images);
     expect(files.text).toBe(
       [

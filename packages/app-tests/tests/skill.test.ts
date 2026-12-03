@@ -54,8 +54,7 @@ test('переменные своего стиля есть в стилях ко
   const css = readdirSync(join(ui, 'css')).map((f) => readFileSync(join(ui, 'css', f), 'utf8')).join('\n');
   const named = files.flatMap((file) => [...text(file).matchAll(/--pachca-[a-z-]*[a-z]/g)].map((m) => m[0]));
   expect(named).toContain('--pachca-radius-button');
-  // Входы цвета пространства пишет платформа, компоненты их только читают
-  for (const name of named) expect(css.includes(`${name}:`) || (name.startsWith('--pachca-space-') && css.includes(`var(${name})`)), name).toBe(true);
+  for (const name of named) expect(css.includes(`${name}:`), name).toBe(true);
 });
 
 test('строка подключения стилей в look.md та же, что в заготовке', () => {

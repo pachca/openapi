@@ -342,8 +342,8 @@ describe('preview: флаги', () => {
   test('--space-color: три числа с пробелами дают тот же css, что расчёт пакета, без флага цвета нет', () => {
     const green = cases.find((c) => c.name === 'Зелёный')!;
     expect(spaceColor(' 155 , 0.15 , 0.56 ')).toEqual({ color: { hue: 155, chroma: 0.15, lightness: 0.56 }, css: green.css });
-    expect(spaceColor('0,0,0')).toEqual({ color: { hue: 0, chroma: 0, lightness: 0 }, css: expect.stringContaining('{--pui-space-l:0;') });
-    expect(spaceColor('360,1,1')?.css).toContain('--pui-space-h:0}');
+    expect(spaceColor('0,0,0')).toEqual({ color: { hue: 0, chroma: 0, lightness: 0 }, css: expect.stringContaining('{--pui-space-primary-l:0;') });
+    expect(spaceColor('360,1,1')?.css).toContain('--pui-space-primary-h:0}');
     expect(spaceColor(undefined)).toBeUndefined();
     expect(() => spaceColor('155,0.15')).toThrow(SPACE_ERROR);
   });

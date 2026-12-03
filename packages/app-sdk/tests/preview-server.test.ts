@@ -77,7 +77,7 @@ describe('документ', () => {
   test('цвет пространства: стиль сразу за sdk.js, раньше стилей приложения, как его ставит Пачка', async () => {
     // Стиль из расчёта пакета, тот же, что пишет sdk.js Пачки
     const css = spaceColorCss({ hue: 155, chroma: 0.15, lightness: 0.56 });
-    expect(css).toMatch(/^@layer theme, base, pachca, components, utilities;@layer pachca\{:root\{--pui-space-l:0\.56;--pui-space-c:[^;]+;--pui-space-h:155\}\}$/);
+    expect(css).toMatch(/^@layer theme, base, pachca, components, utilities;@layer pachca\{:root\{--pui-space-primary-l:0\.56;--pui-space-primary-c:[^;]+;--pui-space-primary-h:155\}\}$/);
     const s = await previewServer(site, { mode: 'shots', spaceCss: css });
     servers.push(s);
     const r = await call(s.port, '/');

@@ -34,17 +34,17 @@
     --pachca-ink: oklch(22% 0.01 275);
     --pachca-shadow: var(--pui-shadow-md);
 
-    /* Цвет пространства. sdk.js Пачки пишет до первого кадра три числа основного цвета в этом же слое: --pui-space-l, -c
+    /* Цвет пространства. sdk.js Пачки пишет до первого кадра три числа основного цвета в этом же слое: --pui-space-primary-l, -c
        и -h (светлота, насыщенность уже в sRGB, оттенок). Расчёт в @pachca/app-sdk/space-color. С ними каждый токен ниже равен
        цвету веба Пачки с тем же цветом пространства в той же теме, формулы как в вебе. Насыщенность серых веб берёт
        из настройки, здесь она c / 1.15: совпадает, пока насыщенность не ужата в sRGB.
        Без любого из трёх чисел переменные --pui-space-* недействительны, и токен берёт стандартный цвет после запятой.
        Компоненты числа только читают и сами их не объявляют. Браузер с относительным цветом считает те же формулы
        от --pachca-primary (блок @supports ниже), поэтому свой основной цвет автора меняет и их */
-    --pui-space-gate: calc((var(--pui-space-l) + var(--pui-space-c) + var(--pui-space-h)) * 0);
-    --pui-space-hue: calc(var(--pui-space-h) + var(--pui-space-gate));
-    --pui-space-pl: var(--pui-space-l);
-    --pui-space-pc: var(--pui-space-c);
+    --pui-space-gate: calc((var(--pui-space-primary-l) + var(--pui-space-primary-c) + var(--pui-space-primary-h)) * 0);
+    --pui-space-hue: calc(var(--pui-space-primary-h) + var(--pui-space-gate));
+    --pui-space-pl: var(--pui-space-primary-l);
+    --pui-space-pc: var(--pui-space-primary-c);
     --pui-space-tw: calc(clamp(0, (var(--pui-space-pl) - 0.11) / 0.34, 1) * clamp(0, var(--pui-space-pc) / 0.055, 1) * clamp(0, (var(--pui-space-pc) - 0.00008) * 1000000000000, 1)); /* насколько серые берут оттенок, 0..1 */
     --pui-space-nc: clamp(0, calc(var(--pui-space-pc) / 1.15 * 0.015), 0.005); /* насыщенность серых в светлой теме */
     --pui-space-nc-dark: clamp(0, calc(var(--pui-space-pc) / 1.15 * 0.03), 0.012); /* насыщенность серых в тёмной теме */

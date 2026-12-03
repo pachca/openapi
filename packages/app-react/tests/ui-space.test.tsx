@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { test } from "vitest";
 
-// Цвет пространства: платформа пишет --pui-space-l, -c, -h (основной цвет) до первого кадра, токены выводятся из них
+// Цвет пространства: платформа пишет --pui-space-primary-l, -c, -h (основной цвет) до первого кадра, токены выводятся из них
 // по формулам веба Пачки. С входами каждый токен равен цвету веба в схеме цвета пространства, без них цвету веба в стандартной
 // схеме, а сам ui.css входы не объявляет. Браузер с относительным цветом считает те же формулы от --pachca-primary,
 // поэтому свой основной цвет автора меняет все зависимые цвета.
@@ -58,11 +58,11 @@ const BRANCHES = [
 const approximate = new Set(declarations.filter((d) => d.modern && d.selector === ":root" && !d.prop.startsWith("--pui-space-")).map((d) => d.prop));
 
 /** Входы из css случая: числа записаны без экспоненты, как их пишет платформа. */
-const inputsOf = (css: string) => new Map([...css.matchAll(/--pui-space-([a-z]+):([^;}]+)/g)].map((m) => [m[1]!, m[2]!]));
+const inputsOf = (css: string) => new Map([...css.matchAll(/--pui-space-primary-([lch]):([^;}]+)/g)].map((m) => [m[1]!, m[2]!]));
 const spaceCases = fixture.cases.filter((c) => c.inputs).map((c) => inputsOf(c.css));
 function withInputs(defs: Map<string, string>, inputs: Map<string, string>) {
   const out = new Map(defs);
-  for (const [k, v] of inputs) out.set(`--pui-space-${k}`, v);
+  for (const [k, v] of inputs) out.set(`--pui-space-primary-${k}`, v);
   return out;
 }
 
@@ -457,7 +457,7 @@ function resolved(name: string, defs: Map<string, string>, dark: boolean) {
 }
 
 test("ui.css не объявляет входы цвета пространства: то же правило слоя стёрло бы значения платформы", () => {
-  for (const { name, css } of sheets) assert.doesNotMatch(css, /--pui-space-[lch]\s*:/, name);
+  for (const { name, css } of sheets) assert.doesNotMatch(css, /--pui-space-primary-[lch]\s*:/, name);
 });
 
 test("каждый вход цвета пространства с запасным значением, кроме переменных --pui-space-*, которые сами берутся с запасным", () => {
@@ -561,7 +561,7 @@ test("свой стиль вне слоя меняет текст на глав�
   assert.equal(primary.file, "00-tokens.css");
   assert.match(fg.value, /^var\(--pui-space-on-primary, light-dark\(/);
   // Компоненты берут цвет через переменные: в правилах компонентов нет входов напрямую
-  for (const d of declarations.filter((x) => !x.prop.startsWith("--"))) assert.doesNotMatch(d.value, /--pui-space-[lch]\b/, `${d.file}: ${d.selector}`);
+  for (const d of declarations.filter((x) => !x.prop.startsWith("--"))) assert.doesNotMatch(d.value, /--pui-space-primary-[lch]\b/, `${d.file}: ${d.selector}`);
 });
 
 /** Свой основной цвет автора парой для двух тем. */

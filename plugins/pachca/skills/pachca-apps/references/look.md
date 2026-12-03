@@ -9,7 +9,7 @@ The look is one line of the first answer, the line in step 2 of the skill. Go on
 
 No answer means Pachca's design system. Write the answer into «Заметки этого приложения» of `AGENTS.md`.
 
-`npx pachca-app preview --shots` shoots the screens in Pachca's standard colours, and with `--space 155,0.15,0.56` in a workspace colour. The three numbers are the hue («Оттенок» in the workspace settings), the saturation and the lightness.
+`npx pachca-app preview --shots` shoots the screens in Pachca's standard colours, and with `--space-color 155,0.15,0.56` in a workspace colour. The three numbers are the hue («Оттенок» in the workspace settings), the saturation and the lightness.
 
 ## Own style
 
@@ -39,11 +39,6 @@ The whole `src/styles.css` of an own style. The first line stays as it is, your 
 :root {
   --pachca-primary: light-dark(#0a7d4f, #34c98a);
   --pachca-primary-fg: light-dark(#fff, #06291a);
-  --pachca-space-l: initial;
-  --pachca-space-c: initial;
-  --pachca-space-h: initial;
-  --pachca-space-tint: initial;
-  --pachca-space-chroma: initial;
   --pachca-font: "Golos Text", system-ui, sans-serif;
   --pachca-radius: 8px;
   --pachca-radius-button: 8px;
@@ -51,7 +46,7 @@ The whole `src/styles.css` of an own style. The first line stays as it is, your 
 ```
 
 1. A colour is a pair, `light-dark(light theme, dark theme)`. In the dark theme take a lighter shade of the same colour. The text on the main button reads in both themes: white on a dark colour, near black on a light one.
-2. The five lines `--pachca-space-l`, `-c`, `-h`, `-tint` and `-chroma` set to `initial` turn the workspace colour off. Keep them with an own colour, then the shots with `--space` show the own colour too. When only the font or the corners change, drop them together with the colour lines.
+2. An own `--pachca-primary` replaces the workspace colour everywhere: links, focus and the chosen row follow it, and in a workspace colour the backgrounds take its hue. The shots with `--space-color` show the own colour too. When only the font or the corners change, drop the colour lines.
 3. A font needs its `.woff2` file in `src/`, next to `styles.css`. Without the file the name falls back to the system font. Take a file from the person or one whose licence allows it. No file: leave `--pachca-font` out.
 4. The style has one theme only: add `:root[data-pachca-theme] { color-scheme: light; }` after `:root` and tell the person that the app stays light in the dark theme of Pachca.
 5. A picture of a whole screen: build its order from components (`Page`, `Toolbar`, `Card`, `List`, `Table`) and its distinctive things (a cover, a coloured strip) with your own classes. Tell the person in one line what differs from the picture.

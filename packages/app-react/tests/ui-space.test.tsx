@@ -4,9 +4,10 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { test } from "vitest";
 
-// Цвет пространства: платформа пишет --pachca-space-l, -c, -h, -tint, -chroma до первого кадра, токены выводятся из них
+// Цвет пространства: платформа пишет --pui-space-primary-l, -c, -h (основной цвет) до первого кадра, токены выводятся из них
 // по формулам веба Пачки. С входами каждый токен равен цвету веба в схеме цвета пространства, без них цвету веба в стандартной
-// схеме, а сам ui.css входы не объявляет.
+// схеме, а сам ui.css входы не объявляет. Браузер с относительным цветом считает те же формулы от --pachca-primary,
+// поэтому свой основной цвет автора меняет все зависимые цвета.
 
 const CSS_DIR = "src/ui/css";
 const sheets = readdirSync(CSS_DIR)
@@ -16,7 +17,7 @@ const sheets = readdirSync(CSS_DIR)
 const uncommented = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 const sdk = createRequire(import.meta.url);
 const fixture = JSON.parse(readFileSync(sdk.resolve("@pachca/app-sdk/contract/space-color/cases.json"), "utf8")) as {
-  cases: { inputs: { l: number; c: number; h: number; tint: number; chroma: number } | null; css: string }[];
+  cases: { name: string; color: { hue: number; chroma: number; lightness: number | null } | null; inputs: { l: number; c: number; h: number } | null; css: string }[];
 };
 
 /** Места блоков `@supports` в тексте: внутри них цвета для браузера с относительным цветом. */
@@ -54,15 +55,28 @@ const BRANCHES = [
   ["с относительным цветом", modernDefs],
 ] as const;
 /** Токены, которые браузер с относительным цветом считает иначе: без него у них приближения. */
-const approximate = new Set(declarations.filter((d) => d.modern && d.selector === ":root").map((d) => d.prop));
+const approximate = new Set(declarations.filter((d) => d.modern && d.selector === ":root" && !d.prop.startsWith("--pui-space-")).map((d) => d.prop));
 
 /** Входы из css случая: числа записаны без экспоненты, как их пишет платформа. */
-const inputsOf = (css: string) => new Map([...css.matchAll(/--pachca-space-([a-z]+):([^;}]+)/g)].map((m) => [m[1]!, m[2]!]));
+const inputsOf = (css: string) => new Map([...css.matchAll(/--pui-space-primary-([lch]):([^;}]+)/g)].map((m) => [m[1]!, m[2]!]));
 const spaceCases = fixture.cases.filter((c) => c.inputs).map((c) => inputsOf(c.css));
 function withInputs(defs: Map<string, string>, inputs: Map<string, string>) {
   const out = new Map(defs);
-  for (const [k, v] of inputs) out.set(`--pachca-space-${k}`, v);
+  for (const [k, v] of inputs) out.set(`--pui-space-primary-${k}`, v);
   return out;
+}
+
+/** Подкраска серых веба из светлоты и насыщенности основного цвета (spaceThemeColorEngine.ts веба). */
+function tintOf(L: number, C: number) {
+  const c = C <= 0.00008 ? 0 : C;
+  return Math.min(1, Math.max(0, (L - 0.11) / 0.34)) * Math.min(1, c / 0.055);
+}
+
+/** Числа, которые веб ставит своим переменным темы, из основного цвета: насыщенность настройки `chroma`, если она известна,
+ *  иначе c / 1.15, как её восстанавливает кит. */
+function webTheme(inputs: Map<string, string>, chroma?: number) {
+  const [l, c] = ["l", "c"].map((k) => Number(inputs.get(k)));
+  return new Map([["l", inputs.get("l")!], ["c", inputs.get("c")!], ["h", inputs.get("h")!], ["tint", plain(tintOf(l!, c!))], ["chroma", plain(chroma ?? c! / 1.15)]]);
 }
 
 /** Цвета веба Пачки: стандартная схема светлая и тёмная, схема цвета пространства светлая и тёмная. Только токены, у которых
@@ -443,7 +457,7 @@ function resolved(name: string, defs: Map<string, string>, dark: boolean) {
 }
 
 test("ui.css не объявляет входы цвета пространства: то же правило слоя стёрло бы значения платформы", () => {
-  for (const { name, css } of sheets) assert.doesNotMatch(css, /--pachca-space-[a-z]+\s*:/, name);
+  for (const { name, css } of sheets) assert.doesNotMatch(css, /--pui-space-primary-[lch]\s*:/, name);
 });
 
 test("каждый вход цвета пространства с запасным значением, кроме переменных --pui-space-*, которые сами берутся с запасным", () => {
@@ -453,9 +467,11 @@ test("каждый вход цвета пространства с запасн�
       assert.equal(m[2], ",", `${d.file}: ${d.prop}: ${d.value}`);
     }
   }
-  const spaceOnly = [...rootDefs.keys()].filter((k) => k.startsWith("--pui-space-"));
-  assert.ok(spaceOnly.length >= 5, spaceOnly.join(" "));
-  for (const k of spaceOnly) assert.equal(expand(`var(${k})`, rootDefs), null, `${k} без входов должен быть недействителен`);
+  for (const [, branch] of BRANCHES) {
+    const spaceOnly = [...branch.keys()].filter((k) => k.startsWith("--pui-space-"));
+    assert.ok(spaceOnly.length >= 5, spaceOnly.join(" "));
+    for (const k of spaceOnly) assert.equal(expand(`var(${k})`, branch), null, `${k} без входов должен быть недействителен`);
+  }
 });
 
 test("без цвета пространства и без относительного цвета каждый токен стандартный в обеих темах", () => {
@@ -488,7 +504,7 @@ test("с цветом пространства каждый токен раве�
     for (const inputs of spaceCases) {
       const kit = withInputs(branch, inputs);
       for (const dark of [false, true]) {
-        const web = webDefs(inputs, dark);
+        const web = webDefs(webTheme(inputs), dark);
         for (const [k, w] of PAIRS) same(resolved(k, kit, dark), resolved(w, web, dark), `${k} ${dark ? "dark" : "light"} ${branchName} при ${[...inputs]}`);
       }
     }
@@ -508,42 +524,80 @@ test("без цвета пространства каждый токен рав�
   assert.deepEqual([...approximate].sort(), ["--pui-foreground-primary", "--pui-primary-accent"]);
 });
 
+test("насыщенность серых c / 1.15 отличается от веба только у цвета, ужатого в sRGB, и только насыщенностью", () => {
+  const withColor = fixture.cases.filter((c) => c.inputs && c.color);
+  const worst = new Map<string, number>();
+  let exact = 0;
+  for (const k of withColor) {
+    const inputs = inputsOf(k.css);
+    const chroma = Math.min(Math.max(k.color!.chroma, 0), 1);
+    const clipped = Math.abs(k.inputs!.c - Math.min(chroma * 1.15, 0.5)) > 1e-12;
+    const kit = withInputs(modernDefs, inputs);
+    for (const dark of [false, true]) {
+      const web = webDefs(webTheme(inputs, chroma), dark);
+      for (const [name, w] of PAIRS) {
+        const a = normal(resolved(name, kit, dark));
+        const e = normal(resolved(w, web, dark));
+        assert.equal(a.length, e.length, `${name} ${k.name}`);
+        const diff = Math.max(0, ...a.map((t, i) => (Number.isNaN(Number.parseFloat(t)) ? 0 : Math.abs(Number.parseFloat(t) - Number.parseFloat(e[i]!)))));
+        if (!clipped) assert.ok(diff < 1e-9, `${name} ${dark ? "dark" : "light"} ${k.name}: ${diff}`);
+        else worst.set(k.name, Math.max(worst.get(k.name) ?? 0, diff));
+      }
+    }
+    if (!clipped) exact++;
+  }
+  // В пределах ползунка веба (насыщенность до 0.37) серые отличаются насыщенностью меньше чем на 0.003, глазом это не видно.
+  // Выше ползунка настройку даёт только API, там разница доходит до предела насыщенности серых
+  for (const k of withColor) {
+    const d = worst.get(k.name);
+    if (d !== undefined) assert.ok(d < (k.color!.chroma <= 0.37 ? 0.003 : 0.035), `${k.name}: ${d}`);
+  }
+  assert.ok(exact >= 4 && worst.size >= 4, `${exact} ${worst.size}`);
+});
+
 test("свой стиль вне слоя меняет текст на главной кнопке парой с основным цветом", () => {
   const primary = declarations.find((d) => d.prop === "--pachca-primary")!;
   const fg = declarations.find((d) => d.prop === "--pachca-primary-fg")!;
   assert.equal(primary.file, "00-tokens.css");
   assert.match(fg.value, /^var\(--pui-space-on-primary, light-dark\(/);
-  // Компоненты берут цвет через переменные, свой :root вне слоя pachca сильнее: в правилах компонентов нет входов напрямую
-  for (const d of declarations.filter((x) => !x.prop.startsWith("--"))) assert.doesNotMatch(d.value, /--pachca-space-/, `${d.file}: ${d.selector}`);
+  // Компоненты берут цвет через переменные: в правилах компонентов нет входов напрямую
+  for (const d of declarations.filter((x) => !x.prop.startsWith("--"))) assert.doesNotMatch(d.value, /--pui-space-primary-[lch]\b/, `${d.file}: ${d.selector}`);
 });
 
-test("свой цвет из заготовки выключает цвет пространства: каждый токен как без входов", () => {
-  const styles = readFileSync(join(dirname(sdk.resolve("@pachca/app-sdk/package.json")), "template/src/styles.css"), "utf8");
-  const block = /:root \{([^{}]*)\}/.exec(styles)?.[1] ?? "";
-  const own = [...block.matchAll(/(--[a-z][a-z0-9-]*)\s*:\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()] as const);
-  for (const k of ["l", "c", "h", "tint", "chroma"]) assert.ok(own.some(([prop, value]) => prop === `--pachca-space-${k}` && value === "initial"), `нет --pachca-space-${k}: initial`);
-  assert.ok(own.some(([prop]) => prop === "--pachca-primary"), block);
-  // initial делает переменную недействительной, как будто её нет: var() берёт запасное значение
-  const apply = (defs: Map<string, string>) => {
-    for (const [prop, value] of own) {
-      if (value === "initial") defs.delete(prop);
-      else defs.set(prop, value);
-    }
-    return defs;
-  };
-  const colors = [...rootDefs.keys()].filter((k) => !/radius|shadow|ease|font|mono|skeleton|chart-height/.test(k) && !k.startsWith("--pui-space-"));
-  for (const [branchName, branch] of BRANCHES) {
-    const alone = apply(new Map(branch));
-    for (const inputs of spaceCases) {
-      const defs = apply(withInputs(branch, inputs));
-      for (const dark of [false, true]) {
-        for (const name of colors) same(resolved(name, defs, dark), resolved(name, alone, dark), `${name} ${dark ? "dark" : "light"} ${branchName} при ${[...inputs]}`);
-      }
+/** Свой основной цвет автора парой для двух тем. */
+const OWN = { light: { l: 0.5, c: 0.15, h: 30 }, dark: { l: 0.62, c: 0.12, h: 33 } };
+const ownPrimary = `light-dark(oklch(${OWN.light.l} ${OWN.light.c} ${OWN.light.h}), oklch(${OWN.dark.l} ${OWN.dark.c} ${OWN.dark.h}))`;
+
+test("свой --pachca-primary в цвете пространства: каждый токен как у веба с этим цветом пространства", () => {
+  for (const inputs of spaceCases) {
+    const kit = withInputs(modernDefs, inputs);
+    kit.set("--pachca-primary", ownPrimary);
+    for (const dark of [false, true]) {
+      const own = dark ? OWN.dark : OWN.light;
+      const web = webDefs(webTheme(new Map([["l", String(own.l)], ["c", String(own.c)], ["h", String(own.h)]])), dark);
+      for (const [k, w] of PAIRS) same(resolved(k, kit, dark), resolved(w, web, dark), `${k} ${dark ? "dark" : "light"} при ${[...inputs]}`);
     }
   }
 });
 
-test("без любого из пяти входов все токены стандартные: платформа с четырьмя входами не красит наполовину", () => {
+test("свой --pachca-primary в стандартной схеме: серые стандартные, акценты от своего цвета", () => {
+  const kit = new Map(modernDefs);
+  kit.set("--pachca-primary", ownPrimary);
+  for (const dark of [false, true]) {
+    for (const name of kit.keys()) if (!name.startsWith("--pui-space-")) assert.notEqual(expand(`var(${name})`, kit), null, name);
+    same(resolved("--pui-background", kit, dark), resolved("--pui-background", modernDefs, dark), "--pui-background");
+    same(resolved("--pui-border", kit, dark), resolved("--pui-border", modernDefs, dark), "--pui-border");
+    assert.notEqual(resolved("--pui-primary-soft", kit, dark), resolved("--pui-primary-soft", modernDefs, dark));
+  }
+});
+
+test("заготовка и дока не сбрасывают входы: свой цвет это одна строка --pachca-primary", () => {
+  const styles = readFileSync(join(dirname(sdk.resolve("@pachca/app-sdk/package.json")), "template/src/styles.css"), "utf8");
+  assert.match(styles, /--pachca-primary:/);
+  assert.doesNotMatch(styles, /--pachca-space-|--pui-/);
+});
+
+test("без любого из трёх входов все токены стандартные: платформа с двумя входами не красит наполовину", () => {
   const colors = [...rootDefs.keys()].filter((k) => !/radius|shadow|ease|font|mono|skeleton|chart-height/.test(k) && !k.startsWith("--pui-space-"));
   const inputs = spaceCases[0]!;
   for (const [branchName, branch] of BRANCHES) {

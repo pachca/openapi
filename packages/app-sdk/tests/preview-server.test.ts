@@ -1,7 +1,7 @@
 // Сервер просмотра на сайте в памяти: документ со скриптом и темой, CSP как у платформы, снимки, заглушки файлов, защита.
 import { request } from 'node:http';
 import { afterAll, describe, expect, test } from 'vitest';
-import { spaceColorCss } from '../contract/space-color/space-color.mjs';
+import { spaceColorCss } from '../src/preview/space-color.js';
 import type { PreviewEvent } from '../src/preview/bridge.ts';
 import { appCsp } from '../src/preview/csp.ts';
 import { PortBusyError, previewServer, themed, withScript, type PreviewServer } from '../src/preview/server.ts';
@@ -74,16 +74,16 @@ describe('документ', () => {
     expect(r.headers['x-content-type-options']).toBe('nosniff');
   });
 
-  test('цвет пространства: правило :root сразу за sdk.js, как его ставит Пачка', async () => {
-    // Правило с пятью входами из расчёта пакета, то же, что пишет sdk.js Пачки
+  test('цвет пространства: стиль сразу за sdk.js, раньше стилей приложения, как его ставит Пачка', async () => {
+    // Стиль из расчёта пакета, тот же, что пишет sdk.js Пачки
     const css = spaceColorCss({ hue: 155, chroma: 0.15, lightness: 0.56 });
-    expect(css).toMatch(/^:root\{--pachca-space-l:[^;]+;--pachca-space-c:[^;]+;--pachca-space-h:155;--pachca-space-tint:1;--pachca-space-chroma:0\.15\}$/);
+    expect(css).toMatch(/^@layer theme, base, pachca, components, utilities;@layer pachca\{:root\{--pui-space-primary-l:0\.56;--pui-space-primary-c:[^;]+;--pui-space-primary-h:155\}\}$/);
     const s = await previewServer(site, { mode: 'shots', spaceCss: css });
     servers.push(s);
     const r = await call(s.port, '/');
-    expect(r.body.startsWith(`<!doctype html><script src="/_pachca/sdk.js" data-mode="shots"></script><style id="pachca-space">${css}</style>`)).toBe(true);
+    expect(r.body.startsWith(`<!doctype html><script src="/_pachca/sdk.js" data-mode="shots"></script><style id="pachca-space-color">${css}</style>`)).toBe(true);
     const plain = await start('shots');
-    expect((await call(plain.port, '/')).body).not.toContain('pachca-space');
+    expect((await call(plain.port, '/')).body).not.toContain('pachca-space-color');
   });
 
   test('?theme=dark: атрибут на <html> и color-scheme после <head>', async () => {

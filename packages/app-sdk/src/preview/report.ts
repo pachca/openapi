@@ -4,6 +4,7 @@ import { SourceMap } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { plural } from '../cli/text.js';
+import type { SpaceColorValue } from './space-color.js';
 import type { Frame } from './cdp.js';
 import type { View } from './views.js';
 
@@ -48,20 +49,16 @@ export interface Unanswered {
   shots: string[];
 }
 
-/** Цвет пространства из `--space` тремя числами (оттенок, насыщенность, светлота). */
-export interface SpaceColor {
-  hue: number;
-  chroma: number;
-  lightness: number;
-}
+/** Цвет пространства из `--space-color` тремя числами (оттенок, насыщенность, светлота). */
+export type SpaceColor = SpaceColorValue;
 
 export interface PreviewReport {
   version: 1;
   sdk: string;
   browser: string;
   mode: string;
-  /** Цвет пространства, в котором сделаны снимки. Без `--space` поля нет и снимки в стандартных цветах. */
-  space?: SpaceColor;
+  /** Цвет пространства, в котором сделаны снимки. Без `--space-color` поля нет и снимки в стандартных цветах. */
+  spaceColor?: SpaceColor;
   shots: ShotReport[];
   unanswered: Unanswered[];
   problems: number;
@@ -132,7 +129,7 @@ export function reportText(report: PreviewReport, o: TextOptions): string {
   const total = report.shots.reduce((n, s) => n + s.views.length, 0);
   const lines = [
     `◆ preview --shots: ${o.title}, режим ${report.mode}, ${report.browser}, ${plural(report.shots.length, 'снимок', 'снимка', 'снимков')} × ${plural(views, 'вид', 'вида', 'видов')}`,
-    ...(report.space ? [`  Снимки ${spaceText(report.space)}.`] : []),
+    ...(report.spaceColor ? [`  Снимки ${spaceText(report.spaceColor)}.`] : []),
     '  Функции не выполнялись: ответы из preview.ts.',
   ];
   if (!o.hasPreview) lines.push('! preview.ts нет: экраны без примеров ответов, пример в AGENTS.md («Проверка и отладка»)');
@@ -154,10 +151,10 @@ export function reportText(report: PreviewReport, o: TextOptions): string {
   return `${lines.join('\n')}\n`;
 }
 
-/** Снимки с `--space`: поле `space` в отчёте сразу за `mode` и строка о цвете в заголовке текста. */
-export function inSpace(files: PreviewFiles, space: SpaceColor, o: TextOptions): PreviewFiles {
+/** Снимки с `--space-color`: поле `spaceColor` в отчёте сразу за `mode` и строка о цвете в заголовке текста. */
+export function inSpace(files: PreviewFiles, spaceColor: SpaceColor, o: TextOptions): PreviewFiles {
   const { version, sdk, browser, mode, ...rest } = files.report;
-  const report: PreviewReport = { version, sdk, browser, mode, space, ...rest };
+  const report: PreviewReport = { version, sdk, browser, mode, spaceColor, ...rest };
   return { ...files, report, text: reportText(report, o) };
 }
 

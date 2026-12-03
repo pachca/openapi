@@ -5,13 +5,14 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { check, SDK_VERSION } from '../build/index.js';
 import type { PreviewEvent } from '../preview/bridge.js';
-import { inSpace, PREVIEW_DIR, spaceText, writePreviewDir, type SpaceColor } from '../preview/report.js';
+import { inSpace, PREVIEW_DIR, spaceText, writePreviewDir } from '../preview/report.js';
 import { PortBusyError, previewServer } from '../preview/server.js';
 import { selectShots, shoot, previewFiles, shotsDetail, SHOT_NAME } from '../preview/shots.js';
 import { pathError, PATH_MAX, previewBuild, type PreviewSite } from '../preview/site.js';
 import { parseViews, VIEWS } from '../preview/views.js';
 import { CliError, colors, EXIT, step, type Io } from './io.js';
 import { exclusive } from './state.js';
+import { parseSpaceColor, spaceColorCss, type SpaceColorValue } from '../preview/space-color.js';
 
 export interface PreviewOptions {
   mode: string;
@@ -22,7 +23,7 @@ export interface PreviewOptions {
   tall: boolean;
   port?: string;
   /** Цвет пространства `оттенок,насыщенность,светлота`, три числа как в настройках пространства. Экраны в нём такие, как их покажет Пачка. */
-  space?: string;
+  spaceColor?: string;
 }
 
 /** Первые порты сервера: стенд обычно на 4178, второй просмотр рядом встаёт на следующий. */
@@ -31,28 +32,22 @@ const FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '
 
 const usage = (text: string) => new CliError(text, EXIT.usage);
 
-/** Путь к расчёту цвета пространства от этого файла. Из src/cli и из dist/cli он одинаково ведёт в `contract` пакета. */
-export const SPACE_COLOR_MODULE = '../../contract/space-color/space-color.mjs';
-
-/** Цвет из `--space` и правило `:root` с его входами, как его пишет sdk.js Пачки. */
+/** Цвет из `--space-color` и стиль с ним, как его пишет sdk.js Пачки. */
 interface Space {
-  theme: SpaceColor;
+  color: SpaceColorValue;
   css: string;
 }
 
-/** Цвет пространства из значения `--space`. Без флага `undefined`, неверное значение даёт ошибку с кодом 2. */
-export async function spaceColor(value: string | undefined): Promise<Space | undefined> {
+export const SPACE_COLOR_ERROR =
+  '--space-color: три числа через запятую (оттенок, насыщенность, светлота), как в настройках пространства, например 155,0.15,0.56. ' +
+  'Оттенок от 0 до 360, насыщенность и светлота от 0 до 1';
+
+/** Цвет пространства из значения `--space-color`. Без флага `undefined`, неверное значение даёт ошибку с кодом 2. */
+export function spaceColor(value: string | undefined): Space | undefined {
   if (value === undefined) return undefined;
-  const m = /^\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*$/.exec(value);
-  const [hue, chroma, lightness] = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [NaN, NaN, NaN];
-  if (!(hue >= 0 && hue <= 360 && chroma >= 0 && chroma <= 1 && lightness >= 0 && lightness <= 1))
-    throw usage(
-      '--space: три числа через запятую (оттенок, насыщенность, светлота), как в настройках пространства, например 155,0.15,0.56. ' +
-        'Оттенок от 0 до 360, насыщенность и светлота от 0 до 1',
-    );
-  const mod = (await import(new URL(SPACE_COLOR_MODULE, import.meta.url).href)) as { spaceColorCss(theme: SpaceColor): string };
-  const theme = { hue, chroma, lightness };
-  return { theme, css: mod.spaceColorCss(theme) };
+  const color = /^[\s\d.,]*$/.test(value) ? parseSpaceColor(value) : null;
+  if (!color || color.hue > 360 || color.chroma > 1 || color.lightness > 1) throw usage(SPACE_COLOR_ERROR);
+  return { color, css: spaceColorCss(color) };
 }
 
 /** Флаги до сборки: всё, что можно проверить без preview.ts. */
@@ -206,7 +201,7 @@ async function serveSite(io: Io, site: PreviewSite, port: number | undefined, sp
   const stand = `${o}/_pachca/stand/`;
   const names = site.shots.map((s) => s.name);
   io.err(`  ${c.cyan('◆')} Экраны: ${c.bold(stand)}   ${c.dim('(Ctrl+C остановит)')}\n`);
-  if (space) io.err(`    Экраны ${spaceText(space.theme)}.\n`);
+  if (space) io.err(`    Экраны ${spaceText(space.color)}.\n`);
   // Через /_pachca/shot/?to= адрес стирает снимок, выбранный раньше на стенде: приложение целиком с общими ответами
   io.err(`    Приложение целиком: ${o}/_pachca/shot/?to=/&theme=light · ${o}/_pachca/shot/?to=/&theme=dark\n`);
   if (names.length) io.err(`    Снимки из preview.ts: ${o}/_pachca/shot/<имя> (${names.join(', ')})\n`);
@@ -242,8 +237,8 @@ async function shootSite(
     );
     const text = { title: site.title, hasPreview: site.hasPreview };
     const plain = previewFiles(result, { sdk: SDK_VERSION, mode: o.mode, ...text });
-    // Снимки с --space и без него различаются по report.json и report.txt
-    const files = space ? inSpace(plain, space.theme, text) : plain;
+    // Снимки с --space-color и без него различаются по report.json и report.txt
+    const files = space ? inSpace(plain, space.color, text) : plain;
     await writePreviewDir(site.dir, files);
     io.out(files.text);
     return files.report.problems > 0 ? EXIT.check : 0;
@@ -258,7 +253,7 @@ async function shootSite(
  */
 export async function preview(io: Io, o: PreviewOptions): Promise<number> {
   const { views, port } = validate(o);
-  const space = await spaceColor(o.space);
+  const space = spaceColor(o.spaceColor);
   const c = colors(io);
   io.err(`\n  ${c.cyan('◆')} ${c.bold('pachca-app preview')} ${c.dim('·')} функции не выполняются, в Пачку ничего не уходит\n\n`);
   if (o.shots)

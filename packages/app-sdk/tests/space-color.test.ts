@@ -2,32 +2,36 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  DEFAULT_SPACE_THEME,
+  DEFAULT_SPACE_COLOR,
   gamutMapChroma,
-  primarySurfaceTintInfluence,
+  LAYER_ORDER,
+  parseSpaceColor,
   spaceColorCss,
   spaceColorInputs,
+  type SpaceColor,
   type SpaceColorInputs,
-  type SpaceTheme,
-} from "../contract/space-color/space-color.mjs";
+} from "../src/preview/space-color.js";
 
-type Case = { name: string; theme: SpaceTheme | null; inputs: SpaceColorInputs | null; css: string };
+type Case = { name: string; color: SpaceColor | null; inputs: SpaceColorInputs | null; css: string };
 const fixture = JSON.parse(readFileSync(new URL("../contract/space-color/cases.json", import.meta.url), "utf8")) as { cases: Case[] };
 
 test("цвет пространства: входы и css совпадают с space-color/cases.json", () => {
   for (const c of fixture.cases) {
-    assert.deepEqual(spaceColorInputs(c.theme), c.inputs, c.name);
-    assert.equal(spaceColorCss(c.theme), c.css, c.name);
+    assert.deepEqual(spaceColorInputs(c.color), c.inputs, c.name);
+    assert.equal(spaceColorCss(c.color), c.css, c.name);
   }
 });
 
-test("цвет пространства: css это одно правило :root без слоя, числа без экспоненты", () => {
+test("цвет пространства: css это порядок слоёв и три числа в слое pachca, без экспоненты", () => {
   const num = String.raw`-?\d+(\.\d+)?`;
   const rule = new RegExp(
-    `^:root\\{--pachca-space-l:${num};--pachca-space-c:${num};--pachca-space-h:${num};--pachca-space-tint:${num};--pachca-space-chroma:${num}\\}$`,
+    `^@layer theme, base, pachca, components, utilities;@layer pachca\\{:root\\{--pui-space-primary-l:${num};--pui-space-primary-c:${num};--pui-space-primary-h:${num}\\}\\}$`,
   );
   for (const c of fixture.cases) if (c.css) assert.match(c.css, rule, c.name);
-  assert.doesNotMatch(fixture.cases.map((c) => c.css).join(""), /@layer|\d[eE][+-]?\d/);
+  assert.doesNotMatch(fixture.cases.map((c) => c.css).join(""), /\d[eE][+-]?\d/);
+  // Порядок слоёв тот же, что в начале ui.css
+  const tokens = readFileSync(new URL("../../app-react/src/ui/css/00-tokens.css", import.meta.url), "utf8");
+  assert.ok(tokens.includes(`\n${LAYER_ORDER}\n`), "порядок слоёв не совпадает с 00-tokens.css");
 });
 
 test("цвет пространства: входы в своих пределах на сетке значений ползунков", () => {
@@ -36,15 +40,14 @@ test("цвет пространства: входы в своих предела
       for (const lightness of [0, 0.1, 0.28, 0.5482, 0.75, 0.9, 1]) {
         const v = spaceColorInputs({ hue, chroma, lightness });
         assert.ok(v, `${hue} ${chroma} ${lightness}`);
-        assert.ok(v.h >= 0 && v.h < 360 && v.l >= 0 && v.l <= 1 && v.c >= 0 && v.c <= 0.5 && v.tint >= 0 && v.tint <= 1);
-        assert.ok(v.chroma >= 0 && v.chroma <= 1);
+        assert.ok(v.h >= 0 && v.h < 360 && v.l >= 0 && v.l <= 1 && v.c >= 0 && v.c <= 0.5);
         assert.doesNotMatch(spaceColorCss({ hue, chroma, lightness }), /\d[eE][+-]?\d/);
       }
 });
 
-test("цвет пространства: стандартные числа дают входы, а не null", () => {
+test("цвет пространства: стандартные числа дают цвет, а не null", () => {
   // Стандартная схема значит «клиент ничего не передал»: веб красит эти же числа в схеме пространства иначе
-  assert.deepEqual(spaceColorInputs(DEFAULT_SPACE_THEME), { l: 0.5482, c: 0.250096923828125, h: 271, tint: 1, chroma: 0.22 });
+  assert.deepEqual(spaceColorInputs(DEFAULT_SPACE_COLOR), { l: 0.5482, c: 0.250096923828125, h: 271 });
   assert.equal(spaceColorInputs(undefined), null);
   assert.equal(spaceColorInputs({ hue: Number.NaN, chroma: 0.2 }), null);
   assert.equal(spaceColorInputs({ hue: 10, chroma: Number.POSITIVE_INFINITY }), null);
@@ -52,23 +55,27 @@ test("цвет пространства: стандартные числа да�
   assert.equal(spaceColorInputs({ hue: 10, chroma: 0.2, lightness: undefined })?.l, 0.5482);
 });
 
-test("цвет пространства: насыщенность в sRGB и подкраска как у веба", () => {
+test("цвет пространства: насыщенность в sRGB как у веба, числа без округления", () => {
   assert.equal(gamutMapChroma(0.5, 0.05, 200), 0.05);
   assert.ok(gamutMapChroma(0.9, 0.3, 264) < 0.1);
-  assert.equal(primarySurfaceTintInfluence(0.5, 0.00008), 0);
-  assert.equal(primarySurfaceTintInfluence(0.11, 0.2), 0);
-  assert.equal(primarySurfaceTintInfluence(0.45, 0.055), 1);
-  assert.ok(Math.abs(primarySurfaceTintInfluence(0.28, 0.138) - 0.5) < 1e-9);
-});
-
-test("цвет пространства: числа как у веба, без округления, и css даёт те же числа", () => {
-  const theme = { hue: 264.05213377, chroma: 0.1733912, lightness: 0.45231187 };
-  const v = spaceColorInputs(theme)!;
-  const c = gamutMapChroma(theme.lightness, Math.min(theme.chroma * 1.15, 0.5), theme.hue);
-  assert.deepEqual(v, { l: theme.lightness, c, h: theme.hue, tint: primarySurfaceTintInfluence(theme.lightness, c), chroma: theme.chroma });
+  const color = { hue: 264.05213377, chroma: 0.1733912, lightness: 0.45231187 };
+  const c = gamutMapChroma(color.lightness, Math.min(color.chroma * 1.15, 0.5), color.hue);
+  assert.deepEqual(spaceColorInputs(color), { l: color.lightness, c, h: color.hue });
   for (const k of fixture.cases) {
     if (!k.inputs) continue;
-    const written = Object.fromEntries([...k.css.matchAll(/--pachca-space-([a-z]+):([^;}]+)/g)].map((m) => [m[1]!, Number(m[2])]));
+    const written = Object.fromEntries([...k.css.matchAll(/--pui-space-primary-([lch]):([^;}]+)/g)].map((m) => [m[1]!, Number(m[2])]));
     assert.deepEqual(written, k.inputs, k.name);
   }
+});
+
+test("space_color: три конечных числа через запятую как есть, нормализует spaceColorInputs", () => {
+  assert.deepEqual(parseSpaceColor("271,0.22,0.5482"), { hue: 271, chroma: 0.22, lightness: 0.5482 });
+  assert.deepEqual(parseSpaceColor(" 155 , 0.15 , 0.56 "), { hue: 155, chroma: 0.15, lightness: 0.56 });
+  // Сырые числа хоста: оттенок вне круга, насыщенность выше ползунка, запись с экспонентой
+  assert.deepEqual(parseSpaceColor("371.5,1.5,1"), { hue: 371.5, chroma: 1.5, lightness: 1 });
+  assert.deepEqual(parseSpaceColor("-30,-0.1,-0.2"), { hue: -30, chroma: -0.1, lightness: -0.2 });
+  assert.deepEqual(parseSpaceColor("89.8,1.944311445975392e-8,0.6"), { hue: 89.8, chroma: 1.944311445975392e-8, lightness: 0.6 });
+  assert.equal(spaceColorCss(parseSpaceColor("371.5,0.15,0.6")), spaceColorCss({ hue: 11.5, chroma: 0.15, lightness: 0.6 }));
+  for (const bad of ["", "155,0.15", "155,0.15,0.56,1", "abc", "155,NaN,0.56", "155,Infinity,0.5", "1e400,0.1,0.5", "155°,0.15,0.56", "155;0.15;0.56"])
+    assert.equal(parseSpaceColor(bad), null, bad);
 });

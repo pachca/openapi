@@ -146,9 +146,15 @@ export type Doc<S extends Schema, N extends TableName<S>> = Flatten<
 >;
 
 
-/** Равенства по началу списка полей индекса, по порядку: `q.eq("a", x).eq("b", y)` для индекса `["a", "b"]`. */
+/**
+ * Равенства по началу списка полей индекса, по порядку: `q.eq("a", x).eq("b", y)` для индекса `["a", "b"]`.
+ * Значение не может быть `undefined`. Если поле необязательное, проверьте его значение до запроса.
+ */
 export interface IndexRange<D, K extends readonly string[]> {
-  eq<F extends K[0] & keyof D>(field: F, value: D[F]): IndexRange<D, K extends readonly [unknown, ...infer R extends readonly string[]] ? R : K>;
+  eq<F extends K[0] & keyof D>(
+    field: F,
+    value: Exclude<D[F], undefined>
+  ): IndexRange<D, K extends readonly [unknown, ...infer R extends readonly string[]] ? R : K>;
 }
 export interface OrderedQuery<D> {
   order(direction: "asc" | "desc"): OrderedQuery<D>;
@@ -555,7 +561,11 @@ export interface ManifestInput {
   pachca?: { bot?: readonly string[]; user?: readonly string[]; events?: readonly PachcaEventType[] };
   /** GET-пути без токена для функциональных приложений не нужны: статику платформа отдаёт публично сама. */
   public?: readonly string[];
-  /** Приложению нужна своя база: платформа создаст её по schema.ts. `pachca-app build` ставит true сам, если в схеме есть таблицы. */
+  /**
+   * Своя база приложения, платформа создаёт её по schema.ts. Писать поле не нужно, `pachca-app build` ставит true сам. База нужна
+   * таблицам схемы (`defineSchema` всегда добавляет таблицу заданий `_scheduled`), а ещё `webhooks` и `pachca.events`, которые идут
+   * через очередь в ней.
+   */
   db?: boolean;
 }
 export const defineManifest = <const M extends ManifestInput>(manifest: M): M => manifest;

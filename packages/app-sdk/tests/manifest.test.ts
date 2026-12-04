@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
-import { manifestProblems, manifestWarnings, type BuiltFunctions, type BuiltManifest } from "../src/manifest.ts";
+import { builtDb, manifestProblems, manifestWarnings, type BuiltFunctions, type BuiltManifest } from "../src/manifest.ts";
 
 type Case = { name: string; manifest: BuiltManifest; functions: BuiltFunctions };
 const cases = JSON.parse(readFileSync(new URL("../contract/manifest-refusals.json", import.meta.url), "utf8")) as { ok: Case[]; bad: Case[] };
@@ -9,6 +9,14 @@ const cases = JSON.parse(readFileSync(new URL("../contract/manifest-refusals.jso
 test("манифест: check принимает и отклоняет то же, что платформа при загрузке версии", () => {
   for (const c of cases.ok) assert.deepEqual(manifestProblems(c.manifest, c.functions), [], c.name);
   for (const c of cases.bad) assert.ok(manifestProblems(c.manifest, c.functions).length > 0, c.name);
+});
+
+test("манифест: сборка ставит db таблицам, вебхукам и событиям, а db: false оставляет", () => {
+  assert.equal(builtDb({}, ["_scheduled"]), true);
+  assert.equal(builtDb({ pachca: { events: ["message.new"] } }, []), true);
+  assert.equal(builtDb({ webhooks: { orders: { allow: ["10.0.0.1"] } } }, []), true);
+  assert.equal(builtDb({ fetch: ["api.example.com"] }, []), undefined);
+  assert.equal(builtDb({ db: false, pachca: { events: ["message.new"] } }, []), false);
 });
 
 test("манифест: ошибка называет вебхук и причину", () => {

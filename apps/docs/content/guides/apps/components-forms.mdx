@@ -53,13 +53,13 @@ related:
 
 <ImageCard src="/images/apps/ui/form-dialog.webp" alt="Окно «Новая заявка» поверх экрана: поле «Название» со звёздочкой, поле «Когда нужно» с подписью «дней» внутри, кнопки «Отменить» и «Создать»" caption="FormDialog" maxWidth={720} />
 
-<AppSource app="docs-components" file="src/examples/forms.tsx" symbol="FormDialogExample" imports="no" />
+<AppSource app="docs-components" file="src/examples/forms.tsx" symbol="FormDialogExample,NewRequest" imports="no" />
 
-Введённое хранит `useForm` того компонента, где его вызвали, а окно после успеха его не очищает. В примере выше `useForm` стоит рядом с кнопкой, поэтому при следующем открытии окно покажет прошлые значения. Чтобы каждое открытие начиналось с пустой формы, заведите `useForm` в отдельном компоненте окна, как в окне новой записи примера [docs-screens](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-screens/src/screens/NewItem.tsx).
+Введённое хранит `useForm` того компонента, где его вызвали, а окно после успеха его не очищает. Поэтому в примере `useForm` вызван в отдельном компоненте окна `NewRequest`. Когда окно закрывается, компонент пропадает вместе со значениями, и следующее открытие начинается с пустой формы. Если вызвать `useForm` рядом с кнопкой, окно при следующем открытии покажет прошлые значения.
 
 ## Общие свойства полей
 
-Эти свойства есть у полей на странице, и в таблицах полей они не повторяются. У флажка и переключателя они свои и перечислены в их таблицах. У строки поиска подпись слышит только экранный диктор, а пояснения и ошибки нет. У `CopyField` нет `required`.
+Эти свойства есть у полей на странице, и в таблицах полей они не повторяются. У флажка и переключателя они свои и перечислены в их таблицах. У строки поиска подпись слышит только экранный диктор, а пояснения и ошибки нет.
 
 <AppRef id="ui:fields" />
 
@@ -264,8 +264,6 @@ related:
 
 <AppSource app="docs-components" file="src/examples/forms.tsx" symbol="SwitchExample" imports="no" />
 
-Пример выше только переключает значение на экране. Переключатель, который сразу сохраняет настройку, есть на экране настроек примера [docs-screens](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-screens/src/screens/Settings.tsx). Там `checked` приходит из запроса, а `onChange` вызывает мутацию.
-
 ## Файлы
 
 ### FileInput
@@ -300,4 +298,4 @@ related:
 
 <AppSource app="docs-components" file="src/examples/forms.tsx" symbol="FieldExample" imports="no" />
 
-Форма проверяет `required` у `Field`, только когда внутри один родной `input`, `select` или `textarea`. У своего компонента или группы кнопок, как у звёзд в примере, звёздочка у подписи появится, но пустое значение форма пропустит. Пока значения нет, не давайте отправить форму свойством `disabled` у `Form` или `FormDialog`, например `disabled={stars === 0}`.
+У звёзд из примера `required` нарисует звёздочку у подписи, но отправку без оценки не остановит. Её остановит `disabled={stars === 0}` у формы.

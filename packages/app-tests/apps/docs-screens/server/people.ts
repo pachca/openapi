@@ -8,7 +8,7 @@ type Db = Pick<QueryCtx<typeof schema>, "db">;
 
 const person = (ctx: Db, userId: string) => ctx.db.query("people").withIndex("by_user", (q) => q.eq("userId", userId)).first();
 
-/** Имена по id сотрудников. В записях лежит только id, поэтому новое имя сразу видно везде. */
+/** Имена по id сотрудников. В записях лежит только id, поэтому новое имя видно во всех записях, как только сотрудник снова откроет приложение. */
 export async function namesOf(ctx: Db, userIds: string[]): Promise<Map<string, string>> {
   const people = await Promise.all([...new Set(userIds)].map(async (id) => [id, (await person(ctx, id))?.name ?? "Сотрудник"] as const));
   return new Map(people);

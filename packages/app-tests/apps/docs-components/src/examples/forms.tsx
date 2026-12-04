@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "@pachca/app-react";
+import { useMutation, useQuery } from "@pachca/app-react";
 import {
   Button,
   Card,
@@ -15,6 +15,7 @@ import {
   Icon,
   IconButton,
   Input,
+  Loading,
   MultiSelect,
   NumberInput,
   PeopleMultiSelect,
@@ -75,26 +76,31 @@ export function FormExample() {
 }
 
 export function FormDialogExample() {
-  const add = useMutation(api.requests.add);
   const [adding, setAdding] = useState(false);
-  const form = useForm({ title: "", days: null as number | null });
   return (
     <>
       <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
         Заявка
       </Button>
-      {adding && (
-        <FormDialog
-          title="Новая заявка"
-          submit="Создать"
-          onSubmit={() => add({ title: form.values.title, days: form.values.days ?? undefined })}
-          onClose={() => setAdding(false)}
-        >
-          <Input label="Название" required {...form.field("title")} />
-          <NumberInput label="Когда нужно" unit="дней" min={1} {...form.field("days")} />
-        </FormDialog>
-      )}
+      {adding && <NewRequest onClose={() => setAdding(false)} />}
     </>
+  );
+}
+
+// useForm внутри окна, поэтому каждое открытие начинается с пустой формы
+function NewRequest({ onClose }: { onClose: () => void }) {
+  const add = useMutation(api.requests.add);
+  const form = useForm({ title: "", days: null as number | null });
+  return (
+    <FormDialog
+      title="Новая заявка"
+      submit="Создать"
+      onSubmit={() => add({ title: form.values.title, days: form.values.days ?? undefined })}
+      onClose={onClose}
+    >
+      <Input label="Название" required {...form.field("title")} />
+      <NumberInput label="Когда нужно" unit="дней" min={1} {...form.field("days")} />
+    </FormDialog>
   );
 }
 
@@ -294,13 +300,15 @@ export function CheckboxExample() {
 }
 
 export function SwitchExample() {
-  const [digest, setDigest] = useState(true);
+  const settings = useQuery(api.settings.get);
+  const setDigest = useMutation(api.settings.setDigest);
+  if (settings === undefined) return <Loading />;
   return (
     <Switch
       label="Утренняя сводка"
       hint="По будням в 10:00 бот пишет, что ждёт решения"
-      checked={digest}
-      onChange={setDigest}
+      checked={settings.digest}
+      onChange={(on) => setDigest({ on })}
     />
   );
 }

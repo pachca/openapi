@@ -1,6 +1,7 @@
 import { AppError } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { internalMutation, mutation, query } from "../_generated/server";
+import { DEFAULT_PRIORITY } from "./tasks";
 
 const PORTION = 100;
 
@@ -20,7 +21,7 @@ export const fillPriority = internalMutation({
     // Документы без значения стоят в начале индекса
     const rows = await ctx.db.query("tasks").withIndex("by_priority").take(PORTION);
     const empty = rows.filter((task) => task.priority === undefined);
-    for (const task of empty) await ctx.db.patch("tasks", task._id, { priority: 3 });
+    for (const task of empty) await ctx.db.patch("tasks", task._id, { priority: DEFAULT_PRIORITY });
     // Порция полная, значит могли остаться ещё: следующую выполнит новое задание
     if (empty.length === PORTION) await ctx.scheduler.runAfter(0, internal.migrations.fillPriority, {});
   },

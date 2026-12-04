@@ -5,7 +5,7 @@ import { cx } from "./internal/cx.js";
 export interface ListProps extends Base<HTMLUListElement> {
   /** Строки `ListItem`: `{notes?.map((note) => <ListItem … />)}`. Пока `undefined`, показаны строки-заготовки */
   children?: ReactNode;
-  /** Что сказать, когда строк нет */
+  /** Что сказать, когда строк нет. Без него пустой список не рисуется */
   empty?: ReactNode;
   /** Название списка для экранного диктора */
   label?: string;

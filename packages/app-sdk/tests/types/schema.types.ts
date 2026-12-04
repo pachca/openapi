@@ -2,7 +2,8 @@ import { defineSchema, defineTable, v, type DbWriter, type Doc, type Id } from "
 
 const schema = defineSchema({
   projects: defineTable({ name: v.string() }),
-  tasks: defineTable({ project: v.ref("projects"), parent: v.optional(v.ref("tasks")), legacy: v.id("projects") }),
+  tasks: defineTable({ project: v.ref("projects"), parent: v.optional(v.ref("tasks")), legacy: v.id("projects") })
+    .index("by_parent", ["parent", "project"]),
 });
 type S = typeof schema;
 type Task = Doc<S, "tasks">;
@@ -30,4 +31,14 @@ export async function writes() {
   await db.patch("tasks", taskId, { project: null });
   // @ts-expect-error в поле v.ref("projects") id задачи
   await db.insert("tasks", { project: taskId, legacy: projectId });
+}
+
+declare const maybeParent: Id<"tasks"> | undefined;
+export async function reads() {
+  await db.query("tasks").withIndex("by_parent", (q) => q.eq("parent", taskId).eq("project", projectId)).first();
+  if (maybeParent) await db.query("tasks").withIndex("by_parent", (q) => q.eq("parent", maybeParent)).first();
+  // @ts-expect-error undefined в условие не передать: необязательное поле проверяют до запроса
+  await db.query("tasks").withIndex("by_parent", (q) => q.eq("parent", maybeParent)).first();
+  // @ts-expect-error поле не с начала индекса
+  await db.query("tasks").withIndex("by_parent", (q) => q.eq("project", projectId)).first();
 }

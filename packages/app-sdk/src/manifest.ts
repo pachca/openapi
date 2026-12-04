@@ -86,6 +86,16 @@ function fieldProblems(m: BuiltManifest): string[] {
   return out;
 }
 
+/**
+ * Поле `db`, которое ставит сборка. База нужна таблицам схемы, а ещё вебхукам и событиям Пачки, которые идут через очередь в ней.
+ * Без базы платформа такую версию не примет. `db: false` из манифеста остаётся, отказ по нему объясняет `manifestProblems`.
+ */
+export function builtDb(m: BuiltManifest, tables: readonly string[]): boolean | undefined {
+  if (m.db === false) return false;
+  const queued = Object.keys(m.webhooks ?? {}).length > 0 || (m.pachca?.events?.length ?? 0) > 0;
+  return tables.length > 0 || queued ? true : m.db;
+}
+
 /** Правила манифеста, которые платформа проверяет при загрузке версии вместе с функциями сборки. */
 export function manifestProblems(m: BuiltManifest, functions: BuiltFunctions): string[] {
   const out = fieldProblems(m);

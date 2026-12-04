@@ -129,7 +129,7 @@ manifest:
   pachca: Права бота (`bot`), права от имени сотрудника (`user`) и события Пачки (`events`)
 manifestInternal:
   public: служебное поле, приложению не нужно
-  db: сборка ставит сама по схеме
+  db: build ставит сам, база есть у каждого приложения
 
 v:
   string: { ts: string, table: true, text: Строка }

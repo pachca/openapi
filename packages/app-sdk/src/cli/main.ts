@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { BuildError, SDK_VERSION } from '../build/index.js';
+import { TALL_CAP } from '../preview/views.js';
 import { ApiError, call, resolveApi } from './api.js';
 import { SETUP } from './setup.js';
 import { edit, logs, pull, remove, runBuild, runCheck, secret, ship } from './commands.js';
@@ -16,7 +17,7 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
       --shots               снимки PNG и отчёт в .preview вместо сервера, затем выход
       --view <виды>         panel, panel-dark, phone, phone-dark, window, window-dark или all
                             (по умолчанию panel, panel-dark, phone, window)
-      --tall                снимок во всю высоту прокрутки
+      --tall                снимок во всю высоту прокрутки, до ${TALL_CAP} пикселей
       --port <порт>         порт сервера на 127.0.0.1 (по умолчанию первый свободный от 4178)
       --space-color <о,н,с> экраны в цвете пространства (оттенок, насыщенность, светлота),
                             например 155,0.15,0.56
@@ -99,7 +100,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
   const auth = { profile: f.profile };
   const t = { mode, app: f.app };
 
-  if (cmd === 'check' || cmd === 'build' || cmd === 'preview') await noticeNewer(io, SDK_VERSION);
+  if (cmd === 'check' || cmd === 'build' || cmd === 'preview' || cmd === 'ship') await noticeNewer(io, SDK_VERSION);
   switch (cmd) {
     case 'check':
       return (await exclusive(io.cwd, () => runCheck(io, mode))) ? 0 : EXIT.check;

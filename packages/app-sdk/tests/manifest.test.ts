@@ -43,6 +43,7 @@ test("манифест: хосты, ключи и пределы, которые
     { fetch: many(20, (i) => `h${i}.example.com`) },
     withSecrets({ A: key, B: { host: "api.example.com", header: "X-Key", prefix: "Bearer " }, C: { host: "API.example.com", query: "key" }, D: { host: "api.example.com", query: "filter[key]" } }),
     withSecrets({ A: key, B: { ...key, host: "api.example.com:8443" } }),
+    { ...withSecrets({ A: { host: "api.example.com", path: "/bot{key}" } }), proxy: { secret: "PROXY_URL", hosts: ["api.example.com"] } },
     { public: ["/", "/docs/*", "/a/b.html"] },
   ];
   for (const m of ok) assert.deepEqual(manifestProblems(m, fns), [], JSON.stringify(m));
@@ -71,6 +72,14 @@ test("манифест: хосты, ключи и пределы, которые
     [withSecrets({ A: { ...key, prefix: "Ключ " } }), /prefix это до 32/],
     [withSecrets({ A: { host: "api.example.com", query: "a b" } }), /query «a b» не подходит/],
     [withSecrets({ A: { host: "api.example.com", query: "key", prefix: "x" } }), /prefix бывает только у header/],
+    [withSecrets({ A: { host: "api.example.com", path: "/bot" } }), /path «\/bot» не подходит/],
+    [withSecrets({ A: { host: "api.example.com", path: "/{key}/.." } }), /не подходит/],
+    [withSecrets({ A: { host: "api.example.com", path: "/{key}", prefix: "x" } }), /prefix бывает только у header/],
+    [withSecrets({ A: { host: "api.example.com", path: "/a{key}" }, B: { host: "api.example.com", path: "/b{key}" } }), /secrets\.B: то же место/],
+    [{ fetch: ["api.example.com"], proxy: { secret: "proxy", hosts: ["api.example.com"] } }, /proxy: secret это имя секрета/],
+    [{ fetch: ["api.example.com"], proxy: { secret: "PROXY_URL", hosts: [] } }, /proxy: нужен hosts/],
+    [{ fetch: ["api.example.com"], proxy: { secret: "PROXY_URL", hosts: ["b.example.com"] } }, /proxy: хост «b\.example\.com» не объявлен/],
+    [{ ...withSecrets({ A: key }), proxy: { secret: "A", hosts: ["api.example.com"] } }, /секрет A уже ключ подключения/],
     [withSecrets({ A: key, B: { ...key, header: "AUTHORIZATION" } }), /secrets\.B: то же место того же хоста, что у secrets\.A/],
     [withSecrets(Object.fromEntries(many(21, (i) => [`K${i}`, { host: "api.example.com", header: `X-${i}` }]))), /secrets: больше 20 ключей/],
     [{ public: ["docs"] }, /public: "docs": нужен путь от корня/],

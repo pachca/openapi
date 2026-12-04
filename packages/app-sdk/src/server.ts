@@ -520,10 +520,11 @@ export type InternalFromModules<M> = {
 };
 
 
-/** Место ключа подключения: заголовок (с префиксом, например `"Bearer "`) или параметр адреса. */
+/** Место ключа подключения: заголовок (с префиксом, например `"Bearer "`), параметр адреса или начало пути (`"/bot{key}"`). */
 export type SecretPlace =
-  | { readonly host: string; readonly header: string; readonly prefix?: string; readonly query?: never }
-  | { readonly host: string; readonly query: string; readonly header?: never; readonly prefix?: never };
+  | { readonly host: string; readonly header: string; readonly prefix?: string; readonly query?: never; readonly path?: never }
+  | { readonly host: string; readonly query: string; readonly header?: never; readonly prefix?: never; readonly path?: never }
+  | { readonly host: string; readonly path: string; readonly header?: never; readonly prefix?: never; readonly query?: never };
 
 export interface ManifestInput {
   description?: string;
@@ -543,10 +544,19 @@ export interface ManifestInput {
    * secrets: {
    *   DELIVERY_KEY: { host: "api.example.com", header: "Authorization", prefix: "Bearer " },
    *   RATES_KEY: { host: "rates.example.com", query: "key" },
+   *   TELEGRAM_TOKEN: { host: "api.telegram.org", path: "/bot{key}" }, // код пишет https://api.telegram.org/sendMessage
    * }
    * ```
    */
   secrets?: Readonly<Record<string, SecretPlace>>;
+  /**
+   * SOCKS5-прокси для части хостов `fetch`: `hosts` это записи из `fetch`, `secret` имя секрета со значением
+   * `socks5://user:password@host:port` (`secret set`). Без заданного адреса и при отказе прокси запрос отклоняется.
+   * ```ts
+   * proxy: { secret: "PROXY_URL", hosts: ["api.telegram.org"] }
+   * ```
+   */
+  proxy?: { readonly secret: string; readonly hosts: readonly string[] };
   /**
    * Входящие вебхуки внешних сервисов. Ключ это имя функции `webhook` и адрес `/_hooks/<ключ>` на хосте приложения.
    * Запрос проверяется подписью (`signature`: HMAC-SHA256 от тела, ключ это секрет приложения, `secret set`) и/или списком

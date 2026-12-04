@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 
-type Secret = { host?: string; header?: string; prefix?: string; query?: string };
+type Secret = { host?: string; header?: string; prefix?: string; query?: string; path?: string };
 type Webhook = { signature?: { header?: string; secret?: string }; allow?: readonly string[]; id?: { header?: string; json?: string } };
 
 export interface BuiltManifest {
@@ -8,6 +8,7 @@ export interface BuiltManifest {
   db?: boolean;
   fetch?: readonly string[];
   secrets?: Readonly<Record<string, Secret>>;
+  proxy?: { secret?: string; hosts?: readonly string[] };
   webhooks?: Readonly<Record<string, Webhook>>;
   pachca?: { events?: readonly string[] };
   public?: readonly string[];
@@ -21,6 +22,7 @@ const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
 const QUERY_NAME = /^[A-Za-z0-9_.\-[\]]{1,64}$/;
 const PREFIX = /^[\x20-\x7e]{0,32}$/;
+const SECRET_PATH = /^(\/[A-Za-z0-9._~-]+)*\/[A-Za-z0-9._~-]*\{key\}[A-Za-z0-9._~-]*(\/[A-Za-z0-9._~-]+)*$/;
 const JSON_PATH = /^[A-Za-z_][A-Za-z0-9_]{0,63}(\.[A-Za-z0-9_]{1,64}){0,7}$/;
 const PUBLIC_PATH = /^\/[A-Za-z0-9._~/-]*(\/\*)?$/;
 /** Заголовки, которые ставит сама платформа: ключ в них не поместить. */
@@ -28,6 +30,7 @@ const RESERVED_HEADERS = new Set(["host", "content-length", "connection", "trans
 
 const SECRET_NAME_HINT = "заглавная латиница, цифры и _, с буквы, до 64 символов";
 const hostOf = (h: string | undefined) => (h ?? "").trim().toLowerCase();
+const secretPath = (p: string) => p.length <= 64 && SECRET_PATH.test(p) && !p.split("/").some((s) => s === "." || s === "..");
 
 function prefixBits(entry: string): number | null {
   const [addr = "", bits, extra] = entry.trim().split("/");
@@ -53,18 +56,20 @@ function fieldProblems(m: BuiltManifest): string[] {
   for (const [name, s] of secrets) {
     const at = `манифест: secrets.${name}`;
     if (!SECRET_NAME.test(name)) out.push(`${at}: имя это ${SECRET_NAME_HINT}`);
-    if (Boolean(s.header) === Boolean(s.query)) {
-      out.push(`${at}: нужно ровно одно место ключа: header (заголовок) или query (параметр адреса)`);
+    if ([s.header, s.query, s.path].filter(Boolean).length !== 1) {
+      out.push(`${at}: нужно ровно одно место ключа: header (заголовок), query (параметр адреса) или path (начало пути)`);
       continue;
     }
+    if (!s.header && s.prefix) out.push(`${at}: prefix бывает только у header`);
     if (s.header) {
       if (!HEADER_NAME.test(s.header) || RESERVED_HEADERS.has(s.header.toLowerCase())) out.push(`${at}: header «${s.header}» не подходит для ключа`);
       if (!PREFIX.test(s.prefix ?? "")) out.push(`${at}: prefix это до 32 печатных символов ASCII`);
-    } else {
-      if (!QUERY_NAME.test(s.query!)) out.push(`${at}: query «${s.query}» не подходит как имя параметра`);
-      if (s.prefix) out.push(`${at}: prefix бывает только у header`);
+    } else if (s.path) {
+      if (!secretPath(s.path)) out.push(`${at}: path «${s.path}» не подходит: нужен путь вида /bot{key} с одним {key}, до 64 символов`);
+    } else if (!QUERY_NAME.test(s.query!)) {
+      out.push(`${at}: query «${s.query}» не подходит как имя параметра`);
     }
-    const place = `${hostOf(s.host)} ${s.header ? `header:${s.header.toLowerCase()}` : `query:${s.query}`}`;
+    const place = `${hostOf(s.host)} ${s.header ? `header:${s.header.toLowerCase()}` : s.path ? "path" : `query:${s.query}`}`;
     const other = places.get(place);
     if (other) out.push(`${at}: то же место того же хоста, что у secrets.${other}`);
     places.set(place, name);
@@ -106,6 +111,18 @@ export function manifestProblems(m: BuiltManifest, functions: BuiltFunctions): s
     if (!fetch.has(hostOf(s.host))) out.push(`манифест: secrets.${name}: хост «${s.host ?? ""}» не объявлен в fetch`);
   }
   const hooks = Object.entries(m.webhooks ?? {});
+  if (m.proxy) {
+    const name = m.proxy.secret ?? "";
+    if (!SECRET_NAME.test(name)) out.push(`манифест: proxy: secret это имя секрета с адресом прокси: ${SECRET_NAME_HINT}`);
+    if (m.secrets && name in m.secrets) out.push(`манифест: proxy: секрет ${name} уже ключ подключения в secrets, для прокси нужен свой`);
+    for (const [hook, w] of hooks) {
+      if (w.signature?.secret === name) out.push(`манифест: proxy: секрет ${name} уже подпись вебхука ${hook}, для прокси нужен свой`);
+    }
+    if (!m.proxy.hosts?.length) out.push("манифест: proxy: нужен hosts, хотя бы один хост из fetch");
+    for (const h of m.proxy.hosts ?? []) {
+      if (!fetch.has(hostOf(h))) out.push(`манифест: proxy: хост «${h}» не объявлен в fetch`);
+    }
+  }
   if (hooks.length && m.db === false) out.push("манифест: вебхуки ставятся в очередь базы приложения, уберите db: false");
   for (const [name, w] of hooks) {
     if (!WEBHOOK_NAME.test(name)) out.push(`манифест: webhooks.${name}: имя это латиница, цифры и _, со строчной буквы`);
@@ -132,16 +149,17 @@ export function manifestProblems(m: BuiltManifest, functions: BuiltFunctions): s
   return out;
 }
 
-const FIELDS = ["description", "fetch", "browser", "secrets", "webhooks", "pachca", "public", "db"];
+const FIELDS = ["description", "fetch", "browser", "secrets", "proxy", "webhooks", "pachca", "public", "db"];
 const PACHCA_FIELDS = ["bot", "user", "events"];
-const SECRET_FIELDS = ["host", "header", "prefix", "query"];
+const SECRET_FIELDS = ["host", "header", "prefix", "query", "path"];
+const PROXY_FIELDS = ["secret", "hosts"];
 const WEBHOOK_FIELDS = ["signature", "allow", "id"];
 
 /** Что платформа примет, но читать или вызывать не будет: опечатки в полях манифеста и функции webhook без записи в нём. */
 export function manifestWarnings(m: BuiltManifest, functions: BuiltFunctions): string[] {
   const unknown = (at: string, value: unknown, fields: readonly string[]) =>
     Object.keys(value ?? {}).filter((k) => !fields.includes(k)).map((k) => `манифест: поля ${at}${k} нет, платформа его не читает`);
-  const out = [...unknown("", m, FIELDS), ...unknown("pachca.", m.pachca, PACHCA_FIELDS)];
+  const out = [...unknown("", m, FIELDS), ...unknown("pachca.", m.pachca, PACHCA_FIELDS), ...unknown("proxy.", m.proxy, PROXY_FIELDS)];
   for (const [name, s] of Object.entries(m.secrets ?? {})) out.push(...unknown(`secrets.${name}.`, s, SECRET_FIELDS));
   for (const [name, w] of Object.entries(m.webhooks ?? {})) out.push(...unknown(`webhooks.${name}.`, w, WEBHOOK_FIELDS));
   for (const [fn, f] of Object.entries(functions)) {

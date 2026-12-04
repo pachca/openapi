@@ -4,9 +4,12 @@
     { "name": "любой адрес, но с подписью", "manifest": { "db": true, "webhooks": { "orders": { "signature": { "header": "X-Signature", "secret": "ORDERS_SECRET" }, "allow": ["0.0.0.0/0"] } } }, "functions": { "hooks.orders": { "kind": "webhook" } } },
     { "name": "вебхук только по адресам", "manifest": { "db": true, "webhooks": { "alerts": { "allow": ["10.0.0.0/8", "127.0.0.1", "::1"] } } }, "functions": { "hooks.alerts": { "kind": "webhook" } } },
     { "name": "событие со своей функцией", "manifest": { "db": true, "pachca": { "events": ["message.new"] } }, "functions": { "bot.onMessage": { "kind": "pachcaEvent", "event": "message.new" } } },
-    { "name": "ключ подключения на хост из fetch", "manifest": { "db": true, "fetch": ["api.example.com"], "secrets": { "API_KEY": { "host": "api.example.com", "header": "Authorization", "prefix": "Bearer " } } }, "functions": { "items.list": { "kind": "query" } } }
+    { "name": "ключ подключения на хост из fetch", "manifest": { "db": true, "fetch": ["api.example.com"], "secrets": { "API_KEY": { "host": "api.example.com", "header": "Authorization", "prefix": "Bearer " } } }, "functions": { "items.list": { "kind": "query" } } },
+    { "name": "ключ в начале пути и прокси", "manifest": { "db": true, "fetch": ["api.example.com"], "secrets": { "API_KEY": { "host": "api.example.com", "path": "/bot{key}" } }, "proxy": { "secret": "PROXY_URL", "hosts": ["api.example.com"] } }, "functions": { "items.list": { "kind": "query" } } }
   ],
   "bad": [
+    { "name": "путь ключа без {key}", "manifest": { "db": true, "fetch": ["api.example.com"], "secrets": { "API_KEY": { "host": "api.example.com", "path": "/bot" } } }, "functions": { "items.list": { "kind": "query" } } },
+    { "name": "прокси на хост вне fetch", "manifest": { "db": true, "fetch": ["api.example.com"], "proxy": { "secret": "PROXY_URL", "hosts": ["b.example.com"] } }, "functions": { "items.list": { "kind": "query" } } },
     { "name": "вебхук без функции", "manifest": { "db": true, "webhooks": { "orders": { "allow": ["10.0.0.0/8"] } } }, "functions": { "items.list": { "kind": "query" } } },
     { "name": "функция вебхука другого вида", "manifest": { "db": true, "webhooks": { "orders": { "allow": ["10.0.0.0/8"] } } }, "functions": { "hooks.orders": { "kind": "action" } } },
     { "name": "две функции одного вебхука", "manifest": { "db": true, "webhooks": { "orders": { "allow": ["10.0.0.0/8"] } } }, "functions": { "a.orders": { "kind": "webhook" }, "b.orders": { "kind": "webhook" } } },

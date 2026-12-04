@@ -244,7 +244,9 @@
   запуска несколько: `useJob(ref, { key: "send:" + id })`). Своя функция может читать `_scheduled` всех сотрудников («все отправки»).
   `ctx.scheduler.runAfter` и `runAt` принимают и `job`, номер покажет `useJobStatus(id)`.
 - Ключи внешних сервисов не кладите в код и запрос. В манифесте объявляют хост из `fetch` и место ключа:
-  `secrets: { NAME: { host: "api.example.com", header: "Authorization", prefix: "Bearer " } }` или `{ host, query: "api_key" }`.
+  `secrets: { NAME: { host: "api.example.com", header: "Authorization", prefix: "Bearer " } }`, `{ host, query: "api_key" }` или,
+  если сервис ждёт ключ в пути (Telegram), `{ host: "api.telegram.org", path: "/bot{key}" }`: код пишет адрес без этого начала.
+  Хосты из `fetch` можно пустить через SOCKS5: `proxy: { secret: "PROXY_URL", hosts: [...] }`, адрес прокси человек задаёт секретом.
   Ключ вводит человек: `npx pachca-app secret set NAME` (скрытый ввод), из переменной окружения только через stdin:
   `printf '%s' "$TOKEN" | npx pachca-app secret set NAME`, не аргументом. Платформа добавляет его в каждый `ctx.fetch` к этому хосту
   (тот же заголовок или параметр от кода заменяется), на другие хосты он не уходит, в ответе маскируется, ключ в адресе редиректа даёт

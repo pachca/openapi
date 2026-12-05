@@ -11,7 +11,7 @@ import { noticeNewer, SdkOutdated, updateAndRerun } from './update.js';
 
 const HELP = `pachca-app ${SDK_VERSION}: команды разработки приложения Пачки. Запускайте из папки приложения: npx pachca-app <команда>
 
-  check                     типы, скоупы манифеста, хосты, импорты
+  check                     типы, объявления функций, хосты, импорты
   build                     сборка в dist
   preview [снимок|/путь …]  экраны на этом компьютере: ответы функций из preview.ts, функции и Пачка не участвуют
       --shots               снимки PNG и отчёт в .preview вместо сервера, затем выход

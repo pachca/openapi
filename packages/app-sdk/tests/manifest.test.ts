@@ -1,121 +1,69 @@
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { test } from "vitest";
-import { builtDb, manifestProblems, manifestWarnings, type BuiltFunctions, type BuiltManifest } from "../src/manifest.ts";
+import { describe, expect, test } from 'vitest';
+import fixture from '../contract/declarations.json' with { type: 'json' };
+import { artifactProblems, builtDb, type BuiltFunctions, type BuiltManifest } from '../src/manifest.ts';
+import { typecheck } from './tsc.ts';
 
-type Case = { name: string; manifest: BuiltManifest; functions: BuiltFunctions };
-const cases = JSON.parse(readFileSync(new URL("../contract/manifest-refusals.json", import.meta.url), "utf8")) as { ok: Case[]; bad: Case[] };
+type Case = { name: string; manifest?: BuiltManifest; functions: BuiltFunctions; problem?: string; typed?: boolean };
+const ok = fixture.ok as unknown as Case[];
+const bad = fixture.bad as unknown as Case[];
 
-test("манифест: check принимает и отклоняет то же, что платформа при загрузке версии", () => {
-  for (const c of cases.ok) assert.deepEqual(manifestProblems(c.manifest, c.functions), [], c.name);
-  for (const c of cases.bad) assert.ok(manifestProblems(c.manifest, c.functions).length > 0, c.name);
+describe('declarations.json: загрузка версии принимает', () => {
+  test.each(ok.map((c) => [c.name, c] as const))('%s', (_, c) => {
+    expect(artifactProblems(c.manifest ?? {}, c.functions, fixture.tables)).toEqual([]);
+  });
 });
 
-test("манифест: сборка ставит db таблицам, вебхукам и событиям, а db: false оставляет", () => {
-  assert.equal(builtDb({}, ["_scheduled"]), true);
-  assert.equal(builtDb({ pachca: { events: ["message.new"] } }, []), true);
-  assert.equal(builtDb({ webhooks: { orders: { allow: ["10.0.0.1"] } } }, []), true);
-  assert.equal(builtDb({ fetch: ["api.example.com"] }, []), undefined);
-  assert.equal(builtDb({ db: false, pachca: { events: ["message.new"] } }, []), false);
+describe('declarations.json: загрузка версии отклоняет', () => {
+  test.each(bad.map((c) => [c.name, c] as const))('%s', (_, c) => {
+    const problems = artifactProblems(c.manifest ?? {}, c.functions, fixture.tables);
+    expect(problems.some((p) => p.includes(c.problem!)), `${c.problem}\n${problems.join('\n')}`).toBe(true);
+  });
 });
 
-test("манифест: ошибка называет вебхук и причину", () => {
-  const [p] = manifestProblems({ db: true, webhooks: { orders: { allow: ["10.0.0.0/8"] } } }, { "items.list": { kind: "query" } });
-  assert.equal(p, "манифест: webhooks.orders: нужна ровно одна функция webhook с именем orders (найдено 0)");
-});
-
-// Правила и пределы платформы: internal/manifest/manifest.go, Normalize
-const fns: BuiltFunctions = { "items.list": { kind: "query" } };
-const key = { host: "api.example.com", header: "Authorization" };
-const withSecrets = (secrets: BuiltManifest["secrets"]): BuiltManifest => ({ fetch: ["api.example.com", "api.example.com:8443"], secrets });
-const hooks = (w: NonNullable<BuiltManifest["webhooks"]>[string]): [BuiltManifest, BuiltFunctions] => [
-  { db: true, webhooks: { orders: w } },
-  { "hooks.orders": { kind: "webhook" } },
-];
-const many = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
-
-test("манифест: хосты, ключи и пределы, которые платформа примет", () => {
-  const ok: BuiltManifest[] = [
-    {},
-    { description: "я".repeat(200) },
-    { description: "😀".repeat(200) },
-    { fetch: ["api.example.com", " API.example.com:8443 ", "localhost", "10.0.0.1", "a..b"] },
-    { fetch: many(20, (i) => `h${i}.example.com`) },
-    withSecrets({ A: key, B: { host: "api.example.com", header: "X-Key", prefix: "Bearer " }, C: { host: "API.example.com", query: "key" }, D: { host: "api.example.com", query: "filter[key]" } }),
-    withSecrets({ A: key, B: { ...key, host: "api.example.com:8443" } }),
-    { ...withSecrets({ A: { host: "api.example.com", path: "/bot{key}" } }), proxy: { secret: "PROXY_URL", hosts: ["api.example.com"] } },
-    { public: ["/", "/docs/*", "/a/b.html"] },
+describe('declarations.json: typed: false не компилируется', () => {
+  const typed = bad.filter((c) => c.typed === false);
+  // ok с одной функцией без подключений: то же объявление в коде компилируется
+  const single = ok.filter((c) => Object.keys(c.functions).length === 1);
+  const names = [...new Set([...ok, ...bad].flatMap((c) => Object.keys(c.functions)))];
+  const header = [
+    'import { createFunctions, defineSchema, defineTable, v } from "../../src/server.ts";',
+    'import type { PachcaApi } from "../../src/generated/pachca.ts";',
+    `const schema = defineSchema({ ${fixture.tables.filter((t) => !t.startsWith('_')).map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
+    `const fns = createFunctions<typeof schema, PachcaApi, ${names.map((n) => JSON.stringify(n)).join(' | ')}>();`,
   ];
-  for (const m of ok) assert.deepEqual(manifestProblems(m, fns), [], JSON.stringify(m));
-  for (const w of [
-    { signature: { header: "X-Signature", secret: "ORDERS_SECRET" }, id: { json: "data.event.id" } },
-    { allow: many(20, (i) => `10.0.0.${i}`), id: { header: "X-Event-Id" } },
-  ]) assert.deepEqual(manifestProblems(...hooks(w)), []);
+  /** Объявление, как его пишет автор: настройки вебхука прямо в объявлении, тип события первым аргументом pachcaEvent. */
+  const code = (c: Case, i: number) => {
+    const [, f] = Object.entries(c.functions)[0]!;
+    const { kind, webhook, event, ...decl } = f;
+    // Поля явно, как их пишет автор: spread линтер запрещает, а проверку лишних полей TypeScript делает только у литерала
+    const fields = Object.entries({ ...decl, ...webhook, ...(kind === 'pachcaEvent' ? {} : event === undefined ? {} : { event }) })
+      .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+      .join(', ');
+    const tail = kind === 'webhook' || kind === 'pachcaEvent' ? 'handler: async () => {}' : 'args: {}, handler: async () => {}';
+    const call = kind === 'pachcaEvent' ? `fns.pachcaEvent(${JSON.stringify(event)}, ` : `fns.${kind}(`;
+    return [`export const case${i} = ${call}{ ${fields ? `${fields}, ` : ''}${tail} });`];
+  };
+  const t = typecheck('declarations', header, [...typed, ...single].map(code));
+  test('заголовок компилируется', () => expect(t.outside, t.output).toEqual([]));
+  test.each(typed.map((c, i) => [c.name, i] as const))('%s', (_, i) => {
+    expect(t.errors(i).length, t.output).toBeGreaterThan(0);
+  });
+  test.each(single.map((c, i) => [c.name, typed.length + i] as const))('ok компилируется: %s', (_, i) => {
+    expect(t.errors(i), t.output).toEqual([]);
+  });
+  test('то же объявление без нарушения компилируется', () => {
+    const fine = typecheck('declarations-ok', header, [
+      ['export const a = fns.query({ docs: "x", callers: { iframe: true }, db: { read: ["notes"] }, files: "read", args: {}, handler: async () => {} });'],
+      ['export const b = fns.action({ docs: "x", callers: { api: true }, who: { roles: ["admin"] }, pachca: { user: ["chats:read"], bot: ["messages:create"] }, fetch: ["api.example.com"], calls: ["a.get"], args: {}, handler: async () => {} });'],
+      ['export const c = fns.internalMutation({ docs: "x", db: { write: ["notes"] }, files: "write", calls: ["notes.send"], args: {}, handler: async () => {} });'],
+    ]);
+    expect([...fine.outside, ...fine.errors(0), ...fine.errors(1), ...fine.errors(2)], fine.output).toEqual([]);
+  });
 });
 
-test("манифест: хосты, ключи и пределы, которые платформа отклонит", () => {
-  const bad: [BuiltManifest, RegExp][] = [
-    [{ description: "я".repeat(201) }, /description: больше 200 символов/],
-    [{ fetch: ["https://api.example.com"] }, /fetch: "https:\/\/api\.example\.com": нужен точный хост/],
-    [{ fetch: ["api.example.com/v1"] }, /нужен точный хост/],
-    [{ fetch: ["*.example.com"] }, /нужен точный хост/],
-    [{ fetch: [""] }, /нужен точный хост/],
-    [{ fetch: ["api.example.com:"] }, /нужен точный хост/],
-    [{ fetch: many(21, (i) => `h${i}.example.com`) }, /fetch: больше 20 хостов/],
-    [withSecrets({ api_key: key }), /secrets\.api_key: имя это/],
-    [withSecrets({ ["A".repeat(65)]: key }), /имя это/],
-    [withSecrets({ A: { host: "api.example.com" } }), /secrets\.A: нужно ровно одно место ключа/],
-    [withSecrets({ A: { ...key, query: "key" } }), /нужно ровно одно место ключа/],
-    [withSecrets({ A: { ...key, header: "Bad Header" } }), /header «Bad Header» не подходит/],
-    [withSecrets({ A: { ...key, header: "Host" } }), /header «Host» не подходит/],
-    [withSecrets({ A: { ...key, prefix: "x".repeat(33) } }), /prefix это до 32/],
-    [withSecrets({ A: { ...key, prefix: "Ключ " } }), /prefix это до 32/],
-    [withSecrets({ A: { host: "api.example.com", query: "a b" } }), /query «a b» не подходит/],
-    [withSecrets({ A: { host: "api.example.com", query: "key", prefix: "x" } }), /prefix бывает только у header/],
-    [withSecrets({ A: { host: "api.example.com", path: "/bot" } }), /path «\/bot» не подходит/],
-    [withSecrets({ A: { host: "api.example.com", path: "/{key}/.." } }), /не подходит/],
-    [withSecrets({ A: { host: "api.example.com", path: "/{key}", prefix: "x" } }), /prefix бывает только у header/],
-    [withSecrets({ A: { host: "api.example.com", path: "/a{key}" }, B: { host: "api.example.com", path: "/b{key}" } }), /secrets\.B: то же место/],
-    [{ fetch: ["api.example.com"], proxy: { secret: "proxy", hosts: ["api.example.com"] } }, /proxy: secret это имя секрета/],
-    [{ fetch: ["api.example.com"], proxy: { secret: "PROXY_URL", hosts: [] } }, /proxy: нужен hosts/],
-    [{ fetch: ["api.example.com"], proxy: { secret: "PROXY_URL", hosts: ["b.example.com"] } }, /proxy: хост «b\.example\.com» не объявлен/],
-    [{ ...withSecrets({ A: key }), proxy: { secret: "A", hosts: ["api.example.com"] } }, /секрет A уже ключ подключения/],
-    [withSecrets({ A: key, B: { ...key, header: "AUTHORIZATION" } }), /secrets\.B: то же место того же хоста, что у secrets\.A/],
-    [withSecrets(Object.fromEntries(many(21, (i) => [`K${i}`, { host: "api.example.com", header: `X-${i}` }]))), /secrets: больше 20 ключей/],
-    [{ public: ["docs"] }, /public: "docs": нужен путь от корня/],
-    [{ public: ["/a/../b"] }, /нужен путь от корня/],
-  ];
-  for (const [m, why] of bad) assert.match(manifestProblems(m, fns).join("\n"), why, JSON.stringify(m));
-  const badHooks: [Parameters<typeof hooks>[0], RegExp][] = [
-    [{ signature: { secret: "ORDERS_SECRET" } }, /signature\.header/],
-    [{ signature: { header: "X-Signature", secret: "orders" } }, /signature\.secret/],
-    [{ allow: ["10.0.0.1"], id: {} }, /id: нужно ровно одно/],
-    [{ allow: ["10.0.0.1"], id: { header: "X-Id", json: "id" } }, /id: нужно ровно одно/],
-    [{ allow: ["10.0.0.1"], id: { header: "X Id" } }, /id\.header/],
-    [{ allow: ["10.0.0.1"], id: { json: "data..id" } }, /id\.json/],
-    [{ allow: many(21, (i) => `10.0.0.${i}`) }, /allow: больше 20 адресов/],
-  ];
-  for (const [w, why] of badHooks) assert.match(manifestProblems(...hooks(w)).join("\n"), why, JSON.stringify(w));
-  const names = many(11, (i) => `hook${i}`);
-  const eleven = manifestProblems(
-    { db: true, webhooks: Object.fromEntries(names.map((n) => [n, { allow: ["10.0.0.1"] }])) },
-    Object.fromEntries(names.map((n) => [`hooks.${n}`, { kind: "webhook" }]))
-  );
-  assert.deepEqual(eleven, ["манифест: webhooks: больше 10 вебхуков"]);
-});
-
-// Платформа лишних полей не читает, а записи в манифесте требует только от событий: internal/manager/artifact.go, validate
-test("манифест: функция webhook без записи и неизвестные поля это предупреждения, версию платформа примет", () => {
-  const warned: [BuiltManifest, BuiltFunctions, string[]][] = [
-    [{ db: true }, { "hooks.orders": { kind: "webhook" } }, ["hooks.orders: обрабатывает вебхук «orders», которого нет в webhooks манифеста: платформа его не вызовет"]],
-    [{ team: "a", pachca: { usr: [] }, secrets: undefined } as BuiltManifest, fns, ["манифест: поля team нет, платформа его не читает", "манифест: поля pachca.usr нет, платформа его не читает"]],
-    [withSecrets({ A: { ...key, prefx: "x" } as typeof key }), fns, ["манифест: поля secrets.A.prefx нет, платформа его не читает"]],
-    [...hooks({ allow: ["10.0.0.1"], note: "CRM" } as { allow: string[] }), ["манифест: поля webhooks.orders.note нет, платформа его не читает"]],
-  ];
-  for (const [m, f, texts] of warned) {
-    assert.deepEqual(manifestProblems(m, f), []);
-    assert.deepEqual(manifestWarnings(m, f), texts);
-  }
-  for (const c of cases.ok) assert.deepEqual(manifestWarnings(c.manifest, c.functions), [], c.name);
-  assert.deepEqual(manifestWarnings(...hooks({ allow: ["10.0.0.1"], signature: { header: "X", secret: "S" }, id: { json: "id" } })), []);
+test('db ставится таблицам, вебхукам и событиям', () => {
+  expect(builtDb({}, ['_scheduled'])).toBe(false);
+  expect(builtDb({}, ['notes', '_scheduled'])).toBe(true);
+  expect(builtDb({ 'a.on': { kind: 'pachcaEvent', event: 'message.new' } }, [])).toBe(true);
+  expect(builtDb({ 'h.x': { kind: 'webhook' } }, [])).toBe(true);
 });

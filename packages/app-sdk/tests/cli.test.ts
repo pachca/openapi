@@ -355,7 +355,7 @@ describe('preview: флаги', () => {
     for (const argv of [['preview', '--space-color', '155,0.15,0.56'], ['preview', '--shots', '--space-color', '271,0.22,0.5482']]) {
       const { code, err } = await run(...argv);
       expect(code).toBe(3);
-      expect(err).toContain('нет manifest.ts');
+      expect(err).toContain('нет schema.ts');
       expect(err).not.toContain('--space-color:');
       expect(err).not.toMatch(/^ {2}preview \[снимок\|\/путь …\]/m);
     }

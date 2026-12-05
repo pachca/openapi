@@ -10,10 +10,10 @@ export interface PachcaOp<Scope extends string, BotOnly extends boolean, Args, R
 }
 
 type Call<A, R> = {} extends A ? (args?: A) => Promise<R> : (args: A) => Promise<R>;
-/** Метод без скоупа: вызов не компилируется, а текст ошибки говорит, что добавить в манифест. */
-type ScopeRequired<Scope extends string, Side extends string> = (scopeRequired: `добавьте "${Scope}" в manifest.pachca.${Side}`) => never;
+/** Метод без скоупа: вызов не компилируется, а текст ошибки говорит, что добавить в объявление функции. */
+type ScopeRequired<Scope extends string, Side extends string> = (scopeRequired: `добавьте "${Scope}" в pachca.${Side} объявления функции`) => never;
 
-/** Клиент одной стороны: методы со скоупом из манифеста вызываются, остальные остаются заглушками с подсказкой. */
+/** Клиент одной стороны: методы со скоупом из объявления функции вызываются, остальные остаются заглушками с подсказкой. */
 export type PachcaClient<Api, Scopes extends string, Side extends "bot" | "user"> = {
   [S in keyof Api]: {
     [M in keyof Api[S] as Side extends "user" ? (Api[S][M] extends PachcaOp<string, true, unknown, unknown> ? never : M) : M]:
@@ -21,9 +21,16 @@ export type PachcaClient<Api, Scopes extends string, Side extends "bot" | "user"
   };
 };
 
-type SideScopes<M, Side extends "bot" | "user"> = M extends { pachca: { [K in Side]: readonly (infer S)[] } } ? S & string : never;
-/** profile:read платформа добавляет сама, если у пользователя есть любые права. */
-type UserScopes<M> = [SideScopes<M, "user">] extends [never] ? never : SideScopes<M, "user"> | "profile:read";
+/** Клиент стороны по объявленным скоупам: `stub` оставляет методы без скоупа заглушками с подсказкой, `pick` убирает их. */
+export type PachcaClientOf<Api, Scopes extends string, Side extends "bot" | "user", Mode extends "stub" | "pick"> = Mode extends "stub"
+  ? PachcaClient<Api, Scopes, Side>
+  : {
+      [S in keyof Api]: {
+        [M in keyof Api[S] as Api[S][M] extends PachcaOp<infer Sc, infer B, unknown, unknown>
+          ? [Sc] extends [Scopes] ? (Side extends "user" ? (B extends true ? never : M) : M) : never
+          : never]: Api[S][M] extends PachcaOp<string, boolean, infer A, infer R> ? Call<A, R> : never;
+      };
+    };
 
 /** Файл, загруженный в Пачку: кладётся в `files` нового сообщения как есть. */
 export interface PachcaUploadedFile {
@@ -93,17 +100,14 @@ export interface PachcaFileMethods {
   saveFile(args: { id: number; target?: "pdf_preview" | "pdf_first_page" | "thumb" | "image"; name?: string }): Promise<PachcaSavedFile>;
 }
 
-/** Методы файлов со скоупами: без скоупа в манифесте метод остаётся заглушкой с подсказкой, как у методов API. */
-type SideFiles<Scopes extends string, Side extends "bot" | "user"> = {
-  uploadFile: ["uploads:write"] extends [Scopes] ? PachcaFileMethods["uploadFile"] : ScopeRequired<"uploads:write", Side>;
-  saveFile: ["files:read"] extends [Scopes] ? PachcaFileMethods["saveFile"] : ScopeRequired<"files:read", Side>;
-};
-
-/** Обе стороны ctx.pachca по API Пачки и манифесту приложения. */
-export interface PachcaSides<Api = {}, M = {}> {
-  bot: PachcaClient<Api, SideScopes<M, "bot">, "bot"> & SideFiles<SideScopes<M, "bot">, "bot">;
-  user: PachcaClient<Api, UserScopes<M>, "user"> & SideFiles<UserScopes<M>, "user">;
-}
+/** Методы файлов со скоупами: без скоупа `stub` оставляет заглушку с подсказкой, `pick` убирает метод. */
+export type SideFilesOf<Scopes extends string, Side extends "bot" | "user", Mode extends "stub" | "pick" = "stub"> = Mode extends "stub"
+  ? {
+      uploadFile: ["uploads:write"] extends [Scopes] ? PachcaFileMethods["uploadFile"] : ScopeRequired<"uploads:write", Side>;
+      saveFile: ["files:read"] extends [Scopes] ? PachcaFileMethods["saveFile"] : ScopeRequired<"files:read", Side>;
+    }
+  : (["uploads:write"] extends [Scopes] ? Pick<PachcaFileMethods, "uploadFile"> : {}) &
+      (["files:read"] extends [Scopes] ? Pick<PachcaFileMethods, "saveFile"> : {});
 
 /** Ответ Пачки с ошибкой: `status` HTTP, `code` из тела (`insufficient_scope`, `not_found`, `role_forbidden`…). */
 export class PachcaError extends Error {

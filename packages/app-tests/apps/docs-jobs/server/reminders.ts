@@ -5,6 +5,9 @@ import { internalAction, internalMutation, internalQuery, mutation, query } from
 const YEAR = 365 * 24 * 60 * 60 * 1000;
 
 export const list = query({
+  docs: "Напоминания сотрудника, новые сверху, до 100",
+  callers: { iframe: true, api: true },
+  db: { read: ["reminders"] },
   args: {},
   handler: (ctx) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
@@ -18,6 +21,10 @@ export const list = query({
 });
 
 export const add = mutation({
+  docs: "Добавляет напоминание и ставит его отправку на указанное время, не позже чем через год",
+  callers: { iframe: true, api: true },
+  db: { write: ["reminders"] },
+  calls: ["reminders.deliver"],
   args: { text: v.string(), at: v.number() },
   handler: async (ctx, args): Promise<void> => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
@@ -30,6 +37,9 @@ export const add = mutation({
 });
 
 export const remove = mutation({
+  docs: "Удаляет своё напоминание и снимает его отправку",
+  callers: { iframe: true },
+  db: { write: ["reminders"] },
   args: { id: v.id("reminders") },
   handler: async (ctx, args) => {
     const reminder = await ctx.db.get("reminders", args.id);
@@ -42,6 +52,9 @@ export const remove = mutation({
 });
 
 export const deliver = internalAction({
+  docs: "Присылает напоминание сотруднику в личные сообщения от бота",
+  pachca: { bot: ["messages:create"] },
+  calls: ["reminders.find", "reminders.markSent"],
   args: { id: v.id("reminders") },
   handler: async (ctx, args): Promise<void> => {
     const reminder = await ctx.runQuery(internal.reminders.find, args);
@@ -54,11 +67,15 @@ export const deliver = internalAction({
 });
 
 export const find = internalQuery({
+  docs: "Напоминание по номеру",
+  db: { read: ["reminders"] },
   args: { id: v.id("reminders") },
   handler: (ctx, args) => ctx.db.get("reminders", args.id),
 });
 
 export const markSent = internalMutation({
+  docs: "Отмечает напоминание отправленным, если его ещё не удалили",
+  db: { write: ["reminders"] },
   args: { id: v.id("reminders") },
   handler: async (ctx, args) => {
     if (await ctx.db.get("reminders", args.id)) await ctx.db.patch("reminders", args.id, { sent: true });
@@ -66,6 +83,8 @@ export const markSent = internalMutation({
 });
 
 export const unsent = internalQuery({
+  docs: "Сколько напоминаний ещё не отправлено",
+  db: { read: ["reminders"] },
   args: {},
   handler: async (ctx) => (await ctx.db.query("reminders").withIndex("by_sent", (q) => q.eq("sent", false)).collect()).length,
 });

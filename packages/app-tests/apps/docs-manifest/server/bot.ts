@@ -3,6 +3,9 @@ import { pachcaEvent } from "../_generated/server";
 
 // Сообщение вида «/заказ 1042»: бот отвечает статусом
 export const onMessage = pachcaEvent("message.new", {
+  docs: "Отвечает на «/заказ номер» статусом заказа",
+  pachca: { bot: ["messages:create"] },
+  calls: ["orders.byNumber"],
   handler: async (ctx, event): Promise<void> => {
     const number = /^\/заказ\s+(\S+)/.exec(event.content)?.[1];
     if (!number) return;

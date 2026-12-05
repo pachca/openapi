@@ -6,7 +6,7 @@ related:
   - { path: /guides/apps/users, title: Сотрудник и доступ к данным }
   - { path: /guides/apps/jobs, title: Задания и расписание }
   - { path: /guides/apps/client, title: Хуки и window.pachca }
-  - { path: /guides/apps/manifest, title: Манифест }
+  - { path: /guides/apps/declarations, title: Объявления функций }
   - { path: /guides/apps/errors, title: Ошибки }
 ---
 
@@ -18,7 +18,7 @@ related:
 | --- | --- |
 | `../_generated/server` | Строители функций с типами вашей схемы и прав, например `query`, `mutation` и `action` |
 | `../_generated/api` | Ссылки на функции `api` и `internal` |
-| `@pachca/app-sdk/server` | `v`, `defineSchema`, `defineTable`, `defineManifest`, `AppError`, `PachcaError` и типы |
+| `@pachca/app-sdk/server` | `v`, `defineSchema`, `defineTable`, `connection`, `AppError`, `PachcaError` и типы |
 | `@pachca/app-sdk/pachca` | Типы объектов API Пачки, например `User`, `Message` и `Chat` |
 
 Папку `_generated` пишут `npx pachca-app check` и `build`. Руками её не правят.
@@ -34,6 +34,7 @@ related:
 | `args` | Аргументы на языке `v`. Обязательно, без аргументов пишут `{}`. Платформа проверяет их до запуска. Не тот тип, нет обязательного поля или лишнее поле дают `invalid_args` с путём к полю |
 | `returns` | Описание результата, необязательно. Несовпадение даёт `invalid_result`, мутация при этом откатывается |
 | `handler` | Обработчик `(ctx, args) => результат`. Получает контекст и проверенные аргументы |
+| `docs`, `callers`, `who`, `db`, `files`, `pachca`, `fetch`, `calls` | Объявления: что функции можно. Пишутся литералами рядом с `args` и `handler`, от них зависит, что есть в `ctx`. Поля на странице [Объявления функций](/guides/apps/declarations) |
 
 - Модулями считаются только файлы прямо в `server/`, с именем латиницей. [Общий код](/guides/apps/project#obschiy-kod) кладите в подпапку, например `server/lib/`.
 - Длину, диапазон и набор значений `v` не описывает, поэтому проверяйте их в обработчике и бросайте `AppError`.
@@ -94,7 +95,7 @@ related:
 
 ### webhook
 
-Принимает запрос внешнего сервиса. Имя экспорта должно совпадать с ключом в `webhooks` манифеста. Там же задают проверку запроса, а адрес, на который сервис шлёт запрос, назван в разделе [Поле webhooks](/guides/apps/manifest#pole-webhooks). `args` и `returns` у вебхука нет, вместо них:
+Принимает запрос внешнего сервиса. Проверку запроса (`signature`, `allow`, `id`) объявляет сама функция, а адрес `/_hooks/<имя экспорта>` и правила проверки описаны в разделе [Вебхуки](/guides/apps/declarations#vebhuki). `args` и `returns` у вебхука нет, вместо них:
 
 <AppSource app="docs-functions" file="server/deals.ts" symbol="deals" />
 
@@ -128,7 +129,7 @@ related:
 
 ### pachcaEvent
 
-Принимает событие Пачки, то есть сообщение, нажатие кнопки или отправку формы. Первый аргумент — это событие из `pachca.events` манифеста, на каждое ровно одна функция.
+Принимает событие Пачки, то есть сообщение, нажатие кнопки или отправку формы. Первый аргумент — это имя события, на каждое ровно одна функция. Отдельно событие нигде не перечисляют, подробнее в разделе [События Пачки](/guides/apps/declarations#sobytiya-pachki).
 
 <AppSource app="template" file="server/bot.ts" symbol="onMessage" />
 
@@ -138,7 +139,7 @@ related:
 
 <AppRef id="ctx" />
 
-Чего нет в столбце, того нет и в типах. Например, запись из `query` или база в `action` не проходят `npx pachca-app check`.
+Таблица показывает, что виду можно объявить. В `ctx` конкретной функции часть появляется, только когда она объявлена: `ctx.db` с таблицами из `db`, `ctx.files` с `files`, `ctx.pachca` с `pachca`, `ctx.fetch` с `fetch`, `ctx.runQuery` и `ctx.runMutation` с `calls`. Без объявления части нет и в типах, поэтому запись из `query`, база в `action` или таблица не из `db` не проходят `npx pachca-app check`. Поля на странице [Объявления функций](/guides/apps/declarations).
 
 ### ctx.actor
 
@@ -195,7 +196,7 @@ related:
 
 ### ctx.db на запись
 
-Есть только в мутациях. Каждую запись платформа проверяет по схеме.
+Есть только в мутациях и только у таблиц из `db.write`. Каждую запись платформа проверяет по схеме.
 
 <AppRef id="sig:DbWriter" />
 
@@ -209,7 +210,7 @@ related:
 
 <AppRef id="sig:Scheduler" />
 
-- `ref` — это ссылка на мутацию, действие или `job`, публичную или внутреннюю.
+- `ref` — это ссылка на мутацию, действие или `job`, публичную или внутреннюю, из [`calls`](/guides/apps/declarations#pole-calls) функции. `cancel` работает и без `calls`.
 - Время в миллисекундах. Не число даст `bad_time`, не та функция `bad_ref`, аргументы проверяются сразу.
 - Из мутации постановка входит в её транзакцию, поэтому откат отменяет и задание.
 - `cancel` возвращает `true`, если задание ещё не началось и теперь отменено.
@@ -230,7 +231,7 @@ related:
 
 ### ctx.files на запись
 
-Есть в мутациях, действиях и фоновых функциях.
+Есть в мутациях, действиях и фоновых функциях с `files: "write"`.
 
 <AppRef id="sig:FilesWriter" />
 
@@ -245,7 +246,13 @@ related:
 
 ### ctx.fetch
 
-Запрос к внешнему сервису из `fetch` манифеста, с ключом, который добавляет платформа. Принимает адрес и `{ method, headers, body }`, отдаёт `status`, `ok`, `headers`, `text()` и `json()`. Подпись в `ActionCtx` ниже, правила на странице [Внешние сервисы](/guides/apps/services).
+Запрос к хосту из [`fetch`](/guides/apps/declarations#pole-fetch) функции. Если хост объявлен [подключением](/guides/apps/declarations#podklyucheniya), ключ добавляет платформа. Принимает только адрес `https://<объявленный хост>/…` и `{ method, headers, body }`, отдаёт `status`, `ok`, `headers`, `text()` и `json()`. Правила на странице [Внешние сервисы](/guides/apps/services).
+
+<AppRef id="sig:FetchUrl" />
+
+<AppRef id="sig:FetchInit" />
+
+<AppRef id="sig:FetchResponse" />
 
 ### ctx.pachca
 
@@ -253,7 +260,7 @@ API Пачки от двух сторон. `ctx.pachca.bot` работает о�
 
 ### ctx.runQuery и ctx.runMutation
 
-Вызывают запрос и мутацию из действия или фоновой функции, например `await ctx.runQuery(internal.tasks.find, { id })`. Аргументы проверяются так же, как при вызове с экрана. Ошибка вызванной функции приходит исключением.
+Вызывают запрос и мутацию из действия или фоновой функции. Есть только у функции с [`calls`](/guides/apps/declarations#pole-calls), и вызвать можно только функции из него, например `await ctx.runQuery(internal.tasks.find, { id })`. Аргументы проверяются так же, как при вызове с экрана. Ошибка вызванной функции приходит исключением.
 
 Каждый `runMutation` — это своя транзакция. Записи, которые должны пройти вместе, кладите в одну мутацию.
 
@@ -267,43 +274,21 @@ API Пачки от двух сторон. `ctx.pachca.bot` работает о�
 | `action`, `job`, `internalAction`, `webhook`, `pachcaEvent` | Запросы через `ctx.runQuery`, мутации через `ctx.runMutation` |
 | Всё, кроме запросов | Поставить в очередь мутацию, действие или `job` через `ctx.scheduler` |
 
-Действие из действия не вызвать. Общий код вынесите в обычную функцию или поставьте второе действие в очередь.
+Каждую функцию, которую вызывают или ставят в очередь, перечисляют в [`calls`](/guides/apps/declarations#pole-calls). Действие из действия не вызвать. Общий код вынесите в обычную функцию или поставьте второе действие в очередь.
 
 ### Тип обработчика
 
 Обработчик, который ссылается на `api` или `internal`, подпишите типом результата, например `async (ctx, args): Promise<void> =>`, как `close` и `notify` выше. Без подписи TypeScript выводит тип функции через неё саму и сообщает `implicitly has type 'any'`.
 
-## Типы контекста
+## Общий код и тип Ctx
 
-Нужны, чтобы вынести общий код в обычную функцию и передать ей `ctx`. Схему подставляют типом, например `QueryCtx<typeof schema>`.
+Общий код выносят в обычную функцию и передают ей `ctx`. Что ей нужно, она объявляет типом `Ctx` из `_generated/server`, например `Ctx<{ db: { read: ["tasks"] } }>`. Такой хелпер принимает `ctx` любой функции, у которой эти права объявлены, а вызов из функции без них не компилируется.
 
 <AppSource app="docs-functions" file="server/lib/tasks.ts" />
 
 <AppSource app="docs-functions" file="server/tasks.ts" symbol="get" imports="no" title="server/tasks.ts, вызов общей функции" />
 
-### QueryCtx
-
-Контекст `query` и `internalQuery`. Функция, которая принимает его, годится и для мутации.
-
-<AppRef id="sig:QueryCtx" />
-
-### MutationCtx
-
-Контекст `mutation` и `internalMutation`.
-
-<AppRef id="sig:MutationCtx" />
-
-### ActionCtx
-
-Контекст `action`. Функции, которой нужна только сеть, хватит `Pick<ActionCtx, "fetch">`. Такую функцию можно звать и из действия, и из задания.
-
-<AppRef id="sig:ActionCtx" />
-
-### BackgroundCtx
-
-Контекст функций без сотрудника, то есть `job`, `internalAction`, `webhook` и `pachcaEvent`. От `ActionCtx` отличается тем, что в Пачку пишет только бот, а `actor` всегда `null`.
-
-<AppRef id="sig:BackgroundCtx" />
+`Ctx` принимает `db`, `files`, `pachca`, `fetch` и `calls`. `calls` в `Ctx` даёт только `ctx.scheduler`, без `runQuery` и `runMutation`. Подробнее в разделе [Общий код и тип Ctx](/guides/apps/declarations#obschiy-kod-i-tip-ctx).
 
 ## Схема
 
@@ -333,9 +318,9 @@ API Пачки от двух сторон. `ctx.pachca.bot` работает о�
 
 Собирает таблицы в схему. Ключ — это имя таблицы. Имена на `_` заняты платформой. Таблицу заданий `_scheduled` она добавляет сама. Как менять схему, когда в таблицах уже есть данные, рассказано на странице [Изменение схемы](/guides/apps/migrations).
 
-### defineManifest
+### connection
 
-Описывает права, сеть, ключи, вебхуки и события приложения в `manifest.ts`. Все поля на странице [Манифест](/guides/apps/manifest).
+Объявляет ключ внешнего сервиса: хост, имя секрета и место ключа в запросе. Функция получает его через `fetch: [подключение]`. Правила на странице [Объявления функций](/guides/apps/declarations#podklyucheniya).
 
 ## Ошибки функций
 

@@ -102,7 +102,7 @@ export function problemLine(p: Problem, width: number): string {
         ? `шаг ${p.step}: нет кнопки «${p.label}». На экране: ${p.candidates.map((c) => `«${c}»`).join(', ')}`
         : `шаг ${p.step}: нет кнопки «${p.label}», на экране нет кнопок и ссылок`;
     case 'csp':
-      return `${p.blocked} закрыт и в Пачке (${p.directive}): хосты экранов перечисляют в manifest.browser`;
+      return `${p.blocked} закрыт и в Пачке (${p.directive}): хосты экранов перечисляют в browser.ts`;
     case 'unsettled':
       return `экран не успокоился за ${Math.round(p.ms / 100) / 10} с: снимок сделан как есть`;
   }

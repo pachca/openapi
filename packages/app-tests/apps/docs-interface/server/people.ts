@@ -2,6 +2,9 @@ import { AppError } from "@pachca/app-sdk/server";
 import { action } from "../_generated/server";
 
 export const me = action({
+  docs: "Имя и фото сотрудника, открывшего приложение",
+  callers: { iframe: true },
+  pachca: { bot: ["users:read"] },
   args: {},
   handler: async (ctx) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });

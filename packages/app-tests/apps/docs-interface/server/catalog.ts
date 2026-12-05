@@ -2,6 +2,9 @@ import { AppError, v } from "@pachca/app-sdk/server";
 import { action, internalAction, job } from "../_generated/server";
 
 export const search = action({
+  docs: "Ищет товары в каталоге поставщика, до 20 штук",
+  callers: { iframe: true },
+  fetch: ["api.example.com"],
   args: { text: v.string() },
   returns: v.array(v.object({ id: v.string(), name: v.string() })),
   handler: async (ctx, { text }) => {
@@ -14,6 +17,9 @@ export const search = action({
 });
 
 export const ask = job({
+  docs: "Отправляет вопрос поставщику и возвращает номер обращения",
+  callers: { iframe: true },
+  fetch: ["api.example.com"],
   args: { text: v.string() },
   returns: v.object({ number: v.string() }),
   handler: async (ctx, { text }) => {
@@ -28,6 +34,8 @@ export const ask = job({
 });
 
 export const order = internalAction({
+  docs: "Отправляет заказ поставщику",
+  fetch: ["api.example.com"],
   args: { title: v.string() },
   handler: async (ctx, { title }) => {
     const res = await ctx.fetch("https://api.example.com/orders", {

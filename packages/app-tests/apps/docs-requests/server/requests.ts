@@ -1,12 +1,14 @@
-import { AppError, v, type Id, type MutationCtx, type QueryCtx } from "@pachca/app-sdk/server";
+import { AppError, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalMutation, internalQuery, mutation, query } from "../_generated/server";
-import type schema from "../schema";
+import { internalMutation, internalQuery, mutation, query, type Ctx } from "../_generated/server";
 import { addDays, at, isDate, today } from "../shared/dates";
 import { KINDS } from "../shared/kinds";
 import { admin, employee } from "./lib/access";
 
 export const mine = query({
+  docs: "Заявки сотрудника, новые сверху, до 100",
+  callers: { iframe: true, api: true },
+  db: { read: ["requests"] },
   args: {},
   handler: async (ctx) => {
     const { id } = employee(ctx.actor);
@@ -19,10 +21,13 @@ export const mine = query({
 });
 
 /** Убрали из согласующих, значит, присланные раньше заявки он тоже не видит и не решает. */
-const isApprover = async (ctx: Pick<QueryCtx<typeof schema>, "db">, userId: string): Promise<boolean> =>
+const isApprover = async (ctx: Ctx<{ db: { read: ["approvers"] } }>, userId: string): Promise<boolean> =>
   (await ctx.db.query("approvers").withIndex("by_user", (q) => q.eq("userId", userId)).first()) !== null;
 
 export const inbox = query({
+  docs: "Заявки, которые ждут решения согласующего",
+  callers: { iframe: true },
+  db: { read: ["approvers", "requests"] },
   args: {},
   handler: async (ctx) => {
     const { id } = employee(ctx.actor);
@@ -35,6 +40,10 @@ export const inbox = query({
 });
 
 export const create = mutation({
+  docs: "Создаёт заявку и ставит сообщение согласующему",
+  callers: { iframe: true, api: true },
+  db: { read: ["approvers"], write: ["requests"] },
+  calls: ["notify.ask"],
   args: { kind: v.string(), startsOn: v.string(), endsOn: v.string(), approver: v.string(), comment: v.optional(v.string()) },
   handler: async (ctx, args): Promise<Id<"requests">> => {
     const { id: author } = employee(ctx.actor);
@@ -63,8 +72,10 @@ export const create = mutation({
 
 type Outcome = "done" | "foreign" | "closed";
 
+type SettleCtx = Ctx<{ db: { read: ["approvers"]; write: ["requests"] }; calls: ["notify.remind", "notify.changed"] }>;
+
 /** Решение по заявке. Один путь для кнопки под сообщением и для окна приложения. */
-async function settle(ctx: MutationCtx<typeof schema>, id: Id<"requests">, userId: string, approve: boolean): Promise<Outcome> {
+async function settle(ctx: SettleCtx, id: Id<"requests">, userId: string, approve: boolean): Promise<Outcome> {
   const request = await ctx.db.get("requests", id);
   if (!request || request.approver !== userId || !(await isApprover(ctx, userId))) return "foreign";
   if (request.status !== "new") return "closed";
@@ -80,6 +91,10 @@ async function settle(ctx: MutationCtx<typeof schema>, id: Id<"requests">, userI
 }
 
 export const decide = mutation({
+  docs: "Согласует или отклоняет заявку из окна приложения",
+  callers: { iframe: true },
+  db: { read: ["approvers"], write: ["requests"] },
+  calls: ["notify.remind", "notify.changed"],
   args: { id: v.id("requests"), approve: v.boolean() },
   handler: async (ctx, args): Promise<void> => {
     const { id: userId } = employee(ctx.actor);
@@ -90,11 +105,18 @@ export const decide = mutation({
 });
 
 export const decideByButton = internalMutation({
+  docs: "Решение по заявке кнопкой под сообщением бота",
+  db: { read: ["approvers"], write: ["requests"] },
+  calls: ["notify.remind", "notify.changed"],
   args: { id: v.id("requests"), userId: v.string(), approve: v.boolean() },
   handler: (ctx, args): Promise<Outcome> => settle(ctx, args.id, args.userId, args.approve),
 });
 
 export const cancel = mutation({
+  docs: "Отзывает свою заявку и снимает напоминание",
+  callers: { iframe: true },
+  db: { write: ["requests"] },
+  calls: ["notify.changed"],
   args: { id: v.id("requests") },
   handler: async (ctx, args): Promise<void> => {
     const { id: userId } = employee(ctx.actor);
@@ -109,6 +131,10 @@ export const cancel = mutation({
 
 /** Заявки, которые ждут решения. Администратор видит все: по ним он меняет согласующего. */
 export const waiting = query({
+  docs: "Все заявки, которые ждут решения, до 200",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin"] },
+  db: { read: ["requests"] },
   args: {},
   handler: async (ctx) => {
     admin(ctx.actor);
@@ -118,6 +144,11 @@ export const waiting = query({
 
 /** Согласующего убрали или он в отпуске: заявку решит другой, бот напишет ему заново. */
 export const reassign = mutation({
+  docs: "Передаёт заявку другому согласующему и пишет ему заново",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin"] },
+  db: { read: ["approvers"], write: ["requests"] },
+  calls: ["notify.ask"],
   args: { id: v.id("requests"), approver: v.string() },
   handler: async (ctx, args): Promise<void> => {
     admin(ctx.actor);
@@ -134,6 +165,10 @@ export const reassign = mutation({
 
 /** Бот не смог написать согласующему: заявитель отправляет заявку ещё раз. */
 export const resend = mutation({
+  docs: "Отправляет недоставленную заявку согласующему ещё раз",
+  callers: { iframe: true },
+  db: { write: ["requests"] },
+  calls: ["notify.ask"],
   args: { id: v.id("requests") },
   handler: async (ctx, args): Promise<void> => {
     const { id: userId } = employee(ctx.actor);
@@ -146,11 +181,15 @@ export const resend = mutation({
 });
 
 export const byId = internalQuery({
+  docs: "Заявка по id",
+  db: { read: ["requests"] },
   args: { id: v.id("requests") },
   handler: (ctx, args) => ctx.db.get("requests", args.id),
 });
 
 export const sent = internalMutation({
+  docs: "Запоминает сообщение согласующему, если согласующего не сменили",
+  db: { write: ["requests"] },
   args: { id: v.id("requests"), approver: v.string(), messageId: v.number(), authorName: v.string() },
   handler: async (ctx, args) => {
     const request = await ctx.db.get("requests", args.id);
@@ -160,6 +199,8 @@ export const sent = internalMutation({
 });
 
 export const markUndelivered = internalMutation({
+  docs: "Отмечает, что сообщение согласующему не доставлено",
+  db: { write: ["requests"] },
   args: { id: v.id("requests") },
   handler: async (ctx, args) => {
     await ctx.db.patch("requests", args.id, { undelivered: true });

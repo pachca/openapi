@@ -3,6 +3,10 @@ import { internal } from "../_generated/api";
 import { internalAction, internalMutation, internalQuery, mutation } from "../_generated/server";
 
 export const refresh = mutation({
+  docs: "Запускает обновление списка сотрудников из Пачки. Обновляет администратор",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin"] },
+  calls: ["employees.page"],
   args: {},
   handler: async (ctx): Promise<void> => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
@@ -14,6 +18,9 @@ export const refresh = mutation({
 
 /** Одна страница за запуск: следующую берёт следующее задание, поэтому размер пространства не важен. */
 export const page = internalAction({
+  docs: "Сохраняет одну страницу сотрудников из Пачки и ставит задание на следующую",
+  pachca: { bot: ["users:read"] },
+  calls: ["employees.save", "employees.page"],
   args: { cursor: v.optional(v.string()) },
   handler: async (ctx, { cursor }): Promise<void> => {
     const { data, meta } = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
@@ -32,6 +39,8 @@ export const page = internalAction({
 });
 
 export const save = internalMutation({
+  docs: "Сохраняет сотрудников: новых добавляет, у знакомых обновляет имя, должность и отдел",
+  db: { write: ["employees"] },
   args: {
     people: v.array(v.object({ user: v.string(), name: v.string(), title: v.optional(v.string()), department: v.optional(v.string()) })),
   },
@@ -52,6 +61,8 @@ export const save = internalMutation({
 });
 
 export const all = internalQuery({
+  docs: "Все сохранённые сотрудники, до 5000",
+  db: { read: ["employees"] },
   args: {},
   handler: (ctx) => ctx.db.query("employees").withIndex("by_user").take(5000),
 });

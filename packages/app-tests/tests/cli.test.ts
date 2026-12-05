@@ -113,14 +113,14 @@ describe('ship', () => {
   test('права поменялись, а список прежний или новый: команда согласия повторяет флаги запуска', async () => {
     const [app] = [...api.apps.values()];
     const approved = app!.consented;
-    app!.consented = 'другой манифест';
+    app!.consented = 'другие права';
     const r = await run(['ship', '--profile', 'admin', '--app', app!.id, '--name', 'Мои задачи', '--force']);
     expect(r.code).toBe(4);
     expect(r.stderr).toContain('Права         изменились, приложение сможет:');
     expect(r.stderr).toContain(`npx pachca-app ship --approve-consent-screen ${consent} --name 'Мои задачи' --app ${app!.id} --force --profile admin\n`);
-    api.refusal = { status: 409, code: 'consent_required', message: 'Манифест изменился', payload: { hash: 'h1', items: [{ kind: 'net', text: 'Не ходит во внешнюю сеть', scope: '', new: false }] } };
+    api.refusal = { status: 409, code: 'consent_required', message: 'Права изменились', payload: { hash: 'h1', items: [{ kind: 'net', text: 'Не ходит во внешнюю сеть', scope: '', new: false }] } };
     try {
-      expect((await run(['ship'])).stderr).toContain('Права         прежние, изменилось другое в манифесте, приложение сможет:');
+      expect((await run(['ship'])).stderr).toContain('Права         прежние, изменилось другое, приложение сможет:');
     } finally {
       api.refusal = undefined;
       app!.consented = approved;
@@ -173,7 +173,7 @@ describe('ship', () => {
     const coded = ['version_conflict', 'consent_required', 'sdk_outdated'];
     const fix: Record<string, string> = {
       protocol_unsupported: 'затем npx pachca-app ship --force',
-      manifest_invalid: 'Исправьте manifest.ts',
+      manifest_invalid: 'Исправьте объявления функций',
       artifact_invalid: 'npx pachca-app check',
       migration_blocked: 'https://dev.pachca.com/guides/apps/migrations',
       quota_exceeded: 'Квоту пространства',
@@ -207,7 +207,7 @@ describe('ship', () => {
       const scope = await run(['ship', '--force']);
       expect(scope.code).toBe(6);
       expect(scope.stderr).toContain('· Скоуп webhooks:write не выдаётся приложениям');
-      expect(scope.stderr).toContain('manifest.ts');
+      expect(scope.stderr).toContain('объявления функций');
       expect(stateOf(dir).production!.version).toBe(2);
     } finally {
       api.refusal = undefined;
@@ -467,10 +467,10 @@ describe('повреждённый .pachca-app.json', () => {
   });
 
   test('pull туда, где лежит файл: обычный отказ', async () => {
-    writeFileSync(join(folder, 'manifest.ts'), '');
-    const r = await run(['pull', 'manifest.ts', '--app', stateOf(dir).production!.id], { cwd: folder });
+    writeFileSync(join(folder, 'schema.ts'), '');
+    const r = await run(['pull', 'schema.ts', '--app', stateOf(dir).production!.id], { cwd: folder });
     expect(r.code).toBe(1);
-    expect(r.stderr).toContain('manifest.ts это файл, скачайте в новую папку');
+    expect(r.stderr).toContain('schema.ts это файл, скачайте в новую папку');
     expect(r.stderr).not.toContain('ENOTDIR');
   });
 });
@@ -532,14 +532,14 @@ describe('команды приложения папки', () => {
 
   test('logs: записи журнала от старых к новым', async () => {
     api.logs.push(
-      { time: '2026-11-27T10:00:02Z', kind: 'fetch', text: 'GET https://api.example.com/b', allowed: false, reason: 'хоста нет в manifest.fetch' },
+      { time: '2026-11-27T10:00:02Z', kind: 'fetch', text: 'GET https://api.example.com/b', allowed: false, reason: 'хоста нет в fetch функции' },
       { time: '2026-11-27T10:00:01Z', kind: 'platform', text: 'загружена версия 2', allowed: true },
       { time: '2026-11-27T10:00:00Z', kind: 'function', text: 'tasks.add', allowed: false, reason: '500' },
     );
     const r = await run(['logs', '-n', '10']);
     expect(r.code).toBe(0);
     expect(r.stdout.indexOf('tasks.add')).toBeLessThan(r.stdout.indexOf('api.example.com/b'));
-    expect(r.stdout).toContain('хоста нет в manifest.fetch');
+    expect(r.stdout).toContain('хоста нет в fetch функции');
     expect(r.stdout).toContain('! платформа загружена версия 2\n');
     expect(r.stdout.split('\n').filter(Boolean)).toHaveLength(3);
     expect(r.stderr).toContain('pachca-app logs');
@@ -556,7 +556,7 @@ describe('команды приложения папки', () => {
     expect((await run(['secret', 'set', 'EMPTY_KEY'], { input: '' })).code).not.toBe(0);
     expect((await run(['secret', 'rm', 'PEM_KEY'])).code).toBe(0);
     expect((await run(['secret', 'set', 'OLD_KEY'], { input: 'x\n' })).code).toBe(0);
-    expect((await run(['secret', 'list'])).stdout).toBe('CRM_KEY\nOLD_KEY\tне объявлен в манифесте текущей версии\n');
+    expect((await run(['secret', 'list'])).stdout).toBe('CRM_KEY\nOLD_KEY\tне объявлен в текущей версии\n');
     expect((await run(['secret', 'rm', 'OLD_KEY'])).code).toBe(0);
     expect((await run(['secret', 'rm', 'CRM_KEY'])).code).toBe(0);
     expect((await run(['secret', 'set', 'crm'])).code).toBe(2);

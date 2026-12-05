@@ -252,7 +252,7 @@ export const APPS_SECTIONS: SidebarSection[] = [
     items: [
       { title: 'Папка приложения', path: '/guides/apps/project' },
       { title: 'Команды', path: '/guides/apps/commands' },
-      { title: 'Манифест', path: '/guides/apps/manifest' },
+      { title: 'Объявления функций', path: '/guides/apps/declarations' },
       { title: 'Функции и схема', path: '/guides/apps/functions' },
       { title: 'Хуки и window.pachca', path: '/guides/apps/client' },
       { title: 'Ошибки', path: '/guides/apps/errors' },

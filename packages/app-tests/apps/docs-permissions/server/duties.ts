@@ -4,6 +4,11 @@ import { action, internalAction, internalMutation, internalQuery, mutation } fro
 
 // Кто открыл приложение, видно без прав: id и роль лежат в ctx.actor
 export const take = mutation({
+  docs: "Записывает сотрудника дежурным на свободный день и присылает ему подтверждение от бота",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin", "user"] },
+  db: { write: ["duties"] },
+  calls: ["duties.confirm"],
   args: { day: v.string() },
   handler: async (ctx, args) => {
     const actor = ctx.actor;
@@ -25,6 +30,8 @@ export const take = mutation({
 
 // Личное сообщение от бота: согласие сотрудника не нужно
 export const confirm = internalAction({
+  docs: "Бот присылает сотруднику личное сообщение о его дежурстве",
+  pachca: { bot: ["messages:create"] },
   args: { day: v.string(), userId: v.string() },
   handler: async (ctx, args) => {
     await ctx.pachca.bot.messages.createMessage({
@@ -37,6 +44,10 @@ export const confirm = internalAction({
 
 // Напоминание от имени сотрудника на 9:00 по Москве: без права tasks:create в pachca.user не создать
 export const remind = action({
+  docs: "Ставит сотруднику от его имени напоминание на 9:00 по Москве в день его дежурства",
+  callers: { iframe: true },
+  pachca: { user: ["tasks:create"] },
+  calls: ["duties.onDay"],
   args: { day: v.string() },
   handler: async (ctx, args) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
@@ -52,6 +63,11 @@ export const remind = action({
 
 // График из внешнего календаря загружает администратор
 export const load = action({
+  docs: "Загружает график дежурств из внешнего календаря. Загружает администратор",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin"] },
+  fetch: ["api.example.com"],
+  calls: ["duties.save"],
   args: {},
   handler: async (ctx) => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
@@ -65,6 +81,8 @@ export const load = action({
 });
 
 export const save = internalMutation({
+  docs: "Сохраняет график: дежурного на день добавляет или заменяет",
+  db: { write: ["duties"] },
   args: { rows: v.array(v.object({ day: v.string(), userId: v.string() })) },
   handler: async (ctx, args) => {
     for (const row of args.rows) {
@@ -79,6 +97,8 @@ export const save = internalMutation({
 });
 
 export const onDay = internalQuery({
+  docs: "Дежурство на день",
+  db: { read: ["duties"] },
   args: { day: v.string() },
   handler: (ctx, args) =>
     ctx.db

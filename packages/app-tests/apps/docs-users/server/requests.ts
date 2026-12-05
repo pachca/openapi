@@ -3,6 +3,9 @@ import { mutation, query } from "../_generated/server";
 import { requireEmployee, requireManager } from "./lib/access";
 
 export const list = query({
+  docs: "Свои заявки сотрудника, новые сверху",
+  callers: { iframe: true, api: true },
+  db: { read: ["requests"] },
   args: {},
   handler: async (ctx) => {
     const me = requireEmployee(ctx);
@@ -15,6 +18,9 @@ export const list = query({
 });
 
 export const add = mutation({
+  docs: "Добавляет заявку от имени сотрудника",
+  callers: { iframe: true, api: true },
+  db: { write: ["requests"] },
   args: { text: v.string() },
   returns: v.id("requests"),
   handler: async (ctx, args) => {
@@ -25,6 +31,9 @@ export const add = mutation({
 });
 
 export const remove = mutation({
+  docs: "Удаляет свою заявку",
+  callers: { iframe: true },
+  db: { write: ["requests"] },
   args: { id: v.id("requests") },
   handler: async (ctx, args) => {
     const me = requireEmployee(ctx);
@@ -35,6 +44,9 @@ export const remove = mutation({
 });
 
 export const waiting = query({
+  docs: "Заявки, которые ждут согласования, только для руководителя",
+  callers: { iframe: true },
+  db: { read: ["requests", "members"] },
   args: {},
   handler: async (ctx) => {
     await requireManager(ctx);
@@ -43,6 +55,9 @@ export const waiting = query({
 });
 
 export const approve = mutation({
+  docs: "Согласует чужую заявку, только для руководителя",
+  callers: { iframe: true },
+  db: { read: ["members"], write: ["requests"] },
   args: { id: v.id("requests") },
   handler: async (ctx, args) => {
     const me = await requireManager(ctx);

@@ -1,9 +1,12 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { AppError, connection, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, internalAction, internalMutation, internalQuery, job, mutation, pachcaEvent, query, webhook } from "../_generated/server";
-
+const api = connection({ host: "api.example.com", secret: "API_KEY", header: "Authorization", prefix: "Bearer " });
 
 export const list = query({
+  docs: "Пункты списка по отметке, по порядку",
+  callers: { iframe: true },
+  db: { read: ["items"] },
   args: { list: v.id("lists"), done: v.optional(v.boolean()) },
   returns: v.array(v.object({ text: v.string(), rank: v.number() })),
   handler: async (ctx, args) => {
@@ -16,6 +19,10 @@ export const list = query({
 });
 
 export const add = mutation({
+  docs: "Добавляет пункт в список",
+  callers: { iframe: true, api: true },
+  who: { roles: ["owner", "admin", "user"] },
+  db: { write: ["items"] },
   args: { list: v.ref("lists"), text: v.string(), image: v.optional(v.file()) },
   returns: v.id("items"),
   handler: async (ctx, args) => {
@@ -25,20 +32,57 @@ export const add = mutation({
 });
 
 export const search = action({
+  docs: "Ищет во внешнем API",
+  callers: { iframe: true },
+  fetch: [api],
+  pachca: { user: ["chats:read"] },
   args: { q: v.string() },
   returns: v.number(),
   handler: async (ctx, args) => {
+    const chats = await ctx.pachca.user.chats.listChats({ query: { limit: 1 } });
     const r = await ctx.fetch(`https://api.example.com/search?q=${encodeURIComponent(args.q)}`);
-    return r.status;
+    return r.status + chats.data.length;
+  },
+});
+
+export const image = query({
+  docs: "Адрес картинки пункта",
+  callers: { iframe: true },
+  db: { read: ["items"] },
+  files: "read",
+  args: { id: v.id("items") },
+  handler: async (ctx, args) => {
+    const item = await ctx.db.get("items", args.id);
+    return item?.image ? ctx.files.url(item.image) : null;
+  },
+});
+
+export const share = action({
+  docs: "Пишет в чат число пунктов от бота и отмечает это заданием",
+  callers: { iframe: true },
+  pachca: { bot: ["messages:create"], user: ["chats:read"] },
+  calls: ["items.count", "items.tick"],
+  args: { chat: v.number() },
+  returns: v.number(),
+  handler: async (ctx, args) => {
+    const n: number = await ctx.runQuery(internal.items.count, {});
+    const chats = await ctx.pachca.user.chats.listChats({ query: { limit: 1 } });
+    await ctx.pachca.bot.messages.createMessage({ body: { message: { entityId: args.chat, content: `Пунктов: ${n}` } } });
+    await ctx.scheduler.runAfter(0, internal.items.tick, { n });
+    return chats.data.length;
   },
 });
 
 export const count = internalQuery({
+  docs: "Число пунктов",
+  db: { read: ["items"] },
   args: {},
   handler: async (ctx) => (await ctx.db.query("items").collect()).length,
 });
 
 export const mark = internalMutation({
+  docs: "Пункт из вебхука или задания",
+  db: { write: ["lists", "items"] },
   args: { text: v.string() },
   handler: async (ctx, args) => {
     const list = await ctx.db.insert("lists", { title: "hooks", owner: "hook" });
@@ -47,6 +91,8 @@ export const mark = internalMutation({
 });
 
 export const tick = internalAction({
+  docs: "Отметка по расписанию",
+  calls: ["items.mark"],
   args: { n: v.number() },
   handler: async (ctx, args): Promise<void> => {
     await ctx.runMutation(internal.items.mark, { text: `tick ${args.n}` });
@@ -54,6 +100,9 @@ export const tick = internalAction({
 });
 
 export const send = job({
+  docs: "Отправляет пункты во внешний сервис",
+  callers: { iframe: true },
+  fetch: [api],
   args: { to: v.string(), tags: v.array(v.string()) },
   returns: v.object({ id: v.string() }),
   handler: async (ctx, args) => {
@@ -64,6 +113,10 @@ export const send = job({
 });
 
 export const orders = webhook({
+  docs: "Заказы магазина",
+  signature: { header: "X-Signature", secret: "ORDERS_SECRET" },
+  id: { header: "X-Event-Id" },
+  calls: ["items.mark"],
   body: v.object({ order: v.object({ id: v.string() }), amount: v.number() }),
   verify: (req) => (req.method === "GET" ? { status: 200, body: "ok" } : undefined),
   handler: async (ctx, req): Promise<void> => {
@@ -72,12 +125,17 @@ export const orders = webhook({
 });
 
 export const alerts = webhook({
+  docs: "Оповещения мониторинга из внутренней сети",
+  allow: ["10.0.0.0/8"],
+  calls: ["items.mark"],
   handler: async (ctx, req): Promise<void> => {
     await ctx.runMutation(internal.items.mark, { text: req.body });
   },
 });
 
 export const onMessage = pachcaEvent("message.new", {
+  docs: "Отвечает на новое сообщение",
+  pachca: { bot: ["messages:create"] },
   handler: async (ctx, event) => {
     await ctx.pachca.bot.messages.createMessage({ body: { message: { entityId: event.chat_id, content: "ok" } } });
   },

@@ -3,6 +3,7 @@ import { build as esbuild, type Plugin } from 'esbuild';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { BuiltConnection, BuiltFunction, BuiltWebhook } from '../manifest.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { walk } from './files.js';
 import { frontGraph } from './sources.js';
@@ -13,8 +14,21 @@ export class BuildError extends Error {
 }
 
 type Described = { schema: JsonSchema; optional: boolean };
-type Def = { kind: string; args: FieldsDef; returns?: Described; body?: Described; verify?: unknown; event?: string };
-export type FunctionInfo = { kind: string; args?: JsonSchema; returns?: JsonSchema; body?: JsonSchema; verify?: true; event?: string };
+type Conn = { kind: 'connection'; host: string; secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
+type Def = Omit<BuiltFunction, 'fetch' | 'webhook'> & {
+  args: FieldsDef; returns?: Described; body?: Described; verify?: unknown; fetch?: readonly (string | Conn)[];
+  signature?: BuiltWebhook['signature']; allow?: readonly string[]; id?: BuiltWebhook['id'];
+};
+/** Функция в `functions.json`: объявления и схемы аргументов, результата и тела вебхука. */
+export type FunctionInfo = BuiltFunction & { args?: JsonSchema; returns?: JsonSchema };
+
+/** Что сборка узнала из модулей: функции, подключения из их `fetch` и подключения, которые не взяла ни одна функция. */
+export interface Introspected {
+  functions: Record<string, FunctionInfo>;
+  connections: Record<string, BuiltConnection>;
+  unused: string[];
+  problems: string[];
+}
 
 export const bundleError = (e: unknown) =>
   ((e as { errors?: { text: string; location?: { file: string; line: number } | null }[] }).errors ?? [])
@@ -56,22 +70,51 @@ export async function envDefine(dir: string, mode: string): Promise<Record<strin
   return { 'import.meta.env': JSON.stringify(env) };
 }
 
-export async function introspect(dir: string, tmp: string, define: Record<string, string>): Promise<Record<string, FunctionInfo>> {
+const pick = <T extends object, K extends keyof T>(o: T, keys: readonly K[]) =>
+  Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]])) as Pick<T, K>;
+const CONNECTION_FIELDS = ['secret', 'header', 'prefix', 'query', 'path', 'proxy'] as const;
+
+export async function introspect(dir: string, tmp: string, define: Record<string, string>): Promise<Introspected> {
   const entry = await nodeBundle(dir, join(dir, '_generated/entry.ts'), join(tmp, 'entry.mjs'), define);
   const functions: Record<string, FunctionInfo> = {};
+  const connections: Record<string, BuiltConnection> = {};
+  const problems: string[] = [];
+  const used = new Set<object>();
+  const take = (fn: string, c: Conn) => {
+    used.add(c);
+    const host = String(c.host ?? '').trim().toLowerCase();
+    const conn = pick(c, CONNECTION_FIELDS);
+    const prev = connections[host];
+    if (prev && JSON.stringify(prev) !== JSON.stringify(conn)) problems.push(`${fn}: подключение ${host} объявлено дважды по-разному: одно подключение на хост`);
+    connections[host] = conn;
+    return host;
+  };
   for (const [name, def] of Object.entries(entry.functions as Record<string, Def>)) {
     if (!/^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$/.test(name)) throw new BuildError(`${name}: имя функции это латиница, цифры и _, с буквы`);
     const fromPlatform = def.kind === 'webhook' || def.kind === 'pachcaEvent';
+    const fetch = def.fetch?.map((f) => (typeof f === 'string' ? f.trim().toLowerCase() : take(name, f)));
+    const webhook: BuiltWebhook | undefined =
+      def.kind === 'webhook'
+        ? {
+            ...pick(def, ['signature', 'allow', 'id'] as const),
+            ...(def.body ? { body: def.body.schema } : {}),
+            ...(typeof def.verify === 'function' ? { verify: true } : {}),
+          }
+        : undefined;
     functions[name] = {
       kind: def.kind,
+      ...pick(def, ['docs', 'callers', 'who', 'db', 'files', 'pachca'] as const),
+      ...(fetch ? { fetch } : {}),
+      ...pick(def, ['calls', 'event'] as const),
+      ...(webhook ? { webhook } : {}),
       ...(fromPlatform ? {} : { args: objectSchema(def.args) }),
-      ...(def.kind === 'webhook' && def.body ? { body: def.body.schema } : {}),
-      ...(def.kind === 'webhook' && typeof def.verify === 'function' ? { verify: true as const } : {}),
-      ...(def.kind === 'pachcaEvent' && def.event ? { event: def.event } : {}),
       ...(def.returns ? { returns: def.returns.schema } : {}),
     };
   }
-  return functions;
+  const unused = Object.entries((entry.connections ?? {}) as Record<string, Conn>)
+    .filter(([, c]) => !used.has(c))
+    .map(([n]) => n);
+  return { functions, connections, unused, problems };
 }
 
 export interface FrontOptions {

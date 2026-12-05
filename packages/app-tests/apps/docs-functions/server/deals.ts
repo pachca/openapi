@@ -3,6 +3,10 @@ import { internal } from "../_generated/api";
 import { webhook } from "../_generated/server";
 
 export const deals = webhook({
+  docs: "Сделка из CRM становится задачей сотрудника",
+  signature: { header: "X-Signature", secret: "DEALS_SECRET" },
+  id: { json: "id" },
+  calls: ["tasks.addFromDeal"],
   body: v.object({ id: v.string(), title: v.string(), owner: v.string() }),
   verify: (req) => (req.query.check ? { body: req.query.check } : undefined),
   handler: async (ctx, req): Promise<void> => {

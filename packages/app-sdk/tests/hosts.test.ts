@@ -11,7 +11,7 @@ test("browser: те же хосты подходят и отклоняются, 
 });
 
 test("browser: ошибка называет хост и причину, регистр не важен", () => {
-  assert.deepEqual(browserHostProblems(["https://tiles.example.com"]), ['манифест: browser: "https://tiles.example.com": без схемы: только хост']);
+  assert.deepEqual(browserHostProblems(["https://tiles.example.com"]), ['browser.ts: "https://tiles.example.com": без схемы: только хост']);
   assert.match(browserHostProblems(["*.com"])[0]!, /первого уровня/);
   assert.match(browserHostProblems(["*"])[0]!, /любой хост/);
   assert.deepEqual(browserHostProblems(["Tiles.Example.com", undefined as never].filter(Boolean)), []);

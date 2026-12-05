@@ -41,12 +41,6 @@ export interface PachcaTransport extends PachcaFileMethods {
   request(call: TransportCall): Promise<TransportReply>;
 }
 
-/** Права из манифеста сборки. Остальные поля манифеста любые: без них манифест без `pachca` не подошёл бы под этот тип. */
-interface Granted {
-  pachca?: { bot?: readonly string[]; user?: readonly string[]; events?: readonly string[] };
-  [field: string]: any;
-}
-
 const toCamel = (k: string) => k.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 const toSnake = (k: string) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
@@ -114,11 +108,11 @@ async function call(t: PachcaTransport, row: PachcaOpRow, name: string, args: Ar
 }
 
 /**
- * Клиент одной стороны по таблице методов. До запроса проверяет то, что знает сборка: скоуп в манифесте, метод только
+ * Клиент одной стороны по таблице методов. До запроса проверяет то, что знает сборка: скоуп в объявлении функции, метод только
  * для бота и роль пользователя. Окончательно права проверяет Пачка по токену.
  */
-export function pachcaClient(t: PachcaTransport, side: "bot" | "user", manifest: Granted, role?: string): Record<string, unknown> {
-  const own = manifest.pachca?.[side] ?? [];
+export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: readonly string[], role?: string): Record<string, unknown> {
+  const own = scopes;
   const granted = (scope: string) => own.includes(scope) || (side === "user" && scope === "profile:read" && own.length > 0);
   const sections: Record<string, Record<string, unknown>> = {};
   for (const [name, row] of Object.entries(ops)) {
@@ -126,13 +120,13 @@ export function pachcaClient(t: PachcaTransport, side: "bot" | "user", manifest:
     const label = `ctx.pachca.${side}.${name}`;
     (sections[section] ??= {})[method] = async (args?: Args) => {
       if (side === "user" && row.botOnly) throw refusal("bot_only", `${label}: метод доступен только боту, вызывайте ctx.pachca.bot.${name}`);
-      if (!granted(row.scope)) throw refusal("scope_missing", `${label}: добавьте "${row.scope}" в manifest.pachca.${side}`);
+      if (!granted(row.scope)) throw refusal("scope_missing", `${label}: добавьте "${row.scope}" в pachca.${side} объявления функции`);
       if (side === "user" && row.roles && role && !row.roles.includes(role)) {
         throw refusal("role_forbidden", `${label}: метод доступен ролям ${row.roles.join(", ")}, а у пользователя роль ${role}`);
       }
       return call(t, row, label, args).catch((e: unknown) => {
         if (e instanceof PachcaError && e.code === "insufficient_scope") {
-          e.message = `${label}: у токена нет скоупа "${row.scope}". Он нужен в manifest.pachca.${side}, права токену выдаёт загрузка версии`;
+          e.message = `${label}: у токена нет скоупа "${row.scope}". Он нужен в pachca.${side} объявления функции, права токену выдаёт загрузка версии`;
         }
         throw e;
       });
@@ -145,27 +139,143 @@ export function pachcaClient(t: PachcaTransport, side: "bot" | "user", manifest:
         const r = e as { name?: unknown; status?: unknown; body?: unknown };
         throw r?.name === "PachcaError" && typeof r.status === "number" ? errorOf(r.status, r.body) : e;
       });
-  return { ...sections, uploadFile: viaPlatform(t.uploadFile), saveFile: viaPlatform(t.saveFile) };
+  const scoped =
+    <A, R>(method: string, scope: string, fn: (a: A) => Promise<R>) =>
+    (a: A) =>
+      granted(scope) ? fn(a) : Promise.reject(refusal("scope_missing", `ctx.pachca.${side}.${method}: добавьте "${scope}" в pachca.${side} объявления функции`));
+  return {
+    ...sections,
+    uploadFile: scoped("uploadFile", "uploads:write", viaPlatform(t.uploadFile)),
+    saveFile: scoped("saveFile", "files:read", viaPlatform(t.saveFile)),
+  };
 }
 
-type Ctx = { pachca?: { bot: PachcaTransport; user: PachcaTransport }; actor?: { role?: string } | null };
-type Def = { handler(ctx: Ctx, args: unknown): unknown };
+/** Объявления функции, как их видит обёртка. */
+interface Declared {
+  kind?: string;
+  db?: { read?: readonly string[]; write?: readonly string[] };
+  files?: "read" | "write";
+  pachca?: { bot?: readonly string[]; user?: readonly string[] };
+  fetch?: readonly (string | { host: string })[];
+  calls?: readonly string[];
+}
+type Ref = { _name?: unknown };
+type RawCtx = Record<string, any> & {
+  pachca?: { bot: PachcaTransport; user: PachcaTransport };
+  actor?: { role?: string } | null;
+};
+type Def = Declared & { kind: string; handler(ctx: RawCtx, args: unknown): unknown };
 
-/** Функция сборки с `ctx.pachca` из клиента SDK поверх транспорта платформы. Сторона собирается при первом обращении. */
-export function withPachca<D extends Def>(def: D, manifest: Granted): D {
-  const handler = (ctx: Ctx, args: unknown) => {
-    const raw = ctx.pachca;
-    if (!raw) return def.handler(ctx, args);
-    const sides: Record<string, unknown> = {};
-    const pachca = {
-      get bot() {
-        return (sides.bot ??= pachcaClient(raw.bot, "bot", manifest));
-      },
-      get user() {
-        return (sides.user ??= pachcaClient(raw.user, "user", manifest, ctx.actor?.role));
-      },
+/** Отказ обёртки: функция обратилась к тому, чего нет в её объявлении. Типы такой код не пропускают, это для `as any` и JS. */
+const undeclared = (fn: string, what: string, fix: string) =>
+  refusal("undeclared", `${fn}: ${what} нет в объявлении функции, добавьте ${fix}`);
+
+/**
+ * Хост адреса `ctx.fetch`, как его понимают типы (`FetchUrl`): всё между `https://` и первым `/` или концом строки, без
+ * приведения регистра. `null`, если адрес не `https://` или в хосте `@` или обратная косая черта (адрес с пользователем).
+ */
+export function fetchHost(url: string): string | null {
+  if (!url.startsWith("https://")) return null;
+  const rest = url.slice("https://".length);
+  const slash = rest.indexOf("/");
+  const host = slash < 0 ? rest : rest.slice(0, slash);
+  return /[@\\]/.test(host) ? null : host;
+}
+
+const hostsOf = (fetch: Declared["fetch"]) => (fetch ?? []).map((f) => (typeof f === "string" ? f : f.host));
+
+const QUERY_KINDS = new Set(["query", "internalQuery"]);
+/** Виды, которые вызывают запросы и мутации напрямую (`ctx.runQuery`, `ctx.runMutation`): мутация только ставит в очередь. */
+const RUN_KINDS = new Set(["action", "internalAction", "job", "webhook", "pachcaEvent"]);
+
+/**
+ * `ctx` функции по её объявлениям: только объявленные части, таблицы, ссылки, хосты и скоупы. Защитой это не считается
+ * (её дают проверки платформы по тем же объявлениям), это понятная ошибка в месте обращения. Проверенное значение (имя
+ * таблицы, адрес, имя функции) приводится к строке один раз и уходит платформе уже приведённым.
+ */
+export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<string, unknown> {
+  const ctx: Record<string, unknown> = { actor: raw.actor ?? null, app: raw.app };
+  const read = new Set([...(def.db?.read ?? []), ...(def.db?.write ?? [])]);
+  const write = new Set(def.db?.write ?? []);
+  if (raw.db && read.size) {
+    const db = raw.db;
+    const r = (t: unknown) => {
+      const n = String(t);
+      if (!read.has(n)) throw undeclared(name, `таблицы ${n}`, `db: { read: ["${n}"] }`);
+      return n;
     };
-    return def.handler({ ...ctx, pachca } as Ctx, args);
+    const w = (t: unknown) => {
+      const n = String(t);
+      if (!write.has(n)) throw undeclared(name, `записи в таблицу ${n}`, `db: { write: ["${n}"] }`);
+      return n;
+    };
+    ctx.db = {
+      query: (t: unknown) => db.query(r(t)),
+      get: (t: unknown, id: unknown) => db.get(r(t), id),
+      ...(write.size && db.insert
+        ? {
+            insert: (t: unknown, doc: unknown) => db.insert(w(t), doc),
+            patch: (t: unknown, id: unknown, f: unknown) => db.patch(w(t), id, f),
+            delete: (t: unknown, id: unknown) => db.delete(w(t), id),
+          }
+        : {}),
+    };
+  }
+  if (raw.files && def.files) {
+    const f = raw.files;
+    ctx.files = {
+      url: (id: unknown, o: unknown) => f.url(id, o),
+      metadata: (id: unknown) => f.metadata(id),
+      ...(def.files === "write" && f.generateUploadUrl
+        ? { generateUploadUrl: (i: unknown) => f.generateUploadUrl(i), delete: (id: unknown) => f.delete(id) }
+        : {}),
+    };
+  }
+  const calls = new Set(def.calls ?? []);
+  // Имя читается один раз, платформе уходит новая ссылка с ним: геттер не подменит имя после проверки
+  const named = (ref: unknown) => {
+    const n = String((ref as Ref)?._name ?? "");
+    if (!calls.has(n)) throw undeclared(name, `функции ${n || "без имени"}`, `calls: ["${n}"]`);
+    return Object.freeze({ _name: n });
   };
-  return { ...def, handler };
+  // Планировщик платформа даёт мутациям и действиям: отмена своего задания без calls, постановка только функций из calls
+  if (raw.scheduler && !QUERY_KINDS.has(def.kind ?? "")) {
+    const s = raw.scheduler;
+    ctx.scheduler = {
+      runAfter: (ms: number, ref: unknown, a: unknown) => s.runAfter(ms, named(ref), a),
+      runAt: (at: number, ref: unknown, a: unknown) => s.runAt(at, named(ref), a),
+      cancel: (id: unknown) => s.cancel(id),
+    };
+  }
+  if (calls.size && RUN_KINDS.has(def.kind ?? "")) {
+    if (raw.runQuery) ctx.runQuery = (ref: unknown, a: unknown) => raw.runQuery(named(ref), a);
+    if (raw.runMutation) ctx.runMutation = (ref: unknown, a: unknown) => raw.runMutation(named(ref), a);
+  }
+  const hosts = new Set(hostsOf(def.fetch));
+  if (raw.fetch && hosts.size) {
+    ctx.fetch = (url: unknown, init?: unknown) => {
+      const u = String(url);
+      const host = fetchHost(u);
+      if (host === null) throw refusal("bad_url", `${name}: ctx.fetch ходит только по https://<хост>/…, адрес ${u}`);
+      if (!hosts.has(host)) throw undeclared(name, `хоста ${host}`, `fetch: ["${host}"]`);
+      return raw.fetch(u, init);
+    };
+  }
+  if (raw.pachca) {
+    const p = raw.pachca;
+    const sides: Record<string, unknown> = {};
+    const pachca: Record<string, unknown> = {};
+    const bot = def.pachca?.bot ?? [];
+    const user = def.pachca?.user ?? [];
+    if (bot.length) Object.defineProperty(pachca, "bot", { enumerable: true, get: () => (sides.bot ??= pachcaClient(p.bot, "bot", bot)) });
+    if (user.length)
+      Object.defineProperty(pachca, "user", { enumerable: true, get: () => (sides.user ??= pachcaClient(p.user, "user", user, raw.actor?.role)) });
+    if (bot.length || user.length) ctx.pachca = pachca;
+  }
+  return ctx;
+}
+
+/** Функция сборки: обработчик получает `ctx` по объявлениям (`declaredCtx`). */
+export function withDeclarations<D extends Def>(name: string, def: D): D {
+  return { ...def, handler: (ctx: RawCtx, args: unknown) => def.handler(declaredCtx(name, def, ctx) as RawCtx, args) };
 }

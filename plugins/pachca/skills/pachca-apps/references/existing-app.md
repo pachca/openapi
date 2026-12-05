@@ -19,7 +19,7 @@
 
 ## A change: «добавь фильтр», «поменяй тексты»
 
-- Repeat the change in one line and say whether a question will come. A changed manifest brings the list of rights to the one who uploads. Any change of `pachca.user`, a smaller set too, asks every employee at the next opening, and only removing all of it asks nobody. Screens, functions and the schema ask nobody. A changed host of a key drops its value: the person enters it again.
+- Repeat the change in one line and say whether a question will come. The list of rights is built from the declarations of all functions, the connections and `browser.ts`: any change of them other than order brings it to the one who uploads. Any change of `pachca: { user }`, a smaller set too, asks every employee at the next opening, and only removing all of it asks nobody. Screens, the schema and code that keeps the declarations ask nobody. A changed `host` of a connection drops its key: the person enters it again.
 - The shots first (`npx pachca-app preview --shots` until exit 0, the PNGs of changed screens), then the copy, then the person looks, then the working app after their yes, small edits included: there is one live version, and an error is corrected by the next one. An app without `preview.ts` gets one first, with samples of the queries its screens call (the template's `AGENTS.md`, «Проверка и отладка»). Add `.preview/` to `.gitignore` if it is missing.
 - An upload stops the windows colleagues have open: a bar offers **Перезагрузить**, nothing is saved from there any more, and unsaved input can only be copied before pressing it. Gather edits into one upload and offer a quiet hour.
 - After the upload: commit with `.pachca-app.json`, one line on what changed, a post to colleagues only if they must act or will be surprised.
@@ -60,7 +60,7 @@ Every label with its action: <https://dev.pachca.com/guides/apps/use.md>, causes
 - Name the cause with its proof (a place in the code, a log record, the output of a command), or say there is none yet.
 - Separate a wrong screen from wrong data before changing anything.
 - The screen looks broken: find what is drawn past the components (own markup, a rule on a tag in `src/styles.css`, a missing first line there) and build it from the components of a block of [screens.md](screens.md).
-- The bot is silent: it must be in the chat (the author adds it), the event must be in the manifest of the current version, and where both bots sit the copy's may be the one that answers.
+- The bot is silent: it must be in the chat (the author adds it), the current version must have a `pachcaEvent` function for the event, and where both bots sit the copy's may be the one that answers.
 
 ## An app made before the components
 

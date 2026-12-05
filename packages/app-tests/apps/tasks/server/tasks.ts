@@ -3,6 +3,10 @@ import { api, internal } from "../_generated/api";
 import { action, internalAction, internalMutation, job, mutation, pachcaEvent, query, webhook } from "../_generated/server";
 
 export const list = query({
+  docs: "Задачи сотрудника, новые сверху, с адресом картинки",
+  callers: { iframe: true },
+  db: { read: ["tasks"] },
+  files: "read",
   args: {},
   handler: async (ctx) => {
     const tasks = await ctx.db
@@ -15,6 +19,9 @@ export const list = query({
 });
 
 export const stats = query({
+  docs: "Сколько задач у сотрудника и сколько сделано",
+  callers: { iframe: true, api: true },
+  db: { read: ["tasks"] },
   args: {},
   handler: async (ctx) => {
     const tasks = await ctx.db.query("tasks").withIndex("by_owner", (q) => q.eq("owner", ctx.actor?.id ?? "")).collect();
@@ -23,6 +30,9 @@ export const stats = query({
 });
 
 export const add = mutation({
+  docs: "Добавляет задачу сотрудника",
+  callers: { iframe: true, api: true },
+  db: { write: ["tasks"] },
   args: { text: v.string(), note: v.optional(v.string()), image: v.optional(v.file()) },
   handler: async (ctx, args) => {
     if (!ctx.actor) throw new Error("нужен пользователь");
@@ -32,6 +42,9 @@ export const add = mutation({
 });
 
 export const uploadUrl = action({
+  docs: "Адрес загрузки картинки к задаче",
+  callers: { iframe: true },
+  files: "write",
   args: { filename: v.string(), size: v.number(), contentType: v.string() },
   handler: (ctx, args) => {
     if (!ctx.actor) throw new AppError("нужен пользователь", { code: "unauthorized", status: 401 });
@@ -41,6 +54,9 @@ export const uploadUrl = action({
 });
 
 export const toggle = mutation({
+  docs: "Отмечает задачу сделанной или снимает отметку",
+  callers: { iframe: true },
+  db: { write: ["tasks"] },
   args: { id: v.id("tasks") },
   returns: v.boolean(),
   handler: async (ctx, args) => {
@@ -52,11 +68,15 @@ export const toggle = mutation({
 });
 
 export const whoami = action({
+  docs: "Кто вызвал и какое приложение",
+  callers: { iframe: true },
   args: {},
   handler: (ctx) => ({ id: ctx.actor?.id ?? null, app: ctx.app }),
 });
 
 export const markReminded = internalMutation({
+  docs: "Отмечает напоминание у задачи",
+  db: { write: ["tasks"] },
   args: { id: v.id("tasks") },
   handler: async (ctx, args) => {
     await ctx.db.patch("tasks", args.id, { note: ctx.actor ? `reminded:${ctx.actor.id}` : "reminded" });
@@ -64,6 +84,8 @@ export const markReminded = internalMutation({
 });
 
 export const remindViaAction = internalAction({
+  docs: "Напоминание через действие",
+  calls: ["tasks.markReminded"],
   args: { id: v.id("tasks") },
   handler: async (ctx, args): Promise<void> => {
     await ctx.runMutation(internal.tasks.markReminded, { id: args.id });
@@ -71,6 +93,9 @@ export const remindViaAction = internalAction({
 });
 
 export const remind = mutation({
+  docs: "Ставит напоминание о задаче",
+  callers: { iframe: true },
+  calls: ["tasks.markReminded", "tasks.remindViaAction"],
   args: { id: v.id("tasks"), afterMs: v.number(), viaAction: v.optional(v.boolean()) },
   returns: v.id("_scheduled"),
   handler: (ctx, args): Promise<Id<"_scheduled">> =>
@@ -78,6 +103,9 @@ export const remind = mutation({
 });
 
 export const jobs = query({
+  docs: "Задания планировщика приложения",
+  callers: { iframe: true },
+  db: { read: ["_scheduled"] },
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("_scheduled").collect();
@@ -86,6 +114,8 @@ export const jobs = query({
 });
 
 export const sendJob = job({
+  docs: "Отправка с отказом по режиму, для проверки заданий",
+  callers: { iframe: true },
   args: { text: v.string(), mode: v.optional(v.string()), ms: v.optional(v.number()) },
   returns: v.object({ text: v.string(), noActor: v.boolean() }),
   handler: async (ctx, args) => {
@@ -97,11 +127,16 @@ export const sendJob = job({
 });
 
 export const sendJobLater = mutation({
+  docs: "Ставит отправку на время",
+  callers: { iframe: true },
+  calls: ["tasks.sendJob"],
   args: { text: v.string(), afterMs: v.number() },
   handler: (ctx, args): Promise<Id<"_scheduled">> => ctx.scheduler.runAfter(args.afterMs, api.tasks.sendJob, { text: args.text }),
 });
 
 export const addFromHook = internalMutation({
+  docs: "Задача из вебхука или чата",
+  db: { write: ["tasks"] },
   args: { text: v.string() },
   handler: async (ctx, args) => {
     if (ctx.actor) throw new Error("в вебхуке не должно быть пользователя");
@@ -110,6 +145,10 @@ export const addFromHook = internalMutation({
 });
 
 export const orders = webhook({
+  docs: "Заказы магазина с подписью и из внутренней сети",
+  signature: { header: "X-Signature", secret: "ORDERS_SECRET" },
+  allow: ["127.0.0.1", "10.0.0.0/8"],
+  calls: ["tasks.addFromHook"],
   handler: async (ctx, req): Promise<void> => {
     const order = JSON.parse(req.body) as { text?: string };
     if (!order.text) throw new Error("в заказе нет text");
@@ -118,6 +157,10 @@ export const orders = webhook({
 });
 
 export const crm = webhook({
+  docs: "Статусы заказов из CRM",
+  signature: { header: "X-Signature", secret: "ORDERS_SECRET" },
+  id: { header: "X-Event-Id" },
+  calls: ["tasks.addFromHook"],
   body: v.object({ order_id: v.string(), status: v.string() }),
   verify: (req) => {
     if (req.method !== "POST") return;
@@ -132,6 +175,8 @@ export const crm = webhook({
 });
 
 export const onMessage = pachcaEvent("message.new", {
+  docs: "Задача из сообщения в чате",
+  calls: ["tasks.addFromHook"],
   handler: async (ctx, event): Promise<void> => {
     await ctx.runMutation(internal.tasks.addFromHook, { text: `msg:${event.chat_id}:${event.content}` });
   },

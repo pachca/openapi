@@ -7,6 +7,11 @@ const cell = (text = "") => `"${text.replace(/^[=+\-@]/, "'$&").replaceAll('"', 
 
 /** Выгрузка: файл собран в коде и уходит сообщением бота тому, кто попросил. */
 export const report = action({
+  docs: "Присылает администратору от бота CSV-файл со списком сотрудников. Выгружает администратор",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin"] },
+  pachca: { bot: ["uploads:write", "messages:create"] },
+  calls: ["employees.all"],
   args: {},
   handler: async (ctx): Promise<void> => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
@@ -25,6 +30,10 @@ export const report = action({
 
 /** Вложения сообщения: читаем и сохраняем от имени сотрудника, поэтому чужого он не получит. */
 export const keep = action({
+  docs: "Сохраняет в приложение вложения сообщения от имени сотрудника и возвращает их число",
+  callers: { iframe: true },
+  pachca: { user: ["messages:read", "files:read"] },
+  calls: ["files.add"],
   args: { messageId: v.number() },
   handler: async (ctx, args): Promise<number> => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
@@ -38,6 +47,8 @@ export const keep = action({
 });
 
 export const add = internalMutation({
+  docs: "Запоминает сохранённый файл за сотрудником",
+  db: { write: ["files"] },
   args: { file: v.file(), name: v.string() },
   handler: async (ctx, args) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });

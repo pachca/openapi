@@ -1,18 +1,41 @@
-import type {
-  Actor, ActionCtx, AppInfo, BackgroundCtx, DbReader, DbWriter, FilesReader, FilesWriter, MutationCtx, QueryCtx, Scheduler, Schema,
-  UploadSession,
+import {
+  connection, createFunctions, defineSchema, defineTable, v,
+  type Actor, type AppInfo, type DbReader, type DbWriter, type FilesReader, type FilesWriter, type Scheduler, type Schema, type UploadSession,
 } from '../src/server.ts';
+import type { PachcaApi } from '../src/generated/pachca.ts';
 
-type All<T> = { readonly [K in keyof T]-?: true };
+// Ключи-символы это метки прав только для типов (см. DbReader), в значении ctx их нет
+type All<T> = { readonly [K in keyof T & string]-?: true };
 const keys = <T>(record: All<T>) => Object.keys(record).sort();
 
+// Состав ctx каждого вида при всех объявлениях, которые вид принимает: тип ctx выводит строитель функции
+const schema = defineSchema({ t: defineTable({ x: v.string() }) });
+const { query, mutation, action, internalAction } = createFunctions<typeof schema, PachcaApi, 't.f'>();
+const api = connection({ host: 'api.example.com', secret: 'KEY', header: 'Authorization' });
+const run = (def: { handler: (ctx: never, args: {}) => unknown }) => def.handler(undefined as never, {}) as Record<string, string[]>;
+
+const q = run(query({ docs: 'q', callers: { iframe: true }, db: { read: ['t'] }, files: 'read', args: {},
+  handler: (ctx) => ({ ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true }) }) }));
+const m = run(mutation({ docs: 'm', callers: { iframe: true }, db: { write: ['t'] }, files: 'write', calls: ['t.f'], args: {},
+  handler: (ctx) => ({ ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true, scheduler: true }) }) }));
+const a = run(action({ docs: 'a', callers: { iframe: true }, files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
+  handler: (ctx) => ({
+    ctx: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }),
+    pachca: keys<typeof ctx.pachca>({ bot: true, user: true }),
+  }) }));
+const b = run(internalAction({ docs: 'b', files: 'write', pachca: { bot: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
+  handler: (ctx) => ({
+    ctx: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }),
+    pachca: keys<typeof ctx.pachca>({ bot: true }),
+  }) }));
+
 export const ctx = {
-  query: keys<QueryCtx<Schema>>({ actor: true, app: true, db: true, files: true }),
-  mutation: keys<MutationCtx<Schema>>({ actor: true, app: true, db: true, files: true, scheduler: true }),
-  action: keys<ActionCtx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }),
-  background: keys<BackgroundCtx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }),
-  'action.pachca': keys<ActionCtx['pachca']>({ bot: true, user: true }),
-  'background.pachca': keys<BackgroundCtx['pachca']>({ bot: true }),
+  query: q.ctx,
+  mutation: m.ctx,
+  action: a.ctx,
+  background: b.ctx,
+  'action.pachca': a.pachca,
+  'background.pachca': b.pachca,
   'db.reader': keys<DbReader<Schema>>({ get: true, query: true }),
   'db.writer': keys<DbWriter<Schema>>({ delete: true, get: true, insert: true, patch: true, query: true }),
   'files.reader': keys<FilesReader>({ metadata: true, url: true }),

@@ -6,6 +6,9 @@ import { namesOf } from "./people";
 
 /** Отпуска, которые задевают месяц. Их видят все сотрудники. */
 export const inMonth = query({
+  docs: "Отпуска всех сотрудников, которые задевают месяц, с именами",
+  callers: { iframe: true, api: true },
+  db: { read: ["months", "vacations", "people"] },
   args: { month: v.string() },
   handler: async (ctx, { month }) => {
     employee(ctx.actor);
@@ -19,6 +22,9 @@ export const inMonth = query({
 });
 
 export const add = mutation({
+  docs: "Записывает свой отпуск, если он не пересекается с прежними",
+  callers: { iframe: true, api: true },
+  db: { write: ["vacations", "months"] },
   args: { from: v.string(), to: v.string() },
   handler: async (ctx, { from, to }): Promise<Id<"vacations">> => {
     const { id: owner } = employee(ctx.actor);
@@ -39,6 +45,9 @@ export const add = mutation({
 });
 
 export const remove = mutation({
+  docs: "Удаляет свой отпуск",
+  callers: { iframe: true },
+  db: { write: ["vacations", "months"] },
   args: { id: v.id("vacations") },
   handler: async (ctx, { id }): Promise<void> => {
     const me = employee(ctx.actor);

@@ -4,6 +4,7 @@ import type { FileId, FunctionRef, Id, UploadSession } from "./server.js";
 export type { FileId, FunctionRef, Id, UploadSession };
 export type { JobId, JobsApi, JobState, JobStatus, MutationResult } from "./jobs.js";
 export { PROTOCOL } from "./protocol.js";
+export { browserAllows, defineBrowser, type Browser, type BrowserUrl } from "./browser.js";
 
 /**
  * Ошибка вызова функции: `code` и `status` из `AppError` на сервере, `connection_lost`, `launch_required`, `version_changed`

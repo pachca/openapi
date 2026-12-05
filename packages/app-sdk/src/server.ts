@@ -3,7 +3,14 @@ import type { PachcaEvents, PachcaEventType } from "./events.js";
 export type * from "./events.js";
 
 
-import type { PachcaSides } from "./pachca.js";
+import type { PachcaClientOf, SideFilesOf } from "./pachca.js";
+import type {
+  Callers, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf, Who,
+} from "./rights.js";
+export {
+  connection, ROLES, type Callers, type Connection, type ConnectionInput, type ConnectionPlace, type DbDecl, type Declarations,
+  type FetchEntry, type FetchInit, type FetchResponse, type FetchUrl, type FilesDecl, type PachcaDecl, type Role, type ScopeOf, type Who,
+} from "./rights.js";
 export {
   PachcaError,
   type PachcaClient,
@@ -12,7 +19,6 @@ export {
   type PachcaFileMethods,
   type PachcaOp,
   type PachcaSavedFile,
-  type PachcaSides,
   type PachcaUploadedFile,
 } from "./pachca.js";
 
@@ -25,13 +31,19 @@ export interface Validator<T = unknown, O extends boolean = boolean> {
   readonly schema: JsonSchema;
   readonly optional: O;
   readonly _type?: T;
+  /** Описание значения: попадает в схему (`description`), отчёт о приложении и внешний API. */
+  describe(text: string): Validator<T, O>;
 }
 type AnyValidator = Validator<any, boolean>;
 
 /** Объект из описаний: аргументы функции и поля документа. */
 export type FieldsDef = { readonly [key: string]: AnyValidator };
 
-const make = <T, O extends boolean>(schema: JsonSchema, optional: O) => ({ schema, optional }) as Validator<T, O>;
+const make = <T, O extends boolean>(schema: JsonSchema, optional: O): Validator<T, O> => ({
+  schema,
+  optional,
+  describe: (text: string) => make<T, O>({ ...schema, description: text }, optional),
+});
 
 /** Объект из описаний как JSON Schema: поля без `v.optional` обязательны, лишних полей быть не может. */
 export const objectSchema = (fields: FieldsDef): JsonSchema => ({
@@ -169,15 +181,27 @@ export interface QueryBuilder<D, I extends IndexMap> extends OrderedQuery<D> {
   ): OrderedQuery<D>;
 }
 
-export interface DbReader<S extends Schema> {
-  query<N extends TableName<S>>(table: N): QueryBuilder<Doc<S, N>, IndexesOf<S, N>>;
-  get<N extends TableName<S>>(table: N, id: Id<N>): Promise<Doc<S, N> | null>;
+/**
+ * Метки прав в типах `ctx`: только для проверки типов, в значении их нет. Функция вида `(x: T) => void` делает тип
+ * контравариантным по `T`: `ctx` с правами шире подходит хелперу с правами уже, а наоборот не компилируется.
+ */
+declare const tablesRight: unique symbol;
+declare const writesRight: unique symbol;
+declare const callsRight: unique symbol;
+
+/** Чтение таблиц `T` (по умолчанию всех): в функции это таблицы из её `db`. */
+export interface DbReader<S extends Schema, T extends TableName<S> = TableName<S>> {
+  readonly [tablesRight]?: (table: T) => void;
+  query<N extends T>(table: N): QueryBuilder<Doc<S, N>, IndexesOf<S, N>>;
+  get<N extends T>(table: N, id: Id<N>): Promise<Doc<S, N> | null>;
 }
-export interface DbWriter<S extends Schema> extends DbReader<S> {
-  insert<N extends TableName<S>>(table: N, doc: Infer<FieldsOf<S, N>>): Promise<Id<N>>;
+/** Чтение таблиц `T` и запись в таблицы `W` из `db.write`. */
+export interface DbWriter<S extends Schema, T extends TableName<S> = TableName<S>, W extends TableName<S> = T> extends DbReader<S, T> {
+  readonly [writesRight]?: (table: W) => void;
+  insert<N extends W>(table: N, doc: Infer<FieldsOf<S, N>>): Promise<Id<N>>;
   /** Меняет названные поля. Необязательное поле очищает только `null`: `undefined` и пропущенное поле оставляют прежнее значение. */
-  patch<N extends TableName<S>>(table: N, id: Id<N>, fields: PatchOf<FieldsOf<S, N>>): Promise<void>;
-  delete<N extends TableName<S>>(table: N, id: Id<N>): Promise<void>;
+  patch<N extends W>(table: N, id: Id<N>, fields: PatchOf<FieldsOf<S, N>>): Promise<void>;
+  delete<N extends W>(table: N, id: Id<N>): Promise<void>;
 }
 
 /** Сотрудник, который вызвал функцию со своего экрана. У заданий, вебхуков и событий Пачки сотрудника нет: `ctx.actor` там `null`. */
@@ -185,7 +209,7 @@ export interface Actor {
   /** id сотрудника в Пачке. */
   readonly id: string;
   /** Роль в компании: `owner`, `admin`, `user`, `multi_guest` или `guest`. */
-  readonly role: "owner" | "admin" | "user" | "multi_guest" | "guest";
+  readonly role: Role;
 }
 
 
@@ -223,14 +247,14 @@ export type ActionDef<A = any, R = any> = Def<"action", A, R>;
 export type InternalQueryDef<A = any, R = any> = Def<"internalQuery", A, R>;
 export type InternalMutationDef<A = any, R = any> = Def<"internalMutation", A, R>;
 export type InternalActionDef<A = any, R = any> = Def<"internalAction", A, R>;
-/** Обработчик входящего вебхука внешнего сервиса (`manifest.webhooks`). Клиенту и другим функциям недоступен. */
+/** Обработчик входящего вебхука внешнего сервиса (`webhook`). Клиенту и другим функциям недоступен. */
 export interface WebhookDef<B = string> extends Def<"webhook", WebhookRequest<B>, unknown> {
   /** Описание тела (`body`): платформа разбирает JSON и проверяет его до запуска обработчика. */
   readonly body?: AnyValidator;
   /** Синхронная проверка адреса при подключении сервиса. */
   readonly verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
 }
-/** Обработчик события Пачки (`manifest.pachca.events`). Клиенту и другим функциям недоступен. */
+/** Обработчик события Пачки (`pachcaEvent`). Клиенту и другим функциям недоступен. */
 export interface PachcaEventDef<E extends PachcaEventType = PachcaEventType> extends Def<"pachcaEvent", PachcaEvents[E], unknown> {
   readonly event: E;
 }
@@ -287,11 +311,12 @@ export interface WebhookVerifyReply {
  * недоступен (от имени пользователя приложение действует только в его запросе). Если задание должно знать, для кого оно, передайте
  * id пользователя в аргументах. По расписанию пишите от бота (`ctx.pachca.bot`).
  */
-export interface Scheduler {
-  /** Через `delayMs` миллисекунд. Из мутации постановка входит в её транзакцию: откат отменяет и задание. */
-  runAfter<A>(delayMs: number, ref: FunctionRef<"mutation" | "action" | "job", A, unknown>, args: A): Promise<Id<"_scheduled">>;
-  /** В момент `timestampMs` (миллисекунды от эпохи). */
-  runAt<A>(timestampMs: number, ref: FunctionRef<"mutation" | "action" | "job", A, unknown>, args: A): Promise<Id<"_scheduled">>;
+export interface Scheduler<C extends string = string> {
+  readonly [callsRight]?: (fn: C) => void;
+  /** Через `delayMs` миллисекунд. Из мутации постановка входит в её транзакцию: откат отменяет и задание. Только функции из `calls`. */
+  runAfter<A>(delayMs: number, ref: FunctionRef<"mutation" | "action" | "job", A, unknown, C>, args: A): Promise<Id<"_scheduled">>;
+  /** В момент `timestampMs` (миллисекунды от эпохи). Только функции из `calls`. */
+  runAt<A>(timestampMs: number, ref: FunctionRef<"mutation" | "action" | "job", A, unknown, C>, args: A): Promise<Id<"_scheduled">>;
   /** Отменить ещё не начавшееся задание. Начавшееся отменить нельзя. Вернёт `true`, если задание отменено. */
   cancel(id: Id<"_scheduled">): Promise<boolean>;
 }
@@ -362,220 +387,258 @@ export interface AppInfo {
   readonly url: string;
 }
 
-export interface QueryCtx<S extends Schema> {
-  readonly actor: Actor | null;
+/** То, что есть у каждой функции. */
+export interface BaseCtx<Actor_ = Actor | null> {
+  /** Сотрудник, который вызвал функцию. У заданий, вебхуков и событий Пачки его нет. */
+  readonly actor: Actor_;
   readonly app: AppInfo;
-  readonly files: FilesReader;
-  /** Только чтение: запрос детерминирован, поэтому платформа умеет его подписывать. */
-  readonly db: DbReader<S>;
-}
-export interface MutationCtx<S extends Schema> {
-  readonly actor: Actor | null;
-  readonly app: AppInfo;
-  readonly files: FilesWriter;
-  /** Вся мутация выполняется в одной транзакции: бросили ошибку, и ничего не записалось. */
-  readonly db: DbWriter<S>;
-  /** Задания по расписанию. Мутация по расписанию выполняется ровно один раз, действие не больше одного раза, автоповторов нет. */
-  readonly scheduler: Scheduler;
-}
-export interface ActionCtx<P extends PachcaSides<any, any> = PachcaSides> {
-  readonly actor: Actor | null;
-  readonly app: AppInfo;
-  readonly files: FilesWriter;
-  readonly scheduler: Scheduler;
-  /** Сеть только на хосты из манифеста. Ключ подключения (`manifest.secrets`) к запросу на его хост платформа добавит сама. */
-  fetch(url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }): Promise<{
-    status: number;
-    /** `status` от 200 до 299. */
-    ok: boolean;
-    /** Заголовки ответа, имя в любом регистре. `Set-Cookie`, `Content-Length` и `Content-Encoding` платформа не передаёт. */
-    headers: Headers;
-    text(): Promise<string>;
-    json(): Promise<unknown>;
-  }>;
-  /**
-   * API Пачки: `bot` от бота приложения, `user` от имени пользователя (после его согласия). Методы и типы из открытой
-   * спецификации (`_generated/pachca.ts`), поля в camelCase. Аргументы как в API: `{ path, query, body }`. Ответ как в API,
-   * целиком: `{ data }`, у списков `{ data, meta }`. Метод без скоупа в манифесте не компилируется. Ошибка Пачки это `PachcaError`.
-   */
-  pachca: P;
-  /** Действие не пишет в базу напрямую: оно вызывает мутации. */
-  runQuery<A, R>(ref: FunctionRef<"query", A, R>, args: A): Promise<R>;
-  runMutation<A, R>(ref: FunctionRef<"mutation", A, R>, args: A): Promise<R>;
 }
 
-/** Действие без пользователя (задание, внутреннее действие, вебхук, событие Пачки): `ctx.actor` пуст, в Пачку пишет только бот. */
-export interface BackgroundCtx<P extends PachcaSides<any, any> = PachcaSides> extends Omit<ActionCtx<P>, "pachca"> {
-  /** От бота приложения. От имени пользователя без его запроса действовать нельзя: id пользователя передавайте в аргументах. */
-  pachca: { bot: P["bot"] };
+type ListOf<D, K extends string> = D extends { readonly [P in K]: readonly (infer E extends string)[] } ? E : never;
+type Present<T> = [T] extends [never] ? false : true;
+
+/** `ctx.db` по `db`: чтение таблиц из `read` и `write`, запись в таблицы из `write`. Без `db` его нет. */
+export type DbCtx<S extends Schema, Db> =
+  Present<ListOf<Db, "write">> extends true
+    ? { readonly db: DbWriter<S, (ListOf<Db, "read"> | ListOf<Db, "write">) & TableName<S>, ListOf<Db, "write"> & TableName<S>> }
+    : Present<ListOf<Db, "read">> extends true
+      ? { readonly db: DbReader<S, ListOf<Db, "read"> & TableName<S>> }
+      : {};
+
+/** `ctx.files` по `files`. */
+export type FilesCtx<F> = Present<F> extends false ? {} : [F] extends ["write"] ? { readonly files: FilesWriter } : [F] extends ["read"] ? { readonly files: FilesReader } : {};
+
+/**
+ * `ctx.scheduler`, `ctx.runQuery` и `ctx.runMutation` по `calls`: принимают только ссылки на функции из списка.
+ * `ctx.scheduler` есть у мутаций и действий всегда: отменить своё задание (`cancel`) можно без `calls`.
+ */
+export type CallsCtx<C extends string, Run extends "schedule" | "all"> = {
+  /** Задания по расписанию. Мутация по расписанию выполняется ровно один раз, действие не больше одного раза, автоповторов нет. */
+  readonly scheduler: Scheduler<C>;
+} & (Run extends "all"
+  ? Present<C> extends false
+    ? {}
+    : {
+        /** Действие не пишет в базу напрямую: оно вызывает мутации. */
+        runQuery<A, R>(ref: FunctionRef<"query", A, R, C>, args: A): Promise<R>;
+        runMutation<A, R>(ref: FunctionRef<"mutation", A, R, C>, args: A): Promise<R>;
+      }
+  : {});
+
+/** `ctx.fetch` по `fetch`: только `https://` на объявленные хосты. Ключ подключения платформа добавит сама. */
+export type FetchCtx<F> =
+  Present<HostOf<F>> extends false ? {} : { readonly fetch: (url: FetchUrl<HostOf<F>>, init?: FetchInit) => Promise<FetchResponse> };
+
+/**
+ * `ctx.pachca` по `pachca`: `bot` от бота приложения, `user` от имени пользователя (после его согласия). Методы и типы из
+ * открытой спецификации, поля в camelCase, аргументы как в API (`{ path, query, body }`), ответ целиком (`{ data }`, у
+ * списков `{ data, meta }`). Метод без скоупа в объявлении не компилируется. Ошибка Пачки это `PachcaError`.
+ * `stub`: метод без скоупа остаётся заглушкой с подсказкой, `pick`: его нет (для хелперов, `Ctx<…>`).
+ */
+export type PachcaCtx<Api, P, Mode extends "stub" | "pick" = "stub"> =
+  Present<ListOf<P, "bot"> | ListOf<P, "user">> extends false
+    ? {}
+    : {
+        readonly pachca: (Present<ListOf<P, "bot">> extends true ? { readonly bot: Side<Api, ListOf<P, "bot">, "bot", Mode> } : {}) &
+          (Present<ListOf<P, "user">> extends true ? { readonly user: Side<Api, ListOf<P, "user"> | "profile:read", "user", Mode> } : {});
+      };
+type Side<Api, Sc extends string, S extends "bot" | "user", Mode extends "stub" | "pick"> = PachcaClientOf<Api, Sc, S, Mode> & SideFilesOf<Sc, S, Mode>;
+
+/** Объявления, которые сужают `ctx`. */
+export interface CtxDecl {
+  readonly db?: DbDecl;
+  readonly files?: FilesDecl;
+  readonly pachca?: PachcaDecl;
+  readonly fetch?: readonly FetchEntry[];
+  readonly calls?: readonly string[];
 }
 
 /**
- * Обработчик вебхука: имя экспорта должно совпадать с ключом в `manifest.webhooks`. Выполняется как действие, но без
- * пользователя: `ctx.actor` пуст, `ctx.pachca.user` нет, пишите в базу через `ctx.runMutation`, в чат через
- * `ctx.pachca.bot`. Платформа принимает запрос сразу, а обработчик ставит в очередь: событие приходит не больше одного
- * раза для одного идентификатора (`id` в манифесте, без него по хэшу тела), но упавший обработчик не повторяется.
- * `body` описывает JSON-тело на языке `v`: платформа проверяет его и при ошибке отвечает 400 без запуска обработчика, а
- * `req.body` приходит уже объектом (лишние поля допускаются). `verify` отвечает сервису на проверку адреса при подключении
- * (`url_verification` у Slack, `hub.challenge` у Meta): без базы и сети, платформа даёт ему две секунды; вернул `undefined`,
- * значит запрос обычный и разбирается как всегда.
+ * `ctx` хелпера: только то, что он объявил. Функция, у которой это есть, передаёт свой `ctx` как есть, а вызов из функции
+ * без этих прав не компилируется: `function load(ctx: Ctx<{ pachca: { user: ["messages:read"] } }>)`.
  */
-interface WebhookBuilder<P extends PachcaSides<any, any>> {
-  <B extends AnyValidator>(def: {
-    body: B;
-    verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
-    handler: (ctx: BackgroundCtx<P>, req: WebhookRequest<TypeOf<B>>) => unknown | Promise<unknown>;
-  }): WebhookDef<TypeOf<B>>;
-  (def: {
-    body?: undefined;
-    verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
-    handler: (ctx: BackgroundCtx<P>, req: WebhookRequest) => unknown | Promise<unknown>;
-  }): WebhookDef;
+export type HelperCtx<S extends Schema, Api, D extends CtxDecl> = BaseCtx &
+  DbCtx<S, D["db"]> &
+  FilesCtx<D["files"]> &
+  (Present<ListOf<D, "calls">> extends true ? { readonly scheduler: Scheduler<ListOf<D, "calls">> } : {}) &
+  FetchCtx<D["fetch"] extends readonly (infer E)[] ? E : never> &
+  PachcaCtx<Api, D["pachca"], "pick">;
+
+/** Что умеет вид функции: какие объявления он принимает. */
+interface Caps {
+  db: "none" | "read" | "write";
+  run: "none" | "schedule" | "all";
+  pachca: "none" | "bot" | "both";
+  net: boolean;
+  public: boolean;
+  background: boolean;
+}
+type QueryCaps<Pub extends boolean> = { db: "read"; run: "none"; pachca: "none"; net: false; public: Pub; background: false };
+type MutationCaps<Pub extends boolean> = { db: "write"; run: "schedule"; pachca: "none"; net: false; public: Pub; background: false };
+type ActionCaps = { db: "none"; run: "all"; pachca: "both"; net: true; public: true; background: false };
+type BackgroundCaps<Pub extends boolean> = { db: "none"; run: "all"; pachca: "bot"; net: true; public: Pub; background: true };
+
+/** Скоупы для объявления: методы API Пачки и файловые методы платформы (`uploadFile`, `saveFile`). */
+type Scope<Api> = (ScopeOf<Api> & string) | "uploads:write" | "files:read";
+/** Какие `files` принимает вид: запрос только читает. */
+type FilesOf<K extends Caps> = K["db"] extends "read" ? "read" : FilesDecl;
+
+/** Поля объявления, которые принимает вид функции. Чужое поле (например, `pachca` у запроса) не компилируется. */
+type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
+  /** Что делает функция, одной-двумя фразами: из этого строится отчёт о приложении и описание во внешнем API. */
+  docs: string;
+} & (K["public"] extends true
+  ? {
+      /** Кто вызывает: `iframe` экран приложения, `api` внешний API с токеном пользователя. Хотя бы один. */
+      callers: Callers;
+      /** Кому из сотрудников можно. Без `who` всем, кто видит приложение. */
+      who?: Who;
+    }
+  : {}) &
+  (K["db"] extends "write"
+    ? { db?: Db & { read?: readonly TableName<S>[]; write?: readonly TableName<S>[] } }
+    : K["db"] extends "read"
+      ? { db?: Db & { read?: readonly TableName<S>[]; write?: never } }
+      : {}) &
+  { files?: Fl } &
+  (K["pachca"] extends "both"
+    ? { pachca?: P & { bot?: readonly Scope<Api>[]; user?: readonly Scope<Api>[] } }
+    : K["pachca"] extends "bot"
+      ? { pachca?: P & { bot?: readonly Scope<Api>[]; user?: never } }
+      : {}) &
+  (K["net"] extends true ? { fetch?: F } : {}) &
+  (K["run"] extends "none" ? {} : { calls?: readonly C[] });
+
+/** `ctx` функции вида `K` с объявлениями. */
+export type FnCtx<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C extends string> = BaseCtx<K["background"] extends true ? null : Actor | null> &
+  DbCtx<S, Db> &
+  FilesCtx<Fl> &
+  (K["run"] extends "none" ? {} : CallsCtx<C, K["run"] extends "all" ? "all" : "schedule">) &
+  FetchCtx<F extends readonly (infer E)[] ? E : never> &
+  PachcaCtx<Api, P>;
+
+/** Строитель функции: `returns` необязателен, а если задан, обработчик обязан вернуть именно этот тип. */
+interface Builder<S extends Schema, Api, Names extends string, K extends Caps, Kind extends FunctionKind> {
+  <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
+    def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
+      args: A;
+      returns: Validator<R, boolean>;
+      handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C>, args: Infer<A>) => NoInfer<R> | Promise<NoInfer<R>>;
+    }
+  ): Def<Kind, Infer<A>, R>;
+  <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
+    def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
+      args: A;
+      returns?: undefined;
+      handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C>, args: Infer<A>) => R | Promise<R>;
+    }
+  ): Def<Kind, Infer<A>, Awaited<R>>;
 }
 
-interface PachcaEventBuilder<P extends PachcaSides<any, any>> {
-  <E extends PachcaEventType>(
+/**
+ * Обработчик вебхука `/_hooks/<имя экспорта>` на хосте приложения. Запрос проверяется подписью (`signature`: HMAC-SHA256
+ * от тела, ключ это секрет приложения, `secret set`) и/или списком адресов (`allow`): нужна хотя бы одна проверка, если
+ * заданы обе, запрос должен пройти обе. Выполняется как действие без пользователя: `ctx.actor` пуст, в Пачку пишет бот.
+ * Платформа принимает запрос сразу, а обработчик ставит в очередь: событие приходит не больше одного раза для одного
+ * идентификатора (`id`, без него по хэшу тела), упавший обработчик не повторяется. `body` описывает JSON-тело на языке `v`:
+ * платформа проверяет его и при ошибке отвечает 400, а `req.body` приходит объектом (лишние поля допускаются). `verify`
+ * отвечает сервису на проверку адреса при подключении (`url_verification` у Slack, `hub.challenge` у Meta): без базы и
+ * сети, две секунды; вернул `undefined`, значит запрос обычный.
+ */
+interface WebhookBuilder<S extends Schema, Api, Names extends string> {
+  <B extends AnyValidator, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
+    def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> &
+      WebhookAuth & {
+        body: B;
+        verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
+        handler: (ctx: FnCtx<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C>, req: WebhookRequest<TypeOf<B>>) => unknown | Promise<unknown>;
+      }
+  ): WebhookDef<TypeOf<B>>;
+  <const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
+    def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> &
+      WebhookAuth & {
+        body?: undefined;
+        verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
+        handler: (ctx: FnCtx<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C>, req: WebhookRequest) => unknown | Promise<unknown>;
+      }
+  ): WebhookDef;
+}
+
+/**
+ * Обработчик события Пачки, на каждый тип одна функция. Событие типизировано по схеме Пачки. Выполняется как действие без
+ * пользователя: пишите в базу через `ctx.runMutation`, отвечайте в чат через `ctx.pachca.bot`. Платформа проверяет
+ * подлинность события и отбрасывает повторную доставку, упавший обработчик не повторяется. События от бота самого
+ * приложения не приходят.
+ */
+interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
+  <E extends PachcaEventType, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
     event: E,
-    def: { handler: (ctx: BackgroundCtx<P>, event: PachcaEvents[E]) => unknown | Promise<unknown> }
+    def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> & {
+      handler: (ctx: FnCtx<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C>, event: PachcaEvents[E]) => unknown | Promise<unknown>;
+    }
   ): PachcaEventDef<E>;
 }
 
-/** Строитель функции: `returns` необязателен, а если задан, обработчик обязан вернуть именно этот тип. */
-interface Builder<Ctx, K extends FunctionKind> {
-  <A extends FieldsDef, R>(def: {
-    args: A;
-    returns: Validator<R, boolean>;
-    handler: (ctx: Ctx, args: Infer<A>) => NoInfer<R> | Promise<NoInfer<R>>;
-  }): Def<K, Infer<A>, R>;
-  <A extends FieldsDef, R>(def: { args: A; returns?: undefined; handler: (ctx: Ctx, args: Infer<A>) => R | Promise<R> }): Def<K, Infer<A>, Awaited<R>>;
-}
-
-/** Строители функций с типами, выведенными из схемы приложения и манифеста (см. `_generated/server.ts`). */
-export function createFunctions<S extends Schema, P extends PachcaSides<any, any> = PachcaSides>() {
+/** Строители функций с типами из схемы приложения, API Пачки и имён функций (см. `_generated/server.ts`). */
+export function createFunctions<S extends Schema, Api = {}, Names extends string = string>() {
   const build = (kind: FunctionKind) => (def: { handler: (ctx: any, args: any) => unknown }) => ({ kind, ...def });
   return {
-    query: build("query") as unknown as Builder<QueryCtx<S>, "query">,
-    mutation: build("mutation") as unknown as Builder<MutationCtx<S>, "mutation">,
-    action: build("action") as unknown as Builder<ActionCtx<P>, "action">,
-    internalQuery: build("internalQuery") as unknown as Builder<QueryCtx<S>, "internalQuery">,
-    internalMutation: build("internalMutation") as unknown as Builder<MutationCtx<S>, "internalMutation">,
+    query: build("query") as unknown as Builder<S, Api, Names, QueryCaps<true>, "query">,
+    mutation: build("mutation") as unknown as Builder<S, Api, Names, MutationCaps<true>, "mutation">,
+    action: build("action") as unknown as Builder<S, Api, Names, ActionCaps, "action">,
+    internalQuery: build("internalQuery") as unknown as Builder<S, Api, Names, QueryCaps<false>, "internalQuery">,
+    internalMutation: build("internalMutation") as unknown as Builder<S, Api, Names, MutationCaps<false>, "internalMutation">,
     /** Вызывает только планировщик, поэтому пользователя нет: в Пачку пишет бот. */
-    internalAction: build("internalAction") as unknown as Builder<BackgroundCtx<P>, "internalAction">,
+    internalAction: build("internalAction") as unknown as Builder<S, Api, Names, BackgroundCaps<false>, "internalAction">,
     /**
-     * Внешний вызов, который что-то меняет (письмо, платёж, запись в CRM). Обработчик выполняется как действие, то есть с
-     * `ctx.fetch`, `ctx.runQuery` и `ctx.runMutation`, но без пользователя: `ctx.actor` пуст. Напрямую его не вызвать: клиент
-     * запускает задание и сразу получает его номер, а платформа ставит задание в планировщик по гарантиям мутации (по порядку
-     * сессии и ровно один раз). Статус, результат и ошибку клиент читает встроенным запросом; `AppError` доходит с кодом и текстом,
-     * непредвиденная ошибка с общим кодом `job_failed`. Выполняется не больше одного раза, автоповторов нет.
-     * Результат хранится в `_scheduled.result` (JSON, до 1 МБ).
+     * Внешний вызов, который что-то меняет (письмо, платёж, запись в CRM). Обработчик выполняется как действие, но без
+     * пользователя: `ctx.actor` пуст. Напрямую его не вызвать: клиент запускает задание и сразу получает его номер, а
+     * платформа ставит задание в планировщик по гарантиям мутации (по порядку сессии и ровно один раз). Статус, результат
+     * и ошибку клиент читает встроенным запросом; `AppError` доходит с кодом и текстом, непредвиденная ошибка с общим кодом
+     * `job_failed`. Выполняется не больше одного раза, автоповторов нет. Результат хранится в `_scheduled.result` (JSON, до 1 МБ).
      */
-    job: build("job") as unknown as Builder<BackgroundCtx<P>, "job">,
-    /**
-     * Обработчик вебхука: имя экспорта должно совпадать с ключом в `manifest.webhooks`. Выполняется как действие, но без
-     * пользователя: `ctx.actor` пуст, `ctx.pachca.user` нет, пишите в базу через `ctx.runMutation`, в чат через
-     * `ctx.pachca.bot`. Платформа принимает запрос сразу, а обработчик ставит в очередь: событие приходит не больше одного
-     * раза для одного идентификатора, но упавший обработчик не повторяется.
-     */
-    webhook: ((def: { handler: (ctx: any, req: any) => unknown }) => ({ kind: "webhook", args: {}, ...def })) as unknown as WebhookBuilder<P>,
-    /**
-     * Обработчик события Пачки: тип должен быть в `manifest.pachca.events`, на каждый тип одна функция. Событие типизировано по
-     * схеме Пачки. Выполняется как действие без пользователя (`ctx.actor` пуст): пишите в базу через `ctx.runMutation`, отвечайте
-     * в чат через `ctx.pachca.bot`. Платформа проверяет подлинность события и отбрасывает повторную доставку, а упавший обработчик
-     * не повторяется. События от бота самого приложения не приходят.
-     */
+    job: build("job") as unknown as Builder<S, Api, Names, BackgroundCaps<true>, "job">,
+    webhook: ((def: { handler: (ctx: any, req: any) => unknown }) => ({ kind: "webhook", args: {}, ...def })) as unknown as WebhookBuilder<S, Api, Names>,
     pachcaEvent: (<E extends PachcaEventType>(event: E, def: { handler: (ctx: any, event: any) => unknown }) =>
-      ({ kind: "pachcaEvent", args: {}, event, ...def })) as unknown as PachcaEventBuilder<P>,
+      ({ kind: "pachcaEvent", args: {}, event, ...def })) as unknown as PachcaEventBuilder<S, Api, Names>,
   };
 }
 
-
-export interface FunctionRef<K extends FunctionKind, A, R> {
+/** Ссылка на функцию: вид, аргументы, результат и имя `модуль.функция`. */
+export interface FunctionRef<K extends FunctionKind, A, R, N extends string = string> {
   readonly _kind: K;
   readonly _args: A;
   readonly _return: R;
-  readonly _name: string;
+  readonly _name: N;
 }
 
-type RefOf<D> =
-  D extends QueryDef<infer A, infer R> ? FunctionRef<"query", A, R>
-  : D extends MutationDef<infer A, infer R> ? FunctionRef<"mutation", A, R>
-  : D extends ActionDef<infer A, infer R> ? FunctionRef<"action", A, R>
-  : D extends JobDef<infer A, infer R> ? FunctionRef<"job", A, R>
+type RefOf<D, N extends string> =
+  D extends QueryDef<infer A, infer R> ? FunctionRef<"query", A, R, N>
+  : D extends MutationDef<infer A, infer R> ? FunctionRef<"mutation", A, R, N>
+  : D extends ActionDef<infer A, infer R> ? FunctionRef<"action", A, R, N>
+  : D extends JobDef<infer A, infer R> ? FunctionRef<"job", A, R, N>
   : never;
 
-type InternalRefOf<D> =
-  D extends InternalQueryDef<infer A, infer R> ? FunctionRef<"query", A, R>
-  : D extends InternalMutationDef<infer A, infer R> ? FunctionRef<"mutation", A, R>
-  : D extends InternalActionDef<infer A, infer R> ? FunctionRef<"action", A, R>
+type InternalRefOf<D, N extends string> =
+  D extends InternalQueryDef<infer A, infer R> ? FunctionRef<"query", A, R, N>
+  : D extends InternalMutationDef<infer A, infer R> ? FunctionRef<"mutation", A, R, N>
+  : D extends InternalActionDef<infer A, infer R> ? FunctionRef<"action", A, R, N>
   : never;
 
-/** `api.<модуль>.<функция>` для публичных функций модулей `server/*.ts`. */
+/** `api.<модуль>.<функция>` для открытых функций модулей `server/*.ts`. */
 export type ApiFromModules<M> = {
-  [Mod in keyof M]: { [Fn in keyof M[Mod] as RefOf<M[Mod][Fn]> extends never ? never : Fn]: RefOf<M[Mod][Fn]> };
+  [Mod in keyof M & string]: {
+    [Fn in keyof M[Mod] & string as RefOf<M[Mod][Fn], `${Mod}.${Fn}`> extends never ? never : Fn]: RefOf<M[Mod][Fn], `${Mod}.${Fn}`>;
+  };
 };
 
 /** `internal.<модуль>.<функция>` для внутренних функций: их зовут `ctx.runQuery`, `ctx.runMutation` и `ctx.scheduler`, а `internalAction` только `ctx.scheduler`. */
 export type InternalFromModules<M> = {
-  [Mod in keyof M]: { [Fn in keyof M[Mod] as InternalRefOf<M[Mod][Fn]> extends never ? never : Fn]: InternalRefOf<M[Mod][Fn]> };
+  [Mod in keyof M & string]: {
+    [Fn in keyof M[Mod] & string as InternalRefOf<M[Mod][Fn], `${Mod}.${Fn}`> extends never ? never : Fn]: InternalRefOf<M[Mod][Fn], `${Mod}.${Fn}`>;
+  };
 };
 
+/** Имена `модуль.функция` всех экспортов модулей: из них `calls`. Только ключи, поэтому без циклов в типах. */
+export type FunctionNames<M> = { [Mod in keyof M & string]: `${Mod}.${keyof M[Mod] & string}` }[keyof M & string];
 
-/** Место ключа подключения: заголовок (с префиксом, например `"Bearer "`), параметр адреса или начало пути (`"/bot{key}"`). */
-export type SecretPlace =
-  | { readonly host: string; readonly header: string; readonly prefix?: string; readonly query?: never; readonly path?: never }
-  | { readonly host: string; readonly query: string; readonly header?: never; readonly prefix?: never; readonly path?: never }
-  | { readonly host: string; readonly path: string; readonly header?: never; readonly prefix?: never; readonly query?: never };
-
-export interface ManifestInput {
-  description?: string;
-  /** Точные хосты, на которые приложению можно ходить (ctx.fetch). */
-  fetch?: readonly string[];
-  /**
-   * Хосты, на которые фронт ходит из браузера: fetch, картинки, шрифты, стили, медиа (тайлы карт, CDN картинок, публичные API
-   * без ключа). Точный хост или маска поддомена `*.example.com`, можно с портом, без схемы и пути. Скрипты всё равно только свои.
-   * Секреты сюда не подставляются: всё с ключом идёт серверным действием через `fetch`. Хосты показываются в списке прав при загрузке версии.
-   */
-  browser?: readonly string[];
-  /**
-   * Подключения к внешним сервисам: ключ (`secret set NAME`) платформа сама добавляет в каждый запрос `ctx.fetch` к хосту
-   * подключения и только в объявленное место. Код ключа не видит и не пишет. Хост один и из `fetch`; смена хоста в новой
-   * версии сбрасывает ключ.
-   * ```ts
-   * secrets: {
-   *   DELIVERY_KEY: { host: "api.example.com", header: "Authorization", prefix: "Bearer " },
-   *   RATES_KEY: { host: "rates.example.com", query: "key" },
-   *   TELEGRAM_TOKEN: { host: "api.telegram.org", path: "/bot{key}" }, // код пишет https://api.telegram.org/sendMessage
-   * }
-   * ```
-   */
-  secrets?: Readonly<Record<string, SecretPlace>>;
-  /**
-   * SOCKS5-прокси для части хостов `fetch`: `hosts` это записи из `fetch`, `secret` имя секрета со значением
-   * `socks5://user:password@host:port` (`secret set`). Без заданного адреса и при отказе прокси запрос отклоняется.
-   * ```ts
-   * proxy: { secret: "PROXY_URL", hosts: ["api.telegram.org"] }
-   * ```
-   */
-  proxy?: { readonly secret: string; readonly hosts: readonly string[] };
-  /**
-   * Входящие вебхуки внешних сервисов. Ключ это имя функции `webhook` и адрес `/_hooks/<ключ>` на хосте приложения.
-   * Запрос проверяется подписью (`signature`: HMAC-SHA256 от тела, ключ это секрет приложения, `secret set`) и/или списком
-   * адресов (`allow`). Нужна хотя бы одна проверка; если заданы обе, запрос должен пройти обе. Без подписи `allow` не может
-   * разрешать любой адрес (`/0`). Повторную доставку того же тела платформа отбрасывает (сутки).
-   */
-  webhooks?: Readonly<Record<string, WebhookAuth>>;
-  /**
-   * `events`: события Пачки, которые получает приложение (`pachcaEvent`): `message.new`, `button.click`, `view.submit`. Экран
-   * прав при загрузке версии показывает их человеку. На каждое событие ровно один обработчик.
-   */
-  pachca?: { bot?: readonly string[]; user?: readonly string[]; events?: readonly PachcaEventType[] };
-  /** GET-пути без токена для функциональных приложений не нужны: статику платформа отдаёт публично сама. */
-  public?: readonly string[];
-  /**
-   * Своя база приложения, платформа создаёт её по schema.ts. Писать поле не нужно, `pachca-app build` ставит true сам. База нужна
-   * таблицам схемы (`defineSchema` всегда добавляет таблицу заданий `_scheduled`), а ещё `webhooks` и `pachca.events`, которые идут
-   * через очередь в ней.
-   */
-  db?: boolean;
-}
-export const defineManifest = <const M extends ManifestInput>(manifest: M): M => manifest;

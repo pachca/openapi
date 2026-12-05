@@ -23,10 +23,10 @@ export function browserHostError(h: string): string | null {
 /** Ошибки списка `browser` в виде строк для вывода, пусто если всё верно. Хосты сравниваются в нижнем регистре, как у платформы. */
 export function browserHostProblems(list: readonly string[] | undefined): string[] {
   const out: string[] = [];
-  if ((list?.length ?? 0) > 20) out.push("манифест: browser: больше 20 хостов");
+  if ((list?.length ?? 0) > 20) out.push("browser.ts: больше 20 хостов");
   for (const raw of list ?? []) {
     const why = browserHostError(raw.trim().toLowerCase());
-    if (why) out.push(`манифест: browser: "${raw}": ${why}`);
+    if (why) out.push(`browser.ts: "${raw}": ${why}`);
   }
   return out;
 }

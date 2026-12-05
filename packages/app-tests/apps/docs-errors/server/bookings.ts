@@ -2,6 +2,9 @@ import { AppError, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 
 export const list = query({
+  docs: "Брони переговорной с отметкой своих",
+  callers: { iframe: true, api: true },
+  db: { read: ["bookings"] },
   args: { room: v.string() },
   handler: async (ctx, args) => {
     const actor = ctx.actor;
@@ -15,6 +18,9 @@ export const list = query({
 });
 
 export const book = mutation({
+  docs: "Бронирует переговорную на свободное время",
+  callers: { iframe: true, api: true },
+  db: { write: ["bookings"] },
   args: { room: v.string(), slot: v.string() },
   handler: async (ctx, args) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });

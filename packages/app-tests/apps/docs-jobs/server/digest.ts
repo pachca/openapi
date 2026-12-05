@@ -1,10 +1,10 @@
-import { AppError, v, type Doc, type MutationCtx } from "@pachca/app-sdk/server";
+import { AppError, v, type Doc } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalAction, internalMutation, mutation, query } from "../_generated/server";
+import { action, internalAction, internalMutation, mutation, query, type Ctx } from "../_generated/server";
 import type schema from "../schema";
 import { nextRunAt } from "./lib/time";
 
-async function plan(ctx: MutationCtx<typeof schema>, digest: Doc<typeof schema, "digests">): Promise<void> {
+async function plan(ctx: Ctx<{ db: { write: ["digests"] }; calls: ["digest.tick"] }>, digest: Doc<typeof schema, "digests">): Promise<void> {
   // ставит следующий запуск и запоминает его номер
   const at = nextRunAt(Date.now(), digest.hour, digest.timeZone);
   const job = await ctx.scheduler.runAt(at, internal.digest.tick, { id: digest._id });
@@ -12,6 +12,9 @@ async function plan(ctx: MutationCtx<typeof schema>, digest: Doc<typeof schema, 
 }
 
 export const tick = internalMutation({
+  docs: "Запуск сводки по расписанию: ставит следующий запуск, потом отправку сводки",
+  db: { write: ["digests"] },
+  calls: ["digest.tick", "digest.post"],
   args: { id: v.id("digests") },
   handler: async (ctx, args): Promise<void> => {
     const digest = await ctx.db.get("digests", args.id);
@@ -22,6 +25,9 @@ export const tick = internalMutation({
 });
 
 export const post = internalAction({
+  docs: "Присылает в чат сводку: сколько напоминаний впереди",
+  pachca: { bot: ["messages:create"] },
+  calls: ["reminders.unsent"],
   args: { chatId: v.number() },
   handler: async (ctx, args): Promise<void> => {
     const count = await ctx.runQuery(internal.reminders.unsent, {});
@@ -32,6 +38,11 @@ export const post = internalAction({
 });
 
 export const enable = action({
+  docs: "Включает ежедневную сводку в чат в указанный час по часовому поясу администратора. Включает администратор",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin"] },
+  pachca: { bot: ["users:read"] },
+  calls: ["digest.start"],
   args: { chatId: v.number(), hour: v.number() },
   handler: async (ctx, args): Promise<void> => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
@@ -47,6 +58,9 @@ export const enable = action({
 });
 
 export const start = internalMutation({
+  docs: "Заменяет прежнюю сводку новой и ставит её первый запуск",
+  db: { write: ["digests"] },
+  calls: ["digest.tick"],
   args: { chatId: v.number(), hour: v.number(), timeZone: v.string() },
   handler: async (ctx, args): Promise<void> => {
     const old = await ctx.db.query("digests").first();
@@ -59,6 +73,10 @@ export const start = internalMutation({
 });
 
 export const disable = mutation({
+  docs: "Выключает ежедневную сводку и снимает её следующий запуск. Выключает администратор",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin"] },
+  db: { write: ["digests"] },
   args: {},
   handler: async (ctx) => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
@@ -73,6 +91,9 @@ export const disable = mutation({
 
 /** Когда придёт следующая сводка. null: выключена или цепочка оборвалась, тогда её включают заново. */
 export const next = query({
+  docs: "Когда придёт следующая сводка, или null, если она выключена",
+  callers: { iframe: true },
+  db: { read: ["digests", "_scheduled"] },
   args: {},
   handler: async (ctx) => {
     const digest = await ctx.db.query("digests").first();

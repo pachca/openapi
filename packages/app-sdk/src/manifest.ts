@@ -3,6 +3,7 @@ import { isIP } from "node:net";
 import { browserHostProblems } from "./hosts.js";
 import { ROLES } from "./rights.js";
 import { scopeProblems } from "./scopes.js";
+import { FUNCTION_KINDS } from "./server.js";
 
 /** Подключение в `manifest.json`: ключ (`secret`) и его место, прокси. Ключ записи это хост. */
 export type BuiltConnection = { secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
@@ -44,7 +45,6 @@ const PUBLIC_PATH = /^\/[A-Za-z0-9._~/-]*(\/\*)?$/;
 const RESERVED_HEADERS = new Set(["host", "content-length", "connection", "transfer-encoding", "x-token"]);
 
 const SECRET_NAME_HINT = "заглавная латиница, цифры и _, с буквы, до 64 символов";
-const hostOf = (h: string | undefined) => (h ?? "").trim().toLowerCase();
 const secretPath = (p: string) => p.length <= 64 && SECRET_PATH.test(p) && !p.split("/").some((s) => s === "." || s === "..");
 
 function prefixBits(entry: string): number | null {
@@ -57,6 +57,7 @@ function prefixBits(entry: string): number | null {
   return Number(bits);
 }
 
+const KINDS: ReadonlySet<string> = new Set(FUNCTION_KINDS);
 const PUBLIC = new Set(["query", "mutation", "action", "job"]);
 const QUERY = new Set(["query", "internalQuery"]);
 const MUTATION = new Set(["mutation", "internalMutation"]);
@@ -108,7 +109,8 @@ function webhookProblems(fn: string, name: string, w: BuiltWebhook): string[] {
 }
 
 /** Объявления одной функции. */
-function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, tables: ReadonlySet<string>, hosts: ReadonlySet<string>): string[] {
+function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, tables: ReadonlySet<string>): string[] {
+  if (!KINDS.has(f.kind)) return [`${fn}: вида ${f.kind} нет (есть ${FUNCTION_KINDS.join(", ")})`];
   const out: string[] = [];
   const docs = f.docs?.trim() ?? "";
   if (!docs) out.push(`${fn}: нужен docs, что делает функция`);
@@ -139,11 +141,9 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
     out.push(`${fn}: pachca.user только у action: в фоне пользователя нет, пишите от бота (pachca.bot)`);
   out.push(...scopeProblems(pachca).map((p) => `${fn}: ${p}`));
   if (f.fetch?.length && (QUERY.has(f.kind) || MUTATION.has(f.kind))) out.push(`${fn}: fetch бывает только у действий`);
-  for (const h of f.fetch ?? []) {
-    if (!HOST.test(h)) out.push(`${fn}: fetch: "${h}": нужен точный хост, можно с портом, без схемы, пути и маски`);
-    else if (!hosts.has(h) && h !== hostOf(h)) out.push(`${fn}: fetch: "${h}": хост в нижнем регистре`);
-  }
+  for (const h of f.fetch ?? []) if (!HOST.test(h)) out.push(`${fn}: fetch: "${h}": нужен точный хост, можно с портом, без схемы, пути и маски`);
   const can = callable(f.kind);
+  if (new Set(f.calls).size !== (f.calls?.length ?? 0)) out.push(`${fn}: calls: функция повторяется`);
   for (const c of f.calls ?? []) {
     const target = names[c];
     if (!target) out.push(`${fn}: calls: функции ${c} нет`);
@@ -151,6 +151,8 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   }
   if (f.kind === "webhook") out.push(...webhookProblems(fn, fn.slice(fn.lastIndexOf(".") + 1), f.webhook ?? {}));
   else if (f.webhook) out.push(`${fn}: настройки вебхука бывают только у webhook`);
+  if (f.kind === "pachcaEvent" && !f.event) out.push(`${fn}: pachcaEvent нужен тип события`);
+  else if (f.kind !== "pachcaEvent" && f.event !== undefined) out.push(`${fn}: event бывает только у pachcaEvent`);
   return out;
 }
 
@@ -171,8 +173,7 @@ export function artifactProblems(m: BuiltManifest, functions: BuiltFunctions, ta
   }
   out.push(...browserHostProblems(m.browser));
   const tableSet = new Set(tables);
-  const hosts = new Set(connections.map(([h]) => h));
-  for (const [fn, f] of Object.entries(functions)) out.push(...functionProblems(fn, f, functions, tableSet, hosts));
+  for (const [fn, f] of Object.entries(functions)) out.push(...functionProblems(fn, f, functions, tableSet));
   const hooks = Object.entries(functions).filter(([, f]) => f.kind === "webhook");
   if (hooks.length > 10) out.push("вебхуков больше 10");
   const hookNames = new Map<string, string>();
@@ -191,7 +192,7 @@ export function artifactProblems(m: BuiltManifest, functions: BuiltFunctions, ta
     if (other) out.push(`${fn}: событие ${f.event} уже обрабатывает ${other}, на событие одна функция`);
     events.set(f.event ?? "", fn);
   }
-  if (m.db === false && (hooks.length || events.size)) out.push("вебхуки и события Пачки идут через очередь базы приложения: уберите db: false");
+  if (m.db === false && (hooks.length || events.size)) out.push("в manifest.json db: false, а вебхуки и события Пачки идут через очередь базы");
   return out;
 }
 

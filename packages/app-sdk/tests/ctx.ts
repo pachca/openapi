@@ -4,7 +4,8 @@ import {
 } from '../src/server.ts';
 import type { PachcaApi } from '../src/generated/pachca.ts';
 
-type All<T> = { readonly [K in keyof T]-?: true };
+// Ключи-символы это метки прав только для типов (см. DbReader), в значении ctx их нет
+type All<T> = { readonly [K in keyof T & string]-?: true };
 const keys = <T>(record: All<T>) => Object.keys(record).sort();
 
 // Состав ctx каждого вида при всех объявлениях, которые вид принимает: тип ctx выводит строитель функции

@@ -45,6 +45,34 @@ export const search = action({
   },
 });
 
+export const image = query({
+  docs: "Адрес картинки пункта",
+  callers: { iframe: true },
+  db: { read: ["items"] },
+  files: "read",
+  args: { id: v.id("items") },
+  handler: async (ctx, args) => {
+    const item = await ctx.db.get("items", args.id);
+    return item?.image ? ctx.files.url(item.image) : null;
+  },
+});
+
+export const share = action({
+  docs: "Пишет в чат число пунктов от бота и отмечает это заданием",
+  callers: { iframe: true },
+  pachca: { bot: ["messages:create"], user: ["chats:read"] },
+  calls: ["items.count", "items.tick"],
+  args: { chat: v.number() },
+  returns: v.number(),
+  handler: async (ctx, args) => {
+    const n: number = await ctx.runQuery(internal.items.count, {});
+    const chats = await ctx.pachca.user.chats.listChats({ query: { limit: 1 } });
+    await ctx.pachca.bot.messages.createMessage({ body: { message: { entityId: args.chat, content: `Пунктов: ${n}` } } });
+    await ctx.scheduler.runAfter(0, internal.items.tick, { n });
+    return chats.data.length;
+  },
+});
+
 export const count = internalQuery({
   docs: "Число пунктов",
   db: { read: ["items"] },

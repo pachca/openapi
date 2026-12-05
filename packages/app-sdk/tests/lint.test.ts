@@ -9,11 +9,12 @@ import type { BuiltFunction } from '../src/manifest.ts';
 const root = fileURLToPath(new URL('./.lint/', import.meta.url));
 let n = 0;
 
-async function lint(code: string) {
+const HEAD = 'import { connection, v } from "@pachca/app-sdk/server";\nimport { api, internal } from "../_generated/api";\nimport { query, mutation, action, internalAction, webhook, type Ctx } from "../_generated/server";\n';
+
+async function lint(code: string, head = HEAD) {
   const dir = join(root, String(n++));
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(join(dir, 'server'), { recursive: true });
-  const head = 'import { connection, v } from "@pachca/app-sdk/server";\nimport { api, internal } from "../_generated/api";\nimport { query, mutation, action, internalAction, webhook, type Ctx } from "../_generated/server";\n';
   writeFileSync(join(dir, 'server/m.ts'), head + code);
   return lintSources(dir, ['server/m.ts']);
 }
@@ -40,10 +41,18 @@ describe('отклоняет', () => {
     ['ctx as any', 'export const q = query({ docs: "x", args: {}, handler: async (ctx) => (ctx as any).db.query("other") });', /используйте как ctx\.db/],
     ['ctx в объекте', 'export const q = query({ docs: "x", args: {}, handler: async (ctx) => ({ ...ctx }) });', /используйте как ctx\.db/],
     ['вычисляемое в хелпере', 'function load(c: Ctx<{ db: { read: ["notes"] } }>, t: string) { return c.db.query(t as "notes"); }\nexport { load };', /таблица в ctx\.db\.query только строкой/],
+    ['строитель под псевдонимом', 'const qq = query;\nexport const q = qq({ docs: "x", callers: { iframe: true }, args: {}, handler: async () => 1 });', /вызывайте query\(\{…\}\) прямо/],
+    ['строитель аргументом', 'declare function wrap<T>(b: T): T;\nexport const q = wrap(mutation)({ docs: "x", callers: { iframe: true }, args: {}, handler: async () => 1 });', /вызывайте mutation\(\{…\}\) прямо/],
+    ['ссылка из _generated в fetch', 'export const a = action({ docs: "x", callers: { iframe: true }, fetch: [internal], args: {}, handler: async () => 1 });', /fetch это список хостов/],
+    ['импорт SDK в fetch', 'export const a = action({ docs: "x", callers: { iframe: true }, fetch: [v], args: {}, handler: async () => 1 });', /fetch это список хостов/],
   ];
   test.each(bad)('%s', async (_, code, re) => {
     const r = await lint(code);
     expect(r.problems.join('\n')).toMatch(re);
+  });
+  test('строители через import * as', async () => {
+    const r = await lint('export const q = s.query({ docs: "x", callers: { iframe: true }, args: {}, handler: async () => 1 });', 'import * as s from "../_generated/server";\n');
+    expect(r.problems.join('\n')).toMatch(/вызывайте query\(\{…\}\) прямо/);
   });
 });
 
@@ -55,6 +64,9 @@ describe('принимает', () => {
     ['ctx хелперу целиком', 'async function load(c: Ctx<{ db: { read: ["notes"] } }>) { return c.db.query("notes").collect(); }\nexport const q = query({ docs: "x", db: { read: ["notes"] }, args: {}, handler: async (ctx) => load(ctx) });'],
     ['вебхук с подписью', 'export const orders = webhook({ docs: "x", signature: { header: "X-Signature", secret: "S" }, id: { json: "data.id" }, calls: ["m.save"], handler: async (ctx, req) => ctx.runMutation(internal.m.save, { body: req.body }) });'],
     ['выбор из двух ссылок', 'export const m = mutation({ docs: "x", callers: { iframe: true }, calls: ["m.a", "m.b"], args: { f: v.boolean() }, handler: async (ctx, a) => { await ctx.scheduler.runAfter(0, a.f ? internal.m.a : internal.m.b, {}); } });'],
+    // ctx хелперу без типа Ctx<…> линтер не проверяет: его цель меньше ошибок, а не безопасность. Обращение хелпера
+    // к необъявленному отклонит обёртка ctx в сборке (undeclared), а предупреждений о лишнем у функции нет (escaped)
+    ['ctx хелперу без типа', 'function h(c: any) { return c.db.query("other").collect(); }\nexport const q = query({ docs: "x", callers: { iframe: true }, db: { read: ["notes"] }, args: {}, handler: async (ctx) => h(ctx) });'],
     ['ссылки api и internal', 'export const a = action({ docs: "x", callers: { iframe: true }, calls: ["m.q", "m.m"], args: {}, handler: async (ctx) => { await ctx.runQuery(api.m.q, {}); await ctx.scheduler.runAfter(0, internal.m.m, {}); } });'],
   ];
   test.each(ok)('%s', async (_, code) => {
@@ -85,6 +97,25 @@ describe('предупреждает о лишнем в объявлении', (
   });
   test('ctx у хелпера: без предупреждений', async () => {
     const w = await warn('declare function h(c: unknown): Promise<void>;\nexport const f = mutation({ docs: "x", db: { write: ["notes"] }, args: {}, handler: async (ctx) => h(ctx) });', { kind: 'mutation', db: { write: ['notes'] } });
+    expect(w).toEqual([]);
+  });
+  test('db.read объявлена и не используется', async () => {
+    const w = await warn('export const f = query({ docs: "x", db: { read: ["notes", "other"] }, args: {}, handler: async (ctx) => ctx.db.query("notes").collect() });', { kind: 'query', db: { read: ['notes', 'other'] } });
+    expect(w).toEqual(['m.f: db.read other объявлено, но не используется: уберите из объявления']);
+  });
+  test('pachca.user объявлен и не используется', async () => {
+    const w = await warn('export const f = action({ docs: "x", pachca: { user: ["chats:read"] }, args: {}, handler: async () => 1 });', { kind: 'action', pachca: { user: ['chats:read'] } });
+    expect(w).toEqual(['m.f: pachca.user chats:read объявлено, но не используется: уберите из объявления']);
+  });
+  test('profile:read при profile.getProfile не предупреждает', async () => {
+    const w = await warn(
+      'export const f = action({ docs: "x", pachca: { user: ["chats:read", "profile:read"] }, args: {}, handler: async (ctx) => { await ctx.pachca.user.chats.listChats(); await ctx.pachca.user.profile.getProfile(); } });',
+      { kind: 'action', pachca: { user: ['chats:read', 'profile:read'] } }
+    );
+    expect(w).toEqual([]);
+  });
+  test('scheduler.runAt считается использованием calls', async () => {
+    const w = await warn('export const f = mutation({ docs: "x", calls: ["m.a"], args: {}, handler: async (ctx) => { await ctx.scheduler.runAt(0, internal.m.a, {}); } });', { kind: 'mutation', calls: ['m.a'] });
     expect(w).toEqual([]);
   });
   test('адрес не виден из кода: о хостах не предупреждает', async () => {

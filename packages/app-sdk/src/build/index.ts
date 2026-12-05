@@ -254,7 +254,6 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
       warnings.push(...(await globalFetchWarnings(dir, inputs)));
       const lint = await lintSources(dir, inputs);
       problems.push(...lint.problems);
-      warnings.push(...lint.warnings);
       await analyze(dir, tmp, define)
         .then((a) => {
           functions = a.intro.functions;

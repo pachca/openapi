@@ -181,13 +181,23 @@ export interface QueryBuilder<D, I extends IndexMap> extends OrderedQuery<D> {
   ): OrderedQuery<D>;
 }
 
+/**
+ * Метки прав в типах `ctx`: только для проверки типов, в значении их нет. Функция вида `(x: T) => void` делает тип
+ * контравариантным по `T`: `ctx` с правами шире подходит хелперу с правами уже, а наоборот не компилируется.
+ */
+declare const tablesRight: unique symbol;
+declare const writesRight: unique symbol;
+declare const callsRight: unique symbol;
+
 /** Чтение таблиц `T` (по умолчанию всех): в функции это таблицы из её `db`. */
 export interface DbReader<S extends Schema, T extends TableName<S> = TableName<S>> {
+  readonly [tablesRight]?: (table: T) => void;
   query<N extends T>(table: N): QueryBuilder<Doc<S, N>, IndexesOf<S, N>>;
   get<N extends T>(table: N, id: Id<N>): Promise<Doc<S, N> | null>;
 }
 /** Чтение таблиц `T` и запись в таблицы `W` из `db.write`. */
 export interface DbWriter<S extends Schema, T extends TableName<S> = TableName<S>, W extends TableName<S> = T> extends DbReader<S, T> {
+  readonly [writesRight]?: (table: W) => void;
   insert<N extends W>(table: N, doc: Infer<FieldsOf<S, N>>): Promise<Id<N>>;
   /** Меняет названные поля. Необязательное поле очищает только `null`: `undefined` и пропущенное поле оставляют прежнее значение. */
   patch<N extends W>(table: N, id: Id<N>, fields: PatchOf<FieldsOf<S, N>>): Promise<void>;
@@ -302,6 +312,7 @@ export interface WebhookVerifyReply {
  * id пользователя в аргументах. По расписанию пишите от бота (`ctx.pachca.bot`).
  */
 export interface Scheduler<C extends string = string> {
+  readonly [callsRight]?: (fn: C) => void;
   /** Через `delayMs` миллисекунд. Из мутации постановка входит в её транзакцию: откат отменяет и задание. Только функции из `calls`. */
   runAfter<A>(delayMs: number, ref: FunctionRef<"mutation" | "action" | "job", A, unknown, C>, args: A): Promise<Id<"_scheduled">>;
   /** В момент `timestampMs` (миллисекунды от эпохи). Только функции из `calls`. */
@@ -416,7 +427,7 @@ export type CallsCtx<C extends string, Run extends "schedule" | "all"> = {
 
 /** `ctx.fetch` по `fetch`: только `https://` на объявленные хосты. Ключ подключения платформа добавит сама. */
 export type FetchCtx<F> =
-  Present<HostOf<F>> extends false ? {} : { fetch(url: FetchUrl<HostOf<F>>, init?: FetchInit): Promise<FetchResponse> };
+  Present<HostOf<F>> extends false ? {} : { readonly fetch: (url: FetchUrl<HostOf<F>>, init?: FetchInit) => Promise<FetchResponse> };
 
 /**
  * `ctx.pachca` по `pachca`: `bot` от бота приложения, `user` от имени пользователя (после его согласия). Методы и типы из
@@ -473,7 +484,7 @@ type Scope<Api> = (ScopeOf<Api> & string) | "uploads:write" | "files:read";
 type FilesOf<K extends Caps> = K["db"] extends "read" ? "read" : FilesDecl;
 
 /** Поля объявления, которые принимает вид функции. Чужое поле (например, `pachca` у запроса) не компилируется. */
-type DeclInput<S extends Schema, Api, Names extends string, K extends Caps, Db, Fl, P, F, C> = {
+type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
   /** Что делает функция, одной-двумя фразами: из этого строится отчёт о приложении и описание во внешнем API. */
   docs: string;
 } & (K["public"] extends true
@@ -509,14 +520,14 @@ export type FnCtx<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C extends
 /** Строитель функции: `returns` необязателен, а если задан, обработчик обязан вернуть именно этот тип. */
 interface Builder<S extends Schema, Api, Names extends string, K extends Caps, Kind extends FunctionKind> {
   <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
-    def: DeclInput<S, Api, Names, K, Db, Fl, P, F, C> & {
+    def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
       args: A;
       returns: Validator<R, boolean>;
       handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C>, args: Infer<A>) => NoInfer<R> | Promise<NoInfer<R>>;
     }
   ): Def<Kind, Infer<A>, R>;
   <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
-    def: DeclInput<S, Api, Names, K, Db, Fl, P, F, C> & {
+    def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
       args: A;
       returns?: undefined;
       handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C>, args: Infer<A>) => R | Promise<R>;
@@ -536,7 +547,7 @@ interface Builder<S extends Schema, Api, Names extends string, K extends Caps, K
  */
 interface WebhookBuilder<S extends Schema, Api, Names extends string> {
   <B extends AnyValidator, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
-    def: DeclInput<S, Api, Names, BackgroundCaps<false>, {}, Fl, P, F, C> &
+    def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> &
       WebhookAuth & {
         body: B;
         verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
@@ -544,7 +555,7 @@ interface WebhookBuilder<S extends Schema, Api, Names extends string> {
       }
   ): WebhookDef<TypeOf<B>>;
   <const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
-    def: DeclInput<S, Api, Names, BackgroundCaps<false>, {}, Fl, P, F, C> &
+    def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> &
       WebhookAuth & {
         body?: undefined;
         verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
@@ -562,7 +573,7 @@ interface WebhookBuilder<S extends Schema, Api, Names extends string> {
 interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
   <E extends PachcaEventType, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
     event: E,
-    def: DeclInput<S, Api, Names, BackgroundCaps<false>, {}, Fl, P, F, C> & {
+    def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> & {
       handler: (ctx: FnCtx<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C>, event: PachcaEvents[E]) => unknown | Promise<unknown>;
     }
   ): PachcaEventDef<E>;

@@ -96,5 +96,3 @@ export interface Declarations {
   readonly calls?: readonly string[];
 }
 
-/** Поля объявлений по порядку: так они лежат в `functions.json`. */
-export const DECLARATION_FIELDS = ["docs", "callers", "who", "db", "files", "pachca", "fetch", "calls"] as const;

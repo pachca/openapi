@@ -22,6 +22,8 @@ describe('declarations.json: загрузка версии отклоняет', 
 
 describe('declarations.json: typed: false не компилируется', () => {
   const typed = bad.filter((c) => c.typed === false);
+  // ok с одной функцией без подключений: то же объявление в коде компилируется
+  const single = ok.filter((c) => Object.keys(c.functions).length === 1);
   const names = [...new Set([...ok, ...bad].flatMap((c) => Object.keys(c.functions)))];
   const header = [
     'import { createFunctions, defineSchema, defineTable, v } from "../../src/server.ts";',
@@ -29,17 +31,25 @@ describe('declarations.json: typed: false не компилируется', () =
     `const schema = defineSchema({ ${fixture.tables.filter((t) => !t.startsWith('_')).map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
     `const fns = createFunctions<typeof schema, PachcaApi, ${names.map((n) => JSON.stringify(n)).join(' | ')}>();`,
   ];
-  const cases = typed.map((c, i) => {
+  /** Объявление, как его пишет автор: настройки вебхука прямо в объявлении, тип события первым аргументом pachcaEvent. */
+  const code = (c: Case, i: number) => {
     const [, f] = Object.entries(c.functions)[0]!;
-    const { kind, ...decl } = f;
+    const { kind, webhook, event, ...decl } = f;
     // Поля явно, как их пишет автор: spread линтер запрещает, а проверку лишних полей TypeScript делает только у литерала
-    const fields = Object.entries(decl).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(', ');
-    return [`export const case${i} = fns.${kind}({ ${fields}, args: {}, handler: async () => {} });`];
-  });
-  const t = typecheck('declarations', header, cases);
+    const fields = Object.entries({ ...decl, ...webhook, ...(kind === 'pachcaEvent' ? {} : event === undefined ? {} : { event }) })
+      .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+      .join(', ');
+    const tail = kind === 'webhook' || kind === 'pachcaEvent' ? 'handler: async () => {}' : 'args: {}, handler: async () => {}';
+    const call = kind === 'pachcaEvent' ? `fns.pachcaEvent(${JSON.stringify(event)}, ` : `fns.${kind}(`;
+    return [`export const case${i} = ${call}{ ${fields ? `${fields}, ` : ''}${tail} });`];
+  };
+  const t = typecheck('declarations', header, [...typed, ...single].map(code));
   test('заголовок компилируется', () => expect(t.outside, t.output).toEqual([]));
   test.each(typed.map((c, i) => [c.name, i] as const))('%s', (_, i) => {
     expect(t.errors(i).length, t.output).toBeGreaterThan(0);
+  });
+  test.each(single.map((c, i) => [c.name, typed.length + i] as const))('ok компилируется: %s', (_, i) => {
+    expect(t.errors(i), t.output).toEqual([]);
   });
   test('то же объявление без нарушения компилируется', () => {
     const fine = typecheck('declarations-ok', header, [

@@ -170,22 +170,29 @@ type Def = Declared & { kind: string; handler(ctx: RawCtx, args: unknown): unkno
 const undeclared = (fn: string, what: string, fix: string) =>
   refusal("undeclared", `${fn}: ${what} нет в объявлении функции, добавьте ${fix}`);
 
-/** Хост адреса `ctx.fetch` или `null`, если адрес не `https://`. */
+/**
+ * Хост адреса `ctx.fetch`, как его понимают типы (`FetchUrl`): всё между `https://` и первым `/` или концом строки, без
+ * приведения регистра. `null`, если адрес не `https://` или в хосте `@` или обратная косая черта (адрес с пользователем).
+ */
 export function fetchHost(url: string): string | null {
-  const m = /^https:\/\/([^/?#]+)/i.exec(url);
-  if (!m) return null;
-  const host = m[1]!.toLowerCase();
-  return host.includes("@") ? null : host;
+  if (!url.startsWith("https://")) return null;
+  const rest = url.slice("https://".length);
+  const slash = rest.indexOf("/");
+  const host = slash < 0 ? rest : rest.slice(0, slash);
+  return /[@\\]/.test(host) ? null : host;
 }
 
-export const hostsOf = (fetch: Declared["fetch"]) => (fetch ?? []).map((f) => (typeof f === "string" ? f : f.host).toLowerCase());
+const hostsOf = (fetch: Declared["fetch"]) => (fetch ?? []).map((f) => (typeof f === "string" ? f : f.host));
+
+const QUERY_KINDS = new Set(["query", "internalQuery"]);
+/** Виды, которые вызывают запросы и мутации напрямую (`ctx.runQuery`, `ctx.runMutation`): мутация только ставит в очередь. */
+const RUN_KINDS = new Set(["action", "internalAction", "job", "webhook", "pachcaEvent"]);
 
 /**
  * `ctx` функции по её объявлениям: только объявленные части, таблицы, ссылки, хосты и скоупы. Защитой это не считается
- * (её дают проверки платформы по тем же объявлениям), это понятная ошибка в месте обращения.
+ * (её дают проверки платформы по тем же объявлениям), это понятная ошибка в месте обращения. Проверенное значение (имя
+ * таблицы, адрес, имя функции) приводится к строке один раз и уходит платформе уже приведённым.
  */
-const QUERY_KINDS = new Set(["query", "internalQuery"]);
-
 export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<string, unknown> {
   const ctx: Record<string, unknown> = { actor: raw.actor ?? null, app: raw.app };
   const read = new Set([...(def.db?.read ?? []), ...(def.db?.write ?? [])]);
@@ -193,19 +200,23 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
   if (raw.db && read.size) {
     const db = raw.db;
     const r = (t: unknown) => {
-      if (!read.has(String(t))) throw undeclared(name, `таблицы ${String(t)}`, `db: { read: ["${String(t)}"] }`);
+      const n = String(t);
+      if (!read.has(n)) throw undeclared(name, `таблицы ${n}`, `db: { read: ["${n}"] }`);
+      return n;
     };
     const w = (t: unknown) => {
-      if (!write.has(String(t))) throw undeclared(name, `записи в таблицу ${String(t)}`, `db: { write: ["${String(t)}"] }`);
+      const n = String(t);
+      if (!write.has(n)) throw undeclared(name, `записи в таблицу ${n}`, `db: { write: ["${n}"] }`);
+      return n;
     };
     ctx.db = {
-      query: (t: string) => (r(t), db.query(t)),
-      get: (t: string, id: unknown) => (r(t), db.get(t, id)),
+      query: (t: unknown) => db.query(r(t)),
+      get: (t: unknown, id: unknown) => db.get(r(t), id),
       ...(write.size && db.insert
         ? {
-            insert: (t: string, doc: unknown) => (w(t), db.insert(t, doc)),
-            patch: (t: string, id: unknown, f: unknown) => (w(t), db.patch(t, id, f)),
-            delete: (t: string, id: unknown) => (w(t), db.delete(t, id)),
+            insert: (t: unknown, doc: unknown) => db.insert(w(t), doc),
+            patch: (t: unknown, id: unknown, f: unknown) => db.patch(w(t), id, f),
+            delete: (t: unknown, id: unknown) => db.delete(w(t), id),
           }
         : {}),
     };
@@ -221,10 +232,11 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
     };
   }
   const calls = new Set(def.calls ?? []);
+  // Имя читается один раз, платформе уходит новая ссылка с ним: геттер не подменит имя после проверки
   const named = (ref: unknown) => {
     const n = String((ref as Ref)?._name ?? "");
     if (!calls.has(n)) throw undeclared(name, `функции ${n || "без имени"}`, `calls: ["${n}"]`);
-    return ref;
+    return Object.freeze({ _name: n });
   };
   // Планировщик платформа даёт мутациям и действиям: отмена своего задания без calls, постановка только функций из calls
   if (raw.scheduler && !QUERY_KINDS.has(def.kind ?? "")) {
@@ -235,17 +247,18 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
       cancel: (id: unknown) => s.cancel(id),
     };
   }
-  if (calls.size) {
+  if (calls.size && RUN_KINDS.has(def.kind ?? "")) {
     if (raw.runQuery) ctx.runQuery = (ref: unknown, a: unknown) => raw.runQuery(named(ref), a);
     if (raw.runMutation) ctx.runMutation = (ref: unknown, a: unknown) => raw.runMutation(named(ref), a);
   }
   const hosts = new Set(hostsOf(def.fetch));
   if (raw.fetch && hosts.size) {
-    ctx.fetch = (url: string, init?: unknown) => {
-      const host = fetchHost(String(url));
-      if (host === null) throw refusal("bad_url", `${name}: ctx.fetch ходит только по https://, адрес ${String(url)}`);
+    ctx.fetch = (url: unknown, init?: unknown) => {
+      const u = String(url);
+      const host = fetchHost(u);
+      if (host === null) throw refusal("bad_url", `${name}: ctx.fetch ходит только по https://<хост>/…, адрес ${u}`);
       if (!hosts.has(host)) throw undeclared(name, `хоста ${host}`, `fetch: ["${host}"]`);
-      return raw.fetch(url, init);
+      return raw.fetch(u, init);
     };
   }
   if (raw.pachca) {

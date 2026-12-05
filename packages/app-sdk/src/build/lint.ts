@@ -32,7 +32,6 @@ export interface Usage {
 
 export interface LintResult {
   problems: string[];
-  warnings: string[];
   usage: Map<string, Usage>;
 }
 
@@ -124,12 +123,16 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   for (const s of program.body as Node[]) {
     if (s.type !== 'ImportDeclaration') continue;
     const from = String(s.source.value);
+    const server = /(^|\/)_generated\/server(\.\w+)?$/.test(from);
     for (const sp of s.specifiers as Node[]) {
+      if (sp.type === 'ImportNamespaceSpecifier' && server)
+        problems.push(`${at(sp)}: строители импортируйте по имени (import { query } from "…/_generated/server") и вызывайте query({…}) прямо: так сборка читает объявление`);
       if (sp.type !== 'ImportSpecifier') continue;
       const imported = sp.imported.name ?? sp.imported.value;
-      if (/(^|\/)_generated\/server(\.\w+)?$/.test(from) && BUILDERS.has(imported)) builders.set(sp.local.name, imported);
+      if (server && BUILDERS.has(imported)) builders.set(sp.local.name, imported);
       else if (from === '@pachca/app-sdk/server' && imported === 'connection') connectionFns.add(sp.local.name);
-      else connectionVars.add(sp.local.name); // импорт из своего модуля: подключение проверяет его файл
+      // Импорт из своего модуля может быть подключением: его проверяет файл модуля. Ссылки и строители SDK подключениями не бывают
+      else if (!/(^|\/)_generated\//.test(from) && !from.startsWith('@pachca/')) connectionVars.add(sp.local.name);
     }
   }
   const module = rel.startsWith('server/') && !rel.slice(7).includes('/') ? basename(rel, '.ts') : null;
@@ -137,6 +140,13 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   const roots: { param: Node; body: Node; usage: Usage }[] = [];
 
   walk(program, (n, parent) => {
+    // Строитель только вызывается: псевдоним или передача значением прячут объявление от сборки
+    if (n.type === 'Identifier' && builders.has(n.name) && parent && parent.type !== 'ImportSpecifier' && !(parent.type === 'CallExpression' && parent.callee === n)) {
+      const member = parent.type === 'MemberExpression' && parent.property === n && !parent.computed;
+      const key = parent.type === 'Property' && parent.key === n && !parent.shorthand;
+      if (!member && !key && parent.type !== 'TSTypeQuery')
+        problems.push(`${at(n)}: вызывайте ${builders.get(n.name)}({…}) прямо: строитель не берут значением (псевдоним, аргумент), иначе сборка не прочитает объявление`);
+    }
     if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier') {
       const init = bare(n.init);
       if (init?.type === 'CallExpression' && init.callee.type === 'Identifier' && connectionFns.has(init.callee.name)) connectionVars.add(n.id.name);
@@ -303,7 +313,7 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
     problems.push(...r.problems);
     for (const [k, v] of r.usage) usage.set(k, v);
   }
-  return { problems, warnings: [], usage };
+  return { problems, usage };
 }
 
 /** Объявленное, но не использованное: метод Пачки, таблица, подключение, ссылка из `calls`, файлы. */
@@ -315,7 +325,7 @@ export function usageWarnings(usage: Map<string, Usage>, functions: Readonly<Rec
     const unused = (what: string, list: readonly string[] | undefined, used: Set<string>) => {
       for (const x of list ?? []) if (!used.has(x)) out.push(`${fn}: ${what} ${x} объявлено, но не используется: уберите из объявления`);
     };
-    unused('db.read', f.db?.read?.filter((t) => !(f.db?.write ?? []).includes(t)), new Set([...u.read]));
+    unused('db.read', f.db?.read?.filter((t) => !(f.db?.write ?? []).includes(t)), u.read);
     unused('db.write', f.db?.write?.filter((t) => !u.read.has(t)), new Set([...u.write]));
     for (const t of f.db?.write ?? []) if (!u.write.has(t) && u.read.has(t)) out.push(`${fn}: ${t} только читается: перенесите в db.read`);
     unused('pachca.bot', f.pachca?.bot, u.scopes.bot);

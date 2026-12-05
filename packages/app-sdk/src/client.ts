@@ -108,7 +108,7 @@ async function call(t: PachcaTransport, row: PachcaOpRow, name: string, args: Ar
 }
 
 /**
- * Клиент одной стороны по таблице методов. До запроса проверяет то, что знает сборка: скоуп в манифесте, метод только
+ * Клиент одной стороны по таблице методов. До запроса проверяет то, что знает сборка: скоуп в объявлении функции, метод только
  * для бота и роль пользователя. Окончательно права проверяет Пачка по токену.
  */
 export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: readonly string[], role?: string): Record<string, unknown> {

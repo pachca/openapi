@@ -1,5 +1,5 @@
 import { AppError, connection, v } from "@pachca/app-sdk/server";
-import { action, internalMutation, internalQuery, query } from "../_generated/server";
+import { action, internalMutation, internalQuery, mutation, query } from "../_generated/server";
 
 // Ключ DELIVERY_KEY платформа добавит в заголовок Authorization
 export const delivery = connection({
@@ -20,6 +20,17 @@ export const list = query({
   handler: async (ctx) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
     return ctx.db.query("orders").order("desc").take(100);
+  },
+});
+
+export const remove = mutation({
+  docs: "Удаляет заказ",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin"] },
+  db: { write: ["orders"] },
+  args: { id: v.id("orders") },
+  handler: async (ctx, args) => {
+    await ctx.db.delete("orders", args.id);
   },
 });
 

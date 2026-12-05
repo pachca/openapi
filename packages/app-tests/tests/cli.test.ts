@@ -120,7 +120,7 @@ describe('ship', () => {
     expect(r.stderr).toContain(`npx pachca-app ship --approve-consent-screen ${consent} --name 'Мои задачи' --app ${app!.id} --force --profile admin\n`);
     api.refusal = { status: 409, code: 'consent_required', message: 'Права изменились', payload: { hash: 'h1', items: [{ kind: 'net', text: 'Не ходит во внешнюю сеть', scope: '', new: false }] } };
     try {
-      expect((await run(['ship'])).stderr).toContain('Права         прежние, изменилось другое в манифесте, приложение сможет:');
+      expect((await run(['ship'])).stderr).toContain('Права         прежние, изменилось другое, приложение сможет:');
     } finally {
       api.refusal = undefined;
       app!.consented = approved;
@@ -556,7 +556,7 @@ describe('команды приложения папки', () => {
     expect((await run(['secret', 'set', 'EMPTY_KEY'], { input: '' })).code).not.toBe(0);
     expect((await run(['secret', 'rm', 'PEM_KEY'])).code).toBe(0);
     expect((await run(['secret', 'set', 'OLD_KEY'], { input: 'x\n' })).code).toBe(0);
-    expect((await run(['secret', 'list'])).stdout).toBe('CRM_KEY\nOLD_KEY\tне объявлен в манифесте текущей версии\n');
+    expect((await run(['secret', 'list'])).stdout).toBe('CRM_KEY\nOLD_KEY\tне объявлен в текущей версии\n');
     expect((await run(['secret', 'rm', 'OLD_KEY'])).code).toBe(0);
     expect((await run(['secret', 'rm', 'CRM_KEY'])).code).toBe(0);
     expect((await run(['secret', 'set', 'crm'])).code).toBe(2);

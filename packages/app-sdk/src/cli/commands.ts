@@ -231,7 +231,7 @@ async function upload(io: Io, a: Api, app: string, release: object, opts: ShipOp
         `npm i -g @pachca/cli@latest, затем повторите ${same}`, EXIT.error);
     }
     const items = consent.items ?? [];
-    const title = !base ? '' : items.some((i) => i.new || i.removed) ? 'изменились, ' : 'прежние, изменилось другое в манифесте, ';
+    const title = !base ? '' : items.some((i) => i.new || i.removed) ? 'изменились, ' : 'прежние, изменилось другое, ';
     io.err(`  ${c.cyan('!')} ${'Права'.padEnd(14)}${title}приложение сможет:\n`);
     for (const i of items) io.err(`    ${c.dim('·')} ${itemLine(io, i)}\n`);
     if (!(await confirm(io, `\n  Подтвердить эти права и загрузить? [y/N] `))) {
@@ -318,7 +318,7 @@ export async function secret(io: Io, a: Api, t: Target, sub: string | undefined,
   if (sub === 'list') {
     const list = await call<AppSecret[]>(io, a, 'GET', base);
     for (const s of list) {
-      const note = !s.set ? 'не задан' : !s.declared ? 'не объявлен в манифесте текущей версии' : '';
+      const note = !s.set ? 'не задан' : !s.declared ? 'не объявлен в текущей версии' : '';
       io.out(`${s.name}${note ? `\t${note}` : ''}\n`);
     }
     if (!list.length) io.err('  Секретов нет\n');

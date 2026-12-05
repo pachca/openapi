@@ -88,8 +88,8 @@ test('AGENTS.md: экран ошибки при переходе на компо
   expect(sdkText()).toContain(`\`${line}\``);
 });
 
-test('AGENTS.md: адрес вебхука как на странице манифеста', () => {
-  const page = readFileSync(fileURLToPath(new URL('../../../apps/docs/content/guides/apps/manifest.mdx', import.meta.url)), 'utf8');
+test('AGENTS.md: адрес вебхука как на странице объявлений', () => {
+  const page = readFileSync(fileURLToPath(new URL('../../../apps/docs/content/guides/apps/declarations.mdx', import.meta.url)), 'utf8');
   const address = /https:\/\/pachca-app-<id>\.[a-z.-]+\/_hooks\/<имя>/;
   const site = page.match(address)?.[0];
   expect(site).toBeDefined();

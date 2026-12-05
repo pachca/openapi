@@ -252,7 +252,7 @@ import type { PachcaDownload, PachcaFileInput, PachcaOp } from "../pachca.js";
 
 ${models.join("\n\n")}
 
-/** Методы API Пачки: \`ctx.pachca.bot\` и \`ctx.pachca.user\` с правами из манифеста. */
+/** Методы API Пачки: \`ctx.pachca.bot\` и \`ctx.pachca.user\` с правами из объявлений функции. */
 export interface PachcaApi {
 ${api.join("\n")}
 }

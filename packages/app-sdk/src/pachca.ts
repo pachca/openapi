@@ -10,10 +10,10 @@ export interface PachcaOp<Scope extends string, BotOnly extends boolean, Args, R
 }
 
 type Call<A, R> = {} extends A ? (args?: A) => Promise<R> : (args: A) => Promise<R>;
-/** Метод без скоупа: вызов не компилируется, а текст ошибки говорит, что добавить в манифест. */
+/** Метод без скоупа: вызов не компилируется, а текст ошибки говорит, что добавить в объявление функции. */
 type ScopeRequired<Scope extends string, Side extends string> = (scopeRequired: `добавьте "${Scope}" в pachca.${Side} объявления функции`) => never;
 
-/** Клиент одной стороны: методы со скоупом из манифеста вызываются, остальные остаются заглушками с подсказкой. */
+/** Клиент одной стороны: методы со скоупом из объявления функции вызываются, остальные остаются заглушками с подсказкой. */
 export type PachcaClient<Api, Scopes extends string, Side extends "bot" | "user"> = {
   [S in keyof Api]: {
     [M in keyof Api[S] as Side extends "user" ? (Api[S][M] extends PachcaOp<string, true, unknown, unknown> ? never : M) : M]:

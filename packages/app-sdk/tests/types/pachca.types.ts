@@ -1,5 +1,11 @@
-import type { PachcaDownload, PachcaFileInput, PachcaOp, PachcaSavedFile, PachcaSides, PachcaUploadedFile } from "../../src/pachca.ts";
+import type { PachcaClientOf, PachcaDownload, PachcaFileInput, PachcaOp, PachcaSavedFile, PachcaUploadedFile, SideFilesOf } from "../../src/pachca.ts";
 import type { FileId } from "../../src/server.ts";
+
+/** Стороны ctx.pachca по скоупам объявления, как их собирает PachcaCtx. */
+type Sides<Api, Bot extends string, User extends string> = {
+  bot: PachcaClientOf<Api, Bot, "bot", "stub"> & SideFilesOf<Bot, "bot">;
+  user: PachcaClientOf<Api, User | "profile:read", "user", "stub"> & SideFilesOf<User | "profile:read", "user">;
+};
 
 type Api = {
   messages: {
@@ -14,9 +20,9 @@ type Api = {
   };
 };
 
-declare const full: PachcaSides<Api, { pachca: { bot: ["messages:create", "uploads:write", "link_previews:write", "files:read", "profile_avatar:write"]; user: ["messages:create", "uploads:write"] } }>;
-declare const bare: PachcaSides<Api, { pachca: { bot: ["messages:create"] } }>;
-declare const none: PachcaSides<Api, {}>;
+declare const full: Sides<Api, "messages:create" | "uploads:write" | "link_previews:write" | "files:read" | "profile_avatar:write", "messages:create" | "uploads:write">;
+declare const bare: Sides<Api, "messages:create", never>;
+declare const none: Sides<Api, never, never>;
 
 export async function scopes() {
   const file: PachcaUploadedFile = await full.bot.uploadFile("3f2a4c1e-0b6d-4f10-9a52-6f6a3a0f1c11");
@@ -24,21 +30,21 @@ export async function scopes() {
   await full.bot.messages.addLinkPreviews({ path: { id: 1 } });
   await full.user.messages.createMessage({ body: { content: "x" } });
 
-  // @ts-expect-error без uploads:write в manifest.pachca.bot метод заглушка
+  // @ts-expect-error без uploads:write в pachca.bot метод заглушка
   await bare.bot.uploadFile("3f2a4c1e-0b6d-4f10-9a52-6f6a3a0f1c11");
   // @ts-expect-error без скоупа метод API заглушка
   await bare.bot.messages.addLinkPreviews({ path: { id: 1 } });
-  // @ts-expect-error без манифеста у бота нет скоупов
+  // @ts-expect-error без объявления у бота нет скоупов
   await none.bot.uploadFile("3f2a4c1e-0b6d-4f10-9a52-6f6a3a0f1c11");
   await full.user.uploadFile({ data: new Uint8Array([1]), name: "a.bin" });
-  // @ts-expect-error без files:read в manifest.pachca.user
+  // @ts-expect-error без files:read в pachca.user
   await full.user.saveFile({ id: 1 });
   // @ts-expect-error метод только для бота у пользователя отсутствует
   await full.user.messages.addLinkPreviews({ path: { id: 1 } });
 }
 
 type Hint<F> = F extends (hint: infer H) => never ? H : never;
-export const hint: Hint<typeof bare.bot.uploadFile> = 'добавьте "uploads:write" в manifest.pachca.bot';
+export const hint: Hint<typeof bare.bot.uploadFile> = 'добавьте "uploads:write" в pachca.bot объявления функции';
 
 export async function files(id: FileId, stream: ReadableStream<Uint8Array>) {
   const f: PachcaDownload = await full.bot.files.downloadFile({ path: { id: 7 } });
@@ -56,7 +62,7 @@ export async function files(id: FileId, stream: ReadableStream<Uint8Array>) {
 }
 
 import type { PachcaApi } from "../../src/generated/pachca.ts";
-declare const real: PachcaSides<PachcaApi, { pachca: { bot: ["messages:create"]; user: ["chats:read"] } }>;
+declare const real: Sides<PachcaApi, "messages:create", "chats:read">;
 void real.bot.messages.createMessage({ body: { message: { entityId: 1, content: "Готово" } } });
 void real.user.chats.listChats({ query: { limit: 50 } });
 // @ts-expect-error скоупа chats:read у бота нет

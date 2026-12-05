@@ -3,6 +3,9 @@ import { mutation, query } from "../_generated/server";
 import { requireEmployee, requireManager, roleOf } from "./lib/access";
 
 export const me = query({
+  docs: "Кто открыл приложение и его роль в нём",
+  callers: { iframe: true },
+  db: { read: ["members"] },
   args: {},
   handler: async (ctx) => {
     const actor = requireEmployee(ctx);
@@ -11,6 +14,9 @@ export const me = query({
 });
 
 export const list = query({
+  docs: "Сотрудники с ролью в приложении, только для руководителя",
+  callers: { iframe: true },
+  db: { read: ["members"] },
   args: {},
   handler: async (ctx) => {
     await requireManager(ctx);
@@ -19,6 +25,9 @@ export const list = query({
 });
 
 export const grant = mutation({
+  docs: "Делает сотрудника руководителем в приложении",
+  callers: { iframe: true },
+  db: { write: ["members"] },
   args: { user: v.string() },
   handler: async (ctx, args) => {
     await requireManager(ctx);
@@ -29,6 +38,9 @@ export const grant = mutation({
 });
 
 export const revoke = mutation({
+  docs: "Снимает с сотрудника роль руководителя",
+  callers: { iframe: true },
+  db: { write: ["members"] },
   args: { user: v.string() },
   handler: async (ctx, args) => {
     await requireManager(ctx);

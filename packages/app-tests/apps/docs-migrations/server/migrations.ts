@@ -6,6 +6,10 @@ import { DEFAULT_PRIORITY } from "./tasks";
 const PORTION = 100;
 
 export const start = mutation({
+  docs: "Запускает заполнение приоритета у старых задач",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin"] },
+  calls: ["migrations.fillPriority"],
   args: {},
   handler: async (ctx): Promise<void> => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
@@ -16,6 +20,9 @@ export const start = mutation({
 });
 
 export const fillPriority = internalMutation({
+  docs: "Заполняет приоритет у порции задач и ставит следующую порцию",
+  db: { write: ["tasks"] },
+  calls: ["migrations.fillPriority"],
   args: {},
   handler: async (ctx): Promise<void> => {
     // Документы без значения стоят в начале индекса
@@ -28,6 +35,9 @@ export const fillPriority = internalMutation({
 });
 
 export const done = query({
+  docs: "Закончен ли перенос приоритета; не администратору null",
+  callers: { iframe: true },
+  db: { read: ["tasks"] },
   args: {},
   handler: async (ctx) => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") return null;
@@ -37,6 +47,9 @@ export const done = query({
 });
 
 export const moveTitle = internalMutation({
+  docs: "Переносит текст заметок в заголовок порциями",
+  db: { write: ["notes"] },
+  calls: ["migrations.moveTitle"],
   args: {},
   handler: async (ctx): Promise<void> => {
     const rows = await ctx.db.query("notes").withIndex("by_title").take(PORTION);
@@ -47,6 +60,10 @@ export const moveTitle = internalMutation({
 });
 
 export const startMove = mutation({
+  docs: "Запускает перенос текста заметок в заголовок",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin"] },
+  calls: ["migrations.moveTitle"],
   args: {},
   handler: async (ctx): Promise<void> => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {

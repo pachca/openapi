@@ -26,7 +26,7 @@ export type PreviewEvent =
   | { readonly kind: "sample"; readonly name: string; readonly message: string }
   /** Вызов, который Пачка отклонила бы: нет такой функции или вызвана не тем методом. */
   | { readonly kind: "refused"; readonly name: string; readonly code: "unknown_function" | "method_not_allowed" }
-  /** Нарушение CSP: ресурс с хоста не из manifest.browser, inline-код. */
+  /** Нарушение CSP: ресурс с хоста не из browser.ts, inline-код. */
   | { readonly kind: "csp"; readonly directive: string; readonly blocked: string }
   /** Мутация, действие или задание без примера: ответ undefined (у задания success с result null). */
   | { readonly kind: "unanswered"; readonly name: string; readonly fn: "mutation" | "action" | "job" }
@@ -588,7 +588,7 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
 // ---- страница
 
 export interface InstallOptions {
-  /** Хосты manifest.browser: их разрешает CSP страницы, как в Пачке. */
+  /** Хосты browser.ts: их разрешает CSP страницы, как в Пачке. */
   browserHosts?: readonly string[];
   /** `serve`: экраны в браузере автора (события в терминал, ссылки и скачивание работают). `shots`: снимки. По умолчанию из data-mode тега скрипта. */
   mode?: "serve" | "shots";

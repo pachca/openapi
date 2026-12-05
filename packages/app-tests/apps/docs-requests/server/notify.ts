@@ -13,6 +13,9 @@ const RETRY_MS = 60_000;
 
 /** Новая заявка: личное сообщение согласующему с кнопками. */
 export const ask = internalAction({
+  docs: "Пишет согласующему о новой заявке с кнопками; при перегрузке API повторяет позже",
+  pachca: { bot: ["users:read", "messages:create"] },
+  calls: ["requests.byId", "notify.ask", "requests.markUndelivered", "requests.sent"],
   args: { id: v.id("requests"), attempt: v.optional(v.number()) },
   handler: async (ctx, { id, attempt = 1 }): Promise<void> => {
     const request = await ctx.runQuery(internal.requests.byId, { id });
@@ -53,6 +56,9 @@ export const ask = internalAction({
 
 /** Решение или отзыв: сообщение согласующему остаётся без кнопок, заявитель узнаёт решение. */
 export const changed = internalAction({
+  docs: "Убирает кнопки из сообщения согласующему и сообщает заявителю решение",
+  pachca: { bot: ["messages:update", "messages:create"] },
+  calls: ["requests.byId"],
   args: { id: v.id("requests") },
   handler: async (ctx, { id }): Promise<void> => {
     const request = await ctx.runQuery(internal.requests.byId, { id });
@@ -77,6 +83,9 @@ export const changed = internalAction({
 
 /** Накануне первого дня: напоминание заявителю и согласующему. */
 export const remind = internalAction({
+  docs: "Напоминает заявителю и согласующему накануне первого дня",
+  pachca: { bot: ["messages:create"] },
+  calls: ["requests.byId"],
   args: { id: v.id("requests") },
   handler: async (ctx, { id }): Promise<void> => {
     const request = await ctx.runQuery(internal.requests.byId, { id });

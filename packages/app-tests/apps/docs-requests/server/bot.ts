@@ -8,6 +8,9 @@ const REFUSALS = {
 };
 
 export const onClick = pachcaEvent("button.click", {
+  docs: "Решение по заявке кнопкой под сообщением; при отказе объясняет причину",
+  pachca: { bot: ["messages:create"] },
+  calls: ["requests.decideByButton"],
   handler: async (ctx, event): Promise<void> => {
     const [action, number] = event.data.split(":");
     const id = Number(number);

@@ -3,17 +3,16 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
-import { browserHostProblems } from '../hosts.js';
-import { builtDb, manifestProblems, manifestWarnings, type BuiltManifest } from '../manifest.js';
+import { artifactProblems, builtDb, type BuiltManifest } from '../manifest.js';
 import { PROTOCOL } from '../protocol.js';
-import { scopeProblems } from '../scopes.js';
-import { objectSchema, type JsonSchema } from '../server.js';
+import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { compilerOptions, isFile, tscBin, walk } from './files.js';
 import {
-  BuildError, bundleError, bundleInputs, buildFront, envDefine, INLINE, introspect, nodeBundle, refuseStatic, type FunctionInfo,
+  BuildError, bundleError, bundleInputs, buildFront, envDefine, INLINE, introspect, nodeBundle, refuseStatic, type FunctionInfo, type Introspected,
 } from './internal.js';
 import { builtSources } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
+import { lintSources, usageWarnings } from './lint.js';
 import { syncAgents } from './template.js';
 import { globalFetchWarnings, workerdImports } from './workerd.js';
 
@@ -58,50 +57,56 @@ function generate(dir: string): string[] {
   });
   writeJson(join(out, 'tsconfig.server.json'), {
     compilerOptions: compilerOptions('server/tsconfig.json'),
-    include: ['../server/**/*.ts', '../schema.ts', '../manifest.ts', 'server.ts', 'entry.ts'],
+    include: ['../server/**/*.ts', '../schema.ts', 'server.ts', 'entry.ts'],
   });
   writeFileSync(join(out, 'window.d.ts'), `${HEADER}import type {} from "@pachca/app-sdk";\n`);
   const typeOf = `{ ${mods.map((m) => `${m}: typeof m_${m}`).join('; ')} }`;
+  const imports = mods.map((m) => `import type * as m_${m} from "../server/${m}";\n`).join('');
   writeFileSync(
     join(out, 'server.ts'),
     `${HEADER}import schema from "../schema";
-import type manifest from "../manifest";
 import type { PachcaApi } from "@pachca/app-sdk/pachca";
-import { createFunctions, type PachcaSides } from "@pachca/app-sdk/server";
+import { createFunctions, type CtxDecl, type FunctionNames, type HelperCtx } from "@pachca/app-sdk/server";
+${imports}
+/** Имена функций приложения для calls: "модуль.функция". */
+export type FunctionName = FunctionNames<${typeOf}>;
 
-/** Строители функций с типами из схемы приложения; ctx.pachca с методами по скоупам манифеста. */
+/** Строители функций: ctx по объявлениям функции (db, files, pachca, fetch, calls). */
 export const { query, mutation, action, internalQuery, internalMutation, internalAction, webhook, pachcaEvent, job } =
-  createFunctions<typeof schema, PachcaSides<PachcaApi, typeof manifest>>();
+  createFunctions<typeof schema, PachcaApi, FunctionName>();
+
+/** ctx хелпера: только то, что он объявил. Функция без этих прав его не вызовет. */
+export type Ctx<D extends CtxDecl & { calls?: readonly FunctionName[] }> = HelperCtx<typeof schema, PachcaApi, D>;
 `
   );
   writeFileSync(
     join(out, 'api.ts'),
-    `${HEADER}${mods.map((m) => `import type * as m_${m} from "../server/${m}";\n`).join('')}import { anyApi, type ApiFromModules, type InternalFromModules, type JobsApi } from "@pachca/app-sdk/api";
+    `${HEADER}${imports}import { anyApi, type ApiFromModules, type InternalFromModules, type JobsApi } from "@pachca/app-sdk/api";
 
 /** Типизированные ссылки на функции: api.<модуль>.<функция>; api._jobs.get и api._jobs.cancel для статуса заданий. */
 export const api = anyApi as unknown as ApiFromModules<${typeOf}> & { _jobs: JobsApi };
 
-/** Ссылки на внутренние функции: internal.<модуль>.<функция>. internalQuery и internalMutation зовут функции и планировщик, internalAction только планировщик. */
+/** Ссылки на внутренние функции: internal.<модуль>.<функция>. Вызвать можно только функцию из calls. */
 export const internal = anyApi as unknown as InternalFromModules<${typeOf}>;
 `
   );
   writeFileSync(
     join(out, 'entry.ts'),
     `${HEADER}import { FUNCTION_KINDS } from "@pachca/app-sdk/server";
-import { withPachca } from "@pachca/app-sdk/runtime";
-import manifest from "../manifest";
+import { withDeclarations } from "@pachca/app-sdk/runtime";
 ${mods.map((m) => `import * as m_${m} from "../server/${m}";\n`).join('')}
 const modules: Record<string, Record<string, unknown>> = { ${mods.map((m) => `${m}: m_${m}`).join(', ')} };
 type Def = { kind: string; handler: (ctx: never, args: never) => unknown };
 const isFunction = (v: unknown): v is Def =>
   typeof v === "object" && v !== null && (FUNCTION_KINDS as readonly unknown[]).includes((v as { kind?: unknown }).kind) &&
   typeof (v as { handler?: unknown }).handler === "function";
+const isConnection = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "connection";
+const all = Object.entries(modules).flatMap(([m, mod]) => Object.entries(mod).map(([n, v]) => [m + "." + n, v] as const));
 
-export const functions = Object.fromEntries(
-  Object.entries(modules).flatMap(([m, mod]) =>
-    Object.entries(mod).filter((e): e is [string, Def] => isFunction(e[1])).map(([n, v]) => [m + "." + n, withPachca(v, manifest)])
-  )
-);
+export const functions = Object.fromEntries(all.filter((e): e is readonly [string, Def] => isFunction(e[1])).map(([n, v]) => [n, withDeclarations(n, v)]));
+
+/** Подключения, объявленные в модулях: сборка предупреждает о тех, что не взяла ни одна функция. */
+export const connections = Object.fromEntries(all.filter(([, v]) => isConnection(v)));
 `
   );
   return problems;
@@ -118,14 +123,66 @@ export interface CheckOptions {
 export interface CheckResult {
   ok: boolean;
   problems: string[];
-  /** Функции приложения и их вид, если просили (`functions: true`) и сборка сервера прошла. */
-  functions?: Record<string, { kind: string }>;
+  /** Функции приложения и их объявления, если просили (`functions: true`) и сборка сервера прошла. */
+  functions?: Record<string, FunctionInfo>;
 }
 
 function missingFile(dir: string): string | null {
-  if (!existsSync(join(dir, 'manifest.ts'))) return 'в этой папке нет manifest.ts: запустите из папки приложения';
-  if (!existsSync(join(dir, 'schema.ts'))) return 'в этой папке нет schema.ts: он нужен и приложению без таблиц, export default defineSchema({})';
+  if (!existsSync(join(dir, 'schema.ts'))) {
+    return existsSync(join(dir, 'server')) || existsSync(join(dir, 'manifest.ts'))
+      ? 'в этой папке нет schema.ts: он нужен и приложению без таблиц, export default defineSchema({})'
+      : 'в этой папке нет schema.ts: запустите из папки приложения';
+  }
+  if (existsSync(join(dir, 'manifest.ts')))
+    return 'manifest.ts больше не читается: права объявляет каждая функция (docs, callers, db, pachca, fetch, calls), ключи и прокси это connection() в server/, хосты фронта это defineBrowser в browser.ts, вебхуки и события выводятся из webhook и pachcaEvent. Перенесите и удалите manifest.ts';
   return null;
+}
+
+/** Что сборка читает из кода, кроме самого бандла: функции, подключения, схема и хосты фронта. */
+interface Analyzed {
+  intro: Introspected;
+  tables: Record<string, unknown>;
+  manifest: BuiltManifest;
+}
+
+async function analyze(dir: string, tmp: string, define: Record<string, string>, inputs?: string[]): Promise<Analyzed> {
+  const intro = await introspect(dir, tmp, define);
+  const schemaMod = await nodeBundle(dir, join(dir, 'schema.ts'), join(tmp, 'schema.mjs'), define, inputs);
+  if (!isObject(schemaMod.default) || !isObject(schemaMod.default.tables)) throw new BuildError(NO_SCHEMA);
+  type TableDef = { _fields: Record<string, Described>; _indexes: Record<string, string[]> };
+  const tables: Record<string, unknown> = {};
+  for (const [name, t] of Object.entries(schemaMod.default.tables as Record<string, TableDef>)) {
+    for (const [idx, cols] of Object.entries(t._indexes)) {
+      for (const c of cols) if (!(c in t._fields)) throw new BuildError(`${name}.${idx}: нет поля ${c}`);
+    }
+    for (const [f, d] of Object.entries(t._fields)) {
+      if (d.schema.type === 'array' || d.schema.type === 'object')
+        throw new BuildError(`${name}.${f}: объекты и массивы в таблицах не поддерживаются (только в аргументах и результатах функций)`);
+    }
+    tables[name] = { document: objectSchema(t._fields as unknown as FieldsDef), indexes: t._indexes };
+  }
+  let browser: string[] | undefined;
+  if (existsSync(join(dir, 'browser.ts'))) {
+    const mod = await nodeBundle(dir, join(dir, 'browser.ts'), join(tmp, 'browser.mjs'), define, inputs);
+    const hosts = (mod.default as { hosts?: unknown } | undefined)?.hosts;
+    if (!Array.isArray(hosts)) throw new BuildError('browser.ts: нужен export default defineBrowser({ hosts: [...] })');
+    browser = hosts.map(String);
+  }
+  const db = builtDb(intro.functions, Object.keys(tables));
+  const manifest: BuiltManifest = {
+    db,
+    ...(Object.keys(intro.connections).length ? { connections: intro.connections } : {}),
+    ...(browser?.length ? { browser } : {}),
+  };
+  return { intro, tables, manifest };
+}
+
+function analyzedProblems(a: Analyzed): string[] {
+  return [...a.intro.problems, ...artifactProblems(a.manifest, a.intro.functions, Object.keys(a.tables))];
+}
+
+function analyzedWarnings(a: Analyzed): string[] {
+  return a.intro.unused.map((n) => `${n}: подключение не берёт ни одна функция (fetch), платформа его не узнает`);
 }
 
 const BUILDERS = /\bfrom "[^"\n]*\/_generated\/server(\.\w+)?"/;
@@ -185,16 +242,9 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   const warnings = [...publicWarnings(dir), ...styleWarnings(dir)];
   const define = await envDefine(dir, options.mode ?? 'production');
   const tmp = join(dir, '_generated', '.check');
-  let functions: Record<string, { kind: string }> | undefined;
+  let functions: Record<string, FunctionInfo> | undefined;
   try {
-    const mod = await nodeBundle(dir, join(dir, 'manifest.ts'), join(tmp, 'manifest.mjs'), define);
-    if (!isObject(mod.default)) return { ok: false, problems: [...problems, NO_MANIFEST] };
-    const mf = mod.default as ManifestShape;
-    problems.push(...pairProblems(dir), ...scopeProblems(mf.pachca), ...browserHostProblems(mf.browser), ...publicProblems(dir));
-    const schema = await nodeBundle(dir, join(dir, 'schema.ts'), join(tmp, 'schema.mjs'), define).catch(() => null);
-    if (schema && !isObject(schema.default)) problems.push(NO_SCHEMA);
-    const tables: string[] = isObject(schema?.default) && isObject(schema.default.tables) ? Object.keys(schema.default.tables) : [];
-    if (mf.db === false && tables.length > 0) problems.push(DB_OFF_WITH_TABLES);
+    problems.push(...pairProblems(dir), ...publicProblems(dir));
     const bundled = await esbuild({ ...serverBundle(dir, define, problems), write: false, metafile: true }).catch(
       (e: unknown) => void problems.push(bundleError(e))
     );
@@ -202,11 +252,14 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
       const inputs = Object.keys(bundled.metafile.inputs);
       problems.push(...(await strayModules(dir, inputs)));
       warnings.push(...(await globalFetchWarnings(dir, inputs)));
-      await introspect(dir, tmp, define)
-        .then((fns) => {
-          functions = fns;
-          problems.push(...manifestProblems({ ...mf, db: builtDb(mf, tables) }, fns));
-          warnings.push(...manifestWarnings(mf, fns));
+      const lint = await lintSources(dir, inputs);
+      problems.push(...lint.problems);
+      warnings.push(...lint.warnings);
+      await analyze(dir, tmp, define)
+        .then((a) => {
+          functions = a.intro.functions;
+          problems.push(...analyzedProblems(a));
+          warnings.push(...analyzedWarnings(a), ...usageWarnings(lint.usage, a.intro.functions));
         })
         .catch((e: unknown) => problems.push((e as Error).message));
     }
@@ -237,7 +290,6 @@ export interface BuildResult {
 }
 
 type Described = { schema: JsonSchema; optional: boolean };
-type ManifestShape = Omit<BuiltManifest, 'pachca'> & { pachca?: { bot?: string[]; user?: string[]; events?: string[] }; browser?: string[] } & Record<string, unknown>;
 
 export async function build(dir: string, options: BuildOptions = {}): Promise<BuildResult> {
   dir = resolve(dir);
@@ -268,33 +320,14 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
   try {
     problems.push(...(await strayModules(dir, Object.keys(server.metafile.inputs))));
     if (problems.length) throw new BuildError(problems.join('\n'));
-    const functions = await introspect(dir, tmp, define);
-    writeJson(join(dist, 'functions.json'), functions);
-
-    const schemaMod = await nodeBundle(dir, join(dir, 'schema.ts'), join(tmp, 'schema.mjs'), define, inputs);
-    if (!isObject(schemaMod.default)) throw new BuildError(NO_SCHEMA);
-    type TableDef = { _fields: Record<string, Described>; _indexes: Record<string, string[]> };
-    const tables: Record<string, unknown> = {};
-    for (const [name, t] of Object.entries(schemaMod.default.tables as Record<string, TableDef>)) {
-      for (const [idx, cols] of Object.entries(t._indexes)) {
-        for (const c of cols) if (!(c in t._fields)) throw new BuildError(`${name}.${idx}: нет поля ${c}`);
-      }
-      for (const [f, d] of Object.entries(t._fields)) {
-        if (d.schema.type === 'array' || d.schema.type === 'object')
-          throw new BuildError(`${name}.${f}: объекты и массивы в таблицах не поддерживаются (только в аргументах и результатах функций)`);
-      }
-      tables[name] = { document: objectSchema(t._fields), indexes: t._indexes };
-    }
-    writeJson(join(dist, 'schema.json'), { tables });
-
-    const mf = (await nodeBundle(dir, join(dir, 'manifest.ts'), join(tmp, 'manifest.mjs'), define, inputs)).default as ManifestShape;
-    const manifest: ManifestShape = { ...mf, protocol: PROTOCOL, sdk: SDK_VERSION };
-    if (manifest.db === false && Object.keys(tables).length > 0) throw new BuildError(DB_OFF_WITH_TABLES);
-    const db = builtDb(manifest, Object.keys(tables));
-    if (db !== undefined) manifest.db = db;
-    const refused = manifestProblems(manifest, functions);
+    const a = await analyze(dir, tmp, define, inputs);
+    const refused = analyzedProblems(a);
     if (refused.length) throw new BuildError(refused.join('\n'));
-    writeJson(join(dist, 'manifest.json'), manifest);
+    const functions = a.intro.functions;
+    const tables = a.tables;
+    writeJson(join(dist, 'functions.json'), functions);
+    writeJson(join(dist, 'schema.json'), { tables });
+    writeJson(join(dist, 'manifest.json'), { ...a.manifest, protocol: PROTOCOL, sdk: SDK_VERSION });
 
     if (existsSync(join(dir, 'index.html'))) inputs.push(...(await buildFront(dir, join(dist, 'static'), mode, log)));
     else if (existsSync(join(dir, 'src')))
@@ -334,9 +367,7 @@ function styleWarnings(dir: string): string[] {
   return used && !styled ? ['компоненты подключены без стилей: добавьте первой строкой в src/styles.css @import "@pachca/app-react/ui.css";'] : [];
 }
 
-const NO_MANIFEST = 'manifest.ts: нужен export default defineManifest({ … })';
 const NO_SCHEMA = 'schema.ts: нужен export default defineSchema({ … })';
-const DB_OFF_WITH_TABLES = 'манифест: db: false, но в schema.ts есть таблицы';
 const isObject = (v: unknown) => typeof v === 'object' && v !== null;
 
 const writeJson = (file: string, value: unknown) => writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);

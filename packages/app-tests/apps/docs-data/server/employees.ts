@@ -2,6 +2,8 @@ import { AppError, v } from "@pachca/app-sdk/server";
 import { internalMutation, query } from "../_generated/server";
 
 export const save = internalMutation({
+  docs: "Сохраняет сотрудников в справочник: новых добавляет, у знакомых обновляет имя, должность и отдел",
+  db: { write: ["employees"] },
   args: {
     people: v.array(v.object({ user: v.string(), name: v.string(), title: v.optional(v.string()), department: v.optional(v.string()) })),
   },
@@ -22,6 +24,10 @@ export const save = internalMutation({
 });
 
 export const list = query({
+  docs: "Справочник сотрудников по имени, до 1000. Гостям недоступен",
+  callers: { iframe: true, api: true },
+  who: { roles: ["owner", "admin", "user"] },
+  db: { read: ["employees"] },
   args: {},
   handler: async (ctx) => {
     const role = ctx.actor?.role;

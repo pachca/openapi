@@ -4,6 +4,9 @@ import { action, internalAction, internalMutation, internalQuery, job, mutation,
 import { ownTask } from "./lib/tasks";
 
 export const list = query({
+  docs: "Задачи сотрудника в проекте, открытые или закрытые, новые сверху",
+  callers: { iframe: true, api: true },
+  db: { read: ["tasks"] },
   args: { project: v.id("projects"), done: v.optional(v.boolean()) },
   handler: (ctx, args) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
@@ -17,6 +20,10 @@ export const list = query({
 });
 
 export const get = query({
+  docs: "Своя задача с адресом файла",
+  callers: { iframe: true },
+  db: { read: ["tasks"] },
+  files: "read",
   args: { id: v.id("tasks") },
   handler: async (ctx, args) => {
     const task = await ownTask(ctx, args.id);
@@ -30,6 +37,9 @@ const taskFields = { project: v.ref("projects"), title: v.string(), hours: v.opt
 export type NewTask = Infer<typeof taskFields>;
 
 export const add = mutation({
+  docs: "Добавляет задачу сотрудника в проект",
+  callers: { iframe: true, api: true },
+  db: { write: ["tasks"] },
   args: taskFields,
   returns: v.id("tasks"),
   handler: async (ctx, args) => {
@@ -40,6 +50,10 @@ export const add = mutation({
 });
 
 export const close = mutation({
+  docs: "Закрывает свою задачу и ставит уведомление в чат",
+  callers: { iframe: true },
+  db: { write: ["tasks"] },
+  calls: ["tasks.notify"],
   args: { id: v.id("tasks") },
   handler: async (ctx, args): Promise<void> => {
     const task = await ownTask(ctx, args.id);
@@ -50,6 +64,9 @@ export const close = mutation({
 });
 
 export const translate = action({
+  docs: "Переводит текст через внешний сервис",
+  callers: { iframe: true },
+  fetch: ["api.example.com"],
   args: { text: v.string() },
   returns: v.string(),
   handler: async (ctx, args) => {
@@ -60,6 +77,9 @@ export const translate = action({
 });
 
 export const feedback = job({
+  docs: "Отправляет отзыв во внешний сервис и возвращает его номер",
+  callers: { iframe: true },
+  fetch: ["api.example.com"],
   args: { text: v.string() },
   returns: v.object({ number: v.string() }),
   handler: async (ctx, args) => {
@@ -70,11 +90,15 @@ export const feedback = job({
 });
 
 export const find = internalQuery({
+  docs: "Задача по id без проверки владельца",
+  db: { read: ["tasks"] },
   args: { id: v.id("tasks") },
   handler: (ctx, args) => ctx.db.get("tasks", args.id),
 });
 
 export const addFromDeal = internalMutation({
+  docs: "Добавляет задачу из сделки, проект берёт первый или создаёт «Сделки»",
+  db: { write: ["projects", "tasks"] },
   args: { title: v.string(), owner: v.string() },
   handler: async (ctx, args) => {
     const project =
@@ -84,6 +108,9 @@ export const addFromDeal = internalMutation({
 });
 
 export const notify = internalAction({
+  docs: "Пишет сотруднику в личные сообщения, что задача закрыта",
+  pachca: { bot: ["messages:create"] },
+  calls: ["tasks.find"],
   args: { id: v.id("tasks") },
   handler: async (ctx, args): Promise<void> => {
     const task = await ctx.runQuery(internal.tasks.find, { id: args.id });

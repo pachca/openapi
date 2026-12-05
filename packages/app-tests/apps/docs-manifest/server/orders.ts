@@ -1,7 +1,21 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { AppError, connection, v } from "@pachca/app-sdk/server";
 import { action, internalMutation, internalQuery, query } from "../_generated/server";
 
+// Ключ DELIVERY_KEY платформа добавит в заголовок Authorization
+export const delivery = connection({
+  host: "api.example.com",
+  secret: "DELIVERY_KEY",
+  header: "Authorization",
+  prefix: "Bearer ",
+});
+
+// Ключ GEO_KEY уходит параметром key
+export const geo = connection({ host: "geo.example.com:8443", secret: "GEO_KEY", query: "key" });
+
 export const list = query({
+  docs: "Последние сто заказов",
+  callers: { iframe: true, api: true },
+  db: { read: ["orders"] },
   args: {},
   handler: async (ctx) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
@@ -10,6 +24,8 @@ export const list = query({
 });
 
 export const byNumber = internalQuery({
+  docs: "Заказ по номеру",
+  db: { read: ["orders"] },
   args: { number: v.string() },
   handler: (ctx, args) =>
     ctx.db
@@ -19,6 +35,8 @@ export const byNumber = internalQuery({
 });
 
 export const setStatus = internalMutation({
+  docs: "Меняет статус заказа или заводит новый",
+  db: { write: ["orders"] },
   args: { number: v.string(), status: v.string() },
   handler: async (ctx, args) => {
     const order = await ctx.db
@@ -30,8 +48,10 @@ export const setStatus = internalMutation({
   },
 });
 
-// Ключ DELIVERY_KEY платформа добавит в запрос сама
 export const track = action({
+  docs: "Статус заказа в службе доставки",
+  callers: { iframe: true },
+  fetch: [delivery],
   args: { number: v.string() },
   returns: v.object({ status: v.string() }),
   handler: async (ctx, args) => {
@@ -45,8 +65,10 @@ export const track = action({
   },
 });
 
-// Ключ GEO_KEY уходит параметром key
 export const locate = action({
+  docs: "Координаты адреса из геосервиса",
+  callers: { iframe: true },
+  fetch: [geo],
   args: { address: v.string() },
   returns: v.object({ lat: v.number(), lon: v.number() }),
   handler: async (ctx, args) => {
@@ -58,8 +80,10 @@ export const locate = action({
   },
 });
 
-// Список сотрудников от имени того, кто открыл приложение
 export const couriers = action({
+  docs: "Сотрудники пространства от имени того, кто открыл приложение",
+  callers: { iframe: true },
+  pachca: { user: ["users:read"] },
   args: {},
   returns: v.array(v.object({ id: v.number(), name: v.string() })),
   handler: async (ctx) => {

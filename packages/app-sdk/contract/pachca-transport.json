@@ -1,7 +1,7 @@
 {
   "_comment": "ctx.pachca: клиент SDK в сборке приложения собирает запрос по таблице методов и отдаёт его транспорту платформы (ctx.pachca.<сторона>.request). Транспорт отправляет его прокси платформы конвертом {as, method, path, query, body, file}: байты файла идут телом, а конверт в заголовке x-call. Таблица методов и проверки до запроса живут только в сборке, прокси методов не знает.",
   "transport": ["request", "saveFile", "uploadFile"],
-  "manifest": { "pachca": { "bot": ["chats:read", "chats:update", "messages:create", "messages:read", "files:read", "tasks:read"], "user": ["chats:read"] } },
+  "scopes": { "bot": ["chats:read", "chats:update", "messages:create", "messages:read", "files:read", "tasks:read", "uploads:write"], "user": ["chats:read"] },
   "calls": [
     {
       "what": "query в именах API, массив по правилу таблицы",
@@ -69,17 +69,17 @@
         "name": "PachcaError",
         "status": 403,
         "code": "insufficient_scope",
-        "message": "ctx.pachca.bot.messages.createMessage: у токена нет скоупа \"messages:create\". Он нужен в manifest.pachca.bot, права токену выдаёт загрузка версии"
+        "message": "ctx.pachca.bot.messages.createMessage: у токена нет скоупа \"messages:create\". Он нужен в pachca.bot объявления функции, права токену выдаёт загрузка версии"
       }
     }
   ],
   "refusals": [
     {
-      "what": "скоупа нет в манифесте",
+      "what": "скоупа нет в объявлении",
       "side": "bot",
       "method": "threads.createStandaloneThread",
       "code": "scope_missing",
-      "message": "ctx.pachca.bot.threads.createStandaloneThread: добавьте \"threads:create\" в manifest.pachca.bot"
+      "message": "ctx.pachca.bot.threads.createStandaloneThread: добавьте \"threads:create\" в pachca.bot объявления функции"
     },
     {
       "what": "метод только для бота",

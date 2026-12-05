@@ -18,13 +18,14 @@
   },
   "fatal": ["unauthorized", "version_changed", "protocol", "overloaded", "consent_required"],
   "client": {
-    "_comment": "Коды, которые SDK создаёт сам, без ответа платформы; 0 значит без HTTP-статуса.",
+    "_comment": "Коды, которые SDK создаёт сам, без ответа платформы; 0 значит без HTTP-статуса. undeclared: обращение функции к тому, чего нет в её объявлении (таблица, хост, функция, сторона Пачки), отказ обёртки ctx в сборке до платформы.",
     "connection_lost": 0,
     "version_changed": 409,
     "launch_required": 401,
     "closed": 0,
     "host_unsupported": 0,
     "bad_url": 0,
+    "undeclared": 0,
     "bad_filename": 0,
     "download_failed": 0
   },
@@ -33,7 +34,7 @@
     "failed": "job_failed"
   },
   "pachca": {
-    "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет прав в манифесте (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
+    "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет скоупа в объявлении функции (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
     "scope_missing": 403,
     "response_too_large": 502
   },

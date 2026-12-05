@@ -3,6 +3,10 @@ import { mutation, query } from "../_generated/server";
 import { employee } from "./lib/access";
 
 export const last = query({
+  docs: "Последняя заявка",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin", "user"] },
+  db: { read: ["requests"] },
   args: {},
   handler: (ctx) => {
     employee(ctx.actor);
@@ -11,6 +15,10 @@ export const last = query({
 });
 
 export const page = query({
+  docs: "Начало списка заявок, новые сверху, до 200, и признак, что есть ещё",
+  callers: { iframe: true, api: true },
+  who: { roles: ["owner", "admin", "user"] },
+  db: { read: ["requests"] },
   args: { limit: v.number() },
   handler: async (ctx, args) => {
     employee(ctx.actor);
@@ -24,6 +32,11 @@ export const page = query({
 });
 
 export const add = mutation({
+  docs: "Добавляет заявку с пояснением, сроком и файлами, которые загрузил тот же сотрудник",
+  callers: { iframe: true, api: true },
+  who: { roles: ["owner", "admin", "user"] },
+  db: { write: ["requests", "attachments"] },
+  files: "read",
   args: {
     title: v.string(),
     reason: v.optional(v.string()),
@@ -52,6 +65,11 @@ export const add = mutation({
 });
 
 export const remove = mutation({
+  docs: "Удаляет свою заявку вместе с файлами",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin", "user"] },
+  db: { write: ["requests", "attachments"] },
+  files: "write",
   args: { id: v.id("requests") },
   handler: async (ctx, { id }): Promise<void> => {
     const me = employee(ctx.actor);

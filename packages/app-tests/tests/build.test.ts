@@ -30,13 +30,13 @@ describe('apps/tasks', () => {
   test('functions.json: вебхук без аргументов, с телом и проверкой адреса', () => {
     const fns = json(dir, 'functions.json');
     expect('args' in fns['tasks.orders']).toBe(false);
-    expect(fns['tasks.crm'].body.required).toEqual(['order_id', 'status']);
-    expect(fns['tasks.crm'].verify).toBe(true);
-    expect('body' in fns['tasks.orders'] || 'verify' in fns['tasks.orders']).toBe(false);
+    expect(fns['tasks.crm'].webhook.body.required).toEqual(['order_id', 'status']);
+    expect(fns['tasks.crm'].webhook.verify).toBe(true);
+    expect(fns['tasks.orders'].webhook).toEqual({ signature: { header: 'X-Signature', secret: 'ORDERS_SECRET' }, allow: ['127.0.0.1', '10.0.0.0/8'] });
   });
 
   test('functions.json: событие Пачки', () => {
-    expect(json(dir, 'functions.json')['tasks.onMessage']).toEqual({ kind: 'pachcaEvent', event: 'message.new' });
+    expect(json(dir, 'functions.json')['tasks.onMessage']).toEqual({ kind: 'pachcaEvent', docs: 'Задача из сообщения в чате', calls: ['tasks.addFromHook'], event: 'message.new' });
   });
 
   test('schema.json: поля, обязательные поля и индекс', () => {
@@ -72,10 +72,10 @@ describe('apps/tasks', () => {
 describe('функции по экспортам модулей', () => {
   test('псевдоним, реэкспорт и общий код в подпапке; обычные экспорты не функции', async () => {
     const dir = copy('tasks', 'build-exports');
-    writeFileSync(join(dir, 'server/lib.ts'), 'import { query } from "../_generated/server";\nexport const hidden = query({ args: {}, handler: () => 1 });\n');
+    writeFileSync(join(dir, 'server/lib.ts'), 'import { query } from "../_generated/server";\nexport const hidden = query({ docs: "x", callers: { iframe: true }, args: {}, handler: () => 1 });\n');
     writeFileSync(
       join(dir, 'server/extra.ts'),
-      'import { query } from "../_generated/server";\nconst pingImpl = query({ args: {}, handler: () => "pong" });\nexport { pingImpl as ping };\nexport { hidden as fromLib } from "./lib";\nexport const plain = 42;\nexport function helper() { return 1; }\n'
+      'import { query } from "../_generated/server";\nconst pingImpl = query({ docs: "x", callers: { iframe: true }, args: {}, handler: () => "pong" });\nexport { pingImpl as ping };\nexport { hidden as fromLib } from "./lib";\nexport const plain = 42;\nexport function helper() { return 1; }\n'
     );
     await build(dir, { log: () => {} });
     const fns = json(dir, 'functions.json');
@@ -99,7 +99,7 @@ test('исходники версии: только вошедшее в сбор
   writeFileSync(join(dir, 'package.json'), '{"private":true}\n');
   await build(dir, { log: () => {} });
   const files = Object.keys(sources(dir));
-  expect(files).toEqual(expect.arrayContaining(['package.json', 'manifest.ts', 'schema.ts', 'index.html', 'server/tasks.ts', 'src/main.tsx', 'src/styles.css', 'public/logo.txt']));
+  expect(files).toEqual(expect.arrayContaining(['package.json', 'schema.ts', 'index.html', 'server/tasks.ts', 'src/main.tsx', 'src/styles.css', 'public/logo.txt']));
   expect(files.filter((f) => /^\.env|^\.npmrc|^notes|^scripts\/|_generated|dist\/|node_modules/.test(f))).toEqual([]);
 });
 

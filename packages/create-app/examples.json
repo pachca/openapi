@@ -1,8 +1,8 @@
 [
-  { "name": "purchases", "dir": "docs-purchases" },
-  { "name": "vacations", "dir": "docs-vacations" },
-  { "name": "poll", "dir": "docs-poll" },
-  { "name": "ideas", "dir": "docs-ideas" },
-  { "name": "requests", "dir": "docs-requests" },
-  { "name": "screens", "dir": "docs-screens" }
+  { "name": "purchases", "dir": "docs-purchases", "description": "Канбан-доска заявок на закупку" },
+  { "name": "vacations", "dir": "docs-vacations", "description": "Календарь отпусков: кто и когда отсутствует" },
+  { "name": "poll", "dir": "docs-poll", "description": "Опрос команды с напоминанием тем, кто не ответил" },
+  { "name": "ideas", "dir": "docs-ideas", "description": "Доска идей с голосами" },
+  { "name": "requests", "dir": "docs-requests", "description": "Заявки на отпуск, отгул и удалённую работу с согласованием в Пачке" },
+  { "name": "screens", "dir": "docs-screens", "description": "Типовые экраны: список, форма, доска, таблица, сводка, карточка, настройки" }
 ]

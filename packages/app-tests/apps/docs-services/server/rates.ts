@@ -1,8 +1,15 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { AppError, connection, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, internalMutation, query } from "../_generated/server";
 
+/** Сервис курсов: ключ RATES_KEY платформа допишет к адресу параметром `api_key`. */
+const ratesApi = connection({ host: "api.example.com", secret: "RATES_KEY", query: "api_key" });
+
 export const refresh = action({
+  docs: "Получает курс валюты из внешнего сервиса и сохраняет его",
+  callers: { iframe: true },
+  fetch: [ratesApi],
+  calls: ["rates.save"],
   args: { code: v.string() },
   handler: async (ctx, args): Promise<void> => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
@@ -15,6 +22,8 @@ export const refresh = action({
 });
 
 export const save = internalMutation({
+  docs: "Сохраняет курс валюты",
+  db: { write: ["rates"] },
   args: { code: v.string(), rate: v.number() },
   handler: async (ctx, args) => {
     const old = await ctx.db.query("rates").withIndex("by_code", (q) => q.eq("code", args.code)).first();
@@ -24,6 +33,9 @@ export const save = internalMutation({
 });
 
 export const list = query({
+  docs: "Сохранённые курсы валют",
+  callers: { iframe: true, api: true },
+  db: { read: ["rates"] },
   args: {},
   handler: (ctx) => ctx.db.query("rates").take(100),
 });

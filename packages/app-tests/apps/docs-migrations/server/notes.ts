@@ -2,6 +2,9 @@ import { AppError, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 
 export const list = query({
+  docs: "Заметки сотрудника, новые сверху, до 100",
+  callers: { iframe: true, api: true },
+  db: { read: ["notes"] },
   args: {},
   handler: async (ctx) => {
     const me = ctx.actor?.id;
@@ -16,6 +19,9 @@ export const list = query({
 });
 
 export const edit = mutation({
+  docs: "Меняет заголовок своей заметки",
+  callers: { iframe: true },
+  db: { write: ["notes"] },
   args: { id: v.id("notes"), title: v.string() },
   handler: async (ctx, args) => {
     const note = await ctx.db.get("notes", args.id);

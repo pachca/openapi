@@ -144,6 +144,10 @@ export function ListScreen() {
 ```tsx
 /** Начало списка, от новых к старым: экран растит `limit` по «Показать ещё». Лишняя строка говорит, что список не кончился. */
 export const page = query({
+  docs: "Начало списка записей в статусе или всех, новые сверху, и признак, что есть ещё",
+  callers: { iframe: true },
+  who: { roles: ["owner", "admin", "user"] },
+  db: { read: ["items", "people"] },
   args: { status: v.string(), limit: v.number() },
   handler: async (ctx, args) => {
     const me = employee(ctx.actor);

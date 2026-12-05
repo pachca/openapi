@@ -3,9 +3,12 @@ import { internal } from "../_generated/api";
 import { mutation, query } from "../_generated/server";
 
 export const list = query({
+  docs: "Заявки сотрудника, новые сверху, до 100",
+  callers: { iframe: true, api: true },
+  db: { read: ["requests"] },
   args: {},
   handler: async (ctx) => {
-    const { actor } = ctx;
+    const actor = ctx.actor;
     if (!actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
     return ctx.db
       .query("requests")
@@ -16,6 +19,9 @@ export const list = query({
 });
 
 export const get = query({
+  docs: "Одна заявка сотрудника, чужая не видна",
+  callers: { iframe: true, api: true },
+  db: { read: ["requests"] },
   args: { id: v.id("requests") },
   handler: async (ctx, { id }) => {
     const request = await ctx.db.get("requests", id);
@@ -24,6 +30,9 @@ export const get = query({
 });
 
 export const add = mutation({
+  docs: "Добавляет заявку на закупку, до 200 символов",
+  callers: { iframe: true, api: true },
+  db: { write: ["requests"] },
   args: { title: v.string() },
   handler: async (ctx, { title }) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
@@ -34,6 +43,9 @@ export const add = mutation({
 });
 
 export const setDone = mutation({
+  docs: "Отмечает свою заявку выполненной или снимает отметку",
+  callers: { iframe: true },
+  db: { write: ["requests"] },
   args: { id: v.id("requests"), done: v.boolean() },
   handler: async (ctx, { id, done }) => {
     const request = await ctx.db.get("requests", id);
@@ -45,6 +57,10 @@ export const setDone = mutation({
 });
 
 export const order = mutation({
+  docs: "Ставит отправку заказа поставщику по своей заявке",
+  callers: { iframe: true },
+  db: { write: ["requests"] },
+  calls: ["catalog.order"],
   args: { id: v.id("requests") },
   handler: async (ctx, { id }): Promise<void> => {
     const request = await ctx.db.get("requests", id);

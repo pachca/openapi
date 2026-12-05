@@ -8,6 +8,9 @@ function checkPeriod(from: string, to: string): void {
 }
 
 export const add = mutation({
+  docs: "Добавляет свой отпуск, если он не пересекается с другим своим отпуском",
+  callers: { iframe: true, api: true },
+  db: { write: ["vacations", "vacationMonths"] },
   args: { from: v.string(), to: v.string() },
   returns: v.id("vacations"),
   handler: async (ctx, { from, to }) => {
@@ -29,6 +32,10 @@ export const add = mutation({
 });
 
 export const inPeriod = query({
+  docs: "Отпуска сотрудников, которые пересекаются с периодом. Гостям недоступен",
+  callers: { iframe: true, api: true },
+  who: { roles: ["owner", "admin", "user"] },
+  db: { read: ["vacationMonths", "vacations"] },
   args: { from: v.string(), to: v.string() },
   handler: async (ctx, { from, to }) => {
     const role = ctx.actor?.role;
@@ -46,6 +53,9 @@ export const inPeriod = query({
 });
 
 export const remove = mutation({
+  docs: "Удаляет свой отпуск",
+  callers: { iframe: true },
+  db: { write: ["vacations", "vacationMonths"] },
   args: { id: v.id("vacations") },
   handler: async (ctx, { id }) => {
     const vacation = await ctx.db.get("vacations", id);

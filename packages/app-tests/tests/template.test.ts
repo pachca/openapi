@@ -100,7 +100,8 @@ test('собирается: заметки, задание, вебхук и со
   await build(dir, { skipCheck: true, log: () => {} });
   const fns = json(dir, 'functions.json');
   expect(fns['notes.send'].kind).toBe('job');
-  expect(fns['hooks.incoming']).toMatchObject({ kind: 'webhook', body: { required: ['owner', 'text'] } });
-  expect(fns['bot.onMessage']).toEqual({ kind: 'pachcaEvent', event: 'message.new' });
-  expect(json(dir, 'manifest.json')).toMatchObject({ description: name, pachca: { events: ['message.new'] }, webhooks: { incoming: {} } });
+  expect(fns['hooks.incoming']).toMatchObject({ kind: 'webhook', webhook: { body: { required: ['owner', 'text'] } } });
+  expect(fns['hooks.incoming'].webhook).toMatchObject({ signature: { header: 'X-Signature', secret: 'INCOMING_SECRET' } });
+  expect(fns['bot.onMessage']).toMatchObject({ kind: 'pachcaEvent', event: 'message.new', pachca: { bot: ['messages:create'] }, calls: ['hooks.addFromHook'] });
+  expect(json(dir, 'manifest.json')).toMatchObject({ db: true });
 });

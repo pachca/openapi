@@ -1,20 +1,35 @@
 import { isIP } from "node:net";
 
-type Secret = { host?: string; header?: string; prefix?: string; query?: string; path?: string };
-type Webhook = { signature?: { header?: string; secret?: string }; allow?: readonly string[]; id?: { header?: string; json?: string } };
+import { browserHostProblems } from "./hosts.js";
+import { ROLES } from "./rights.js";
+import { scopeProblems } from "./scopes.js";
 
+/** Подключение в `manifest.json`: ключ (`secret`) и его место, прокси. Ключ записи это хост. */
+export type BuiltConnection = { secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
+export type BuiltWebhook = { signature?: { header?: string; secret?: string }; allow?: readonly string[]; id?: { header?: string; json?: string }; verify?: boolean; body?: unknown };
+
+/** `manifest.json`: то, что есть у приложения целиком. Права функций лежат в `functions.json`. */
 export interface BuiltManifest {
-  description?: string;
   db?: boolean;
-  fetch?: readonly string[];
-  secrets?: Readonly<Record<string, Secret>>;
-  proxy?: { secret?: string; hosts?: readonly string[] };
-  webhooks?: Readonly<Record<string, Webhook>>;
-  pachca?: { events?: readonly string[] };
-  public?: readonly string[];
+  connections?: Readonly<Record<string, BuiltConnection>>;
+  browser?: readonly string[];
 }
 
-export type BuiltFunctions = Readonly<Record<string, { kind: string; event?: string }>>;
+/** Функция в `functions.json`: вид, схемы и объявления как в коде, хосты `fetch` строками. */
+export interface BuiltFunction {
+  kind: string;
+  docs?: string;
+  callers?: { iframe?: boolean; api?: boolean };
+  who?: { roles?: readonly string[] };
+  db?: { read?: readonly string[]; write?: readonly string[] };
+  files?: string;
+  pachca?: { bot?: readonly string[]; user?: readonly string[] };
+  fetch?: readonly string[];
+  calls?: readonly string[];
+  event?: string;
+  webhook?: BuiltWebhook;
+}
+export type BuiltFunctions = Readonly<Record<string, BuiltFunction>>;
 
 const WEBHOOK_NAME = /^[a-z][A-Za-z0-9_]{0,63}$/;
 const HOST = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/;
@@ -42,129 +57,145 @@ function prefixBits(entry: string): number | null {
   return Number(bits);
 }
 
-/** Хосты, ключи и пределы манифеста: те же правила, по которым версию принимает платформа. */
-function fieldProblems(m: BuiltManifest): string[] {
+const PUBLIC = new Set(["query", "mutation", "action", "job"]);
+const QUERY = new Set(["query", "internalQuery"]);
+const MUTATION = new Set(["mutation", "internalMutation"]);
+const BACKGROUND = new Set(["internalAction", "job", "webhook", "pachcaEvent"]);
+/** Что функция вида может вызывать через `calls`: запросы и мутации напрямую, остальное только планировщиком. */
+const CALLABLE: Record<string, ReadonlySet<string>> = {
+  mutation: new Set(["mutation", "internalMutation", "action", "internalAction", "job"]),
+  action: new Set(["query", "internalQuery", "mutation", "internalMutation", "action", "internalAction", "job"]),
+};
+const callable = (kind: string) => (QUERY.has(kind) ? new Set<string>() : MUTATION.has(kind) ? CALLABLE.mutation! : CALLABLE.action!);
+const DOCS_MAX = 500;
+
+/** Подключение: место ключа, прокси. */
+function connectionProblems(host: string, c: BuiltConnection): string[] {
   const out: string[] = [];
-  if ([...(m.description ?? "")].length > 200) out.push("манифест: description: больше 200 символов");
-  if ((m.fetch?.length ?? 0) > 20) out.push("манифест: fetch: больше 20 хостов");
-  for (const raw of m.fetch ?? []) {
-    if (!HOST.test(hostOf(raw))) out.push(`манифест: fetch: "${raw}": нужен точный хост, можно с портом, без схемы, пути и маски`);
-  }
-  const secrets = Object.entries(m.secrets ?? {});
-  if (secrets.length > 20) out.push("манифест: secrets: больше 20 ключей");
-  const places = new Map<string, string>();
-  for (const [name, s] of secrets) {
-    const at = `манифест: secrets.${name}`;
-    if (!SECRET_NAME.test(name)) out.push(`${at}: имя это ${SECRET_NAME_HINT}`);
-    if ([s.header, s.query, s.path].filter(Boolean).length !== 1) {
-      out.push(`${at}: нужно ровно одно место ключа: header (заголовок), query (параметр адреса) или path (начало пути)`);
-      continue;
-    }
-    if (!s.header && s.prefix) out.push(`${at}: prefix бывает только у header`);
-    if (s.header) {
-      if (!HEADER_NAME.test(s.header) || RESERVED_HEADERS.has(s.header.toLowerCase())) out.push(`${at}: header «${s.header}» не подходит для ключа`);
-      if (!PREFIX.test(s.prefix ?? "")) out.push(`${at}: prefix это до 32 печатных символов ASCII`);
-    } else if (s.path) {
-      if (!secretPath(s.path)) out.push(`${at}: path «${s.path}» не подходит: нужен путь вида /bot{key} с одним {key}, до 64 символов`);
-    } else if (!QUERY_NAME.test(s.query!)) {
-      out.push(`${at}: query «${s.query}» не подходит как имя параметра`);
-    }
-    const place = `${hostOf(s.host)} ${s.header ? `header:${s.header.toLowerCase()}` : s.path ? "path" : `query:${s.query}`}`;
-    const other = places.get(place);
-    if (other) out.push(`${at}: то же место того же хоста, что у secrets.${other}`);
-    places.set(place, name);
-  }
-  if (Object.keys(m.webhooks ?? {}).length > 10) out.push("манифест: webhooks: больше 10 вебхуков");
-  for (const [name, w] of Object.entries(m.webhooks ?? {})) {
-    const at = `манифест: webhooks.${name}`;
-    if (w.signature && !HEADER_NAME.test(w.signature.header ?? "")) out.push(`${at}: signature.header это имя заголовка с подписью`);
-    if (w.signature && !SECRET_NAME.test(w.signature.secret ?? "")) out.push(`${at}: signature.secret это имя секрета: ${SECRET_NAME_HINT}`);
-    if (w.id && Boolean(w.id.header) === Boolean(w.id.json)) out.push(`${at}: id: нужно ровно одно из header и json`);
-    if (w.id?.header && !HEADER_NAME.test(w.id.header)) out.push(`${at}: id.header «${w.id.header}» не имя заголовка`);
-    if (w.id?.json && !JSON_PATH.test(w.id.json)) out.push(`${at}: id.json «${w.id.json}»: нужен путь вида id или data.event.id`);
-    if ((w.allow?.length ?? 0) > 20) out.push(`${at}: allow: больше 20 адресов`);
-  }
-  for (const raw of m.public ?? []) {
-    const p = raw.trim();
-    if (!PUBLIC_PATH.test(p) || p.length > 200 || p.includes("..") || p.includes("//")) out.push(`манифест: public: "${raw}": нужен путь от корня, в конце можно /*`);
+  const at = `подключение ${host}`;
+  if (!HOST.test(host)) out.push(`${at}: нужен точный хост, можно с портом, без схемы, пути и маски`);
+  const places = [c.header, c.query, c.path].filter(Boolean).length;
+  if (c.secret !== undefined) {
+    if (!SECRET_NAME.test(c.secret)) out.push(`${at}: secret это имя секрета: ${SECRET_NAME_HINT}`);
+    if (places !== 1) out.push(`${at}: нужно ровно одно место ключа: header (заголовок), query (параметр адреса) или path (начало пути)`);
+  } else if (places) out.push(`${at}: место ключа без secret: добавьте имя секрета`);
+  if (!c.header && c.prefix) out.push(`${at}: prefix бывает только у header`);
+  if (c.header && (!HEADER_NAME.test(c.header) || RESERVED_HEADERS.has(c.header.toLowerCase()))) out.push(`${at}: header «${c.header}» не подходит для ключа`);
+  if (c.header && !PREFIX.test(c.prefix ?? "")) out.push(`${at}: prefix это до 32 печатных символов ASCII`);
+  if (c.path && !secretPath(c.path)) out.push(`${at}: path «${c.path}» не подходит: нужен путь вида /bot{key} с одним {key}, до 64 символов`);
+  if (c.query && !QUERY_NAME.test(c.query)) out.push(`${at}: query «${c.query}» не подходит как имя параметра`);
+  if (c.proxy !== undefined && !SECRET_NAME.test(c.proxy)) out.push(`${at}: proxy это имя секрета с адресом прокси: ${SECRET_NAME_HINT}`);
+  if (c.proxy !== undefined && c.proxy === c.secret) out.push(`${at}: для прокси нужен свой секрет, не ключ подключения`);
+  return out;
+}
+
+function webhookProblems(fn: string, name: string, w: BuiltWebhook): string[] {
+  const out: string[] = [];
+  if (!WEBHOOK_NAME.test(name)) out.push(`${fn}: имя вебхука это латиница, цифры и _, со строчной буквы (оно же адрес /_hooks/${name})`);
+  if (!w.signature && !w.allow?.length) out.push(`${fn}: нужна проверка запроса, signature (подпись) или allow (список адресов)`);
+  if (w.signature && !HEADER_NAME.test(w.signature.header ?? "")) out.push(`${fn}: signature.header это имя заголовка с подписью`);
+  if (w.signature && !SECRET_NAME.test(w.signature.secret ?? "")) out.push(`${fn}: signature.secret это имя секрета: ${SECRET_NAME_HINT}`);
+  if (w.id && Boolean(w.id.header) === Boolean(w.id.json)) out.push(`${fn}: id: нужно ровно одно из header и json`);
+  if (w.id?.header && !HEADER_NAME.test(w.id.header)) out.push(`${fn}: id.header «${w.id.header}» не имя заголовка`);
+  if (w.id?.json && !JSON_PATH.test(w.id.json)) out.push(`${fn}: id.json «${w.id.json}»: нужен путь вида id или data.event.id`);
+  if ((w.allow?.length ?? 0) > 20) out.push(`${fn}: allow: больше 20 адресов`);
+  for (const a of w.allow ?? []) {
+    const bits = prefixBits(a);
+    if (bits === null) out.push(`${fn}: allow «${a}» не IP-адрес и не сеть CIDR`);
+    else if (bits === 0 && !w.signature) out.push(`${fn}: allow «${a}» разрешает любой адрес, а подписи нет: задайте signature или сузьте сеть`);
   }
   return out;
 }
 
-/**
- * Поле `db`, которое ставит сборка. База нужна таблицам схемы, а ещё вебхукам и событиям Пачки, которые идут через очередь в ней.
- * Без базы платформа такую версию не примет. `db: false` из манифеста остаётся, отказ по нему объясняет `manifestProblems`.
- */
-export function builtDb(m: BuiltManifest, tables: readonly string[]): boolean | undefined {
-  if (m.db === false) return false;
-  const queued = Object.keys(m.webhooks ?? {}).length > 0 || (m.pachca?.events?.length ?? 0) > 0;
-  return tables.length > 0 || queued ? true : m.db;
-}
-
-/** Правила манифеста, которые платформа проверяет при загрузке версии вместе с функциями сборки. */
-export function manifestProblems(m: BuiltManifest, functions: BuiltFunctions): string[] {
-  const out = fieldProblems(m);
-  const count = (pick: (name: string, f: { kind: string; event?: string }) => boolean) =>
-    Object.entries(functions).filter(([n, f]) => pick(n, f)).length;
-  const fetch = new Set((m.fetch ?? []).map(hostOf));
-  for (const [name, s] of Object.entries(m.secrets ?? {})) {
-    if (!fetch.has(hostOf(s.host))) out.push(`манифест: secrets.${name}: хост «${s.host ?? ""}» не объявлен в fetch`);
+/** Объявления одной функции. */
+function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, tables: ReadonlySet<string>, hosts: ReadonlySet<string>): string[] {
+  const out: string[] = [];
+  const docs = f.docs?.trim() ?? "";
+  if (!docs) out.push(`${fn}: нужен docs, что делает функция`);
+  else if ([...docs].length > DOCS_MAX) out.push(`${fn}: docs больше ${DOCS_MAX} символов`);
+  if (PUBLIC.has(f.kind)) {
+    if (!f.callers?.iframe && !f.callers?.api) out.push(`${fn}: открытой функции нужен callers: { iframe: true } и/или { api: true }, иначе её никто не вызовет`);
+  } else if (f.callers) out.push(`${fn}: callers бывает только у query, mutation, action и job`);
+  if (f.who) {
+    if (!PUBLIC.has(f.kind)) out.push(`${fn}: who бывает только у query, mutation, action и job`);
+    if (!f.who.roles?.length) out.push(`${fn}: who.roles пуст: функцию не вызовет никто`);
+    for (const r of f.who.roles ?? []) if (!(ROLES as readonly string[]).includes(r)) out.push(`${fn}: who.roles: роли ${r} нет (есть ${ROLES.join(", ")})`);
   }
-  const hooks = Object.entries(m.webhooks ?? {});
-  if (m.proxy) {
-    const name = m.proxy.secret ?? "";
-    if (!SECRET_NAME.test(name)) out.push(`манифест: proxy: secret это имя секрета с адресом прокси: ${SECRET_NAME_HINT}`);
-    if (m.secrets && name in m.secrets) out.push(`манифест: proxy: секрет ${name} уже ключ подключения в secrets, для прокси нужен свой`);
-    for (const [hook, w] of hooks) {
-      if (w.signature?.secret === name) out.push(`манифест: proxy: секрет ${name} уже подпись вебхука ${hook}, для прокси нужен свой`);
-    }
-    if (!m.proxy.hosts?.length) out.push("манифест: proxy: нужен hosts, хотя бы один хост из fetch");
-    for (const h of m.proxy.hosts ?? []) {
-      if (!fetch.has(hostOf(h))) out.push(`манифест: proxy: хост «${h}» не объявлен в fetch`);
-    }
+  const db = f.db ?? {};
+  if ((db.read?.length || db.write?.length) && !QUERY.has(f.kind) && !MUTATION.has(f.kind))
+    out.push(`${fn}: db бывает только у запросов и мутаций, действие работает с базой через ctx.runQuery и ctx.runMutation`);
+  if (db.write?.length && QUERY.has(f.kind)) out.push(`${fn}: запрос только читает, db.write бывает у мутаций`);
+  for (const t of db.read ?? []) if (!tables.has(t)) out.push(`${fn}: db.read: таблицы ${t} нет в schema.ts`);
+  for (const t of db.write ?? []) {
+    if (t.startsWith("_")) out.push(`${fn}: db.write: в ${t} пишет только платформа`);
+    else if (!tables.has(t)) out.push(`${fn}: db.write: таблицы ${t} нет в schema.ts`);
   }
-  if (hooks.length && m.db === false) out.push("манифест: вебхуки ставятся в очередь базы приложения, уберите db: false");
-  for (const [name, w] of hooks) {
-    if (!WEBHOOK_NAME.test(name)) out.push(`манифест: webhooks.${name}: имя это латиница, цифры и _, со строчной буквы`);
-    if (!w.signature && !w.allow?.length) out.push(`манифест: webhooks.${name}: нужна проверка запроса, signature (подпись) или allow (список адресов)`);
-    for (const a of w.allow ?? []) {
-      const bits = prefixBits(a);
-      if (bits === null) out.push(`манифест: webhooks.${name}: allow «${a}» не IP-адрес и не сеть CIDR`);
-      else if (bits === 0 && !w.signature) out.push(`манифест: webhooks.${name}: allow «${a}» разрешает любой адрес, а подписи нет: задайте signature или сузьте сеть`);
-    }
-    const secret = w.signature?.secret;
-    if (secret && m.secrets && secret in m.secrets) out.push(`манифест: webhooks.${name}: секрет ${secret} уже ключ подключения в secrets, для подписи нужен свой`);
-    const n = count((fn, f) => f.kind === "webhook" && fn.slice(fn.lastIndexOf(".") + 1) === name);
-    if (n !== 1) out.push(`манифест: webhooks.${name}: нужна ровно одна функция webhook с именем ${name} (найдено ${n})`);
+  if (f.files !== undefined && f.files !== "read" && f.files !== "write") out.push(`${fn}: files это "read" или "write"`);
+  if (f.files === "write" && QUERY.has(f.kind)) out.push(`${fn}: запрос только читает, files: "write" бывает у мутаций и действий`);
+  const pachca = f.pachca ?? {};
+  if ((pachca.bot?.length || pachca.user?.length) && (QUERY.has(f.kind) || MUTATION.has(f.kind)))
+    out.push(`${fn}: pachca бывает только у действий: запрос и мутация в Пачку не ходят`);
+  if (pachca.user?.length && BACKGROUND.has(f.kind))
+    out.push(`${fn}: pachca.user только у action: в фоне пользователя нет, пишите от бота (pachca.bot)`);
+  out.push(...scopeProblems(pachca).map((p) => `${fn}: ${p}`));
+  if (f.fetch?.length && (QUERY.has(f.kind) || MUTATION.has(f.kind))) out.push(`${fn}: fetch бывает только у действий`);
+  for (const h of f.fetch ?? []) {
+    if (!HOST.test(h)) out.push(`${fn}: fetch: "${h}": нужен точный хост, можно с портом, без схемы, пути и маски`);
+    else if (!hosts.has(h) && h !== hostOf(h)) out.push(`${fn}: fetch: "${h}": хост в нижнем регистре`);
   }
-  const events = m.pachca?.events ?? [];
-  if (events.length && m.db === false) out.push("манифест: события Пачки ставятся в очередь базы приложения, уберите db: false");
-  for (const e of events) {
-    const n = count((_, f) => f.kind === "pachcaEvent" && f.event === e);
-    if (n !== 1) out.push(`манифест: pachca.events: нужна ровно одна функция pachcaEvent("${e}") (найдено ${n})`);
+  const can = callable(f.kind);
+  for (const c of f.calls ?? []) {
+    const target = names[c];
+    if (!target) out.push(`${fn}: calls: функции ${c} нет`);
+    else if (!can.has(target.kind)) out.push(`${fn}: calls: ${f.kind} не может вызвать ${c} (${target.kind})`);
   }
-  for (const [fn, f] of Object.entries(functions)) {
-    if (f.kind === "pachcaEvent" && !events.includes(f.event ?? "")) out.push(`${fn}: обрабатывает событие «${f.event ?? ""}», которого нет в pachca.events манифеста`);
-  }
+  if (f.kind === "webhook") out.push(...webhookProblems(fn, fn.slice(fn.lastIndexOf(".") + 1), f.webhook ?? {}));
+  else if (f.webhook) out.push(`${fn}: настройки вебхука бывают только у webhook`);
   return out;
 }
 
-const FIELDS = ["description", "fetch", "browser", "secrets", "proxy", "webhooks", "pachca", "public", "db"];
-const PACHCA_FIELDS = ["bot", "user", "events"];
-const SECRET_FIELDS = ["host", "header", "prefix", "query", "path"];
-const PROXY_FIELDS = ["secret", "hosts"];
-const WEBHOOK_FIELDS = ["signature", "allow", "id"];
-
-/** Что платформа примет, но читать или вызывать не будет: опечатки в полях манифеста и функции webhook без записи в нём. */
-export function manifestWarnings(m: BuiltManifest, functions: BuiltFunctions): string[] {
-  const unknown = (at: string, value: unknown, fields: readonly string[]) =>
-    Object.keys(value ?? {}).filter((k) => !fields.includes(k)).map((k) => `манифест: поля ${at}${k} нет, платформа его не читает`);
-  const out = [...unknown("", m, FIELDS), ...unknown("pachca.", m.pachca, PACHCA_FIELDS), ...unknown("proxy.", m.proxy, PROXY_FIELDS)];
-  for (const [name, s] of Object.entries(m.secrets ?? {})) out.push(...unknown(`secrets.${name}.`, s, SECRET_FIELDS));
-  for (const [name, w] of Object.entries(m.webhooks ?? {})) out.push(...unknown(`webhooks.${name}.`, w, WEBHOOK_FIELDS));
-  for (const [fn, f] of Object.entries(functions)) {
+/** Правила сборки, которые платформа проверяет при загрузке версии: объявления функций, подключения, вебхуки, события, база. */
+export function artifactProblems(m: BuiltManifest, functions: BuiltFunctions, tables: readonly string[]): string[] {
+  const out: string[] = [];
+  const connections = Object.entries(m.connections ?? {});
+  if (connections.length > 20) out.push("подключений больше 20");
+  for (const [host, c] of connections) out.push(...connectionProblems(host, c));
+  const secrets = new Map<string, string>();
+  for (const [host, c] of connections) {
+    for (const s of [c.secret, c.proxy]) {
+      if (!s) continue;
+      const other = secrets.get(s);
+      if (other !== undefined && other !== host) out.push(`подключение ${host}: секрет ${s} уже у подключения ${other}, нужен свой`);
+      secrets.set(s, host);
+    }
+  }
+  out.push(...browserHostProblems(m.browser));
+  const tableSet = new Set(tables);
+  const hosts = new Set(connections.map(([h]) => h));
+  for (const [fn, f] of Object.entries(functions)) out.push(...functionProblems(fn, f, functions, tableSet, hosts));
+  const hooks = Object.entries(functions).filter(([, f]) => f.kind === "webhook");
+  if (hooks.length > 10) out.push("вебхуков больше 10");
+  const hookNames = new Map<string, string>();
+  for (const [fn, f] of hooks) {
     const name = fn.slice(fn.lastIndexOf(".") + 1);
-    if (f.kind === "webhook" && !Object.hasOwn(m.webhooks ?? {}, name)) out.push(`${fn}: обрабатывает вебхук «${name}», которого нет в webhooks манифеста: платформа его не вызовет`);
+    const other = hookNames.get(name);
+    if (other) out.push(`${fn}: вебхук ${name} уже есть (${other}): адрес /_hooks/${name} один, переименуйте функцию`);
+    hookNames.set(name, fn);
+    const secret = f.webhook?.signature?.secret;
+    if (secret && secrets.has(secret)) out.push(`${fn}: секрет ${secret} уже у подключения ${secrets.get(secret)}, для подписи нужен свой`);
   }
+  const events = new Map<string, string>();
+  for (const [fn, f] of Object.entries(functions)) {
+    if (f.kind !== "pachcaEvent") continue;
+    const other = events.get(f.event ?? "");
+    if (other) out.push(`${fn}: событие ${f.event} уже обрабатывает ${other}, на событие одна функция`);
+    events.set(f.event ?? "", fn);
+  }
+  if (m.db === false && (hooks.length || events.size)) out.push("вебхуки и события Пачки идут через очередь базы приложения: уберите db: false");
   return out;
+}
+
+/** Нужна ли база: таблицы схемы, вебхуки и события Пачки (они идут через очередь в ней). */
+export function builtDb(functions: BuiltFunctions, tables: readonly string[]): boolean {
+  return tables.some((t) => !t.startsWith("_")) || Object.values(functions).some((f) => f.kind === "webhook" || f.kind === "pachcaEvent");
 }

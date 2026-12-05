@@ -161,7 +161,7 @@ const conflictText = (app: string, base: number, current: number | undefined, fl
 const REFUSAL_FIX: Record<string, (ship: string) => string> = {
   protocol_unsupported: (ship) => `Соберите приложение на выпуске SDK: npm i @pachca/app-sdk@latest @pachca/app-react@latest, затем ${ship}. ` +
     'Если в тексте сказано, что платформа ещё не поддерживает протокол, дождитесь её обновления',
-  manifest_invalid: () => 'Исправьте manifest.ts или функции, на которые он ссылается, проверьте npx pachca-app check и загрузите снова',
+  manifest_invalid: () => 'Исправьте объявления функций, browser.ts или подключения, проверьте npx pachca-app check и загрузите снова',
   artifact_invalid: () => 'Исправьте код приложения, проверьте npx pachca-app check и загрузите снова',
   migration_blocked: () => 'Данные приложения не подходят под новую схему, код тут ни при чём. Сначала загрузите версию, где поле необязательное ' +
     'или старого типа, приведите данные мутацией, затем загрузите новую схему: https://dev.pachca.com/guides/apps/migrations',
@@ -170,7 +170,7 @@ const REFUSAL_FIX: Record<string, (ship: string) => string> = {
 // Отказы API до платформы: загрузка больше предела и права, которые приложениям не выдаются
 const STATUS_FIX: Record<number, string> = {
   413: 'Уменьшите папку приложения, файлы загружаются в base64, это на треть больше их размера. Обычно место занимают картинки, шрифты, видео и тяжёлые зависимости',
-  422: 'Исправьте то, что названо выше (обычно это права в manifest.ts), проверьте npx pachca-app check и загрузите снова',
+  422: 'Исправьте то, что названо выше (обычно это объявления функций), проверьте npx pachca-app check и загрузите снова',
 };
 
 function refusal(e: ApiError, ship: string): CliError | undefined {

@@ -641,6 +641,9 @@ gh workflow run apps.yml --ref main           # пакеты приложени�
   файла workflow. У пакета, который только что создан заглушкой, 404 значит,
   что trusted publisher ещё не добавлен или истёк за 48 часов: см. «Новый пакет
   в npm».
+- Шаг `NuGet login (OIDC)` в job `publish-cs` упал — nuget.org не выдал ключ:
+  политика trusted publishing не совпала с прогоном, отключилась или пуста
+  переменная `NUGET_USER`. См. «Trusted publishing в NuGet».
 - `Version ... already published, skipping` — норма, идемпотентность из условия (3).
 
 После зелёного прогона версия в реестре появляется не мгновенно: в логе шага
@@ -761,6 +764,41 @@ Workflow нового пакета устроен как `mcp-manifest.yml`: у 
 настройку, добавить её заново и повторить шаг 3. Пометить заглушку устаревшей
 командой `npm deprecate <пакет>@0.0.0 "Bootstrap placeholder"` можно по желанию,
 на публикацию это не влияет.
+
+## Trusted publishing в NuGet
+
+`Pachca.Sdk` выходит в NuGet без хранимого ключа. Job `publish-cs` в `sdk.yml`
+шагом `NuGet/login@v1` меняет OIDC-токен GitHub на ключ nuget.org, который
+живёт час, и публикует пакет этим ключом. Постоянного ключа в секретах
+репозитория нет.
+
+Работает это на двух настройках:
+
+- **Политика `pachca-openapi-sdk` на nuget.org.** Аккаунт `pachca`, меню
+  аккаунта → Trusted Publishing. Package Owner `pachca`, Repository Owner
+  `pachca`, Repository `openapi`, Workflow File `sdk.yml` (только имя файла, без
+  `.github/workflows/`), Environment пустой: у job `publish-cs` его нет. Scope
+  «Push only new package versions», в Glob Patterns and Packages одна строка
+  `Pachca.Sdk`. Новый пакет эта политика не создаст и не опубликует: его имя
+  добавляют в список, а для первой версии scope меняют на «Push new packages
+  and package versions».
+- **Переменная репозитория `NUGET_USER`.** Имя профиля nuget.org (не почта)
+  того, кто создал политику, сейчас `pachca`. По нему nuget.org ищет политику.
+  Если политику пересоздал другой человек, переменную меняют на его имя:
+  `gh variable set NUGET_USER --repo pachca/openapi --body <имя профиля>`.
+
+В списке политика должна быть Active, а рядом с Repository Owner и Repository
+стоять номера GitHub (`#104764606` и `#728668333`): к ним nuget.org привязывает
+политику, так что удалённый и созданный заново репозиторий с тем же именем под
+неё не подойдёт. Политика без номеров временная: она ждёт первой публикации и
+отключается, если за 7 дней публикации не было. Срок запускают заново на той же
+странице.
+
+Переименование `sdk.yml`, перенос публикации в другой workflow или environment
+у job `publish-cs` требуют поправить политику в тот же день: иначе шаг
+`NuGet login (OIDC)` упадёт на ближайшем выпуске SDK. Версия при этом не
+теряется: после правки политики перезапуск `sdk.yml` на `main` допубликует её
+(см. «Если публикация упала»).
 
 ## MCP Registry
 

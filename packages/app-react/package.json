@@ -21,7 +21,8 @@
     "THIRD_PARTY_LICENSES"
   ],
   "sideEffects": [
-    "./dist/ui.css"
+    "./dist/ui.css",
+    "./dist/ui/internal/hostControls.js"
   ],
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

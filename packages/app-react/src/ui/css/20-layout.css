@@ -41,11 +41,6 @@
     .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) .pui-button-with-icon:disabled { border-color: transparent; background: var(--pui-button-disabled); box-shadow: none; color: var(--pui-foreground-disabled); }
     .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) .pui-button-with-icon > .pui-button-label { gap: 0; }
   }
-  @container pui (max-width: 383.98px) {
-    .pui-page-column { --pui-gutter: 12px; }
-    .pui-page-tabs { padding-left: 2px; }
-    .pui-page-actions { padding-inline: 12px; }
-  }
 
   /* Строка над содержимым */
   .pui-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
@@ -249,5 +244,24 @@
   @media (prefers-reduced-motion: reduce) {
     .pui-progress-fill, .pui-list-item, .pui-card-opens { transition: none; }
     .pui-list-skeleton > span { animation: none; }
+  }
+
+  /* Шапка экрана у верхнего края: кнопки и вкладки не заходят под кнопки Пачки «⋯ ✕» */
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head { padding-right: var(--pui-controls-end); }
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head > .pui-page-actions { padding-right: 0; }
+  /* Экран без шапки: колонка, которая доходит до кнопок Пачки «⋯ ✕» у правого края, начинается ниже них.
+     Пороги: ширина колонки и два отступа по 92 px, чтобы угол 112 px остался справа от неё */
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-full { padding-top: max(var(--pui-gutter), var(--pui-controls-bottom)); }
+  @container pui (max-width: 1343.98px) {
+    :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-wide { padding-top: max(var(--pui-gutter), var(--pui-controls-bottom)); }
+  }
+  @container pui (max-width: 1023.98px) {
+    :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-narrow { padding-top: max(var(--pui-gutter), var(--pui-controls-bottom)); }
+  }
+  /* Кнопки с подписями в узкой шапке уходят под вкладки: угол оставляет строка вкладок, кнопки ниже во всю ширину */
+  @container pui (max-width: 479.98px) {
+    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon)) { padding-right: 0; }
+    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon)) > .pui-page-tabs { padding-right: var(--pui-controls-end); }
+    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon)) > .pui-page-actions { padding-right: 20px; }
   }
 }

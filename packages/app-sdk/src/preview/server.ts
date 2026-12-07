@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import type { PreviewEvent } from './bridge.js';
 import { APP_HEADERS, appCsp, STAND_CSP } from './csp.js';
+import { controlsParam, parseControls } from './host-controls.js';
 import { pathError, type PreviewSite } from './site.js';
 import { STAND_CSS, standPage } from './stand-page.js';
 
@@ -184,6 +185,8 @@ export async function previewServer(site: PreviewSite, options: ServerOptions): 
     if (req.method !== 'GET' && req.method !== 'HEAD') return text(req, res, 405, 'Только GET', { Allow: 'GET, HEAD' });
     const asked = url.searchParams.get('theme');
     const theme = asked === 'light' || asked === 'dark' ? asked : undefined;
+    // Кнопки Пачки поверх угла переходят на экран вместе с темой, как их передаёт Пачка
+    const controls = parseControls(url.searchParams.get('controls'));
 
     if (path === '/_pachca/sdk.js') return send(req, res, 200, { 'Content-Type': TYPES.js!, ...APP_HEADERS }, site.sdk);
     if (path === '/_pachca/stand') return send(req, res, 302, { Location: '/_pachca/stand/' });
@@ -195,6 +198,7 @@ export async function previewServer(site: PreviewSite, options: ServerOptions): 
       if (pathError(to)) return text(req, res, 400, 'to: адрес экрана с одной / в начале');
       const target = new URL(to, url.origin);
       if (theme) target.searchParams.set('theme', theme);
+      if (controls) target.searchParams.set('controls', controlsParam(controls));
       return redirect(req, res, target.pathname + target.search + target.hash, '');
     }
     if (path.startsWith('/_pachca/shot/')) {
@@ -208,6 +212,7 @@ export async function previewServer(site: PreviewSite, options: ServerOptions): 
       if (!shot) return text(req, res, 404, `Нет снимка ${name} в preview.ts`);
       const target = new URL(shot.path, url.origin);
       if (theme) target.searchParams.set('theme', theme);
+      if (controls) target.searchParams.set('controls', controlsParam(controls));
       return redirect(req, res, target.pathname + target.search + target.hash, encodeURIComponent(shot.name));
     }
     const file = FILE.exec(path);

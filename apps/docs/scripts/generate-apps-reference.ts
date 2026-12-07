@@ -875,6 +875,8 @@ function components() {
   const field = sourceFile(path.join(UI, 'internal/field.tsx'));
   const fieldBase = interfaceOf(field, 'FieldBase');
   for (const s of index.statements) {
+    // Импорт без имён загружает модуль ради его действия (место кнопок Пачки), в справке его нет
+    if (ts.isImportDeclaration(s) && !s.importClause) continue;
     if (!ts.isExportDeclaration(s) || !s.exportClause || !ts.isNamedExports(s.exportClause)) {
       missing('only `export { … } from "./…"`', index);
     }

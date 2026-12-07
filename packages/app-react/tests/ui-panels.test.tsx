@@ -499,9 +499,10 @@ test("Sheet: в портале с ролью окна, заголовок и с�
   expect(document.getElementById(sheet.getAttribute("aria-describedby")!)?.textContent).toBe("№ 1042");
   expect(focused()).toBe(sheet);
   expect(one(".pui-sheet-body").textContent).toBe("подробности");
-  expect(all(".pui-sheet-actions button").map((b) => b.getAttribute("aria-label"))).toEqual(["Изменить", "Закрыть"]);
+  expect(all(".pui-sheet-actions button").map((b) => b.getAttribute("aria-label"))).toEqual(["Изменить"]);
+  expect(all(".pui-sheet-header > button").map((b) => b.getAttribute("aria-label"))).toEqual(["Скрыть панель"]);
   expect(one(".pui-sheet-footer").childElementCount).toBe(0);
-  await click(button("Закрыть"));
+  await click(button("Скрыть панель"));
   await pause(60);
   expect(all('[role="dialog"]')).toHaveLength(0);
   expect(focused().id).toBe("open");
@@ -547,6 +548,7 @@ test("Sheet: кнопки внизу, «Назад» в шапке, ширина
   expect(sheet.className).toBe("pui-sheet pui-sheet-lg mine");
   expect(one(".pui-sheet-footer").textContent).toBe("Сохранить");
   expect(one(".pui-sheet-header > :first-child").getAttribute("aria-label")).toBe("Назад");
+  expect(all(".pui-sheet-header button").map((b) => b.getAttribute("aria-label"))).not.toContain("Скрыть панель");
   expect(one(".pui-sheet-start > .face")).toBeTruthy();
   await click(button("Назад"));
   expect(back).toHaveBeenCalledTimes(1);

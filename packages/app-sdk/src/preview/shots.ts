@@ -29,6 +29,7 @@ import {
   type ViewReport,
 } from './report.js';
 import { TALL_CAP, VIEWS, type View } from './views.js';
+import { controlsParam, WEB_CONTROLS } from './host-controls.js';
 
 /** Имя снимка: файл `.preview/<имя>.<вид>.png` и адрес `/_pachca/shot/<имя>`. */
 export const SHOT_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
@@ -269,11 +270,13 @@ async function framesCheck(shooter: Shooter): Promise<void> {
   }
 }
 
-function shotUrl(origin: string, shot: PlannedShot, theme: string): string {
+/** Сайдбар и окно это веб Пачки: кнопки «⋯ ✕» поверх угла. В мобильном приложении их нет. */
+function shotUrl(origin: string, shot: PlannedShot, theme: string, web: boolean): string {
   const base = origin.replace(/\/+$/, '');
+  const query = `theme=${theme}${web ? `&controls=${controlsParam(WEB_CONTROLS)}` : ''}`;
   return shot.fromFile
-    ? `${base}/_pachca/shot/${encodeURIComponent(shot.source ?? shot.name)}?theme=${theme}`
-    : `${base}/_pachca/shot/?to=${encodeURIComponent(shot.path)}&theme=${theme}`;
+    ? `${base}/_pachca/shot/${encodeURIComponent(shot.source ?? shot.name)}?${query}`
+    : `${base}/_pachca/shot/?to=${encodeURIComponent(shot.path)}&${query}`;
 }
 
 async function settle(page: ShooterPage, capMs: number): Promise<number | undefined> {
@@ -328,7 +331,7 @@ async function shootView(
   };
   try {
     try {
-      await page.navigate(shotUrl(o.origin, job.shot, spec.theme));
+      await page.navigate(shotUrl(o.origin, job.shot, spec.theme, !spec.touch));
       await wait();
       if (spec.touch && !(await page.evaluate<boolean>(TOUCH_EXPRESSION))) {
         throw new CliError(`касание в этом браузере не включилось: ${shooter.browser}`, EXIT.error);

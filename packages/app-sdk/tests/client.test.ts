@@ -25,7 +25,7 @@ const method = (client: Record<string, unknown>, name: string) => {
 for (const c of fixture.calls) {
   test(`pachca-transport.json: ${c.what}`, async () => {
     const { t, sent } = transport(c.reply);
-    const run = method(pachcaClient(t, c.side as 'bot' | 'user', fixture.scopes[c.side as 'bot' | 'user'], c.role), c.method)(c.args);
+    const run = method(pachcaClient(t, c.side as 'bot' | 'user', fixture.scopes[c.side as 'bot' | 'user']), c.method)(c.args);
     if (c.error) {
       const e = (await run.catch((x: unknown) => x)) as PachcaError;
       same('pachca-transport.json', `${c.method}: ошибка`, [e instanceof PachcaError, e.status, e.code, e.message], [true, c.error.status, c.error.code, 'message' in c.error ? c.error.message : e.message]);
@@ -39,7 +39,7 @@ for (const c of fixture.calls) {
 for (const r of fixture.refusals) {
   test(`pachca-transport.json: отказ до запроса, ${r.what}`, async () => {
     const { t, sent } = transport({ status: 200 });
-    const e = (await method(pachcaClient(t, r.side as 'bot' | 'user', fixture.scopes[r.side as 'bot' | 'user'], r.role), r.method)().catch((x: unknown) => x)) as Error & {
+    const e = (await method(pachcaClient(t, r.side as 'bot' | 'user', fixture.scopes[r.side as 'bot' | 'user']), r.method)().catch((x: unknown) => x)) as Error & {
       code: string;
     };
     same('pachca-transport.json', `${r.method}: отказ`, [e.code, e.message], [r.code, r.message]);
@@ -49,7 +49,7 @@ for (const r of fixture.refusals) {
 
 test('profile:read у пользователя есть, если объявление даёт ему любые права', async () => {
   const { t, sent } = transport({ status: 200, data: { data: { id: 1 } } });
-  await method(pachcaClient(t, 'user', ['chats:read'], 'user'), 'profile.getProfile')();
+  await method(pachcaClient(t, 'user', ['chats:read']), 'profile.getProfile')();
   expect(sent).toHaveLength(1);
 });
 

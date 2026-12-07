@@ -3,4 +3,4 @@
  * (`AppProtocol` платформы равен этому номеру, их сверяет тест платформы). Поднимается вместе с изменением формата из
  * `contract/` (см. contract/README.md).
  */
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;

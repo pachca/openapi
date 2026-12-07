@@ -1,10 +1,12 @@
 {
   "_comment": "Коды ошибок, на которые опирается собранное приложение (SDK, @pachca/app-react, код функций). Изменение кода или статуса требует подъёма версии протокола, см. contract/README.md.",
   "function": {
-    "_comment": "Отказ вызова функции: ответ /_fn ({error, message} со статусом) и ошибка в result и transition шлюза ({code, message, status}).",
+    "_comment": "Отказ вызова функции: ответ /_fn ({error, message} со статусом), ошибка в result и transition шлюза ({code, message, status}) и ответ внешнего API. caller_forbidden: функция не открыта этому способу вызова (callers). not_in_audience: вызывающему не видно приложение или он не входит ни в одну аудиторию функции (audiences).",
     "invalid_args": 400,
     "invalid_result": 500,
     "unknown_function": 404,
+    "caller_forbidden": 403,
+    "not_in_audience": 403,
     "method_not_allowed": 405,
     "read_only": 403,
     "consent_required": 403,

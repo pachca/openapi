@@ -1,12 +1,14 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { requireEmployee, requireManager } from "./lib/access";
+import schema from "../schema";
 
 export const list = query({
   docs: "Свои заявки сотрудника, новые сверху",
   callers: { iframe: true, api: true },
   db: { read: ["requests"] },
   args: {},
+  returns: v.array(doc(schema, "requests")),
   handler: async (ctx) => {
     const me = requireEmployee(ctx);
     return ctx.db

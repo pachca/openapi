@@ -1,15 +1,17 @@
-import { AppError, v, type Id } from "@pachca/app-sdk/server";
+import { AppError, doc, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { internalMutation, internalQuery, mutation, query, type Ctx } from "../_generated/server";
 import { addDays, at, isDate, today } from "../shared/dates";
 import { KINDS } from "../shared/kinds";
 import { admin, employee } from "./lib/access";
+import schema from "../schema";
 
 export const mine = query({
   docs: "Заявки сотрудника, новые сверху, до 100",
   callers: { iframe: true, api: true },
   db: { read: ["requests"] },
   args: {},
+  returns: v.array(doc(schema, "requests")),
   handler: async (ctx) => {
     const { id } = employee(ctx.actor);
     return ctx.db
@@ -45,6 +47,7 @@ export const create = mutation({
   db: { read: ["approvers"], write: ["requests"] },
   calls: ["notify.ask"],
   args: { kind: v.string(), startsOn: v.string(), endsOn: v.string(), approver: v.string(), comment: v.optional(v.string()) },
+  returns: v.id("requests"),
   handler: async (ctx, args): Promise<Id<"requests">> => {
     const { id: author } = employee(ctx.actor);
     if (!Object.hasOwn(KINDS, args.kind)) throw new AppError("Выберите тип заявки", { code: "bad_kind" });
@@ -133,7 +136,6 @@ export const cancel = mutation({
 export const waiting = query({
   docs: "Все заявки, которые ждут решения, до 200",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   db: { read: ["requests"] },
   args: {},
   handler: async (ctx) => {
@@ -146,7 +148,6 @@ export const waiting = query({
 export const reassign = mutation({
   docs: "Передаёт заявку другому согласующему и пишет ему заново",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   db: { read: ["approvers"], write: ["requests"] },
   calls: ["notify.ask"],
   args: { id: v.id("requests"), approver: v.string() },

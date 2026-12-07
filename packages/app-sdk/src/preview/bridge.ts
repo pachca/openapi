@@ -12,6 +12,7 @@ import type {
   Pachca,
   UploadOptions,
 } from "../index.js";
+import type { Actor as FnActor } from "../server.js";
 import type { Actor, Preview } from "./index.js";
 import { parseControls } from "./host-controls.js";
 
@@ -118,7 +119,7 @@ const BUILTINS: Kinds = {
   "_files.downloadUrl": "action",
 };
 
-const DEFAULT_ACTOR: Actor = { id: "1", role: "admin" };
+const DEFAULT_ACTOR: FnActor = { id: "1", role: "admin", audiences: [] };
 const FILE_PATH = /^\/_files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Имя снимка по адресу: "/" → index, "/notes/1" → notes-1. */
@@ -170,7 +171,8 @@ const NONE = Symbol("none");
 
 export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env: StandInEnv = {}): StandIn {
   const shot = env.shot ? preview?.shots?.find((s) => shotName(s) === env.shot) : undefined;
-  const actor: Actor = shot?.actor ?? preview?.actor ?? DEFAULT_ACTOR;
+  const given: Actor | undefined = shot?.actor ?? preview?.actor;
+  const actor: FnActor = given ? { ...given, audiences: given.audiences ?? [] } : DEFAULT_ACTOR;
   const events: PreviewEvent[] = [];
   const seen = new Set<string>();
   const emit = (event: PreviewEvent, key?: string) => {
@@ -247,7 +249,7 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
   const run = (name: string, answer: unknown, args: unknown): Outcome => {
     if (typeof answer !== "function") return settle(name, answer);
     try {
-      return settle(name, (answer as (a: unknown, c: { actor: Actor }) => unknown)(clone(args ?? {}), { actor }));
+      return settle(name, (answer as (a: unknown, c: { actor: FnActor }) => unknown)(clone(args ?? {}), { actor }));
     } catch (e) {
       return { t: "fail", e: thrown(name, e) };
     }

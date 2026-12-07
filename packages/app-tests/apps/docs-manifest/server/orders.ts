@@ -1,5 +1,6 @@
-import { AppError, connection, v } from "@pachca/app-sdk/server";
+import { AppError, audience, connection, doc, v } from "@pachca/app-sdk/server";
 import { action, internalMutation, internalQuery, mutation, query } from "../_generated/server";
+import schema from "../schema";
 
 // Ключ DELIVERY_KEY платформа добавит в заголовок Authorization
 export const delivery = connection({
@@ -12,11 +13,15 @@ export const delivery = connection({
 // Ключ GEO_KEY уходит параметром key
 export const geo = connection({ host: "geo.example.com:8443", secret: "GEO_KEY", query: "key" });
 
+// Аудитория: кому из сотрудников открыты функции с ней. Состав задают в настройках приложения в Пачке
+export const managers = audience({ docs: "Менеджеры, которые ведут заказы" });
+
 export const list = query({
   docs: "Последние сто заказов",
   callers: { iframe: true, api: true },
   db: { read: ["orders"] },
   args: {},
+  returns: v.array(doc(schema, "orders")),
   handler: async (ctx) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
     return ctx.db.query("orders").order("desc").take(100);
@@ -26,7 +31,7 @@ export const list = query({
 export const remove = mutation({
   docs: "Удаляет заказ",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
+  audiences: [managers],
   db: { write: ["orders"] },
   args: { id: v.id("orders") },
   handler: async (ctx, args) => {

@@ -1,6 +1,7 @@
-import { AppError, connection, v } from "@pachca/app-sdk/server";
+import { AppError, connection, doc, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, internalMutation, query } from "../_generated/server";
+import schema from "../schema";
 
 /** Сервис курсов: ключ RATES_KEY платформа допишет к адресу параметром `api_key`. */
 const ratesApi = connection({ host: "api.example.com", secret: "RATES_KEY", query: "api_key" });
@@ -37,5 +38,6 @@ export const list = query({
   callers: { iframe: true, api: true },
   db: { read: ["rates"] },
   args: {},
+  returns: v.array(doc(schema, "rates")),
   handler: (ctx) => ctx.db.query("rates").take(100),
 });

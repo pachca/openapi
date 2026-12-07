@@ -10,7 +10,7 @@ type Node = { type: string; start: number; end: number; [key: string]: any };
 
 const BUILDERS = new Set(['query', 'mutation', 'action', 'internalQuery', 'internalMutation', 'internalAction', 'job', 'webhook', 'pachcaEvent']);
 /** Поля объявления, которые сборка читает из кода: только литералы. */
-const LITERAL_FIELDS = new Set(['docs', 'callers', 'who', 'db', 'files', 'pachca', 'calls', 'signature', 'allow', 'id']);
+const LITERAL_FIELDS = new Set(['docs', 'callers', 'db', 'files', 'pachca', 'calls', 'signature', 'allow', 'id']);
 const DB_READ = new Set(['query', 'get']);
 const DB_WRITE = new Set(['insert', 'patch', 'delete']);
 const FILES_WRITE = new Set(['generateUploadUrl', 'delete']);
@@ -120,6 +120,8 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   const builders = new Map<string, string>();
   const connectionFns = new Set<string>();
   const connectionVars = new Set<string>();
+  const audienceFns = new Set<string>();
+  const audienceVars = new Set<string>();
   for (const s of program.body as Node[]) {
     if (s.type !== 'ImportDeclaration') continue;
     const from = String(s.source.value);
@@ -131,8 +133,12 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       const imported = sp.imported.name ?? sp.imported.value;
       if (server && BUILDERS.has(imported)) builders.set(sp.local.name, imported);
       else if (from === '@pachca/app-sdk/server' && imported === 'connection') connectionFns.add(sp.local.name);
-      // Импорт из своего модуля может быть подключением: его проверяет файл модуля. Ссылки и строители SDK подключениями не бывают
-      else if (!/(^|\/)_generated\//.test(from) && !from.startsWith('@pachca/')) connectionVars.add(sp.local.name);
+      else if (from === '@pachca/app-sdk/server' && imported === 'audience') audienceFns.add(sp.local.name);
+      // Импорт из своего модуля может быть подключением или аудиторией: их проверяет файл модуля. Ссылки и строители SDK ими не бывают
+      else if (!/(^|\/)_generated\//.test(from) && !from.startsWith('@pachca/')) {
+        connectionVars.add(sp.local.name);
+        audienceVars.add(sp.local.name);
+      }
     }
   }
   const module = rel.startsWith('server/') && !rel.slice(7).includes('/') ? basename(rel, '.ts') : null;
@@ -150,10 +156,17 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier') {
       const init = bare(n.init);
       if (init?.type === 'CallExpression' && init.callee.type === 'Identifier' && connectionFns.has(init.callee.name)) connectionVars.add(n.id.name);
+      if (init?.type === 'CallExpression' && init.callee.type === 'Identifier' && audienceFns.has(init.callee.name)) audienceVars.add(n.id.name);
     }
     if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier') return;
     if (connectionFns.has(n.callee.name)) {
       if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: connection({...}) только литералами: сборка читает подключение из кода как есть`);
+      return;
+    }
+    if (audienceFns.has(n.callee.name)) {
+      if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: audience({ docs }) только литералом: описание аудитории видит админ, сборка читает его из кода как есть`);
+      if (parent?.type !== 'VariableDeclarator' || parent.id.type !== 'Identifier')
+        problems.push(`${at(n)}: аудиторию объявляйте экспортом модуля server/: export const planners = audience({ docs: "…" }), имя экспорта это имя аудитории`);
       return;
     }
     const kind = builders.get(n.callee.name);
@@ -190,6 +203,16 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
             return x && ((x.type === 'Literal' && typeof x.value === 'string') || (x.type === 'Identifier' && connectionVars.has(x.name)));
           });
         if (!ok) problems.push(`${at(p)}: fetch это список хостов литералами и подключений (connection), объявленных в server/`);
+      }
+      if (key === 'audiences') {
+        const arr = bare(p.value);
+        const ok =
+          arr?.type === 'ArrayExpression' &&
+          arr.elements.every((e: Node | null) => {
+            const x = bare(e);
+            return x?.type === 'Identifier' && audienceVars.has(x.name);
+          });
+        if (!ok) problems.push(`${at(p)}: audiences это список аудиторий (audience), объявленных в server/, по имени: audiences: [planners]`);
       }
       if (key === 'handler') {
         const fn = bare(p.value);

@@ -1,6 +1,7 @@
-import { AppError, connection, v } from "@pachca/app-sdk/server";
+import { AppError, audience, connection, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, internalAction, internalMutation, internalQuery, job, mutation, pachcaEvent, query, webhook } from "../_generated/server";
+export const editors = audience({ docs: "Кто добавляет пункты в списки" });
 const api = connection({ host: "api.example.com", secret: "API_KEY", header: "Authorization", prefix: "Bearer " });
 
 export const list = query({
@@ -21,7 +22,7 @@ export const list = query({
 export const add = mutation({
   docs: "Добавляет пункт в список",
   callers: { iframe: true, api: true },
-  who: { roles: ["owner", "admin", "user"] },
+  audiences: [editors],
   db: { write: ["items"] },
   args: { list: v.ref("lists"), text: v.string(), image: v.optional(v.file()) },
   returns: v.id("items"),

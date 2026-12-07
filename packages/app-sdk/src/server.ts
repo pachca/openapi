@@ -5,11 +5,12 @@ export type * from "./events.js";
 
 import type { PachcaClientOf, SideFilesOf } from "./pachca.js";
 import type {
-  Callers, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf, Who,
+  Audiences, Callers, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
 } from "./rights.js";
 export {
-  connection, ROLES, type Callers, type Connection, type ConnectionInput, type ConnectionPlace, type DbDecl, type Declarations,
-  type FetchEntry, type FetchInit, type FetchResponse, type FetchUrl, type FilesDecl, type PachcaDecl, type Role, type ScopeOf, type Who,
+  audience, connection, type Audience, type Audiences, type Callers, type Connection, type ConnectionInput, type ConnectionPlace,
+  type DbDecl, type Declarations, type FetchEntry, type FetchInit, type FetchResponse, type FetchUrl, type FilesDecl, type PachcaDecl,
+  type Role, type ScopeOf,
 } from "./rights.js";
 export {
   PachcaError,
@@ -157,6 +158,22 @@ export type Doc<S extends Schema, N extends TableName<S>> = Flatten<
   { _id: Id<N>; _creationTime: number } & Infer<FieldsOf<S, N>>
 >;
 
+/**
+ * Документ таблицы как значение `v`: поля таблицы и системные `_id`, `_creationTime`. Для `returns` и аргументов, которые
+ * возвращают и принимают документы целиком: `returns: v.array(doc(schema, "tasks"))`. Поля, которые функция добавляет к
+ * документу, третьим аргументом: `doc(schema, "tasks", { ownerName: v.string() })`.
+ */
+export function doc<S extends Schema, N extends TableName<S>, const E extends FieldsDef = {}>(
+  schema: S,
+  table: N,
+  extra?: E
+): Validator<Flatten<Doc<S, N> & Infer<E>>, false> {
+  const t = schema.tables[table];
+  if (!t) throw new Error(`doc: таблицы ${table} нет в схеме`);
+  const fields: FieldsDef = { _id: v.id(table), _creationTime: v.number(), ...t._fields, ...extra };
+  return make<Flatten<Doc<S, N> & Infer<E>>, false>(objectSchema(fields), false);
+}
+
 
 /**
  * Равенства по началу списка полей индекса, по порядку: `q.eq("a", x).eq("b", y)` для индекса `["a", "b"]`.
@@ -210,6 +227,11 @@ export interface Actor {
   readonly id: string;
   /** Роль в компании: `owner`, `admin`, `user`, `multi_guest` или `guest`. */
   readonly role: Role;
+  /**
+   * Аудитории приложения, в которые сотрудник входит сейчас (имена экспортов `audience`): чтобы интерфейс прятал недоступное.
+   * Доступ к функции всё равно проверяет платформа по `audiences` её объявления.
+   */
+  readonly audiences: readonly string[];
 }
 
 
@@ -491,8 +513,8 @@ type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
   ? {
       /** Кто вызывает: `iframe` экран приложения, `api` внешний API с токеном пользователя. Хотя бы один. */
       callers: Callers;
-      /** Кому из сотрудников можно. Без `who` всем, кто видит приложение. */
-      who?: Who;
+      /** Кому открыта: тем, кто видит приложение и входит хотя бы в одну аудиторию. Без `audiences` всем, кто видит приложение. */
+      audiences?: Audiences;
     }
   : {}) &
   (K["db"] extends "write"
@@ -517,7 +539,20 @@ export type FnCtx<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C extends
   FetchCtx<F extends readonly (infer E)[] ? E : never> &
   PachcaCtx<Api, P>;
 
-/** Строитель функции: `returns` необязателен, а если задан, обработчик обязан вернуть именно этот тип. */
+type IsAnyOrUnknown<T> = 0 extends 1 & T ? true : unknown extends T ? true : false;
+/** Без `returns` функция не открыта внешнему API: `callers.api` требует `returns`. */
+type WithoutReturns<K extends Caps> = (K["public"] extends true ? { callers: { readonly api?: false } } : {}) & { returns?: undefined };
+/**
+ * Обработчик без `returns` возвращает известный тип. При `any` и `unknown` у вызова строителя появляется `this` с этим
+ * требованием, вызов его не даёт и не компилируется. Проверка в `this` и `R = never` по умолчанию, потому что первый проход
+ * вывода типов не видит обработчик с параметрами: проверка в самом объявлении увидела бы `unknown` и сломала бы вывод `ctx`.
+ */
+type KnownResult<R> = IsAnyOrUnknown<R> extends true ? { "returns is required: the handler returns any or unknown": never } : unknown;
+/**
+ * Строитель функции. Если `returns` задан, обработчик обязан вернуть именно этот тип. Обязателен он у функций, открытых
+ * внешнему API (`callers: { api: true }`: схема ответа это контракт для внешних клиентов), и у тех, чей обработчик
+ * возвращает `any` или `unknown`; остальным тип результата даёт TypeScript.
+ */
 interface Builder<S extends Schema, Api, Names extends string, K extends Caps, Kind extends FunctionKind> {
   <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
     def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
@@ -526,12 +561,12 @@ interface Builder<S extends Schema, Api, Names extends string, K extends Caps, K
       handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C>, args: Infer<A>) => NoInfer<R> | Promise<NoInfer<R>>;
     }
   ): Def<Kind, Infer<A>, R>;
-  <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
+  <A extends FieldsDef, R = never, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
+    this: KnownResult<R>,
     def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
       args: A;
-      returns?: undefined;
       handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C>, args: Infer<A>) => R | Promise<R>;
-    }
+    } & WithoutReturns<K>
   ): Def<Kind, Infer<A>, Awaited<R>>;
 }
 
@@ -574,6 +609,8 @@ interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
   <E extends PachcaEventType, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
     event: E,
     def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> & {
+      /** Запускать только на события, автор которых входит хотя бы в одну аудиторию. Без `audiences` на события всех. */
+      audiences?: Audiences;
       handler: (ctx: FnCtx<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C>, event: PachcaEvents[E]) => unknown | Promise<unknown>;
     }
   ): PachcaEventDef<E>;

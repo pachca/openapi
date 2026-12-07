@@ -53,7 +53,6 @@ export const post = internalAction({
 export const toggle = mutation({
   docs: "Включает или выключает утреннюю сводку согласующим",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   db: { write: ["digests"] },
   calls: ["digest.tick"],
   args: { on: v.boolean() },
@@ -69,7 +68,6 @@ export const toggle = mutation({
 export const status = query({
   docs: "Включена ли утренняя сводка",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   db: { read: ["digests", "_scheduled"] },
   args: {},
   handler: async (ctx) => {

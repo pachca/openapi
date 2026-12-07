@@ -171,7 +171,7 @@ const fallback = (url: string, f: Any = fetch as unknown as Any) => f(url);
 export const one = action({ docs: "x", callers: { iframe: true }, fetch: ["api.example.com"], args: {}, handler: async (ctx) => (await ctx.fetch("https://api.example.com")).headers.get("X-Total") });
 export const two = action({ docs: "x", callers: { iframe: true }, args: {}, handler: () => load(async () => ({ text: async () => "" }), "https://api.example.com") });
 export const has = action({ docs: "x", callers: { iframe: true }, args: {}, handler: () => typeof fetch === "function" && typeof fetch !== "undefined" && typeof globalThis.fetch === "function" });
-export const given = action({ docs: "x", callers: { iframe: true }, args: {}, handler: () => fallback("https://api.example.com", () => 1) });
+export const given = action({ docs: "x", callers: { iframe: true }, args: {}, handler: () => String(fallback("https://api.example.com", () => 1)) });
 export const inline = action({ docs: "x", callers: { iframe: true }, args: {}, handler: async () => (await fetch("data:text/plain;base64,aGk=")).status });
 `
     );

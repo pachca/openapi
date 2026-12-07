@@ -12,7 +12,8 @@ const keys = <T>(record: All<T>) => Object.keys(record).sort();
 const schema = defineSchema({ t: defineTable({ x: v.string() }) });
 const { query, mutation, action, internalAction } = createFunctions<typeof schema, PachcaApi, 't.f'>();
 const api = connection({ host: 'api.example.com', secret: 'KEY', header: 'Authorization' });
-const run = (def: { handler: (ctx: never, args: {}) => unknown }) => def.handler(undefined as never, {}) as Record<string, string[]>;
+// Без формы в параметре: тип объявления не подсказывает строителю результат, его выводит обработчик
+const run = (def: unknown) => (def as { handler: (ctx: never, args: {}) => unknown }).handler(undefined as never, {}) as Record<string, string[]>;
 
 const q = run(query({ docs: 'q', callers: { iframe: true }, db: { read: ['t'] }, files: 'read', args: {},
   handler: (ctx) => ({ ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true }) }) }));
@@ -42,7 +43,7 @@ export const ctx = {
   'files.writer': keys<FilesWriter>({ delete: true, generateUploadUrl: true, metadata: true, url: true }),
   scheduler: keys<Scheduler>({ cancel: true, runAfter: true, runAt: true }),
   app: keys<AppInfo>({ id: true, url: true }),
-  actor: keys<Actor>({ id: true, role: true }),
+  actor: keys<Actor>({ audiences: true, id: true, role: true }),
 };
 
 export const upload = {

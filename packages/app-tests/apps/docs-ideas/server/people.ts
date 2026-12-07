@@ -16,7 +16,6 @@ export async function namesOf(ctx: Db, userIds: string[]): Promise<Map<string, s
 export const me = query({
   docs: "Кто открыл приложение: id сотрудника и администратор ли он",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin", "user"] },
   args: {},
   handler: async (ctx) => {
     const { id } = employee(ctx.actor);
@@ -28,7 +27,6 @@ export const me = query({
 export const hello = action({
   docs: "Запоминает имя сотрудника из Пачки, чтобы показывать его в записях",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin", "user"] },
   pachca: { bot: ["users:read"] },
   calls: ["people.save"],
   args: {},

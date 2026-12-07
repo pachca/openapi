@@ -1,8 +1,8 @@
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import ctxFixture from '../contract/ctx.json' with { type: 'json' };
 import dialect from '../contract/dialect.json' with { type: 'json' };
 import files from '../contract/files.json' with { type: 'json' };
-import { v, type Validator } from '../src/server.ts';
+import { defineSchema, defineTable, doc, v, type Validator } from '../src/server.ts';
 import { ctx, upload } from './ctx.ts';
 import { same } from './contract.ts';
 
@@ -53,4 +53,12 @@ test('сессия загрузки файла (files.json)', () => {
     const p = (s as { presignedUpload?: object }).presignedUpload;
     if (p) same('files.json', `${name}: поля presignedUpload`, Object.keys(p).sort(), upload.presigned);
   }
+});
+
+test('doc: документ таблицы это объект с _id, _creationTime и полями таблицы, третий аргумент добавляет поля', () => {
+  const schema = defineSchema({ tasks: defineTable({ text: v.string(), note: v.optional(v.string()) }) });
+  const fields = { _id: v.id('tasks'), _creationTime: v.number(), text: v.string(), note: v.optional(v.string()) };
+  expect(doc(schema, 'tasks')).toMatchObject({ schema: v.object(fields).schema, optional: false });
+  expect(doc(schema, 'tasks', { owner: v.string() }).schema).toEqual(v.object({ ...fields, owner: v.string() }).schema);
+  expect(() => doc(schema, 'missing' as 'tasks')).toThrow('doc: таблицы missing нет в схеме');
 });

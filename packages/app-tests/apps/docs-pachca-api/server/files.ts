@@ -9,7 +9,6 @@ const cell = (text = "") => `"${text.replace(/^[=+\-@]/, "'$&").replaceAll('"', 
 export const report = action({
   docs: "Присылает администратору от бота CSV-файл со списком сотрудников. Выгружает администратор",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   pachca: { bot: ["uploads:write", "messages:create"] },
   calls: ["employees.all"],
   args: {},

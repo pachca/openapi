@@ -2,10 +2,10 @@
 // события, хосты браузера. Проверяет tsc --noEmit.
 import { defineBrowser } from "../../src/browser.ts";
 import type { PachcaApi } from "../../src/generated/pachca.ts";
-import { connection, createFunctions, defineSchema, defineTable, v } from "../../src/server.ts";
+import { audience, connection, createFunctions, defineSchema, defineTable, doc, v, type Doc, type Validator } from "../../src/server.ts";
 
 const schema = defineSchema({ notes: defineTable({ text: v.string() }) });
-const { action, internalAction, webhook, pachcaEvent, query } = createFunctions<typeof schema, PachcaApi, "notes.add">();
+const { action, internalAction, internalQuery, job, mutation, webhook, pachcaEvent, query } = createFunctions<typeof schema, PachcaApi, "notes.add">();
 
 export const api = connection({ host: "api.example.com", secret: "API_KEY", header: "Authorization", prefix: "Bearer " });
 export const literal: { readonly host: "api.example.com"; readonly secret: "API_KEY"; readonly kind: "connection" } = api;
@@ -57,3 +57,46 @@ void browser.fetch("https://a.tiles.example.com/1/2/3.png");
 void browser.fetch("https://cdn.example.com");
 // @ts-expect-error хоста нет в browser.ts
 void browser.fetch("https://evil.example.com/x");
+
+// Аудитории: у открытых функций и событий, хотя бы одна
+export const planners = audience({ docs: "Планируют задачи команды" });
+export const plan = mutation({ docs: "План", callers: { iframe: true }, audiences: [planners], args: {}, handler: async (ctx) => {
+  const mine: readonly string[] = ctx.actor?.audiences ?? [];
+  return mine.length;
+} });
+export const onPlan = pachcaEvent("message.new", { docs: "Сообщение планировщика", audiences: [planners], handler: async () => {} });
+// @ts-expect-error пустой список аудиторий
+query({ docs: "Пусто", callers: { iframe: true }, audiences: [], args: {}, handler: async () => 1 });
+// @ts-expect-error у внутренней функции аудиторий нет
+internalQuery({ docs: "Внутри", audiences: [planners], args: {}, handler: async () => 1 });
+// @ts-expect-error у вебхука аудиторий нет
+webhook({ docs: "Хук", allow: ["10.0.0.1"], audiences: [planners], handler: async () => {} });
+// @ts-expect-error аудитория это audience(), не строка
+query({ docs: "Строкой", callers: { iframe: true }, audiences: ["planners"], args: {}, handler: async () => 1 });
+
+// returns: обязателен у открытых внешнему API и у обработчиков с any или unknown
+export const forApi = query({ docs: "Для API", callers: { api: true }, args: {}, returns: v.number(), handler: async () => 1 });
+// @ts-expect-error открыта API без returns
+query({ docs: "Для API", callers: { api: true }, args: {}, handler: async () => 1 });
+// @ts-expect-error открыта API и экрану без returns
+job({ docs: "Задание", callers: { iframe: true, api: true }, args: {}, handler: async () => 1 });
+export const screen = query({ docs: "Экран", callers: { iframe: true, api: false }, args: {}, handler: async () => 1 });
+declare const anyValue: any;
+// @ts-expect-error обработчик возвращает any
+internalQuery({ docs: "any", args: {}, handler: async () => anyValue });
+// @ts-expect-error обработчик возвращает unknown
+internalAction({ docs: "unknown", args: {}, handler: async () => JSON.parse("1") as unknown });
+export const typedAny = internalQuery({ docs: "any с returns", args: {}, returns: v.string(), handler: async () => anyValue });
+export const nothing = internalAction({ docs: "Ничего", args: {}, handler: async () => {} });
+// @ts-expect-error returns задан, а обработчик возвращает другое
+query({ docs: "Не то", callers: { api: true }, args: {}, returns: v.number(), handler: async () => "x" });
+
+// doc: документ таблицы с системными полями
+export const notes = query({ docs: "Заметки", callers: { api: true }, db: { read: ["notes"] }, args: {}, returns: v.array(doc(schema, "notes")),
+  handler: async (ctx) => ctx.db.query("notes").collect() });
+const one: Validator<Doc<typeof schema, "notes">, false> = doc(schema, "notes");
+const named: Validator<Doc<typeof schema, "notes"> & { author: string }, false> = doc(schema, "notes", { author: v.string() });
+void one;
+void named;
+// @ts-expect-error таблицы нет в схеме
+doc(schema, "missing");

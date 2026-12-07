@@ -5,7 +5,6 @@ import { internalAction, internalMutation, internalQuery, mutation } from "../_g
 export const refresh = mutation({
   docs: "Запускает обновление списка сотрудников из Пачки. Обновляет администратор",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   calls: ["employees.page"],
   args: {},
   handler: async (ctx): Promise<void> => {

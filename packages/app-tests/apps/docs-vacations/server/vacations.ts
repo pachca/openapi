@@ -1,8 +1,9 @@
-import { AppError, v, type Id } from "@pachca/app-sdk/server";
+import { AppError, doc, v, type Id } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { daysIn, isDate, isMonth, monthsIn, overlap } from "../shared/dates";
 import { employee } from "./lib/access";
 import { namesOf } from "./people";
+import schema from "../schema";
 
 /** Отпуска, которые задевают месяц. Их видят все сотрудники. */
 export const inMonth = query({
@@ -10,6 +11,7 @@ export const inMonth = query({
   callers: { iframe: true, api: true },
   db: { read: ["months", "vacations", "people"] },
   args: { month: v.string() },
+  returns: v.array(doc(schema, "vacations", { ownerName: v.string() })),
   handler: async (ctx, { month }) => {
     employee(ctx.actor);
     if (!isMonth(month)) throw new AppError("Такого месяца нет", { code: "bad_month" });
@@ -26,6 +28,7 @@ export const add = mutation({
   callers: { iframe: true, api: true },
   db: { write: ["vacations", "months"] },
   args: { from: v.string(), to: v.string() },
+  returns: v.id("vacations"),
   handler: async (ctx, { from, to }): Promise<Id<"vacations">> => {
     const { id: owner } = employee(ctx.actor);
     if (!isDate(from) || !isDate(to) || from > to) throw new AppError("Проверьте даты", { code: "bad_period" });

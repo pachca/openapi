@@ -1,11 +1,13 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
+import schema from "../schema";
 
 export const list = query({
   docs: "Проекты сотрудника, новые сверху, до 50",
   callers: { iframe: true, api: true },
   db: { read: ["projects"] },
   args: {},
+  returns: v.array(doc(schema, "projects")),
   handler: async (ctx) => {
     const me = ctx.actor?.id;
     if (!me) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });

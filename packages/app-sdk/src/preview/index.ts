@@ -1,8 +1,9 @@
 // Примеры ответов функций для `npx pachca-app preview`: экраны на этом компьютере без Пачки и без функций.
 // Модуль выполняется и в Node (pachca-app читает снимки), и в браузере (подменный window.pachca), поэтому без DOM и Node.
-import type { Actor, FunctionRef } from "../server.js";
+import type { Actor as FnActor, FunctionRef } from "../server.js";
 
-export type { Actor };
+/** Сотрудник просмотра: как `ctx.actor`, аудитории можно не указывать (по умолчанию ни одной). */
+export type Actor = Omit<FnActor, "audiences"> & { readonly audiences?: readonly string[] };
 
 declare const PENDING: unique symbol;
 declare const FAILURE: unique symbol;
@@ -30,7 +31,7 @@ export type Plain<T> =
 
 /** Что видит ответ: «текущий сотрудник» просмотра. На клиенте Пачки сотрудника нет, его знают только функции (ctx.actor). */
 export interface PreviewCtx {
-  readonly actor: Actor;
+  readonly actor: FnActor;
 }
 
 type Fn<A, T> = (args: Plain<A>, ctx: PreviewCtx) => T;
@@ -61,7 +62,7 @@ export interface Shot<Api> {
 }
 
 export interface Preview<Api> {
-  /** По умолчанию { id: "1", role: "admin" }. */
+  /** По умолчанию { id: "1", role: "admin", audiences: [] }. */
   readonly actor?: Actor;
   readonly data: PreviewData<Api>;
   readonly shots?: readonly Shot<Api>[];

@@ -15,17 +15,20 @@ export class BuildError extends Error {
 
 type Described = { schema: JsonSchema; optional: boolean };
 type Conn = { kind: 'connection'; host: string; secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
-type Def = Omit<BuiltFunction, 'fetch' | 'webhook'> & {
-  args: FieldsDef; returns?: Described; body?: Described; verify?: unknown; fetch?: readonly (string | Conn)[];
+type Aud = { kind: 'audience'; docs?: unknown };
+type Def = Omit<BuiltFunction, 'fetch' | 'webhook' | 'returns' | 'audiences'> & {
+  args: FieldsDef; returns?: Described; audiences?: readonly unknown[]; body?: Described; verify?: unknown; fetch?: readonly (string | Conn)[];
   signature?: BuiltWebhook['signature']; allow?: readonly string[]; id?: BuiltWebhook['id'];
 };
 /** Функция в `functions.json`: объявления и схемы аргументов, результата и тела вебхука. */
 export type FunctionInfo = BuiltFunction & { args?: JsonSchema; returns?: JsonSchema };
 
-/** Что сборка узнала из модулей: функции, подключения из их `fetch` и подключения, которые не взяла ни одна функция. */
+/** Что сборка узнала из модулей: функции, подключения из их `fetch`, аудитории и подключения, которые не взяла ни одна функция. */
 export interface Introspected {
   functions: Record<string, FunctionInfo>;
   connections: Record<string, BuiltConnection>;
+  /** Аудитории по имени экспорта. */
+  audiences: Record<string, { docs: string }>;
   unused: string[];
   problems: string[];
 }
@@ -80,6 +83,19 @@ export async function introspect(dir: string, tmp: string, define: Record<string
   const connections: Record<string, BuiltConnection> = {};
   const problems: string[] = [];
   const used = new Set<object>();
+  // Аудитория это экспорт `audience(...)` модуля server/: имя экспорта, один объект на имя
+  const audiences: Record<string, { docs: string }> = {};
+  const audienceName = new Map<object, string>();
+  for (const [qualified, a] of (entry.audiences ?? []) as [string, Aud][]) {
+    const name = qualified.slice(qualified.indexOf('.') + 1);
+    const known = audienceName.get(a);
+    if (known !== undefined && known !== name) problems.push(`${qualified}: аудитория уже экспортирована как ${known}: у аудитории одно имя`);
+    else if (known === undefined && name in audiences) problems.push(`${qualified}: аудитория ${name} уже объявлена в другом модуле: имя аудитории одно на приложение`);
+    if (known === undefined) {
+      audienceName.set(a, name);
+      audiences[name] ??= { docs: typeof a.docs === 'string' ? a.docs : '' };
+    }
+  }
   const take = (fn: string, c: Conn) => {
     used.add(c);
     const host = String(c.host ?? '').trim().toLowerCase();
@@ -101,9 +117,16 @@ export async function introspect(dir: string, tmp: string, define: Record<string
             ...(typeof def.verify === 'function' ? { verify: true } : {}),
           }
         : undefined;
+    const aud = def.audiences?.map((a) => {
+      const n = typeof a === 'object' && a !== null ? audienceName.get(a) : undefined;
+      if (n === undefined) problems.push(`${name}: audiences: ${typeof a === 'string' ? `"${a}"` : 'значение'} не аудитория: перечисляйте экспорты audience({ docs }) из server/`);
+      return n ?? String(a);
+    });
     functions[name] = {
       kind: def.kind,
-      ...pick(def, ['docs', 'callers', 'who', 'db', 'files', 'pachca'] as const),
+      ...pick(def, ['docs', 'callers'] as const),
+      ...(aud ? { audiences: aud } : {}),
+      ...pick(def, ['db', 'files', 'pachca'] as const),
       ...(fetch ? { fetch } : {}),
       ...pick(def, ['calls', 'event'] as const),
       ...(webhook ? { webhook } : {}),
@@ -114,7 +137,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
   const unused = Object.entries((entry.connections ?? {}) as Record<string, Conn>)
     .filter(([, c]) => !used.has(c))
     .map(([n]) => n);
-  return { functions, connections, unused, problems };
+  return { functions, connections, audiences, unused, problems };
 }
 
 export interface FrontOptions {

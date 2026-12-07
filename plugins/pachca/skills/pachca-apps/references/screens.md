@@ -146,7 +146,6 @@ export function ListScreen() {
 export const page = query({
   docs: "Начало списка записей в статусе или всех, новые сверху, и признак, что есть ещё",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { read: ["items", "people"] },
   args: { status: v.string(), limit: v.number() },
   handler: async (ctx, args) => {

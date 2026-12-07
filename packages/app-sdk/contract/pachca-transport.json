@@ -25,7 +25,6 @@
       "what": "параметр пути кодируется",
       "side": "user",
       "method": "chats.getChat",
-      "role": "user",
       "args": { "path": { "id": "a b&c" } },
       "request": { "method": "GET", "path": "/chats/a%20b%26c" },
       "reply": { "status": 404, "data": { "errors": [{ "code": "not_found", "message": "нет" }] } },
@@ -87,14 +86,6 @@
       "method": "messages.unfurl",
       "code": "bot_only",
       "message": "ctx.pachca.user.messages.unfurl: метод доступен только боту, вызывайте ctx.pachca.bot.messages.unfurl"
-    },
-    {
-      "what": "роль пользователя не подходит методу",
-      "side": "user",
-      "method": "chats.listChats",
-      "role": "guest",
-      "code": "role_forbidden",
-      "message": "ctx.pachca.user.chats.listChats: метод доступен ролям owner, admin, user, multi_guest, а у пользователя роль guest"
     }
   ]
 }

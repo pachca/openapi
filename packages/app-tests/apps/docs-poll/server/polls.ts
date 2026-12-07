@@ -65,7 +65,6 @@ export const vote = mutation({
 export const create = mutation({
   docs: "Новый опрос с вариантами и днём окончания, задаёт администратор",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   db: { write: ["polls", "options"] },
   args: { question: v.string(), options: v.array(v.string()), closesOn: v.string() },
   handler: async (ctx, args): Promise<void> => {

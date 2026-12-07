@@ -6,6 +6,7 @@ export const list = query({
   callers: { iframe: true, api: true },
   db: { read: ["bookings"] },
   args: { room: v.string() },
+  returns: v.array(v.object({ id: v.id("bookings"), slot: v.string(), mine: v.boolean() })),
   handler: async (ctx, args) => {
     const actor = ctx.actor;
     if (!actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
@@ -22,6 +23,7 @@ export const book = mutation({
   callers: { iframe: true, api: true },
   db: { write: ["bookings"] },
   args: { room: v.string(), slot: v.string() },
+  returns: v.id("bookings"),
   handler: async (ctx, args) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
     const taken = await ctx.db

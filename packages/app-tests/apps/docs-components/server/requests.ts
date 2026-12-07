@@ -1,11 +1,11 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { employee } from "./lib/access";
+import schema from "../schema";
 
 export const last = query({
   docs: "Последняя заявка",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { read: ["requests"] },
   args: {},
   handler: (ctx) => {
@@ -17,9 +17,9 @@ export const last = query({
 export const page = query({
   docs: "Начало списка заявок, новые сверху, до 200, и признак, что есть ещё",
   callers: { iframe: true, api: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { read: ["requests"] },
   args: { limit: v.number() },
+  returns: v.object({ requests: v.array(doc(schema, "requests")), more: v.boolean() }),
   handler: async (ctx, args) => {
     employee(ctx.actor);
     const limit = Math.min(Math.max(Math.trunc(args.limit), 1), 200);
@@ -34,7 +34,6 @@ export const page = query({
 export const add = mutation({
   docs: "Добавляет заявку с пояснением, сроком и файлами, которые загрузил тот же сотрудник",
   callers: { iframe: true, api: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { write: ["requests", "attachments"] },
   files: "read",
   args: {
@@ -43,7 +42,8 @@ export const add = mutation({
     days: v.optional(v.number()),
     files: v.optional(v.array(v.file())),
   },
-  handler: async (ctx, args): Promise<void> => {
+  returns: v.id("requests"),
+  handler: async (ctx, args) => {
     const { id } = employee(ctx.actor);
     const title = args.title.trim();
     const { reason, days, files = [] } = args;
@@ -61,13 +61,13 @@ export const add = mutation({
     }
     const request = await ctx.db.insert("requests", { title, reason, days, owner: id });
     for (const file of files) await ctx.db.insert("attachments", { request, file });
+    return request;
   },
 });
 
 export const remove = mutation({
   docs: "Удаляет свою заявку вместе с файлами",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { write: ["requests", "attachments"] },
   files: "write",
   args: { id: v.id("requests") },

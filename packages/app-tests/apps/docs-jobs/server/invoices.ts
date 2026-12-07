@@ -17,7 +17,6 @@ export const list = query({
 export const pay = mutation({
   docs: "Ставит оплату счёта в очередь и возвращает номер задания. Оплачивает администратор",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   db: { read: ["invoices"] },
   calls: ["invoices.charge"],
   args: { invoice: v.id("invoices") },

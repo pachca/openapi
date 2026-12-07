@@ -8,7 +8,6 @@ interface PachcaOpRow {
   scope: string;
   binary?: boolean;
   botOnly?: boolean;
-  roles?: string[];
   bodyRecords?: string[];
   resultRecords?: string[];
   queryArrays?: string[];
@@ -108,10 +107,10 @@ async function call(t: PachcaTransport, row: PachcaOpRow, name: string, args: Ar
 }
 
 /**
- * Клиент одной стороны по таблице методов. До запроса проверяет то, что знает сборка: скоуп в объявлении функции, метод только
- * для бота и роль пользователя. Окончательно права проверяет Пачка по токену.
+ * Клиент одной стороны по таблице методов. До запроса проверяет то, что знает сборка: скоуп в объявлении функции и метод только
+ * для бота. Роль пользователя и окончательно права проверяет Пачка по токену.
  */
-export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: readonly string[], role?: string): Record<string, unknown> {
+export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: readonly string[]): Record<string, unknown> {
   const own = scopes;
   const granted = (scope: string) => own.includes(scope) || (side === "user" && scope === "profile:read" && own.length > 0);
   const sections: Record<string, Record<string, unknown>> = {};
@@ -121,9 +120,6 @@ export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: r
     (sections[section] ??= {})[method] = async (args?: Args) => {
       if (side === "user" && row.botOnly) throw refusal("bot_only", `${label}: метод доступен только боту, вызывайте ctx.pachca.bot.${name}`);
       if (!granted(row.scope)) throw refusal("scope_missing", `${label}: добавьте "${row.scope}" в pachca.${side} объявления функции`);
-      if (side === "user" && row.roles && role && !row.roles.includes(role)) {
-        throw refusal("role_forbidden", `${label}: метод доступен ролям ${row.roles.join(", ")}, а у пользователя роль ${role}`);
-      }
       return call(t, row, label, args).catch((e: unknown) => {
         if (e instanceof PachcaError && e.code === "insufficient_scope") {
           e.message = `${label}: у токена нет скоупа "${row.scope}". Он нужен в pachca.${side} объявления функции, права токену выдаёт загрузка версии`;
@@ -162,7 +158,7 @@ interface Declared {
 type Ref = { _name?: unknown };
 type RawCtx = Record<string, any> & {
   pachca?: { bot: PachcaTransport; user: PachcaTransport };
-  actor?: { role?: string } | null;
+  actor?: unknown;
 };
 type Def = Declared & { kind: string; handler(ctx: RawCtx, args: unknown): unknown };
 
@@ -269,7 +265,7 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
     const user = def.pachca?.user ?? [];
     if (bot.length) Object.defineProperty(pachca, "bot", { enumerable: true, get: () => (sides.bot ??= pachcaClient(p.bot, "bot", bot)) });
     if (user.length)
-      Object.defineProperty(pachca, "user", { enumerable: true, get: () => (sides.user ??= pachcaClient(p.user, "user", user, raw.actor?.role)) });
+      Object.defineProperty(pachca, "user", { enumerable: true, get: () => (sides.user ??= pachcaClient(p.user, "user", user)) });
     if (bot.length || user.length) ctx.pachca = pachca;
   }
   return ctx;

@@ -101,12 +101,16 @@ const isFunction = (v: unknown): v is Def =>
   typeof v === "object" && v !== null && (FUNCTION_KINDS as readonly unknown[]).includes((v as { kind?: unknown }).kind) &&
   typeof (v as { handler?: unknown }).handler === "function";
 const isConnection = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "connection";
+const isAudience = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "audience";
 const all = Object.entries(modules).flatMap(([m, mod]) => Object.entries(mod).map(([n, v]) => [m + "." + n, v] as const));
 
 export const functions = Object.fromEntries(all.filter((e): e is readonly [string, Def] => isFunction(e[1])).map(([n, v]) => [n, withDeclarations(n, v)]));
 
 /** Подключения, объявленные в модулях: сборка предупреждает о тех, что не взяла ни одна функция. */
 export const connections = Object.fromEntries(all.filter(([, v]) => isConnection(v)));
+
+/** Аудитории, экспортированные модулями: имя аудитории это имя экспорта. */
+export const audiences = all.filter(([, v]) => isAudience(v));
 `
   );
   return problems;
@@ -171,6 +175,7 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
   const db = builtDb(intro.functions, Object.keys(tables));
   const manifest: BuiltManifest = {
     db,
+    ...(Object.keys(intro.audiences).length ? { audiences: intro.audiences } : {}),
     ...(Object.keys(intro.connections).length ? { connections: intro.connections } : {}),
     ...(browser?.length ? { browser } : {}),
   };

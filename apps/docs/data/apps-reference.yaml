@@ -123,7 +123,7 @@ exitCodes:
 declarations:
   docs: Что делает функция. Видят тот, кто загружает версию, и внешний API
   callers: 'Кто вызывает открытую функцию: экран в Пачке (`iframe`) и внешний API (`api`)'
-  who: 'Роли сотрудников, которым функция доступна'
+  audiences: 'Аудитории приложения (экспорты `audience()`), которым открыта функция. Без него функцию вызывает каждый, кто видит приложение'
   db: 'Таблицы, которые функция читает (`read`) и пишет (`write`)'
   files: 'Файлы приложения: `"read"` адреса и описания, `"write"` ещё загрузка и удаление'
   pachca: 'Скоупы API Пачки: от бота (`bot`) и от имени сотрудника (`user`)'
@@ -236,6 +236,18 @@ errors:
           status: 404,
           when: 'Функции нет или с экрана её вызвать нельзя',
           todo: 'Проверить имя и вид функции',
+        }
+      caller_forbidden:
+        {
+          status: 403,
+          when: 'Функция не открыта этому способу вызова (`callers`)',
+          todo: 'Открыть функцию в `callers` или вызывать её оттуда, где она открыта',
+        }
+      not_in_audience:
+        {
+          status: 403,
+          when: 'Вызывающему не видно приложение или он не входит ни в одну аудиторию функции (`audiences`)',
+          todo: 'Добавить сотрудника в аудиторию в настройках приложения или открыть функцию другой аудитории',
         }
       consent_required:
         {
@@ -418,12 +430,6 @@ errors:
           todo: 'Вызвать через `ctx.pachca.bot`',
           source: client,
         }
-      role_forbidden:
-        {
-          when: Роль сотрудника не позволяет метод,
-          todo: 'Проверить `ctx.actor.role` до вызова',
-          source: client,
-        }
       no_user:
         {
           when: 'Действие по расписанию обратилось к `ctx.pachca.user`',
@@ -592,6 +598,8 @@ exports:
         defineSchema,
         defineTable,
         connection,
+        audience,
+        doc,
         AppError,
         PachcaError,
         Actor,
@@ -606,10 +614,10 @@ exports:
         FilesWriter,
         FileMetadata,
         UploadSession,
-        ROLES,
         Declarations,
         Callers,
-        Who,
+        Audience,
+        Audiences,
         Role,
         DbDecl,
         FilesDecl,

@@ -13,7 +13,6 @@ const isEmployee = (user: User): boolean => !user.bot && !user.suspended && user
 export const get = query({
   docs: "Настройки оповещений: включены ли и кого оповещать. Видит администратор",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   db: { read: ["settings", "watchers"] },
   args: {},
   handler: async (ctx) => {
@@ -26,7 +25,6 @@ export const get = query({
 export const setNotify = mutation({
   docs: "Включает или выключает оповещения о новых записях. Меняет администратор",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   db: { write: ["settings"] },
   args: { on: v.boolean() },
   handler: async (ctx, { on }): Promise<void> => {
@@ -40,7 +38,6 @@ export const setNotify = mutation({
 export const search = action({
   docs: "Ищет действующих сотрудников по имени, до 10, чтобы выбрать, кого оповещать",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   pachca: { bot: ["users:read"] },
   args: { text: v.string() },
   handler: async (ctx, { text }) => {
@@ -55,7 +52,6 @@ export const search = action({
 export const addWatcher = action({
   docs: "Добавляет сотрудника в список оповещаемых, имя берёт из Пачки. Меняет администратор",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   pachca: { bot: ["users:read"] },
   calls: ["settings.saveWatcher"],
   args: { userId: v.string() },
@@ -89,7 +85,6 @@ export const saveWatcher = internalMutation({
 export const removeWatcher = mutation({
   docs: "Убирает сотрудника из списка оповещаемых. Меняет администратор",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   db: { write: ["watchers"] },
   args: { id: v.id("watchers") },
   handler: async (ctx, { id }): Promise<void> => {

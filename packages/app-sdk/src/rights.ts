@@ -5,7 +5,6 @@ import type { PachcaOp } from "./pachca.js";
 
 /** Роль сотрудника в компании. */
 export type Role = "owner" | "admin" | "user" | "multi_guest" | "guest";
-export const ROLES: readonly Role[] = ["owner", "admin", "user", "multi_guest", "guest"];
 
 /** Кто может вызвать открытую функцию: `iframe` экран приложения в Пачке, `api` внешний API с токеном пользователя. */
 export interface Callers {
@@ -13,10 +12,21 @@ export interface Callers {
   readonly api?: boolean;
 }
 
-/** Кому из сотрудников можно вызывать функцию. Пока только роли. */
-export interface Who {
-  readonly roles: readonly Role[];
+/**
+ * Аудитория: категория доступа к функциям. Имя это имя экспорта из модуля `server/` (`export const planners = audience(…)`),
+ * состав (люди, теги, чаты, роли) задаёт админ в настройках приложения в Пачке и меняет без новой версии. Новая аудитория
+ * пустая, пустая закрыта. Функция с `audiences` открыта тем, кто видит приложение и входит хотя бы в одну из них.
+ */
+export interface Audience {
+  readonly kind: "audience";
+  /** Кто это и зачем им доступ: админ видит это в разделе «Доступ», когда задаёт состав. */
+  readonly docs: string;
 }
+
+export const audience = (a: { readonly docs: string }): Audience => ({ kind: "audience", docs: a.docs });
+
+/** Список аудиторий функции: хотя бы одна. */
+export type Audiences = readonly [Audience, ...Audience[]];
 
 /** Таблицы, которые функция читает и пишет. `write` включает чтение. */
 export interface DbDecl<T extends string = string> {
@@ -87,7 +97,7 @@ export interface Declarations {
   /** Что делает функция, одной-двумя фразами. Из этого строятся отчёт о приложении и описание во внешнем API. */
   readonly docs: string;
   readonly callers?: Callers;
-  readonly who?: Who;
+  readonly audiences?: Audiences;
   readonly db?: DbDecl;
   readonly files?: FilesDecl;
   readonly pachca?: PachcaDecl;

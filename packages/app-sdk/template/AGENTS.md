@@ -180,7 +180,8 @@
 
 Импорт строителей: `import { query, mutation, action } from "../_generated/server"` (файл появляется после `check` или `build`).
 Аргументы описываются через `v` (`import { v } from "@pachca/app-sdk/server"`): `args: { text: v.string(), note: v.optional(v.string()) }`,
-результат необязателен: `returns: v.id("tasks")`. Функция это любой экспорт модуля `server/<модуль>.ts`, созданный этими
+результат `returns: v.id("tasks")`, документ целиком `doc(schema, "tasks")` (`import schema from "../schema"`). `returns` обязателен
+при `callers.api` и если обработчик возвращает `any` или `unknown`. Функция это любой экспорт модуля `server/<модуль>.ts`, созданный этими
 строителями (`export const`, `export { x as y }`, реэкспорт из другого файла). Модулями функций считаются только файлы `.ts`
 прямо в `server/` (имя латиницей с буквы, без `_` в начале), подпапки годятся для общего кода.
 
@@ -191,7 +192,7 @@
     export const remind = action({
       docs: "Напоминает о задаче в чат",           // обязательно у каждой функции, до 500 знаков, для человека
       callers: { iframe: true },                   // кто вызывает: экран (iframe), внешний API (api) или оба
-      who: { roles: ["owner", "admin"] },          // необязательно: кому из сотрудников функция доступна
+      audiences: [admins],                         // необязательно: кому открыта, admins = audience({ docs: "…" })
       pachca: { bot: ["messages:create"] },        // скоупы API Пачки
       fetch: ["api.example.com", crm],             // хосты и подключения с ключом
       calls: ["tasks.get", "tasks.markSent"],      // функции, которые она зовёт или ставит в очередь
@@ -199,9 +200,12 @@
       handler: async (ctx, args) => { … },
     });
 
-- `callers` обязателен у `query`, `mutation`, `action` и `job`: без него их никто не вызовет. `who` бывает только у них, роли `owner`,
-  `admin`, `user`, `multi_guest`, `guest`. Проверки по данным («только автор») `who` не заменяет. У внутренних функций, вебхуков и
-  событий `callers` и `who` нет.
+- `callers` обязателен у `query`, `mutation`, `action` и `job`: без него их никто не вызовет. У внутренних функций, вебхуков и событий
+  `callers` нет.
+- `audiences`: аудитории, экспорты `export const admins = audience({ docs: "Кто…" })` в `server/`, состав задаёт админ в Пачке.
+  Бывает у открытых функций и `pachcaEvent`, без поля функция открыта всем, кому видно приложение, иначе отказ `not_in_audience`.
+  Функция зовёт только функции, открытые всем её вызывающим (аудитории вызывающей входят в аудитории вызываемой), `check`
+  подскажет исправление. Проверки по данным («только автор») аудитории не заменяют. `ctx.actor.audiences` для экрана.
 - `db: { read: [...], write: [...] }`: у запросов только `read`, у мутаций оба (`write` включает чтение). У действий, `job`, вебхуков и
   событий `db` нет, с базой они работают через `ctx.runQuery` и `ctx.runMutation`.
 - `files: "read" | "write"`: без поля `ctx.files` нет, у запросов только `"read"`.
@@ -246,7 +250,7 @@
   ```
   Метод без скоупа в `pachca.<сторона>` функции не компилируется, ошибка скажет, что добавить. Обход типов не поможет: вызов
   откажет до запроса кодом `scope_missing`, права токена проверяет Пачка. Методов только для бота (`roles: bot`) у `user` нет. Метод,
-  который роль сотрудника не позволяет (`ctx.actor.role`, роли в JSDoc), отказывает кодом `role_forbidden`. В `job`,
+  который роль сотрудника не позволяет (`ctx.actor.role`, роли в JSDoc), Пачка отклонит: `PachcaError` с `role_forbidden`. В `job`,
   `internalAction`, `webhook` и `pachcaEvent` есть только `ctx.pachca.bot`. Отказ Пачки это `PachcaError` из `@pachca/app-sdk/server`
   (`e.status`, `e.code`: `insufficient_scope`, `not_found`…). Ответ больше 5 МБ не приходит, вызов откажет с кодом
   `response_too_large`: запрашивайте страницами (`limit`, `cursor`).

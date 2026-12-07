@@ -30,7 +30,6 @@ export const list = query({
 export const search = action({
   docs: "Ищет в Пачке сотрудников, которых можно назначить согласующими",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   pachca: { bot: ["users:read"] },
   args: { text: v.string() },
   handler: async (ctx, args) => {
@@ -45,7 +44,6 @@ export const search = action({
 export const add = action({
   docs: "Назначает сотрудника согласующим, имя берёт из Пачки",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   pachca: { bot: ["users:read"] },
   calls: ["approvers.save"],
   args: { userId: v.string() },
@@ -76,7 +74,6 @@ export const save = internalMutation({
 export const remove = mutation({
   docs: "Убирает сотрудника из согласующих",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   db: { write: ["approvers"] },
   args: { id: v.id("approvers") },
   handler: async (ctx, args) => {

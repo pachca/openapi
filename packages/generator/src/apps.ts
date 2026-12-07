@@ -156,8 +156,6 @@ export interface PachcaOpRow {
   scope: string;
   binary?: boolean;
   botOnly?: boolean;
-  /** Роли пользователя, которым метод доступен, если не всем. */
-  roles?: string[];
   bodyRecords?: string[];
   resultRecords?: string[];
   queryArrays?: string[];
@@ -232,8 +230,8 @@ export function generateApps(spec: AppsSpec): AppsOutput {
       );
       const row: PachcaOpRow = { method: verb.toUpperCase(), path, scope };
       if (binaryResult) row.binary = true;
+      // Роли в таблицу не попадают: их проверяет Пачка по токену, в типах они только в описании метода
       if (botOnly) row.botOnly = true;
-      else if (roles.length < USER_ROLES.length) row.roles = roles;
       if (bodyRecords.size) row.bodyRecords = [...bodyRecords];
       if (resultRecords.size) row.resultRecords = [...resultRecords];
       if (queryArrays.length) row.queryArrays = queryArrays;

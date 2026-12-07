@@ -8,7 +8,6 @@ const PORTION = 100;
 export const start = mutation({
   docs: "Запускает заполнение приоритета у старых задач",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   calls: ["migrations.fillPriority"],
   args: {},
   handler: async (ctx): Promise<void> => {
@@ -62,7 +61,6 @@ export const moveTitle = internalMutation({
 export const startMove = mutation({
   docs: "Запускает перенос текста заметок в заголовок",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   calls: ["migrations.moveTitle"],
   args: {},
   handler: async (ctx): Promise<void> => {

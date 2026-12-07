@@ -1,6 +1,7 @@
-import { AppError, v, type Id } from "@pachca/app-sdk/server";
+import { AppError, doc, v, type Id } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { daysIn, isDate, monthsIn, overlap } from "../shared/dates";
+import schema from "../schema";
 
 function checkPeriod(from: string, to: string): void {
   if (!isDate(from) || !isDate(to) || from > to) throw new AppError("Проверьте даты", { code: "bad_period", status: 422 });
@@ -34,9 +35,9 @@ export const add = mutation({
 export const inPeriod = query({
   docs: "Отпуска сотрудников, которые пересекаются с периодом. Гостям недоступен",
   callers: { iframe: true, api: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { read: ["vacationMonths", "vacations"] },
   args: { from: v.string(), to: v.string() },
+  returns: v.array(doc(schema, "vacations")),
   handler: async (ctx, { from, to }) => {
     const role = ctx.actor?.role;
     if (!role) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });

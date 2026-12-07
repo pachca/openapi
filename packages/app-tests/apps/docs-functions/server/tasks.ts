@@ -1,13 +1,15 @@
-import { AppError, v, type Infer } from "@pachca/app-sdk/server";
+import { AppError, doc, v, type Infer } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, internalAction, internalMutation, internalQuery, job, mutation, query } from "../_generated/server";
 import { ownTask } from "./lib/tasks";
+import schema from "../schema";
 
 export const list = query({
   docs: "Задачи сотрудника в проекте, открытые или закрытые, новые сверху",
   callers: { iframe: true, api: true },
   db: { read: ["tasks"] },
   args: { project: v.id("projects"), done: v.optional(v.boolean()) },
+  returns: v.array(doc(schema, "tasks")),
   handler: (ctx, args) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
     const owner = ctx.actor.id;

@@ -15,9 +15,13 @@ type Access =
   | { pachca: 'bot' | 'user'; method: string }
   | { fetch: string }
   | { run: 'runQuery' | 'runMutation' | 'runAfter' | 'runAt' | 'cancel'; target: string }
-  | { caller: string; role: string };
+  | { caller: 'iframe' | 'api' | 'event'; audiences: string[]; visible?: boolean };
 type FetchDecl = string | { connection: string };
-type Code = 'undeclared' | 'bad_url' | 'scope_missing' | 'bot_only' | 'absent';
+type Code = 'undeclared' | 'bad_url' | 'scope_missing' | 'bot_only' | 'absent' | CallerCode;
+/** Отказы вызова: их применяет шлюз платформы (Go), SDK их не видит. */
+type CallerCode = 'caller_forbidden' | 'not_in_audience' | 'unknown_function';
+const SDK_CODES = new Set(['undeclared', 'bad_url', 'scope_missing', 'bot_only', 'absent']);
+const CALLER_CODES = new Set<string>(['caller_forbidden', 'not_in_audience', 'unknown_function']);
 type Case = { name: string; function: Omit<BuiltFunction, 'fetch'> & { fetch?: FetchDecl[] }; access: Access; allow: boolean; code?: Code };
 
 const cases = rights.cases as unknown as Case[];
@@ -33,10 +37,10 @@ const built = (c: Case): BuiltFunction => ({
   ...(c.function.fetch ? { fetch: c.function.fetch.map((f) => (typeof f === 'string' ? f : f.connection)) } : {}),
 }) as BuiltFunction;
 
-test('каталог: каждое объявление принимает загрузка версии', () => {
+test.each(cases.map((c) => [c.name, c] as const))('каталог: объявление принимает загрузка версии: %s', (_, c) => {
   const functions: Record<string, BuiltFunction> = Object.fromEntries(Object.entries(rights.targets).map(([n, kind]) => [n, { kind, docs: n, ...(PUBLIC.has(kind) ? { callers: { iframe: true } } : {}) }]));
-  cases.forEach((c, i) => (functions[`c.f${i}`] = built(c)));
-  expect(artifactProblems({ connections: rights.connections }, functions, [...rights.tables, '_scheduled'])).toEqual([]);
+  functions['c.f'] = built(c);
+  expect(artifactProblems({ connections: rights.connections, audiences: rights.audiences }, functions, [...rights.tables, '_scheduled'])).toEqual([]);
 });
 
 /** Вид обращения: верхний ключ и метод (`db.get`, `run.runAt`, `pachca.user`). */
@@ -53,17 +57,30 @@ test('каталог: у каждого вида обращения есть и 
   expect(kinds(false)).toEqual([...ACCESS_KINDS].sort());
 });
 
-test('каталог: у отказа SDK есть code, у разрешения и вызова снаружи нет', () => {
-  const codes = new Set(['undeclared', 'bad_url', 'scope_missing', 'bot_only', 'absent']);
+test('каталог: у отказа есть code своего слоя, у разрешения нет', () => {
   for (const c of cases) {
-    if (c.allow || !inSdk(c.access)) expect(c.code, c.name).toBeUndefined();
-    else expect(codes.has(c.code ?? ''), `${c.name}: code ${c.code}`).toBe(true);
+    if (c.allow) expect(c.code, c.name).toBeUndefined();
+    else expect((inSdk(c.access) ? SDK_CODES : CALLER_CODES).has(c.code ?? ''), `${c.name}: code ${c.code}`).toBe(true);
   }
 });
 
-test('отказы обёртки ctx: коды из errors.json и pachca-transport.json', () => {
+test('каталог: у каждого отказа вызова и каждого способа вызова есть и разрешение, и отказ', () => {
+  const callers = cases.filter((c) => !inSdk(c.access));
+  expect([...new Set(callers.filter((c) => !c.allow).map((c) => c.code))].sort()).toEqual([...CALLER_CODES].sort());
+  for (const way of ['iframe', 'api', 'event']) {
+    const of = callers.filter((c) => 'caller' in c.access && c.access.caller === way);
+    expect([of.some((c) => c.allow), of.some((c) => !c.allow)], way).toEqual([true, true]);
+  }
+  // Аудитории функции: отказ и разрешение для экрана, API и события
+  const withAudiences = callers.filter((c) => c.function.audiences?.length);
+  expect(new Set(withAudiences.filter((c) => c.allow).map((c) => (c.access as { caller: string }).caller))).toEqual(new Set(['iframe', 'api', 'event']));
+  expect(new Set(withAudiences.filter((c) => !c.allow).map((c) => (c.access as { caller: string }).caller))).toEqual(new Set(['iframe', 'api', 'event']));
+});
+
+test('отказы обёртки ctx и вызова: коды из errors.json и pachca-transport.json', () => {
   expect([errors.client.undeclared, errors.client.bad_url, errors.pachca.scope_missing]).toEqual([0, 0, 403]);
   expect(transport.refusals.map((r) => r.code)).toContain('bot_only');
+  expect([errors.function.caller_forbidden, errors.function.not_in_audience, errors.function.unknown_function]).toEqual([403, 403, 404]);
 });
 
 // Обёртка ctx: сырой ctx платформы с каждым методом, обращение по объявлению
@@ -80,7 +97,7 @@ function rawCtx() {
   const files = Object.fromEntries(['url', 'metadata', 'generateUploadUrl', 'delete'].map((m) => [m, hit(`files.${m}`)]));
   const scheduler = Object.fromEntries(['runAfter', 'runAt', 'cancel'].map((m) => [m, hit(`scheduler.${m}`)]));
   const raw = {
-    actor: { id: '1', role: 'user' }, app: { id: 'a', url: 'u' }, db, files, scheduler,
+    actor: { id: '1', role: 'user', audiences: [] }, app: { id: 'a', url: 'u' }, db, files, scheduler,
     runQuery: hit('runQuery'), runMutation: hit('runMutation'), fetch: hit('fetch'),
     pachca: { bot: transport('bot'), user: transport('user') },
   };
@@ -198,8 +215,11 @@ function tsDecl(c: Case): string {
   const { webhook, ...f } = built(c);
   // Настройки вебхука в коде лежат прямо в объявлении, тип события это первый аргумент pachcaEvent
   const parts = Object.entries({ ...f, ...webhook })
-    .filter(([k]) => k !== 'kind' && k !== 'fetch' && k !== 'event')
+    .filter(([k]) => k !== 'kind' && k !== 'fetch' && k !== 'event' && k !== 'audiences' && k !== 'returns')
     .map(([k, v]) => `${k}: ${JSON.stringify(v)}`);
+  // Аудитории в коде это экспорты audience(), returns это значение v
+  if (c.function.audiences) parts.push(`audiences: [${c.function.audiences.join(', ')}]`);
+  if (c.function.returns) parts.push('returns: v.number()');
   if (c.function.fetch) parts.push(`fetch: [${c.function.fetch.map((x) => (typeof x === 'string' ? JSON.stringify(x) : 'conn')).join(', ')}]`);
   return parts.join(', ');
 }
@@ -223,12 +243,14 @@ function tsAccess(a: Access): string {
 describe('типы ctx (rights.json)', () => {
   const typed = cases.filter((c) => inSdk(c.access));
   const header = [
-    'import { connection, createFunctions, defineSchema, defineTable, v, type FunctionRef } from "../../src/server.ts";',
+    'import { audience, connection, createFunctions, defineSchema, defineTable, v, type FunctionRef } from "../../src/server.ts";',
     'import type { PachcaApi } from "../../src/generated/pachca.ts";',
     `const schema = defineSchema({ ${rights.tables.map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
     `type Names = ${Object.keys(rights.targets).map((n) => JSON.stringify(n)).join(' | ')};`,
     'const { query, mutation, action, internalQuery, internalMutation, internalAction, job, webhook, pachcaEvent } = createFunctions<typeof schema, PachcaApi, Names>();',
     `const conn = connection(${JSON.stringify({ host: 'api.example.com', ...rights.connections['api.example.com'] })});`,
+    ...Object.entries(rights.audiences).map(([n, a]) => `const ${n} = audience(${JSON.stringify(a)});`),
+    `void [${Object.keys(rights.audiences).join(', ')}];`,
     'type Callable<F> = F extends (...a: any[]) => infer R ? ([R] extends [never] ? false : true) : false;',
     ...Object.entries(rights.targets).map(([n, kind]) => `declare const ref_${n.replace('.', '_')}: FunctionRef<${JSON.stringify(REF_KIND[kind])}, {}, unknown, ${JSON.stringify(n)}>;`),
     'void [query, mutation, action, internalQuery, internalMutation, internalAction, job, webhook, pachcaEvent];',
@@ -243,6 +265,17 @@ describe('типы ctx (rights.json)', () => {
 
   test('файл сценариев без ошибок вне сценариев', () => {
     expect(t.outside, t.output).toEqual([]);
+  });
+
+  // Сценарии вызова применяет только платформа, но их объявления пишутся в коде и компилируются
+  const callers = cases.filter((c) => !inSdk(c.access));
+  const d = typecheck('rights-callers', header, callers.map((c, i) => [
+    `export const case${i} = ${open(c)}`,
+    `  handler: async () => ${c.function.returns ? '1' : '{}'},`,
+    '});',
+  ]));
+  test.each(callers.map((c, i) => [c.name, i] as const))('объявление вызова компилируется: %s', (_, i) => {
+    expect([...d.outside, ...d.errors(i)], d.output).toEqual([]);
   });
 
   test.each(typed.map((c, i) => [c.name, c, i] as const))('%s', (_, c, i) => {

@@ -6,6 +6,7 @@ export const list = query({
   callers: { iframe: true, api: true },
   db: { read: ["notes"] },
   args: {},
+  returns: v.array(v.object({ id: v.id("notes"), title: v.string() })),
   handler: async (ctx) => {
     const me = ctx.actor?.id;
     if (!me) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });

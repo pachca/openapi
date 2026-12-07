@@ -23,6 +23,7 @@ export const stats = query({
   callers: { iframe: true, api: true },
   db: { read: ["tasks"] },
   args: {},
+  returns: v.object({ total: v.number(), done: v.number() }),
   handler: async (ctx) => {
     const tasks = await ctx.db.query("tasks").withIndex("by_owner", (q) => q.eq("owner", ctx.actor?.id ?? "")).collect();
     return { total: tasks.length, done: tasks.filter((t) => t.done).length };
@@ -34,6 +35,7 @@ export const add = mutation({
   callers: { iframe: true, api: true },
   db: { write: ["tasks"] },
   args: { text: v.string(), note: v.optional(v.string()), image: v.optional(v.file()) },
+  returns: v.id("tasks"),
   handler: async (ctx, args) => {
     if (!ctx.actor) throw new Error("нужен пользователь");
     if (args.text.length < 1 || args.text.length > 200) throw new AppError("текст от 1 до 200 символов", { code: "bad_text", status: 400 });

@@ -1,8 +1,9 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { isDate } from "../shared/dates";
 import { bump } from "./lib/counters";
 import { ownProject, ownTask } from "./lib/projects";
+import schema from "../schema";
 
 const STATUSES: readonly string[] = ["new", "doing", "done"];
 
@@ -27,6 +28,7 @@ export const page = query({
   callers: { iframe: true, api: true },
   db: { read: ["projects", "tasks"] },
   args: { project: v.id("projects"), limit: v.number() },
+  returns: v.object({ tasks: v.array(doc(schema, "tasks")), more: v.boolean() }),
   handler: async (ctx, args) => {
     await ownProject(ctx, args.project);
     const limit = Math.min(Math.max(Math.trunc(args.limit), 1), MAX);

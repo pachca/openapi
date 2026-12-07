@@ -45,7 +45,6 @@ export const create = mutation({
 export const move = mutation({
   docs: "Переносит заявку в другую колонку, только администратор",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   db: { write: ["requests"] },
   args: { id: v.id("requests"), status: v.string() },
   handler: async (ctx, { id, status }): Promise<void> => {

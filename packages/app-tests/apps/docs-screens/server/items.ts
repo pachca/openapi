@@ -1,9 +1,10 @@
-import { AppError, v, type Actor } from "@pachca/app-sdk/server";
+import { AppError, doc, v, type Actor } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { mutation, query, type Ctx } from "../_generated/server";
 import { STATUSES } from "../shared/items";
 import { employee, isAdmin } from "./lib/access";
 import { namesOf } from "./people";
+import schema from "../schema";
 
 /** Больше этого список не читает за раз. */
 const MAX = 500;
@@ -24,9 +25,9 @@ const foreign = () => new AppError("Менять можно только сво�
 export const list = query({
   docs: "Все записи, новые сверху, до 500, с именем автора и правом менять",
   callers: { iframe: true, api: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { read: ["items", "people"] },
   args: {},
+  returns: v.array(doc(schema, "items", { ownerName: v.string(), canEdit: v.boolean() })),
   handler: async (ctx) => {
     const me = employee(ctx.actor);
     return named(ctx, me, await ctx.db.query("items").order("desc").take(MAX));
@@ -37,7 +38,6 @@ export const list = query({
 export const page = query({
   docs: "Начало списка записей в статусе или всех, новые сверху, и признак, что есть ещё",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { read: ["items", "people"] },
   args: { status: v.string(), limit: v.number() },
   handler: async (ctx, args) => {
@@ -52,8 +52,7 @@ export const page = query({
 
 export const get = query({
   docs: "Одна запись с именем автора, именем файла и правом менять",
-  callers: { iframe: true, api: true },
-  who: { roles: ["owner", "admin", "user"] },
+  callers: { iframe: true },
   db: { read: ["items", "people"] },
   files: "read",
   args: { id: v.id("items") },
@@ -71,7 +70,6 @@ export const get = query({
 export const fileUrl = query({
   docs: "Временный адрес для скачивания файла записи",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { read: ["items"] },
   files: "read",
   args: { id: v.id("items") },
@@ -86,17 +84,18 @@ export const fileUrl = query({
 export const add = mutation({
   docs: "Добавляет запись и, если в настройках включено, оповещает выбранных сотрудников",
   callers: { iframe: true, api: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { read: ["settings"], write: ["items"] },
   calls: ["notify.added"],
   args: { title: v.string(), sum: v.number(), dueOn: v.optional(v.string()), file: v.optional(v.file()) },
-  handler: async (ctx, args): Promise<void> => {
+  returns: v.id("items"),
+  handler: async (ctx, args) => {
     const { id } = employee(ctx.actor);
     const title = args.title.trim();
     if (!title || title.length > 120) throw new AppError("Название от 1 до 120 символов", { code: "bad_title" });
-    await ctx.db.insert("items", { ...args, title, status: "new", owner: id });
+    const item = await ctx.db.insert("items", { ...args, title, status: "new", owner: id });
     const settings = await ctx.db.query("settings").first();
     if (settings?.notify) await ctx.scheduler.runAfter(0, internal.notify.added, { title });
+    return item;
   },
 });
 
@@ -104,7 +103,6 @@ export const add = mutation({
 export const discard = mutation({
   docs: "Удаляет свой загруженный файл, если запись с ним так и не добавилась",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { read: ["items"] },
   files: "write",
   args: { file: v.file() },
@@ -119,7 +117,6 @@ export const discard = mutation({
 export const setStatus = mutation({
   docs: "Меняет статус записи. Меняет автор или администратор",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { write: ["items"] },
   args: { id: v.id("items"), status: v.string() },
   handler: async (ctx, { id, status }): Promise<void> => {
@@ -135,7 +132,6 @@ export const setStatus = mutation({
 export const remove = mutation({
   docs: "Удаляет запись вместе с файлом. Удаляет автор или администратор",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { write: ["items"] },
   files: "write",
   args: { id: v.id("items") },

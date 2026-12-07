@@ -1,11 +1,13 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { job, mutation, query } from "../_generated/server";
+import schema from "../schema";
 
 export const list = query({
   docs: "Заметки сотрудника, новые сверху, до 100",
   args: {},
   callers: { iframe: true, api: true },
   db: { read: ["notes"] },
+  returns: v.array(doc(schema, "notes")),
   handler: async (ctx) => {
     if (!ctx.actor) throw new AppError("Нужен сотрудник: откройте приложение в Пачке", { code: "unauthorized", status: 401 });
     const owner = ctx.actor.id;
@@ -20,7 +22,7 @@ export const list = query({
 export const get = query({
   docs: "Одна заметка сотрудника, чужая не видна",
   args: { id: v.id("notes") },
-  callers: { iframe: true, api: true },
+  callers: { iframe: true },
   db: { read: ["notes"] },
   handler: async (ctx, args) => {
     const note = await ctx.db.get("notes", args.id);
@@ -33,6 +35,7 @@ export const add = mutation({
   args: { text: v.string().describe("Текст заметки") },
   callers: { iframe: true, api: true },
   db: { write: ["notes"] },
+  returns: v.id("notes"),
   handler: async (ctx, args) => {
     if (!ctx.actor) throw new AppError("Нужен сотрудник: откройте приложение в Пачке", { code: "unauthorized", status: 401 });
     const text = args.text.trim();

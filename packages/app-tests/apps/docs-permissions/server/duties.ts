@@ -6,7 +6,6 @@ import { action, internalAction, internalMutation, internalQuery, mutation } fro
 export const take = mutation({
   docs: "Записывает сотрудника дежурным на свободный день и присылает ему подтверждение от бота",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin", "user"] },
   db: { write: ["duties"] },
   calls: ["duties.confirm"],
   args: { day: v.string() },
@@ -65,7 +64,6 @@ export const remind = action({
 export const load = action({
   docs: "Загружает график дежурств из внешнего календаря. Загружает администратор",
   callers: { iframe: true },
-  who: { roles: ["owner", "admin"] },
   fetch: ["api.example.com"],
   calls: ["duties.save"],
   args: {},

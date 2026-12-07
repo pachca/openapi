@@ -1,6 +1,7 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { internalAction, internalMutation, internalQuery, mutation, query } from "../_generated/server";
+import schema from "../schema";
 
 const YEAR = 365 * 24 * 60 * 60 * 1000;
 
@@ -9,6 +10,7 @@ export const list = query({
   callers: { iframe: true, api: true },
   db: { read: ["reminders"] },
   args: {},
+  returns: v.array(doc(schema, "reminders")),
   handler: (ctx) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
     const owner = ctx.actor.id;
@@ -26,13 +28,15 @@ export const add = mutation({
   db: { write: ["reminders"] },
   calls: ["reminders.deliver"],
   args: { text: v.string(), at: v.number() },
-  handler: async (ctx, args): Promise<void> => {
+  returns: v.id("reminders"),
+  handler: async (ctx, args) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
     if (args.at <= Date.now()) throw new AppError("Это время уже прошло", { code: "past" });
     if (args.at > Date.now() + YEAR) throw new AppError("Напомнить можно не позже чем через год", { code: "too_far" });
     const id = await ctx.db.insert("reminders", { text: args.text, at: args.at, owner: ctx.actor.id, sent: false });
     const job = await ctx.scheduler.runAt(args.at, internal.reminders.deliver, { id });
     await ctx.db.patch("reminders", id, { job });
+    return id;
   },
 });
 

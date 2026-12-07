@@ -1,7 +1,6 @@
 import { isIP } from "node:net";
 
 import { browserHostProblems } from "./hosts.js";
-import { ROLES } from "./rights.js";
 import { scopeProblems } from "./scopes.js";
 import { FUNCTION_KINDS } from "./server.js";
 
@@ -12,6 +11,8 @@ export type BuiltWebhook = { signature?: { header?: string; secret?: string }; a
 /** `manifest.json`: то, что есть у приложения целиком. Права функций лежат в `functions.json`. */
 export interface BuiltManifest {
   db?: boolean;
+  /** Аудитории приложения: имя экспорта `audience` и описание. Состав задаёт админ в настройках приложения. */
+  audiences?: Readonly<Record<string, { docs?: string }>>;
   connections?: Readonly<Record<string, BuiltConnection>>;
   browser?: readonly string[];
 }
@@ -21,7 +22,8 @@ export interface BuiltFunction {
   kind: string;
   docs?: string;
   callers?: { iframe?: boolean; api?: boolean };
-  who?: { roles?: readonly string[] };
+  /** Имена аудиторий, которым открыта функция (или событие, по автору). */
+  audiences?: readonly string[];
   db?: { read?: readonly string[]; write?: readonly string[] };
   files?: string;
   pachca?: { bot?: readonly string[]; user?: readonly string[] };
@@ -29,10 +31,14 @@ export interface BuiltFunction {
   calls?: readonly string[];
   event?: string;
   webhook?: BuiltWebhook;
+  /** JSON Schema результата (`returns`). */
+  returns?: unknown;
 }
 export type BuiltFunctions = Readonly<Record<string, BuiltFunction>>;
 
 const WEBHOOK_NAME = /^[a-z][A-Za-z0-9_]{0,63}$/;
+const AUDIENCE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const AUDIENCES_MAX = 50;
 const HOST = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/;
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
@@ -62,6 +68,7 @@ const PUBLIC = new Set(["query", "mutation", "action", "job"]);
 const QUERY = new Set(["query", "internalQuery"]);
 const MUTATION = new Set(["mutation", "internalMutation"]);
 const BACKGROUND = new Set(["internalAction", "job", "webhook", "pachcaEvent"]);
+const INTERNAL = new Set(["internalQuery", "internalMutation", "internalAction"]);
 /** Что функция вида может вызывать через `calls`: запросы и мутации напрямую, остальное только планировщиком. */
 const CALLABLE: Record<string, ReadonlySet<string>> = {
   mutation: new Set(["mutation", "internalMutation", "action", "internalAction", "job"]),
@@ -109,7 +116,7 @@ function webhookProblems(fn: string, name: string, w: BuiltWebhook): string[] {
 }
 
 /** Объявления одной функции. */
-function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, tables: ReadonlySet<string>): string[] {
+function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, tables: ReadonlySet<string>, audiences: ReadonlySet<string>): string[] {
   if (!KINDS.has(f.kind)) return [`${fn}: вида ${f.kind} нет (есть ${FUNCTION_KINDS.join(", ")})`];
   const out: string[] = [];
   const docs = f.docs?.trim() ?? "";
@@ -118,10 +125,14 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   if (PUBLIC.has(f.kind)) {
     if (!f.callers?.iframe && !f.callers?.api) out.push(`${fn}: открытой функции нужен callers: { iframe: true } и/или { api: true }, иначе её никто не вызовет`);
   } else if (f.callers) out.push(`${fn}: callers бывает только у query, mutation, action и job`);
-  if (f.who) {
-    if (!PUBLIC.has(f.kind)) out.push(`${fn}: who бывает только у query, mutation, action и job`);
-    if (!f.who.roles?.length) out.push(`${fn}: who.roles пуст: функцию не вызовет никто`);
-    for (const r of f.who.roles ?? []) if (!(ROLES as readonly string[]).includes(r)) out.push(`${fn}: who.roles: роли ${r} нет (есть ${ROLES.join(", ")})`);
+  if (f.callers?.api && f.returns === undefined)
+    out.push(`${fn}: функции, открытой внешнему API (callers.api), нужен returns: схема ответа это контракт для внешних клиентов`);
+  if (f.audiences) {
+    if (!PUBLIC.has(f.kind) && f.kind !== "pachcaEvent")
+      out.push(`${fn}: audiences бывает только у query, mutation, action, job и pachcaEvent: внутренние функции, вебхуки и задания из них наследуют доступ вызывающей`);
+    if (!f.audiences.length) out.push(`${fn}: audiences пуст: уберите поле, чтобы открыть функцию всем, кто видит приложение, или перечислите аудитории`);
+    if (new Set(f.audiences).size !== f.audiences.length) out.push(`${fn}: audiences: аудитория повторяется`);
+    for (const a of f.audiences) if (!audiences.has(a)) out.push(`${fn}: audiences: аудитории ${a} нет, объявите её: export const ${a} = audience({ docs: "…" }) в server/`);
   }
   const db = f.db ?? {};
   if ((db.read?.length || db.write?.length) && !QUERY.has(f.kind) && !MUTATION.has(f.kind))
@@ -172,8 +183,18 @@ export function artifactProblems(m: BuiltManifest, functions: BuiltFunctions, ta
     }
   }
   out.push(...browserHostProblems(m.browser));
+  const audiences = Object.entries(m.audiences ?? {});
+  if (audiences.length > AUDIENCES_MAX) out.push(`аудиторий больше ${AUDIENCES_MAX}`);
+  for (const [name, a] of audiences) {
+    if (!AUDIENCE_NAME.test(name)) out.push(`аудитория ${name}: имя это латиница, цифры и _, с буквы, до 64 символов`);
+    const docs = a.docs?.trim() ?? "";
+    if (!docs) out.push(`аудитория ${name}: нужен docs, кто в ней и зачем им доступ: его видит админ, когда задаёт состав`);
+    else if ([...docs].length > DOCS_MAX) out.push(`аудитория ${name}: docs больше ${DOCS_MAX} символов`);
+  }
   const tableSet = new Set(tables);
-  for (const [fn, f] of Object.entries(functions)) out.push(...functionProblems(fn, f, functions, tableSet));
+  const audienceSet = new Set(audiences.map(([n]) => n));
+  for (const [fn, f] of Object.entries(functions)) out.push(...functionProblems(fn, f, functions, tableSet, audienceSet));
+  out.push(...chainProblems(functions));
   const hooks = Object.entries(functions).filter(([, f]) => f.kind === "webhook");
   if (hooks.length > 10) out.push("вебхуков больше 10");
   const hookNames = new Map<string, string>();
@@ -193,6 +214,50 @@ export function artifactProblems(m: BuiltManifest, functions: BuiltFunctions, ta
     events.set(f.event ?? "", fn);
   }
   if (m.db === false && (hooks.length || events.size)) out.push("в manifest.json db: false, а вебхуки и события Пачки идут через очередь базы");
+  return out;
+}
+
+/** Кто запускает точку входа: её аудитории или `null`, если все (без audiences, вебхук, событие без audiences). */
+function entryAudiences(f: BuiltFunction): readonly string[] | null {
+  return f.kind !== "webhook" && f.audiences?.length ? f.audiences : null;
+}
+const who = (fn: string, f: BuiltFunction, set: readonly string[] | null) =>
+  set ? `\`${fn}\` (${set.join(", ")})` : f.kind === "webhook" ? `вебхук \`${fn}\` (без аудиторий)` : `\`${fn}\` (без audiences: всем, кто видит приложение)`;
+
+/**
+ * Правило цепочки аудиторий: функция вызывает и ставит в очередь только функции, открытые всем её вызывающим. От каждой
+ * точки входа (открытая функция, вебхук, событие Пачки) по `calls` через внутренние функции; у достигнутой открытой
+ * функции с audiences они должны включать аудитории точки входа. Без audiences у вызываемой открыто всем.
+ */
+function chainProblems(functions: BuiltFunctions): string[] {
+  const out: string[] = [];
+  for (const [entry, f] of Object.entries(functions)) {
+    if (!PUBLIC.has(f.kind) && f.kind !== "webhook" && f.kind !== "pachcaEvent") continue;
+    const set = entryAudiences(f);
+    const seen = new Set<string>([entry]);
+    const walk = (from: string, path: readonly string[]) => {
+      for (const callee of functions[from]?.calls ?? []) {
+        const g = functions[callee];
+        if (!g) continue;
+        if (INTERNAL.has(g.kind)) {
+          if (seen.has(callee)) continue;
+          seen.add(callee);
+          walk(callee, [...path, callee]);
+          continue;
+        }
+        const need = g.audiences?.length ? g.audiences : null;
+        if (!need) continue;
+        const missing = set ? set.filter((a) => !need.includes(a)) : null;
+        if (missing && !missing.length) continue;
+        const via = path.length ? ` через ${path.map((p) => `\`${p}\``).join(" → ")}` : "";
+        const fix = missing
+          ? `добавьте ${missing.join(", ")} в audiences \`${callee}\` или вызывайте из функции с audiences [${need.join(", ")}]`
+          : `уберите audiences у \`${callee}\` или вызывайте из функции с audiences [${need.join(", ")}]`;
+        out.push(`${who(entry, f, set)}${via} вызывает \`${callee}\` (${need.join(", ")}): ${fix}`);
+      }
+    };
+    walk(entry, []);
+  }
   return out;
 }
 

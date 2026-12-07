@@ -1,5 +1,6 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
+import schema from "../schema";
 
 export const DEFAULT_PRIORITY = 3;
 
@@ -8,6 +9,7 @@ export const list = query({
   callers: { iframe: true, api: true },
   db: { read: ["tasks"] },
   args: {},
+  returns: v.array(doc(schema, "tasks", { priority: v.number() })),
   handler: async (ctx) => {
     const me = ctx.actor?.id;
     if (!me) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });

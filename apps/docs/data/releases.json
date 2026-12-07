@@ -63,9 +63,13 @@
   },
   {
     "product": "mcp",
-    "version": "1.13.2",
+    "version": "1.14.0",
     "date": "2026-12-07",
     "changes": [
+      {
+        "type": "+",
+        "description": "`pachca_get_audit_events`: поле `author_id` в деталях `kms_decrypt` — автор скачанного вложения, а актор события — сотрудник, который его скачал"
+      },
       {
         "type": "~",
         "description": "`pachca_create_user` и `pachca_update_user`: новое название тега проверяется как при создании тега, а ошибка в тегах или полях не заводит сотрудника"

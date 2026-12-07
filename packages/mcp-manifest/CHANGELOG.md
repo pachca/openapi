@@ -1,9 +1,10 @@
 # Changelog
 
-## 1.13.2 (2026-12-07)
+## 1.14.0 (2026-12-07)
 
-Texts after the API audit of 7 December, and the skills of plugin 1.1.3. The tools and arguments are unchanged and schema_version stays 1.2.0.
+A new output field after the API audit of 7 December, texts, and the skills of plugin 1.1.3. The tools and arguments are unchanged and schema_version stays 1.2.0.
 
+- `pachca_get_audit_events`: the output schema has `author_id` in the details of `kms_decrypt`, the author of the downloaded attachment.
 - `pachca_create_user` and `pachca_update_user`: a new tag name in `list_tags` is checked as when creating a tag and answers `422`, and an error in tags or custom properties does not create the employee.
 - `pachca_create_draft` and `pachca_update_draft`: a repetition counts the time of day and `days` in the offset of `start_date`, while the day of the month and the weekday for `nth_day` come from the UTC date.
 - `pachca_get_audit_events`: token events carry `entity_type: AccessToken`, the actor of `kms_decrypt` is the employee who downloaded the file and its author comes in `details.author_id`, and archiving a chat writes `user_chat_leave` and `tag_removed_from_chat`.

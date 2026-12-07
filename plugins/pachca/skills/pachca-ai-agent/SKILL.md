@@ -128,7 +128,7 @@ Short version; the full procedure with the event fields, the "is it for me"
 rules and the reply table is in [references/handling-a-mention.md](references/handling-a-mention.md).
 
 1. **Receive.** Answer the webhook with `200` at once and do the rest in the
-   background: Pachca waits 5 seconds and does not resend an event after a
+   background: Pachca waits 8 seconds and resends the event after a
    timeout. Drop your own messages.
 2. **Decide if addressed:** every DM (`entity_type: "user"`), a mention of the
    bot in `content`, a command, a reply to one of the agent's messages

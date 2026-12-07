@@ -90,12 +90,13 @@ const flags = new Set(Object.keys(texts.flags).map((f) => (f.length === 1 ? `-${
 flags.add('-f').add('-h').add('-v');
 /** A flag named on its own may also be one of `npm create @pachca/app`: `--from`, `--list`. */
 const loneFlags = new Set([...flags, ...Object.keys(CREATE_OPTIONS).map((f) => `--${f}`)]);
-/** Style variables of the components: `--pachca-primary` in the text is not a flag of a command. */
+/** Style variables of the components: `--pachca-primary` in the text is not a flag of a command. Declared or read with
+ * `var(…)`: `--pachca-controls-*` are set by the components' script, the styles only read them. */
 const variables = new Set(
   [
     ...fs
       .readFileSync(path.join(UI, 'css/00-tokens.css'), 'utf-8')
-      .matchAll(/(--pachca-[a-z-]+):/g),
+      .matchAll(/(--pachca-[a-z-]+)\s*[:,)]/g),
   ].map((m) => m[1])
 );
 

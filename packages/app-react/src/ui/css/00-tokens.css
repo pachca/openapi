@@ -9,6 +9,12 @@
 :root[data-pachca-theme="dark"] { color-scheme: dark; }
 
 @layer pachca {
+  /* Кнопки Пачки «⋯ ✕» поверх правого верхнего угла, их место в --pachca-controls-* (internal/hostControls.ts).
+     --pui-controls-end: сколько оставить справа строке у верхнего края, --pui-controls-bottom: ниже чего начинать окну */
+  :root[data-pachca-controls] {
+    --pui-controls-end: calc(var(--pachca-controls-right, 0px) + var(--pachca-controls-width, 0px) + 8px);
+    --pui-controls-bottom: calc(var(--pachca-controls-top, 0px) + var(--pachca-controls-height, 0px) + 8px);
+  }
   :root {
     /* Свой стиль: этих значений хватает, остальное считается от них. Свой --pachca-primary заменяет цвет пространства
        во всех цветах, которые от него зависят */

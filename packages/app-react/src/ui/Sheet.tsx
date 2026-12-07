@@ -12,17 +12,17 @@ export interface SheetProps extends Base<HTMLDivElement> {
   title: ReactNode;
   /** Строка под заголовком: номер, автор, дата */
   description?: ReactNode;
-  /** Закрыть: Esc, крестик или нажатие мимо панели (на телефоне панель с формой касанием мимо не закрывается). Уберите панель из разметки */
+  /** Закрыть: Esc, значок «Скрыть панель» слева от заголовка (его нет, когда есть `onBack`) или нажатие мимо панели (на телефоне панель с формой касанием мимо не закрывается). Уберите панель из разметки */
   onClose: () => unknown;
   /** Содержимое. Длинное прокручивается внутри панели */
   children?: ReactNode;
   /** Слева от заголовка: `Avatar` или `EmojiIcon` размера 36 */
   start?: ReactNode;
-  /** Кнопки-значки в шапке перед крестиком: изменить, ещё */
+  /** Кнопки-значки справа в шапке: изменить, ещё */
   headerActions?: ReactNode;
   /** Кнопки внизу справа, последней главная */
   actions?: ReactNode;
-  /** Стрелка «Назад» слева в шапке */
+  /** Стрелка «Назад» слева в шапке на месте значка «Скрыть панель» */
   onBack?: () => unknown;
   /** Ширина: `md` 400, `lg` 560, `xl` 720. В узком окне панель во всю ширину. @default "md" */
   size?: "md" | "lg" | "xl";
@@ -48,7 +48,12 @@ export function Sheet({ title, description, onClose, children, start, headerActi
         >
           <DialogContext value={handle}>
             <div className="pui-sheet-header">
-              {onBack && <IconButton icon="chevron-left" label="Назад" className="pui-sheet-back" onClick={() => onBack()} />}
+              {/* Не крестик: крестик в углу у Пачки, он закрывает всё приложение. Со стрелкой «Назад» только она */}
+              {onBack ? (
+                <IconButton icon="chevron-left" label="Назад" className="pui-sheet-back" onClick={() => onBack()} />
+              ) : (
+                <IconButton icon="panel-right-close" label="Скрыть панель" className="pui-sheet-hide" onClick={handle.close} />
+              )}
               {start && <span className="pui-sheet-start">{start}</span>}
               <div className="pui-sheet-heading">
                 <BaseDialog.Title className="pui-sheet-title">{title}</BaseDialog.Title>
@@ -56,7 +61,6 @@ export function Sheet({ title, description, onClose, children, start, headerActi
               </div>
               <div className="pui-sheet-actions">
                 {headerActions}
-                <IconButton icon="x" label="Закрыть" onClick={handle.close} />
               </div>
             </div>
             <div className="pui-sheet-body">{children}</div>

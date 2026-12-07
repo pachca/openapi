@@ -26,6 +26,13 @@ export interface Probe {
 
 export type Target = { x: number; y: number } | { candidates: string[] };
 
+export interface Covered {
+  kind: 'covered';
+  /** `tag.class`, первый класс. */
+  element: string;
+  text?: string;
+}
+
 export interface Offender {
   kind: 'overflow' | 'clipped';
   /** На сколько CSS px элемент выходит за край. */
@@ -40,7 +47,7 @@ export interface Measured {
   width: number;
   /** `(pointer: coarse)` и `(hover: none)` одновременно. */
   touch: boolean;
-  problems: Offender[];
+  problems: (Offender | Covered)[];
   /** Внутренние прокрутки по ширине (доска, сегменты, таблица): заметки. */
   scrollers: string[];
   /** Текст, обрезанный многоточием, как его видно. */
@@ -273,6 +280,32 @@ function measurePage(scrollerSelectors: string[]): Measured {
   for (const [p, px] of pageOver) if (!hits.some((h) => h.page === p)) over.push({ kind: 'overflow', px: Math.round(px), element: describe(p) });
   const top = (list: Offender[]) => list.map((o, i) => ({ o, i })).sort((a, b) => b.o.px - a.o.px || a.i - b.i).slice(0, 3).map((x) => x.o);
 
+  // Кнопки Пачки «⋯ ✕» поверх угла (`--pachca-controls-*` на html): кнопка или ссылка приложения под ними не нажимается
+  const covered: Covered[] = [];
+  const px = (name: string) => parseFloat(getComputedStyle(de).getPropertyValue(`--pachca-controls-${name}`));
+  const zone = { top: px('top'), right: W - px('right'), width: px('width'), height: px('height') };
+  if ([zone.top, zone.right, zone.width, zone.height].every(Number.isFinite) && zone.width > 0 && zone.height > 0) {
+    const z = { left: zone.right - zone.width, right: zone.right, top: zone.top, bottom: zone.top + zone.height };
+    const ACTIVE = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[role="button"],[role="link"],[role="tab"],[role="checkbox"],[role="switch"],[tabindex]:not([tabindex="-1"])';
+    for (const el of Array.from(document.querySelectorAll(ACTIVE))) {
+      if (covered.length >= 3) break;
+      if (el.closest('[data-pachca-preview-controls],[inert],[aria-hidden="true"]') || el.parentElement?.closest(ACTIVE)) continue;
+      const r = el.getBoundingClientRect();
+      const left = Math.max(r.left, z.left);
+      const right = Math.min(r.right, z.right);
+      const top = Math.max(r.top, z.top);
+      const bottom = Math.min(r.bottom, z.bottom);
+      if (right - left < 2 || bottom - top < 2) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility !== 'visible' || cs.opacity === '0') continue;
+      // Под окном или затемнением кнопка и так не нажимается: считается только та, что сверху
+      const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+      if (!hit || !(el === hit || el.contains(hit))) continue;
+      const text = (el.getAttribute('aria-label') ?? '').trim() || textOf(el);
+      covered.push(text ? { kind: 'covered', element: describe(el), text } : { kind: 'covered', element: describe(el) });
+    }
+  }
+
   let below = se.scrollHeight - se.clientHeight;
   for (const p of pages) {
     const c = ctxs.get(p);
@@ -281,7 +314,7 @@ function measurePage(scrollerSelectors: string[]): Measured {
   return {
     width: W,
     touch: matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches,
-    problems: [...top(over), ...top(clipped)],
+    problems: [...top(over), ...top(clipped), ...covered],
     scrollers,
     ellipsis,
     // Пиксель на округлении дробных высот не прокрутка, как и у ширины выше

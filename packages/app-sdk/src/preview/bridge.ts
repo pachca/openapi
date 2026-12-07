@@ -13,6 +13,7 @@ import type {
   UploadOptions,
 } from "../index.js";
 import type { Actor, Preview } from "./index.js";
+import { parseControls } from "./host-controls.js";
 
 export type Kind = "query" | "mutation" | "action" | "job";
 /** Вид каждой функции приложения, которую зовёт клиент: `{ "vacations.add": "mutation", … }`. */
@@ -647,6 +648,42 @@ export function setupTheme(win: Window): void {
   media?.addEventListener?.("change", (e) => apply(e.matches ? "dark" : "light"));
 }
 
+/**
+ * Кнопки Пачки «⋯ ✕», как в вебе: `?controls=сверху,справа,ширина,высота` (его передаёт Пачка) ставит переменные
+ * `--pachca-controls-*` и атрибут `data-pachca-controls` на `<html>` и рисует сами кнопки поверх угла. Нажатия они
+ * пропускают насквозь, диктор их не читает: на снимке видно, что приложение под ними, а проверка вёрстки называет кнопки
+ * приложения в этом углу.
+ */
+export function setupControls(win: Window): void {
+  const c = parseControls(new URLSearchParams(win.location.search).get("controls"));
+  if (!c) return;
+  const doc = win.document;
+  const html = doc.documentElement;
+  for (const [k, v] of Object.entries(c)) html.style.setProperty(`--pachca-controls-${k}`, `${v}px`);
+  html.setAttribute("data-pachca-controls", "");
+  const draw = () => {
+    if (!doc.body || doc.querySelector("[data-pachca-preview-controls]")) return;
+    const dark = html.getAttribute("data-pachca-theme") === "dark";
+    const box = doc.createElement("div");
+    box.setAttribute("data-pachca-preview-controls", "");
+    box.setAttribute("aria-hidden", "true");
+    // Как в вебе Пачки: капсула в виде кнопки участников треда, рамка, фон кнопки, тень в светлой теме, значки серые, как в шапке треда
+    box.style.cssText =
+      `position:fixed;top:${c.top}px;right:${c.right}px;width:${c.width}px;height:${c.height}px;z-index:2147483647;` +
+      "display:flex;align-items:center;box-sizing:border-box;border-radius:999px;pointer-events:none;" +
+      (dark
+        ? "background:oklch(90% 0.01 240 / 8%);border:1px solid oklch(34% 0.0077 240);color:oklch(75% 0.01 240);"
+        : "background:#fff;border:1px solid oklch(91.92% 0.006 274.97);color:oklch(56.38% 0.011 274.97);box-shadow:0 3px 6px rgb(0 0 0 / 3%);");
+    const icon = (d: string) =>
+      `<span style="flex:1;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></span>`;
+    const line = `<span style="width:1px;height:16px;flex:none;background:${dark ? "oklch(34% 0.0077 240)" : "oklch(91.92% 0.006 274.97)"}"></span>`;
+    box.innerHTML = icon("M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0") + line + icon("M18 6 6 18M6 6l12 12");
+    doc.body.append(box);
+  };
+  if (doc.body) draw();
+  else doc.addEventListener("DOMContentLoaded", draw, { once: true });
+}
+
 /** Подключает подменный window.pachca к странице. Вызывает /_pachca/sdk.js до кода приложения. */
 export function install(preview: AnyPreview | undefined, kinds: Kinds, options: InstallOptions = {}): StandIn {
   const win = window;
@@ -700,6 +737,7 @@ export function install(preview: AnyPreview | undefined, kinds: Kinds, options: 
 
   Object.defineProperty(globalThis, "pachca", { value: stand.pachca, writable: false, configurable: false, enumerable: true });
   setupTheme(win);
+  setupControls(win);
 
   // Ссылки: чужой адрес в Пачке открывает окно Пачки, своё новое окно во фрейме не откроется
   win.addEventListener(

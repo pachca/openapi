@@ -45,6 +45,8 @@ window.__pachcaPreview.events.push({ kind: 'missing', name: 'requests.list', arg
 const PAGES: Record<string, string> = {
   '/': `${HEAD}${CSS}</head><body><main><h1>Заявки</h1><button id="open">Новая заявка</button> <a href="/other">Все заявки</a></main><script src="/app.js"></script></body></html>`,
   '/wide': `${HEAD}${CSS}<style>.pui-page-body{overflow:auto;height:100vh}.pui-page-column{min-width:480px}</style></head><body><div class="pui-page-body"><div class="pui-page-column">Константин Александрович Преображенский-Оболенский</div></div></body></html>`,
+  // Место кнопок Пачки «⋯ ✕» задано прямо на <html>, как его ставит Пачка: кнопка в углу под ними, ссылка ниже свободна
+  '/corner': `${HEAD.replace('<html lang="ru">', '<html lang="ru" style="--pachca-controls-top:14px;--pachca-controls-right:16px;--pachca-controls-width:80px;--pachca-controls-height:32px">')}${CSS}</head><body><button style="position:fixed;top:12px;right:24px">Ещё</button><a href="/x" style="position:fixed;top:60px;right:24px">Ниже</a></body></html>`,
   '/clip': `${HEAD}${CSS}<style>body{overflow-x:hidden}.banner{width:500px}</style></head><body><div class="banner">Длинный баннер на всю ширину</div><svg width="40" height="40"><rect x="0" y="0" width="900" height="10"/></svg></body></html>`,
   '/notes': `${HEAD}${CSS}<style>.board{overflow-x:auto;display:flex}.col{min-width:300px}.name{width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tall{height:2000px}</style></head><body><div class="board"><div class="col">a</div><div class="col">b</div><div class="col">c</div><div class="col">d</div></div><div class="name">Константин Александрович Преображенский</div><div class="tall"></div></body></html>`,
   '/boom': `${HEAD}${CSS}</head><body><p>Сбой</p><script src="/assets/boom.js"></script></body></html>`,
@@ -76,6 +78,7 @@ const SHOTS: PlannedShot[] = [
   { name: 'clip', path: '/clip', click: [], fromFile: false },
   { name: 'notes', path: '/notes', click: [], fromFile: false },
   { name: 'boom', path: '/boom', click: [], fromFile: false },
+  { name: 'corner', path: '/corner', click: [], fromFile: false },
 ];
 
 beforeAll(async () => {
@@ -183,6 +186,12 @@ describe('снимки в настоящем браузере', () => {
     expect(view('clip', 'window').problems).toEqual([]);
   });
 
+  test('кнопка под кнопками Пачки «⋯ ✕» названа, ниже угла нет', ({ skip }) => {
+    if (!result) return skip();
+    expect(view('corner', 'panel').problems).toEqual([{ kind: 'covered', element: 'button', text: 'Ещё' }]);
+    expect(view('corner', 'window').problems).toEqual([{ kind: 'covered', element: 'button', text: 'Ещё' }]);
+  });
+
   test('заметки: внутренняя прокрутка, многоточие, ниже в прокрутке', ({ skip }) => {
     if (!result) return skip();
     const v = view('notes', 'panel');
@@ -204,9 +213,9 @@ describe('снимки в настоящем браузере', () => {
   test('отчёт: текст и JSON', ({ skip }) => {
     if (!result) return skip();
     const files = previewFiles(result, { sdk: '0.0.0', mode: 'production', title: 'Заявки', hasPreview: true });
-    expect(files.images.size).toBe(18);
+    expect(files.images.size).toBe(21);
     expect(files.report.problems).toBe(files.report.shots.reduce((n, s) => n + s.views.reduce((m, v) => m + v.problems.length, 0), 0));
-    expect(files.text).toMatch(/^◆ preview --shots: Заявки, режим production, .+ \d+, 6 снимков × 3 вида\n/);
+    expect(files.text).toMatch(/^◆ preview --shots: Заявки, режим production, .+ \d+, 7 снимков × 3 вида\n/);
     expect(files.text).toMatch(/Код 3\n$/);
   });
 

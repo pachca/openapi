@@ -13,6 +13,7 @@ export const PREVIEW_DIR = '.preview';
 
 export type Problem =
   | { kind: 'overflow' | 'clipped'; px: number; element: string; text?: string }
+  | { kind: 'covered'; element: string; text?: string }
   | { kind: 'console'; message: string; at?: string }
   | { kind: 'missing'; name: string; args: unknown }
   | { kind: 'sample'; name: string; message: string }
@@ -69,6 +70,7 @@ export interface PreviewReport {
 const LABELS: Record<Problem['kind'], string> = {
   overflow: 'шире экрана',
   clipped: 'за краем экрана',
+  covered: 'под кнопками Пачки',
   console: 'ошибки на странице',
   missing: 'нет примера',
   sample: 'ошибки в примерах',
@@ -87,6 +89,8 @@ export function problemLine(p: Problem, width: number): string {
       return `шире экрана на ${p.px} px: ${p.element}${quoted(p.text)} до ${width + p.px} px из ${width}`;
     case 'clipped':
       return `за краем экрана ${p.px} px, прокрутки нет: ${p.element}${quoted(p.text)}`;
+    case 'covered':
+      return `под кнопками Пачки «⋯ ✕» в правом верхнем углу: ${p.element}${quoted(p.text)}. Оставьте угол свободным, размеры в --pachca-controls-*`;
     case 'console':
       return `ошибка на странице: ${p.message}${p.at ? ` ${p.at}` : ''}`;
     case 'missing':

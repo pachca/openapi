@@ -18,9 +18,10 @@ const address = () =>
     ? `/_pachca/shot/${encodeURIComponent(target.shot)}?theme=${theme}`
     : `/_pachca/shot/?to=${encodeURIComponent(target.path)}&theme=${theme}`;
 
+// Сайдбар и окно получают место кнопок Пачки «⋯ ✕», как в вебе, мобильное приложение нет
 const load = () => {
   const url = address();
-  for (const f of frames) f.src = url;
+  for (const f of frames) f.src = f.dataset.controls ? `${url}&controls=${encodeURIComponent(f.dataset.controls)}` : url;
 };
 
 for (const r of radios) {

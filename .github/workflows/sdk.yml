@@ -569,6 +569,9 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.generate-and-build.outputs.sdk_should_publish == 'true'
     needs: generate-and-build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -615,13 +618,24 @@ jobs:
           SIZE=$(unzip -l "$PKG" lib/net8.0/Pachca.dll | awk 'NR==4 {print $1}')
           echo "Pachca.dll in ${PKG}: ${SIZE} bytes"
           test "$SIZE" -gt 100000
+      # Authenticated via OIDC (trusted publishing policy on nuget.org), not a
+      # stored key: the login step trades the job's GitHub token for a NuGet
+      # API key that lives one hour. It runs after the pack and the checks, so
+      # the hour is spent on the push alone. `user` is the nuget.org profile
+      # name (not the email) of the account that created the policy, kept in
+      # the repository variable NUGET_USER.
+      - name: NuGet login (OIDC)
+        id: nuget_login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
       - name: Publish to NuGet
         working-directory: sdk/csharp/generated
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_TOKEN }}
+          NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
         run: |
           dotnet nuget push bin/Release/*.nupkg \
-            --api-key $NUGET_API_KEY \
+            --api-key "$NUGET_API_KEY" \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
 

@@ -350,7 +350,7 @@ actions:
 
         Sends a conversation or a channel to the archive: the chat disappears from the lists of all members, new messages are not accepted into it, and the history is kept.
 
-        Archiving does not merely freeze the chat. Guests with the `guest` role are removed from it, and all tags are unlinked from it. Multi-guests (`multi_guest`) stay in the chat. The employees a tag brought in stay as ordinary members, but the membership is no longer maintained by itself. The [Unarchive chat](PUT /chats/{id}/unarchive) method brings back neither the guests nor the tag links.
+        Archiving does not merely freeze the chat. Guests with the `guest` role are removed from it, and all tags are unlinked from it. The chat's bots get the `chat_member_remove` event about the removed guests, and the audit log gets the `user_chat_leave` and `tag_removed_from_chat` events. Multi-guests (`multi_guest`) stay in the chat. The employees a tag brought in stay as ordinary members, but the membership is no longer maintained by itself. The [Unarchive chat](PUT /chats/{id}/unarchive) method brings back neither the guests nor the tag links.
 
         Threads created in the chat stay open: comments in them are still posted, edited and deleted after archiving.
 
@@ -595,7 +595,7 @@ actions:
 
         Employees are added to a tag not here but in each employee's profile — [Edit employee](PUT /users/{id}) with the `list_tags` field. A fresh tag is created empty, with `users_count: 0`. It is linked to a chat by [Add tags](POST /chats/{id}/group_tags).
 
-        The name is unique within the workspace, case-insensitively. A name with `@` responds `400` with the `invalid` code, and the names `here` and `all` are reserved and respond `400` with the `use_of_system_words` code. An empty name or a name of spaces only responds `400` with the `blank` code. A name already taken responds `400` with the `taken` code, and `409` comes only if the same tag was created at the same moment as the request. Tags can be created by the workspace owner and an administrator; the method is not available to a bot.
+        The name is unique within the workspace, case-insensitively. A name with `@` responds `400` with the `invalid` code, and the names `here` and `all` in any letter case are reserved and respond `400` with the `use_of_system_words` code. An empty name or a name of spaces only responds `400` with the `blank` code. A name already taken responds `400` with the `taken` code, and `409` comes only if the same tag was created at the same moment as the request. Tags can be created by the workspace owner and an administrator; the method is not available to a bot.
   - target: $.paths['/group_tags'].get
     update:
       description: |-
@@ -635,7 +635,7 @@ actions:
 
         Renames a tag. The set of employees and the links to chats do not change: everyone who was in the tag stays in it, only under the new name.
 
-        The name is unique within the workspace, case-insensitively. A name with `@` responds `400` with the `invalid` code, and the names `here` and `all` are reserved and respond `400` with the `use_of_system_words` code. An empty name or a name of spaces only responds `400` with the `blank` code. A name already taken responds `400` with the `taken` code, and `409` comes only if the same name was set at the same moment as the request. Tags can be renamed by the workspace owner and an administrator; the method is not available to a bot.
+        The name is unique within the workspace, case-insensitively. A name with `@` responds `400` with the `invalid` code, and the names `here` and `all` in any letter case are reserved and respond `400` with the `use_of_system_words` code. An empty name or a name of spaces only responds `400` with the `blank` code. A name already taken responds `400` with the `taken` code, and `409` comes only if the same name was set at the same moment as the request. Tags can be renamed by the workspace owner and an administrator; the method is not available to a bot.
   - target: $.paths['/group_tags/{id}'].put.parameters[?(@.name=='id')]
     update:
       description: Tag ID
@@ -1816,6 +1816,9 @@ actions:
   - target: $.components.schemas.AuditDetailsKms.properties.reason
     update:
       description: "Operation reason: `message_create` — encrypting the message text, `message_store_for_search` — saving the text for search, `file_upload` — uploading a file (all three with kms_encrypt), `file_download` — downloading a file (with kms_decrypt)"
+  - target: $.components.schemas.AuditDetailsKms.properties.author_id
+    update:
+      description: ID of the attachment author. Comes only with kms_decrypt, whose actor is the employee who downloaded the file.
   - target: $.components.schemas.AuditDetailsLoginGrantCreated
     update:
       description: 'For: login_grant_created'
@@ -2349,7 +2352,7 @@ actions:
       description: "Template for formatting the incoming webhook. The template is checked when the request changes `template`, `template_engine` or `kind`, so changing the template engine alone or turning on `kind: simple` checks the template already saved as well. A template with a syntax error for the `simple` source gets `400` on this field with the `invalid` code, and the request is not applied. The reason comes in `message`."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.template_engine
     update:
-      description: "Template engine used to process the incoming webhook template. When `kind` turns the incoming webhook on, the stored engine applies, and for an empty bot and after `kind: null` it is `mustache`: for a Liquid template pass `template_engine: \"liquid\"` in the same request."
+      description: "Template engine used to process the incoming webhook template. When `kind` turns the incoming webhook on, the stored engine applies, and for an empty bot and after `kind: null` it is `liquid`. For a Mustache template pass `template_engine: \"mustache\"` in the same request."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.challenge_key
     update:
       description: Verification field name for incoming webhook verification
@@ -2482,7 +2485,7 @@ actions:
       description: "Template for formatting the incoming webhook. A template with a syntax error for the `simple` source, an empty bot with `kind: simple` included, gets `400` on this field with the `invalid` code, and the bot is not created. The reason comes in `message`."
   - target: $.components.schemas.BotCreateRequest.properties.webhook.properties.template_engine
     update:
-      description: "Template engine used to process the incoming webhook template. Without this field a bot gets `liquid`, and an empty bot (`empty: true`) gets `mustache`."
+      description: "Template engine used to process the incoming webhook template. Without this field a bot gets `liquid`, an empty bot (`empty: true`) included."
   - target: $.components.schemas.BotCreateRequest.properties.webhook.properties.challenge_key
     update:
       description: Verification field name for incoming webhook verification
@@ -3137,7 +3140,7 @@ actions:
       description: Sending schedule in the request
   - target: $.components.schemas.DraftScheduleRequest.properties.start_date
     update:
-      description: "First sending (ISO-8601). The time of day, the day of the month, and the day of the week on which the repetition is built further are taken from it. For a one-time sending (`once`), an offset such as `+03:00` is taken into account, and a time without an offset is treated as UTC. For a repetition, the time of day, the day of the month and the day of the week are taken as written and counted in UTC: `10:00+03:00` goes out at 10:00 UTC. So write a repetition in UTC, with `Z`, converting the local time into it, and check `next_send_at` in the response."
+      description: "First sending (ISO-8601). The time of day, the day of the month, and the day of the week on which the repetition is built further are taken from it. An offset such as `+03:00` is taken into account, and a time without an offset is treated as UTC. The time of day of a repetition and the weekdays in `days` are counted in the offset of `start_date`, while the day of the month and the weekday for `nth_day` are taken from the UTC date, so near midnight a monthly or yearly repetition may move to the neighbouring date. Check `next_send_at` in the response."
   - target: $.components.schemas.DraftScheduleRequest.properties.end_date
     update:
       description: "Date after which the repetition stops (ISO-8601). Without it the repetition goes on indefinitely."
@@ -4477,7 +4480,7 @@ actions:
       description: Whether the user is deactivated
   - target: $.components.schemas.UserCreateRequest.properties.user.properties.list_tags
     update:
-      description: Array of tag names to assign to the employee. A value that is not an array of non-empty strings is ignored.
+      description: "Array of tag names to assign to the employee. A value that is not an array of non-empty strings is ignored. A new name is checked as in the [New tag](POST /group_tags) method, but the error comes with the `422` status. A name with `@` gets the `invalid` code, `here` and `all` in any letter case get `use_of_system_words`, and a name longer than 255 characters gets `too_long`. The employee is not created then."
   - target: $.components.schemas.UserCreateRequest.properties.user.properties.chat_ids
     update:
       description: >-
@@ -4485,7 +4488,7 @@ actions:
         exactly one active chat.
   - target: $.components.schemas.UserCreateRequest.properties.user.properties.custom_properties
     update:
-      description: Custom properties to set
+      description: Custom properties to set. An error in them cancels the whole request, and the employee is not created.
   - target: $.components.schemas.UserCreateRequest.properties.user.properties.custom_properties.items.properties.id
     update:
       description: Property ID
@@ -4643,7 +4646,7 @@ actions:
       description: "Whether the user is deactivated. Nobody can suspend the workspace owner, the owner themselves included: the response is `403`."
   - target: $.components.schemas.UserUpdateRequest.properties.user.properties.list_tags
     update:
-      description: "Array of tag names to assign to the employee. The list replaces the previous one as a whole, an empty one removes all tags. A value that is not an array of non-empty strings is ignored: the employee's tags do not change. Only a bot that any employee can add to a chat and that has the \"Restrict to a single chat\" setting turned off can be added to a tag. If the bot does not meet these conditions and the list contains a tag it does not have yet, the method responds `422` on the `group_tags` field and changes nothing: with the `single_chat_bot_tag_denied` code when the bot is restricted to a single chat, and `restricted_bot_tag_denied` when the \"Who can add the bot to chats\" setting is \"Creator\" or \"Creator and Administrators\". More in the [Bot in tags](/guides/bots/settings#bot-v-tegah) section."
+      description: "Array of tag names to assign to the employee. The list replaces the previous one as a whole, an empty one removes all tags. A value that is not an array of non-empty strings is ignored: the employee's tags do not change. A new name is checked as in the [New tag](POST /group_tags) method, but the error comes with the `422` status. A name with `@` gets the `invalid` code, `here` and `all` in any letter case get `use_of_system_words`, and a name longer than 255 characters gets `too_long`. Nothing changes then. Only a bot that any employee can add to a chat and that has the \"Restrict to a single chat\" setting turned off can be added to a tag. If the bot does not meet these conditions and the list contains a tag it does not have yet, the method responds `422` on the `group_tags` field and changes nothing: with the `single_chat_bot_tag_denied` code when the bot is restricted to a single chat, and `restricted_bot_tag_denied` when the \"Who can add the bot to chats\" setting is \"Creator\" or \"Creator and Administrators\". More in the [Bot in tags](/guides/bots/settings#bot-v-tegah) section."
   - target: $.components.schemas.UserUpdateRequest.properties.user.properties.custom_properties
     update:
       description: Custom properties to set
@@ -5612,7 +5615,7 @@ actions:
       description: "The bot's catalog page. Available only while authorization is enabled for the bot."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.kind
     update:
-      description: "Incoming webhook source. If the bot had no incoming webhook, it is enabled. `null` deletes the incoming webhook: the address stops working, the template and the incoming webhook settings are reset, and on the next enabling the bot gets a new address. For a Liquid template pass `template_engine: \"liquid\"` in the same request."
+      description: "Incoming webhook source. If the bot had no incoming webhook, it is enabled. `null` deletes the incoming webhook: the address stops working, the template and the incoming webhook settings are reset, and on the next enabling the bot gets a new address. For a Mustache template pass `template_engine: \"mustache\"` in the same request."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.single_chat
     update:
       description: "Restricts the bot to a single group chat. `true` — the bot can be added to one discussion or channel only, `false` — to multiple. Personal chats and threads don't count toward this limit"
@@ -5776,7 +5779,7 @@ actions:
 
         Without `message_id` the last message of the chat becomes unread, with `message_id` — this message and all messages after it. A repeated request with the same message changes nothing, and in a chat without messages the method responds with success and does nothing.
 
-        Works in conversations, channels, direct chats and threads the token owner belongs to: a thread is passed by its `chat_id`. A hidden direct chat appears in the list again. A public chat or an accessible thread the token owner is not in, a message from another chat, and a chat of another workspace respond `404`. A private chat and an inaccessible thread respond `403`.
+        Works in conversations, channels, direct chats and threads the token owner belongs to: a thread is passed by its `chat_id`. A hidden chat appears in the list again. A public chat or an accessible thread the token owner is not in, a message from another chat, and a chat of another workspace respond `404`. A private chat and an inaccessible thread respond `403`.
   - target: "$.paths['/chats/{id}/unread'].put.parameters[?(@.name=='id')]"
     update:
       description: "Chat ID (conversation, channel, direct chat, or thread chat)"

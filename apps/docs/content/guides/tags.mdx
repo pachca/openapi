@@ -123,4 +123,4 @@ GET /api/shared/v1/group_tags?names[]=Дизайн&names[]=Питер
 
 Актором в событиях `user_added_to_tag` и `user_removed_from_tag` выступает сам сотрудник, а инициатор изменения приходит в `details.initiator_id`.
 
-Событие `tag_created` пишут метод [Новый тег](POST /group_tags) и создание тега в интерфейсе. Тег, который создался из нового названия в поле `list_tags`, события `tag_created` не оставляет: в журнале он появляется в событии `user_added_to_tag`.
+Событие `tag_created` пишут метод [Новый тег](POST /group_tags), создание тега в интерфейсе и новое название в поле `list_tags` методов [Новый сотрудник](POST /users) и [Редактирование сотрудника](PUT /users/{id}).

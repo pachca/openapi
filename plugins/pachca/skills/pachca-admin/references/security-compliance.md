@@ -59,12 +59,12 @@ Traps when reading records:
   `group_tags` in `changed_attrs` but without the values.
 - To find who removed someone from a chat, query `user_chat_leave` with the
   chat as `entity_id` and read `initiator_id`. It is written when someone
-  removes a member or makes them a guest. Leaving on one's own, archiving
-  (which removes guests) and deleting the employee leave no `user_chat_leave`.
+  removes a member or makes them a guest, and for each guest that archiving
+  removes. Leaving on one's own and deleting the employee leave no
+  `user_chat_leave`.
   A departure by tag shows only as `user_removed_from_tag` or
   `tag_removed_from_chat`.
-- A tag created from a new name in `list_tags` leaves no `tag_created`: it
-  shows only as `user_added_to_tag`.
+- A tag created from a new name in `list_tags` writes `tag_created` too.
 - A QR sign-in to the mobile app asks for no 2FA, so it never produces
   `user_2fa_*`. Wrong digits there give `login_grant_denied` with
   `reason: verification_failed`.
@@ -74,9 +74,9 @@ Traps when reading records:
 - When an Administrator revokes someone's access on the All tokens tab, the
   actor is the Administrator; the access owner is `resource_owner_id` (tokens)
   or `user_id` (bot authorizations).
-- `kms_encrypt` and `kms_decrypt`: the actor is the author of the message or
-  file. When someone else downloads it, the record shows only their
-  `ip_address` and `user_agent`. Viewing an encrypted message is not logged.
+- `kms_encrypt`: the actor is the author of the message or file.
+  `kms_decrypt`: the actor is the employee who downloaded the file, and the
+  author is `details.author_id`. Viewing an encrypted message is not logged.
 - Making an employee a guest revokes all their tokens at once: one
   `access_token_destroy` per token with `reason: guest_downgrade` in
   `details`, and the actor is whoever changed the role. Access they gave bots

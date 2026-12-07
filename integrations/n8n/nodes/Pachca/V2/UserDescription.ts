@@ -124,7 +124,7 @@ export const userFields: INodeProperties[] = [
 					],
 				}],
 				default: [],
-				description: 'Custom properties to set',
+				description: 'Custom properties to set. An error in them cancels the whole request, and the employee is not created.',
 			},
 			{
 				displayName: 'Department',
@@ -152,7 +152,7 @@ export const userFields: INodeProperties[] = [
 				name: 'listTags',
 				type: 'string',
 				default: "",
-				description: 'Array of tag names to assign to the employee. A value that is not an array of non-empty strings is ignored.',
+				description: 'Array of tag names to assign to the employee. A value that is not an array of non-empty strings is ignored. A new name is checked as in the [New tag](POST /group_tags) method, but the error comes with the `422` status. A name with `@` gets the `invalid` code, `here` and `all` in any letter case get `use_of_system_words`, and a name longer than 255 characters gets `too_long`. The employee is not created then.',
 				placeholder: 'Product,Design',
 			},
 			{
@@ -395,7 +395,7 @@ export const userFields: INodeProperties[] = [
 				name: 'listTags',
 				type: 'string',
 				default: "",
-				description: 'Array of tag names to assign to the employee. The list replaces the previous one as a whole, an empty one removes all tags. A value that is not an array of non-empty strings is ignored: the employee\'s tags do not change. Only a bot that any employee can add to a chat and that has the "Restrict to a single chat" setting turned off can be added to a tag. If the bot does not meet these conditions and the list contains a tag it does not have yet, the method responds `422` on the `group_tags` field and changes nothing: with the `single_chat_bot_tag_denied` code when the bot is restricted to a single chat, and `restricted_bot_tag_denied` when the "Who can add the bot to chats" setting is "Creator" or "Creator and Administrators". More in the <a href="https://dev.pachca.com/guides/bots/settings#bot-v-tegah">Bot in tags</a> section.',
+				description: 'Array of tag names to assign to the employee. The list replaces the previous one as a whole, an empty one removes all tags. A value that is not an array of non-empty strings is ignored: the employee\'s tags do not change. A new name is checked as in the [New tag](POST /group_tags) method, but the error comes with the `422` status. A name with `@` gets the `invalid` code, `here` and `all` in any letter case get `use_of_system_words`, and a name longer than 255 characters gets `too_long`. Nothing changes then. Only a bot that any employee can add to a chat and that has the "Restrict to a single chat" setting turned off can be added to a tag. If the bot does not meet these conditions and the list contains a tag it does not have yet, the method responds `422` on the `group_tags` field and changes nothing: with the `single_chat_bot_tag_denied` code when the bot is restricted to a single chat, and `restricted_bot_tag_denied` when the "Who can add the bot to chats" setting is "Creator" or "Creator and Administrators". More in the <a href="https://dev.pachca.com/guides/bots/settings#bot-v-tegah">Bot in tags</a> section.',
 				placeholder: 'Product,Design',
 			},
 			{

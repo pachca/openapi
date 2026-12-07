@@ -1,3 +1,6 @@
+// Место кнопок Пачки «⋯ ✕» из адреса: читается при загрузке набора, раньше роутера приложения
+import "./internal/hostControls.js";
+
 // Экран и раскладка
 export { Page, type PageProps } from "./Page.js";
 export { Toolbar, type ToolbarProps } from "./Toolbar.js";

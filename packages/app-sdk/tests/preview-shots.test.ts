@@ -129,7 +129,7 @@ describe('выбор снимков', () => {
     expect(planned).toEqual([shot('notes', '/notes', [], false), { ...shot('notes-2', '/notes'), source: 'notes' }]);
     const s = fakeShooter({});
     const r = await shoot({ origin: ORIGIN, shooter: s, shots: planned, views: ['panel'] });
-    expect([...s.log.urls].sort()).toEqual([`${ORIGIN}/_pachca/shot/?to=%2Fnotes&theme=light`, `${ORIGIN}/_pachca/shot/notes?theme=light`]);
+    expect([...s.log.urls].sort()).toEqual([`${ORIGIN}/_pachca/shot/?to=%2Fnotes&theme=light&controls=10,20,84,36`, `${ORIGIN}/_pachca/shot/notes?theme=light&controls=10,20,84,36`]);
     expect(r.shots.map((x) => x.views[0]!.file)).toEqual(['.preview/notes.panel.png', '.preview/notes-2.panel.png']);
   });
 
@@ -174,8 +174,10 @@ describe('снимки', () => {
     expect(s.log.closed).toBe(12);
     expect(s.log.maxBusy).toBeLessThanOrEqual(3);
     expect(s.log.shooterClosed).toBe(false);
-    expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/a?theme=dark`);
+    expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/a?theme=dark&controls=10,20,84,36`);
+    // Мобильное приложение без кнопок Пачки поверх угла, сайдбар и окно с ними
     expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/?to=%2Fx%2Fy&theme=light`);
+    expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/?to=%2Fx%2Fy&theme=light&controls=10,20,84,36`);
     expect(s.log.opened.filter((o) => o.touch)).toEqual([{ width: 390, height: 844, scale: 2, touch: true, theme: 'light' }, { width: 390, height: 844, scale: 2, touch: true, theme: 'light' }, { width: 390, height: 844, scale: 2, touch: true, theme: 'light' }]);
     const v = r.shots[0]!.views[0]!;
     expect(v).toEqual({ view: 'panel', file: '.preview/a.panel.png', width: 350, height: 720, scale: 2, touch: false, theme: 'light', scrollBelow: 0, problems: [], notes: [], png: PNG });
@@ -185,7 +187,7 @@ describe('снимки', () => {
   test('шаги: найденная кнопка нажимается, ненайденная останавливает шаги, снимок всё равно сделан', async () => {
     const s = fakeShooter({ new: { targets: { 'Отпуск': { x: 10, y: 20 } } } });
     const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('new', '/', ['Отпуск', 'Нет такой', 'Сохранить'])], views: ['panel'], settleMs: 300 });
-    expect(s.log.clicks).toEqual([{ url: `${ORIGIN}/_pachca/shot/new?theme=light`, x: 10, y: 20 }]);
+    expect(s.log.clicks).toEqual([{ url: `${ORIGIN}/_pachca/shot/new?theme=light&controls=10,20,84,36`, x: 10, y: 20 }]);
     const v = r.shots[0]!.views[0]!;
     expect(v.problems).toEqual([{ kind: 'click', step: 2, label: 'Нет такой', candidates: ['Назад'] }]);
     expect(v.png).toBe(PNG);

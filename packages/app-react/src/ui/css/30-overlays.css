@@ -164,4 +164,9 @@
     .pui-tabs-bar, .pui-toast { transition: none; }
     .pui-dialog-ghost * { animation: none; }
   }
+
+  /* На узком экране окно у верхнего края: начинается ниже кнопок Пачки «⋯ ✕» */
+  @media (max-width: 719.98px), (max-height: 560px) {
+    :root[data-pachca-controls] .pui-dialog { top: max(16px, env(safe-area-inset-top), var(--pui-controls-bottom)); max-height: calc(100dvh - max(16px, env(safe-area-inset-top), var(--pui-controls-bottom)) - max(16px, env(safe-area-inset-bottom))); }
+  }
 }

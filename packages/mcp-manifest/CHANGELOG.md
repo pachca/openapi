@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.13.2 (2026-12-07)
+
+Texts after the API audit of 7 December, and the skills of plugin 1.1.3. The tools and arguments are unchanged and schema_version stays 1.2.0.
+
+- `pachca_create_user` and `pachca_update_user`: a new tag name in `list_tags` is checked as when creating a tag and answers `422`, and an error in tags or custom properties does not create the employee.
+- `pachca_create_draft` and `pachca_update_draft`: a repetition counts the time of day and `days` in the offset of `start_date`, while the day of the month and the weekday for `nth_day` come from the UTC date.
+- `pachca_get_audit_events`: token events carry `entity_type: AccessToken`, the actor of `kms_decrypt` is the employee who downloaded the file and its author comes in `details.author_id`, and archiving a chat writes `user_chat_leave` and `tag_removed_from_chat`.
+- `pachca_archive_chat`, `pachca_mark_chat_unread`, `pachca_create_bot`, `pachca_update_bot`, `pachca_create_tag`, `pachca_update_tag` and `pachca_update_app`: descriptions clarified (events of archiving, any hidden chat comes back, Liquid by default, reserved names in any case, closing someone else's app).
+- Server instructions name Pachca apps.
+- Folder `skills/`: webhook delivery waits 8 seconds and retries after a failed connection, a `5xx` or a timeout, repeating scheduled messages keep the user's offset, audit log facts, and the `pachca-apps` skill on the app webhook address and the last preview run.
+
 ## 1.13.1 (2026-12-03)
 
 A skill for Pachca apps in the package, and six other skills hand app tasks over to it. The tools are unchanged and schema_version stays 1.2.0.

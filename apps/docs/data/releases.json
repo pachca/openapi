@@ -1,5 +1,123 @@
 [
   {
+    "product": "apps",
+    "version": "2026.12.2",
+    "date": "2026-12-07",
+    "changes": [
+      {
+        "type": "+",
+        "description": "`@pachca/app-react/ui` оставляет свободным правый верхний угол, где в веб-версии Пачка рисует свои кнопки «⋯» и «✕». Кнопки и вкладки шапки `Page` стоят левее, экран без шапки и узкий `Dialog` начинаются ниже, а своей вёрстке место кнопок дают переменные `--pachca-controls-*`"
+      },
+      {
+        "type": "~",
+        "description": "`Sheet` закрывается значком «Скрыть панель» слева от заголовка, а края экрана и панели 20 px при любой ширине"
+      },
+      {
+        "type": "+",
+        "description": "`npx pachca-app preview` рисует кнопки Пачки на снимках сайдбара и основного окна, а отчёт `--shots` называет кнопку или ссылку приложения, которая оказалась под ними"
+      },
+      {
+        "type": "+",
+        "description": "`proxy: { secret, hosts }` в манифесте: запросы `ctx.fetch` к перечисленным хостам идут через SOCKS5-прокси из секрета"
+      },
+      {
+        "type": "+",
+        "description": "Ключ подключения в начале пути запроса: `{ host, path: \"/bot{key}\" }` в `secrets`, для сервисов, которые принимают токен только в пути"
+      },
+      {
+        "type": "~",
+        "description": "`check`, `build`, `preview` и `ship` печатают строку о новой версии `@pachca/app-sdk` с командой обновления"
+      },
+      {
+        "type": "~",
+        "description": "`AGENTS.md` заготовки: полный адрес вебхука, переход на компоненты с `ErrorScreen`, согласие при правке манифеста, последний запуск `preview --shots` без `--view` и ссылка на скилл `pachca-apps`"
+      }
+    ]
+  },
+  {
+    "product": "plugin",
+    "version": "1.1.3",
+    "date": "2026-12-07",
+    "changes": [
+      {
+        "type": "~",
+        "description": "`pachca-bots` и `pachca-ai-agent`: Пачка ждёт ответа на событие 8 секунд и повторяет его после ошибки подключения, ответа `5xx` и опоздания, поэтому обработчик отвечает сразу и отсекает повторы"
+      },
+      {
+        "type": "~",
+        "description": "`pachca-messaging`: повторяющееся отложенное сообщение записывают со смещением сотрудника, время и дни недели считаются в нём"
+      },
+      {
+        "type": "~",
+        "description": "`pachca-admin`: события архивации чата, `tag_created` из `list_tags` и актор `kms_decrypt` в журнале аудита"
+      },
+      {
+        "type": "~",
+        "description": "`pachca-bots`: пустой бот и бот после `kind: null` получают шаблонизатор Liquid"
+      },
+      {
+        "type": "~",
+        "description": "`pachca-apps`: полный адрес вебхука приложения, а последнюю съёмку снимков перед просмотром агент делает без `--view`"
+      }
+    ]
+  },
+  {
+    "product": "mcp",
+    "version": "1.13.2",
+    "date": "2026-12-07",
+    "changes": [
+      {
+        "type": "~",
+        "description": "`pachca_create_user` и `pachca_update_user`: новое название тега проверяется как при создании тега, а ошибка в тегах или полях не заводит сотрудника"
+      },
+      {
+        "type": "~",
+        "description": "`pachca_create_draft` и `pachca_update_draft`: повтор учитывает смещение в `start_date`"
+      },
+      {
+        "type": "~",
+        "description": "`pachca_get_audit_events`, `pachca_archive_chat`, `pachca_mark_chat_unread`, `pachca_create_bot`, `pachca_update_bot`, `pachca_create_tag`, `pachca_update_tag` и `pachca_update_app`: уточнены описания"
+      },
+      {
+        "type": "~",
+        "description": "Инструкции сервера называют приложения Пачки, скиллы в папке `skills/` обновлены как в плагине 1.1.3"
+      }
+    ]
+  },
+  {
+    "product": "cli",
+    "version": "2026.12.1",
+    "date": "2026-12-07",
+    "changes": [
+      {
+        "type": "~",
+        "description": "Справка `pachca users create`, `pachca users update`, `pachca bots create`, `pachca bots update` и `pachca apps update` уточнена: проверка новых тегов, шаблонизатор по умолчанию Liquid, закрытие чужого приложения"
+      }
+    ]
+  },
+  {
+    "product": "sdk",
+    "version": "1.11.3",
+    "date": "2026-12-07",
+    "changes": [
+      {
+        "type": "+",
+        "description": "Поле `author_id` в деталях событий `kms_decrypt` журнала аудита"
+      }
+    ]
+  },
+  {
+    "product": "n8n",
+    "version": "2.2.16",
+    "date": "2026-12-07",
+    "changes": [
+      {
+        "type": "~",
+        "description": "Подсказки полей бота и сотрудника уточнены, операции и поля те же, что в 2.2.15"
+      }
+    ]
+  },
+  {
     "product": "mcp",
     "version": "1.13.1",
     "date": "2026-12-03",

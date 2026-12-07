@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 2.2.16 (2026-12-07)
+
+### Changes
+
+- Bot and user field hints are clarified, operations and fields are the same as in 2.2.15
+
 ## 2.2.15 (2026-12-01)
 
 ### Changes

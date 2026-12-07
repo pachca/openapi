@@ -1,6 +1,6 @@
 {
   "name": "@pachca/mcp-manifest",
-  "version": "1.13.1",
+  "version": "1.14.0",
   "description": "Tool manifest of the Pachca MCP server, the JSON Schema it is validated against, and the Pachca skills for a server to serve over MCP",
   "license": "MIT",
   "author": {

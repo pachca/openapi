@@ -7,12 +7,12 @@ description: 'Приложения Пачки (Pachca apps): инструмен�
 
 A Pachca app (in Russian «Приложения») is a tool one team needs, opened inside Pachca: screens, its own records and files, its own bot, scheduled work. Pachca hosts it, there is no server to rent. Anyone may build it, the owner and administrators of the workspace upload it, colleagues open it under their own accounts in Pachca on a computer (the browser or the desktop app) and in the Pachca app for iOS and Android, with the same code everywhere.
 
-| What you need to know                                                           | Where it is                                                                                                                               |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| What you need to know                                                                  | Where it is                                                                                                                               |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Commands, schema, functions and their rights, components of screens, codes of refusals | `AGENTS.md` in the app folder: it matches the SDK installed there. Where it differs from this skill, follow it                            |
-| Recipes, limits, symptoms                                                       | <https://dev.pachca.com/guides/apps/llms.txt>, every page is Markdown with `.md`. Take it with `curl -sL`: a web tool returns a retelling |
-| The rules of one API method                                                     | The description of its `pachca_*` tool                                                                                                    |
-| The way from a request to colleagues using the app, and what comes next         | This skill: the steps below and [existing-app.md](references/existing-app.md) for every later request                                     |
+| Recipes, limits, symptoms                                                              | <https://dev.pachca.com/guides/apps/llms.txt>, every page is Markdown with `.md`. Take it with `curl -sL`: a web tool returns a retelling |
+| The rules of one API method                                                            | The description of its `pachca_*` tool                                                                                                    |
+| The way from a request to colleagues using the app, and what comes next                | This skill: the steps below and [existing-app.md](references/existing-app.md) for every later request                                     |
 
 The person may not be a developer. Speak of screens, records and who sees what. Folders, commands and codes come up only when they have to run or approve one.
 

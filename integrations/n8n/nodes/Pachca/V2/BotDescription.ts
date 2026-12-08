@@ -339,7 +339,7 @@ export const botFields: INodeProperties[] = [
 				options: [{ name: 'Liquid', value: 'liquid', description: 'Liquid — conditions, loops, and filters' },
 { name: 'Mustache', value: 'mustache', description: 'Mustache — simple substitution without logic' }],
 				default: "liquid",
-				description: 'Template engine used to process the incoming webhook template. Without this field a bot gets `liquid`, and an empty bot (`empty: true`) gets `mustache`.',
+				description: 'Template engine used to process the incoming webhook template. Without this field a bot gets `liquid`, an empty bot (`empty: true`) included.',
 			},
 			{
 				displayName: 'Trigger On',
@@ -484,7 +484,7 @@ export const botFields: INodeProperties[] = [
 { name: 'None', value: 'null', description: 'Deletes the incoming webhook' },
 { name: 'Simple', value: 'simple', description: 'Custom format: the message is built from the request body with the bot\'s template' }],
 				default: "simple",
-				description: 'Incoming webhook source. If the bot had no incoming webhook, it is enabled. "None" deletes the incoming webhook: the address stops working, the template and the incoming webhook settings are reset, and on the next enabling the bot gets a new address. For a Liquid template pass `template_engine: "liquid"` in the same request.',
+				description: 'Incoming webhook source. If the bot had no incoming webhook, it is enabled. "None" deletes the incoming webhook: the address stops working, the template and the incoming webhook settings are reset, and on the next enabling the bot gets a new address. For a Mustache template pass `template_engine: "mustache"` in the same request.',
 			},
 			{
 				displayName: 'Link Preview Enabled',
@@ -561,7 +561,7 @@ export const botFields: INodeProperties[] = [
 				options: [{ name: 'Liquid', value: 'liquid', description: 'Liquid — conditions, loops, and filters' },
 { name: 'Mustache', value: 'mustache', description: 'Mustache — simple substitution without logic' }],
 				default: "liquid",
-				description: 'Template engine used to process the incoming webhook template. When `kind` turns the incoming webhook on, the stored engine applies, and for an empty bot and after `kind: null` it is `mustache`: for a Liquid template pass `template_engine: "liquid"` in the same request.',
+				description: 'Template engine used to process the incoming webhook template. When `kind` turns the incoming webhook on, the stored engine applies, and for an empty bot and after `kind: null` it is `liquid`. For a Mustache template pass `template_engine: "mustache"` in the same request.',
 			},
 			{
 				displayName: 'Trigger On',

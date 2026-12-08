@@ -7,7 +7,7 @@ The full path of one `message_new` event through an agent. Rules come from
 ## Answer the webhook first
 
 Answer the webhook with `200` at once and run the steps below in a background
-job: Pachca waits 5 seconds for the answer and does not resend an event after a
+job: Pachca waits 8 seconds for the answer and resends the event after a
 timeout ([Webhook handler](https://dev.pachca.com/guides/webhook/handler.md)).
 Verify the request signature before anything else; freshness and
 deduplication → `pachca-bots`.

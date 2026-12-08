@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
-import { artifactProblems, builtDb, type BuiltManifest } from '../manifest.js';
+import { artifactProblems, builtDb, type BuiltApp } from '../app.js';
 import { PROTOCOL } from '../protocol.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { compilerOptions, isFile, tscBin, walk } from './files.js';
@@ -146,7 +146,8 @@ function missingFile(dir: string): string | null {
 interface Analyzed {
   intro: Introspected;
   tables: Record<string, unknown>;
-  manifest: BuiltManifest;
+  /** `app.json` без версий: функции, аудитории, подключения, хосты фронта, база. */
+  app: BuiltApp & { functions: Record<string, FunctionInfo> };
 }
 
 async function analyze(dir: string, tmp: string, define: Record<string, string>, inputs?: string[]): Promise<Analyzed> {
@@ -160,8 +161,8 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
       for (const c of cols) if (!(c in t._fields)) throw new BuildError(`${name}.${idx}: нет поля ${c}`);
     }
     for (const [f, d] of Object.entries(t._fields)) {
-      if (d.schema.type === 'array' || d.schema.type === 'object')
-        throw new BuildError(`${name}.${f}: объекты и массивы в таблицах не поддерживаются (только в аргументах и результатах функций)`);
+      if (!('type' in d.schema) || d.schema.type === 'array' || d.schema.type === 'object' || d.schema.type === 'null')
+        throw new BuildError(`${name}.${f}: объекты, массивы, null и варианты (v.union) в таблицах не поддерживаются (только в аргументах и результатах функций)`);
     }
     tables[name] = { document: objectSchema(t._fields as unknown as FieldsDef), indexes: t._indexes };
   }
@@ -173,17 +174,18 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
     browser = hosts.map(String);
   }
   const db = builtDb(intro.functions, Object.keys(tables));
-  const manifest: BuiltManifest = {
+  const app = {
     db,
     ...(Object.keys(intro.audiences).length ? { audiences: intro.audiences } : {}),
     ...(Object.keys(intro.connections).length ? { connections: intro.connections } : {}),
     ...(browser?.length ? { browser } : {}),
+    functions: intro.functions,
   };
-  return { intro, tables, manifest };
+  return { intro, tables, app };
 }
 
 function analyzedProblems(a: Analyzed): string[] {
-  return [...a.intro.problems, ...artifactProblems(a.manifest, a.intro.functions, Object.keys(a.tables))];
+  return [...a.intro.problems, ...artifactProblems(a.app, Object.keys(a.tables))];
 }
 
 function analyzedWarnings(a: Analyzed): string[] {
@@ -277,6 +279,10 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
     const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.trimEnd() || `tsc: код ${r.status}`;
     for (const e of out.split(/\n(?=\S)/)) typeErrors.add(e);
   }
+  for (const e of [...typeErrors]) {
+    const at = RETURNS_REQUIRED.test(e) && /^(.+?)\((\d+),\d+\)/.exec(e);
+    if (at) typeErrors.add(`${at[1]}:${at[2]}: функция возвращает any или unknown: опишите результат в returns: v.… (например returns: v.array(doc(schema, "tasks")))`);
+  }
   problems.push(...typeErrors);
   for (const w of warnings) options.log?.(w);
   return { ok: problems.length === 0, problems, ...(options.functions && functions ? { functions } : {}) };
@@ -329,9 +335,8 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
     if (refused.length) throw new BuildError(refused.join('\n'));
     const functions = a.intro.functions;
     const tables = a.tables;
-    writeJson(join(dist, 'functions.json'), functions);
+    writeJson(join(dist, 'app.json'), { protocol: PROTOCOL, sdk: SDK_VERSION, ...a.app });
     writeJson(join(dist, 'schema.json'), { tables });
-    writeJson(join(dist, 'manifest.json'), { ...a.manifest, protocol: PROTOCOL, sdk: SDK_VERSION });
 
     if (existsSync(join(dir, 'index.html'))) inputs.push(...(await buildFront(dir, join(dist, 'static'), mode, log)));
     else if (existsSync(join(dir, 'src')))
@@ -371,6 +376,9 @@ function styleWarnings(dir: string): string[] {
   return used && !styled ? ['компоненты подключены без стилей: добавьте первой строкой в src/styles.css @import "@pachca/app-react/ui.css";'] : [];
 }
 
+/** Ключ требования `returns` в типах строителя (`KnownResult` в server.ts): ошибка tsc про него непонятна без пояснения. */
+const RETURNS_REQUIRED = /returns is required: the handler returns any or unknown/;
+
 const NO_SCHEMA = 'schema.ts: нужен export default defineSchema({ … })';
 const isObject = (v: unknown) => typeof v === 'object' && v !== null;
 
@@ -378,9 +386,9 @@ const writeJson = (file: string, value: unknown) => writeFileSync(file, `${JSON.
 
 export interface Artifact {
   code: string;
-  manifest: Record<string, unknown>;
+  /** `dist/app.json`: версии протокола и SDK, база, аудитории, подключения, хосты фронта и функции с объявлениями. */
+  app: Record<string, unknown> & { functions: Record<string, FunctionInfo> };
   schema: { tables: Record<string, unknown> };
-  functions: Record<string, FunctionInfo>;
   static: Record<string, string>;
 }
 
@@ -391,8 +399,8 @@ export function artifact(dir: string): Artifact {
   const files: Record<string, string> = {};
   if (existsSync(staticDir)) for (const f of walk(staticDir).sort()) files[f] = readFileSync(join(staticDir, f)).toString('base64');
   return {
-    code: readFileSync(join(dist, 'app.js'), 'utf8'), manifest: read('manifest.json'),
-    schema: read('schema.json'), functions: read('functions.json'), static: files,
+    code: readFileSync(join(dist, 'app.js'), 'utf8'), app: read('app.json'),
+    schema: read('schema.json'), static: files,
   };
 }
 

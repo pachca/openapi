@@ -17,6 +17,9 @@ const built: Record<string, Validator> = {
   'array(id("tasks"))': v.array(v.id('tasks')),
   'object({ text: string(), note: optional(string()) })': v.object({ text: v.string(), note: v.optional(v.string()) }),
   'object({})': v.object({}),
+  'null()': v.null(),
+  'union(string(), null())': v.union(v.string(), v.null()),
+  'array(union(id("tasks"), object({})))': v.array(v.union(v.id('tasks'), v.object({}))),
 };
 
 test('v строит JSON Schema из dialect.json', () => {
@@ -34,6 +37,7 @@ test('ключевые слова диалекта: ровно те, что вс
       seen.add(k);
       if (k === 'properties') for (const p of Object.values(val as object)) walk(p);
       if (k === 'items') walk(val);
+      if (k === 'anyOf') for (const p of val as unknown[]) walk(p);
     }
   };
   for (const c of Object.values(built)) walk(c.schema);
@@ -55,10 +59,14 @@ test('сессия загрузки файла (files.json)', () => {
   }
 });
 
-test('doc: документ таблицы это объект с _id, _creationTime и полями таблицы, третий аргумент добавляет поля', () => {
+test('doc: документ таблицы это объект с _id, _creationTime и полями таблицы, добавочные поля через .fields', () => {
   const schema = defineSchema({ tasks: defineTable({ text: v.string(), note: v.optional(v.string()) }) });
   const fields = { _id: v.id('tasks'), _creationTime: v.number(), text: v.string(), note: v.optional(v.string()) };
   expect(doc(schema, 'tasks')).toMatchObject({ schema: v.object(fields).schema, optional: false });
-  expect(doc(schema, 'tasks', { owner: v.string() }).schema).toEqual(v.object({ ...fields, owner: v.string() }).schema);
+  expect(Object.keys(doc(schema, 'tasks').fields)).toEqual(Object.keys(fields));
+  expect(v.object({ ...doc(schema, 'tasks').fields, owner: v.string() }).schema).toEqual(v.object({ ...fields, owner: v.string() }).schema);
+  const described = doc(schema, 'tasks').describe('Задача');
+  expect(described.schema).toMatchObject({ description: 'Задача', type: 'object' });
+  expect(Object.keys(described.fields)).toEqual(Object.keys(fields));
   expect(() => doc(schema, 'missing' as 'tasks')).toThrow('doc: таблицы missing нет в схеме');
 });

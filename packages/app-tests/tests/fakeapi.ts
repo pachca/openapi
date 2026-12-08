@@ -49,9 +49,9 @@ const read = (req: IncomingMessage) =>
     req.on('end', () => done(s));
   });
 
-/** Права версии: подключения и хосты из manifest и объявления функций без описаний, аргументов и результата. */
-const permissions = (manifest: Record<string, unknown>, functions: Record<string, Record<string, unknown>> = {}) => {
-  const { protocol: _p, sdk: _s, ...rest } = manifest;
+/** Права версии: подключения, аудитории и хосты из app.json и объявления функций без описаний, аргументов и результата. */
+const permissions = (app: Record<string, unknown> & { functions?: Record<string, Record<string, unknown>> }) => {
+  const { protocol: _p, sdk: _s, functions = {}, ...rest } = app;
   const declared = Object.fromEntries(Object.entries(functions).map(([n, f]) => {
     const { docs: _d, args: _a, returns: _r, ...decl } = f;
     return [n, decl];
@@ -109,14 +109,14 @@ export async function fakeApi(): Promise<FakeApi> {
       return send(res, 204);
     }
     if (sub === 'versions') {
-      const b = body as { manifest: Record<string, unknown>; functions?: Record<string, Record<string, unknown>>; base_version: number; approve?: string; force?: boolean; source?: Record<string, string> };
+      const b = body as { app: Record<string, unknown> & { functions?: Record<string, Record<string, unknown>> }; base_version: number; approve?: string; force?: boolean; source?: Record<string, string> };
       if (b.base_version !== app.version && !b.force) return refuse(res, 409, 'version_conflict', 'Версия не та', { version: app.version });
-      if (api.sdk && b.manifest.sdk !== api.sdk) {
-        return refuse(res, 409, 'sdk_outdated', `Приложение собрано на @pachca/app-sdk ${String(b.manifest.sdk)}, платформа принимает версии не ниже ${api.sdk}. ` +
+      if (api.sdk && b.app.sdk !== api.sdk) {
+        return refuse(res, 409, 'sdk_outdated', `Приложение собрано на @pachca/app-sdk ${String(b.app.sdk)}, платформа принимает версии не ниже ${api.sdk}. ` +
           'Обновите SDK в папке приложения (npm i @pachca/app-sdk@latest @pachca/app-react@latest), пересоберите и загрузите заново: npx pachca-app ship');
       }
       if (api.refusal) return refuse(res, api.refusal.status, api.refusal.code, api.refusal.message, api.refusal.payload);
-      const perms = permissions(b.manifest, b.functions);
+      const perms = permissions(b.app);
       const items = [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: app.consented !== perms }];
       if (app.consented !== perms && b.approve !== hashOf(perms)) return refuse(res, 409, 'consent_required', 'Права изменились', { hash: hashOf(perms), items });
       app.consented = perms;

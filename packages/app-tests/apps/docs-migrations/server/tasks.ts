@@ -9,7 +9,7 @@ export const list = query({
   callers: { iframe: true, api: true },
   db: { read: ["tasks"] },
   args: {},
-  returns: v.array(doc(schema, "tasks", { priority: v.number() })),
+  returns: v.array(v.object({ ...doc(schema, "tasks").fields, priority: v.number() })),
   handler: async (ctx) => {
     const me = ctx.actor?.id;
     if (!me) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });

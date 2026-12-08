@@ -180,8 +180,9 @@
 
 Импорт строителей: `import { query, mutation, action } from "../_generated/server"` (файл появляется после `check` или `build`).
 Аргументы описываются через `v` (`import { v } from "@pachca/app-sdk/server"`): `args: { text: v.string(), note: v.optional(v.string()) }`,
-результат `returns: v.id("tasks")`, документ целиком `doc(schema, "tasks")` (`import schema from "../schema"`). `returns` обязателен
-при `callers.api` и если обработчик возвращает `any` или `unknown`. Функция это любой экспорт модуля `server/<модуль>.ts`, созданный этими
+результат `returns: v.id("tasks")`, документ целиком `doc(schema, "tasks")` (`import schema from "../schema"`), документ или
+ничего `v.union(doc(schema, "tasks"), v.null())`, с добавочными полями `v.object({ ...doc(schema, "tasks").fields, ownerName: v.string() })`.
+`returns` обязателен при `callers.api` и если обработчик возвращает `any` или `unknown`. Функция это любой экспорт модуля `server/<модуль>.ts`, созданный этими
 строителями (`export const`, `export { x as y }`, реэкспорт из другого файла). Модулями функций считаются только файлы `.ts`
 прямо в `server/` (имя латиницей с буквы, без `_` в начале), подпапки годятся для общего кода.
 
@@ -192,7 +193,7 @@
     export const remind = action({
       docs: "Напоминает о задаче в чат",           // обязательно у каждой функции, до 500 знаков, для человека
       callers: { iframe: true },                   // кто вызывает: экран (iframe), внешний API (api) или оба
-      audiences: [admins],                         // необязательно: кому открыта, admins = audience({ docs: "…" })
+      audiences: [admins],                         // необязательно: кому открыта, admins = audience({ name: "…", docs: "…" })
       pachca: { bot: ["messages:create"] },        // скоупы API Пачки
       fetch: ["api.example.com", crm],             // хосты и подключения с ключом
       calls: ["tasks.get", "tasks.markSent"],      // функции, которые она зовёт или ставит в очередь
@@ -202,7 +203,7 @@
 
 - `callers` обязателен у `query`, `mutation`, `action` и `job`: без него их никто не вызовет. У внутренних функций, вебхуков и событий
   `callers` нет.
-- `audiences`: аудитории, экспорты `export const admins = audience({ docs: "Кто…" })` в `server/`, состав задаёт админ в Пачке.
+- `audiences`: аудитории, экспорты `export const admins = audience({ name: "Администраторы", docs: "Кто…" })` в `server/` (не больше 10), состав задаёт админ в Пачке.
   Бывает у открытых функций и `pachcaEvent`, без поля функция открыта всем, кому видно приложение, иначе отказ `not_in_audience`.
   Функция зовёт только функции, открытые всем её вызывающим (аудитории вызывающей входят в аудитории вызываемой), `check`
   подскажет исправление. Проверки по данным («только автор») аудитории не заменяют. `ctx.actor.audiences` для экрана.

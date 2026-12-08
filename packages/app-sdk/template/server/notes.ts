@@ -22,8 +22,9 @@ export const list = query({
 export const get = query({
   docs: "Одна заметка сотрудника, чужая не видна",
   args: { id: v.id("notes") },
-  callers: { iframe: true },
+  callers: { iframe: true, api: true },
   db: { read: ["notes"] },
+  returns: v.union(doc(schema, "notes"), v.null()),
   handler: async (ctx, args) => {
     const note = await ctx.db.get("notes", args.id);
     return note && note.owner === ctx.actor?.id ? note : null;

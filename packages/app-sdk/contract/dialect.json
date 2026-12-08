@@ -22,7 +22,22 @@
       "v": "object({})",
       "schema": { "type": "object", "properties": {}, "required": [], "additionalProperties": false },
       "optional": false
+    },
+    { "v": "null()", "schema": { "type": "null" }, "optional": false },
+    { "v": "union(string(), null())", "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] }, "optional": false },
+    {
+      "v": "array(union(id(\"tasks\"), object({})))",
+      "schema": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            { "type": "integer", "minimum": 1, "x-table": "tasks" },
+            { "type": "object", "properties": {}, "required": [], "additionalProperties": false }
+          ]
+        }
+      },
+      "optional": false
     }
   ],
-  "keywords": ["additionalProperties", "format", "items", "minimum", "properties", "required", "type", "x-file", "x-ref", "x-table"]
+  "keywords": ["additionalProperties", "anyOf", "format", "items", "minimum", "properties", "required", "type", "x-file", "x-ref", "x-table"]
 }

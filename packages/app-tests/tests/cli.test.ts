@@ -93,10 +93,10 @@ describe('ship', () => {
     expect(r.stderr).toContain('Таблица tasks создана');
     expect(r.stderr).not.toContain('_scheduled');
     expect(stateOf(dir).production).toEqual({ id: app!.id, version: 1 });
-    const body = uploads().at(-1)!.body as { manifest: { sdk: string; protocol: number }; source: Record<string, string>; base_version: number; approve: string };
+    const body = uploads().at(-1)!.body as { app: { sdk: string; protocol: number }; source: Record<string, string>; base_version: number; approve: string };
     expect(body).toMatchObject({ base_version: 0, approve: consent });
-    expect(body.manifest.sdk).toBe('0.0.0');
-    expect(typeof body.manifest.protocol).toBe('number');
+    expect(body.app.sdk).toBe('0.0.0');
+    expect(typeof body.app.protocol).toBe('number');
     expect(Object.keys(body.source)).toContain('schema.ts');
     expect(Object.keys(body.source).some((f) => /^(dist|_generated|node_modules)\//.test(f) || f.startsWith('.pachca-app'))).toBe(false);
   });

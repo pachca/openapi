@@ -3,7 +3,7 @@ import { build as esbuild, type Plugin } from 'esbuild';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { BuiltConnection, BuiltFunction, BuiltWebhook } from '../manifest.js';
+import type { BuiltAudience, BuiltConnection, BuiltFunction, BuiltWebhook } from '../app.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { walk } from './files.js';
 import { frontGraph } from './sources.js';
@@ -15,12 +15,12 @@ export class BuildError extends Error {
 
 type Described = { schema: JsonSchema; optional: boolean };
 type Conn = { kind: 'connection'; host: string; secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
-type Aud = { kind: 'audience'; docs?: unknown };
+type Aud = { kind: 'audience'; name?: unknown; docs?: unknown };
 type Def = Omit<BuiltFunction, 'fetch' | 'webhook' | 'returns' | 'audiences'> & {
   args: FieldsDef; returns?: Described; audiences?: readonly unknown[]; body?: Described; verify?: unknown; fetch?: readonly (string | Conn)[];
   signature?: BuiltWebhook['signature']; allow?: readonly string[]; id?: BuiltWebhook['id'];
 };
-/** Функция в `functions.json`: объявления и схемы аргументов, результата и тела вебхука. */
+/** Функция в `app.json`: объявления и схемы аргументов, результата и тела вебхука. */
 export type FunctionInfo = BuiltFunction & { args?: JsonSchema; returns?: JsonSchema };
 
 /** Что сборка узнала из модулей: функции, подключения из их `fetch`, аудитории и подключения, которые не взяла ни одна функция. */
@@ -28,7 +28,7 @@ export interface Introspected {
   functions: Record<string, FunctionInfo>;
   connections: Record<string, BuiltConnection>;
   /** Аудитории по имени экспорта. */
-  audiences: Record<string, { docs: string }>;
+  audiences: Record<string, BuiltAudience>;
   unused: string[];
   problems: string[];
 }
@@ -84,7 +84,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
   const problems: string[] = [];
   const used = new Set<object>();
   // Аудитория это экспорт `audience(...)` модуля server/: имя экспорта, один объект на имя
-  const audiences: Record<string, { docs: string }> = {};
+  const audiences: Record<string, BuiltAudience> = {};
   const audienceName = new Map<object, string>();
   for (const [qualified, a] of (entry.audiences ?? []) as [string, Aud][]) {
     const name = qualified.slice(qualified.indexOf('.') + 1);
@@ -93,7 +93,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
     else if (known === undefined && name in audiences) problems.push(`${qualified}: аудитория ${name} уже объявлена в другом модуле: имя аудитории одно на приложение`);
     if (known === undefined) {
       audienceName.set(a, name);
-      audiences[name] ??= { docs: typeof a.docs === 'string' ? a.docs : '' };
+      audiences[name] ??= { name: typeof a.name === 'string' ? a.name : '', docs: typeof a.docs === 'string' ? a.docs : '' };
     }
   }
   const take = (fn: string, c: Conn) => {
@@ -119,7 +119,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
         : undefined;
     const aud = def.audiences?.map((a) => {
       const n = typeof a === 'object' && a !== null ? audienceName.get(a) : undefined;
-      if (n === undefined) problems.push(`${name}: audiences: ${typeof a === 'string' ? `"${a}"` : 'значение'} не аудитория: перечисляйте экспорты audience({ docs }) из server/`);
+      if (n === undefined) problems.push(`${name}: audiences: ${typeof a === 'string' ? `"${a}"` : 'значение'} не аудитория: перечисляйте экспорты audience({ name, docs }) из server/`);
       return n ?? String(a);
     });
     functions[name] = {

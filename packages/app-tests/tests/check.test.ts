@@ -102,8 +102,18 @@ describe('check', () => {
     writeFileSync(join(dir, 'server/items.ts'), 'import { query } from "../_generated/server";\n\nexport const one = query({ docs: "Один", callers: { iframe: true }, args: {}, handler: () => 1 });\n');
     expect(await check(dir)).toEqual({ ok: true, problems: [] });
     await build(dir, { skipCheck: true, log: () => {} });
-    expect(json(dir, 'manifest.json')).not.toHaveProperty('connections');
-    expect(json(dir, 'manifest.json')).not.toHaveProperty('browser');
+    expect(json(dir, 'app.json')).not.toHaveProperty('connections');
+    expect(json(dir, 'app.json')).not.toHaveProperty('browser');
+    expect(json(dir, 'app.json')).not.toHaveProperty('audiences');
+  });
+
+  test('обработчик возвращает any: после ошибки tsc пояснение с файлом и строкой', async () => {
+    const dir = copy('reference', 'check-returns-any');
+    writeFileSync(join(dir, 'server/raw.ts'), 'import { internalQuery } from "../_generated/server";\n\nexport const raw = internalQuery({\n  docs: "Сырые данные",\n  args: {},\n  handler: async () => JSON.parse("1"),\n});\n');
+    const { ok, problems } = await check(dir);
+    expect(ok).toBe(false);
+    expect(problems.some((p) => p.includes('returns is required: the handler returns any or unknown, see npx pachca-app check')), problems.join('\n')).toBe(true);
+    expect(problems).toContain('server/raw.ts:3: функция возвращает any или unknown: опишите результат в returns: v.… (например returns: v.array(doc(schema, "tasks")))');
   });
 
   test('manifest.ts остался: отказ с подсказкой, куда перенести', async () => {
@@ -134,7 +144,7 @@ describe('check', () => {
     writeFileSync(join(dir, 'server/api.ts'), '// @ts-ignore\nexport * from "./shared.mts";\n');
     expect(await check(dir)).toEqual({ ok: true, problems: [] });
     await build(dir, { skipCheck: true, log: () => {} });
-    expect(Object.keys(json(dir, 'functions.json'))).toContain('api.ping');
+    expect(Object.keys(json(dir, 'app.json').functions)).toContain('api.ping');
     writeFileSync(join(dir, 'server/net.ts'), 'import { action } from "../_generated/server";\n\nexport const one = action({ docs: "x", callers: { iframe: true }, args: {}, handler: async () => (await fetch("https://a.example.com")).status });\n');
     rmSync(`${dir}-link`, { force: true, recursive: true });
     symlinkSync(dir, `${dir}-link`);

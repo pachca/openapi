@@ -18,6 +18,9 @@ async function named<T extends { owner: string }>(ctx: Ctx<{ db: { read: ["peopl
   return items.map((x) => ({ ...x, ownerName: names.get(x.owner) ?? "", canEdit: canEdit(me, x) }));
 }
 
+/** Запись для экрана: поля таблицы, имя автора и право менять. */
+const view = { ...doc(schema, "items").fields, ownerName: v.string(), canEdit: v.boolean() };
+
 const missing = () => new AppError("Запись не найдена", { code: "not_found", status: 404 });
 const foreign = () => new AppError("Менять можно только свои записи", { code: "forbidden", status: 403 });
 
@@ -27,7 +30,7 @@ export const list = query({
   callers: { iframe: true, api: true },
   db: { read: ["items", "people"] },
   args: {},
-  returns: v.array(doc(schema, "items", { ownerName: v.string(), canEdit: v.boolean() })),
+  returns: v.array(v.object(view)),
   handler: async (ctx) => {
     const me = employee(ctx.actor);
     return named(ctx, me, await ctx.db.query("items").order("desc").take(MAX));
@@ -52,10 +55,11 @@ export const page = query({
 
 export const get = query({
   docs: "Одна запись с именем автора, именем файла и правом менять",
-  callers: { iframe: true },
+  callers: { iframe: true, api: true },
   db: { read: ["items", "people"] },
   files: "read",
   args: { id: v.id("items") },
+  returns: v.union(v.object({ ...view, fileName: v.optional(v.string()) }), v.null()),
   handler: async (ctx, { id }) => {
     const me = employee(ctx.actor);
     const item = await ctx.db.get("items", id);

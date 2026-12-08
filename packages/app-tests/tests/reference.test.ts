@@ -13,10 +13,10 @@ const bump =
 
 // Пути модулей в комментариях esbuild зависят от раскладки node_modules, версия SDK от релиза: в эталон они не входят.
 function normalized(dir: string) {
-  const { static: files, code, manifest, ...rest } = artifact(dir);
-  const { sdk, ...mf } = manifest;
+  const { static: files, code, app: built, ...rest } = artifact(dir);
+  const { sdk, ...app } = built;
   expect(sdk).toBe(SDK_VERSION);
-  return { manifest: mf, ...rest, code: code.replace(/^\/\/ .*\n/gm, ''), static: files };
+  return { app, ...rest, code: code.replace(/^\/\/ .*\n/gm, ''), static: files };
 }
 
 function imports(code: string): string[] {
@@ -47,9 +47,9 @@ test('совпадает с contract/build.json', async () => {
   expect(imports(code), `внешние импорты кода изменились. ${bump}`).toStrictEqual(imports(wantCode));
 
   const fns = await functionsOf(code);
-  expect(Object.keys(fns).sort(), `код экспортирует не те функции. ${bump}`).toStrictEqual(Object.keys(want.functions).sort());
+  expect(Object.keys(fns).sort(), `код экспортирует не те функции. ${bump}`).toStrictEqual(Object.keys(want.app.functions).sort());
   for (const [name, f] of Object.entries(fns)) {
-    expect(f.kind, `${name}: вид функции в коде. ${bump}`).toBe(want.functions[name].kind);
+    expect(f.kind, `${name}: вид функции в коде. ${bump}`).toBe(want.app.functions[name].kind);
     expect(typeof f.handler, `${name}: handler в коде. ${bump}`).toBe('function');
   }
 });

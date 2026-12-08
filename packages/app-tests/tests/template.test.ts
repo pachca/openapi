@@ -103,5 +103,5 @@ test('собирается: заметки, задание, вебхук и со
   expect(fns['hooks.incoming']).toMatchObject({ kind: 'webhook', webhook: { body: { required: ['owner', 'text'] } } });
   expect(fns['hooks.incoming'].webhook).toMatchObject({ signature: { header: 'X-Signature', secret: 'INCOMING_SECRET' } });
   expect(fns['bot.onMessage']).toMatchObject({ kind: 'pachcaEvent', event: 'message.new', pachca: { bot: ['messages:create'] }, calls: ['hooks.addFromHook'] });
-  expect(json(dir, 'manifest.json')).toMatchObject({ db: true });
+  expect(json(dir, 'app.json')).toMatchObject({ db: true });
 });

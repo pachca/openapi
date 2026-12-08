@@ -1,5 +1,5 @@
 // Объявления функции: что она делает, кто её вызывает и какие права за ней стоят. Из них строятся типы `ctx`,
-// `functions.json` и отчёт о приложении, по ним же платформа применяет права. Чего нет в объявлении, того нет в типах.
+// `app.json` и отчёт о приложении, по ним же платформа применяет права. Чего нет в объявлении, того нет в типах.
 
 import type { PachcaOp } from "./pachca.js";
 
@@ -19,11 +19,13 @@ export interface Callers {
  */
 export interface Audience {
   readonly kind: "audience";
+  /** Название по-русски, до 64 символов: под ним админ видит аудиторию в разделе «Доступ». */
+  readonly name: string;
   /** Кто это и зачем им доступ: админ видит это в разделе «Доступ», когда задаёт состав. */
   readonly docs: string;
 }
 
-export const audience = (a: { readonly docs: string }): Audience => ({ kind: "audience", docs: a.docs });
+export const audience = (a: { readonly name: string; readonly docs: string }): Audience => ({ kind: "audience", name: a.name, docs: a.docs });
 
 /** Список аудиторий функции: хотя бы одна. */
 export type Audiences = readonly [Audience, ...Audience[]];

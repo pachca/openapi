@@ -11,7 +11,7 @@ export const inMonth = query({
   callers: { iframe: true, api: true },
   db: { read: ["months", "vacations", "people"] },
   args: { month: v.string() },
-  returns: v.array(doc(schema, "vacations", { ownerName: v.string() })),
+  returns: v.array(v.object({ ...doc(schema, "vacations").fields, ownerName: v.string() })),
   handler: async (ctx, { month }) => {
     employee(ctx.actor);
     if (!isMonth(month)) throw new AppError("Такого месяца нет", { code: "bad_month" });

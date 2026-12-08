@@ -158,6 +158,14 @@ v:
     }
   object: { ts: '{ … }', args: 'v.object({ … })', table: false, text: Объект с заданными полями }
   array: { ts: 'тип[]', args: 'v.array(тип)', table: false, text: Массив значений одного типа }
+  null: { ts: 'null', args: 'v.null()', table: false, text: 'Пустое значение, например в `v.union(тип, v.null())`' }
+  union:
+    {
+      ts: 'тип1 | тип2',
+      args: 'v.union(тип1, тип2, …)',
+      table: false,
+      text: Одно из значений,
+    }
 
 builders:
   query:
@@ -186,7 +194,7 @@ builders:
 
 ctx:
   app: 'Приложение: `id` и `url`'
-  actor: 'Сотрудник: `id` и `role`'
+  actor: 'Сотрудник: `id`, `role` и `audiences`'
   db: База приложения
   files: Файлы приложения
   scheduler: Задания по расписанию

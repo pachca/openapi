@@ -59,7 +59,7 @@ void browser.fetch("https://cdn.example.com");
 void browser.fetch("https://evil.example.com/x");
 
 // Аудитории: у открытых функций и событий, хотя бы одна
-export const planners = audience({ docs: "Планируют задачи команды" });
+export const planners = audience({ name: "Планировщики", docs: "Планируют задачи команды" });
 export const plan = mutation({ docs: "План", callers: { iframe: true }, audiences: [planners], args: {}, handler: async (ctx) => {
   const mine: readonly string[] = ctx.actor?.audiences ?? [];
   return mine.length;
@@ -95,8 +95,25 @@ query({ docs: "Не то", callers: { api: true }, args: {}, returns: v.number()
 export const notes = query({ docs: "Заметки", callers: { api: true }, db: { read: ["notes"] }, args: {}, returns: v.array(doc(schema, "notes")),
   handler: async (ctx) => ctx.db.query("notes").collect() });
 const one: Validator<Doc<typeof schema, "notes">, false> = doc(schema, "notes");
-const named: Validator<Doc<typeof schema, "notes"> & { author: string }, false> = doc(schema, "notes", { author: v.string() });
+const named: Validator<Doc<typeof schema, "notes"> & { author: string }, false> = v.object({ ...doc(schema, "notes").fields, author: v.string() });
 void one;
 void named;
 // @ts-expect-error таблицы нет в схеме
 doc(schema, "missing");
+// @ts-expect-error добавочные поля не третьим аргументом, а через .fields
+doc(schema, "notes", { author: v.string() });
+// @ts-expect-error в документе без добавочных полей нет author
+const noAuthor: Validator<{ author: string }, false> = doc(schema, "notes");
+void noAuthor;
+
+// v.null и v.union: функция, которая может ничего не найти
+export const maybeNote = query({ docs: "Заметка или null", callers: { api: true }, db: { read: ["notes"] }, args: { id: v.id("notes") },
+  returns: v.union(doc(schema, "notes"), v.null()), handler: async (ctx, { id }) => ctx.db.get("notes", id) });
+const either: Validator<string | number, false> = v.union(v.string(), v.number());
+void either;
+// @ts-expect-error union без null не принимает null
+query({ docs: "Не null", callers: { api: true }, db: { read: ["notes"] }, args: { id: v.id("notes") }, returns: doc(schema, "notes"), handler: async (ctx, { id }) => ctx.db.get("notes", id) });
+// @ts-expect-error в union хотя бы два варианта
+v.union(v.string());
+// @ts-expect-error необязательное значение не вариант union
+v.union(v.string(), v.optional(v.number()));

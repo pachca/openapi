@@ -4,20 +4,17 @@ import { browserHostProblems } from "./hosts.js";
 import { scopeProblems } from "./scopes.js";
 import { FUNCTION_KINDS } from "./server.js";
 
-/** Подключение в `manifest.json`: ключ (`secret`) и его место, прокси. Ключ записи это хост. */
+// `app.json` сборки и правила, по которым платформа принимает версию. Всё в нём выведено из кода: функции и их
+// объявления, аудитории и подключения это экспорты модулей server/, хосты фронта это defineBrowser в browser.ts.
+
+/** Подключение: ключ (`secret`) и его место, прокси. Ключ записи это хост. */
 export type BuiltConnection = { secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
 export type BuiltWebhook = { signature?: { header?: string; secret?: string }; allow?: readonly string[]; id?: { header?: string; json?: string }; verify?: boolean; body?: unknown };
 
-/** `manifest.json`: то, что есть у приложения целиком. Права функций лежат в `functions.json`. */
-export interface BuiltManifest {
-  db?: boolean;
-  /** Аудитории приложения: имя экспорта `audience` и описание. Состав задаёт админ в настройках приложения. */
-  audiences?: Readonly<Record<string, { docs?: string }>>;
-  connections?: Readonly<Record<string, BuiltConnection>>;
-  browser?: readonly string[];
-}
+/** Аудитория: название и описание для админа. Ключ записи это имя экспорта `audience`. Состав задаёт админ в настройках приложения. */
+export type BuiltAudience = { name?: string; docs?: string };
 
-/** Функция в `functions.json`: вид, схемы и объявления как в коде, хосты `fetch` строками. */
+/** Функция в `app.json`: вид, схемы и объявления как в коде, хосты `fetch` строками. */
 export interface BuiltFunction {
   kind: string;
   docs?: string;
@@ -36,9 +33,21 @@ export interface BuiltFunction {
 }
 export type BuiltFunctions = Readonly<Record<string, BuiltFunction>>;
 
+/** `app.json` без версий протокола и SDK: всё, что сборка узнала о приложении из кода. Схема базы в `schema.json`. */
+export interface BuiltApp {
+  /** Нужна ли база: таблицы, вебхуки и события (они идут через очередь в ней). */
+  db?: boolean;
+  audiences?: Readonly<Record<string, BuiltAudience>>;
+  connections?: Readonly<Record<string, BuiltConnection>>;
+  /** Хосты фронта из `defineBrowser`. */
+  browser?: readonly string[];
+  functions: BuiltFunctions;
+}
+
 const WEBHOOK_NAME = /^[a-z][A-Za-z0-9_]{0,63}$/;
 const AUDIENCE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
-const AUDIENCES_MAX = 50;
+const AUDIENCES_MAX = 10;
+const AUDIENCE_TITLE_MAX = 64;
 const HOST = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/;
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
@@ -132,7 +141,7 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
       out.push(`${fn}: audiences бывает только у query, mutation, action, job и pachcaEvent: внутренние функции, вебхуки и задания из них наследуют доступ вызывающей`);
     if (!f.audiences.length) out.push(`${fn}: audiences пуст: уберите поле, чтобы открыть функцию всем, кто видит приложение, или перечислите аудитории`);
     if (new Set(f.audiences).size !== f.audiences.length) out.push(`${fn}: audiences: аудитория повторяется`);
-    for (const a of f.audiences) if (!audiences.has(a)) out.push(`${fn}: audiences: аудитории ${a} нет, объявите её: export const ${a} = audience({ docs: "…" }) в server/`);
+    for (const a of f.audiences) if (!audiences.has(a)) out.push(`${fn}: audiences: аудитории ${a} нет, объявите её: export const ${a} = audience({ name: "…", docs: "…" }) в server/`);
   }
   const db = f.db ?? {};
   if ((db.read?.length || db.write?.length) && !QUERY.has(f.kind) && !MUTATION.has(f.kind))
@@ -168,8 +177,9 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
 }
 
 /** Правила сборки, которые платформа проверяет при загрузке версии: объявления функций, подключения, вебхуки, события, база. */
-export function artifactProblems(m: BuiltManifest, functions: BuiltFunctions, tables: readonly string[]): string[] {
+export function artifactProblems(m: BuiltApp, tables: readonly string[]): string[] {
   const out: string[] = [];
+  const functions = m.functions;
   const connections = Object.entries(m.connections ?? {});
   if (connections.length > 20) out.push("подключений больше 20");
   for (const [host, c] of connections) out.push(...connectionProblems(host, c));
@@ -186,7 +196,10 @@ export function artifactProblems(m: BuiltManifest, functions: BuiltFunctions, ta
   const audiences = Object.entries(m.audiences ?? {});
   if (audiences.length > AUDIENCES_MAX) out.push(`аудиторий больше ${AUDIENCES_MAX}`);
   for (const [name, a] of audiences) {
-    if (!AUDIENCE_NAME.test(name)) out.push(`аудитория ${name}: имя это латиница, цифры и _, с буквы, до 64 символов`);
+    if (!AUDIENCE_NAME.test(name)) out.push(`аудитория ${name}: имя экспорта это латиница, цифры и _, с буквы, до 64 символов`);
+    const title = a.name?.trim() ?? "";
+    if (!title) out.push(`аудитория ${name}: нужен name, название для админа по-русски: audience({ name: "Планировщики", docs: "…" })`);
+    else if ([...title].length > AUDIENCE_TITLE_MAX) out.push(`аудитория ${name}: name больше ${AUDIENCE_TITLE_MAX} символов`);
     const docs = a.docs?.trim() ?? "";
     if (!docs) out.push(`аудитория ${name}: нужен docs, кто в ней и зачем им доступ: его видит админ, когда задаёт состав`);
     else if ([...docs].length > DOCS_MAX) out.push(`аудитория ${name}: docs больше ${DOCS_MAX} символов`);
@@ -213,7 +226,7 @@ export function artifactProblems(m: BuiltManifest, functions: BuiltFunctions, ta
     if (other) out.push(`${fn}: событие ${f.event} уже обрабатывает ${other}, на событие одна функция`);
     events.set(f.event ?? "", fn);
   }
-  if (m.db === false && (hooks.length || events.size)) out.push("в manifest.json db: false, а вебхуки и события Пачки идут через очередь базы");
+  if (m.db === false && (hooks.length || events.size)) out.push("в app.json db: false, а вебхуки и события Пачки идут через очередь базы");
   return out;
 }
 

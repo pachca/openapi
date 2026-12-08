@@ -6,7 +6,7 @@ import errors from '../contract/errors.json' with { type: 'json' };
 import transport from '../contract/pachca-transport.json' with { type: 'json' };
 import rights from '../contract/rights.json' with { type: 'json' };
 import { declaredCtx, type PachcaTransport } from '../src/client.ts';
-import { artifactProblems, type BuiltFunction } from '../src/manifest.ts';
+import { artifactProblems, type BuiltFunction } from '../src/app.ts';
 import { typecheck } from './tsc.ts';
 
 type Access =
@@ -40,7 +40,7 @@ const built = (c: Case): BuiltFunction => ({
 test.each(cases.map((c) => [c.name, c] as const))('каталог: объявление принимает загрузка версии: %s', (_, c) => {
   const functions: Record<string, BuiltFunction> = Object.fromEntries(Object.entries(rights.targets).map(([n, kind]) => [n, { kind, docs: n, ...(PUBLIC.has(kind) ? { callers: { iframe: true } } : {}) }]));
   functions['c.f'] = built(c);
-  expect(artifactProblems({ connections: rights.connections, audiences: rights.audiences }, functions, [...rights.tables, '_scheduled'])).toEqual([]);
+  expect(artifactProblems({ connections: rights.connections, audiences: rights.audiences, functions }, [...rights.tables, '_scheduled'])).toEqual([]);
 });
 
 /** Вид обращения: верхний ключ и метод (`db.get`, `run.runAt`, `pachca.user`). */

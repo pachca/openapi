@@ -1,7 +1,7 @@
 import { AppError, audience, connection, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, internalAction, internalMutation, internalQuery, job, mutation, pachcaEvent, query, webhook } from "../_generated/server";
-export const editors = audience({ docs: "Кто добавляет пункты в списки" });
+export const editors = audience({ name: "Редакторы списков", docs: "Кто добавляет пункты в списки" });
 const api = connection({ host: "api.example.com", secret: "API_KEY", header: "Authorization", prefix: "Bearer " });
 
 export const list = query({

@@ -6188,15 +6188,12 @@ actions:
   - target: $.components.schemas.AppVersionRequest.properties.code
     update:
       description: "Code of the app functions (`dist/app.js`)"
-  - target: $.components.schemas.AppVersionRequest.properties.manifest
+  - target: $.components.schemas.AppVersionRequest.properties.app
     update:
-      description: "Build manifest (`dist/manifest.json`): scopes, hosts, webhooks, protocol and SDK versions"
+      description: "Build declarations (`dist/app.json`): protocol and SDK versions, functions with their permissions, audiences, connections, frontend hosts"
   - target: $.components.schemas.AppVersionRequest.properties.schema
     update:
       description: "Database schema (`dist/schema.json`)"
-  - target: $.components.schemas.AppVersionRequest.properties.functions
-    update:
-      description: "Function descriptions (`dist/functions.json`)"
   - target: $.components.schemas.AppVersionRequest.properties.static
     update:
       description: "Frontend static files (`dist/static`): relative path and content in base64"

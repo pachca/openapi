@@ -14,7 +14,7 @@ export const delivery = connection({
 export const geo = connection({ host: "geo.example.com:8443", secret: "GEO_KEY", query: "key" });
 
 // Аудитория: кому из сотрудников открыты функции с ней. Состав задают в настройках приложения в Пачке
-export const managers = audience({ docs: "Менеджеры, которые ведут заказы" });
+export const managers = audience({ name: "Менеджеры заказов", docs: "Менеджеры, которые ведут заказы" });
 
 export const list = query({
   docs: "Последние сто заказов",

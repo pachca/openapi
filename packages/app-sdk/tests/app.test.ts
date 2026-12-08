@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import fixture from '../contract/declarations.json' with { type: 'json' };
-import { artifactProblems, builtDb, type BuiltFunction, type BuiltFunctions, type BuiltManifest } from '../src/manifest.ts';
+import { artifactProblems, builtDb, type BuiltApp, type BuiltFunction } from '../src/app.ts';
 import { typecheck } from './tsc.ts';
 
-type Case = { name: string; manifest?: BuiltManifest; functions: BuiltFunctions };
-type Bad = { name: string; problem: string; typed?: boolean; base: string; patch: { manifest?: unknown; functions?: Record<string, unknown> } };
+/** Случай это `app.json` сборки с именем. */
+type Case = BuiltApp & { name: string };
+type Bad = { name: string; problem: string; typed?: boolean; base: string; patch: Record<string, unknown> & { functions?: Record<string, unknown> } };
 const ok = fixture.ok as unknown as Case[];
 const bad = fixture.bad as unknown as Bad[];
 
@@ -24,11 +25,7 @@ const byName = new Map(ok.map((c) => [c.name, c]));
 function applied(b: Bad): Case {
   const base = byName.get(b.base);
   if (!base) throw new Error(`${b.name}: ok-случая «${b.base}» нет`);
-  return {
-    name: b.name,
-    manifest: merge(base.manifest ?? {}, b.patch.manifest ?? {}) as BuiltManifest,
-    functions: merge(base.functions, b.patch.functions ?? {}) as BuiltFunctions,
-  };
+  return { ...(merge(base, b.patch) as Case), name: b.name };
 }
 /** Функция, которую меняет изменение: первая из patch, иначе первая в случае. */
 function changed(b: Bad, c: Case): [string, BuiltFunction] {
@@ -36,7 +33,7 @@ function changed(b: Bad, c: Case): [string, BuiltFunction] {
   return [name, c.functions[name]!];
 }
 
-const problemsOf = (c: Case) => artifactProblems(c.manifest ?? {}, c.functions, fixture.tables);
+const problemsOf = ({ name: _, ...app }: Case) => artifactProblems(app, fixture.tables);
 
 describe('declarations.json: загрузка версии принимает', () => {
   test.each(ok.map((c) => [c.name, c] as const))('%s', (_, c) => {
@@ -49,14 +46,15 @@ describe('declarations.json: загрузка версии отклоняет', 
     const problems = problemsOf(applied(b));
     expect(problems.some((p) => p.includes(b.problem)), `${b.problem}\n${problems.join('\n')}`).toBe(true);
   });
-  test('изменение одно: patch меняет одну функцию или одну часть manifest', () => {
+  test('изменение одно: patch меняет одну функцию или одну часть app.json', () => {
     for (const b of bad) {
       const fns = Object.entries(b.patch.functions ?? {});
-      const parts = Object.keys((b.patch.manifest ?? {}) as object);
+      const parts = Object.keys(b.patch).filter((k) => k !== 'functions');
       // Переименование это удаление и новая функция, добавление нескольких одинаковых функций это одно изменение счётчика
       const kinds = new Set(fns.map(([, v]) => (v === null ? 'removed' : 'set')));
       expect(fns.length === 0 || parts.length === 0, b.name).toBe(true);
       expect(parts.length <= 1, b.name).toBe(true);
+      for (const p of parts) expect(['db', 'audiences', 'connections', 'browser'], b.name).toContain(p);
       if (fns.length > 1) expect(kinds.has('removed') || new Set(fns.map(([, v]) => JSON.stringify(v))).size === 1, b.name).toBe(true);
     }
   });
@@ -68,14 +66,14 @@ describe('declarations.json: typed: false не компилируется', () =
   const single = ok.filter((c) => Object.keys(c.functions).length === 1);
   const all = [...ok, ...bad.map(applied)];
   const names = [...new Set(all.flatMap((c) => Object.keys(c.functions)))];
-  const audiences = [...new Set(all.flatMap((c) => [...Object.keys(c.manifest?.audiences ?? {}), ...Object.values(c.functions).flatMap((f) => f.audiences ?? [])]))]
+  const audiences = [...new Set(all.flatMap((c) => [...Object.keys(c.audiences ?? {}), ...Object.values(c.functions).flatMap((f) => f.audiences ?? [])]))]
     .filter((a) => /^[A-Za-z_]\w*$/.test(a));
   const header = [
     'import { audience, createFunctions, defineSchema, defineTable, v } from "../../src/server.ts";',
     'import type { PachcaApi } from "../../src/generated/pachca.ts";',
     `const schema = defineSchema({ ${fixture.tables.filter((t) => !t.startsWith('_')).map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
     `const fns = createFunctions<typeof schema, PachcaApi, ${names.map((n) => JSON.stringify(n)).join(' | ')}>();`,
-    ...audiences.map((a) => `const ${a} = audience({ docs: ${JSON.stringify(a)} });`),
+    ...audiences.map((a) => `const ${a} = audience({ name: ${JSON.stringify(a)}, docs: ${JSON.stringify(a)} });`),
     `void [${audiences.join(', ')}];`,
   ];
   /** Объявление, как его пишет автор: настройки вебхука прямо в объявлении, тип события первым аргументом pachcaEvent, аудитории по имени, returns значением v. */

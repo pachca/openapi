@@ -1,10 +1,10 @@
 // Линтер `check`: объявления только литералами, к `ctx` только статический доступ, предупреждение об объявленном, но
-// не использованном. Цель меньше ошибок, а не безопасность: права применяет платформа по `functions.json`.
+// не использованном. Цель меньше ошибок, а не безопасность: права применяет платформа по `app.json`.
 
 import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import ops from '../generated/ops.json' with { type: 'json' };
-import type { BuiltFunction } from '../manifest.js';
+import type { BuiltFunction } from '../app.js';
 
 type Node = { type: string; start: number; end: number; [key: string]: any };
 
@@ -164,9 +164,9 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       return;
     }
     if (audienceFns.has(n.callee.name)) {
-      if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: audience({ docs }) только литералом: описание аудитории видит админ, сборка читает его из кода как есть`);
+      if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: audience({ name, docs }) только литералом: название и описание аудитории видит админ, сборка читает его из кода как есть`);
       if (parent?.type !== 'VariableDeclarator' || parent.id.type !== 'Identifier')
-        problems.push(`${at(n)}: аудиторию объявляйте экспортом модуля server/: export const planners = audience({ docs: "…" }), имя экспорта это имя аудитории`);
+        problems.push(`${at(n)}: аудиторию объявляйте экспортом модуля server/: export const planners = audience({ name: "Планировщики", docs: "…" }), имя экспорта это имя аудитории`);
       return;
     }
     const kind = builders.get(n.callee.name);

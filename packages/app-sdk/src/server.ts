@@ -25,7 +25,9 @@ export {
 
 
 /** Фрагмент JSON Schema (подмножество). Описание это данные: проверяет их платформа, кода проверки в бандле нет. */
-export type JsonSchema = { readonly type: "string" | "number" | "boolean" | "integer" | "array" | "object"; readonly [key: string]: unknown };
+export type JsonSchema =
+  | { readonly type: "string" | "number" | "boolean" | "integer" | "null" | "array" | "object"; readonly [key: string]: unknown }
+  | { readonly anyOf: readonly JsonSchema[]; readonly [key: string]: unknown };
 
 /** Описание значения. `T` виден только типам, `optional` говорит, что поле можно не передавать. */
 export interface Validator<T = unknown, O extends boolean = boolean> {
@@ -40,10 +42,23 @@ type AnyValidator = Validator<any, boolean>;
 /** Объект из описаний: аргументы функции и поля документа. */
 export type FieldsDef = { readonly [key: string]: AnyValidator };
 
+/** Описание объекта: `fields` его поля, чтобы собрать из них другой объект: `v.object({ ...doc(schema, "tasks").fields, ownerName: v.string() })`. */
+export interface ObjectValidator<F extends FieldsDef> extends Validator<Infer<F>, false> {
+  readonly fields: F;
+  describe(text: string): ObjectValidator<F>;
+}
+
 const make = <T, O extends boolean>(schema: JsonSchema, optional: O): Validator<T, O> => ({
   schema,
   optional,
   describe: (text: string) => make<T, O>({ ...schema, description: text }, optional),
+});
+
+const makeObject = <F extends FieldsDef>(fields: F, schema: JsonSchema = objectSchema(fields)): ObjectValidator<F> => ({
+  schema,
+  optional: false,
+  fields,
+  describe: (text: string) => makeObject(fields, { ...schema, description: text }),
 });
 
 /** Объект из описаний как JSON Schema: поля без `v.optional` обязательны, лишних полей быть не может. */
@@ -54,7 +69,7 @@ export const objectSchema = (fields: FieldsDef): JsonSchema => ({
   additionalProperties: false,
 });
 
-/** Типы значений. Объекты и массивы годятся для аргументов и результатов функций, но не для полей таблиц. Вариантов пока нет. */
+/** Типы значений. Объекты, массивы, `null` и варианты годятся для аргументов и результатов функций, но не для полей таблиц. */
 export const v = {
   string: () => make<string, false>({ type: "string" }, false),
   number: () => make<number, false>({ type: "number" }, false),
@@ -72,10 +87,15 @@ export const v = {
    * Загрузка версии проверяет существующие ссылки, как остальные данные. В аргументах и результатах это `v.id`.
    */
   ref: <N extends string>(table: N) => make<Id<N>, false>({ type: "integer", minimum: 1, "x-table": table, "x-ref": true }, false),
-  /** Объект с заданными полями, лишних полей быть не может. */
-  object: <const F extends FieldsDef>(fields: F) => make<Infer<F>, false>(objectSchema(fields), false),
+  /** `null`: например, результат функции, которая ничего не нашла, `v.union(doc(schema, "tasks"), v.null())`. */
+  null: () => make<null, false>({ type: "null" }, false),
+  /** Объект с заданными полями, лишних полей быть не может. Поля описания доступны как `.fields`. */
+  object: <const F extends FieldsDef>(fields: F): ObjectValidator<F> => makeObject(fields),
   /** Массив значений одного типа. */
   array: <T>(items: Validator<T, false>) => make<T[], false>({ type: "array", items: items.schema }, false),
+  /** Значение подходит под одно из описаний: `v.union(v.string(), v.null())`. */
+  union: <const M extends readonly [Validator<any, false>, Validator<any, false>, ...Validator<any, false>[]]>(...members: M) =>
+    make<TypeOf<M[number]>, false>({ anyOf: members.map((m) => m.schema) }, false),
   /** Поле можно не передавать. В `patch` значение `null` очищает поле. */
   optional: <T>(inner: Validator<T, false>) => make<T, true>(inner.schema, true),
 };
@@ -158,20 +178,21 @@ export type Doc<S extends Schema, N extends TableName<S>> = Flatten<
   { _id: Id<N>; _creationTime: number } & Infer<FieldsOf<S, N>>
 >;
 
+/** Поля документа таблицы `N`: поля из схемы и системные `_id`, `_creationTime`. */
+export type DocFields<S extends Schema, N extends TableName<S>> = FieldsOf<S, N> & {
+  readonly _id: Validator<Id<N>, false>;
+  readonly _creationTime: Validator<number, false>;
+};
+
 /**
- * Документ таблицы как значение `v`: поля таблицы и системные `_id`, `_creationTime`. Для `returns` и аргументов, которые
- * возвращают и принимают документы целиком: `returns: v.array(doc(schema, "tasks"))`. Поля, которые функция добавляет к
- * документу, третьим аргументом: `doc(schema, "tasks", { ownerName: v.string() })`.
+ * Документ таблицы как значение `v`, как `doc` из `convex-helpers`: поля таблицы и системные `_id`, `_creationTime`. Для
+ * `returns` и аргументов, которые возвращают и принимают документы целиком: `returns: v.array(doc(schema, "tasks"))`.
+ * Документ с добавочными полями собирают из `.fields`: `v.object({ ...doc(schema, "tasks").fields, ownerName: v.string() })`.
  */
-export function doc<S extends Schema, N extends TableName<S>, const E extends FieldsDef = {}>(
-  schema: S,
-  table: N,
-  extra?: E
-): Validator<Flatten<Doc<S, N> & Infer<E>>, false> {
+export function doc<S extends Schema, N extends TableName<S>>(schema: S, table: N): ObjectValidator<DocFields<S, N>> {
   const t = schema.tables[table];
   if (!t) throw new Error(`doc: таблицы ${table} нет в схеме`);
-  const fields: FieldsDef = { _id: v.id(table), _creationTime: v.number(), ...t._fields, ...extra };
-  return make<Flatten<Doc<S, N> & Infer<E>>, false>(objectSchema(fields), false);
+  return makeObject({ _id: v.id(table), _creationTime: v.number(), ...t._fields } as DocFields<S, N>);
 }
 
 
@@ -547,7 +568,11 @@ type WithoutReturns<K extends Caps> = (K["public"] extends true ? { callers: { r
  * требованием, вызов его не даёт и не компилируется. Проверка в `this` и `R = never` по умолчанию, потому что первый проход
  * вывода типов не видит обработчик с параметрами: проверка в самом объявлении увидела бы `unknown` и сломала бы вывод `ctx`.
  */
-type KnownResult<R> = IsAnyOrUnknown<R> extends true ? { "returns is required: the handler returns any or unknown": never } : unknown;
+/**
+ * Ключ латиницей: tsc печатает не-ASCII в типах как `\uXXXX`. Текст ключа ищет `check` и добавляет пояснение по-русски
+ * с файлом и строкой (`RETURNS_REQUIRED` в build).
+ */
+type KnownResult<R> = IsAnyOrUnknown<R> extends true ? { "returns is required: the handler returns any or unknown, see npx pachca-app check": never } : unknown;
 /**
  * Строитель функции. Если `returns` задан, обработчик обязан вернуть именно этот тип. Обязателен он у функций, открытых
  * внешнему API (`callers: { api: true }`: схема ответа это контракт для внешних клиентов), и у тех, чей обработчик

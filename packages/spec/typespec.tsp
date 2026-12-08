@@ -11448,17 +11448,13 @@ model AppVersionRequest {
   @example("export default {};")
   code: string;
 
-  @doc("Манифест сборки (`dist/manifest.json`): права, хосты, вебхуки, версии протокола и SDK")
-  @example(#{ protocol: 4, sdk: "2026.12.0" })
-  manifest: Record<unknown>;
+  @doc("Объявления сборки (`dist/app.json`): версии протокола и SDK, функции с их правами, аудитории, подключения, хосты фронта")
+  @example(#{ protocol: 6, sdk: "2026.12.0", functions: #{} })
+  app: Record<unknown>;
 
   @doc("Схема базы (`dist/schema.json`)")
   @example(#{ tables: #{} })
   schema: Record<unknown>;
-
-  @doc("Описания функций (`dist/functions.json`)")
-  @example(#{})
-  functions: Record<unknown>;
 
   @doc("Статика фронта (`dist/static`): относительный путь и содержимое в base64")
   @example(#{ `index.html`: "PCFkb2N0eXBlIGh0bWw+" })

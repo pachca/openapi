@@ -111,7 +111,7 @@ describe('код заготовки', () => {
 
   test('база включается таблицами схемы', () => {
     expect(existsSync(join(made, 'manifest.ts'))).toBe(false);
-    expect(json(made, 'manifest.json').db).toBe(true);
+    expect(json(made, 'app.json').db).toBe(true);
   });
 
   test('список заметок: без сотрудника отказ, выборка с пределом и только своя', async () => {

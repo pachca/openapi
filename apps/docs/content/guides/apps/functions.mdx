@@ -363,7 +363,7 @@ Id файла приложения, строка uuid. Его даёт `pachca.f
 
 <AppRef id="sig:Doc" />
 
-Значение `v` для документа целиком, например для `returns`, даёт `doc(schema, "tasks")`. Поля, которые функция добавляет к документу, передают третьим аргументом: `doc(schema, "tasks", { ownerName: v.string() })`. Лишнее поле в результате TypeScript пропустит, а платформа ответит `invalid_result`.
+Значение `v` для документа целиком, например для `returns`, даёт `doc(schema, "tasks")`. Документ с полями, которые добавляет функция, собирают из его полей `.fields`, как в Convex: `v.object({ ...doc(schema, "tasks").fields, ownerName: v.string() })`. Результат, которого может не быть, описывает `v.union(doc(schema, "tasks"), v.null())`. Лишнее поле в результате TypeScript пропустит, а платформа ответит `invalid_result`.
 
 <AppRef id="sig:doc" />
 

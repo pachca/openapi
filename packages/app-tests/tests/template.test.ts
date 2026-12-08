@@ -98,10 +98,11 @@ test('AGENTS.md: адрес вебхука как на странице объя
 
 test('собирается: заметки, задание, вебхук и событие Пачки', async () => {
   await build(dir, { skipCheck: true, log: () => {} });
-  const fns = json(dir, 'functions.json');
+  const app = json(dir, 'app.json');
+  const fns = app.functions;
   expect(fns['notes.send'].kind).toBe('job');
   expect(fns['hooks.incoming']).toMatchObject({ kind: 'webhook', webhook: { body: { required: ['owner', 'text'] } } });
   expect(fns['hooks.incoming'].webhook).toMatchObject({ signature: { header: 'X-Signature', secret: 'INCOMING_SECRET' } });
   expect(fns['bot.onMessage']).toMatchObject({ kind: 'pachcaEvent', event: 'message.new', pachca: { bot: ['messages:create'] }, calls: ['hooks.addFromHook'] });
-  expect(json(dir, 'app.json')).toMatchObject({ db: true });
+  expect(app).toMatchObject({ db: true });
 });

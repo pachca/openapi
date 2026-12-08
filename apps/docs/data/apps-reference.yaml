@@ -158,14 +158,14 @@ v:
     }
   object: { ts: '{ … }', args: 'v.object({ … })', table: false, text: Объект с заданными полями }
   array: { ts: 'тип[]', args: 'v.array(тип)', table: false, text: Массив значений одного типа }
-  null: { ts: 'null', args: 'v.null()', table: false, text: 'Пустое значение, например в `v.union(тип, v.null())`' }
-  union:
+  null:
     {
-      ts: 'тип1 | тип2',
-      args: 'v.union(тип1, тип2, …)',
+      ts: 'null',
+      args: 'v.null()',
       table: false,
-      text: Одно из значений,
+      text: 'Пустое значение, например в `v.union(тип, v.null())`',
     }
+  union: { ts: 'тип1 | тип2', args: 'v.union(тип1, тип2, …)', table: false, text: Одно из значений }
 
 builders:
   query:
@@ -663,6 +663,8 @@ exports:
       JsonSchema: представление описаний
       Validator: представление описаний
       FieldsDef: представление описаний
+      ObjectValidator: представление описаний, поля объекта через .fields
+      DocFields: представление описаний документа, его даёт doc
       IndexMap: представление схемы
       Table: представление схемы
       Tables: представление схемы

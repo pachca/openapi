@@ -19,3 +19,21 @@ test('скоуп, который приложениям не выдаётся', 
     'pachca.user: скоуп apps:write не выдаётся приложениям',
   ]);
 });
+
+// Каталог для платформы: по нему прокси Пачки проверяет скоуп запроса по объявлению точки входа, клиенту SDK в сборке он не
+// доверяет. Строится из той же таблицы методов, что клиент SDK; UPDATE_CONTRACT=1 перезаписывает его.
+test('contract/pachca-scopes.json совпадает с таблицей методов клиента', async () => {
+  const fs = await import('node:fs');
+  const ops = (await import('../src/generated/ops.json', { with: { type: 'json' } })).default as Record<string, { method: string; path: string; scope: string; botOnly?: boolean }>;
+  const file = new URL('../contract/pachca-scopes.json', import.meta.url);
+  const want = {
+    _comment:
+      'Методы API Пачки для приложений: имя метода клиента SDK, HTTP-метод, шаблон пути ({параметр} это один сегмент), скоуп и botOnly (метод только для бота). ' +
+      'Прокси платформы проверяет по нему, что у точки входа есть скоуп запроса, и отклоняет путь не из каталога. Строится из src/generated/ops.json.',
+    ops: Object.entries(ops)
+      .map(([name, o]) => ({ name, method: o.method, path: o.path, scope: o.scope, ...(o.botOnly ? { botOnly: true } : {}) }))
+      .sort((a, b) => (a.path + ' ' + a.method).localeCompare(b.path + ' ' + b.method)),
+  };
+  if (process.env.UPDATE_CONTRACT === '1') fs.writeFileSync(file, JSON.stringify(want, null, 1) + '\n');
+  expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toStrictEqual(want);
+});

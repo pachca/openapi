@@ -11451,7 +11451,7 @@ model AppVersionRequest {
   code: string;
 
   @doc("Объявления сборки (`dist/app.json`): версии протокола и SDK, функции с их правами, аудитории, подключения, хосты фронта")
-  @example(#{ protocol: 6, sdk: "2026.12.0", functions: #{} })
+  @example(#{ protocol: 5, sdk: "2026.12.0", functions: #{} })
   app: Record<unknown>;
 
   @doc("Схема базы (`dist/schema.json`)")

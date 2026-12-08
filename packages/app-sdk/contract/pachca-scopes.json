@@ -1,0 +1,350 @@
+{
+ "_comment": "Методы API Пачки для приложений: имя метода клиента SDK, HTTP-метод, шаблон пути ({параметр} это один сегмент), скоуп и botOnly (метод только для бота). Прокси платформы проверяет по нему, что у точки входа есть скоуп запроса, и отклоняет путь не из каталога. Строится из src/generated/ops.json.",
+ "ops": [
+  {
+   "name": "chats.listChats",
+   "method": "GET",
+   "path": "/chats",
+   "scope": "chats:read"
+  },
+  {
+   "name": "chats.createChat",
+   "method": "POST",
+   "path": "/chats",
+   "scope": "chats:create"
+  },
+  {
+   "name": "chats.getChat",
+   "method": "GET",
+   "path": "/chats/{id}",
+   "scope": "chats:read"
+  },
+  {
+   "name": "chats.updateChat",
+   "method": "PUT",
+   "path": "/chats/{id}",
+   "scope": "chats:update"
+  },
+  {
+   "name": "chats.archiveChat",
+   "method": "PUT",
+   "path": "/chats/{id}/archive",
+   "scope": "chats:archive"
+  },
+  {
+   "name": "chats.deleteChatAvatar",
+   "method": "DELETE",
+   "path": "/chats/{id}/avatar",
+   "scope": "chats:update"
+  },
+  {
+   "name": "chats.updateChatAvatar",
+   "method": "PUT",
+   "path": "/chats/{id}/avatar",
+   "scope": "chats:update"
+  },
+  {
+   "name": "members.addTags",
+   "method": "POST",
+   "path": "/chats/{id}/group_tags",
+   "scope": "chat_members:write"
+  },
+  {
+   "name": "members.removeTag",
+   "method": "DELETE",
+   "path": "/chats/{id}/group_tags/{tag_id}",
+   "scope": "chat_members:write"
+  },
+  {
+   "name": "members.leaveChat",
+   "method": "DELETE",
+   "path": "/chats/{id}/leave",
+   "scope": "chats:leave"
+  },
+  {
+   "name": "members.listMembers",
+   "method": "GET",
+   "path": "/chats/{id}/members",
+   "scope": "chat_members:read"
+  },
+  {
+   "name": "members.addMembers",
+   "method": "POST",
+   "path": "/chats/{id}/members",
+   "scope": "chat_members:write"
+  },
+  {
+   "name": "members.removeMember",
+   "method": "DELETE",
+   "path": "/chats/{id}/members/{user_id}",
+   "scope": "chat_members:write"
+  },
+  {
+   "name": "members.updateMemberRole",
+   "method": "PUT",
+   "path": "/chats/{id}/members/{user_id}",
+   "scope": "chat_members:write"
+  },
+  {
+   "name": "messages.listPinnedMessages",
+   "method": "GET",
+   "path": "/chats/{id}/pinned_messages",
+   "scope": "messages:read"
+  },
+  {
+   "name": "chats.markChatRead",
+   "method": "PUT",
+   "path": "/chats/{id}/read",
+   "scope": "chats:mark_read"
+  },
+  {
+   "name": "chats.unarchiveChat",
+   "method": "PUT",
+   "path": "/chats/{id}/unarchive",
+   "scope": "chats:archive"
+  },
+  {
+   "name": "chats.markChatUnread",
+   "method": "PUT",
+   "path": "/chats/{id}/unread",
+   "scope": "chats:mark_unread"
+  },
+  {
+   "name": "company.getCompany",
+   "method": "GET",
+   "path": "/company",
+   "scope": "company:read"
+  },
+  {
+   "name": "customProperties.listProperties",
+   "method": "GET",
+   "path": "/custom_properties",
+   "scope": "custom_properties:read"
+  },
+  {
+   "name": "files.downloadFile",
+   "method": "GET",
+   "path": "/files/{id}",
+   "scope": "files:read"
+  },
+  {
+   "name": "groupTags.listTags",
+   "method": "GET",
+   "path": "/group_tags",
+   "scope": "group_tags:read"
+  },
+  {
+   "name": "groupTags.getTag",
+   "method": "GET",
+   "path": "/group_tags/{id}",
+   "scope": "group_tags:read"
+  },
+  {
+   "name": "groupTags.getTagUsers",
+   "method": "GET",
+   "path": "/group_tags/{id}/users",
+   "scope": "group_tags:read"
+  },
+  {
+   "name": "messages.listChatMessages",
+   "method": "GET",
+   "path": "/messages",
+   "scope": "messages:read"
+  },
+  {
+   "name": "messages.createMessage",
+   "method": "POST",
+   "path": "/messages",
+   "scope": "messages:create"
+  },
+  {
+   "name": "messages.deleteMessage",
+   "method": "DELETE",
+   "path": "/messages/{id}",
+   "scope": "messages:delete"
+  },
+  {
+   "name": "messages.getMessage",
+   "method": "GET",
+   "path": "/messages/{id}",
+   "scope": "messages:read"
+  },
+  {
+   "name": "messages.updateMessage",
+   "method": "PUT",
+   "path": "/messages/{id}",
+   "scope": "messages:update"
+  },
+  {
+   "name": "messages.unfurl",
+   "method": "POST",
+   "path": "/messages/{id}/link_previews",
+   "scope": "link_previews:write",
+   "botOnly": true
+  },
+  {
+   "name": "messages.unpinMessage",
+   "method": "DELETE",
+   "path": "/messages/{id}/pin",
+   "scope": "pins:write"
+  },
+  {
+   "name": "messages.pinMessage",
+   "method": "POST",
+   "path": "/messages/{id}/pin",
+   "scope": "pins:write"
+  },
+  {
+   "name": "reactions.removeReaction",
+   "method": "DELETE",
+   "path": "/messages/{id}/reactions",
+   "scope": "reactions:write"
+  },
+  {
+   "name": "reactions.listReactions",
+   "method": "GET",
+   "path": "/messages/{id}/reactions",
+   "scope": "reactions:read"
+  },
+  {
+   "name": "reactions.addReaction",
+   "method": "POST",
+   "path": "/messages/{id}/reactions",
+   "scope": "reactions:write"
+  },
+  {
+   "name": "readMembers.listReadMembers",
+   "method": "GET",
+   "path": "/messages/{id}/read_member_ids",
+   "scope": "messages:read"
+  },
+  {
+   "name": "threads.createThread",
+   "method": "POST",
+   "path": "/messages/{id}/thread",
+   "scope": "threads:create"
+  },
+  {
+   "name": "profile.getProfile",
+   "method": "GET",
+   "path": "/profile",
+   "scope": "profile:read"
+  },
+  {
+   "name": "profile.deleteStatus",
+   "method": "DELETE",
+   "path": "/profile/status",
+   "scope": "profile_status:write"
+  },
+  {
+   "name": "profile.getStatus",
+   "method": "GET",
+   "path": "/profile/status",
+   "scope": "profile_status:read"
+  },
+  {
+   "name": "profile.updateStatus",
+   "method": "PUT",
+   "path": "/profile/status",
+   "scope": "profile_status:write"
+  },
+  {
+   "name": "search.searchChats",
+   "method": "GET",
+   "path": "/search/chats",
+   "scope": "search:chats"
+  },
+  {
+   "name": "search.searchMessages",
+   "method": "GET",
+   "path": "/search/messages",
+   "scope": "search:messages"
+  },
+  {
+   "name": "search.searchUsers",
+   "method": "GET",
+   "path": "/search/users",
+   "scope": "search:users"
+  },
+  {
+   "name": "tasks.listTasks",
+   "method": "GET",
+   "path": "/tasks",
+   "scope": "tasks:read"
+  },
+  {
+   "name": "tasks.createTask",
+   "method": "POST",
+   "path": "/tasks",
+   "scope": "tasks:create"
+  },
+  {
+   "name": "tasks.deleteTask",
+   "method": "DELETE",
+   "path": "/tasks/{id}",
+   "scope": "tasks:delete"
+  },
+  {
+   "name": "tasks.getTask",
+   "method": "GET",
+   "path": "/tasks/{id}",
+   "scope": "tasks:read"
+  },
+  {
+   "name": "tasks.updateTask",
+   "method": "PUT",
+   "path": "/tasks/{id}",
+   "scope": "tasks:update"
+  },
+  {
+   "name": "threads.listThreads",
+   "method": "GET",
+   "path": "/threads",
+   "scope": "threads:read"
+  },
+  {
+   "name": "threads.createStandaloneThread",
+   "method": "POST",
+   "path": "/threads",
+   "scope": "threads:create"
+  },
+  {
+   "name": "threads.getThread",
+   "method": "GET",
+   "path": "/threads/{id}",
+   "scope": "threads:read"
+  },
+  {
+   "name": "users.listUsers",
+   "method": "GET",
+   "path": "/users",
+   "scope": "users:read"
+  },
+  {
+   "name": "users.getUser",
+   "method": "GET",
+   "path": "/users/{id}",
+   "scope": "users:read"
+  },
+  {
+   "name": "users.getUserStatus",
+   "method": "GET",
+   "path": "/users/{user_id}/status",
+   "scope": "user_status:read"
+  },
+  {
+   "name": "views.submitViewResponse",
+   "method": "POST",
+   "path": "/views/{view_id}/submit_response",
+   "scope": "views:write",
+   "botOnly": true
+  },
+  {
+   "name": "views.openView",
+   "method": "POST",
+   "path": "/views/open",
+   "scope": "views:write",
+   "botOnly": true
+  }
+ ]
+}

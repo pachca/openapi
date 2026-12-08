@@ -1,6 +1,6 @@
 {
   "app": {
-    "protocol": 6,
+    "protocol": 5,
     "db": true,
     "audiences": {
       "editors": {

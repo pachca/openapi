@@ -70,6 +70,15 @@ describe('ship', () => {
     consent = r.stderr.match(/npx pachca-app ship --approve-consent-screen (h[0-9a-f]+)/)?.[1] ?? '';
     expect(consent).not.toBe('');
     expect(r.stderr).toContain(`--approve-consent-screen ${consent} --name Задачи\n`);
+    // до загрузки видно, кто и что запускает, и что будет с базой
+    expect(r.stderr).toContain('! Точки входа   кто и что запускает:\n');
+    expect(r.stderr).toContain('    + tasks.add мутация · запускает экран, API · пишет tasks\n');
+    expect(r.stderr).toContain('    + tasks.list запрос · запускает экран · читает tasks · файлы чтение\n');
+    expect(r.stderr).toContain('    + tasks.crm вебхук · запускает вебхук\n');
+    expect(r.stderr).not.toContain('tasks.addFromHook');
+    expect(r.stderr).toContain('! База          после загрузки:\n    · Таблица tasks создана\n');
+    expect(r.stderr).not.toContain('Таблица _scheduled');
+    expect(r.stderr.indexOf('Таблица tasks создана')).toBeLessThan(r.stderr.indexOf('Ничего не загружено'));
     expect(creates()).toHaveLength(1);
     expect(creates()[0]!.body!.id).toMatch(/^[0-9a-z]{12}$/);
     const [app] = [...api.apps.values()];
@@ -120,10 +129,39 @@ describe('ship', () => {
     expect(r.stderr).toContain(`npx pachca-app ship --approve-consent-screen ${consent} --name 'Мои задачи' --app ${app!.id} --force --profile admin\n`);
     api.refusal = { status: 409, code: 'consent_required', message: 'Права изменились', payload: { hash: 'h1', items: [{ kind: 'net', text: 'Не ходит во внешнюю сеть', scope: '', new: false }] } };
     try {
-      expect((await run(['ship'])).stderr).toContain('Права         прежние, изменилось другое, приложение сможет:');
+      const old = (await run(['ship'])).stderr;
+      expect(old).toContain('Права         прежние, изменилось другое, приложение сможет:');
+      // CLI Пачки без точек входа и базы в отказе: показываются только права
+      expect(old).not.toContain('Точки входа');
+      expect(old).not.toContain('База');
     } finally {
       api.refusal = undefined;
       app!.consented = approved;
+    }
+  });
+
+  test('точки входа изменились: дифф от текущей версии и изменения базы до подтверждения, ничего не загружено', async () => {
+    const [app] = [...api.apps.values()];
+    const { consented, entries, version } = app!;
+    app!.consented = 'другие права';
+    app!.entries = [
+      ...entries!.filter((e) => e.fn !== 'tasks.whoami').map((e) => (e.fn === 'tasks.list' ? { ...e, rights: { ...e.rights, files: [], fetch: ['old.example.com'] } } : e)),
+      { fn: 'tasks.old', kind: 'query', rights: { callers: ['ui'] } },
+    ];
+    api.migrations = ['Поле tasks.due добавлено'];
+    try {
+      const r = await run(['ship']);
+      expect(r.code).toBe(4);
+      expect(r.stderr).toContain('! Точки входа   изменились:\n');
+      expect(r.stderr).toContain('    ~ tasks.list · добавлено файлы чтение · убрано сеть old.example.com\n');
+      expect(r.stderr).toContain('    + tasks.whoami действие · запускает экран\n');
+      expect(r.stderr).toContain('    − tasks.old убрана\n');
+      expect(r.stderr).not.toContain('tasks.add ');
+      expect(r.stderr).toContain('! База          после загрузки:\n    · Поле tasks.due добавлено\n');
+      expect(app!.version).toBe(version);
+    } finally {
+      Object.assign(app!, { consented, entries });
+      api.migrations = undefined;
     }
   });
 

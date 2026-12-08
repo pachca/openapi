@@ -10,8 +10,50 @@ type FakeApp = {
   visibility: string;
   version: number;
   consented?: string;
+  /** Точки входа подтверждённой версии: от них считается дифф отказа consent_required. */
+  entries?: Entry[];
   files: Record<string, string>;
   secrets: Set<string>;
+};
+
+type Rights = Record<string, string[]>;
+type Entry = { fn: string; kind: string; rights: Rights };
+
+const INTERNAL = new Set(['internalQuery', 'internalMutation', 'internalAction']);
+const RIGHTS = ['callers', 'audiences', 'read', 'write', 'files', 'bot', 'user', 'fetch'] as const;
+
+/** Точки входа как у платформы, упрощённо: открытые функции с их собственными объявлениями, без цепочек. */
+const entriesOf = (functions: Record<string, Record<string, unknown>>): Entry[] =>
+  Object.entries(functions).filter(([, f]) => !INTERNAL.has(String(f.kind))).sort(([a], [b]) => a.localeCompare(b)).map(([fn, f]) => {
+    const db = (f.db ?? {}) as { read?: string[]; write?: string[] };
+    const pachca = (f.pachca ?? {}) as { bot?: string[]; user?: string[] };
+    const callers = f.kind === 'webhook' ? ['webhook'] : f.kind === 'pachcaEvent' ? [`event:${String(f.event)}`]
+      : Object.entries((f.callers ?? {}) as Record<string, boolean>).filter(([, on]) => on).map(([k]) => k);
+    const all: Rights = { callers, audiences: (f.audiences as string[]) ?? [], read: db.read ?? [], write: db.write ?? [],
+      files: f.files ? [String(f.files)] : [], bot: pachca.bot ?? [], user: pachca.user ?? [], fetch: (f.fetch as string[]) ?? [] };
+    return { fn, kind: String(f.kind), rights: Object.fromEntries(RIGHTS.filter((k) => all[k]!.length).map((k) => [k, all[k]!])) };
+  });
+
+const minus = (a: Rights, b: Rights): Rights | undefined => {
+  const out = Object.fromEntries(RIGHTS.map((k) => [k, (a[k] ?? []).filter((x) => !(b[k] ?? []).includes(x))]).filter(([, v]) => v!.length));
+  return Object.keys(out).length ? out : undefined;
+};
+
+const diffOf = (live: Entry[], next: Entry[]) => {
+  const was = new Map(live.map((e) => [e.fn, e.rights]));
+  const out: { fn: string; status: string; added?: Rights; removed?: Rights }[] = [];
+  for (const e of next) {
+    const prev = was.get(e.fn);
+    if (!prev) {
+      out.push({ fn: e.fn, status: 'added', added: e.rights });
+      continue;
+    }
+    const added = minus(e.rights, prev);
+    const removed = minus(prev, e.rights);
+    if (added || removed) out.push({ fn: e.fn, status: 'changed', ...(added && { added }), ...(removed && { removed }) });
+  }
+  for (const e of live) if (!next.some((n) => n.fn === e.fn)) out.push({ fn: e.fn, status: 'removed', removed: e.rights });
+  return out;
 };
 
 type Request = { method: string; path: string; body: Record<string, unknown> | undefined };
@@ -118,8 +160,13 @@ export async function fakeApi(): Promise<FakeApi> {
       if (api.refusal) return refuse(res, api.refusal.status, api.refusal.code, api.refusal.message, api.refusal.payload);
       const perms = permissions(b.app);
       const items = [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: app.consented !== perms }];
-      if (app.consented !== perms && b.approve !== hashOf(perms)) return refuse(res, 409, 'consent_required', 'Права изменились', { hash: hashOf(perms), items });
+      const entries = entriesOf(b.app.functions ?? {});
+      const migrations = app.version === 0 ? ['Таблица _scheduled создана', 'Индекс _scheduled.by_state создан', 'Таблица tasks создана'] : api.migrations ?? [];
+      if (app.consented !== perms && b.approve !== hashOf(perms)) {
+        return refuse(res, 409, 'consent_required', 'Права изменились', { hash: hashOf(perms), items, entries, diff: diffOf(app.entries ?? [], entries), migrations });
+      }
       app.consented = perms;
+      app.entries = entries;
       app.version++;
       app.files = b.source ?? {};
       if (api.lose) {
@@ -127,7 +174,7 @@ export async function fakeApi(): Promise<FakeApi> {
         return refuse(res, 502, 'service_unavailable', 'Платформа приложений не ответила. Повторите загрузку той же сборкой (npx pachca-app ship): ' +
           'если версия уже загружена, платформа вернёт её и права приложения обновятся');
       }
-      return send(res, 200, { data: { version: app.version, hash: `h${app.version}`, items, migrations: app.version === 1 ? ['Таблица _scheduled создана', 'Индекс _scheduled.by_state создан', 'Таблица tasks создана'] : api.migrations ?? [], warnings: [] } });
+      return send(res, 200, { data: { version: app.version, hash: `h${app.version}`, items, migrations, warnings: [] } });
     }
     if (sub === 'source' && api.denied) return refuse(res, 403, api.denied.code, api.denied.message);
     if (sub === 'source') return app.version ? send(res, 200, { data: { version: app.version, files: app.files } }) : refuse(res, 404, 'not_found', 'Версий нет');

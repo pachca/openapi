@@ -2,7 +2,9 @@ import { randomInt } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS } from '../build/index.js';
-import type { PachcaApp, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
+import type {
+  PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryKind, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource,
+} from '../generated/pachca.js';
 import { ApiError, call, DEFAULT_API, type Api } from './api.js';
 import { CliError, colors, confirm, EXIT, step, type Io } from './io.js';
 import { appOf, forget, modeOf, saveState, target } from './state.js';
@@ -152,6 +154,42 @@ const itemLine = (io: Io, i: AppPermissionItem) => {
   return `${i.removed ? c.dim('убрано ') : i.new ? c.cyan('НОВОЕ ') : ''}${i.text}${i.scope && i.kind !== 'net' ? c.dim(` (${i.scope})`) : ''}`;
 };
 
+const KIND_TEXT: Record<AppEntryKind, string> = {
+  query: 'запрос', mutation: 'мутация', action: 'действие', job: 'задание', webhook: 'вебхук', pachcaEvent: 'событие Пачки',
+};
+const CALLER_TEXT: Record<string, string> = { ui: 'экран', api: 'API', webhook: 'вебхук' };
+const FILES_TEXT: Record<string, string> = { read: 'чтение', write: 'запись' };
+const RIGHTS_TEXT: [keyof AppEntryRights, string, (v: string) => string][] = [
+  ['callers', 'запускает', (v) => (v.startsWith('event:') ? `событие ${v.slice(6)}` : CALLER_TEXT[v] ?? v)],
+  ['audiences', 'аудитории', (v) => v],
+  ['read', 'читает', (v) => v],
+  ['write', 'пишет', (v) => v],
+  ['files', 'файлы', (v) => FILES_TEXT[v] ?? v],
+  ['bot', 'бот', (v) => v],
+  ['user', 'от имени пользователя', (v) => v],
+  ['fetch', 'сеть', (v) => v],
+  ['reaches', 'вызывает', (v) => v],
+];
+
+/** Права точки входа одной строкой: «запускает экран · читает tasks · сеть api.crm.ru». */
+const rightsText = (r: AppEntryRights | undefined) =>
+  RIGHTS_TEXT.filter(([k]) => r?.[k]?.length).map(([k, label, one]) => `${label} ${r![k]!.map(one).join(', ')}`).join(' · ');
+
+/** Точки входа сборки относительно текущей версии: новые целиком, изменённые разницей, убранные именем. */
+function entryLines(io: Io, entries: AppEntry[], diff: AppEntryDiff[]): string[] {
+  const c = colors(io);
+  const kind = new Map(entries.map((e) => [e.fn, e.kind]));
+  return diff.map((d) => {
+    if (d.status === 'removed') return `${c.dim('−')} ${d.fn} ${c.dim('убрана')}`;
+    if (d.status === 'added') {
+      const k = kind.get(d.fn);
+      return `${c.cyan('+')} ${d.fn}${k ? c.dim(` ${KIND_TEXT[k] ?? k}`) : ''}${d.added ? ` · ${rightsText(d.added)}` : ''}`;
+    }
+    const parts = [d.added && `${c.cyan('добавлено')} ${rightsText(d.added)}`, d.removed && `${c.dim('убрано')} ${rightsText(d.removed)}`];
+    return `${c.cyan('~')} ${d.fn} · ${parts.filter(Boolean).join(' · ')}`;
+  });
+}
+
 const conflictText = (app: string, base: number, current: number | undefined, flags: Flags) =>
   `Приложение ${app} обновили${current ? ` до версии ${current}` : ''}, а эта папка сделана от ${base ? `версии ${base}` : 'пустого приложения'}. ` +
   `Скачайте текущую версию в новую папку (${command('pull ../<папка>', { app, mode: flags.mode, profile: flags.profile })}), ` +
@@ -225,7 +263,7 @@ async function upload(io: Io, a: Api, app: string, release: object, opts: ShipOp
     released = await send(opts.approve);
   } catch (e) {
     if (!(e instanceof ApiError) || e.code !== 'consent_required') throw e;
-    const consent = e.payload as { hash?: string; items?: AppPermissionItem[] } | undefined;
+    const consent = e.payload as Partial<AppConsentRequired> | undefined;
     if (!consent?.hash) {
       throw new CliError('Пачка просит согласия на права, но CLI Пачки не передал подробности отказа. Обновите CLI Пачки: ' +
         `npm i -g @pachca/cli@latest, затем повторите ${same}`, EXIT.error);
@@ -234,6 +272,17 @@ async function upload(io: Io, a: Api, app: string, release: object, opts: ShipOp
     const title = !base ? '' : items.some((i) => i.new || i.removed) ? 'изменились, ' : 'прежние, изменилось другое, ';
     io.err(`  ${c.cyan('!')} ${'Права'.padEnd(14)}${title}приложение сможет:\n`);
     for (const i of items) io.err(`    ${c.dim('·')} ${itemLine(io, i)}\n`);
+    // Точки входа и база: Пачка без них в отказе (до обновления бэкенда) показывает только права
+    if (consent.diff && consent.entries) {
+      const lines = entryLines(io, consent.entries, consent.diff);
+      io.err(`  ${c.cyan('!')} ${'Точки входа'.padEnd(14)}${lines.length ? (base ? 'изменились:' : 'кто и что запускает:') : c.dim('без изменений')}\n`);
+      for (const l of lines) io.err(`    ${l}\n`);
+    }
+    if (consent.migrations) {
+      const migrations = consent.migrations.filter((m) => !SERVICE_CHANGE.test(m));
+      io.err(`  ${c.cyan('!')} ${'База'.padEnd(14)}${migrations.length ? 'после загрузки:' : c.dim('без изменений')}\n`);
+      for (const m of migrations) io.err(`    ${c.dim('·')} ${m}\n`);
+    }
     if (!(await confirm(io, `\n  Подтвердить эти права и загрузить? [y/N] `))) {
       io.err(`\n  ${c.cyan('!')} Ничего не загружено. Покажите список человеку и после его согласия загрузите эту же сборку: ` +
         `${c.bold(command('ship', { ...flagsOf(a, opts), approve: consent.hash }))}\n` +

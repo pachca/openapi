@@ -2389,7 +2389,7 @@ model ApiErrorItem {
   @example(ValidationErrorCode.blank)
   code: ValidationErrorCode;
   
-  @doc("Дополнительные данные об ошибке. Содержимое зависит от кода ошибки: `{id: number}` — при ошибке кастомного свойства (идентификатор свойства), `{record: {type: string, id: number}, query: string}` — при ошибке авторизации, `{draft_id: number}` — когда черновик в этом чате уже есть, `{limit: number, remaining: number, reset_at: string}` — при исчерпанном суточном лимите писем-приглашений (`reset_at` — когда в окне освободится место), `{version: number}` — у `version_conflict` (номер текущей версии приложения), `{hash: string, items: AppPermissionItem[]}` — у `consent_required` (что изменилось в правах), `{problems: string[]}` — у отказов загрузки версии приложения `protocol_unsupported` (ещё `accepted: number[]`), `manifest_invalid`, `artifact_invalid`, `migration_blocked` и `quota_exceeded` (ещё `quota`, `limit`, `used`). В большинстве случаев `null`.")
+  @doc("Дополнительные данные об ошибке. Содержимое зависит от кода ошибки: `{id: number}` — при ошибке кастомного свойства (идентификатор свойства), `{record: {type: string, id: number}, query: string}` — при ошибке авторизации, `{draft_id: number}` — когда черновик в этом чате уже есть, `{limit: number, remaining: number, reset_at: string}` — при исчерпанном суточном лимите писем-приглашений (`reset_at` — когда в окне освободится место), `{version: number}` — у `version_conflict` (номер текущей версии приложения), `AppConsentRequired` — у `consent_required` (права, точки входа, их изменения и изменения базы для подтверждения), `{problems: string[]}` — у отказов загрузки версии приложения `protocol_unsupported` (ещё `accepted: number[]`), `manifest_invalid`, `artifact_invalid`, `migration_blocked` и `quota_exceeded` (ещё `quota`, `limit`, `used`). В большинстве случаев `null`.")
   @example(null)
   payload: Record<unknown> | null;
 }
@@ -11541,6 +11541,126 @@ model AppRelease {
   warnings: string[];
 }
 
+@doc("Вид точки входа приложения")
+@extension("x-enum-descriptions", #{
+  query: "Запрос: читает базу",
+  mutation: "Мутация: меняет базу",
+  action: "Действие: сеть, Пачка, файлы и вызов других функций",
+  job: "Задание по расписанию",
+  webhook: "Вебхук: принимает запросы внешнего сервиса",
+  pachcaEvent: "Обработчик события Пачки",
+})
+enum AppEntryKind {
+  query: "query",
+  mutation: "mutation",
+  action: "action",
+  job: "job",
+  webhook: "webhook",
+  pachcaEvent: "pachcaEvent",
+}
+
+@doc("Кто запускает точку входа и к чему она обращается по всей цепочке вызовов. Пустое поле не приходит.")
+model AppEntryRights {
+  @doc("Кто запускает: `ui` (экран приложения), `api` (внешний API), `webhook` (вебхук) или `event:` с именем события Пачки")
+  @example(#["ui"])
+  callers?: string[];
+
+  @doc("Аудитории, которым точка входа открыта. Нет поля: всем, кто видит приложение.")
+  @example(#["managers"])
+  audiences?: string[];
+
+  @doc("Таблицы базы, которые читает")
+  @example(#["tasks"])
+  read?: string[];
+
+  @doc("Таблицы базы, в которые пишет")
+  @example(#["tasks"])
+  write?: string[];
+
+  @doc("Файлы приложения: `read` или `write`")
+  @example(#["read"])
+  files?: string[];
+
+  @doc("Скоупы бота приложения")
+  @example(#["messages:create"])
+  bot?: string[];
+
+  @doc("Скоупы от имени пользователя")
+  @example(#["chats:read"])
+  user?: string[];
+
+  @doc("Хосты внешней сети")
+  @example(#["api.crm.ru"])
+  fetch?: string[];
+
+  @doc("Функции приложения, до которых доходит цепочка вызовов")
+  @example(#["tasks.load"])
+  reaches?: string[];
+}
+
+@doc("Точка входа приложения: открытая функция, задание, вебхук или обработчик события, с правами по всей цепочке вызовов")
+model AppEntry {
+  @doc("Имя функции")
+  @example("tasks.export")
+  `fn`: string;
+
+  @doc("Вид точки входа")
+  @example(AppEntryKind.action)
+  kind: AppEntryKind;
+
+  @doc("Права точки входа")
+  rights: AppEntryRights;
+}
+
+@doc("Как изменилась точка входа относительно текущей версии")
+@extension("x-enum-descriptions", #{
+  added: "Новая точка входа",
+  removed: "Точки входа больше нет",
+  changed: "Права точки входа изменились",
+})
+enum AppEntryChange {
+  added: "added",
+  removed: "removed",
+  changed: "changed",
+}
+
+@doc("Изменение точки входа относительно текущей версии")
+model AppEntryDiff {
+  @doc("Имя функции")
+  @example("tasks.export")
+  `fn`: string;
+
+  @doc("Что изменилось")
+  @example(AppEntryChange.changed)
+  status: AppEntryChange;
+
+  @doc("Права, которых не было. У новой точки входа все её права.")
+  added?: AppEntryRights;
+
+  @doc("Права, которых больше нет. У убранной точки входа все её прежние права.")
+  removed?: AppEntryRights;
+}
+
+@doc("Подробности отказа `consent_required` (`payload`): всё, что человек смотрит перед подтверждением прав. Ничего не загружено.")
+model AppConsentRequired {
+  @doc("Хэш прав сборки: его передают в `approve`, когда человек подтвердил")
+  @example("9f2c4e1a7b3d")
+  hash: string;
+
+  @doc("Права, хосты и события сборки для показа человеку, с пометками относительно текущей версии")
+  items: AppPermissionItem[];
+
+  @doc("Точки входа сборки с правами по всей цепочке вызовов. Внутренних функций нет, их права в цепочках вызывающих.")
+  entries: AppEntry[];
+
+  @doc("Изменения точек входа относительно текущей версии. У первой версии все точки входа `added`.")
+  diff: AppEntryDiff[];
+
+  @doc("Что изменится в базе приложения после подтверждения, строки для показа человеку. Пусто, если схема не меняется.")
+  @example(#["Таблица exports создана"])
+  migrations: string[];
+}
+
 @doc("Исходники текущей версии")
 model AppSource {
   @doc("Номер версии")
@@ -11807,7 +11927,7 @@ interface AppOperations {
 
 Платформа приложений проверяет сборку, версию SDK, изменения прав и схему базы на существующих данных. Бот приложения получает права и подписку на события из манифеста версии.
 
-Ответ `409` ничего не загружает. Код `version_conflict`: текущая версия не `base_version`, приложение загрузили из другой папки, номер текущей версии в `payload.version`. Код `consent_required`: это первая версия или манифест изменился (версии протокола и SDK не в счёт), а `approve` не равен хэшу манифеста этой сборки, хэш в `payload.hash`, права, хосты и события с пометками об изменениях в `payload.items`. Код `sdk_outdated`: сборка без версии SDK или на версии ниже минимальной, которую принимает платформа, причина и команда обновления в `message`. Код `protocol_unsupported`: платформа не выполняет версию протокола сборки, принимаемые версии в `payload.accepted`.
+Ответ `409` ничего не загружает. Код `version_conflict`: текущая версия не `base_version`, приложение загрузили из другой папки, номер текущей версии в `payload.version`. Код `consent_required`: это первая версия или манифест изменился (версии протокола и SDK не в счёт), а `approve` не равен хэшу манифеста этой сборки, подробности в `payload` (`AppConsentRequired`): хэш в `hash`, права, хосты и события с пометками об изменениях в `items`, точки входа с правами по всей цепочке вызовов в `entries`, их изменения от текущей версии в `diff`, изменения базы в `migrations`. Код `sdk_outdated`: сборка без версии SDK или на версии ниже минимальной, которую принимает платформа, причина и команда обновления в `message`. Код `protocol_unsupported`: платформа не выполняет версию протокола сборки, принимаемые версии в `payload.accepted`.
 
 Ответ `422` тоже ничего не загружает, проблемы в `payload.problems` по строке на проблему. Код `manifest_invalid`: манифест или его связь с функциями. Код `artifact_invalid`: сборка (функции, схема, статика, исходники). Код `migration_blocked`: данные приложения не подходят под схему новой версии, их сначала приводят мутацией. Код `quota_exceeded`: квота пространства на приложения или вебхуки, квота, предел и занятое в `payload.quota`, `payload.limit`, `payload.used`. Ошибка в самом запросе тоже `422`: без `code` с кодом `blank`, `base_version` не целое число от 0 или права, которые приложениям не выдаются, с кодом `invalid`. Тело больше 32 МБ отвечает `413` с кодом `too_long`.
 

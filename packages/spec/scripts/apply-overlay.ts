@@ -69,6 +69,7 @@ const RU_TO_EN: Record<string, string> = {
 	'Заметки': 'Notes',
 	'Заметки команды': 'Team notes',
 	'Таблица notes создана': 'Table notes created',
+	'Таблица exports создана': 'Table exports created',
 	'Бот релизов': 'Release bot',
 	'Заказ от {{ client }} на сумму {{ amount }} ₽': 'Order from {{ client }} for {{ amount }} ₽',
 	'{"client": "ООО Ромашка", "amount": 15000}': '{"client": "Acme Corp", "amount": 15000}',

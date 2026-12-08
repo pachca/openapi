@@ -1677,7 +1677,7 @@ actions:
       description: Error code
   - target: $.components.schemas.ApiErrorItem.properties.payload
     update:
-      description: "Additional error data. Content depends on the error code: `{id: number}` — for custom property errors (property ID), `{record: {type: string, id: number}, query: string}` — for authorization errors, `{draft_id: number}` — when a draft already exists in this chat, `{limit: number, remaining: number, reset_at: string}` — when the daily limit of invitation emails is used up (`reset_at` is when a slot frees up in the window), `{version: number}` — for `version_conflict` (the number of the current app version), `{hash: string, items: AppPermissionItem[]}` — for `consent_required` (what changed in the scopes), `{problems: string[]}` — for the app version upload refusals `protocol_unsupported` (also `accepted: number[]`), `manifest_invalid`, `artifact_invalid`, `migration_blocked` and `quota_exceeded` (also `quota`, `limit`, `used`). In most cases `null`."
+      description: "Additional error data. Content depends on the error code: `{id: number}` — for custom property errors (property ID), `{record: {type: string, id: number}, query: string}` — for authorization errors, `{draft_id: number}` — when a draft already exists in this chat, `{limit: number, remaining: number, reset_at: string}` — when the daily limit of invitation emails is used up (`reset_at` is when a slot frees up in the window), `{version: number}` — for `version_conflict` (the number of the current app version), `AppConsentRequired` — for `consent_required` (scopes, entry points, their changes and database changes to approve), `{problems: string[]}` — for the app version upload refusals `protocol_unsupported` (also `accepted: number[]`), `manifest_invalid`, `artifact_invalid`, `migration_blocked` and `quota_exceeded` (also `quota`, `limit`, `used`). In most cases `null`."
   - target: $.components.schemas.AuditDetailsChatId
     update:
       description: 'For: tag_removed_from_chat'
@@ -6044,7 +6044,7 @@ actions:
 
         The apps platform checks the build, the SDK version, changes of scopes and the database schema against the existing data. The app's bot gets the scopes and the event subscription from the version manifest.
 
-        A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the manifest changed (protocol and SDK versions do not count) and `approve` is not the manifest hash of this build, the hash is in `payload.hash`, the scopes, hosts and events marked with what changed are in `payload.items`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
+        A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the manifest changed (protocol and SDK versions do not count) and `approve` is not the manifest hash of this build, the details are in `payload` (`AppConsentRequired`): the hash in `hash`, the scopes, hosts and events marked with what changed in `items`, the entry points with their scopes along the whole call chain in `entries`, their changes since the current version in `diff`, the database changes in `migrations`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
 
         A `422` response uploads nothing either, the problems are in `payload.problems`, one per line. The `manifest_invalid` code: the manifest or its link to the functions. The `artifact_invalid` code: the build (functions, schema, static files, sources). The `migration_blocked` code: the app data does not fit the schema of the new version, a mutation has to bring the data in line first. The `quota_exceeded` code: the workspace quota for apps or webhooks, the quota, limit and usage are in `payload.quota`, `payload.limit`, `payload.used`. An error in the request itself is a `422` too: no `code` with the `blank` code, `base_version` that is not an integer from 0 or scopes that are not granted to apps with the `invalid` code. A body larger than 32 MB responds `413` with the `too_long` code.
 
@@ -6248,6 +6248,98 @@ actions:
   - target: $.components.schemas.AppRelease.properties.warnings
     update:
       description: "Warnings to the author, for example about a build on a protocol version that is going out of date"
+  - target: $.components.schemas.AppEntryKind
+    update:
+      description: "Kind of an app entry point"
+      x-enum-descriptions:
+        query: "Query: reads the database"
+        mutation: "Mutation: changes the database"
+        action: "Action: network, Pachca, files and calls of other functions"
+        job: "Scheduled job"
+        webhook: "Webhook: takes requests from an external service"
+        pachcaEvent: "Pachca event handler"
+  - target: $.components.schemas.AppEntryRights
+    update:
+      description: "Who runs the entry point and what it reaches along the whole call chain. An empty field is omitted."
+  - target: $.components.schemas.AppEntryRights.properties.callers
+    update:
+      description: "Who runs it: `ui` (the app screen), `api` (external API), `webhook` (webhook) or `event:` with the name of a Pachca event"
+  - target: $.components.schemas.AppEntryRights.properties.audiences
+    update:
+      description: "Audiences the entry point is open to. No field: everyone who sees the app."
+  - target: $.components.schemas.AppEntryRights.properties.read
+    update:
+      description: "Database tables it reads"
+  - target: $.components.schemas.AppEntryRights.properties.write
+    update:
+      description: "Database tables it writes"
+  - target: $.components.schemas.AppEntryRights.properties.files
+    update:
+      description: "App files: `read` or `write`"
+  - target: $.components.schemas.AppEntryRights.properties.bot
+    update:
+      description: "Scopes of the app bot"
+  - target: $.components.schemas.AppEntryRights.properties.user
+    update:
+      description: "Scopes on behalf of the user"
+  - target: $.components.schemas.AppEntryRights.properties.fetch
+    update:
+      description: "External network hosts"
+  - target: $.components.schemas.AppEntryRights.properties.reaches
+    update:
+      description: "App functions the call chain reaches"
+  - target: $.components.schemas.AppEntry
+    update:
+      description: "An app entry point: an open function, a job, a webhook or an event handler, with scopes along the whole call chain"
+  - target: $.components.schemas.AppEntry.properties.fn
+    update:
+      description: "Function name"
+  - target: $.components.schemas.AppEntry.properties.kind
+    update:
+      description: "Kind of the entry point"
+  - target: $.components.schemas.AppEntry.properties.rights
+    update:
+      description: "Scopes of the entry point"
+  - target: $.components.schemas.AppEntryChange
+    update:
+      description: "How the entry point changed since the current version"
+      x-enum-descriptions:
+        added: "New entry point"
+        removed: "The entry point is gone"
+        changed: "Scopes of the entry point changed"
+  - target: $.components.schemas.AppEntryDiff
+    update:
+      description: "A change of an entry point since the current version"
+  - target: $.components.schemas.AppEntryDiff.properties.fn
+    update:
+      description: "Function name"
+  - target: $.components.schemas.AppEntryDiff.properties.status
+    update:
+      description: "What changed"
+  - target: $.components.schemas.AppEntryDiff.properties.added
+    update:
+      description: "Scopes it did not have. A new entry point has all of its scopes here."
+  - target: $.components.schemas.AppEntryDiff.properties.removed
+    update:
+      description: "Scopes it no longer has. A removed entry point has all of its former scopes here."
+  - target: $.components.schemas.AppConsentRequired
+    update:
+      description: "Details of the `consent_required` refusal (`payload`): everything a person looks at before approving the scopes. Nothing is uploaded."
+  - target: $.components.schemas.AppConsentRequired.properties.hash
+    update:
+      description: "Hash of the build scopes: pass it in `approve` once a person approved"
+  - target: $.components.schemas.AppConsentRequired.properties.items
+    update:
+      description: "Scopes, hosts and events of the build to show a person, marked relative to the current version"
+  - target: $.components.schemas.AppConsentRequired.properties.entries
+    update:
+      description: "Entry points of the build with scopes along the whole call chain. Internal functions are not listed, their scopes are in the chains of their callers."
+  - target: $.components.schemas.AppConsentRequired.properties.diff
+    update:
+      description: "Changes of entry points since the current version. In the first version every entry point is `added`."
+  - target: $.components.schemas.AppConsentRequired.properties.migrations
+    update:
+      description: "What changes in the app database after approval, lines to show a person. Empty if the schema does not change."
   - target: $.components.schemas.AppSource
     update:
       description: "Source of the current version"

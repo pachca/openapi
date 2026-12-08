@@ -27,7 +27,7 @@ function fake() {
   };
   const p: Pachca = {
     files: {} as Pachca["files"],
-    download: async () => "downloaded",
+    download: (async () => "downloaded") as Pachca["download"],
     query: (ref, args) => answer(ref._name, args) as never,
     mutation: ((ref: FunctionRef<any, any, any>, args: unknown, o?: { optimisticUpdate?: unknown }) => {
       calls.push({ kind: "mutation", name: ref._name, args, optimistic: !!o?.optimisticUpdate });

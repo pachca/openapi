@@ -118,6 +118,7 @@ const events = sourceFile(path.join(SDK, 'src/events.ts'));
 const jobs = sourceFile(path.join(SDK, 'src/jobs.ts'));
 const pachca = sourceFile(path.join(SDK, 'src/pachca.ts'));
 const hooks = sourceFile(path.join(PACKAGES, 'app-react/src/index.ts'));
+const fileHooks = sourceFile(path.join(PACKAGES, 'app-react/src/files.tsx'));
 const preview = sourceFile(path.join(SDK, 'src/preview/index.ts'));
 
 function missing(what: string, file: ts.SourceFile): never {
@@ -652,7 +653,7 @@ function signatures() {
       path.relative(path.resolve(DOCS, '../..'), file.fileName)
     );
   }
-  const files = [client, hooks, server, rights, pachca, events, jobs, preview];
+  const files = [client, hooks, fileHooks, server, rights, pachca, events, jobs, preview];
   for (const name of new Set(Object.values(texts.exports).flatMap((e) => e.public))) {
     const source = files.map((f) => printed(f, name)).find((p) => p !== null);
     const short = texts.signatures[name];

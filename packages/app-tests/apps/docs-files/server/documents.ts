@@ -112,6 +112,14 @@ export const createUpload = action({
   },
 });
 
+export const createExport = action({
+  docs: "Временный файл для скачивания выгрузки с экрана",
+  callers: { ui: true },
+  files: "write",
+  args: { filename: v.string(), size: v.number(), contentType: v.string() },
+  handler: async (ctx, file) => ctx.files.generateUploadUrl({ ...file, temporary: true }),
+});
+
 export const discard = mutation({
   docs: "Удаляет свой загруженный файл, если он не стал документом",
   callers: { ui: true },

@@ -558,6 +558,8 @@ exports:
         FunctionError,
         OptimisticStore,
         ConnectionStatus,
+        UploadRequest,
+        UploadFunction,
         UploadOptions,
         UploadError,
         DownloadOptions,
@@ -589,6 +591,10 @@ exports:
         useJob,
         useJobStatus,
         usePachca,
+        useFileSrc,
+        FileImage,
+        FileSrc,
+        FileImageProps,
         isFunctionError,
         ReactMutation,
         ReactJob,
@@ -736,6 +742,9 @@ signatures:
     { code: 'useJobStatus(id: JobId | undefined | null): JobStatusView', of: 'ae4af613' }
   usePachca: { code: 'usePachca(): PachcaEnv', of: '61fcbc80' }
   isFunctionError: { code: 'isFunctionError(e: unknown): e is FunctionError', of: '99d11163' }
+  useFileSrc: { code: 'useFileSrc(url: string | null | undefined): FileSrc', of: '21b4a26e' }
+  FileImage:
+    { code: '<FileImage src={адрес из ctx.files.url} {...свойства img} />', of: 'ee48755d' }
   pending: { code: 'const pending: Pending', of: 'e3b0c442' }
   Plain:
     code: |-

@@ -114,9 +114,6 @@ Object.freeze(UploadError);
 const BUILTINS: Kinds = {
   "_jobs.get": "query",
   "_jobs.cancel": "mutation",
-  "_files.createUpload": "action",
-  "_files.createTemporary": "action",
-  "_files.downloadUrl": "action",
 };
 
 const DEFAULT_ACTOR: FnActor = { id: "1", role: "admin", audiences: [] };
@@ -483,10 +480,6 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
           refresh();
           return resolve(ok);
         }
-        if (name.startsWith("_files.")) {
-          drop();
-          return resolve(builtinFile(name, args));
-        }
         const answer = answerOf(name);
         if (answer === NONE) {
           // Как будто платформа согласилась: оптимистичный слой держится до перезагрузки
@@ -501,21 +494,22 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
   let nextUpload = 1;
   const blobs = new Map<string, Blob>();
   const newUuid = () => `00000000-0000-4000-8000-${String(nextUpload++).padStart(12, "0")}`;
-  const builtinFile = (name: string, args: unknown) => {
-    if (name === "_files.downloadUrl") {
-      const uuid = String((args as { uuid?: unknown } | undefined)?.uuid ?? "");
-      return `/_files/${uuid}?exp=4102444800&sig=preview&dl=1`;
-    }
-    const uuid = newUuid();
-    return { uploadUuid: uuid, uploadUrl: `/_files/${uuid}/content`, strategy: ["upload_url"] };
-  };
   const aborted = () => new UploadError("aborted", "загрузка отменена");
+  const isRef = (x: unknown): x is FunctionRef<Kind, unknown, unknown> =>
+    typeof x === "object" && x !== null && typeof (x as { _name?: unknown })._name === "string";
+  // Сессию открывает функция загрузки приложения, как на платформе: её отказ доходит экрану FunctionError
+  const noFunction = (what: string) =>
+    new FunctionError(0, "unknown_function", `${what}: первым аргументом нужна функция загрузки, например api.files.upload`);
+  const openSession = async (via: unknown, request: object, what: string) => {
+    if (!isRef(via)) throw noFunction(what);
+    await call(kindOf(via._name) === "mutation" ? "mutation" : "action", via, request);
+  };
 
-  async function upload(file: File, options: UploadOptions = {}): Promise<FileId> {
+  async function upload(via: unknown, file: File, options: UploadOptions = {}): Promise<FileId> {
+    if (!isRef(via)) throw noFunction("pachca.files.upload");
     if (options.signal?.aborted) throw aborted();
     const request = { filename: file.name, size: file.size, contentType: file.type || "application/octet-stream" };
-    if (options.createSession) await call("action", options.createSession, request);
-    else await new Promise<void>((r) => later(r));
+    await openSession(via, request, "pachca.files.upload");
     if (options.signal?.aborted) throw aborted();
     options.onProgress?.(100);
     const uuid = newUuid();
@@ -533,12 +527,12 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
       u = null;
     }
     if (!u || u.origin !== new URL(base).origin || !FILE_PATH.test(u.pathname) || u.searchParams.get("dl") !== "1" || !u.searchParams.get("sig")) {
-      throw new FunctionError(0, "bad_url", "pachca.download: нужен адрес ctx.files.url(id, { download: true }) или Blob");
+      throw new FunctionError(0, "bad_url", "pachca.download: нужен адрес ctx.files.url(id, { download: true }) или (функция загрузки, Blob, { filename })");
     }
     return u.href;
   };
 
-  async function download(file: string | Blob, options: DownloadOptions = {}): Promise<DownloadStatus> {
+  async function download(file: unknown, blob?: Blob, options?: DownloadOptions): Promise<DownloadStatus> {
     if (typeof file === "string") {
       const href = downloadTarget(file);
       await new Promise<void>((r) => later(r));
@@ -546,10 +540,16 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
       emit({ kind: "download", url: href });
       return "downloaded";
     }
-    const name = options.filename;
+    if (!isRef(file) || !(blob instanceof Blob)) {
+      throw new FunctionError(0, "bad_url", "pachca.download: нужен адрес ctx.files.url(id, { download: true }) или (функция загрузки, Blob, { filename })");
+    }
+    const name = options?.filename;
     if (typeof name !== "string" || name === "") throw new FunctionError(0, "bad_filename", "pachca.download: для Blob нужно имя файла, { filename }");
-    await new Promise<void>((r) => later(r));
-    env.save?.(file, name);
+    if (options?.signal?.aborted) throw aborted();
+    await openSession(file, { filename: name, size: blob.size, contentType: blob.type || "application/octet-stream" }, "pachca.download");
+    if (options?.signal?.aborted) throw aborted();
+    options?.onProgress?.(100);
+    env.save?.(blob, name);
     emit({ kind: "download", filename: name });
     return "downloaded";
   }

@@ -11,6 +11,7 @@ import type {
 import { jobsApi } from "@pachca/app-sdk/api";
 
 export type { FunctionError, FunctionRef, JobId, JobState, JobStatus, OptimisticStore };
+export { FileImage, useFileSrc, type FileImageProps, type FileSrc } from "./files.js";
 
 const client = (): Pachca => {
   const p = (globalThis as { pachca?: Pachca }).pachca;

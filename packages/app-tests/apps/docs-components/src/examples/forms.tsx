@@ -347,7 +347,7 @@ export function FileInputExample() {
 
   // Файлы загружаются до мутации, в базу она пишет их идентификаторы
   const submit = async () => {
-    const files = await Promise.all(form.values.files.map((file) => pachca.files.upload(file)));
+    const files = await Promise.all(form.values.files.map((file) => pachca.files.upload(api.requests.upload, file)));
     await add({ title: form.values.title, files });
     form.reset();
   };

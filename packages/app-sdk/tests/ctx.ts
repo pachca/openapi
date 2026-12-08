@@ -47,8 +47,8 @@ export const ctx = {
 };
 
 export const upload = {
-  session: keys<UploadSession>({ presignedUpload: true, strategy: true, uploadUrl: true, uploadUuid: true }),
+  session: keys<UploadSession>({ downloadUrl: true, presignedUpload: true, strategy: true, uploadUrl: true, uploadUuid: true }),
   presigned: keys<NonNullable<UploadSession['presignedUpload']>>({ completeUrl: true, expiresAt: true, headers: true, method: true, url: true }),
   strategies: keys<Record<UploadSession['strategy'][number], true>>({ presigned_upload: true, upload_url: true }),
-  request: keys<Parameters<FilesWriter['generateUploadUrl']>[0]>({ checksum: true, contentType: true, filename: true, size: true }),
+  request: keys<Parameters<FilesWriter['generateUploadUrl']>[0]>({ checksum: true, contentType: true, filename: true, size: true, temporary: true }),
 };

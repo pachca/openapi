@@ -51,6 +51,8 @@ test('состав ctx по видам функций (ctx.json)', () => {
 test('сессия загрузки файла (files.json)', () => {
   same('files.json', 'способы загрузки', upload.strategies, [...files.strategies].sort());
   same('files.json', 'поля запроса generateUploadUrl', Object.keys(files.request).every((k) => upload.request.includes(k)), true);
+  same('files.json', 'поля запроса временного файла', Object.keys(files.temporaryRequest).every((k) => upload.request.includes(k)), true);
+  same('files.json', 'временный файл с downloadUrl', typeof files.sessions.temporary.downloadUrl, 'string');
   for (const [name, s] of Object.entries(files.sessions)) {
     same('files.json', `${name}: поля сессии`, Object.keys(s).every((k) => upload.session.includes(k)), true);
     same('files.json', `${name}: способы из списка`, s.strategy.every((x) => files.strategies.includes(x)), true);

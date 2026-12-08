@@ -15,8 +15,7 @@ export function UploadForm() {
     abort.current = new AbortController();
     setPercent(0);
     try {
-      const id = await pachca.files.upload(file, {
-        createSession: api.documents.createUpload,
+      const id = await pachca.files.upload(api.documents.createUpload, file, {
         onProgress: setPercent,
         signal: abort.current.signal,
       });

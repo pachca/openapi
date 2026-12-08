@@ -103,6 +103,19 @@ export const add = mutation({
   },
 });
 
+/** Загрузка файла к записи: любой сотрудник, до 10 МБ. */
+export const upload = mutation({
+  docs: "Открывает загрузку файла к новой записи",
+  callers: { ui: true },
+  files: "write",
+  args: { filename: v.string(), size: v.number(), contentType: v.string() },
+  handler: async (ctx, file) => {
+    employee(ctx.actor);
+    if (file.size > 10 << 20) throw new AppError("Файл больше 10 МБ", { code: "file_too_large", status: 413 });
+    return ctx.files.generateUploadUrl(file);
+  },
+});
+
 /** Запись не добавилась: экран удаляет уже загруженный файл. Только свой и только тот, на который не ссылается ни одна запись. */
 export const discard = mutation({
   docs: "Удаляет свой загруженный файл, если запись с ним так и не добавилась",

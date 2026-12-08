@@ -24,6 +24,8 @@ const KINDS: Kinds = {
   "notes.silent": "mutation",
   "notes.search": "action",
   "files.session": "action",
+  "files.upload": "action",
+  "files.attach": "mutation",
   "mail.send": "job",
   "mail.wait": "job",
   "mail.bounce": "job",
@@ -32,6 +34,7 @@ const KINDS: Kinds = {
 
 function stand(extra: { shot?: string } = {}) {
   const rows = [{ _id: 1, text: "Созвон" }];
+  const uploads: object[] = [];
   const events: PreviewEvent[] = [];
   const preview = {
     data: {
@@ -57,13 +60,17 @@ function stand(extra: { shot?: string } = {}) {
         },
         hang: pending,
       },
-      files: { session: fail("file_too_large", "Файл больше 10 МБ", 413) },
+      files: {
+        session: fail("file_too_large", "Файл больше 10 МБ", 413),
+        upload: (r: object) => (uploads.push(r), { uploadUuid: "x", uploadUrl: "/_files/x/content", strategy: ["upload_url"] }),
+        attach: (r: object) => (uploads.push(r), { uploadUuid: "x", uploadUrl: "/_files/x/content", strategy: ["upload_url"] }),
+      },
       mail: { send: ({ to }: { to: string }) => ({ to }), wait: pending, bounce: fail("mail_rejected", "почта не приняла") },
     },
     shots: [{ path: "/" as const, name: "empty", data: { notes: { list: [] } }, actor: { id: "2", role: "user" as const } }, { path: "/notes/1" as const }],
   };
   const s = createStandIn(preview, KINDS, { ...extra, onEvent: (e) => events.push(e), href: () => "http://127.0.0.1:4178/notes" });
-  return { s, p: s.pachca, rows, events };
+  return { s, p: s.pachca, rows, events, uploads };
 }
 
 const caught = (p: Promise<unknown>) => p.then(() => undefined, (e: unknown) => e as FunctionError);
@@ -262,23 +269,33 @@ describe("задания", () => {
 });
 
 describe("файлы", () => {
-  test("upload: uuid по порядку, прогресс 100, отказ сессии доходит FunctionError, отмена UploadError", async () => {
-    const { p } = stand();
+  test("upload: сессию открывает функция загрузки (action или mutation) с описанием файла, uuid по порядку, прогресс 100", async () => {
+    const { p, uploads } = stand();
     const f = new File(["x"], "a.txt", { type: "text/plain" });
     const progress: number[] = [];
-    expect(await p.files.upload(f, { onProgress: (n) => progress.push(n) })).toBe("00000000-0000-4000-8000-000000000001");
-    expect(await p.files.upload(f)).toBe("00000000-0000-4000-8000-000000000002");
+    expect(await p.files.upload(ref("files.upload"), f, { onProgress: (n) => progress.push(n) })).toBe("00000000-0000-4000-8000-000000000001");
+    expect(await p.files.upload(ref("files.attach"), f)).toBe("00000000-0000-4000-8000-000000000002");
     expect(progress).toEqual([100]);
-    const refused = await caught(p.files.upload(f, { createSession: ref("files.session") }));
-    expect(refused).toMatchObject({ status: 413, code: "file_too_large" });
+    expect(uploads).toEqual([
+      { filename: "a.txt", size: 1, contentType: "text/plain" },
+      { filename: "a.txt", size: 1, contentType: "text/plain" },
+    ]);
+  });
+
+  test("upload: отказ функции загрузки FunctionError, без функции или с неизвестной unknown_function, отмена UploadError", async () => {
+    const { p } = stand();
+    const f = new File(["x"], "a.txt", { type: "text/plain" });
+    expect(await caught(p.files.upload(ref("files.session"), f))).toMatchObject({ status: 413, code: "file_too_large" });
+    expect(await caught(p.files.upload(ref("files.nope"), f))).toMatchObject({ status: 404, code: "unknown_function" });
+    expect(await caught((p.files.upload as (...a: unknown[]) => Promise<unknown>)(f))).toMatchObject({ code: "unknown_function" });
     const ctl = new AbortController();
     ctl.abort();
-    const aborted = await caught(p.files.upload(f, { signal: ctl.signal }));
+    const aborted = await caught(p.files.upload(ref("files.upload"), f, { signal: ctl.signal }));
     expect(aborted).toBeInstanceOf(p.files.UploadError);
     expect(aborted).toMatchObject({ name: "UploadError", code: "aborted" });
   });
 
-  test("download: адрес как у ctx.files.url с dl=1 и sig, Blob с именем; иначе bad_url и bad_filename", async () => {
+  test("download: адрес как у ctx.files.url с dl=1 и sig; иначе bad_url", async () => {
     const saved: unknown[] = [];
     const s = createStandIn(undefined, {}, { href: () => "http://127.0.0.1:4178/x", save: (t, n) => saved.push([t, n]) });
     const uuid = "0b6f7c1e-8d2a-4c3b-9e4f-5a6b7c8d9e0f";
@@ -286,9 +303,18 @@ describe("файлы", () => {
     expect(saved[0]).toEqual([`http://127.0.0.1:4178/_files/${uuid}?exp=1&sig=a&dl=1`, undefined]);
     await expect(s.pachca.download(`/_files/${uuid}?exp=1&sig=a`)).rejects.toMatchObject({ code: "bad_url", status: 0 });
     await expect(s.pachca.download(`https://example.com/_files/${uuid}?sig=a&dl=1`)).rejects.toMatchObject({ code: "bad_url" });
-    await expect(s.pachca.download(new Blob(["x"]))).rejects.toMatchObject({ code: "bad_filename" });
-    expect(await s.pachca.download(new Blob(["x"]), { filename: "отчёт.csv" })).toBe("downloaded");
-    expect(s.events.filter((e) => e.kind === "download")).toHaveLength(2);
+    expect(s.events.filter((e) => e.kind === "download")).toHaveLength(1);
+  });
+
+  test("download Blob: временный файл через функцию загрузки, имя обязательно, Blob без функции bad_url", async () => {
+    const { p, s, uploads } = stand();
+    const csv = new Blob(["a,b"], { type: "text/csv" });
+    expect(await p.download(ref("files.upload"), csv, { filename: "отчёт.csv" })).toBe("downloaded");
+    expect(uploads).toEqual([{ filename: "отчёт.csv", size: 3, contentType: "text/csv" }]);
+    expect(await caught(p.download(ref("files.session"), csv, { filename: "a.csv" }))).toMatchObject({ code: "file_too_large" });
+    expect(await caught(p.download(ref("files.upload"), csv, { filename: "" }))).toMatchObject({ code: "bad_filename" });
+    expect(await caught((p.download as (...a: unknown[]) => Promise<unknown>)(csv, { filename: "a.csv" }))).toMatchObject({ code: "bad_url" });
+    expect(s.events.filter((e) => e.kind === "download")).toEqual([{ kind: "download", filename: "отчёт.csv" }]);
   });
 });
 

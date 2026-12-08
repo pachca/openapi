@@ -327,13 +327,21 @@
 
 - Картинки и документы хранит платформа. Поле или аргумент `v.file()` содержит uuid файла (`FileId`). Запись документа с ним
   платформа проверяет: файл подтверждён, принадлежит приложению и загружен этим же сотрудником.
-- Фронт: `const id = await pachca.files.upload(file, { signal, onProgress, createSession? })`, затем мутация с `id`. Свои правила
-  (только картинки, роли): в `createSession` передайте `action`, который проверяет `ctx.actor` и зовёт
-  `ctx.files.generateUploadUrl({ filename, size, contentType })`. Это удобство экрана: то же правило проверьте в мутации, которая пишет документ.
-- Показ: `await ctx.files.url(id)` даёт адрес `/_files/…` на 10–20 минут для `<img src>`. В документе храните uuid, а не адрес.
-  Картинки отдаются inline, остальное как attachment, SVG и HTML не исполняются.
+- Загрузка в два шага. Сессию открывает функция загрузки приложения, встроенной нет: `action` или `mutation` с `files: "write"`,
+  своими `callers` и `audiences`, `args: { filename: v.string(), size: v.number(), contentType: v.string() }`. Она проверяет
+  `ctx.actor`, размер и тип (это логика приложения, платформа ограничивает только лимит файла и квоту) и возвращает
+  `ctx.files.generateUploadUrl(args)`. Фронт: `const id = await pachca.files.upload(api.<модуль>.upload, file, { signal, onProgress })`,
+  затем мутация с `id`. Байты идут мимо функции, размер и тип подписаны в адресе загрузки, тип заявляет браузер. Право записать
+  файл в документ проверяет мутация, которая пишет документ.
+- Показ: запрос отдаёт `await ctx.files.url(id)`, адрес `/_files/…` на 10–20 минут. В документе храните uuid, а не адрес. Экран
+  берёт адрес из `useQuery` (платформа сама присылает новый до истечения старого) и показывает `<FileImage src={item.imageUrl} />`
+  или `<img {...useFileSrc(item.imageUrl)} />` из `@pachca/app-react`: картинка на экране не перекачивается при новом адресе, а
+  новый показ берёт её из кэша браузера. Разовый `pachca.query` адрес не обновит. Картинки отдаются inline, остальное как
+  attachment, SVG и HTML не исполняются.
 - Скачать файл: `query` проверяет право и отдаёт `ctx.files.url(id, { download: true })`, экран по нажатию зовёт
-  `pachca.download(await pachca.query(api.<модуль>.fileUrl, { id }))`. `<a href>` и `window.open` на `/_files` во фрейме не скачивают.
+  `pachca.download(await pachca.query(api.<модуль>.fileUrl, { id }))`. Файл, собранный на экране (CSV): функция загрузки с
+  `ctx.files.generateUploadUrl({ ...args, temporary: true })` и `pachca.download(api.<модуль>.export, blob, { filename })`, временный
+  файл живёт час. `<a href>` и `window.open` на `/_files` во фрейме не скачивают.
 - `ctx.files.url`, `metadata` и `delete` владельца не проверяют: сначала найдите документ с файлом и проверьте право.
 - Удаляя документ, зовите `ctx.files.delete(id)`: ссылки платформа не считает, а файлы занимают квоту пространства. Файл до 10 МБ.
 - Ошибки: `file_too_large` 413, `quota_exceeded` 422, `rate_limited` 429, `file_invalid` 422, `bad_filename` 422, `files_disabled` 503.

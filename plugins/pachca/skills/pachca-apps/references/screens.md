@@ -161,7 +161,7 @@ export const page = query({
 
 ## Form in a window
 
-`src/screens/NewItem.tsx`. `FormDialog` draws the button, shows a refusal above it and closes itself after success. The file goes up before the mutation, the table keeps it as `file: v.optional(v.file())`. When the mutation refuses, the file is already uploaded: `discard` deletes it if this employee uploaded it and no record refers to it (the index `by_file`).
+`src/screens/NewItem.tsx`. `FormDialog` draws the button, shows a refusal above it and closes itself after success. The file goes up before the mutation through the app's upload function `api.items.upload` (a mutation with `files: "write"` that checks the file and returns `ctx.files.generateUploadUrl`; there is no built-in one), the table keeps it as `file: v.optional(v.file())`. When the mutation refuses, the file is already uploaded: `discard` deletes it if this employee uploaded it and no record refers to it (the index `by_file`).
 
 ```tsx
 import { useMutation } from "@pachca/app-react";
@@ -175,7 +175,7 @@ export function NewItem({ onClose }: { onClose: () => void }) {
 
   const submit = async () => {
     const { title, sum, dueOn, files } = form.values;
-    const file = files[0] && (await pachca.files.upload(files[0]));
+    const file = files[0] && (await pachca.files.upload(api.items.upload, files[0]));
     await add({ title, sum: sum ?? 0, dueOn: dueOn || undefined, file }).catch(async (e) => {
       if (file) await discard({ file }).catch(() => {}); // запись не добавлена, файл больше не нужен
       throw e;

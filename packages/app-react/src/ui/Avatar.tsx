@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useFileSrc } from "../files.js";
 import { Icon } from "./Icon.js";
 import type { IconName } from "./icons.js";
 import type { Base } from "./internal/base.js";
@@ -7,7 +8,7 @@ import { cx } from "./internal/cx.js";
 export interface AvatarProps extends Base<HTMLSpanElement> {
   /** Имя: из него буквы и цвет, у одного имени цвет всегда один */
   name: string;
-  /** Адрес картинки. Без неё и когда она не загрузилась, видны буквы */
+  /** Адрес картинки, например из `ctx.files.url`: его держит `useFileSrc`, новый адрес того же файла не перекачивает картинку. Без неё и когда она не загрузилась, видны буквы */
   src?: string | null;
   /** Сторона в пикселях: 20 в строке текста, 36 в списке, 88 в карточке сотрудника. @default 36 */
   size?: 20 | 28 | 36 | 48 | 88;
@@ -38,7 +39,8 @@ function lettersOf(name: string, count: number): string {
 export function Avatar({ name, src, size = 36, shape = "circle", icon, decorative = false, className, style, id, ref }: AvatarProps) {
   const [shown, setShown] = useState<string>();
   const [failed, setFailed] = useState<string>();
-  const picture = src && src !== failed ? src : undefined;
+  const file = useFileSrc(src);
+  const picture = file.src && file.src !== failed ? file.src : undefined;
   return (
     <span
       ref={ref}
@@ -61,7 +63,9 @@ export function Avatar({ name, src, size = 36, shape = "circle", icon, decorativ
           draggable={false}
           className={picture === shown ? "pui-shown" : undefined}
           onLoad={() => setShown(picture)}
-          onError={() => setFailed(picture)}
+          onError={(e) => {
+            if (!file.onError(e)) setFailed(picture);
+          }}
         />
       ) : icon ? (
         <Icon name={icon} size={ICON_SIZES[size]} />

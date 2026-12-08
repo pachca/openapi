@@ -1,5 +1,5 @@
 import { AppError, doc, v } from "@pachca/app-sdk/server";
-import { mutation, query } from "../_generated/server";
+import { action, mutation, query } from "../_generated/server";
 import { employee } from "./lib/access";
 import schema from "../schema";
 
@@ -62,6 +62,17 @@ export const add = mutation({
     const request = await ctx.db.insert("requests", { title, reason, days, owner: id });
     for (const file of files) await ctx.db.insert("attachments", { request, file });
     return request;
+  },
+});
+
+export const upload = action({
+  docs: "Открывает загрузку файла к заявке",
+  callers: { ui: true },
+  files: "write",
+  args: { filename: v.string(), size: v.number(), contentType: v.string() },
+  handler: async (ctx, file) => {
+    employee(ctx.actor);
+    return ctx.files.generateUploadUrl(file);
   },
 });
 

@@ -10,7 +10,8 @@ test('имя функции в ссылке и встроенные функци
   }
   same('refs.json', 'jobsApi.get._name', jobsApi.get._name, '_jobs.get');
   same('refs.json', 'jobsApi.cancel._name', jobsApi.cancel._name, '_jobs.cancel');
-  for (const name of [jobsApi.get._name, jobsApi.cancel._name]) same('refs.json', `встроенная ${name}`, name in refs.builtins, true);
+  // Встроенные только у заданий: файлы загружает функция приложения, видимая в правах
+  same('refs.json', 'встроенные функции', Object.keys(refs.builtins).sort(), [jobsApi.cancel._name, jobsApi.get._name].sort());
 });
 
 test('AppError без кода это app_error со статусом из errors.json, статус только 4xx', () => {

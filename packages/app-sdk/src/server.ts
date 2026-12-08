@@ -76,7 +76,7 @@ export const v = {
   boolean: () => make<boolean, false>({ type: "boolean" }, false),
   /**
    * Загруженный файл (внутри строка uuid). В таблице поле принимает только файл этого приложения, загруженный и
-   * подтверждённый этим же пользователем (`ctx.actor`). Показать: `ctx.files.url(id)`, загрузить: `pachca.files.upload`.
+   * подтверждённый этим же пользователем (`ctx.actor`). Показать: `ctx.files.url(id)`, загрузить: `pachca.files.upload(via, file)`.
    */
   file: () => make<FileId, false>({ type: "string", format: "uuid", "x-file": true }, false),
   /** Ссылка на документ таблицы. Что документ существует, не проверяется: для этого `v.ref`. */
@@ -381,6 +381,11 @@ export interface UploadSession {
     /** `POST` сюда подтверждает загрузку. */
     readonly completeUrl: string;
   };
+  /**
+   * Только у временного файла (`temporary: true`): подписанный адрес скачивания, как `ctx.files.url(id, { download: true })`.
+   * Его отдаёт хосту `pachca.download` после загрузки.
+   */
+  readonly downloadUrl?: string;
 }
 
 /** Что известно о загруженном файле. */
@@ -413,8 +418,11 @@ export interface FilesWriter extends FilesReader {
    * Открывает сессию загрузки для пользователя `ctx.actor` (без пользователя отказ). Размер и тип заявляются сразу и
    * проверяются при загрузке: `size` не больше лимита файла (413), имя без перевода строки и разделителей пути, `contentType` вида
    * `type/subtype`; с `checksum` (SHA-256 в hex) остаётся только `upload_url`. Из мутации сессия входит в её транзакцию.
+   * `temporary: true` открывает временный файл для `pachca.download(via, blob)`: он живёт час, занимает квоту, в `v.file()`
+   * не записывается, а сессия сразу содержит `downloadUrl`. Вызывается из функции загрузки, которую экран передаёт в
+   * `pachca.files.upload` и `pachca.download`.
    */
-  generateUploadUrl(input: { filename: string; size: number; contentType: string; checksum?: string }): Promise<UploadSession>;
+  generateUploadUrl(input: { filename: string; size: number; contentType: string; checksum?: string; temporary?: boolean }): Promise<UploadSession>;
   /** Удаляет файл: место в квоте освобождается сразу, содержимое снимает фоновая очистка. Откат мутации возвращает файл. */
   delete(id: FileId | string): Promise<void>;
 }

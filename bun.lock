@@ -190,7 +190,7 @@
     },
     "packages/mcp-manifest": {
       "name": "@pachca/mcp-manifest",
-      "version": "1.13.0",
+      "version": "1.14.0",
     },
     "packages/openapi-parser": {
       "name": "@pachca/openapi-parser",

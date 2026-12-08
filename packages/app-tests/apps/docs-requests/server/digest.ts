@@ -52,7 +52,7 @@ export const post = internalAction({
 /** Включить или выключить. Прежний запуск снимаем, поэтому второй цепочки не появится. */
 export const toggle = mutation({
   docs: "Включает или выключает утреннюю сводку согласующим",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["digests"] },
   calls: ["digest.tick"],
   args: { on: v.boolean() },
@@ -67,7 +67,7 @@ export const toggle = mutation({
 
 export const status = query({
   docs: "Включена ли утренняя сводка",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["digests", "_scheduled"] },
   args: {},
   handler: async (ctx) => {

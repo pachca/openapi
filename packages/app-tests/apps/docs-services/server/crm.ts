@@ -4,7 +4,7 @@ import { crm, crmApi } from "./lib/crm";
 
 export const search = action({
   docs: "Ищет контакты в CRM по тексту",
-  callers: { iframe: true },
+  callers: { ui: true },
   fetch: [crmApi],
   args: { text: v.string() },
   returns: v.array(v.object({ id: v.string(), name: v.string() })),
@@ -17,7 +17,7 @@ export const search = action({
 
 export const addDeal = job({
   docs: "Создаёт сделку с контактом в CRM, повтор не создаёт вторую",
-  callers: { iframe: true },
+  callers: { ui: true },
   fetch: [crmApi],
   args: { contact: v.string(), title: v.string() },
   returns: v.object({ id: v.string() }),

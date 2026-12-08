@@ -10,7 +10,7 @@ const mine = (ctx: Ctx<{ db: { read: ["settings"] } }>, owner: string) =>
 
 export const get = query({
   docs: "Личные настройки сотрудника: присылать ли сводку",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["settings"] },
   args: {},
   handler: async (ctx) => {
@@ -22,7 +22,7 @@ export const get = query({
 
 export const setDigest = mutation({
   docs: "Включает или выключает сотруднику сводку",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["settings"] },
   args: { on: v.boolean() },
   handler: async (ctx, { on }): Promise<void> => {

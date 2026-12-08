@@ -4,7 +4,7 @@ import { action, internalAction, internalMutation, job, mutation, pachcaEvent, q
 
 export const list = query({
   docs: "Задачи сотрудника, новые сверху, с адресом картинки",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["tasks"] },
   files: "read",
   args: {},
@@ -20,7 +20,7 @@ export const list = query({
 
 export const stats = query({
   docs: "Сколько задач у сотрудника и сколько сделано",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["tasks"] },
   args: {},
   returns: v.object({ total: v.number(), done: v.number() }),
@@ -32,7 +32,7 @@ export const stats = query({
 
 export const add = mutation({
   docs: "Добавляет задачу сотрудника",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { write: ["tasks"] },
   args: { text: v.string(), note: v.optional(v.string()), image: v.optional(v.file()) },
   returns: v.id("tasks"),
@@ -45,7 +45,7 @@ export const add = mutation({
 
 export const uploadUrl = action({
   docs: "Адрес загрузки картинки к задаче",
-  callers: { iframe: true },
+  callers: { ui: true },
   files: "write",
   args: { filename: v.string(), size: v.number(), contentType: v.string() },
   handler: (ctx, args) => {
@@ -57,7 +57,7 @@ export const uploadUrl = action({
 
 export const toggle = mutation({
   docs: "Отмечает задачу сделанной или снимает отметку",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["tasks"] },
   args: { id: v.id("tasks") },
   returns: v.boolean(),
@@ -71,7 +71,7 @@ export const toggle = mutation({
 
 export const whoami = action({
   docs: "Кто вызвал и какое приложение",
-  callers: { iframe: true },
+  callers: { ui: true },
   args: {},
   handler: (ctx) => ({ id: ctx.actor?.id ?? null, app: ctx.app }),
 });
@@ -96,7 +96,7 @@ export const remindViaAction = internalAction({
 
 export const remind = mutation({
   docs: "Ставит напоминание о задаче",
-  callers: { iframe: true },
+  callers: { ui: true },
   calls: ["tasks.markReminded", "tasks.remindViaAction"],
   args: { id: v.id("tasks"), afterMs: v.number(), viaAction: v.optional(v.boolean()) },
   returns: v.id("_scheduled"),
@@ -106,7 +106,7 @@ export const remind = mutation({
 
 export const jobs = query({
   docs: "Задания планировщика приложения",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["_scheduled"] },
   args: {},
   handler: async (ctx) => {
@@ -117,7 +117,7 @@ export const jobs = query({
 
 export const sendJob = job({
   docs: "Отправка с отказом по режиму, для проверки заданий",
-  callers: { iframe: true },
+  callers: { ui: true },
   args: { text: v.string(), mode: v.optional(v.string()), ms: v.optional(v.number()) },
   returns: v.object({ text: v.string(), noActor: v.boolean() }),
   handler: async (ctx, args) => {
@@ -130,7 +130,7 @@ export const sendJob = job({
 
 export const sendJobLater = mutation({
   docs: "Ставит отправку на время",
-  callers: { iframe: true },
+  callers: { ui: true },
   calls: ["tasks.sendJob"],
   args: { text: v.string(), afterMs: v.number() },
   handler: (ctx, args): Promise<Id<"_scheduled">> => ctx.scheduler.runAfter(args.afterMs, api.tasks.sendJob, { text: args.text }),

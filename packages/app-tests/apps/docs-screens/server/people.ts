@@ -15,7 +15,7 @@ export async function namesOf(ctx: Db, userIds: string[]): Promise<Map<string, s
 
 export const me = query({
   docs: "Кто открыл приложение: id сотрудника и администратор ли он",
-  callers: { iframe: true },
+  callers: { ui: true },
   args: {},
   handler: async (ctx) => {
     const { id } = employee(ctx.actor);
@@ -26,7 +26,7 @@ export const me = query({
 /** Экран вызывает при открытии: имя берём из Пачки и держим у себя, запросы и мутации в Пачку не ходят. */
 export const hello = action({
   docs: "Запоминает имя сотрудника из Пачки, чтобы показывать его в записях",
-  callers: { iframe: true },
+  callers: { ui: true },
   pachca: { bot: ["users:read"] },
   calls: ["people.save"],
   args: {},

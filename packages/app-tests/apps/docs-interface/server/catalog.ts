@@ -3,7 +3,7 @@ import { action, internalAction, job } from "../_generated/server";
 
 export const search = action({
   docs: "Ищет товары в каталоге поставщика, до 20 штук",
-  callers: { iframe: true },
+  callers: { ui: true },
   fetch: ["api.example.com"],
   args: { text: v.string() },
   returns: v.array(v.object({ id: v.string(), name: v.string() })),
@@ -18,7 +18,7 @@ export const search = action({
 
 export const ask = job({
   docs: "Отправляет вопрос поставщику и возвращает номер обращения",
-  callers: { iframe: true },
+  callers: { ui: true },
   fetch: ["api.example.com"],
   args: { text: v.string() },
   returns: v.object({ number: v.string() }),

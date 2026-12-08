@@ -9,7 +9,7 @@ function checkAdmin(actor: Actor | null) {
 
 export const list = query({
   docs: "Задания планировщика в нужном состоянии, до 50. Видит администратор",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["_scheduled"] },
   args: { state: v.string() },
   handler: async (ctx, args) => {
@@ -25,7 +25,7 @@ export const list = query({
 
 export const cancel = mutation({
   docs: "Отменяет задание планировщика, которое ещё не началось. Отменяет администратор",
-  callers: { iframe: true },
+  callers: { ui: true },
   args: { id: v.id("_scheduled") },
   handler: (ctx, args) => {
     checkAdmin(ctx.actor);

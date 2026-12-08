@@ -15,11 +15,11 @@ const api = connection({ host: 'api.example.com', secret: 'KEY', header: 'Author
 // Без формы в параметре: тип объявления не подсказывает строителю результат, его выводит обработчик
 const run = (def: unknown) => (def as { handler: (ctx: never, args: {}) => unknown }).handler(undefined as never, {}) as Record<string, string[]>;
 
-const q = run(query({ docs: 'q', callers: { iframe: true }, db: { read: ['t'] }, files: 'read', args: {},
+const q = run(query({ docs: 'q', callers: { ui: true }, db: { read: ['t'] }, files: 'read', args: {},
   handler: (ctx) => ({ ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true }) }) }));
-const m = run(mutation({ docs: 'm', callers: { iframe: true }, db: { write: ['t'] }, files: 'write', calls: ['t.f'], args: {},
+const m = run(mutation({ docs: 'm', callers: { ui: true }, db: { write: ['t'] }, files: 'write', calls: ['t.f'], args: {},
   handler: (ctx) => ({ ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true, scheduler: true }) }) }));
-const a = run(action({ docs: 'a', callers: { iframe: true }, files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
+const a = run(action({ docs: 'a', callers: { ui: true }, files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
   handler: (ctx) => ({
     ctx: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }),
     pachca: keys<typeof ctx.pachca>({ bot: true, user: true }),

@@ -3,7 +3,7 @@ import { mutation, query } from "../_generated/server";
 
 export const list = query({
   docs: "Брони переговорной с отметкой своих",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["bookings"] },
   args: { room: v.string() },
   returns: v.array(v.object({ id: v.id("bookings"), slot: v.string(), mine: v.boolean() })),
@@ -20,7 +20,7 @@ export const list = query({
 
 export const book = mutation({
   docs: "Бронирует переговорную на свободное время",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { write: ["bookings"] },
   args: { room: v.string(), slot: v.string() },
   returns: v.id("bookings"),

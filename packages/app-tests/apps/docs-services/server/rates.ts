@@ -8,7 +8,7 @@ const ratesApi = connection({ host: "api.example.com", secret: "RATES_KEY", quer
 
 export const refresh = action({
   docs: "Получает курс валюты из внешнего сервиса и сохраняет его",
-  callers: { iframe: true },
+  callers: { ui: true },
   fetch: [ratesApi],
   calls: ["rates.save"],
   args: { code: v.string() },
@@ -35,7 +35,7 @@ export const save = internalMutation({
 
 export const list = query({
   docs: "Сохранённые курсы валют",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["rates"] },
   args: {},
   returns: v.array(doc(schema, "rates")),

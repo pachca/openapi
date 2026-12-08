@@ -4,7 +4,7 @@ import schema from "../schema";
 
 export const list = query({
   docs: "Дела сотрудника, новые сверху, до 100",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["tasks"] },
   args: {},
   returns: v.array(doc(schema, "tasks")),
@@ -21,7 +21,7 @@ export const list = query({
 
 export const add = mutation({
   docs: "Добавляет дело сотрудника, от 1 до 200 символов",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { write: ["tasks"] },
   args: { text: v.string() },
   returns: v.id("tasks"),
@@ -35,7 +35,7 @@ export const add = mutation({
 
 export const toggle = mutation({
   docs: "Отмечает своё дело выполненным или снимает отметку",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["tasks"] },
   args: { id: v.id("tasks") },
   handler: async (ctx, args) => {

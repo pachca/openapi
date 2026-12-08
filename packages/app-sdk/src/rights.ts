@@ -6,9 +6,9 @@ import type { PachcaOp } from "./pachca.js";
 /** Роль сотрудника в компании. */
 export type Role = "owner" | "admin" | "user" | "multi_guest" | "guest";
 
-/** Кто может вызвать открытую функцию: `iframe` экран приложения в Пачке, `api` внешний API с токеном пользователя. */
+/** Кто может вызвать открытую функцию: `ui` экран приложения в Пачке, `api` внешний API с токеном пользователя. */
 export interface Callers {
-  readonly iframe?: boolean;
+  readonly ui?: boolean;
   readonly api?: boolean;
 }
 

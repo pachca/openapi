@@ -26,7 +26,7 @@ export const save = internalMutation({
 
 export const list = query({
   docs: "Справочник сотрудников по имени, до 1000. Гостям недоступен",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["employees"] },
   args: {},
   returns: v.array(doc(schema, "employees")),

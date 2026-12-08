@@ -3,7 +3,7 @@ import { action } from "../_generated/server";
 
 export const me = action({
   docs: "Имя и фото сотрудника, открывшего приложение",
-  callers: { iframe: true },
+  callers: { ui: true },
   pachca: { bot: ["users:read"] },
   args: {},
   handler: async (ctx) => {

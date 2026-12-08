@@ -11,15 +11,15 @@ const schema = defineSchema({
 const { query, mutation, action, job, internalQuery } = createFunctions<typeof schema>();
 
 const notes = {
-  list: query({ docs: "Заметки", callers: { iframe: true }, db: { read: ["notes"] }, args: { owner: v.optional(v.string()) }, handler: async (ctx) => ctx.db.query("notes").collect() }),
-  get: query({ docs: "Заметка", callers: { iframe: true }, db: { read: ["notes"] }, args: { id: v.id("notes") }, handler: async (ctx, { id }) => ctx.db.get("notes", id) }),
-  add: mutation({ docs: "Добавить", callers: { iframe: true }, db: { write: ["notes"] }, args: { text: v.string() }, handler: async (ctx, { text }) => ctx.db.insert("notes", { owner: "1", text }) }),
-  send: job({ docs: "Отправить", callers: { iframe: true }, args: { text: v.string() }, returns: v.object({ words: v.number() }), handler: async () => ({ words: 1 }) }),
+  list: query({ docs: "Заметки", callers: { ui: true }, db: { read: ["notes"] }, args: { owner: v.optional(v.string()) }, handler: async (ctx) => ctx.db.query("notes").collect() }),
+  get: query({ docs: "Заметка", callers: { ui: true }, db: { read: ["notes"] }, args: { id: v.id("notes") }, handler: async (ctx, { id }) => ctx.db.get("notes", id) }),
+  add: mutation({ docs: "Добавить", callers: { ui: true }, db: { write: ["notes"] }, args: { text: v.string() }, handler: async (ctx, { text }) => ctx.db.insert("notes", { owner: "1", text }) }),
+  send: job({ docs: "Отправить", callers: { ui: true }, args: { text: v.string() }, returns: v.object({ words: v.number() }), handler: async () => ({ words: 1 }) }),
   hidden: internalQuery({ docs: "Скрытая", args: {}, handler: async () => 1 }),
 };
 const search = {
-  find: action({ docs: "Поиск", callers: { iframe: true }, args: { q: v.string() }, handler: async (): Promise<string[]> => [] }),
-  ping: mutation({ docs: "Пинг", callers: { iframe: true }, args: {}, handler: async (): Promise<void> => {} }),
+  find: action({ docs: "Поиск", callers: { ui: true }, args: { q: v.string() }, handler: async (): Promise<string[]> => [] }),
+  ping: mutation({ docs: "Пинг", callers: { ui: true }, args: {}, handler: async (): Promise<void> => {} }),
 };
 const api = anyApi as unknown as ApiFromModules<{ notes: typeof notes; search: typeof search }> & { _jobs: JobsApi };
 

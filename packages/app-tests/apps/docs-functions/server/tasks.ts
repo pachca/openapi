@@ -6,7 +6,7 @@ import schema from "../schema";
 
 export const list = query({
   docs: "Задачи сотрудника в проекте, открытые или закрытые, новые сверху",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["tasks"] },
   args: { project: v.id("projects"), done: v.optional(v.boolean()) },
   returns: v.array(doc(schema, "tasks")),
@@ -23,7 +23,7 @@ export const list = query({
 
 export const get = query({
   docs: "Своя задача с адресом файла",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["tasks"] },
   files: "read",
   args: { id: v.id("tasks") },
@@ -40,7 +40,7 @@ export type NewTask = Infer<typeof taskFields>;
 
 export const add = mutation({
   docs: "Добавляет задачу сотрудника в проект",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { write: ["tasks"] },
   args: taskFields,
   returns: v.id("tasks"),
@@ -53,7 +53,7 @@ export const add = mutation({
 
 export const close = mutation({
   docs: "Закрывает свою задачу и ставит уведомление в чат",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["tasks"] },
   calls: ["tasks.notify"],
   args: { id: v.id("tasks") },
@@ -67,7 +67,7 @@ export const close = mutation({
 
 export const translate = action({
   docs: "Переводит текст через внешний сервис",
-  callers: { iframe: true },
+  callers: { ui: true },
   fetch: ["api.example.com"],
   args: { text: v.string() },
   returns: v.string(),
@@ -80,7 +80,7 @@ export const translate = action({
 
 export const feedback = job({
   docs: "Отправляет отзыв во внешний сервис и возвращает его номер",
-  callers: { iframe: true },
+  callers: { ui: true },
   fetch: ["api.example.com"],
   args: { text: v.string() },
   returns: v.object({ number: v.string() }),

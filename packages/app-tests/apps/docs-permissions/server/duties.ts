@@ -5,7 +5,7 @@ import { action, internalAction, internalMutation, internalQuery, mutation } fro
 // Кто открыл приложение, видно без прав: id и роль лежат в ctx.actor
 export const take = mutation({
   docs: "Записывает сотрудника дежурным на свободный день и присылает ему подтверждение от бота",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["duties"] },
   calls: ["duties.confirm"],
   args: { day: v.string() },
@@ -44,7 +44,7 @@ export const confirm = internalAction({
 // Напоминание от имени сотрудника на 9:00 по Москве: без права tasks:create в pachca.user не создать
 export const remind = action({
   docs: "Ставит сотруднику от его имени напоминание на 9:00 по Москве в день его дежурства",
-  callers: { iframe: true },
+  callers: { ui: true },
   pachca: { user: ["tasks:create"] },
   calls: ["duties.onDay"],
   args: { day: v.string() },
@@ -63,7 +63,7 @@ export const remind = action({
 // График из внешнего календаря загружает администратор
 export const load = action({
   docs: "Загружает график дежурств из внешнего календаря. Загружает администратор",
-  callers: { iframe: true },
+  callers: { ui: true },
   fetch: ["api.example.com"],
   calls: ["duties.save"],
   args: {},

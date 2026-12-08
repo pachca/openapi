@@ -532,7 +532,7 @@ type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
   docs: string;
 } & (K["public"] extends true
   ? {
-      /** Кто вызывает: `iframe` экран приложения, `api` внешний API с токеном пользователя. Хотя бы один. */
+      /** Кто вызывает: `ui` экран приложения, `api` внешний API с токеном пользователя. Хотя бы один. */
       callers: Callers;
       /** Кому открыта: тем, кто видит приложение и входит хотя бы в одну аудиторию. Без `audiences` всем, кто видит приложение. */
       audiences?: Audiences;

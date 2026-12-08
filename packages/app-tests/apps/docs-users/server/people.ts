@@ -4,7 +4,7 @@ import { requireEmployee } from "./lib/access";
 
 export const card = action({
   docs: "Имя и фото сотрудника из Пачки",
-  callers: { iframe: true },
+  callers: { ui: true },
   pachca: { bot: ["users:read"] },
   args: { user: v.string() },
   returns: v.object({ name: v.string(), photo: v.optional(v.string()) }),

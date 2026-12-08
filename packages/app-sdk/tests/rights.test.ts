@@ -15,7 +15,7 @@ type Access =
   | { pachca: 'bot' | 'user'; method: string }
   | { fetch: string }
   | { run: 'runQuery' | 'runMutation' | 'runAfter' | 'runAt' | 'cancel'; target: string }
-  | { caller: 'iframe' | 'api' | 'event'; audiences: string[]; visible?: boolean };
+  | { caller: 'ui' | 'api' | 'event'; audiences: string[]; visible?: boolean };
 type FetchDecl = string | { connection: string };
 type Code = 'undeclared' | 'bad_url' | 'scope_missing' | 'bot_only' | 'absent' | CallerCode;
 /** Отказы вызова: их применяет шлюз платформы (Go), SDK их не видит. */
@@ -32,13 +32,13 @@ const inSdk = (a: Access) => !('caller' in a);
 
 const built = (c: Case): BuiltFunction => ({
   docs: c.name,
-  ...(PUBLIC.has(c.function.kind) && !c.function.callers ? { callers: { iframe: true } } : {}),
+  ...(PUBLIC.has(c.function.kind) && !c.function.callers ? { callers: { ui: true } } : {}),
   ...c.function,
   ...(c.function.fetch ? { fetch: c.function.fetch.map((f) => (typeof f === 'string' ? f : f.connection)) } : {}),
 }) as BuiltFunction;
 
 test.each(cases.map((c) => [c.name, c] as const))('каталог: объявление принимает загрузка версии: %s', (_, c) => {
-  const functions: Record<string, BuiltFunction> = Object.fromEntries(Object.entries(rights.targets).map(([n, kind]) => [n, { kind, docs: n, ...(PUBLIC.has(kind) ? { callers: { iframe: true } } : {}) }]));
+  const functions: Record<string, BuiltFunction> = Object.fromEntries(Object.entries(rights.targets).map(([n, kind]) => [n, { kind, docs: n, ...(PUBLIC.has(kind) ? { callers: { ui: true } } : {}) }]));
   functions['c.f'] = built(c);
   expect(artifactProblems({ connections: rights.connections, audiences: rights.audiences, functions }, [...rights.tables, '_scheduled'])).toEqual([]);
 });
@@ -67,14 +67,14 @@ test('каталог: у отказа есть code своего слоя, у р
 test('каталог: у каждого отказа вызова и каждого способа вызова есть и разрешение, и отказ', () => {
   const callers = cases.filter((c) => !inSdk(c.access));
   expect([...new Set(callers.filter((c) => !c.allow).map((c) => c.code))].sort()).toEqual([...CALLER_CODES].sort());
-  for (const way of ['iframe', 'api', 'event']) {
+  for (const way of ['ui', 'api', 'event']) {
     const of = callers.filter((c) => 'caller' in c.access && c.access.caller === way);
     expect([of.some((c) => c.allow), of.some((c) => !c.allow)], way).toEqual([true, true]);
   }
   // Аудитории функции: отказ и разрешение для экрана, API и события
   const withAudiences = callers.filter((c) => c.function.audiences?.length);
-  expect(new Set(withAudiences.filter((c) => c.allow).map((c) => (c.access as { caller: string }).caller))).toEqual(new Set(['iframe', 'api', 'event']));
-  expect(new Set(withAudiences.filter((c) => !c.allow).map((c) => (c.access as { caller: string }).caller))).toEqual(new Set(['iframe', 'api', 'event']));
+  expect(new Set(withAudiences.filter((c) => c.allow).map((c) => (c.access as { caller: string }).caller))).toEqual(new Set(['ui', 'api', 'event']));
+  expect(new Set(withAudiences.filter((c) => !c.allow).map((c) => (c.access as { caller: string }).caller))).toEqual(new Set(['ui', 'api', 'event']));
 });
 
 test('отказы обёртки ctx и вызова: коды из errors.json и pachca-transport.json', () => {

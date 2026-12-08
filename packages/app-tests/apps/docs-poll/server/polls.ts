@@ -11,7 +11,7 @@ const MAX_PEOPLE = 2000;
 /** Последний опрос с ответами. Участники — все сотрудники, которые открывали приложение. */
 export const current = query({
   docs: "Последний опрос: варианты, голоса, первые ответившие и сколько ещё ждём",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["polls", "options", "votes", "people"] },
   args: {},
   handler: async (ctx) => {
@@ -46,7 +46,7 @@ export const current = query({
 /** Один голос на сотрудника. До конца опроса его можно поменять. */
 export const vote = mutation({
   docs: "Голос сотрудника за вариант, до конца опроса его можно поменять",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["options", "polls"], write: ["votes"] },
   args: { option: v.id("options") },
   handler: async (ctx, args): Promise<void> => {
@@ -64,7 +64,7 @@ export const vote = mutation({
 /** Новый вопрос становится текущим опросом. Прежние ответы остаются в базе. */
 export const create = mutation({
   docs: "Новый опрос с вариантами и днём окончания, задаёт администратор",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["polls", "options"] },
   args: { question: v.string(), options: v.array(v.string()), closesOn: v.string() },
   handler: async (ctx, args): Promise<void> => {
@@ -85,7 +85,7 @@ export const create = mutation({
 /** Напоминание тем, кто открывал опрос и не ответил. Не чаще раза в день. */
 export const remind = mutation({
   docs: "Напоминает не ответившим об опросе, не чаще раза в день",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["votes", "people"], write: ["polls"] },
   calls: ["polls.ping"],
   args: { id: v.id("polls") },

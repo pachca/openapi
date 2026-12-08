@@ -5,7 +5,7 @@ import { mutation, query } from "../_generated/server";
 
 export const list = query({
   docs: "Заявки сотрудника, которого назвал экран",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["requests"] },
   args: { owner: v.string() },
   handler: (ctx, args) =>
@@ -17,7 +17,7 @@ export const list = query({
 
 export const remove = mutation({
   docs: "Удаляет любую заявку по id",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["requests"] },
   args: { id: v.id("requests") },
   handler: (ctx, args) => ctx.db.delete("requests", args.id),

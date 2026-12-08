@@ -5,7 +5,7 @@ import schema from "../schema";
 
 export const list = query({
   docs: "Свои заявки сотрудника, новые сверху",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["requests"] },
   args: {},
   returns: v.array(doc(schema, "requests")),
@@ -21,7 +21,7 @@ export const list = query({
 
 export const add = mutation({
   docs: "Добавляет заявку от имени сотрудника",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { write: ["requests"] },
   args: { text: v.string() },
   returns: v.id("requests"),
@@ -34,7 +34,7 @@ export const add = mutation({
 
 export const remove = mutation({
   docs: "Удаляет свою заявку",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["requests"] },
   args: { id: v.id("requests") },
   handler: async (ctx, args) => {
@@ -47,7 +47,7 @@ export const remove = mutation({
 
 export const waiting = query({
   docs: "Заявки, которые ждут согласования, только для руководителя",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["requests", "members"] },
   args: {},
   handler: async (ctx) => {
@@ -58,7 +58,7 @@ export const waiting = query({
 
 export const approve = mutation({
   docs: "Согласует чужую заявку, только для руководителя",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["members"], write: ["requests"] },
   args: { id: v.id("requests") },
   handler: async (ctx, args) => {

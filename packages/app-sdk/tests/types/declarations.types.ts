@@ -14,7 +14,7 @@ connection({ host: "maps.example.com", secret: "MAP_KEY", header: "X-Key", query
 
 export const report = action({
   docs: "Отчёт из внешнего API",
-  callers: { iframe: true },
+  callers: { ui: true },
   fetch: [api, "cdn.example.com"],
   args: {},
   handler: async (ctx) => {
@@ -60,27 +60,27 @@ void browser.fetch("https://evil.example.com/x");
 
 // Аудитории: у открытых функций и событий, хотя бы одна
 export const planners = audience({ name: "Планировщики", docs: "Планируют задачи команды" });
-export const plan = mutation({ docs: "План", callers: { iframe: true }, audiences: [planners], args: {}, handler: async (ctx) => {
+export const plan = mutation({ docs: "План", callers: { ui: true }, audiences: [planners], args: {}, handler: async (ctx) => {
   const mine: readonly string[] = ctx.actor?.audiences ?? [];
   return mine.length;
 } });
 export const onPlan = pachcaEvent("message.new", { docs: "Сообщение планировщика", audiences: [planners], handler: async () => {} });
 // @ts-expect-error пустой список аудиторий
-query({ docs: "Пусто", callers: { iframe: true }, audiences: [], args: {}, handler: async () => 1 });
+query({ docs: "Пусто", callers: { ui: true }, audiences: [], args: {}, handler: async () => 1 });
 // @ts-expect-error у внутренней функции аудиторий нет
 internalQuery({ docs: "Внутри", audiences: [planners], args: {}, handler: async () => 1 });
 // @ts-expect-error у вебхука аудиторий нет
 webhook({ docs: "Хук", allow: ["10.0.0.1"], audiences: [planners], handler: async () => {} });
 // @ts-expect-error аудитория это audience(), не строка
-query({ docs: "Строкой", callers: { iframe: true }, audiences: ["planners"], args: {}, handler: async () => 1 });
+query({ docs: "Строкой", callers: { ui: true }, audiences: ["planners"], args: {}, handler: async () => 1 });
 
 // returns: обязателен у открытых внешнему API и у обработчиков с any или unknown
 export const forApi = query({ docs: "Для API", callers: { api: true }, args: {}, returns: v.number(), handler: async () => 1 });
 // @ts-expect-error открыта API без returns
 query({ docs: "Для API", callers: { api: true }, args: {}, handler: async () => 1 });
 // @ts-expect-error открыта API и экрану без returns
-job({ docs: "Задание", callers: { iframe: true, api: true }, args: {}, handler: async () => 1 });
-export const screen = query({ docs: "Экран", callers: { iframe: true, api: false }, args: {}, handler: async () => 1 });
+job({ docs: "Задание", callers: { ui: true, api: true }, args: {}, handler: async () => 1 });
+export const screen = query({ docs: "Экран", callers: { ui: true, api: false }, args: {}, handler: async () => 1 });
 declare const anyValue: any;
 // @ts-expect-error обработчик возвращает any
 internalQuery({ docs: "any", args: {}, handler: async () => anyValue });

@@ -41,40 +41,40 @@ describe('отклоняет', () => {
     ['ctx as any', 'export const q = query({ docs: "x", args: {}, handler: async (ctx) => (ctx as any).db.query("other") });', /используйте как ctx\.db/],
     ['ctx в объекте', 'export const q = query({ docs: "x", args: {}, handler: async (ctx) => ({ ...ctx }) });', /используйте как ctx\.db/],
     ['вычисляемое в хелпере', 'function load(c: Ctx<{ db: { read: ["notes"] } }>, t: string) { return c.db.query(t as "notes"); }\nexport { load };', /таблица в ctx\.db\.query только строкой/],
-    ['строитель под псевдонимом', 'const qq = query;\nexport const q = qq({ docs: "x", callers: { iframe: true }, args: {}, handler: async () => 1 });', /вызывайте query\(\{…\}\) прямо/],
-    ['строитель аргументом', 'declare function wrap<T>(b: T): T;\nexport const q = wrap(mutation)({ docs: "x", callers: { iframe: true }, args: {}, handler: async () => 1 });', /вызывайте mutation\(\{…\}\) прямо/],
-    ['ссылка из _generated в fetch', 'export const a = action({ docs: "x", callers: { iframe: true }, fetch: [internal], args: {}, handler: async () => 1 });', /fetch это список хостов/],
-    ['аудитория строкой', 'export const q = query({ docs: "x", callers: { iframe: true }, audiences: ["planners"], args: {}, handler: async () => 1 });', /audiences это список аудиторий/],
-    ['аудитории из переменной', 'export const p = audience({ name: "П", docs: "x" });\nconst list = [p] as const;\nexport const q = query({ docs: "x", callers: { iframe: true }, audiences: list, args: {}, handler: async () => 1 });', /audiences это список аудиторий/],
-    ['аудитория выражением', 'export const p = audience({ name: "П", docs: "x" });\nexport const q = query({ docs: "x", callers: { iframe: true }, audiences: [true ? p : p], args: {}, handler: async () => 1 });', /audiences это список аудиторий/],
-    ['ссылка из _generated в audiences', 'export const q = query({ docs: "x", callers: { iframe: true }, audiences: [api], args: {}, handler: async () => 1 });', /audiences это список аудиторий/],
+    ['строитель под псевдонимом', 'const qq = query;\nexport const q = qq({ docs: "x", callers: { ui: true }, args: {}, handler: async () => 1 });', /вызывайте query\(\{…\}\) прямо/],
+    ['строитель аргументом', 'declare function wrap<T>(b: T): T;\nexport const q = wrap(mutation)({ docs: "x", callers: { ui: true }, args: {}, handler: async () => 1 });', /вызывайте mutation\(\{…\}\) прямо/],
+    ['ссылка из _generated в fetch', 'export const a = action({ docs: "x", callers: { ui: true }, fetch: [internal], args: {}, handler: async () => 1 });', /fetch это список хостов/],
+    ['аудитория строкой', 'export const q = query({ docs: "x", callers: { ui: true }, audiences: ["planners"], args: {}, handler: async () => 1 });', /audiences это список аудиторий/],
+    ['аудитории из переменной', 'export const p = audience({ name: "П", docs: "x" });\nconst list = [p] as const;\nexport const q = query({ docs: "x", callers: { ui: true }, audiences: list, args: {}, handler: async () => 1 });', /audiences это список аудиторий/],
+    ['аудитория выражением', 'export const p = audience({ name: "П", docs: "x" });\nexport const q = query({ docs: "x", callers: { ui: true }, audiences: [true ? p : p], args: {}, handler: async () => 1 });', /audiences это список аудиторий/],
+    ['ссылка из _generated в audiences', 'export const q = query({ docs: "x", callers: { ui: true }, audiences: [api], args: {}, handler: async () => 1 });', /audiences это список аудиторий/],
     ['описание аудитории не литералом', 'const d = "x";\nexport const p = audience({ name: "П", docs: d });', /audience\(\{ name, docs \}\) только литералом/],
     ['аудитория не экспортом', 'export const all = [audience({ name: "П", docs: "x" })];', /аудиторию объявляйте экспортом/],
-    ['импорт SDK в fetch', 'export const a = action({ docs: "x", callers: { iframe: true }, fetch: [v], args: {}, handler: async () => 1 });', /fetch это список хостов/],
+    ['импорт SDK в fetch', 'export const a = action({ docs: "x", callers: { ui: true }, fetch: [v], args: {}, handler: async () => 1 });', /fetch это список хостов/],
   ];
   test.each(bad)('%s', async (_, code, re) => {
     const r = await lint(code);
     expect(r.problems.join('\n')).toMatch(re);
   });
   test('строители через import * as', async () => {
-    const r = await lint('export const q = s.query({ docs: "x", callers: { iframe: true }, args: {}, handler: async () => 1 });', 'import * as s from "../_generated/server";\n');
+    const r = await lint('export const q = s.query({ docs: "x", callers: { ui: true }, args: {}, handler: async () => 1 });', 'import * as s from "../_generated/server";\n');
     expect(r.problems.join('\n')).toMatch(/вызывайте query\(\{…\}\) прямо/);
   });
 });
 
 describe('принимает', () => {
   const ok: [string, string][] = [
-    ['обычная функция', 'export const q = query({ docs: "x", callers: { iframe: true }, db: { read: ["notes"] }, args: {}, handler: async (ctx) => ctx.db.query("notes").withIndex("by", (q) => q.eq("a", 1)).collect() });'],
-    ['as const в объявлении', 'export const q = query({ docs: "x", callers: { iframe: true } as const, db: { read: ["notes"] } as const, args: {}, handler: async (ctx) => ctx.db.get("notes", 1 as never) });'],
+    ['обычная функция', 'export const q = query({ docs: "x", callers: { ui: true }, db: { read: ["notes"] }, args: {}, handler: async (ctx) => ctx.db.query("notes").withIndex("by", (q) => q.eq("a", 1)).collect() });'],
+    ['as const в объявлении', 'export const q = query({ docs: "x", callers: { ui: true } as const, db: { read: ["notes"] } as const, args: {}, handler: async (ctx) => ctx.db.get("notes", 1 as never) });'],
     ['подключение и хост', 'export const mail = connection({ host: "api.mail.example", secret: "MAIL_KEY", header: "Authorization", prefix: "Bearer " });\nexport const a = internalAction({ docs: "x", fetch: [mail, "cdn.example.com"], args: {}, handler: async (ctx) => { await ctx.fetch("https://api.mail.example/send"); await ctx.fetch(`https://cdn.example.com/${1}`); } });'],
     ['ctx хелперу целиком', 'async function load(c: Ctx<{ db: { read: ["notes"] } }>) { return c.db.query("notes").collect(); }\nexport const q = query({ docs: "x", db: { read: ["notes"] }, args: {}, handler: async (ctx) => load(ctx) });'],
     ['вебхук с подписью', 'export const orders = webhook({ docs: "x", signature: { header: "X-Signature", secret: "S" }, id: { json: "data.id" }, calls: ["m.save"], handler: async (ctx, req) => ctx.runMutation(internal.m.save, { body: req.body }) });'],
-    ['выбор из двух ссылок', 'export const m = mutation({ docs: "x", callers: { iframe: true }, calls: ["m.a", "m.b"], args: { f: v.boolean() }, handler: async (ctx, a) => { await ctx.scheduler.runAfter(0, a.f ? internal.m.a : internal.m.b, {}); } });'],
+    ['выбор из двух ссылок', 'export const m = mutation({ docs: "x", callers: { ui: true }, calls: ["m.a", "m.b"], args: { f: v.boolean() }, handler: async (ctx, a) => { await ctx.scheduler.runAfter(0, a.f ? internal.m.a : internal.m.b, {}); } });'],
     // ctx хелперу без типа Ctx<…> линтер не проверяет: его цель меньше ошибок, а не безопасность. Обращение хелпера
     // к необъявленному отклонит обёртка ctx в сборке (undeclared), а предупреждений о лишнем у функции нет (escaped)
-    ['ctx хелперу без типа', 'function h(c: any) { return c.db.query("other").collect(); }\nexport const q = query({ docs: "x", callers: { iframe: true }, db: { read: ["notes"] }, args: {}, handler: async (ctx) => h(ctx) });'],
-    ['аудитория своя и из модуля', 'import { admins } from "./audiences";\nexport const planners = audience({ name: "Планировщики", docs: "Планируют" });\nexport const q = query({ docs: "x", callers: { iframe: true }, audiences: [planners, admins], args: {}, handler: async () => 1 });'],
-    ['ссылки api и internal', 'export const a = action({ docs: "x", callers: { iframe: true }, calls: ["m.q", "m.m"], args: {}, handler: async (ctx) => { await ctx.runQuery(api.m.q, {}); await ctx.scheduler.runAfter(0, internal.m.m, {}); } });'],
+    ['ctx хелперу без типа', 'function h(c: any) { return c.db.query("other").collect(); }\nexport const q = query({ docs: "x", callers: { ui: true }, db: { read: ["notes"] }, args: {}, handler: async (ctx) => h(ctx) });'],
+    ['аудитория своя и из модуля', 'import { admins } from "./audiences";\nexport const planners = audience({ name: "Планировщики", docs: "Планируют" });\nexport const q = query({ docs: "x", callers: { ui: true }, audiences: [planners, admins], args: {}, handler: async () => 1 });'],
+    ['ссылки api и internal', 'export const a = action({ docs: "x", callers: { ui: true }, calls: ["m.q", "m.m"], args: {}, handler: async (ctx) => { await ctx.runQuery(api.m.q, {}); await ctx.scheduler.runAfter(0, internal.m.m, {}); } });'],
   ];
   test.each(ok)('%s', async (_, code) => {
     expect((await lint(code)).problems).toEqual([]);

@@ -8,7 +8,7 @@ const cell = (text = "") => `"${text.replace(/^[=+\-@]/, "'$&").replaceAll('"', 
 /** Выгрузка: файл собран в коде и уходит сообщением бота тому, кто попросил. */
 export const report = action({
   docs: "Присылает администратору от бота CSV-файл со списком сотрудников. Выгружает администратор",
-  callers: { iframe: true },
+  callers: { ui: true },
   pachca: { bot: ["uploads:write", "messages:create"] },
   calls: ["employees.all"],
   args: {},
@@ -30,7 +30,7 @@ export const report = action({
 /** Вложения сообщения: читаем и сохраняем от имени сотрудника, поэтому чужого он не получит. */
 export const keep = action({
   docs: "Сохраняет в приложение вложения сообщения от имени сотрудника и возвращает их число",
-  callers: { iframe: true },
+  callers: { ui: true },
   pachca: { user: ["messages:read", "files:read"] },
   calls: ["files.add"],
   args: { messageId: v.number() },

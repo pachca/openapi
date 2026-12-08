@@ -5,7 +5,7 @@ import { exampleApi } from "./lib/api";
 
 export const list = query({
   docs: "Последние 100 счетов, новые сверху. Видит администратор, остальным пустой список",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["invoices"] },
   args: {},
   handler: async (ctx) => {
@@ -16,7 +16,7 @@ export const list = query({
 
 export const pay = mutation({
   docs: "Ставит оплату счёта в очередь и возвращает номер задания. Оплачивает администратор",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["invoices"] },
   calls: ["invoices.charge"],
   args: { invoice: v.id("invoices") },

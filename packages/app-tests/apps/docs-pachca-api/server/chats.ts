@@ -3,7 +3,7 @@ import { action } from "../_generated/server";
 
 export const mine = action({
   docs: "Групповые чаты, в которых состоит сотрудник, до 200, от его имени",
-  callers: { iframe: true },
+  callers: { ui: true },
   pachca: { user: ["chats:read"] },
   args: {},
   handler: async (ctx) => {

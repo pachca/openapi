@@ -8,7 +8,7 @@ import schema from "../schema";
 /** Отпуска, которые задевают месяц. Их видят все сотрудники. */
 export const inMonth = query({
   docs: "Отпуска всех сотрудников, которые задевают месяц, с именами",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["months", "vacations", "people"] },
   args: { month: v.string() },
   returns: v.array(v.object({ ...doc(schema, "vacations").fields, ownerName: v.string() })),
@@ -25,7 +25,7 @@ export const inMonth = query({
 
 export const add = mutation({
   docs: "Записывает свой отпуск, если он не пересекается с прежними",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { write: ["vacations", "months"] },
   args: { from: v.string(), to: v.string() },
   returns: v.id("vacations"),
@@ -49,7 +49,7 @@ export const add = mutation({
 
 export const remove = mutation({
   docs: "Удаляет свой отпуск",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["vacations", "months"] },
   args: { id: v.id("vacations") },
   handler: async (ctx, { id }): Promise<void> => {

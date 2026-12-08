@@ -5,7 +5,7 @@ import { action, internalAction } from "../_generated/server";
 /** Последние сообщения чата от имени сотрудника: чужой чат он через приложение не прочитает. */
 export const recent = action({
   docs: "Последние 20 сообщений чата от имени сотрудника",
-  callers: { iframe: true },
+  callers: { ui: true },
   pachca: { user: ["messages:read"] },
   args: { chatId: v.number() },
   handler: async (ctx, args) => {

@@ -4,7 +4,7 @@ import { requireEmployee, requireManager, roleOf } from "./lib/access";
 
 export const me = query({
   docs: "Кто открыл приложение и его роль в нём",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["members"] },
   args: {},
   handler: async (ctx) => {
@@ -15,7 +15,7 @@ export const me = query({
 
 export const list = query({
   docs: "Сотрудники с ролью в приложении, только для руководителя",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["members"] },
   args: {},
   handler: async (ctx) => {
@@ -26,7 +26,7 @@ export const list = query({
 
 export const grant = mutation({
   docs: "Делает сотрудника руководителем в приложении",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["members"] },
   args: { user: v.string() },
   handler: async (ctx, args) => {
@@ -39,7 +39,7 @@ export const grant = mutation({
 
 export const revoke = mutation({
   docs: "Снимает с сотрудника роль руководителя",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["members"] },
   args: { user: v.string() },
   handler: async (ctx, args) => {

@@ -100,7 +100,7 @@ describe('declarations.json: typed: false не компилируется', () =
   });
   test('то же объявление без нарушения компилируется', () => {
     const fine = typecheck('declarations-ok', header, [
-      ['export const a = fns.query({ docs: "x", callers: { iframe: true }, db: { read: ["notes"] }, files: "read", args: {}, handler: async () => {} });'],
+      ['export const a = fns.query({ docs: "x", callers: { ui: true }, db: { read: ["notes"] }, files: "read", args: {}, handler: async () => {} });'],
       ['export const b = fns.action({ docs: "x", callers: { api: true }, audiences: [planners], returns: v.number(), pachca: { user: ["chats:read"], bot: ["messages:create"] }, fetch: ["api.example.com"], calls: ["a.get"], args: {}, handler: async () => 1 });'],
       ['export const c = fns.internalMutation({ docs: "x", db: { write: ["notes"] }, files: "write", calls: ["notes.send"], args: {}, handler: async () => {} });'],
       ['export const d = fns.pachcaEvent("button.click", { docs: "x", audiences: [planners, admins], calls: ["t.save"], handler: async () => {} });'],

@@ -27,7 +27,7 @@ const foreign = () => new AppError("Менять можно только сво�
 /** Записи одним списком, не больше `MAX`: доске и сводке нужны все сразу. */
 export const list = query({
   docs: "Все записи, новые сверху, до 500, с именем автора и правом менять",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["items", "people"] },
   args: {},
   returns: v.array(v.object(view)),
@@ -40,7 +40,7 @@ export const list = query({
 /** Начало списка, от новых к старым: экран растит `limit` по «Показать ещё». Лишняя строка говорит, что список не кончился. */
 export const page = query({
   docs: "Начало списка записей в статусе или всех, новые сверху, и признак, что есть ещё",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["items", "people"] },
   args: { status: v.string(), limit: v.number() },
   handler: async (ctx, args) => {
@@ -55,7 +55,7 @@ export const page = query({
 
 export const get = query({
   docs: "Одна запись с именем автора, именем файла и правом менять",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["items", "people"] },
   files: "read",
   args: { id: v.id("items") },
@@ -73,7 +73,7 @@ export const get = query({
 /** Адрес живёт несколько минут, поэтому экран просит его в момент нажатия. */
 export const fileUrl = query({
   docs: "Временный адрес для скачивания файла записи",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["items"] },
   files: "read",
   args: { id: v.id("items") },
@@ -87,7 +87,7 @@ export const fileUrl = query({
 
 export const add = mutation({
   docs: "Добавляет запись и, если в настройках включено, оповещает выбранных сотрудников",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["settings"], write: ["items"] },
   calls: ["notify.added"],
   args: { title: v.string(), sum: v.number(), dueOn: v.optional(v.string()), file: v.optional(v.file()) },
@@ -106,7 +106,7 @@ export const add = mutation({
 /** Запись не добавилась: экран удаляет уже загруженный файл. Только свой и только тот, на который не ссылается ни одна запись. */
 export const discard = mutation({
   docs: "Удаляет свой загруженный файл, если запись с ним так и не добавилась",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["items"] },
   files: "write",
   args: { file: v.file() },
@@ -120,7 +120,7 @@ export const discard = mutation({
 
 export const setStatus = mutation({
   docs: "Меняет статус записи. Меняет автор или администратор",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["items"] },
   args: { id: v.id("items"), status: v.string() },
   handler: async (ctx, { id, status }): Promise<void> => {
@@ -135,7 +135,7 @@ export const setStatus = mutation({
 
 export const remove = mutation({
   docs: "Удаляет запись вместе с файлом. Удаляет автор или администратор",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["items"] },
   files: "write",
   args: { id: v.id("items") },

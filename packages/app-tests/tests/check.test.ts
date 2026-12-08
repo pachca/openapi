@@ -35,9 +35,9 @@ const cases: [string, string, string, string, string?][] = [
   ['имя секрета подключения', TASKS, 'export const whoami = action({\n  docs: "Кто вызвал и какое приложение",', 'import { connection } from "@pachca/app-sdk/server";\nconst crmApi = connection({ host: "api.example.com", secret: "api_key", header: "X-Key" });\nexport const whoami = action({\n  docs: "Кто вызвал и какое приложение",\n  fetch: [crmApi],', 'secret это имя секрета'],
   ['функции нет в calls', TASKS, 'calls: ["tasks.markReminded"],', 'calls: ["tasks.markReminded", "tasks.nope"],', 'tasks.remindViaAction: calls: функции tasks.nope нет'],
   ['вызов функции не из calls', TASKS, 'calls: ["tasks.markReminded", "tasks.remindViaAction"],', 'calls: ["tasks.markReminded"],'],
-  ['таблицы нет в db', TASKS, 'docs: "Отмечает задачу сделанной или снимает отметку",\n  callers: { iframe: true },\n  db: { write: ["tasks"] },', 'docs: "Отмечает задачу сделанной или снимает отметку",\n  callers: { iframe: true },'],
+  ['таблицы нет в db', TASKS, 'docs: "Отмечает задачу сделанной или снимает отметку",\n  callers: { ui: true },\n  db: { write: ["tasks"] },', 'docs: "Отмечает задачу сделанной или снимает отметку",\n  callers: { ui: true },'],
   ['без docs', TASKS, '  docs: "Кто вызвал и какое приложение",\n', '', 'tasks.whoami: нужен docs'],
-  ['открытая функция без callers', TASKS, 'docs: "Кто вызвал и какое приложение",\n  callers: { iframe: true },', 'docs: "Кто вызвал и какое приложение",', 'tasks.whoami: открытой функции нужен callers'],
+  ['открытая функция без callers', TASKS, 'docs: "Кто вызвал и какое приложение",\n  callers: { ui: true },', 'docs: "Кто вызвал и какое приложение",', 'tasks.whoami: открытой функции нужен callers'],
   ['опечатка в объявлении', TASKS, 'docs: "Кто вызвал и какое приложение",', 'docs: "Кто вызвал и какое приложение",\n  fetc: ["api.example.com"],'],
   ['ctx деструктурирован', TASKS, 'handler: (ctx) => ({ id: ctx.actor?.id ?? null, app: ctx.app })', 'handler: ({ actor, app }) => ({ id: actor?.id ?? null, app })', 'ctx берите целиком'],
   ['модуль Node в функции', TASKS, 'import { AppError', 'import { readFileSync } from "node:fs";\nexport const leak = () => readFileSync;\nimport { AppError', 'server/tasks.ts: импорт node:fs недоступен на платформе'],
@@ -99,7 +99,7 @@ describe('check', () => {
   test('приложение без browser.ts и подключений', async () => {
     const dir = copy('reference', 'check-bare');
     rmSync(join(dir, 'browser.ts'));
-    writeFileSync(join(dir, 'server/items.ts'), 'import { query } from "../_generated/server";\n\nexport const one = query({ docs: "Один", callers: { iframe: true }, args: {}, handler: () => 1 });\n');
+    writeFileSync(join(dir, 'server/items.ts'), 'import { query } from "../_generated/server";\n\nexport const one = query({ docs: "Один", callers: { ui: true }, args: {}, handler: () => 1 });\n');
     expect(await check(dir)).toEqual({ ok: true, problems: [] });
     await build(dir, { skipCheck: true, log: () => {} });
     expect(json(dir, 'app.json')).not.toHaveProperty('connections');
@@ -126,7 +126,7 @@ describe('check', () => {
 
   test.each(['tsx', 'mts', 'cts'])('функции в server/*.%s не исчезают молча', async (ext) => {
     const dir = copy('reference', `check-stray-${ext}`);
-    writeFileSync(join(dir, `server/more.${ext}`), 'import { query } from "../_generated/server";\n\nexport const two = query({ docs: "x", callers: { iframe: true }, args: {}, handler: () => 2 });\n');
+    writeFileSync(join(dir, `server/more.${ext}`), 'import { query } from "../_generated/server";\n\nexport const two = query({ docs: "x", callers: { ui: true }, args: {}, handler: () => 2 });\n');
     const text = `server/more.${ext}: функции собираются только из файлов .ts, переименуйте в server/more.ts`;
     expect((await check(dir)).problems).toContain(text);
     await expect(build(dir, { skipCheck: true, log: () => {} })).rejects.toThrow(text);
@@ -140,12 +140,12 @@ describe('check', () => {
 
   test('функции из .mts, которые отдаёт модуль .ts, остаются', async () => {
     const dir = copy('reference', 'check-reexport-mts');
-    writeFileSync(join(dir, 'server/shared.mts'), 'import { query } from "../_generated/server";\n\nexport const ping = query({ docs: "x", callers: { iframe: true }, args: {}, handler: () => 1 });\n');
+    writeFileSync(join(dir, 'server/shared.mts'), 'import { query } from "../_generated/server";\n\nexport const ping = query({ docs: "x", callers: { ui: true }, args: {}, handler: () => 1 });\n');
     writeFileSync(join(dir, 'server/api.ts'), '// @ts-ignore\nexport * from "./shared.mts";\n');
     expect(await check(dir)).toEqual({ ok: true, problems: [] });
     await build(dir, { skipCheck: true, log: () => {} });
     expect(Object.keys(json(dir, 'app.json').functions)).toContain('api.ping');
-    writeFileSync(join(dir, 'server/net.ts'), 'import { action } from "../_generated/server";\n\nexport const one = action({ docs: "x", callers: { iframe: true }, args: {}, handler: async () => (await fetch("https://a.example.com")).status });\n');
+    writeFileSync(join(dir, 'server/net.ts'), 'import { action } from "../_generated/server";\n\nexport const one = action({ docs: "x", callers: { ui: true }, args: {}, handler: async () => (await fetch("https://a.example.com")).status });\n');
     rmSync(`${dir}-link`, { force: true, recursive: true });
     symlinkSync(dir, `${dir}-link`);
     expect(await checked(`${dir}-link`)).toMatchObject({ ok: true, problems: [], warnings: [expect.stringContaining('server/net.ts:3')] });
@@ -178,11 +178,11 @@ const load = (fetch: Fetch, url: string) => fetch(url).then((r) => r.text());
 type Any = (url: string) => unknown;
 const fallback = (url: string, f: Any = fetch as unknown as Any) => f(url);
 
-export const one = action({ docs: "x", callers: { iframe: true }, fetch: ["api.example.com"], args: {}, handler: async (ctx) => (await ctx.fetch("https://api.example.com")).headers.get("X-Total") });
-export const two = action({ docs: "x", callers: { iframe: true }, args: {}, handler: () => load(async () => ({ text: async () => "" }), "https://api.example.com") });
-export const has = action({ docs: "x", callers: { iframe: true }, args: {}, handler: () => typeof fetch === "function" && typeof fetch !== "undefined" && typeof globalThis.fetch === "function" });
-export const given = action({ docs: "x", callers: { iframe: true }, args: {}, handler: () => String(fallback("https://api.example.com", () => 1)) });
-export const inline = action({ docs: "x", callers: { iframe: true }, args: {}, handler: async () => (await fetch("data:text/plain;base64,aGk=")).status });
+export const one = action({ docs: "x", callers: { ui: true }, fetch: ["api.example.com"], args: {}, handler: async (ctx) => (await ctx.fetch("https://api.example.com")).headers.get("X-Total") });
+export const two = action({ docs: "x", callers: { ui: true }, args: {}, handler: () => load(async () => ({ text: async () => "" }), "https://api.example.com") });
+export const has = action({ docs: "x", callers: { ui: true }, args: {}, handler: () => typeof fetch === "function" && typeof fetch !== "undefined" && typeof globalThis.fetch === "function" });
+export const given = action({ docs: "x", callers: { ui: true }, args: {}, handler: () => String(fallback("https://api.example.com", () => 1)) });
+export const inline = action({ docs: "x", callers: { ui: true }, args: {}, handler: async () => (await fetch("data:text/plain;base64,aGk=")).status });
 `
     );
     expect(await checked(dir)).toEqual({ ok: true, problems: [], warnings: [] });
@@ -190,7 +190,7 @@ export const inline = action({ docs: "x", callers: { iframe: true }, args: {}, h
 
   test('глобальный fetch: в предупреждении файл и строка', async () => {
     const dir = copy('reference', 'check-fetch-line');
-    writeFileSync(join(dir, 'server/net.ts'), 'import { action } from "../_generated/server";\n\ninterface Never {\n  a: 1;\n}\n\nexport const one = action({ docs: "x", callers: { iframe: true },\n  args: {},\n  handler: async () => (await fetch("https://a.example.com")).status,\n});\n');
+    writeFileSync(join(dir, 'server/net.ts'), 'import { action } from "../_generated/server";\n\ninterface Never {\n  a: 1;\n}\n\nexport const one = action({ docs: "x", callers: { ui: true },\n  args: {},\n  handler: async () => (await fetch("https://a.example.com")).status,\n});\n');
     expect((await checked(dir)).warnings).toEqual(['server/net.ts:9: глобальный fetch на платформе не работает, ходите в сеть через ctx.fetch']);
   });
 

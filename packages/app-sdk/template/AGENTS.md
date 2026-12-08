@@ -192,7 +192,7 @@
 
     export const remind = action({
       docs: "Напоминает о задаче в чат",           // обязательно у каждой функции, до 500 знаков, для человека
-      callers: { iframe: true },                   // кто вызывает: экран (iframe), внешний API (api) или оба
+      callers: { ui: true },                       // кто вызывает: экран (ui), внешний API (api) или оба
       audiences: [admins],                         // необязательно: кому открыта, admins = audience({ name: "…", docs: "…" })
       pachca: { bot: ["messages:create"] },        // скоупы API Пачки
       fetch: ["api.example.com", crm],             // хосты и подключения с ключом
@@ -270,7 +270,7 @@
   ```ts
   export const send = job({
     docs: "Отправляет письмо в офис",
-    callers: { iframe: true },
+    callers: { ui: true },
     fetch: ["api.mail.example"],
     args: { text: v.string() },
     handler: async (ctx, { text }) => {

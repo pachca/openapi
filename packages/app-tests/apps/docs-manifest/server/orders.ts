@@ -18,7 +18,7 @@ export const managers = audience({ name: "Менеджеры заказов", do
 
 export const list = query({
   docs: "Последние сто заказов",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["orders"] },
   args: {},
   returns: v.array(doc(schema, "orders")),
@@ -30,7 +30,7 @@ export const list = query({
 
 export const remove = mutation({
   docs: "Удаляет заказ",
-  callers: { iframe: true },
+  callers: { ui: true },
   audiences: [managers],
   db: { write: ["orders"] },
   args: { id: v.id("orders") },
@@ -66,7 +66,7 @@ export const setStatus = internalMutation({
 
 export const track = action({
   docs: "Статус заказа в службе доставки",
-  callers: { iframe: true },
+  callers: { ui: true },
   fetch: [delivery],
   args: { number: v.string() },
   returns: v.object({ status: v.string() }),
@@ -83,7 +83,7 @@ export const track = action({
 
 export const locate = action({
   docs: "Координаты адреса из геосервиса",
-  callers: { iframe: true },
+  callers: { ui: true },
   fetch: [geo],
   args: { address: v.string() },
   returns: v.object({ lat: v.number(), lon: v.number() }),
@@ -98,7 +98,7 @@ export const locate = action({
 
 export const couriers = action({
   docs: "Сотрудники пространства от имени того, кто открыл приложение",
-  callers: { iframe: true },
+  callers: { ui: true },
   pachca: { user: ["users:read"] },
   args: {},
   returns: v.array(v.object({ id: v.number(), name: v.string() })),

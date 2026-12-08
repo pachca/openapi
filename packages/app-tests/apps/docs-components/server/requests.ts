@@ -5,7 +5,7 @@ import schema from "../schema";
 
 export const last = query({
   docs: "Последняя заявка",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["requests"] },
   args: {},
   handler: (ctx) => {
@@ -16,7 +16,7 @@ export const last = query({
 
 export const page = query({
   docs: "Начало списка заявок, новые сверху, до 200, и признак, что есть ещё",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["requests"] },
   args: { limit: v.number() },
   returns: v.object({ requests: v.array(doc(schema, "requests")), more: v.boolean() }),
@@ -33,7 +33,7 @@ export const page = query({
 
 export const add = mutation({
   docs: "Добавляет заявку с пояснением, сроком и файлами, которые загрузил тот же сотрудник",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { write: ["requests", "attachments"] },
   files: "read",
   args: {
@@ -67,7 +67,7 @@ export const add = mutation({
 
 export const remove = mutation({
   docs: "Удаляет свою заявку вместе с файлами",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["requests", "attachments"] },
   files: "write",
   args: { id: v.id("requests") },

@@ -39,7 +39,7 @@ export const post = internalAction({
 
 export const enable = action({
   docs: "Включает ежедневную сводку в чат в указанный час по часовому поясу администратора. Включает администратор",
-  callers: { iframe: true },
+  callers: { ui: true },
   pachca: { bot: ["users:read"] },
   calls: ["digest.start"],
   args: { chatId: v.number(), hour: v.number() },
@@ -73,7 +73,7 @@ export const start = internalMutation({
 
 export const disable = mutation({
   docs: "Выключает ежедневную сводку и снимает её следующий запуск. Выключает администратор",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["digests"] },
   args: {},
   handler: async (ctx) => {
@@ -90,7 +90,7 @@ export const disable = mutation({
 /** Когда придёт следующая сводка. null: выключена или цепочка оборвалась, тогда её включают заново. */
 export const next = query({
   docs: "Когда придёт следующая сводка, или null, если она выключена",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["digests", "_scheduled"] },
   args: {},
   handler: async (ctx) => {

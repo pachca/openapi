@@ -18,7 +18,7 @@ export type BuiltAudience = { name?: string; docs?: string };
 export interface BuiltFunction {
   kind: string;
   docs?: string;
-  callers?: { iframe?: boolean; api?: boolean };
+  callers?: { ui?: boolean; api?: boolean };
   /** Имена аудиторий, которым открыта функция (или событие, по автору). */
   audiences?: readonly string[];
   db?: { read?: readonly string[]; write?: readonly string[] };
@@ -132,7 +132,7 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   if (!docs) out.push(`${fn}: нужен docs, что делает функция`);
   else if ([...docs].length > DOCS_MAX) out.push(`${fn}: docs больше ${DOCS_MAX} символов`);
   if (PUBLIC.has(f.kind)) {
-    if (!f.callers?.iframe && !f.callers?.api) out.push(`${fn}: открытой функции нужен callers: { iframe: true } и/или { api: true }, иначе её никто не вызовет`);
+    if (!f.callers?.ui && !f.callers?.api) out.push(`${fn}: открытой функции нужен callers: { ui: true } и/или { api: true }, иначе её никто не вызовет`);
   } else if (f.callers) out.push(`${fn}: callers бывает только у query, mutation, action и job`);
   if (f.callers?.api && f.returns === undefined)
     out.push(`${fn}: функции, открытой внешнему API (callers.api), нужен returns: схема ответа это контракт для внешних клиентов`);

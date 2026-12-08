@@ -76,10 +76,10 @@ describe('apps/tasks', () => {
 describe('функции по экспортам модулей', () => {
   test('псевдоним, реэкспорт и общий код в подпапке; обычные экспорты не функции', async () => {
     const dir = copy('tasks', 'build-exports');
-    writeFileSync(join(dir, 'server/lib.ts'), 'import { query } from "../_generated/server";\nexport const hidden = query({ docs: "x", callers: { iframe: true }, args: {}, handler: () => 1 });\n');
+    writeFileSync(join(dir, 'server/lib.ts'), 'import { query } from "../_generated/server";\nexport const hidden = query({ docs: "x", callers: { ui: true }, args: {}, handler: () => 1 });\n');
     writeFileSync(
       join(dir, 'server/extra.ts'),
-      'import { query } from "../_generated/server";\nconst pingImpl = query({ docs: "x", callers: { iframe: true }, args: {}, handler: () => "pong" });\nexport { pingImpl as ping };\nexport { hidden as fromLib } from "./lib";\nexport const plain = 42;\nexport function helper() { return 1; }\n'
+      'import { query } from "../_generated/server";\nconst pingImpl = query({ docs: "x", callers: { ui: true }, args: {}, handler: () => "pong" });\nexport { pingImpl as ping };\nexport { hidden as fromLib } from "./lib";\nexport const plain = 42;\nexport function helper() { return 1; }\n'
     );
     await build(dir, { log: () => {} });
     const fns = json(dir, 'app.json').functions;

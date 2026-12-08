@@ -3,7 +3,7 @@ import { action } from "../_generated/server";
 
 export const hello = action({
   docs: "Бот здоровается с сотрудником в личных сообщениях и возвращает номер сообщения",
-  callers: { iframe: true },
+  callers: { ui: true },
   pachca: { bot: ["users:read", "messages:create"] },
   args: {},
   handler: async (ctx): Promise<{ messageId: number }> => {

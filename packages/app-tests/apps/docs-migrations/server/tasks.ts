@@ -6,7 +6,7 @@ export const DEFAULT_PRIORITY = 3;
 
 export const list = query({
   docs: "Задачи сотрудника, новые сверху, до 100",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["tasks"] },
   args: {},
   returns: v.array(v.object({ ...doc(schema, "tasks").fields, priority: v.number() })),
@@ -24,7 +24,7 @@ export const list = query({
 
 export const add = mutation({
   docs: "Добавляет задачу сотрудника с приоритетом",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { write: ["tasks"] },
   args: { title: v.string(), priority: v.optional(v.number()) },
   returns: v.id("tasks"),

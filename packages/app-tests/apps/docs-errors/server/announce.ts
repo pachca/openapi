@@ -5,7 +5,7 @@ import { internal } from "../_generated/api";
 // Кому и что писать, решает мутация: с экрана приходит только id своей брони
 export const send = mutation({
   docs: "Ставит отправку сообщения о своей брони",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["bookings"] },
   calls: ["notify.tell"],
   args: { id: v.id("bookings") },

@@ -6,7 +6,7 @@ const api = connection({ host: "api.example.com", secret: "API_KEY", header: "Au
 
 export const list = query({
   docs: "Пункты списка по отметке, по порядку",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["items"] },
   args: { list: v.id("lists"), done: v.optional(v.boolean()) },
   returns: v.array(v.object({ text: v.string(), rank: v.number() })),
@@ -21,7 +21,7 @@ export const list = query({
 
 export const add = mutation({
   docs: "Добавляет пункт в список",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   audiences: [editors],
   db: { write: ["items"] },
   args: { list: v.ref("lists"), text: v.string(), image: v.optional(v.file()) },
@@ -34,7 +34,7 @@ export const add = mutation({
 
 export const search = action({
   docs: "Ищет во внешнем API",
-  callers: { iframe: true },
+  callers: { ui: true },
   fetch: [api],
   pachca: { user: ["chats:read"] },
   args: { q: v.string() },
@@ -48,7 +48,7 @@ export const search = action({
 
 export const image = query({
   docs: "Адрес картинки пункта",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["items"] },
   files: "read",
   args: { id: v.id("items") },
@@ -60,7 +60,7 @@ export const image = query({
 
 export const share = action({
   docs: "Пишет в чат число пунктов от бота и отмечает это заданием",
-  callers: { iframe: true },
+  callers: { ui: true },
   pachca: { bot: ["messages:create"], user: ["chats:read"] },
   calls: ["items.count", "items.tick"],
   args: { chat: v.number() },
@@ -102,7 +102,7 @@ export const tick = internalAction({
 
 export const send = job({
   docs: "Отправляет пункты во внешний сервис",
-  callers: { iframe: true },
+  callers: { ui: true },
   fetch: [api],
   args: { to: v.string(), tags: v.array(v.string()) },
   returns: v.object({ id: v.string() }),

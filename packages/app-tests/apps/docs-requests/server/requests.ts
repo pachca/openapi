@@ -8,7 +8,7 @@ import schema from "../schema";
 
 export const mine = query({
   docs: "Заявки сотрудника, новые сверху, до 100",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["requests"] },
   args: {},
   returns: v.array(doc(schema, "requests")),
@@ -28,7 +28,7 @@ const isApprover = async (ctx: Ctx<{ db: { read: ["approvers"] } }>, userId: str
 
 export const inbox = query({
   docs: "Заявки, которые ждут решения согласующего",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["approvers", "requests"] },
   args: {},
   handler: async (ctx) => {
@@ -43,7 +43,7 @@ export const inbox = query({
 
 export const create = mutation({
   docs: "Создаёт заявку и ставит сообщение согласующему",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["approvers"], write: ["requests"] },
   calls: ["notify.ask"],
   args: { kind: v.string(), startsOn: v.string(), endsOn: v.string(), approver: v.string(), comment: v.optional(v.string()) },
@@ -95,7 +95,7 @@ async function settle(ctx: SettleCtx, id: Id<"requests">, userId: string, approv
 
 export const decide = mutation({
   docs: "Согласует или отклоняет заявку из окна приложения",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["approvers"], write: ["requests"] },
   calls: ["notify.remind", "notify.changed"],
   args: { id: v.id("requests"), approve: v.boolean() },
@@ -117,7 +117,7 @@ export const decideByButton = internalMutation({
 
 export const cancel = mutation({
   docs: "Отзывает свою заявку и снимает напоминание",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["requests"] },
   calls: ["notify.changed"],
   args: { id: v.id("requests") },
@@ -135,7 +135,7 @@ export const cancel = mutation({
 /** Заявки, которые ждут решения. Администратор видит все: по ним он меняет согласующего. */
 export const waiting = query({
   docs: "Все заявки, которые ждут решения, до 200",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["requests"] },
   args: {},
   handler: async (ctx) => {
@@ -147,7 +147,7 @@ export const waiting = query({
 /** Согласующего убрали или он в отпуске: заявку решит другой, бот напишет ему заново. */
 export const reassign = mutation({
   docs: "Передаёт заявку другому согласующему и пишет ему заново",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["approvers"], write: ["requests"] },
   calls: ["notify.ask"],
   args: { id: v.id("requests"), approver: v.string() },
@@ -167,7 +167,7 @@ export const reassign = mutation({
 /** Бот не смог написать согласующему: заявитель отправляет заявку ещё раз. */
 export const resend = mutation({
   docs: "Отправляет недоставленную заявку согласующему ещё раз",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["requests"] },
   calls: ["notify.ask"],
   args: { id: v.id("requests") },

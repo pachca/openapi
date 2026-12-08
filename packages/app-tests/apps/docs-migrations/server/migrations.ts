@@ -7,7 +7,7 @@ const PORTION = 100;
 
 export const start = mutation({
   docs: "Запускает заполнение приоритета у старых задач",
-  callers: { iframe: true },
+  callers: { ui: true },
   calls: ["migrations.fillPriority"],
   args: {},
   handler: async (ctx): Promise<void> => {
@@ -35,7 +35,7 @@ export const fillPriority = internalMutation({
 
 export const done = query({
   docs: "Закончен ли перенос приоритета; не администратору null",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["tasks"] },
   args: {},
   handler: async (ctx) => {
@@ -60,7 +60,7 @@ export const moveTitle = internalMutation({
 
 export const startMove = mutation({
   docs: "Запускает перенос текста заметок в заголовок",
-  callers: { iframe: true },
+  callers: { ui: true },
   calls: ["migrations.moveTitle"],
   args: {},
   handler: async (ctx): Promise<void> => {

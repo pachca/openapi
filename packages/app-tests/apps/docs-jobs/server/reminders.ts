@@ -7,7 +7,7 @@ const YEAR = 365 * 24 * 60 * 60 * 1000;
 
 export const list = query({
   docs: "Напоминания сотрудника, новые сверху, до 100",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["reminders"] },
   args: {},
   returns: v.array(doc(schema, "reminders")),
@@ -24,7 +24,7 @@ export const list = query({
 
 export const add = mutation({
   docs: "Добавляет напоминание и ставит его отправку на указанное время, не позже чем через год",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { write: ["reminders"] },
   calls: ["reminders.deliver"],
   args: { text: v.string(), at: v.number() },
@@ -42,7 +42,7 @@ export const add = mutation({
 
 export const remove = mutation({
   docs: "Удаляет своё напоминание и снимает его отправку",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["reminders"] },
   args: { id: v.id("reminders") },
   handler: async (ctx, args) => {

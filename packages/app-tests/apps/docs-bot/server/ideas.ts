@@ -36,7 +36,7 @@ export const vote = internalMutation({
 
 export const accept = mutation({
   docs: "Принимает идею и ставит уведомление автору",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["ideas"] },
   calls: ["notices.accepted"],
   args: { id: v.id("ideas") },

@@ -8,7 +8,7 @@ import { namesOf } from "./people";
 /** Двести идей: последние или самые популярные. */
 export const list = query({
   docs: "Двести идей, последние или самые популярные, с именем автора и своим голосом",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["ideas", "votes", "people"] },
   args: { byVotes: v.boolean() },
   handler: async (ctx, { byVotes }) => {
@@ -24,7 +24,7 @@ export const list = query({
 
 export const add = mutation({
   docs: "Добавляет идею от имени сотрудника",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["ideas"] },
   args: { text: v.string() },
   handler: async (ctx, args): Promise<void> => {
@@ -38,7 +38,7 @@ export const add = mutation({
 /** Голос ставится и снимается одной кнопкой. Два нажатия подряд второго голоса не дадут. */
 export const vote = mutation({
   docs: "Ставит или снимает голос сотрудника за идею",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["ideas", "votes"] },
   args: { id: v.id("ideas") },
   handler: async (ctx, { id }): Promise<void> => {
@@ -55,7 +55,7 @@ export const vote = mutation({
 /** Автор убирает свою идею, администратор пространства любую. */
 export const remove = mutation({
   docs: "Удаляет идею: автор свою, администратор любую. Голоса удаляются следом",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { write: ["ideas"] },
   calls: ["ideas.sweep"],
   args: { id: v.id("ideas") },

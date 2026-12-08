@@ -9,7 +9,7 @@ const STATUSES: readonly string[] = ["new", "doing", "done"];
 
 export const inStatus = query({
   docs: "Задачи своего проекта в нужном статусе, до 100",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["projects", "tasks"] },
   args: { project: v.id("projects"), status: v.string() },
   handler: async (ctx, args) => {
@@ -25,7 +25,7 @@ const MAX = 500;
 
 export const page = query({
   docs: "Первые задачи своего проекта, новые сверху, и признак, что есть ещё",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["projects", "tasks"] },
   args: { project: v.id("projects"), limit: v.number() },
   returns: v.object({ tasks: v.array(doc(schema, "tasks")), more: v.boolean() }),
@@ -43,7 +43,7 @@ export const page = query({
 
 export const add = mutation({
   docs: "Добавляет задачу в свой проект и увеличивает счётчик задач",
-  callers: { iframe: true, api: true },
+  callers: { ui: true, api: true },
   db: { read: ["projects"], write: ["tasks", "counters"] },
   args: { project: v.id("projects"), text: v.string() },
   returns: v.id("tasks"),
@@ -59,7 +59,7 @@ export const add = mutation({
 
 export const setDue = mutation({
   docs: "Ставит или очищает срок задачи, дата в виде ГГГГ-ММ-ДД",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["projects"], write: ["tasks"] },
   args: { id: v.id("tasks"), due: v.string() },
   handler: async (ctx, args) => {
@@ -71,7 +71,7 @@ export const setDue = mutation({
 
 export const setStatus = mutation({
   docs: "Меняет статус задачи: new, doing или done",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["projects"], write: ["tasks"] },
   args: { id: v.id("tasks"), status: v.string() },
   handler: async (ctx, args) => {
@@ -83,7 +83,7 @@ export const setStatus = mutation({
 
 export const remove = mutation({
   docs: "Удаляет задачу из своего проекта и уменьшает счётчик задач",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["projects"], write: ["tasks", "counters"] },
   args: { id: v.id("tasks") },
   handler: async (ctx, args) => {
@@ -95,7 +95,7 @@ export const remove = mutation({
 
 export const importRows = mutation({
   docs: "Добавляет в свой проект задачи из таблицы одной транзакцией: ошибка в строке отменяет весь импорт",
-  callers: { iframe: true },
+  callers: { ui: true },
   db: { read: ["projects"], write: ["tasks", "counters"] },
   args: {
     project: v.id("projects"),

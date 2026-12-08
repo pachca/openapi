@@ -19,21 +19,21 @@ declare function writesFiles(ctx: Ctx<{ files: "write" }>): void;
 
 // Разрешено: у функции то же или шире
 export const wide = query({
-  docs: "x", callers: { iframe: true }, db: { read: ["notes", "other"] }, files: "read", args: {},
+  docs: "x", callers: { ui: true }, db: { read: ["notes", "other"] }, files: "read", args: {},
   handler: async (ctx) => { readNotes(ctx); readsFiles(ctx); },
 });
 export const writer = mutation({
-  docs: "x", callers: { iframe: true }, db: { write: ["notes"] }, files: "write", calls: ["t.m", "t.n"], args: {},
+  docs: "x", callers: { ui: true }, db: { write: ["notes"] }, files: "write", calls: ["t.m", "t.n"], args: {},
   handler: async (ctx) => { readNotes(ctx); writeNotes(ctx); schedulesM(ctx); readsFiles(ctx); writesFiles(ctx); },
 });
 export const net = action({
-  docs: "x", callers: { iframe: true }, fetch: ["a.example.com", "b.example.com"], pachca: { bot: ["chats:read", "messages:create"] }, calls: ["t.m"], args: {},
+  docs: "x", callers: { ui: true }, fetch: ["a.example.com", "b.example.com"], pachca: { bot: ["chats:read", "messages:create"] }, calls: ["t.m"], args: {},
   handler: async (ctx) => { fetchesA(ctx); fetchesAB(ctx); botChats(ctx); schedulesM(ctx); },
 });
 
 // Отказ: у функции другого или меньше
 export const otherTable = query({
-  docs: "x", callers: { iframe: true }, db: { read: ["other"] }, files: "read", args: {},
+  docs: "x", callers: { ui: true }, db: { read: ["other"] }, files: "read", args: {},
   handler: async (ctx) => {
     // @ts-expect-error хелпер читает notes, функция только other
     readNotes(ctx);
@@ -42,35 +42,35 @@ export const otherTable = query({
   },
 });
 export const otherWrite = mutation({
-  docs: "x", callers: { iframe: true }, db: { read: ["notes"], write: ["other"] }, args: {},
+  docs: "x", callers: { ui: true }, db: { read: ["notes"], write: ["other"] }, args: {},
   handler: async (ctx) => {
     // @ts-expect-error хелпер пишет в notes, функция только читает её
     writeNotes(ctx);
   },
 });
 export const writeOther = mutation({
-  docs: "x", callers: { iframe: true }, db: { write: ["other"] }, args: {},
+  docs: "x", callers: { ui: true }, db: { write: ["other"] }, args: {},
   handler: async (ctx) => {
     // @ts-expect-error хелпер читает notes, функция пишет только в other
     readNotes(ctx);
   },
 });
 export const noCalls = mutation({
-  docs: "x", callers: { iframe: true }, args: {},
+  docs: "x", callers: { ui: true }, args: {},
   handler: async (ctx) => {
     // @ts-expect-error у функции нет calls
     schedulesM(ctx);
   },
 });
 export const otherCalls = mutation({
-  docs: "x", callers: { iframe: true }, calls: ["t.n"], args: {},
+  docs: "x", callers: { ui: true }, calls: ["t.n"], args: {},
   handler: async (ctx) => {
     // @ts-expect-error у функции в calls только t.n
     schedulesM(ctx);
   },
 });
 export const fewerHosts = action({
-  docs: "x", callers: { iframe: true }, fetch: ["a.example.com"], pachca: { bot: ["messages:create"] }, args: {},
+  docs: "x", callers: { ui: true }, fetch: ["a.example.com"], pachca: { bot: ["messages:create"] }, args: {},
   handler: async (ctx) => {
     // @ts-expect-error хелпер ходит ещё на b.example.com
     fetchesAB(ctx);
@@ -79,7 +79,7 @@ export const fewerHosts = action({
   },
 });
 export const otherHost = action({
-  docs: "x", callers: { iframe: true }, fetch: ["b.example.com"], args: {},
+  docs: "x", callers: { ui: true }, fetch: ["b.example.com"], args: {},
   handler: async (ctx) => {
     // @ts-expect-error хелпер ходит на a.example.com
     fetchesA(ctx);

@@ -8,7 +8,7 @@ export { browserAllows, defineBrowser, type Browser, type BrowserUrl } from "./b
 
 /**
  * Ошибка вызова функции: `code` и `status` из `AppError` на сервере, `connection_lost`, `launch_required`, `version_changed`
- * (загружена новая версия, документ устарел) и другие.
+ * (загружена новая версия, документ устарел), `access_changed` (изменился доступ сотрудника, нужен перезапуск) и другие.
  */
 export interface FunctionError extends Error {
   readonly name: "FunctionError";

@@ -6,7 +6,7 @@ import { leaveGhost } from "./ghost.js";
 import { openLayer, ownsEvent, setOpener, syncLayers, type Layer } from "./layers.js";
 import { isTouch } from "./touch.js";
 
-export function useOverlay(onClose: () => unknown, ref: Ref<HTMLDivElement> | undefined, motion: "fade" | "slide") {
+export function useOverlay(onClose: () => unknown, ref: Ref<HTMLDivElement> | undefined, motion: "fade" | "slide" | "rise") {
   const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
   const [footer, setFooter] = useState<HTMLElement | null>(null);
   const [layer] = useState<Layer>(() => ({ popup: null, backdrop: null }));

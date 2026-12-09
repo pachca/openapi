@@ -5,6 +5,8 @@ import { createRoot } from "react-dom/client";
 import { Accordion, type AccordionItem } from "../src/ui/Accordion.js";
 import { Button } from "../src/ui/Button.js";
 import { Collapsible } from "../src/ui/Collapsible.js";
+import { Command, type CommandProps } from "../src/ui/Command.js";
+import { Drawer } from "../src/ui/Drawer.js";
 import { Form } from "../src/ui/Form.js";
 import { Input } from "../src/ui/Input.js";
 import { RangeSlider, type NumberRange } from "../src/ui/RangeSlider.js";
@@ -609,4 +611,158 @@ test("css панелей: узкое окно, уменьшенное движе
   const rules = css.replace(/:root \{[^}]*\}/, "").replace(/mask-image: [^;]*;/g, "");
   expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|oklch\(|hsl\(/i);
   expect(rules).not.toMatch(/--pui-[a-z-]*\d/);
+});
+
+function WithDrawer({ onClose, stays }: { onClose?: () => void; stays?: boolean }) {
+  const [shown, show] = useState(false);
+  return (
+    <>
+      <button id="open" onClick={() => show(true)}>
+        открыть
+      </button>
+      {shown && (
+        <Drawer
+          title="Выберите комнату"
+          description="Свободны сейчас"
+          actions={<Button variant="primary">Забронировать</Button>}
+          className="mine"
+          onClose={() => {
+            onClose?.();
+            if (!stays) show(false);
+          }}
+        >
+          комнаты
+        </Drawer>
+      )}
+    </>
+  );
+}
+
+test("Drawer: в портале с ролью окна, названа, фокус на панели и обратно, закрывается значком", async () => {
+  const { el } = await render(<WithDrawer />);
+  await openSheet();
+  const drawer = one('[role="dialog"]');
+  expect(el.contains(drawer)).toBe(false);
+  expect(drawer.className).toBe("pui-drawer mine");
+  expect(document.getElementById(drawer.getAttribute("aria-labelledby")!)?.textContent).toBe("Выберите комнату");
+  expect(document.getElementById(drawer.getAttribute("aria-describedby")!)?.textContent).toBe("Свободны сейчас");
+  expect(focused()).toBe(drawer);
+  expect(one(".pui-drawer-grip").getAttribute("aria-hidden")).toBe("true");
+  expect(one(".pui-drawer-body").textContent).toBe("комнаты");
+  expect(one(".pui-drawer-footer").textContent).toBe("Забронировать");
+  await click(button("Скрыть"));
+  await pause(60);
+  expect(all('[role="dialog"]')).toHaveLength(0);
+  expect(focused().id).toBe("open");
+});
+
+test("Drawer: Esc и нажатие на фон просят закрыть, панель открыта, пока её рисуют, пустой низ скрыт", async () => {
+  const closed = vi.fn();
+  await render(<WithDrawer onClose={closed} stays />);
+  await openSheet();
+  await key(focused(), "Escape");
+  await pause(30);
+  expect(closed).toHaveBeenCalledTimes(1);
+  expect(all('[role="dialog"]')).toHaveLength(1);
+  await click(one(".pui-dialog-backdrop"));
+  await pause(30);
+  expect(closed).toHaveBeenCalledTimes(2);
+  await click(one(".pui-drawer-body"));
+  expect(closed).toHaveBeenCalledTimes(2);
+});
+
+test("Drawer: без кнопок низ пуст, без пояснения строки под заголовком нет", async () => {
+  await render(<Drawer title="Пусто" onClose={() => {}} />);
+  await pause(30);
+  expect(one(".pui-drawer-footer").childElementCount).toBe(0);
+  expect(all(".pui-drawer-description")).toHaveLength(0);
+});
+
+async function typeInto(input: HTMLInputElement, text: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+const COMMANDS: CommandProps["items"] = [
+  { id: "new", label: "Новая заявка", keywords: ["создать"], keys: ["⌘", "N"], onSelect: () => {} },
+  { title: "Переход", items: [{ id: "board", label: "Доска", icon: "list", onSelect: () => {} }, { id: "off", label: "Архив", disabled: true, onSelect: () => {} }] },
+];
+
+test("Command: окно с названием, фокус в поиске, группы и подписи, выбранная первая, сочетание только подсказкой", async () => {
+  await render(<Command label="Команды" items={COMMANDS} onClose={() => {}} />);
+  await pause(30);
+  const palette = one('[role="dialog"]');
+  expect(palette.getAttribute("aria-label")).toBe("Команды");
+  expect(focused().getAttribute("role")).toBe("searchbox");
+  expect(all('[role="option"]').map((item) => item.textContent)).toEqual(["Новая заявка⌘N", "Доска", "Архив"]);
+  expect(all('[role="option"]').map((item) => item.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
+  expect(one(".pui-command-title").textContent).toBe("Переход");
+  expect(one(".pui-command-keys").getAttribute("aria-hidden")).toBe("true");
+  expect(one('[role="combobox"]').getAttribute("aria-activedescendant")).toBe(all('[role="option"]')[0]!.id);
+  expect(all('[role="option"]')[2]!.getAttribute("aria-disabled")).toBe("true");
+});
+
+test("Command: поиск по названию и словам, ё как е, пусто показывает текст, стрелки обходят и пропускают недоступные", async () => {
+  await render(<Command label="Команды" items={COMMANDS} onClose={() => {}} empty="Нет такого" />);
+  await pause(30);
+  const input = one<HTMLInputElement>("input");
+  await typeInto(input, "создать");
+  expect(all('[role="option"]').map((item) => item.textContent)).toEqual(["Новая заявка⌘N"]);
+  await typeInto(input, "ДОСКА");
+  expect(all('[role="option"]').map((item) => item.textContent)).toEqual(["Доска"]);
+  await typeInto(input, "нет");
+  expect(all('[role="option"]')).toHaveLength(0);
+  expect(one(".pui-command-empty").textContent).toBe("Нет такого");
+  await typeInto(input, "");
+  const selected = () => all('[role="option"]').findIndex((item) => item.getAttribute("aria-selected") === "true");
+  await key(input, "ArrowDown");
+  expect(selected()).toBe(1);
+  await key(input, "ArrowDown");
+  expect(selected()).toBe(0);
+  await key(input, "ArrowUp");
+  expect(selected()).toBe(1);
+  await key(input, "End");
+  expect(selected()).toBe(1);
+  await key(input, "Home");
+  expect(selected()).toBe(0);
+});
+
+test("Command: Enter и нажатие вызывают команду после закрытия окна, недоступная не вызывается, отказ уведомлением", async () => {
+  const calls: string[] = [];
+  const items: CommandProps["items"] = [
+    { id: "a", label: "Первая", onSelect: () => void calls.push("a") },
+    { id: "b", label: "Вторая", onSelect: () => void calls.push("b") },
+    { id: "c", label: "Третья", disabled: true, onSelect: () => void calls.push("c") },
+    { id: "d", label: "Сломана", onSelect: () => Promise.reject(new Error("нет")) },
+  ];
+  function Host() {
+    const [shown, show] = useState(true);
+    return shown ? <Command label="Команды" items={items} onClose={() => show(false)} /> : <span id="closed" />;
+  }
+  await render(<Host />);
+  await pause(30);
+  await key(one("input"), "ArrowDown");
+  await key(one("input"), "Enter");
+  await pause(30);
+  expect(calls).toEqual(["b"]);
+  expect(all('[role="dialog"]')).toHaveLength(0);
+  await render(<Host />);
+  await pause(30);
+  await click(all('[role="option"]')[2]!);
+  expect(calls).toEqual(["b"]);
+  expect(all('[role="dialog"]')).toHaveLength(1);
+  await click(all('[role="option"]')[3]!);
+  await pause(30);
+  expect(toasts().join(" ")).toContain("Не получилось");
+});
+
+test("Command: Esc закрывает окно, пока строка пуста", async () => {
+  const closed = vi.fn();
+  await render(<Command label="Команды" items={COMMANDS} onClose={closed} />);
+  await pause(30);
+  await key(one("input"), "Escape");
+  await pause(30);
+  expect(closed).toHaveBeenCalledTimes(1);
 });

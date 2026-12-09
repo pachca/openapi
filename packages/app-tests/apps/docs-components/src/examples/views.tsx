@@ -4,6 +4,7 @@ import {
   Accordion,
   Breadcrumb,
   Card,
+  Carousel,
   Collapsible,
   Filter,
   FilterMulti,
@@ -12,6 +13,7 @@ import {
   ListItem,
   NavTab,
   NavTabs,
+  Sidebar,
   Stack,
   Switch,
   Tabs,
@@ -150,5 +152,44 @@ export function CollapsibleExample() {
         </Collapsible>
       </Stack>
     </Card>
+  );
+}
+
+export function SidebarExample() {
+  const [section, setSection] = useState("general");
+  const [collapsed, setCollapsed] = useState(false);
+  return (
+    <Sidebar
+      label="Настройки"
+      value={section}
+      onChange={setSection}
+      collapsed={collapsed}
+      onCollapsedChange={setCollapsed}
+      header={<Text>Офис в Казани</Text>}
+      items={[
+        { id: "general", label: "Общие", icon: "settings" },
+        {
+          title: "Доступ",
+          items: [
+            { id: "people", label: "Сотрудники", icon: "user", count: 24 },
+            { id: "roles", label: "Роли и права", icon: "key-round" },
+          ],
+        },
+      ]}
+    >
+      <Text>Экран раздела «{section}»</Text>
+    </Sidebar>
+  );
+}
+
+export function CarouselExample() {
+  return (
+    <Carousel label="Тарифы">
+      {["Старт", "Команда", "Бизнес"].map((name, index) => (
+        <Card key={name} title={name} description={`${index * 500} ₽ в месяц`}>
+          <Text>До {(index + 1) * 25} сотрудников</Text>
+        </Card>
+      ))}
+    </Carousel>
   );
 }

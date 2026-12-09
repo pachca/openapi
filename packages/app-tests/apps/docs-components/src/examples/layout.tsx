@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import {
   Button,
   Card,
+  CodeBlock,
   Divider,
   ExpandableText,
   Filter,
@@ -184,4 +185,8 @@ export function ExpandableTextExample() {
       </ExpandableText>
     </Card>
   );
+}
+
+export function CodeBlockExample() {
+  return <CodeBlock language="json" label="Пример ответа" code={'{\n  "id": 142,\n  "status": "approved"\n}'} />;
 }

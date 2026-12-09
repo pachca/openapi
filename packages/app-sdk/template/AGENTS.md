@@ -339,7 +339,9 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               Heading(level, actions), Text(tone, size, lines), Stack, Row(justify, align), Grid(min), Divider
     Разделы   NavTabs с <NavTab render={<Link to="/notes" />} count> по адресам, Tabs(label, value, onChange, items) внутри экрана,
               раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta),
-              Breadcrumb(items: { label, render }[]) путь к записи
+              Breadcrumb(items: { label, render }[]) путь к записи, Sidebar(label, items: { id, label, icon, count, render }[] или группы
+              { title, items }, value, onChange, header, footer, collapsed, onCollapsedChange) боковое меню разделов с содержимым в children,
+              Carousel(label) лента карточек
     Отбор     Filter и FilterMulti(label, value, onChange, options), SearchInput(value, onChange)
     Список    List(label, empty) с <ListItem title tag description meta start end onClick render />, LoadMore(hasMore, onLoad), Pagination(page, pages, onPageChange)
     Таблица   Table(label, rows, rowKey, columns: { title, cell, align, hideInPanel, sortBy }[], onRowClick | rowLink, empty, sort,
@@ -360,21 +362,28 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               Avatar(name, src), AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг
               Person или Avatar: карточка сотрудника при наведении или нажатии
     Текст     Markdown(text, size: md | sm, me, onMention) как в Пачке, HTML в тексте остаётся текстом, ExpandableText(lines,
-              onMore) режет длинное до «Подробнее», CopyField(value, mono) значение с кнопкой «Скопировать»
+              onMore) режет длинное до «Подробнее», CopyField(value, mono) значение с кнопкой «Скопировать», CodeBlock(code, language)
+    Переписка Message(name, avatar, icon, time, own, status: sending | failed, onRetry), Bubble(tone), Marker(tone) линия «Сегодня», Attachment(name,
+              size, onOpen, onRemove), MessageScroller(label, height, onReachTop) лента, едет за новым, Trace(steps: { title, detail,
+              state: running | done | failed }[]) ход работы ассистента, Questionnaire(questions, answers, onAnswersChange, onSubmit)
     Действия  Button(variant: primary | secondary | ghost | danger | link, size: sm, icon, compactIcon, busy, onClick | render),
               IconButton(icon, label), Menu(trigger, items: { label, icon, onSelect }[]), Popover(trigger), Tooltip(content),
-              CopyButton(value, label, variant: icon | button)
+              CopyButton(value, label, variant: icon | button), Toggle(pressed, onPressedChange, icon), ButtonGroup(label) склеивает кнопки,
+              ContextMenu(items) по правой кнопке и HoverCard(trigger) по наведению только дополняют кнопку: на телефоне их нет
     Форма     form = useForm({ title: "", days: null as number | null }), Form(submit, onSubmit, actions) на экране,
               FormDialog(title, submit, onSubmit, onClose) в окне, в полях {...form.field("title")}, во флажках {...form.check("ok")}
     Поля      Input(type, placeholder, maxLength), Textarea, NumberInput(min, max, unit), DateInput "2026-12-02" (today(),
               addDays(дата, дни)), DateRangeInput(from, to), TimeInput "10:30", FileInput(value, multiple, maxSize), Checkbox и
               Switch(checked), Slider(value, onChange, onCommit, min, max, step, format, marks), RangeSlider(value: { from, to },
-              minGap), Field вокруг своего поля. У каждого label (обязателен), hint, required, hideLabel
+              minGap), Calendar(value, onChange, min, max) открытый месяц, OtpInput(length, onComplete) код из СМС, Field вокруг своего
+              поля. У каждого label (обязателен), hint, required, hideLabel
     Выбор     Select, Combobox с поиском, MultiSelect, RadioGroup, SegmentedControl: options это { open: "Открыта" } или
               { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, avatar, description }[]. В строке фильтров над
               списком Select, MultiSelect, Combobox и PeopleSelect с variant="filter": текст со стрелкой без рамки.
-              SegmentedControl: переключатель вида («Карточки», «Таблица») или периода, с iconOnly только значки из start (label подсказка)
+              SegmentedControl: переключатель вида («Карточки», «Таблица») или периода, с iconOnly только значки из start (label подсказка), ToggleGroup те же варианты, но включаются несколько
     Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, actions, headerActions) панель справа,
+              Drawer(title, onClose, actions) панель снизу для короткого выбора, Command(label, items: { id, label, icon, keys, keywords, onSelect }[]
+              или группы { title, items }, onClose) окно поиска команд,
               await confirm({ title, text, confirm, danger }), toast(text, { tone: "success" }), Banner(tone, title, actions),
               Empty(title, description, icon, action), Loading, Skeleton, Spinner, ErrorScreen(error, onRetry), errorText(ошибка)
 

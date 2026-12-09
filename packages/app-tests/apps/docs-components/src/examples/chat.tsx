@@ -1,0 +1,84 @@
+import { useState } from "react";
+import {
+  Attachment,
+  Bubble,
+  Marker,
+  Message,
+  MessageScroller,
+  Questionnaire,
+  Stack,
+  toast,
+  Trace,
+} from "@pachca/app-react/ui";
+
+export function MessageExample() {
+  return (
+    <Stack gap={12}>
+      <Message name="Дарья Титова" time="10:42">Монитор заказали, привезут в четверг</Message>
+      <Message own time="10:44">Спасибо!</Message>
+      <Message own status="failed" onRetry={() => toast("Отправили ещё раз")}>Это не ушло</Message>
+    </Stack>
+  );
+}
+
+export function BubbleExample() {
+  return (
+    <Stack gap={8}>
+      <Bubble>Чужое сообщение</Bubble>
+      <Bubble tone="own">Своё сообщение</Bubble>
+    </Stack>
+  );
+}
+
+export function MarkerExample() {
+  return (
+    <Stack gap={12}>
+      <Marker>Сегодня</Marker>
+      <Marker tone="primary">Новые сообщения</Marker>
+    </Stack>
+  );
+}
+
+export function AttachmentExample() {
+  return <Attachment name="Договор поставки.pdf" size="2,4 МБ" onOpen={() => toast("Открыли файл")} onRemove={() => toast("Убрали")} />;
+}
+
+export function MessageScrollerExample() {
+  const [count, setCount] = useState(5);
+  return (
+    <MessageScroller label="Переписка с ассистентом" height={260} onReachTop={() => setCount(count + 5)}>
+      <Marker>Сегодня</Marker>
+      {Array.from({ length: count }, (_, index) => (
+        <Message key={index} own={index % 2 === 1} name={index % 2 ? undefined : "Дарья Титова"} time={`10:${40 + index}`}>
+          Заявка № {140 + index}
+        </Message>
+      ))}
+    </MessageScroller>
+  );
+}
+
+export function TraceExample() {
+  return (
+    <Trace
+      steps={[
+        { title: "Искал заявки за неделю", detail: "найдено 14", state: "done" },
+        { title: "Считаю итоги по отделам", state: "running" },
+      ]}
+    />
+  );
+}
+
+export function QuestionnaireExample() {
+  const [answers, setAnswers] = useState<Record<string, readonly string[]>>({});
+  return (
+    <Questionnaire
+      questions={[
+        { id: "period", title: "За какой период собрать отчёт?", options: { week: "Неделя", month: "Месяц" } },
+        { id: "dept", title: "Какие отделы включить?", options: { sales: "Продажи", buy: "Закупки" }, multiple: true },
+      ]}
+      answers={answers}
+      onAnswersChange={setAnswers}
+      onSubmit={() => toast("Ответы отправлены", { tone: "success" })}
+    />
+  );
+}

@@ -3,8 +3,12 @@ import { Link } from "@tanstack/react-router";
 import { useMutation } from "@pachca/app-react";
 import {
   Button,
+  ButtonGroup,
+  Card,
   Checkbox,
+  ContextMenu,
   CopyButton,
+  HoverCard,
   IconButton,
   Kbd,
   Menu,
@@ -12,6 +16,7 @@ import {
   Row,
   Text,
   toast,
+  Toggle,
   Tooltip,
 } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
@@ -102,5 +107,52 @@ export function CopyButtonExample() {
       <CopyButton value={link} label="Скопировать ссылку" />
       <CopyButton value={link} variant="button" label="Скопировать ссылку" />
     </Row>
+  );
+}
+
+export function ToggleExample() {
+  const [mine, setMine] = useState(true);
+  const [pinned, setPinned] = useState(false);
+  return (
+    <Row>
+      <Toggle pressed={mine} onPressedChange={setMine}>Только мои</Toggle>
+      <Toggle pressed={pinned} onPressedChange={setPinned} icon="bookmark" label="Закрепить" />
+    </Row>
+  );
+}
+
+export function ButtonGroupExample() {
+  return (
+    <ButtonGroup label="Решение по заявке">
+      <Button onClick={() => toast("Заявка принята")}>Принять</Button>
+      <Button onClick={() => toast("Отправили на доработку")}>На доработку</Button>
+      <Button onClick={() => toast("Заявка отклонена")}>Отклонить</Button>
+    </ButtonGroup>
+  );
+}
+
+export function ContextMenuExample() {
+  return (
+    <ContextMenu
+      items={[
+        { label: "Открыть", icon: "eye", onSelect: () => toast("Открыли заявку") },
+        { label: "Изменить", icon: "pencil", onSelect: () => toast("Изменили заявку") },
+        "divider",
+        { label: "Удалить", icon: "trash-2", tone: "red", onSelect: () => toast("Заявку удалили") },
+      ]}
+    >
+      <Card title="Монитор 27 дюймов" description="Нажмите правой кнопкой, на телефоне долгим нажатием" />
+    </ContextMenu>
+  );
+}
+
+export function HoverCardExample() {
+  return (
+    <Text>
+      Заявка пришла от отдела{" "}
+      <HoverCard trigger={<a href="https://pachca.com">продаж</a>}>
+        <Text>Отдел продаж: 12 сотрудников, руководитель Дарья Титова.</Text>
+      </HoverCard>
+    </Text>
   );
 }

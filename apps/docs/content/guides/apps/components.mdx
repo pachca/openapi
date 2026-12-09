@@ -45,6 +45,15 @@ related:
 | Где сотрудник в глубине приложения | [`Breadcrumb`](#breadcrumb) |
 | Записи по этапам, которые переносят из колонки в колонку | [`Board`](/guides/apps/components-data#board) |
 | Одну запись целиком | [`Card`](/guides/apps/components-data#card) и [`Facts`](/guides/apps/components-data#facts) |
+| Длинный список разделов слева от содержимого, настройки с группами | [`Sidebar`](#sidebar) |
+| Включить и выключить кнопкой, несколько связанных кнопок | [`Toggle`](#toggle), [`ButtonGroup`](#buttongroup) |
+| Выбор из короткого списка снизу, особенно на телефоне | [`Drawer`](#drawer) |
+| Быстрый переход и команды по набору слова | [`Command`](#command) |
+| Переписка, ответы ассистента, ход его работы | [`Message`](#message), [`MessageScroller`](#messagescroller), [`Trace`](#trace), [`Questionnaire`](#questionnaire) |
+| Несколько карточек одного размера в ленте | [`Carousel`](#carousel) |
+| Код, запрос или ответ сервиса | [`CodeBlock`](#codeblock) |
+| Действия по правой кнопке, пояснение по наведению | [`ContextMenu`](#contextmenu), [`HoverCard`](#hovercard) |
+| День в открытом календаре, код из СМС | [`Calendar`](/guides/apps/components-forms#calendar), [`OtpInput`](/guides/apps/components-forms#otpinput) |
 | Подробности записи сбоку, не уходя со списка | [`Sheet`](#sheet) |
 | Кто и когда согласует запись | [`Steps`](/guides/apps/components-data#steps) |
 | Итоги и доли | [`Stat`](/guides/apps/components-data#stat) в [`Grid`](#grid) |
@@ -194,6 +203,12 @@ related:
 
 Текст сотрудника, ответ ИИ или сообщение из Пачки можно показывать как есть, потому что HTML внутри остаётся текстом. Ссылкой становятся только адреса `https`, `http` и `mailto`. Пачка откроет из них только `https`, подробнее в разделе [Ссылки и переходы](/guides/apps/interface#ssylki-i-perehody). Картинки по ссылкам не загружаются, на их месте ссылка. Заголовок `#` в тексте становится заголовком третьего уровня, поэтому не спорит с заголовком экрана и карточки.
 
+### CodeBlock
+
+<AppRef id="ui:CodeBlock" />
+
+<AppSource app="docs-components" file="src/examples/layout.tsx" symbol="CodeBlockExample" imports="no" />
+
 ### ExpandableText
 
 <AppRef id="ui:ExpandableText" />
@@ -240,6 +255,18 @@ related:
 
 Буфер обмена браузера фрейму закрыт, поэтому кнопка копирует через выделение текста, а где так нельзя, через буфер обмена. Значение в поле с кнопкой справа показывает [`CopyField`](/guides/apps/components-forms#copyfield).
 
+### Toggle
+
+<AppRef id="ui:Toggle" />
+
+<AppSource app="docs-components" file="src/examples/actions.tsx" symbol="ToggleExample" imports="no" />
+
+### ButtonGroup
+
+<AppRef id="ui:ButtonGroup" />
+
+<AppSource app="docs-components" file="src/examples/actions.tsx" symbol="ButtonGroupExample" imports="no" />
+
 ### Menu
 
 <AppRef id="ui:Menu" />
@@ -247,6 +274,12 @@ related:
 <ImageCard src="/images/apps/ui/menu.webp" alt="Открытое меню по кнопке с тремя точками: «Изменить», «Без уведомлений», «Открыть архив» и после черты красное «Удалить»" caption="Menu" maxWidth={720} />
 
 <AppSource app="docs-components" file="src/examples/actions.tsx" symbol="MenuExample" imports="no" />
+
+### ContextMenu
+
+<AppRef id="ui:ContextMenu" />
+
+<AppSource app="docs-components" file="src/examples/actions.tsx" symbol="ContextMenuExample" imports="no" />
 
 ### Tooltip
 
@@ -263,6 +296,12 @@ related:
 <ImageCard src="/images/apps/ui/popover.webp" alt="Кнопка «Вид» и открытая под ней панель «Что показать» с флажками «Мои заявки» и «Завершённые»" caption="Popover" maxWidth={720} />
 
 <AppSource app="docs-components" file="src/examples/actions.tsx" symbol="PopoverExample" imports="no" />
+
+### HoverCard
+
+<AppRef id="ui:HoverCard" />
+
+<AppSource app="docs-components" file="src/examples/actions.tsx" symbol="HoverCardExample" imports="no" />
 
 ### Kbd
 
@@ -291,6 +330,12 @@ related:
 <ImageCard src="/images/apps/ui/nav-tabs.webp" alt="Вкладки «Заявки», «Архив» и «Настройки», первая подчёркнута" caption="NavTabs" maxWidth={720} />
 
 <AppSource app="docs-components" file="src/examples/views.tsx" symbol="NavTabsExample" imports="no" />
+
+### Sidebar
+
+<AppRef id="ui:Sidebar" />
+
+<AppSource app="docs-components" file="src/examples/views.tsx" symbol="SidebarExample" imports="no" />
 
 ### Breadcrumb
 
@@ -323,6 +368,12 @@ related:
 <ImageCard src="/images/apps/ui/filter-multi.webp" alt="Дни недели кнопками от «Пн» до «Вс», выбраны понедельник, среда и пятница" caption="FilterMulti" maxWidth={720} />
 
 <AppSource app="docs-components" file="src/examples/views.tsx" symbol="FilterMultiExample" imports="no" />
+
+### Carousel
+
+<AppRef id="ui:Carousel" />
+
+<AppSource app="docs-components" file="src/examples/views.tsx" symbol="CarouselExample" imports="no" />
 
 ### Accordion
 
@@ -376,6 +427,18 @@ related:
 <AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="SheetExample" imports="no" />
 
 Панель подходит для подробностей записи, которые смотрят, не уходя со списка, таблицы или календаря. Когда приложение открыто в сайдбаре или на телефоне, панель занимает всю ширину. Форма внутри ставит свои кнопки вниз панели и закрывает её после успешной отправки, как в `Dialog`. Запись, на которую ведёт ссылка, лучше показать отдельным экраном со своим адресом, подробнее в разделе [Page](#page).
+
+### Drawer
+
+<AppRef id="ui:Drawer" />
+
+<AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="DrawerExample" imports="no" />
+
+### Command
+
+<AppRef id="ui:Command" />
+
+<AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="CommandExample" imports="no" />
 
 ### confirm
 
@@ -452,6 +515,52 @@ related:
 <AppSource app="docs-components" file="src/examples/feedback.tsx" symbol="ErrorTextExample" imports="no" />
 
 Свой код отказа, например `slot_taken`, проверяют по полю `code`, подробнее в разделе [Своя ошибка с кодом](/guides/apps/errors#svoya-oshibka-s-kodom).
+
+## Переписка
+
+Блоки для ленты сообщений: переписка с ассистентом, комментарии к записи, журнал общения с клиентом. Лента собирается из `Message` и `Marker` внутри `MessageScroller`.
+
+### Message
+
+<AppRef id="ui:Message" />
+
+<AppSource app="docs-components" file="src/examples/chat.tsx" symbol="MessageExample" imports="no" />
+
+### Bubble
+
+<AppRef id="ui:Bubble" />
+
+<AppSource app="docs-components" file="src/examples/chat.tsx" symbol="BubbleExample" imports="no" />
+
+### Marker
+
+<AppRef id="ui:Marker" />
+
+<AppSource app="docs-components" file="src/examples/chat.tsx" symbol="MarkerExample" imports="no" />
+
+### Attachment
+
+<AppRef id="ui:Attachment" />
+
+<AppSource app="docs-components" file="src/examples/chat.tsx" symbol="AttachmentExample" imports="no" />
+
+### MessageScroller
+
+<AppRef id="ui:MessageScroller" />
+
+<AppSource app="docs-components" file="src/examples/chat.tsx" symbol="MessageScrollerExample" imports="no" />
+
+### Trace
+
+<AppRef id="ui:Trace" />
+
+<AppSource app="docs-components" file="src/examples/chat.tsx" symbol="TraceExample" imports="no" />
+
+### Questionnaire
+
+<AppRef id="ui:Questionnaire" />
+
+<AppSource app="docs-components" file="src/examples/chat.tsx" symbol="QuestionnaireExample" imports="no" />
 
 ## Значки
 

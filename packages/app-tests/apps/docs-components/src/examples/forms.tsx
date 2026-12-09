@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
 import {
+  addDays,
   Button,
+  Calendar,
   Card,
   Checkbox,
   Combobox,
@@ -18,6 +20,7 @@ import {
   Loading,
   MultiSelect,
   NumberInput,
+  OtpInput,
   PeopleMultiSelect,
   PeopleSelect,
   RadioGroup,
@@ -32,6 +35,8 @@ import {
   Textarea,
   TimeInput,
   toast,
+  today,
+  ToggleGroup,
   useForm,
 } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
@@ -423,4 +428,19 @@ export function CopyFieldExample() {
       <CopyField label="Номер счёта" mono value="INV-2026-00142" />
     </Stack>
   );
+}
+
+export function ToggleGroupExample() {
+  const [days, setDays] = useState<string[]>(["mon", "wed"]);
+  return <ToggleGroup label="Дни дежурства" value={days} onChange={setDays} options={{ mon: "Пн", tue: "Вт", wed: "Ср", thu: "Чт", fri: "Пт" }} />;
+}
+
+export function OtpInputExample() {
+  const [code, setCode] = useState("");
+  return <OtpInput label="Код из СМС" hint="Шесть цифр, код можно вставить целиком" value={code} onChange={setCode} onComplete={(done) => toast(`Код ${done} принят`, { tone: "success" })} />;
+}
+
+export function CalendarExample() {
+  const [date, setDate] = useState(addDays(today(), 2));
+  return <Calendar label="Дата приёма" value={date} onChange={setDate} min={today()} max={addDays(today(), 60)} />;
 }

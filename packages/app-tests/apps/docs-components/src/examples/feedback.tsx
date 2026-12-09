@@ -5,9 +5,11 @@ import {
   Banner,
   Button,
   Card,
+  Command,
   confirm,
   CopyButton,
   Dialog,
+  Drawer,
   EmojiIcon,
   Empty,
   ErrorScreen,
@@ -15,6 +17,7 @@ import {
   Facts,
   Loading,
   Person,
+  RadioGroup,
   Row,
   Sheet,
   Skeleton,
@@ -196,6 +199,56 @@ export function SheetExample() {
             ]}
           />
         </Sheet>
+      )}
+    </>
+  );
+}
+
+export function DrawerExample() {
+  const [open, setOpen] = useState(false);
+  const [room, setRoom] = useState("");
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Выбрать переговорку</Button>
+      {open && (
+        <Drawer
+          title="Выберите переговорку"
+          description="Свободны сейчас"
+          onClose={() => setOpen(false)}
+          actions={
+            <>
+              <Button onClick={() => setOpen(false)}>Отмена</Button>
+              <Button variant="primary" onClick={() => setOpen(false)}>Забронировать</Button>
+            </>
+          }
+        >
+          <RadioGroup label="Комната" hideLabel value={room} onChange={setRoom} options={{ oka: "Ока, 6 мест", volga: "Волга, 10 мест" }} />
+        </Drawer>
+      )}
+    </>
+  );
+}
+
+export function CommandExample() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Открыть команды</Button>
+      {open && (
+        <Command
+          label="Команды"
+          onClose={() => setOpen(false)}
+          items={[
+            { id: "new", label: "Новая заявка", icon: "plus", keys: ["⌘", "N"], keywords: ["создать"], onSelect: () => toast("Новая заявка") },
+            {
+              title: "Переход",
+              items: [
+                { id: "board", label: "Доска заявок", icon: "list", onSelect: () => toast("Доска") },
+                { id: "calendar", label: "Календарь отпусков", icon: "calendar", onSelect: () => toast("Календарь") },
+              ],
+            },
+          ]}
+        />
       )}
     </>
   );

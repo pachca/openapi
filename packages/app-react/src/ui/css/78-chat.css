@@ -1,0 +1,43 @@
+@layer pachca {
+  .pui-bubble { max-width: 100%; padding: 8px 12px; border-radius: var(--pui-radius-l); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+  .pui-bubble > * + * { margin-top: 8px; }
+  .pui-bubble-other { background: var(--pui-card-accent); color: var(--pui-foreground); }
+  .pui-bubble-own { background: var(--pui-primary-soft); color: var(--pui-foreground); }
+  .pui-bubble-plain { padding: 0; }
+  .pui-message { display: flex; align-items: flex-end; gap: 8px; max-width: 100%; }
+  .pui-message-own { justify-content: flex-end; }
+  .pui-message > .pui-avatar, .pui-message-gap { flex: none; align-self: flex-start; }
+  .pui-message-gap { width: 36px; }
+  .pui-message-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: min(560px, calc(100% - 44px)); }
+  .pui-message-own > .pui-message-main { align-items: flex-end; max-width: min(560px, 100%); }
+  .pui-message-name { padding-inline: 12px; color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 500; }
+  .pui-message-note { display: flex; align-items: center; gap: 4px; padding-inline: 12px; color: var(--pui-muted); font-size: 12px; line-height: 16px; }
+  .pui-message[data-status="failed"] .pui-message-note { color: var(--pui-destructive); }
+  .pui-message[data-status="sending"] .pui-bubble { opacity: 0.6; }
+  .pui-marker { display: flex; align-items: center; gap: 12px; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-weight: 500; }
+  .pui-marker::before, .pui-marker::after { flex: 1 1 0; height: 1px; background: var(--pui-border); content: ""; }
+  .pui-marker-primary { color: var(--pui-foreground-primary); }
+  .pui-marker-primary::before, .pui-marker-primary::after { background: var(--pui-primary-soft); }
+  .pui-attachment { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 4px 4px 4px 4px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background: var(--pui-card); }
+  .pui-attachment-open { display: flex; flex: 1 1 auto; align-items: center; gap: 10px; min-width: 0; padding: 0 8px 0 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; }
+  button.pui-attachment-open, a.pui-attachment-open { cursor: pointer; }
+  .pui-attachment-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--pui-radius-s); background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
+  .pui-attachment-text { display: flex; flex-direction: column; min-width: 0; }
+  .pui-attachment-name { overflow: hidden; font-size: 14px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-attachment-size { color: var(--pui-muted); font-size: 12px; line-height: 16px; }
+  .pui-scroller { position: relative; }
+  .pui-scroller-box { display: flex; flex-direction: column; gap: 12px; padding: 16px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .pui-scroller-box:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
+  .pui-scroller-box > * { flex: none; }
+  .pui-scroller-down { position: absolute; bottom: 12px; left: 50%; translate: -50% 0; box-shadow: var(--pui-shadow-md, var(--pui-shadow-sm)); }
+  .pui-trace-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .pui-trace-step { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; }
+  .pui-trace-marker { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; color: var(--pui-muted); }
+  .pui-trace-done .pui-trace-marker { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
+  .pui-trace-failed .pui-trace-marker { background: color-mix(in oklab, var(--pui-destructive) 14%, transparent); color: var(--pui-destructive); }
+  .pui-trace-marker > .pui-icon { stroke-width: 3; }
+  .pui-trace-text { display: flex; flex-direction: column; min-width: 0; }
+  .pui-trace-title { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+  .pui-trace-running .pui-trace-title { color: var(--pui-muted); }
+  .pui-trace-detail { color: var(--pui-muted); font-size: 13px; line-height: 16px; overflow-wrap: anywhere; }
+}

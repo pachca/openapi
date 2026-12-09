@@ -9,6 +9,8 @@ export interface ChoiceItem {
   description?: string | undefined;
   disabled?: boolean | undefined;
   start?: ReactNode;
+  /** Приглушённая строка («Все» в фильтре) */
+  muted?: boolean | undefined;
   /** Текст, по которому строку находят: без регистра и «ё» */
   search: string;
 }

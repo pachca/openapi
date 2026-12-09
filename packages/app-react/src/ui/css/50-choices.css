@@ -38,6 +38,19 @@
   :is(.pui-choice-popup-search, .pui-choice-popup-field) > .pui-choice-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; scroll-padding-block: 4px; scrollbar-width: thin; scrollbar-color: var(--pui-border) transparent; }
   .pui-choice-popup-field > .pui-choice-list { padding: 8px; scroll-padding-block: 8px; }
   .pui-choice-list[data-empty] { padding: 0; }
+  /* Список фильтра с поиском (Combobox и PeopleSelect с variant="filter"), как в «Тредах» веба: 288 пикселей, поле поиска в рамке, подсветка только под курсором */
+  .pui-choice-popup.pui-choice-popup-filter { width: min(288px, calc(100vw - 16px)); max-height: min(var(--available-height), 240px); }
+  .pui-choice-popup-filter > .pui-choice-search { z-index: auto; flex: none; gap: 0; min-height: 34px; margin: 8px; padding: 0 12px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: none; box-shadow: none; }
+  .pui-choice-popup-filter > .pui-choice-search:focus-within { border-color: var(--pui-border-elevated); }
+  .pui-choice-popup-filter > .pui-choice-search > .pui-icon:first-child { display: none; }
+  .pui-choice-popup-filter .pui-choice-search-input { height: 32px; font-size: 13px; line-height: 16px; font-weight: 400; }
+  .pui-choice-popup-filter .pui-choice-search-input::placeholder { color: var(--pui-muted); }
+  .pui-choice-popup-filter > .pui-choice-list { padding: 0 8px 8px; scroll-padding-block: 8px; }
+  .pui-choice-popup-filter .pui-choice-row[data-selected]:not([data-highlighted]) { background: none; }
+  .pui-choice-popup-filter:not([data-moved]) .pui-choice-row[data-highlighted] { background: none; }
+  .pui-choice-popup-filter .pui-choice-empty:not(:empty) { padding: 0 16px 8px; font-size: 14px; line-height: 20px; }
+  .pui-choice-row[data-muted] .pui-choice-title { color: var(--pui-muted); }
+  .pui-choice-row[data-muted] .pui-choice-start { color: var(--pui-muted-icon); }
   .pui-choice-row { display: flex; align-items: flex-start; gap: 12px; padding: 8px 10px; border-radius: var(--pui-radius-s); outline: none; font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; -webkit-user-select: none; user-select: none; }
   .pui-choice-row[data-highlighted], .pui-choice-row[data-selected]:not(.pui-choice-row-many) { background: var(--pui-card-accent); }
   .pui-choice-row[data-disabled] { opacity: 0.5; cursor: default; }
@@ -195,7 +208,7 @@
   }
   /* Палец. Текст в поле не меньше 16 px, иначе iOS увеличивает страницу при фокусе. Места нажатия от 44 px, сами элементы того же размера */
   @media (pointer: coarse) {
-    .pui-picker-input, .pui-choice-search-input, .pui-choice-button { font-size: 16px; }
+    .pui-picker-input, .pui-choice-search-input, .pui-choice-popup-filter .pui-choice-search-input, .pui-choice-button { font-size: 16px; }
     .pui-choice-row { min-height: 44px; }
     .pui-choice-row:not(:has(.pui-choice-more)) { padding-block: 12px; }
     .pui-picked-remove { position: relative; }

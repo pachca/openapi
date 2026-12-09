@@ -98,7 +98,7 @@ export function Rows({ items, label, picked, onScroll }: RowsProps) {
       <Parts.Empty className="pui-choice-empty">{emptyText(items)}</Parts.Empty>
       <Parts.List className="pui-choice-list" aria-label={label} onScroll={onScroll}>
         {(item: ChoiceItem) => (
-          <Parts.Item key={item.value} value={item.value} disabled={item.disabled} className={cx("pui-choice-row", set && "pui-choice-row-many")}>
+          <Parts.Item key={item.value} value={item.value} disabled={item.disabled} className={cx("pui-choice-row", set && "pui-choice-row-many")} data-muted={item.muted || undefined}>
             {set && <Tick checked={set.has(item.value)} />}
             <ChoiceText item={item} />
             {!set && (

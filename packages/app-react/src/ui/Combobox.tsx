@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Combobox as Parts } from "@base-ui/react/combobox";
 import { Icon } from "./Icon.js";
 import { Spinner } from "./Spinner.js";
@@ -57,24 +57,34 @@ export function Combobox<V extends string>({
   const items = useMemo(() => {
     const own = toItems(options);
     if (!own || !hasAll) return own;
-    const all: ChoiceItem = { value: ALL, label: allLabel as string, search: plain(allLabel as string), start: own.some((item) => item.start !== undefined) ? <Icon name="circle-user" size={20} /> : undefined };
+    const all: ChoiceItem = { value: ALL, label: allLabel as string, search: plain(allLabel as string), muted: true, start: own.some((item) => item.start !== undefined) ? <Icon name="circle-user" size={20} /> : undefined };
     return [all, ...own];
   }, [options, hasAll, allLabel]);
   const chosen = items?.find((item) => item.value === value);
   const search = useSearch(items, hasAll && value === "" ? ALL : value, true);
+  // Фильтр не подсвечивает строку, пока по списку не повели мышью или клавишами: выбранная при открытии не закрашена
+  const [moved, setMoved] = useState(false);
 
   return (
     <FieldFrame ids={ids} label={label} hideLabel={hideLabel || filter} hint={filter ? undefined : hint} error={filter ? undefined : error} required={required} className={cx(filter && "pui-field-filter", className)} style={style}>
       <div className="pui-choice">
         <Parts.Root<string, false, ChoiceItem>
           {...search.root}
+          autoHighlight={filter ? false : search.root.autoHighlight}
+          onItemHighlighted={(item, details) => {
+            if (details.reason !== "none") setMoved(true);
+            search.root.onItemHighlighted(item, details);
+          }}
           value={chosen ? chosen.value : hasAll && value === "" ? ALL : null}
           onValueChange={(next) => {
             if (next === ALL) {
               if (value !== "") void run(() => onChange("" as V));
             } else if (next !== null && next !== value) void run(() => onChange(next as V));
           }}
-          onOpenChange={search.setOpen}
+          onOpenChange={(next) => {
+            setMoved(false);
+            search.setOpen(next);
+          }}
           onInputValueChange={search.setQuery}
           disabled={disabled}
           readOnly={busy}
@@ -101,8 +111,8 @@ export function Combobox<V extends string>({
             {busy ? <Spinner size={16} className="pui-choice-spinner" /> : <Chevron />}
           </Parts.Trigger>
           <Parts.Portal className="pui-portal">
-            <Parts.Positioner className="pui-positioner" positionMethod="fixed" align="start" sideOffset={8} collisionPadding={8}>
-              <Parts.Popup className="pui-popup pui-choice-popup pui-choice-popup-search" aria-label={label}>
+            <Parts.Positioner className="pui-positioner" positionMethod="fixed" align="start" sideOffset={filter ? 5 : 8} collisionPadding={8}>
+              <Parts.Popup className={cx("pui-popup pui-choice-popup pui-choice-popup-search", filter && "pui-choice-popup-filter")} data-moved={moved || undefined} aria-label={label}>
                 <SearchField query={search.query} onClear={() => search.setQuery("")} />
                 <Rows items={items} label={label} onScroll={search.onScroll} />
               </Parts.Popup>

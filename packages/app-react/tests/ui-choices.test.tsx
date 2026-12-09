@@ -634,4 +634,6 @@ test("variant=\"filter\": текст со стрелкой без подписи
   const rows = [...document.querySelectorAll('[role="option"]')].map((row) => row.textContent);
   expect(rows[0]).toBe("Все");
   expect(rows).toHaveLength(4);
+  expect(document.querySelector('[role="option"]')?.hasAttribute("data-muted")).toBe(true);
+  expect(document.querySelector(".pui-choice-popup-filter")?.hasAttribute("data-moved")).toBe(false);
 });

@@ -89,6 +89,9 @@ const RU_TO_EN: Record<string, string> = {
 
 	// Example values — models
 	'Разработка': 'Development',
+	'отпуска': 'vacations',
+	'Созвон с клиентом': 'Call with the client',
+	'задачи': 'tasks',
 	'футболки': 't-shirts',
 	'Олег': 'Oleg',
 	'задач': 'task',

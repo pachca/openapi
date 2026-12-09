@@ -543,7 +543,20 @@ enum ChatSubtype {
   manifest_invalid: "Манифест приложения или его связь с функциями не подходит: по проблеме на строку в `payload.problems`",
   artifact_invalid: "Сборка приложения не подходит (функции, схема, статика, исходники): по проблеме на строку в `payload.problems`",
   migration_blocked: "Данные приложения не подходят под схему новой версии: по проблеме на строку в `payload.problems`",
-  quota_exceeded: "Превышена квота пространства на приложения: проблема — в `payload.problems`, квота, предел и занятое — в `payload.quota`, `payload.limit`, `payload.used`",
+  quota_exceeded: "Превышена квота пространства на приложения: проблема — в `payload.problems`, квота, предел и занятое — в `payload.quota`, `payload.limit`, `payload.used`",  invalid_args: "Аргументы функции приложения не подходят под её схему или не JSON-объект",
+  invalid_result: "Функция приложения вернула результат не по своей схеме",
+  unknown_function: "У приложения нет такой функции, или у него нет загруженной версии",
+  caller_forbidden: "Функция приложения не открыта внешнему API (`callers`)",
+  not_in_audience: "Вызывающему не видно приложение, или он не входит ни в одну аудиторию функции",
+  method_not_allowed: "Функцию, которая меняет данные (mutation или action), вызвали методом чтения",
+  read_only: "Функция чтения попыталась изменить данные приложения",
+  function_error: "Функция приложения упала: подробности в журнале приложения",
+  app_error: "Функция приложения отказала сама: её сообщение в `message`",
+  scope_required: "Токену не хватает разрешения на вызов функции или прав Пачки, нужных её цепочке вызовов",
+  rate_limited: "Слишком много вызовов функций приложения: повторите через `Retry-After` секунд",
+  app_unavailable: "Приложение сейчас не может выполнить функцию: повторите позже",
+  idempotency_in_progress: "Вызов функции с этим ключом повтора ещё выполняется",
+  idempotency_conflict: "Ключ повтора уже использован с другими аргументами функции",
 })
 enum ValidationErrorCode {
   @doc("Обязательное поле (не может быть пустым)")
@@ -755,6 +768,48 @@ enum ValidationErrorCode {
 
   @doc("Превышена квота пространства на приложения: проблема — в `payload.problems`, квота, предел и занятое — в `payload.quota`, `payload.limit`, `payload.used`")
   quota_exceeded: "quota_exceeded",
+
+  @doc("Аргументы функции приложения не подходят под её схему или не JSON-объект")
+  invalid_args: "invalid_args",
+
+  @doc("Функция приложения вернула результат не по своей схеме")
+  invalid_result: "invalid_result",
+
+  @doc("У приложения нет такой функции, или у него нет загруженной версии")
+  unknown_function: "unknown_function",
+
+  @doc("Функция приложения не открыта внешнему API (`callers`)")
+  caller_forbidden: "caller_forbidden",
+
+  @doc("Вызывающему не видно приложение, или он не входит ни в одну аудиторию функции")
+  not_in_audience: "not_in_audience",
+
+  @doc("Функцию, которая меняет данные (mutation или action), вызвали методом чтения")
+  method_not_allowed: "method_not_allowed",
+
+  @doc("Функция чтения попыталась изменить данные приложения")
+  read_only: "read_only",
+
+  @doc("Функция приложения упала: подробности в журнале приложения")
+  function_error: "function_error",
+
+  @doc("Функция приложения отказала сама: её сообщение в `message`")
+  app_error: "app_error",
+
+  @doc("Токену не хватает разрешения на вызов функции или прав Пачки, нужных её цепочке вызовов")
+  scope_required: "scope_required",
+
+  @doc("Слишком много вызовов функций приложения: повторите через `Retry-After` секунд")
+  rate_limited: "rate_limited",
+
+  @doc("Приложение сейчас не может выполнить функцию: повторите позже")
+  app_unavailable: "app_unavailable",
+
+  @doc("Вызов функции с этим ключом повтора ещё выполняется")
+  idempotency_in_progress: "idempotency_in_progress",
+
+  @doc("Ключ повтора уже использован с другими аргументами функции")
+  idempotency_conflict: "idempotency_conflict",
 }
 
 @doc("Тип аудит-события")
@@ -1968,8 +2023,10 @@ model InviteLink {
   drafts_write: "Создание, изменение и удаление черновиков и отложенных сообщений",
   important_messages_read: "Просмотр важных сообщений",
   important_messages_write: "Добавление сообщений в важные и удаление из важных",
-  apps_read: "Просмотр приложений, их журнала, исходников и имён секретов",
+  apps_read: "Просмотр доступных приложений, а у тех, что можно менять, их журнала, исходников и имён секретов",
   apps_write: "Создание, загрузка версий, изменение и удаление приложений и их секретов",
+  app_functions_read: "Список функций приложений и вызов функций чтения (query)",
+  app_functions_use: "Вызов функций приложений, которые меняют данные или действуют (mutation и action)",
 })
 // Скоупы, которые бэкенд выдаёт приложениям (`app: true` в config/oauth_scopes.yml pachca-back). Копию этого списка
 // сверяет spec/lib/oauth_scopes_spec.rb бэкенда: меняйте его там в том же изменении.
@@ -2038,8 +2095,10 @@ model InviteLink {
   drafts_write: #["owner", "admin", "user", "multi_guest"],
   important_messages_read: #["owner", "admin", "user", "multi_guest"],
   important_messages_write: #["owner", "admin", "user", "multi_guest"],
-  apps_read: #["owner", "admin"],
+  apps_read: #["owner", "admin", "user", "multi_guest", "bot"],
   apps_write: #["owner", "admin"],
+  app_functions_read: #["owner", "admin", "user", "multi_guest", "bot"],
+  app_functions_use: #["owner", "admin", "user", "multi_guest", "bot"],
 })
 enum OAuthScope {
   @doc("Просмотр чатов и списка чатов")
@@ -2231,11 +2290,17 @@ enum OAuthScope {
   @doc("Добавление сообщений в важные и удаление из важных")
   important_messages_write: "important_messages:write",
 
-  @doc("Просмотр приложений, их журнала, исходников и имён секретов. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.")
+  @doc("Просмотр доступных приложений, а у тех, что можно менять, их журнала, исходников и имён секретов. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.")
   apps_read: "apps:read",
 
   @doc("Создание, загрузка версий, изменение и удаление приложений и их секретов. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.")
   apps_write: "apps:write",
+
+  @doc("Список функций приложений и вызов функций чтения (query). Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.")
+  app_functions_read: "app_functions:read",
+
+  @doc("Вызов функций приложений, которые меняют данные или действуют (mutation и action). Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.")
+  app_functions_use: "app_functions:use",
 }
 
 @doc("Токен доступа")
@@ -11373,7 +11438,7 @@ enum AppVisibility {
   public: "public",
 }
 
-@doc("Приложение")
+@doc("Приложение. `id`, `name`, `icon` и `avatar_url` приходят всем, кому приложение видно, остальные поля только тем, кто может его менять: автору, а у открытых приложений ещё владельцу и администраторам пространства.")
 model PachcaApp {
   @doc("Идентификатор приложения: 12 символов `[0-9a-z]`")
   @example("k3x9q2m7a1bz")
@@ -11389,7 +11454,7 @@ model PachcaApp {
 
   @doc("Идентификатор бота приложения. От его имени приложение пишет в чаты, его права задаёт манифест версии.")
   @example(1738816)
-  bot_id: int64 | null;
+  bot_id?: int64 | null;
 
   @doc("Аватарка приложения: это аватарка его бота. `null`, пока не задана.")
   @example(null)
@@ -11397,23 +11462,23 @@ model PachcaApp {
 
   @doc("Кто может открыть приложение")
   @example(AppVisibility.`private`)
-  visibility: AppVisibility;
+  visibility?: AppVisibility;
 
   @doc("Идентификатор сотрудника, который создал приложение.")
   @example(12)
-  created_by_id: int64;
+  created_by_id?: int64;
 
   @doc("Номер текущей версии. Его выдаёт платформа приложений при каждой загрузке, `0`, пока версий нет.")
   @example(3)
-  version: int32;
+  version?: int32;
 
   @doc("Хэш манифеста текущей версии. `null`, пока версий нет.")
   @example("9f2c4e1a7b3d")
-  hash: string | null;
+  hash?: string | null;
 
   @doc("Дата и время создания приложения (ISO-8601, UTC+0) в формате YYYY-MM-DDThh:mm:ss.sssZ")
   @example(utcDateTime.fromISO("2026-11-20T10:30:00.000Z"))
-  created_at: utcDateTime;
+  created_at?: utcDateTime;
 }
 
 @doc("Запрос на создание приложения")
@@ -11747,14 +11812,49 @@ interface AppOperations {
   @doc("""
 Список приложений
 
-Приложения пространства по порядку создания, одним списком без пагинации. Приватные приложения других сотрудников тоже в списке, но остальные методы отвечают на них `403`.
+Приложения, которые видны вызывающему, по порядку создания, одним списком без пагинации: открытые приложения из обзора, которые он может открыть, и все, которые может менять. Приватные приложения других сотрудников и приложения по ссылке, которыми он не управляет, в список не попадают. Поля управления (`bot_id`, `visibility`, `version`, `hash` и другие) приходят только у приложений, которые вызывающий может менять.
 
-Метод доступен владельцу и администраторам пространства. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+Функции приложения: [Список функций приложения](GET /app_functions/{app_id}).
+
+Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
 """)
   @get
   listApps(): {
     @statusCode _: 200;
     @body body: DataResponse<PachcaApp[]>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+  })
+  @doc("""
+Поиск приложений
+
+Приложения из [Списка приложений](GET /apps), в названии которых есть каждое слово запроса, без учёта регистра. Ищет только по названию: функции приложения ищут методом [Поиск функций приложения](GET /app_functions/{app_id}/search).
+
+Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @route("/search")
+  @get
+  searchApps(
+    @doc("Слова из названия приложения")
+    @extension("example", "отпуска")
+    @query query: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<PachcaApp[]>;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
   } | {
     @statusCode _: 401;
     @body body: OAuthError;
@@ -11807,6 +11907,7 @@ interface AppOperations {
 
   @extension("x-requirements", #{
     scope: "apps:read",
+    roles: #["owner", "admin"],
   })
   @doc("""
 Информация о приложении
@@ -11980,6 +12081,7 @@ interface AppOperations {
 
   @extension("x-requirements", #{
     scope: "apps:read",
+    roles: #["owner", "admin"],
   })
   @doc("""
 Исходники приложения
@@ -12020,6 +12122,7 @@ interface AppOperations {
 
   @extension("x-requirements", #{
     scope: "apps:read",
+    roles: #["owner", "admin"],
   })
   @doc("""
 Журнал приложения
@@ -12068,6 +12171,7 @@ interface AppOperations {
 
   @extension("x-requirements", #{
     scope: "apps:read",
+    roles: #["owner", "admin"],
   })
   @doc("""
 Список секретов приложения
@@ -12209,6 +12313,273 @@ interface AppOperations {
 // ============================================================================
 // File & Custom Property Operations (utility, listed last in sidebar)
 // ============================================================================
+
+@doc("Вид функции приложения")
+@extension("x-enum-descriptions", #{
+  query: "Читает данные приложения, вызывается методом чтения",
+  mutation: "Меняет данные приложения",
+  action: "Действует: меняет данные, обращается к API Пачки или во внешнюю сеть",
+})
+enum AppFunctionKind {
+  query: "query",
+  mutation: "mutation",
+  action: "action",
+}
+
+@doc("Функция приложения, открытая внешнему API")
+model AppFunction {
+  @doc("Имя функции, например `tasks.list`")
+  @example("tasks.list")
+  `fn`: string;
+
+  @doc("Вид функции")
+  @example(AppFunctionKind.query)
+  kind: AppFunctionKind;
+
+  @doc("Описание функции от автора приложения")
+  @example("Задачи отдела на неделю")
+  docs?: string;
+
+  @doc("JSON Schema аргументов функции")
+  @example(#{ type: "object", properties: #{ week: #{ type: "string" } } })
+  args?: Record<unknown>;
+
+  @doc("JSON Schema результата функции")
+  @example(#{ type: "array" })
+  returns?: Record<unknown>;
+
+  @doc("Приложение использует права вызывающего, а он их ещё не подтвердил: вызов ответит `403` с кодом `consent_required`, пока он не откроет приложение в Пачке и не согласится. Без поля согласие не нужно.")
+  @example(true)
+  consent_required?: boolean;
+}
+
+@doc("Вызов функции приложения")
+model AppFunctionCallRequest {
+  @doc("Аргументы функции JSON-объектом. Без поля `{}`.")
+  @example(#{ title: "Созвон с клиентом" })
+  args?: Record<unknown>;
+
+  @doc("Ключ повтора, до 255 символов: тот же ключ с теми же аргументами не выполняет функцию дважды")
+  @example("4f1c2b9e-7d3a-4e8b-9c1d-2a6f0e5b7c3d")
+  @maxLength(255)
+  idempotency_key?: string;
+}
+
+@route("/app_functions")
+@tag("App functions")
+interface AppFunctionOperations {
+  @extension("x-requirements", #{
+    scope: "app_functions:read",
+  })
+  @doc("""
+Список функций приложения
+
+Функции приложения, которые вызывающий может вызвать сейчас: открытые внешнему API (`callers`), в аудиториях, куда он входит, и с правами, которые есть у токена. Остальные не показываются. Функции, для которых не хватает только согласия на права приложения, показываются с `consent_required`.
+
+Ищут приложение методом [Поиск приложений](GET /apps/search). Функции одного приложения ищут методом [Поиск функций приложения](GET /app_functions/{app_id}/search).
+
+Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @route("/{app_id}")
+  @get
+  listAppFunctions(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path app_id: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppFunction[]>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "app_functions:read",
+  })
+  @doc("""
+Поиск функций приложения
+
+Функции из [Списка функций приложения](GET /app_functions/{app_id}), в имени или описании которых есть каждое слово запроса, без учёта регистра. Ищет внутри одного приложения: у каждого приложения свои слова.
+
+Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @route("/{app_id}/search")
+  @get
+  searchAppFunctions(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path app_id: string,
+
+    @doc("Слова из имени или описания функции")
+    @extension("example", "задачи")
+    @query query: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppFunction[]>;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "app_functions:read",
+  })
+  @doc("""
+Вызов функции чтения
+
+Вызывает функцию приложения вида `query` от имени вызывающего и возвращает её результат в `data`. Аргументы JSON-объектом в `args`, по схеме `args` из [Списка функций приложения](GET /app_functions/{app_id}). Функцию, которая меняет данные, этот метод не вызывает: она отвечает `405` с кодом `method_not_allowed`, её вызывают методом [Вызов функции](POST /app_functions/{app_id}/{fn}).
+
+Что вызывающему можно, решает платформа приложений так же, как для внешнего API на адресе приложения: отказ приходит со своим кодом (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` и другие). Функция видит, что её вызвали через этот токен: агент, CLI или интеграция.
+
+Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @route("/{app_id}/{fn}")
+  @get
+  readAppFunction(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path app_id: string,
+
+    @doc("Имя функции, например `tasks.list`")
+    @extension("example", "tasks.list")
+    @path `fn`: string,
+
+    @doc("Аргументы функции: JSON-объект строкой. Без параметра `{}`.")
+    @extension("example", "{\"week\":\"2026-W50\"}")
+    @query args?: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<unknown>;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 405;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 429;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 500;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "app_functions:use",
+  })
+  @doc("""
+Вызов функции
+
+Вызывает функцию приложения вида `mutation` или `action` (или `query`) от имени вызывающего и возвращает её результат в `data`. Аргументы JSON-объектом в `args`, по схеме `args` из [Списка функций приложения](GET /app_functions/{app_id}). Функция может менять данные приложения, писать в Пачку от имени бота приложения и обращаться к хостам, объявленным в его манифесте.
+
+С `idempotency_key` повтор с тем же ключом и теми же аргументами не выполняет функцию снова, а отдаёт прежний ответ. Тот же ключ с другими аргументами отвечает `422` с кодом `idempotency_conflict`, пока первый вызов выполняется — `409` с кодом `idempotency_in_progress`.
+
+Что вызывающему можно, решает платформа приложений так же, как для внешнего API на адресе приложения: отказ приходит со своим кодом (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` и другие). Функция видит, что её вызвали через этот токен: агент, CLI или интеграция.
+
+Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @route("/{app_id}/{fn}")
+  @post
+  callAppFunction(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path app_id: string,
+
+    @doc("Имя функции, например `tasks.list`")
+    @extension("example", "tasks.add")
+    @path `fn`: string,
+
+    @body request: AppFunctionCallRequest
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<unknown>;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 409;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 429;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 500;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+}
 
 @route("/custom_properties")
 @tag("Custom Properties")

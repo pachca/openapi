@@ -4,6 +4,12 @@ import { toSlug } from '../utils/transliterate';
 // Overrides for auto-generated command URLs that produce ugly names.
 // Key: "METHOD /path", value: "/section/action" for the CLI URL.
 const OPERATION_OVERRIDES: Record<string, string> = {
+  // Функции приложения: путь /app_functions/{app_id}/{fn} дал бы безликие слаги, а чтение и вызов отличаются методом.
+  'GET /apps/search': '/api/apps/search',
+  'GET /app_functions/{app_id}': '/api/app-functions/list',
+  'GET /app_functions/{app_id}/search': '/api/app-functions/search',
+  'GET /app_functions/{app_id}/{fn}': '/api/app-functions/read',
+  'POST /app_functions/{app_id}/{fn}': '/api/app-functions/call',
   'GET /messages/{id}/read_member_ids': '/api/read-member/list-readers',
   'GET /profile/status': '/api/profile/get-status',
   'GET /users/{user_id}/status': '/api/users/get-status',

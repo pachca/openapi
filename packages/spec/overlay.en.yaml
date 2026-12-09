@@ -3986,7 +3986,9 @@ actions:
         drafts_write: Create, edit, and delete drafts and scheduled messages
         important_messages_read: View important messages
         important_messages_write: Add messages to important and remove them from it
-        apps_read: View apps, their log, source and secret names. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps
+        apps_read: View available apps and, for those the caller can change, their log, source and secret names. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps
+        app_functions_read: List app functions and call read functions (query). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps
+        app_functions_use: Call app functions that change data or act (mutation and action). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps
         apps_write: Create, upload versions of, edit and delete apps and their secrets. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps
   - target: $.components.schemas.OpenViewRequest
     update:
@@ -4735,6 +4737,20 @@ actions:
         artifact_invalid: "The app build does not fit (functions, schema, static files, sources): one problem per line in `payload.problems`"
         migration_blocked: "The app data does not fit the schema of the new version: one problem per line in `payload.problems`"
         quota_exceeded: "The workspace quota for apps is exceeded: the problem comes in `payload.problems`, the quota, limit and usage in `payload.quota`, `payload.limit`, `payload.used`"
+        invalid_args: "The app function arguments do not fit its schema or are not a JSON object"
+        invalid_result: "The app function returned a result that does not fit its schema"
+        unknown_function: "The app has no such function, or it has no uploaded version"
+        caller_forbidden: "The app function is not open to the external API (`callers`)"
+        not_in_audience: "The caller cannot see the app or is in none of the function audiences"
+        method_not_allowed: "A function that changes data (mutation or action) was called with the read method"
+        read_only: "A read function tried to change the app data"
+        function_error: "The app function failed: details are in the app log"
+        app_error: "The app function refused by itself: its message is in `message`"
+        scope_required: "The token lacks the scope to call the function or the Pachca scopes its call chain needs"
+        rate_limited: "Too many app function calls: repeat after `Retry-After` seconds"
+        app_unavailable: "The app cannot run the function right now: repeat later"
+        idempotency_in_progress: "A function call with this repeat key is still running"
+        idempotency_conflict: "The repeat key was already used with other function arguments"
   - target: $.components.schemas.ViewBlock
     update:
       description: View block for forms (base model, use specific block types)
@@ -5994,9 +6010,124 @@ actions:
       description: |-
         List apps
 
-        Apps of the workspace in the order they were created, in one list without pagination. Private apps of other employees are in the list too, but the other methods respond `403` to them.
+        Apps visible to the caller, in the order they were created, in one list without pagination: open apps from the catalog the caller can open, and every app the caller can change. Private apps of other employees and apps by link the caller does not manage are not in the list. The management fields (`bot_id`, `visibility`, `version`, `hash` and others) come only for apps the caller can change.
 
-        Available to the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        App functions: [List app functions](GET /app_functions/{app_id}).
+
+        The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/search'].get
+    update:
+      description: |-
+        Search apps
+
+        Apps from the [List apps](GET /apps) whose name contains every word of the query, case-insensitive. It searches only by name: app functions are searched with [Search app functions](GET /app_functions/{app_id}/search).
+
+        The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/search'].get.parameters[?(@.name=='query')]
+    update:
+      description: "Words from the app name"
+  - target: $.paths['/app_functions/{app_id}'].get
+    update:
+      description: |-
+        List app functions
+
+        App functions the caller can call now: open to the external API (`callers`), in audiences the caller is in, and with the scopes the token has. Others are not shown. Functions that lack only the consent to the app scopes are shown with `consent_required`.
+
+        An app is found with [Search apps](GET /apps/search). Functions of one app are searched with [Search app functions](GET /app_functions/{app_id}/search).
+
+        The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/app_functions/{app_id}'].get.parameters[?(@.name=='app_id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/app_functions/{app_id}/search'].get
+    update:
+      description: |-
+        Search app functions
+
+        Functions from the [List app functions](GET /app_functions/{app_id}) whose name or description contains every word of the query, case-insensitive. It searches within one app: every app has its own words.
+
+        The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/app_functions/{app_id}/search'].get.parameters[?(@.name=='app_id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/app_functions/{app_id}/search'].get.parameters[?(@.name=='query')]
+    update:
+      description: "Words from the function name or description"
+  - target: $.paths['/app_functions/{app_id}/{fn}'].get
+    update:
+      description: |-
+        Call a read function
+
+        Calls an app function of the `query` kind on behalf of the caller and returns its result in `data`. The arguments are a JSON object in `args`, following the `args` schema from the [List app functions](GET /app_functions/{app_id}). This method does not call a function that changes data: it responds `405` with the `method_not_allowed` code, such a function is called with [Call a function](POST /app_functions/{app_id}/{fn}).
+
+        What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
+
+        The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/app_functions/{app_id}/{fn}'].get.parameters[?(@.name=='app_id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/app_functions/{app_id}/{fn}'].get.parameters[?(@.name=='fn')]
+    update:
+      description: "Function name, for example `tasks.list`"
+  - target: $.paths['/app_functions/{app_id}/{fn}'].get.parameters[?(@.name=='args')]
+    update:
+      description: "Function arguments: a JSON object as a string. Without the parameter, `{}`."
+  - target: $.paths['/app_functions/{app_id}/{fn}'].post
+    update:
+      description: |-
+        Call a function
+
+        Calls an app function of the `mutation` or `action` kind (or `query`) on behalf of the caller and returns its result in `data`. The arguments are a JSON object in `args`, following the `args` schema from the [List app functions](GET /app_functions/{app_id}). The function may change the app data, write to Pachca as the app bot and reach the hosts declared in its manifest.
+
+        With `idempotency_key`, a repeat with the same key and the same arguments does not run the function again but returns the earlier response. The same key with other arguments responds `422` with the `idempotency_conflict` code, and while the first call is running, `409` with the `idempotency_in_progress` code.
+
+        What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
+
+        The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/app_functions/{app_id}/{fn}'].post.parameters[?(@.name=='app_id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/app_functions/{app_id}/{fn}'].post.parameters[?(@.name=='fn')]
+    update:
+      description: "Function name, for example `tasks.list`"
+  - target: $.components.schemas.AppFunctionCallRequest
+    update:
+      description: "App function call"
+  - target: $.components.schemas.AppFunctionCallRequest.properties.args
+    update:
+      description: "Function arguments as a JSON object. Without the field, `{}`."
+  - target: $.components.schemas.AppFunctionCallRequest.properties.idempotency_key
+    update:
+      description: "Repeat key, up to 255 characters: the same key with the same arguments does not run the function twice"
+  - target: $.components.schemas.AppFunctionKind
+    update:
+      description: "Kind of an app function"
+      x-enum-descriptions:
+        query: "Reads the app data, called with the read method"
+        mutation: "Changes the app data"
+        action: "Acts: changes data, calls the Pachca API or the external network"
+  - target: $.components.schemas.AppFunction
+    update:
+      description: "App function open to the external API"
+  - target: $.components.schemas.AppFunction.properties.fn
+    update:
+      description: "Function name, for example `tasks.list`"
+  - target: $.components.schemas.AppFunction.properties.kind
+    update:
+      description: "Function kind"
+  - target: $.components.schemas.AppFunction.properties.docs
+    update:
+      description: "Function description by the app author"
+      example: "Department tasks for the week"
+  - target: $.components.schemas.AppFunction.properties.args
+    update:
+      description: "JSON Schema of the function arguments"
+  - target: $.components.schemas.AppFunction.properties.returns
+    update:
+      description: "JSON Schema of the function result"
+  - target: $.components.schemas.AppFunction.properties.consent_required
+    update:
+      description: "The app uses the caller's scopes, and the caller has not approved them yet: a call responds `403` with the `consent_required` code until the caller opens the app in Pachca and agrees. Without the field no consent is needed."
   - target: $.paths['/apps'].post
     update:
       description: |-
@@ -6133,7 +6264,7 @@ actions:
       description: "App ID"
   - target: $.components.schemas.PachcaApp
     update:
-      description: "App"
+      description: "App. `id`, `name`, `icon` and `avatar_url` come to everyone who can see the app, the other fields only to those who can change it: the author, and for open apps also the workspace owner and administrators."
   - target: $.components.schemas.PachcaApp.properties.id
     update:
       description: "App ID: 12 characters `[0-9a-z]`"

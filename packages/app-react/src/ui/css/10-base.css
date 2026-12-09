@@ -36,6 +36,20 @@
   /* Кнопка */
   .pui-button { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 0; max-width: 100%; min-height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: var(--pachca-radius-button); background: transparent; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; text-decoration: none; transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease), border-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
   .pui-button:hover { filter: none; }
+  .pui-button-group { display: inline-flex; max-width: 100%; }
+  .pui-button-group > * { border-radius: 0; }
+  .pui-button-group > :not(:first-child) { margin-left: -1px; }
+  .pui-button-group > :first-child { border-start-start-radius: var(--pachca-radius-button); border-end-start-radius: var(--pachca-radius-button); }
+  .pui-button-group > :last-child { border-start-end-radius: var(--pachca-radius-button); border-end-end-radius: var(--pachca-radius-button); }
+  .pui-button-group > :is(:hover, :focus-visible, [aria-pressed="true"]) { z-index: 1; }
+  .pui-button-group-vertical { flex-direction: column; }
+  .pui-button-group-vertical > :not(:first-child) { margin: -1px 0 0; }
+  .pui-button-group-vertical > :first-child { border-radius: var(--pachca-radius-button) var(--pachca-radius-button) 0 0; }
+  .pui-button-group-vertical > :last-child { border-radius: 0 0 var(--pachca-radius-button) var(--pachca-radius-button); }
+  .pui-button-group > .pui-icon-button { border: 1px solid var(--pui-border); background: var(--pui-button); }
+  .pui-toggle[aria-pressed="true"] { border-color: transparent; background: var(--pui-primary-soft); color: var(--pui-foreground-primary); box-shadow: none; }
+  .pui-icon-button.pui-toggle[aria-pressed="true"] { color: var(--pui-foreground-primary); }
+  .pui-toggle[aria-pressed="true"]:is(:hover, :active) { border-color: transparent; background: var(--pui-primary-soft); }
   .pui-button-sm { min-height: 32px; padding: 0 10px; font-size: 13px; line-height: 16px; }
   .pui-button-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; transition: opacity 0.15s 0.15s; }
   .pui-button-primary { background: var(--pachca-primary); color: var(--pachca-primary-fg); }

@@ -52,7 +52,8 @@ export function SegmentedControl<V extends string>({ value, onChange, options, n
 
 interface SegmentProps {
   option: Option;
-  name: string;
+  kind?: "radio" | "checkbox";
+  name?: string;
   checked: boolean;
   required: boolean | undefined;
   disabled: boolean | undefined;
@@ -62,12 +63,12 @@ interface SegmentProps {
 }
 
 /** Один вариант переключателя. Без подписи на экране её показывает подсказка. */
-function Segment({ option, name, checked, required, disabled, busy, iconOnly, onPick }: SegmentProps) {
+export function Segment({ option, kind = "radio", name, checked, required, disabled, busy, iconOnly, onPick }: SegmentProps) {
   const [tip, hint] = useTip(iconOnly ? option.label : null, false);
   return (
     <>
       <label className="pui-segment-place" onPointerOver={tip.onPointerOver} onPointerOut={tip.onPointerOut} onPointerDown={tip.onPointerDown} onFocus={tip.onFocus} onBlur={tip.onBlur}>
-        <input type="radio" className="pui-segment-input" name={name} value={option.value} checked={checked} required={required} disabled={disabled} aria-label={iconOnly ? option.label : undefined} onChange={onPick} />
+        <input type={kind} className="pui-segment-input" name={name} value={option.value} checked={checked} required={required} disabled={disabled} aria-label={iconOnly ? option.label : undefined} onChange={onPick} />
         <span className="pui-segment" data-busy={busy || undefined}>
           <span className="pui-segment-label">
             {option.start}

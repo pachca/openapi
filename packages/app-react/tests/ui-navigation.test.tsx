@@ -4,6 +4,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Breadcrumb } from "../src/ui/Breadcrumb.tsx";
 import { Pagination, pagesOf } from "../src/ui/Pagination.tsx";
+import { Sidebar } from "../src/ui/Sidebar.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -133,4 +134,80 @@ test("Breadcrumb: у двух уровней многоточия нет, пус
   expect(all(".pui-breadcrumb-item").map((item) => item.hasAttribute("data-far"))).toEqual([true, true, false, false]);
   await show(<Breadcrumb items={[]} />);
   expect(el.querySelector("nav")).toBeNull();
+});
+
+const ITEMS = [
+  { id: "general", label: "Общие", icon: "settings" as const },
+  { title: "Доступ", items: [{ id: "people", label: "Сотрудники", icon: "user" as const, count: 12 }, { id: "roles", label: "Роли", icon: "key-round" as const, disabled: true }] },
+];
+
+test("Sidebar: пункты и группы, выбранный по value, нажатие отдаёт id, недоступный не нажимается, число и содержимое", async () => {
+  const onChange = vi.fn();
+  await show(
+    <Sidebar items={ITEMS} value="general" onChange={onChange} header={<b>Офис</b>} footer={<i>Версия 3</i>}>
+      <p>Экран раздела</p>
+    </Sidebar>
+  );
+  expect($("nav").getAttribute("aria-label")).toBe("Разделы");
+  expect(all(".pui-sidebar-item").map((item) => item.getAttribute("data-label"))).toEqual(["Общие", "Сотрудники", "Роли"]);
+  expect(all(".pui-sidebar-item").map((item) => item.getAttribute("aria-current"))).toEqual(["page", null, null]);
+  expect($('[role="group"]').getAttribute("aria-label")).toBe("Доступ");
+  expect($(".pui-sidebar-title").textContent).toBe("Доступ");
+  expect($(".pui-sidebar-count").textContent).toBe("12");
+  expect($(".pui-sidebar-header").textContent).toBe("Офис");
+  expect($(".pui-sidebar-footer").textContent).toBe("Версия 3");
+  expect($(".pui-sidebar-content").textContent).toBe("Экран раздела");
+  expect(all(".pui-sidebar-item")[2]!.hasAttribute("disabled")).toBe(true);
+  await click(all(".pui-sidebar-item")[1]!);
+  expect(onChange).toHaveBeenLastCalledWith("people");
+  await click(all(".pui-sidebar-item")[2]!);
+  expect(onChange).toHaveBeenCalledTimes(1);
+  await show(<Sidebar items={ITEMS} value="people" onChange={onChange} label="Настройки" />);
+  expect(all(".pui-sidebar-item").map((item) => item.getAttribute("aria-current"))).toEqual([null, "page", null]);
+  expect($("nav").getAttribute("aria-label")).toBe("Настройки");
+  // Название раздела на кнопке узкого меню
+  expect($(".pui-sidebar-toggle").textContent).toBe("Сотрудники");
+});
+
+test("Sidebar: пункты ссылками роутера, aria-current ставит роутер, свёрнутое меню и кнопка сворачивания", async () => {
+  const onCollapsedChange = vi.fn();
+  await show(
+    <Sidebar
+      items={[
+        { id: "a", label: "Общие", icon: "settings", render: <a href="/general" aria-current="page" /> },
+        { id: "b", label: "Сотрудники", icon: "user", render: <a href="/people" /> },
+      ]}
+      collapsed
+      onCollapsedChange={onCollapsedChange}
+    />
+  );
+  expect(all("a.pui-sidebar-item").map((link) => link.getAttribute("href"))).toEqual(["/general", "/people"]);
+  expect($(".pui-sidebar-layout").hasAttribute("data-collapsed")).toBe(true);
+  expect(all(".pui-sidebar-item").map((item) => item.getAttribute("aria-label"))).toEqual(["Общие", "Сотрудники"]);
+  expect($(".pui-sidebar-toggle").textContent).toBe("Общие");
+  const collapse = $('button[aria-label="Развернуть меню"]');
+  await click(collapse);
+  expect(onCollapsedChange).toHaveBeenLastCalledWith(false);
+  await show(<Sidebar items={[{ id: "a", label: "Общие", icon: "settings" }]} onCollapsedChange={onCollapsedChange} />);
+  expect($(".pui-sidebar-layout").hasAttribute("data-collapsed")).toBe(false);
+  expect(all(".pui-sidebar-item")[0]!.getAttribute("aria-label")).toBeNull();
+  await click($('button[aria-label="Свернуть меню"]'));
+  expect(onCollapsedChange).toHaveBeenLastCalledWith(true);
+  // Без onCollapsedChange кнопки сворачивания нет, даже при collapsed
+  await show(<Sidebar items={[{ id: "a", label: "Общие" }]} collapsed />);
+  expect(el.querySelector(".pui-sidebar-collapse")).toBeNull();
+  expect($(".pui-sidebar-layout").hasAttribute("data-collapsed")).toBe(false);
+});
+
+test("Sidebar: кнопка узкого меню открывает список, выбор пункта закрывает его", async () => {
+  await show(<Sidebar items={ITEMS} value="general" onChange={() => {}} />);
+  const toggle = $<HTMLButtonElement>(".pui-sidebar-toggle");
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect($("nav").hasAttribute("data-open")).toBe(false);
+  await click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect($("nav").hasAttribute("data-open")).toBe(true);
+  expect(toggle.getAttribute("aria-controls")).toBe($(".pui-sidebar-panel").id);
+  await click(all(".pui-sidebar-item")[1]!);
+  expect($("nav").hasAttribute("data-open")).toBe(false);
 });

@@ -55,10 +55,10 @@ test("из @pachca/app-react/ui видно всё, что обещано, и н�
   expect(Object.keys(ui).sort()).toEqual(
     [
       ["Page", "Toolbar", "Stack", "Row", "Grid", "Heading", "Text", "Divider", "Markdown", "ExpandableText"],
-      ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Kbd", "CopyButton"],
-      ["Tabs", "NavTabs", "NavTab", "Filter", "FilterMulti", "Accordion", "Collapsible", "Breadcrumb"],
+      ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Kbd", "CopyButton", "Toggle", "ButtonGroup"],
+      ["Tabs", "NavTabs", "NavTab", "Filter", "FilterMulti", "Accordion", "Collapsible", "Breadcrumb", "Sidebar"],
       ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
-      ["Select", "Combobox", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "SegmentedControl", "FileInput"],
+      ["Select", "Combobox", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "SegmentedControl", "ToggleGroup", "FileInput"],
       ["List", "ListItem", "LoadMore", "Pagination", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "Steps"],
       ["Tag", "Badge", "Dot", "Avatar", "AvatarGroup", "Person", "PersonCard", "EmojiIcon"],
       ["BarChart", "LineChart", "DonutChart", "PieChart", "RadialChart", "RadarChart", "Sparkline"],

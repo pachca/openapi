@@ -83,6 +83,8 @@
   .pui-toolbar-start > * { max-width: 100%; }
   .pui-toolbar-start > .pui-search { flex: 1 1 200px; max-width: 360px; }
   .pui-toolbar-start > .pui-field { flex: 0 1 200px; min-width: 0; }
+  .pui-toolbar-start > .pui-field.pui-field-filter { flex: 0 1 auto; }
+  .pui-toolbar-start:has(> .pui-field-filter) { column-gap: 20px; row-gap: 0; }
   .pui-toolbar-start > .pui-field ~ .pui-button, .pui-toolbar:has(> .pui-toolbar-start > .pui-field > .pui-field-label:not(.pui-hidden)) > .pui-toolbar-actions { align-self: flex-end; }
   @container pui (max-width: 479.98px) { .pui-toolbar-start > :is(.pui-field, .pui-search) { flex: 1 1 140px; } }
   .pui-toolbar-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; margin-left: auto; }

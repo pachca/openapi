@@ -20,6 +20,8 @@ export interface SelectProps<V extends string = string> extends FieldBase, Base<
   placeholder?: string;
   /** Имя поля, его передаёт `form.field` */
   name?: string;
+  /** `filter` для строки фильтров над списком: текст со стрелкой без рамки и подписи, подпись читает только диктор. Текст приглушён, пока не наведёшь или не откроешь список. @default "field" */
+  variant?: "field" | "filter";
 }
 
 /** Выбор одного из нескольких вариантов в выпадающем списке. Когда вариантов больше двадцати, берите `Combobox`: в нём есть поиск. */
@@ -29,6 +31,7 @@ export function Select<V extends string>({
   options,
   placeholder = "Выберите значение",
   name,
+  variant = "field",
   label,
   hideLabel,
   hint,
@@ -44,9 +47,10 @@ export function Select<V extends string>({
   const [busy, run] = useBusy();
   const items = useMemo(() => toItems(options), [options]);
   const chosen = items?.find((item) => item.value === value);
+  const filter = variant === "filter";
 
   return (
-    <FieldFrame ids={ids} label={label} hideLabel={hideLabel} hint={hint} error={error} required={required} className={className} style={style}>
+    <FieldFrame ids={ids} label={label} hideLabel={hideLabel || filter} hint={filter ? undefined : hint} error={filter ? undefined : error} required={required} className={cx(filter && "pui-field-filter pui-field-filter-quiet", className)} style={style}>
       <div className="pui-choice">
         <Parts.Root
           value={chosen ? chosen.value : null}

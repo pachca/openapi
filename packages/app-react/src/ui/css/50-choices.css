@@ -17,6 +17,17 @@
   .pui-choice-spinner { margin: 2px; }
   .pui-choice-title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-choice-start { display: flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; }
+  /* Фильтр в строке над списком (variant="filter"): текст со стрелкой без рамки и фона, как в вебе */
+  .pui-field-filter { flex: none; width: auto; max-width: 100%; }
+  .pui-field-filter .pui-choice { width: auto; max-width: 100%; }
+  .pui-field-filter .pui-choice-button { width: auto; max-width: 100%; gap: 0; padding: 0; border-width: 0; border-radius: var(--pui-radius-xs); background: none; box-shadow: none; font-weight: 500; }
+  .pui-field-filter .pui-choice-value { flex: none; max-width: 100%; }
+  .pui-field-filter .pui-choice-button:focus-visible { outline: 2px solid var(--pui-border-elevated); outline-offset: 2px; }
+  .pui-field-filter-quiet .pui-choice-value, .pui-field-filter-quiet .pui-choice-value[data-empty] { color: var(--pui-muted); }
+  @media (hover: hover) {
+    .pui-field-filter .pui-choice-button:hover .pui-choice-value { color: var(--pui-foreground); }
+  }
+  .pui-field-filter .pui-choice-button[data-popup-open] .pui-choice-value { color: var(--pui-foreground); }
 
   /* Список под полем */
   .pui-choice-popup { width: max(var(--anchor-width), 200px); max-height: min(var(--available-height), 250px); padding: 4px; outline: none; }

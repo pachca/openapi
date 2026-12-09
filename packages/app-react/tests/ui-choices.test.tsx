@@ -608,3 +608,30 @@ export function Types() {
     </>
   );
 }
+
+test("variant=\"filter\": текст со стрелкой без подписи на экране, MultiSelect пишет «Первое +1», Combobox и PeopleSelect получают строку «Все»", async () => {
+  const picked: string[][] = [];
+  const el = await render(
+    <>
+      <Select variant="filter" label="Сортировка" value="open" onChange={() => {}} options={STATUS} />
+      <MultiSelect variant="filter" label="Статус" placeholder="Состояние" value={[]} onChange={() => {}} options={STATUS} />
+      <MultiSelect variant="filter" label="Этап" placeholder="Этап" value={["open", "done"]} onChange={(next) => void picked.push(next)} options={STATUS} />
+      <Combobox variant="filter" label="Город" placeholder="Город" value={NONE} onChange={() => {}} options={STATUS} hint="Не показывается" />
+      <PeopleSelect variant="filter" label="Автор" placeholder="Автор" value="" onChange={() => {}} options={PEOPLE} />
+    </>
+  );
+  const fields = [...el.querySelectorAll(".pui-field-filter")];
+  expect(fields).toHaveLength(5);
+  expect(el.querySelector(".pui-field-hint")).toBeNull();
+  for (const field of fields) expect(field.querySelector(".pui-field-label")?.classList.contains("pui-hidden")).toBe(true);
+  expect(fields[0]?.classList.contains("pui-field-filter-quiet")).toBe(true);
+  expect(fields[1]?.classList.contains("pui-field-filter-quiet")).toBe(false);
+  expect(fields.map((field) => field.querySelector(".pui-choice-title")?.textContent)).toEqual(["Открыта", "Состояние", "Открыта +1", "Город", "Автор"]);
+  expect(fields[1]?.querySelector(".pui-choice-value")?.hasAttribute("data-empty")).toBe(true);
+  expect(errors).toEqual([]);
+
+  await press(fields[3]?.querySelector("button"));
+  const rows = [...document.querySelectorAll('[role="option"]')].map((row) => row.textContent);
+  expect(rows[0]).toBe("Все");
+  expect(rows).toHaveLength(4);
+});

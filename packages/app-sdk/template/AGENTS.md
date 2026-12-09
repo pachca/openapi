@@ -367,7 +367,8 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               Switch(checked), Slider(value, onChange, onCommit, min, max, step, format, marks), RangeSlider(value: { from, to },
               minGap), Field вокруг своего поля. У каждого label (обязателен), hint, required, hideLabel
     Выбор     Select, Combobox с поиском, MultiSelect, RadioGroup, SegmentedControl: options это { open: "Открыта" } или
-              { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, avatar, description }[]
+              { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, avatar, description }[]. В строке фильтров над
+              списком Select, MultiSelect, Combobox и PeopleSelect с variant="filter": текст со стрелкой без рамки
     Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, actions, headerActions) панель справа,
               await confirm({ title, text, confirm, danger }), toast(text, { tone: "success" }), Banner(tone, title, actions),
               Empty(title, description, icon, action), Loading, Skeleton, Spinner, ErrorScreen(error, onRetry), errorText(ошибка)

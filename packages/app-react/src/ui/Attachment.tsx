@@ -11,8 +11,10 @@ export interface AttachmentProps extends Base<HTMLElement> {
   name: string;
   /** Размер или тип: «2,4 МБ», «PDF» */
   size?: string;
-  /** Значок. @default "file-text" */
+  /** Значок. По умолчанию по расширению в названии: картинка, видео, архив, остальное документ */
   icon?: IconName;
+  /** Цвет плитки со значком. По умолчанию по расширению, как у файлов в Пачке: PDF красный, Word синий, Excel зелёный, архив коричневый */
+  color?: string;
   /** Нажали на вложение: открыть, скачать. Вернули промис: оно занято */
   onOpen?: () => unknown;
   /** Ссылка роутера или `<a href="https://…">` вместо кнопки */
@@ -21,12 +23,33 @@ export interface AttachmentProps extends Base<HTMLElement> {
   onRemove?: () => unknown;
 }
 
-/** Файл в сообщении или в поле ответа: значок, название, размер. */
-export function Attachment({ name, size, icon = "file-text", onOpen, render, onRemove, className, style, id, ref }: AttachmentProps) {
+const KINDS: readonly { ext: string; color: string; icon: IconName }[] = [
+  { ext: "pdf", color: "#D64A3B", icon: "file-text" },
+  { ext: "doc docx rtf odt", color: "#459AEE", icon: "file-text" },
+  { ext: "xls xlsx ods", color: "#4CAF50", icon: "file-text" },
+  { ext: "ppt pptx key", color: "#FB8C00", icon: "file-text" },
+  { ext: "txt log", color: "#78909C", icon: "file-text" },
+  { ext: "md markdown", color: "#7E57C2", icon: "file-text" },
+  { ext: "json csv xml yml yaml", color: "#9FD240", icon: "file-text" },
+  { ext: "html htm", color: "#E44D26", icon: "file-text" },
+  { ext: "js ts tsx jsx py go rs java kt swift rb php sh", color: "#00C3B0", icon: "file-text" },
+  { ext: "zip rar 7z tar gz", color: "#BC805A", icon: "archive" },
+  { ext: "png jpg jpeg gif webp svg heic bmp", color: "#A330DD", icon: "image" },
+  { ext: "mp4 mov avi mkv webm", color: "#346EDB", icon: "video" },
+];
+
+function kindOf(name: string): { color: string; icon: IconName } {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  return KINDS.find((kind) => kind.ext.split(" ").includes(ext)) ?? { color: "#BDBDBD", icon: "file" };
+}
+
+/** Файл в сообщении или в поле ответа, как в Пачке: плитка со значком цвета типа файла, название, размер. Карточка шириной 328 пикселей, в узком месте по ширине места. */
+export function Attachment({ name, size, icon, color, onOpen, render, onRemove, className, style, id, ref }: AttachmentProps) {
+  const kind = kindOf(name);
   const body = (
     <>
-      <span className="pui-attachment-icon">
-        <Icon name={icon} size={20} />
+      <span className="pui-attachment-icon" style={{ "--pui-own": color ?? kind.color } as never}>
+        <Icon name={icon ?? kind.icon} size={20} />
       </span>
       <span className="pui-attachment-text">
         <span className="pui-attachment-name">{name}</span>

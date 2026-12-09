@@ -13,10 +13,10 @@ import {
 
 export function MessageExample() {
   return (
-    <Stack gap={12}>
+    <Stack gap={4}>
       <Message name="Дарья Титова" time="10:42">Монитор заказали, привезут в четверг</Message>
-      <Message own time="10:44">Спасибо!</Message>
-      <Message own status="failed" onRetry={() => toast("Отправили ещё раз")}>Это не ушло</Message>
+      <Message>Второе сообщение подряд: имени и аватара нет</Message>
+      <Message name="Игорь Смирнов" status="failed" onRetry={() => toast("Отправили ещё раз")}>Это не ушло</Message>
     </Stack>
   );
 }
@@ -49,7 +49,7 @@ export function MessageScrollerExample() {
     <MessageScroller label="Переписка с ассистентом" height={260} onReachTop={() => setCount(count + 5)}>
       <Marker>Сегодня</Marker>
       {Array.from({ length: count }, (_, index) => (
-        <Message key={index} own={index % 2 === 1} name={index % 2 ? undefined : "Дарья Титова"} time={`10:${40 + index}`}>
+        <Message key={index} name={index % 2 ? "Игорь Смирнов" : "Дарья Титова"} time={`10:${40 + index}`}>
           Заявка № {140 + index}
         </Message>
       ))}

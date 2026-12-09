@@ -88,7 +88,7 @@
   .pui-confirm { width: 400px; }
   .pui-dialog::after { position: absolute; inset: 0; background: var(--pui-backdrop-nested); opacity: 0; content: ""; pointer-events: none; transition: opacity 0.2s; }
   .pui-dialog[data-pui-covered]::after { opacity: 1; }
-  .pui-dialog-header { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 20px 16px; }
+  .pui-dialog-header { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 20px 10px; }
   .pui-dialog-title { min-width: 0; font-size: 18px; line-height: 26px; font-weight: 500; overflow-wrap: anywhere; }
   .pui-dialog-body { display: flex; flex: 0 1 auto; flex-direction: column; gap: 16px; min-height: 0; margin-block: -4px; padding: 4px 20px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; container: pui / inline-size; }
   .pui-dialog-body > * { flex: none; }

@@ -31,7 +31,7 @@
   .pui-own-field > :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select) { width: 100%; min-height: 36px; padding: 6px 14px; }
   .pui-own-group { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
   .pui-own-field > select { padding-inline: 10px; }
-  .pui-own-field > textarea { width: 100%; min-height: 76px; padding: 7px 14px; resize: vertical; }
+  .pui-own-field > textarea { width: 100%; min-height: 76px; padding: 7px 7px 7px 14px; font-size: 13px; resize: vertical; }
 
   /* Несколько строк */
   .pui-textarea { display: block; width: 100%; min-height: 36px; max-height: 336px; padding: 7px 14px; resize: vertical; scrollbar-width: thin; }

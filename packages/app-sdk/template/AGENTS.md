@@ -363,7 +363,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               Person или Avatar: карточка сотрудника при наведении или нажатии
     Текст     Markdown(text, size: md | sm, me, onMention) как в Пачке, HTML в тексте остаётся текстом, ExpandableText(lines,
               onMore) режет длинное до «Подробнее», CopyField(value, mono) значение с кнопкой «Скопировать», CodeBlock(code, language)
-    Переписка Message(name, avatar, icon, time, own, status: sending | failed, onRetry), Bubble(tone), Marker(tone) линия «Сегодня», Attachment(name,
+    Переписка Message(name, avatar, icon, time, status: sending | failed, onRetry) плоская строка как в Пачке, Bubble(tone) пузырь для ответов ассистента, Marker(tone) плашка «Сегодня», Attachment(name,
               size, onOpen, onRemove), MessageScroller(label, height, onReachTop) лента, едет за новым, Trace(steps: { title, detail,
               state: running | done | failed }[]) ход работы ассистента, Questionnaire(questions, answers, onAnswersChange, onSubmit)
     Действия  Button(variant: primary | secondary | ghost | danger | link, size: sm, icon, compactIcon, busy, onClick | render),

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "./Button.js";
+import { IconButton } from "./IconButton.js";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
 
@@ -50,18 +50,15 @@ export function MessageScroller({ label, children, height = 420, onReachTop, cla
         {children}
       </div>
       {away && (
-        <Button
-          size="sm"
-          variant="secondary"
-          icon="arrow-down"
+        <IconButton
+          icon="chevron-down"
+          label="К последним"
           className="pui-scroller-down"
           onClick={() => {
             stuck.current = true;
             box.current?.scrollTo({ top: box.current.scrollHeight, behavior: "smooth" });
           }}
-        >
-          К последним
-        </Button>
+        />
       )}
     </div>
   );

@@ -39,41 +39,41 @@ const $ = <E extends Element = HTMLElement>(selector: string, scope: ParentNode 
 const all = (selector: string, scope: ParentNode = el) => [...scope.querySelectorAll<HTMLElement>(selector)];
 const click = (target: HTMLElement) => act(async () => void target.click());
 
-test("Message: чужое с аватаром, именем и временем, своё справа без имени и аватара, подряд идущие с пустым местом", async () => {
+test("Message: аватар, имя со временем рядом, подряд идущие с пустым местом под аватар", async () => {
   await show(
     <>
       <Message name="Дарья Титова" time="10:42">Привет</Message>
       <Message>Продолжение</Message>
-      <Message own time="10:44">Ответ</Message>
+      <Message name="Игорь Смирнов" time="10:44">Ответ</Message>
       <Message icon="bot" time="10:45">Бот</Message>
     </>
   );
   const rows = all(".pui-message");
   expect(rows[0]!.querySelector(".pui-avatar")).not.toBeNull();
   expect(rows[0]!.querySelector(".pui-message-name")!.textContent).toBe("Дарья Титова");
-  expect(rows[0]!.querySelector(".pui-message-note")!.textContent).toBe("10:42");
-  expect(rows[0]!.querySelector(".pui-bubble-other")!.textContent).toBe("Привет");
+  expect(rows[0]!.querySelector(".pui-message-time")!.textContent).toBe("10:42");
+  expect(rows[0]!.querySelector(".pui-message-body")!.textContent).toBe("Привет");
+  expect(rows[0]!.querySelector(".pui-message-note")).toBeNull();
   expect(rows[1]!.querySelector(".pui-avatar")).toBeNull();
   expect(rows[1]!.querySelector(".pui-message-gap")).not.toBeNull();
   expect(rows[1]!.querySelector(".pui-message-name")).toBeNull();
-  expect(rows[2]!.classList.contains("pui-message-own")).toBe(true);
-  expect(rows[2]!.querySelector(".pui-avatar")).toBeNull();
-  expect(rows[2]!.querySelector(".pui-bubble-own")!.textContent).toBe("Ответ");
+  expect(rows[2]!.querySelector(".pui-avatar")).not.toBeNull();
+  expect(rows[2]!.querySelector(".pui-message-body")!.textContent).toBe("Ответ");
   expect(rows[3]!.querySelector(".pui-avatar")).not.toBeNull();
 });
 
 test("Message: статус отправки и повтор неотправленного", async () => {
   const onRetry = vi.fn();
-  await show(<Message own status="sending" time="10:44">Текст</Message>);
+  await show(<Message status="sending" time="10:44">Текст</Message>);
   expect($(".pui-message-note").textContent).toBe("Отправляется…");
   expect($(".pui-message").getAttribute("data-status")).toBe("sending");
-  await show(<Message own status="failed" onRetry={onRetry}>Текст</Message>);
+  await show(<Message status="failed" onRetry={onRetry}>Текст</Message>);
   expect($(".pui-message-note").textContent).toBe("Не отправлено");
   await click($('button[aria-label="Повторить"]'));
   expect(onRetry).toHaveBeenCalledTimes(1);
-  await show(<Message own status="failed">Текст</Message>);
+  await show(<Message status="failed">Текст</Message>);
   expect(el.querySelector('button[aria-label="Повторить"]')).toBeNull();
-  await show(<Message own>Без времени</Message>);
+  await show(<Message>Без времени</Message>);
   expect(el.querySelector(".pui-message-note")).toBeNull();
 });
 
@@ -123,7 +123,7 @@ test("MessageScroller: лента с именем и live, высота, кно�
   box.scrollTop = 100;
   await act(async () => void box.dispatchEvent(new Event("scroll")));
   const down = $(".pui-scroller-down");
-  expect(down.textContent).toBe("К последним");
+  expect(down.getAttribute("aria-label")).toBe("К последним");
   box.scrollTo = vi.fn() as never;
   await click(down);
   expect(box.scrollTo).toHaveBeenCalledWith({ top: 1000, behavior: "smooth" });

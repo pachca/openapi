@@ -84,7 +84,7 @@
   .pui-dot-red::before { background: var(--pui-destructive); }
 
   /* Сообщение внутри страницы */
-  .pui-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; position: relative; padding: 10px 20px; border-radius: var(--pui-radius-m); font-size: 13px; line-height: 16px; }
+  .pui-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; position: relative; padding: 10px 20px; border-radius: var(--pui-radius-s); font-size: 13px; line-height: 16px; }
   .pui-banner-blue { background: var(--pui-primary-banner); --pui-banner-icon: var(--pachca-primary); }
   .pui-banner-yellow { background: var(--pui-yellow-banner); --pui-banner-icon: var(--pui-yellow); }
   .pui-banner-red { background: var(--pui-destructive-banner); --pui-banner-icon: var(--pui-destructive); }

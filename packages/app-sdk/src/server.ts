@@ -242,7 +242,23 @@ export interface DbWriter<S extends Schema, T extends TableName<S> = TableName<S
   delete<N extends W>(table: N, id: Id<N>): Promise<void>;
 }
 
-/** Сотрудник, который вызвал функцию со своего экрана. У заданий, вебхуков и событий Пачки сотрудника нет: `ctx.actor` там `null`. */
+/**
+ * Через что сотрудник вызвал функцию внешнего API (`/api` на хосте приложения), по данным Пачки о его токене. Для
+ * информации и привязки действий в интерфейсе, не для доступа: доступ проверяет платформа по `callers` и `audiences`.
+ * - `cli`: CLI Пачки;
+ * - `agent`: ИИ-агент, OAuth-клиент с документом на домене `domain` (домен проверен, имя из документа);
+ * - `app`: другое приложение Пачки `id`;
+ * - `oauth`: OAuth-приложение `id` с названием `name`;
+ * - `token`: личный токен без OAuth.
+ */
+export type Via =
+  | { readonly kind: "cli" }
+  | { readonly kind: "agent"; readonly domain: string; readonly name: string }
+  | { readonly kind: "app"; readonly id: string }
+  | { readonly kind: "oauth"; readonly id: string; readonly name: string }
+  | { readonly kind: "token" };
+
+/** Сотрудник, который вызвал функцию со своего экрана или через внешний API. У заданий, вебхуков и событий Пачки сотрудника нет: `ctx.actor` там `null`. */
 export interface Actor {
   /** id сотрудника в Пачке. */
   readonly id: string;
@@ -253,6 +269,8 @@ export interface Actor {
    * Доступ к функции всё равно проверяет платформа по `audiences` её объявления.
    */
   readonly audiences: readonly string[];
+  /** Через что вызвана функция внешнего API, `null` у вызова с экрана приложения. */
+  readonly via: Via | null;
 }
 
 

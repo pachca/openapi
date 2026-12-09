@@ -97,7 +97,7 @@ function rawCtx() {
   const files = Object.fromEntries(['url', 'metadata', 'generateUploadUrl', 'delete'].map((m) => [m, hit(`files.${m}`)]));
   const scheduler = Object.fromEntries(['runAfter', 'runAt', 'cancel'].map((m) => [m, hit(`scheduler.${m}`)]));
   const raw = {
-    actor: { id: '1', role: 'user', audiences: [] }, app: { id: 'a', url: 'u' }, db, files, scheduler,
+    actor: { id: '1', role: 'user', audiences: [], via: null }, app: { id: 'a', url: 'u' }, db, files, scheduler,
     runQuery: hit('runQuery'), runMutation: hit('runMutation'), fetch: hit('fetch'),
     pachca: { bot: transport('bot'), user: transport('user') },
   };

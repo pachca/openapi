@@ -3,7 +3,7 @@
 import type { Actor as FnActor, FunctionRef } from "../server.js";
 
 /** Сотрудник просмотра: как `ctx.actor`, аудитории можно не указывать (по умолчанию ни одной). */
-export type Actor = Omit<FnActor, "audiences"> & { readonly audiences?: readonly string[] };
+export type Actor = Omit<FnActor, "audiences" | "via"> & { readonly audiences?: readonly string[]; readonly via?: FnActor["via"] };
 
 declare const PENDING: unique symbol;
 declare const FAILURE: unique symbol;
@@ -62,7 +62,7 @@ export interface Shot<Api> {
 }
 
 export interface Preview<Api> {
-  /** По умолчанию { id: "1", role: "admin", audiences: [] }. */
+  /** По умолчанию { id: "1", role: "admin", audiences: [], via: null }. */
   readonly actor?: Actor;
   readonly data: PreviewData<Api>;
   readonly shots?: readonly Shot<Api>[];

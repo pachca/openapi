@@ -43,7 +43,7 @@ export const ctx = {
   'files.writer': keys<FilesWriter>({ delete: true, generateUploadUrl: true, metadata: true, url: true }),
   scheduler: keys<Scheduler>({ cancel: true, runAfter: true, runAt: true }),
   app: keys<AppInfo>({ id: true, url: true }),
-  actor: keys<Actor>({ audiences: true, id: true, role: true }),
+  actor: keys<Actor>({ audiences: true, id: true, role: true, via: true }),
 };
 
 export const upload = {

@@ -116,7 +116,7 @@ const BUILTINS: Kinds = {
   "_jobs.cancel": "mutation",
 };
 
-const DEFAULT_ACTOR: FnActor = { id: "1", role: "admin", audiences: [] };
+const DEFAULT_ACTOR: FnActor = { id: "1", role: "admin", audiences: [], via: null };
 const FILE_PATH = /^\/_files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Имя снимка по адресу: "/" → index, "/notes/1" → notes-1. */
@@ -169,7 +169,7 @@ const NONE = Symbol("none");
 export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env: StandInEnv = {}): StandIn {
   const shot = env.shot ? preview?.shots?.find((s) => shotName(s) === env.shot) : undefined;
   const given: Actor | undefined = shot?.actor ?? preview?.actor;
-  const actor: FnActor = given ? { ...given, audiences: given.audiences ?? [] } : DEFAULT_ACTOR;
+  const actor: FnActor = given ? { ...given, audiences: given.audiences ?? [], via: given.via ?? null } : DEFAULT_ACTOR;
   const events: PreviewEvent[] = [];
   const seen = new Set<string>();
   const emit = (event: PreviewEvent, key?: string) => {

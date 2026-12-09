@@ -63,6 +63,8 @@
 
   .pui-calendar-popup { padding: 12px; border-radius: var(--pui-radius-m); cursor: default; }
   .pui-calendar { width: 238px; -webkit-user-select: none; user-select: none; }
+  .pui-calendar-inline { align-self: flex-start; width: fit-content; max-width: 100%; padding: 12px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background: var(--pui-card); }
+  .pui-calendar-disabled { opacity: 0.5; }
   .pui-calendar-head { display: flex; align-items: center; height: 32px; margin: -1px 4px 10px; }
   .pui-calendar-title { flex: 1; text-align: center; font-weight: 500; white-space: nowrap; }
   .pui-calendar-arrow { display: flex; flex: none; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted-icon); }

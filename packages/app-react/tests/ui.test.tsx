@@ -56,7 +56,7 @@ test("из @pachca/app-react/ui видно всё, что обещано, и н�
     [
       ["Page", "Toolbar", "Stack", "Row", "Grid", "Heading", "Text", "Divider", "Markdown", "ExpandableText"],
       ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Kbd", "CopyButton", "Toggle", "ButtonGroup"],
-      ["Tabs", "NavTabs", "NavTab", "Filter", "FilterMulti", "Accordion", "Collapsible", "Breadcrumb", "Sidebar"],
+      ["Tabs", "NavTabs", "NavTab", "Filter", "FilterMulti", "Accordion", "Collapsible", "Breadcrumb", "Sidebar", "Calendar"],
       ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
       ["Select", "Combobox", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "SegmentedControl", "ToggleGroup", "FileInput"],
       ["List", "ListItem", "LoadMore", "Pagination", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "Steps"],

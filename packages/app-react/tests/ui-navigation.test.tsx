@@ -4,6 +4,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Breadcrumb } from "../src/ui/Breadcrumb.tsx";
 import { Pagination, pagesOf } from "../src/ui/Pagination.tsx";
+import { Calendar } from "../src/ui/DateCalendar.tsx";
 import { Sidebar } from "../src/ui/Sidebar.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -210,4 +211,22 @@ test("Sidebar: кнопка узкого меню открывает списо�
   expect(toggle.getAttribute("aria-controls")).toBe($(".pui-sidebar-panel").id);
   await click(all(".pui-sidebar-item")[1]!);
   expect($("nav").hasAttribute("data-open")).toBe(false);
+});
+
+test("Calendar: открыт сразу на месяце выбранного дня, нажатие дня отдаёт дату, min и max закрывают дни, подпись и недоступность", async () => {
+  const onChange = vi.fn();
+  await show(<Calendar label="Дата приёма" value="2026-12-09" onChange={onChange} min="2026-12-03" max="2026-12-20" />);
+  expect($('[role="group"]').getAttribute("aria-labelledby")).not.toBeNull();
+  expect($(".pui-calendar-title").textContent).toContain("Декабрь");
+  expect($('[aria-selected="true"]').textContent).toBe("9");
+  const day = (n: number) => all(".pui-calendar-day").find((button) => button.textContent === String(n) && !button.closest("[data-outside]"))!;
+  expect((day(2) as HTMLButtonElement).disabled).toBe(true);
+  expect((day(21) as HTMLButtonElement).disabled).toBe(true);
+  await click(day(15));
+  expect(onChange).toHaveBeenLastCalledWith("2026-12-15");
+  await click(day(21));
+  expect(onChange).toHaveBeenCalledTimes(1);
+  await show(<Calendar label="Дата" value="" onChange={onChange} disabled />);
+  expect($(".pui-calendar-inline").hasAttribute("inert")).toBe(true);
+  expect(el.querySelector('[aria-selected="true"]')).toBeNull();
 });

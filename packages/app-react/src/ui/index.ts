@@ -66,6 +66,7 @@ export { FileInput, type FileInputProps } from "./FileInput.js";
 export { List, type ListProps } from "./List.js";
 export { ListItem, type ListItemProps } from "./ListItem.js";
 export { LoadMore, type LoadMoreProps } from "./LoadMore.js";
+export { Calendar, type CalendarProps } from "./DateCalendar.js";
 export { Sidebar, type SidebarProps, type SidebarItem, type SidebarGroup } from "./Sidebar.js";
 export { Toggle, type ToggleProps } from "./Toggle.js";
 export { ToggleGroup, type ToggleGroupProps } from "./ToggleGroup.js";

@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { Hook } from '@oclif/core';
+import { Hook, Parser, type Command, type Interfaces } from '@oclif/core';
 import semver from 'semver';
 import ansis from 'ansis';
 import {
@@ -17,6 +17,40 @@ import { ensureFreshToken, isSessionExpired } from '../token-refresh.js';
 import { outputError } from '../output.js';
 import { defaultOutputFormat, isInteractive } from '../utils.js';
 import { detectIntrospectMode } from '../api-introspect.js';
+
+/**
+ * Read `--token` and `--profile` from argv the way oclif will read them, not by
+ * looking for the spaced long forms.
+ *
+ * The command's own flag definitions decide what counts: `-p staging`,
+ * `--profile staging`, `--profile=staging`, `-pstaging`, `--token=…`, a value
+ * after `--` not being a flag at all, and a repeated flag being an error. Scanning
+ * for `--profile ` missed all but the second form, so the hook refreshed one
+ * profile while the command used another, and `--token=…` looked like no token.
+ *
+ * `undefined` means the argv does not parse. The command is about to fail on the
+ * same argv with its own message, so the hook must stay out of the way instead of
+ * reporting a missing token first.
+ */
+async function readAuthFlags(
+  argv: string[],
+  command: Command.Loadable,
+): Promise<{ token?: string; profile?: string } | undefined> {
+  const commandFlags = command.flags as Record<string, Command.Flag.Cached> | undefined;
+  if (!commandFlags?.profile || !commandFlags.token) return {};
+
+  // The cached flags carry everything the parser needs here: name, type, char and
+  // aliases. They have no `parse`, so the two values come back as written — which
+  // is what the command itself gets for a string flag.
+  const input = commandFlags as unknown as Interfaces.FlagInput;
+  try {
+    const parsed = await Parser.parse(argv, { args: {}, flags: input, strict: false });
+    const parsedFlags = parsed.flags as { token?: string; profile?: string };
+    return { token: parsedFlags.token, profile: parsedFlags.profile };
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Resolve output format from argv before flags are parsed by oclif.
@@ -124,9 +158,9 @@ const hook: Hook<'init'> = async function (opts) {
   if (process.argv.includes('--version')) return;
   if (process.argv.includes('--dry-run')) return;
 
-  // Check if the command itself says requiresAuth: false
+  let cmd: Command.Loadable | undefined;
   try {
-    const cmd = opts.config.findCommand(commandId);
+    cmd = opts.config.findCommand(commandId);
     if (cmd) {
       // Check custom metadata
       const pluginConfig = cmd as unknown as { requiresAuth?: boolean };
@@ -137,11 +171,13 @@ const hook: Hook<'init'> = async function (opts) {
     return;
   }
 
-  // Parse --token and --profile from argv for early auth check
-  const tokenIdx = process.argv.indexOf('--token');
-  const argvToken = tokenIdx !== -1 ? process.argv[tokenIdx + 1] : undefined;
-  const profileIdx = process.argv.indexOf('--profile');
-  const argvProfile = profileIdx !== -1 ? process.argv[profileIdx + 1] : undefined;
+  // Parse --token and --profile from argv for early auth check, the way the
+  // command itself will read them. argv that does not parse is left to the
+  // command to report.
+  const argvFlags = cmd ? await readAuthFlags(opts.argv, cmd) : {};
+  if (!argvFlags) return;
+  const argvToken = argvFlags.token;
+  const argvProfile = argvFlags.profile;
 
   // Verify auth exists, and renew an OAuth token that is about to run out.
   // An OAuth session lives an hour, so without this a long agent run would lose

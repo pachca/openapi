@@ -75,7 +75,7 @@
   .pui-dot { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; vertical-align: middle; }
   .pui-dot::before { width: 8px; height: 8px; border-radius: 50%; background: var(--pui-own, var(--pachca-primary)); content: ""; }
   .pui-dot-lg::before { width: 20px; height: 20px; }
-  .pui-tag { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; font-size: 16px; line-height: 24px; vertical-align: middle; }
+  .pui-tag { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; font-size: 14px; line-height: 20px; vertical-align: middle; }
   .pui-tag-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-dot-blue::before { background: var(--pachca-primary); }
   .pui-dot-gray::before { background: var(--pui-muted-icon); }

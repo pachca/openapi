@@ -295,7 +295,7 @@ export function BadgeExample() {
 
 export function TagExample() {
   return (
-    <Row gap={20}>
+    <Row gap={8}>
       <Tag color="#3b6fe0">Вся_компания</Tag>
       <Tag color="#888888">Команда_успеха</Tag>
       <Tag color="#8a2be2">Design</Tag>

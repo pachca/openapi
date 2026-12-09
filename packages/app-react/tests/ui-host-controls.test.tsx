@@ -43,3 +43,11 @@ test("стили: шапка экрана, шапка панели и узкое
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-sheet-header \{ padding-right: max\(12px, var\(--pui-controls-end\)\); \}/);
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-dialog \{ top: max\(16px, env\(safe-area-inset-top\), var\(--pui-controls-bottom\)\);/);
 });
+
+test("сборка приложения не вырезает чтение controls: в sideEffects и сам модуль, и точка входа, которая его подключает", () => {
+  // Сборщик (rolldown в vite 8) выбрасывает голый import из модуля, которого нет в sideEffects, и тогда в боевой сборке
+  // нет ни атрибута, ни переменных, а вкладки заходят под кнопки Пачки. Одного hostControls.js в списке мало.
+  const { sideEffects } = JSON.parse(readFileSync("package.json", "utf8")) as { sideEffects: string[] };
+  expect(sideEffects).toEqual(expect.arrayContaining(["./dist/ui/index.js", "./dist/ui/internal/hostControls.js"]));
+  expect(readFileSync("src/ui/index.ts", "utf8")).toContain('import "./internal/hostControls.js";');
+});

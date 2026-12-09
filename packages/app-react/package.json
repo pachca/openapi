@@ -22,6 +22,7 @@
   ],
   "sideEffects": [
     "./dist/ui.css",
+    "./dist/ui/index.js",
     "./dist/ui/internal/hostControls.js"
   ],
   "engines": {

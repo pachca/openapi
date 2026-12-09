@@ -133,8 +133,8 @@
   .pui-tabs-bar { position: absolute; bottom: 0; height: 2px; background: var(--pachca-primary); transition: left 0.25s var(--pui-ease), width 0.25s var(--pui-ease); }
   .pui-toolbar .pui-tabs { border-bottom: 0; }
   .pui-page-tabs .pui-tabs { border-bottom: 0; }
-  .pui-page-tabs .pui-tabs-list { height: 54px; margin-inline: 0; }
-  .pui-page-tabs .pui-tab { padding-block: 17px; }
+  .pui-page-tabs .pui-tabs-list { height: 59px; margin-inline: 0; }
+  .pui-page-tabs .pui-tab { padding-block: 19.5px; }
 
   /* Клавиша */
   .pui-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; min-height: 20px; padding: 2px; border-bottom: 1px solid var(--pui-border); border-radius: var(--pui-radius-xs); background: var(--pui-background-search); color: var(--pui-foreground); font: 13px/16px var(--pachca-font); }

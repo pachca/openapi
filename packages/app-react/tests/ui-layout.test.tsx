@@ -87,6 +87,35 @@ test("Page: без вкладок и кнопок верхней строки н
   expect(el.querySelectorAll(".pui-page-inside")).toHaveLength(1);
 });
 
+test("Page: с title две строки (заголовок, поиск и кнопки сверху, вкладки ниже), без title вкладки, поиск и кнопки в одной", async () => {
+  await show(
+    <Page title="Участники" search={<i>поиск</i>} tabs={<b>вкладки</b>} actions={<Button>Добавить</Button>}>
+      тело
+    </Page>
+  );
+  expect(el.querySelectorAll(".pui-page-head")).toHaveLength(1);
+  expect($(".pui-page-head").classList.contains("pui-page-head-rows")).toBe(true);
+  expect([...$(".pui-page-bar").children].map((c) => `${c.className}:${c.textContent}`)).toEqual([
+    "pui-page-title:Участники",
+    "pui-page-search:поиск",
+    "pui-page-actions:Добавить",
+  ]);
+  expect($(".pui-page-head-rows").lastElementChild?.className).toBe("pui-page-tabs");
+
+  await show(
+    <Page search={<i>поиск</i>} tabs={<b>вкладки</b>} actions={<Button>Добавить</Button>}>
+      тело
+    </Page>
+  );
+  expect(el.querySelector(".pui-page-bar")).toBeNull();
+  expect([...$(".pui-page-head").children].map((c) => c.className)).toEqual(["pui-page-tabs", "pui-page-search", "pui-page-actions"]);
+  expect($(".pui-page-head").classList.contains("pui-page-head-search")).toBe(true);
+
+  await show(<Page title="Только заголовок">тело</Page>);
+  expect(el.querySelector(".pui-page-tabs")).toBeNull();
+  expect($(".pui-page-title").textContent).toBe("Только заголовок");
+});
+
 test("Page: узкий экран внутри общего экрана с вкладками остаётся узким", async () => {
   await show(
     <Page>

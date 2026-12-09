@@ -214,7 +214,8 @@
 - `pachca: { bot: [...], user: [...] }`: `user` только у `action`, `bot` у `action`, `job`, `internalAction`, `webhook` и `pachcaEvent`.
   У запросов и мутаций `pachca` нет.
 - `fetch` у действий и фоновых функций: хост без схемы и пути (`"api.example.com"`, `"api.example.com:8443"`), масок нет, или
-  подключение (см. ключи ниже). `ctx.fetch` принимает только адрес `https://<объявленный хост>/…`.
+  подключение (см. ключи ниже). `ctx.fetch` принимает только адрес `https://<объявленный хост>/…`. Хосты Пачки
+  (`pachca.com` и поддомены) нельзя ни в `fetch`, ни в `browser.ts`: в API Пачки только через `ctx.pachca`.
 - `calls: ["модуль.функция"]`: без него нет `ctx.runQuery` и `ctx.runMutation`, а `ctx.scheduler.runAfter` и `runAt` принимают только
   функции из `calls`. `ctx.scheduler` у всех видов, кроме запросов, есть всегда, `cancel` работает без `calls`. Мутация через `calls` только
   ставит в очередь, у запросов `calls` нет.

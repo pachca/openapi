@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { readFileSync } from "node:fs";
 import { browserHostError, browserHostProblems } from "../src/hosts.ts";
+import { artifactProblems, type BuiltApp } from "../src/app.ts";
+import declarations from "../contract/declarations.json" with { type: "json" };
 
-const cases = JSON.parse(readFileSync(new URL("../contract/browser-hosts.json", import.meta.url), "utf8")) as { ok: string[]; bad: string[] };
+const cases = JSON.parse(readFileSync(new URL("../contract/browser-hosts.json", import.meta.url), "utf8")) as {
+  ok: string[]; bad: string[]; pachca: string[]; notPachca: string[];
+};
 
 test("browser: те же хосты подходят и отклоняются, что у платформы", () => {
   for (const h of cases.ok) assert.equal(browserHostError(h), null, h);
@@ -17,4 +21,27 @@ test("browser: ошибка называет хост и причину, рег�
   assert.deepEqual(browserHostProblems(["Tiles.Example.com", undefined as never].filter(Boolean)), []);
   assert.deepEqual(browserHostProblems(undefined), []);
   assert.equal(browserHostProblems(Array.from({ length: 21 }, (_, i) => `h${i}.example.com`)).length, 1);
+});
+
+/** Сборка с одним хостом: действие ходит на него через ctx.fetch, хост же подключение с ключом. */
+function withHost(host: string, connection: boolean): BuiltApp {
+  const base = (declarations.ok as unknown as (BuiltApp & { name: string })[]).find((c) => c.name === "действие с подключением и пользователем")!;
+  const { name: _, ...app } = structuredClone(base);
+  app.connections = connection ? { [host]: app.connections!["api.example.com"]! } : {};
+  app.functions["a.run"]!.fetch = [host];
+  return app;
+}
+
+test("хосты Пачки: ни browser.ts, ни fetch, ни подключение, как у платформы", () => {
+  for (const h of cases.pachca) {
+    assert.deepEqual(browserHostProblems([h]), [`browser.ts: "${h}": это API Пачки, в него функция ходит через ctx.pachca`], h);
+    if (h.startsWith("*.")) continue; // в fetch масок нет вовсе
+    assert.ok(artifactProblems(withHost(h, false), declarations.tables).some((p) => p.includes(`fetch: "${h}": это API Пачки`)), h);
+    assert.ok(artifactProblems(withHost(h, true), declarations.tables).some((p) => p.includes(`подключение ${h}: это API Пачки`)), h);
+  }
+  for (const h of cases.notPachca) {
+    assert.deepEqual(browserHostProblems([h]), [], h);
+    if (h.startsWith("*.")) continue;
+    assert.deepEqual(artifactProblems(withHost(h, true), declarations.tables), [], h);
+  }
 });

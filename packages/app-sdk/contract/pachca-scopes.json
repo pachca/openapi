@@ -348,6 +348,8 @@
   }
  ],
  "scopes": {
+  "app_functions:read": false,
+  "app_functions:use": false,
   "apps:read": false,
   "apps:write": false,
   "audit_events:read": false,

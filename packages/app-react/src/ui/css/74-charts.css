@@ -121,6 +121,7 @@
   .pui-line-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: pui-line-reveal 0.6s var(--pui-ease-out) backwards; }
   .pui-line-path { fill: none; stroke: var(--pui-chart-color); stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .pui-line-fill { fill: var(--pui-chart-color); fill-opacity: 0.1; stroke: none; }
+  .pui-line-stacked .pui-line-fill { fill-opacity: 0.28; }
   .pui-line-cross { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--pui-border-elevated); translate: -50% 0; pointer-events: none; }
   .pui-line-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--pui-chart-color); box-shadow: 0 0 0 2px var(--pui-card); translate: -50% -50%; pointer-events: none; animation: pui-fade-in 0.2s 0.45s backwards; }
   .pui-line-hover { animation: none; }
@@ -131,6 +132,7 @@
   .pui-donut-ring { position: relative; flex: none; width: 160px; height: 160px; }
   .pui-donut-ring > svg { display: block; width: 100%; height: 100%; overflow: visible; animation: pui-donut-in 0.4s cubic-bezier(0.2, 0, 0, 1) backwards; }
   .pui-donut-seg { fill: none; stroke: var(--pui-chart-color); stroke-width: 12px; transition: opacity 0.15s var(--pui-ease); }
+  .pui-donut-pie .pui-donut-seg { stroke-width: 42px; }
   .pui-donut-ring[data-active] .pui-donut-seg:not([data-active]) { opacity: 0.35; }
   .pui-donut-wait, .pui-donut-none { fill: none; stroke: var(--pui-accent-elevated); stroke-width: 12px; }
   .pui-donut-wait { animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
@@ -153,6 +155,38 @@
     .pui-donut-legend { max-width: none; }
   }
 
+  /* Кольца-показатели */
+  .pui-radial-ring { fill: none; stroke: var(--pui-chart-color); }
+  .pui-radial-track { fill: none; stroke: var(--pui-accent-elevated); }
+  .pui-radial-arc { fill: none; stroke: var(--pui-chart-color); transition: opacity 0.15s var(--pui-ease); }
+  .pui-radial-ring { transition: opacity 0.15s var(--pui-ease); }
+  .pui-donut-ring[data-active] .pui-radial-ring:not([data-active]) { opacity: 0.35; }
+  .pui-radial-half .pui-donut-ring { height: auto; aspect-ratio: 100 / 56; }
+  .pui-radial-half .pui-donut-center { justify-content: flex-end; padding-bottom: 2%; }
+  .pui-radial-half .pui-donut-center > b { line-height: 24px; }
+  @container pui (max-width: 479.98px) {
+    .pui-radial-half .pui-donut-ring { height: auto; }
+  }
+
+  /* Радар */
+  .pui-radar-plot { height: var(--pui-chart-height, 280px); }
+  .pui-radar-svg { position: absolute; inset: 0; display: block; overflow: visible; }
+  .pui-radar-ring { fill: none; stroke: var(--pui-border); stroke-width: 1px; }
+  .pui-radar-ring:last-of-type { stroke: var(--pui-border-elevated); }
+  .pui-radar-wait { stroke: var(--pui-accent-elevated); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .pui-radar-axis { stroke: var(--pui-border); stroke-width: 1px; }
+  .pui-radar-axis[data-active] { stroke: var(--pui-border-elevated); }
+  .pui-radar-shape { fill: none; stroke: var(--pui-chart-color); stroke-width: 2px; stroke-linejoin: round; animation: pui-fade-in 0.4s var(--pui-ease-out) backwards; }
+  .pui-radar-filled { fill: var(--pui-chart-color); fill-opacity: 0.12; }
+  .pui-radar-dot { fill: var(--pui-chart-color); stroke: var(--pui-card); stroke-width: 2px; transition: r 0.12s var(--pui-ease); }
+  .pui-radar-label { position: absolute; overflow: hidden; color: var(--pui-muted); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+  .pui-radar-label[data-side="start"] { translate: 0 -50%; }
+  .pui-radar-label[data-side="end"] { translate: -100% -50%; }
+  .pui-radar-label[data-side="middle"] { translate: -50% -50%; }
+  .pui-radar-label[data-side="middle"][data-near="top"] { translate: -50% -100%; }
+  .pui-radar-label[data-side="middle"][data-near="bottom"] { translate: -50% 0; }
+  .pui-radar-label[data-active] { color: var(--pui-foreground); font-weight: 500; }
+
   /* Маленькая линия */
   .pui-spark { position: relative; display: block; flex: none; width: 100%; height: 32px; }
   .pui-spark-box { position: absolute; inset: 3px 3px 3px 0; }
@@ -171,6 +205,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .pui-radar-shape { animation: none; }
     .pui-bar-bar, .pui-bar-bands .pui-bar-stack, .pui-bar-horizontal .pui-bar-stack, .pui-line-svg, .pui-donut-ring > svg { animation: pui-fade-in 0.15s backwards; }
     .pui-bar-seg, .pui-bar-horizontal .pui-bar-seg { animation: none; }
     .pui-bar-bar, .pui-bar-cap { transition: none; }

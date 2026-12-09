@@ -88,7 +88,9 @@ export { EmojiIcon, type EmojiIconProps } from "./EmojiIcon.js";
 // Графики
 export { BarChart, type BarChartProps } from "./BarChart.js";
 export { LineChart, type LineChartProps } from "./LineChart.js";
-export { DonutChart, type DonutChartProps } from "./DonutChart.js";
+export { DonutChart, PieChart, type DonutChartProps, type PieChartProps } from "./DonutChart.js";
+export { RadialChart, type RadialChartProps } from "./RadialChart.js";
+export { RadarChart, type RadarChartProps } from "./RadarChart.js";
 export { Sparkline, type SparklineProps } from "./Sparkline.js";
 export { type ChartSeries, type ChartTone, type ChartFormat } from "./internal/chart.js";
 

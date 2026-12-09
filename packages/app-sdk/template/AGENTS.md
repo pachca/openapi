@@ -346,9 +346,11 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               <BoardCard title tag meta end />
     Запись    Facts(items: { label, value }[]), SettingsRow(title, description) с полем внутри, Stat(label, value, hint, progress,
               trend), Progress(label, value, max), Steps(label, items: { title, state, person, date, note }[], kind) шаги
-    Графики   BarChart(label, data, category, series: { label, value, tone }[], stacked, orientation, format, onClick),
-              LineChart(label, data, category, series, area), DonutChart(label, data, category, value), Sparkline(label, values)
-              в строке таблицы. format: number | currency | percent
+    Графики   BarChart(label, data, category, series: { label, value, tone }[], stacked, orientation, values, tone(строка),
+              format, onClick), LineChart(label, data, category, series, area, stacked, curve: linear | step | smooth, dots),
+              DonutChart и PieChart(label, data, category, value), RadialChart(label, data, category, value, max, shape: full | half)
+              кольца-показатели, RadarChart(label, data, category, series, area) от трёх осей, Sparkline(label, values) в строке
+              таблицы. format: number | currency | percent
     Календари CalendarWeek(label, date, onDateChange, events, onEventClick, onSlotClick, hours, actions), CalendarMonth(label,
               month, onMonthChange, events, onEventClick, onDayClick, actions), Timeline(label, month, onMonthChange, rows, events,
               onDayClick, actions), weekStart(дата) даёт понедельник для запроса недели
@@ -368,7 +370,8 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               minGap), Field вокруг своего поля. У каждого label (обязателен), hint, required, hideLabel
     Выбор     Select, Combobox с поиском, MultiSelect, RadioGroup, SegmentedControl: options это { open: "Открыта" } или
               { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, avatar, description }[]. В строке фильтров над
-              списком Select, MultiSelect, Combobox и PeopleSelect с variant="filter": текст со стрелкой без рамки
+              списком Select, MultiSelect, Combobox и PeopleSelect с variant="filter": текст со стрелкой без рамки.
+              SegmentedControl: переключатель вида («Карточки», «Таблица») или периода, с iconOnly только значки из start (label подсказка)
     Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, actions, headerActions) панель справа,
               await confirm({ title, text, confirm, danger }), toast(text, { tone: "success" }), Banner(tone, title, actions),
               Empty(title, description, icon, action), Loading, Skeleton, Spinner, ErrorScreen(error, onRetry), errorText(ошибка)
@@ -395,8 +398,9 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   Пачки ссылку из строки `web` и нажимает её на телефоне. Подробнее: «Экран на телефоне» на
   https://dev.pachca.com/guides/apps/interface.md.
 - Сводка: сверху `Grid` из `Stat` с `trend`, ниже `Card` на каждый график. `BarChart` сравнивает месяцы и отделы (`stacked` делит
-  столбик на части, `orientation="horizontal"` для длинных подписей), `LineChart` показывает ход по дням, `DonutChart` доли целого
-  (мелкие сложит в «Другое» сам). Подсказку, легенду, заготовку на `undefined` и таблицу значений для экранного диктора график рисует
+  столбик на части, `orientation="horizontal"` для длинных подписей), `LineChart` показывает ход по дням (`stacked` кладёт ряды друг на друга, `curve="step"` для
+  лимитов), `DonutChart` и `PieChart` доли целого (мелкие сложит в «Другое» сам), `RadialChart` прогресс к цели, `RadarChart`
+  сравнение на общих осях. Подсказку, легенду, заготовку на `undefined` и таблицу значений для экранного диктора график рисует
   сам, свою таблицу ради диктора не добавляйте. Запрос отдаёт посчитанные суммы за период, а не все записи.
 - Даты: `CalendarWeek` для брони по часам (переговорки, машины), `CalendarMonth` для событий по дням (мероприятия, сроки, релизы),
   `Timeline` для того, кто когда (отпуска, дежурства, командировки: строка на сотрудника). В узком месте неделя становится днём,

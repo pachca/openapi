@@ -1,4 +1,4 @@
-import { addDays, BarChart, Card, DonutChart, LineChart, Sparkline, Table } from "@pachca/app-react/ui";
+import { addDays, BarChart, Card, DonutChart, LineChart, PieChart, RadarChart, RadialChart, Sparkline, Table } from "@pachca/app-react/ui";
 
 export function BarChartExample() {
   const months = [
@@ -66,6 +66,70 @@ export function DonutChartExample() {
         category={(row) => row.team}
         value={(row) => row.sum}
         format="currency"
+      />
+    </Card>
+  );
+}
+
+export function PieChartExample() {
+  const teams = [
+    { team: "Продажи", sum: 612000 },
+    { team: "Разработка", sum: 488500 },
+    { team: "Маркетинг", sum: 251000 },
+    { team: "Бухгалтерия", sum: 96400 },
+    { team: "Офис", sum: 41200 },
+  ];
+  return (
+    <Card title="Расходы по отделам" description="Декабрь 2026">
+      <PieChart
+        label="Расходы по отделам"
+        data={teams}
+        category={(row) => row.team}
+        value={(row) => row.sum}
+        format="currency"
+      />
+    </Card>
+  );
+}
+
+export function RadialChartExample() {
+  const goals = [
+    { name: "Продажи", done: 72 },
+    { name: "Отзывы", done: 48 },
+    { name: "Сроки", done: 91 },
+  ];
+  return (
+    <Card title="Цели квартала">
+      <RadialChart
+        label="Цели квартала"
+        data={goals}
+        category={(row) => row.name}
+        value={(row) => row.done}
+        format="percent"
+      />
+    </Card>
+  );
+}
+
+export function RadarChartExample() {
+  const skills = [
+    { name: "Скорость", a: 82, b: 64 },
+    { name: "Качество", a: 70, b: 88 },
+    { name: "Цена", a: 55, b: 72 },
+    { name: "Сервис", a: 90, b: 60 },
+    { name: "Сроки", a: 66, b: 78 },
+    { name: "Поддержка", a: 48, b: 85 },
+  ];
+  return (
+    <Card title="Сравнение команд">
+      <RadarChart
+        label="Сравнение команд"
+        data={skills}
+        category={(row) => row.name}
+        series={[
+          { label: "Команда А", value: (row) => row.a },
+          { label: "Команда Б", value: (row) => row.b },
+        ]}
       />
     </Card>
   );

@@ -61,7 +61,7 @@ test("из @pachca/app-react/ui видно всё, что обещано, и н�
       ["Select", "Combobox", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "SegmentedControl", "FileInput"],
       ["List", "ListItem", "LoadMore", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "Steps"],
       ["Tag", "Badge", "Dot", "Avatar", "AvatarGroup", "Person", "PersonCard", "EmojiIcon"],
-      ["BarChart", "LineChart", "DonutChart", "Sparkline"],
+      ["BarChart", "LineChart", "DonutChart", "PieChart", "RadialChart", "RadarChart", "Sparkline"],
       ["CalendarMonth", "CalendarWeek", "Timeline", "weekStart"],
       ["Dialog", "Sheet", "confirm", "toast", "Banner", "Empty", "Loading", "Spinner", "Skeleton", "ErrorScreen", "errorText", "Icon"],
     ]

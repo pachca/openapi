@@ -12,6 +12,7 @@ import { PeopleMultiSelect } from "../src/ui/PeopleMultiSelect.tsx";
 import { PeopleSelect } from "../src/ui/PeopleSelect.tsx";
 import { RadioGroup } from "../src/ui/RadioGroup.tsx";
 import { SegmentedControl } from "../src/ui/SegmentedControl.tsx";
+import { Icon } from "../src/ui/Icon.tsx";
 import { Select } from "../src/ui/Select.tsx";
 import { Switch } from "../src/ui/Switch.tsx";
 import { useForm } from "../src/ui/useForm.ts";
@@ -424,6 +425,34 @@ test("Checkbox и Switch: пока промис идёт, второй раз н
     expect(box.hasAttribute("aria-busy")).toBe(false);
     expect(toasts()).toContain("Не получилось. Повторите");
   }
+});
+
+test("SegmentedControl: с текстом или только значками, имя значка остаётся для диктора", async () => {
+  const onChange = vi.fn();
+  const el = await render(
+    <>
+      <SegmentedControl label="Режим" value={"week" as "day" | "week"} onChange={onChange} options={{ day: "День", week: "Неделя" }} />
+      <SegmentedControl
+        iconOnly
+        label="Вид"
+        value={"grid" as "grid" | "table"}
+        onChange={onChange}
+        options={[
+          { value: "grid", label: "Карточки", start: <Icon name="layout-grid" /> },
+          { value: "table", label: "Таблица", start: <Icon name="list" /> },
+        ]}
+      />
+    </>,
+  );
+  const [text, icons] = [...el.querySelectorAll(".pui-segments")];
+  expect(text!.classList.contains("pui-segments-icons")).toBe(false);
+  expect(text!.textContent).toBe("ДеньНеделя");
+  expect(icons!.classList.contains("pui-segments-icons")).toBe(true);
+  expect(icons!.textContent).toBe("");
+  const radios = [...icons!.querySelectorAll<HTMLInputElement>("input[type=radio]")];
+  expect(radios.map((one) => one.getAttribute("aria-label"))).toEqual(["Карточки", "Таблица"]);
+  await act(async () => radios[1]!.click());
+  expect(onChange).toHaveBeenCalledWith("table");
 });
 
 test("RadioGroup, SegmentedControl, Filter: один выбран, значение наружу, занят выбираемый вариант", async () => {

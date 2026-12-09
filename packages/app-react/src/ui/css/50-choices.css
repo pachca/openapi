@@ -38,13 +38,15 @@
   :is(.pui-choice-popup-search, .pui-choice-popup-field) > .pui-choice-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; scroll-padding-block: 4px; scrollbar-width: thin; scrollbar-color: var(--pui-border) transparent; }
   .pui-choice-popup-field > .pui-choice-list { padding: 8px; scroll-padding-block: 8px; }
   .pui-choice-list[data-empty] { padding: 0; }
-  /* Список фильтра с поиском (Combobox и PeopleSelect с variant="filter"), как в «Тредах» веба: 288 пикселей, поле поиска в рамке, подсветка только под курсором */
+  /* Список фильтра с поиском (Combobox и PeopleSelect с variant="filter"): 288 пикселей, поле поиска как SearchInput, подсветка только под курсором */
   .pui-choice-popup.pui-choice-popup-filter { width: min(288px, calc(100vw - 16px)); max-height: min(var(--available-height), 240px); }
-  .pui-choice-popup-filter > .pui-choice-search { z-index: auto; flex: none; gap: 0; min-height: 34px; margin: 8px; padding: 0 12px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: none; box-shadow: none; }
+  .pui-choice-popup-filter > .pui-choice-search { z-index: auto; flex: none; gap: 8px; min-height: 36px; margin: 8px; padding: 0 3px 0 10px; border: 1px solid transparent; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); box-shadow: none; color: var(--pui-muted-icon); transition: border-color 0.15s var(--pui-ease); }
   .pui-choice-popup-filter > .pui-choice-search:focus-within { border-color: var(--pui-border-elevated); }
-  .pui-choice-popup-filter > .pui-choice-search > .pui-icon:first-child { display: none; }
-  .pui-choice-popup-filter .pui-choice-search-input { height: 32px; font-size: 13px; line-height: 16px; font-weight: 400; }
+  @media (hover: hover) {
+    .pui-choice-popup-filter > .pui-choice-search:hover:not(:focus-within) { border-color: var(--pui-border-accent); }
+  }
   .pui-choice-popup-filter .pui-choice-search-input::placeholder { color: var(--pui-muted); }
+  .pui-choice-popup-filter > .pui-choice-search > .pui-icon-button { margin-right: 0; }
   .pui-choice-popup-filter > .pui-choice-list { padding: 0 8px 8px; scroll-padding-block: 8px; }
   .pui-choice-popup-filter .pui-choice-row[data-selected]:not([data-highlighted]) { background: none; }
   .pui-choice-popup-filter:not([data-moved]) .pui-choice-row[data-highlighted] { background: none; }
@@ -155,20 +157,24 @@
   .pui-radio:disabled::before { background: var(--pui-muted-icon); }
 
   /* Варианты в одну строку */
-  .pui-segments { position: relative; display: flex; padding: 2px; overflow-x: auto; border-radius: var(--pui-radius-s); background: var(--pui-button-disabled); scrollbar-width: none; }
+  /* Переключатель из коротких вариантов. На сером фоне страницы в рамке, выбранный белый. На белом (карточка, окно, панель) без рамки, выбранный тёмный на светлой подложке. С iconOnly только значки */
+  .pui-segments { position: relative; display: flex; width: fit-content; max-width: 100%; padding: 2px; overflow-x: auto; border: 1px solid var(--pui-border-accent); border-radius: var(--pui-radius-s); scrollbar-width: none; }
   .pui-segments::-webkit-scrollbar, .pui-filter::-webkit-scrollbar { display: none; }
   :is(.pui-segments, .pui-filter, .pui-tabs-list)[data-after] { -webkit-mask-image: linear-gradient(to left, transparent, #000 24px); mask-image: linear-gradient(to left, transparent, #000 24px); }
   :is(.pui-segments, .pui-filter, .pui-tabs-list)[data-before] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }
   :is(.pui-segments, .pui-filter, .pui-tabs-list)[data-before][data-after] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
-  .pui-segment-place { position: relative; display: flex; flex: 1 0 0; min-width: max-content; cursor: pointer; }
+  .pui-segment-place { position: relative; display: flex; flex: none; min-width: max-content; cursor: pointer; }
   .pui-segment-input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-  .pui-segment { position: relative; flex: 1; padding: 5px 10px; border-radius: var(--pui-radius-xs); font-size: 14px; line-height: 20px; font-weight: 500; text-align: center; white-space: nowrap; transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
+  .pui-segment { position: relative; flex: 1; padding: 4px 10px; border-radius: var(--pui-radius-xs); color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 500; text-align: center; white-space: nowrap; transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
   @media (hover: hover) {
-    .pui-segment-place:hover > .pui-segment { color: var(--pui-muted); }
+    .pui-segment-place:hover > .pui-segment { color: var(--pui-foreground); }
   }
   .pui-segment-input:checked + .pui-segment { background: var(--pui-card); color: var(--pui-foreground); }
+  :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segments { border-color: transparent; }
+  :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segment-input:checked + .pui-segment { background: var(--pui-background-secondary); }
   .pui-segment-input:focus-visible + .pui-segment { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-segment-input:disabled { cursor: default; }
+  .pui-segments-icons .pui-segment { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; }
   .pui-segment-input:disabled + .pui-segment { color: var(--pui-foreground-disabled); }
   .pui-segments[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--pui-destructive); }
   .pui-segment-label { display: inline-flex; align-items: center; gap: 6px; transition: opacity 0.15s; }
@@ -208,7 +214,7 @@
   }
   /* Палец. Текст в поле не меньше 16 px, иначе iOS увеличивает страницу при фокусе. Места нажатия от 44 px, сами элементы того же размера */
   @media (pointer: coarse) {
-    .pui-picker-input, .pui-choice-search-input, .pui-choice-popup-filter .pui-choice-search-input, .pui-choice-button { font-size: 16px; }
+    .pui-picker-input, .pui-choice-search-input, .pui-choice-button { font-size: 16px; }
     .pui-choice-row { min-height: 44px; }
     .pui-choice-row:not(:has(.pui-choice-more)) { padding-block: 12px; }
     .pui-picked-remove { position: relative; }
@@ -221,8 +227,9 @@
     .pui-radios { gap: 24px; }
     .pui-radio-row { -webkit-user-select: none; user-select: none; }
     .pui-radio-row::after { content: ""; position: absolute; inset: -12px 0; }
-    /* Вариант в одну строку 44 px: поле варианта занимает и отступ дорожки, но не выходит за неё */
-    .pui-segment { padding-block: 10px; }
+    /* Вариант 44 px с рамкой и отступом: поле варианта занимает и отступ, но не выходит за рамку */
+    .pui-segment { padding-block: 9px; }
+    .pui-segments-icons .pui-segment { width: 38px; height: 38px; padding: 0; }
     .pui-segment-place > .pui-segment-input { top: -2px; bottom: -2px; height: auto; }
     .pui-filter { padding-block: 6px; margin-block: -6px; }
     /* Только по высоте: шире фишки место нажатия растянуло бы прокрутку фильтра, и последняя фишка казалась бы обрезанной */

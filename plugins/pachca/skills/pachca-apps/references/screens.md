@@ -288,7 +288,7 @@ export function TableScreen() {
 - Screen: `Page`, `Toolbar`, `Card`, `Stack`, `Row`, `Grid`, `Heading`, `Text`, `Divider`, `Accordion` and `Collapsible` (parts that open by a click), `Markdown` (a text as Pachca shows it, HTML in it stays text) in `ExpandableText` (a long text cut to «Подробнее»)
 - Sections and filters: `NavTabs`, `NavTab`, `Tabs`, `Filter`, `FilterMulti`, `SearchInput`
 - Records: `List`, `ListItem`, `LoadMore`, `Table`, `Board`, `BoardCard`, `Facts`, `SettingsRow`, `Stat`, `Progress`, `Steps`
-- Charts and calendars: `BarChart`, `LineChart`, `DonutChart`, `Sparkline` (a small line in a table row, in `Stat` it is `trend`), `CalendarWeek`, `CalendarMonth`, `Timeline`, `weekStart` (the Monday for the query of a week)
+- Charts and calendars: `BarChart`, `LineChart`, `DonutChart`, `PieChart`, `RadialChart`, `RadarChart`, `Sparkline` (a small line in a table row, in `Stat` it is `trend`), `CalendarWeek`, `CalendarMonth`, `Timeline`, `weekStart` (the Monday for the query of a week)
 - Values: `Tag`, `Badge`, `Dot`, `Person`, `PersonCard` (an employee's card on hovering or tapping `Person` or `Avatar`), `Avatar`, `AvatarGroup`, `EmojiIcon`, `Icon`, `Kbd`
 - Actions: `Button`, `IconButton`, `CopyButton`, `Menu`, `Popover`, `Tooltip`
 - Form: `useForm`, `Form`, `FormDialog`, `Field` (around a control of your own), `Input`, `Textarea`, `NumberInput`, `Slider`, `RangeSlider`, `DateInput` (dates from `today` and `addDays`), `DateRangeInput`, `TimeInput`, `FileInput`, `Checkbox`, `Switch`, `CopyField` (a value to copy: an address, a key)

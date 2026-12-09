@@ -58,8 +58,8 @@ export function BreadcrumbExample() {
   return (
     <Breadcrumb
       items={[
-        { label: "Проекты", render: <Link to="/projects" /> },
-        { label: "Переезд в новый офис", render: <Link to="/projects/$id" params={{ id: "1" }} /> },
+        { label: "Заявки", render: <Link to="/requests" /> },
+        { label: "Архив", render: <Link to="/archive" /> },
         { label: "Заявка на мебель" },
       ]}
     />

@@ -1,27 +1,11 @@
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Avatar } from "./Avatar.js";
+import { Bubble } from "./Bubble.js";
 import { Icon } from "./Icon.js";
 import { IconButton } from "./IconButton.js";
 import type { IconName } from "./icons.js";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
-import { withRender } from "./internal/slot.js";
-
-export interface BubbleProps extends Base<HTMLDivElement> {
-  /** Текст, `Markdown`, `Attachment`, кнопки */
-  children: ReactNode;
-  /** Чьё: `own` своё (цвет приложения), `other` чужое, `plain` без фона, для ответа ассистента на всю ширину. @default "other" */
-  tone?: "own" | "other" | "plain";
-}
-
-/** Пузырь сообщения: фон и скругление, без автора и времени. Нужен, когда `Message` не подходит: ответ, который печатается по буквам. */
-export function Bubble({ children, tone = "other", className, style, id, ref }: BubbleProps) {
-  return (
-    <div ref={ref} id={id} className={cx("pui-bubble", `pui-bubble-${tone}`, className)} style={style}>
-      {children}
-    </div>
-  );
-}
 
 export interface MessageProps extends Base<HTMLDivElement> {
   /** Содержимое пузыря: текст, `Markdown`, вложения */
@@ -60,64 +44,5 @@ export function Message({ children, name, avatar, icon, time, own = false, statu
         )}
       </div>
     </div>
-  );
-}
-
-export interface MarkerProps extends Base<HTMLDivElement> {
-  /** Подпись по центру линии: «Сегодня», «Новые сообщения» */
-  children: ReactNode;
-  /** `primary` выделяет границу прочитанного. @default "neutral" */
-  tone?: "neutral" | "primary";
-}
-
-/** Линия с подписью между сообщениями: начало дня, граница непрочитанных. */
-export function Marker({ children, tone = "neutral", className, style, id, ref }: MarkerProps) {
-  return (
-    <div ref={ref} id={id} role="separator" className={cx("pui-marker", tone === "primary" && "pui-marker-primary", className)} style={style}>
-      <span>{children}</span>
-    </div>
-  );
-}
-
-export interface AttachmentProps extends Base<HTMLElement> {
-  /** Название файла */
-  name: string;
-  /** Размер или тип: «2,4 МБ», «PDF» */
-  size?: string;
-  /** Значок. @default "file-text" */
-  icon?: IconName;
-  /** Нажали на вложение: открыть, скачать. Вернули промис: оно занято */
-  onOpen?: () => unknown;
-  /** Ссылка роутера или `<a href="https://…">` вместо кнопки */
-  render?: ReactElement;
-  /** Крестик «Убрать»: вложение ещё не отправлено */
-  onRemove?: () => unknown;
-}
-
-/** Файл в сообщении или в поле ответа: значок, название, размер. */
-export function Attachment({ name, size, icon = "file-text", onOpen, render, onRemove, className, style, id, ref }: AttachmentProps) {
-  const body = (
-    <>
-      <span className="pui-attachment-icon">
-        <Icon name={icon} size={20} />
-      </span>
-      <span className="pui-attachment-text">
-        <span className="pui-attachment-name">{name}</span>
-        {size && <span className="pui-attachment-size">{size}</span>}
-      </span>
-    </>
-  );
-  const open = render ? withRender(render, { className: "pui-attachment-open", children: body } as never) : onOpen ? (
-    <button type="button" className="pui-attachment-open" onClick={() => void onOpen()}>
-      {body}
-    </button>
-  ) : (
-    <span className="pui-attachment-open">{body}</span>
-  );
-  return (
-    <span ref={ref as never} id={id} className={cx("pui-attachment", className)} style={style}>
-      {open}
-      {onRemove && <IconButton icon="x" label={`Убрать ${name}`} size="sm" onClick={onRemove} />}
-    </span>
   );
 }

@@ -4,7 +4,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BarChart } from "../src/ui/BarChart.tsx";
-import { PieChart } from "../src/ui/DonutChart.tsx";
+import { PieChart } from "../src/ui/PieChart.tsx";
 import { LineChart } from "../src/ui/LineChart.tsx";
 import { RadarChart } from "../src/ui/RadarChart.tsx";
 import { RadialChart } from "../src/ui/RadialChart.tsx";

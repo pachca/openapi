@@ -352,7 +352,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               trend), Progress(label, value, max), Steps(label, items: { title, state, person, date, note }[], kind) шаги
     Графики   BarChart(label, data, category, series: { label, value, tone }[], stacked, orientation, values, tone(строка),
               format, onClick), LineChart(label, data, category, series, area, stacked, curve: linear | step | smooth, dots),
-              DonutChart и PieChart(label, data, category, value), RadialChart(label, data, category, value, max, shape: full | half)
+              DonutChart(label, data, category, value) и PieChart с теми же свойствами, RadialChart(label, data, category, value, max, shape: full | half)
               кольца-показатели, RadarChart(label, data, category, series, area) от трёх осей, Sparkline(label, values) в строке
               таблицы. format: number | currency | percent
     Календари CalendarWeek(label, date, onDateChange, events, onEventClick, onSlotClick, hours, actions), CalendarMonth(label,

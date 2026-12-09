@@ -4,7 +4,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Breadcrumb } from "../src/ui/Breadcrumb.tsx";
 import { Pagination, pagesOf } from "../src/ui/Pagination.tsx";
-import { Calendar } from "../src/ui/DateCalendar.tsx";
+import { Calendar } from "../src/ui/Calendar.tsx";
 import { Sidebar } from "../src/ui/Sidebar.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

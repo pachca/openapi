@@ -21,6 +21,9 @@ export function leaveGhost(popup: HTMLElement, backdrop: HTMLElement | null, mot
     }
     for (const el of copy.querySelectorAll("iframe, video, audio")) el.remove();
     const shade = backdrop?.cloneNode(true) as HTMLElement | undefined;
+    // Копия держит классы окна, а с ними и анимацию появления: она запустилась бы заново, и панель мигнула бы за краем
+    copy.style.animation = "none";
+    if (shade) shade.style.animation = "none";
     if (shade) ghost.append(shade);
     ghost.append(copy);
     document.body.prepend(ghost);

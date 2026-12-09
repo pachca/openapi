@@ -28,7 +28,9 @@ export interface TableColumn<T> {
 
 /** Порядок строк: имя из `sortBy` столбца и направление */
 export interface TableSort {
+  /** Имя столбца: `sortBy` столбца, по которому идёт порядок */
   by: string;
+  /** `asc` по возрастанию, `desc` по убыванию */
   direction: "asc" | "desc";
 }
 
@@ -57,7 +59,7 @@ export interface TableProps<T> extends Base<HTMLDivElement> {
   selected?: readonly Key[];
   /** Отметку изменили: новый список ключей. «Выбрать все» добавляет только строки, которые сейчас на экране */
   onSelectedChange?: (keys: Key[]) => unknown;
-  /** Подпись флажка строки для экранного диктора: `(row) => \`Выбрать ${row.title}\``. @default "Выбрать строку" */
+  /** Подпись флажка строки для экранного диктора, функция от строки: `(row) => "Выбрать " + row.title`. @default "Выбрать строку" */
   selectLabel?: (row: T) => string;
   /** Предел высоты: число пикселей или значение CSS. Строки дальше прокручиваются, а шапка остаётся на месте */
   maxHeight?: number | string;

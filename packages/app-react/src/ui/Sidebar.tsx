@@ -26,6 +26,7 @@ export interface SidebarItem {
 export interface SidebarGroup {
   /** Подпись группы над пунктами */
   title?: string;
+  /** Пункты группы по порядку */
   items: readonly SidebarItem[];
 }
 

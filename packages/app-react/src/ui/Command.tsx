@@ -31,6 +31,7 @@ export interface CommandItem {
 export interface CommandGroup {
   /** Подпись группы: «Переход», «Действия» */
   title?: string;
+  /** Команды группы по порядку */
   items: readonly CommandItem[];
 }
 

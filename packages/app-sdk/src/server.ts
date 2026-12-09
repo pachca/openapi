@@ -8,8 +8,8 @@ import type {
   Audiences, Callers, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
 } from "./rights.js";
 export {
-  audience, connection, type Audience, type Audiences, type Callers, type Connection, type ConnectionInput, type ConnectionPlace,
-  type DbDecl, type Declarations, type FetchEntry, type FetchInit, type FetchResponse, type FetchUrl, type FilesDecl, type PachcaDecl,
+  audience, connection, connector, type Audience, type Audiences, type Callers, type Connection, type ConnectionInput, type ConnectionPlace,
+  type Connector, type ConnectorInput, type DbDecl, type Declarations, type FetchEntry, type FetchInit, type FetchResponse, type FetchUrl, type FilesDecl, type PachcaDecl,
   type Role, type ScopeOf,
 } from "./rights.js";
 export {
@@ -494,7 +494,7 @@ export type CallsCtx<C extends string, Run extends "schedule" | "all"> = {
       }
   : {});
 
-/** `ctx.fetch` по `fetch`: только `https://` на объявленные хосты. Ключ подключения платформа добавит сама. */
+/** `ctx.fetch` по `fetch`: только `https://` на объявленные хосты, в том числе хосты коннекторов. Ключ подключения и токен сотрудника платформа добавит сама. */
 export type FetchCtx<F> =
   Present<HostOf<F>> extends false ? {} : { readonly fetch: (url: FetchUrl<HostOf<F>>, init?: FetchInit) => Promise<FetchResponse> };
 

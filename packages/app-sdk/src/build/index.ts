@@ -101,6 +101,7 @@ const isFunction = (v: unknown): v is Def =>
   typeof v === "object" && v !== null && (FUNCTION_KINDS as readonly unknown[]).includes((v as { kind?: unknown }).kind) &&
   typeof (v as { handler?: unknown }).handler === "function";
 const isConnection = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "connection";
+const isConnector = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "connector";
 const isAudience = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "audience";
 const all = Object.entries(modules).flatMap(([m, mod]) => Object.entries(mod).map(([n, v]) => [m + "." + n, v] as const));
 
@@ -108,6 +109,9 @@ export const functions = Object.fromEntries(all.filter((e): e is readonly [strin
 
 /** Подключения, объявленные в модулях: сборка предупреждает о тех, что не взяла ни одна функция. */
 export const connections = Object.fromEntries(all.filter(([, v]) => isConnection(v)));
+
+/** Коннекторы, объявленные в модулях: сборка предупреждает о тех, что не взяла ни одна функция. */
+export const connectors = Object.fromEntries(all.filter(([, v]) => isConnector(v)));
 
 /** Аудитории, экспортированные модулями: имя аудитории это имя экспорта. */
 export const audiences = all.filter(([, v]) => isAudience(v));
@@ -138,15 +142,15 @@ function missingFile(dir: string): string | null {
       : 'в этой папке нет schema.ts: запустите из папки приложения';
   }
   if (existsSync(join(dir, 'manifest.ts')))
-    return 'manifest.ts больше не читается: права объявляет каждая функция (docs, callers, db, pachca, fetch, calls), ключи и прокси это connection() в server/, хосты фронта это defineBrowser в browser.ts, вебхуки и события выводятся из webhook и pachcaEvent. Перенесите и удалите manifest.ts';
+    return 'manifest.ts больше не читается: права объявляет каждая функция (docs, callers, db, pachca, fetch, calls), ключи и прокси это connection() в server/, вход сотрудников в сервисы это connector() в server/, хосты фронта это defineBrowser в browser.ts, вебхуки и события выводятся из webhook и pachcaEvent. Перенесите и удалите manifest.ts';
   return null;
 }
 
-/** Что сборка читает из кода, кроме самого бандла: функции, подключения, схема и хосты фронта. */
+/** Что сборка читает из кода, кроме самого бандла: функции, подключения, коннекторы, схема и хосты фронта. */
 interface Analyzed {
   intro: Introspected;
   tables: Record<string, unknown>;
-  /** `app.json` без версий: функции, аудитории, подключения, хосты фронта, база. */
+  /** `app.json` без версий: функции, аудитории, подключения, коннекторы, хосты фронта, база. */
   app: BuiltApp & { functions: Record<string, FunctionInfo> };
 }
 
@@ -178,6 +182,7 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
     db,
     ...(Object.keys(intro.audiences).length ? { audiences: intro.audiences } : {}),
     ...(Object.keys(intro.connections).length ? { connections: intro.connections } : {}),
+    ...(Object.keys(intro.connectors).length ? { connectors: intro.connectors } : {}),
     ...(browser?.length ? { browser } : {}),
     functions: intro.functions,
   };
@@ -189,7 +194,10 @@ function analyzedProblems(a: Analyzed): string[] {
 }
 
 function analyzedWarnings(a: Analyzed): string[] {
-  return a.intro.unused.map((n) => `${n}: подключение не берёт ни одна функция (fetch), платформа его не узнает`);
+  return [
+    ...a.intro.unused.map((n) => `${n}: подключение не берёт ни одна функция (fetch), платформа его не узнает`),
+    ...a.intro.unusedConnectors.map((n) => `${n}: коннектор не берёт ни одна функция (fetch), платформа его не узнает`),
+  ];
 }
 
 const BUILDERS = /\bfrom "[^"\n]*\/_generated\/server(\.\w+)?"/;
@@ -265,7 +273,7 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
         .then((a) => {
           functions = a.intro.functions;
           problems.push(...analyzedProblems(a));
-          warnings.push(...analyzedWarnings(a), ...usageWarnings(lint.usage, a.intro.functions));
+          warnings.push(...analyzedWarnings(a), ...usageWarnings(lint.usage, a.intro.functions, a.intro.connectors));
         })
         .catch((e: unknown) => problems.push((e as Error).message));
     }
@@ -386,7 +394,7 @@ const writeJson = (file: string, value: unknown) => writeFileSync(file, `${JSON.
 
 export interface Artifact {
   code: string;
-  /** `dist/app.json`: версии протокола и SDK, база, аудитории, подключения, хосты фронта и функции с объявлениями. */
+  /** `dist/app.json`: версии протокола и SDK, база, аудитории, подключения, коннекторы, хосты фронта и функции с объявлениями. */
   app: Record<string, unknown> & { functions: Record<string, FunctionInfo> };
   schema: { tables: Record<string, unknown> };
   static: Record<string, string>;

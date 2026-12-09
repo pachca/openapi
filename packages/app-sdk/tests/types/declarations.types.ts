@@ -1,8 +1,8 @@
-// Типы объявлений, которых нет в каталоге прав (contract/rights.json): литералы подключений, ответ ctx.fetch, вебхуки и
-// события, хосты браузера. Проверяет tsc --noEmit.
+// Типы объявлений, которых нет в каталоге прав (contract/rights.json): литералы подключений и коннекторов, ответ ctx.fetch,
+// вебхуки и события, хосты браузера. Проверяет tsc --noEmit.
 import { defineBrowser } from "../../src/browser.ts";
 import type { PachcaApi } from "../../src/generated/pachca.ts";
-import { audience, connection, createFunctions, defineSchema, defineTable, doc, v, type Doc, type Validator } from "../../src/server.ts";
+import { audience, connection, connector, createFunctions, defineSchema, defineTable, doc, v, type Doc, type Validator } from "../../src/server.ts";
 
 const schema = defineSchema({ notes: defineTable({ text: v.string() }) });
 const { action, internalAction, internalQuery, job, mutation, webhook, pachcaEvent, query } = createFunctions<typeof schema, PachcaApi, "notes.add">();
@@ -26,6 +26,35 @@ export const report = action({
     return total;
   },
 });
+
+// Коннектор: хосты сервиса, вход сотрудника. `fetch: [sentry]` открывает все его хосты
+export const sentry = connector({ name: "sentry", hosts: ["sentry.example.com", "api.sentry.example.com"], scopes: ["org:read", "project:read"] });
+export const literalConnector: { readonly kind: "connector"; readonly name: "sentry"; readonly hosts: readonly ["sentry.example.com", "api.sentry.example.com"] } = sentry;
+// @ts-expect-error хотя бы один хост
+connector({ name: "empty", hosts: [] });
+// @ts-expect-error нужно имя
+connector({ hosts: ["a.example.com"] });
+// @ts-expect-error права строками
+connector({ name: "bad", hosts: ["a.example.com"], scopes: [1] });
+
+export const projects = action({
+  docs: "Проекты сотрудника в Sentry",
+  callers: { ui: true },
+  fetch: [sentry, api],
+  args: {},
+  handler: async (ctx) => {
+    const r = await ctx.fetch("https://sentry.example.com/api/0/projects/");
+    await ctx.fetch("https://api.sentry.example.com");
+    await ctx.fetch("https://api.example.com/v1/report");
+    // @ts-expect-error хоста нет ни в коннекторе, ни в подключении
+    await ctx.fetch("https://other.example.com/x");
+    return r.status;
+  },
+});
+// @ts-expect-error у запроса сети нет, коннектор её не даёт
+query({ docs: "Сеть", callers: { ui: true }, fetch: [sentry], args: {}, handler: async () => 1 });
+// @ts-expect-error коннектор это не хост-строка и не подключение: только значение connector()
+action({ docs: "Не то", callers: { ui: true }, fetch: [{ kind: "connector" }], args: {}, handler: async () => 1 });
 
 // @ts-expect-error публичная функция без callers
 query({ docs: "Список", args: {}, handler: async () => 1 });

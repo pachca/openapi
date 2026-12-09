@@ -1,8 +1,9 @@
-import { AppError, audience, connection, v } from "@pachca/app-sdk/server";
+import { AppError, audience, connection, connector, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, internalAction, internalMutation, internalQuery, job, mutation, pachcaEvent, query, webhook } from "../_generated/server";
 export const editors = audience({ name: "Редакторы списков", docs: "Кто добавляет пункты в списки" });
 const api = connection({ host: "api.example.com", secret: "API_KEY", header: "Authorization", prefix: "Bearer " });
+const tracker = connector({ name: "tracker", hosts: ["tracker.example.com", "api.tracker.example.com"], scopes: ["issues:read", "projects:read"] });
 
 export const list = query({
   docs: "Пункты списка по отметке, по порядку",
@@ -43,6 +44,18 @@ export const search = action({
     const chats = await ctx.pachca.user.chats.listChats({ query: { limit: 1 } });
     const r = await ctx.fetch(`https://api.example.com/search?q=${encodeURIComponent(args.q)}`);
     return r.status + chats.data.length;
+  },
+});
+
+export const issues = action({
+  docs: "Задачи сотрудника в трекере от его имени",
+  callers: { ui: true },
+  fetch: [tracker],
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const r = await ctx.fetch("https://api.tracker.example.com/v1/issues");
+    return r.status;
   },
 });
 

@@ -88,6 +88,40 @@ export interface Files {
   readonly UploadError: abstract new (...args: never[]) => UploadError;
 }
 
+/** Состояние входа сотрудника в сервис (`pachca.connectors.status`). */
+export interface ConnectorStatus {
+  /** Сотрудник вошёл, и права покрывают те, что приложение объявило в `connector()` текущей версии. */
+  readonly connected: boolean;
+  /** Администратор настроил коннектор (адреса входа и OAuth-клиент). Без этого войти нельзя: `npx pachca-app connector set <имя>`. */
+  readonly configured: boolean;
+}
+
+/**
+ * Ошибка входа в сервис. `code`: `connector_not_declared` (коннектора с таким именем нет в приложении), `connector_not_configured`
+ * (администратор не настроил коннектор), `unauthorized` (нет токена запуска), `http` (прочее, тогда `status` от платформы).
+ */
+export interface ConnectorError extends Error {
+  readonly name: "ConnectorError";
+  readonly code: string;
+  readonly status: number;
+}
+
+/** Вход сотрудника во внешний сервис по OAuth (`connector()` в `server/`). Токен остаётся у платформы, фронт его не видит. */
+export interface Connectors {
+  /** Вошёл ли сотрудник. После входа в окне сервиса опрашивайте раз в пару секунд: сигнала о входе нет. */
+  status(name: string): Promise<ConnectorStatus>;
+  /**
+   * Адрес страницы входа в сервисе, действует 10 минут. Показывайте его ссылкой `<a href={url} target="_blank">`: окно
+   * открывает только клик человека, из кода (`window.open`) оно не откроется. Пачка перед переходом спросит человека, что
+   * приложение открывает внешнюю ссылку.
+   */
+  start(name: string): Promise<string>;
+  /** Снять вход сотрудника: токен у платформы стирается. Повторный вход начинается с `start`. */
+  disconnect(name: string): Promise<void>;
+  /** Класс ошибок: `error instanceof pachca.connectors.ConnectorError`. */
+  readonly ConnectorError: abstract new (...args: never[]) => ConnectorError;
+}
+
 export interface Pachca {
   /** Разовое чтение запроса. Для экрана, который должен обновляться сам, нужен `subscribe`. */
   query<A, R>(ref: FunctionRef<"query", A, R>, args: A): Promise<R>;
@@ -131,6 +165,8 @@ export interface Pachca {
   download<A>(via: UploadFunction<A>, blob: Blob, options: DownloadOptions): Promise<DownloadStatus>;
   /** Класс ошибок вызова: `error instanceof pachca.FunctionError`. */
   readonly FunctionError: abstract new (...args: never[]) => FunctionError;
+  /** Вход сотрудника во внешние сервисы приложения (`connector()` в `server/`). */
+  readonly connectors: Connectors;
 }
 
 declare global {

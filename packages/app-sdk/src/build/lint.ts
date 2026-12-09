@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import ops from '../generated/ops.json' with { type: 'json' };
-import type { BuiltFunction } from '../app.js';
+import type { BuiltConnector, BuiltFunction } from '../app.js';
 
 type Node = { type: string; start: number; end: number; [key: string]: any };
 
@@ -120,6 +120,8 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   const builders = new Map<string, string>();
   const connectionFns = new Set<string>();
   const connectionVars = new Set<string>();
+  const connectorFns = new Set<string>();
+  const connectorVars = new Set<string>();
   const audienceFns = new Set<string>();
   const audienceVars = new Set<string>();
   for (const s of program.body as Node[]) {
@@ -133,10 +135,12 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       const imported = sp.imported.name ?? sp.imported.value;
       if (server && BUILDERS.has(imported)) builders.set(sp.local.name, imported);
       else if (from === '@pachca/app-sdk/server' && imported === 'connection') connectionFns.add(sp.local.name);
+      else if (from === '@pachca/app-sdk/server' && imported === 'connector') connectorFns.add(sp.local.name);
       else if (from === '@pachca/app-sdk/server' && imported === 'audience') audienceFns.add(sp.local.name);
-      // Импорт из своего модуля может быть подключением или аудиторией: их проверяет файл модуля. Ссылки и строители SDK ими не бывают
+      // Импорт из своего модуля может быть подключением, коннектором или аудиторией: их проверяет файл модуля. Ссылки и строители SDK ими не бывают
       else if (!/(^|\/)_generated\//.test(from) && !from.startsWith('@pachca/')) {
         connectionVars.add(sp.local.name);
+        connectorVars.add(sp.local.name);
         audienceVars.add(sp.local.name);
       }
     }
@@ -156,11 +160,16 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier') {
       const init = bare(n.init);
       if (init?.type === 'CallExpression' && init.callee.type === 'Identifier' && connectionFns.has(init.callee.name)) connectionVars.add(n.id.name);
+      if (init?.type === 'CallExpression' && init.callee.type === 'Identifier' && connectorFns.has(init.callee.name)) connectorVars.add(n.id.name);
       if (init?.type === 'CallExpression' && init.callee.type === 'Identifier' && audienceFns.has(init.callee.name)) audienceVars.add(n.id.name);
     }
     if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier') return;
     if (connectionFns.has(n.callee.name)) {
       if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: connection({...}) только литералами: сборка читает подключение из кода как есть`);
+      return;
+    }
+    if (connectorFns.has(n.callee.name)) {
+      if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: connector({...}) только литералами: сборка читает коннектор из кода как есть`);
       return;
     }
     if (audienceFns.has(n.callee.name)) {
@@ -200,9 +209,9 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
           arr?.type === 'ArrayExpression' &&
           arr.elements.every((e: Node | null) => {
             const x = bare(e);
-            return x && ((x.type === 'Literal' && typeof x.value === 'string') || (x.type === 'Identifier' && connectionVars.has(x.name)));
+            return x && ((x.type === 'Literal' && typeof x.value === 'string') || (x.type === 'Identifier' && (connectionVars.has(x.name) || connectorVars.has(x.name))));
           });
-        if (!ok) problems.push(`${at(p)}: fetch это список хостов литералами и подключений (connection), объявленных в server/`);
+        if (!ok) problems.push(`${at(p)}: fetch это список хостов литералами, подключений (connection) и коннекторов (connector), объявленных в server/`);
       }
       if (key === 'audiences') {
         const arr = bare(p.value);
@@ -339,9 +348,14 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
   return { problems, usage };
 }
 
-/** Объявленное, но не использованное: метод Пачки, таблица, подключение, ссылка из `calls`, файлы. */
-export function usageWarnings(usage: Map<string, Usage>, functions: Readonly<Record<string, BuiltFunction>>): string[] {
+/** Объявленное, но не использованное: метод Пачки, таблица, подключение, коннектор, ссылка из `calls`, файлы. */
+export function usageWarnings(
+  usage: Map<string, Usage>,
+  functions: Readonly<Record<string, BuiltFunction>>,
+  connectors: Readonly<Record<string, BuiltConnector>> = {}
+): string[] {
   const out: string[] = [];
+  const owner = new Map(Object.entries(connectors).flatMap(([name, c]) => c.hosts.map((h) => [h, name] as const)));
   for (const [fn, f] of Object.entries(functions)) {
     const u = usage.get(fn);
     if (!u || u.escaped) continue;
@@ -354,7 +368,18 @@ export function usageWarnings(usage: Map<string, Usage>, functions: Readonly<Rec
     unused('pachca.bot', f.pachca?.bot, u.scopes.bot);
     unused('pachca.user', f.pachca?.user?.filter((s) => s !== 'profile:read' || u.scopes.user.size === 0), u.scopes.user);
     unused('calls', f.calls, u.calls);
-    if (u.hosts) unused('fetch', f.fetch, u.hosts);
+    if (u.hosts) {
+      // Коннектор берут целиком: один из его хостов достаточно, чтобы запись `fetch: [sentry]` была нужна
+      const byConnector = new Map<string, string[]>();
+      for (const h of f.fetch ?? []) {
+        const name = owner.get(h);
+        if (name !== undefined) byConnector.set(name, [...(byConnector.get(name) ?? []), h]);
+      }
+      unused('fetch', f.fetch?.filter((h) => !owner.has(h)), u.hosts);
+      for (const [name, hosts] of byConnector) {
+        if (!hosts.some((h) => u.hosts!.has(h))) out.push(`${fn}: fetch: коннектор ${name} объявлен, но его хосты не используются: уберите из объявления`);
+      }
+    }
     if (f.files && u.files === 'none') out.push(`${fn}: files объявлено, но не используется: уберите из объявления`);
     if (f.files === 'write' && u.files === 'read') out.push(`${fn}: файлы только читаются: files: "read"`);
   }

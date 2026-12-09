@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import { ApiError, call, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { cliSetupHint, type RunSync } from '../src/cli/setup.ts';
-import { remove } from '../src/cli/commands.ts';
+import { connector, remove } from '../src/cli/commands.ts';
 import { CliError, type ExecResult, type Io } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
 import { eventLine, SPACE_COLOR_ERROR, spaceColor } from '../src/cli/preview.ts';
@@ -301,6 +301,65 @@ describe('удаление', () => {
 
 const SPACE_ERROR = SPACE_COLOR_ERROR;
 const cases = (JSON.parse(readFileSync(new URL('../contract/space-color/cases.json', import.meta.url), 'utf8')) as { cases: { name: string; css: string }[] }).cases;
+
+describe('коннекторы', () => {
+  const target = { mode: 'production', app: 'abc123def456' };
+  const route = (execs: Call[]) => execs.map((c) => `${c.args[1]} ${c.args[2]}`);
+
+  test('set: четыре значения уходят PUT, секрет вводится скрыто и не попадает в аргументы', async () => {
+    const { io, execs, err } = fakeIo({ answers: ['https://s.example.com/oauth/authorize/', 'https://s.example.com/oauth/token/', 'cid', 'top-secret'] });
+    await connector(io, api, target, 'set', 'sentry', {});
+    expect(route(execs)).toEqual(['PUT /apps/abc123def456/connectors/sentry']);
+    expect(JSON.parse(execs[0]!.input!)).toEqual({
+      authorize_url: 'https://s.example.com/oauth/authorize/',
+      token_url: 'https://s.example.com/oauth/token/',
+      client_id: 'cid',
+      client_secret: 'top-secret',
+    });
+    expect(execs[0]!.args.join(' ')).not.toContain('top-secret');
+    expect(err()).toContain('Коннектор sentry настроен');
+  });
+
+  test('set: адреса и client id флагами, спрашивается только секрет; пустое значение отказ', async () => {
+    const full = fakeIo({ answers: ['s'] });
+    await connector(full.io, api, target, 'set', 'sentry', { authorizeUrl: 'https://a/', tokenUrl: 'https://t/', clientId: 'c' });
+    expect(JSON.parse(full.execs[0]!.input!)).toMatchObject({ authorize_url: 'https://a/', token_url: 'https://t/', client_id: 'c', client_secret: 's' });
+
+    const empty = fakeIo({ answers: [''] });
+    await expect(connector(empty.io, api, target, 'set', 'sentry', { authorizeUrl: 'https://a/', tokenUrl: 'https://t/', clientId: 'c' })).rejects.toThrow('Нужны все четыре значения');
+    expect(empty.execs).toEqual([]);
+  });
+
+  test('имя и подкоманда проверяются до запроса', async () => {
+    const { io, execs } = fakeIo();
+    await expect(connector(io, api, target, 'set', 'Sentry', {})).rejects.toThrow('Имя коннектора');
+    await expect(connector(io, api, target, 'rm', undefined, {})).rejects.toThrow('Имя коннектора');
+    await expect(connector(io, api, target, 'drop', 'sentry', {})).rejects.toThrow('connector: list, set ИМЯ или rm ИМЯ');
+    expect(execs).toEqual([]);
+  });
+
+  test('rm: DELETE; list: статус каждого коннектора и адрес возврата', async () => {
+    const del = fakeIo();
+    await connector(del.io, api, target, 'rm', 'sentry', {});
+    expect(route(del.execs)).toEqual(['DELETE /apps/abc123def456/connectors/sentry']);
+
+    const out: string[] = [];
+    const listed = fakeIo({
+      exec: () => ({
+        stdout: JSON.stringify({
+          data: [
+            { name: 'sentry', hosts: ['sentry.example.com'], scopes: ['org:read', 'project:read'], configured: true, enabled: true, redirect_uri: 'https://apps.example.com/_oauth/callback' },
+            { name: 'jira', hosts: ['jira.example.com'], scopes: [], configured: false, enabled: true, redirect_uri: 'https://apps.example.com/_oauth/callback' },
+          ],
+        }),
+      }),
+    });
+    listed.io.out = (t) => void out.push(t);
+    await connector(listed.io, api, target, 'list', undefined, {});
+    expect(out.join('')).toBe('sentry\tнастроен\tsentry.example.com\torg:read project:read\njira\tне настроен\tjira.example.com\n');
+    expect(listed.err()).toContain('https://apps.example.com/_oauth/callback');
+  });
+});
 
 describe('preview: флаги', () => {
   const run = async (...argv: string[]) => {

@@ -1,6 +1,6 @@
 ---
 title: Хуки и window.pachca
-description: "Справочник экрана приложения Пачки. На странице хуки useQuery, useMutation, useAction, useJob, useJobStatus, usePachca и useFileSrc, компонент FileImage, методы window.pachca, файлы и скачивание, ошибки FunctionError и UploadError, все типы с объяснением"
+description: "Справочник экрана приложения Пачки. На странице хуки useQuery, useMutation, useAction, useJob, useJobStatus, usePachca, useConnector и useFileSrc, компонент FileImage, методы window.pachca, файлы, скачивание и вход в сервис, ошибки FunctionError, UploadError и ConnectorError, все типы с объяснением"
 related:
   - { path: /guides/apps/interface, title: Интерфейс }
   - { path: /guides/apps/files, title: Файлы приложения }
@@ -86,6 +86,12 @@ related:
 <AppRef id="sig:usePachca" />
 
 <AppSource app="docs-interface" file="src/Chart.tsx" />
+
+### useConnector
+
+Вход сотрудника во внешний сервис, который объявлен [коннектором](/guides/apps/declarations#konnektory). Хук читает состояние входа, готовит адрес страницы входа (`prepare`) и снимает вход (`disconnect`). Пока адрес показан, состояние опрашивается раз в две секунды и при возврате на вкладку, поэтому после входа в окне сервиса хук сам переходит в `connected`. Токен остаётся у платформы. Пример и порядок шагов в разделе [Вход от имени сотрудника](/guides/apps/services#vhod-ot-imeni-sotrudnika).
+
+<AppRef id="sig:useConnector" />
 
 ### useFileSrc
 
@@ -191,6 +197,19 @@ related:
 
 <AppRef id="sig:JobStatus" />
 
+### ConnectorView
+
+Состояние входа для экрана.
+
+<AppRef id="sig:ConnectorView" />
+
+| Поле | Что в нём |
+| --- | --- |
+| `status` | `loading`, пока состояние читается. `unconfigured`, если администратор не настроил OAuth-клиент и войти нельзя. `disconnected`, если сотрудник не вошёл. `connected`, если вошёл и права покрывают объявленные. `error`, если платформа не ответила |
+| `url` | Адрес страницы входа после `prepare`. Показывайте его ссылкой `<a href target="_blank">`, окно открывает только клик человека |
+| `error` | Последняя ошибка платформы: при `status` равном `error` и при неудавшемся `prepare` или `disconnect` |
+| `refresh` | Перечитывает состояние сразу |
+
 ### PachcaEnv
 
 То, что возвращает `usePachca`.
@@ -249,6 +268,12 @@ related:
 
 Просит Пачку сохранить файл на компьютер или телефон сотрудника. Перед сохранением Пачка спросит сотрудника. Передают адрес из `ctx.files.url(id, { download: true })` или функцию загрузки временного файла, `Blob` и `{ filename }`. Промис вернёт [DownloadStatus](#downloadstatus), отказ придёт как [FunctionError](#functionerror), а сбой загрузки `Blob` как [UploadError](#uploaderror). Примеры в разделе [Скачать](/guides/apps/files#skachat), коды в разделе [Соединение и экран](/guides/apps/errors#soedinenie-i-ekran).
 
+### pachca.connectors
+
+Вход сотрудника во внешний сервис без React: состояние, адрес страницы входа и выход. Адрес действует 10 минут. Показывайте его ссылкой, из кода окно не откроется, и Пачка перед переходом спросит человека, что приложение открывает внешнюю ссылку. Сигнала о входе нет, поэтому состояние опрашивают раз в пару секунд. Порядок шагов в разделе [Вход от имени сотрудника](/guides/apps/services#vhod-ot-imeni-sotrudnika).
+
+<AppRef id="sig:Connectors" />
+
 ### FunctionError
 
 Ошибка вызова, которую бросают хуки и методы `pachca`. Класс лежит в `pachca.FunctionError`, в React удобнее `isFunctionError`.
@@ -269,7 +294,31 @@ related:
 
 <AppRef id="sig:UploadError" />
 
+### ConnectorError
+
+Ошибка входа в сервис, класс лежит в `pachca.connectors.ConnectorError`.
+
+<AppRef id="sig:ConnectorError" />
+
+| Код | Что значит |
+| --- | --- |
+| `connector_not_declared` | В приложении нет коннектора с таким именем |
+| `connector_not_configured` | Администратор не настроил OAuth-клиент: `npx pachca-app connector set <имя>` |
+| `unauthorized` | Нет токена запуска, приложение открыто не в Пачке |
+| `http` | Прочее, `status` приходит от платформы |
+
 ## Типы window.pachca
+
+### ConnectorStatus
+
+Что возвращает `pachca.connectors.status`.
+
+<AppRef id="sig:ConnectorStatus" />
+
+| Поле | Что в нём |
+| --- | --- |
+| `connected` | Сотрудник вошёл, и права покрывают объявленные в `connector()` |
+| `configured` | Администратор настроил OAuth-клиент. Без этого войти нельзя |
 
 ### UploadOptions
 

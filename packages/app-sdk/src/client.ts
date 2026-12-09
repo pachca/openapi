@@ -152,7 +152,7 @@ interface Declared {
   db?: { read?: readonly string[]; write?: readonly string[] };
   files?: "read" | "write";
   pachca?: { bot?: readonly string[]; user?: readonly string[] };
-  fetch?: readonly (string | { host: string })[];
+  fetch?: readonly (string | { host: string } | { hosts: readonly string[] })[];
   calls?: readonly string[];
 }
 type Ref = { _name?: unknown };
@@ -178,7 +178,7 @@ export function fetchHost(url: string): string | null {
   return /[@\\]/.test(host) ? null : host;
 }
 
-const hostsOf = (fetch: Declared["fetch"]) => (fetch ?? []).map((f) => (typeof f === "string" ? f : f.host));
+const hostsOf = (fetch: Declared["fetch"]) => (fetch ?? []).flatMap((f) => (typeof f === "string" ? [f] : "hosts" in f ? f.hosts : [f.host]));
 
 const QUERY_KINDS = new Set(["query", "internalQuery"]);
 /** Виды, которые вызывают запросы и мутации напрямую (`ctx.runQuery`, `ctx.runMutation`): мутация только ставит в очередь. */

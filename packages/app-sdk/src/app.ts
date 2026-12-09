@@ -5,10 +5,12 @@ import { scopeProblems } from "./scopes.js";
 import { FUNCTION_KINDS } from "./server.js";
 
 // `app.json` сборки и правила, по которым платформа принимает версию. Всё в нём выведено из кода: функции и их
-// объявления, аудитории и подключения это экспорты модулей server/, хосты фронта это defineBrowser в browser.ts.
+// объявления, аудитории, подключения и коннекторы это экспорты модулей server/, хосты фронта это defineBrowser в browser.ts.
 
 /** Подключение: ключ (`secret`) и его место, прокси. Ключ записи это хост. */
 export type BuiltConnection = { secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
+/** Коннектор: хосты, куда платформа добавляет токен сотрудника, и права у сервиса. Ключ записи это `name` из `connector()`. */
+export type BuiltConnector = { hosts: readonly string[]; scopes?: readonly string[] };
 export type BuiltWebhook = { signature?: { header?: string; secret?: string }; allow?: readonly string[]; id?: { header?: string; json?: string }; verify?: boolean; body?: unknown };
 
 /** Аудитория: название и описание для админа. Ключ записи это имя экспорта `audience`. Состав задаёт админ в настройках приложения. */
@@ -39,6 +41,8 @@ export interface BuiltApp {
   db?: boolean;
   audiences?: Readonly<Record<string, BuiltAudience>>;
   connections?: Readonly<Record<string, BuiltConnection>>;
+  /** Вход сотрудников во внешние сервисы: хосты и права по имени коннектора. */
+  connectors?: Readonly<Record<string, BuiltConnector>>;
   /** Хосты фронта из `defineBrowser`. */
   browser?: readonly string[];
   functions: BuiltFunctions;
@@ -49,6 +53,11 @@ const AUDIENCE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const AUDIENCES_MAX = 10;
 const AUDIENCE_TITLE_MAX = 64;
 const HOST = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/;
+const CONNECTOR_NAME = /^[a-z][a-z0-9-]{0,31}$/;
+const CONNECTOR_SCOPE = /^[A-Za-z0-9:._/-]{1,100}$/;
+const CONNECTORS_MAX = 5;
+const CONNECTOR_HOSTS_MAX = 5;
+const CONNECTOR_SCOPES_MAX = 30;
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
 const QUERY_NAME = /^[A-Za-z0-9_.\-[\]]{1,64}$/;
@@ -104,6 +113,26 @@ function connectionProblems(host: string, c: BuiltConnection): string[] {
   if (c.query && !QUERY_NAME.test(c.query)) out.push(`${at}: query «${c.query}» не подходит как имя параметра`);
   if (c.proxy !== undefined && !SECRET_NAME.test(c.proxy)) out.push(`${at}: proxy это имя секрета с адресом прокси: ${SECRET_NAME_HINT}`);
   if (c.proxy !== undefined && c.proxy === c.secret) out.push(`${at}: для прокси нужен свой секрет, не ключ подключения`);
+  return out;
+}
+
+/** Коннектор: имя, хосты и права. Пересечения хостов между коннекторами и подключениями проверяет `artifactProblems`. */
+function connectorProblems(name: string, c: BuiltConnector): string[] {
+  const out: string[] = [];
+  const at = `коннектор ${name}`;
+  if (!CONNECTOR_NAME.test(name)) out.push(`${at}: имя это строчные латинские буквы, цифры и -, с буквы, до 32 символов`);
+  const hosts = c.hosts ?? [];
+  if (hosts.length < 1 || hosts.length > CONNECTOR_HOSTS_MAX) out.push(`${at}: hosts: нужен от 1 до ${CONNECTOR_HOSTS_MAX} хостов`);
+  for (const h of hosts) {
+    if (!HOST.test(h)) out.push(`${at}: hosts: "${h}": нужен точный хост, можно с портом, без схемы, пути и маски`);
+    else if (isPachcaHost(h)) out.push(`${at}: hosts: "${h}": ${PACHCA_HOST_HINT}`);
+  }
+  if (new Set(hosts).size !== hosts.length) out.push(`${at}: hosts: хост повторяется`);
+  const scopes = c.scopes ?? [];
+  if (scopes.length > CONNECTOR_SCOPES_MAX) out.push(`${at}: scopes: больше ${CONNECTOR_SCOPES_MAX} прав`);
+  for (const sc of scopes) {
+    if (!CONNECTOR_SCOPE.test(String(sc).trim())) out.push(`${at}: scopes: право «${sc}» не подходит, нужны латиница, цифры и : . _ / -`);
+  }
   return out;
 }
 
@@ -180,7 +209,7 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   return out;
 }
 
-/** Правила сборки, которые платформа проверяет при загрузке версии: объявления функций, подключения, вебхуки, события, база. */
+/** Правила сборки, которые платформа проверяет при загрузке версии: объявления функций, подключения, коннекторы, вебхуки, события, база. */
 export function artifactProblems(m: BuiltApp, tables: readonly string[]): string[] {
   const out: string[] = [];
   const functions = m.functions;
@@ -194,6 +223,18 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
       const other = secrets.get(s);
       if (other !== undefined && other !== host) out.push(`подключение ${host}: секрет ${s} уже у подключения ${other}, нужен свой`);
       secrets.set(s, host);
+    }
+  }
+  const connectors = Object.entries(m.connectors ?? {});
+  if (connectors.length > CONNECTORS_MAX) out.push(`коннекторов больше ${CONNECTORS_MAX}`);
+  const owners = new Map<string, string>();
+  for (const [name, c] of connectors) {
+    out.push(...connectorProblems(name, c));
+    for (const h of c.hosts ?? []) {
+      const other = owners.get(h);
+      if (other !== undefined && other !== name) out.push(`коннектор ${name} и коннектор ${other}: один хост «${h}», коннектор у хоста один`);
+      if (Object.hasOwn(m.connections ?? {}, h)) out.push(`коннектор ${name}: хост «${h}» уже у подключения: у хоста либо ключ, либо вход сотрудника`);
+      owners.set(h, name);
     }
   }
   out.push(...browserHostProblems(m.browser));

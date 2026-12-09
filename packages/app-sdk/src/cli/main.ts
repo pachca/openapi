@@ -3,7 +3,7 @@ import { BuildError, SDK_VERSION } from '../build/index.js';
 import { TALL_CAP } from '../preview/views.js';
 import { ApiError, call, resolveApi } from './api.js';
 import { SETUP } from './setup.js';
-import { edit, logs, pull, remove, runBuild, runCheck, secret, ship } from './commands.js';
+import { connector, edit, logs, pull, remove, runBuild, runCheck, secret, ship } from './commands.js';
 import { CliError, EXIT, type Io } from './io.js';
 import { preview } from './preview.js';
 import { exclusive } from './state.js';
@@ -29,6 +29,9 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
   logs [-n 50] [-f]         журнал приложения на платформе, записи в stdout
   secret set|rm NAME        задать (скрытым вводом или из stdin) или удалить секрет приложения
   secret list               имена секретов
+  connector set|rm NAME     OAuth-клиент коннектора (вход в сервис от имени сотрудника): задать или удалить, секрет скрытым вводом
+      --authorize-url <адрес> --token-url <адрес> --client-id <id>   вместо вопросов, секрет всё равно спрашивается или идёт из stdin
+  connector list            коннекторы текущей версии, настроены ли они, и адрес возврата (redirect URI) для клиента в сервисе
   edit [--name] [--icon] [--visibility private|link|public]
   delete                    удалить приложение целиком, необратимо (только человек в терминале)
 
@@ -52,6 +55,9 @@ const OPTIONS = {
   name: { type: 'string' },
   icon: { type: 'string' },
   visibility: { type: 'string' },
+  'authorize-url': { type: 'string' },
+  'token-url': { type: 'string' },
+  'client-id': { type: 'string' },
   profile: { type: 'string' },
   n: { type: 'string', short: 'n' },
   follow: { type: 'boolean', short: 'f' },
@@ -139,6 +145,9 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     }
     case 'secret':
       await secret(io, await resolveApi(io, auth), t, rest[0], rest[1]);
+      return 0;
+    case 'connector':
+      await connector(io, await resolveApi(io, auth), t, rest[0], rest[1], { authorizeUrl: f['authorize-url'], tokenUrl: f['token-url'], clientId: f['client-id'] });
       return 0;
     case 'edit':
       await edit(io, await resolveApi(io, auth), t, { name: f.name, icon: f.icon, visibility: f.visibility });

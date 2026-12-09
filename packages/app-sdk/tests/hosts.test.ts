@@ -32,16 +32,25 @@ function withHost(host: string, connection: boolean): BuiltApp {
   return app;
 }
 
-test("хосты Пачки: ни browser.ts, ни fetch, ни подключение, как у платформы", () => {
+/** То же, но хост принадлежит коннектору: вход сотрудника, не ключ. */
+function withConnector(host: string): BuiltApp {
+  const app = withHost(host, false);
+  app.connectors = { sentry: { hosts: [host] } };
+  return app;
+}
+
+test("хосты Пачки: ни browser.ts, ни fetch, ни подключение, ни коннектор, как у платформы", () => {
   for (const h of cases.pachca) {
     assert.deepEqual(browserHostProblems([h]), [`browser.ts: "${h}": это API Пачки, в него функция ходит через ctx.pachca`], h);
     if (h.startsWith("*.")) continue; // в fetch масок нет вовсе
     assert.ok(artifactProblems(withHost(h, false), declarations.tables).some((p) => p.includes(`fetch: "${h}": это API Пачки`)), h);
     assert.ok(artifactProblems(withHost(h, true), declarations.tables).some((p) => p.includes(`подключение ${h}: это API Пачки`)), h);
+    assert.ok(artifactProblems(withConnector(h), declarations.tables).some((p) => p.includes(`коннектор sentry: hosts: "${h}": это API Пачки`)), h);
   }
   for (const h of cases.notPachca) {
     assert.deepEqual(browserHostProblems([h]), [], h);
     if (h.startsWith("*.")) continue;
     assert.deepEqual(artifactProblems(withHost(h, true), declarations.tables), [], h);
+    assert.deepEqual(artifactProblems(withConnector(h), declarations.tables), [], h);
   }
 });

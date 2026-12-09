@@ -13,6 +13,8 @@ export interface Option<V extends string = string> {
   disabled?: boolean;
   /** Значок, эмодзи или кружок перед текстом */
   start?: ReactNode;
+  /** Цвет тега: крупный кружок перед текстом, а выбранный вариант в `MultiSelect` стоит в поле тегом Пачки. Вместе с `start` берётся `start` */
+  color?: string;
 }
 
 /**

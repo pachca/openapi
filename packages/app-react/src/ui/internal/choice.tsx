@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Dot } from "../Dot.js";
 import { useBusy } from "./busy.js";
 import { toOptions, type Options } from "./options.js";
 
@@ -9,6 +10,8 @@ export interface ChoiceItem {
   description?: string | undefined;
   disabled?: boolean | undefined;
   start?: ReactNode;
+  /** Цвет тега */
+  color?: string | undefined;
   /** Приглушённая строка («Все» в фильтре) */
   muted?: boolean | undefined;
   /** Текст, по которому строку находят: без регистра и «ё» */
@@ -25,7 +28,14 @@ export const matches = (item: ChoiceItem, query: string): boolean =>
     .every((word) => item.search.includes(word));
 
 export function toItems<V extends string>(options: Options<V> | undefined): readonly ChoiceItem[] | undefined {
-  return options && toOptions(options).map((option) => ({ ...option, search: plain(`${option.label} ${option.description ?? ""}`) }));
+  return (
+    options &&
+    toOptions(options).map((option) => ({
+      ...option,
+      start: option.start ?? (option.color ? <Dot size="lg" color={option.color} /> : undefined),
+      search: plain(`${option.label} ${option.description ?? ""}`),
+    }))
+  );
 }
 
 /** Что написать в пустом списке: ещё грузится, вариантов нет совсем или ничего не нашлось. */

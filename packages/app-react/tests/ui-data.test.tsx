@@ -10,6 +10,7 @@ import { Banner } from "../src/ui/Banner.tsx";
 import { Board } from "../src/ui/Board.tsx";
 import { BoardCard } from "../src/ui/BoardCard.tsx";
 import { Dot } from "../src/ui/Dot.tsx";
+import { Tag } from "../src/ui/Tag.tsx";
 import { EmojiIcon } from "../src/ui/EmojiIcon.tsx";
 import { Empty } from "../src/ui/Empty.tsx";
 import { ErrorScreen } from "../src/ui/ErrorScreen.tsx";
@@ -152,6 +153,21 @@ test("Counter, Dot, Badge, EmojiIcon", async () => {
   expect(dots[0]!.getAttribute("aria-hidden")).toBe("true");
   expect($(".pui-badge", el).style.getPropertyValue("--pui-own")).toBe("#ffe08a");
   expect($(".pui-emoji", el).getAttribute("aria-hidden")).toBe("true");
+});
+
+test("Tag: крупный кружок цвета тега и название, свой цвет попадает в кружок", async () => {
+  const el = await render(
+    <>
+      <Tag>Вся_компания</Tag>
+      <Tag color="#8a2be2">Design</Tag>
+      <Tag tone="green">Найм</Tag>
+    </>
+  );
+  const tags = all(".pui-tag", el);
+  expect(tags.map(text)).toEqual(["Вся_компания", "Design", "Найм"]);
+  expect(tags.every((tag) => $(".pui-dot", tag).classList.contains("pui-dot-lg"))).toBe(true);
+  expect($(".pui-dot", tags[1]!).style.getPropertyValue("--pui-own")).toBe("#8a2be2");
+  expect($(".pui-dot", tags[2]!).classList.contains("pui-dot-green")).toBe(true);
 });
 
 // ---------------------------------------------------------------- Banner, Empty, Loading, ErrorScreen

@@ -7,17 +7,19 @@ export interface DotProps extends Base<HTMLSpanElement> {
   tone?: Tone;
   /** Свой цвет вместо `tone`, для категорий из данных */
   color?: string;
+  /** `lg` крупный кружок 20 пикселей, каким Пачка рисует цвет тега. @default "md" */
+  size?: "md" | "lg";
   /** Что значит кружок, когда рядом этого не написано: «Непрочитано». Его прочитает экранный диктор и покажет подсказка под указателем, на телефоне подсказки нет: важное, например «Просрочено», пишите текстом рядом */
   label?: string;
 }
 
 /** Цветной кружок: непрочитанное, категория, состояние. */
-export function Dot({ tone = "blue", color, label, className, style, id, ref }: DotProps) {
+export function Dot({ tone = "blue", color, size = "md", label, className, style, id, ref }: DotProps) {
   return (
     <span
       ref={ref}
       id={id}
-      className={cx("pui-dot", !color && `pui-dot-${tone}`, className)}
+      className={cx("pui-dot", !color && `pui-dot-${tone}`, size === "lg" && "pui-dot-lg", className)}
       style={color ? ({ "--pui-own": color, ...style } as CSSProperties) : style}
       {...(label ? { role: "img", "aria-label": label, title: label } : { "aria-hidden": true })}
     />

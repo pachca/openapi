@@ -274,6 +274,26 @@ test("Combobox: длинный список рисуется частями, в�
   expect(options().length).toBeLessThan(400);
 });
 
+test("MultiSelect: у вариантов с цветом выбранное стоит тегом: крупный кружок, название, крестик", async () => {
+  const el = await render(
+    <MultiSelect
+      label="Теги"
+      value={["all"]}
+      options={[
+        { value: "all", label: "Вся_компания", color: "#3b6fe0" },
+        { value: "design", label: "Design", color: "#8a2be2" },
+      ]}
+      onChange={() => {}}
+    />
+  );
+  const chip = el.querySelector(".pui-picked")!;
+  expect(chip.hasAttribute("data-tag")).toBe(true);
+  expect(chip.querySelector<HTMLElement>(".pui-dot")!.classList.contains("pui-dot-lg")).toBe(true);
+  expect(chip.querySelector<HTMLElement>(".pui-dot")!.style.getPropertyValue("--pui-own")).toBe("#3b6fe0");
+  expect(chip.querySelector(".pui-choice-title")!.textContent).toBe("Вся_компания");
+  expect(chip.querySelector(".pui-picked-remove")!.getAttribute("aria-label")).toBe("Удалить Вся_компания");
+});
+
 test("MultiSelect: список остаётся открытым, запрос очищается, крестик и Backspace убирают", async () => {
   const onChange = vi.fn();
   function App() {

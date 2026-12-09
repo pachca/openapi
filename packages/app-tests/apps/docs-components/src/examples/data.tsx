@@ -33,6 +33,7 @@ import {
   Badge,
   Text,
   toast,
+  Tag,
 } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 
@@ -288,6 +289,17 @@ export function BadgeExample() {
       <Badge tone="red">Отказ</Badge>
       <Badge tone="purple">Важно</Badge>
       <Badge color="#f4a261">Маркетинг</Badge>
+    </Row>
+  );
+}
+
+export function TagExample() {
+  return (
+    <Row gap={20}>
+      <Tag color="#3b6fe0">Вся_компания</Tag>
+      <Tag color="#888888">Команда_успеха</Tag>
+      <Tag color="#8a2be2">Design</Tag>
+      <Tag tone="green">Найм</Tag>
     </Row>
   );
 }

@@ -97,6 +97,7 @@ export { Stat, type StatProps, type StatProgress } from "./Stat.js";
 export { Progress, type ProgressProps } from "./Progress.js";
 export { Steps, type StepsProps, type StepItem, type StepState, type StepPerson } from "./Steps.js";
 export { Badge, type BadgeProps } from "./Badge.js";
+export { Tag, type TagProps } from "./Tag.js";
 export { Counter, type CounterProps } from "./Counter.js";
 export { Dot, type DotProps } from "./Dot.js";
 export { type Tone } from "./internal/base.js";

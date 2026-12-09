@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEve
 import { Popover } from "@base-ui/react/popover";
 import { Avatar } from "./Avatar.js";
 import { Badge } from "./Badge.js";
+import { Tag } from "./Tag.js";
 import type { Base } from "./internal/base.js";
 import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
@@ -161,7 +162,7 @@ export function PersonCard({ person, children, actions, onOpenChange, className,
                   {person.tags && person.tags.length > 0 && (
                     <div className="pui-pcard-tags">
                       {person.tags.map((tag, i) => (
-                        <Badge key={`${i}-${tag}`}>{tag}</Badge>
+                        <Tag key={`${i}-${tag}`}>{tag}</Tag>
                       ))}
                     </div>
                   )}

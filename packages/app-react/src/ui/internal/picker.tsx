@@ -152,7 +152,7 @@ export function MultiPicker({ value, onChange, items, placeholder, unknown, look
                 const item = items?.find((option) => option.value === one);
                 const text = item ? item.label : items ? unknown(one) : "…";
                 return (
-                  <Parts.Chip key={one} className="pui-picked" aria-label={text}>
+                  <Parts.Chip key={one} className="pui-picked" aria-label={text} {...(item?.color ? { "data-tag": "" } : {})}>
                     {item?.start !== undefined && <span className="pui-choice-start">{item.start}</span>}
                     <span className="pui-choice-title">{text}</span>
                     {!field.disabled && (

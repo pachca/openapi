@@ -41,7 +41,7 @@
   .pui-button-group > :not(:first-child) { margin-left: -1px; }
   .pui-button-group > :first-child { border-start-start-radius: var(--pachca-radius-button); border-end-start-radius: var(--pachca-radius-button); }
   .pui-button-group > :last-child { border-start-end-radius: var(--pachca-radius-button); border-end-end-radius: var(--pachca-radius-button); }
-  .pui-button-group > :is(:hover, :focus-visible, [aria-pressed="true"]) { z-index: 1; }
+  .pui-button-group > :is(:focus-visible, [aria-pressed="true"]) { z-index: 1; }
   .pui-button-group-vertical { flex-direction: column; }
   .pui-button-group-vertical > :not(:first-child) { margin: -1px 0 0; }
   .pui-button-group-vertical > :first-child { border-radius: var(--pachca-radius-button) var(--pachca-radius-button) 0 0; }
@@ -49,7 +49,7 @@
   .pui-button-group > .pui-icon-button { border: 1px solid var(--pui-border); background: var(--pui-button); }
   .pui-toggle[aria-pressed="true"] { border-color: transparent; background: var(--pui-primary-soft); color: var(--pui-foreground-primary); box-shadow: none; }
   .pui-icon-button.pui-toggle[aria-pressed="true"] { color: var(--pui-foreground-primary); }
-  .pui-toggle[aria-pressed="true"]:is(:hover, :active) { border-color: transparent; background: var(--pui-primary-soft); }
+  .pui-toggle[aria-pressed="true"]:active { border-color: transparent; background: var(--pui-primary-soft); }
   .pui-button-sm { min-height: 32px; padding: 0 10px; font-size: 13px; line-height: 16px; }
   .pui-button-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; transition: opacity 0.15s 0.15s; }
   .pui-button-primary { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
@@ -62,6 +62,8 @@
   .pui-button-link { min-height: 20px; padding: 0; border: 0; color: var(--pui-foreground-primary); }
   /* Отклик: под указателем при наведении, на телефоне пока палец на кнопке */
   @media (hover: hover) {
+    .pui-button-group > :hover { z-index: 1; }
+    .pui-toggle[aria-pressed="true"]:hover { border-color: transparent; background: var(--pui-primary-soft); }
     .pui-button-primary:hover { background: var(--pui-primary-accent); }
     .pui-button-secondary:hover { background: light-dark(var(--pui-accent), var(--pui-button-accent)); border-color: light-dark(var(--pui-border), transparent); }
     .pui-button-danger:hover { background: var(--pui-destructive-accent); }

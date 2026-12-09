@@ -87,6 +87,24 @@ test("Page: без вкладок и кнопок верхней строки н
   expect(el.querySelectorAll(".pui-page-inside")).toHaveLength(1);
 });
 
+test("Button: compactIcon добавляет скрытый значок для узкой шапки, с icon не нужен", async () => {
+  await show(
+    <>
+      <Button compactIcon="plus">Добавить</Button>
+      <Button icon="settings" compactIcon="plus">Настройки</Button>
+      <Button>Закрыть</Button>
+    </>
+  );
+  const [compact, both, plain] = [...el.querySelectorAll("button")];
+  expect(compact.classList.contains("pui-button-compact")).toBe(true);
+  expect(compact.querySelector(".pui-compact-icon")).not.toBeNull();
+  expect(compact.textContent).toBe("Добавить");
+  expect(both.classList.contains("pui-button-compact")).toBe(false);
+  expect(both.classList.contains("pui-button-with-icon")).toBe(true);
+  expect(both.querySelector(".pui-compact-icon")).toBeNull();
+  expect(plain.querySelector("svg")).toBeNull();
+});
+
 test("Page: с title две строки (заголовок, поиск и кнопки сверху, вкладки ниже), без title вкладки, поиск и кнопки в одной", async () => {
   await show(
     <Page title="Участники" search={<i>поиск</i>} tabs={<b>вкладки</b>} actions={<Button>Добавить</Button>}>

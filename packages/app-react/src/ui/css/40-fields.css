@@ -38,7 +38,7 @@
   .pui-textarea[data-autosize] { resize: none; }
 
   /* Поиск */
-  .pui-search { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 360px; min-width: 0; height: 36px; padding: 0 3px 0 10px; border: 1px solid transparent; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); cursor: text; transition: border-color 0.15s var(--pui-ease); }
+  .pui-search { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 360px; min-width: 0; height: 36px; padding: 0 4px 0 10px; border: 1px solid transparent; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); cursor: text; transition: border-color 0.15s var(--pui-ease); }
   @media (hover: hover) {
     .pui-search:hover { border-color: var(--pui-border-accent); }
   }

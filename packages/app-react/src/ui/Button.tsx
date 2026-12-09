@@ -15,6 +15,8 @@ export interface ButtonProps extends Omit<ComponentProps<"button">, "onClick" | 
   size?: "md" | "sm";
   /** Значок перед текстом */
   icon?: IconName;
+  /** Значок для узкой шапки `Page`: в широкой кнопка только с текстом, в узкой от неё остаётся этот значок (подпись для диктора сохраняется). Вне шапки не виден. Вместе с `icon` не нужен */
+  compactIcon?: IconName;
   /** Показать, что действие идёт. Если `onClick` вернул промис, кнопка показывает это сама */
   busy?: boolean;
   /** Во всю ширину */
@@ -35,6 +37,7 @@ export function Button({
   variant = "secondary",
   size = "md",
   icon,
+  compactIcon,
   busy = false,
   wide = false,
   type = "button",
@@ -48,7 +51,7 @@ export function Button({
   const waiting = busy || running;
   const props = {
     ...rest,
-    className: cx("pui-button", `pui-button-${variant}`, `pui-button-${size}`, icon && "pui-button-with-icon", wide && "pui-wide", className),
+    className: cx("pui-button", `pui-button-${variant}`, `pui-button-${size}`, icon && "pui-button-with-icon", !icon && compactIcon && "pui-button-compact", wide && "pui-wide", className),
     "aria-busy": waiting || undefined,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
       if (waiting) return event.preventDefault();
@@ -58,6 +61,7 @@ export function Button({
       <>
         <span className="pui-button-label">
           {icon && <Icon name={icon} size={size === "sm" ? 16 : 20} />}
+          {!icon && compactIcon && <Icon name={compactIcon} size={size === "sm" ? 16 : 20} className="pui-compact-icon" />}
           {children}
         </span>
         {waiting && <Spinner size={18} className="pui-button-spinner" />}

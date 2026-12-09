@@ -357,7 +357,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               Person или Avatar: карточка сотрудника при наведении или нажатии
     Текст     Markdown(text, size: md | sm, me, onMention) как в Пачке, HTML в тексте остаётся текстом, ExpandableText(lines,
               onMore) режет длинное до «Подробнее», CopyField(value, mono) значение с кнопкой «Скопировать»
-    Действия  Button(variant: primary | secondary | ghost | danger | link, size: sm, icon, busy, onClick | render),
+    Действия  Button(variant: primary | secondary | ghost | danger | link, size: sm, icon, compactIcon, busy, onClick | render),
               IconButton(icon, label), Menu(trigger, items: { label, icon, onSelect }[]), Popover(trigger), Tooltip(content),
               CopyButton(value, label, variant: icon | button)
     Форма     form = useForm({ title: "", days: null as number | null }), Form(submit, onSubmit, actions) на экране,

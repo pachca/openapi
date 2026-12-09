@@ -1,10 +1,13 @@
 import { useRef, useState, type CSSProperties, type MouseEvent, type ReactElement, type ReactNode } from "react";
+import { Checkbox } from "./Checkbox.js";
+import { Icon } from "./Icon.js";
 import type { Base } from "./internal/base.js";
 import { useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { useEdges } from "./internal/edges.js";
 import { pressedItself } from "./internal/press.js";
 import { withRender } from "./internal/slot.js";
+import { warnOnce } from "./internal/warn.js";
 
 export interface TableColumn<T> {
   /** Заголовок столбца */
@@ -19,7 +22,17 @@ export interface TableColumn<T> {
   hideInPanel?: boolean;
   /** Спрятать заголовок с экрана, например у столбца с кнопками. @default false */
   hideTitle?: boolean;
+  /** Имя, по которому столбец сортируют: `"sum"`. Заголовок становится кнопкой, когда у таблицы есть `onSortChange`. Сами строки по нему упорядочивает экран или функция сервера */
+  sortBy?: string;
 }
+
+/** Порядок строк: имя из `sortBy` столбца и направление */
+export interface TableSort {
+  by: string;
+  direction: "asc" | "desc";
+}
+
+type Key = string | number;
 
 export interface TableProps<T> extends Base<HTMLDivElement> {
   /** Название таблицы для экранного диктора: «Заявки» */
@@ -36,18 +49,40 @@ export interface TableProps<T> extends Base<HTMLDivElement> {
   rowLink?: (row: T) => ReactElement;
   /** Что показать, когда строк нет. @default "Пока ничего нет" */
   empty?: ReactNode;
+  /** Текущий порядок. Показывает стрелку в заголовке и `aria-sort` для экранного диктора */
+  sort?: TableSort;
+  /** Нажали заголовок столбца с `sortBy`: первый раз по возрастанию, повторное нажатие меняет направление. Строки упорядочивает экран, а промис занимает заголовок */
+  onSortChange?: (sort: TableSort) => unknown;
+  /** Ключи отмеченных строк. Вместе с `onSelectedChange` слева появляются флажки и «Выбрать все» в шапке */
+  selected?: readonly Key[];
+  /** Отметку изменили: новый список ключей. «Выбрать все» добавляет только строки, которые сейчас на экране */
+  onSelectedChange?: (keys: Key[]) => unknown;
+  /** Подпись флажка строки для экранного диктора: `(row) => \`Выбрать ${row.title}\``. @default "Выбрать строку" */
+  selectLabel?: (row: T) => string;
+  /** Предел высоты: число пикселей или значение CSS. Строки дальше прокручиваются, а шапка остаётся на месте */
+  maxHeight?: number | string;
 }
 
 const SKELETON_ROWS = 3;
 const OWN = ".pui-table-open";
 
 /** Таблица: строки и столбцы данными. Широкая прокручивается внутри себя, в узком месте прячет столбцы с `hideInPanel`. */
-export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, empty = "Пока ничего нет", className, style, id, ref }: TableProps<T>) {
+export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, empty = "Пока ничего нет", sort, onSortChange, selected, onSelectedChange, selectLabel, maxHeight, className, style, id, ref }: TableProps<T>) {
   const scroll = useRef<HTMLDivElement>(null);
   const overflow = useEdges(scroll);
   const [busy, run] = useBusy();
+  const [sorting, runSort] = useBusy();
   const [active, setActive] = useState<string | number>();
   const clickable = Boolean(onRowClick || rowLink);
+  const selectable = selected !== undefined && onSelectedChange !== undefined;
+  if (!selectable && (selected !== undefined || onSelectedChange !== undefined)) warnOnce("Table: selected и onSelectedChange нужны вместе, флажков не будет");
+  if (!onSortChange && columns.some((column) => column.sortBy !== undefined)) warnOnce("Table: у столбца есть sortBy, а onSortChange нет, заголовок останется обычным");
+  const sortable = (column: TableColumn<T>) => onSortChange !== undefined && column.sortBy !== undefined && !column.hideTitle;
+  const chosen = new Set(selected);
+  const keys = rows?.map(rowKey) ?? [];
+  const picked = keys.filter((key) => chosen.has(key)).length;
+  const toggleAll = (all: boolean) => onSelectedChange?.(all ? [...chosen, ...keys.filter((key) => !chosen.has(key))] : [...chosen].filter((key) => !keys.includes(key)));
+  const toggle = (key: Key, on: boolean) => onSelectedChange?.(on ? [...chosen, key] : [...chosen].filter((one) => one !== key));
   // Первый столбец, который виден всегда: в нём кнопка или ссылка строки
   const main = Math.max(0, columns.findIndex((column) => !column.hideInPanel));
 
@@ -100,7 +135,7 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
   };
 
   return (
-    <div ref={ref} id={id} style={style} className={cx("pui-table", className)}>
+    <div ref={ref} id={id} style={maxHeight === undefined ? style : { maxHeight, ...style }} className={cx("pui-table", selectable && "pui-table-selectable", className)}>
       <div
         ref={scroll}
         className="pui-table-scroll"
@@ -109,17 +144,53 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
         <table aria-label={label} aria-busy={rows === undefined || undefined}>
           <thead>
             <tr>
-              {columns.map((column, index) => (
-                <th key={index} scope="col" {...cellProps(column, index)}>
-                  {column.hideTitle ? <span className="pui-hidden">{column.title}</span> : column.title}
+              {selectable && (
+                <th scope="col" className="pui-table-select">
+                  <Checkbox
+                    hideLabel
+                    label="Выбрать все строки"
+                    checked={keys.length > 0 && picked === keys.length}
+                    indeterminate={picked > 0 && picked < keys.length}
+                    disabled={keys.length === 0}
+                    onChange={toggleAll}
+                  />
                 </th>
-              ))}
+              )}
+              {columns.map((column, index) => {
+                const current = sort !== undefined && sort.by === column.sortBy ? sort.direction : undefined;
+                return (
+                  <th
+                    key={index}
+                    scope="col"
+                    aria-sort={sortable(column) ? (current === "asc" ? "ascending" : current === "desc" ? "descending" : "none") : undefined}
+                    {...cellProps(column, index)}
+                  >
+                    {column.hideTitle ? (
+                      <span className="pui-hidden">{column.title}</span>
+                    ) : sortable(column) ? (
+                      <button
+                        type="button"
+                        className="pui-table-sort"
+                        data-sorted={current}
+                        aria-busy={sorting || undefined}
+                        onClick={() => void runSort(() => onSortChange?.({ by: column.sortBy!, direction: current === "asc" ? "desc" : "asc" }))}
+                      >
+                        {column.title}
+                        <Icon size={14} name={current === "asc" ? "arrow-up" : current === "desc" ? "arrow-down" : "arrow-up-down"} />
+                      </button>
+                    ) : (
+                      column.title
+                    )}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
             {rows === undefined &&
               Array.from({ length: SKELETON_ROWS }, (_, row) => (
                 <tr key={row} className="pui-table-wait">
+                  {selectable && <td className="pui-table-select" />}
                   {columns.map((column, index) => (
                     <td key={index} {...cellProps(column, index)}>
                       {row === 0 && index === main && <span className="pui-hidden">Загрузка</span>}
@@ -130,7 +201,7 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
               ))}
             {rows?.length === 0 && (
               <tr className="pui-table-none">
-                <td colSpan={columns.length}>{empty}</td>
+                <td colSpan={columns.length + (selectable ? 1 : 0)}>{empty}</td>
               </tr>
             )}
             {rows?.map((row) => {
@@ -139,9 +210,15 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
                 <tr
                   key={key}
                   className={clickable ? "pui-table-clickable" : undefined}
+                  data-selected={chosen.has(key) || undefined}
                   aria-busy={(busy && active === key) || undefined}
                   onClick={clickable ? (event) => open(event, row) : undefined}
                 >
+                  {selectable && (
+                    <td className="pui-table-select">
+                      <Checkbox hideLabel label={selectLabel?.(row) ?? "Выбрать строку"} checked={chosen.has(key)} onChange={(on) => toggle(key, on)} />
+                    </td>
+                  )}
                   {columns.map((column, index) => {
                     const { className: names, style: width } = cellProps(column, index);
                     return (

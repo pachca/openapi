@@ -602,3 +602,110 @@ test("Board: отказ onOpen уведомлением, второй раз н�
   await opening.reject();
   expect(toasts()).toEqual(["Не получилось. Повторите"]);
 });
+
+test("Table: sortBy делает заголовок кнопкой, aria-sort и стрелка по порядку, повтор меняет направление", async () => {
+  const onSortChange = vi.fn();
+  const columns = [
+    { title: "Заявка", cell: (row: Row) => row.title, sortBy: "title" },
+    { title: "Сумма", cell: (row: Row) => row.sum, align: "right" as const, sortBy: "sum" },
+    { title: "Срок", cell: () => "" },
+    { title: "Действия", hideTitle: true, cell: () => "", sortBy: "none" },
+  ];
+  const table = (sort?: { by: string; direction: "asc" | "desc" }) => (
+    <Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} sort={sort} onSortChange={onSortChange} />
+  );
+  const el = await render(table());
+  const ths = all("th", el);
+  expect(ths.map((th) => th.getAttribute("aria-sort"))).toEqual(["none", "none", null, null]);
+  expect(all("th button", el).map(text)).toEqual(["Заявка", "Сумма"]);
+  await press(byText("th button", "Сумма"));
+  expect(onSortChange).toHaveBeenLastCalledWith({ by: "sum", direction: "asc" });
+  await render(table({ by: "sum", direction: "asc" }));
+  expect(all("th", el)[1]!.getAttribute("aria-sort")).toBe("ascending");
+  expect(all("th", el)[0]!.getAttribute("aria-sort")).toBe("none");
+  expect(byText("th button", "Сумма").dataset.sorted).toBe("asc");
+  await press(byText("th button", "Сумма"));
+  expect(onSortChange).toHaveBeenLastCalledWith({ by: "sum", direction: "desc" });
+  await render(table({ by: "sum", direction: "desc" }));
+  expect(all("th", el)[1]!.getAttribute("aria-sort")).toBe("descending");
+  await press(byText("th button", "Заявка"));
+  expect(onSortChange).toHaveBeenLastCalledWith({ by: "title", direction: "asc" });
+});
+
+test("Table: промис сортировки занимает заголовок, отказ уведомлением; без onSortChange заголовок обычный", async () => {
+  const wait = deferred();
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const columns = [{ title: "Заявка", cell: (row: Row) => row.title, sortBy: "title" }];
+  const el = await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} onSortChange={() => wait.promise} />);
+  await press($("th button", el));
+  expect($("th button", el).getAttribute("aria-busy")).toBe("true");
+  await wait.resolve();
+  expect($("th button", el).getAttribute("aria-busy")).toBeNull();
+  await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} />);
+  expect(el.querySelector("th button")).toBeNull();
+  expect(el.querySelector("th")!.hasAttribute("aria-sort")).toBe(false);
+  expect(warn.mock.calls.flat().join(" ")).toContain("sortBy");
+});
+
+test("Table: флажки выбора, выбрать все, часть отмечена, строка с кнопкой не открывается флажком", async () => {
+  const onSelectedChange = vi.fn();
+  const onRowClick = vi.fn();
+  const table = (selected: number[], rows: readonly Row[] | undefined | "loading" = ROWS) => (
+    <Table
+      label="Заявки"
+      rows={rows === "loading" ? undefined : rows}
+      columns={COLUMNS}
+      rowKey={(row) => row.id}
+      selected={selected}
+      onSelectedChange={onSelectedChange}
+      selectLabel={(row) => `Выбрать ${row.title}`}
+      onRowClick={onRowClick}
+    />
+  );
+  const el = await render(table([]));
+  expect($(".pui-table", el).classList.contains("pui-table-selectable")).toBe(true);
+  expect(all("th", el)[0]!.classList.contains("pui-table-select")).toBe(true);
+  const head = () => $<HTMLInputElement>("thead input[type=checkbox]", el);
+  expect(text(head().labels![0]!)).toBe("Выбрать все строки");
+  expect(all("tbody input[type=checkbox]", el)).toHaveLength(2);
+  expect(all("tbody label", el).map(text)).toEqual(["Выбрать Ноутбуки", "Выбрать Кофе"]);
+  await press(all("tbody input[type=checkbox]", el)[1]!);
+  expect(onSelectedChange).toHaveBeenLastCalledWith([2]);
+  expect(onRowClick).not.toHaveBeenCalled();
+  await render(table([2]));
+  expect(head().indeterminate).toBe(true);
+  expect(head().checked).toBe(false);
+  expect(all("tbody tr", el).map((row) => row.hasAttribute("data-selected"))).toEqual([false, true]);
+  await press(head());
+  expect(onSelectedChange).toHaveBeenLastCalledWith([2, 1]);
+  await render(table([1, 2]));
+  expect(head().checked).toBe(true);
+  expect(head().indeterminate).toBe(false);
+  await press(head());
+  expect(onSelectedChange).toHaveBeenLastCalledWith([]);
+  // Ключи строк, которых на экране нет, «Выбрать все» и снятие не трогают
+  await render(table([9]));
+  await press(head());
+  expect(onSelectedChange).toHaveBeenLastCalledWith([9, 1, 2]);
+  await render(table([9, 1, 2]));
+  await press(head());
+  expect(onSelectedChange).toHaveBeenLastCalledWith([9]);
+  // Загрузка и пусто: лишний столбец есть, выбрать нечего
+  await render(table([], "loading"));
+  expect(all("tbody tr:first-child td", el)).toHaveLength(COLUMNS.length + 1);
+  expect(head().disabled).toBe(true);
+  await render(table([], []));
+  expect($("tbody td", el).getAttribute("colspan")).toBe(String(COLUMNS.length + 1));
+  expect(head().disabled).toBe(true);
+});
+
+test("Table: selected без onSelectedChange предупреждает и флажков нет; maxHeight ограничивает высоту", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const el = await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} selected={[1]} maxHeight={240} />);
+  expect(el.querySelector("input[type=checkbox]")).toBeNull();
+  expect(warn.mock.calls.flat().join(" ")).toContain("selected");
+  expect($(".pui-table", el).style.maxHeight).toBe("240px");
+  await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} maxHeight="50vh" style={{ margin: 1 }} />);
+  expect($(".pui-table", el).style.maxHeight).toBe("50vh");
+  expect($(".pui-table", el).style.margin).toBe("1px");
+});

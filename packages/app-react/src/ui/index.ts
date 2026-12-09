@@ -66,7 +66,7 @@ export { FileInput, type FileInputProps } from "./FileInput.js";
 export { List, type ListProps } from "./List.js";
 export { ListItem, type ListItemProps } from "./ListItem.js";
 export { LoadMore, type LoadMoreProps } from "./LoadMore.js";
-export { Table, type TableProps, type TableColumn } from "./Table.js";
+export { Table, type TableProps, type TableColumn, type TableSort } from "./Table.js";
 export { Board, type BoardProps, type BoardColumn } from "./Board.js";
 export { BoardCard, type BoardCardProps } from "./BoardCard.js";
 export { Card, type CardProps } from "./Card.js";

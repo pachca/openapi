@@ -341,7 +341,8 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta)
     Отбор     Filter и FilterMulti(label, value, onChange, options), SearchInput(value, onChange)
     Список    List(label, empty) с <ListItem title tag description meta start end onClick render />, LoadMore(hasMore, onLoad)
-    Таблица   Table(label, rows, rowKey, columns: { title, cell, align, hideInPanel }[], onRowClick | rowLink, empty)
+    Таблица   Table(label, rows, rowKey, columns: { title, cell, align, hideInPanel, sortBy }[], onRowClick | rowLink, empty, sort,
+              onSortChange, selected, onSelectedChange, maxHeight)
     Доска     Board(label, items, itemKey, columns: { id, title, tone }[], columnOf, card, onOpen, onMove), в card
               <BoardCard title tag meta end />
     Запись    Facts(items: { label, value }[]), SettingsRow(title, description) с полем внутри, Stat(label, value, hint, progress,

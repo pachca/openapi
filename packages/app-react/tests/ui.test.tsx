@@ -56,10 +56,10 @@ test("из @pachca/app-react/ui видно всё, что обещано, и н�
     [
       ["Page", "Toolbar", "Stack", "Row", "Grid", "Heading", "Text", "Divider", "Markdown", "ExpandableText"],
       ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Kbd", "CopyButton"],
-      ["Tabs", "NavTabs", "NavTab", "Filter", "FilterMulti", "Accordion", "Collapsible"],
+      ["Tabs", "NavTabs", "NavTab", "Filter", "FilterMulti", "Accordion", "Collapsible", "Breadcrumb"],
       ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
       ["Select", "Combobox", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "SegmentedControl", "FileInput"],
-      ["List", "ListItem", "LoadMore", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "Steps"],
+      ["List", "ListItem", "LoadMore", "Pagination", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "Steps"],
       ["Tag", "Badge", "Dot", "Avatar", "AvatarGroup", "Person", "PersonCard", "EmojiIcon"],
       ["BarChart", "LineChart", "DonutChart", "PieChart", "RadialChart", "RadarChart", "Sparkline"],
       ["CalendarMonth", "CalendarWeek", "Timeline", "weekStart"],

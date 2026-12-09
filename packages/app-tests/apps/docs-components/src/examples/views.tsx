@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Accordion,
+  Breadcrumb,
   Card,
   Collapsible,
   Filter,
@@ -48,6 +49,18 @@ export function NavTabsExample() {
       <NavTab render={<Link to="/archive" />}>Архив</NavTab>
       <NavTab render={<Link to="/settings" />}>Настройки</NavTab>
     </NavTabs>
+  );
+}
+
+export function BreadcrumbExample() {
+  return (
+    <Breadcrumb
+      items={[
+        { label: "Проекты", render: <Link to="/projects" /> },
+        { label: "Переезд в новый офис", render: <Link to="/projects/$id" params={{ id: "1" }} /> },
+        { label: "Заявка на мебель" },
+      ]}
+    />
   );
 }
 

@@ -18,6 +18,7 @@ import {
   List,
   ListItem,
   LoadMore,
+  Pagination,
   Person,
   PersonCard,
   Progress,
@@ -77,6 +78,22 @@ export function ListItemExample() {
         render={<Link to="/archive" />}
       />
     </List>
+  );
+}
+
+export function PaginationExample() {
+  const titles = Array.from({ length: 240 }, (_, index) => `Заявка № ${index + 1}`);
+  const pageSize = 20;
+  const [page, setPage] = useState(1);
+  return (
+    <>
+      <List label="Заявки">
+        {titles.slice((page - 1) * pageSize, page * pageSize).map((title) => (
+          <ListItem key={title} title={title} />
+        ))}
+      </List>
+      <Pagination page={page} pages={Math.ceil(titles.length / pageSize)} onPageChange={setPage} />
+    </>
   );
 }
 

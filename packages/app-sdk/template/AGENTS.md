@@ -338,9 +338,10 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Экран     Page(title, search, tabs, actions, width: wide | narrow | full), Toolbar(actions), Card(title, description, actions, onClick),
               Heading(level, actions), Text(tone, size, lines), Stack, Row(justify, align), Grid(min), Divider
     Разделы   NavTabs с <NavTab render={<Link to="/notes" />} count> по адресам, Tabs(label, value, onChange, items) внутри экрана,
-              раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta)
+              раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta),
+              Breadcrumb(items: { label, render }[]) путь к записи
     Отбор     Filter и FilterMulti(label, value, onChange, options), SearchInput(value, onChange)
-    Список    List(label, empty) с <ListItem title tag description meta start end onClick render />, LoadMore(hasMore, onLoad)
+    Список    List(label, empty) с <ListItem title tag description meta start end onClick render />, LoadMore(hasMore, onLoad), Pagination(page, pages, onPageChange)
     Таблица   Table(label, rows, rowKey, columns: { title, cell, align, hideInPanel, sortBy }[], onRowClick | rowLink, empty, sort,
               onSortChange, selected, onSelectedChange, maxHeight)
     Доска     Board(label, items, itemKey, columns: { id, title, tone }[], columnOf, card, onOpen, onMove), в card

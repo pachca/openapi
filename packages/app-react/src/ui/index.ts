@@ -66,6 +66,8 @@ export { FileInput, type FileInputProps } from "./FileInput.js";
 export { List, type ListProps } from "./List.js";
 export { ListItem, type ListItemProps } from "./ListItem.js";
 export { LoadMore, type LoadMoreProps } from "./LoadMore.js";
+export { Breadcrumb, type BreadcrumbProps, type BreadcrumbItem } from "./Breadcrumb.js";
+export { Pagination, type PaginationProps } from "./Pagination.js";
 export { Table, type TableProps, type TableColumn, type TableSort } from "./Table.js";
 export { Board, type BoardProps, type BoardColumn } from "./Board.js";
 export { BoardCard, type BoardCardProps } from "./BoardCard.js";

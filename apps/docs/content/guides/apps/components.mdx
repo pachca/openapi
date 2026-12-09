@@ -40,7 +40,9 @@ related:
 | Экран с разделами и главной кнопкой | [`Page`](#page), [`NavTabs`](#navtabs) |
 | Строку над списком с поиском, отбором и кнопкой | [`Toolbar`](#toolbar), [`SearchInput`](/guides/apps/components-forms#searchinput), [`Filter`](#filter) |
 | Записи одна под другой | [`List`](/guides/apps/components-data#list) |
-| Записи со столбцами, чтобы сравнить | [`Table`](/guides/apps/components-data#table) |
+| Записи со столбцами, чтобы сравнить, отсортировать и выбрать несколько | [`Table`](/guides/apps/components-data#table) |
+| Страницы длинного списка по номерам | [`Pagination`](/guides/apps/components-data#pagination), для подгрузки порциями [`LoadMore`](/guides/apps/components-data#loadmore) |
+| Где сотрудник в глубине приложения | [`Breadcrumb`](#breadcrumb) |
 | Записи по этапам, которые переносят из колонки в колонку | [`Board`](/guides/apps/components-data#board) |
 | Одну запись целиком | [`Card`](/guides/apps/components-data#card) и [`Facts`](/guides/apps/components-data#facts) |
 | Подробности записи сбоку, не уходя со списка | [`Sheet`](#sheet) |
@@ -289,6 +291,14 @@ related:
 <ImageCard src="/images/apps/ui/nav-tabs.webp" alt="Вкладки «Заявки», «Архив» и «Настройки», первая подчёркнута" caption="NavTabs" maxWidth={720} />
 
 <AppSource app="docs-components" file="src/examples/views.tsx" symbol="NavTabsExample" imports="no" />
+
+### Breadcrumb
+
+<AppRef id="ui:Breadcrumb" />
+
+<AppSource app="docs-components" file="src/examples/views.tsx" symbol="BreadcrumbExample" imports="no" />
+
+Уровни ведут вверх по вложенности: проект, раздел, запись. Последний текущий, он без ссылки. В узком месте остаются два последних уровня, остальные прячутся за многоточием. Для одного шага назад берите `Button` со стрелкой.
 
 ### NavTab
 

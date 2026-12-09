@@ -40,4 +40,20 @@
   .pui-trace-title { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
   .pui-trace-running .pui-trace-title { color: var(--pui-muted); }
   .pui-trace-detail { color: var(--pui-muted); font-size: 13px; line-height: 16px; overflow-wrap: anywhere; }
+  .pui-context-area { display: contents; }
+  .pui-hovercard { gap: 8px; padding: 16px; }
+  .pui-otp { display: inline-flex; gap: 8px; }
+  .pui-otp-cell { box-sizing: border-box; width: 44px; height: 52px; padding: 0; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background: var(--pui-card); color: var(--pui-foreground); font: inherit; font-size: 20px; font-weight: 500; text-align: center; caret-color: var(--pachca-primary); }
+  .pui-otp-cell:focus { border-color: var(--pui-focus); outline: 2px solid color-mix(in oklab, var(--pui-focus) 30%, transparent); outline-offset: 0; }
+  .pui-otp-cell:disabled { opacity: 0.5; }
+  .pui-otp-invalid .pui-otp-cell { border-color: var(--pui-destructive); }
+  .pui-carousel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .pui-carousel-track { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .pui-carousel-track::-webkit-scrollbar { display: none; }
+  .pui-carousel-track:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 2px; border-radius: var(--pui-radius-m); }
+  .pui-carousel-slide { flex: 0 0 min(var(--pui-slide), 100%); min-width: 0; scroll-snap-align: start; }
+  .pui-carousel-bar { display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .pui-carousel-dots { display: flex; gap: 6px; }
+  .pui-carousel-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--pui-border-elevated); transition: background-color 0.15s var(--pui-ease); }
+  .pui-carousel-dot[data-current] { background: var(--pachca-primary); }
 }

@@ -71,17 +71,18 @@ export function Menu({ trigger, items, align, className, style, id, ref }: MenuP
           align={align ?? (trigger.type === IconButton ? "end" : "start")}
         >
           <BaseMenu.Popup ref={ref} id={id} className={cx("pui-popup pui-menu", className)} style={style}>
-            {shown.map((item, i) =>
-              item === "divider" ? (
-                <div key={i} className="pui-menu-divider" role="separator" />
-              ) : (
-                <Item key={i} item={item} onSelect={() => select(item)} />
-              )
-            )}
+            <MenuList items={shown} onSelect={select} />
           </BaseMenu.Popup>
         </BaseMenu.Positioner>
       </BaseMenu.Portal>
     </BaseMenu.Root>
+  );
+}
+
+/** Пункты и черты меню: общая часть `Menu` и `ContextMenu`. */
+export function MenuList({ items, onSelect }: { items: readonly (MenuAction | "divider")[]; onSelect: (item: MenuAction) => void }) {
+  return items.map((item, i) =>
+    item === "divider" ? <div key={i} className="pui-menu-divider" role="separator" /> : <Item key={i} item={item} onSelect={() => onSelect(item)} />
   );
 }
 
@@ -115,7 +116,7 @@ function Item({ item, onSelect }: { item: MenuAction; onSelect: () => void }) {
 }
 
 /** Убрать пустые пункты и черты, которым после этого нечего разделять. */
-function tidy(items: readonly MenuItem[]): (MenuAction | "divider")[] {
+export function tidy(items: readonly MenuItem[]): (MenuAction | "divider")[] {
   const shown: (MenuAction | "divider")[] = [];
   for (const item of items) {
     if (!item) continue;

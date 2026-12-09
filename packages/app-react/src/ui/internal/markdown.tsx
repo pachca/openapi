@@ -614,7 +614,7 @@ export interface MarkdownView {
   onMention: ((nickname: string) => unknown) | undefined;
 }
 
-const LANGS: Record<string, string> = {
+export const LANGS: Record<string, string> = {
   js: "JavaScript",
   jsx: "JavaScript",
   javascript: "JavaScript",

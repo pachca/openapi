@@ -63,7 +63,7 @@ test("из @pachca/app-react/ui видно всё, что обещано, и н�
       ["Tag", "Badge", "Dot", "Avatar", "AvatarGroup", "Person", "PersonCard", "EmojiIcon"],
       ["BarChart", "LineChart", "DonutChart", "PieChart", "RadialChart", "RadarChart", "Sparkline"],
       ["CalendarMonth", "CalendarWeek", "Timeline", "weekStart"],
-      ["Dialog", "Sheet", "Drawer", "Command", "Message", "Bubble", "Marker", "Attachment", "MessageScroller", "Trace", "Questionnaire", "confirm", "toast", "Banner", "Empty", "Loading", "Spinner", "Skeleton", "ErrorScreen", "errorText", "Icon"],
+      ["Dialog", "Sheet", "Drawer", "Command", "ContextMenu", "HoverCard", "OtpInput", "Carousel", "CodeBlock", "Message", "Bubble", "Marker", "Attachment", "MessageScroller", "Trace", "Questionnaire", "confirm", "toast", "Banner", "Empty", "Loading", "Spinner", "Skeleton", "ErrorScreen", "errorText", "Icon"],
     ]
       .flat()
       .sort()

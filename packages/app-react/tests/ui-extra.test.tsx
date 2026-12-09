@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { act, useState, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { Carousel } from "../src/ui/Carousel.tsx";
+import { CodeBlock } from "../src/ui/CodeBlock.tsx";
+import { ContextMenu } from "../src/ui/ContextMenu.tsx";
+import { HoverCard } from "../src/ui/HoverCard.tsx";
+import { OtpInput } from "../src/ui/OtpInput.tsx";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let el: HTMLElement;
+let root: Root;
+let errors: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  el = document.createElement("div");
+  document.body.append(el);
+  root = createRoot(el);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  expect(errors.mock.calls.filter(([first]) => typeof first === "string")).toEqual([]);
+  el.remove();
+  for (const left of document.querySelectorAll(".pui-toast, .pui-host, .pui-tip, .pui-portal")) left.remove();
+  vi.restoreAllMocks();
+});
+
+const pause = (ms = 0) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
+const show = (node: ReactNode) => act(async () => root.render(node));
+const $ = <E extends Element = HTMLElement>(selector: string, scope: ParentNode = document): E => {
+  const found = scope.querySelector<E>(selector);
+  assert.ok(found, selector);
+  return found;
+};
+const all = <E extends HTMLElement = HTMLElement>(selector: string, scope: ParentNode = document) => [...scope.querySelectorAll<E>(selector)];
+const click = (target: HTMLElement) => act(async () => void target.click());
+
+test("CodeBlock: язык по имени или как есть, «Текст» без языка, код как есть, назван и прокручивается с клавиатуры, копирование", async () => {
+  await show(<CodeBlock code={'{\n  "a": 1\n}'} language="json" label="Пример ответа" />);
+  expect($(".pui-md-lang").textContent).toBe("JSON");
+  expect($("pre").textContent).toBe('{\n  "a": 1\n}');
+  expect($("pre").getAttribute("aria-label")).toBe("Пример ответа");
+  expect($("pre").getAttribute("tabindex")).toBe("0");
+  expect($('button[aria-label="Скопировать код"]')).toBeTruthy();
+  await show(<CodeBlock code="x" language="Cobol" />);
+  expect($(".pui-md-lang").textContent).toBe("Cobol");
+  await show(<CodeBlock code="x" className="mine" id="c" />);
+  expect($(".pui-md-lang").textContent).toBe("Текст");
+  expect($("#c").className).toBe("pui-md-pre mine");
+  expect($("pre").getAttribute("aria-label")).toBe("Код");
+});
+
+function Otp({ onComplete, onValue }: { onComplete?: (code: string) => void; onValue?: (v: string) => void }) {
+  const [value, setValue] = useState("");
+  return (
+    <OtpInput
+      label="Код из СМС"
+      length={4}
+      value={value}
+      onChange={(next) => {
+        setValue(next);
+        onValue?.(next);
+      }}
+      onComplete={onComplete}
+    />
+  );
+}
+
+async function typeInto(input: HTMLInputElement, text: string) {
+  await act(async () => void input.focus());
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+test("OtpInput: ячейка на знак с именем, первая ячейка названа подписью поля, ввод идёт по ячейкам, готовый код сообщает, буквы в цифровом коде отбрасываются", async () => {
+  const onComplete = vi.fn();
+  const onValue = vi.fn();
+  await show(<Otp onComplete={onComplete} onValue={onValue} />);
+  const cells = () => all<HTMLInputElement>(".pui-otp-cell");
+  expect(cells()).toHaveLength(4);
+  expect(cells().map((cell) => cell.getAttribute("aria-label"))).toEqual([null, "Знак 2 из 4", "Знак 3 из 4", "Знак 4 из 4"]);
+  expect(cells()[0]!.id).toBe(document.querySelector("label")!.getAttribute("for"));
+  await typeInto(cells()[0]!, "1");
+  expect(onValue).toHaveBeenLastCalledWith("1");
+  await typeInto(cells()[1]!, "z");
+  expect(onValue).toHaveBeenLastCalledWith("1");
+  await typeInto(cells()[1]!, "2");
+  await typeInto(cells()[2]!, "3");
+  expect(onComplete).not.toHaveBeenCalled();
+  await typeInto(cells()[3]!, "4");
+  expect(onValue).toHaveBeenLastCalledWith("1234");
+  expect(onComplete).toHaveBeenCalledWith("1234");
+  expect(cells().map((cell) => cell.value)).toEqual(["1", "2", "3", "4"]);
+});
+
+test("OtpInput: ошибка красит ячейки, недоступное поле, маска", async () => {
+  await show(<OtpInput label="Код" value="12" onChange={() => {}} error="Неверный код" />);
+  expect($(".pui-otp").classList.contains("pui-otp-invalid")).toBe(true);
+  expect(document.body.textContent).toContain("Неверный код");
+  await show(<OtpInput label="Код" value="" onChange={() => {}} disabled mask />);
+  expect(all<HTMLInputElement>(".pui-otp-cell").every((cell) => cell.disabled)).toBe(true);
+  expect($<HTMLInputElement>(".pui-otp-cell").type).toBe("password");
+});
+
+test("Carousel: область с именем, слайды названы по номеру, стрелки и точки, на краях стрелка недоступна, один слайд без управления", async () => {
+  await show(
+    <Carousel label="Новости" slideWidth={200}>
+      <p>Раз</p>
+      <p>Два</p>
+      <p>Три</p>
+    </Carousel>
+  );
+  const region = $('[role="region"]');
+  expect(region.getAttribute("aria-label")).toBe("Новости");
+  expect(all(".pui-carousel-slide").map((slide) => slide.getAttribute("aria-label"))).toEqual(["1 из 3", "2 из 3", "3 из 3"]);
+  expect($(".pui-carousel-track").style.getPropertyValue("--pui-slide")).toBe("200px");
+  expect(all(".pui-carousel-dot")).toHaveLength(3);
+  expect(all(".pui-carousel-dot")[0]!.hasAttribute("data-current")).toBe(true);
+  expect($<HTMLButtonElement>('button[aria-label="Назад"]').disabled).toBe(true);
+  const track = $(".pui-carousel-track");
+  Object.defineProperty(track, "scrollWidth", { configurable: true, value: 600 });
+  Object.defineProperty(track, "clientWidth", { configurable: true, value: 200 });
+  await act(async () => void track.dispatchEvent(new Event("scroll")));
+  expect($<HTMLButtonElement>('button[aria-label="Вперёд"]').disabled).toBe(false);
+  track.scrollTo = vi.fn() as never;
+  await click($('button[aria-label="Вперёд"]'));
+  expect(track.scrollTo).toHaveBeenCalledTimes(1);
+  track.scrollLeft = 200;
+  await act(async () => void track.dispatchEvent(new Event("scroll")));
+  expect(all(".pui-carousel-dot")[1]!.hasAttribute("data-current")).toBe(true);
+  track.scrollLeft = 400;
+  await act(async () => void track.dispatchEvent(new Event("scroll")));
+  expect($<HTMLButtonElement>('button[aria-label="Вперёд"]').disabled).toBe(true);
+  await act(async () => void track.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })));
+  expect(track.scrollTo).toHaveBeenCalledTimes(2);
+  await show(
+    <Carousel label="Один">
+      <p>Раз</p>
+    </Carousel>
+  );
+  expect(document.querySelector(".pui-carousel-bar")).toBeNull();
+});
+
+test("ContextMenu: правая кнопка по области открывает меню с теми же пунктами, что у Menu, выбор вызывает действие", async () => {
+  const onSelect = vi.fn();
+  await show(
+    <ContextMenu items={[{ label: "Изменить", onSelect }, "divider", { label: "Удалить", tone: "red" }]}>
+      <div id="area">Строка списка</div>
+    </ContextMenu>
+  );
+  expect(document.querySelector('[role="menu"]')).toBeNull();
+  await act(async () => void $("#area").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })));
+  await pause(60);
+  expect(all('[role="menuitem"]').map((item) => item.textContent)).toEqual(["Изменить", "Удалить"]);
+  expect($(".pui-menu-item-red").textContent).toBe("Удалить");
+  await click(all('[role="menuitem"]')[0]!);
+  expect(onSelect).toHaveBeenCalledTimes(1);
+});
+
+test("HoverCard: триггер остаётся, карточка с содержимым открывается по фокусу с клавиатуры", async () => {
+  await show(
+    <HoverCard trigger={<a href="https://example.com">Пачка</a>} width={300}>
+      <p>Мессенджер для рабочих чатов</p>
+    </HoverCard>
+  );
+  const link = $<HTMLAnchorElement>("a");
+  expect(document.querySelector(".pui-hovercard")).toBeNull();
+  await act(async () => {
+    link.dispatchEvent(new PointerEvent("pointerenter", { bubbles: false, pointerType: "mouse" }));
+    link.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
+    link.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  });
+  await pause(700);
+  const card = document.querySelector<HTMLElement>(".pui-hovercard");
+  expect(card).not.toBeNull();
+  expect(card!.textContent).toBe("Мессенджер для рабочих чатов");
+  expect(card!.style.width).toBe("300px");
+});

@@ -73,6 +73,11 @@ export { Message, Bubble, Marker, Attachment, type MessageProps, type BubbleProp
 export { MessageScroller, type MessageScrollerProps } from "./MessageScroller.js";
 export { Trace, type TraceProps, type TraceStep } from "./Trace.js";
 export { Questionnaire, type QuestionnaireProps, type Question } from "./Questionnaire.js";
+export { ContextMenu, type ContextMenuProps } from "./ContextMenu.js";
+export { HoverCard, type HoverCardProps } from "./HoverCard.js";
+export { OtpInput, type OtpInputProps } from "./OtpInput.js";
+export { Carousel, type CarouselProps } from "./Carousel.js";
+export { CodeBlock, type CodeBlockProps } from "./CodeBlock.js";
 export { Sidebar, type SidebarProps, type SidebarItem, type SidebarGroup } from "./Sidebar.js";
 export { Toggle, type ToggleProps } from "./Toggle.js";
 export { ToggleGroup, type ToggleGroupProps } from "./ToggleGroup.js";

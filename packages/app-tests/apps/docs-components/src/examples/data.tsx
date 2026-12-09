@@ -4,7 +4,7 @@ import { useQuery } from "@pachca/app-react";
 import {
   Avatar,
   AvatarGroup,
-  Badge,
+  Counter,
   Board,
   BoardCard,
   Button,
@@ -30,7 +30,7 @@ import {
   Steps,
   Switch,
   Table,
-  Tag,
+  Badge,
   Text,
   toast,
 } from "@pachca/app-react/ui";
@@ -63,7 +63,7 @@ export function ListItemExample() {
     <List label="Заявки">
       <ListItem
         title="Монитор 27 дюймов"
-        tag={<Tag tone="yellow">Ждёт</Tag>}
+        badge={<Badge tone="yellow">Ждёт</Badge>}
         description="Дарья Титова"
         meta="до 10 декабря"
         start={<EmojiIcon emoji="🖥️" />}
@@ -72,7 +72,7 @@ export function ListItemExample() {
       />
       <ListItem
         title="Пропуск в новый офис"
-        tag={<Badge value={2} />}
+        badge={<Counter value={2} />}
         description="Анна Орлова"
         start={<EmojiIcon emoji="🪪" />}
         render={<Link to="/archive" />}
@@ -129,7 +129,7 @@ export function TableExample() {
       onRowClick={(row) => toast(row.title)}
       columns={[
         { title: "Счёт", cell: (row) => row.title },
-        { title: "Оплата", cell: (row) => (row.paid ? <Tag tone="green">Оплачен</Tag> : <Tag>Ждёт</Tag>) },
+        { title: "Оплата", cell: (row) => (row.paid ? <Badge tone="green">Оплачен</Badge> : <Badge>Ждёт</Badge>) },
         { title: "Ответственный", cell: (row) => <Person name={row.owner} />, hideInPanel: true },
         { title: "Сумма", cell: (row) => `${row.sum.toLocaleString("ru-RU")} ₽`, align: "right" },
       ]}
@@ -177,7 +177,7 @@ export function BoardCardExample() {
       columnOf={(card) => card.column}
       itemKey={(card) => card.id}
       card={({ kind, title, sum }) => (
-        <BoardCard tag={<Tag>{kind}</Tag>} title={title} meta={sum} end={<AvatarGroup people={people} />} />
+        <BoardCard badge={<Badge>{kind}</Badge>} title={title} meta={sum} end={<AvatarGroup people={people} />} />
       )}
     />
   );
@@ -234,7 +234,7 @@ export function FactsExample() {
     <Card title="Ноутбуки для отдела продаж">
       <Facts
         items={[
-          { label: "Состояние", value: <Tag tone="yellow">Ждёт согласования</Tag> },
+          { label: "Состояние", value: <Badge tone="yellow">Ждёт согласования</Badge> },
           { label: "Автор", value: <Person name="Анна Орлова" /> },
           { label: "Сумма", value: "1 248 000 ₽" },
           { label: "Договор", value: "" },
@@ -278,31 +278,31 @@ export function ProgressExample() {
   );
 }
 
-export function TagExample() {
+export function BadgeExample() {
   return (
     <Row>
-      <Tag>Черновик</Tag>
-      <Tag tone="yellow">Ждёт</Tag>
-      <Tag tone="blue">В работе</Tag>
-      <Tag tone="green">Готово</Tag>
-      <Tag tone="red">Отказ</Tag>
-      <Tag tone="purple">Важно</Tag>
-      <Tag color="#f4a261">Маркетинг</Tag>
+      <Badge>Черновик</Badge>
+      <Badge tone="yellow">Ждёт</Badge>
+      <Badge tone="blue">В работе</Badge>
+      <Badge tone="green">Готово</Badge>
+      <Badge tone="red">Отказ</Badge>
+      <Badge tone="purple">Важно</Badge>
+      <Badge color="#f4a261">Маркетинг</Badge>
     </Row>
   );
 }
 
-export function BadgeExample() {
+export function CounterExample() {
   return (
     <Row gap={16}>
       <Text as="span">
-        На согласовании <Badge value={3} />
+        На согласовании <Counter value={3} />
       </Text>
       <Text as="span">
-        Непрочитанные <Badge value={128} />
+        Непрочитанные <Counter value={128} />
       </Text>
       <Text as="span">
-        Участники <Badge value={24} tone="muted" />
+        Участники <Counter value={24} tone="muted" />
       </Text>
     </Row>
   );
@@ -357,7 +357,7 @@ export function PersonExample() {
     <Row gap={24}>
       <Person name="Анна Орлова" />
       <Person name="Марат Галеев" description="Системный администратор" />
-      <Person name="Ольга Серова" description="Подрядчик" tag={<Tag>Гость</Tag>} />
+      <Person name="Ольга Серова" description="Подрядчик" badge={<Badge>Гость</Badge>} />
     </Row>
   );
 }

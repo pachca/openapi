@@ -1,5 +1,5 @@
 import { useMutation } from "@pachca/app-react";
-import { Button, Dialog, Facts, Person, Select, Tag, confirm } from "@pachca/app-react/ui";
+import { Button, Dialog, Facts, Person, Select, Badge, confirm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { CATEGORIES, COLUMNS, FIRST_COLUMN } from "../../shared/board";
@@ -27,7 +27,7 @@ export function Details({ request, me, onMove, onClose }: Props) {
       <Facts
         items={[
           { label: "Сумма", value: rubles(request.sum) },
-          { label: "Категория", value: <Tag tone={category?.tone}>{category?.name ?? request.category}</Tag> },
+          { label: "Категория", value: <Badge tone={category?.tone}>{category?.name ?? request.category}</Badge> },
           { label: "Кто просит", value: <Person name={request.authorName} /> },
           { label: "Подана", value: new Date(request._creationTime).toLocaleDateString("ru-RU") },
           ...(me.isAdmin ? [] : [{ label: "Статус", value: COLUMNS[request.status] }]),

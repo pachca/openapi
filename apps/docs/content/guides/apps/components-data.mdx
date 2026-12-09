@@ -15,7 +15,7 @@ related:
 
 | Что показать | Компонент |
 | --- | --- |
-| Записи одна под другой с названием, пояснением, меткой и кнопкой | [`List`](#list) и [`ListItem`](#listitem) |
+| Записи одна под другой с названием, пояснением, бейджем и кнопкой | [`List`](#list) и [`ListItem`](#listitem) |
 | Записи со столбцами, чтобы сравнить | [`Table`](#table) |
 | Записи по этапам, которые переносят из колонки в колонку | [`Board`](#board) и [`BoardCard`](#boardcard) |
 | Одну запись целиком | [`Card`](#card) и [`Facts`](#facts) |
@@ -23,7 +23,7 @@ related:
 | Кто и когда согласует запись, этапы процесса | [`Steps`](#steps) |
 | Итоги и доли | [`Stat`](#stat), [`Progress`](#progress) |
 | Графики и календари | Страница [Графики и календари](/guides/apps/components-charts) |
-| Состояние, категорию, число новых | [`Tag`](#tag), [`Badge`](#badge), [`Dot`](#dot), [`EmojiIcon`](#emojiicon) |
+| Состояние, категорию, число новых | [`Badge`](#badge), [`Counter`](#counter), [`Dot`](#dot), [`EmojiIcon`](#emojiicon) |
 | Сотрудника | [`Person`](#person), [`Avatar`](#avatar), [`AvatarGroup`](#avatargroup), контакты по наведению или нажатию [`PersonCard`](#personcard) |
 
 Когда приложение открыто в сайдбаре рядом с чатом или в мобильном приложении Пачки, компоненты перестраиваются сами. Столбцы таблицы с `hideInPanel` прячутся, колонки доски прокручиваются вбок, а в строке списка сумма и кнопка с текстом уходят под описание. Строка списка перестраивается внутри [`Page`](/guides/apps/components#page).
@@ -42,7 +42,7 @@ related:
 
 <AppRef id="ui:ListItem" />
 
-<ImageCard src="/images/apps/ui/list-item.webp" alt="Две строки списка: «Монитор 27 дюймов» с меткой «Ждёт», сроком «до 10 декабря» и кнопкой «Согласовать», «Пропуск в новый офис» со счётчиком 2, под названиями имена сотрудников" caption="ListItem" maxWidth={720} />
+<ImageCard src="/images/apps/ui/list-item.webp" alt="Две строки списка: «Монитор 27 дюймов» с бейджем «Ждёт», сроком «до 10 декабря» и кнопкой «Согласовать», «Пропуск в новый офис» со счётчиком 2, под названиями имена сотрудников" caption="ListItem" maxWidth={720} />
 
 <AppSource app="docs-components" file="src/examples/data.tsx" symbol="ListItemExample" imports="no" />
 
@@ -96,7 +96,7 @@ related:
 
 <AppRef id="ui:BoardCard" />
 
-<ImageCard src="/images/apps/ui/board-card.webp" alt="Две карточки доски: метка «Техника» или «Офис», название, сумма и аватары сотрудников" caption="BoardCard" maxWidth={720} />
+<ImageCard src="/images/apps/ui/board-card.webp" alt="Две карточки доски: бейдж «Техника» или «Офис», название, сумма и аватары сотрудников" caption="BoardCard" maxWidth={720} />
 
 <AppSource app="docs-components" file="src/examples/data.tsx" symbol="BoardCardExample" imports="no" />
 
@@ -162,23 +162,23 @@ related:
 
 ## Метки и значки
 
-Цвет меток, кружков и колонок доски задают одним из пяти слов `gray`, `blue`, `green`, `yellow` или `red`. У метки есть ещё `purple`. Метке и кружку можно дать и свой цвет свойством `color`, например для категорий из данных. Цвет текста метки тогда подберётся сам в обеих темах.
-
-### Tag
-
-<AppRef id="ui:Tag" />
-
-<ImageCard src="/images/apps/ui/tag.webp" alt="Метки разных цветов: «Черновик», «Ждёт», «В работе», «Готово», «Отказ», «Важно» и оранжевая «Маркетинг»" caption="Tag" maxWidth={720} />
-
-<AppSource app="docs-components" file="src/examples/data.tsx" symbol="TagExample" imports="no" />
+Цвет бейджей, кружков и колонок доски задают одним из пяти слов `gray`, `blue`, `green`, `yellow` или `red`. У бейджа есть ещё `purple`. Бейджу и кружку можно дать и свой цвет свойством `color`, например для категорий из данных. Цвет текста бейджа тогда подберётся сам в обеих темах.
 
 ### Badge
 
 <AppRef id="ui:Badge" />
 
-<ImageCard src="/images/apps/ui/badge.webp" alt="Счётчики рядом с подписями: «На согласовании» 3 и «Непрочитанные» 99+ на синем фоне, «Участники» 24 на сером" caption="Badge" maxWidth={720} />
+<ImageCard src="/images/apps/ui/badge.webp" alt="Бейджи разных цветов: «Черновик», «Ждёт», «В работе», «Готово», «Отказ», «Важно» и оранжевая «Маркетинг»" caption="Badge" maxWidth={720} />
 
 <AppSource app="docs-components" file="src/examples/data.tsx" symbol="BadgeExample" imports="no" />
+
+### Counter
+
+<AppRef id="ui:Counter" />
+
+<ImageCard src="/images/apps/ui/counter.webp" alt="Счётчики рядом с подписями: «На согласовании» 3 и «Непрочитанные» 99+ на синем фоне, «Участники» 24 на сером" caption="Counter" maxWidth={720} />
+
+<AppSource app="docs-components" file="src/examples/data.tsx" symbol="CounterExample" imports="no" />
 
 ### Dot
 

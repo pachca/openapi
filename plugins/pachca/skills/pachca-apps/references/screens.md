@@ -104,7 +104,7 @@ export const day = (date: string): string => new Date(`${date}T12:00`).toLocaleD
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
-import { Avatar, Button, Empty, Filter, List, ListItem, LoadMore, Tag, Toolbar } from "@pachca/app-react/ui";
+import { Avatar, Button, Empty, Filter, List, ListItem, LoadMore, Badge, Toolbar } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { money, STATUSES, TONES } from "../../shared/items";
 import { NewItem } from "./NewItem";
@@ -128,7 +128,7 @@ export function ListScreen() {
             render={<Link to="/items/$id" params={{ id: String(x._id) }} />}
             start={<Avatar name={x.ownerName} />}
             title={x.title}
-            tag={<Tag tone={TONES[x.status]}>{STATUSES[x.status]}</Tag>}
+            badge={<Badge tone={TONES[x.status]}>{STATUSES[x.status]}</Badge>}
             description={x.ownerName}
             meta={money(x.sum)}
           />
@@ -201,7 +201,7 @@ export function NewItem({ onClose }: { onClose: () => void }) {
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import type { Id } from "@pachca/app-sdk";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Card, confirm, Empty, Facts, IconButton, Loading, Page, Person, Tag, toast } from "@pachca/app-react/ui";
+import { Button, Card, confirm, Empty, Facts, IconButton, Loading, Page, Person, Badge, toast } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { day, money, STATUSES, TONES } from "../../shared/items";
 
@@ -229,7 +229,7 @@ export function CardScreen() {
       <Card title={item.title} actions={item.canEdit && <IconButton icon="trash-2" label="Удалить" tone="danger" onClick={drop} />}>
         <Facts
           items={[
-            { label: "Статус", value: <Tag tone={TONES[item.status]}>{STATUSES[item.status]}</Tag> },
+            { label: "Статус", value: <Badge tone={TONES[item.status]}>{STATUSES[item.status]}</Badge> },
             { label: "Сумма", value: money(item.sum) },
             { label: "Срок", value: item.dueOn && day(item.dueOn) },
             { label: "Кто завёл", value: <Person name={item.ownerName} /> },
@@ -250,7 +250,7 @@ export function CardScreen() {
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
-import { Empty, LoadMore, Person, Table, Tag } from "@pachca/app-react/ui";
+import { Empty, LoadMore, Person, Table, Badge } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { day, money, STATUSES, TONES } from "../../shared/items";
 
@@ -270,7 +270,7 @@ export function TableScreen() {
         empty={<Empty icon="table-2" title="Записей пока нет" description="Добавьте первую на вкладке «Список»" />}
         columns={[
           { title: "Название", cell: (x) => x.title },
-          { title: "Статус", cell: (x) => <Tag tone={TONES[x.status]}>{STATUSES[x.status]}</Tag> },
+          { title: "Статус", cell: (x) => <Badge tone={TONES[x.status]}>{STATUSES[x.status]}</Badge> },
           { title: "Кто завёл", cell: (x) => <Person name={x.ownerName} />, hideInPanel: true },
           { title: "Срок", cell: (x) => x.dueOn && day(x.dueOn), hideInPanel: true },
           { title: "Сумма", cell: (x) => money(x.sum), align: "right", hideInPanel: true },
@@ -289,7 +289,7 @@ export function TableScreen() {
 - Sections and filters: `NavTabs`, `NavTab`, `Tabs`, `Breadcrumb`, `Sidebar` (a side menu of sections with groups), `Carousel`, `Filter`, `FilterMulti`, `SearchInput`
 - Records: `List`, `ListItem`, `LoadMore`, `Pagination`, `Table` (sort, selection, `maxHeight`), `Board`, `BoardCard`, `Facts`, `SettingsRow`, `Stat`, `Progress`, `Steps`
 - Charts and calendars: `BarChart`, `LineChart`, `DonutChart`, `PieChart`, `RadialChart`, `RadarChart`, `Sparkline` (a small line in a table row, in `Stat` it is `trend`), `CalendarWeek`, `CalendarMonth`, `Timeline`, `weekStart` (the Monday for the query of a week)
-- Values: `Tag`, `Badge`, `Dot`, `Person`, `PersonCard` (an employee's card on hovering or tapping `Person` or `Avatar`), `Avatar`, `AvatarGroup`, `EmojiIcon`, `Icon`, `Kbd`, `CodeBlock`
+- Values: `Badge`, `Counter`, `Dot`, `Person`, `PersonCard` (an employee's card on hovering or tapping `Person` or `Avatar`), `Avatar`, `AvatarGroup`, `EmojiIcon`, `Icon`, `Kbd`, `CodeBlock`
 - Chat blocks: `Message`, `Bubble`, `Marker`, `Attachment`, `MessageScroller`, `Trace` (the progress of an assistant's work), `Questionnaire`
 - Actions: `Button`, `IconButton`, `CopyButton`, `Toggle`, `ButtonGroup`, `Menu`, `ContextMenu` and `HoverCard` (only add to a button: no right click or hover on a phone), `Popover`, `Tooltip`
 - Form: `useForm`, `Form`, `FormDialog`, `Field` (around a control of your own), `Input`, `Textarea`, `NumberInput`, `Slider`, `RangeSlider`, `DateInput` (dates from `today` and `addDays`), `DateRangeInput`, `TimeInput`, `FileInput`, `Checkbox`, `Switch`, `CopyField` (a value to copy: an address, a key)

@@ -564,8 +564,8 @@ test("PersonCard: открывается нажатием, показывает 
   assert.equal(text($(".pui-pcard-status", popup)), "🏖 В отпуске");
   assert.equal(text($(".pui-pcard-away", popup)), "Вернусь 15 декабря");
   assert.deepEqual(all(".pui-pcard-contacts p", popup).map(text), ["anna@example.com", "+7 900 123-45-67"]);
-  assert.deepEqual(all(".pui-pcard-tags .pui-tag", popup).map(text), ["Продажи", "Москва"]);
-  assert.equal(text($(".pui-pcard-line .pui-tag", popup)), "Гость");
+  assert.deepEqual(all(".pui-pcard-tags .pui-badge", popup).map(text), ["Продажи", "Москва"]);
+  assert.equal(text($(".pui-pcard-line .pui-badge", popup)), "Гость");
   assert.equal($(".pui-pcard-avatar", popup).dataset.presence, "away");
   await key("Escape");
   await wait(200);

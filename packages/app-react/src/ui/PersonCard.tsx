@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { Avatar } from "./Avatar.js";
-import { Tag } from "./Tag.js";
+import { Badge } from "./Badge.js";
 import type { Base } from "./internal/base.js";
 import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
@@ -143,7 +143,7 @@ export function PersonCard({ person, children, actions, onOpenChange, className,
                         {person.nickname && <span className="pui-pcard-muted">@{person.nickname.replace(/^@/, "")}</span>}
                         <span className="pui-pcard-line">
                           <span className="pui-pcard-name">{person.name}</span>
-                          {person.kind && <Tag>{person.kind === "bot" ? "Бот" : "Гость"}</Tag>}
+                          {person.kind && <Badge>{person.kind === "bot" ? "Бот" : "Гость"}</Badge>}
                           {person.status && <span className="pui-pcard-status">{person.status}</span>}
                         </span>
                         {person.title && <span className="pui-pcard-title">{person.title}</span>}
@@ -161,7 +161,7 @@ export function PersonCard({ person, children, actions, onOpenChange, className,
                   {person.tags && person.tags.length > 0 && (
                     <div className="pui-pcard-tags">
                       {person.tags.map((tag, i) => (
-                        <Tag key={`${i}-${tag}`}>{tag}</Tag>
+                        <Badge key={`${i}-${tag}`}>{tag}</Badge>
                       ))}
                     </div>
                   )}

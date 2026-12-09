@@ -343,11 +343,11 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               { title, items }, value, onChange, header, footer, collapsed, onCollapsedChange) боковое меню разделов с содержимым в children,
               Carousel(label) лента карточек
     Отбор     Filter и FilterMulti(label, value, onChange, options), SearchInput(value, onChange)
-    Список    List(label, empty) с <ListItem title tag description meta start end onClick render />, LoadMore(hasMore, onLoad), Pagination(page, pages, onPageChange)
+    Список    List(label, empty) с <ListItem title badge description meta start end onClick render />, LoadMore(hasMore, onLoad), Pagination(page, pages, onPageChange)
     Таблица   Table(label, rows, rowKey, columns: { title, cell, align, hideInPanel, sortBy }[], onRowClick | rowLink, empty, sort,
               onSortChange, selected, onSelectedChange, maxHeight)
     Доска     Board(label, items, itemKey, columns: { id, title, tone }[], columnOf, card, onOpen, onMove), в card
-              <BoardCard title tag meta end />
+              <BoardCard title badge meta end />
     Запись    Facts(items: { label, value }[]), SettingsRow(title, description) с полем внутри, Stat(label, value, hint, progress,
               trend), Progress(label, value, max), Steps(label, items: { title, state, person, date, note }[], kind) шаги
     Графики   BarChart(label, data, category, series: { label, value, tone }[], stacked, orientation, values, tone(строка),
@@ -358,7 +358,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Календари CalendarWeek(label, date, onDateChange, events, onEventClick, onSlotClick, hours, actions), CalendarMonth(label,
               month, onMonthChange, events, onEventClick, onDayClick, actions), Timeline(label, month, onMonthChange, rows, events,
               onDayClick, actions), weekStart(дата) даёт понедельник для запроса недели
-    Значения  Tag(tone: gray | blue | green | yellow | red), Badge(value), Dot(tone), Person(name, src, description),
+    Значения  Badge(tone: gray | blue | green | yellow | red), Counter(value), Dot(tone), Person(name, src, description),
               Avatar(name, src), AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг
               Person или Avatar: карточка сотрудника при наведении или нажатии
     Текст     Markdown(text, size: md | sm, me, onMention) как в Пачке, HTML в тексте остаётся текстом, ExpandableText(lines,

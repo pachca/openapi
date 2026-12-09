@@ -1,7 +1,7 @@
 import { Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
 import type { Id } from "@pachca/app-sdk";
-import { Button, Card, Empty, Loading, Tag } from "@pachca/app-react/ui";
+import { Button, Card, Empty, Loading, Badge } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { OrderStatus } from "../OrderStatus";
 
@@ -19,7 +19,7 @@ export function RequestScreen() {
       <Button variant="ghost" icon="arrow-left" render={<Link to="/requests" />}>
         К заявкам
       </Button>
-      <Card title={request.title} actions={<Tag tone={request.done ? "green" : "blue"}>{request.done ? "Куплено" : "В работе"}</Tag>}>
+      <Card title={request.title} actions={<Badge tone={request.done ? "green" : "blue"}>{request.done ? "Куплено" : "В работе"}</Badge>}>
         <OrderStatus id={request._id} order={request.order} />
       </Card>
     </>

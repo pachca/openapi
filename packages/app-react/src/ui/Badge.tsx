@@ -1,21 +1,26 @@
+import type { CSSProperties, ReactNode } from "react";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
 
 export interface BadgeProps extends Base<HTMLSpanElement> {
-  /** Сколько нового. Ноль не рисуется */
-  value: number;
-  /** Больше этого показывается «max+», например «99+». @default 99 */
-  max?: number;
-  /** `muted`, когда это просто количество, а не то, что ждёт сотрудника. @default "default" */
-  tone?: "default" | "muted";
+  /** Одно или два слова: «Черновик», «В работе» */
+  children: ReactNode;
+  /** Смысл: `gray` нейтрально, `blue` идёт, `green` готово, `yellow` ждёт, `red` отказ, `purple` особое. @default "gray" */
+  tone?: "gray" | "blue" | "green" | "yellow" | "red" | "purple";
+  /** Свой цвет фона вместо `tone`, для категорий из данных. Цвет текста подберётся сам, в обеих темах */
+  color?: string;
 }
 
-/** Счётчик в кружке: новые сообщения, заявки на согласовании. */
-export function Badge({ value, max = 99, tone = "default", className, style, id, ref }: BadgeProps) {
-  if (!value) return null;
+/** Бейдж: статус, категория, роль. Не нажимается, для выбора берите `Filter`. */
+export function Badge({ children, tone = "gray", color, className, style, id, ref }: BadgeProps) {
   return (
-    <span ref={ref} id={id} style={style} className={cx("pui-badge", tone === "muted" && "pui-badge-muted", className)}>
-      {value > max ? `${max}+` : value}
+    <span
+      ref={ref}
+      id={id}
+      className={cx("pui-badge", color ? "pui-badge-own" : `pui-badge-${tone}`, className)}
+      style={color ? ({ "--pui-own": color, ...style } as CSSProperties) : style}
+    >
+      <span className="pui-badge-text">{children}</span>
     </span>
   );
 }

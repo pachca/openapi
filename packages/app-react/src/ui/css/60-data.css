@@ -57,20 +57,20 @@
   .pui-emoji-48 { width: 48px; height: 48px; border-radius: var(--pui-radius-m); font-size: 26px; }
 
   /* Метки и счётчики */
-  .pui-tag { display: inline-flex; flex: none; max-width: 100%; padding: 2px 8px; border-radius: 16px; font-size: 12px; line-height: 16px; font-weight: 500; vertical-align: middle; }
-  .pui-tag-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-tag-gray { background: var(--pui-accent-elevated); color: var(--pui-muted); }
-  .pui-tag-blue { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
-  .pui-tag-green { background: var(--pui-green-banner); color: var(--pachca-green); }
-  .pui-tag-yellow { background: var(--pui-yellow-banner); color: var(--pui-foreground-yellow); }
-  .pui-tag-red { background: var(--pui-destructive-banner); color: var(--pui-destructive); }
-  .pui-tag-purple { background: var(--pui-purple-banner); color: var(--pui-purple); }
+  .pui-badge { display: inline-flex; flex: none; max-width: 100%; padding: 2px 8px; border-radius: 16px; font-size: 12px; line-height: 16px; font-weight: 500; vertical-align: middle; }
+  .pui-badge-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-badge-gray { background: var(--pui-accent-elevated); color: var(--pui-muted); }
+  .pui-badge-blue { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
+  .pui-badge-green { background: var(--pui-green-banner); color: var(--pachca-green); }
+  .pui-badge-yellow { background: var(--pui-yellow-banner); color: var(--pui-foreground-yellow); }
+  .pui-badge-red { background: var(--pui-destructive-banner); color: var(--pui-destructive); }
+  .pui-badge-purple { background: var(--pui-purple-banner); color: var(--pui-purple); }
   /* Свой фон: текст чёрный или белый, что читается. Фильтр считает это из того же цвета, поэтому годится любая его запись */
-  .pui-tag-own { background: var(--pui-own); color: var(--pui-own); }
-  .pui-tag-own > .pui-tag-text { filter: invert(1) grayscale(1) contrast(999); }
+  .pui-badge-own { background: var(--pui-own); color: var(--pui-own); }
+  .pui-badge-own > .pui-badge-text { filter: invert(1) grayscale(1) contrast(999); }
 
-  .pui-badge { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--pachca-primary); color: var(--pachca-primary-fg); font-size: 12px; line-height: 20px; font-weight: 500; vertical-align: middle; }
-  .pui-badge-muted { background: var(--pui-accent-elevated); color: var(--pui-muted); }
+  .pui-counter { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--pachca-primary); color: var(--pachca-primary-fg); font-size: 12px; line-height: 20px; font-weight: 500; vertical-align: middle; }
+  .pui-counter-muted { background: var(--pui-accent-elevated); color: var(--pui-muted); }
 
   .pui-dot { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; vertical-align: middle; }
   .pui-dot::before { width: 8px; height: 8px; border-radius: 50%; background: var(--pui-own, var(--pachca-primary)); content: ""; }
@@ -239,7 +239,7 @@
   .pui-board-content { padding: 12px; overflow-wrap: anywhere; }
   .pui-board-item { display: flex; flex-direction: column; gap: 8px; }
   .pui-board-movable .pui-board-item > :first-child { padding-right: 24px; }
-  .pui-board-tag { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+  .pui-board-badge { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
   .pui-board-title { font-weight: 500; }
   .pui-board-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
   .pui-board-meta { min-width: 0; color: var(--pui-muted); font-size: 13px; line-height: 16px; }

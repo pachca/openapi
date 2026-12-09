@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import type { Id } from "@pachca/app-sdk";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Card, confirm, Empty, Facts, IconButton, Loading, Page, Person, Tag, toast } from "@pachca/app-react/ui";
+import { Button, Card, confirm, Empty, Facts, IconButton, Loading, Page, Person, Badge, toast } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { day, money, STATUSES, TONES } from "../../shared/items";
 
@@ -29,7 +29,7 @@ export function CardScreen() {
       <Card title={item.title} actions={item.canEdit && <IconButton icon="trash-2" label="Удалить" tone="danger" onClick={drop} />}>
         <Facts
           items={[
-            { label: "Статус", value: <Tag tone={TONES[item.status]}>{STATUSES[item.status]}</Tag> },
+            { label: "Статус", value: <Badge tone={TONES[item.status]}>{STATUSES[item.status]}</Badge> },
             { label: "Сумма", value: money(item.sum) },
             { label: "Срок", value: item.dueOn && day(item.dueOn) },
             { label: "Кто завёл", value: <Person name={item.ownerName} /> },

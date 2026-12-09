@@ -8,8 +8,8 @@ import { Open } from "./internal/open.js";
 export interface ListItemProps extends Base<HTMLLIElement> {
   /** Главное в строке: название записи или имя */
   title: ReactNode;
-  /** Метка рядом с названием: `Tag` или `Badge` */
-  tag?: ReactNode;
+  /** Бейдж рядом с названием: `Badge` или `Counter` */
+  badge?: ReactNode;
   /** Вторая строка, приглушённая */
   description?: ReactNode;
   /** Дата, сумма или число справа. В узком окне переходит под описание */
@@ -25,7 +25,7 @@ export interface ListItemProps extends Base<HTMLLIElement> {
 }
 
 /** Строка списка `List`. С `onClick` или `render` открывается по нажатию в любом месте, кнопки в `end` работают сами по себе. */
-export function ListItem({ title, tag, description, meta, start, end, onClick, render, className, ...rest }: ListItemProps) {
+export function ListItem({ title, badge, description, meta, start, end, onClick, render, className, ...rest }: ListItemProps) {
   const [busy, run] = useBusy();
   const opens = !!(onClick || render);
   const name = <span className="pui-list-item-name">{title}</span>;
@@ -42,7 +42,7 @@ export function ListItem({ title, tag, description, meta, start, end, onClick, r
             ) : (
               name
             )}
-            {tag}
+            {badge}
           </div>
           {description && <div className="pui-list-item-description">{description}</div>}
         </div>

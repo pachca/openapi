@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Button } from "../src/ui/Button.tsx";
-import { Badge } from "../src/ui/Badge.tsx";
+import { Counter } from "../src/ui/Counter.tsx";
 import { Card } from "../src/ui/Card.tsx";
 import { Divider } from "../src/ui/Divider.tsx";
 import { Empty } from "../src/ui/Empty.tsx";
@@ -453,9 +453,9 @@ test("Stat: число с разрядами, текст как есть, пол
   expect($(".pui-stat-value").textContent).toBe("0");
 });
 
-test("Badge: больше max показано как «max+»", async () => {
-  await show(<Badge value={150} max={9} />);
-  expect($(".pui-badge").textContent).toBe("9+");
+test("Counter: больше max показано как «max+»", async () => {
+  await show(<Counter value={150} max={9} />);
+  expect($(".pui-counter").textContent).toBe("9+");
 });
 
 test("Progress: значение в пределах от нуля до max", async () => {

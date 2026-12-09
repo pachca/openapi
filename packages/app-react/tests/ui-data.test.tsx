@@ -5,7 +5,7 @@ import { StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Avatar } from "../src/ui/Avatar.tsx";
 import { AvatarGroup } from "../src/ui/AvatarGroup.tsx";
-import { Badge } from "../src/ui/Badge.tsx";
+import { Counter } from "../src/ui/Counter.tsx";
 import { Banner } from "../src/ui/Banner.tsx";
 import { Board } from "../src/ui/Board.tsx";
 import { BoardCard } from "../src/ui/BoardCard.tsx";
@@ -17,7 +17,7 @@ import { Loading } from "../src/ui/Loading.tsx";
 import { Person } from "../src/ui/Person.tsx";
 import { Skeleton } from "../src/ui/Skeleton.tsx";
 import { Table } from "../src/ui/Table.tsx";
-import { Tag } from "../src/ui/Tag.tsx";
+import { Badge } from "../src/ui/Badge.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -77,7 +77,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-// ---------------------------------------------------------------- Avatar, Person, Tag…
+// ---------------------------------------------------------------- Avatar, Person, Badge…
 
 test("Avatar: буквы, имя для диктора, один цвет у одного имени", async () => {
   const el = await render(
@@ -116,8 +116,8 @@ test("Avatar: картинка не загрузилась, остаются б�
   expect(text($(".pui-avatar", el))).toBe("ИП");
 });
 
-test("Person: имя читается один раз, вторая строка и метка на месте", async () => {
-  const el = await render(<Person name="Анна Смирнова" description="Дизайнер" tag={<Tag>Гость</Tag>} />);
+test("Person: имя читается один раз, вторая строка и бейдж на месте", async () => {
+  const el = await render(<Person name="Анна Смирнова" description="Дизайнер" badge={<Badge>Гость</Badge>} />);
   expect(all("[aria-label]", el)).toHaveLength(0);
   expect(text($(".pui-person-text", el))).toBe("Анна СмирноваГостьДизайнер");
   expect($(".pui-avatar", el).className).toContain("pui-avatar-36");
@@ -133,24 +133,24 @@ test("AvatarGroup: первые три и число остальных, име�
   expect(text(el)).toBe("");
 });
 
-test("Badge, Dot, Tag, EmojiIcon", async () => {
+test("Counter, Dot, Badge, EmojiIcon", async () => {
   const el = await render(
     <>
-      <Badge value={0} />
-      <Badge value={7} />
-      <Badge value={100} />
-      <Badge value={1200} max={999} />
+      <Counter value={0} />
+      <Counter value={7} />
+      <Counter value={100} />
+      <Counter value={1200} max={999} />
       <Dot />
       <Dot label="Непрочитано" />
-      <Tag color="#ffe08a">Техника</Tag>
+      <Badge color="#ffe08a">Техника</Badge>
       <EmojiIcon emoji="🏖" />
     </>
   );
-  expect(all(".pui-badge", el).map(text)).toEqual(["7", "99+", "999+"]);
+  expect(all(".pui-counter", el).map(text)).toEqual(["7", "99+", "999+"]);
   const dots = all(".pui-dot", el);
   expect(dots.map((dot) => dot.getAttribute("aria-label"))).toEqual([null, "Непрочитано"]);
   expect(dots[0]!.getAttribute("aria-hidden")).toBe("true");
-  expect($(".pui-tag", el).style.getPropertyValue("--pui-own")).toBe("#ffe08a");
+  expect($(".pui-badge", el).style.getPropertyValue("--pui-own")).toBe("#ffe08a");
   expect($(".pui-emoji", el).getAttribute("aria-hidden")).toBe("true");
 });
 

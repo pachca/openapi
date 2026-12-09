@@ -24,7 +24,7 @@ import {
   Spinner,
   Stack,
   Stat,
-  Tag,
+  Badge,
   Text,
   toast,
 } from "@pachca/app-react/ui";
@@ -192,7 +192,7 @@ export function SheetExample() {
         >
           <Facts
             items={[
-              { label: "Состояние", value: <Tag tone="yellow">Ждёт согласования</Tag> },
+              { label: "Состояние", value: <Badge tone="yellow">Ждёт согласования</Badge> },
               { label: "Автор", value: <Person name="Дарья Титова" /> },
               { label: "Срок", value: "10 декабря" },
               { label: "Сумма", value: "32 900 ₽" },

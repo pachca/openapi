@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
-import { Avatar, Button, Empty, Filter, List, ListItem, LoadMore, Tag, Toolbar } from "@pachca/app-react/ui";
+import { Avatar, Button, Empty, Filter, List, ListItem, LoadMore, Badge, Toolbar } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { money, STATUSES, TONES } from "../../shared/items";
 import { NewItem } from "./NewItem";
@@ -25,7 +25,7 @@ export function ListScreen() {
             render={<Link to="/items/$id" params={{ id: String(x._id) }} />}
             start={<Avatar name={x.ownerName} />}
             title={x.title}
-            tag={<Tag tone={TONES[x.status]}>{STATUSES[x.status]}</Tag>}
+            badge={<Badge tone={TONES[x.status]}>{STATUSES[x.status]}</Badge>}
             description={x.ownerName}
             meta={money(x.sum)}
           />

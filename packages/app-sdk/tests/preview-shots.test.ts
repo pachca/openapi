@@ -319,7 +319,7 @@ describe('отчёт', () => {
     );
     expect(line({ kind: 'click', step: 2, label: 'Да', candidates: [] })).toBe('шаг 2: нет кнопки «Да», на экране нет кнопок и ссылок');
     expect(line({ kind: 'csp', directive: 'img-src', blocked: 'https://example.com/x.png' })).toBe(
-      'https://example.com/x.png закрыт и в Пачке (img-src): хосты экранов перечисляют в manifest.browser',
+      'https://example.com/x.png закрыт и в Пачке (img-src): хосты экранов перечисляют в browser.ts',
     );
     expect(line({ kind: 'unsettled', ms: 5000 })).toBe('экран не успокоился за 5 с: снимок сделан как есть');
   });

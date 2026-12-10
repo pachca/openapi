@@ -10,6 +10,9 @@ const MAX_PEOPLE = 2000;
 
 /** Последний опрос с ответами. Участники — все сотрудники, которые открывали приложение. */
 export const current = query({
+  docs: "Последний опрос: варианты, голоса, первые ответившие и сколько ещё ждём",
+  callers: { ui: true },
+  db: { read: ["polls", "options", "votes", "people"] },
   args: {},
   handler: async (ctx) => {
     const me = employee(ctx.actor);
@@ -42,6 +45,9 @@ export const current = query({
 
 /** Один голос на сотрудника. До конца опроса его можно поменять. */
 export const vote = mutation({
+  docs: "Голос сотрудника за вариант, до конца опроса его можно поменять",
+  callers: { ui: true },
+  db: { read: ["options", "polls"], write: ["votes"] },
   args: { option: v.id("options") },
   handler: async (ctx, args): Promise<void> => {
     const { id: userId } = employee(ctx.actor);
@@ -57,6 +63,9 @@ export const vote = mutation({
 
 /** Новый вопрос становится текущим опросом. Прежние ответы остаются в базе. */
 export const create = mutation({
+  docs: "Новый опрос с вариантами и днём окончания, задаёт администратор",
+  callers: { ui: true },
+  db: { write: ["polls", "options"] },
   args: { question: v.string(), options: v.array(v.string()), closesOn: v.string() },
   handler: async (ctx, args): Promise<void> => {
     const me = employee(ctx.actor);
@@ -75,6 +84,10 @@ export const create = mutation({
 
 /** Напоминание тем, кто открывал опрос и не ответил. Не чаще раза в день. */
 export const remind = mutation({
+  docs: "Напоминает не ответившим об опросе, не чаще раза в день",
+  callers: { ui: true },
+  db: { read: ["votes", "people"], write: ["polls"] },
+  calls: ["polls.ping"],
   args: { id: v.id("polls") },
   handler: async (ctx, { id }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -100,6 +113,9 @@ const PAUSE_MS = 60_000;
 
 /** Порция напоминаний. Одному написать не удалось, остальным сообщения придут. */
 export const ping = internalAction({
+  docs: "Пишет напоминание об опросе порции сотрудников. Если Пачка просит подождать, остаток отправляет позже",
+  pachca: { bot: ["users:read", "messages:create"] },
+  calls: ["polls.forget", "polls.ping"],
   args: { userIds: v.array(v.string()), content: v.string(), attempt: v.optional(v.number()) },
   handler: async (ctx, { userIds, content, attempt = 1 }): Promise<void> => {
     for (const [i, userId] of userIds.entries()) {
@@ -126,6 +142,8 @@ export const ping = internalAction({
 
 /** Сотрудника удалили, приостановили или сделали гостем: ответа от него больше не ждём. */
 export const forget = internalMutation({
+  docs: "Убирает сотрудника из тех, чей ответ ждём",
+  db: { write: ["people"] },
   args: { userId: v.string() },
   handler: async (ctx, { userId }): Promise<void> => {
     const person = await ctx.db.query("people").withIndex("by_user", (q) => q.eq("userId", userId)).first();

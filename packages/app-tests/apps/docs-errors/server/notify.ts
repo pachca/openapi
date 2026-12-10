@@ -2,6 +2,8 @@ import { AppError, PachcaError, v } from "@pachca/app-sdk/server";
 import { internalAction } from "../_generated/server";
 
 export const tell = internalAction({
+  docs: "Пишет сотруднику сообщение от бота",
+  pachca: { bot: ["messages:create"] },
   args: { userId: v.string(), text: v.string() },
   handler: async (ctx, args): Promise<void> => {
     try {

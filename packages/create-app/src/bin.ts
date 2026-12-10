@@ -38,7 +38,7 @@ ${sdk.cliSetupHint()}
   npx pachca-app ship --mode staging    проверочная копия, открыта только вам
   npx pachca-app ship                   рабочее приложение, после проверки копии
 
-${from ? 'До первой загрузки впишите своё описание в manifest.ts: сейчас там описание примера.\n' : ''}Как устроено приложение и что можно в коде, написано в ${cd}/AGENTS.md.`);
+Как устроено приложение и что можно в коде, написано в ${cd}/AGENTS.md.`);
     return 0;
   } catch (e) {
     console.error(`\n${(e as Error).message}\n\n${USAGE}`);

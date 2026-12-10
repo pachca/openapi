@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import { ApiError, call, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { cliSetupHint, type RunSync } from '../src/cli/setup.ts';
-import { remove } from '../src/cli/commands.ts';
+import { connector, remove } from '../src/cli/commands.ts';
 import { CliError, type ExecResult, type Io } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
 import { eventLine, SPACE_COLOR_ERROR, spaceColor } from '../src/cli/preview.ts';
@@ -119,15 +119,15 @@ describe('CLI Пачки', () => {
     expect(e.message).not.toContain('нет прав apps:read');
   });
 
-  test('403 с кодом: про автора только у отказа по доступу приложения, иначе текст ответа', async () => {
+  test('403 с кодом: not_authorized у приложений это отказ по роли, иначе текст ответа', async () => {
     const refused = async (path: string, code: string, error: string) => {
       const { io } = fakeIo({ exec: () => cliError({ error: `system: ${error}`, field: 'system', code: 403, type: 'PACHCA_API_ERROR', validation_code: code }) });
       return (await call(io, api, 'GET', path).catch((x: unknown) => x)) as ApiError;
     };
-    const hidden = await refused('/apps/k3x9q2m7a1bz', 'not_authorized', 'Приватным приложением управляет только его автор');
-    expect(hidden.message).toBe('GET /apps/k3x9q2m7a1bz: Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства');
-    const open = await refused('/apps/k3x9q2m7a1bz/logs', 'not_authorized', 'Действие запрещено');
-    expect(open.message).toContain('Действие запрещено. Приватным приложением управляет только его автор');
+    const one = await refused('/apps/k3x9q2m7a1bz/logs', 'not_authorized', 'Действие запрещено');
+    expect(one).toMatchObject({ status: 403, code: 'not_authorized', text: 'Действие запрещено' });
+    expect(one.message).toMatch(/^GET \/apps\/k3x9q2m7a1bz\/logs: Действие запрещено\. Приложениями управляют владелец и администраторы пространства\./);
+    expect(one.message).not.toContain('автор');
     const denied = await refused('/apps/k3x9q2m7a1bz', 'access_denied', 'Доступ запрещён');
     expect(denied).toMatchObject({ status: 403, code: 'access_denied', message: 'GET /apps/k3x9q2m7a1bz: 403 Доступ запрещён' });
     const role = await refused('/apps', 'not_authorized', 'Действие запрещено');
@@ -302,6 +302,65 @@ describe('удаление', () => {
 const SPACE_ERROR = SPACE_COLOR_ERROR;
 const cases = (JSON.parse(readFileSync(new URL('../contract/space-color/cases.json', import.meta.url), 'utf8')) as { cases: { name: string; css: string }[] }).cases;
 
+describe('коннекторы', () => {
+  const target = { mode: 'production', app: 'abc123def456' };
+  const route = (execs: Call[]) => execs.map((c) => `${c.args[1]} ${c.args[2]}`);
+
+  test('set: четыре значения уходят PUT, секрет вводится скрыто и не попадает в аргументы', async () => {
+    const { io, execs, err } = fakeIo({ answers: ['https://s.example.com/oauth/authorize/', 'https://s.example.com/oauth/token/', 'cid', 'top-secret'] });
+    await connector(io, api, target, 'set', 'sentry', {});
+    expect(route(execs)).toEqual(['PUT /apps/abc123def456/connectors/sentry']);
+    expect(JSON.parse(execs[0]!.input!)).toEqual({
+      authorize_url: 'https://s.example.com/oauth/authorize/',
+      token_url: 'https://s.example.com/oauth/token/',
+      client_id: 'cid',
+      client_secret: 'top-secret',
+    });
+    expect(execs[0]!.args.join(' ')).not.toContain('top-secret');
+    expect(err()).toContain('Коннектор sentry настроен');
+  });
+
+  test('set: адреса и client id флагами, спрашивается только секрет; пустое значение отказ', async () => {
+    const full = fakeIo({ answers: ['s'] });
+    await connector(full.io, api, target, 'set', 'sentry', { authorizeUrl: 'https://a/', tokenUrl: 'https://t/', clientId: 'c' });
+    expect(JSON.parse(full.execs[0]!.input!)).toMatchObject({ authorize_url: 'https://a/', token_url: 'https://t/', client_id: 'c', client_secret: 's' });
+
+    const empty = fakeIo({ answers: [''] });
+    await expect(connector(empty.io, api, target, 'set', 'sentry', { authorizeUrl: 'https://a/', tokenUrl: 'https://t/', clientId: 'c' })).rejects.toThrow('Нужны все четыре значения');
+    expect(empty.execs).toEqual([]);
+  });
+
+  test('имя и подкоманда проверяются до запроса', async () => {
+    const { io, execs } = fakeIo();
+    await expect(connector(io, api, target, 'set', 'Sentry', {})).rejects.toThrow('Имя коннектора');
+    await expect(connector(io, api, target, 'rm', undefined, {})).rejects.toThrow('Имя коннектора');
+    await expect(connector(io, api, target, 'drop', 'sentry', {})).rejects.toThrow('connector: list, set ИМЯ или rm ИМЯ');
+    expect(execs).toEqual([]);
+  });
+
+  test('rm: DELETE; list: статус каждого коннектора и адрес возврата', async () => {
+    const del = fakeIo();
+    await connector(del.io, api, target, 'rm', 'sentry', {});
+    expect(route(del.execs)).toEqual(['DELETE /apps/abc123def456/connectors/sentry']);
+
+    const out: string[] = [];
+    const listed = fakeIo({
+      exec: () => ({
+        stdout: JSON.stringify({
+          data: [
+            { name: 'sentry', hosts: ['sentry.example.com'], scopes: ['org:read', 'project:read'], configured: true, enabled: true, redirect_uri: 'https://apps.example.com/_oauth/callback' },
+            { name: 'jira', hosts: ['jira.example.com'], scopes: [], configured: false, enabled: true, redirect_uri: 'https://apps.example.com/_oauth/callback' },
+          ],
+        }),
+      }),
+    });
+    listed.io.out = (t) => void out.push(t);
+    await connector(listed.io, api, target, 'list', undefined, {});
+    expect(out.join('')).toBe('sentry\tнастроен\tsentry.example.com\torg:read project:read\njira\tне настроен\tjira.example.com\n');
+    expect(listed.err()).toContain('https://apps.example.com/_oauth/callback');
+  });
+});
+
 describe('preview: флаги', () => {
   const run = async (...argv: string[]) => {
     const f = fakeIo({ fetch: () => new Response('{"latest":"0.0.0"}') });
@@ -355,7 +414,7 @@ describe('preview: флаги', () => {
     for (const argv of [['preview', '--space-color', '155,0.15,0.56'], ['preview', '--shots', '--space-color', '271,0.22,0.5482']]) {
       const { code, err } = await run(...argv);
       expect(code).toBe(3);
-      expect(err).toContain('нет manifest.ts');
+      expect(err).toContain('нет schema.ts');
       expect(err).not.toContain('--space-color:');
       expect(err).not.toMatch(/^ {2}preview \[снимок\|\/путь …\]/m);
     }

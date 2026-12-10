@@ -1,0 +1,428 @@
+// Линтер `check`: объявления только литералами, к `ctx` только статический доступ, предупреждение об объявленном, но
+// не использованном. Цель меньше ошибок, а не безопасность: права применяет платформа по `app.json`.
+
+import { readFileSync } from 'node:fs';
+import { basename, dirname, join, normalize } from 'node:path';
+import ops from '../generated/ops.json' with { type: 'json' };
+import type { BuiltConnector, BuiltFunction } from '../app.js';
+
+type Node = { type: string; start: number; end: number; [key: string]: any };
+
+const BUILDERS = new Set(['query', 'mutation', 'action', 'internalQuery', 'internalMutation', 'internalAction', 'job', 'webhook', 'pachcaEvent']);
+/** Поля объявления, которые сборка читает из кода: только литералы. */
+const LITERAL_FIELDS = new Set(['docs', 'callers', 'db', 'files', 'pachca', 'calls', 'signature', 'allow', 'id']);
+const DB_READ = new Set(['query', 'get']);
+const DB_WRITE = new Set(['insert', 'patch', 'delete']);
+const FILES_WRITE = new Set(['generateUploadUrl', 'delete']);
+const scopeOf: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(ops as Record<string, { scope: string }>).map(([k, v]) => [k, v.scope]));
+const FILE_SCOPES: Readonly<Record<string, string>> = { uploadFile: 'uploads:write', saveFile: 'files:read' };
+
+/** Что функция использует из `ctx`, как видно из кода её обработчика. */
+export interface Usage {
+  /** `ctx` передан хелперу: использование видно не целиком, предупреждений о лишнем нет. */
+  escaped: boolean;
+  read: Set<string>;
+  write: Set<string>;
+  scopes: { bot: Set<string>; user: Set<string> };
+  calls: Set<string>;
+  /** Хосты адресов `ctx.fetch`; `null`, если хотя бы один адрес не виден из кода. */
+  hosts: Set<string> | null;
+  files: 'none' | 'read' | 'write';
+}
+
+export interface LintResult {
+  problems: string[];
+  usage: Map<string, Usage>;
+}
+
+let parser: ((file: string, code: string, o: { lang: 'ts' }) => { program: Node; errors: unknown[] }) | undefined;
+async function loadParser() {
+  parser ??= ((await import('vite')) as unknown as { parseSync: typeof parser }).parseSync;
+  return parser!;
+}
+
+const children = (n: Node): Node[] =>
+  Object.entries(n).flatMap(([k, v]) =>
+    k === 'parent' ? [] : Array.isArray(v) ? v.filter((x) => x && typeof x.type === 'string') : v && typeof v === 'object' && typeof v.type === 'string' ? [v] : []
+  );
+
+function walk(n: Node, visit: (n: Node, parent: Node | null) => void, parent: Node | null = null) {
+  visit(n, parent);
+  for (const c of children(n)) walk(c, visit, n);
+}
+
+/** Снять `as const`, `satisfies`, `!` и скобки. */
+const bare = (n: Node | null | undefined): Node | null | undefined => {
+  while (n && (n.type === 'TSAsExpression' || n.type === 'TSSatisfiesExpression' || n.type === 'TSNonNullExpression' || n.type === 'ParenthesizedExpression'))
+    n = n.expression;
+  return n;
+};
+
+function isLiteral(raw: Node | null | undefined): boolean {
+  const n = bare(raw);
+  if (!n) return false;
+  switch (n.type) {
+    case 'Literal':
+      return true;
+    case 'TemplateLiteral':
+      return n.expressions.length === 0;
+    case 'UnaryExpression':
+      return n.operator === '-' && bare(n.argument)?.type === 'Literal';
+    case 'ArrayExpression':
+      return n.elements.every((e: Node | null) => e !== null && isLiteral(e));
+    case 'ObjectExpression':
+      return n.properties.every((p: Node) => p.type === 'Property' && !p.computed && p.kind === 'init' && !p.method && isLiteral(p.value));
+    default:
+      return false;
+  }
+}
+
+const keyName = (p: Node): string | undefined => (p.computed ? undefined : p.key.type === 'Identifier' ? p.key.name : p.key.type === 'Literal' ? String(p.key.value) : undefined);
+
+/** Статическая цепочка `a.b.c` или `null`, если в ней есть вычисляемая часть. */
+function chain(n: Node): string[] | null {
+  n = bare(n)!;
+  if (n.type === 'Identifier') return [n.name];
+  if (n.type === 'MemberExpression' && !n.computed && n.property.type === 'Identifier') {
+    const head = chain(n.object);
+    return head && [...head, n.property.name];
+  }
+  return null;
+}
+
+/** Хост из адреса литералом или шаблоном с постоянным началом `https://host/`. */
+function urlHost(raw: Node | undefined): string | null {
+  const n = bare(raw);
+  const text = n?.type === 'Literal' && typeof n.value === 'string' ? n.value : n?.type === 'TemplateLiteral' ? n.quasis[0].value.cooked : null;
+  if (typeof text !== 'string') return null;
+  const m = /^https:\/\/([^/?#$]+)([/?#]|$)/i.exec(text);
+  if (!m) return null;
+  // `https://api.example.com${path}`: хост может продолжиться выражением
+  if (n!.type === 'TemplateLiteral' && n!.expressions.length && m[2] === '') return null;
+  return m[1]!.toLowerCase();
+}
+
+const newUsage = (): Usage => ({
+  escaped: false, read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, calls: new Set(), hosts: new Set(), files: 'none',
+});
+
+/** Подключение или аудитория из импорта: проверяется по файлу, откуда импорт, когда прочитаны все файлы. */
+interface Imported {
+  at: string;
+  local: string;
+  imported: string;
+  /** Файл без расширения относительно корня приложения. */
+  from: string;
+  kind: 'connection' | 'audience';
+}
+
+interface FileLint {
+  problems: string[];
+  usage: Map<string, Usage>;
+  /** Подключения с коннекторами и аудитории, объявленные в файле (`const x = connection(…)`). */
+  declared: { connection: Set<string>; audience: Set<string> };
+  imported: Imported[];
+}
+
+const GENERATED_SERVER = /(^|\/)_generated\/server(\.\w+)?$/;
+
+function lintFile(rel: string, program: Node, code: string): FileLint {
+  const problems: string[] = [];
+  const usage = new Map<string, Usage>();
+  const lineOf = (n: Node) => code.slice(0, n.start).split('\n').length;
+  const at = (n: Node) => `${rel}:${lineOf(n)}`;
+
+  const builders = new Map<string, string>();
+  const connectionFns = new Set<string>();
+  const connectionVars = new Set<string>();
+  const connectorFns = new Set<string>();
+  const connectorVars = new Set<string>();
+  const audienceFns = new Set<string>();
+  const audienceVars = new Set<string>();
+  /** Имена из своих модулей: подключением или аудиторией их признаёт файл, откуда импорт. */
+  const importedVars = new Map<string, { imported: string; from: string }>();
+  const imported: Imported[] = [];
+  for (const s of program.body as Node[]) {
+    // Строители только из _generated/server: реэкспорт прячет от сборки, какое объявление чьё
+    if ((s.type === 'ExportNamedDeclaration' || s.type === 'ExportAllDeclaration') && s.source && GENERATED_SERVER.test(String(s.source.value)))
+      problems.push(`${at(s)}: не реэкспортируйте _generated/server: строители импортируйте в каждом модуле прямо оттуда, так сборка читает объявления`);
+    if (s.type !== 'ImportDeclaration') continue;
+    const from = String(s.source.value);
+    const server = GENERATED_SERVER.test(from);
+    for (const sp of s.specifiers as Node[]) {
+      if (sp.type === 'ImportNamespaceSpecifier' && server)
+        problems.push(`${at(sp)}: строители импортируйте по имени (import { query } from "…/_generated/server") и вызывайте query({…}) прямо: так сборка читает объявление`);
+      if (sp.type !== 'ImportSpecifier') continue;
+      const imported = sp.imported.name ?? sp.imported.value;
+      if (server && BUILDERS.has(imported)) builders.set(sp.local.name, imported);
+      else if (from === '@pachca/app-sdk/server' && imported === 'connection') connectionFns.add(sp.local.name);
+      else if (from === '@pachca/app-sdk/server' && imported === 'connector') connectorFns.add(sp.local.name);
+      else if (from === '@pachca/app-sdk/server' && imported === 'audience') audienceFns.add(sp.local.name);
+      else if (from === '@pachca/app-sdk/server' && imported === 'createFunctions')
+        problems.push(`${at(sp)}: createFunctions вызывает только _generated/server: строители импортируйте оттуда, иначе сборка не прочитает объявления`);
+      // Импорт из своего модуля может быть подключением, коннектором или аудиторией: это проверяется по файлу, откуда импорт
+      else if (from.startsWith('.') && !/(^|\/)_generated\//.test(from)) importedVars.set(sp.local.name, { imported, from: normalize(join(dirname(rel), from)).replace(/\.(c|m)?tsx?$/, '').replace(/\.js$/, '') });
+    }
+  }
+  const module = rel.startsWith('server/') && !rel.slice(7).includes('/') ? basename(rel, '.ts') : null;
+  /** Имя это подключение (или коннектор) либо аудитория: объявлено в файле или импортировано (тогда проверка по файлу импорта). */
+  const fromCode = (x: Node, kind: 'connection' | 'audience') => {
+    if (kind === 'connection' ? connectionVars.has(x.name) || connectorVars.has(x.name) : audienceVars.has(x.name)) return true;
+    const imp = importedVars.get(x.name);
+    if (!imp) return false;
+    imported.push({ at: at(x), local: x.name, kind, ...imp });
+    return true;
+  };
+
+  const roots: { param: Node; body: Node; usage: Usage }[] = [];
+
+  walk(program, (n, parent) => {
+    // Строитель только вызывается: псевдоним или передача значением прячут объявление от сборки
+    if (n.type === 'Identifier' && builders.has(n.name) && parent && parent.type !== 'ImportSpecifier' && !(parent.type === 'CallExpression' && parent.callee === n)) {
+      const member = parent.type === 'MemberExpression' && parent.property === n && !parent.computed;
+      const key = parent.type === 'Property' && parent.key === n && !parent.shorthand;
+      if (!member && !key && parent.type !== 'TSTypeQuery')
+        problems.push(`${at(n)}: вызывайте ${builders.get(n.name)}({…}) прямо: строитель не берут значением (псевдоним, аргумент), иначе сборка не прочитает объявление`);
+    }
+    if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier') {
+      const init = bare(n.init);
+      if (init?.type === 'CallExpression' && init.callee.type === 'Identifier' && connectionFns.has(init.callee.name)) connectionVars.add(n.id.name);
+      if (init?.type === 'CallExpression' && init.callee.type === 'Identifier' && connectorFns.has(init.callee.name)) connectorVars.add(n.id.name);
+      if (init?.type === 'CallExpression' && init.callee.type === 'Identifier' && audienceFns.has(init.callee.name)) audienceVars.add(n.id.name);
+    }
+    if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier') return;
+    if (connectionFns.has(n.callee.name)) {
+      if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: connection({...}) только литералами: сборка читает подключение из кода как есть`);
+      return;
+    }
+    if (connectorFns.has(n.callee.name)) {
+      if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: connector({...}) только литералами: сборка читает коннектор из кода как есть`);
+      return;
+    }
+    if (audienceFns.has(n.callee.name)) {
+      if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: audience({ name, docs }) только литералом: название и описание аудитории видит админ, сборка читает его из кода как есть`);
+      if (parent?.type !== 'VariableDeclarator' || parent.id.type !== 'Identifier')
+        problems.push(`${at(n)}: аудиторию объявляйте экспортом модуля server/: export const planners = audience({ name: "Планировщики", docs: "…" }), имя экспорта это имя аудитории`);
+      return;
+    }
+    const kind = builders.get(n.callee.name);
+    if (!kind) return;
+    const def = bare(n.arguments[kind === 'pachcaEvent' ? 1 : 0]);
+    if (kind === 'pachcaEvent' && !isLiteral(n.arguments[0])) problems.push(`${at(n)}: тип события pachcaEvent только литералом`);
+    if (def?.type !== 'ObjectExpression') {
+      problems.push(`${at(n)}: объявление ${kind}({...}) пишется объектом прямо в вызове: сборка и отчёт читают его из кода`);
+      return;
+    }
+    let name: string | undefined;
+    const decl = parent?.type === 'VariableDeclarator' ? parent : null;
+    if (module && decl?.id.type === 'Identifier') name = `${module}.${decl.id.name}`;
+    const u = newUsage();
+    if (name) usage.set(name, u);
+    for (const p of def.properties as Node[]) {
+      if (p.type !== 'Property') {
+        problems.push(`${at(p)}: в объявлении ${kind} не бывает ...spread: все поля пишутся явно`);
+        continue;
+      }
+      const key = keyName(p);
+      if (key === undefined) {
+        problems.push(`${at(p)}: имя поля объявления пишется как есть, не вычисляется`);
+        continue;
+      }
+      if (LITERAL_FIELDS.has(key) && !isLiteral(p.value))
+        problems.push(`${at(p)}: ${key} только литералом: сборка читает объявление из кода как есть, значение из переменной она не покажет и не применит`);
+      if (key === 'fetch') {
+        const arr = bare(p.value);
+        const ok =
+          arr?.type === 'ArrayExpression' &&
+          arr.elements.every((e: Node | null) => {
+            const x = bare(e);
+            return x && ((x.type === 'Literal' && typeof x.value === 'string') || (x.type === 'Identifier' && fromCode(x, 'connection')));
+          });
+        if (!ok) problems.push(`${at(p)}: fetch это список хостов литералами, подключений (connection) и коннекторов (connector), объявленных в server/`);
+      }
+      if (key === 'audiences') {
+        const arr = bare(p.value);
+        const ok =
+          arr?.type === 'ArrayExpression' &&
+          arr.elements.every((e: Node | null) => {
+            const x = bare(e);
+            return x?.type === 'Identifier' && fromCode(x, 'audience');
+          });
+        if (!ok) problems.push(`${at(p)}: audiences это список аудиторий (audience), объявленных в server/, по имени: audiences: [planners]`);
+      }
+      if (key === 'handler') {
+        const fn = bare(p.value);
+        if (fn?.type !== 'ArrowFunctionExpression' && fn?.type !== 'FunctionExpression') {
+          problems.push(`${at(p)}: handler пишется функцией прямо в объявлении`);
+          continue;
+        }
+        const param = fn.params[0];
+        if (param && param.type !== 'Identifier') problems.push(`${at(param)}: ctx берите целиком (handler: async (ctx, args) => …), без деструктуризации`);
+        else if (param) roots.push({ param, body: fn.body, usage: u });
+      }
+    }
+  });
+
+  // Хелперы: параметр с типом Ctx<…> проверяется как ctx функции
+  walk(program, (n) => {
+    if (n.type !== 'FunctionDeclaration' && n.type !== 'ArrowFunctionExpression' && n.type !== 'FunctionExpression') return;
+    for (const param of n.params as Node[]) {
+      const t = param.typeAnnotation?.typeAnnotation;
+      if (param.type === 'Identifier' && t?.type === 'TSTypeReference' && t.typeName.type === 'Identifier' && t.typeName.name === 'Ctx')
+        roots.push({ param, body: n.body, usage: newUsage() });
+    }
+  });
+
+  for (const { param, body, usage: u } of roots) {
+    const name = param.name as string;
+    walk(body, (n, parent) => {
+      if (n.type !== 'Identifier' || n.name !== name || !parent) return;
+      if (parent.type === 'MemberExpression' && parent.property === n && !parent.computed) return;
+      if ((parent.type === 'Property' && parent.key === n && !parent.shorthand) || parent.type === 'TSTypeReference') return;
+      if (parent.type === 'CallExpression' && parent.arguments.includes(n)) {
+        u.escaped = true;
+        return;
+      }
+      if (parent.type !== 'MemberExpression' || parent.object !== n) {
+        problems.push(`${at(n)}: ${name} используйте как ${name}.db, ${name}.pachca и т. д. или передавайте хелперу целиком: так видно, к чему функция обращается`);
+        return;
+      }
+      // Подняться по цепочке ctx.a.b.c
+      let top: Node = parent;
+      let up = parentOf(body, top);
+      while (up && up.type === 'MemberExpression' && up.object === top) {
+        top = up;
+        up = parentOf(body, top);
+      }
+      const path = chain(top);
+      if (!path) {
+        problems.push(`${at(top)}: вычисляемый доступ к ${name} (${code.slice(top.start, top.end)}): пишите метод как есть, чтобы права были видны из кода`);
+        return;
+      }
+      const call = up?.type === 'CallExpression' && up.callee === top ? up : null;
+      // Части ctx только вызываются как есть: значение ctx.db или ctx.pachca.bot.messages можно увести в any и звать что угодно
+      if (!call && path[1] !== 'actor' && path[1] !== 'app') {
+        problems.push(`${at(top)}: ${code.slice(top.start, top.end)} вызывайте методом как есть (${name}.db.query("…"), ${name}.pachca.bot.messages.createMessage(…)), не берите значением`);
+        return;
+      }
+      record(path.slice(1), call, u, (msg) => problems.push(`${at(call ?? top)}: ${msg}`));
+    });
+  }
+  return { problems, usage, declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars }, imported };
+}
+
+/** Родитель узла внутри `root` (линтер не хранит родителей, а дерево у функции небольшое). */
+function parentOf(root: Node, target: Node): Node | null {
+  let found: Node | null = null;
+  walk(root, (n, p) => {
+    if (n === target) found = p;
+  });
+  return found;
+}
+
+/** Имена функций в ссылке: `internal.модуль.функция` или выбор из таких ссылок (`a ? internal.m.f : internal.m.g`). */
+function refNames(n: Node | null | undefined): string[] | null {
+  if (!n) return null;
+  if (n.type === 'ConditionalExpression') {
+    const [x, y] = [refNames(bare(n.consequent)), refNames(bare(n.alternate))];
+    return x && y ? [...x, ...y] : null;
+  }
+  const ref = chain(n);
+  return ref && ref.length === 3 ? [`${ref[1]}.${ref[2]}`] : null;
+}
+
+function record(path: string[], call: Node | null, u: Usage, problem: (m: string) => void) {
+  const [head, a, b, c] = path;
+  const arg = (i: number) => (call ? bare(call.arguments[i]) : undefined);
+  if (head === 'db' && a && call) {
+    const t = arg(0);
+    if (t?.type !== 'Literal' || typeof t.value !== 'string') return problem(`таблица в ctx.db.${a} только строкой: ctx.db.${a}("notes", …)`);
+    if (DB_READ.has(a)) u.read.add(t.value);
+    if (DB_WRITE.has(a)) u.write.add(t.value);
+  } else if ((head === 'runQuery' || head === 'runMutation') && call) {
+    const names = refNames(arg(0));
+    if (!names) return problem(`ссылка в ctx.${head} только как есть: ctx.${head}(internal.модуль.функция, …)`);
+    for (const n of names) u.calls.add(n);
+  } else if (head === 'scheduler' && (a === 'runAfter' || a === 'runAt') && call) {
+    const names = refNames(arg(1));
+    if (!names) return problem(`ссылка в ctx.scheduler.${a} только как есть: ctx.scheduler.${a}(…, internal.модуль.функция, …)`);
+    for (const n of names) u.calls.add(n);
+  } else if (head === 'fetch' && call) {
+    const host = urlHost(arg(0) as Node);
+    if (host === null) u.hosts = null;
+    else u.hosts?.add(host);
+  } else if (head === 'files' && a) {
+    u.files = FILES_WRITE.has(a) || u.files === 'write' ? 'write' : 'read';
+  } else if (head === 'pachca' && (a === 'bot' || a === 'user') && b) {
+    const scope = FILE_SCOPES[b] ?? (c ? scopeOf[`${b}.${c}`] : undefined);
+    if (scope) u.scopes[a].add(scope);
+  }
+}
+
+/** Проверки исходников сервера: собственные файлы из графа сборки, без `node_modules` и `_generated`. */
+export async function lintSources(dir: string, inputs: string[]): Promise<LintResult> {
+  const parse = await loadParser();
+  const problems: string[] = [];
+  const usage = new Map<string, Usage>();
+  const declared = new Map<string, FileLint['declared']>();
+  const imported: Imported[] = [];
+  for (const rel of inputs) {
+    if (!/\.(c|m)?tsx?$/.test(rel) || /(^|\/)node_modules\/|^_generated\//.test(rel) || rel.startsWith('..') || rel.startsWith('/')) continue;
+    const code = readFileSync(join(dir, rel), 'utf8');
+    const { program } = parse(rel, code, { lang: rel.endsWith('x') ? ('tsx' as 'ts') : 'ts' });
+    const r = lintFile(rel, program, code);
+    problems.push(...r.problems);
+    for (const [k, v] of r.usage) usage.set(k, v);
+    declared.set(rel.replace(/\.(c|m)?tsx?$/, ''), r.declared);
+    imported.push(...r.imported);
+  }
+  // Импортированное имя в fetch и audiences должно быть connection() или audience() того файла, откуда импорт
+  for (const i of imported) {
+    const file = declared.get(i.from) ?? declared.get(`${i.from}/index`);
+    if (file?.[i.kind].has(i.imported)) continue;
+    problems.push(
+      i.kind === 'connection'
+        ? `${i.at}: ${i.local} не подключение: в fetch только хосты литералами, connection({...}) и connector({...}), объявленные в server/`
+        : `${i.at}: ${i.local} не аудитория: в audiences только audience({...}), объявленные в server/`
+    );
+  }
+  return { problems, usage };
+}
+
+/** Объявленное, но не использованное: метод Пачки, таблица, подключение, коннектор, ссылка из `calls`, файлы. */
+export function usageWarnings(
+  usage: Map<string, Usage>,
+  functions: Readonly<Record<string, BuiltFunction>>,
+  connectors: Readonly<Record<string, BuiltConnector>> = {}
+): string[] {
+  const out: string[] = [];
+  const owner = new Map(Object.entries(connectors).flatMap(([name, c]) => c.hosts.map((h) => [h, name] as const)));
+  for (const [fn, f] of Object.entries(functions)) {
+    const u = usage.get(fn);
+    if (!u || u.escaped) continue;
+    const unused = (what: string, list: readonly string[] | undefined, used: Set<string>) => {
+      for (const x of list ?? []) if (!used.has(x)) out.push(`${fn}: ${what} ${x} объявлено, но не используется: уберите из объявления`);
+    };
+    unused('db.read', f.db?.read?.filter((t) => !(f.db?.write ?? []).includes(t)), u.read);
+    unused('db.write', f.db?.write?.filter((t) => !u.read.has(t)), new Set([...u.write]));
+    for (const t of f.db?.write ?? []) if (!u.write.has(t) && u.read.has(t)) out.push(`${fn}: ${t} только читается: перенесите в db.read`);
+    unused('pachca.bot', f.pachca?.bot, u.scopes.bot);
+    unused('pachca.user', f.pachca?.user?.filter((s) => s !== 'profile:read' || u.scopes.user.size === 0), u.scopes.user);
+    unused('calls', f.calls, u.calls);
+    if (u.hosts) {
+      // Коннектор берут целиком: один из его хостов достаточно, чтобы запись `fetch: [sentry]` была нужна
+      const byConnector = new Map<string, string[]>();
+      for (const h of f.fetch ?? []) {
+        const name = owner.get(h);
+        if (name !== undefined) byConnector.set(name, [...(byConnector.get(name) ?? []), h]);
+      }
+      unused('fetch', f.fetch?.filter((h) => !owner.has(h)), u.hosts);
+      for (const [name, hosts] of byConnector) {
+        if (!hosts.some((h) => u.hosts!.has(h))) out.push(`${fn}: fetch: коннектор ${name} объявлен, но его хосты не используются: уберите из объявления`);
+      }
+    }
+    if (f.files && u.files === 'none') out.push(`${fn}: files объявлено, но не используется: уберите из объявления`);
+    if (f.files === 'write' && u.files === 'read') out.push(`${fn}: файлы только читаются: files: "read"`);
+  }
+  return out;
+}

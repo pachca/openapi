@@ -22,7 +22,7 @@ Every screen is made of the components of `@pachca/app-react/ui`. The blocks bel
 | Who has approved a record and who is next                               | `Steps` in the `Card` of the record. Requests with approval as a whole: `docs-requests`                                                                                                                                                                                                    |
 | Settings for administrators: a switch, employees found in Pachca        | `src/screens/Settings.tsx` and `server/settings.ts` of `docs-screens`                                                                                                                                                                                                                      |
 
-Other shapes are ready apps: one employee asks and another approves in `docs-requests`, a month by days in `docs-vacations`, notes with likes in `docs-ideas`, a vote with shares in `docs-poll`. The blocks call the rest of `server/items.ts` (`list`, `get`, `add`, `discard`, `remove`, `fileUrl`, each record with `ownerName` and `canEdit`). It needs `schema.ts`, `server/people.ts`, `server/notify.ts`, `server/lib/access.ts` and the bot rights `users:read` and `messages:create` in `manifest.ts`, the router needs `src/useMe.ts`. These files and every file the table names come with `--from screens`, or from the same release by `npm pack` as in step 3 of the skill, in `package/dist/examples/screens/<path>`.
+Other shapes are ready apps: one employee asks and another approves in `docs-requests`, a month by days in `docs-vacations`, notes with likes in `docs-ideas`, a vote with shares in `docs-poll`. The blocks call the rest of `server/items.ts` (`list`, `get`, `add`, `discard`, `remove`, `fileUrl`, each record with `ownerName` and `canEdit`). It needs `schema.ts`, `server/people.ts`, `server/notify.ts`, `server/lib/access.ts` (their functions declare the bot rights `users:read` and `messages:create`), the router needs `src/useMe.ts`. These files and every file the table names come with `--from screens`, or from the same release by `npm pack` as in step 3 of the skill, in `package/dist/examples/screens/<path>`.
 
 <!-- prettier-ignore-start -->
 ## Router
@@ -144,6 +144,9 @@ export function ListScreen() {
 ```tsx
 /** Начало списка, от новых к старым: экран растит `limit` по «Показать ещё». Лишняя строка говорит, что список не кончился. */
 export const page = query({
+  docs: "Начало списка записей в статусе или всех, новые сверху, и признак, что есть ещё",
+  callers: { ui: true },
+  db: { read: ["items", "people"] },
   args: { status: v.string(), limit: v.number() },
   handler: async (ctx, args) => {
     const me = employee(ctx.actor);
@@ -158,7 +161,7 @@ export const page = query({
 
 ## Form in a window
 
-`src/screens/NewItem.tsx`. `FormDialog` draws the button, shows a refusal above it and closes itself after success. The file goes up before the mutation, the table keeps it as `file: v.optional(v.file())`. When the mutation refuses, the file is already uploaded: `discard` deletes it if this employee uploaded it and no record refers to it (the index `by_file`).
+`src/screens/NewItem.tsx`. `FormDialog` draws the button, shows a refusal above it and closes itself after success. The file goes up before the mutation through the app's upload function `api.items.upload` (a mutation with `files: "write"` that checks the file and returns `ctx.files.generateUploadUrl`; there is no built-in one), the table keeps it as `file: v.optional(v.file())`. When the mutation refuses, the file is already uploaded: `discard` deletes it if this employee uploaded it and no record refers to it (the index `by_file`).
 
 ```tsx
 import { useMutation } from "@pachca/app-react";
@@ -172,7 +175,7 @@ export function NewItem({ onClose }: { onClose: () => void }) {
 
   const submit = async () => {
     const { title, sum, dueOn, files } = form.values;
-    const file = files[0] && (await pachca.files.upload(files[0]));
+    const file = files[0] && (await pachca.files.upload(api.items.upload, files[0]));
     await add({ title, sum: sum ?? 0, dueOn: dueOn || undefined, file }).catch(async (e) => {
       if (file) await discard({ file }).catch(() => {}); // запись не добавлена, файл больше не нужен
       throw e;
@@ -285,14 +288,11 @@ export function TableScreen() {
 
 ## All components by purpose
 
-- Screen: `Page`, `Toolbar`, `Card`, `Stack`, `Row`, `Grid`, `Heading`, `Text`, `Divider`, `Accordion` and `Collapsible` (parts that open by a click), `Markdown` (a text as Pachca shows it, HTML in it stays text) in `ExpandableText` (a long text cut to «Подробнее»)
-- Sections and filters: `NavTabs`, `NavTab`, `Tabs`, `Filter`, `FilterMulti`, `SearchInput`
+- Screen: `Page`, `Toolbar`, `Card`, `Stack`, `Row`, `Grid`, `Heading`, `Text`, `Divider`, `Accordion` and `Collapsible` (parts that open by a click), `Markdown` (a text as Pachca shows it, HTML in it stays text) in `ExpandableText` (a long text cut to «Подробнее»). Sections and filters: `NavTabs`, `NavTab`, `Tabs`, `Filter`, `FilterMulti`, `SearchInput`
 - Records: `List`, `ListItem`, `LoadMore`, `Table`, `Board`, `BoardCard`, `Facts`, `SettingsRow`, `Stat`, `Progress`, `Steps`
 - Charts and calendars: `BarChart`, `LineChart`, `DonutChart`, `Sparkline` (a small line in a table row, in `Stat` it is `trend`), `CalendarWeek`, `CalendarMonth`, `Timeline`, `weekStart` (the Monday for the query of a week)
-- Values: `Tag`, `Badge`, `Dot`, `Person`, `PersonCard` (an employee's card on hovering or tapping `Person` or `Avatar`), `Avatar`, `AvatarGroup`, `EmojiIcon`, `Icon`, `Kbd`
-- Actions: `Button`, `IconButton`, `CopyButton`, `Menu`, `Popover`, `Tooltip`
-- Form: `useForm`, `Form`, `FormDialog`, `Field` (around a control of your own), `Input`, `Textarea`, `NumberInput`, `Slider`, `RangeSlider`, `DateInput` (dates from `today` and `addDays`), `DateRangeInput`, `TimeInput`, `FileInput`, `Checkbox`, `Switch`, `CopyField` (a value to copy: an address, a key)
-- Choice: `Select`, `Combobox`, `MultiSelect`, `RadioGroup`, `SegmentedControl`, `PeopleSelect`, `PeopleMultiSelect`
+- Values: `Tag`, `Badge`, `Dot`, `Person`, `PersonCard` (an employee's card on hovering or tapping `Person` or `Avatar`), `Avatar`, `AvatarGroup`, `EmojiIcon`, `Icon`, `Kbd`. Actions: `Button`, `IconButton`, `CopyButton`, `Menu`, `Popover`, `Tooltip`
+- Form: `useForm`, `Form`, `FormDialog`, `Field` (around a control of your own), `Input`, `Textarea`, `NumberInput`, `Slider`, `RangeSlider`, `DateInput` (dates from `today` and `addDays`), `DateRangeInput`, `TimeInput`, `FileInput`, `Checkbox`, `Switch`, `CopyField` (a value to copy: an address, a key). Choice: `Select`, `Combobox`, `MultiSelect`, `RadioGroup`, `SegmentedControl`, `PeopleSelect`, `PeopleMultiSelect`
 - Answer: `Dialog`, `Sheet` (a panel on the right with the details of a record), `confirm`, `toast`, `Banner`, `Empty`, `Loading`, `Skeleton`, `Spinner`, `ErrorScreen`, `errorText`
 
 Their main props and the rules of a dashboard and of the calendars: «Вид и тема» in `AGENTS.md` of the app folder, all props: `node_modules/@pachca/app-react/dist/ui/<Name>.d.ts`. `check` names a prop that does not exist. A short example of each: `src/examples/*.tsx` of the app `docs-components` in the same repository. A chart draws its legend, tooltip, loading and the table for a screen reader itself: no chart library and no table of your own for it. Something no component covers (notes on a board, a seat map): your own markup with your own classes in `src/styles.css`, colours by `--pachca-*`.

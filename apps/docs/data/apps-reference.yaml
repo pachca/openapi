@@ -7,7 +7,7 @@
 commands:
   check:
     usage: npx pachca-app check [--mode <режим>]
-    text: Проверяет типы, права и хосты манифеста, импорты, связь функций с манифестом. Ничего не загружает
+    text: Проверяет типы, объявления функций, подключения и `browser.ts`, импорты, связь обращений к `ctx` с объявлениями. Ничего не загружает
     flags: [mode]
   build:
     usage: npx pachca-app build [--mode <режим>]
@@ -44,10 +44,17 @@ commands:
       npx pachca-app secret rm <ИМЯ>
     text: Задаёт, перечисляет и удаляет секреты приложения
     flags: [mode, app, profile]
+  connector:
+    usage: |-
+      npx pachca-app connector set <ИМЯ> [--authorize-url <адрес>] [--token-url <адрес>] [--client-id <id>]
+      npx pachca-app connector list
+      npx pachca-app connector rm <ИМЯ>
+    text: Задаёт, перечисляет и удаляет OAuth-клиент коннекторов, через которые сотрудники входят во внешние сервисы
+    flags: [authorize-url, token-url, client-id, mode, app, profile]
   edit:
-    usage: npx pachca-app edit [--name <название>] [--icon <эмодзи>] [--visibility <доступ>]
-    text: Меняет название, иконку и доступ без новой версии
-    flags: [name, icon, visibility, mode, app, profile]
+    usage: npx pachca-app edit [--name <название>] [--icon <эмодзи>] [--listed | --no-listed]
+    text: Меняет название, иконку и показ в списке приложений без новой версии. Кто открывает приложение, задают в его настройках в Пачке
+    flags: [name, icon, listed, no-listed, mode, app, profile]
     flagText: { name: Новое название }
   delete:
     usage: npx pachca-app delete [--mode <режим>]
@@ -59,11 +66,15 @@ flags:
   app: Действовать с приложением по его id, а не с приложением этой папки
   name: Название. У `ship` это название нового приложения, без флага берётся `pachca.name` из `package.json` или имя папки
   icon: Иконка приложения, эмодзи
-  visibility: 'Доступ: `private`, `link` или `public`'
+  listed: Показывать приложение в списке и поиске приложений тем, кто в его аудитории по умолчанию. Кто может открыть, флаг не меняет
+  no-listed: Убрать приложение из списка и поиска приложений. Своей аудитории по умолчанию оно по-прежнему открывается по ссылке
+  authorize-url: Адрес страницы входа сервиса (authorize URL). Без флага команда спросит
+  token-url: Адрес обмена кода на токен (token URL). Без флага команда спросит
+  client-id: Client ID OAuth-клиента, созданного в сервисе. Без флага команда спросит
   profile: Профиль CLI Пачки, от имени которого выполняется команда
   'n': Сколько записей показать, от 1 до 200. Без флага 50
   follow: Ждать новых записей
-  approve-consent-screen: Хэш манифеста из отказа `ship`. Человек увидел список и согласился
+  approve-consent-screen: Хэш списка прав из отказа `ship`. Человек увидел список и согласился
   force: Загрузить поверх версии из другой папки. Чужие изменения пропадут
   shots: 'Снимки PNG и отчёт в папку `.preview` вместо сервера, затем выход'
   view: 'Виды снимков через запятую, `all` значит все шесть. Без флага виды, отмеченные в таблице видов'
@@ -81,7 +92,9 @@ flagValues:
   app: id
   name: название
   icon: эмодзи
-  visibility: доступ
+  authorize-url: адрес
+  token-url: адрес
+  client-id: id
   profile: профиль
   'n': число
   approve-consent-screen: хэш
@@ -120,17 +133,15 @@ exitCodes:
       todo: 'Повторить ту же команду, а `ship --force` после проверки журнала',
     }
 
-manifest:
-  description: Что делает приложение, одна фраза
-  fetch: Хосты, куда сервер ходит через `ctx.fetch`. Точное имя без маски, схемы и пути
-  browser: Хосты, куда ходит интерфейс из браузера. Точное имя или маска `*.example.com`
-  secrets: Ключи внешних сервисов и место, куда платформа их подставит
-  proxy: SOCKS5-прокси для части хостов `fetch`, его адрес хранится секретом
-  webhooks: Входящие вебхуки внешних сервисов и то, как проверить запрос
-  pachca: Права бота (`bot`), права от имени сотрудника (`user`) и события Пачки (`events`)
-manifestInternal:
-  public: служебное поле, приложению не нужно
-  db: build ставит сам, база есть у каждого приложения
+declarations:
+  docs: Что делает функция. Видят тот, кто загружает версию, и внешний API
+  callers: 'Кто вызывает открытую функцию: экран в Пачке или мобильном приложении (`ui`) и внешний API (`api`)'
+  audiences: 'Аудитории приложения (экспорты `audience()`), которым открыта функция. Без него функцию вызывает каждый, кто видит приложение'
+  db: 'Таблицы, которые функция читает (`read`) и пишет (`write`)'
+  files: 'Файлы приложения: `"read"` адреса и описания, `"write"` ещё загрузка и удаление'
+  pachca: 'Скоупы API Пачки: от бота (`bot`) и от имени сотрудника (`user`)'
+  fetch: 'Внешние хосты, подключения с ключом и коннекторы (вход сотрудника), куда функция ходит через `ctx.fetch`'
+  calls: 'Функции, которые эта вызывает или ставит в очередь: `"модуль.функция"`'
 
 v:
   string: { ts: string, table: true, text: Строка }
@@ -160,6 +171,14 @@ v:
     }
   object: { ts: '{ … }', args: 'v.object({ … })', table: false, text: Объект с заданными полями }
   array: { ts: 'тип[]', args: 'v.array(тип)', table: false, text: Массив значений одного типа }
+  null:
+    {
+      ts: 'null',
+      args: 'v.null()',
+      table: false,
+      text: 'Пустое значение, например в `v.union(тип, v.null())`',
+    }
+  union: { ts: 'тип1 | тип2', args: 'v.union(тип1, тип2, …)', table: false, text: Одно из значений }
 
 builders:
   query:
@@ -188,7 +207,7 @@ builders:
 
 ctx:
   app: 'Приложение: `id` и `url`'
-  actor: 'Сотрудник: `id` и `role`'
+  actor: 'Сотрудник: `id`, `role` и `audiences`'
   db: База приложения
   files: Файлы приложения
   scheduler: Задания по расписанию
@@ -238,6 +257,18 @@ errors:
           status: 404,
           when: 'Функции нет или с экрана её вызвать нельзя',
           todo: 'Проверить имя и вид функции',
+        }
+      caller_forbidden:
+        {
+          status: 403,
+          when: 'Функция не открыта этому способу вызова (`callers`)',
+          todo: 'Открыть функцию в `callers` или вызывать её оттуда, где она открыта',
+        }
+      not_in_audience:
+        {
+          status: 403,
+          when: 'Вызывающему не видно приложение или он не входит ни в одну аудиторию функции (`audiences`)',
+          todo: 'Добавить сотрудника в аудиторию функции (`pachca apps update-audience`) или открыть функцию другой аудитории',
         }
       consent_required:
         {
@@ -338,6 +369,12 @@ errors:
           when: Загружена новая версия,
           todo: 'Ничего: Пачка предложит открыть приложение заново',
         }
+      access_changed:
+        {
+          status: 409,
+          when: 'Изменился доступ сотрудника: аудитории, роль',
+          todo: 'Ничего: Пачка предложит перезапустить приложение',
+        }
       launch_required:
         { status: 401, when: Приложение открыто не в Пачке, todo: Открыть по ссылке Пачки }
       host_unsupported:
@@ -349,8 +386,14 @@ errors:
       bad_url:
         {
           status: 0,
-          when: 'В `pachca.download` передан не тот адрес',
-          todo: 'Взять адрес из `ctx.files.url` с `{ download: true }`',
+          when: 'В `pachca.download` передан не тот адрес или `ctx.fetch` получил адрес не на `https://` объявленного хоста',
+          todo: 'Взять адрес из `ctx.files.url` с `{ download: true }`, у `ctx.fetch` объявить хост в `fetch` функции',
+        }
+      undeclared:
+        {
+          status: 0,
+          when: 'Функция обратилась к таблице, скоупу, хосту или функции, которых нет в её объявлениях',
+          todo: 'Добавить в объявление функции. Обычно это ловит ещё TypeScript',
         }
       bad_filename:
         { status: 0, when: 'Для `Blob` не задано имя файла', todo: 'Передать `filename`' }
@@ -399,8 +442,8 @@ errors:
       scope_missing:
         {
           status: 403,
-          when: Скоупа нет в манифесте,
-          todo: 'Добавить скоуп в `pachca.bot` или `pachca.user`',
+          when: Скоупа нет в объявлении функции,
+          todo: 'Добавить скоуп в `pachca.bot` или `pachca.user` функции',
         }
       response_too_large:
         {
@@ -412,12 +455,6 @@ errors:
         {
           when: Метод только для бота вызван от имени сотрудника,
           todo: 'Вызвать через `ctx.pachca.bot`',
-          source: client,
-        }
-      role_forbidden:
-        {
-          when: Роль сотрудника не позволяет метод,
-          todo: 'Проверить `ctx.actor.role` до вызова',
           source: client,
         }
       no_user:
@@ -438,7 +475,7 @@ errors:
       consent_required:
         {
           status: 409,
-          when: 'Первая загрузка или изменение манифеста',
+          when: 'Первая загрузка или изменение прав',
           todo: Показать список человеку и загрузить после его согласия,
         }
       sdk_outdated:
@@ -456,8 +493,8 @@ errors:
       manifest_invalid:
         {
           status: 422,
-          when: Манифест или его связь с функциями,
-          todo: 'Исправить `manifest.ts` или функции',
+          when: 'Объявления функций, подключения или `browser.ts`',
+          todo: 'Исправить объявления и проверить `npx pachca-app check`',
         }
       artifact_invalid:
         { status: 422, when: 'Функции, схема, статика или исходники', todo: Исправить код }
@@ -483,8 +520,8 @@ errors:
       invalid:
         {
           status: 422,
-          when: 'В манифесте права, которые приложениям не выдаются',
-          todo: 'Убрать их из `manifest.ts`',
+          when: 'В объявлениях права, которые приложениям не выдаются',
+          todo: 'Убрать их из `pachca` функций',
           source: platform,
         }
   file:
@@ -534,11 +571,16 @@ exports:
         FunctionError,
         OptimisticStore,
         ConnectionStatus,
+        UploadRequest,
+        UploadFunction,
         UploadOptions,
         UploadError,
         DownloadOptions,
         DownloadStatus,
         Files,
+        Connectors,
+        ConnectorStatus,
+        ConnectorError,
         Pachca,
         FileId,
         FunctionRef,
@@ -547,8 +589,12 @@ exports:
         JobId,
         JobState,
         JobStatus,
+        defineBrowser,
+        Browser,
+        BrowserUrl,
       ]
     internal:
+      browserAllows: проверка адреса для превью и fetch браузера
       PROTOCOL: номер протокола для сборки
       JobsApi: внутренние запросы хука useJob
       MutationResult: тип результата внутри window.pachca
@@ -561,12 +607,18 @@ exports:
         useJob,
         useJobStatus,
         usePachca,
+        useConnector,
+        useFileSrc,
+        FileImage,
+        FileSrc,
+        FileImageProps,
         isFunctionError,
         ReactMutation,
         ReactJob,
         JobStatusView,
         JobError,
         UseJobOptions,
+        ConnectorView,
         PachcaEnv,
         Theme,
         FunctionError,
@@ -583,10 +635,14 @@ exports:
         v,
         defineSchema,
         defineTable,
-        defineManifest,
+        connection,
+        connector,
+        audience,
+        doc,
         AppError,
         PachcaError,
         Actor,
+        Via,
         AppInfo,
         DbReader,
         DbWriter,
@@ -598,18 +654,27 @@ exports:
         FilesWriter,
         FileMetadata,
         UploadSession,
-        QueryCtx,
-        MutationCtx,
-        ActionCtx,
-        BackgroundCtx,
+        Declarations,
+        Callers,
+        Audience,
+        Audiences,
+        Role,
+        DbDecl,
+        FilesDecl,
+        PachcaDecl,
+        FetchEntry,
+        FetchUrl,
+        FetchInit,
+        FetchResponse,
+        ConnectionInput,
+        ConnectionPlace,
+        ConnectorInput,
         WebhookRequest,
         WebhookVerifyRequest,
         WebhookVerifyReply,
         WebhookAuth,
         WebhookSignature,
         WebhookId,
-        SecretPlace,
-        ManifestInput,
         Id,
         FileId,
         Doc,
@@ -631,6 +696,8 @@ exports:
       JsonSchema: представление описаний
       Validator: представление описаний
       FieldsDef: представление описаний
+      ObjectValidator: представление описаний, поля объекта через .fields
+      DocFields: представление описаний документа, его даёт doc
       IndexMap: представление схемы
       Table: представление схемы
       Tables: представление схемы
@@ -649,7 +716,19 @@ exports:
       JobDef: представление функций
       PachcaClient: типы ctx.pachca
       PachcaOp: типы ctx.pachca
-      PachcaSides: типы ctx.pachca
+      ScopeOf: типы ctx.pachca
+      Connection: значение connection(), пишут через connection
+      Connector: значение connector(), пишут через connector
+      CtxDecl: типы Ctx, пишут через Ctx
+      BaseCtx: части ctx, их собирает FnCtx
+      DbCtx: части ctx, их собирает FnCtx
+      FilesCtx: части ctx, их собирает FnCtx
+      CallsCtx: части ctx, их собирает FnCtx
+      FetchCtx: части ctx, их собирает FnCtx
+      PachcaCtx: части ctx, их собирает FnCtx
+      HelperCtx: тип Ctx из _generated/server
+      FnCtx: ctx функции, его выводит строитель
+      FunctionNames: типы сгенерированного кода
       PachcaEvents: таблица событий, см. events
       PachcaEventType: имена событий, см. events
       PachcaEventApplication: поле события
@@ -685,6 +764,9 @@ signatures:
     { code: 'useJobStatus(id: JobId | undefined | null): JobStatusView', of: 'ae4af613' }
   usePachca: { code: 'usePachca(): PachcaEnv', of: '61fcbc80' }
   isFunctionError: { code: 'isFunctionError(e: unknown): e is FunctionError', of: '99d11163' }
+  useFileSrc: { code: 'useFileSrc(url: string | null | undefined): FileSrc', of: '21b4a26e' }
+  FileImage:
+    { code: '<FileImage src={адрес из ctx.files.url} {...свойства img} />', of: 'ee48755d' }
   pending: { code: 'const pending: Pending', of: 'e3b0c442' }
   Plain:
     code: |-
@@ -704,7 +786,6 @@ signatures:
 template:
   AGENTS.md: Правила для агента. Часть между метками обновляет SDK
   index.html: Единственная страница экрана
-  manifest.ts: Права, хосты, ключи, события
   schema.ts: Таблицы и индексы
   preview.ts: 'Примеры ответов функций и снимки для `npx pachca-app preview`'
   tsconfig.json: Настройки TypeScript для редактора

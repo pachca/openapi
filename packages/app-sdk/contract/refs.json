@@ -6,9 +6,6 @@
   ],
   "builtins": {
     "_jobs.get": "query",
-    "_jobs.cancel": "mutation",
-    "_files.createUpload": "action",
-    "_files.createTemporary": "action",
-    "_files.downloadUrl": "action"
+    "_jobs.cancel": "mutation"
   }
 }

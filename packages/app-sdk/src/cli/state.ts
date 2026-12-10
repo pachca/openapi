@@ -40,7 +40,7 @@ const alive = (pid: number) => {
 
 /** Занимает папку на время команды: две сборки разом смешали бы `dist` и `_generated`. Замок завершённого процесса не считается. */
 export async function exclusive<T>(dir: string, fn: () => Promise<T>): Promise<T> {
-  if (!existsSync(join(dir, 'manifest.ts')) || !existsSync(join(dir, 'schema.ts'))) return fn();
+  if (!existsSync(join(dir, 'schema.ts'))) return fn();
   mkdirSync(join(dir, '_generated'), { recursive: true });
   const lock = join(dir, '_generated', '.lock');
   const holder = () => {

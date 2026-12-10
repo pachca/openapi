@@ -1,12 +1,16 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { isDate } from "../shared/dates";
 import { bump } from "./lib/counters";
 import { ownProject, ownTask } from "./lib/projects";
+import schema from "../schema";
 
 const STATUSES: readonly string[] = ["new", "doing", "done"];
 
 export const inStatus = query({
+  docs: "Задачи своего проекта в нужном статусе, до 100",
+  callers: { ui: true },
+  db: { read: ["projects", "tasks"] },
   args: { project: v.id("projects"), status: v.string() },
   handler: async (ctx, args) => {
     await ownProject(ctx, args.project);
@@ -20,7 +24,11 @@ export const inStatus = query({
 const MAX = 500;
 
 export const page = query({
+  docs: "Первые задачи своего проекта, новые сверху, и признак, что есть ещё",
+  callers: { ui: true, api: true },
+  db: { read: ["projects", "tasks"] },
   args: { project: v.id("projects"), limit: v.number() },
+  returns: v.object({ tasks: v.array(doc(schema, "tasks")), more: v.boolean() }),
   handler: async (ctx, args) => {
     await ownProject(ctx, args.project);
     const limit = Math.min(Math.max(Math.trunc(args.limit), 1), MAX);
@@ -34,6 +42,9 @@ export const page = query({
 });
 
 export const add = mutation({
+  docs: "Добавляет задачу в свой проект и увеличивает счётчик задач",
+  callers: { ui: true, api: true },
+  db: { read: ["projects"], write: ["tasks", "counters"] },
   args: { project: v.id("projects"), text: v.string() },
   returns: v.id("tasks"),
   handler: async (ctx, args) => {
@@ -47,6 +58,9 @@ export const add = mutation({
 });
 
 export const setDue = mutation({
+  docs: "Ставит или очищает срок задачи, дата в виде ГГГГ-ММ-ДД",
+  callers: { ui: true },
+  db: { read: ["projects"], write: ["tasks"] },
   args: { id: v.id("tasks"), due: v.string() },
   handler: async (ctx, args) => {
     await ownTask(ctx, args.id);
@@ -56,6 +70,9 @@ export const setDue = mutation({
 });
 
 export const setStatus = mutation({
+  docs: "Меняет статус задачи: new, doing или done",
+  callers: { ui: true },
+  db: { read: ["projects"], write: ["tasks"] },
   args: { id: v.id("tasks"), status: v.string() },
   handler: async (ctx, args) => {
     if (!STATUSES.includes(args.status)) throw new AppError("Нет такого статуса", { code: "bad_status", status: 422 });
@@ -65,6 +82,9 @@ export const setStatus = mutation({
 });
 
 export const remove = mutation({
+  docs: "Удаляет задачу из своего проекта и уменьшает счётчик задач",
+  callers: { ui: true },
+  db: { read: ["projects"], write: ["tasks", "counters"] },
   args: { id: v.id("tasks") },
   handler: async (ctx, args) => {
     const task = await ownTask(ctx, args.id);
@@ -74,6 +94,9 @@ export const remove = mutation({
 });
 
 export const importRows = mutation({
+  docs: "Добавляет в свой проект задачи из таблицы одной транзакцией: ошибка в строке отменяет весь импорт",
+  callers: { ui: true },
+  db: { read: ["projects"], write: ["tasks", "counters"] },
   args: {
     project: v.id("projects"),
     rows: v.array(v.object({ text: v.string(), due: v.optional(v.string()) })),

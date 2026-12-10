@@ -1,7 +1,11 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { job } from "../_generated/server";
+import { exampleApi } from "./lib/api";
 
 export const send = job({
+  docs: "Отправляет письмо через почтовый сервис и возвращает номер письма",
+  callers: { ui: true },
+  fetch: [exampleApi],
   args: { to: v.string(), text: v.string() },
   returns: v.object({ id: v.string() }),
   handler: async (ctx, args) => {

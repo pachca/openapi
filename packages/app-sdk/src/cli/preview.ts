@@ -140,7 +140,7 @@ export function eventLine(e: PreviewEvent): { problem: boolean; text: string } {
     case 'refused':
       return { problem: true, text: e.code === 'unknown_function' ? `нет функции ${e.name}` : `${e.name} вызвана не тем методом` };
     case 'csp':
-      return { problem: true, text: `закрыто CSP (${e.directive}): ${e.blocked}. Хосты фронта перечисляет manifest.browser` };
+      return { problem: true, text: `закрыто CSP (${e.directive}): ${e.blocked}. Хосты фронта перечисляет browser.ts` };
     case 'error':
       return { problem: true, text: `ошибка на странице: ${e.message}` };
     case 'unanswered':
@@ -259,7 +259,7 @@ export async function preview(io: Io, o: PreviewOptions): Promise<number> {
   if (o.shots)
     return exclusive(io.cwd, async () => {
       // Отчёт прошлого запуска не переживает проверку, сборку или снимки, которые не прошли. Только в папке приложения
-      if (existsSync(join(io.cwd, 'manifest.ts'))) await rm(join(io.cwd, PREVIEW_DIR), { recursive: true, force: true, maxRetries: 3 });
+      if (existsSync(join(io.cwd, 'schema.ts'))) await rm(join(io.cwd, PREVIEW_DIR), { recursive: true, force: true, maxRetries: 3 });
       return shootSite(io, await buildSite(io, o.mode), o, views, space);
     });
   const site = await exclusive(io.cwd, () => buildSite(io, o.mode));

@@ -1,10 +1,15 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
+import schema from "../schema";
 
 export const DEFAULT_PRIORITY = 3;
 
 export const list = query({
+  docs: "Задачи сотрудника, новые сверху, до 100",
+  callers: { ui: true, api: true },
+  db: { read: ["tasks"] },
   args: {},
+  returns: v.array(v.object({ ...doc(schema, "tasks").fields, priority: v.number() })),
   handler: async (ctx) => {
     const me = ctx.actor?.id;
     if (!me) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
@@ -18,6 +23,9 @@ export const list = query({
 });
 
 export const add = mutation({
+  docs: "Добавляет задачу сотрудника с приоритетом",
+  callers: { ui: true, api: true },
+  db: { write: ["tasks"] },
   args: { title: v.string(), priority: v.optional(v.number()) },
   returns: v.id("tasks"),
   handler: async (ctx, args) => {

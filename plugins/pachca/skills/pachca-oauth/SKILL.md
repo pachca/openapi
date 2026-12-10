@@ -24,8 +24,8 @@ employee token (→ `pachca`).
 - Something in an existing flow breaks: no button, refusal instead of consent, `invalid_grant`,
   `401` or `403` with an employee token.
 
-Not this skill: an app opened inside Pachca (its manifest asks for rights and Pachca shows the
-consent itself, → `pachca-apps`), the bot acting as itself (→ `pachca-bots`), your own agent connecting to the
+Not this skill: an app opened inside Pachca (its functions declare their rights and Pachca shows
+the consent itself, → `pachca-apps`), the bot acting as itself (→ `pachca-bots`), your own agent connecting to the
 MCP server through the browser (→ `pachca`), a script under your own name (→ `pachca-api`),
 revoking someone's access on the **Все токены** tab (→ `pachca-admin`).
 

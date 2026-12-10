@@ -2,6 +2,8 @@ import { internal } from "../_generated/api";
 import { internalQuery, pachcaEvent } from "../_generated/server";
 
 export const failed = internalQuery({
+  docs: "Пять последних упавших заданий",
+  db: { read: ["_scheduled"] },
   args: {},
   handler: (ctx) =>
     ctx.db
@@ -12,6 +14,9 @@ export const failed = internalQuery({
 });
 
 export const onMessage = pachcaEvent("message.new", {
+  docs: "Отвечает на «/status» списком упавших заданий (только в копии)",
+  pachca: { bot: ["messages:create"] },
+  calls: ["status.failed"],
   handler: async (ctx, event): Promise<void> => {
     // Только в копии: в рабочем приложении состояние заданий не показываем
     if (import.meta.env.MODE === "production" || event.content !== "/status") return;

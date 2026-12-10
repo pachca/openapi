@@ -11,6 +11,7 @@ import type {
 import { jobsApi } from "@pachca/app-sdk/api";
 
 export type { FunctionError, FunctionRef, JobId, JobState, JobStatus, OptimisticStore };
+export { FileImage, useFileSrc, type FileImageProps, type FileSrc } from "./files.js";
 
 const client = (): Pachca => {
   const p = (globalThis as { pachca?: Pachca }).pachca;
@@ -284,4 +285,110 @@ const subscribeTheme = (onChange: () => void) => {
 export function usePachca(): PachcaEnv {
   const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "light" as Theme);
   return useMemo(() => ({ theme }), [theme]);
+}
+
+export interface ConnectorView {
+  /**
+   * `loading`: состояние ещё читается. `unconfigured`: администратор не настроил коннектор, войти нельзя. `disconnected`:
+   * сотрудник не вошёл. `connected`: вошёл, права покрывают объявленные в `connector()`. `error`: платформа не ответила (`error`).
+   */
+  readonly status: "loading" | "unconfigured" | "disconnected" | "connected" | "error";
+  /** Адрес страницы входа после `prepare()`: показывайте его ссылкой `<a href target="_blank">`, окно открывает клик человека. */
+  readonly url: string | null;
+  /** Последняя ошибка платформы, у `status: "error"` и у неудавшегося `prepare` или `disconnect`. */
+  readonly error: Error | null;
+  /** Готовит адрес входа (`pachca.connectors.start`). Пока адрес показан, состояние опрашивается раз в 2 секунды и при возврате на вкладку. */
+  prepare(): Promise<void>;
+  /** Снимает вход сотрудника. */
+  disconnect(): Promise<void>;
+  /** Перечитывает состояние сразу. */
+  refresh(): Promise<void>;
+}
+
+const POLL_MS = 2000;
+
+/**
+ * Вход сотрудника во внешний сервис по OAuth, его объявляет `connector()` в `server/`. Токен остаётся у платформы и сам попадает в `ctx.fetch` сервера
+ * приложения, фронт его не видит.
+ *
+ *   const sentry = useConnector("sentry");
+ *   if (sentry.status === "disconnected") return sentry.url
+ *     ? <a href={sentry.url} target="_blank" rel="noreferrer">Открыть Sentry и разрешить доступ</a>
+ *     : <button onClick={sentry.prepare}>Войти в Sentry</button>;
+ */
+export function useConnector(name: string): ConnectorView {
+  const [state, setState] = useState<{ name: string; status: ConnectorView["status"]; url: string | null; error: Error | null }>({
+    name,
+    status: "loading",
+    url: null,
+    error: null,
+  });
+  const current = state.name === name ? state : { name, status: "loading" as const, url: null, error: null };
+  const live = useRef(true);
+  const latest = useRef(name);
+  latest.current = name;
+
+  const patch = useCallback(
+    (forName: string, next: Partial<Omit<typeof state, "name">>) => {
+      if (!live.current || latest.current !== forName) return;
+      setState((s) => ({ ...(s.name === forName ? s : { name: forName, status: "loading" as const, url: null, error: null }), ...next }));
+    },
+    []
+  );
+
+  const refresh = useCallback(async () => {
+    const forName = name;
+    try {
+      const s = await client().connectors.status(forName);
+      patch(forName, s.connected ? { status: "connected", url: null, error: null } : { status: s.configured ? "disconnected" : "unconfigured", error: null });
+    } catch (e) {
+      patch(forName, { status: "error", error: e as Error });
+    }
+  }, [name, patch]);
+
+  useEffect(() => {
+    live.current = true;
+    void refresh();
+    return () => {
+      live.current = false;
+    };
+  }, [refresh]);
+
+  const waiting = current.url !== null && current.status !== "connected";
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => void refresh(), POLL_MS);
+    const onVisible = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") void refresh();
+    };
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [waiting, refresh]);
+
+  const prepare = useCallback(async () => {
+    const forName = name;
+    try {
+      patch(forName, { url: await client().connectors.start(forName), error: null });
+    } catch (e) {
+      patch(forName, { error: e as Error });
+    }
+  }, [name, patch]);
+
+  const disconnect = useCallback(async () => {
+    const forName = name;
+    try {
+      await client().connectors.disconnect(forName);
+      patch(forName, { status: "disconnected", url: null, error: null });
+    } catch (e) {
+      patch(forName, { error: e as Error });
+    }
+  }, [name, patch]);
+
+  return useMemo(
+    () => ({ status: current.status, url: current.url, error: current.error, prepare, disconnect, refresh }),
+    [current.status, current.url, current.error, prepare, disconnect, refresh]
+  );
 }

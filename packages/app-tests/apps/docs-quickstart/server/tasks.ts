@@ -1,8 +1,13 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
+import schema from "../schema";
 
 export const list = query({
+  docs: "Дела сотрудника, новые сверху, до 100",
+  callers: { ui: true, api: true },
+  db: { read: ["tasks"] },
   args: {},
+  returns: v.array(doc(schema, "tasks")),
   handler: async (ctx) => {
     if (!ctx.actor) throw new AppError("Нужен сотрудник: откройте приложение в Пачке", { code: "unauthorized", status: 401 });
     const owner = ctx.actor.id;
@@ -15,7 +20,11 @@ export const list = query({
 });
 
 export const add = mutation({
+  docs: "Добавляет дело сотрудника, от 1 до 200 символов",
+  callers: { ui: true, api: true },
+  db: { write: ["tasks"] },
   args: { text: v.string() },
+  returns: v.id("tasks"),
   handler: async (ctx, args) => {
     if (!ctx.actor) throw new AppError("Нужен сотрудник: откройте приложение в Пачке", { code: "unauthorized", status: 401 });
     const text = args.text.trim();
@@ -25,6 +34,9 @@ export const add = mutation({
 });
 
 export const toggle = mutation({
+  docs: "Отмечает своё дело выполненным или снимает отметку",
+  callers: { ui: true },
+  db: { write: ["tasks"] },
   args: { id: v.id("tasks") },
   handler: async (ctx, args) => {
     const task = await ctx.db.get("tasks", args.id);

@@ -1,6 +1,6 @@
 ---
 title: Хуки и window.pachca
-description: "Справочник экрана приложения Пачки. На странице хуки useQuery, useMutation, useAction, useJob, useJobStatus и usePachca, методы window.pachca, файлы и скачивание, ошибки FunctionError и UploadError, все типы с объяснением"
+description: "Справочник экрана приложения Пачки. На странице хуки useQuery, useMutation, useAction, useJob, useJobStatus, usePachca, useConnector и useFileSrc, компонент FileImage, методы window.pachca, файлы, скачивание и вход в сервис, ошибки FunctionError, UploadError и ConnectorError, все типы с объяснением"
 related:
   - { path: /guides/apps/interface, title: Интерфейс }
   - { path: /guides/apps/files, title: Файлы приложения }
@@ -87,6 +87,36 @@ related:
 
 <AppSource app="docs-interface" file="src/Chart.tsx" />
 
+### useConnector
+
+Вход сотрудника во внешний сервис, который объявлен [коннектором](/guides/apps/declarations#konnektory). Хук читает состояние входа, готовит адрес страницы входа (`prepare`) и снимает вход (`disconnect`). Пока адрес показан, состояние опрашивается раз в две секунды и при возврате на вкладку, поэтому после входа в окне сервиса хук сам переходит в `connected`. Токен остаётся у платформы. Пример и порядок шагов в разделе [Вход от имени сотрудника](/guides/apps/services#vhod-ot-imeni-sotrudnika).
+
+<AppRef id="sig:useConnector" />
+
+### useFileSrc
+
+Адрес файла приложения для `<img>`: `<img {...useFileSrc(doc.url)} />`. Передавайте адрес из `useQuery`, где запрос вызвал `ctx.files.url(id)`. Хук держит адрес файла, пока он действует: картинка на экране не перекачивается, когда запрос прислал новый адрес того же файла, а новый показ того же файла находит её в кэше браузера. Если адрес истёк, пока картинка грузилась, `onError` переключает на последний адрес из запроса. Адрес не из `ctx.files.url`, например статика, отдаётся как есть. Подробнее в разделе [Показать](/guides/apps/files#pokazat).
+
+<AppRef id="sig:useFileSrc" />
+
+### FileImage
+
+`<img>` для файла приложения с тем же поведением, что у `useFileSrc`: `<FileImage src={doc.url} alt="" />`. Свойства как у `<img>`, без адреса ничего не рисует.
+
+<AppRef id="sig:FileImage" />
+
+### FileSrc
+
+Что возвращает `useFileSrc`: свойства `src` и `onError` для `<img>`. `onError` возвращает `true`, если переключил на свежий адрес, и `false`, если свежего нет и картинка действительно не загрузилась.
+
+<AppRef id="sig:FileSrc" />
+
+### FileImageProps
+
+Свойства `FileImage`: как у `<img>`, `src` это адрес из `ctx.files.url`.
+
+<AppRef id="sig:FileImageProps" />
+
 ### isFunctionError
 
 Проверяет, что ошибку бросила функция сервера или соединение с ней, и открывает TypeScript поля `code` и `status`. Другие ошибки, например вашего кода, дают `false`.
@@ -167,6 +197,19 @@ related:
 
 <AppRef id="sig:JobStatus" />
 
+### ConnectorView
+
+Состояние входа для экрана.
+
+<AppRef id="sig:ConnectorView" />
+
+| Поле | Что в нём |
+| --- | --- |
+| `status` | `loading`, пока состояние читается. `unconfigured`, если администратор не настроил OAuth-клиент и войти нельзя. `disconnected`, если сотрудник не вошёл. `connected`, если вошёл и права покрывают объявленные. `error`, если платформа не ответила |
+| `url` | Адрес страницы входа после `prepare`. Показывайте его ссылкой `<a href target="_blank">`, окно открывает только клик человека |
+| `error` | Последняя ошибка платформы: при `status` равном `error` и при неудавшемся `prepare` или `disconnect` |
+| `refresh` | Перечитывает состояние сразу |
+
 ### PachcaEnv
 
 То, что возвращает `usePachca`.
@@ -219,11 +262,17 @@ related:
 
 <AppRef id="sig:Files" />
 
-Отказ открыть загрузку, в том числе вашим действием `createSession`, приходит как [FunctionError](#functionerror), сбой самой загрузки как [UploadError](#uploaderror).
+Первым параметром передают функцию загрузки приложения: встроенной нет. Отказ открыть загрузку, в том числе самой функции, приходит как [FunctionError](#functionerror), сбой самой загрузки как [UploadError](#uploaderror).
 
 ### pachca.download
 
-Просит Пачку сохранить файл на компьютер или телефон сотрудника. Перед сохранением Пачка спросит сотрудника. Первым параметром передают адрес из `ctx.files.url(id, { download: true })` или `Blob`. Промис вернёт [DownloadStatus](#downloadstatus), отказ придёт как [FunctionError](#functionerror), а сбой загрузки `Blob` как [UploadError](#uploaderror). Примеры в разделе [Скачать](/guides/apps/files#skachat), коды в разделе [Соединение и экран](/guides/apps/errors#soedinenie-i-ekran).
+Просит Пачку сохранить файл на компьютер или телефон сотрудника. Перед сохранением Пачка спросит сотрудника. Передают адрес из `ctx.files.url(id, { download: true })` или функцию загрузки временного файла, `Blob` и `{ filename }`. Промис вернёт [DownloadStatus](#downloadstatus), отказ придёт как [FunctionError](#functionerror), а сбой загрузки `Blob` как [UploadError](#uploaderror). Примеры в разделе [Скачать](/guides/apps/files#skachat), коды в разделе [Соединение и экран](/guides/apps/errors#soedinenie-i-ekran).
+
+### pachca.connectors
+
+Вход сотрудника во внешний сервис без React: состояние, адрес страницы входа и выход. Адрес действует 10 минут. Показывайте его ссылкой, из кода окно не откроется, и Пачка перед переходом спросит человека, что приложение открывает внешнюю ссылку. Сигнала о входе нет, поэтому состояние опрашивают раз в пару секунд. Порядок шагов в разделе [Вход от имени сотрудника](/guides/apps/services#vhod-ot-imeni-sotrudnika).
+
+<AppRef id="sig:Connectors" />
 
 ### FunctionError
 
@@ -245,17 +294,53 @@ related:
 
 <AppRef id="sig:UploadError" />
 
+### ConnectorError
+
+Ошибка входа в сервис, класс лежит в `pachca.connectors.ConnectorError`.
+
+<AppRef id="sig:ConnectorError" />
+
+| Код | Что значит |
+| --- | --- |
+| `connector_not_declared` | В приложении нет коннектора с таким именем |
+| `connector_not_configured` | Администратор не настроил OAuth-клиент: `npx pachca-app connector set <имя>` |
+| `unauthorized` | Нет токена запуска, приложение открыто не в Пачке |
+| `http` | Прочее, `status` приходит от платформы |
+
 ## Типы window.pachca
+
+### ConnectorStatus
+
+Что возвращает `pachca.connectors.status`.
+
+<AppRef id="sig:ConnectorStatus" />
+
+| Поле | Что в нём |
+| --- | --- |
+| `connected` | Сотрудник вошёл, и права покрывают объявленные в `connector()` |
+| `configured` | Администратор настроил OAuth-клиент. Без этого войти нельзя |
 
 ### UploadOptions
 
-Параметры загрузки. Это отмена, ход в процентах и ваше действие, которое решает, кому и что можно загружать. Оно принимает имя, размер и тип файла и возвращает результат `ctx.files.generateUploadUrl`.
+Параметры загрузки: отмена и ход в процентах.
 
 <AppRef id="sig:UploadOptions" />
 
+### UploadFunction
+
+Функция загрузки, первый параметр `pachca.files.upload` и `pachca.download` для `Blob`. Действие или мутация с `files: "write"`, которая принимает [UploadRequest](#uploadrequest) и возвращает результат `ctx.files.generateUploadUrl`. Функция с другими обязательными аргументами или другим результатом не подойдёт по типам.
+
+<AppRef id="sig:UploadFunction" />
+
+### UploadRequest
+
+Что экран передаёт функции загрузки: имя, размер и тип файла. Самого файла в нём нет.
+
+<AppRef id="sig:UploadRequest" />
+
 ### DownloadOptions
 
-Параметры скачивания. Все три нужны только для `Blob`. Это имя файла, отмена и ход загрузки временного файла.
+Параметры скачивания `Blob`: имя файла, отмена и ход загрузки временного файла.
 
 <AppRef id="sig:DownloadOptions" />
 

@@ -2,6 +2,9 @@ import { AppError } from "@pachca/app-sdk/server";
 import { action } from "../_generated/server";
 
 export const mine = action({
+  docs: "Групповые чаты, в которых состоит сотрудник, до 200, от его имени",
+  callers: { ui: true },
+  pachca: { user: ["chats:read"] },
   args: {},
   handler: async (ctx) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });

@@ -11,6 +11,9 @@ const fullName = (user: User): string => [user.firstName, user.lastName].filter(
 const isEmployee = (user: User): boolean => !user.bot && !user.suspended && user.role !== "guest" && user.role !== "multi_guest";
 
 export const get = query({
+  docs: "Настройки оповещений: включены ли и кого оповещать. Видит администратор",
+  callers: { ui: true },
+  db: { read: ["settings", "watchers"] },
   args: {},
   handler: async (ctx) => {
     admin(ctx.actor);
@@ -20,6 +23,9 @@ export const get = query({
 });
 
 export const setNotify = mutation({
+  docs: "Включает или выключает оповещения о новых записях. Меняет администратор",
+  callers: { ui: true },
+  db: { write: ["settings"] },
   args: { on: v.boolean() },
   handler: async (ctx, { on }): Promise<void> => {
     admin(ctx.actor);
@@ -30,6 +36,9 @@ export const setNotify = mutation({
 });
 
 export const search = action({
+  docs: "Ищет действующих сотрудников по имени, до 10, чтобы выбрать, кого оповещать",
+  callers: { ui: true },
+  pachca: { bot: ["users:read"] },
   args: { text: v.string() },
   handler: async (ctx, { text }) => {
     admin(ctx.actor);
@@ -41,6 +50,10 @@ export const search = action({
 
 /** Имя и роль берём из Пачки, а не из аргументов: то, что прислал фронт, мог подменить тот, кто его открыл. */
 export const addWatcher = action({
+  docs: "Добавляет сотрудника в список оповещаемых, имя берёт из Пачки. Меняет администратор",
+  callers: { ui: true },
+  pachca: { bot: ["users:read"] },
+  calls: ["settings.saveWatcher"],
   args: { userId: v.string() },
   handler: async (ctx, { userId }): Promise<void> => {
     admin(ctx.actor);
@@ -56,6 +69,8 @@ export const addWatcher = action({
 });
 
 export const saveWatcher = internalMutation({
+  docs: "Сохраняет оповещаемого сотрудника или обновляет его имя",
+  db: { write: ["watchers"] },
   args: { userId: v.string(), name: v.string() },
   handler: async (ctx, args): Promise<void> => {
     const known = await ctx.db
@@ -68,6 +83,9 @@ export const saveWatcher = internalMutation({
 });
 
 export const removeWatcher = mutation({
+  docs: "Убирает сотрудника из списка оповещаемых. Меняет администратор",
+  callers: { ui: true },
+  db: { write: ["watchers"] },
   args: { id: v.id("watchers") },
   handler: async (ctx, { id }): Promise<void> => {
     admin(ctx.actor);

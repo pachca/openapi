@@ -88,8 +88,8 @@ test('AGENTS.md: экран ошибки при переходе на компо
   expect(sdkText()).toContain(`\`${line}\``);
 });
 
-test('AGENTS.md: адрес вебхука как на странице манифеста', () => {
-  const page = readFileSync(fileURLToPath(new URL('../../../apps/docs/content/guides/apps/manifest.mdx', import.meta.url)), 'utf8');
+test('AGENTS.md: адрес вебхука как на странице объявлений', () => {
+  const page = readFileSync(fileURLToPath(new URL('../../../apps/docs/content/guides/apps/declarations.mdx', import.meta.url)), 'utf8');
   const address = /https:\/\/pachca-app-<id>\.[a-z.-]+\/_hooks\/<имя>/;
   const site = page.match(address)?.[0];
   expect(site).toBeDefined();
@@ -98,9 +98,11 @@ test('AGENTS.md: адрес вебхука как на странице мани
 
 test('собирается: заметки, задание, вебхук и событие Пачки', async () => {
   await build(dir, { skipCheck: true, log: () => {} });
-  const fns = json(dir, 'functions.json');
+  const app = json(dir, 'app.json');
+  const fns = app.functions;
   expect(fns['notes.send'].kind).toBe('job');
-  expect(fns['hooks.incoming']).toMatchObject({ kind: 'webhook', body: { required: ['owner', 'text'] } });
-  expect(fns['bot.onMessage']).toEqual({ kind: 'pachcaEvent', event: 'message.new' });
-  expect(json(dir, 'manifest.json')).toMatchObject({ description: name, pachca: { events: ['message.new'] }, webhooks: { incoming: {} } });
+  expect(fns['hooks.incoming']).toMatchObject({ kind: 'webhook', webhook: { body: { required: ['owner', 'text'] } } });
+  expect(fns['hooks.incoming'].webhook).toMatchObject({ signature: { header: 'X-Signature', secret: 'INCOMING_SECRET' } });
+  expect(fns['bot.onMessage']).toMatchObject({ kind: 'pachcaEvent', event: 'message.new', pachca: { bot: ['messages:create'] }, calls: ['hooks.addFromHook'] });
+  expect(app).toMatchObject({ db: true });
 });

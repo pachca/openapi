@@ -78,7 +78,7 @@ What the plan turns into:
 3. Whom to assign: `server/approvers.ts`, `server/lib/people.ts`, the table `approvers` and the card «Кто согласует» of its settings screen as the list of those on duty (`people` holds only those who have opened the app). `add` there also runs `internal.people.save`, so that the calendar knows the names.
 4. Tables `digests` as in `docs-requests` and `settings: defineTable({ chat: v.number() })`: the channel lives apart, because the switch recreates the row of `digests`. The handler of `message.new` saves `event.chat_id` from a command written in the channel, not in a thread.
 5. `post` reads the channel and today's duty (the rows of this month by `by_month`) and writes one message, `waiting` goes away. A `Switch` in a `SettingsRow` of the settings screen calls `toggle`. The settings screen needs the router of [screens.md](screens.md): the calendar gets a tab, the settings another.
-6. Manifest: `bot: ["users:read", "messages:create"], events: ["message.new"]`.
+6. Rights, each declared by the function that uses it: `pachca: { bot: ["users:read"] }` in the actions that read names, `pachca: { bot: ["messages:create"] }` in `post`, and a handler `pachcaEvent("message.new", …)` with the mutation that saves the chat in its `calls`.
 
 ## More tasks, what changes
 
@@ -128,4 +128,4 @@ Then `npx pachca-app preview --shots` until exit 0, and the PNGs of every change
 не так, пришлите скриншот.
 ```
 
-Say what the copy does not show: the records and the bot of the working app. The author is an owner or administrator and passes checks others do not, so before opening ask for a look by a colleague of an ordinary role: the copy opens to them with `npx pachca-app edit --visibility link --mode staging`, after the yes.
+Say what the copy does not show: the records and the bot of the working app. The author is an owner or administrator and passes checks others do not, so before opening ask for a look by a colleague of an ordinary role: after the yes the owner or an administrator adds them to the copy's default audience (`pachca_update_app_access` with the copy's id), and you send them the link.

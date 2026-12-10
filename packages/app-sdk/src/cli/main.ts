@@ -3,7 +3,7 @@ import { BuildError, SDK_VERSION } from '../build/index.js';
 import { TALL_CAP } from '../preview/views.js';
 import { ApiError, call, resolveApi } from './api.js';
 import { SETUP } from './setup.js';
-import { edit, logs, pull, remove, runBuild, runCheck, secret, ship } from './commands.js';
+import { connector, edit, logs, pull, remove, runBuild, runCheck, secret, ship } from './commands.js';
 import { CliError, EXIT, type Io } from './io.js';
 import { preview } from './preview.js';
 import { exclusive } from './state.js';
@@ -11,7 +11,7 @@ import { noticeNewer, SdkOutdated, updateAndRerun } from './update.js';
 
 const HELP = `pachca-app ${SDK_VERSION}: команды разработки приложения Пачки. Запускайте из папки приложения: npx pachca-app <команда>
 
-  check                     типы, скоупы манифеста, хосты, импорты
+  check                     типы, объявления функций, хосты, импорты
   build                     сборка в dist
   preview [снимок|/путь …]  экраны на этом компьютере: ответы функций из preview.ts, функции и Пачка не участвуют
       --shots               снимки PNG и отчёт в .preview вместо сервера, затем выход
@@ -29,7 +29,11 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
   logs [-n 50] [-f]         журнал приложения на платформе, записи в stdout
   secret set|rm NAME        задать (скрытым вводом или из stdin) или удалить секрет приложения
   secret list               имена секретов
-  edit [--name] [--icon] [--visibility private|link|public]
+  connector set|rm NAME     OAuth-клиент коннектора (вход в сервис от имени сотрудника): задать или удалить, секрет скрытым вводом
+      --authorize-url <адрес> --token-url <адрес> --client-id <id>   вместо вопросов, секрет всё равно спрашивается или идёт из stdin
+  connector list            коннекторы текущей версии, настроены ли они, и адрес возврата (redirect URI) для клиента в сервисе
+  edit [--name] [--icon] [--listed|--no-listed]
+                            название, иконка, показ в списке и поиске приложений (кто открывает, задаёт аудитория по умолчанию: pachca apps update-access)
   delete                    удалить приложение целиком, необратимо (только человек в терминале)
 
   --mode <режим>            сборка с .env.<режим> и отдельное приложение этого режима (по умолчанию production)
@@ -51,7 +55,11 @@ const OPTIONS = {
   app: { type: 'string' },
   name: { type: 'string' },
   icon: { type: 'string' },
-  visibility: { type: 'string' },
+  listed: { type: 'boolean' },
+  'no-listed': { type: 'boolean' },
+  'authorize-url': { type: 'string' },
+  'token-url': { type: 'string' },
+  'client-id': { type: 'string' },
   profile: { type: 'string' },
   n: { type: 'string', short: 'n' },
   follow: { type: 'boolean', short: 'f' },
@@ -140,9 +148,15 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     case 'secret':
       await secret(io, await resolveApi(io, auth), t, rest[0], rest[1]);
       return 0;
-    case 'edit':
-      await edit(io, await resolveApi(io, auth), t, { name: f.name, icon: f.icon, visibility: f.visibility });
+    case 'connector':
+      await connector(io, await resolveApi(io, auth), t, rest[0], rest[1], { authorizeUrl: f['authorize-url'], tokenUrl: f['token-url'], clientId: f['client-id'] });
       return 0;
+    case 'edit': {
+      if (f.listed && f['no-listed']) throw new CliError('edit: укажите что-то одно, --listed или --no-listed', EXIT.usage);
+      const listed = f.listed ? true : f['no-listed'] ? false : undefined;
+      await edit(io, await resolveApi(io, auth), t, { name: f.name, icon: f.icon, listed });
+      return 0;
+    }
     case 'delete':
       await remove(io, await resolveApi(io, auth), t);
       return 0;

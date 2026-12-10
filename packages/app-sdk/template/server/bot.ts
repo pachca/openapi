@@ -2,6 +2,9 @@ import { internal } from "../_generated/api";
 import { pachcaEvent } from "../_generated/server";
 
 export const onMessage = pachcaEvent("message.new", {
+  docs: "Сохраняет заметку из сообщения «/note текст» и отвечает в чат",
+  pachca: { bot: ["messages:create"] },
+  calls: ["hooks.addFromHook"],
   handler: async (ctx, event) => {
     if (!event.content.startsWith("/note ")) return;
     const text = event.content.slice(6).trim().slice(0, 200);

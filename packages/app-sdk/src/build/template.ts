@@ -95,5 +95,5 @@ export function scaffold(dir: string, options: ScaffoldOptions): void {
 }
 
 const exampleNote = (name: string) => `
-Начато с примера \`${name}\` (\`npm create @pachca/app@latest <папка> -- --from ${name}\`). Описание в \`manifest.ts\` пока от примера: впишите своё до первой загрузки. Примеры ответов для \`npx pachca-app preview\` в \`preview.ts\`.
+Начато с примера \`${name}\` (\`npm create @pachca/app@latest <папка> -- --from ${name}\`). Примеры ответов для \`npx pachca-app preview\` в \`preview.ts\`.
 `;

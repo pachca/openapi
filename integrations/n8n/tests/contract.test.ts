@@ -36,7 +36,7 @@ const TAG_TO_RESOURCE: Record<string, string> = {
 	'Company': 'company',
 };
 
-const SKIPPED_TAGS = new Set(['Apps']);
+const SKIPPED_TAGS = new Set(['Apps', 'App functions']);
 
 function tagToResource(tag: string): string {
 	return TAG_TO_RESOURCE[tag] || tag.toLowerCase().replace(/s$/, '');

@@ -24,4 +24,5 @@ export const TAG_TRANSLATIONS: Record<string, string> = {
   Files: 'Файлы',
   'Custom Properties': 'Дополнительные поля',
   Apps: 'Приложения',
+  'App functions': 'Функции приложений',
 };

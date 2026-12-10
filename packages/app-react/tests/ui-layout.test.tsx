@@ -85,6 +85,11 @@ test("Page: без вкладок и кнопок верхней строки н
   expect(el.querySelectorAll("main")).toHaveLength(1);
   expect(el.querySelectorAll(".pui-page-head")).toHaveLength(1);
   expect(el.querySelectorAll(".pui-page-inside")).toHaveLength(1);
+  // По умолчанию во всю ширину, как списки и таблицы в вебе: предела 1120 нет
+  expect(el.querySelectorAll(".pui-page-full")).toHaveLength(2);
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).not.toContain("pui-page-wide");
+  expect(css).not.toContain("1120px");
 });
 
 test("Button: compactIcon добавляет скрытый значок для узкой шапки, с icon не нужен", async () => {

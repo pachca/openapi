@@ -336,7 +336,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 Обе темы, клавиатура, загрузка и ошибки в них уже есть.
 В скобках главные свойства, все с пояснениями в `node_modules/@pachca/app-react/dist/ui/<Имя>.d.ts`, значки в `icons.d.ts` там же.
 
-    Экран     Page(title, search, tabs, actions, width: wide | narrow | full), Toolbar(actions), Card(title, description, actions, onClick),
+    Экран     Page(title, search, tabs, actions, width: full | narrow), Toolbar(actions), Card(title, description, actions, onClick),
               Heading(level, actions), Text(tone, size, lines), Stack, Row(justify, align), Grid(min), Divider
     Разделы   NavTabs с <NavTab render={<Link to="/notes" />} count> по адресам, Tabs(label, value, onChange, items) внутри экрана,
               раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta),
@@ -391,8 +391,9 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 
 - Шапка `Page`: без `title` вкладки слева, справа от них `search` и `actions`, одна строка; с `title` две строки, сверху заголовок, поиск и
   кнопки, ниже вкладки. В узком окне поиск уходит строкой под вкладки на всю ширину, кнопки со значком остаются значками.
-- Общий `Page` с `NavTabs` один, в корне роутера. Экран со своей шириной оборачивает себя во вложенный `<Page width="narrow">`: он
-  только сужает колонку. Шапку с названием рисует Пачка. Кнопка `primary` на экране одна, у календаря она в его `actions`.
+- Общий `Page` с `NavTabs` один, в корне роутера. Списки, таблицы, доски и витрины во всю ширину, как в вебе Пачки. Экран одной
+  записи, настроек или формы оборачивает себя во вложенный `<Page width="narrow">` (колонка 800 пикселей по центру): он только
+  сужает колонку. Шапку с названием рисует Пачка. Кнопка `primary` на экране одна, у календаря она в его `actions`.
 - У раздела свой адрес, `/` переводит на первый (`beforeLoad: () => { throw redirect({ to: "/notes" }) }`), запись лежит под ним
   (`/notes/$id`): так вкладка `<Link to="/notes" />` выбрана и на записи. Вкладка на `/` выбрана только на `/`.
 - На экране записи назад ведёт `<Button variant="ghost" icon="arrow-left" render={<Link to="/notes" />}>`, одно редкое действие это

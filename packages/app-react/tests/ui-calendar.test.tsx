@@ -641,7 +641,7 @@ test("Steps: больше шести шагов всегда столбиком,
   expect(all(".pui-steps-date")).toHaveLength(0);
   expect(warn.mock.calls.at(-1)?.[0]).toContain("Steps: date шага «Шаг»");
   const css = readFileSync("src/ui/css/76-calendars.css", "utf8");
-  expect(css).toContain("@container pui (min-width: 640px) {\n    .pui-steps:not([data-many]) .pui-steps-list");
+  expect(css).toContain("@container pui (min-width: 700.02px) {\n    .pui-steps:not([data-many]) .pui-steps-list");
 });
 
 test("CSS календарей: только слой pachca, без цветов в правилах и без @media для раскладки", () => {

@@ -118,7 +118,10 @@
   .pui-tabs { min-width: 0; max-width: 100%; border-bottom: 1px solid var(--pui-border); }
   .pui-tabs-list { position: relative; display: flex; align-items: center; margin-inline: -10px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; white-space: nowrap; }
   .pui-tabs-list::-webkit-scrollbar { display: none; }
-  .pui-tab { flex: none; padding: 12px 10px; border: 0; border-radius: 0; background: none; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none; }
+  /* Черта выбранной вкладки лежит поверх линии под вкладками, как hr -mt-px в вебе. В шапке экрана это уже сделано, в строке над списком линии нет */
+  .pui-tabs-list { margin-bottom: -1px; }
+  .pui-page-tabs .pui-tabs-list, .pui-toolbar .pui-tabs-list { margin-bottom: 0; }
+  .pui-tab { flex: none; padding: 20px 10px; border: 0; border-radius: 0; background: none; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none; }
   .pui-tab { -webkit-user-select: none; user-select: none; }
   .pui-tab:hover { filter: none; }
   @media (hover: hover) {
@@ -129,7 +132,7 @@
     .pui-tab:active { color: var(--pui-foreground); }
   }
   .pui-tab:focus-visible { border-radius: var(--pui-radius-s); outline-offset: -2px; }
-  .pui-tab-count { margin-left: 6px; color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
+  .pui-tab-count { margin-left: 6px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
   .pui-tabs-bar { position: absolute; bottom: 0; height: 2px; background: var(--pachca-primary); transition: left 0.25s var(--pui-ease), width 0.25s var(--pui-ease); }
   .pui-toolbar .pui-tabs { border-bottom: 0; }
   .pui-page-tabs .pui-tabs { border-bottom: 0; }

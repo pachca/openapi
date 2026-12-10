@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -198,6 +199,42 @@ test("Sidebar: пункты ссылками роутера, aria-current ста
   await show(<Sidebar items={[{ id: "a", label: "Общие" }]} collapsed />);
   expect(el.querySelector(".pui-sidebar-collapse")).toBeNull();
   expect($(".pui-sidebar-layout").hasAttribute("data-collapsed")).toBe(false);
+});
+
+test("Sidebar: пункты без группы подряд в одной группе, число больше 99 это «99+», класс, id и ref на внешней рамке", async () => {
+  let frame: HTMLDivElement | null = null;
+  await show(
+    <Sidebar
+      ref={(node) => {
+        frame = node;
+      }}
+      id="menu"
+      className="mine"
+      items={[
+        { id: "a", label: "Входящие", count: 120 },
+        { id: "b", label: "Задачи", count: 99 },
+        { title: "Справочники", items: [{ id: "c", label: "Отделы", count: "50+" }] },
+        { id: "d", label: "Архив" },
+        { id: "e", label: "Корзина" },
+      ]}
+    />
+  );
+  // Строки без группы вплотную: «Входящие» и «Задачи» в одной группе, «Архив» и «Корзина» в другой, отступ только между группами
+  expect(all(".pui-sidebar-group").map((group) => all(".pui-sidebar-item", group).map((item) => item.getAttribute("data-label")))).toEqual([
+    ["Входящие", "Задачи"],
+    ["Отделы"],
+    ["Архив", "Корзина"],
+  ]);
+  expect(all(".pui-sidebar-group").map((group) => group.getAttribute("role"))).toEqual([null, "group", null]);
+  expect(all(".pui-sidebar-count").map((count) => count.textContent)).toEqual(["99+", "99", "50+"]);
+  // Рамка снаружи: она контейнер, и по её ширине перестраиваются и сетка, и кнопка узкого меню
+  expect(frame).toBe($(".pui-sidebar-frame"));
+  expect($(".pui-sidebar-frame").id).toBe("menu");
+  expect($(".pui-sidebar-frame").classList.contains("mine")).toBe(true);
+  expect($(".pui-sidebar-frame > .pui-sidebar-layout > nav.pui-sidebar")).toBeTruthy();
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-sidebar-frame { container: pui / inline-size;");
+  expect(css).not.toMatch(/\.pui-sidebar-layout \{[^}]*container:/);
 });
 
 test("Sidebar: кнопка узкого меню открывает список, выбор пункта закрывает его", async () => {

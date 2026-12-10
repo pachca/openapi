@@ -242,7 +242,8 @@
   .pui-steps-note-red { background: var(--pui-destructive-banner); }
   .pui-steps-note-red::before { background: var(--pui-destructive); }
 
-  @container pui (min-width: 640px) {
+  /* Шаги в строку в широком месте, за тем же порогом 700 пикселей, что и шапка экрана */
+  @container pui (min-width: 700.02px) {
     .pui-steps:not([data-many]) .pui-steps-list { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; column-gap: 12px; }
     .pui-steps:not([data-many]) .pui-steps-item { display: flex; flex-direction: column; padding-bottom: 0; }
     .pui-steps:not([data-many]) .pui-steps-rail { display: flex; align-items: center; }
@@ -251,6 +252,8 @@
     .pui-steps:not([data-many]) .pui-steps-body { margin-top: 8px; padding-top: 0; }
     .pui-steps:not([data-many]) .pui-steps-meta { flex-direction: column; align-items: flex-start; }
     .pui-steps:not([data-many]) .pui-steps-dot { display: none; }
+  }
+  @container pui (min-width: 640px) {
     .pui-week-only-narrow { display: none; }
   }
   @container pui (min-width: 900px) {

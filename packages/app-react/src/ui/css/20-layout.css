@@ -8,7 +8,7 @@
   /* Черта выбранной вкладки лежит поверх нижней границы, как в вебе */
   .pui-page-head > .pui-page-tabs > .pui-tabs { margin-bottom: -1px; }
   .pui-page-head > .pui-page-tabs .pui-tabs-list { align-items: flex-start; height: 60px; }
-  .pui-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-height: 59px; margin-left: auto; padding: 9px 20px; }
+  .pui-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; min-height: 59px; margin-left: auto; padding: 9px 20px; }
   /* Шапка с заголовком, сетка. Широкое окно: сверху заголовок, поиск и кнопки, ниже вкладки. Узкое окно, как у экрана «Участники» в вебе:
      заголовок и кнопки (значками), вкладки второй строкой, поиск третьей на всю ширину. Каждая строка 60 пикселей вместе с линией под ней.
      Последняя дорожка оставляет место кнопкам Пачки «⋯ ✕», но только верхней строке: вкладки и поиск идут под ними на всю ширину */
@@ -28,12 +28,13 @@
     .pui-page-head-rows > .pui-page-bar > .pui-page-search { grid-row: 3; grid-column: 1 / -1; margin: 0 -20px; padding: 12px 20px; border-top: 1px solid var(--pui-border); }
     .pui-page-head.pui-page-head-search { flex-wrap: wrap; }
     .pui-page-head > .pui-page-search { flex: 1 1 100%; order: 1; margin: 0; padding: 12px 20px; border-top: 1px solid var(--pui-border); }
+    /* Строка поиска во всю ширину, как в вебе (w-full): предел 360 пикселей остаётся только в широкой шапке */
+    .pui-page-search > .pui-search { max-width: none; }
   }
   .pui-page-body { position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow: auto; background: var(--pui-background-secondary); scrollbar-width: thin; }
   /* Прокрутка экрана на краю не тянет за собой Пачку вокруг */
   .pui-page:not(.pui-page-inside) > .pui-page-body { overscroll-behavior-y: contain; }
   .pui-page-column { --pui-gutter: 20px; display: flex; flex: 1 0 auto; flex-direction: column; gap: var(--pui-gutter); width: 100%; margin: 0 auto; padding: var(--pui-gutter); }
-  .pui-page-wide { max-width: calc(1120px + 2 * var(--pui-gutter)); }
   .pui-page-narrow { max-width: calc(800px + 2 * var(--pui-gutter)); }
   /* Доска прокручивается до самого края окна */
   .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column > .pui-board > .pui-board-scroll { margin-inline: calc(-1 * var(--pui-gutter)); padding-inline: var(--pui-gutter); scroll-padding-inline: var(--pui-gutter); border-radius: 0; }
@@ -50,7 +51,7 @@
   .pui-compact-icon { display: none; }
   /* Узкая верхняя строка, как в вебе: когда у всех кнопок есть значок, от них остаются значки, а вкладки прокручиваются.
      Иначе, и без поддержки :has, кнопки переносятся под вкладки */
-  @container pui (max-width: 479.98px) {
+  @container pui (max-width: 511.98px) {
     .pui-page-head:not(.pui-page-head-rows, .pui-page-head-search):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact))) { flex-wrap: nowrap; }
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact))) :is(.pui-button-with-icon, .pui-button-compact) { width: 36px; padding: 0; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: var(--pui-shadow-sm); color: var(--pui-foreground); font-size: 0; }
     @media (hover: hover) {
@@ -86,7 +87,13 @@
   .pui-toolbar-start > .pui-field.pui-field-filter { flex: 0 1 auto; }
   .pui-toolbar-start:has(> .pui-field-filter) { column-gap: 20px; row-gap: 0; }
   .pui-toolbar-start > .pui-field ~ .pui-button, .pui-toolbar:has(> .pui-toolbar-start > .pui-field > .pui-field-label:not(.pui-hidden)) > .pui-toolbar-actions { align-self: flex-end; }
-  @container pui (max-width: 479.98px) { .pui-toolbar-start > :is(.pui-field, .pui-search) { flex: 1 1 140px; } }
+  /* Узкое место, как в вебе: поиск своей строкой во всю ширину, фильтры под ним, число записей тоже своей строкой */
+  @container pui (max-width: 511.98px) {
+    .pui-toolbar-start > .pui-search { flex: 1 1 100%; max-width: none; }
+    .pui-toolbar-start > .pui-field { flex: 1 1 140px; }
+    .pui-toolbar-start:has(> .pui-field-filter) > .pui-search { margin-bottom: 12px; }
+    .pui-toolbar-start > .pui-text:first-child { flex: 1 1 100%; line-height: 36px; }
+  }
   .pui-toolbar-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; margin-left: auto; }
 
   /* Раскладка */
@@ -103,8 +110,10 @@
   .pui-row > .pui-field ~ .pui-button { align-self: flex-end; }
   .pui-row > .pui-wide { flex: 1 1 0; width: auto; }
   .pui-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--pui-grid-min, 200px), 100%), 1fr)); gap: 20px; min-width: 0; }
+  /* Три карточки и больше не растягиваются на пустые дорожки, как витрина в вебе (auto-fill). Показатели Stat растягиваются */
+  .pui-grid:has(> .pui-card:nth-child(3)) { grid-template-columns: repeat(auto-fill, minmax(min(var(--pui-grid-min, 200px), 100%), 1fr)); }
   .pui-grid > * { min-width: 0; }
-  @container pui (max-width: 383.98px) { .pui-grid { gap: 12px; } }
+  @container pui (max-width: 511.98px) { .pui-grid { gap: 12px; } }
   /* Кнопка, метка и значок в столбце не растягиваются на всю ширину */
   :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover, :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover) > .pui-tooltip) > :is(.pui-button:not(.pui-wide), .pui-icon-button, .pui-badge, .pui-counter, .pui-link, .pui-avatar, .pui-avatars, .pui-emoji, .pui-dot, .pui-icon, .pui-spinner, .pui-kbd, .pui-tag, .pui-attachment, .pui-toggle, .pui-button-group, .pui-bubble, .pui-person, .pui-pcard-wrap) { align-self: flex-start; }
 
@@ -127,10 +136,9 @@
   .pui-divider-label { display: flex; align-items: center; gap: 12px; width: 100%; font-size: 13px; line-height: 16px; color: var(--pui-muted); }
   .pui-divider-label::before, .pui-divider-label::after { content: ""; flex: 1; border-top: 1px solid var(--pui-border); }
 
-  /* Карточка. На экране настроек и вокруг полей скругление блока настроек, иначе скругление содержимого */
+  /* Карточка: скругление 6, как Paper и карточки записей и настроек в вебе, у витрины (Card с onClick) 10. Список на узком экране тоже 6 */
   .pui-page-narrow { --pui-surface-radius: var(--pui-radius-s); }
-  .pui-card { --pui-card-radius: var(--pui-surface-radius, var(--pui-radius-l)); position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: var(--pui-card-radius); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
-  .pui-card:has(> .pui-card-body > :is(.pui-settings-row, .pui-form, .pui-field)) { --pui-card-radius: var(--pui-radius-s); }
+  .pui-card { --pui-card-radius: var(--pui-radius-s); position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: var(--pui-card-radius); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
   .pui-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 20px; }
   .pui-card-head:not(:last-child) { border-bottom: 1px solid var(--pui-border); }
   .pui-card-heading { display: flex; flex: 1 1 160px; flex-direction: column; gap: 4px; min-width: 0; }
@@ -141,7 +149,7 @@
   .pui-card-none { overflow: hidden; overflow: clip; }
   .pui-card-none > .pui-card-body { gap: 0; padding: 0; }
   /* Карточка, которая открывается целиком: витрина */
-  .pui-card-opens { isolation: isolate; transition: background-color 0.15s var(--pui-ease); }
+  .pui-card-opens { --pui-card-radius: var(--pui-radius-l); isolation: isolate; transition: background-color 0.15s var(--pui-ease); }
   .pui-card-opens > .pui-card-head { align-items: flex-start; }
   .pui-card-opens > .pui-card-head:not(:last-child) { padding-bottom: 0; border-bottom: 0; }
   .pui-card-opens > .pui-card-body { padding-top: 12px; }
@@ -268,50 +276,69 @@
   .pui-fact > dd { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
 
   /* Показатель и полоса */
-  .pui-stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 20px; border-radius: var(--pui-surface-radius, var(--pui-radius-l)); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
+  .pui-stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 20px; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
   .pui-stat-label, .pui-stat-hint { font-size: 13px; line-height: 16px; color: var(--pui-muted); overflow-wrap: break-word; }
-  .pui-stat-value { font-size: 24px; line-height: 32px; font-weight: 500; overflow-wrap: anywhere; }
+  .pui-stat-value { font-size: 24px; line-height: 32px; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .pui-stat > .pui-progress { margin-top: 8px; }
   .pui-card .pui-stat { padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .pui-progress { width: 100%; height: 4px; overflow: hidden; border-radius: 999px; background: var(--pui-primary-soft); }
   .pui-progress-fill { height: 100%; border-radius: inherit; background: var(--pachca-primary); transition: width 0.3s var(--pui-ease); }
 
   .pui-load-more { display: flex; justify-content: center; padding: 12px; }
-  .pui-sidebar-layout { container: pui / inline-size; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; width: 100%; }
-  .pui-sidebar-layout[data-collapsed] { grid-template-columns: 56px minmax(0, 1fr); }
+  /* Боковое меню. Рамка (frame) одна задаёт ширину и сетке, и кнопке узкого меню: обе смотрят на один контейнер */
+  .pui-sidebar-frame { container: pui / inline-size; width: 100%; min-width: 0; }
+  .pui-sidebar-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; width: 100%; }
+  /* Свёрнутое меню: пункты 40 на 36, как навигация веба шириной 60 с отступами 10 */
+  .pui-sidebar-layout[data-collapsed] { grid-template-columns: 40px minmax(0, 1fr); }
   .pui-sidebar { position: sticky; top: 0; min-width: 0; }
   .pui-sidebar-toggle { display: none; }
   .pui-sidebar-panel { display: flex; flex-direction: column; gap: 12px; }
   .pui-sidebar-header, .pui-sidebar-footer { min-width: 0; }
-  .pui-sidebar-groups { display: flex; flex-direction: column; gap: 16px; }
-  .pui-sidebar-group { display: flex; flex-direction: column; gap: 2px; }
-  .pui-sidebar-title { padding: 0 12px 4px; color: var(--pui-muted); font-size: 12px; line-height: 16px; }
-  .pui-sidebar-item { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 8px 12px; border: 0; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); font: inherit; font-size: 14px; line-height: 20px; text-align: left; text-decoration: none; cursor: pointer; }
+  /* Группы через 8 пикселей (mb-2), строки внутри вплотную, подпись группы строкой 36 пикселей 13/16, как в мобильной навигации веба */
+  .pui-sidebar-groups { display: flex; flex-direction: column; gap: 8px; }
+  .pui-sidebar-group { display: flex; flex-direction: column; gap: 0; }
+  .pui-sidebar-title { display: flex; align-items: center; min-height: 36px; padding: 0 10px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
+  /* Строка навигации веба (MenuButton): 36 пикселей, отступы 4 6 4 10, промежуток 6, значок 20, подпись 14/20 500 */
+  .pui-sidebar-item { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; height: 36px; padding: 4px 6px 4px 10px; border: 0; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); font: inherit; font-weight: 500; font-size: 14px; line-height: 20px; text-align: left; text-decoration: none; cursor: pointer; }
+  .pui-sidebar-item:hover { filter: none; }
   .pui-sidebar-item > .pui-icon { flex: none; color: var(--pui-foreground); }
+  .pui-sidebar-item > .pui-icon + .pui-sidebar-label { padding-left: 4px; }
   .pui-sidebar-item:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-sidebar-item:disabled { opacity: 0.5; cursor: default; }
   .pui-sidebar-item[aria-current="page"] { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
   .pui-sidebar-item[aria-current="page"] > .pui-icon { color: inherit; }
-    .pui-sidebar-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-sidebar-count { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--pachca-primary); color: var(--pachca-primary-fg); font-size: 12px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .pui-sidebar-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-sidebar-count { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-inline: 4px; padding: 0 5px; border-radius: 10px; background: var(--pachca-primary); color: var(--pachca-primary-fg); font-size: 12px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .pui-sidebar-item[aria-current="page"] .pui-sidebar-count { background: var(--pachca-primary-fg); color: var(--pui-foreground-primary); }
   .pui-sidebar-content { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
-  .pui-sidebar-collapse { align-self: flex-start; margin-left: 4px; }
+  /* Значок кнопки «Свернуть» на одной линии со значками пунктов (10 пикселей от края) */
+  .pui-sidebar-collapse { align-self: flex-start; margin-left: 6px; }
   [data-collapsed] > .pui-sidebar .pui-sidebar-item { justify-content: center; padding-inline: 0; }
-  [data-collapsed] > .pui-sidebar :is(.pui-sidebar-label, .pui-sidebar-count, .pui-sidebar-title, .pui-sidebar-header, .pui-sidebar-footer) { display: none; }
+  [data-collapsed] > .pui-sidebar :is(.pui-sidebar-label, .pui-sidebar-title, .pui-sidebar-header, .pui-sidebar-footer) { display: none; }
+  /* Число у свёрнутого пункта остаётся в углу, как в вебе (absolute top-0 right-0.5) */
+  [data-collapsed] > .pui-sidebar .pui-sidebar-count { position: absolute; top: 0; right: 2px; margin: 0; }
   [data-collapsed] > .pui-sidebar .pui-sidebar-collapse { align-self: center; margin-left: 0; }
   @media (hover: hover) {
     .pui-sidebar-item:not([aria-current="page"], :disabled):hover { background: var(--pui-card-accent); }
   }
-  @container pui (max-width: 719.98px) {
+  /* Касание: строка 44 пикселя и отклик, пока палец на ней */
+  @media (pointer: coarse) {
+    .pui-sidebar-item { height: auto; min-height: 44px; }
+  }
+  @media (hover: none) {
+    .pui-sidebar-item:not([aria-current="page"], :disabled):active { background: var(--pui-card-accent); }
+  }
+  @container pui (max-width: 700px) {
     .pui-sidebar-layout, .pui-sidebar-layout[data-collapsed] { grid-template-columns: minmax(0, 1fr); gap: 16px; }
     .pui-sidebar { position: static; }
     .pui-sidebar-toggle { display: flex; justify-content: space-between; width: 100%; }
     .pui-sidebar-panel { display: none; margin-top: 8px; padding: 8px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background: var(--pui-card); }
     .pui-sidebar[data-open] > .pui-sidebar-panel { display: flex; }
     .pui-sidebar .pui-sidebar-collapse { display: none; }
-    [data-collapsed] > .pui-sidebar .pui-sidebar-item { justify-content: flex-start; padding-inline: 12px; }
-    [data-collapsed] > .pui-sidebar :is(.pui-sidebar-label, .pui-sidebar-count, .pui-sidebar-title, .pui-sidebar-header, .pui-sidebar-footer) { display: revert; }
+    [data-collapsed] > .pui-sidebar .pui-sidebar-item { justify-content: flex-start; padding: 4px 6px 4px 10px; }
+    [data-collapsed] > .pui-sidebar :is(.pui-sidebar-label, .pui-sidebar-header, .pui-sidebar-footer) { display: block; }
+    [data-collapsed] > .pui-sidebar .pui-sidebar-title { display: flex; }
+    [data-collapsed] > .pui-sidebar .pui-sidebar-count { position: static; margin-inline: 4px; }
   }
   .pui-breadcrumb { container: pui / inline-size; width: 100%; min-width: 0; }
   .pui-breadcrumb-list { display: flex; align-items: center; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 20px; }
@@ -322,7 +349,12 @@
   .pui-breadcrumb-more { display: none; }
   .pui-breadcrumb-item > .pui-icon, .pui-breadcrumb-more > .pui-icon { flex: none; color: var(--pui-muted-icon, var(--pui-muted)); }
   .pui-breadcrumb-link, .pui-breadcrumb-text { overflow: hidden; min-width: 0; max-width: 24ch; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-breadcrumb-link { color: inherit; text-decoration: none; border-radius: 4px; }
+  .pui-breadcrumb-link { color: inherit; text-decoration: none; border-radius: var(--pui-radius-s); }
+  .pui-breadcrumb-link:hover { filter: none; }
+  /* Палец: место нажатия ссылки 44 пикселя в высоту, строка той же высоты */
+  @media (pointer: coarse) {
+    .pui-breadcrumb-link { padding-block: 12px; margin-block: -12px; }
+  }
   .pui-breadcrumb-link:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 2px; }
   .pui-breadcrumb-text[aria-current] { color: var(--pui-foreground); font-weight: 500; }
   .pui-breadcrumb-item:last-child .pui-breadcrumb-text { max-width: none; }
@@ -339,7 +371,6 @@
   .pui-pagination-numbers { display: flex; align-items: center; gap: 2px; }
   .pui-pagination-page { min-width: 32px; padding-inline: 8px; font-variant-numeric: tabular-nums; }
   .pui-pagination-page { color: var(--pui-foreground); }
-  .pui-pagination-page[aria-current] { font-weight: 600; }
   .pui-pagination-gap { display: flex; align-items: center; justify-content: center; min-width: 24px; color: var(--pui-muted); }
   .pui-pagination-status { display: none; min-width: 72px; color: var(--pui-muted); font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; }
   @container pui (max-width: 511.98px) {
@@ -358,16 +389,13 @@
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head > .pui-page-actions { padding-right: 0; }
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head.pui-page-head-rows { --pui-bar-end: max(0px, calc(var(--pui-controls-end) - 20px)); padding-right: 20px; }
   /* Экран без шапки: колонка, которая доходит до кнопок Пачки «⋯ ✕» у правого края, начинается ниже них.
-     Пороги: ширина колонки и два отступа по 92 px, чтобы угол 112 px остался справа от неё */
+     Порог узкой колонки: её ширина и два отступа по 92 px, чтобы угол 112 px остался справа от неё */
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-full { padding-top: max(var(--pui-gutter), var(--pui-controls-bottom)); }
-  @container pui (max-width: 1343.98px) {
-    :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-wide { padding-top: max(var(--pui-gutter), var(--pui-controls-bottom)); }
-  }
   @container pui (max-width: 1023.98px) {
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-narrow { padding-top: max(var(--pui-gutter), var(--pui-controls-bottom)); }
   }
   /* Кнопки с подписями в узкой шапке уходят под вкладки: угол оставляет строка вкладок, кнопки ниже во всю ширину */
-  @container pui (max-width: 479.98px) {
+  @container pui (max-width: 511.98px) {
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact)) { padding-right: 0; }
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact)) > .pui-page-tabs { padding-right: var(--pui-controls-end); }
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact)) > .pui-page-actions { padding-right: 20px; }

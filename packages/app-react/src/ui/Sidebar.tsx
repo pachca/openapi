@@ -15,7 +15,7 @@ export interface SidebarItem {
   label: string;
   /** Значок слева. Нужен каждому пункту, если боковое меню сворачивают в значки */
   icon?: IconName;
-  /** Число справа: сколько новых, сколько ждёт. Строка для «50+» */
+  /** Число справа: сколько новых, сколько ждёт. Больше 99 показывается как «99+», как в вебе. Строка для своей записи. В свёрнутом меню число остаётся в углу значка */
   count?: number | string;
   /** Ссылка роутера: `<Link to="/settings" />`. Текущий пункт роутер отмечает сам через `aria-current="page"`. Без неё пункт кнопка и работает через `value` и `onChange` */
   render?: ReactElement;
@@ -53,6 +53,21 @@ export interface SidebarProps extends Base<HTMLDivElement> {
 
 const isGroup = (entry: SidebarItem | SidebarGroup): entry is SidebarGroup => "items" in entry;
 
+/** Пункты без группы, идущие подряд, ложатся в одну группу без подписи: строки вплотную, как в навигации веба, а отступ только между группами */
+function groupsOf(items: readonly (SidebarItem | SidebarGroup)[]): SidebarGroup[] {
+  const groups: { title?: string; items: SidebarItem[]; plain?: true }[] = [];
+  for (const entry of items) {
+    const last = groups.at(-1);
+    if (isGroup(entry)) groups.push({ title: entry.title, items: [...entry.items] });
+    else if (last?.plain) last.items.push(entry);
+    else groups.push({ items: [entry], plain: true });
+  }
+  return groups;
+}
+
+/** Число на пункте: больше 99 это «99+», как `Badge maxValue={99}` в навигации веба */
+const countText = (count: number | string) => (typeof count === "number" && count > 99 ? "99+" : count);
+
 /** Боковое меню разделов рядом с содержимым: настройки, администрирование, справочники с разделами. Вкладки `NavTabs` годятся для двух-пяти разделов, меню для длинного списка с группами. В узком месте, например в сайдбаре Пачки или на телефоне, меню прячется под кнопку с названием текущего раздела. */
 export function Sidebar({ label = "Разделы", items, value, onChange, header, footer, collapsed = false, onCollapsedChange, children, className, style, id, ref }: SidebarProps) {
   const [open, setOpen] = useState(false);
@@ -74,45 +89,44 @@ export function Sidebar({ label = "Разделы", items, value, onChange, head
   });
 
   return (
-    <div ref={ref} id={id} className={cx("pui-sidebar-layout", className)} style={style} data-collapsed={shut || undefined}>
-      <nav ref={nav} className="pui-sidebar" aria-label={label} data-open={open || undefined}>
-        <Button
-          variant="secondary"
-          className="pui-sidebar-toggle"
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={() => setOpen(!open)}
-        >
-          {current ?? label}
-          <Icon name={open ? "chevron-up" : "chevron-down"} size={16} />
-        </Button>
-        <div id={listId} className="pui-sidebar-panel" onClickCapture={(event) => (event.target as Element).closest(".pui-sidebar-item") && setOpen(false)}>
-          {header && <div className="pui-sidebar-header">{header}</div>}
-          <div className="pui-sidebar-groups">
-            {items.map((entry, index) => {
-              const group = isGroup(entry) ? entry : { items: [entry] };
-              return (
+    <div ref={ref} id={id} className={cx("pui-sidebar-frame", className)} style={style}>
+      <div className="pui-sidebar-layout" data-collapsed={shut || undefined}>
+        <nav ref={nav} className="pui-sidebar" aria-label={label} data-open={open || undefined}>
+          <Button
+            variant="secondary"
+            className="pui-sidebar-toggle"
+            aria-expanded={open}
+            aria-controls={listId}
+            onClick={() => setOpen(!open)}
+          >
+            {current ?? label}
+            <Icon name={open ? "chevron-up" : "chevron-down"} size={16} />
+          </Button>
+          <div id={listId} className="pui-sidebar-panel" onClickCapture={(event) => (event.target as Element).closest(".pui-sidebar-item") && setOpen(false)}>
+            {header && <div className="pui-sidebar-header">{header}</div>}
+            <div className="pui-sidebar-groups">
+              {groupsOf(items).map((group, index) => (
                 <div key={index} className="pui-sidebar-group" role={group.title ? "group" : undefined} aria-label={group.title}>
                   {group.title && <div className="pui-sidebar-title">{group.title}</div>}
                   {group.items.map((item) => (
                     <Entry key={item.id} item={item} active={value === item.id} shut={shut} onPick={() => onChange?.(item.id)} />
                   ))}
                 </div>
-              );
-            })}
+              ))}
+            </div>
+            {footer && <div className="pui-sidebar-footer">{footer}</div>}
+            {collapsible && (
+              <IconButton
+                icon={shut ? "panel-left-open" : "panel-left-close"}
+                label={shut ? "Развернуть меню" : "Свернуть меню"}
+                className="pui-sidebar-collapse"
+                onClick={() => onCollapsedChange(!shut)}
+              />
+            )}
           </div>
-          {footer && <div className="pui-sidebar-footer">{footer}</div>}
-          {collapsible && (
-            <IconButton
-              icon={shut ? "panel-left-open" : "panel-left-close"}
-              label={shut ? "Развернуть меню" : "Свернуть меню"}
-              className="pui-sidebar-collapse"
-              onClick={() => onCollapsedChange(!shut)}
-            />
-          )}
-        </div>
-      </nav>
-      <div className="pui-sidebar-content">{children}</div>
+        </nav>
+        <div className="pui-sidebar-content">{children}</div>
+      </div>
     </div>
   );
 }
@@ -121,9 +135,9 @@ function Entry({ item, active, shut, onPick }: { item: SidebarItem; active: bool
   const [tip, hint] = useTip(shut ? item.label : null, false);
   const body = (
     <>
-      {item.icon && <Icon name={item.icon} size={18} />}
+      {item.icon && <Icon name={item.icon} size={20} />}
       <span className="pui-sidebar-label">{item.label}</span>
-      {item.count !== undefined && <span className="pui-sidebar-count">{item.count}</span>}
+      {item.count !== undefined && <span className="pui-sidebar-count">{countText(item.count)}</span>}
     </>
   );
   const props = {

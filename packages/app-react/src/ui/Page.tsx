@@ -13,14 +13,14 @@ export interface PageProps extends Base<HTMLDivElement> {
   tabs?: ReactNode;
   /** Кнопки справа в верхней строке, главная последней. Когда приложение открыто в сайдбаре или в мобильном приложении Пачки, а значок есть у каждой, остаются только значки */
   actions?: ReactNode;
-  /** Ширина содержимого: `wide` 1120, `narrow` 800 для форм и настроек, `full` во всё окно. Экран со своей шириной оборачивает себя во вложенный `<Page width="narrow">`, он только сужает колонку общего. @default "wide" */
-  width?: "wide" | "narrow" | "full";
+  /** Ширина содержимого, как в вебе Пачки. `full` во всё окно с отступами 20 пикселей: списки, таблицы, доски, витрины, где много записей. `narrow` колонка до 800 пикселей по центру: одна запись, настройки, форма. Экран со своей шириной оборачивает себя во вложенный `<Page width="narrow">`, он только сужает колонку общего. @default "full" */
+  width?: "full" | "narrow";
 }
 
 const Inside = createContext(false);
 
 /** Экран приложения: шапка и прокручиваемое содержимое. Шапка из одной строки (вкладки слева, поиск, кнопки справа) или, с `title`, из двух: сверху заголовок, поиск и кнопки, ниже вкладки. Шапку с названием приложения рисует Пачка. */
-export function Page({ children, title, search, tabs, actions, width = "wide", className, ...rest }: PageProps) {
+export function Page({ children, title, search, tabs, actions, width = "full", className, ...rest }: PageProps) {
   const inside = useContext(Inside);
   const Body = inside ? "div" : "main";
   const rows = Boolean(title);

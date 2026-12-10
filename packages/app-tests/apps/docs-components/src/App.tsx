@@ -4,6 +4,7 @@ import { Heading, Page, Tabs } from "@pachca/app-react/ui";
 import * as actions from "./examples/actions";
 import * as calendars from "./examples/calendars";
 import * as charts from "./examples/charts";
+import * as chat from "./examples/chat";
 import * as data from "./examples/data";
 import * as feedback from "./examples/feedback";
 import * as forms from "./examples/forms";
@@ -22,6 +23,7 @@ const GROUPS: Record<string, Record<string, ComponentType>> = {
   charts,
   calendars,
   feedback: { ...feedback, ErrorScreenExample },
+  chat,
   icons,
 };
 const TABS = [
@@ -33,6 +35,7 @@ const TABS = [
   { value: "charts", label: "Графики" },
   { value: "calendars", label: "Календари" },
   { value: "feedback", label: "Ответ экрана" },
+  { value: "chat", label: "Переписка" },
   { value: "icons", label: "Значки" },
 ];
 

@@ -156,6 +156,7 @@ export function CollapsibleExample() {
 }
 
 export function SidebarExample() {
+  const names: Record<string, string> = { general: "Общие", people: "Сотрудники", roles: "Роли и права" };
   const [section, setSection] = useState("general");
   const [collapsed, setCollapsed] = useState(false);
   return (
@@ -178,7 +179,7 @@ export function SidebarExample() {
         },
       ]}
     >
-      <Text>Экран раздела «{section}»</Text>
+      <Text>Экран раздела «{names[section]}»</Text>
     </Sidebar>
   );
 }

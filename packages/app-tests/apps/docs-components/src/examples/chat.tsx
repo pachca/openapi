@@ -15,7 +15,7 @@ import {
 
 export function MessageExample() {
   return (
-    <MessageScroller label="Переписка" height={300}>
+    <MessageScroller label="Переписка" height={400}>
       <Message name="Дарья Титова" presence="online" time="10:42">Монитор заказали, привезут в четверг</Message>
       <Message time="10:43">
         Счёт и договор во вложениях

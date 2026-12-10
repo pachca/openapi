@@ -142,7 +142,7 @@ function missingFile(dir: string): string | null {
       : 'в этой папке нет schema.ts: запустите из папки приложения';
   }
   if (existsSync(join(dir, 'manifest.ts')))
-    return 'manifest.ts больше не читается: права объявляет каждая функция (docs, callers, db, pachca, fetch, calls), ключи и прокси это connection() в server/, вход сотрудников в сервисы это connector() в server/, хосты фронта это defineBrowser в browser.ts, вебхуки и события выводятся из webhook и pachcaEvent. Перенесите и удалите manifest.ts';
+    return 'manifest.ts больше не читается: права объявляет каждая функция (docs, callers, db, pachca, fetch, calls), ключи и прокси это connection() в server/, вход сотрудников в сервисы это connector() в server/, хосты фронта это defineBrowser в browser.ts, камера и микрофон это defineDevice в device.ts, вебхуки и события выводятся из webhook и pachcaEvent. Перенесите и удалите manifest.ts';
   return null;
 }
 
@@ -177,6 +177,14 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
     if (!Array.isArray(hosts)) throw new BuildError('browser.ts: нужен export default defineBrowser({ hosts: [...] })');
     browser = hosts.map(String);
   }
+  let device: string[] | undefined;
+  if (existsSync(join(dir, 'device.ts'))) {
+    const mod = await nodeBundle(dir, join(dir, 'device.ts'), join(tmp, 'device.mjs'), define, inputs);
+    const names = (mod.default as { names?: unknown } | undefined)?.names;
+    if (!Array.isArray(names)) throw new BuildError('device.ts: нужен export default defineDevice({ camera: true })');
+    device = names.map(String);
+    if (device.length === 0) throw new BuildError('device.ts ничего не открывает: укажите camera или microphone, либо удалите файл');
+  }
   const db = builtDb(intro.functions, Object.keys(tables));
   const app = {
     db,
@@ -184,6 +192,7 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
     ...(Object.keys(intro.connections).length ? { connections: intro.connections } : {}),
     ...(Object.keys(intro.connectors).length ? { connectors: intro.connectors } : {}),
     ...(browser?.length ? { browser } : {}),
+    ...(device?.length ? { device } : {}),
     functions: intro.functions,
   };
   return { intro, tables, app };

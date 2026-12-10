@@ -1,6 +1,7 @@
 // Типы объявлений, которых нет в каталоге прав (contract/rights.json): литералы подключений и коннекторов, ответ ctx.fetch,
 // вебхуки и события, хосты браузера. Проверяет tsc --noEmit.
 import { defineBrowser } from "../../src/browser.ts";
+import { defineDevice } from "../../src/device.ts";
 import type { PachcaApi } from "../../src/generated/pachca.ts";
 import { audience, connection, connector, createFunctions, defineSchema, defineTable, doc, v, type Doc, type Validator } from "../../src/server.ts";
 
@@ -86,6 +87,9 @@ void browser.fetch("https://a.tiles.example.com/1/2/3.png");
 void browser.fetch("https://cdn.example.com");
 // @ts-expect-error хоста нет в browser.ts
 void browser.fetch("https://evil.example.com/x");
+
+const media = defineDevice({ camera: true, microphone: true });
+void media.names;
 
 // Аудитории: у открытых функций и событий, хотя бы одна
 export const planners = audience({ name: "Планировщики", docs: "Планируют задачи команды" });

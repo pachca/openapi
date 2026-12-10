@@ -21,7 +21,7 @@ const HTML = `<!doctype html>
 const site: PreviewSite = {
   dir: '/tmp/notes', mode: 'production', title: 'Заметки', hasPreview: true,
   shots: [{ name: 'notes', path: '/notes', click: [] }, { name: 'home', path: '/?tab=1', click: ['Добавить'] }],
-  kinds: { 'notes.list': 'query' }, functions: 1, browserHosts: ['tiles.example.com'],
+  kinds: { 'notes.list': 'query' }, functions: 1, browserHosts: ['tiles.example.com'], devices: [],
   sdk: '/* sdk */', stand: '/* stand */',
   files: new Map([['index.html', Buffer.from(HTML)], ['assets/app.js', Buffer.from('console.log(1)')], ['logo.svg', Buffer.from('<svg/>')]]),
   maps: new Map([['assets/app.js.map', '{}']]),
@@ -72,6 +72,20 @@ describe('документ', () => {
     expect(appCsp(['tiles.example.com'])).toBe(CSP);
     expect(r.headers['cache-control']).toBe('no-store');
     expect(r.headers['x-content-type-options']).toBe('nosniff');
+    expect(r.headers['permissions-policy']).toContain('camera=()');
+    expect(r.headers['permissions-policy']).toContain('microphone=()');
+  });
+
+  test('камера и микрофон открыты только объявленным: заголовок документа и allow фрейма', async () => {
+    const open = await previewServer({ ...site, devices: ['microphone', 'camera'] }, { mode: 'serve' });
+    servers.push(open);
+    const doc = await call(open.port, '/');
+    expect(doc.headers['permissions-policy']).toContain('camera=(self)');
+    expect(doc.headers['permissions-policy']).toContain('microphone=(self)');
+    const stand = await call(open.port, '/_pachca/stand/');
+    expect(stand.body).toContain('allow="camera; microphone"');
+    const closed = await call((await start('serve')).port, '/_pachca/stand/');
+    expect(closed.body).not.toContain('allow=');
   });
 
   test('цвет пространства: стиль сразу за sdk.js, раньше стилей приложения, как его ставит Пачка', async () => {

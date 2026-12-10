@@ -130,27 +130,58 @@
   .pui-pcard { display: flex; flex-direction: column; gap: 10px; width: min(360px, var(--available-width, 360px)); padding: 14px 20px; container: pui / inline-size; }
   .pui-pcard-top { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .pui-pcard-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .pui-pcard-avatar { position: relative; display: inline-flex; flex: none; }
-  .pui-pcard-avatar > .pui-avatar { width: 60px; height: 60px; font-size: 18px; line-height: 60px; }
-  .pui-pcard-avatar[data-presence] > .pui-avatar { -webkit-mask-image: radial-gradient(circle 8.75px at 51.25px 51.25px, transparent 98%, #000); mask-image: radial-gradient(circle 8.75px at 51.25px 51.25px, transparent 98%, #000); }
-  .pui-pcard-avatar[data-presence]::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--pui-green); }
-  .pui-pcard-avatar[data-presence="away"]::after { background: var(--pui-yellow); }
   .pui-pcard-names { display: flex; flex: 1; flex-direction: column; min-width: 0; }
   .pui-pcard-muted, .pui-pcard-title, .pui-pcard-contacts > p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-pcard-muted { color: var(--pui-muted); }
   .pui-pcard-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .pui-pcard-name { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-pcard-status { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  /* На телефоне рядом с именем название статуса: в узкой карточке сжимается оно, а имя остаётся целым, пока статус не сведён к эмодзи */
+  .pui-pcard-line > .pui-status { flex-shrink: 1000; min-width: 14px; }
   .pui-pcard-away { position: relative; display: -webkit-box; padding: 4px 4px 4px 12px; overflow: hidden; border-radius: var(--pui-radius-s); background: var(--pui-yellow-banner); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; }
   .pui-pcard-away::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--pui-yellow); }
   .pui-pcard-contacts { display: flex; flex-direction: column; min-width: 0; }
-  .pui-pcard-tags { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; max-height: 64px; overflow: hidden; }
+  /* Теги как UserGroupTags веба (Markup.tsx): строка через 8 с отступом 8 сверху и снизу. Под указателем в одну строку: что
+     не влезло, спрятано (диктор читает) и собрано в «+N» 14/20 приглушённо с кружками 20 внахлёст на 4, первый сверху; последний
+     видимый тег сжимается с многоточием. Без наведения подсказок у кружков нет: все теги переносятся, «+N» не нужен */
+  .pui-pcard-tags { position: relative; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; padding: 8px 0; overflow: hidden; }
+  .pui-pcard-tags > .pui-tag { flex: 0 1 auto; min-width: 0; }
+  .pui-pcard-more, .pui-pcard-measure { display: none; }
+  .pui-pcard-dots { display: flex; align-items: center; }
+  .pui-pcard-dots > .pui-dot { position: relative; cursor: default; }
+  .pui-pcard-dots > .pui-dot + .pui-dot { margin-left: -4px; }
+  .pui-pcard-dots > :nth-child(1) { z-index: 3; }
+  .pui-pcard-dots > :nth-child(2) { z-index: 2; }
+  .pui-pcard-dots > :nth-child(3) { z-index: 1; }
+  @media (hover: hover) {
+    .pui-pcard-tags { flex-wrap: nowrap; }
+    .pui-pcard-tags > .pui-tag { flex: none; }
+    .pui-pcard-tags > .pui-pcard-last { flex: 0 1 auto; }
+    .pui-pcard-tags > .pui-pcard-over { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .pui-pcard-more { display: flex; flex: none; align-items: center; gap: 4px; color: var(--pui-muted); white-space: nowrap; }
+    .pui-pcard-measure { position: absolute; top: 0; left: 0; display: flex; gap: 8px; width: max-content; visibility: hidden; pointer-events: none; }
+    .pui-pcard-measure > .pui-tag { flex: none; }
+  }
   .pui-pcard-actions { display: flex; flex-wrap: wrap; gap: 10px; }
   .pui-pcard-actions .pui-button-secondary .pui-icon { color: var(--pui-foreground-primary); }
   .pui-pcard-missing { padding: 12px 20px; font-size: 18px; line-height: 26px; font-weight: 500; text-align: center; }
   /* Пока сотрудник грузится, круг стоит без пульса, как пустой аватар Пачки, а имя заменяет одна строка */
   .pui-pcard-wait { width: 60px; height: 60px; background: var(--pui-accent-elevated); animation: none; }
   .pui-pcard-wait-lines > .pui-skeleton-line { width: 128px; max-width: 100%; }
+
+  /* Статус после имени, как UserStatus веба: эмодзи в месте 14 (картинка 18 выходит за него на 4), через 4 от имени. Знак эмодзи
+     системного шрифта шириной в кегль: 18 пикселей, как картинка веба (Emoji size 18), в подсказке 14 (Emoji size 14). Под
+     указателем подсказка: эмодзи и название 14/20 500, ниже срок приглушённо. Без наведения название и срок написаны рядом 13/16
+     приглушённо, как строчный статус веба, и обрезаются многоточием */
+  .pui-status { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; }
+  .pui-status-emoji { flex: none; width: 14px; overflow: visible; font-size: 18px; line-height: 18px; font-weight: 400; white-space: nowrap; cursor: default; }
+  .pui-status-text { min-width: 0; overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+  @media (hover: hover) {
+    .pui-status-text { display: none; }
+  }
+  /* Строчный блок: подсказка меряет свою строку текста, блок внутри строки разбил бы её на части */
+  .pui-status-tip { display: inline-flex; flex-direction: column; align-items: center; font-size: 14px; line-height: 20px; vertical-align: top; }
+  .pui-status-tip-emoji { margin-right: 4px; font-size: 14px; }
+  .pui-status-tip-until { color: var(--pui-muted); }
 
   /* Без наведения кнопка блока кода видна всегда, длинный код не держит палец своей прокруткой, отклик пока палец на ссылке */
   @media (hover: none) {

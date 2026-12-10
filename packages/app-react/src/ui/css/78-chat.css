@@ -168,8 +168,6 @@
   .pui-context-area[data-popup-open] > .pui-list-item, .pui-list .pui-context-row[data-popup-open] { background: var(--pui-card-accent); }
   .pui-context-area[data-popup-open] > .pui-card { background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }
   .pui-dialog .pui-context-area[data-popup-open] > .pui-list-item, .pui-dialog .pui-list .pui-context-row[data-popup-open] { background: var(--pui-button-accent); }
-  /* Карточка у наведения с тенью меню, как карточка сотрудника веба (Markup.tsx), а не мягкой тенью Popover */
-  .pui-hovercard { gap: 8px; padding: 16px; box-shadow: var(--pui-shadow-lg); }
   /* Ячейки 40, как CodeInput веба. Где места меньше (карточка в сайдбаре 350), сжимаются до 24, а не вылезают за край.
      Знак стоит по центру, поэтому без отступов по бокам: у узкой ячейки вся ширина остаётся знаку */
   .pui-otp { display: flex; gap: 8px; min-width: 0; max-width: 100%; }

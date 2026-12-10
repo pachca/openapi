@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Avatar } from "../src/ui/Avatar.tsx";
@@ -102,12 +102,60 @@ test("Avatar: буквы, имя для диктора, один цвет у о�
   expect(list.map(text)).toEqual(["АС", "АС", "АС", "О", "ОР", "", ""]);
   expect(list[0]!.getAttribute("role")).toBe("img");
   expect(list[0]!.getAttribute("aria-label")).toBe("Анна Смирнова");
-  const color = (i: number) => list[i]!.className.match(/pui-avatar-c\d/)?.[0];
+  // Цвет у лица внутри корня: вырез под точку «в сети» маскирует только его
+  const color = (i: number) => $(".pui-avatar-face", list[i]!).className.match(/pui-avatar-c\d/)?.[0];
   expect(color(0)).toBeDefined();
   expect(color(2)).toBe(color(0));
   expect(list[6]!.getAttribute("aria-hidden")).toBe("true");
   expect(list[6]!.getAttribute("aria-label")).toBeNull();
   expect(list[6]!.querySelector("svg")).not.toBeNull();
+});
+
+test("Avatar: точка «в сети» с вырезом, как в Пачке, и имя для диктора с ней", async () => {
+  const el = await render(
+    <>
+      <Avatar name="Анна Смирнова" presence="online" />
+      <Avatar name="Анна Смирнова" presence="away" size={60} />
+      <Avatar name="Анна Смирнова" presence="offline" />
+      <Avatar name="Заявки" shape="square" presence="online" />
+      <Avatar name="Анна Смирнова" presence="online" decorative />
+    </>
+  );
+  const [online, away, offline, square, decorative] = all(".pui-avatar", el);
+  expect(online!.dataset.presence).toBe("online");
+  expect(online!.getAttribute("aria-label")).toBe("Анна Смирнова, в сети");
+  expect(away!.dataset.presence).toBe("away");
+  expect(away!.getAttribute("aria-label")).toBe("Анна Смирнова, нет на месте");
+  expect(away!.classList.contains("pui-avatar-60")).toBe(true);
+  expect(offline!.hasAttribute("data-presence")).toBe(false);
+  expect(offline!.getAttribute("aria-label")).toBe("Анна Смирнова");
+  // У квадратного аватара приложения точки не бывает
+  expect(square!.hasAttribute("data-presence")).toBe(false);
+  expect(decorative!.dataset.presence).toBe("online");
+  expect(decorative!.getAttribute("aria-label")).toBeNull();
+  // Корень держит только лицо: точку рисует ::after корня поверх выреза
+  expect([...online!.children].map((child) => child.className)).toEqual([expect.stringMatching(/^pui-avatar-face pui-avatar-c\d$/)]);
+});
+
+test("CSS: точка и вырез аватара по размерам веба (ui/Avatar.tsx: compoundVariants и CLIP_PATHS)", () => {
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  const vars = (selector: string) => {
+    const body = new RegExp(`\\n\\s*${selector.replace(/\./g, "\\.")} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+    const get = (name: string) => new RegExp(`--pui-avatar-${name}: ([^;]+);`).exec(body)?.[1];
+    return [get("dot"), get("dot-at"), get("cut")];
+  };
+  const cut = (r: string, at: string) => `radial-gradient(circle ${r} at ${at} ${at}, transparent 98%, #000)`;
+  expect(vars(".pui-avatar")).toEqual(["10px", "0px", cut("7px", "31px")]);
+  expect(vars(".pui-avatar-20")).toEqual(["8px", "-1px", cut("6px", "17px")]);
+  expect(vars(".pui-avatar-28")).toEqual(["8px", "0px", cut("6px", "24px")]);
+  expect(vars(".pui-avatar-48")).toEqual(["10px", "2px", cut("7px", "41px")]);
+  expect(vars(".pui-avatar-60")).toEqual(["12px", "3px", cut("8.75px", "51.25px")]);
+  expect(vars(".pui-avatar-88")).toEqual(["14px", "6px", cut("9px", "75px")]);
+  expect(css).toContain(".pui-avatar[data-presence] > .pui-avatar-face { -webkit-mask-image: var(--pui-avatar-cut); mask-image: var(--pui-avatar-cut); }");
+  expect(css).toMatch(/\.pui-avatar\[data-presence\]::after \{[^}]*background: var\(--pui-green\)/);
+  expect(css).toContain('.pui-avatar[data-presence="away"]::after { background: var(--pui-yellow); }');
+  // Корень не обрезает: иначе точка у края 20 пикселей (right -1) срезалась бы
+  expect(/\n\s*\.pui-avatar \{([^}]*)\}/.exec(css)?.[1]).not.toContain("overflow");
 });
 
 test("Avatar: картинка не загрузилась, остаются буквы, новая картинка пробуется заново", async () => {
@@ -171,6 +219,44 @@ test("Person: имя читается один раз, вторая строка
   expect($(".pui-avatar", el).className).toContain("pui-avatar-36");
 });
 
+test("Person: точка «в сети» на аватаре, диктор читает её после имени", async () => {
+  const el = await render(
+    <>
+      <Person name="Анна Смирнова" presence="online" />
+      <Person name="Дарья Титова" presence="away" />
+      <Person name="Олег" presence="offline" />
+    </>
+  );
+  const [anna, daria, oleg] = all(".pui-person", el);
+  expect($(".pui-avatar", anna!).dataset.presence).toBe("online");
+  expect(text($(".pui-person-who .pui-hidden", anna!))).toBe(", в сети");
+  expect(text($(".pui-person-who .pui-hidden", daria!))).toBe(", нет на месте");
+  expect(oleg!.querySelector(".pui-hidden")).toBeNull();
+  expect($(".pui-avatar", oleg!).hasAttribute("data-presence")).toBe(false);
+});
+
+test("Person: статус эмодзи после имени, название и срок в подсказке под указателем", async () => {
+  // Часы только для Date: срок считается от «сейчас», а таймеры подсказки идут как обычно
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 10, 12, 0) });
+  onTestFinished(() => void vi.useRealTimers());
+  const el = await render(<Person name="Анна" status={{ emoji: "🏖", title: "В отпуске", until: "2026-12-12T18:00" }} badge={<Badge>Гость</Badge>} />);
+  expect([...$(".pui-person-who", el).children].map((child) => child.className)).toEqual(["pui-person-name", "pui-status"]);
+  const emoji = $(".pui-status-emoji", el);
+  expect(text(emoji)).toBe("🏖");
+  expect(emoji.getAttribute("aria-label")).toBe("Статус: В отпуске, до 12.12 18:00");
+  // В строке Person название не пишется рядом: оно в подсказке и в PersonCard
+  expect(el.querySelector(".pui-status-text")).toBeNull();
+  await point(emoji, "pointerover");
+  await wait(350);
+  expect(tips()).toEqual(["🏖В отпускедо 12.12 18:00"]);
+  await point(emoji, "pointerout");
+  await wait(200);
+  await render(<Person name="Анна" status={{ emoji: "🏖" }} />);
+  expect($(".pui-status-emoji", el).getAttribute("aria-label")).toBe("Статус: Без названия");
+  await render(<Person name="Анна" status={{ emoji: "" }} />);
+  expect(el.querySelector(".pui-status")).toBeNull();
+});
+
 test("AvatarGroup: первые три и число остальных, имена всех", async () => {
   const people = ["Анна", "Иван", "Мария", "Олег", "Юлия"].map((name) => ({ name }));
   const el = await render(<AvatarGroup people={people} />);
@@ -179,6 +265,19 @@ test("AvatarGroup: первые три и число остальных, име�
   expect($(".pui-avatars", el).getAttribute("aria-label")).toBe("Анна, Иван, Мария, Олег, Юлия");
   await render(<AvatarGroup people={[]} />);
   expect(text(el)).toBe("");
+});
+
+test("Badge: `md` выше на 4, как Label size=mid веба", async () => {
+  const el = await render(
+    <>
+      <Badge>Гость</Badge>
+      <Badge size="md">Гость</Badge>
+    </>
+  );
+  const [sm, md] = all(".pui-badge", el);
+  expect(sm!.classList.contains("pui-badge-md")).toBe(false);
+  expect(md!.classList.contains("pui-badge-md")).toBe(true);
+  expect(readFileSync("src/ui/css/60-data.css", "utf8")).toContain(".pui-badge-md { padding: 4px 10px; }");
 });
 
 test("Counter, Dot, EmojiIcon", async () => {
@@ -198,6 +297,31 @@ test("Counter, Dot, EmojiIcon", async () => {
   expect(dots.map((dot) => dot.getAttribute("aria-label"))).toEqual([null, "Непрочитано"]);
   expect(dots[0]!.getAttribute("aria-hidden")).toBe("true");
   expect($(".pui-emoji", el).getAttribute("aria-hidden")).toBe("true");
+  // Цвет кружка одной переменной: её же берёт кольцо тега в таблице
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  expect(css).toContain(".pui-dot-green { --pui-own: var(--pui-green); }");
+  expect(css).not.toContain(".pui-dot-green::before");
+});
+
+test("Dot с подписью: кружок 12 через 6 от текста, как «В сети» в профиле веба, текст читается сам", async () => {
+  const el = await render(
+    <>
+      <Dot tone="green">В сети</Dot>
+      <Dot color="#FFA84F">Маркетинг</Dot>
+    </>
+  );
+  const [online, own] = all(".pui-dot", el);
+  expect(online!.className).toBe("pui-dot pui-dot-text pui-dot-green");
+  expect(online!.hasAttribute("aria-hidden")).toBe(false);
+  expect(online!.hasAttribute("role")).toBe(false);
+  expect(text(online!)).toBe("В сети");
+  expect(own!.style.getPropertyValue("--pui-own")).toBe("#FFA84F");
+  await point(online!, "pointerover");
+  await wait(350);
+  expect(tips()).toEqual([]);
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  expect(css).toContain(".pui-dot-text::before { flex: none; width: 12px; height: 12px; }");
+  expect(/\.pui-dot-text \{[^}]*gap: 6px/.test(css)).toBe(true);
 });
 
 test("Tag: крупный кружок цвета тега и название, свой цвет попадает в кружок", async () => {
@@ -211,8 +335,41 @@ test("Tag: крупный кружок цвета тега и название, 
   const tags = all(".pui-tag", el);
   expect(tags.map(text)).toEqual(["Вся_компания", "Design", "Найм"]);
   expect(tags.every((tag) => $(".pui-dot", tag).classList.contains("pui-dot-lg"))).toBe(true);
+  // Без цвета кружок бледный, как у тега без цвета в вебе (UserCustomTags.tsx: var(--color-accent-elevated))
+  expect($(".pui-dot", tags[0]!).style.getPropertyValue("--pui-own")).toBe("var(--pui-accent-elevated)");
+  expect($(".pui-dot", tags[0]!).classList.contains("pui-dot-gray")).toBe(false);
   expect($(".pui-dot", tags[1]!).style.getPropertyValue("--pui-own")).toBe("#8739E5");
   expect($(".pui-dot", tags[2]!).classList.contains("pui-dot-green")).toBe(true);
+  // Обрезанное название видно целиком под указателем, как title тега в вебе
+  expect($(".pui-tag-text", tags[0]!).getAttribute("title")).toBe("Вся_компания");
+  await render(
+    <Tag>
+      <b>Жирный</b>
+    </Tag>
+  );
+  expect($(".pui-tag-text", el).hasAttribute("title")).toBe(false);
+});
+
+test("Tag в таблице: строкой, кольцо 12 и текст 12/16 через 12, как теги в таблице сотрудников веба", async () => {
+  const rows = [{ id: 1, name: "Анна", tags: ["Финансы", "Москва"] }];
+  const el = await render(
+    <Table
+      label="Теги"
+      rows={rows}
+      rowKey={(row) => row.id}
+      columns={[
+        { title: "Имя", cell: (row) => row.name },
+        { title: "Теги", cell: (row) => <>{row.tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}</> },
+      ]}
+    />
+  );
+  expect(el.querySelector(".pui-table td > .pui-tag + .pui-tag")).not.toBeNull();
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  expect(css).toMatch(/\.pui-table td \.pui-tag \{ display: inline; margin-right: 12px; font-size: 12px; line-height: 16px;/);
+  expect(css).toContain(".pui-table td .pui-tag:last-child { margin-right: 0; }");
+  expect(css).toMatch(/\.pui-table td \.pui-tag > \.pui-dot \{[^}]*width: 12px; height: 12px; margin-right: 6px/);
+  expect(css).toMatch(/\.pui-table td \.pui-tag > \.pui-dot::before \{[^}]*border: 2px solid var\(--pui-own, var\(--pachca-primary\)\); background: none;/);
+  expect(css).toContain(".pui-table td .pui-tag-text { display: inline; overflow: visible; }");
 });
 
 // ---------------------------------------------------------------- Banner, Empty, Loading, ErrorScreen

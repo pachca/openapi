@@ -7,12 +7,14 @@ export interface BadgeProps extends Base<HTMLSpanElement> {
   children: ReactNode;
   /** Смысл: `gray` нейтрально, `blue` идёт, `green` готово, `yellow` ждёт, `red` отказ, `purple` особое. @default "gray" */
   tone?: "gray" | "blue" | "green" | "yellow" | "red" | "purple";
+  /** `md` выше на 4 пикселя: рядом с крупным заголовком, как «Гость» под именем в профиле Пачки. @default "sm" */
+  size?: "sm" | "md";
 }
 
 /** Бейдж: статус или роль. Категорию с цветом рисует `Tag`. Не нажимается, для выбора берите `Filter`. */
-export function Badge({ children, tone = "gray", className, style, id, ref }: BadgeProps) {
+export function Badge({ children, tone = "gray", size = "sm", className, style, id, ref }: BadgeProps) {
   return (
-    <span ref={ref} id={id} className={cx("pui-badge", `pui-badge-${tone}`, className)} style={style}>
+    <span ref={ref} id={id} className={cx("pui-badge", `pui-badge-${tone}`, size === "md" && "pui-badge-md", className)} style={style}>
       <span className="pui-badge-text">{children}</span>
     </span>
   );

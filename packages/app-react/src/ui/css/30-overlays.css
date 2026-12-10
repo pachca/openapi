@@ -39,6 +39,16 @@
   .pui-tip[data-instant] { animation: none; }
   .pui-tip[data-leaving] { opacity: 0; scale: 0.95; animation: none; transition: opacity 0.15s var(--pui-ease), scale 0.15s var(--pui-ease); }
   @keyframes pui-tip-in { from { opacity: 0; scale: 0.95; } }
+  /* Карточка при наведении как превью реакции веба (ThreadButtonAndReactions.tsx: PreviewCard.Popup rounded-md bg-tooltip px-2 py-1.5
+     text-xs font-medium, scale-95 при появлении, стрелка 10 на 5): тёмная, без тени и обводки, текст по центру. Ширина по
+     содержимому не больше 240, как подсказка с прочитавшими (MessageStatus.tsx: max-w-[240px] text-balance) */
+  .pui-hovercard { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; box-sizing: border-box; width: max-content; max-width: min(240px, var(--available-width, 240px)); padding: 6px 8px; border-radius: var(--pui-radius-s); background: var(--pui-tooltip); color: var(--pui-tooltip-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: center; text-wrap: balance; overflow-wrap: break-word; transform-origin: var(--transform-origin); transition: scale 0.15s var(--pui-ease), opacity 0.15s var(--pui-ease); }
+  .pui-hovercard[data-starting-style], .pui-hovercard[data-ending-style] { opacity: 0; scale: 0.95; }
+  .pui-hovercard:focus-visible { outline: none; }
+  .pui-hovercard .pui-text { font-size: inherit; line-height: inherit; font-weight: inherit; }
+  .pui-hovercard-arrow { display: flex; fill: var(--pui-tooltip); }
+  .pui-hovercard-arrow[data-side="top"] { bottom: -5px; }
+  .pui-hovercard-arrow[data-side="bottom"] { top: -5px; rotate: 180deg; }
 
   /* Всплывающие панели: меню, панель у кнопки */
   .pui-positioner { z-index: 1000; }
@@ -188,7 +198,7 @@
   @keyframes pui-toast-in { from { opacity: 0; translate: 0 150%; } }
 
   @media (prefers-reduced-motion: reduce) {
-    .pui-popup[data-starting-style], .pui-popup[data-ending-style] { scale: none; }
+    .pui-popup[data-starting-style], .pui-popup[data-ending-style], .pui-hovercard[data-starting-style], .pui-hovercard[data-ending-style] { scale: none; }
     .pui-tip[data-leaving] { scale: none; }
     .pui-tip, .pui-dialog, .pui-toast { animation-name: pui-fade-in; }
     .pui-tabs-bar, .pui-toast { transition: none; }

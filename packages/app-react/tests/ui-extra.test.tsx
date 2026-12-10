@@ -288,7 +288,7 @@ test("ContextMenu: подпись группы над пунктами, как �
   expect(css).toMatch(/\.pui-context-menu \{ min-width: min\(240px, var\(--available-width\)\); \}/);
 });
 
-test("HoverCard: триггер остаётся, карточка с содержимым открывается по фокусу с клавиатуры", async () => {
+test("HoverCard: тёмная карточка как превью реакции веба, открывается через 300 мс под указателем, закрывается через 100", async () => {
   await show(
     <HoverCard trigger={<a href="https://example.com">Пачка</a>} width={300}>
       <p>Мессенджер для рабочих чатов</p>
@@ -301,9 +301,43 @@ test("HoverCard: триггер остаётся, карточка с содер
     link.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
     link.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
   });
-  await pause(700);
+  await pause(200);
+  expect(document.querySelector(".pui-hovercard")).toBeNull();
+  await pause(150);
   const card = document.querySelector<HTMLElement>(".pui-hovercard");
   expect(card).not.toBeNull();
   expect(card!.textContent).toBe("Мессенджер для рабочих чатов");
+  // Не белая панель: без pui-popup, своя тёмная карточка с шириной по свойству
+  expect(card!.className).toBe("pui-hovercard");
   expect(card!.style.width).toBe("300px");
+  expect($(".pui-hovercard-arrow path", card!).getAttribute("d")).toBe("M0 0L5 5L10 0Z");
+  await act(async () => {
+    link.dispatchEvent(new PointerEvent("pointerleave", { bubbles: false, pointerType: "mouse" }));
+    link.dispatchEvent(new MouseEvent("mouseleave", { bubbles: false }));
+    link.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }));
+  });
+  await pause(40);
+  expect(document.querySelector(".pui-hovercard:not([data-ending-style])")).not.toBeNull();
+  await pause(300);
+  expect(document.querySelector(".pui-hovercard:not([data-ending-style])")).toBeNull();
+});
+
+test("HoverCard: без ширины по содержимому не шире 240, открывается и фокусом с клавиатуры", async () => {
+  await show(
+    <>
+      <HoverCard trigger={<a href="https://example.com">Пачка</a>}>Мессенджер</HoverCard>
+      <button type="button">до</button>
+    </>
+  );
+  const link = $<HTMLAnchorElement>("a");
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    link.focus();
+  });
+  await pause(700);
+  const card = $(".pui-hovercard");
+  expect(card.style.width).toBe("");
+  const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  expect(css).toMatch(/\.pui-hovercard \{[^}]*width: max-content; max-width: min\(240px, var\(--available-width, 240px\)\); padding: 6px 8px; border-radius: var\(--pui-radius-s\); background: var\(--pui-tooltip\); color: var\(--pui-tooltip-foreground\); font-size: 12px; line-height: 16px; font-weight: 500; text-align: center;/);
+  expect(css).not.toMatch(/\.pui-hovercard \{[^}]*box-shadow/);
 });

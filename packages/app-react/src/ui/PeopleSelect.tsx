@@ -27,7 +27,7 @@ export interface PeopleSelectProps extends FieldBase, Base<HTMLInputElement> {
 export function PeopleSelect({ value, onChange, options, placeholder = "Выберите сотрудника", variant = "field", allLabel, id, ref, ...rest }: PeopleSelectProps) {
   const items = useMemo(() => toPeople(options), [options]);
   const filtered = useMemo(
-    () => options?.map(({ id: own, name, avatar, description, disabled }) => ({ value: own, label: name, ...(description ? { description } : {}), ...(disabled ? { disabled } : {}), start: <Avatar name={name} src={avatar} size={20} decorative /> })),
+    () => options?.map(({ id: own, name, avatar, description, disabled, presence }) => ({ value: own, label: name, ...(description ? { description } : {}), ...(disabled ? { disabled } : {}), start: <Avatar name={name} src={avatar} size={20} presence={presence} decorative /> })),
     [options]
   );
   if (variant === "filter") {

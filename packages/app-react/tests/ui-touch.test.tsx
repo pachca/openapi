@@ -755,6 +755,26 @@ test("CSS: на телефоне поля не мельче 16 px, без всп
   expect(coarse(".pui-context-row")[0]?.body).toContain("user-select: none");
 });
 
+test("CSS: без наведения теги карточки сотрудника переносятся, а статус написан словами: подсказок там нет", () => {
+  const rules = rulesOf(readFileSync(`${CSS_DIR}/70-text.css`, "utf8"));
+  const hover = (rule: { around: string[] }) => rule.around.includes("@media (hover: hover)");
+  // «+N» с подсказками у кружков и прятанье лишних тегов только с мышью, без неё теги идут в несколько строк
+  const more = rules.filter((rule) => rule.selector === ".pui-pcard-more" && rule.body.includes("display: flex"));
+  expect(more.length).toBeGreaterThan(0);
+  expect(more.every(hover)).toBe(true);
+  const over = rules.filter((rule) => rule.selector.includes(".pui-pcard-over"));
+  expect(over.length).toBeGreaterThan(0);
+  expect(over.every(hover)).toBe(true);
+  expect(rules.find((rule) => rule.selector === ".pui-pcard-tags" && !hover(rule))?.body).toContain("flex-wrap: wrap");
+  expect(rules.find((rule) => rule.selector === ".pui-pcard-more, .pui-pcard-measure" && !hover(rule))?.body).toBe("display: none;");
+  // Название и срок статуса рядом с эмодзи прячутся только с мышью: у неё есть подсказка
+  const hidden = rules.filter((rule) => rule.selector === ".pui-status-text" && rule.body.includes("display: none"));
+  expect(hidden.length).toBe(1);
+  expect(hidden.every(hover)).toBe(true);
+  // В узкой карточке сжимается название статуса, а не имя
+  expect(rules.find((rule) => rule.selector === ".pui-pcard-line > .pui-status")?.body).toContain("flex-shrink: 1000");
+});
+
 test("CSS: ряды, что прокручиваются вбок, на краю не тянут за собой экран и Пачку", () => {
   const rules = sheets.flatMap(({ css }) => rulesOf(css));
   for (const row of [".pui-segments", ".pui-toggles", ".pui-tabs-list", ".pui-carousel-track"]) {

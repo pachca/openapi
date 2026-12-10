@@ -19,6 +19,8 @@ export interface MessageProps extends Base<HTMLDivElement> {
   icon?: IconName;
   /** Автор бот: после имени серая метка «Бот», как в Пачке. Значок робота вместо букв даёт `icon="bot"` */
   bot?: boolean;
+  /** Автор в сети: точка на аватаре, как в ленте Пачки. Только с `name` */
+  presence?: "online" | "away" | "offline";
   /** Время: «10:42». Рядом с именем, а у сообщения без имени слева, на месте аватара: видно при наведении, на телефоне всегда */
   time?: string;
   /** Отправка, как в Пачке: `sending` через 4 секунды показывает часы после времени, `failed` красный треугольник, нажатие открывает меню «Повторить отправку» и «Удалить сообщение» */
@@ -91,13 +93,13 @@ function Status({ status, onRetry, onDelete }: Pick<MessageProps, "status" | "on
 }
 
 /** Сообщение в ленте, как в Пачке: строка во всю ширину, слева аватар, справа имя со временем и текст. Свои и чужие выглядят одинаково. Подряд идущие сообщения одного автора ставьте одно под другим без `name`: время у них слева, на месте аватара. Несколько сообщений кладите в `MessageScroller` или `Card` вплотную, без промежутков: строку выделяет наведение. Пузырь вокруг текста для ответов ассистента даёт `Bubble`. */
-export function Message({ children, name, avatar, icon, bot, time, status, onRetry, onDelete, className, style, id, ref }: MessageProps) {
+export function Message({ children, name, avatar, icon, bot, presence, time, status, onRetry, onDelete, className, style, id, ref }: MessageProps) {
   const pictured = Boolean(name || icon);
   const state = status && <Status key={status} status={status} onRetry={onRetry} onDelete={onDelete} />;
   return (
     <div ref={ref} id={id} className={cx("pui-message", className)} style={style} data-status={status}>
       {pictured ? (
-        <Avatar name={name ?? "Бот"} src={avatar} icon={icon} size={36} decorative={!!name} />
+        <Avatar name={name ?? "Бот"} src={avatar} icon={icon} size={36} presence={name ? presence : undefined} decorative={!!name} />
       ) : (
         // Без аватара на его месте время, видное при наведении, и состояние отправки, как в вебе
         <span className="pui-message-gap">

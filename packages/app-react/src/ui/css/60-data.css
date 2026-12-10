@@ -14,16 +14,23 @@
     --pui-edge: rgb(0 0 0 / 16%);
   }
 
-  /* Аватар */
-  .pui-avatar { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; width: 36px; height: 36px; border-radius: 50%; color: var(--pui-avatar-foreground); font-size: 13px; line-height: 36px; font-weight: 700; white-space: nowrap; vertical-align: top; -webkit-user-select: none; user-select: none; }
-  .pui-avatar-20 { width: 20px; height: 20px; font-size: 9px; line-height: 20px; font-weight: 800; letter-spacing: -0.3px; }
-  .pui-avatar-28 { width: 28px; height: 28px; font-size: 11px; line-height: 28px; }
-  .pui-avatar-48 { width: 48px; height: 48px; font-size: 15px; line-height: 48px; }
-  .pui-avatar-88 { width: 88px; height: 88px; font-size: 34px; line-height: 88px; }
+  /* Аватар. Корень держит размер, место и точку «в сети», лицо внутри него держит цвет, буквы и картинку: вырез под точку
+     маскирует только лицо, как clip-path веба (ui/Avatar.tsx). Точка и вырез по размерам веба (compoundVariants и CLIP_PATHS):
+     точка, её отступ от края и круг выреза с центром точки, между ними кольцо 2 (у 60 пикселей 2,75) */
+  .pui-avatar { --pui-avatar-dot: 10px; --pui-avatar-dot-at: 0px; --pui-avatar-cut: radial-gradient(circle 7px at 31px 31px, transparent 98%, #000); position: relative; display: inline-flex; flex: none; width: 36px; height: 36px; border-radius: 50%; color: var(--pui-avatar-foreground); font-size: 13px; line-height: 36px; font-weight: 700; white-space: nowrap; vertical-align: top; -webkit-user-select: none; user-select: none; }
+  .pui-avatar-face { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
+  .pui-avatar-20 { --pui-avatar-dot: 8px; --pui-avatar-dot-at: -1px; --pui-avatar-cut: radial-gradient(circle 6px at 17px 17px, transparent 98%, #000); width: 20px; height: 20px; font-size: 9px; line-height: 20px; font-weight: 800; letter-spacing: -0.3px; }
+  /* 28 только в SDK: точка 8 у края, кольцо 2, как у соседних размеров */
+  .pui-avatar-28 { --pui-avatar-dot: 8px; --pui-avatar-dot-at: 0px; --pui-avatar-cut: radial-gradient(circle 6px at 24px 24px, transparent 98%, #000); width: 28px; height: 28px; font-size: 11px; line-height: 28px; }
+  .pui-avatar-48 { --pui-avatar-dot: 10px; --pui-avatar-dot-at: 2px; --pui-avatar-cut: radial-gradient(circle 7px at 41px 41px, transparent 98%, #000); width: 48px; height: 48px; font-size: 15px; line-height: 48px; }
+  /* 60 как аватар карточки сотрудника веба (size n: h-15 text-[18px]) */
+  .pui-avatar-60 { --pui-avatar-dot: 12px; --pui-avatar-dot-at: 3px; --pui-avatar-cut: radial-gradient(circle 8.75px at 51.25px 51.25px, transparent 98%, #000); width: 60px; height: 60px; font-size: 18px; line-height: 60px; }
+  .pui-avatar-88 { --pui-avatar-dot: 14px; --pui-avatar-dot-at: 6px; --pui-avatar-cut: radial-gradient(circle 9px at 75px 75px, transparent 98%, #000); width: 88px; height: 88px; font-size: 34px; line-height: 88px; }
   .pui-avatar-square { border-radius: var(--pui-radius-s); font-size: 14px; font-weight: 500; letter-spacing: 0; }
   .pui-avatar-square.pui-avatar-20 { border-radius: calc(var(--pachca-radius) * 0.5); font-size: 12px; }
   .pui-avatar-square.pui-avatar-28 { font-size: 13px; }
   .pui-avatar-square.pui-avatar-48 { border-radius: var(--pui-radius-m); font-size: 18px; }
+  .pui-avatar-square.pui-avatar-60 { border-radius: var(--pui-radius-m); font-size: 22px; }
   .pui-avatar-square.pui-avatar-88 { border-radius: var(--pui-radius-l); font-size: 34px; }
   .pui-avatar-c0 { background: var(--pui-avatar-0); }
   .pui-avatar-c1 { background: var(--pui-avatar-1); }
@@ -35,13 +42,19 @@
   .pui-avatar-c7 { background: var(--pui-avatar-7); }
   .pui-avatar-icon { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
   .pui-avatar-picture { background: var(--pui-accent-elevated); }
-  .pui-avatar > img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 90ms ease-in-out; }
-  .pui-avatar > img.pui-shown { opacity: 1; }
+  .pui-avatar-face > img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 90ms ease-in-out; }
+  .pui-avatar-face > img.pui-shown { opacity: 1; }
+  /* В сети: зелёная точка, нет на месте: жёлтая (UserAvatars.tsx), в обеих темах одни токены */
+  .pui-avatar[data-presence] > .pui-avatar-face { -webkit-mask-image: var(--pui-avatar-cut); mask-image: var(--pui-avatar-cut); }
+  .pui-avatar[data-presence]::after { content: ""; position: absolute; right: var(--pui-avatar-dot-at); bottom: var(--pui-avatar-dot-at); width: var(--pui-avatar-dot); height: var(--pui-avatar-dot); border-radius: 50%; background: var(--pui-green); }
+  .pui-avatar[data-presence="away"]::after { background: var(--pui-yellow); }
 
   .pui-person { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; vertical-align: top; text-align: left; }
   .pui-person-two { gap: 12px; }
   .pui-person-text { display: flex; flex-direction: column; min-width: 0; }
   .pui-person-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  /* Имя и статус вместе, как withName в UserAvatars.tsx веба: flex items-center gap-1, бейдж после них */
+  .pui-person-who { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .pui-person:not(.pui-person-two) .pui-person-line { gap: 8px; }
   .pui-person-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .pui-person-description { overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
@@ -60,6 +73,8 @@
 
   /* Метки и счётчики */
   .pui-badge { display: inline-flex; flex: none; max-width: 100%; padding: 2px 8px; border-radius: 16px; font-size: 12px; line-height: 16px; font-weight: 500; vertical-align: middle; }
+  /* Выше на 4, как Label size="mid" веба (legacy/ui/Label: px-2.5 py-1) под именем в профиле */
+  .pui-badge-md { padding: 4px 10px; }
   .pui-badge-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-badge-gray { background: var(--pui-accent-elevated); color: var(--pui-muted); }
   .pui-badge-blue { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
@@ -74,13 +89,19 @@
   .pui-dot { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; vertical-align: middle; }
   .pui-dot::before { width: 8px; height: 8px; border-radius: 50%; background: var(--pui-own, var(--pachca-primary)); content: ""; }
   .pui-dot-lg::before { width: 20px; height: 20px; }
+  /* Цвет кружка одной переменной, как один color у TagColorDot веба: её берут и заливка, и кольцо тега в таблице.
+     Свой цвет (`color`) ставится в style, у каждой точки своё значение, чужое не наследуется */
+  .pui-dot-blue { --pui-own: var(--pachca-primary); }
+  .pui-dot-gray { --pui-own: var(--pui-muted-icon); }
+  .pui-dot-green { --pui-own: var(--pui-green); }
+  .pui-dot-yellow { --pui-own: var(--pui-yellow); }
+  .pui-dot-red { --pui-own: var(--pui-destructive); }
+  /* С подписью кружок 12 через 6 от текста, как «В сети» в профиле веба (UserSidebar.tsx: before:mr-1.5 before:h-3 before:w-3) */
+  .pui-dot-text { width: auto; height: auto; justify-content: flex-start; gap: 6px; min-width: 0; max-width: 100%; }
+  .pui-dot-text::before { flex: none; width: 12px; height: 12px; }
+  .pui-dot-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-tag { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; font-size: 14px; line-height: 20px; vertical-align: middle; }
   .pui-tag-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-dot-blue::before { background: var(--pachca-primary); }
-  .pui-dot-gray::before { background: var(--pui-muted-icon); }
-  .pui-dot-green::before { background: var(--pui-green); }
-  .pui-dot-yellow::before { background: var(--pui-yellow); }
-  .pui-dot-red::before { background: var(--pui-destructive); }
 
   /* Сообщение внутри страницы */
   .pui-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; position: relative; padding: 10px 20px; border-radius: var(--pui-radius-s); font-size: 13px; line-height: 16px; }
@@ -141,6 +162,14 @@
   /* Ячейки 13/16, первый столбец и сотрудник в любой ячейке 14/20, как в таблицах веба */
   .pui-table td { height: 44px; font-size: 13px; line-height: 16px; }
   .pui-table td .pui-person { font-size: 14px; line-height: 20px; }
+  /* Теги в ячейке строкой, как CustomTagList inline в таблице сотрудников веба: текст 12/16, через 12, кольцо 12 толщиной 2
+     в цвете тега и 6 до текста (TagColorDot appearance="outline"). Строку обрезает многоточием сама ячейка, в узкой ячейке
+     на всю ширину теги переносятся между собой: отступ справа, как mr-3 last:mr-0 веба, остаётся в конце строки */
+  .pui-table td .pui-tag { display: inline; margin-right: 12px; font-size: 12px; line-height: 16px; white-space: nowrap; vertical-align: baseline; }
+  .pui-table td .pui-tag:last-child { margin-right: 0; }
+  .pui-table td .pui-tag > .pui-dot { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: middle; }
+  .pui-table td .pui-tag > .pui-dot::before { display: block; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid var(--pui-own, var(--pachca-primary)); background: none; }
+  .pui-table td .pui-tag-text { display: inline; overflow: visible; }
   .pui-table tbody > tr:last-child > td { border-bottom: 0; }
   .pui-table th[style], .pui-table td[style] { width: var(--pui-width); min-width: var(--pui-width); max-width: var(--pui-width); }
   .pui-table .pui-table-grow { width: 100%; min-width: 270px; max-width: 0; }
@@ -291,6 +320,6 @@
 
   @media (prefers-reduced-motion: reduce) {
     .pui-skeleton-line, .pui-skeleton-circle, .pui-table .pui-table-more[aria-hidden] > td { animation: none; }
-    .pui-board-column, .pui-avatar > img, .pui-table .pui-table-first { transition: none; }
+    .pui-board-column, .pui-avatar-face > img, .pui-table .pui-table-first { transition: none; }
   }
 }

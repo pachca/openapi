@@ -410,6 +410,27 @@ test("PeopleSelect: id не из списка подписан, пока спи�
   expect(loading!.placeholder).toBe("");
 });
 
+test("PeopleSelect и PeopleMultiSelect: точка «в сети» на аватаре в списке и в выбранном, как в выборе людей веба", async () => {
+  const people = [
+    { id: "1", name: "Анна Смирнова", presence: "online" as const },
+    { id: "2", name: "Алёна Ёлкина", presence: "away" as const },
+    { id: "3", name: "Иван Петров" },
+  ];
+  const el = await render(
+    <>
+      <PeopleSelect label="Ответственный" value="1" options={people} onChange={() => {}} />
+      <PeopleMultiSelect label="Участники" value={["2"]} options={people} onChange={() => {}} />
+    </>
+  );
+  const [single] = el.querySelectorAll<HTMLInputElement>("input[role=combobox]");
+  expect(single!.closest(".pui-field")!.querySelector<HTMLElement>(".pui-choice-start .pui-avatar")!.dataset.presence).toBe("online");
+  expect(el.querySelector<HTMLElement>(".pui-picked .pui-avatar")?.dataset.presence).toBe("away");
+  await press(single!);
+  await wait(300);
+  const avatars = [...document.querySelectorAll<HTMLElement>("[role=option] .pui-avatar")];
+  expect(avatars.map((avatar) => avatar.dataset.presence ?? null)).toEqual(["online", "away", null]);
+});
+
 test("PeopleMultiSelect: добавляет в конец, отдаёт id", async () => {
   const onChange = vi.fn();
   const el = await render(<PeopleMultiSelect label="Участники" value={["2"]} options={PEOPLE} onChange={onChange} />);

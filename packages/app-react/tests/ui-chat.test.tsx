@@ -74,6 +74,21 @@ test("Message: аватар, имя со временем рядом, подря
   expect(all(".pui-message-note")).toHaveLength(0);
 });
 
+test("Message: автор в сети, точка на аватаре, как в ленте веба (UserAvatar withOnline size m)", async () => {
+  await show(
+    <>
+      <Message name="Дарья Титова" presence="online">Привет</Message>
+      <Message name="Игорь Смирнов" presence="away">Ответ</Message>
+      <Message icon="bot" presence="online">Без имени</Message>
+    </>
+  );
+  const rows = all(".pui-message");
+  expect($(".pui-avatar", rows[0]!).dataset.presence).toBe("online");
+  expect($(".pui-avatar", rows[1]!).dataset.presence).toBe("away");
+  // Только с именем: у значка без автора точки нет
+  expect($(".pui-avatar", rows[2]!).hasAttribute("data-presence")).toBe(false);
+});
+
 test("Message: часы через 4 секунды, треугольник открывает меню повтора и удаления, как в вебе", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {

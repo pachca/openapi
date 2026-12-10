@@ -4,20 +4,22 @@ import type { Base, Tone } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
 
 export interface TagProps extends Base<HTMLSpanElement> {
-  /** Название тега: «Вся_компания», «Продажники» */
+  /** Название тега: «Вся_компания», «Продажники». Обрезанное строкой видно целиком в подсказке под указателем */
   children: ReactNode;
-  /** Цвет кружка по смыслу. @default "gray" */
+  /** Цвет кружка по смыслу. Без `tone` и `color` кружок бледный, как у тега без цвета в Пачке */
   tone?: Tone;
   /** Свой цвет кружка вместо `tone`, цвет тега из данных. Цвета тегов Пачки: `#F5317F`, `#FFA84F`, `#54D169`, `#39D7B9`, `#029CF5`, `#1270E3`, `#8739E5`, `#B122E5`, `#E83A30`, `#E86830`, `#C67D53`, `#E88C30`, `#E6D739`, `#A0DF31`, `#30C9E8`, `#848484`, `#333333` */
   color?: string;
 }
 
-/** Тег сотрудника или записи, как в Пачке: цветной кружок и название. Длинное название обрезается многоточием. Не нажимается; плашку со статусом рисует `Badge`. */
-export function Tag({ children, tone = "gray", color, className, style, id, ref }: TagProps) {
+/** Тег сотрудника или записи, как в Пачке: цветной кружок и название. Длинное название обрезается многоточием. Не нажимается; плашку со статусом рисует `Badge`. В ячейке таблицы тег сам мельче: кольцо 12 пикселей и текст 12/16, теги в строку через 12 пикселей, как в таблице сотрудников Пачки. Кладите теги в ячейку подряд, без `Row`. */
+export function Tag({ children, tone, color, className, style, id, ref }: TagProps) {
   return (
     <span ref={ref} id={id} style={style} className={cx("pui-tag", className)}>
-      <Dot size="lg" tone={tone} {...(color ? { color } : {})} />
-      <span className="pui-tag-text">{children}</span>
+      <Dot size="lg" {...(color ? { color } : tone ? { tone } : { color: "var(--pui-accent-elevated)" })} />
+      <span className="pui-tag-text" title={typeof children === "string" ? children : undefined}>
+        {children}
+      </span>
     </span>
   );
 }

@@ -14,7 +14,8 @@ import { ICONS } from "../src/ui/icons.ts";
 import { CodeBlock } from "../src/ui/CodeBlock.tsx";
 import { loadHighlighter } from "../src/ui/internal/highlight.ts";
 import { renderMarkdown } from "../src/ui/internal/markdown.tsx";
-import { lastSeenText } from "../src/ui/internal/presence.ts";
+import { fitTags } from "../src/ui/internal/fitTags.ts";
+import { lastSeenText, statusUntilText } from "../src/ui/internal/presence.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -37,6 +38,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   await act(async () => root.unmount());
   await wait(20);
   assert.deepEqual(errors.filter((e) => !(e instanceof Error) || e.message !== "нет"), []);
@@ -676,7 +678,7 @@ const anna: PersonCardPerson = {
   title: "Руководитель отдела продаж",
   email: "anna@example.com",
   phone: "+7 900 123-45-67",
-  status: "🏖 В отпуске",
+  status: { emoji: "🏖", title: "В отпуске", until: "2026-12-12T18:00" },
   away: "Вернусь 15 декабря",
   presence: "away",
   tags: ["Продажи", { name: "Москва", color: "#1270E3" }],
@@ -684,7 +686,13 @@ const anna: PersonCardPerson = {
 };
 const card = () => document.querySelector<HTMLElement>(".pui-pcard");
 
+/** «Сейчас» для сроков статуса: 10 декабря 2026, 12:00. Таймеры идут как обычно */
+function fixNow() {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 10, 12, 0) });
+}
+
 test("PersonCard: открывается нажатием, показывает сотрудника, Esc закрывает", async () => {
+  fixNow();
   const seen: boolean[] = [];
   await render(
     <PersonCard person={anna} onOpenChange={(open) => void seen.push(open)}>
@@ -705,19 +713,33 @@ test("PersonCard: открывается нажатием, показывает 
   assert.equal(text($(".pui-pcard-name", popup)), "Анна Смирнова");
   assert(all(".pui-pcard-muted", popup).some((el) => text(el) === "@anna"));
   assert.equal(text($(".pui-pcard-title", popup)), "Руководитель отдела продаж");
-  assert.equal(text($(".pui-pcard-status", popup)), "🏖 В отпуске");
+  const emoji = $(".pui-status-emoji", popup);
+  assert.equal(text(emoji), "🏖");
+  assert.equal(emoji.getAttribute("aria-label"), "Статус: В отпуске, до 12.12 18:00");
+  // Без наведения (телефон) название и срок написаны рядом, с мышью их прячет CSS и показывает подсказка
+  assert.equal(text($(".pui-status-text", popup)), "В отпуске до 12.12 18:00");
   assert.equal(text($(".pui-pcard-away", popup)), "Вернусь 15 декабря");
   assert.deepEqual(all(".pui-pcard-contacts p", popup).map(text), ["anna@example.com", "+7 900 123-45-67"]);
-  const tags = all(".pui-pcard-tags .pui-tag", popup);
+  const tags = all(".pui-pcard-tags > .pui-tag", popup);
   assert.deepEqual(tags.map(text), ["Продажи", "Москва"]);
-  assert.equal($(".pui-dot", tags[0]!).style.getPropertyValue("--pui-own"), "");
+  // Тег без цвета бледный, как в списке тегов профиля веба (UserCustomTags.tsx), а не прозрачный, как в карточке веба
+  assert.equal($(".pui-dot", tags[0]!).style.getPropertyValue("--pui-own"), "var(--pui-accent-elevated)");
   assert.equal($(".pui-dot", tags[1]!).style.getPropertyValue("--pui-own"), "#1270E3");
-  // Как в Пачке: имя, статус, затем «Гость»
+  // Ширины нет (страница не разложена): видны все теги, без «+N»
+  assert.equal(popup.querySelector(".pui-pcard-tags > .pui-pcard-more"), null);
+  // Как в Пачке: имя, для диктора «нет на месте», статус, затем «Гость»
   assert.deepEqual(
     [...$(".pui-pcard-line", popup).children].map((el) => el.className),
-    ["pui-pcard-name", "pui-pcard-status", "pui-badge pui-badge-gray"]
+    ["pui-pcard-name", "pui-hidden", "pui-status", "pui-badge pui-badge-gray"]
   );
-  assert.equal($(".pui-pcard-avatar", popup).dataset.presence, "away");
+  assert.equal(text($(".pui-pcard-line > .pui-hidden", popup)), ", нет на месте");
+  // Аватар 60 с жёлтой точкой, как аватар карточки сотрудника веба (size n)
+  assert.equal($(".pui-avatar-60", popup).dataset.presence, "away");
+  // Название и срок статуса в подсказке под указателем
+  await act(async () => void emoji.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })));
+  await wait(350);
+  assert.deepEqual(all(".pui-tip:not([data-leaving])").map(text), ["🏖В отпускедо 12.12 18:00"]);
+  await act(async () => void emoji.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse", relatedTarget: document.body })));
   await key("Escape");
   await wait(200);
   assert.equal(card(), null);
@@ -799,9 +821,10 @@ test("PersonCard: кнопка внизу делает своё и закрыв�
   assert.equal(card(), null);
 });
 
-test("PersonCard: пока сотрудника нет, заготовка, `null` не найден, пустые поля не рисуются", async () => {
+test("PersonCard: пока сотрудника нет, заготовка и кнопки, `null` не найден без кнопок, пустые поля не рисуются", async () => {
+  let wrote = 0;
   await render(
-    <PersonCard person={undefined} actions={<Button>Написать</Button>}>
+    <PersonCard person={undefined} actions={<Button onClick={() => void (wrote += 1)}>Написать</Button>}>
       <span>Анна</span>
     </PersonCard>
   );
@@ -809,14 +832,21 @@ test("PersonCard: пока сотрудника нет, заготовка, `nul
   await wait(60);
   assert.equal($('.pui-pcard [role="img"]').getAttribute("aria-label"), "Загрузка");
   assert.equal(all(".pui-pcard .pui-skeleton-line").length, 1);
-  assert.equal(all(".pui-pcard button").length, 0);
+  // Кнопки видны и до загрузки, как в карточке веба (UserPopper рисует «Профиль» сразу), и так же закрывают карточку
+  assert.equal(all(".pui-pcard button").length, 1);
+  await press($(".pui-pcard button"));
+  await wait(200);
+  assert.equal(wrote, 1);
+  assert.equal(card(), null);
   await render(
-    <PersonCard person={null}>
+    <PersonCard person={null} actions={<Button>Написать</Button>}>
       <span>Анна</span>
     </PersonCard>
   );
-  await wait(20);
+  await press($(".pui-pcard-trigger"));
+  await wait(60);
   assert.equal(text($(".pui-pcard-missing")), "Сотрудник не найден");
+  assert.equal(all(".pui-pcard button").length, 0);
   await render(
     <PersonCard person={{ name: "Борис" }}>
       <span>Анна</span>
@@ -826,7 +856,8 @@ test("PersonCard: пока сотрудника нет, заготовка, `nul
   const popup = card()!;
   assert.equal(text($(".pui-pcard-name", popup)), "Борис");
   assert.equal(all(".pui-pcard-muted, .pui-pcard-title, .pui-pcard-away, .pui-pcard-contacts, .pui-pcard-tags, .pui-pcard-actions", popup).length, 0);
-  assert.equal($(".pui-pcard-avatar", popup).hasAttribute("data-presence"), false);
+  assert.equal($(".pui-avatar-60", popup).hasAttribute("data-presence"), false);
+  assert.equal(popup.querySelector(".pui-status, .pui-hidden"), null);
 });
 
 test("PersonCard: своя кнопка становится триггером сама, без обёртки", async () => {
@@ -843,6 +874,76 @@ test("PersonCard: своя кнопка становится триггером 
   await press(trigger);
   await wait(60);
   assert(card());
+});
+
+test("PersonCard: теги в одну строку, лишние в «+N» с кружками и названиями, как UserGroupTags веба", async () => {
+  const tags = [
+    { name: "Финансы", color: "#54D169" },
+    "Москва",
+    { name: "Бухгалтерия", color: "#8739E5" },
+    { name: "Наставник", color: "#FFA84F" },
+    { name: "Найм", color: "#E83A30" },
+  ];
+  // Строка 300, каждый тег 110, счётчик 60: влезают два (110 + 8 + 110 < 300 − 60 − 8), третий виден меньше чем на треть
+  const width = (el: HTMLElement) =>
+    el.matches(".pui-pcard-measure > .pui-tag") ? 110 : el.matches(".pui-pcard-measure > .pui-pcard-more") ? 60 : 0;
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return width(this);
+  });
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return this.matches(".pui-pcard-tags") ? 300 : 0;
+  });
+  await render(
+    <PersonCard person={{ name: "Анна", tags }}>
+      <span>Анна</span>
+    </PersonCard>
+  );
+  await press($(".pui-pcard-trigger"));
+  await wait(60);
+  const row = $(".pui-pcard-tags");
+  const shown = all(":scope > .pui-tag", row);
+  assert.deepEqual(shown.map(text), ["Финансы", "Москва", "Бухгалтерия", "Наставник", "Найм"]);
+  assert.deepEqual(
+    shown.map((tag) => [tag.classList.contains("pui-pcard-last"), tag.classList.contains("pui-pcard-over")]),
+    [[false, false], [true, false], [false, true], [false, true], [false, true]]
+  );
+  const more = $(":scope > .pui-pcard-more", row);
+  assert.equal(more.getAttribute("aria-hidden"), "true");
+  assert.equal(text(more), "+3");
+  // Кружки трёх скрытых с их названиями под указателем: на телефоне «+N» нет, теги переносятся
+  const dots = all(".pui-pcard-dots > .pui-dot", more);
+  assert.deepEqual(dots.map((dot) => dot.getAttribute("aria-label")), ["Бухгалтерия", "Наставник", "Найм"]);
+  assert.deepEqual(dots.map((dot) => dot.style.getPropertyValue("--pui-own")), ["#8739E5", "#FFA84F", "#E83A30"]);
+  // Невидимая копия для замера: все теги и счётчик со всеми, без подписей
+  const measure = $(":scope > .pui-pcard-measure", row);
+  assert.equal(measure.getAttribute("aria-hidden"), "true");
+  assert.equal(all(".pui-tag", measure).length, 5);
+  assert.equal(text($(".pui-pcard-more", measure)), "+5");
+  assert.equal(all("[aria-label]", measure).length, 0);
+});
+
+test("PersonCard: сколько тегов в строке, правило веба без лишнего «+1»", () => {
+  // Все влезают ровно: все, счётчик не нужен (веб и тут вычитал место счётчика)
+  assert.equal(fitTags(300, [100, 100, 84], 60), 3);
+  // Не влезают: место счётчика и 8 до него, теги пока влезают
+  assert.equal(fitTags(300, [100, 100, 200], 60), 2);
+  // Следующий тег виден на 162 − 58 + 20 + 8 = 132: при ширине 396 это ровно треть, он остаётся, при 397 уже нет
+  assert.equal(fitTags(200, [50, 396, 100], 30), 2);
+  assert.equal(fitTags(200, [50, 397, 100], 30), 1);
+  // Первый шире места больше чем втрое: веб оставлял один «+N», здесь он виден обрезанным
+  assert.equal(fitTags(200, [600, 50], 30), 1);
+  assert.equal(fitTags(200, [], 30), 0);
+});
+
+test("PersonCard: срок статуса словами веба", () => {
+  const now = new Date(2026, 11, 10, 12, 0);
+  assert.equal(statusUntilText("2026-12-11T00:00", now), "Сегодня");
+  assert.equal(statusUntilText("2026-12-10T18:00", now), "до 18:00");
+  assert.equal(statusUntilText("2026-12-12T18:00", now), "до 12.12 18:00");
+  assert.equal(statusUntilText(new Date(2026, 11, 11, 9, 30).toISOString(), now), "до 11.12 09:30");
+  assert.equal(statusUntilText("2026-12-09T18:00", now), undefined);
+  assert.equal(statusUntilText("завтра", now), undefined);
+  assert(warnings.some((w) => String(w).includes("«завтра»")));
 });
 
 test("PersonCard: когда был в сети, словами веба", () => {

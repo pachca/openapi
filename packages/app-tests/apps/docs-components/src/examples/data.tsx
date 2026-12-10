@@ -19,6 +19,7 @@ import {
   List,
   ListItem,
   LoadMore,
+  Menu,
   Pagination,
   Person,
   PersonCard,
@@ -99,20 +100,39 @@ export function PaginationExample() {
   );
 }
 
-export function LoadMoreExample() {
+export function ListMoreExample() {
   const [limit, setLimit] = useState(20);
   const page = useQuery(api.requests.page, { limit });
   const [shown, setShown] = useState(page);
   if (page && page !== shown) setShown(page); // пока грузится длинный список, на экране прежний
 
+  // Под списком кнопка, поэтому продолжение строкой «Показать ещё», а не само при прокрутке
   return (
     <>
-      <List label="Заявки" empty="Заявок пока нет">
+      <List label="Заявки" empty="Заявок пока нет" hasMore={shown?.more ?? false} onLoadMore={() => setLimit(limit + 20)} more="button">
         {shown?.requests.map((request) => (
           <ListItem key={request._id} title={request.title} />
         ))}
       </List>
-      <LoadMore hasMore={shown?.more ?? false} onLoad={() => setLimit(limit + 20)} />
+      <Button onClick={() => toast("Заявки выгружены")}>Выгрузить</Button>
+    </>
+  );
+}
+
+export function LoadMoreExample() {
+  const [limit, setLimit] = useState(12);
+  const page = useQuery(api.requests.page, { limit });
+  const [shown, setShown] = useState(page);
+  if (page && page !== shown) setShown(page);
+
+  return (
+    <>
+      <Grid min={240}>
+        {shown?.requests.map((request) => (
+          <Card key={request._id} title={request.title} />
+        ))}
+      </Grid>
+      <LoadMore hasMore={shown?.more ?? false} onLoad={() => setLimit(limit + 12)} />
     </>
   );
 }
@@ -134,6 +154,58 @@ export function TableExample() {
         { title: "Оплата", cell: (row) => (row.paid ? <Badge tone="green">Оплачен</Badge> : <Badge>Ждёт</Badge>) },
         { title: "Ответственный", cell: (row) => <Person name={row.owner} />, hideInPanel: true },
         { title: "Сумма", cell: (row) => `${row.sum.toLocaleString("ru-RU")} ₽`, align: "right" },
+      ]}
+    />
+  );
+}
+
+export function TableSelectExample() {
+  const rows = [
+    { id: 1, title: "Ноутбуки для продаж", owner: "Анна Орлова", sum: 1248000 },
+    { id: 2, title: "Аренда зала", owner: "Игорь Смирнов", sum: 86500 },
+    { id: 3, title: "Продление лицензий", owner: "Марат Галеев", sum: 319900 },
+  ];
+  const [selected, setSelected] = useState<(string | number)[]>([1, 3]);
+  return (
+    <Table
+      label="Счета"
+      rows={rows}
+      rowKey={(row) => row.id}
+      selected={selected}
+      onSelectedChange={setSelected}
+      selectedTitle={(count) => `Счетов: ${count}`}
+      selectedActions={
+        <>
+          <IconButton icon="check" label="Оплатить" onClick={() => toast("Счета оплачены", { tone: "success" })} />
+          <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[{ label: "Удалить", icon: "trash-2", tone: "red", onSelect: () => setSelected([]) }]} />
+        </>
+      }
+      columns={[
+        { title: "Счёт", cell: (row) => row.title },
+        { title: "Ответственный", cell: (row) => <Person name={row.owner} />, hideInPanel: true },
+        { title: "Сумма", cell: (row) => `${row.sum.toLocaleString("ru-RU")} ₽`, align: "right" },
+      ]}
+    />
+  );
+}
+
+export function TableMoreExample() {
+  const [limit, setLimit] = useState(30);
+  const page = useQuery(api.requests.page, { limit });
+  const [shown, setShown] = useState(page);
+  if (page && page !== shown) setShown(page); // пока грузится длинный список, на экране прежний
+
+  // Таблица последним блоком экрана: следующая часть грузится сама, когда конец показался при прокрутке
+  return (
+    <Table
+      label="Заявки"
+      rows={shown?.requests}
+      rowKey={(request) => request._id}
+      hasMore={shown?.more ?? false}
+      onLoadMore={() => setLimit(limit + 30)}
+      columns={[
+        { title: "Заявка", cell: (request) => request.title },
+        { title: "Дней", cell: (request) => request.days, align: "right", width: 96 },
       ]}
     />
   );

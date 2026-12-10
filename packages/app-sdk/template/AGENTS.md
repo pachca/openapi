@@ -345,9 +345,11 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               разделов с содержимым в children,
               Carousel(label) лента карточек
     Отбор     Filter и FilterMulti(label, value, onChange, options), SearchInput(value, onChange)
-    Список    List(label, empty) с <ListItem title badge description meta start end onClick render />, LoadMore(hasMore, onLoad), Pagination(page, pages, onPageChange)
+    Список    List(label, empty, hasMore, onLoadMore, more: scroll | button) с <ListItem title badge description meta start end
+              onClick render />, Pagination(page, pages, onPageChange), LoadMore(hasMore, onLoad, more) после сетки карточек
     Таблица   Table(label, rows, rowKey, columns: { title, cell, align, hideInPanel, sortBy }[], onRowClick | rowLink, empty, sort,
-              onSortChange, selected, onSelectedChange, selectedTitle, maxHeight) флажки выбора в первом столбце
+              onSortChange, selected, onSelectedChange, selectedTitle, selectedActions, maxHeight, hasMore, onLoadMore, more)
+              флажки выбора в первом столбце, кнопки для отмеченных в его шапке
     Доска     Board(label, items, itemKey, columns: { id, title, tone }[], columnOf, card, onOpen, onMove), в card
               <BoardCard title badge meta end />
     Запись    Facts(items: { label, value }[]), SettingsRow(title, description) с полем внутри, Stat(label, value, hint, progress,
@@ -412,6 +414,11 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   кнопка занята, отказ сотрудник увидит уведомлением, в форме строкой над кнопкой. Своих `try/catch` и признаков занятости не пишите.
 - У экрана четыре состояния. Загрузка: `undefined` отдайте как есть (`rows={items}`, `<List>{items?.map(…)}</List>`), экрану записи
   `<Loading />`. Пусто: `Empty` с первым действием. Ошибка: `ErrorScreen` в `defaultErrorComponent` роутера, вкладки остаются. Данные.
+- Длинный список и таблицу показывают частями: `hasMore` и `onLoadMore` у `List` или `Table`. Если после них на экране ничего нет,
+  продолжение грузится само при прокрутке, последней стоит строка-заготовка. Если ниже идут блоки или кнопки, поставьте
+  `more="button"`: в конце будет строка «Показать ещё». Номера страниц, когда ищут «страницу 7», даёт `Pagination` под списком.
+  `LoadMore` нужен после сетки карточек и своих блоков. Таблица экраном (на нём только `Toolbar`, `Heading`, `Tabs`, `Banner`,
+  таблица и `Pagination`) сама занимает оставшуюся высоту и прокручивается внутри себя, шапка остаётся на месте.
 - Окно открыто, пока отрисовано: `{adding && <FormDialog … onClose={() => setAdding(false)} />}`, после успеха закроется само.
   Перед удалением спросите: `if (!(await confirm({ …, danger: true }))) return`. Экран должен работать от 350 пикселей, ширины сайдбара.
 - Экран должен работать и на телефоне: тот же код без отдельной сборки открывается в мобильном приложении Пачки для iOS и Android

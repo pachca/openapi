@@ -95,7 +95,8 @@ Something no component covers (notes on a board, a seat map): your own classes i
 In the web Pachca draws its buttons «⋯ ✕» over the top right corner of the app (the cross closes it) and passes their place in the parameter `controls`. The mobile apps of Pachca draw nothing over the app.
 
 - The headers of `Page` and `Sheet`, a `Dialog` below 720 pixels (it fills the screen, its header starts below the buttons) and a screen without a header leave the corner free themselves.
-- Own markup at the top edge (an own header, a game, a canvas) keeps free on the right `calc(var(--pachca-controls-right, 0px) + var(--pachca-controls-width, 0px) + 8px)`. The corner is `--pachca-controls-top` plus `--pachca-controls-height` high.
+- Menus, the lists of fields, `Popover`, `HoverCard` and `PersonCard` never open under the buttons: a band down to their bottom plus 8 pixels stays free on top, and a popup with no room above its element opens below it. `Tooltip` and chart hints go round the corner itself, `Drawer` stays below it.
+- Nothing that can be pressed goes under the corner. Own markup at the top edge (an own header, a game, a canvas) keeps free on the right `calc(var(--pachca-controls-right, 0px) + var(--pachca-controls-width, 0px) + 8px)`, the corner is `--pachca-controls-top` plus `--pachca-controls-height` high, and an own popup goes no higher than `calc(var(--pachca-controls-top, 0px) + var(--pachca-controls-height, 0px) + 8px)`. In the mobile apps the variables are absent and the `0px` fallbacks give the app the whole screen.
 - No close button of your own in that corner. `Sheet` closes with the icon «Скрыть панель» left of its title.
 - `npx pachca-app preview --shots` draws the buttons on the shots and names what lies under them with a `✖`.
 
@@ -113,7 +114,7 @@ Ask once: «Оставить вид как есть или собрать экр
 
 ## After an update of the SDK
 
-Components were renamed in the release of December 2026. After `npm install @pachca/app-sdk@latest @pachca/app-react@latest` an app made earlier needs these changes. `check` names only some of them: an old `<Tag tone>` still compiles and draws a coloured dot instead of a status pill.
+Components were renamed in the release of December 2026. After `npm install @pachca/app-sdk@latest @pachca/app-react@latest` an app made earlier needs these changes. `check` names only some of them: an old `<Tag tone>` still compiles and draws a coloured dot instead of a status pill, an old back button and `LoadMore` under a list still work but look unlike Pachca.
 
 | Before                                              | Now                                                                                                                                     |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -122,8 +123,11 @@ Components were renamed in the release of December 2026. After `npm install @pac
 | A number on an icon `<Badge value={3} />`           | `<Counter value={3} />`                                                                                                                 |
 | A pill filled with an own colour `<Tag color="#…">` | The same `Tag` with `color` draws a dot of it next to the name: keep it for a category from the data, a status is a `Badge` with `tone` |
 | `<Page width="wide">`                               | No `width`: `full` is the default. A record and settings keep `narrow`                                                                  |
+| `<Button variant="danger">`                         | `<Button danger>`; the main button of a deleting window `<Button variant="primary" danger>`                                             |
+| A `ghost` button with `arrow-left` above a record   | `back={<Link to="/items" />}` of the record's `Card`                                                                                    |
+| `LoadMore` under a `List` or a `Table`              | `hasMore` and `onLoadMore` of the `List` or `Table`, `more="button"` when blocks follow; `LoadMore` stays after a grid of cards         |
 
-Search the folder for each before `check`: `grep -rn -e "<Tag " -e "tag=" -e "<Badge value" -e 'width="wide"' src`.
+Search the folder for each before `check`: `grep -rn -e "<Tag " -e "tag=" -e "<Badge value" -e 'width="wide"' -e 'variant="danger"' -e "arrow-left" -e "<LoadMore" src`.
 
 ## Back to Pachca's design system
 

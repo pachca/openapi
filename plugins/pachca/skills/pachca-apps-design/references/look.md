@@ -128,8 +128,9 @@ Components were renamed in the release of December 2026. After `npm install @pac
 | A `ghost` button with `arrow-left` above a record   | `back={<Link to="/items" />}` of the record's `Card`                                                                                    |
 | `LoadMore` under a `List` or a `Table`              | `hasMore` and `onLoadMore` of the `List` or `Table`, `more="button"` when blocks follow; `LoadMore` stays after a grid of cards         |
 | `<LoadMore onLoad={…}>` after a grid of cards       | `<LoadMore onLoadMore={…}>`: the same name as on `List` and `Table`                                                                     |
+| `onFiles={(files) => …}` of a `FileInput`           | `onFile={(file, upload) => pachca.files.upload(file, upload)}`: called for each file, its ✕ cancels that upload                         |
 
-Search the folder for each before `check`: `grep -rn -e "<Tag " -e "tag=" -e "<Badge value" -e 'width="wide"' -e 'variant="danger"' -e "arrow-left" -e "<LoadMore" -e "onLoad=" -e "status:" src`.
+Search the folder for each before `check`: `grep -rn -e "<Tag " -e "tag=" -e "<Badge value" -e 'width="wide"' -e 'variant="danger"' -e "arrow-left" -e "<LoadMore" -e "onLoad=" -e "onFiles=" -e "status:" src`.
 
 ## Back to Pachca's design system
 

@@ -67,7 +67,7 @@ Input:
 | Text, a number                                                    | `Input`, `Textarea`, `NumberInput` with `unit`, a code from an SMS `OtpInput`: `onComplete` checks it, a refusal shows under the cells, an accepted code turns green                        |
 | A number within limits where the place on a scale matters         | `Slider`, from and to `RangeSlider`. An exact sum is a `NumberInput`                                                                                                                        |
 | A date, a period, a time                                          | `DateInput` (days from `today` and `addDays`), `DateRangeInput`, `TimeInput`; an open month on the screen: `Calendar`; near dates (a booking) without the year arrows: `yearArrows={false}` |
-| Files                                                             | `FileInput`; uploaded at once with a percent in the row of each file: `onFiles(files, progress)`                                                                                            |
+| Files                                                             | `FileInput`; each file uploaded at once with its percent, ✕ cancels it: `onFile(file, upload)` and `pachca.files.upload(file, upload)`                                                      |
 | A control of your own                                             | `Field` around it: the label, the hint and the error                                                                                                                                        |
 
 Choosing:

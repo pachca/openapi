@@ -386,7 +386,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               FormDialog(title, submit, onSubmit, onClose) в окне, в полях {...form.field("title")}, во флажках {...form.check("ok")}
     Поля      Input(type, placeholder, maxLength), Textarea, NumberInput(min, max, unit), DateInput "2026-12-02" (today(),
               addDays(дата, дни), yearArrows), DateRangeInput(from, to, yearArrows), TimeInput "10:30", FileInput(value, multiple,
-              maxSize, onFiles), Checkbox и Switch(checked), Slider(value, onChange, onCommit, min, max, step, format, marks),
+              maxSize, onFile), Checkbox и Switch(checked), Slider(value, onChange, onCommit, min, max, step, format, marks),
               RangeSlider(value: { from, to }, minGap), Calendar(value, onChange, min, max, yearArrows) открытый месяц,
               OtpInput(length, onComplete) код из СМС: отказ onComplete под полем, принятый зелёный, Field вокруг своего поля.
               У каждого label (обязателен), hint, required, hideLabel

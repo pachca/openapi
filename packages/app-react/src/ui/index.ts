@@ -60,7 +60,7 @@ export { Checkbox, type CheckboxProps } from "./Checkbox.js";
 export { Switch, type SwitchProps } from "./Switch.js";
 export { RadioGroup, type RadioGroupProps } from "./RadioGroup.js";
 export { SegmentedControl, type SegmentedControlProps } from "./SegmentedControl.js";
-export { FileInput, type FileInputProps } from "./FileInput.js";
+export { FileInput, type FileInputProps, type FileUpload } from "./FileInput.js";
 
 // Данные
 export { List, type ListProps } from "./List.js";

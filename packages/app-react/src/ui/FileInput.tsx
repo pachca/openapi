@@ -5,7 +5,7 @@ import { Icon } from "./Icon.js";
 import { Spinner } from "./Spinner.js";
 import { errorText } from "./errorText.js";
 import type { Base } from "./internal/base.js";
-import { runReported, useBusy } from "./internal/busy.js";
+import { isPromise, runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { accepts, acceptText, kindOf, sizeText } from "./internal/files.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
@@ -17,11 +17,12 @@ export interface FileInputProps extends FieldBase, Base<HTMLDivElement> {
   /** Список выбранных поменялся: добавили или убрали файл. Нужен вместе с `value` */
   onChange?: (files: File[]) => unknown;
   /**
-   * Загрузить сразу, как выбрали. Вернули промис: поле покажет загрузку, после неё уберёт файлы из списка, а при отказе предложит
-   * повторить. `progress(file)` передайте в `onProgress` у `pachca.files.upload`: строка файла покажет процент рядом с размером,
-   * «45% · 2.3 МБ», как в вебе Пачки
+   * Загрузить файл сразу, как выбрали: вызывается на каждый файл отдельно, как вложения в вебе Пачки. Второй аргумент передайте
+   * в `pachca.files.upload(file, upload)`: в `onProgress` строка файла покажет процент рядом с размером, «45% · 2.3 МБ», а крестик
+   * отменит загрузку этого файла через `signal`, остальные продолжатся. Вернули промис: пока он идёт, в строке кружок, после
+   * успеха строка уходит, отказ остаётся в строке с «Повторить загрузку». Отказ после отмены не показывается
    */
-  onFiles?: (files: File[], progress: (file: File) => (percent: number) => void) => unknown;
+  onFile?: (file: File, upload: FileUpload) => unknown;
   /** Что принимать: `".pdf,.docx"`, `"image/*"` */
   accept?: string;
   /** Можно несколько файлов */
@@ -32,11 +33,26 @@ export interface FileInputProps extends FieldBase, Base<HTMLDivElement> {
   name?: string;
 }
 
+/** Что `FileInput` даёт обработчику `onFile` для одного файла: это и параметры `pachca.files.upload` */
+export interface FileUpload {
+  /** Отменяется крестиком в строке файла или когда поле ушло с экрана */
+  signal: AbortSignal;
+  /** Сколько процентов загружено, от 0 до 100 */
+  onProgress: (percent: number) => void;
+}
+
+/** Загрузка одного файла: процент, пока идёт, или отказ */
+interface Upload {
+  controller: AbortController;
+  percent?: number;
+  error?: string;
+}
+
 /** Поле для файлов: перетащить или выбрать. На телефоне перетаскивания нет: нажатие на поле предлагает фото, камеру или файл. Само проверяет размер и вид, показывает выбранное и даёт убрать. */
 export function FileInput({
   value,
   onChange,
-  onFiles,
+  onFile,
   accept,
   multiple = false,
   maxSize,
@@ -49,19 +65,17 @@ export function FileInput({
 }: FileInputProps) {
   const [own, setOwn] = useState<File[]>([]);
   const [refused, setRefused] = useState<string>();
-  const [failed, setFailed] = useState<string>();
   const [over, setOver] = useState(false);
-  // Ход загрузки по файлам: отчёты прошлой загрузки сюда уже не пишут
-  const [percents, setPercents] = useState<ReadonlyMap<File, number>>(new Map());
-  const batch = useRef(0);
+  // Загрузки по файлам, как в вебе (MessageUploads.tsx: свой AbortController у каждой): отчёты отменённой и прошлой сюда не пишут
+  const [uploads, setUploads] = useState<ReadonlyMap<File, Upload>>(new Map());
+  const live = useRef(new Set<AbortController>());
   // На телефоне файл не перетащить: вся область открывает выбор фото, камеры или файла
   const [touch] = useState(isTouch);
-  const [busy, run] = useBusy((error) => {
-    console.error(error);
-    setFailed(isFunctionError(error) ? errorText(error) : "Не загрузился");
-  });
   const input = useRef<HTMLInputElement>(null);
   const files = value ?? own;
+  // Загрузка кончается позже отрисовки: убирать файл из списка надо из последнего списка, а не из того, что был при выборе
+  const latest = useRef(files);
+  latest.current = files;
   const toZone = useRef(false);
   const missing = !!field.required && files.length === 0;
   const shown = { ...field, error: field.error || refused };
@@ -91,48 +105,88 @@ export function FileInput({
     };
   }, []);
 
+  // Поле ушло с экрана: его загрузки никто не покажет, их отменяет и веб (MessageUploads.tsx:417-421)
+  useEffect(() => {
+    const running = live.current;
+    return () => {
+      for (const controller of running) controller.abort();
+      running.clear();
+    };
+  }, []);
+
   const keep = (next: File[]) => {
-    setFailed(undefined);
+    latest.current = next; // две загрузки, кончившиеся разом, убирают каждая свой файл из уже убавленного списка
     setOwn(next);
     if (onChange) runReported(() => onChange(next));
   };
-  const send = (next: File[]) => {
-    if (!onFiles) return;
-    let uploaded = false;
-    let mine = 0;
-    const progress = (file: File) => (percent: number) => {
-      if (mine === 0 || batch.current !== mine) return;
-      const value = Math.min(100, Math.max(0, Math.round(percent)));
-      setPercents((prev) => (prev.get(file) === value ? prev : new Map(prev).set(file, value)));
-    };
-    void run(() => {
-      mine = ++batch.current;
-      setFailed(undefined);
-      setPercents(new Map());
-      const result = onFiles(next, progress);
-      uploaded = typeof (result as { then?: unknown } | null | undefined)?.then === "function";
-      return result;
-    }).then((ok) => {
-      if (mine === 0) return; // загрузка уже шла: этот запуск не начался
-      if (batch.current === mine) batch.current++;
-      setPercents(new Map());
-      if (ok && uploaded) keep([]);
+  const change = (file: File, update: (upload: Upload) => Upload | undefined, controller: AbortController) =>
+    setUploads((prev) => {
+      const upload = prev.get(file);
+      if (!upload || upload.controller !== controller) return prev;
+      const next = new Map(prev);
+      const changed = update(upload);
+      if (changed) next.set(file, changed);
+      else next.delete(file);
+      return next;
     });
+  const start = (file: File) => {
+    if (!onFile) return;
+    uploads.get(file)?.controller.abort();
+    const controller = new AbortController();
+    const { signal } = controller;
+    const onProgress = (percent: number) => {
+      if (signal.aborted) return;
+      const value = Math.min(100, Math.max(0, Math.round(percent)));
+      change(file, (upload) => (upload.percent === value ? upload : { ...upload, percent: value }), controller);
+    };
+    let result: unknown;
+    try {
+      result = onFile(file, { signal, onProgress });
+    } catch (error) {
+      result = Promise.reject(error);
+    }
+    // Без промиса загрузку не видно: файл остаётся в списке, как выбранный
+    if (!isPromise(result)) return;
+    live.current.add(controller);
+    setUploads((prev) => new Map(prev).set(file, { controller }));
+    Promise.resolve(result).then(
+      () => {
+        live.current.delete(controller);
+        if (signal.aborted) return;
+        change(file, () => undefined, controller);
+        keep(latest.current.filter((one) => one !== file));
+      },
+      (error: unknown) => {
+        live.current.delete(controller);
+        if (signal.aborted) return; // отменили крестиком: это не отказ
+        console.error(error);
+        const text = isFunctionError(error) ? errorText(error) : "Не загрузился";
+        change(file, (upload) => ({ controller: upload.controller, error: text }), controller);
+      }
+    );
   };
   const add = (picked: File[]) => {
-    if (busy || field.disabled || picked.length === 0) return;
+    if (field.disabled || picked.length === 0) return;
     const good = picked.filter((file) => accepts(file, accept) && !(maxSize && file.size > maxSize));
     const bad = picked.find((file) => !good.includes(file));
     setRefused(bad && refusal(bad, accept, maxSize, picked.length > 1));
     if (good.length === 0) return;
-    const next = multiple ? [...files, ...good] : good.slice(0, 1);
+    const next = multiple ? [...latest.current, ...good] : good.slice(0, 1);
+    // Один файл заменяет прежний: его загрузка больше не нужна
+    if (!multiple) for (const file of latest.current) cancel(file);
     keep(next);
-    send(next);
+    for (const file of next.filter((one) => good.includes(one))) start(file);
+  };
+  const cancel = (file: File) => {
+    const upload = uploads.get(file);
+    if (!upload) return;
+    upload.controller.abort();
+    live.current.delete(upload.controller);
+    change(file, () => undefined, upload.controller);
   };
   const remove = (file: File) => {
-    const next = files.filter((one) => one !== file);
-    keep(next);
-    if (!busy && onFiles && failed === undefined) send(next);
+    cancel(file);
+    keep(latest.current.filter((one) => one !== file));
     toZone.current = true;
   };
   const pick = () => input.current?.click();
@@ -160,10 +214,8 @@ export function FileInput({
           <FileRow
             key={`${file.name}-${file.size}-${file.lastModified}-${i}`}
             file={file}
-            busy={busy}
-            percent={percents.get(file)}
-            failed={failed}
-            onRetry={() => send(files)}
+            upload={uploads.get(file)}
+            onRetry={() => start(file)}
             onRemove={() => remove(file)}
           />
         ))}
@@ -184,7 +236,7 @@ export function FileInput({
           </button>
         ) : (
           multiple && (
-            <Button id={controlId} className="pui-files-add" size="sm" icon="plus" disabled={field.disabled || busy} onClick={pick}>
+            <Button id={controlId} className="pui-files-add" size="sm" icon="plus" disabled={field.disabled} onClick={pick}>
               Добавить файл
             </Button>
           )
@@ -213,34 +265,34 @@ export function FileInput({
 
 interface FileRowProps {
   file: File;
-  busy: boolean;
-  percent: number | undefined;
-  failed: string | undefined;
+  upload: Upload | undefined;
   onRetry: () => void;
   onRemove: () => void;
 }
 
-function FileRow({ file, busy, percent, failed, onRetry, onRemove }: FileRowProps) {
+function FileRow({ file, upload, onRetry, onRemove }: FileRowProps) {
   const { kind, icon } = kindOf(file);
+  const busy = upload !== undefined && upload.error === undefined;
   return (
-    <div className="pui-file" data-kind={kind}>
+    <div className="pui-file" data-kind={kind} aria-busy={busy || undefined}>
       <span className="pui-file-tile">{busy ? <Spinner size={20} /> : <Icon name={icon} />}</span>
       <span className="pui-file-text">
         <span className="pui-file-name" title={file.name}>
           {file.name}
         </span>
-        {failed && !busy ? (
+        {upload?.error !== undefined ? (
           <span className="pui-file-failed" role="alert">
-            {failed}{" "}
+            {upload.error}{" "}
             <button type="button" onClick={onRetry}>
               Повторить загрузку
             </button>
           </span>
         ) : (
-          <span className="pui-file-size">{busy && percent !== undefined ? `${percent}% · ${sizeText(file.size)}` : sizeText(file.size)}</span>
+          <span className="pui-file-size">{busy && upload.percent !== undefined ? `${upload.percent}% · ${sizeText(file.size)}` : sizeText(file.size)}</span>
         )}
       </span>
-      <button type="button" className="pui-icon-button" aria-label={`Убрать ${file.name}`} disabled={busy} onClick={onRemove}>
+      {/* Крестик как в вебе (MessageUploads.tsx:1487-1496): пока грузится, отменяет загрузку этого файла, потом убирает его */}
+      <button type="button" className="pui-icon-button" aria-label={busy ? `Отменить загрузку ${file.name}` : `Убрать ${file.name}`} onClick={onRemove}>
         <Icon name="x" size={16} />
       </button>
     </div>

@@ -61,12 +61,12 @@ related:
 
 <AppSource app="docs-files" file="server/documents.ts" symbol="createUpload" imports="no" />
 
-На экране передайте его параметром `createSession`. Там же ход загрузки и отмена, а поле [`FileInput`](/guides/apps/components-forms#fileinput) само показывает отказ и предлагает повторить:
+На экране передайте его параметром `createSession`. Ход загрузки и отмену поле [`FileInput`](/guides/apps/components-forms#fileinput) даёт само: процент в строке файла, крестик отменяет загрузку, отказ остаётся в строке с «Повторить загрузку»:
 
 <AppSource app="docs-files" file="src/UploadForm.tsx" />
 
 - **Мутация проверяет то же самое.** Параметр `createSession` выбирает экран, и загрузка без него тоже работает. Действие нужно, чтобы сотрудник не ждал впустую, а решает мутация, поэтому `checkUpload` стоит и в `add`.
-- **Отказ действия** приходит как `FunctionError` с вашим кодом, и поле покажет его текст. Сбой самой загрузки, в том числе отмена, приходит как [`UploadError`](/guides/apps/errors#zagruzka-fayla-s-ekrana), и поле напишет «Не загрузился».
+- **Отказ действия** приходит как `FunctionError` с вашим кодом, и поле покажет его текст. Сбой самой загрузки приходит как [`UploadError`](/guides/apps/errors#zagruzka-fayla-s-ekrana), и поле напишет «Не загрузился». Отмену крестиком поле отказом не считает и строку просто убирает.
 - **Мутация не приняла файл.** Он уже загружен и занимает место, поэтому экран удаляет его отдельной мутацией `discard`. Мутация удаляет файл, только если его загрузил этот же сотрудник и ни один документ на него не ссылается:
 
 <AppSource app="docs-files" file="server/documents.ts" symbol="discard" imports="no" />

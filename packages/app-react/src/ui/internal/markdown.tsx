@@ -1,9 +1,11 @@
 // Разбор Markdown в элементы React. HTML не строится вовсе: что бы ни было в тексте, на экран попадает текстом.
 // Строчный разбор идёт по индексам за один проход, без регулярных выражений над всем текстом,
 // поэтому длинный или нарочно испорченный текст не подвешивает страницу.
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "../Icon.js";
+import { toast } from "../toast.js";
 import { runReported } from "./busy.js";
+import { copyText } from "./clipboard.js";
 import { CodeFrame } from "./code.js";
 import { cx } from "./cx.js";
 
@@ -20,7 +22,9 @@ type Block =
   | { t: "quote"; c: Block[] }
   | { t: "list"; ordered: boolean; start: number; items: Item[] }
   | { t: "hr" }
-  | { t: "table"; align: Align[]; head: string[]; rows: string[][] };
+  | { t: "table"; align: Align[]; head: string[]; rows: string[][] }
+  /** Пустые строки между блоками: в сообщении Пачки каждая пустая строка остаётся пустой строкой */
+  | { t: "blank"; n: number };
 type Inline =
   | string
   | { t: "br" }
@@ -198,12 +202,17 @@ function parseBlocks(lines: string[], depth: number): Block[] {
   if (depth >= DEPTH) return lines.some((line) => !isBlank(line)) ? [{ t: "p", v: lines.map((line) => line.trim()).join("\n").trim() }] : [];
   const blocks: Block[] = [];
   let i = 0;
+  let blank = 0;
   while (i < lines.length) {
     const line = lines[i]!;
     if (isBlank(line)) {
+      blank += 1;
       i += 1;
       continue;
     }
+    // Пустые строки до первого блока и после последнего не в счёт, между блоками они как в сообщении
+    if (blank > 0 && blocks.length > 0) blocks.push({ t: "blank", n: blank });
+    blank = 0;
     const fence = fenceOf(line);
     if (fence) {
       const body: string[] = [];
@@ -614,6 +623,17 @@ export interface MarkdownView {
   onMention: ((nickname: string) => unknown) | undefined;
 }
 
+// Код в строке копируется нажатием, как в сообщениях Пачки (Markup.tsx веба): если ничего не выделено и он не внутри ссылки
+const copyInline = (value: string) => (event: MouseEvent<HTMLElement>) => {
+  if (document.getSelection()?.toString()) return;
+  const code = event.currentTarget;
+  if (code.parentElement?.closest("a, button")) return;
+  copyText(value, code).then(
+    () => toast("Скопировано в буфер обмена", { tone: "success" }),
+    () => toast("Не удалось скопировать", { tone: "error" })
+  );
+};
+
 function inlineNodes(nodes: Inline[], view: MarkdownView): ReactNode[] {
   return nodes.map((node, key) => {
     if (typeof node === "string") return node;
@@ -622,7 +642,7 @@ function inlineNodes(nodes: Inline[], view: MarkdownView): ReactNode[] {
         return <br key={key} />;
       case "code":
         return (
-          <code key={key} className="pui-md-code">
+          <code key={key} className="pui-md-code" onClick={copyInline(node.v)}>
             {node.v}
           </code>
         );
@@ -684,6 +704,17 @@ function itemNodes(item: Item, view: MarkdownView): ReactNode {
 const QUOTE =
   "M15.4763 8.25321L15.4625 8.16082L15.4482 8.16412C15.3505 7.70709 15.1253 7.28707 14.7989 6.95266C14.4724 6.61825 14.0579 6.38312 13.6033 6.27447C13.1487 6.16582 12.6727 6.1881 12.2303 6.33872C11.7879 6.48935 11.3971 6.76216 11.1033 7.1256C10.8094 7.48904 10.6245 7.92825 10.5699 8.39241C10.5153 8.85657 10.5932 9.32671 10.7946 9.74843C10.9961 10.1702 11.3128 10.5262 11.7082 10.7754C12.1035 11.0246 12.5614 11.1568 13.0288 11.1567C13.1514 11.1567 13.2691 11.138 13.3863 11.1209C13.3483 11.2485 13.3093 11.3783 13.2466 11.4949C13.1839 11.6643 13.086 11.8112 12.9886 11.9591C12.9072 12.1192 12.7637 12.2275 12.6581 12.3645C12.5475 12.4976 12.3968 12.5861 12.2775 12.6967C12.1603 12.8122 12.0069 12.8699 11.8848 12.9513C11.7572 13.0245 11.6461 13.1053 11.5273 13.1438L11.2308 13.2659L10.9701 13.3743L11.2363 14.4407L11.5647 14.3615C11.6697 14.3351 11.7979 14.3043 11.9436 14.2675C12.0927 14.24 12.2516 14.1646 12.4287 14.0959C12.6031 14.0172 12.806 13.965 12.9941 13.839C13.1833 13.7191 13.4017 13.619 13.5942 13.4584C13.7806 13.2929 14.0056 13.1493 14.1717 12.9392C14.3532 12.7423 14.5325 12.5355 14.6716 12.3001C14.8328 12.0757 14.9422 11.8293 15.0577 11.5857C15.1622 11.342 15.2464 11.0929 15.3151 10.8509C15.4455 10.3658 15.5038 9.90487 15.5263 9.51052C15.545 9.11562 15.534 8.78727 15.5109 8.54967C15.5032 8.45044 15.4916 8.35155 15.4763 8.25321ZM9.42626 8.25321L9.41251 8.16082L9.39821 8.16412C9.30048 7.70709 9.07535 7.28707 8.74885 6.95266C8.42236 6.61825 8.00785 6.38312 7.55329 6.27447C7.09873 6.16582 6.6227 6.1881 6.18028 6.33872C5.73785 6.48935 5.34712 6.76216 5.05328 7.1256C4.75944 7.48904 4.57451 7.92825 4.51989 8.39241C4.46527 8.85657 4.54319 9.32671 4.74463 9.74843C4.94607 10.1702 5.2628 10.5262 5.65817 10.7754C6.05355 11.0246 6.5114 11.1568 6.97876 11.1567C7.10141 11.1567 7.21911 11.138 7.33626 11.1209C7.29831 11.2485 7.25926 11.3783 7.19656 11.4949C7.13386 11.6643 7.03596 11.8112 6.93861 11.9591C6.85721 12.1192 6.71366 12.2275 6.60806 12.3645C6.49751 12.4976 6.34681 12.5861 6.22746 12.6967C6.11031 12.8122 5.95686 12.8699 5.83476 12.9513C5.70716 13.0245 5.59606 13.1053 5.47726 13.1438L5.18081 13.2659C5.01526 13.3336 4.92066 13.3732 4.92066 13.3732L5.18686 14.4396L5.51521 14.3604C5.62026 14.334 5.74841 14.3032 5.89416 14.2664C6.04321 14.2389 6.20216 14.1635 6.37926 14.0948C6.55361 14.0161 6.75656 13.9639 6.94466 13.8379C7.13386 13.718 7.35221 13.6179 7.54471 13.4573C7.73116 13.2918 7.95611 13.1482 8.12221 12.9381C8.30371 12.7412 8.48301 12.5344 8.62216 12.299C8.78331 12.0746 8.89276 11.8282 9.00826 11.5846C9.11276 11.3409 9.19691 11.0918 9.26566 10.8498C9.39601 10.3647 9.45431 9.90377 9.47686 9.50942C9.49556 9.11452 9.48456 8.78617 9.46146 8.54857C9.45325 8.44973 9.44151 8.35121 9.42626 8.25321Z";
 
+/** Пустые строки: столько переносов, сколько строк, высотой строки текста вокруг (20 в обычном, 16 в мелком) */
+function blankNode(n: number, key: number): ReactNode {
+  return (
+    <div key={key} className="pui-md-blank" aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => (
+        <br key={i} />
+      ))}
+    </div>
+  );
+}
+
 function blockNodes(blocks: Block[], view: MarkdownView): ReactNode[] {
   return blocks.map((block, key) => {
     switch (block.t) {
@@ -711,6 +742,8 @@ function blockNodes(blocks: Block[], view: MarkdownView): ReactNode[] {
         );
       case "hr":
         return <hr key={key} className="pui-md-hr" />;
+      case "blank":
+        return blankNode(block.n, key);
       case "list": {
         const tasks = block.items.every((item) => item.task !== undefined);
         const items = block.items.map((item, i) => (
@@ -768,13 +801,21 @@ export function renderMarkdown(text: string, view: MarkdownView): ReactNode[] {
   if (text.length > PLAIN_AFTER) {
     const blocks: ReactNode[] = [];
     let lineBreaks: ReactNode[] = [];
+    let blank = 0;
     const close = () => {
       if (lineBreaks.length > 0) blocks.push(<p key={blocks.length}>{lineBreaks}</p>);
       lineBreaks = [];
     };
     for (const line of lines) {
-      if (isBlank(line)) close();
-      else lineBreaks.push(lineBreaks.length > 0 ? [<br key={`b${lineBreaks.length}`} />, line] : line);
+      if (isBlank(line)) {
+        close();
+        blank += 1;
+        continue;
+      }
+      // Пустые строки и здесь остаются пустыми строками, как в сообщении
+      if (blank > 0 && blocks.length > 0) blocks.push(blankNode(blank, blocks.length));
+      blank = 0;
+      lineBreaks.push(lineBreaks.length > 0 ? [<br key={`b${lineBreaks.length}`} />, line] : line);
     }
     close();
     return blocks;

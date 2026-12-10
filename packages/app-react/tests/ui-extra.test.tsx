@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Carousel } from "../src/ui/Carousel.tsx";
@@ -10,8 +10,12 @@ import { HoverCard } from "../src/ui/HoverCard.tsx";
 import { List } from "../src/ui/List.tsx";
 import { ListItem } from "../src/ui/ListItem.tsx";
 import { OtpInput } from "../src/ui/OtpInput.tsx";
+import { loadHighlighter } from "../src/ui/internal/highlight.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// Раскраска кода грузится заранее: CodeBlock раскрашен с первого кадра
+beforeAll(() => loadHighlighter(), 30_000);
 
 let el: HTMLElement;
 let root: Root;
@@ -55,7 +59,7 @@ test("CodeBlock: язык по имени или как есть, «Текст»
   expect($(".pui-md-lang").textContent).toBe("Cobol");
   await show(<CodeBlock code="x" className="mine" id="c" />);
   expect($(".pui-md-lang").textContent).toBe("Текст");
-  expect($("#c").className).toBe("pui-md-pre mine");
+  expect($("#c").className).toBe("pui-md-pre pui-code-block mine");
   expect($("pre").getAttribute("aria-label")).toBe("Код");
 });
 

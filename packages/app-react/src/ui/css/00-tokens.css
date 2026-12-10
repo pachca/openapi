@@ -162,6 +162,20 @@
 
     /* Код, ключи и токены */
     --pui-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+    /* Раскраска кода, как --color-highlight-code-* веба (app.css: светлая тема и .dark). Цвет пространства её не меняет, как и в вебе */
+    --pui-code-quote: light-dark(hsl(231 4% 64%), hsl(219 10% 40%));
+    --pui-code-keyword: light-dark(hsl(301 63% 40%), hsl(286 60% 67%));
+    --pui-code-entity: light-dark(hsl(5 74% 59%), hsl(355 65% 65%));
+    --pui-code-literal: light-dark(hsl(198 99% 37%), hsl(187 47% 55%));
+    --pui-code-string: light-dark(hsl(119 34% 47%), hsl(95 38% 62%));
+    --pui-code-variable: light-dark(hsl(41 99% 30%), hsl(29 54% 61%));
+    --pui-code-symbol: light-dark(hsl(221 87% 60%), hsl(207 81% 66%));
+    --pui-code-built-in: light-dark(hsl(41 99% 38%), hsl(39 68% 69%));
+    --pui-code-addition: light-dark(hsl(130 30% 24%), hsl(130 40% 70%));
+    --pui-code-addition-bg: light-dark(hsl(137 40% 94%), hsl(137 20% 18%));
+    --pui-code-deletion: light-dark(hsl(0 60% 35%), hsl(0 50% 70%));
+    --pui-code-deletion-bg: light-dark(hsl(0 50% 94%), hsl(0 30% 18%));
   }
 
   /* Ссылки и наведение на главную кнопку без цвета пространства считаются по формулам веба для цвета пространства.

@@ -13,7 +13,7 @@ export interface CopyButtonProps extends Base<HTMLButtonElement> {
   value: string;
   /** Подпись: подсказка у значка, текст у кнопки. @default "Скопировать" */
   label?: string;
-  /** `icon` значок в строке: скопировав, показывает уведомление «Скопировано», как значки копирования в Пачке. `button` кнопка с подписью: на пару секунд сама меняет её на «Скопировано» с зелёной галочкой. @default "icon" */
+  /** `icon` значок в строке: скопировав, показывает уведомление `copiedLabel`, как значки копирования в Пачке. `button` кнопка с подписью: на пару секунд сама меняет её на `copiedLabel` с зелёной галочкой. @default "icon" */
   variant?: "icon" | "button";
   /** `sm` для плотных строк и блока кода. @default "md" */
   size?: "md" | "sm";
@@ -21,14 +21,14 @@ export interface CopyButtonProps extends Base<HTMLButtonElement> {
   wide?: boolean;
   /** Видна, но не нажимается: копировать пока нечего */
   disabled?: boolean;
+  /** Что сказать после копирования: текст уведомления у значка, подпись кнопки на пару секунд. Как в Пачке, называйте скопированное: «Ссылка скопирована», «Токен скопирован». @default "Скопировано" */
+  copiedLabel?: string;
   /** Скопировали: например, отметить, что ссылку уже раздали. Может вернуть промис, отказ покажет уведомление */
   onCopy?: () => unknown;
 }
 
-const DONE = "Скопировано";
-
-/** Кнопка «Скопировать». Значок после нажатия показывает уведомление «Скопировано», кнопка с подписью на пару секунд сама говорит «Скопировано». */
-export function CopyButton({ value, label = "Скопировать", variant = "icon", size = "md", wide = false, disabled, onCopy, className, style, id, ref }: CopyButtonProps) {
+/** Кнопка «Скопировать». Значок после нажатия показывает уведомление `copiedLabel`, по умолчанию «Скопировано»; кнопка с подписью на пару секунд сама говорит его вместо подписи. */
+export function CopyButton({ value, label = "Скопировать", variant = "icon", size = "md", wide = false, disabled, copiedLabel = "Скопировано", onCopy, className, style, id, ref }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Пока идёт копирование, фокус уходит во временное поле и возвращается: подсказку это не трогает
@@ -46,7 +46,7 @@ export function CopyButton({ value, label = "Скопировать", variant = 
         clearTimeout(timer.current);
         setCopied(true);
         timer.current = setTimeout(() => setCopied(false), variant === "button" ? 2500 : 2000);
-        if (variant === "icon") toast(DONE, { tone: "success" });
+        if (variant === "icon") toast(copiedLabel, { tone: "success" });
         if (onCopy) runReported(onCopy);
       },
       () => toast("Не удалось скопировать", { tone: "error" })
@@ -57,10 +57,10 @@ export function CopyButton({ value, label = "Скопировать", variant = 
     return (
       <>
         <Button ref={ref} id={id} style={style} className={cx("pui-copy", className)} size={size} wide={wide} icon={copied ? "check" : "copy"} disabled={disabled} onClick={copy} data-copied={copied || undefined}>
-          {copied ? DONE : label}
+          {copied ? copiedLabel : label}
         </Button>
         <span className="pui-hidden" role="status">
-          {copied ? DONE : ""}
+          {copied ? copiedLabel : ""}
         </span>
       </>
     );

@@ -258,7 +258,7 @@
   @media (hover: hover) {
     .pui-card-md > .pui-card-body .pui-list-item-opens:hover { background: var(--pui-card-accent); }
   }
-  .pui-card-none > .pui-card-body > .pui-list > .pui-list-item { --pui-corner: 0; padding-inline: 20px; }
+  .pui-card-none > .pui-card-body > .pui-list > .pui-list-item, .pui-card-none > .pui-card-body > .pui-list > .pui-context-area > .pui-list-item { --pui-corner: 0; padding-inline: 20px; }
   .pui-card-none > .pui-card-body > .pui-list > .pui-list-empty { padding: 12px 20px; }
 
   /* Список в окне */

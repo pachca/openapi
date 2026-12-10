@@ -658,6 +658,9 @@ test("css ContextMenu: строки в обёртках с чертой и уг�
   expect(layout).toContain(".pui-context-area:only-child > .pui-list-item { --pui-corner: var(--pui-list-radius); }");
   // Правила обёрток раньше списков в карточке и в окне: там строки плашками без черты
   expect(layout.indexOf(".pui-context-area:only-child")).toBeLessThan(layout.indexOf(".pui-card-md > .pui-card-body .pui-list-item {"));
+  // Правила строк по прямому потомку списка видят и строку в обёртке: в карточке без отступов и в Accordion
+  expect(layout).toContain(".pui-card-none > .pui-card-body > .pui-list > .pui-context-area > .pui-list-item { --pui-corner: 0; padding-inline: 20px; }");
+  expect(readFileSync("src/ui/css/72-panels.css", "utf8")).toContain(".pui-accordion-panel > .pui-list > .pui-context-area > .pui-list-item { padding: 14px var(--pui-accordion-x); }");
   expect(chat).toContain(".pui-context-area[data-popup-open] > .pui-list-item { background: var(--pui-card-accent); }");
   expect(chat).toContain(".pui-context-area[data-popup-open] > .pui-card { background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }");
 });

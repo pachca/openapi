@@ -37,7 +37,7 @@
   .pui-accordion-panel > p { overflow-wrap: anywhere; }
   /* Список внутри раздела: строки раздела, а не своя карточка */
   .pui-accordion-panel > .pui-list { margin: -16px calc(-1 * var(--pui-accordion-x)); overflow: visible; border-radius: 0; background: none; box-shadow: none; }
-  .pui-accordion-panel > .pui-list > .pui-list-item { padding: 14px var(--pui-accordion-x); }
+  .pui-accordion-panel > .pui-list > .pui-list-item, .pui-accordion-panel > .pui-list > .pui-context-area > .pui-list-item { padding: 14px var(--pui-accordion-x); }
 
   /* Скрытая часть под заголовком со стрелкой */
   .pui-collapsible { min-width: 0; interpolate-size: allow-keywords; }

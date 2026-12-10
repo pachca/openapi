@@ -244,8 +244,10 @@ test("Person: статус эмодзи после имени, название 
   const emoji = $(".pui-status-emoji", el);
   expect(text(emoji)).toBe("🏖");
   expect(emoji.getAttribute("aria-label")).toBe("Статус: В отпуске, до 12.12 18:00");
-  // В строке Person название не пишется рядом: оно в подсказке и в PersonCard
-  expect(el.querySelector(".pui-status-text")).toBeNull();
+  // Название и срок написаны рядом словами строки веба: CSS показывает их только без наведения (телефон), там подсказки нет
+  expect(text($(".pui-status-text", el))).toBe("В отпуске до 12.12");
+  expect($(".pui-status-text", el).getAttribute("aria-hidden")).toBe("true");
+  expect(readFileSync("src/ui/css/60-data.css", "utf8")).toContain(".pui-person-who > .pui-status { flex-shrink: 1000; min-width: 14px; }");
   await point(emoji, "pointerover");
   await wait(350);
   expect(tips()).toEqual(["🏖В отпускедо 12.12 18:00"]);

@@ -55,6 +55,8 @@
   .pui-person-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
   /* Имя и статус вместе, как withName в UserAvatars.tsx веба: flex items-center gap-1, бейдж после них */
   .pui-person-who { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  /* Статус словами (только без наведения) обрезается раньше имени, как в строке карточки сотрудника */
+  .pui-person-who > .pui-status { flex-shrink: 1000; min-width: 14px; }
   .pui-person:not(.pui-person-two) .pui-person-line { gap: 8px; }
   .pui-person-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .pui-person-description { overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }

@@ -28,7 +28,7 @@ export interface PersonProps extends Base<HTMLSpanElement> {
   size?: 20 | 28 | 36 | 48;
   /** В сети: точка на аватаре, как в списке сотрудников Пачки. Экранный диктор прочитает её после имени */
   presence?: "online" | "away" | "offline";
-  /** Статус: эмодзи после имени, название и срок в подсказке под указателем, как в Пачке. На телефоне подсказки нет: название и срок видны в `PersonCard` */
+  /** Статус: эмодзи после имени, название и срок в подсказке под указателем, как в Пачке. На телефоне подсказки нет, поэтому название и срок написаны рядом приглушённо («Обед до 18:00») и обрезаются раньше имени */
   status?: PersonStatus;
 }
 
@@ -45,7 +45,7 @@ export function Person({ name, src, description, badge, size, presence, status, 
               {name}
             </span>
             {dot && <span className="pui-hidden">, {presenceText(dot)}</span>}
-            {status?.emoji && <StatusEmoji status={status} />}
+            {status?.emoji && <StatusEmoji status={status} inline />}
           </span>
           {badge}
         </span>

@@ -107,6 +107,64 @@ test("Attachment: кнопка открывает, ссылка рендерит
   expect($("span.pui-attachment-open").textContent).toBe("Фото.png");
 });
 
+test("Attachment: цвет и значок плитки по расширению, как fileTypeTile веба; свои значки Пачки у PDF, TXT, RTF и MD", async () => {
+  const tile = async (name: string, extra: { icon?: "file"; color?: string } = {}) => {
+    await show(<Attachment key={name} name={name} {...extra} />);
+    const place = $(".pui-attachment-icon");
+    const svg = $("svg", place);
+    return { color: place.style.getPropertyValue("--pui-own"), box: svg.getAttribute("viewBox"), paths: svg.querySelectorAll("path").length, d: svg.querySelector("path")!.getAttribute("d") };
+  };
+  const lucide = (name: string) => tile(name).then(({ color, box }) => [color, box]);
+  expect(await lucide("Отчёт.DOCX")).toEqual(["#459AEE", "0 0 24 24"]);
+  expect(await lucide("Смета.xlsx")).toEqual(["#4CAF50", "0 0 24 24"]);
+  expect(await lucide("План.pptx")).toEqual(["#FB8C00", "0 0 24 24"]);
+  expect(await lucide("Фото.jpeg")).toEqual(["#A330DD", "0 0 24 24"]);
+  expect(await lucide("Ролик.mov")).toEqual(["#346EDB", "0 0 24 24"]);
+  expect(await lucide("Запись.mp3")).toEqual(["#F2CC01", "0 0 24 24"]);
+  expect(await lucide("Выгрузка.csv")).toEqual(["#9FD240", "0 0 24 24"]);
+  expect(await lucide("Архив.zip")).toEqual(["#BC805A", "0 0 24 24"]);
+  expect(await lucide("Установщик.msi")).toEqual(["#424242", "0 0 24 24"]);
+  expect(await lucide("Страница.html")).toEqual(["#E44D26", "0 0 24 24"]);
+  expect(await lucide("app.js")).toEqual(["#00C3B0", "0 0 24 24"]);
+  // Чего нет в таблице веба, серое с листом: svg, heic, ts, odt, без расширения
+  for (const name of ["Схема.svg", "Фото.heic", "index.ts", "Текст.odt", "README"]) expect(await lucide(name)).toEqual(["#BDBDBD", "0 0 24 24"]);
+  // Значки PDF, TXT, RTF и MD залиты на поле 20, как file-type-*.svg веба
+  const pdf = await tile("Договор.pdf");
+  expect([pdf.color, pdf.box, pdf.paths]).toEqual(["#D64A3B", "0 0 20 20", 3]);
+  expect((await tile("Заметки.txt")).color).toBe("#78909C");
+  expect([(await tile("Письмо.rtf")).color, (await tile("Письмо.rtf")).paths]).toEqual(["#78909C", 5]);
+  expect([(await tile("README.md")).color, (await tile("README.md")).box]).toEqual(["#7E57C2", "0 0 20 20"]);
+  expect($(".pui-attachment-icon svg").getAttribute("fill")).toBe("currentColor");
+  // Свой значок и цвет важнее типа
+  const own = await tile("Договор.pdf", { icon: "file", color: "#123456" });
+  expect([own.color, own.box]).toEqual(["#123456", "0 0 24 24"]);
+});
+
+test("Attachment: обрезанное название целиком в подсказке под указателем, необрезанное без подсказки; крестик обычного размера", async () => {
+  vi.useFakeTimers();
+  try {
+    await show(<Attachment name="Очень длинное название договора поставки.pdf" onOpen={() => {}} onRemove={() => {}} />);
+    const name = $(".pui-attachment-name");
+    expect($('button[aria-label^="Убрать"]').className).toContain("pui-icon-button-md");
+    Object.defineProperty(name, "scrollWidth", { configurable: true, value: 400 });
+    Object.defineProperty(name, "clientWidth", { configurable: true, value: 200 });
+    const over = (target: Element) => act(async () => void target.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })));
+    await over($(".pui-attachment-open"));
+    await act(async () => void vi.advanceTimersByTime(400));
+    expect(document.querySelector(".pui-tip")?.textContent).toBe("Очень длинное название договора поставки.pdf");
+    expect(document.querySelector(".pui-tip")?.getAttribute("aria-hidden")).toBe("true");
+    await act(async () => void $(".pui-attachment-open").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" })));
+    expect(document.querySelector(".pui-tip")).toBeNull();
+    await show(<Attachment key="short" name="Акт.pdf" onOpen={() => {}} />);
+    await over($(".pui-attachment-open"));
+    await act(async () => void vi.advanceTimersByTime(400));
+    expect(document.querySelector(".pui-tip")).toBeNull();
+    expect($(".pui-attachment").getAttribute("title")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("MessageScroller: лента с именем и live, высота, кнопка «К последним» появляется, когда ушли вверх, и возвращает вниз", async () => {
   await show(
     <MessageScroller label="Переписка" height={200}>
@@ -117,19 +175,27 @@ test("MessageScroller: лента с именем и live, высота, кно�
   expect(box.getAttribute("role")).toBe("log");
   expect(box.getAttribute("aria-label")).toBe("Переписка");
   expect(box.style.height).toBe("200px");
-  expect(el.querySelector(".pui-scroller-down")).toBeNull();
+  // Кнопка есть всегда, чтобы выезжать и уезжать, но пока внизу, её не нажать и не услышать
+  const down = $(".pui-scroller-down");
+  expect(down.hasAttribute("data-away")).toBe(false);
+  expect(down.hasAttribute("inert")).toBe(true);
   Object.defineProperty(box, "scrollHeight", { configurable: true, value: 1000 });
   Object.defineProperty(box, "clientHeight", { configurable: true, value: 200 });
   box.scrollTop = 100;
   await act(async () => void box.dispatchEvent(new Event("scroll")));
-  const down = $(".pui-scroller-down");
+  expect(down.hasAttribute("data-away")).toBe(true);
+  expect(down.hasAttribute("inert")).toBe(false);
   expect(down.getAttribute("aria-label")).toBe("К последним");
   box.scrollTo = vi.fn() as never;
+  down.focus();
   await click(down);
   expect(box.scrollTo).toHaveBeenCalledWith({ top: 1000, behavior: "smooth" });
+  // Фокус с кнопки, которая сейчас уедет, переходит на ленту
+  expect(document.activeElement).toBe(box);
   box.scrollTop = 800;
   await act(async () => void box.dispatchEvent(new Event("scroll")));
-  expect(el.querySelector(".pui-scroller-down")).toBeNull();
+  expect(down.hasAttribute("data-away")).toBe(false);
+  expect(down.hasAttribute("inert")).toBe(true);
 });
 
 test("MessageScroller: onReachTop зовут у верхнего края один раз, пока не завершится", async () => {
@@ -205,4 +271,7 @@ test("Questionnaire: переключатель на один ответ, фла
   expect(submit().disabled).toBe(false);
   await act(async () => void submit().click());
   expect(onSubmit).toHaveBeenCalledTimes(1);
+  // Флажки идут с тем же шагом, что переключатели
+  expect(all(".pui-radios")).toHaveLength(2);
+  expect(all('.pui-radios input[type="checkbox"]')).toHaveLength(2);
 });

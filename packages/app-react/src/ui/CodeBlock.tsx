@@ -1,7 +1,5 @@
-import { CopyButton } from "./CopyButton.js";
 import type { Base } from "./internal/base.js";
-import { cx } from "./internal/cx.js";
-import { LANGS } from "./internal/markdown.js";
+import { CodeFrame } from "./internal/code.js";
 
 export interface CodeBlockProps extends Base<HTMLDivElement> {
   /** Код как есть: переносы строк и отступы сохраняются */
@@ -12,17 +10,7 @@ export interface CodeBlockProps extends Base<HTMLDivElement> {
   label?: string;
 }
 
-/** Блок кода: подпись языка, кнопка «Скопировать код», длинные строки прокручиваются вбок. То же, что тройные кавычки в `Markdown`, но для кода, который приложение показывает само: запрос, ответ, настройка. */
+/** Блок кода, как в сообщениях Пачки: подпись языка, кнопки «Переносить строки» и «Скопировать код». Длинные строки сначала прокручиваются вбок, кнопка переносит их сразу во всех блоках кода и запоминает выбор. То же, что тройные кавычки в `Markdown`, но для кода, который приложение показывает само: запрос, ответ, настройка. */
 export function CodeBlock({ code, language, label = "Код", className, style, id, ref }: CodeBlockProps) {
-  return (
-    <div ref={ref} id={id} className={cx("pui-md-pre", className)} style={style}>
-      <div className="pui-md-pre-head">
-        <span className="pui-md-lang">{language ? (LANGS[language.toLowerCase()] ?? language) : "Текст"}</span>
-        <CopyButton value={code} size="sm" label="Скопировать код" />
-      </div>
-      <pre tabIndex={0} aria-label={label}>
-        <code>{code}</code>
-      </pre>
-    </div>
-  );
+  return <CodeFrame code={code} language={language} label={label} className={className} style={style} id={id} ref={ref} />;
 }

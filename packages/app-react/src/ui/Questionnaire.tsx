@@ -1,7 +1,6 @@
 import { Checkbox } from "./Checkbox.js";
 import { Form } from "./Form.js";
 import { RadioGroup } from "./RadioGroup.js";
-import { Stack } from "./Stack.js";
 import type { Base } from "./internal/base.js";
 import { toOptions, type Options } from "./internal/options.js";
 import { Field } from "./Field.js";
@@ -24,7 +23,7 @@ export interface QuestionnaireProps extends Base<HTMLFormElement> {
   answers: Readonly<Record<string, readonly string[]>>;
   /** Выбрали или сняли ответ: новые ответы целиком */
   onAnswersChange: (answers: Record<string, string[]>) => unknown;
-  /** Отправить. Кнопка недоступна, пока на вопрос без `optional` нет ответа. Вернули промис: кнопка занята, отказ покажет строка над ней */
+  /** Отправить. Кнопка недоступна, пока не на все вопросы есть ответ. Вернули промис: кнопка занята, отказ покажет строка над ней */
   onSubmit: () => unknown;
   /** Текст кнопки. @default "Ответить" */
   submit?: string;
@@ -40,11 +39,12 @@ export function Questionnaire({ questions, answers, onAnswersChange, onSubmit, s
         const chosen = answers[question.id] ?? [];
         return question.multiple ? (
           <Field key={question.id} label={question.title}>
-            <Stack gap={8}>
+            {/* Флажки с тем же шагом, что у переключателей RadioGroup: 16, под пальцем 24 */}
+            <div className="pui-radios">
               {options.map((option) => (
                 <Checkbox key={option.value} label={option.label} checked={chosen.includes(option.value)} onChange={(on) => set(question.id, on ? [...chosen, option.value] : chosen.filter((value) => value !== option.value))} />
               ))}
-            </Stack>
+            </div>
           </Field>
         ) : (
           <RadioGroup key={question.id} label={question.title} options={options} value={chosen[0] ?? ""} onChange={(value) => set(question.id, [value])} />

@@ -16,7 +16,7 @@ export interface MessageScrollerProps extends Base<HTMLDivElement> {
 
 const NEAR = 48;
 
-/** Лента сообщений с прокруткой: новое внизу, пока сотрудник читает внизу, лента едет за ним, а если он ушёл вверх, остаётся на месте и появляется кнопка «К последним». Диктор читает новые сообщения сам. */
+/** Лента сообщений с прокруткой: новое внизу, пока сотрудник читает внизу, лента едет за ним, а если он ушёл вверх, остаётся на месте и снизу выезжает кнопка «К последним». Диктор читает новые сообщения сам. Как переписка в Пачке: свой фон, поля 10, пока сообщений мало, они прижаты книзу; в `Card`, `Dialog` или `Sheet` фон карточки. */
 export function MessageScroller({ label, children, height = 420, onReachTop, className, style, id, ref }: MessageScrollerProps) {
   const box = useRef<HTMLDivElement>(null);
   const stuck = useRef(true);
@@ -49,17 +49,22 @@ export function MessageScroller({ label, children, height = 420, onReachTop, cla
       <div ref={box} className="pui-scroller-box" role="log" aria-label={label} aria-live="polite" tabIndex={0} style={{ height }} onScroll={onScroll}>
         {children}
       </div>
-      {away && (
-        <IconButton
-          icon="chevron-down"
-          label="К последним"
-          className="pui-scroller-down"
-          onClick={() => {
-            stuck.current = true;
-            box.current?.scrollTo({ top: box.current.scrollHeight, behavior: "smooth" });
-          }}
-        />
-      )}
+      {/* Кнопка есть всегда: выезжает снизу и уезжает обратно, как в вебе. Пока не нужна, её не нажать, не выбрать с клавиатуры и не услышать */}
+      <IconButton
+        icon="chevron-down"
+        label="К последним"
+        className="pui-scroller-down"
+        data-away={away || undefined}
+        inert={!away}
+        onClick={(event) => {
+          stuck.current = true;
+          const element = box.current;
+          if (!element) return;
+          // Уехавшая кнопка недоступна: фокус с неё переходит на ленту, а не теряется
+          if (document.activeElement === event.currentTarget) element.focus({ preventScroll: true });
+          element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+        }}
+      />
     </div>
   );
 }

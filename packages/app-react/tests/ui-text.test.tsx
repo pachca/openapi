@@ -150,10 +150,16 @@ test("Markdown: цитата, черта, блок кода с языком и �
   const [quote, hr, ts, plain, py] = [...$(".pui-md").children] as HTMLElement[];
   assert.equal(quote!.tagName, "BLOCKQUOTE");
   assert.equal($("p", quote!).innerHTML, "Цитата <strong>важная</strong><br>вторая строка");
+  // Кавычки Пачки в углу цитаты: украшение, диктор их не читает
+  assert.equal($("svg.pui-md-quote-mark", quote!).getAttribute("aria-hidden"), "true");
+  assert.equal($("svg.pui-md-quote-mark", quote!).getAttribute("viewBox"), "0 0 20 20");
   assert.equal(hr!.tagName, "HR");
   assert.equal(text($(".pui-md-lang", ts!)), "TypeScript");
   assert.equal(text($("pre code", ts!)), "const a = 1;\n  отступ");
-  assert.equal($("button", ts!).getAttribute("aria-label"), "Скопировать код");
+  assert.deepEqual(all("button", ts!).map((button) => button.getAttribute("aria-label")), ["Переносить строки", "Скопировать код"]);
+  // Длинную строку прокручивают и с клавиатуры, как у CodeBlock
+  assert.equal($("pre", ts!).getAttribute("tabindex"), "0");
+  assert.equal($("pre", ts!).getAttribute("aria-label"), "Код");
   assert.equal(text($(".pui-md-lang", plain!)), "Текст");
   // Незакрытый блок идёт до конца текста
   assert.equal(text($(".pui-md-lang", py!)), "Python");
@@ -261,10 +267,24 @@ test("Markdown: пустой текст ничего не рисует, sm ме�
 test("Markdown: блок кода копируется кнопкой", async () => {
   const { copied } = stubCopy(true);
   await md("```sh\nbun install\n```");
-  await press($(".pui-md-pre button"));
+  await press($(".pui-md-pre .pui-copy"));
   await wait(0);
   assert.deepEqual(copied, ["bun install"]);
   assert.deepEqual(toasts(), ["Скопировано"]);
+});
+
+test("Markdown: перенос строк кода один на все блоки и запомнен, как в вебе", async () => {
+  localStorage.removeItem("pachca:wrap-code");
+  await md("```sh\nbun install\n```\n\n```\nдругой\n```");
+  const blocks = all(".pui-md-pre");
+  assert.deepEqual(blocks.map((block) => block.hasAttribute("data-wrap")), [false, false]);
+  await press($(".pui-md-wrap", blocks[0]!));
+  assert.deepEqual(blocks.map((block) => block.hasAttribute("data-wrap")), [true, true]);
+  assert.equal($(".pui-md-wrap", blocks[1]!).getAttribute("aria-label"), "Не переносить строки");
+  assert.equal(localStorage.getItem("pachca:wrap-code"), "true");
+  await press($(".pui-md-wrap", blocks[1]!));
+  assert.deepEqual(blocks.map((block) => block.hasAttribute("data-wrap")), [false, false]);
+  assert.equal(localStorage.getItem("pachca:wrap-code"), "false");
 });
 
 test("Markdown: девять уровней списка и цитат не ломают разбор, глубже текст", async () => {

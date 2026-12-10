@@ -7,41 +7,72 @@
   .pui-message { display: flex; gap: 10px; max-width: 100%; padding: 8px 8px 8px 20px; border-radius: var(--pui-radius-xs); }
   .pui-message > .pui-avatar, .pui-message-gap { flex: none; align-self: flex-start; margin-top: 2px; }
   .pui-message-gap { width: 36px; }
-  .pui-message-main { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
-  .pui-message-head { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+  /* Текст сразу под строкой имени, строка по центру, как Message.tsx веба (flex-col без промежутка, автор items-center gap-1) */
+  .pui-message-main { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+  .pui-message-head { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .pui-message-name { overflow: hidden; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .pui-message-time { flex: none; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
   .pui-message-body { min-width: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
   .pui-message-body > * + * { margin-top: 8px; }
-  .pui-message-note { display: flex; align-items: center; gap: 4px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
+  /* Файлы сразу после имени отступают на 4, как mt-1 у вложений без текста в вебе */
+  .pui-message-head + .pui-message-body > :is(.pui-attachment, .pui-row:has(> .pui-attachment)):first-child { margin-top: 4px; }
+  .pui-message-note { display: flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
   .pui-message[data-status="failed"] .pui-message-note { color: var(--pui-destructive); }
-  .pui-message[data-status="sending"] .pui-message-main { opacity: 0.6; }
+  /* Наведение как в вебе: в ленте bg-accent на фоне ленты, на карточке и в окне card-accent */
   @media (hover: hover) {
     .pui-message:hover { background: var(--pui-card-accent); }
+    .pui-scroller-box .pui-message:hover { background: var(--pui-accent); }
+    :is(.pui-card, .pui-dialog, .pui-sheet, .pui-drawer, .pui-popup) .pui-message:hover { background: var(--pui-card-accent); }
   }
   .pui-marker { display: flex; align-items: center; justify-content: center; min-height: 36px; }
-  .pui-marker > span { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 22px; background: var(--pui-accent-elevated); color: var(--pui-muted); font-size: 13px; line-height: 22px; font-weight: 500; }
+  .pui-marker > span { display: inline-flex; align-items: center; padding: 0 12px; border-radius: 22px; background: var(--pui-accent-elevated); color: var(--pui-muted); font-size: 13px; line-height: 22px; font-weight: 500; }
   .pui-marker-primary { gap: 13px; min-height: 0; padding: 7px 0; }
-  .pui-marker-primary > span { min-height: 0; padding: 0; border-radius: 0; background: none; color: var(--pui-foreground); }
+  .pui-marker-primary > span { padding: 0; border-radius: 0; background: none; color: var(--pui-foreground); }
   .pui-marker-primary::before, .pui-marker-primary::after { flex: 1 1 0; height: 1px; background: var(--pui-accent-elevated); content: ""; }
   .pui-attachment { display: flex; align-items: center; width: 328px; max-width: 100%; overflow: hidden; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: var(--pui-shadow-sm); }
   .pui-attachment-open { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; padding: 10px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; }
-  .pui-attachment > .pui-icon-button { margin-right: 8px; }
+  /* Крестик как отмена загрузки в вебе: кнопка 28 со скруглением 4, значок 20 цвета muted-icon, 12 от края и от текста */
+  .pui-attachment > .pui-icon-button { margin-right: 12px; }
+  .pui-attachment > .pui-icon-button .pui-icon { color: var(--pui-muted-icon); }
   button.pui-attachment-open, a.pui-attachment-open { cursor: pointer; }
-  .pui-attachment-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--pui-radius-s); background: var(--pui-own, #bdbdbd); color: #fff; }
+  /* У файла в вебе нет отклика на наведение. Обводка фокуса снаружи карточки: свою кнопку она обрезает */
+  .pui-attachment-open:hover { filter: none; }
+  .pui-attachment-open:focus-visible { outline: none; }
+  .pui-attachment:has(> .pui-attachment-open:focus-visible) { outline: 2px solid var(--pui-focus); outline-offset: 2px; }
+  @media (hover: none) {
+    .pui-attachment:has(> :is(button, a).pui-attachment-open:active) { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
+  }
+  .pui-attachment-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--pui-radius-s); background: var(--pui-own, #bdbdbd); color: var(--pachca-primary-fg); }
   .pui-attachment-text { display: flex; flex-direction: column; min-width: 0; }
   .pui-attachment-name { overflow: hidden; font-size: 14px; line-height: 20px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .pui-attachment-size { margin-top: 2px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
-  .pui-scroller { position: relative; }
-  .pui-scroller-box { display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  /* Лента как message-viewport веба: свой фон, поля 10, новые прижаты книзу, место под полосу прокрутки не прыгает */
+  .pui-scroller { position: relative; overflow: hidden; }
+  .pui-scroller-box { display: flex; flex-direction: column; padding: 10px; overflow: hidden auto; overscroll-behavior: contain; background: var(--pui-background); scrollbar-gutter: stable; scrollbar-width: thin; }
+  .pui-scroller-box > :first-child { margin-top: auto; }
+  :is(.pui-card, .pui-dialog, .pui-sheet, .pui-drawer, .pui-popup) .pui-scroller-box { background: none; }
   .pui-scroller-box:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-scroller-box > * { flex: none; }
-  .pui-scroller-down { position: absolute; right: 25px; bottom: 16px; width: 36px; height: 36px; border: 1px solid var(--pui-border); border-radius: 50%; background: var(--pui-background); box-shadow: 0 2px 5px rgb(0 0 0 / 5%); }
+  /* «К последним» как в вебе: значок цвета текста, фон непрозрачный и при наведении, выезжает снизу за 0.2 с */
+  .pui-scroller-down { position: absolute; right: 25px; bottom: -50px; width: 36px; height: 36px; border: 1px solid var(--pui-border); border-radius: 50%; background: var(--pui-scroller-surface); box-shadow: 0 2px 5px rgb(0 0 0 / 5%); color: var(--pui-foreground); opacity: 0; pointer-events: none; transition: bottom 0.2s ease-in-out, opacity 0.2s ease-in-out; }
+  /* Фон кнопки как у места под лентой: фон ленты, а на карточке и в окне фон карточки, иначе в тёмной теме кнопка темнее карточки */
+  .pui-scroller-down { --pui-scroller-surface: var(--pui-background); }
+  :is(.pui-card, .pui-dialog, .pui-drawer, .pui-popup) .pui-scroller-down { --pui-scroller-surface: var(--pui-card); }
+  .pui-scroller-down[data-away] { bottom: 16px; opacity: 1; pointer-events: auto; }
+  @media (hover: hover) {
+    .pui-scroller-down:hover { background: linear-gradient(var(--pui-button-accent), var(--pui-button-accent)), var(--pui-scroller-surface); }
+  }
+  @media (hover: none) {
+    .pui-scroller-down:active { background: linear-gradient(var(--pui-button-accent), var(--pui-button-accent)), var(--pui-scroller-surface); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pui-scroller-down { transition: none; }
+  }
   .pui-trace-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
   .pui-trace-step { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; }
   .pui-trace-marker { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; color: var(--pui-muted); }
   .pui-trace-done .pui-trace-marker { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
-  .pui-trace-failed .pui-trace-marker { background: color-mix(in oklab, var(--pui-destructive) 14%, transparent); color: var(--pui-destructive); }
+  .pui-trace-failed .pui-trace-marker { background: var(--pui-destructive-banner); color: var(--pui-destructive); }
   .pui-trace-marker > .pui-icon { stroke-width: 3; }
   .pui-trace-text { display: flex; flex-direction: column; min-width: 0; }
   .pui-trace-title { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
@@ -60,10 +91,10 @@
   .pui-otp-dash { flex: 0 1 10px; align-self: center; min-width: 6px; height: 1px; background: var(--pui-foreground); }
   .pui-otp-invalid .pui-otp-dash { background: var(--pui-destructive); }
   .pui-carousel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .pui-carousel-track { display: flex; gap: 16px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
-  .pui-carousel-track::-webkit-scrollbar { display: none; }
+  /* Лента как витрина приложений бота в вебе: слайд 360, не шире 85 %, под слайдами тонкая полоса прокрутки через 8 */
+  .pui-carousel-track { display: flex; gap: 16px; padding-bottom: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-color: var(--pui-border) transparent; scrollbar-width: thin; }
   .pui-carousel-track:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 2px; border-radius: var(--pui-radius-m); }
-  .pui-carousel-slide { flex: 0 0 min(var(--pui-slide), 100%); min-width: 0; scroll-snap-align: start; }
+  .pui-carousel-slide { flex: 0 0 min(var(--pui-slide), 85%); min-width: 0; scroll-snap-align: start; }
   .pui-carousel-bar { display: flex; align-items: center; justify-content: center; gap: 12px; }
   .pui-carousel-dots { display: flex; gap: 6px; }
   .pui-carousel-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--pui-border-elevated); transition: background-color 0.15s var(--pui-ease); }

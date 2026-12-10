@@ -23,7 +23,7 @@
   /* Касание: без задержки и без увеличения страницы от двойного касания */
   :where(a, button, summary, label, select, input:is([type="checkbox"], [type="radio"], [type="range"]), [role="button"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="checkbox"], [role="switch"], [role="radio"]) { touch-action: manipulation; }
   /* Долгое нажатие на кнопку или пункт не открывает меню ссылки с адресом приложения */
-  :where(.pui-button, .pui-icon-button, .pui-link, .pui-tab, .pui-menu-item, .pui-open, .pui-table-open, .pui-chip, .pui-segment-place, .pui-accordion-summary, .pui-collapsible-summary) { -webkit-touch-callout: none; }
+  :where(.pui-button, .pui-icon-button, .pui-link, .pui-tab, .pui-menu-item, .pui-open, .pui-table-open, .pui-attachment-open, .pui-chip, .pui-segment-place, .pui-accordion-summary, .pui-collapsible-summary) { -webkit-touch-callout: none; }
 
   .pui-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0; white-space: nowrap; }
   .pui-icon { flex: none; display: block; }

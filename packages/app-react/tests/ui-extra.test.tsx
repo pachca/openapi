@@ -45,6 +45,9 @@ test("CodeBlock: язык по имени или как есть, «Текст»
   expect($("pre").getAttribute("aria-label")).toBe("Пример ответа");
   expect($("pre").getAttribute("tabindex")).toBe("0");
   expect($('button[aria-label="Скопировать код"]')).toBeTruthy();
+  // Строки по умолчанию не переносятся, кнопка рядом с копированием переносит их
+  expect($('button[aria-label="Переносить строки"]').nextElementSibling).toBe($('button[aria-label="Скопировать код"]'));
+  expect($(".pui-md-pre").hasAttribute("data-wrap")).toBe(false);
   await show(<CodeBlock code="x" language="Cobol" />);
   expect($(".pui-md-lang").textContent).toBe("Cobol");
   await show(<CodeBlock code="x" className="mine" id="c" />);
@@ -148,6 +151,8 @@ test("Carousel: область с именем, слайды названы по
     </Carousel>
   );
   expect(document.querySelector(".pui-carousel-bar")).toBeNull();
+  // Слайд 360, как витрина приложений бота в вебе
+  expect($(".pui-carousel-track").style.getPropertyValue("--pui-slide")).toBe("360px");
 });
 
 test("ContextMenu: правая кнопка по области открывает меню с теми же пунктами, что у Menu, выбор вызывает действие", async () => {

@@ -8,12 +8,12 @@ export interface CarouselProps extends Base<HTMLDivElement> {
   label: string;
   /** Слайды: `Card`, картинки, `Stat`. Каждый элемент это один слайд */
   children: ReactNode;
-  /** Ширина слайда в пикселях: сколько их поместится, решает ширина экрана. На узком экране слайд занимает всю ширину. @default 280 */
+  /** Ширина слайда в пикселях: сколько их поместится, решает ширина экрана. Слайд не шире 85 % ленты, на узком экране из-за края выглядывает следующий. @default 360 */
   slideWidth?: number;
 }
 
 /** Лента слайдов с прокруткой: стрелки, точки, на телефоне листают пальцем, с клавиатуры стрелками. Для таблицы и длинного списка берите их самих, лента годится для нескольких карточек одного размера: новости, скриншоты, тарифы. */
-export function Carousel({ label, children, slideWidth = 280, className, style, id, ref }: CarouselProps) {
+export function Carousel({ label, children, slideWidth = 360, className, style, id, ref }: CarouselProps) {
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [reach, setReach] = useState({ start: true, end: false });

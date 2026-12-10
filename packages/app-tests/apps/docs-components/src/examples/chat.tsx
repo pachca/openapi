@@ -6,6 +6,7 @@ import {
   Message,
   MessageScroller,
   Questionnaire,
+  Row,
   Stack,
   toast,
   Trace,
@@ -13,11 +14,11 @@ import {
 
 export function MessageExample() {
   return (
-    <Stack gap={4}>
+    <MessageScroller label="Переписка" height={220}>
       <Message name="Дарья Титова" time="10:42">Монитор заказали, привезут в четверг</Message>
       <Message>Второе сообщение подряд: имени и аватара нет</Message>
       <Message name="Игорь Смирнов" status="failed" onRetry={() => toast("Отправили ещё раз")}>Это не ушло</Message>
-    </Stack>
+    </MessageScroller>
   );
 }
 
@@ -40,7 +41,12 @@ export function MarkerExample() {
 }
 
 export function AttachmentExample() {
-  return <Attachment name="Договор поставки.pdf" size="2,4 МБ" onOpen={() => toast("Открыли файл")} onRemove={() => toast("Убрали")} />;
+  return (
+    <Row gap={8}>
+      <Attachment name="Договор поставки.pdf" size="2,4 МБ" onOpen={() => toast("Открыли файл")} onRemove={() => toast("Убрали")} />
+      <Attachment name="Смета.xlsx" size="180 КБ" onOpen={() => toast("Открыли файл")} onRemove={() => toast("Убрали")} />
+    </Row>
+  );
 }
 
 export function MessageScrollerExample() {

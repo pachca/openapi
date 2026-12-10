@@ -18,16 +18,26 @@
   .pui-md-pre { min-width: 0; }
   .pui-md-pre-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 28px; padding: 0 4px 0 10px; border: 1px solid var(--pui-border); border-bottom: 0; border-radius: var(--pui-radius-xs) var(--pui-radius-xs) 0 0; background: var(--pui-accent-elevated); -webkit-user-select: none; user-select: none; }
   .pui-md-lang { min-width: 0; overflow: hidden; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-md-pre-head > .pui-copy { width: 24px; height: 24px; opacity: 0; transition: opacity 0.15s var(--pui-ease); }
-  .pui-md-pre-head > .pui-copy .pui-icon { width: 16px; height: 16px; }
-  .pui-md-pre:focus-within .pui-copy, .pui-md-pre .pui-copy[data-copied] { opacity: 1; }
+  /* Кнопки шапки как в вебе: 24 на 24 через 2, значок переноса 14, копирования 16, видны при наведении или фокусе с клавиатуры,
+     при наведении меняется только цвет значка */
+  .pui-md-pre-actions { display: flex; flex: none; align-items: center; gap: 2px; opacity: 0; transition: opacity 0.15s var(--pui-ease); }
+  .pui-md-pre-actions > .pui-icon-button { width: 24px; height: 24px; }
+  .pui-md-pre-actions > .pui-copy .pui-icon { width: 16px; height: 16px; }
+  .pui-md-pre-actions > .pui-md-wrap .pui-icon { width: 14px; height: 14px; }
+  .pui-md-pre:has(:focus-visible) .pui-md-pre-actions, .pui-md-pre:has(.pui-copy[data-copied]) .pui-md-pre-actions { opacity: 1; }
   @media (hover: hover) {
-    .pui-md-pre:hover .pui-copy { opacity: 1; }
+    .pui-md-pre:hover .pui-md-pre-actions { opacity: 1; }
+    .pui-md-pre-actions > .pui-icon-button:hover { background: transparent; color: var(--pui-foreground); }
   }
-  .pui-md-pre > pre { max-height: 500px; margin: 0; padding: 0 10px 10px; overflow: auto; border: 1px solid var(--pui-border); border-top: 0; border-radius: 0 0 var(--pui-radius-xs) var(--pui-radius-xs); background: var(--pui-accent-elevated); font-family: var(--pui-mono); font-size: 12px; line-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; scrollbar-width: thin; }
-  .pui-md-pre code { font: inherit; }
+  /* Строки не переносятся и прокручиваются вбок, как в вебе (inline-block min-w-max whitespace-pre); [data-wrap] переносит */
+  .pui-md-pre > pre { max-height: 500px; margin: 0; padding: 0 10px 10px; overflow: auto; overscroll-behavior-x: contain; border: 1px solid var(--pui-border); border-top: 0; border-radius: 0 0 var(--pui-radius-xs) var(--pui-radius-xs); background: var(--pui-accent-elevated); font-family: var(--pui-mono); font-size: 12px; line-height: 18px; white-space: pre; overflow-wrap: normal; tab-size: 4; scrollbar-width: thin; }
+  .pui-md-pre code { display: inline-block; min-width: max-content; font: inherit; }
+  .pui-md-pre[data-wrap] > pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .pui-md-pre[data-wrap] code { display: block; min-width: 0; }
 
   .pui-md-quote { position: relative; display: flex; flex-direction: column; gap: 8px; width: fit-content; min-width: 0; max-width: 100%; margin: 0; padding: 4px 34px 4px 14px; border-radius: var(--pui-radius-xs); background: var(--pui-primary-banner); }
+  /* Кавычки Пачки (QuotePaws веба) в правом верхнем углу цитаты, под них поле справа 34 */
+  .pui-md-quote-mark { position: absolute; top: 4px; right: 4px; color: var(--pachca-primary); pointer-events: none; }
   .pui-md-quote::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; border-radius: var(--pui-radius-xs) 0 0 var(--pui-radius-xs); background: var(--pui-foreground-primary); }
 
   .pui-md :is(.pui-md-ul, .pui-md-ol) { margin: 0; padding-left: 24px; }
@@ -38,10 +48,10 @@
   .pui-md .pui-md-ol[data-wide="3"] { padding-left: 28px; }
   .pui-md .pui-md-ol[data-wide="4"] { padding-left: 36px; }
   .pui-md :is(li, .pui-md-task-text) > :is(.pui-md-ul, .pui-md-ol) { padding-left: 15px; }
-  .pui-md :is(li:not(.pui-md-task), .pui-md-task-text) > :not(:first-child, .pui-hidden) { margin-top: 4px; }
-  .pui-md :is(li, .pui-md-task-text) > :is(.pui-md-ul, .pui-md-ol) { margin-top: 2px; }
-  .pui-md li + li { margin-top: 2px; }
-  .pui-md li::marker { color: var(--pui-foreground); }
+  /* Списки плотные, как .markup веба: без отступов между пунктами и перед вложенным списком, маркер 14 и в мелком тексте */
+  .pui-md .pui-md-task-text > :not(:first-child, .pui-hidden) { margin-top: 4px; }
+  .pui-md .pui-md-task + .pui-md-task { margin-top: 2px; }
+  .pui-md li::marker { color: var(--pui-foreground); font-size: 14px; }
   .pui-md .pui-md-tasks { padding-left: 0; list-style: none; }
   .pui-md :is(li, .pui-md-task-text) > .pui-md-tasks { padding-left: 15px; }
   .pui-md .pui-md-task { display: flex; gap: 8px; list-style: none; }
@@ -53,18 +63,15 @@
 
   .pui-md-mention { display: inline; margin: 0; padding: 0 2px; border: 0; border-radius: var(--pui-radius-xs); background: var(--pui-primary-banner); color: var(--pui-foreground-primary); font: inherit; font-weight: 500; vertical-align: baseline; }
   .pui-md-mention-me { background: var(--pui-purple-banner); color: var(--pui-purple); }
-  @media (hover: hover) {
-    .pui-md-link:hover, button.pui-md-mention:hover { text-decoration: underline; }
-  }
   button.pui-md-mention:focus-visible { outline-offset: 0; }
 
   .pui-md-hr { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid var(--pui-border); }
 
-  .pui-md-table { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); scrollbar-width: thin; }
-  .pui-md-table > table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 13px; line-height: 16px; }
-  .pui-md-sm .pui-md-table > table { font-size: 12px; }
+  /* Таблица как markdown-viewer веба: углы прямые, текст размера соседнего, межстрочный 1.375, шапка 600 */
+  .pui-md-table { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--pui-border); scrollbar-width: thin; }
+  .pui-md-table > table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: inherit; line-height: 1.375; }
   .pui-md-table :is(th, td) { min-width: 96px; max-width: 256px; padding: 6px 12px; border: 1px solid var(--pui-border); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-  .pui-md-table th { background: var(--pui-accent); font-weight: 500; }
+  .pui-md-table th { background: var(--pui-accent); font-weight: 600; }
   .pui-md-table tr > :first-child { border-left: 0; }
   .pui-md-table tr > :last-child { border-right: 0; }
   .pui-md-table table > :first-child > tr:first-child > * { border-top: 0; }
@@ -77,7 +84,7 @@
   .pui-expand:has(> .pui-expand-body > .pui-md-sm:only-child) { font-size: 13px; line-height: 16px; }
   .pui-expand-body { align-self: stretch; min-width: 0; }
   .pui-expand-body[data-clipped] { max-height: calc(var(--pui-lines) * 20px); max-height: calc(var(--pui-lines) * 1lh); margin-inline: -4px; padding-inline: 4px; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 25px), transparent); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25lh), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 25px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25lh), transparent); }
-  .pui-expand-toggle { margin-top: 4px; padding: 0; border: 0; background: none; color: var(--pui-foreground-primary); font: inherit; text-align: left; }
+  .pui-expand-toggle { margin-top: 4px; padding: 0; border: 0; background: none; color: var(--pachca-primary); font: inherit; text-align: left; }
   @media (hover: hover) {
     .pui-expand-toggle:hover { text-decoration: underline; }
   }
@@ -125,7 +132,8 @@
 
   /* Без наведения кнопка блока кода видна всегда, длинный код не держит палец своей прокруткой, отклик пока палец на ссылке */
   @media (hover: none) {
-    .pui-md-pre-head > .pui-copy { opacity: 1; }
+    .pui-md-pre-actions { opacity: 1; }
+    .pui-md-pre-actions > .pui-icon-button:active { background: transparent; color: var(--pui-foreground); }
     .pui-md-pre > pre { max-height: none; }
     .pui-md-link:active, button.pui-md-mention:active, .pui-expand-toggle:active { text-decoration: underline; }
   }
@@ -133,12 +141,15 @@
   @media (pointer: coarse) {
     /* Текст в поле не меньше 16 px, иначе iOS увеличивает страницу при фокусе */
     .pui-copy-field-input { font-size: 16px; }
+    /* Две кнопки шапки кода: место нажатия 44 в высоту и 32 в ширину, соседние друг друга не перекрывают */
+    .pui-md-pre-actions { gap: 8px; }
+    .pui-md-pre-actions > .pui-icon-button::after { inset: -10px -4px; }
     .pui-expand-toggle { position: relative; }
     .pui-expand-toggle::after { content: ""; position: absolute; inset: -12px -8px; }
     .pui-pcard-wrap { position: relative; }
     .pui-pcard-wrap::after { content: ""; position: absolute; top: 50%; right: 0; left: 0; height: max(100%, 44px); translate: 0 -50%; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .pui-md-pre-head > .pui-copy { transition: none; }
+    .pui-md-pre-actions { transition: none; }
   }
 }

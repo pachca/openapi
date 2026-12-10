@@ -706,7 +706,7 @@ test("Table: промис сортировки занимает заголово
   expect(warn.mock.calls.flat().join(" ")).toContain("sortBy");
 });
 
-test("Table: флажки выбора, выбрать все, часть отмечена, строка с кнопкой не открывается флажком", async () => {
+test("Table: флажки выбора в первой ячейке, флажок шапки отмечен при любой отметке и снимает всё, строка с кнопкой не открывается флажком", async () => {
   const onSelectedChange = vi.fn();
   const onRowClick = vi.fn();
   const table = (selected: number[], rows: readonly Row[] | undefined | "loading" = ROWS) => (
@@ -723,39 +723,64 @@ test("Table: флажки выбора, выбрать все, часть отм
   );
   const el = await render(table([]));
   expect($(".pui-table", el).classList.contains("pui-table-selectable")).toBe(true);
-  expect(all("th", el)[0]!.classList.contains("pui-table-select")).toBe(true);
+  // Отдельного столбца нет: флажок в первой ячейке перед её содержимым, как в вебе
+  expect(all("th", el)).toHaveLength(COLUMNS.length);
+  expect(all("tbody tr:first-child td", el)).toHaveLength(COLUMNS.length);
   const head = () => $<HTMLInputElement>("thead input[type=checkbox]", el);
+  expect(head().closest("th")).toBe(all("th", el)[0]!);
+  expect(text($("th .pui-table-lead", el))).toBe("Выбрать все строкиЗаявка");
   expect(text(head().labels![0]!)).toBe("Выбрать все строки");
   expect(all("tbody input[type=checkbox]", el)).toHaveLength(2);
+  expect(all("tbody input[type=checkbox]", el).map((box) => box.closest("td")!.classList.contains("pui-table-first"))).toEqual([true, true]);
+  expect(all("tbody .pui-table-lead > .pui-table-open", el).map(text)).toEqual(["Ноутбуки", "Кофе"]);
   expect(all("tbody label", el).map(text)).toEqual(["Выбрать Ноутбуки", "Выбрать Кофе"]);
   await press(all("tbody input[type=checkbox]", el)[1]!);
   expect(onSelectedChange).toHaveBeenLastCalledWith([2]);
   expect(onRowClick).not.toHaveBeenCalled();
+  // Часть отмечена: флажок шапки просто отмечен, без черты, нажатие снимает всё
   await render(table([2]));
-  expect(head().indeterminate).toBe(true);
-  expect(head().checked).toBe(false);
+  expect(head().indeterminate).toBe(false);
+  expect(head().checked).toBe(true);
   expect(all("tbody tr", el).map((row) => row.hasAttribute("data-selected"))).toEqual([false, true]);
   await press(head());
-  expect(onSelectedChange).toHaveBeenLastCalledWith([2, 1]);
+  expect(onSelectedChange).toHaveBeenLastCalledWith([]);
   await render(table([1, 2]));
   expect(head().checked).toBe(true);
-  expect(head().indeterminate).toBe(false);
   await press(head());
   expect(onSelectedChange).toHaveBeenLastCalledWith([]);
+  await render(table([]));
+  expect(head().checked).toBe(false);
+  await press(head());
+  expect(onSelectedChange).toHaveBeenLastCalledWith([1, 2]);
   // Ключи строк, которых на экране нет, «Выбрать все» и снятие не трогают
   await render(table([9]));
+  expect(head().checked).toBe(false);
   await press(head());
   expect(onSelectedChange).toHaveBeenLastCalledWith([9, 1, 2]);
-  await render(table([9, 1, 2]));
+  await render(table([9, 1]));
   await press(head());
   expect(onSelectedChange).toHaveBeenLastCalledWith([9]);
-  // Загрузка и пусто: лишний столбец есть, выбрать нечего
+  // Загрузка и пусто: столбцов столько же, выбрать нечего
   await render(table([], "loading"));
-  expect(all("tbody tr:first-child td", el)).toHaveLength(COLUMNS.length + 1);
+  expect(all("tbody tr:first-child td", el)).toHaveLength(COLUMNS.length);
   expect(head().disabled).toBe(true);
   await render(table([], []));
-  expect($("tbody td", el).getAttribute("colspan")).toBe(String(COLUMNS.length + 1));
+  expect($("tbody td", el).getAttribute("colspan")).toBe(String(COLUMNS.length));
   expect(head().disabled).toBe(true);
+});
+
+test("Table: флажок в первом видимом столбце, когда первый прячется в узкой таблице; без кнопки строки содержимое после флажка", async () => {
+  const columns = [
+    { title: "Номер", cell: (row: Row) => String(row.id), hideInPanel: true },
+    { title: "Заявка", cell: (row: Row) => row.title, width: 200 },
+  ];
+  const el = await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} selected={[]} onSelectedChange={() => {}} />);
+  const ths = all("th", el);
+  expect(ths[0]!.querySelector("input")).toBeNull();
+  expect(ths[1]!.querySelector("input")).not.toBeNull();
+  expect(ths[1]!.classList.contains("pui-table-picks")).toBe(true);
+  expect(all("tbody tr:first-child td", el)[1]!.classList.contains("pui-table-picks")).toBe(true);
+  expect(text($("tbody tr:first-child .pui-table-lead > .pui-table-lead-text", el))).toBe("Ноутбуки");
 });
 
 test("Table: selected без onSelectedChange предупреждает и флажков нет; maxHeight ограничивает высоту", async () => {

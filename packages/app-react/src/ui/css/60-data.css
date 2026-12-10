@@ -10,7 +10,8 @@
     --pui-avatar-6: linear-gradient(-45deg, #b122e5, #ff63de);
     --pui-avatar-7: linear-gradient(-45deg, #f5317f, #ff7c6e);
     --pui-avatar-foreground: #fff;
-    --pui-edge: light-dark(rgb(0 0 0 / 16%), rgb(0 0 0 / 56%));
+    /* Тень первого столбца, когда таблицу прокрутили вбок: одна в обеих темах, как в вебе */
+    --pui-edge: rgb(0 0 0 / 16%);
   }
 
   /* Аватар */
@@ -82,7 +83,7 @@
   .pui-dot-red::before { background: var(--pui-destructive); }
 
   /* Сообщение внутри страницы */
-  .pui-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; position: relative; padding: 10px 20px; border-radius: var(--pui-radius-s); font-size: 13px; line-height: 16px; }
+  .pui-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; position: relative; padding: 10px 20px; border-radius: var(--pui-radius-s); font-size: 13px; line-height: 16px; }
   .pui-banner-blue { background: var(--pui-primary-banner); --pui-banner-icon: var(--pachca-primary); }
   .pui-banner-yellow { background: var(--pui-yellow-banner); --pui-banner-icon: var(--pui-yellow); }
   .pui-banner-red { background: var(--pui-destructive-banner); --pui-banner-icon: var(--pui-destructive); }
@@ -96,9 +97,6 @@
   .pui-banner-closable { padding-right: 48px; }
   .pui-banner-close { position: absolute; top: 8px; right: 12px; color: var(--pui-foreground); }
   .pui-banner-actions ~ .pui-banner-close { top: 0; bottom: 0; margin-block: auto; }
-  .pui-dialog .pui-banner { padding: 8px 12px; }
-  .pui-dialog .pui-banner-closable { padding-right: 44px; }
-  .pui-dialog .pui-banner-close { top: 6px; right: 8px; }
 
   /* Пустое состояние, загрузка, ошибка экрана */
   .pui-empty { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; padding: 40px 20px; border: 1px dashed var(--pui-border); border-radius: var(--pui-radius-s); text-align: center; white-space: normal; }
@@ -108,7 +106,7 @@
   .pui-empty-description { color: var(--pui-muted); font-size: 13px; line-height: 16px; }
   .pui-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; }
 
-  .pui-loading { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 0; color: var(--pui-muted); text-align: center; }
+  .pui-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 40px 0; color: var(--pui-muted); text-align: center; }
   .pui-loading > p { animation: pui-fade-in 0.35s 0.15s backwards; }
 
   .pui-error-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 40px 20px; text-align: center; }
@@ -116,15 +114,20 @@
   .pui-error-screen-text { display: flex; flex-direction: column; gap: 4px; max-width: 320px; overflow-wrap: anywhere; }
   .pui-error-screen-text > h2 { font-size: 18px; line-height: 26px; }
   .pui-error-screen-text > p { color: var(--pui-muted); text-wrap: balance; }
+  .pui-error-screen > .pui-button > .pui-button-label > .pui-icon { color: var(--pui-foreground-primary); }
+  /* Загрузка и ошибка вместо экрана стоят посередине свободной высоты, как в вебе; в карточке и панели с отступом 40 */
+  .pui-page-column > :is(.pui-loading, .pui-error-screen):last-child { flex: 1 0 auto; }
 
   .pui-skeleton { display: flex; align-items: center; gap: 12px; animation: pui-fade-in 0.35s 0.2s backwards; }
   .pui-skeleton-lines { display: flex; flex: 1; flex-direction: column; min-width: 0; }
   .pui-skeleton-line { display: block; width: 100%; height: 20px; background: var(--pui-skeleton); border-radius: 4px / 10px; transform: scaleY(0.4); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
   .pui-skeleton-line:nth-child(3n + 2) { width: 90%; }
   .pui-skeleton-line:nth-child(3n + 3) { width: 70%; }
-  .pui-skeleton-circle { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--pui-skeleton); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
-  .pui-skeleton-circle + .pui-skeleton-lines > .pui-skeleton-line:nth-child(odd) { width: 128px; max-width: 100%; }
-  .pui-skeleton-circle + .pui-skeleton-lines > .pui-skeleton-line:nth-child(even) { width: 96px; max-width: 100%; }
+  /* С кружком как загрузка тредов в вебе: кружок у верха строк, первая строка 220 (из двух строк 160), дальше 90% и 70% */
+  .pui-skeleton-circle { flex: none; width: 36px; height: 36px; margin-top: 2px; border-radius: 50%; background: var(--pui-skeleton); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .pui-skeleton:has(> .pui-skeleton-circle) { align-items: flex-start; gap: 10px; }
+  .pui-skeleton-circle + .pui-skeleton-lines > .pui-skeleton-line:first-child { width: 220px; max-width: 100%; }
+  .pui-skeleton-circle + .pui-skeleton-lines > .pui-skeleton-line:first-child:nth-last-child(2) { width: 160px; }
 
   /* Таблица */
   .pui-table { container: pui / inline-size; position: relative; display: flex; flex-direction: column; width: 100%; min-height: 0; overflow: hidden; border-radius: var(--pui-radius-m); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
@@ -133,31 +136,34 @@
   .pui-table table { width: 100%; border-collapse: separate; border-spacing: 0; }
   .pui-table th, .pui-table td { overflow: hidden; max-width: 320px; padding: 0 16px; border-bottom: 1px solid var(--pui-border); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
   .pui-table th { position: sticky; top: 0; z-index: 4; height: 50px; background: var(--pui-card); color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 500; }
-  .pui-table td { height: 44px; }
+  /* Ячейки 13/16, первый столбец и сотрудник в любой ячейке 14/20, как в таблицах веба */
+  .pui-table td { height: 44px; font-size: 13px; line-height: 16px; }
+  .pui-table td .pui-person { font-size: 14px; line-height: 20px; }
   .pui-table tbody > tr:last-child > td { border-bottom: 0; }
   .pui-table th[style], .pui-table td[style] { width: var(--pui-width); min-width: var(--pui-width); max-width: var(--pui-width); }
-  .pui-table .pui-table-grow { width: 100%; min-width: 200px; max-width: 0; }
+  .pui-table .pui-table-grow { width: 100%; min-width: 270px; max-width: 0; }
   .pui-table .pui-table-right { text-align: right; font-variant-numeric: tabular-nums; }
-  .pui-table .pui-table-first { position: sticky; left: 0; z-index: 3; background: var(--pui-card); }
+  .pui-table .pui-table-first { position: sticky; left: 0; z-index: 3; background: var(--pui-card); transition: box-shadow 0.3s var(--pui-ease); }
   .pui-table th.pui-table-first { z-index: 5; }
-  .pui-table td.pui-table-first { font-weight: 500; }
+  .pui-table td.pui-table-first { font-size: 14px; line-height: 20px; font-weight: 500; }
   .pui-table td.pui-table-first::before { position: absolute; inset: 0; z-index: -1; content: ""; }
   @media (hover: hover) {
-    .pui-table tbody > tr:hover > td:not(.pui-table-first, .pui-table-select), .pui-table tbody > tr:hover > td:is(.pui-table-first, .pui-table-select)::before { background: var(--pui-card-accent); }
+    .pui-table tbody > tr:hover > td:not(.pui-table-first), .pui-table tbody > tr:hover > td.pui-table-first::before { background: var(--pui-card-accent); }
     .pui-table tbody > .pui-table-wait:hover > td, .pui-table tbody > .pui-table-none:hover > td { background: none; }
   }
   @media (hover: none) {
-    .pui-table tbody > .pui-table-clickable:active > td:not(.pui-table-first, .pui-table-select), .pui-table tbody > .pui-table-clickable:active > td:is(.pui-table-first, .pui-table-select)::before { background: var(--pui-card-accent); }
+    .pui-table tbody > .pui-table-clickable:active > td:not(.pui-table-first), .pui-table tbody > .pui-table-clickable:active > td.pui-table-first::before { background: var(--pui-card-accent); }
   }
-  /* Флажки слева: столбец стоит на месте, главный столбец прилипает правее него */
-  .pui-table .pui-table-select { position: sticky; left: 0; z-index: 3; width: 48px; min-width: 48px; max-width: 48px; padding: 0; background: var(--pui-card); }
-  .pui-table th.pui-table-select { z-index: 5; }
-  .pui-table td.pui-table-select::before { position: absolute; inset: 0; z-index: -1; content: ""; }
-  .pui-table-select .pui-check { justify-content: center; }
-  .pui-table-select .pui-check-place { min-width: 48px; height: 43px; }
-  .pui-table-selectable .pui-table-first { left: 48px; }
-  .pui-table-selectable .pui-table-scroll[data-before] .pui-table-select { box-shadow: none; }
-  .pui-table tbody > tr[data-selected] > td:not(.pui-table-first, .pui-table-select), .pui-table tbody > tr[data-selected] > td:is(.pui-table-first, .pui-table-select)::before { background: var(--pui-primary-soft); }
+  /* Флажок выбора в первой ячейке перед её содержимым, отступ 16, как в вебе (сотрудники, emoji). Отмеченная строка не подсвечивается:
+     отметку показывает флажок. Столбцу с заданной шириной к ней добавляется место флажка */
+  .pui-table-lead { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .pui-table-lead > .pui-check > .pui-check-place { min-width: 18px; }
+  .pui-table-lead > :not(.pui-check, .pui-hidden) { flex: 1 1 auto; min-width: 0; }
+  .pui-table-lead > .pui-table-sort { flex: 0 1 auto; }
+  .pui-table-lead-text { overflow: hidden; text-overflow: ellipsis; }
+  .pui-table-selectable td.pui-table-main { padding-left: 16px; }
+  .pui-table-selectable .pui-table-lead > .pui-table-open { padding-left: 0; }
+  .pui-table .pui-table-picks[style] { width: calc(var(--pui-width) + 34px); min-width: calc(var(--pui-width) + 34px); max-width: calc(var(--pui-width) + 34px); }
   /* Заголовок с сортировкой */
   .pui-table-sort { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
   .pui-table-sort > .pui-icon { flex: none; opacity: 0.5; }
@@ -181,8 +187,9 @@
   .pui-table-open:hover { filter: none; }
   .pui-table-open:focus-visible { outline-offset: -2px; }
   .pui-table-wait > td > .pui-skeleton-line { width: 100%; }
+  .pui-table-wait > td:not(.pui-table-first) > .pui-skeleton-line { height: 16px; }
   .pui-table-blank, .pui-table-none > td { color: var(--pui-muted); font-weight: 400; }
-  .pui-table-none > td { max-width: 0; white-space: normal; }
+  .pui-table .pui-table-none > td { max-width: 0; font-size: 14px; line-height: 20px; white-space: normal; }
   :is(.pui-table-none, .pui-list-empty) .pui-empty { border: 0; }
   .pui-table-wait .pui-skeleton-line { animation: pui-fade-in 0.35s 0.2s backwards, pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
   .pui-table-wait > td:not(:first-child) > .pui-skeleton-line { min-width: 48px; }
@@ -193,10 +200,11 @@
     .pui-table .pui-table-main { padding: 0; }
     .pui-table .pui-table-open { padding-inline: 12px; }
     .pui-table .pui-table-first[style] { width: min(var(--pui-width), 58cqi); min-width: min(var(--pui-width), 58cqi); max-width: min(var(--pui-width), 58cqi); }
+    .pui-table .pui-table-picks[style] { width: calc(var(--pui-width) + 30px); min-width: calc(var(--pui-width) + 30px); max-width: calc(var(--pui-width) + 30px); }
+    .pui-table .pui-table-first.pui-table-picks[style] { width: min(calc(var(--pui-width) + 30px), 58cqi); min-width: min(calc(var(--pui-width) + 30px), 58cqi); max-width: min(calc(var(--pui-width) + 30px), 58cqi); }
     .pui-table .pui-table-grow { min-width: 140px; }
-    .pui-table .pui-table-select, .pui-table .pui-table-select .pui-check-place { width: 40px; min-width: 40px; max-width: 40px; }
-    .pui-table-selectable .pui-table-first { left: 40px; }
-    .pui-table-selectable .pui-table-grow { min-width: 100px; }
+    .pui-table-lead { gap: 12px; }
+    .pui-table-selectable td.pui-table-main { padding-left: 12px; }
     .pui-table td.pui-table-grow { white-space: normal; overflow-wrap: anywhere; }
     .pui-table td.pui-table-grow .pui-table-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
     .pui-table td.pui-table-grow:not(.pui-table-main) { padding-block: 11px; }
@@ -264,7 +272,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pui-skeleton-line, .pui-skeleton-circle { animation: none; }
-    .pui-board-column, .pui-avatar > img { transition: none; }
+    .pui-skeleton-line, .pui-skeleton-circle, .pui-table-wait .pui-skeleton-line, .pui-list-skeleton > .pui-skeleton-line { animation: none; }
+    .pui-board-column, .pui-avatar > img, .pui-table .pui-table-first { transition: none; }
   }
 }

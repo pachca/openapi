@@ -603,7 +603,7 @@ test("confirm поверх панели: Esc закрывает только в�
 test("css панелей: узкое окно, уменьшенное движение, цвета только переменными", () => {
   const css = readFileSync("src/ui/css/72-panels.css", "utf8");
   expect(css.startsWith("@layer pachca {")).toBe(true);
-  expect(css).toMatch(/@container pui \(max-width: 383\.98px\) \{[^}]*\.pui-accordion-summary \{ padding-inline: 16px; \}\s*\.pui-accordion-panel \{ --pui-accordion-x: 16px; \}/);
+  expect(css).toMatch(/@container pui \(max-width: 511\.98px\) \{[^}]*\.pui-accordion-summary \{ padding-inline: 16px; \}\s*\.pui-accordion-panel \{ --pui-accordion-x: 16px; \}/);
   // Список в разделе берёт отступ раздела из переменной: панель сама контейнер, и её ширина отступ не решает
   expect(css).toMatch(/\.pui-accordion-panel > \.pui-list \{ margin: -16px calc\(-1 \* var\(--pui-accordion-x\)\);/);
   expect(css).toMatch(/@media \(max-width: 479\.98px\) \{\s*\.pui-sheet \{ width: 100%; border-left: 0; box-shadow: none; \}/);

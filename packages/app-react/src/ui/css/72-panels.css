@@ -15,9 +15,7 @@
   .pui-accordion-item + .pui-accordion-item { border-top: 1px solid var(--pui-border); }
   .pui-accordion-summary { display: flex; align-items: center; gap: 12px; padding: 14px 20px; color: var(--pui-foreground); list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
   .pui-accordion-summary::-webkit-details-marker { display: none; }
-  @media (hover: hover) {
-    .pui-accordion-summary:hover { background: var(--pui-card-accent); }
-  }
+  /* Наведение заголовок не подсвечивает, как в вебе: поворачивается только стрелка. Касание подсвечено, пока палец на нём */
   @media (hover: none) {
     .pui-accordion-summary:active { background: var(--pui-card-accent); }
   }
@@ -28,10 +26,11 @@
   .pui-accordion-chevron { color: var(--pui-muted-icon); rotate: -90deg; transition: rotate 0.15s var(--pui-ease); }
   .pui-accordion-item[open] > .pui-accordion-summary > .pui-accordion-chevron { rotate: none; }
   .pui-accordion-icon { color: var(--pui-muted-icon); }
-  /* Длинное пояснение справа, которому тесно рядом с заголовком, уходит под него */
-  .pui-accordion-text { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; min-width: 0; }
-  .pui-accordion-title { flex: 1 1 12em; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: break-word; }
-  .pui-accordion-meta { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  /* Пояснение справа в одной строке с заголовком, как в вебе (разрешения бота): заголовок берёт остальное и переносится по словам,
+     а пояснение обрезается многоточием, только когда заголовку не хватает места на самое длинное слово */
+  .pui-accordion-text { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; }
+  .pui-accordion-title { flex: 1 1 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: break-word; }
+  .pui-accordion-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
   .pui-accordion-item[data-disabled] > .pui-accordion-summary { background: none; cursor: default; opacity: 0.5; }
   .pui-accordion-panel { --pui-accordion-x: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px var(--pui-accordion-x); border-top: 1px solid var(--pui-border); font-size: 14px; line-height: 20px; container: pui / inline-size; }
   .pui-accordion-panel > * { flex: none; }
@@ -66,7 +65,7 @@
   :is(.pui-accordion-item, .pui-collapsible)::details-content { block-size: 0; overflow: clip; transition: block-size 0.2s var(--pui-ease), content-visibility 0.2s allow-discrete; }
   :is(.pui-accordion-item, .pui-collapsible)[open]::details-content { block-size: auto; }
 
-  @container pui (max-width: 383.98px) {
+  @container pui (max-width: 511.98px) {
     /* Отступ по ширине всего раздела: панель сама контейнер, поэтому список берёт отступ из переменной */
     .pui-accordion-summary { padding-inline: 16px; }
     .pui-accordion-panel { --pui-accordion-x: 16px; }

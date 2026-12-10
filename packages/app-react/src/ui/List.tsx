@@ -23,8 +23,8 @@ export function List({ children, empty, label, className, ...rest }: ListProps) 
       {loading &&
         SKELETONS.map((row) => (
           <li key={row} className="pui-list-item pui-list-skeleton" aria-hidden="true">
-            <span />
-            <span />
+            <span className="pui-skeleton-line" />
+            <span className="pui-skeleton-line" />
           </li>
         ))}
       {isEmpty ? <li className="pui-list-empty">{empty}</li> : children}

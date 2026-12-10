@@ -55,9 +55,9 @@ export interface TableProps<T> extends Base<HTMLDivElement> {
   sort?: TableSort;
   /** Нажали заголовок столбца с `sortBy`: первый раз по возрастанию, повторное нажатие меняет направление. Строки упорядочивает экран, а промис занимает заголовок */
   onSortChange?: (sort: TableSort) => unknown;
-  /** Ключи отмеченных строк. Вместе с `onSelectedChange` слева появляются флажки и «Выбрать все» в шапке */
+  /** Ключи отмеченных строк. Вместе с `onSelectedChange` в первом столбце перед содержимым появляются флажки, а в шапке флажок «Выбрать все строки» */
   selected?: readonly Key[];
-  /** Отметку изменили: новый список ключей. «Выбрать все» добавляет только строки, которые сейчас на экране */
+  /** Отметку изменили: новый список ключей. Флажок в шапке отмечен, когда отмечена хоть одна строка на экране: нажатие снимает отметку со всех строк на экране, а когда не отмечено ничего, отмечает их все */
   onSelectedChange?: (keys: Key[]) => unknown;
   /** Подпись флажка строки для экранного диктора, функция от строки: `(row) => "Выбрать " + row.title`. @default "Выбрать строку" */
   selectLabel?: (row: T) => string;
@@ -83,10 +83,17 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
   const chosen = new Set(selected);
   const keys = rows?.map(rowKey) ?? [];
   const picked = keys.filter((key) => chosen.has(key)).length;
+  // Как в вебе Пачки: флажок в шапке отмечен, когда отмечено хоть что-то, и нажатие тогда снимает всё
   const toggleAll = (all: boolean) => onSelectedChange?.(all ? [...chosen, ...keys.filter((key) => !chosen.has(key))] : [...chosen].filter((key) => !keys.includes(key)));
   const toggle = (key: Key, on: boolean) => onSelectedChange?.(on ? [...chosen, key] : [...chosen].filter((one) => one !== key));
-  // Первый столбец, который виден всегда: в нём кнопка или ссылка строки
+  // Первый столбец, который виден всегда: в нём кнопка или ссылка строки и флажок выбора
   const main = Math.max(0, columns.findIndex((column) => !column.hideInPanel));
+  const lead = (check: ReactNode, inner: ReactNode) => (
+    <div className="pui-table-lead">
+      {check}
+      {inner}
+    </div>
+  );
 
   const open = (event: MouseEvent<HTMLTableRowElement>, row: T) => {
     const own = event.currentTarget.querySelector(OWN);
@@ -105,6 +112,7 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
     className: cx(
       index === 0 && "pui-table-first",
       index === 0 && column.width === undefined && "pui-table-grow",
+      selectable && index === main && "pui-table-picks",
       column.align === "right" && "pui-table-right",
       column.hideInPanel && "pui-hide-in-panel"
     ),
@@ -146,20 +154,24 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
         <table aria-label={label} aria-busy={rows === undefined || undefined}>
           <thead>
             <tr>
-              {selectable && (
-                <th scope="col" className="pui-table-select">
-                  <Checkbox
-                    hideLabel
-                    label="Выбрать все строки"
-                    checked={keys.length > 0 && picked === keys.length}
-                    indeterminate={picked > 0 && picked < keys.length}
-                    disabled={keys.length === 0}
-                    onChange={toggleAll}
-                  />
-                </th>
-              )}
               {columns.map((column, index) => {
                 const current = sort !== undefined && sort.by === column.sortBy ? sort.direction : undefined;
+                const title = column.hideTitle ? (
+                  <span className="pui-hidden">{column.title}</span>
+                ) : sortable(column) ? (
+                  <button
+                    type="button"
+                    className="pui-table-sort"
+                    data-sorted={current}
+                    aria-busy={sorting || undefined}
+                    onClick={() => void runSort(() => onSortChange?.({ by: column.sortBy!, direction: current === "asc" ? "desc" : "asc" }))}
+                  >
+                    {column.title}
+                    <Icon size={14} name={current === "asc" ? "arrow-up" : current === "desc" ? "arrow-down" : "arrow-up-down"} />
+                  </button>
+                ) : (
+                  column.title
+                );
                 return (
                   <th
                     key={index}
@@ -167,22 +179,12 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
                     aria-sort={sortable(column) ? (current === "asc" ? "ascending" : current === "desc" ? "descending" : "none") : undefined}
                     {...cellProps(column, index)}
                   >
-                    {column.hideTitle ? (
-                      <span className="pui-hidden">{column.title}</span>
-                    ) : sortable(column) ? (
-                      <button
-                        type="button"
-                        className="pui-table-sort"
-                        data-sorted={current}
-                        aria-busy={sorting || undefined}
-                        onClick={() => void runSort(() => onSortChange?.({ by: column.sortBy!, direction: current === "asc" ? "desc" : "asc" }))}
-                      >
-                        {column.title}
-                        <Icon size={14} name={current === "asc" ? "arrow-up" : current === "desc" ? "arrow-down" : "arrow-up-down"} />
-                      </button>
-                    ) : (
-                      column.title
-                    )}
+                    {selectable && index === main
+                      ? lead(
+                          <Checkbox hideLabel label="Выбрать все строки" checked={picked > 0} disabled={keys.length === 0} onChange={toggleAll} />,
+                          typeof title === "string" ? <span className="pui-table-lead-text">{title}</span> : title
+                        )
+                      : title}
                   </th>
                 );
               })}
@@ -192,7 +194,6 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
             {rows === undefined &&
               Array.from({ length: SKELETON_ROWS }, (_, row) => (
                 <tr key={row} className="pui-table-wait">
-                  {selectable && <td className="pui-table-select" />}
                   {columns.map((column, index) => (
                     <td key={index} {...cellProps(column, index)}>
                       {row === 0 && index === main && <span className="pui-hidden">Загрузка</span>}
@@ -203,7 +204,7 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
               ))}
             {rows?.length === 0 && (
               <tr className="pui-table-none">
-                <td colSpan={columns.length + (selectable ? 1 : 0)}>{empty}</td>
+                <td colSpan={columns.length}>{empty}</td>
               </tr>
             )}
             {rows?.map((row) => {
@@ -216,16 +217,17 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
                   aria-busy={(busy && active === key) || undefined}
                   onClick={clickable ? (event) => open(event, row) : undefined}
                 >
-                  {selectable && (
-                    <td className="pui-table-select">
-                      <Checkbox hideLabel label={selectLabel?.(row) ?? "Выбрать строку"} checked={chosen.has(key)} onChange={(on) => toggle(key, on)} />
-                    </td>
-                  )}
                   {columns.map((column, index) => {
                     const { className: names, style: width } = cellProps(column, index);
+                    const inner = content(column, index, row);
                     return (
                       <td key={index} className={cx(names, clickable && index === main && "pui-table-main") || undefined} style={width}>
-                        {content(column, index, row)}
+                        {selectable && index === main
+                          ? lead(
+                              <Checkbox hideLabel label={selectLabel?.(row) ?? "Выбрать строку"} checked={chosen.has(key)} onChange={(on) => toggle(key, on)} />,
+                              clickable ? inner : <span className="pui-table-lead-text">{inner}</span>
+                            )
+                          : inner}
                       </td>
                     );
                   })}

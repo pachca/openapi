@@ -221,14 +221,16 @@
   .pui-list-item-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 500; }
   .pui-list-item-open { display: block; min-width: 0; line-height: inherit; }
   .pui-list-item-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-list-item-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 13px; line-height: 16px; color: var(--pui-muted); }
+  /* Описание одной строкой с многоточием, как в списках веба */
+  .pui-list-item-description { display: block; overflow: hidden; font-size: 13px; line-height: 16px; color: var(--pui-muted); text-overflow: ellipsis; white-space: nowrap; }
   .pui-list-item-meta { flex: none; max-width: 100%; font-size: 13px; line-height: 16px; color: var(--pui-muted); }
-  .pui-list-item-end { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; max-width: 100%; margin-left: auto; }
+  .pui-list-item-end { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; max-width: 100%; margin-left: auto; }
   .pui-list-empty { padding: 12px 16px; color: var(--pui-muted); }
-  .pui-list-skeleton { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 8px; padding-block: 17px; }
-  .pui-list-skeleton > span { width: 128px; height: 10px; border-radius: 4px / 10px; background: var(--pui-skeleton); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite, pui-fade-in 0.35s 0.15s backwards; }
-  .pui-list-skeleton > span + span { width: 96px; height: 8px; }
-  @container pui (max-width: 479.98px) {
+  /* Строка-заготовка как в вебе: название 144 на 14/20 и описание 96 на 13/16, высотой с настоящую строку */
+  .pui-list-skeleton { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; }
+  .pui-list-skeleton > .pui-skeleton-line { width: 144px; max-width: 100%; animation: pui-fade-in 0.35s 0.15s backwards, pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .pui-list-skeleton > .pui-skeleton-line + .pui-skeleton-line { width: 96px; height: 16px; }
+  @container pui (max-width: 511.98px) {
     .pui-list-item-start { align-self: flex-start; }
     .pui-list-item-main { flex-direction: column; align-items: stretch; gap: 2px; }
     .pui-list-item-title { flex-wrap: wrap; gap: 4px 8px; }
@@ -258,6 +260,8 @@
     .pui-dialog .pui-list-item-opens:hover { background: var(--pui-button-accent); }
   }
   .pui-dialog .pui-list-empty { padding: 8px 10px; }
+  /* Между строками заготовки нет промежутка и на плашке в карточке и в окне: заготовка высотой с настоящую строку */
+  .pui-list .pui-list-item.pui-list-skeleton { gap: 0; }
   /* Касание: строка подсвечена, пока палец на ней, и на плашке не ниже 44 px */
   @media (hover: none) {
     .pui-list-item-opens:has(.pui-open:active), .pui-card-md > .pui-card-body .pui-list-item-opens:has(.pui-open:active) { background: var(--pui-card-accent); }
@@ -380,7 +384,6 @@
 
   @media (prefers-reduced-motion: reduce) {
     .pui-progress-fill, .pui-list-item, .pui-card-opens { transition: none; }
-    .pui-list-skeleton > span { animation: none; }
   }
 
   /* Шапка экрана у верхнего края: кнопки и вкладки не заходят под кнопки Пачки «⋯ ✕» */

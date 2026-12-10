@@ -10,7 +10,7 @@ export interface ListItemProps extends Base<HTMLLIElement> {
   title: ReactNode;
   /** Бейдж рядом с названием: `Badge` или `Counter` */
   badge?: ReactNode;
-  /** Вторая строка, приглушённая */
+  /** Вторая строка, приглушённая: одна строка, длинное обрезается многоточием */
   description?: ReactNode;
   /** Дата, сумма или число справа. В узком окне переходит под описание */
   meta?: ReactNode;

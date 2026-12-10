@@ -98,13 +98,13 @@ export const day = (date: string): string => new Date(`${date}T12:00`).toLocaleD
 
 ## List
 
-`src/screens/List.tsx`. A row opens its record through `render` with a router `Link`. `LoadMore` asks for 50 more at the end of the list, `shown` keeps the part on the screen while the next one loads, and another status starts from the first part. The query `page` of `server/items.ts` reads one row more than `limit`: that row says the list goes on.
+`src/screens/List.tsx`. A row opens its record through `render` with a router `Link`. `hasMore` and `onLoadMore` of `List` ask for 50 more when its end comes into view: nothing follows the list on the screen, so it goes on by itself with a skeleton row last. With blocks or buttons below, `more="button"` puts a «Показать ещё» row instead; numbered pages are `Pagination`. `shown` keeps the part on the screen while the next one loads, and another status starts from the first part. The query `page` of `server/items.ts` reads one row more than `limit`: that row says the list goes on.
 
 ```tsx
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
-import { Avatar, Button, Empty, Filter, List, ListItem, LoadMore, Badge, Toolbar } from "@pachca/app-react/ui";
+import { Avatar, Button, Empty, Filter, List, ListItem, Badge, Toolbar } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { money, STATUSES, TONES } from "../../shared/items";
 import { NewItem } from "./NewItem";
@@ -121,7 +121,12 @@ export function ListScreen() {
       <Toolbar actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Запись</Button>}>
         <Filter label="Статус" value={args.status} onChange={(status) => setArgs({ status, limit: 50 })} options={{ all: "Все", ...STATUSES }} />
       </Toolbar>
-      <List label="Записи" empty={<Empty icon="list" title="Здесь пока пусто" description="Добавьте запись, её увидят все сотрудники" />}>
+      <List
+        label="Записи"
+        empty={<Empty icon="list" title="Здесь пока пусто" description="Добавьте запись, её увидят все сотрудники" />}
+        hasMore={shown?.more ?? false}
+        onLoadMore={() => setArgs({ ...args, limit: args.limit + 50 })}
+      >
         {shown?.items.map((x) => (
           <ListItem
             key={x._id}
@@ -134,7 +139,6 @@ export function ListScreen() {
           />
         ))}
       </List>
-      <LoadMore hasMore={shown?.more ?? false} onLoad={() => setArgs({ ...args, limit: args.limit + 50 })} />
       {adding && <NewItem onClose={() => setAdding(false)} />}
     </>
   );
@@ -142,7 +146,7 @@ export function ListScreen() {
 ```
 
 ```tsx
-/** Начало списка, от новых к старым: экран растит `limit` по «Показать ещё». Лишняя строка говорит, что список не кончился. */
+/** Начало списка, от новых к старым: экран растит `limit`, когда список долистали до конца. Лишняя строка говорит, что список не кончился. */
 export const page = query({
   args: { status: v.string(), limit: v.number() },
   handler: async (ctx, args) => {
@@ -195,7 +199,7 @@ export function NewItem({ onClose }: { onClose: () => void }) {
 
 ## Record
 
-`src/screens/Card.tsx`, the address `/items/$id`. A narrow `Page` inside the shared one. The way back is a `ghost` button. One rare action is an `IconButton` in `actions` of the card, several go into a `Menu` with `trigger={<IconButton icon="ellipsis" label="Действия" />}`. An empty value in `Facts` shows as «—». The file address lives a few minutes, so it is asked for at the click.
+`src/screens/Card.tsx`, the address `/items/$id`. A narrow `Page` inside the shared one. The way back is `back` of the card: a grey arrow left of its title, as on a bot's page in Pachca. One rare action is an `IconButton` in `actions` of the card, several go into a `Menu` with `trigger={<IconButton icon="ellipsis" label="Действия" />}`. An empty value in `Facts` shows as «—». The file address lives a few minutes, so it is asked for at the click. A link or a deletion at the bottom of a card of settings goes into its `footer`: full-width `ghost` rows under a line, red with `danger`.
 
 ```tsx
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
@@ -225,8 +229,7 @@ export function CardScreen() {
 
   return (
     <Page width="narrow">
-      <Button variant="ghost" icon="arrow-left" render={<Link to="/items" />}>К списку</Button>
-      <Card title={item.title} actions={item.canEdit && <IconButton icon="trash-2" label="Удалить" tone="danger" onClick={drop} />}>
+      <Card title={item.title} back={<Link to="/items" />} actions={item.canEdit && <IconButton icon="trash-2" label="Удалить" tone="danger" onClick={drop} />}>
         <Facts
           items={[
             { label: "Статус", value: <Badge tone={TONES[item.status]}>{STATUSES[item.status]}</Badge> },
@@ -244,13 +247,13 @@ export function CardScreen() {
 
 ## Table
 
-`src/screens/Table.tsx`. It scrolls sideways by itself. In the sidebar and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideInPanel: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer.
+`src/screens/Table.tsx`. It scrolls sideways by itself, and as the last block of the screen it takes the height left and scrolls inside with its header in place. It goes on by itself like the list. In the sidebar and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideInPanel: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer.
 
 ```tsx
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
-import { Empty, LoadMore, Person, Table, Badge } from "@pachca/app-react/ui";
+import { Empty, Person, Table, Badge } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { day, money, STATUSES, TONES } from "../../shared/items";
 
@@ -261,23 +264,22 @@ export function TableScreen() {
   if (page && page !== shown) setShown(page); // пока грузится продолжение, на экране прежняя часть
 
   return (
-    <>
-      <Table
-        label="Записи"
-        rows={shown?.items}
-        rowKey={(x) => x._id}
-        rowLink={(x) => <Link to="/items/$id" params={{ id: String(x._id) }} />}
-        empty={<Empty icon="table-2" title="Записей пока нет" description="Добавьте первую на вкладке «Список»" />}
-        columns={[
-          { title: "Название", cell: (x) => x.title },
-          { title: "Статус", cell: (x) => <Badge tone={TONES[x.status]}>{STATUSES[x.status]}</Badge> },
-          { title: "Кто завёл", cell: (x) => <Person name={x.ownerName} />, hideInPanel: true },
-          { title: "Срок", cell: (x) => x.dueOn && day(x.dueOn), hideInPanel: true },
-          { title: "Сумма", cell: (x) => money(x.sum), align: "right", hideInPanel: true },
-        ]}
-      />
-      <LoadMore hasMore={shown?.more ?? false} onLoad={() => setLimit(limit + 50)} />
-    </>
+    <Table
+      label="Записи"
+      rows={shown?.items}
+      rowKey={(x) => x._id}
+      rowLink={(x) => <Link to="/items/$id" params={{ id: String(x._id) }} />}
+      hasMore={shown?.more ?? false}
+      onLoadMore={() => setLimit(limit + 50)}
+      empty={<Empty icon="table-2" title="Записей пока нет" description="Добавьте первую на вкладке «Список»" />}
+      columns={[
+        { title: "Название", cell: (x) => x.title },
+        { title: "Статус", cell: (x) => <Badge tone={TONES[x.status]}>{STATUSES[x.status]}</Badge> },
+        { title: "Кто завёл", cell: (x) => <Person name={x.ownerName} />, hideInPanel: true },
+        { title: "Срок", cell: (x) => x.dueOn && day(x.dueOn), hideInPanel: true },
+        { title: "Сумма", cell: (x) => money(x.sum), align: "right", hideInPanel: true },
+      ]}
+    />
   );
 }
 ```

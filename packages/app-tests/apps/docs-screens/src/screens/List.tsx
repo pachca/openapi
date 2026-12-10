@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
-import { Avatar, Button, Empty, Filter, List, ListItem, LoadMore, Badge, Toolbar } from "@pachca/app-react/ui";
+import { Avatar, Button, Empty, Filter, List, ListItem, Badge, Toolbar } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { money, STATUSES, TONES } from "../../shared/items";
 import { NewItem } from "./NewItem";
@@ -18,7 +18,12 @@ export function ListScreen() {
       <Toolbar actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Запись</Button>}>
         <Filter label="Статус" value={args.status} onChange={(status) => setArgs({ status, limit: 50 })} options={{ all: "Все", ...STATUSES }} />
       </Toolbar>
-      <List label="Записи" empty={<Empty icon="list" title="Здесь пока пусто" description="Добавьте запись, её увидят все сотрудники" />}>
+      <List
+        label="Записи"
+        empty={<Empty icon="list" title="Здесь пока пусто" description="Добавьте запись, её увидят все сотрудники" />}
+        hasMore={shown?.more ?? false}
+        onLoadMore={() => setArgs({ ...args, limit: args.limit + 50 })}
+      >
         {shown?.items.map((x) => (
           <ListItem
             key={x._id}
@@ -31,7 +36,6 @@ export function ListScreen() {
           />
         ))}
       </List>
-      <LoadMore hasMore={shown?.more ?? false} onLoad={() => setArgs({ ...args, limit: args.limit + 50 })} />
       {adding && <NewItem onClose={() => setAdding(false)} />}
     </>
   );

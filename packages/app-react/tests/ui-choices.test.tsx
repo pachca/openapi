@@ -429,6 +429,27 @@ test("PeopleSelect и PeopleMultiSelect: точка «в сети» на ава�
   await wait(300);
   const avatars = [...document.querySelectorAll<HTMLElement>("[role=option] .pui-avatar")];
   expect(avatars.map((avatar) => avatar.dataset.presence ?? null)).toEqual(["online", "away", null]);
+  // Аватар в строке скрыт от диктора: что сотрудник в сети, он читает после имени, в строке списка и в выбранном
+  expect(avatars.every((avatar) => avatar.getAttribute("aria-hidden") === "true")).toBe(true);
+  expect([...document.querySelectorAll("[role=option] .pui-choice-text")].map((option) => option.textContent)).toEqual(["Анна Смирнова, в сети", "Алёна Ёлкина, нет на месте", "Иван Петров"]);
+  expect(el.querySelector(".pui-picked")!.getAttribute("aria-label")).toBe("Алёна Ёлкина, нет на месте");
+});
+
+test("PeopleSelect фильтром и PeopleMultiSelect: «в сети» для диктора и в их строках списка", async () => {
+  const people = [
+    { id: "1", name: "Анна Смирнова", presence: "online" as const },
+    { id: "2", name: "Иван Петров" },
+  ];
+  const el = await render(<PeopleSelect label="Автор" variant="filter" value="" options={people} onChange={() => {}} />);
+  await press(el.querySelector(".pui-field-filter button"));
+  await wait(300);
+  expect([...document.querySelectorAll("[role=option] .pui-choice-text")].map((option) => option.textContent)).toEqual(["Все", "Анна Смирнова, в сети", "Иван Петров"]);
+  await key("Escape");
+  await wait(300);
+  const multi = await render(<PeopleMultiSelect label="Участники" value={[]} options={people} onChange={() => {}} />);
+  await press(multi.querySelector<HTMLInputElement>("input[role=combobox]")!);
+  await wait(300);
+  expect([...document.querySelectorAll("[role=option] .pui-choice-text")].map((option) => option.textContent)).toEqual(["Анна Смирнова, в сети", "Иван Петров"]);
 });
 
 test("PeopleMultiSelect: добавляет в конец, отдаёт id", async () => {

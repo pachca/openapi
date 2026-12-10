@@ -87,6 +87,12 @@ test("Message: автор в сети, точка на аватаре, как в
   expect($(".pui-avatar", rows[1]!).dataset.presence).toBe("away");
   // Только с именем: у значка без автора точки нет
   expect($(".pui-avatar", rows[2]!).hasAttribute("data-presence")).toBe(false);
+  // Аватар с именем скрыт от диктора, поэтому «в сети» он читает после имени, как у Person
+  expect($(".pui-avatar", rows[0]!).getAttribute("aria-hidden")).toBe("true");
+  expect($(".pui-message-head", rows[0]!).textContent).toContain("Дарья Титова, в сети");
+  expect($(".pui-message-head", rows[1]!).textContent).toContain("Игорь Смирнов, нет на месте");
+  expect($(".pui-message-head > .pui-hidden", rows[0]!).textContent).toBe(", в сети");
+  expect(rows[2]!.querySelector(".pui-hidden")).toBeNull();
 });
 
 test("Message: часы через 4 секунды, треугольник открывает меню повтора и удаления, как в вебе", async () => {
@@ -123,14 +129,30 @@ test("Message: часы через 4 секунды, треугольник от
     await act(() => new Promise((done) => setTimeout(done, 60)));
   };
   await open();
+  // Как OptimisticMessageStatus веба: справа от треугольника, шириной 236, «Скопировать текст», когда в сообщении есть текст
   const items = all('[role="menuitem"]', document);
-  expect(items.map((item) => item.textContent)).toEqual(["Повторить отправку", "Удалить сообщение"]);
+  expect(items.map((item) => item.textContent)).toEqual(["Повторить отправку", "Скопировать текст", "Удалить сообщение"]);
+  const menu = $(".pui-menu", document);
+  expect(menu.classList.contains("pui-message-menu")).toBe(true);
+  expect(menu.getAttribute("data-side")).toBe("right");
   await click(items[0]!);
   expect(onRetry).toHaveBeenCalledTimes(1);
   await act(() => new Promise((done) => setTimeout(done, 200)));
   await open();
-  await click(all('[role="menuitem"]', document)[1]!);
+  await click(all('[role="menuitem"]', document)[2]!);
   expect(onDelete).toHaveBeenCalledTimes(1);
+  await act(() => new Promise((done) => setTimeout(done, 200)));
+  // Без текста (одни картинки) копировать нечего: пункта нет
+  await show(<Message name="Дарья Титова" time="10:44" status="failed" onRetry={onRetry} onDelete={onDelete}><span /></Message>);
+  const bare = $<HTMLButtonElement>('.pui-message-head > button.pui-message-failed');
+  await act(async () => {
+    bare.focus();
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])
+      bare.dispatchEvent(new (type.startsWith("pointer") ? PointerEvent : MouseEvent)(type, { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" } as PointerEventInit));
+  });
+  await act(() => new Promise((done) => setTimeout(done, 60)));
+  expect(all('[role="menuitem"]', document).map((item) => item.textContent)).toEqual(["Повторить отправку", "Удалить сообщение"]);
+  await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   await act(() => new Promise((done) => setTimeout(done, 200)));
   // Без обработчиков треугольник только показывает, что не ушло
   await show(<Message status="failed">Текст</Message>);

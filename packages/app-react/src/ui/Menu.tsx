@@ -49,7 +49,18 @@ export interface MenuProps extends Base<HTMLDivElement> {
 }
 
 /** Меню действий по кнопке. Закрывается после выбора. */
-export function Menu({ trigger, items, align, className, style, id, ref }: MenuProps) {
+export function Menu(props: MenuProps) {
+  return <PlacedMenu {...props} />;
+}
+
+/** Где встаёт меню, для своих компонентов: справа от кнопки по её середине, как меню неотправленного сообщения в вебе. */
+interface Placement {
+  side?: "bottom" | "right";
+  sideOffset?: number;
+}
+
+/** `Menu` со стороной и отступом: внутри SDK, у автора меню всегда под кнопкой. */
+export function PlacedMenu({ trigger, items, align, side = "bottom", sideOffset = 8, className, style, id, ref }: MenuProps & Placement) {
   const [busy, run] = useBusy();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -73,9 +84,10 @@ export function Menu({ trigger, items, align, className, style, id, ref }: MenuP
         <BaseMenu.Positioner
           className="pui-positioner"
           positionMethod="fixed"
-          sideOffset={8}
+          side={side}
+          sideOffset={sideOffset}
           collisionPadding={popupPadding()}
-          align={align ?? (trigger.type === IconButton ? "end" : "start")}
+          align={side === "right" ? "center" : (align ?? (trigger.type === IconButton ? "end" : "start"))}
         >
           <BaseMenu.Popup ref={ref} id={id} className={cx("pui-popup pui-menu", className)} style={style}>
             <MenuList items={shown} onSelect={select} />

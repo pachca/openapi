@@ -1,5 +1,6 @@
 import { Avatar } from "../Avatar.js";
 import { plain, type ChoiceItem } from "./choice.js";
+import { presenceOf, presenceText } from "./presence.js";
 
 /** Сотрудник в списке выбора. */
 export interface PersonOption {
@@ -17,6 +18,12 @@ export interface PersonOption {
   presence?: "online" | "away" | "offline";
 }
 
+/** Что точка на аватаре значит для экранного диктора: аватар в строке скрыт от него, поэтому «в сети» читается после имени. */
+export const spokenPresence = (presence: PersonOption["presence"]): string | undefined => {
+  const dot = presenceOf(presence);
+  return dot && presenceText(dot);
+};
+
 /** Сотрудники строками списка: фото слева, поиск и по имени, и по должности. */
 export const toPeople = (people: readonly PersonOption[] | undefined): readonly ChoiceItem[] | undefined =>
   people?.map(({ id, name, avatar, description, disabled, presence }) => ({
@@ -24,6 +31,7 @@ export const toPeople = (people: readonly PersonOption[] | undefined): readonly 
     label: name,
     description: description ?? undefined,
     disabled,
+    spoken: spokenPresence(presence),
     search: plain(`${name} ${description ?? ""}`),
     start: <Avatar name={name} src={avatar} size={20} presence={presence} decorative />,
   }));

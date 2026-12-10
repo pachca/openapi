@@ -3,7 +3,7 @@ import { Avatar } from "./Avatar.js";
 import { Combobox } from "./Combobox.js";
 import type { Base } from "./internal/base.js";
 import type { FieldBase } from "./internal/field.js";
-import { toPeople, unknownPerson, type PersonOption } from "./internal/people.js";
+import { spokenPresence, toPeople, unknownPerson, type PersonOption } from "./internal/people.js";
 import { SinglePicker } from "./internal/picker.js";
 
 export interface PeopleSelectProps extends FieldBase, Base<HTMLInputElement> {
@@ -26,8 +26,13 @@ export interface PeopleSelectProps extends FieldBase, Base<HTMLInputElement> {
 /** Выбор одного сотрудника: поиск по имени и должности, в строке аватар. */
 export function PeopleSelect({ value, onChange, options, placeholder = "Выберите сотрудника", variant = "field", allLabel, id, ref, ...rest }: PeopleSelectProps) {
   const items = useMemo(() => toPeople(options), [options]);
+  // Строки фильтра идут в Combobox вариантами; «в сети» для диктора доходит до строки вместе с ними (toItems переносит поля варианта)
   const filtered = useMemo(
-    () => options?.map(({ id: own, name, avatar, description, disabled, presence }) => ({ value: own, label: name, ...(description ? { description } : {}), ...(disabled ? { disabled } : {}), start: <Avatar name={name} src={avatar} size={20} presence={presence} decorative /> })),
+    () =>
+      options?.map(({ id: own, name, avatar, description, disabled, presence }) => {
+        const spoken = spokenPresence(presence);
+        return { value: own, label: name, ...(description ? { description } : {}), ...(disabled ? { disabled } : {}), ...(spoken ? { spoken } : {}), start: <Avatar name={name} src={avatar} size={20} presence={presence} decorative /> };
+      }),
     [options]
   );
   if (variant === "filter") {

@@ -14,6 +14,8 @@ export interface ChoiceItem {
   color?: string | undefined;
   /** Приглушённая строка («Все» в фильтре) */
   muted?: boolean | undefined;
+  /** Только для экранного диктора после подписи: «в сети» у сотрудника, чья точка на аватаре скрыта от диктора */
+  spoken?: string | undefined;
   /** Текст, по которому строку находят: без регистра и «ё» */
   search: string;
 }
@@ -100,6 +102,7 @@ export function ChoiceText({ item, title }: { item: ChoiceItem; title?: ReactNod
       {item.start !== undefined && <span className="pui-choice-start">{item.start}</span>}
       <span className="pui-choice-text">
         {title ?? <span className="pui-choice-title">{item.label}</span>}
+        {item.spoken && <span className="pui-hidden">, {item.spoken}</span>}
         {item.description && <span className="pui-choice-more">{item.description}</span>}
       </span>
     </>

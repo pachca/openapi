@@ -41,6 +41,8 @@
   @media (pointer: coarse) {
     button.pui-message-failed::after { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2); }
   }
+  /* Меню неотправленного шириной 236, как Menu.Popup w-[236px] в OptimisticMessageStatus.tsx веба */
+  .pui-menu.pui-message-menu { width: min(236px, var(--available-width)); min-width: 0; }
   @media (prefers-reduced-motion: reduce) {
     .pui-message-clock line { animation: none; }
   }

@@ -1,11 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Avatar } from "./Avatar.js";
 import { Badge } from "./Badge.js";
 import { Icon } from "./Icon.js";
 import type { IconName } from "./icons.js";
-import { Menu } from "./Menu.js";
+import { PlacedMenu } from "./Menu.js";
+import { toast } from "./toast.js";
 import type { Base } from "./internal/base.js";
+import { copyText } from "./internal/clipboard.js";
 import { cx } from "./internal/cx.js";
+import { presenceOf, presenceText } from "./internal/presence.js";
 import { useTip } from "./internal/tip.js";
 
 export interface MessageProps extends Base<HTMLDivElement> {
@@ -23,7 +26,7 @@ export interface MessageProps extends Base<HTMLDivElement> {
   presence?: "online" | "away" | "offline";
   /** Время: «10:42». Рядом с именем, а у сообщения без имени слева, на месте аватара: видно при наведении, на телефоне всегда */
   time?: string;
-  /** Отправка, как в Пачке: `sending` через 4 секунды показывает часы после времени, `failed` красный треугольник, нажатие открывает меню «Повторить отправку» и «Удалить сообщение» */
+  /** Отправка, как в Пачке: `sending` через 4 секунды показывает часы после времени, `failed` красный треугольник, нажатие открывает справа меню «Повторить отправку», «Скопировать текст» (если в сообщении есть текст) и «Удалить сообщение» */
   status?: "sending" | "failed";
   /** Пункт «Повторить отправку» в меню неотправленного сообщения. Может вернуть промис, отказ покажет уведомление */
   onRetry?: () => unknown;
@@ -45,14 +48,26 @@ function Clock() {
   );
 }
 
-/** Состояние отправки, как OptimisticMessageStatus веба: часы не сразу, а через 4 секунды; неотправленное открывает меню. */
-function Status({ status, onRetry, onDelete }: Pick<MessageProps, "status" | "onRetry" | "onDelete">) {
+/** Текст сообщения, как его видно: для пункта «Скопировать текст». */
+const textOf = (body: HTMLElement | null): string => (body ? (body.innerText ?? body.textContent ?? "").trim() : "");
+
+/**
+ * Состояние отправки, как OptimisticMessageStatus веба: часы не сразу, а через 4 секунды; неотправленное открывает меню справа
+ * от треугольника (side="right" sideOffset 5, ширина 236): повторить, скопировать текст, если он есть, удалить.
+ */
+function Status({ status, onRetry, onDelete, body }: Pick<MessageProps, "status" | "onRetry" | "onDelete"> & { body: RefObject<HTMLDivElement | null> }) {
   const [late, setLate] = useState(false);
   useEffect(() => {
     if (status !== "sending") return;
     const timer = setTimeout(() => setLate(true), 4000);
     return () => clearTimeout(timer);
   }, [status]);
+  // Есть ли в сообщении текст: картинкам и файлам пункт копирования не нужен
+  const [hasText, setHasText] = useState(false);
+  useLayoutEffect(() => {
+    const next = textOf(body.current) !== "";
+    if (next !== hasText) setHasText(next);
+  });
   const [tip, hint] = useTip(FAILED, false);
   if (status === "sending") {
     return late ? (
@@ -68,9 +83,20 @@ function Status({ status, onRetry, onDelete }: Pick<MessageProps, "status" | "on
       </span>
     );
   }
+  const copy = () => {
+    const text = textOf(body.current);
+    // Копирует прямо в нажатии: команда копирования работает только в нём. Подтверждение как у «Скопировать текст» в меню сообщения веба
+    return copyText(text, body.current).then(
+      () => toast("Текст скопирован", { tone: "success" }),
+      () => toast("Не удалось скопировать", { tone: "error" })
+    );
+  };
   return (
     <>
-      <Menu
+      <PlacedMenu
+        side="right"
+        sideOffset={5}
+        className="pui-message-menu"
         trigger={
           <button
             type="button"
@@ -85,7 +111,11 @@ function Status({ status, onRetry, onDelete }: Pick<MessageProps, "status" | "on
             <Icon name="triangle-alert" size={12} />
           </button>
         }
-        items={[onRetry && { label: "Повторить отправку", icon: "rotate-cw", onSelect: onRetry }, onDelete && { label: "Удалить сообщение", icon: "trash-2", onSelect: onDelete }]}
+        items={[
+          onRetry && { label: "Повторить отправку", icon: "rotate-cw", onSelect: onRetry },
+          hasText && { label: "Скопировать текст", icon: "copy", onSelect: copy },
+          onDelete && { label: "Удалить сообщение", icon: "trash-2", onSelect: onDelete },
+        ]}
       />
       {hint}
     </>
@@ -95,7 +125,10 @@ function Status({ status, onRetry, onDelete }: Pick<MessageProps, "status" | "on
 /** Сообщение в ленте, как в Пачке: строка во всю ширину, слева аватар, справа имя со временем и текст. Свои и чужие выглядят одинаково. Подряд идущие сообщения одного автора ставьте одно под другим без `name`: время у них слева, на месте аватара. Несколько сообщений кладите в `MessageScroller` или `Card` вплотную, без промежутков: строку выделяет наведение. Пузырь вокруг текста для ответов ассистента даёт `Bubble`. */
 export function Message({ children, name, avatar, icon, bot, presence, time, status, onRetry, onDelete, className, style, id, ref }: MessageProps) {
   const pictured = Boolean(name || icon);
-  const state = status && <Status key={status} status={status} onRetry={onRetry} onDelete={onDelete} />;
+  const body = useRef<HTMLDivElement>(null);
+  const state = status && <Status key={status} status={status} onRetry={onRetry} onDelete={onDelete} body={body} />;
+  // Аватар рядом с именем скрыт от диктора: что автор в сети, он прочитает после имени, как у Person
+  const dot = name ? presenceOf(presence) : undefined;
   return (
     <div ref={ref} id={id} className={cx("pui-message", className)} style={style} data-status={status}>
       {pictured ? (
@@ -111,12 +144,15 @@ export function Message({ children, name, avatar, icon, bot, presence, time, sta
         {pictured && (name || bot || time || status) && (
           <div className="pui-message-head">
             {name && <span className="pui-message-name">{name}</span>}
+            {dot && <span className="pui-hidden">, {presenceText(dot)}</span>}
             {bot && <Badge>Бот</Badge>}
             {time && <span className="pui-message-time">{time}</span>}
             {state}
           </div>
         )}
-        <div className="pui-message-body">{children}</div>
+        <div ref={body} className="pui-message-body">
+          {children}
+        </div>
       </div>
     </div>
   );

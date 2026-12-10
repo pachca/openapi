@@ -343,7 +343,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               Breadcrumb(items: { label, render }[]) путь к записи, Sidebar(label, items: { id, label, icon, count, render }[] или группы
               { title, items, collapsible, defaultOpen }, value, onChange, header, footer, collapsed, onCollapsedChange) боковое меню
               разделов с содержимым в children,
-              Carousel(label) лента карточек
+              Carousel(label, slideWidth) лента карточек, листается полосой прокрутки и пальцем
     Отбор     Filter и FilterMulti(label, value, onChange, options), SearchInput(value, onChange)
     Список    List(label, empty, hasMore, onLoadMore, more: scroll | button) с <ListItem title badge description meta start end
               onClick render />, Pagination(page, pages, onPageChange), LoadMore(hasMore, onLoad, more) после сетки карточек
@@ -366,16 +366,19 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               кружок и название, Counter(value), Dot(tone), Person(name, src, description), Avatar(name, src), AvatarGroup(people),
               EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг Person или Avatar: карточка сотрудника при
               наведении или нажатии
-    Текст     Markdown(text, size: md | sm, me, onMention) как в Пачке, HTML в тексте остаётся текстом, ExpandableText(lines,
-              onMore) режет длинное до «Подробнее», CopyField(value, mono) значение с кнопкой «Скопировать», CodeBlock(code, language)
-    Переписка Message(name, avatar, icon, time, status: sending | failed, onRetry) плоская строка как в Пачке, сообщения вплотную
-              в MessageScroller(label, height, onReachTop) лента, едет за новым, Bubble(tone) пузырь для ответов ассистента,
-              Marker(tone) плашка «Сегодня», Attachment(name, size, thumbnail, onOpen, onRemove) значок и цвет по типу файла, несколько в Row,
-              Trace(steps: { title, detail, state: running | done | failed }[]) ход работы ассистента, Questionnaire(questions,
-              answers, onAnswersChange, onSubmit) ответ на каждый вопрос
+    Текст     Markdown(text, size: md | sm, me, onMention) как сообщение в Пачке: пустая строка остаётся пустой, код в цвете
+              и копируется нажатием, HTML в тексте остаётся текстом, ExpandableText(lines, onMore) режет длинное до «Подробнее»,
+              CopyField(value, mono) значение с кнопкой «Скопировать», CodeBlock(code, language, label) код в цвете, язык без
+              language угадает сам
+    Переписка Message(name, avatar, icon, bot, time, status: sending | failed, onRetry, onDelete) плоская строка как в Пачке,
+              сообщения вплотную в MessageScroller(label, height: число | fill, onReachTop) лента, едет за новым, fill на весь
+              экран-переписку, Marker(tone) дата прямо в ленте прилипает к верху, primary граница «Новые сообщения», Gallery(images:
+              { src, alt, width, height }[], onOpen) картинки сообщения, Attachment(name, size, thumbnail, onOpen, onRemove) значок
+              и цвет по типу файла, несколько в Row, Bubble(tone) пузырь для ответов ассистента, Trace(steps: { title, detail,
+              state: running | done | failed }[]) ход работы ассистента, Questionnaire(questions, answers, onAnswersChange, onSubmit)
     Действия  Button(variant: primary | secondary | ghost | link, danger, size: sm, icon, compactIcon, busy, onClick | render),
               IconButton(icon, label, tone, size: sm | lg), Menu(trigger, items: { label, icon, description, onSelect }[] и подписи
-              групп { group }), Popover(trigger), Tooltip(content), CopyButton(value, label, variant: icon | button, wide),
+              групп { group }), Popover(trigger), Tooltip(content), CopyButton(value, label, copiedLabel, variant: icon | button, wide),
               Toggle(pressed, onPressedChange, icon), ButtonGroup(label) кнопки одним блоком,
               ContextMenu(items) по правой кнопке и HoverCard(trigger) по наведению только дополняют кнопку: на телефоне их нет
     Форма     form = useForm({ title: "", days: null as number | null }), Form(submit, onSubmit, actions) на экране,

@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   Attachment,
   Bubble,
+  Gallery,
   Marker,
   Message,
   MessageScroller,
@@ -14,10 +15,17 @@ import {
 
 export function MessageExample() {
   return (
-    <MessageScroller label="Переписка" height={220}>
+    <MessageScroller label="Переписка" height={300}>
       <Message name="Дарья Титова" time="10:42">Монитор заказали, привезут в четверг</Message>
-      <Message>Второе сообщение подряд: имени и аватара нет</Message>
-      <Message name="Игорь Смирнов" status="failed" onRetry={() => toast("Отправили ещё раз")}>Это не ушло</Message>
+      <Message time="10:43">
+        Счёт и договор во вложениях
+        <Attachment name="Счёт № 142.pdf" size="96 КБ" onOpen={() => toast("Открыли файл")} />
+        <Attachment name="Договор поставки.docx" size="2,4 МБ" onOpen={() => toast("Открыли файл")} />
+      </Message>
+      <Message name="Ассистент" bot icon="bot" time="10:44">Заявку № 142 отметил как оплаченную</Message>
+      <Message name="Игорь Смирнов" time="10:45" status="failed" onRetry={() => toast("Отправили ещё раз")} onDelete={() => toast("Удалили")}>
+        Это не ушло: нажмите на треугольник
+      </Message>
     </MessageScroller>
   );
 }
@@ -53,13 +61,33 @@ export function MessageScrollerExample() {
   const [count, setCount] = useState(5);
   return (
     <MessageScroller label="Переписка с ассистентом" height={260} onReachTop={() => setCount(count + 5)}>
-      <Marker>Сегодня</Marker>
+      <Marker>Вчера</Marker>
       {Array.from({ length: count }, (_, index) => (
-        <Message key={index} name={index % 2 ? "Игорь Смирнов" : "Дарья Титова"} time={`10:${40 + index}`}>
+        <Message key={index} name={index % 2 ? "Игорь Смирнов" : "Дарья Титова"} time={`17:${10 + index}`}>
           Заявка № {140 + index}
         </Message>
       ))}
+      <Marker>Сегодня</Marker>
+      <Message name="Дарья Титова" time="10:42">Все заявки за вчера согласованы</Message>
+      <Message time="10:43">Счета передала в бухгалтерию</Message>
     </MessageScroller>
+  );
+}
+
+export function GalleryExample() {
+  return (
+    <Message name="Дарья Титова" time="10:42">
+      Фото нового офиса
+      <Gallery
+        label="Фото нового офиса"
+        images={[
+          { src: "/office.jpg", alt: "Рабочие места", width: 640, height: 360 },
+          { src: "/plan.jpg", alt: "План этажа", width: 360, height: 540 },
+          { src: "/team.jpg", alt: "Команда", width: 480, height: 480 },
+        ]}
+        onOpen={(index) => toast(`Открыли картинку ${index + 1}`)}
+      />
+    </Message>
   );
 }
 

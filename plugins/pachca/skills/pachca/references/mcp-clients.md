@@ -166,7 +166,7 @@ clients through `mcp-remote`, Yandex AI Studio and GigaChat: copy the exact conf
 `npx skills add https://dev.pachca.com -g -a <agent> -y` (Node.js 22.20 or newer), where `<agent>` is the
 client's name, for example `opencode`, `devin`, `cline`, `kilo`, `qwen-code`, `gemini-cli`, `cursor`, `codex`,
 `github-copilot` or `claude-code`. Always pass `-a` and `-y`: run by an agent without them, it installs into
-every agent it finds. Skills are already there if the client has the `pachca-watch-thread` skill. Remove old
+every agent it finds. Skills are already there if the client has the `pachca-apps-design` skill. Remove old
 skills such as `pachca-chats` and `pachca-messages` in any case:
 `npx skills remove pachca-chats pachca-forms pachca-messages pachca-profile pachca-security pachca-tasks pachca-users -g -y`.
 

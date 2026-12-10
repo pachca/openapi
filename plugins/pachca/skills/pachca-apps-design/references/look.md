@@ -111,6 +111,20 @@ Ask once: «Оставить вид как есть или собрать экр
 4. Move the screens one at a time to the blocks of [screens.md](screens.md), the main one first. A window with `<dialog>` moves whole, with its fields: a choice list inside the old window cannot be clicked.
 5. Delete what no screen uses any more: the old rules of `src/styles.css`, `src/errors.ts` (`errorText` comes from `@pachca/app-react/ui`), `src/ui` if it is there. Result: `check` and `build` pass.
 
+## After an update of the SDK
+
+Components were renamed in the release of December 2026. After `npm install @pachca/app-sdk@latest @pachca/app-react@latest` an app made earlier needs these changes. `check` names only some of them: an old `<Tag tone>` still compiles and draws a coloured dot instead of a status pill.
+
+| Before                                              | Now                                                                                                                                     |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| A status pill `<Tag tone="green">Готово</Tag>`      | `<Badge tone="green">Готово</Badge>`                                                                                                    |
+| `tag={…}` of `ListItem` and `BoardCard`             | `badge={…}`, with a `Badge` in it                                                                                                       |
+| A number on an icon `<Badge value={3} />`           | `<Counter value={3} />`                                                                                                                 |
+| A pill filled with an own colour `<Tag color="#…">` | The same `Tag` with `color` draws a dot of it next to the name: keep it for a category from the data, a status is a `Badge` with `tone` |
+| `<Page width="wide">`                               | No `width`: `full` is the default. A record and settings keep `narrow`                                                                  |
+
+Search the folder for each before `check`: `grep -rn -e "<Tag " -e "tag=" -e "<Badge value" -e 'width="wide"' src`.
+
 ## Back to Pachca's design system
 
 «Верни как в Пачке»: delete from `src/styles.css` the `@font-face`, the `:root` block and the rule with `data-pachca-theme`, keep the first line and your own classes. Delete the logo `<img>`, its imports and `usePachca` if nothing else uses it, then the files of the logo and the font. Result: `check` and `build` pass, and `grep -rn -e "pachca-primary:" -e "pachca-space-" src` finds nothing.

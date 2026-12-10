@@ -64,7 +64,7 @@ Every label with its action: <https://dev.pachca.com/guides/apps/use.md>, causes
 
 ## An app made before the components
 
-Its `src/styles.css` has no line `@import "@pachca/app-react/ui.css";`: its own rules draw the screens. Such an app keeps working as it is, after an update of the SDK too. Whether to keep its look or move it to Pachca's design system, and the steps of the move → `pachca-apps-design`. Each step ends with `check`, and the copy goes up after the last one.
+Its `src/styles.css` has no line `@import "@pachca/app-react/ui.css";`: its own rules draw the screens. Such an app keeps working as it is, after an update of the SDK too. An app on the components that updates the SDK past December 2026 renames a few of them (a status `Tag` is a `Badge` now): the list is in «After an update of the SDK» of `pachca-apps-design` (`references/look.md`). Whether to keep its look or move it to Pachca's design system, and the steps of the move → `pachca-apps-design`. Each step ends with `check`, and the copy goes up after the last one.
 
 ## Someone else's version
 

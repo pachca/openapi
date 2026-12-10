@@ -38,7 +38,7 @@ export function MultiFilter({ label, items, value, onChange, placeholder, name, 
           </Parts.Trigger>
           <Parts.Portal className="pui-portal">
             <Parts.Positioner className="pui-positioner" positionMethod="fixed" align="start" sideOffset={8} collisionPadding={8} alignItemWithTrigger={false}>
-              <Parts.Popup className="pui-popup pui-choice-popup">
+              <Parts.Popup className="pui-popup pui-choice-popup pui-choice-popup-many">
                 <Parts.List className="pui-choice-list">
                   {items?.length ? (
                     items.map((item) => (

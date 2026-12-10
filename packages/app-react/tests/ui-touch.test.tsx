@@ -566,6 +566,9 @@ test("CSS: на телефоне поля не мельче 16 px, без всп
   const coarse = (selector: string) => rules.filter((rule) => rule.selector.includes(selector) && rule.around.includes("@media (pointer: coarse)"));
   for (const field of [".pui-control-input", ".pui-textarea", ".pui-search-input", ".pui-picker-input", ".pui-choice-search-input", ".pui-choice-button"])
     expect(coarse(field).some((rule) => rule.body.includes("font-size: 16px")), field).toBe(true);
+  // Поиск фильтра мельче обычного (13 px), на телефоне и он 16 px. Кнопка фильтра не поле: 14 px, как соседние фильтры
+  expect(coarse(".pui-choice-popup-filter .pui-choice-search-input").some((rule) => rule.body.includes("font-size: 16px"))).toBe(true);
+  expect(coarse(".pui-field-filter .pui-choice-button").some((rule) => rule.body === "font-size: 14px;")).toBe(true);
   expect(rules.find((rule) => rule.selector === "html")?.body).toContain("-webkit-tap-highlight-color: transparent");
   expect(coarse(":is(.pui-button, .pui-icon-button, .pui-link)::after")[0]?.body).toContain("inset: min(0px, (100% - 44px) / 2)");
   expect(coarse(".pui-menu-item")[0]?.body).toBe("min-height: 44px;");

@@ -686,3 +686,34 @@ test("variant=\"filter\": текст со стрелкой без подписи
   expect(document.querySelector('[role="option"]')?.hasAttribute("data-muted")).toBe(true);
   expect(document.querySelector(".pui-choice-popup-filter")?.hasAttribute("data-moved")).toBe(false);
 });
+
+test("списки как в вебе: Select с пояснениями под правым краем поля, фильтр Select по содержимому, у сотрудников свой список и простой крестик", async () => {
+  const el = await render(
+    <>
+      <Select label="Вид" value="" onChange={() => {}} options={[{ value: "a", label: "Отпуск", description: "От недели" }]} />
+      <Select variant="filter" label="Сортировка" value="open" onChange={() => {}} options={STATUS} />
+      <MultiSelect variant="filter" label="Статус" value={["open"]} onChange={() => {}} options={STATUS} />
+      <Combobox variant="filter" label="Город" value={NONE} onChange={() => {}} options={STATUS} />
+      <MultiSelect label="Теги" value={["open"]} onChange={() => {}} options={STATUS} />
+      <PeopleMultiSelect label="Кто" value={["1"]} onChange={() => {}} options={PEOPLE} />
+    </>
+  );
+  const fields = [...el.querySelectorAll(".pui-field")];
+  expect(fields[3]?.classList.contains("pui-field-filter-search")).toBe(true);
+  expect(fields[1]?.classList.contains("pui-field-filter-search")).toBe(false);
+  expect(fields[5]?.querySelector(".pui-picked-remove")?.className).toBe("pui-picked-remove");
+
+  const popup = async (index: number) => {
+    await press(fields[index]?.querySelector("button[role=combobox], input[role=combobox]"));
+    const shown = [...document.querySelectorAll(".pui-choice-popup")].at(-1)!;
+    const align = shown.closest(".pui-positioner")?.getAttribute("data-align");
+    await key("Escape", document.activeElement);
+    await wait(100);
+    return { classes: [...shown.classList].filter((one) => one !== "pui-popup" && one !== "pui-choice-popup"), align };
+  };
+  expect(await popup(0)).toEqual({ classes: ["pui-choice-popup-described"], align: "end" });
+  expect(await popup(1)).toEqual({ classes: ["pui-choice-popup-hug"], align: "start" });
+  expect((await popup(2)).classes).toEqual(["pui-choice-popup-many"]);
+  expect((await popup(4)).classes).toEqual(["pui-choice-popup-field"]);
+  expect((await popup(5)).classes).toEqual(["pui-choice-popup-field", "pui-choice-popup-people"]);
+});

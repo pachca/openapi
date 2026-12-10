@@ -13,15 +13,20 @@
   .pui-choice-button:disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); }
   .pui-choice-value { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 20px; }
   .pui-choice-value[data-empty] { color: var(--pui-muted); }
-  .pui-choice-chevron { color: var(--pui-muted); }
+  /* Выбранное в поле жирнее подсказки, стрелка цвета значков, как в полях выбора настроек веба */
+  .pui-choice-value:not([data-empty]) { font-weight: 500; }
+  .pui-choice-chevron { color: var(--pui-muted-icon); }
   .pui-choice-spinner { margin: 2px; }
   .pui-choice-title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-choice-start { display: flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; }
   /* Фильтр в строке над списком (variant="filter"): текст со стрелкой без рамки и фона, как в вебе */
   .pui-field-filter { flex: none; width: auto; max-width: 100%; }
   .pui-field-filter .pui-choice { width: auto; max-width: 100%; }
-  .pui-field-filter .pui-choice-button { width: auto; max-width: 100%; gap: 0; padding: 0; border-width: 0; border-radius: var(--pui-radius-xs); background: none; box-shadow: none; font-weight: 500; }
+  .pui-field-filter .pui-choice-button { width: auto; max-width: min(100%, 256px); gap: 0; padding: 0; border-width: 0; border-radius: var(--pui-radius-xs); background: none; box-shadow: none; font-weight: 500; }
   .pui-field-filter .pui-choice-value { flex: none; max-width: 100%; }
+  .pui-field-filter .pui-choice-chevron { color: var(--pui-muted); }
+  /* Фильтр с поиском (Combobox и PeopleSelect): аватар, имя и стрелка через 4 пикселя */
+  .pui-field-filter-search .pui-choice-button, .pui-field-filter-search .pui-choice-value { gap: 4px; }
   .pui-field-filter .pui-choice-button:focus-visible { outline: 2px solid var(--pui-border-elevated); outline-offset: 2px; }
   .pui-field-filter-quiet .pui-choice-value, .pui-field-filter-quiet .pui-choice-value[data-empty] { color: var(--pui-muted); }
   @media (hover: hover) {
@@ -32,35 +37,47 @@
   /* Список под полем */
   .pui-choice-popup { width: max(var(--anchor-width), 200px); max-height: min(var(--available-height), 250px); padding: 4px; outline: none; }
   .pui-choice-popup-described { width: max(var(--anchor-width), 320px); max-height: min(var(--available-height), 280px); }
+  /* Список фильтра Select по самому длинному варианту, как сортировка в вебе: подпись не обрезается */
+  .pui-choice-popup-hug { width: max-content; min-width: max(var(--anchor-width), 200px); max-width: var(--available-width); }
   .pui-choice-popup-search, .pui-choice-popup-field { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-  .pui-choice-popup-field { width: var(--anchor-width); max-height: min(var(--available-height), 240px); }
+  .pui-choice-popup-field { width: var(--anchor-width); }
+  .pui-choice-popup-people { max-height: min(var(--available-height), 240px); }
+  /* Фильтр с флажками ниже, как в вебе */
+  .pui-choice-popup.pui-choice-popup-many { max-height: min(var(--available-height), 210px); }
   .pui-choice-list { outline: none; }
   :is(.pui-choice-popup-search, .pui-choice-popup-field) > .pui-choice-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; scroll-padding-block: 4px; scrollbar-width: thin; scrollbar-color: var(--pui-border) transparent; }
-  .pui-choice-popup-field > .pui-choice-list { padding: 8px; scroll-padding-block: 8px; }
+  .pui-choice-popup-people > .pui-choice-list { padding: 8px; scroll-padding-block: 8px; }
   .pui-choice-list[data-empty] { padding: 0; }
   /* Список фильтра с поиском (Combobox и PeopleSelect с variant="filter"): 288 пикселей, поле поиска как SearchInput, подсветка только под курсором */
   .pui-choice-popup.pui-choice-popup-filter { width: min(288px, calc(100vw - 16px)); max-height: min(var(--available-height), 240px); }
-  .pui-choice-popup-filter > .pui-choice-search { z-index: auto; flex: none; gap: 8px; min-height: 36px; margin: 8px; padding: 0 3px 0 10px; border: 1px solid transparent; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); box-shadow: none; color: var(--pui-muted-icon); transition: border-color 0.15s var(--pui-ease); }
+  /* Поиск фильтра как в вебе: поле в обводке без значка, текст 13/16 */
+  .pui-choice-popup-filter > .pui-choice-search { z-index: auto; flex: none; gap: 8px; min-height: 34px; margin: 8px; padding: 0 12px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: transparent; box-shadow: none; color: var(--pui-muted-icon); transition: border-color 0.15s var(--pui-ease); }
   .pui-choice-popup-filter > .pui-choice-search:focus-within { border-color: var(--pui-border-elevated); }
-  @media (hover: hover) {
-    .pui-choice-popup-filter > .pui-choice-search:hover:not(:focus-within) { border-color: var(--pui-border-accent); }
-  }
+  .pui-choice-popup-filter > .pui-choice-search > .pui-icon { display: none; }
+  .pui-choice-popup-filter .pui-choice-search-input { height: 32px; font-size: 13px; line-height: 16px; font-weight: 400; }
   .pui-choice-popup-filter .pui-choice-search-input::placeholder { color: var(--pui-muted); }
-  .pui-choice-popup-filter > .pui-choice-search > .pui-icon-button { margin-right: 0; }
+  .pui-choice-popup-filter > .pui-choice-search > .pui-icon-button { margin-right: -8px; }
   .pui-choice-popup-filter > .pui-choice-list { padding: 0 8px 8px; scroll-padding-block: 8px; }
-  .pui-choice-popup-filter .pui-choice-row[data-selected]:not([data-highlighted]) { background: none; }
-  .pui-choice-popup-filter:not([data-moved]) .pui-choice-row[data-highlighted] { background: none; }
-  .pui-choice-popup-filter .pui-choice-empty:not(:empty) { padding: 0 16px 8px; font-size: 14px; line-height: 20px; }
+  .pui-choice-popup-filter .pui-choice-empty:not(:empty) { padding: 8px 12px; font-size: 13px; line-height: 16px; }
   .pui-choice-row[data-muted] .pui-choice-title { color: var(--pui-muted); }
   .pui-choice-row[data-muted] .pui-choice-start { color: var(--pui-muted-icon); }
   .pui-choice-row { display: flex; align-items: flex-start; gap: 12px; padding: 8px 10px; border-radius: var(--pui-radius-s); outline: none; font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; -webkit-user-select: none; user-select: none; }
-  .pui-choice-row[data-highlighted], .pui-choice-row[data-selected]:not(.pui-choice-row-many) { background: var(--pui-card-accent); }
+  /* Строка с пояснением: значок и галочка по середине, в списке сотрудников у верхнего края */
+  .pui-choice-popup:not(.pui-choice-popup-field) .pui-choice-row { align-items: center; }
+  /* Выбранная закрашена в списках с поиском и с флажками, кроме сотрудников. В Select её отмечает только галочка */
+  .pui-choice-row[data-highlighted], :is(.pui-choice-popup-search, .pui-choice-popup-field) .pui-choice-row[data-selected]:not(.pui-choice-row-many), .pui-choice-popup:not(.pui-choice-popup-people) .pui-choice-row-many[data-selected] { background: var(--pui-card-accent); }
+  /* В фильтре с поиском подсвечена только строка под курсором, и только когда по списку повели */
+  .pui-choice-popup-filter .pui-choice-row[data-selected]:not([data-highlighted]) { background: none; }
+  .pui-choice-popup-filter:not([data-moved]) .pui-choice-row[data-highlighted] { background: none; }
   .pui-choice-row[data-disabled] { opacity: 0.5; cursor: default; }
   .pui-choice-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
   .pui-choice-more { color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 400; overflow-wrap: anywhere; }
-  .pui-choice-popup-field .pui-choice-more { margin-top: 2px; font-size: 13px; line-height: 16px; }
+  .pui-choice-row .pui-choice-more { font-size: 13px; line-height: 16px; }
+  .pui-choice-popup-field .pui-choice-more { margin-top: 2px; }
   .pui-choice-check { display: flex; flex: none; color: var(--pui-foreground-primary); }
-  .pui-choice-empty:not(:empty) { padding: 8px 12px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
+  .pui-choice-empty:not(:empty) { padding: 8px 14px; color: var(--pui-muted); font-size: 14px; line-height: 20px; }
+  /* В Select текст внутри отступа списка: от края те же 8 и 14 пикселей */
+  .pui-choice-popup:not(.pui-choice-popup-search, .pui-choice-popup-field) .pui-choice-empty:not(:empty) { padding: 4px 10px; }
   .pui-choice-search { position: relative; z-index: 1; display: flex; flex: none; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; background: var(--pui-card); box-shadow: var(--pui-shadow-md); color: var(--pui-muted); }
   .pui-choice-search > .pui-icon-button { margin-right: -6px; }
   .pui-choice-search-input { flex: 1; min-width: 0; height: 36px; margin: 0; padding: 0; border: 0; outline: none; background: none; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; }
@@ -69,6 +86,8 @@
   .pui-picker { position: relative; display: flex; align-items: center; min-height: 36px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: light-dark(var(--pui-background), transparent); box-shadow: var(--pui-shadow-sm); color: var(--pui-foreground); font-size: 14px; line-height: 20px; cursor: text; transition: border-color 0.15s var(--pui-ease); }
   @media (hover: hover) {
     .pui-picker:hover { border-color: var(--pui-border-accent); }
+    /* Поле сотрудников при наведении темнее, как в вебе */
+    .pui-picker-people:hover { border-color: var(--pui-border-elevated); }
   }
   .pui-picker:focus-within, .pui-picker[data-popup-open] { border-color: var(--pui-border-elevated); }
   .pui-picker.pui-invalid { border-color: var(--pui-destructive); }
@@ -79,22 +98,19 @@
   .pui-picker-single { gap: 8px; padding: 0 14px; }
   .pui-picker-single > .pui-icon-button { margin-right: -2px; color: var(--pui-muted-icon); }
   .pui-picker[data-disabled] .pui-picker-input[data-chosen]::placeholder { color: inherit; }
-  .pui-picker-chips { display: flex; flex: 1; flex-wrap: wrap; align-items: center; min-width: 0; max-height: 176px; padding: 3px 14px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--pui-border) transparent; }
+  .pui-picker-chips { display: flex; flex: 1; flex-wrap: wrap; align-items: center; min-width: 0; max-height: 198px; padding: 3px 14px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--pui-border) transparent; }
   .pui-picker-chips > .pui-picker-input { margin: 4px 0; }
   .pui-picked { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 20px; margin: 4px 0; padding-right: 8px; font-size: 13px; line-height: 20px; font-weight: 500; cursor: default; }
-  .pui-picked[data-tag] { gap: 8px; margin: 4px 8px 4px 0; padding-right: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
+  .pui-picked[data-tag] { gap: 10px; margin: 4px 8px 4px 0; padding-right: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
+  .pui-picked[data-tag] > .pui-picked-remove { margin-left: -6px; }
   .pui-picked:focus-visible { outline-offset: 0; border-radius: var(--pui-radius-xs); }
   .pui-picked-remove { display: flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; margin-left: -4px; padding: 0; border: 0; border-radius: var(--pui-radius-xs); background: none; color: var(--pui-muted); transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); }
   @media (hover: hover) {
     .pui-picked-remove:hover { background: var(--pui-button-accent); color: var(--pui-foreground); }
   }
-  .pui-picker-people > .pui-picker-chips { gap: 8px; padding: 5px 14px; }
-  .pui-picker-people .pui-picker-input { min-width: 100px; margin: 2px 0; }
-  .pui-picker-people .pui-picked { height: 24px; margin: 0; padding: 0; font-size: 14px; }
-  .pui-picker-people .pui-picked-remove { width: 24px; height: 24px; color: var(--pui-muted-icon); }
-  @media (hover: hover) {
-    .pui-picker-people .pui-picked-remove:hover { background: color-mix(in oklab, currentcolor 12%, transparent); color: var(--pui-muted-icon); }
-  }
+  /* Сотрудники: фишки 20 пикселей через 8, поле до 176 пикселей с обводкой, как в вебе */
+  .pui-picker-people > .pui-picker-chips { gap: 0 8px; max-height: 174px; }
+  .pui-picker-people .pui-picked { padding: 0; }
   /* Пока в поле не пишут, место для ввода не занимает отдельную строку */
   .pui-picker:not(:focus-within) .pui-picked ~ .pui-picker-input { min-width: 1px; }
   .pui-picker[data-disabled] .pui-choice-start { opacity: 0.5; }
@@ -109,8 +125,7 @@
   .pui-tick[data-checked] > .pui-tick-marks > .pui-tick-check, .pui-tick:checked:not(:indeterminate) ~ .pui-tick-marks > .pui-tick-check, .pui-tick:indeterminate ~ .pui-tick-marks > .pui-tick-minus { opacity: 1; }
   .pui-tick[aria-invalid="true"] { border-color: var(--pui-destructive); }
   .pui-tick:disabled { border-color: var(--pui-border); background: var(--pui-background-search); box-shadow: none; cursor: default; }
-  .pui-tick:disabled:checked, .pui-tick:disabled:indeterminate { border-color: transparent; }
-  .pui-tick:disabled ~ .pui-tick-marks { color: var(--pui-muted-icon); }
+  .pui-tick:disabled ~ .pui-tick-marks { color: var(--pui-foreground); }
   .pui-tick-place { display: flex; flex: none; align-items: center; height: 20px; }
 
   /* Переключатель: рядом с подписью меньше, один в строке настроек больше */
@@ -118,9 +133,8 @@
   .pui-switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--pui-background); transition: translate 0.2s var(--pui-ease); }
   .pui-switch:checked { background: var(--pachca-primary); }
   .pui-switch:checked::before { translate: 8px; }
-  .pui-switch:disabled { background: var(--pui-background-search); box-shadow: inset 0 0 0 1px var(--pui-border); cursor: default; }
-  /* Недоступный как флажок: светлая дорожка в рамке, бегунок серый, положение бегунка говорит, включён ли */
-  .pui-switch:disabled::before { background: var(--pui-muted-icon); }
+  /* Недоступный как в вебе: светлая дорожка, бегунок белый */
+  .pui-switch:disabled { background: var(--pui-background-search); cursor: default; }
   :is(.pui-check-alone, .pui-settings-control > .pui-check-switch:only-child) > .pui-check-place > .pui-switch { width: 28px; height: 17px; }
   :is(.pui-check-alone, .pui-settings-control > .pui-check-switch:only-child) > .pui-check-place > .pui-switch::before { width: 13px; height: 13px; }
   :is(.pui-check-alone, .pui-settings-control > .pui-check-switch:only-child) > .pui-check-place > .pui-switch:checked::before { translate: 11px; }
@@ -128,6 +142,7 @@
   .pui-check { position: relative; display: flex; min-width: 0; }
   .pui-check-place { position: relative; display: flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; }
   .pui-check-place > input:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 2px; }
+  .pui-check-place > .pui-tick:focus-visible { outline-color: color-mix(in oklab, var(--pui-focus) 40%, transparent); }
   .pui-check-place[data-busy] > :is(input, .pui-tick-marks) { opacity: 0; transition: opacity 0.15s 0.15s; }
   .pui-check-spinner { position: absolute; inset: 0; margin: auto; }
   .pui-check-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
@@ -169,8 +184,9 @@
   .pui-segment { position: relative; flex: 1; padding: 4px 10px; border-radius: var(--pui-radius-xs); color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 500; text-align: center; white-space: nowrap; transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
   @media (hover: hover) {
     .pui-segment-place:hover > .pui-segment { color: var(--pui-foreground); }
+    .pui-segment-place:hover > .pui-segment-input:enabled:not(:checked) + .pui-segment { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
   }
-  .pui-segment-input:checked + .pui-segment { background: var(--pui-card); color: var(--pui-foreground); }
+  .pui-segment-input:checked + .pui-segment { background: var(--pui-background); color: var(--pui-foreground); }
   :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segments { border-color: transparent; }
   :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segment-input:checked + .pui-segment { background: var(--pui-background-secondary); }
   .pui-segment-input:focus-visible + .pui-segment { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
@@ -198,7 +214,7 @@
   .pui-segment-input:disabled:checked + .pui-chip, .pui-chip:disabled[aria-pressed="true"] { background: var(--pui-primary-soft); color: var(--pui-foreground-disabled); }
   .pui-chip-count { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
   .pui-segment-input:checked + .pui-chip .pui-chip-count, .pui-chip[aria-pressed="true"] .pui-chip-count, .pui-chip:disabled .pui-chip-count, .pui-segment-input:disabled + .pui-chip .pui-chip-count { color: inherit; }
-  @container pui (max-width: 479.98px) {
+  @container pui (max-width: 511.98px) {
     .pui-filter { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
     .pui-chip-place, .pui-chip { max-width: none; }
     /* Ничего не обрезается: место нажатия фильтра выходит за обводку */
@@ -210,18 +226,17 @@
   /* Касание: отклик, пока палец на месте */
   @media (hover: none) {
     .pui-picked-remove:active { background: var(--pui-button-accent); color: var(--pui-foreground); }
-    .pui-picker-people .pui-picked-remove:active { background: color-mix(in oklab, currentcolor 12%, transparent); color: var(--pui-muted-icon); }
     .pui-choice-row:active:not([data-disabled]) { background: var(--pui-card-accent); }
   }
   /* Палец. Текст в поле не меньше 16 px, иначе iOS увеличивает страницу при фокусе. Места нажатия от 44 px, сами элементы того же размера */
   @media (pointer: coarse) {
-    .pui-picker-input, .pui-choice-search-input, .pui-choice-button { font-size: 16px; }
+    .pui-picker-input, .pui-choice-search-input, .pui-choice-button, .pui-choice-popup-filter .pui-choice-search-input { font-size: 16px; }
+    /* Фильтр это кнопка, а не поле: iOS её не увеличивает, текст как у соседних фильтров */
+    .pui-field-filter .pui-choice-button { font-size: 14px; }
     .pui-choice-row { min-height: 44px; }
     .pui-choice-row:not(:has(.pui-choice-more)) { padding-block: 12px; }
     .pui-picked-remove { position: relative; }
     .pui-picked-remove::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 36px; height: 28px; translate: -50% -50%; }
-    /* Не выше отступов строки с фишками: иначе она прокручивается под пальцем */
-    .pui-picker-people .pui-picked-remove::after { height: 34px; }
     .pui-check-place > input::after { content: ""; position: absolute; top: 50%; left: 50%; width: 44px; height: 32px; translate: -50% -50%; }
     :is(.pui-check-alone, .pui-settings-control > .pui-check-switch:only-child) > .pui-check-place > input::after { inset: auto; top: 50%; left: 50%; width: 44px; height: 44px; translate: -50% -50%; }
     .pui-check-label { padding-block: 6px; margin-block: -6px; -webkit-user-select: none; user-select: none; }

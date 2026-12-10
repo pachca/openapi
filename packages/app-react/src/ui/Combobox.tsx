@@ -66,7 +66,7 @@ export function Combobox<V extends string>({
   const [moved, setMoved] = useState(false);
 
   return (
-    <FieldFrame ids={ids} label={label} hideLabel={hideLabel || filter} hint={filter ? undefined : hint} error={filter ? undefined : error} required={required} className={cx(filter && "pui-field-filter", className)} style={style}>
+    <FieldFrame ids={ids} label={label} hideLabel={hideLabel || filter} hint={filter ? undefined : hint} error={filter ? undefined : error} required={required} className={cx(filter && "pui-field-filter pui-field-filter-search", className)} style={style}>
       <div className="pui-choice">
         <Parts.Root<string, false, ChoiceItem>
           {...search.root}

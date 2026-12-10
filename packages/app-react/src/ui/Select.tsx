@@ -48,6 +48,8 @@ export function Select<V extends string>({
   const items = useMemo(() => toItems(options), [options]);
   const chosen = items?.find((item) => item.value === value);
   const filter = variant === "filter";
+  // Список с пояснениями шире поля: встаёт под его правым краем, как поля выбора в настройках веба
+  const described = items?.some((item) => item.description) ?? false;
 
   return (
     <FieldFrame ids={ids} label={label} hideLabel={hideLabel || filter} hint={filter ? undefined : hint} error={filter ? undefined : error} required={required} className={cx(filter && "pui-field-filter pui-field-filter-quiet", className)} style={style}>
@@ -75,8 +77,8 @@ export function Select<V extends string>({
             {busy ? <Spinner size={16} className="pui-choice-spinner" /> : <Chevron />}
           </Parts.Trigger>
           <Parts.Portal className="pui-portal">
-            <Parts.Positioner className="pui-positioner" positionMethod="fixed" align="start" sideOffset={8} collisionPadding={8} alignItemWithTrigger={false}>
-              <Parts.Popup className={cx("pui-popup pui-choice-popup", items?.some((item) => item.description) && "pui-choice-popup-described")}>
+            <Parts.Positioner className="pui-positioner" positionMethod="fixed" align={described ? "end" : "start"} sideOffset={8} collisionPadding={8} alignItemWithTrigger={false}>
+              <Parts.Popup className={cx("pui-popup pui-choice-popup", described ? "pui-choice-popup-described" : filter && "pui-choice-popup-hug")}>
                 <Parts.List className="pui-choice-list">
                   {items?.length ? (
                     items.map((item) => (

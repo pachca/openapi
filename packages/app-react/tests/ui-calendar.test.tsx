@@ -171,6 +171,9 @@ test("CalendarMonth: понедельник первым, только неде�
 test("CalendarMonth: стрелки, PageDown и «Сегодня» листают месяцы", async () => {
   const onMonth = vi.fn();
   await render(<Month onMonth={onMonth} />);
+  // Стрелки как у месяца в выборе даты веба и у Calendar: значок 24, без подсказки при наведении
+  expect(byLabel("Следующий месяц").className).toContain("pui-calendar-arrow");
+  expect(byLabel("Следующий месяц").querySelector("svg")!.getAttribute("width")).toBe("24");
   await press(byLabel("Следующий месяц"));
   expect(onMonth).toHaveBeenLastCalledWith("2027-01");
   expect(text($(".pui-sched-title"))).toBe("Январь 2027");
@@ -276,17 +279,21 @@ test("CalendarMonth: список по дням для узкого места �
     { id: 1, title: "Сдача отчёта", start: "2026-12-02" },
     { id: 2, title: "Планёрка", start: "2026-12-02T09:30", end: "2026-12-02T10:00" },
     { id: 3, title: "Командировка", start: "2026-11-27", end: "2026-12-01" },
+    { id: 4, title: "Демо", start: "2026-12-03T15:00", end: "2026-12-03T16:00" },
+    { id: 5, title: "Ретро", start: "2026-12-04T11:00", end: "2026-12-04T12:00" },
   ];
   await render(<Month events={events} />);
   const agenda = $(".pui-month-agenda");
-  expect(all(".pui-month-group-title", agenda).map(text)).toEqual(["Вт, 1 декабря", "Сегодня, 2 декабря"]);
-  expect(all(".pui-month-item-meta", agenda).map(text)).toEqual(["27 ноя – 1 дек", "Весь день", "09:30–10:00"]);
+  // Заголовок дня как в списке напоминаний веба: «Сегодня», «Завтра» или день недели, за ним дата
+  expect(all(".pui-month-group-title", agenda).map(text)).toEqual(["Вторник 1 декабря", "Сегодня среда, 2 декабря", "Завтра четверг, 3 декабря", "Пятница 4 декабря"]);
+  expect(all(".pui-month-group-date", agenda).map(text)).toEqual(["1 декабря", "среда, 2 декабря", "четверг, 3 декабря", "4 декабря"]);
+  expect(all(".pui-month-item-meta", agenda).map(text)).toEqual(["27 ноя – 1 дек", "Весь день", "09:30–10:00", "15:00–16:00", "11:00–12:00"]);
   expect(all(".pui-month-none")).toHaveLength(0);
   await render(<Month key="march" events={[]} start="2027-03" />);
   expect(text($(".pui-month-none"))).toBe("В этом месяце ничего нет");
   // Сетка и список вместе в DOM: переключает CSS по ширине
   const css = readFileSync("src/ui/css/76-calendars.css", "utf8");
-  expect(css).toMatch(/@container pui \(max-width: 479\.98px\) \{[^}]*\.pui-month \{ display: none; \}\s*\.pui-month-agenda \{ display: block; \}/);
+  expect(css).toMatch(/@container pui \(max-width: 511\.98px\) \{[^}]*\.pui-month \{ display: none; \}\s*\.pui-month-agenda \{ display: block; \}/);
 });
 
 test("CalendarMonth: загрузка, отказ обработчика, много событий и неверные данные", async () => {
@@ -653,4 +660,9 @@ test("CSS календарей: только слой pachca, без цвето�
   expect(media.filter((query) => !/^@media \((hover: (hover|none)|pointer: coarse|prefers-reduced-motion: reduce)\) $/.test(query))).toEqual([]);
   const rules = css.replace(/:root \{[\s\S]*?\n {2}\}/, "");
   expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|oklch\(|light-dark\(/i);
+  // Поверхности со скруглением 6, как карточки веба, а в карточке, окне и панели обводка вместо тени
+  for (const surface of [".pui-month", ".pui-month-agenda", ".pui-week", ".pui-timeline"]) expect(css).toMatch(new RegExp(`\\n  \\${surface} \\{[^}]*border-radius: var\\(--pui-radius-s\\)`));
+  expect(css).toContain(":is(.pui-card, .pui-dialog, .pui-sheet-body) :is(.pui-month, .pui-month-agenda, .pui-week, .pui-timeline) { border: 1px solid var(--pui-border); box-shadow: none; }");
+  // Полосы на весь день выше под пальцем при любой ширине, а не только в одном дне
+  expect(css).toMatch(/\n {2}@media \(pointer: coarse\) \{[^}]*\}\s*\/\*[^*]*\*\/\s*\.pui-week-bars \{ grid-auto-rows: 32px;/);
 });

@@ -1,7 +1,7 @@
 // Общее у календарей и шкалы: разбор дат событий, дорожки, пересечения, тексты периодов.
 // День здесь строка YYYY-MM-DD, момент считается в минутах от 1970-01-01 по часам устройства без пояса.
 import type { Tone } from "./base.js";
-import { addDays, isDate, MONTHS_OF, MONTHS_OF_SHORT as MONTHS_SHORT, today, weekday, WEEKDAYS, WEEKDAYS_SHORT } from "./dates.js";
+import { addDays, isDate, MONTHS_OF, MONTHS_OF_SHORT as MONTHS_SHORT, today, weekday, WEEKDAYS } from "./dates.js";
 import { fromMinutes } from "./times.js";
 import { warnOnce } from "./warn.js";
 
@@ -247,11 +247,18 @@ export function weekTitle(from: string, to: string): string {
   return `${fd}–${td} ${MONTHS_OF[fm - 1]} ${ty}`;
 }
 
-/** «Среда, 2 декабря», коротко «Ср, 2 декабря», сегодня «Сегодня, 2 декабря» (с `markToday`). */
-export function weekdayTitle(day: string, options: { short?: boolean; markToday?: boolean } = {}): string {
-  if (options.markToday && day === today()) return `Сегодня, ${dayText(day)}`;
-  const name = options.short ? WEEKDAYS_SHORT[weekday(day)]! : capital(WEEKDAYS[weekday(day)]!);
-  return `${name}, ${dayText(day)}`;
+/** «Среда, 2 декабря». */
+export function weekdayTitle(day: string): string {
+  return `${capital(WEEKDAYS[weekday(day)]!)}, ${dayText(day)}`;
+}
+
+/** Заголовок дня в списке по дням, как в списке напоминаний веба: «Сегодня» и «среда, 2 декабря», «Завтра» и «четверг, 3 декабря»,
+ *  в другие дни день недели и дата: «Вторник» и «1 декабря». */
+export function agendaDay(day: string): { label: string; date: string } {
+  const now = today();
+  const near = day === now ? "Сегодня" : day === addDays(now, 1) ? "Завтра" : "";
+  const name = WEEKDAYS[weekday(day)]!;
+  return near ? { label: near, date: `${name}, ${dayText(day)}` } : { label: capital(name), date: dayText(day) };
 }
 
 /** Когда событие, для строки списка: «09:30–10:00», «Весь день», «3–11 декабря». */

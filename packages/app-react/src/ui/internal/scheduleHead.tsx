@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "../Button.js";
-import { IconButton } from "../IconButton.js";
+import { Icon } from "../Icon.js";
 import { cx } from "./cx.js";
 
 /** Стрелки одного шага: месяц, неделя или день. `className` прячет их в узком или широком виде. */
@@ -22,19 +22,24 @@ interface ScheduleHeadProps {
   actions?: ReactNode;
 }
 
-/** Строка над календарём: стрелки, заголовок, «Сегодня» и кнопки приложения справа. */
+/** Строка над календарём: стрелки, заголовок, «Сегодня» и кнопки приложения справа.
+ *  Стрелки как у месяца в выборе даты веба и у `Calendar`: значок 24 в коробке 32, приглушённый цвет. */
 export function ScheduleHead({ titleId, title, steps, today, actions }: ScheduleHeadProps) {
   return (
     <div className="pui-sched-head">
       <div className="pui-sched-nav">
         {steps.map((step) => (
-          <IconButton key={step.prev} icon="chevron-left" label={step.prev} className={step.className} onClick={step.onPrev} />
+          <button key={step.prev} type="button" className={cx("pui-calendar-arrow", step.className)} aria-label={step.prev} onClick={step.onPrev}>
+            <Icon name="chevron-left" size={24} />
+          </button>
         ))}
         <span id={titleId} className="pui-sched-title" aria-live="polite">
           {title}
         </span>
         {steps.map((step) => (
-          <IconButton key={step.next} icon="chevron-right" label={step.next} className={step.className} onClick={step.onNext} />
+          <button key={step.next} type="button" className={cx("pui-calendar-arrow", step.className)} aria-label={step.next} onClick={step.onNext}>
+            <Icon name="chevron-right" size={24} />
+          </button>
         ))}
       </div>
       {today && (

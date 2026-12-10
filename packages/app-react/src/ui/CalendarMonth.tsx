@@ -8,6 +8,7 @@ import { addDays, addMonths, longDate, monthOf, monthTitle, today, weekday, WEEK
 import { plural } from "./internal/plural.js";
 import { ScheduleHead } from "./internal/scheduleHead.js";
 import {
+  agendaDay,
   dayNumber,
   lanes,
   minuteIn,
@@ -376,31 +377,36 @@ export function CalendarMonth<E extends CalendarEvent>({
             ))}
           </div>
         )}
-        {agenda.map(([day, list]) => (
-          <section key={day} className="pui-month-group">
-            <h3 className={cx("pui-month-group-title", day === now && "pui-month-group-today")}>{weekdayTitle(day, { short: true, markToday: true })}</h3>
-            {list.map(({ event, span }) => {
-              const look = (
-                <>
-                  <span className={cx("pui-month-mark", toneClass(event.tone))} />
-                  <span className="pui-month-item-text">
-                    <span className="pui-month-item-title">{event.title}</span>
-                    <span className="pui-month-item-meta">{spanMeta(span)}</span>
-                  </span>
-                </>
-              );
-              return onEventClick ? (
-                <button key={event.id} type="button" className="pui-month-item" onClick={() => open(event)}>
-                  {look}
-                </button>
-              ) : (
-                <div key={event.id} className="pui-month-item">
-                  {look}
-                </div>
-              );
-            })}
-          </section>
-        ))}
+        {agenda.map(([day, list]) => {
+          const heading = agendaDay(day);
+          return (
+            <section key={day} className="pui-month-group">
+              <h3 className="pui-month-group-title">
+                {heading.label} <span className="pui-month-group-date">{heading.date}</span>
+              </h3>
+              {list.map(({ event, span }) => {
+                const look = (
+                  <>
+                    <span className={cx("pui-month-mark", toneClass(event.tone))} />
+                    <span className="pui-month-item-text">
+                      <span className="pui-month-item-title">{event.title}</span>
+                      <span className="pui-month-item-meta">{spanMeta(span)}</span>
+                    </span>
+                  </>
+                );
+                return onEventClick ? (
+                  <button key={event.id} type="button" className="pui-month-item" onClick={() => open(event)}>
+                    {look}
+                  </button>
+                ) : (
+                  <div key={event.id} className="pui-month-item">
+                    {look}
+                  </div>
+                );
+              })}
+            </section>
+          );
+        })}
         {!loading && agenda.length === 0 && <p className="pui-month-none">В этом месяце ничего нет</p>}
         {loading && <Spinner className="pui-sched-spinner" />}
       </div>

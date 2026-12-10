@@ -107,7 +107,7 @@
   .pui-bar-zero { position: absolute; top: -4px; bottom: -4px; border-left: 1px solid var(--pui-border-elevated); translate: -50% 0; }
   .pui-bar-rows > .pui-chart-empty { position: static; min-height: 120px; }
   .pui-bar-wait > .pui-chart-wait-line:last-child { height: 16px; border-radius: 0 4px 4px 0; }
-  @container pui (max-width: 479.98px) {
+  @container pui (max-width: 511.98px) {
     .pui-bar-list { gap: 10px; }
     .pui-bar-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
     .pui-bar-solo .pui-bar-head { display: block; }
@@ -149,7 +149,7 @@
   .pui-donut-value { color: var(--pui-foreground); font-size: 13px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .pui-donut-share { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   @keyframes pui-donut-in { from { opacity: 0; rotate: -8deg; } }
-  @container pui (max-width: 479.98px) {
+  @container pui (max-width: 511.98px) {
     .pui-donut-body { flex-direction: column; align-items: stretch; gap: 16px; }
     .pui-donut-ring { align-self: center; width: 136px; height: 136px; }
     .pui-donut-legend { max-width: none; }
@@ -164,7 +164,7 @@
   .pui-radial-half .pui-donut-ring { height: auto; aspect-ratio: 100 / 56; }
   .pui-radial-half .pui-donut-center { justify-content: flex-end; padding-bottom: 2%; }
   .pui-radial-half .pui-donut-center > b { line-height: 24px; }
-  @container pui (max-width: 479.98px) {
+  @container pui (max-width: 511.98px) {
     .pui-radial-half .pui-donut-ring { height: auto; }
   }
 
@@ -198,10 +198,14 @@
   .pui-stat-trend > .pui-stat-value { min-width: 0; }
   .pui-stat-trend > .pui-spark { flex: 0 1 96px; min-width: 48px; }
 
-  /* Палец: долгое касание показывает значение, а не выделяет подписи. Строки нажимаемой легенды по 44 px */
+  /* Палец: долгое касание показывает значение, а не выделяет подписи. Строки нажимаемой легенды и столбцов лёжа по 44 px */
   @media (pointer: coarse) {
     .pui-chart-plot, .pui-donut-body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-    .pui-chart-clickable .pui-donut-legend > li { min-height: 44px; }
+    .pui-chart-clickable :is(.pui-donut-legend > li, .pui-bar-row) { min-height: 44px; }
+  }
+  /* Без наведения подсказки title нет: длинное название в легенде кольца видно в две строки */
+  @media (hover: none) {
+    .pui-donut-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
   }
 
   @media (prefers-reduced-motion: reduce) {

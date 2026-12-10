@@ -283,17 +283,6 @@ export function TableScreen() {
 ```
 <!-- prettier-ignore-end -->
 
-## All components by purpose
+## Other components
 
-- Screen: `Page`, `Toolbar`, `Card`, `Stack`, `Row`, `Grid`, `Heading`, `Text`, `Divider`, `Accordion` and `Collapsible` (parts that open by a click), `Markdown` (a text as Pachca shows it, HTML in it stays text) in `ExpandableText` (a long text cut to «Подробнее»)
-- Sections and filters: `NavTabs`, `NavTab`, `Tabs`, `Breadcrumb`, `Sidebar` (a side menu of sections with groups), `Carousel`, `Filter`, `FilterMulti`, `SearchInput`
-- Records: `List`, `ListItem`, `LoadMore`, `Pagination`, `Table` (sort, selection, `maxHeight`), `Board`, `BoardCard`, `Facts`, `SettingsRow`, `Stat`, `Progress`, `Steps`
-- Charts and calendars: `BarChart`, `LineChart`, `DonutChart`, `PieChart`, `RadialChart`, `RadarChart`, `Sparkline` (a small line in a table row, in `Stat` it is `trend`), `CalendarWeek`, `CalendarMonth`, `Timeline`, `weekStart` (the Monday for the query of a week)
-- Values: `Badge` (a status pill), `Tag` (a Pachca tag: a colored dot and a name; in a field give `color` to the options of `MultiSelect`), `Counter`, `Dot`, `Person`, `PersonCard` (an employee's card on hovering or tapping `Person` or `Avatar`), `Avatar`, `AvatarGroup`, `EmojiIcon`, `Icon`, `Kbd`, `CodeBlock`
-- Chat blocks: `Message`, `Bubble`, `Marker`, `Attachment`, `MessageScroller`, `Trace` (the progress of an assistant's work), `Questionnaire`
-- Actions: `Button`, `IconButton`, `CopyButton`, `Toggle`, `ButtonGroup`, `Menu`, `ContextMenu` and `HoverCard` (only add to a button: no right click or hover on a phone), `Popover`, `Tooltip`
-- Form: `useForm`, `Form`, `FormDialog`, `Field` (around a control of your own), `Input`, `Textarea`, `NumberInput`, `Slider`, `RangeSlider`, `DateInput` (dates from `today` and `addDays`), `DateRangeInput`, `TimeInput`, `FileInput`, `Checkbox`, `Switch`, `CopyField` (a value to copy: an address, a key)
-- Choice: `Select`, `Combobox`, `MultiSelect`, `RadioGroup`, `SegmentedControl`, `ToggleGroup`, `Calendar` (an open month to pick a day), `OtpInput` (a code from an SMS), `PeopleSelect`, `PeopleMultiSelect`
-- Answer: `Dialog`, `Sheet` (a panel on the right with the details of a record), `Drawer` (a panel from the bottom for a short choice), `Command` (a search over commands), `confirm`, `toast`, `Banner`, `Empty`, `Loading`, `Skeleton`, `Spinner`, `ErrorScreen`, `errorText`
-
-Their main props and the rules of a dashboard and of the calendars: «Вид и тема» in `AGENTS.md` of the app folder, all props: `node_modules/@pachca/app-react/dist/ui/<Name>.d.ts`. `check` names a prop that does not exist. A short example of each: `src/examples/*.tsx` of the app `docs-components` in the same repository. A chart draws its legend, tooltip, loading and the table for a screen reader itself: no chart library and no table of your own for it. Something no component covers (notes on a board, a seat map): your own markup with your own classes in `src/styles.css`, colours by `--pachca-*`.
+Which component takes which job: «Which component» of the skill. Their main props: «Вид и тема» in `AGENTS.md` of the app folder, all props: `node_modules/@pachca/app-react/dist/ui/<Name>.d.ts`. `check` names a prop that does not exist.

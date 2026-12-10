@@ -278,6 +278,7 @@ not depend on it.
 | Build a bot or integration: webhooks, events, tokens, scopes, buttons, forms, unfurling          | `pachca-bots`         |
 | An AI agent that lives in Pachca as a bot and answers in threads                                 | `pachca-ai-agent`     |
 | An app inside Pachca: a tool with screens and records, building it or looking after one          | `pachca-apps`         |
+| The screens of an app: which component, the sidebar and the phone, Pachca's look or the team's   | `pachca-apps-design`  |
 | A bot or service acting for each employee: OAuth with PKCE, refresh, revocation                  | `pachca-oauth`        |
 | Direct API, SDK, CLI in scripts and CI: pagination, limits, errors, uploads                      | `pachca-api`          |
 

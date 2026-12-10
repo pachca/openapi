@@ -2,7 +2,7 @@
 
 ## Which one
 
-The look is one line of the first answer, the line in step 2 of the skill. Go on without waiting for a discussion.
+The look is one line of the first answer, the line in step 2 of `pachca-apps`. Go on without waiting for a discussion.
 
 - **Pachca's design system, recommended.** The app looks like a part of Pachca, and the apps of one workspace look alike. There is nothing to do: the components look so already and take the workspace colour by themselves, the same as Pachca around the app.
 - **Their own style.** The team has its colour and font, or the person simply wants it. The same components take five values, a font file and a logo. The screens do not change, and the own colour replaces the workspace colour.
@@ -89,6 +89,27 @@ Result: `npx pachca-app build` passes, and `npx pachca-app preview --shots --vie
 ## Own markup
 
 Something no component covers (notes on a board, a seat map): your own classes in `src/styles.css` below `:root`, colours by `--pachca-fg`, `--pachca-muted`, `--pachca-line`, `--pachca-card`, `--pachca-primary-text`, `--pachca-primary-soft`, `--pachca-green`, `--pachca-yellow`, `--pachca-red`. They follow both themes and the own style, the neutral and primary ones also the workspace colour. A colour written as a hex stays the same in the dark theme: write it as a `light-dark()` pair. Never a rule on a tag (`button`, `a`, `input`, `main`): it repaints the components too. Charts and calendars are components (`BarChart`, `CalendarWeek` and the rest): their first colour is the main colour, so they take the own style too. In the workspace colour it stays Pachca's blue when that colour is grey or close to one of their other colours. A canvas reads the theme from `usePachca().theme` and a ready colour from `getComputedStyle(el).color` of an element styled `color: var(--pachca-primary)`, read at each draw: `usePachca` reports theme changes only (`getPropertyValue` returns a formula, not a colour). A second component library brings its own look into the app: take the components of Pachca.
+
+## Pachca's corner
+
+In the web Pachca draws its buttons «⋯ ✕» over the top right corner of the app (the cross closes it) and passes their place in the parameter `controls`. The mobile apps of Pachca draw nothing over the app.
+
+- The headers of `Page` and `Sheet`, a narrow `Dialog` and a screen without a header leave the corner free themselves.
+- Own markup at the top edge (an own header, a game, a canvas) keeps free on the right `calc(var(--pachca-controls-right, 0px) + var(--pachca-controls-width, 0px) + 8px)`. The corner is `--pachca-controls-top` plus `--pachca-controls-height` high.
+- No close button of your own in that corner. `Sheet` closes with the icon «Скрыть панель» left of its title.
+- `npx pachca-app preview --shots` draws the buttons on the shots and names what lies under them with a `✖`.
+
+## An app made before the components
+
+Its `src/styles.css` has no line `@import "@pachca/app-react/ui.css";`: its own rules draw the screens, on tags (`main`, `button`) or on its own classes, and `src/errors.ts` turns a refusal into text. Such an app keeps working as it is, after an update of the SDK too.
+
+Ask once: «Оставить вид как есть или собрать экраны в дизайн-системе Пачки? Приложение будет выглядеть её частью». Keep: a new screen copies the markup of the old ones. Move: the steps below, each ends with `check`, and the copy goes up after the last one.
+
+1. Update both packages in the folder: `npm install @pachca/app-sdk@latest @pachca/app-react@latest`. Result: `check` passes.
+2. Put `@import "@pachca/app-react/ui.css";` as the first line of `src/styles.css` and delete its rules on tags (`body`, `main`, `nav`, `a`, `ul`, `li`, `button`, `input`): such a rule repaints the components too. Result: `check` passes, the old screens still work.
+3. In `src/router.tsx` replace `<main>` with `Page`, its links with `NavTabs` and `NavTab`, its error screen with `ErrorScreen` in `defaultErrorComponent` of `createRouter`, as in the router of [screens.md](screens.md): each section has its own address and `/` redirects to the first. Drop the `errorComponent` of `createRootRoute`: a route's own one wins over the shared one.
+4. Move the screens one at a time to the blocks of [screens.md](screens.md), the main one first. A window with `<dialog>` moves whole, with its fields: a choice list inside the old window cannot be clicked.
+5. Delete what no screen uses any more: the old rules of `src/styles.css`, `src/errors.ts` (`errorText` comes from `@pachca/app-react/ui`), `src/ui` if it is there. Result: `check` and `build` pass.
 
 ## Back to Pachca's design system
 

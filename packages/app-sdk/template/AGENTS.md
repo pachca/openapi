@@ -346,7 +346,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Отбор     Filter и FilterMulti(label, value, onChange, options), SearchInput(value, onChange)
     Список    List(label, empty) с <ListItem title badge description meta start end onClick render />, LoadMore(hasMore, onLoad), Pagination(page, pages, onPageChange)
     Таблица   Table(label, rows, rowKey, columns: { title, cell, align, hideInPanel, sortBy }[], onRowClick | rowLink, empty, sort,
-              onSortChange, selected, onSelectedChange, maxHeight)
+              onSortChange, selected, onSelectedChange, selectedTitle, maxHeight) флажки выбора в первом столбце
     Доска     Board(label, items, itemKey, columns: { id, title, tone }[], columnOf, card, onOpen, onMove), в card
               <BoardCard title badge meta end />
     Запись    Facts(items: { label, value }[]), SettingsRow(title, description) с полем внутри, Stat(label, value, hint, progress,
@@ -367,7 +367,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               onMore) режет длинное до «Подробнее», CopyField(value, mono) значение с кнопкой «Скопировать», CodeBlock(code, language)
     Переписка Message(name, avatar, icon, time, status: sending | failed, onRetry) плоская строка как в Пачке, сообщения вплотную
               в MessageScroller(label, height, onReachTop) лента, едет за новым, Bubble(tone) пузырь для ответов ассистента,
-              Marker(tone) плашка «Сегодня», Attachment(name, size, onOpen, onRemove) значок и цвет по типу файла, несколько в Row,
+              Marker(tone) плашка «Сегодня», Attachment(name, size, thumbnail, onOpen, onRemove) значок и цвет по типу файла, несколько в Row,
               Trace(steps: { title, detail, state: running | done | failed }[]) ход работы ассистента, Questionnaire(questions,
               answers, onAnswersChange, onSubmit) ответ на каждый вопрос
     Действия  Button(variant: primary | secondary | ghost | danger | link, size: sm, icon, compactIcon, busy, onClick | render),
@@ -388,11 +388,13 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, actions, headerActions) панель справа,
               Drawer(title, onClose, actions) панель снизу для короткого выбора, Command(label, items: { id, label, icon, keys,
               keywords, onSelect }[] или группы { title, items }, onClose) окно поиска команд, рядом видимая кнопка, которая его открывает,
-              await confirm({ title, text, confirm, danger }), toast(text, { tone: "success" }), Banner(tone, title, actions),
+              await confirm({ title, text, confirm, danger }), toast(text, { tone: "success", description }), Banner(tone, title, actions),
               Empty(title, description, icon, action), Loading, Skeleton, Spinner, ErrorScreen(error, onRetry), errorText(ошибка)
 
 - Шапка `Page`: без `title` вкладки слева, справа от них `search` и `actions`, одна строка; с `title` две строки, сверху заголовок, поиск и
-  кнопки, ниже вкладки. В узком окне поиск уходит строкой под вкладки на всю ширину, кнопки со значком остаются значками.
+  кнопки, ниже вкладки. В узком окне поиск уходит строкой под вкладки на всю ширину. Значками там становятся кнопки с `compactIcon`,
+  а в шапке без `title` (не шире 512 пикселей) любые кнопки, если значок есть у каждой. В сайдбаре рядом с заголовком помещаются две
+  кнопки-значка, остальное в `Menu`.
 - Общий `Page` с `NavTabs` один, в корне роутера. Списки, таблицы, доски и витрины во всю ширину, как в вебе Пачки. Экран одной
   записи, настроек или формы оборачивает себя во вложенный `<Page width="narrow">` (колонка 800 пикселей по центру): он только
   сужает колонку. Шапку с названием рисует Пачка. Кнопка `primary` на экране одна, у календаря она в его `actions`.

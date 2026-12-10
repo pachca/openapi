@@ -7,7 +7,7 @@ import { cx } from "./internal/cx.js";
 import { withRender } from "./internal/slot.js";
 
 export interface ButtonProps extends Omit<ComponentProps<"button">, "onClick" | "type"> {
-  /** Текст: глагол или существительное, «Сохранить», «Заявка» */
+  /** Текст: глагол или существительное, «Сохранить», «Заявка». Не помещается в узком месте: кончается многоточием, у `link` переносится */
   children: ReactNode;
   /** `primary` одна на экран или окно, `danger` для удаления. @default "secondary" */
   variant?: "primary" | "secondary" | "ghost" | "danger" | "link";
@@ -62,7 +62,7 @@ export function Button({
         <span className="pui-button-label">
           {icon && <Icon name={icon} size={size === "sm" ? 16 : 20} />}
           {!icon && compactIcon && <Icon name={compactIcon} size={size === "sm" ? 16 : 20} className="pui-compact-icon" />}
-          {children}
+          <span className="pui-button-text">{children}</span>
         </span>
         {waiting && <Spinner size={18} className="pui-button-spinner" />}
       </>

@@ -3,7 +3,7 @@ import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
 
 export interface ButtonGroupProps extends Base<HTMLDivElement> {
-  /** Кнопки: `Button` и `IconButton` по порядку. Крайние скругляются, между ними тонкая черта */
+  /** Кнопки по порядку. С `Button` блок со скруглением, как двойная кнопка Пачки: между частями короткая черта, `IconButton` рядом становится узкой частью со стрелкой. Из одних `IconButton` карточка с обводкой, как кнопки действий над строкой и картинкой в Пачке. Не помещаются: подписи кончаются многоточием */
   children: ReactNode;
   /** Имя группы для экранного диктора: «Действия над заявкой». Без него группа нема */
   label?: string;
@@ -11,7 +11,7 @@ export interface ButtonGroupProps extends Base<HTMLDivElement> {
   orientation?: "horizontal" | "vertical";
 }
 
-/** Несколько связанных действий одним блоком: «Назад» и «Вперёд», «Принять» и «Отклонить». Каждая кнопка работает сама, группа только склеивает их видом. */
+/** Несколько связанных действий одним блоком: «Назад» и «Вперёд», «Принять» и «Отклонить», действие и меню к нему. Каждая кнопка работает сама, группа только объединяет их видом. */
 export function ButtonGroup({ children, label, orientation = "horizontal", className, style, id, ref }: ButtonGroupProps) {
   return (
     <div ref={ref} id={id} role="group" aria-label={label} className={cx("pui-button-group", orientation === "vertical" && "pui-button-group-vertical", className)} style={style}>

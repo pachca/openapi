@@ -22,7 +22,6 @@
   }
   .pui-icon-button:disabled { background: transparent; opacity: 0.5; }
   .pui-icon-button[aria-busy="true"] { cursor: default; }
-  .pui-icon-button[aria-busy="true"] > .pui-button-label { opacity: 0; }
 
   /* Подсказка */
   .pui-tooltip { display: contents; }
@@ -66,7 +65,7 @@
   }
   @media (hover: none) and (pointer: coarse) {
     .pui-menu-end:has(> .pui-kbd):not(:has(> :not(.pui-kbd))) { display: none; }
-    .pui-button-label > .pui-kbd { display: none; }
+    .pui-button-label .pui-kbd { display: none; }
   }
 
   .pui-popover { display: flex; flex-direction: column; gap: 16px; padding: 20px; container: pui / inline-size; }
@@ -141,7 +140,6 @@
 
   /* Клавиша */
   .pui-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; min-height: 20px; padding: 2px; border-bottom: 1px solid var(--pui-border); border-radius: var(--pui-radius-xs); background: var(--pui-background-search); color: var(--pui-foreground); font: 13px/16px var(--pachca-font); }
-  .pui-tip .pui-kbd { background: color-mix(in oklab, currentcolor 12%, transparent); border-color: transparent; color: inherit; }
 
   /* Уведомления */
   .pui-toasts { position: fixed; right: 24px; bottom: 24px; z-index: 10000; pointer-events: none; }

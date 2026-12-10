@@ -36,34 +36,60 @@
   /* Кнопка */
   .pui-button { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 0; max-width: 100%; min-height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: var(--pachca-radius-button); background: transparent; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; text-decoration: none; transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease), border-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
   .pui-button:hover { filter: none; }
-  .pui-button-group { display: inline-flex; max-width: 100%; }
-  .pui-button-group > * { border-radius: 0; }
-  .pui-button-group > :not(:first-child) { margin-left: -1px; }
-  .pui-button-group > :first-child { border-start-start-radius: var(--pachca-radius-button); border-end-start-radius: var(--pachca-radius-button); }
-  .pui-button-group > :last-child { border-start-end-radius: var(--pachca-radius-button); border-end-end-radius: var(--pachca-radius-button); }
-  .pui-button-group > :is(:focus-visible, [aria-pressed="true"]) { z-index: 1; }
+  /* Группа кнопок. Из Button, как двойная кнопка веба (DoubleButton): блок со скруглением 6 без тени, между частями короткая черта.
+     Из одних значков, как кнопки при наведении в вебе (HoverButtons): карточка с обводкой, внутри значки без обводки */
+  .pui-button-group { display: inline-flex; max-width: 100%; isolation: isolate; }
+  .pui-button-group > :is(.pui-button, .pui-icon-button) { border-radius: 0; box-shadow: none; }
+  .pui-button-group > .pui-button { flex: 0 1 auto; min-width: 0; }
+  .pui-button-group > :is(.pui-button, .pui-icon-button):is(:focus-visible, [aria-pressed="true"]) { z-index: 1; }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):not(:nth-child(1 of .pui-button, .pui-icon-button)) { margin-left: -1px; border-inline-start-color: transparent; }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):not(:nth-last-child(1 of .pui-button, .pui-icon-button)) { border-inline-end-color: transparent; }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :nth-child(1 of .pui-button, .pui-icon-button) { border-start-start-radius: var(--pui-radius-s); border-end-start-radius: var(--pui-radius-s); }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :nth-last-child(1 of .pui-button, .pui-icon-button) { border-start-end-radius: var(--pui-radius-s); border-end-end-radius: var(--pui-radius-s); }
+  /* Черта между частями: от верха и низа 6 пикселей внутри обводки, поверх соседа под указателем. На залитых белая */
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):not(:nth-child(1 of .pui-button, .pui-icon-button))::before { content: ""; position: absolute; z-index: 2; inset-block: 6px; inset-inline-start: -1px; width: 1px; background: var(--pui-border); pointer-events: none; }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button-primary:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { background: var(--pachca-primary-fg); }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button-danger:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { background: var(--pui-destructive-foreground); }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):disabled + :is(.pui-button, .pui-icon-button):disabled::before { background: transparent; }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button { padding-inline: 10px; }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button > .pui-button-label { gap: 12px; }
+  .pui-button-group:has(> .pui-button) > .pui-icon-button { align-self: stretch; padding: 0 4px; border: 1px solid var(--pui-border); background: var(--pui-button); color: var(--pui-foreground); }
+  .pui-button-group:has(> .pui-button) > .pui-icon-button[aria-expanded="true"] { background: var(--pui-card-high); }
+  .pui-button-group:has(> .pui-button) > .pui-icon-button:disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); opacity: 1; }
   .pui-button-group-vertical { flex-direction: column; }
-  .pui-button-group-vertical > :not(:first-child) { margin: -1px 0 0; }
-  .pui-button-group-vertical > :first-child { border-radius: var(--pachca-radius-button) var(--pachca-radius-button) 0 0; }
-  .pui-button-group-vertical > :last-child { border-radius: 0 0 var(--pachca-radius-button) var(--pachca-radius-button); }
-  .pui-button-group > .pui-icon-button { border: 1px solid var(--pui-border); background: var(--pui-button); }
-  .pui-toggle[aria-pressed="true"] { border-color: transparent; background: var(--pui-primary-soft); color: var(--pui-foreground-primary); box-shadow: none; }
-  .pui-icon-button.pui-toggle[aria-pressed="true"] { color: var(--pui-foreground-primary); }
-  .pui-toggle[aria-pressed="true"]:active { border-color: transparent; background: var(--pui-primary-soft); }
+  .pui-button-group-vertical > :is(.pui-button, .pui-icon-button):not(:nth-child(1 of .pui-button, .pui-icon-button)) { margin: -1px 0 0; }
+  .pui-button-group-vertical > :nth-child(1 of .pui-button, .pui-icon-button) { border-start-start-radius: var(--pui-radius-s); border-start-end-radius: var(--pui-radius-s); }
+  .pui-button-group-vertical > :nth-last-child(1 of .pui-button, .pui-icon-button) { border-end-start-radius: var(--pui-radius-s); border-end-end-radius: var(--pui-radius-s); }
+  .pui-button-group:not(:has(> .pui-button)) { padding: 2px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-sm); }
+  .pui-button-group:not(:has(> .pui-button)) > .pui-icon-button { margin: 0; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted-icon); }
+  .pui-button-group:not(:has(> .pui-button)) > .pui-icon-button[aria-expanded="true"] { background: var(--pui-card-high); color: var(--pui-foreground); }
+  /* Нажатая кнопка с текстом залита основным цветом, из одного значка как нажатое оформление текста в Пачке: серая подложка и тёмный значок */
+  .pui-button.pui-toggle[aria-pressed="true"] { border-color: transparent; background: var(--pui-primary-soft); color: var(--pui-foreground-primary); box-shadow: none; }
+  .pui-icon-button.pui-toggle[aria-pressed="true"] { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); color: var(--pui-foreground); }
+  .pui-button.pui-toggle[aria-pressed="true"]:active { border-color: transparent; background: var(--pui-primary-soft); }
   .pui-button-sm { min-height: 32px; padding: 0 10px; font-size: 13px; line-height: 16px; }
-  .pui-button-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; transition: opacity 0.15s 0.15s; }
+  /* Подпись исчезает через 150 мс после начала действия, а возвращается сразу, как в вебе */
+  .pui-button-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; transition: opacity 0.15s; }
+  /* Текст, которому не хватает места, кончается многоточием, как подписи кнопок в вебе (truncate) */
+  .pui-button-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-button-primary { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
-  .pui-button-secondary { border-color: var(--pui-border); background: var(--pui-button); box-shadow: var(--pui-shadow-sm); }
+  /* Тень только в светлой теме, как у кнопки outline в вебе (dark:shadow-none) */
+  .pui-button-secondary { border-color: var(--pui-border); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); }
   .pui-button-danger { background: var(--pui-destructive); color: var(--pui-destructive-foreground); }
   /* У залитой кнопки в вебе рамки нет: прозрачная рамка здесь берёт пиксель у отступа, чтобы ширина совпала */
   .pui-button-primary, .pui-button-danger { padding-inline: 13px; }
   .pui-button-sm:is(.pui-button-primary, .pui-button-danger) { padding-inline: 9px; }
   .pui-button-ghost { padding: 0 10px; border-radius: var(--pui-radius-s); color: var(--pui-foreground-primary); }
-  .pui-button-link { min-height: 20px; padding: 0; border: 0; color: var(--pui-foreground-primary); }
+  /* Ссылка переносится, а не обрезается, как link в вебе (whitespace-normal); у маленькой значок ближе (gap-1) */
+  .pui-button-link { min-height: 20px; padding: 0; border: 0; color: var(--pui-foreground-primary); white-space: normal; }
+  .pui-button-link .pui-button-text { overflow: visible; text-overflow: clip; white-space: normal; }
+  .pui-button-link.pui-button-sm > .pui-button-label { gap: 4px; }
   /* Отклик: под указателем при наведении, на телефоне пока палец на кнопке */
   @media (hover: hover) {
     .pui-button-group > :hover { z-index: 1; }
-    .pui-toggle[aria-pressed="true"]:hover { border-color: transparent; background: var(--pui-primary-soft); }
+    .pui-button-group:has(> .pui-button) > :is(.pui-button-secondary, .pui-icon-button):hover:enabled { border-color: var(--pui-border); background: var(--pui-button-accent); }
+    .pui-button-group:not(:has(> .pui-button)) > .pui-icon-button:hover:enabled { background: var(--pui-card-high); color: var(--pui-foreground); }
+    .pui-button.pui-toggle[aria-pressed="true"]:hover { border-color: transparent; background: var(--pui-primary-soft); }
     .pui-button-primary:hover { background: var(--pui-primary-accent); }
     .pui-button-secondary:hover { background: light-dark(var(--pui-accent), var(--pui-button-accent)); border-color: light-dark(var(--pui-border), transparent); }
     .pui-button-danger:hover { background: var(--pui-destructive-accent); }
@@ -71,16 +97,19 @@
     .pui-button-link:hover { filter: brightness(1.1); }
   }
   @media (hover: none) {
+    .pui-button-group:has(> .pui-button) > :is(.pui-button-secondary, .pui-icon-button):active:enabled { border-color: var(--pui-border); background: var(--pui-button-accent); }
+    .pui-button-group:not(:has(> .pui-button)) > .pui-icon-button:active:enabled { background: var(--pui-card-high); color: var(--pui-foreground); }
     .pui-button-primary:active { background: var(--pui-primary-accent); }
     .pui-button-secondary:active { background: light-dark(var(--pui-accent), var(--pui-button-accent)); border-color: light-dark(var(--pui-border), transparent); }
     .pui-button-danger:active { background: var(--pui-destructive-accent); }
     .pui-button-ghost:active { background: light-dark(var(--pui-accent), var(--pui-button)); }
     .pui-button-link:active { filter: brightness(1.1); }
   }
-  .pui-button:disabled { background: var(--pui-button-disabled); border-color: transparent; box-shadow: none; color: var(--pui-foreground-disabled); }
+  .pui-button:disabled { background: var(--pui-button-disabled); border-color: transparent; color: var(--pui-foreground-disabled); }
+  .pui-button:disabled:not(.pui-button-secondary) { box-shadow: none; }
   .pui-button-ghost:disabled, .pui-button-link:disabled { background: transparent; }
   .pui-button[aria-busy="true"] { cursor: default; }
-  .pui-button[aria-busy="true"] > .pui-button-label { opacity: 0; }
+  :is(.pui-button, .pui-icon-button)[aria-busy="true"] > .pui-button-label { opacity: 0; transition-delay: 0.15s; }
   .pui-button-spinner { position: absolute; inset: 0; margin: auto; color: inherit; }
   /* Пока сотрудник отвечает на confirm, кнопка ещё ничего не делает */
   body:has(> .pui-portal > .pui-confirm) [aria-busy="true"] > .pui-button-label { opacity: 1; }
@@ -97,6 +126,8 @@
   @media (pointer: coarse) {
     .pui-link { position: relative; }
     :is(.pui-button, .pui-icon-button, .pui-link)::after { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2); }
+    /* Значки в группе стоят вплотную: шире до 44, чтобы место нажатия не заходило на соседа */
+    .pui-button-group > .pui-icon-button { min-width: 44px; }
   }
 
   /* Подпись, подсказка и ошибка поля */

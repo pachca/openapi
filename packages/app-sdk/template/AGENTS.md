@@ -370,7 +370,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               state: running | done | failed }[]) ход работы ассистента, Questionnaire(questions, answers, onAnswersChange, onSubmit)
     Действия  Button(variant: primary | secondary | ghost | danger | link, size: sm, icon, compactIcon, busy, onClick | render),
               IconButton(icon, label), Menu(trigger, items: { label, icon, onSelect }[]), Popover(trigger), Tooltip(content),
-              CopyButton(value, label, variant: icon | button), Toggle(pressed, onPressedChange, icon), ButtonGroup(label) склеивает кнопки,
+              CopyButton(value, label, variant: icon | button, wide), Toggle(pressed, onPressedChange, icon), ButtonGroup(label) кнопки одним блоком,
               ContextMenu(items) по правой кнопке и HoverCard(trigger) по наведению только дополняют кнопку: на телефоне их нет
     Форма     form = useForm({ title: "", days: null as number | null }), Form(submit, onSubmit, actions) на экране,
               FormDialog(title, submit, onSubmit, onClose) в окне, в полях {...form.field("title")}, во флажках {...form.check("ok")}
@@ -382,7 +382,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Выбор     Select, Combobox с поиском, MultiSelect, RadioGroup, SegmentedControl: options это { open: "Открыта" } или
               { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, avatar, description }[]. В строке фильтров над
               списком Select, MultiSelect, Combobox и PeopleSelect с variant="filter": текст со стрелкой без рамки.
-              SegmentedControl: переключатель вида («Карточки», «Таблица») или периода, с iconOnly только значки из start (label подсказка), ToggleGroup те же варианты, но включаются несколько
+              SegmentedControl: переключатель вида («Карточки», «Таблица») или периода, с iconOnly только значки из start (label подсказка), ToggleGroup включаются несколько (дни недели), с iconOnly строка значков
     Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, actions, headerActions) панель справа,
               Drawer(title, onClose, actions) панель снизу для короткого выбора, Command(label, items: { id, label, icon, keys, keywords, onSelect }[]
               или группы { title, items }, onClose) окно поиска команд,

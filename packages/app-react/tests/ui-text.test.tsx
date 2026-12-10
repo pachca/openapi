@@ -264,7 +264,7 @@ test("Markdown: блок кода копируется кнопкой", async ()
   await press($(".pui-md-pre button"));
   await wait(0);
   assert.deepEqual(copied, ["bun install"]);
-  assert.equal(text($('.pui-md-pre [role="status"]')), "Скопировано");
+  assert.deepEqual(toasts(), ["Скопировано"]);
 });
 
 test("Markdown: девять уровней списка и цитат не ломают разбор, глубже текст", async () => {
@@ -393,7 +393,7 @@ test("ExpandableText: текст стал длиннее, кнопка появ�
 
 // ───────────────────────────── CopyButton
 
-test("CopyButton: копирует командой, на две секунды «Скопировано», второе нажатие продлевает", async () => {
+test("CopyButton: значок копирует командой и показывает уведомление, значок не меняется, отметка на две секунды, второе нажатие продлевает", async () => {
   const { copied } = stubCopy(true);
   let calls = 0;
   await render(<CopyButton value="https://example.com/invite" label="Скопировать ссылку" onCopy={() => void (calls += 1)} />);
@@ -408,8 +408,10 @@ test("CopyButton: копирует командой, на две секунды 
     assert.deepEqual(copied, ["https://example.com/invite"]);
     assert.equal(calls, 1);
     assert.equal(button.dataset.copied, "true");
-    assert.equal(iconOf(button), ICONS.check);
-    assert.equal(text($('[role="status"]')), "Скопировано");
+    assert.equal(iconOf(button), ICONS.copy);
+    assert.equal(button.getAttribute("aria-label"), "Скопировать ссылку");
+    assert.deepEqual(toasts(), ["Скопировано"]);
+    assert.equal(all('[role="status"]', place).length, 0);
     await act(async () => void vi.advanceTimersByTime(1500));
     await press(button);
     await act(async () => void (await Promise.resolve()));
@@ -418,7 +420,6 @@ test("CopyButton: копирует командой, на две секунды 
     await act(async () => void vi.advanceTimersByTime(600));
     assert.equal(button.hasAttribute("data-copied"), false);
     assert.equal(iconOf(button), ICONS.copy);
-    assert.equal(text($('[role="status"]')), "");
     assert.equal(calls, 2);
   } finally {
     vi.useRealTimers();
@@ -457,6 +458,8 @@ test("CopyButton: без команды через буфер обмена бр�
   assert.deepEqual(written, ["токен"]);
   assert.equal(text(button), "Скопировано");
   assert.equal(iconOf(button), ICONS.check);
+  assert.equal(text($('[role="status"]', place)), "Скопировано");
+  assert.deepEqual(toasts(), []);
 
   vi.stubGlobal("navigator", { clipboard: { writeText: () => Promise.reject(new Error("запрещено")) } });
   let calls = 0;
@@ -468,16 +471,17 @@ test("CopyButton: без команды через буфер обмена бр�
   assert.equal($("button.pui-copy").hasAttribute("data-copied"), false);
 });
 
-test("CopyButton: кнопка с подписью держит «Скопировано» 2,5 секунды, недоступная не копирует", async () => {
+test("CopyButton: кнопка с подписью держит «Скопировано» 2,5 секунды, во всю ширину по wide, недоступная не копирует", async () => {
   const { copied } = stubCopy(true);
   await render(
     <>
-      <CopyButton value="a" variant="button" label="Скопировать ссылку" size="sm" />
+      <CopyButton value="a" variant="button" label="Скопировать ссылку" size="sm" wide />
       <CopyButton value="b" disabled />
     </>
   );
   const [button, off] = all("button");
   assert(button!.classList.contains("pui-button-sm"));
+  assert(button!.classList.contains("pui-wide"));
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     await press(button!);

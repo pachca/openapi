@@ -175,10 +175,10 @@
   /* Варианты в одну строку */
   /* Переключатель из коротких вариантов. На сером фоне страницы в рамке, выбранный белый. На белом (карточка, окно, панель) без рамки, выбранный тёмный на светлой подложке. С iconOnly только значки */
   .pui-segments { position: relative; display: flex; width: fit-content; max-width: 100%; padding: 2px; overflow-x: auto; border: 1px solid var(--pui-border-accent); border-radius: var(--pui-radius-s); scrollbar-width: none; }
-  .pui-segments::-webkit-scrollbar, .pui-filter::-webkit-scrollbar { display: none; }
-  :is(.pui-segments, .pui-filter, .pui-tabs-list)[data-after] { -webkit-mask-image: linear-gradient(to left, transparent, #000 24px); mask-image: linear-gradient(to left, transparent, #000 24px); }
-  :is(.pui-segments, .pui-filter, .pui-tabs-list)[data-before] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }
-  :is(.pui-segments, .pui-filter, .pui-tabs-list)[data-before][data-after] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+  .pui-segments::-webkit-scrollbar, .pui-filter::-webkit-scrollbar, .pui-toggles::-webkit-scrollbar { display: none; }
+  :is(.pui-segments, .pui-filter, .pui-toggles, .pui-tabs-list)[data-after] { -webkit-mask-image: linear-gradient(to left, transparent, #000 24px); mask-image: linear-gradient(to left, transparent, #000 24px); }
+  :is(.pui-segments, .pui-filter, .pui-toggles, .pui-tabs-list)[data-before] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }
+  :is(.pui-segments, .pui-filter, .pui-toggles, .pui-tabs-list)[data-before][data-after] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
   .pui-segment-place { position: relative; display: flex; flex: none; min-width: max-content; cursor: pointer; }
   .pui-segment-input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
   .pui-segment { position: relative; flex: 1; padding: 4px 10px; border-radius: var(--pui-radius-xs); color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 500; text-align: center; white-space: nowrap; transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
@@ -212,6 +212,26 @@
   .pui-segment-input:disabled + .pui-chip, .pui-chip:disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); }
   /* Выбранное в недоступном фильтре остаётся видно, как в недоступном SegmentedControl */
   .pui-segment-input:disabled:checked + .pui-chip, .pui-chip:disabled[aria-pressed="true"] { background: var(--pui-primary-soft); color: var(--pui-foreground-disabled); }
+  /* ToggleGroup, как дни повтора в вебе (ScheduleMessageModal): кнопки равной ширины во всю строку через 4, без фона.
+     Подписи не помещаются: строка прокручивается вбок */
+  .pui-toggles { position: relative; display: flex; gap: 4px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .pui-toggles > .pui-chip-place { flex: 1 1 0; min-width: max-content; }
+  .pui-toggles .pui-chip { width: 100%; background: transparent; }
+  .pui-toggles[aria-invalid="true"] .pui-segment-input:enabled:not(:checked) + .pui-chip { border-color: var(--pui-destructive); }
+  /* С iconOnly строка значков, как оформление текста в вебе (MessageInput): 28×28, серая подложка у нажатого и под указателем */
+  .pui-toggles-icons { overflow: visible; }
+  .pui-toggle-place { position: relative; display: flex; flex: none; cursor: pointer; }
+  .pui-toggle-icon { position: relative; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--pui-radius-xs); color: var(--pui-muted); transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
+  @media (hover: hover) {
+    .pui-toggle-place:hover > .pui-segment-input:enabled + .pui-toggle-icon { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
+  }
+  @media (hover: none) {
+    .pui-toggle-place:active > .pui-segment-input:enabled + .pui-toggle-icon { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
+  }
+  .pui-segment-input:checked + .pui-toggle-icon { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); color: var(--pui-foreground); }
+  .pui-segment-input:focus-visible + .pui-toggle-icon { outline: 2px solid var(--pui-focus); outline-offset: 2px; }
+  .pui-segment-input:disabled + .pui-toggle-icon { opacity: 0.5; }
+  .pui-toggles[aria-invalid="true"] .pui-toggle-icon { color: var(--pui-destructive); }
   .pui-chip-count { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
   .pui-segment-input:checked + .pui-chip .pui-chip-count, .pui-chip[aria-pressed="true"] .pui-chip-count, .pui-chip:disabled .pui-chip-count, .pui-segment-input:disabled + .pui-chip .pui-chip-count { color: inherit; }
   @container pui (max-width: 511.98px) {
@@ -247,12 +267,14 @@
     .pui-segment { padding-block: 9px; }
     .pui-segments-icons .pui-segment { width: 38px; height: 38px; padding: 0; }
     .pui-segment-place > .pui-segment-input { top: -2px; bottom: -2px; height: auto; }
-    .pui-filter { padding-block: 6px; margin-block: -6px; }
+    .pui-filter, .pui-toggles:not(.pui-toggles-icons) { padding-block: 6px; margin-block: -6px; }
+    /* Значок остаётся 28, место нажатия 44 в высоту и во весь шаг 32 в ширину: соседей не перекрывает */
+    .pui-toggle-place::after { content: ""; position: absolute; inset: -8px -2px; }
     /* Только по высоте: шире фишки место нажатия растянуло бы прокрутку фильтра, и последняя фишка казалась бы обрезанной */
     :is(.pui-chip-place, button.pui-chip)::after { content: ""; position: absolute; inset: -6px 0; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pui-choice-button, .pui-picker, .pui-picked-remove, .pui-tick, .pui-switch, .pui-switch::before, .pui-radio::before, .pui-segment, .pui-segment-label, .pui-chip, .pui-check-label { transition: none; }
+    .pui-choice-button, .pui-picker, .pui-picked-remove, .pui-tick, .pui-switch, .pui-switch::before, .pui-radio::before, .pui-segment, .pui-segment-label, .pui-chip, .pui-toggle-icon, .pui-check-label { transition: none; }
   }
 }

@@ -21,18 +21,9 @@ export interface ToggleProps extends Omit<ButtonProps, "variant" | "onClick" | "
 export function Toggle({ pressed, onPressedChange, children, icon, label, size = "md", className, ...rest }: ToggleProps) {
   const own = cx("pui-toggle", className);
   if (children === undefined && icon) {
-    return (
-      <IconButton
-        icon={icon}
-        label={label ?? ""}
-        size={size}
-        className={own}
-        aria-pressed={pressed}
-        disabled={rest.disabled}
-        busy={rest.busy}
-        onClick={() => onPressedChange(!pressed)}
-      />
-    );
+    // Ширина и значок для узкой шапки бывают только у кнопки с текстом
+    const { wide: _wide, compactIcon: _compactIcon, ...button } = rest;
+    return <IconButton {...button} icon={icon} label={label ?? ""} size={size} className={own} aria-pressed={pressed} onClick={() => onPressedChange(!pressed)} />;
   }
   return (
     <Button {...rest} size={size} icon={icon} className={own} aria-pressed={pressed} onClick={(_: MouseEvent) => onPressedChange(!pressed)}>

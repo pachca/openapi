@@ -82,16 +82,17 @@
     .pui-expand-toggle:hover { text-decoration: underline; }
   }
 
-  /* Кнопка «Скопировать» */
-  .pui-icon-button.pui-copy[data-copied] { color: var(--pachca-green); }
+  /* Кнопка «Скопировать» с подписью: галочка зелёная, как у кнопки копирования ссылки в вебе (text-green) */
+  .pui-button.pui-copy[data-copied] .pui-icon { color: var(--pui-green); }
 
-  /* Значение с кнопкой «Скопировать»: адрес вебхука, токен */
-  .pui-copy-field { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding: 3px 3px 3px 13px; border: 1px solid transparent; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); transition: border-color 0.15s var(--pui-ease); }
-  .pui-copy-field:focus-within { border-color: var(--pui-border-elevated); }
+  /* Значение с кнопкой «Скопировать»: адрес вебхука, токен. Как строка копирования в вебе: без обводки и без отклика на фокус */
+  .pui-copy-field { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding: 4px 4px 4px 14px; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); }
   .pui-copy-field[data-disabled] { background: var(--pui-button-disabled); }
   .pui-copy-field-input { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: none; color: var(--pui-foreground); font: inherit; font-size: 14px; line-height: 20px; text-overflow: ellipsis; }
   .pui-copy-field-input:disabled { color: var(--pui-foreground-disabled); }
-  .pui-copy-field-mono { font-family: var(--pui-mono); font-size: 13px; }
+  .pui-copy-field-mono { font-family: var(--pui-mono); font-size: 13px; line-height: 24px; }
+  /* Значок копирования в строке 14 пикселей, как scaleFeatherSVG(14 / 20) в вебе, кнопка остаётся 28 */
+  .pui-copy-field > .pui-copy > .pui-button-label > .pui-icon { scale: 0.764; stroke-width: 2.5; }
 
   /* Карточка сотрудника */
   .pui-pcard-trigger { cursor: pointer; }
@@ -130,12 +131,14 @@
   }
   /* Палец: «Подробнее» и имя сотрудника нажимаются с запасом, соседние имена в строке не перекрывают друг друга */
   @media (pointer: coarse) {
+    /* Текст в поле не меньше 16 px, иначе iOS увеличивает страницу при фокусе */
+    .pui-copy-field-input { font-size: 16px; }
     .pui-expand-toggle { position: relative; }
     .pui-expand-toggle::after { content: ""; position: absolute; inset: -12px -8px; }
     .pui-pcard-wrap { position: relative; }
     .pui-pcard-wrap::after { content: ""; position: absolute; top: 50%; right: 0; left: 0; height: max(100%, 44px); translate: 0 -50%; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .pui-md-pre-head > .pui-copy, .pui-copy-field { transition: none; }
+    .pui-md-pre-head > .pui-copy { transition: none; }
   }
 }

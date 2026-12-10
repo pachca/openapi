@@ -15,13 +15,8 @@ export function RequestScreen() {
   if (!request) return <Empty title="Заявки нет" action={<Button render={<Link to="/requests" />}>К заявкам</Button>} />;
 
   return (
-    <>
-      <Button variant="ghost" icon="arrow-left" render={<Link to="/requests" />}>
-        К заявкам
-      </Button>
-      <Card title={request.title} actions={<Badge tone={request.done ? "green" : "blue"}>{request.done ? "Куплено" : "В работе"}</Badge>}>
-        <OrderStatus id={request._id} order={request.order} />
-      </Card>
-    </>
+    <Card title={request.title} back={<Link to="/requests" />} actions={<Badge tone={request.done ? "green" : "blue"}>{request.done ? "Куплено" : "В работе"}</Badge>}>
+      <OrderStatus id={request._id} order={request.order} />
+    </Card>
   );
 }

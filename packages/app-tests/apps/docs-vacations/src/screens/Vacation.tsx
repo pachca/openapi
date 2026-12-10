@@ -22,7 +22,7 @@ export function Vacation({ vacation: { _id: id, ownerName, from, to }, own, onCl
       onClose={onClose}
       actions={
         own && (
-          <Button variant="danger" onClick={drop}>
+          <Button danger onClick={drop}>
             Удалить отпуск
           </Button>
         )

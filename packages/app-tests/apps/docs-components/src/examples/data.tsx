@@ -9,6 +9,7 @@ import {
   BoardCard,
   Button,
   Card,
+  confirm,
   Dot,
   EmojiIcon,
   Empty,
@@ -202,6 +203,28 @@ export function CardExample() {
         title="Архив заявок"
         description="Открывается по нажатию на карточку"
         render={<Link to="/archive" />}
+      />
+      <Card
+        title="Бот заявок"
+        description="Пишет согласующим о новых заявках"
+        back={<Link to="/requests" />}
+        footer={
+          <>
+            <Button variant="ghost" icon="book-open" render={<a href="https://dev.pachca.com/guides/apps" />}>
+              Перейти в документацию
+            </Button>
+            <Button
+              variant="ghost"
+              icon="trash-2"
+              danger
+              onClick={async () => {
+                if (await confirm({ title: "Удаление бота", text: "Бот перестанет писать согласующим.", confirm: "Удалить", danger: true })) toast("Бот удалён");
+              }}
+            >
+              Удалить бота
+            </Button>
+          </>
+        }
       />
     </Stack>
   );

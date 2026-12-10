@@ -29,7 +29,7 @@ export function ButtonExample() {
         Заявка
       </Button>
       <Button>Отменить</Button>
-      <Button variant="danger">Удалить</Button>
+      <Button danger>Удалить</Button>
       <Button variant="ghost" icon="download">
         Скачать
       </Button>
@@ -51,6 +51,8 @@ export function IconButtonExample() {
         onClick={() => setStarred(!starred)}
       />
       <IconButton icon="settings" label="Настройки" render={<Link to="/settings" />} />
+      <IconButton icon="panel-left" label="Разделы" tone="default" onClick={() => toast("Открыли разделы")} />
+      <IconButton icon="x" label="Убрать адрес" size="lg" onClick={() => toast("Адрес убран")} />
       <IconButton icon="trash-2" label="Удалить" tone="danger" onClick={() => toast("Заявка удалена")} />
     </Row>
   );

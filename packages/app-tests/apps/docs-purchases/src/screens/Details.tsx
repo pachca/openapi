@@ -23,7 +23,7 @@ export function Details({ request, me, onMove, onClose }: Props) {
   };
 
   return (
-    <Dialog title={request.title} onClose={onClose} actions={canRemove && <Button variant="danger" onClick={ask}>Удалить заявку</Button>}>
+    <Dialog title={request.title} onClose={onClose} actions={canRemove && <Button danger onClick={ask}>Удалить заявку</Button>}>
       <Facts
         items={[
           { label: "Сумма", value: rubles(request.sum) },

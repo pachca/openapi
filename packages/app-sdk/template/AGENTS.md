@@ -336,8 +336,8 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 Обе темы, клавиатура, загрузка и ошибки в них уже есть.
 В скобках главные свойства, все с пояснениями в `node_modules/@pachca/app-react/dist/ui/<Имя>.d.ts`, значки в `icons.d.ts` там же.
 
-    Экран     Page(title, search, tabs, actions, width: full | narrow), Toolbar(actions), Card(title, description, actions, onClick),
-              Heading(level, actions), Text(tone, size, lines), Stack, Row(justify, align), Grid(min), Divider
+    Экран     Page(title, search, tabs, actions, width: full | narrow), Toolbar(actions), Card(title, description, actions, back,
+              footer, onClick), Heading(level, actions), Text(tone, size, lines), Stack, Row(justify, align), Grid(min), Divider
     Разделы   NavTabs с <NavTab render={<Link to="/notes" />} count> по адресам, Tabs(label, value, onChange, items) внутри экрана,
               раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta),
               Breadcrumb(items: { label, render }[]) путь к записи, Sidebar(label, items: { id, label, icon, count, render }[] или группы
@@ -371,10 +371,10 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               Marker(tone) плашка «Сегодня», Attachment(name, size, thumbnail, onOpen, onRemove) значок и цвет по типу файла, несколько в Row,
               Trace(steps: { title, detail, state: running | done | failed }[]) ход работы ассистента, Questionnaire(questions,
               answers, onAnswersChange, onSubmit) ответ на каждый вопрос
-    Действия  Button(variant: primary | secondary | ghost | danger | link, size: sm, icon, compactIcon, busy, onClick | render),
-              IconButton(icon, label), Menu(trigger, items: { label, icon, description, onSelect }[] и подписи групп { group }),
-              Popover(trigger), Tooltip(content), CopyButton(value, label, variant: icon | button, wide), Toggle(pressed,
-              onPressedChange, icon), ButtonGroup(label) кнопки одним блоком,
+    Действия  Button(variant: primary | secondary | ghost | link, danger, size: sm, icon, compactIcon, busy, onClick | render),
+              IconButton(icon, label, tone, size: sm | lg), Menu(trigger, items: { label, icon, description, onSelect }[] и подписи
+              групп { group }), Popover(trigger), Tooltip(content), CopyButton(value, label, variant: icon | button, wide),
+              Toggle(pressed, onPressedChange, icon), ButtonGroup(label) кнопки одним блоком,
               ContextMenu(items) по правой кнопке и HoverCard(trigger) по наведению только дополняют кнопку: на телефоне их нет
     Форма     form = useForm({ title: "", days: null as number | null }), Form(submit, onSubmit, actions) на экране,
               FormDialog(title, submit, onSubmit, onClose) в окне, в полях {...form.field("title")}, во флажках {...form.check("ok")}
@@ -404,8 +404,10 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   сужает колонку. Шапку с названием рисует Пачка. Кнопка `primary` на экране одна, у календаря она в его `actions`.
 - У раздела свой адрес, `/` переводит на первый (`beforeLoad: () => { throw redirect({ to: "/notes" }) }`), запись лежит под ним
   (`/notes/$id`): так вкладка `<Link to="/notes" />` выбрана и на записи. Вкладка на `/` выбрана только на `/`.
-- На экране записи назад ведёт `<Button variant="ghost" icon="arrow-left" render={<Link to="/notes" />}>`, одно редкое действие это
-  `IconButton`, несколько в `Menu` со значком `ellipsis`.
+- На экране записи назад ведёт `back={<Link to="/notes" />}` у `Card`: серая стрелка слева от заголовка. Одно редкое действие это
+  `IconButton`, несколько в `Menu` со значком `ellipsis`. Ссылка или удаление внизу карточки записи или настроек это `footer` с
+  `<Button variant="ghost" icon="trash-2" danger>`: строка во всю ширину под чертой. `danger` у `variant="primary"` заливает кнопку
+  красным (главная кнопка окна удаления, её ставит `confirm`), у остальных красная подпись.
 - Значения, а не события: `value` и `onChange(value)`. Обработчик возвращает промис (`onClick={() => remove({ id })}`): пока он идёт,
   кнопка занята, отказ сотрудник увидит уведомлением, в форме строкой над кнопкой. Своих `try/catch` и признаков занятости не пишите.
 - У экрана четыре состояния. Загрузка: `undefined` отдайте как есть (`rows={items}`, `<List>{items?.map(…)}</List>`), экрану записи

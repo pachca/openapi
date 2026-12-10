@@ -62,6 +62,9 @@
   .pui-page-inside > .pui-page-body { display: block; overflow: visible; background: none; }
   .pui-page-inside > .pui-page-body > .pui-page-column { max-width: none; padding: 0; }
   .pui-page-inside > .pui-page-body > .pui-page-narrow { max-width: 800px; }
+  /* Вложенный экран с лентой на весь экран (MessageScroller height="fill") передаёт высоту внешнего дальше, а не стоит блоком по содержимому */
+  .pui-page-inside:has(> .pui-page-body > .pui-page-column > .pui-scroller-fill) { display: flex; flex: 1 0 auto; }
+  .pui-page-inside:has(> .pui-page-body > .pui-page-column > .pui-scroller-fill) > .pui-page-body { display: flex; flex: 1 0 auto; }
   /* Заголовок и строка фильтров ближе к тому, к чему относятся */
   .pui-page-column > .pui-toolbar:first-child { margin-top: calc(12px - var(--pui-gutter)); }
   .pui-page-column > :is(.pui-heading, .pui-toolbar) { margin-bottom: calc(12px - var(--pui-gutter)); }
@@ -152,7 +155,7 @@
   .pui-grid > * { min-width: 0; }
   @container pui (max-width: 511.98px) { .pui-grid { gap: 12px; } }
   /* Кнопка, метка и значок в столбце не растягиваются на всю ширину */
-  :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover, :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover) > .pui-tooltip) > :is(.pui-button:not(.pui-wide), .pui-icon-button, .pui-badge, .pui-counter, .pui-link, .pui-avatar, .pui-avatars, .pui-emoji, .pui-dot, .pui-icon, .pui-spinner, .pui-kbd, .pui-tag, .pui-attachment, .pui-toggle, .pui-button-group, .pui-bubble, .pui-person, .pui-pcard-wrap) { align-self: flex-start; }
+  :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover, :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover) > .pui-tooltip) > :is(.pui-button:not(.pui-wide), .pui-icon-button, .pui-badge, .pui-counter, .pui-link, .pui-avatar, .pui-avatars, .pui-emoji, .pui-dot, .pui-icon, .pui-spinner, .pui-kbd, .pui-tag, .pui-attachment, .pui-toggle, .pui-button-group, .pui-bubble:not(.pui-bubble-plain), .pui-person, .pui-pcard-wrap) { align-self: flex-start; }
 
   /* Заголовок, текст, линия */
   .pui-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; }

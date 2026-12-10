@@ -1,12 +1,24 @@
 @layer pachca {
   .pui-bubble { max-width: 100%; padding: 8px 12px; border-radius: var(--pui-radius-l); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
   .pui-bubble > * + * { margin-top: 8px; }
-  .pui-bubble-other { background: var(--pui-card-accent); color: var(--pui-foreground); }
+  /* Чужое на сером фоне ленты веба (bg-accent-elevated: плашка даты, код): виден и на фоне экрана, и на карточке, в обеих темах */
+  .pui-bubble-other { background: var(--pui-accent-elevated); color: var(--pui-foreground); }
   .pui-bubble-own { background: var(--pui-primary-soft); color: var(--pui-foreground); }
   .pui-bubble-plain { padding: 0; }
   .pui-message { display: flex; gap: 10px; max-width: 100%; padding: 8px 8px 8px 20px; border-radius: var(--pui-radius-xs); }
-  .pui-message > .pui-avatar, .pui-message-gap { flex: none; align-self: flex-start; margin-top: 2px; }
-  .pui-message-gap { width: 36px; }
+  /* Колонка аватара w-9 как в вебе (Message.tsx): аватар ниже на 2 (mt-0.5), без аватара время и состояние отправки по правому краю строки 20 */
+  .pui-message > .pui-avatar { flex: none; align-self: flex-start; margin-top: 2px; }
+  .pui-message-gap { display: flex; flex: none; align-self: flex-start; align-items: center; justify-content: flex-end; width: 36px; height: 20px; white-space: nowrap; }
+  /* Время подряд идущего сообщения видно при наведении, как invisible group-hover/message:visible в вебе (text-sm leading-5).
+     Прозрачность, а не visibility: место остаётся, состояние отправки не прыгает, диктор время читает. Без наведения, на телефоне, видно всегда */
+  .pui-message-gap-time { color: var(--pui-muted); font-size: 13px; line-height: 20px; opacity: 0; }
+  @media (hover: hover) {
+    .pui-message:hover .pui-message-gap-time { opacity: 1; }
+  }
+  @media (hover: none) {
+    .pui-message-gap-time { opacity: 1; }
+  }
+  .pui-message:focus-within .pui-message-gap-time { opacity: 1; }
   /* Текст сразу под строкой имени, строка по центру, как Message.tsx веба (flex-col без промежутка, автор items-center gap-1) */
   .pui-message-main { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
   .pui-message-head { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -15,9 +27,23 @@
   .pui-message-body { min-width: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
   .pui-message-body > * + * { margin-top: 8px; }
   /* Файлы сразу после имени отступают на 4, как mt-1 у вложений без текста в вебе */
-  .pui-message-head + .pui-message-body > :is(.pui-attachment, .pui-row:has(> .pui-attachment)):first-child { margin-top: 4px; }
-  .pui-message-note { display: flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
-  .pui-message[data-status="failed"] .pui-message-note { color: var(--pui-destructive); }
+  .pui-message-head + .pui-message-body > :is(.pui-attachment, .pui-row:has(> .pui-attachment), .pui-gallery):first-child { margin-top: 4px; }
+  /* Состояние отправки, как OptimisticMessageStatus веба: часы 18 цвета muted-icon, у неотправленного красный треугольник 12 в кнопке 18 на 20.
+     После времени через 2 (gap-0.5 веба при gap 4 строки имени), в колонке аватара заходит за край на 6 (-mr-1.5) */
+  .pui-message-status { display: inline-flex; flex: none; align-items: center; justify-content: center; color: var(--pui-muted-icon); }
+  .pui-message-head > .pui-message-status { margin-left: -2px; }
+  .pui-message-gap > .pui-message-status { margin-right: -6px; }
+  .pui-message-clock line { transform-origin: 12px 12px; animation: pui-spin 1.2s linear infinite; }
+  .pui-message-clock line + line { animation-duration: 7.2s; }
+  .pui-message-failed { position: relative; width: 18px; height: 20px; padding: 0; border: 0; border-radius: var(--pui-radius-xs); background: none; color: var(--pui-destructive); font: inherit; }
+  button.pui-message-failed { cursor: pointer; }
+  button.pui-message-failed:focus-visible { outline-offset: 0; }
+  @media (pointer: coarse) {
+    button.pui-message-failed::after { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pui-message-clock line { animation: none; }
+  }
   /* Наведение как в вебе: в ленте bg-accent на фоне ленты, на карточке и в окне card-accent */
   @media (hover: hover) {
     .pui-message:hover { background: var(--pui-card-accent); }
@@ -26,9 +52,13 @@
   }
   .pui-marker { display: flex; align-items: center; justify-content: center; min-height: 36px; }
   .pui-marker > span { display: inline-flex; align-items: center; padding: 0 12px; border-radius: 22px; background: var(--pui-accent-elevated); color: var(--pui-muted); font-size: 13px; line-height: 22px; font-weight: 500; }
-  .pui-marker-primary { gap: 13px; min-height: 0; padding: 7px 0; }
-  .pui-marker-primary > span { padding: 0; border-radius: 0; background: none; color: var(--pui-foreground); }
-  .pui-marker-primary::before, .pui-marker-primary::after { flex: 1 1 0; height: 1px; background: var(--pui-accent-elevated); content: ""; }
+  /* Граница непрочитанных как «Новые комментарии» в тредах веба (threads.tsx): подпись 13/22 500 цвета приложения в полях 12, линии 1 того же цвета
+     в 6 от краёв, 7 сверху и снизу (полями, а не my-[7px]: в Card отступы не схлопываются) */
+  .pui-marker-primary { gap: 0; min-height: 0; padding: 7px 0; }
+  .pui-marker-primary > span { padding: 0 12px; border-radius: 0; background: none; color: var(--pui-foreground-primary); }
+  .pui-marker-primary::before, .pui-marker-primary::after { flex: 1 1 0; height: 1px; background: var(--pui-foreground-primary); content: ""; }
+  .pui-marker-primary::before { margin-left: 6px; }
+  .pui-marker-primary::after { margin-right: 6px; }
   .pui-attachment { display: flex; align-items: center; width: 328px; max-width: 100%; overflow: hidden; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: var(--pui-shadow-sm); }
   .pui-attachment-open { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; padding: 10px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; }
   /* Крестик как отмена загрузки в вебе: кнопка 28 со скруглением 4, значок 20 цвета muted-icon, 12 от края и от текста */
@@ -52,17 +82,57 @@
   .pui-attachment-text { display: flex; flex-direction: column; min-width: 0; }
   .pui-attachment-name { overflow: hidden; font-size: 14px; line-height: 20px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .pui-attachment-size { margin-top: 2px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
-  /* Лента как message-viewport веба: свой фон, поля 10, новые прижаты книзу, место под полосу прокрутки не прыгает */
+  /* Картинки в сообщении, как MessageUploads.tsx веба. Ширины 384 и 672 меряются по самой сетке (@sm и @2xl у @container веба), а не по экрану:
+     так же, как колонки календарей, это не узкий вид, а сколько плиток помещается */
+  .pui-gallery { container: pui-gallery / inline-size; width: 100%; max-width: 1000px; min-width: 0; }
+  .pui-gallery-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pui-gallery-item { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: var(--pui-radius-s); background: none; color: var(--pui-muted-icon); font: inherit; }
+  /* Пока картинка грузится, подложка bg-accent вместо thumbhash веба, которого у приложения нет */
+  .pui-gallery-item:not([data-loaded]) { background: var(--pui-accent); }
+  /* Тонкая обводка поверх картинки, как MEDIA_OUTLINE веба: border-black/8, в тёмной теме border-white/10 */
+  .pui-gallery-item::after { content: ""; position: absolute; inset: 0; border: 1px solid light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 10%)); border-radius: inherit; pointer-events: none; }
+  .pui-gallery-item > img { min-width: 0; transition: opacity 0.1s ease-out; }
+  .pui-gallery-item:not([data-loaded]) > img { opacity: 0; }
+  .pui-gallery-item > :is(.pui-spinner, .pui-icon) { position: absolute; }
+  .pui-gallery-grid > .pui-gallery-item { aspect-ratio: 1; }
+  .pui-gallery-grid > .pui-gallery-item > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .pui-gallery-item[data-fit="contain"] > img { object-fit: contain; }
+  .pui-gallery-one { width: fit-content; max-width: 100%; min-width: 60px; min-height: 60px; max-height: 380px; }
+  .pui-gallery-one > img { display: block; max-width: 100%; height: auto; margin-inline: auto; object-fit: contain; }
+  button.pui-gallery-item { cursor: zoom-in; }
+  @container pui-gallery (min-width: 384px) {
+    .pui-gallery-grid { grid-template-columns: repeat(auto-fit, 40px); grid-auto-rows: 136px; }
+    .pui-gallery-grid > .pui-gallery-item { grid-column: span var(--pui-span-sm); aspect-ratio: auto; }
+  }
+  @container pui-gallery (min-width: 672px) {
+    .pui-gallery-grid { grid-auto-rows: 232px; }
+    .pui-gallery-grid > .pui-gallery-item { grid-column: span var(--pui-span-xl); }
+  }
+  /* Без наведения отклик на касание: картинка темнеет, пока палец на ней (у веба наведения нет вовсе) */
+  @media (hover: none) {
+    button.pui-gallery-item:active::after { background: rgb(0 0 0 / 10%); }
+  }
+  /* Лента как message-viewport веба: свой фон, место под полосу прокрутки не прыгает. Поля 10 у обёртки, прижатой книзу (mt-auto p-2.5):
+     пока сообщений мало, они внизу */
   .pui-scroller { position: relative; overflow: hidden; }
-  .pui-scroller-box { display: flex; flex-direction: column; padding: 10px; overflow: hidden auto; overscroll-behavior: contain; background: var(--pui-background); scrollbar-gutter: stable; scrollbar-width: thin; }
-  .pui-scroller-box > :first-child { margin-top: auto; }
+  .pui-scroller-box { display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; background: var(--pui-background); scrollbar-gutter: stable; scrollbar-width: thin; }
+  .pui-scroller-content { display: flex; flex: none; flex-direction: column; margin-top: auto; padding: 10px; }
+  .pui-scroller-content > *, .pui-scroller-day > * { flex: none; }
+  /* День ленты, как группа по дате в вебе (relative flex flex-col): плашка даты прилипает к верху, пока листают её день, следующая выталкивает её.
+     Липнет только сама плашка по центру (sticky mx-auto inline-flex top-0 веба), а не строка во всю ширину над сообщениями */
+  .pui-scroller-day { position: relative; display: flex; flex-direction: column; }
+  .pui-scroller-day > .pui-marker:not(.pui-marker-primary) { position: sticky; top: 0; z-index: 1; align-self: center; width: fit-content; }
+  /* Лента на весь экран-переписку: всё место под остальным, как список сообщений веба (flex h-full) */
+  .pui-scroller-fill { display: flex; flex: 1 1 0; flex-direction: column; min-height: 200px; }
+  .pui-scroller-fill > .pui-scroller-box { flex: 1 1 auto; min-height: 0; }
   /* Палец: на краю ленты прокрутка переходит к экрану, как у часов CalendarWeek, а лента не выше 70% экрана, иначе её не пролистать мимо */
   @media (pointer: coarse) {
     .pui-scroller-box { overscroll-behavior-y: auto; max-height: 70dvh; }
+    /* Лента на весь экран сама и есть экран */
+    .pui-scroller-fill > .pui-scroller-box { max-height: none; }
   }
   :is(.pui-card, .pui-dialog, .pui-sheet, .pui-drawer, .pui-popup) .pui-scroller-box { background: none; }
   .pui-scroller-box:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
-  .pui-scroller-box > * { flex: none; }
   /* «К последним» как в вебе: значок цвета текста, фон непрозрачный и при наведении, выезжает снизу за 0.2 с */
   .pui-scroller-down { position: absolute; right: 25px; bottom: -50px; width: 36px; height: 36px; border: 1px solid var(--pui-border); border-radius: 50%; background: var(--pui-scroller-surface); box-shadow: 0 2px 5px rgb(0 0 0 / 5%); color: var(--pui-foreground); opacity: 0; pointer-events: none; transition: bottom 0.2s ease-in-out, opacity 0.2s ease-in-out; }
   /* Фон кнопки как у места под лентой: фон ленты, а на карточке и в окне фон карточки, иначе в тёмной теме кнопка темнее карточки */
@@ -76,7 +146,7 @@
     .pui-scroller-down:active { background: linear-gradient(var(--pui-button-accent), var(--pui-button-accent)), var(--pui-scroller-surface); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .pui-scroller-down, .pui-attachment-thumb > img { transition: none; }
+    .pui-scroller-down, .pui-attachment-thumb > img, .pui-gallery-item > img { transition: none; }
   }
   .pui-trace-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
   .pui-trace-step { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; }
@@ -124,13 +194,9 @@
   @media (prefers-reduced-motion: reduce) {
     .pui-otp[data-shake] { animation: none; }
   }
-  .pui-carousel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .pui-carousel { display: flex; flex-direction: column; min-width: 0; }
   /* Лента как витрина приложений бота в вебе: слайд 360, не шире 85 %, под слайдами тонкая полоса прокрутки через 8 */
   .pui-carousel-track { display: flex; gap: 16px; padding-bottom: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-color: var(--pui-border) transparent; scrollbar-width: thin; }
   .pui-carousel-track:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 2px; border-radius: var(--pui-radius-m); }
   .pui-carousel-slide { flex: 0 0 min(var(--pui-slide), 85%); min-width: 0; scroll-snap-align: start; }
-  .pui-carousel-bar { display: flex; align-items: center; justify-content: center; gap: 12px; }
-  .pui-carousel-dots { display: flex; gap: 6px; }
-  .pui-carousel-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--pui-border-elevated); transition: background-color 0.15s var(--pui-ease); }
-  .pui-carousel-dot[data-current] { background: var(--pachca-primary); }
 }

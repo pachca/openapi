@@ -1,0 +1,111 @@
+import { useState, type CSSProperties } from "react";
+import { Icon } from "./Icon.js";
+import { Spinner } from "./Spinner.js";
+import type { Base } from "./internal/base.js";
+import { runReported } from "./internal/busy.js";
+import { cx } from "./internal/cx.js";
+
+export interface GalleryImage {
+  /** Адрес картинки: `ctx.files.url(id)` или файл из `public/` */
+  src: string;
+  /** Что на картинке: читает экранный диктор, а кнопка называется «Открыть фото …» */
+  alt: string;
+  /** Ширина в пикселях, если известна: место под картинку готово до загрузки. Без неё размер берётся у загруженной картинки */
+  width?: number;
+  /** Высота в пикселях, вместе с `width` */
+  height?: number;
+}
+
+export interface GalleryProps extends Base<HTMLDivElement> {
+  /** Картинки по порядку */
+  images: readonly GalleryImage[];
+  /** Нажали на картинку: номер по порядку с нуля. Откройте её крупно, например в `Dialog`. Без обработчика картинки не нажимаются. Может вернуть промис, отказ покажет уведомление */
+  onOpen?: (index: number) => unknown;
+  /** Имя группы для экранного диктора, когда картинок несколько. @default "Картинки" */
+  label?: string;
+}
+
+// Размеры одной картинки как DEFAULT_SIZES в MessageUploads.tsx веба: без размеров 197 на 146, сторона не больше 378
+const DEFAULT_WIDTH = 197;
+const DEFAULT_HEIGHT = 146;
+const MAX_SIDE = 378;
+
+type Size = { width: number; height: number };
+
+const sizeOf = (image: GalleryImage): Size | undefined => (image.width && image.height ? { width: image.width, height: image.height } : undefined);
+
+// Сколько колонок по 40 занимает плитка сетки, как col-span в MessageUploads.tsx веба: от 384 пикселей ширины сетки и от 672
+function spans(ratio: number | undefined): CSSProperties {
+  const sm = ratio && ratio <= 2 / 3 ? 2 : !ratio || ratio <= 1 ? 3 : 4;
+  const xl = ratio && ratio <= 3 / 5 ? 3 : ratio && ratio <= 4 / 5 ? 4 : !ratio || ratio <= 1 ? 5 : ratio <= 6 / 5 ? 6 : 7;
+  return { "--pui-span-sm": sm, "--pui-span-xl": xl } as CSSProperties;
+}
+
+interface TileProps {
+  image: GalleryImage;
+  one: boolean;
+  onOpen: (() => void) | undefined;
+}
+
+function Tile({ image, one, onOpen }: TileProps) {
+  const [state, setState] = useState<{ src: string; status: "loaded" | "failed"; natural?: Size }>();
+  const status = state?.src === image.src ? state.status : "loading";
+  const size = sizeOf(image) ?? (state?.src === image.src ? state.natural : undefined);
+  const ratio = size ? size.width / size.height : undefined;
+  let style: CSSProperties | undefined;
+  let imgStyle: CSSProperties | undefined;
+  if (one) {
+    // Ширина одной картинки как в вебе: широкая не шире 378, высокая не выше 378, без размеров 197
+    const width = !size ? DEFAULT_WIDTH : ratio! >= 1 ? Math.min(size.width, MAX_SIDE) : size.height > MAX_SIDE ? MAX_SIDE * ratio! : size.width;
+    imgStyle = { width: `${width}px`, aspectRatio: ratio ?? DEFAULT_WIDTH / DEFAULT_HEIGHT };
+  } else {
+    style = spans(ratio);
+  }
+  const img = (
+    <img
+      src={image.src}
+      alt={onOpen ? "" : image.alt}
+      loading="lazy"
+      decoding="async"
+      style={imgStyle}
+      onLoad={(event) => {
+        const { naturalWidth, naturalHeight } = event.currentTarget;
+        setState({ src: image.src, status: "loaded", natural: naturalWidth && naturalHeight ? { width: naturalWidth, height: naturalHeight } : undefined });
+      }}
+      onError={() => setState({ src: image.src, status: "failed" })}
+    />
+  );
+  const props = {
+    className: cx("pui-gallery-item", one && "pui-gallery-one"),
+    style,
+    "data-loaded": status === "loaded" || undefined,
+    // Очень вытянутая картинка в сетке видна целиком, остальные заполняют плитку, как в вебе
+    "data-fit": !one && ratio && (ratio < 1 / 5 || ratio > 5) ? "contain" : undefined,
+  };
+  const content = (
+    <>
+      {img}
+      {status === "loading" && <Spinner />}
+      {status === "failed" && <Icon name="image" size={24} />}
+    </>
+  );
+  return onOpen ? (
+    <button type="button" {...props} aria-label={`Открыть фото ${image.alt}`} onClick={onOpen}>
+      {content}
+    </button>
+  ) : (
+    <div {...props}>{content}</div>
+  );
+}
+
+/** Картинки в сообщении, как в Пачке. Одна стоит своим размером: не шире 378 и не выше 380. Несколько встают сеткой: в узком месте (уже 384 пикселей) по две квадратами, шире строками по 136, а от 672 по 232, и ширина каждой по её форме. Пока картинка грузится, на её месте подложка с кружком. Кладите в `Message` после текста, файлы рядом в `Row` из `Attachment`. Видео сюда не кладите. */
+export function Gallery({ images, onOpen, label = "Картинки", className, style, id, ref }: GalleryProps) {
+  if (images.length === 0) return null;
+  const many = images.length > 1;
+  const tiles = images.map((image, index) => <Tile key={index} image={image} one={!many} onOpen={onOpen ? () => runReported(() => onOpen(index)) : undefined} />);
+  return (
+    <div ref={ref} id={id} className={cx("pui-gallery", className)} style={style} role={many ? "group" : undefined} aria-label={many ? label : undefined}>
+      {many ? <div className="pui-gallery-grid">{tiles}</div> : tiles}
+    </div>
+  );
+}

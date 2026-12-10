@@ -194,7 +194,7 @@ test("OtpInput: ошибка красит ячейки, недоступное �
   expect($<HTMLInputElement>(".pui-otp-cell").type).toBe("password");
 });
 
-test("Carousel: область с именем, слайды названы по номеру, стрелки и точки, на краях стрелка недоступна, один слайд без управления", async () => {
+test("Carousel: область с именем, слайды по номеру, без стрелок и точек, как витрина в Пачке, стрелки клавиатуры листают", async () => {
   await show(
     <Carousel label="Новости" slideWidth={200}>
       <p>Раз</p>
@@ -206,31 +206,26 @@ test("Carousel: область с именем, слайды названы по
   expect(region.getAttribute("aria-label")).toBe("Новости");
   expect(all(".pui-carousel-slide").map((slide) => slide.getAttribute("aria-label"))).toEqual(["1 из 3", "2 из 3", "3 из 3"]);
   expect($(".pui-carousel-track").style.getPropertyValue("--pui-slide")).toBe("200px");
-  expect(all(".pui-carousel-dot")).toHaveLength(3);
-  expect(all(".pui-carousel-dot")[0]!.hasAttribute("data-current")).toBe(true);
-  expect($<HTMLButtonElement>('button[aria-label="Назад"]').disabled).toBe(true);
+  expect(document.querySelector(".pui-carousel-bar, .pui-carousel-dot")).toBeNull();
+  expect(all("button", region)).toHaveLength(0);
   const track = $(".pui-carousel-track");
   Object.defineProperty(track, "scrollWidth", { configurable: true, value: 600 });
-  Object.defineProperty(track, "clientWidth", { configurable: true, value: 200 });
-  await act(async () => void track.dispatchEvent(new Event("scroll")));
-  expect($<HTMLButtonElement>('button[aria-label="Вперёд"]').disabled).toBe(false);
-  track.scrollTo = vi.fn() as never;
-  await click($('button[aria-label="Вперёд"]'));
-  expect(track.scrollTo).toHaveBeenCalledTimes(1);
-  track.scrollLeft = 200;
-  await act(async () => void track.dispatchEvent(new Event("scroll")));
-  expect(all(".pui-carousel-dot")[1]!.hasAttribute("data-current")).toBe(true);
+  track.scrollLeft = 0;
+  const scrollTo = vi.fn();
+  track.scrollTo = scrollTo as never;
+  await act(async () => void track.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })));
+  expect(scrollTo).toHaveBeenCalledTimes(1);
+  expect(scrollTo.mock.calls[0]![0]).toMatchObject({ behavior: "smooth" });
   track.scrollLeft = 400;
-  await act(async () => void track.dispatchEvent(new Event("scroll")));
-  expect($<HTMLButtonElement>('button[aria-label="Вперёд"]').disabled).toBe(true);
   await act(async () => void track.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })));
-  expect(track.scrollTo).toHaveBeenCalledTimes(2);
+  expect(scrollTo).toHaveBeenCalledTimes(2);
+  await act(async () => void track.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+  expect(scrollTo).toHaveBeenCalledTimes(2);
   await show(
     <Carousel label="Один">
       <p>Раз</p>
     </Carousel>
   );
-  expect(document.querySelector(".pui-carousel-bar")).toBeNull();
   // Слайд 360, как витрина приложений бота в вебе
   expect($(".pui-carousel-track").style.getPropertyValue("--pui-slide")).toBe("360px");
 });

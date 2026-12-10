@@ -4,6 +4,7 @@ import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Attachment } from "../src/ui/Attachment.tsx";
 import { Bubble } from "../src/ui/Bubble.tsx";
+import { Gallery } from "../src/ui/Gallery.tsx";
 import { Marker } from "../src/ui/Marker.tsx";
 import { Message } from "../src/ui/Message.tsx";
 import { MessageScroller } from "../src/ui/MessageScroller.tsx";
@@ -39,13 +40,15 @@ const $ = <E extends Element = HTMLElement>(selector: string, scope: ParentNode 
 const all = (selector: string, scope: ParentNode = el) => [...scope.querySelectorAll<HTMLElement>(selector)];
 const click = (target: HTMLElement) => act(async () => void target.click());
 
-test("Message: аватар, имя со временем рядом, подряд идущие с пустым местом под аватар", async () => {
+test("Message: аватар, имя со временем рядом, подряд идущие со временем на месте аватара, метка «Бот»", async () => {
   await show(
     <>
       <Message name="Дарья Титова" time="10:42">Привет</Message>
       <Message>Продолжение</Message>
+      <Message time="10:43">Ещё</Message>
       <Message name="Игорь Смирнов" time="10:44">Ответ</Message>
-      <Message icon="bot" time="10:45">Бот</Message>
+      <Message name="Ассистент" bot icon="bot" time="10:45">Бот</Message>
+      <Message icon="bot" time="10:46">Без имени</Message>
     </>
   );
   const rows = all(".pui-message");
@@ -53,31 +56,75 @@ test("Message: аватар, имя со временем рядом, подря
   expect(rows[0]!.querySelector(".pui-message-name")!.textContent).toBe("Дарья Титова");
   expect(rows[0]!.querySelector(".pui-message-time")!.textContent).toBe("10:42");
   expect(rows[0]!.querySelector(".pui-message-body")!.textContent).toBe("Привет");
-  expect(rows[0]!.querySelector(".pui-message-note")).toBeNull();
+  expect(rows[0]!.querySelector(".pui-badge")).toBeNull();
   expect(rows[1]!.querySelector(".pui-avatar")).toBeNull();
   expect(rows[1]!.querySelector(".pui-message-gap")).not.toBeNull();
+  expect(rows[1]!.querySelector(".pui-message-gap-time")).toBeNull();
   expect(rows[1]!.querySelector(".pui-message-name")).toBeNull();
-  expect(rows[2]!.querySelector(".pui-avatar")).not.toBeNull();
-  expect(rows[2]!.querySelector(".pui-message-body")!.textContent).toBe("Ответ");
+  // Время подряд идущего на месте аватара, как в вебе, и его читает диктор
+  expect($(".pui-message-gap .pui-message-gap-time", rows[2]!).textContent).toBe("10:43");
+  expect($(".pui-message-gap", rows[2]!).hasAttribute("aria-hidden")).toBe(false);
   expect(rows[3]!.querySelector(".pui-avatar")).not.toBeNull();
+  expect(rows[3]!.querySelector(".pui-message-body")!.textContent).toBe("Ответ");
+  // Метка «Бот» между именем и временем, как Label «Бот» веба
+  expect([...$(".pui-message-head", rows[4]!).children].map((child) => child.className)).toEqual(["pui-message-name", "pui-badge pui-badge-gray", "pui-message-time"]);
+  expect($(".pui-badge", rows[4]!).textContent).toBe("Бот");
+  // Значок без имени: строка со временем над текстом
+  expect($(".pui-message-head", rows[5]!).textContent).toBe("10:46");
+  expect(all(".pui-message-note")).toHaveLength(0);
 });
 
-test("Message: статус отправки и повтор неотправленного", async () => {
+test("Message: часы через 4 секунды, треугольник открывает меню повтора и удаления, как в вебе", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await show(
+      <>
+        <Message name="Дарья Титова" time="10:44" status="sending">С именем</Message>
+        <Message time="10:45" status="sending">Без имени</Message>
+      </>
+    );
+    const [named, plain] = all(".pui-message");
+    expect(named!.getAttribute("data-status")).toBe("sending");
+    expect(all(".pui-message-status")).toHaveLength(0);
+    await act(async () => void vi.advanceTimersByTime(3900));
+    expect(all(".pui-message-status")).toHaveLength(0);
+    await act(async () => void vi.advanceTimersByTime(200));
+    expect($('.pui-message-head > [aria-label="Отправляется"]', named!).querySelector("svg.pui-message-clock")).not.toBeNull();
+    expect($('.pui-message-gap > [aria-label="Отправляется"]', plain!).getAttribute("role")).toBe("img");
+  } finally {
+    vi.useRealTimers();
+  }
   const onRetry = vi.fn();
-  await show(<Message status="sending" time="10:44">Текст</Message>);
-  expect($(".pui-message-note").textContent).toBe("Отправляется…");
-  expect($(".pui-message").getAttribute("data-status")).toBe("sending");
-  await show(<Message status="failed" onRetry={onRetry}>Текст</Message>);
-  expect($(".pui-message-note").textContent).toBe("Не отправлено");
-  await click($('button[aria-label="Повторить"]'));
+  const onDelete = vi.fn();
+  await show(<Message name="Дарья Титова" time="10:44" status="failed" onRetry={onRetry} onDelete={onDelete}>Текст</Message>);
+  const failed = $<HTMLButtonElement>('.pui-message-head > button.pui-message-failed');
+  expect(failed.getAttribute("aria-label")).toBe("Сообщение не отправлено. Попробуйте повторить отправку");
+  const open = async () => {
+    await act(async () => {
+      failed.focus();
+      for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])
+        failed.dispatchEvent(new (type.startsWith("pointer") ? PointerEvent : MouseEvent)(type, { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" } as PointerEventInit));
+    });
+    await act(() => new Promise((done) => setTimeout(done, 60)));
+  };
+  await open();
+  const items = all('[role="menuitem"]', document);
+  expect(items.map((item) => item.textContent)).toEqual(["Повторить отправку", "Удалить сообщение"]);
+  await click(items[0]!);
   expect(onRetry).toHaveBeenCalledTimes(1);
+  await act(() => new Promise((done) => setTimeout(done, 200)));
+  await open();
+  await click(all('[role="menuitem"]', document)[1]!);
+  expect(onDelete).toHaveBeenCalledTimes(1);
+  await act(() => new Promise((done) => setTimeout(done, 200)));
+  // Без обработчиков треугольник только показывает, что не ушло
   await show(<Message status="failed">Текст</Message>);
-  expect(el.querySelector('button[aria-label="Повторить"]')).toBeNull();
-  await show(<Message>Без времени</Message>);
-  expect(el.querySelector(".pui-message-note")).toBeNull();
+  expect(all("button", el)).toHaveLength(0);
+  expect($('.pui-message-gap > [role="img"][aria-label="Не отправлено"]').querySelector("svg")).not.toBeNull();
+  expect(all(".pui-message-note")).toHaveLength(0);
 });
 
-test("Bubble и Marker: тон, разделитель, класс и id", async () => {
+test("Bubble и Marker: тон, дата в потоке, граница непрочитанных разделителем с именем, класс и id", async () => {
   await show(
     <>
       <Bubble tone="plain" className="a" id="b">текст</Bubble>
@@ -86,7 +133,9 @@ test("Bubble и Marker: тон, разделитель, класс и id", async
     </>
   );
   expect($("#b").className).toBe("pui-bubble pui-bubble-plain a");
-  expect(all('[role="separator"]').map((line) => line.textContent)).toEqual(["Сегодня", "Новые сообщения"]);
+  expect(all(".pui-marker").map((line) => line.textContent)).toEqual(["Сегодня", "Новые сообщения"]);
+  expect(all('[role="separator"]').map((line) => line.getAttribute("aria-label"))).toEqual(["Новые сообщения"]);
+  expect(all(".pui-marker")[0]!.hasAttribute("role")).toBe(false);
   expect(all(".pui-marker")[1]!.classList.contains("pui-marker-primary")).toBe(true);
 });
 
@@ -196,6 +245,8 @@ test("MessageScroller: лента с именем и live, высота, кно�
   expect(box.getAttribute("role")).toBe("log");
   expect(box.getAttribute("aria-label")).toBe("Переписка");
   expect(box.style.height).toBe("200px");
+  // Поля у обёртки, прижатой книзу, как в вебе
+  expect($(".pui-scroller-box > .pui-scroller-content > .pui-message").textContent).toBe("Раз");
   // Кнопка есть всегда, чтобы выезжать и уезжать, но пока внизу, её не нажать и не услышать
   const down = $(".pui-scroller-down");
   expect(down.hasAttribute("data-away")).toBe(false);
@@ -233,6 +284,142 @@ test("MessageScroller: onReachTop зовут у верхнего края оди
   await act(async () => void box.dispatchEvent(new Event("scroll")));
   expect(onReachTop).toHaveBeenCalledTimes(1);
   await act(async () => finish());
+});
+
+test("MessageScroller: содержимое выросло после отрисовки, лента держит низ, пока сотрудник внизу", async () => {
+  let resized: (() => void) | undefined;
+  const observed: Element[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        resized = callback;
+      }
+      observe(target: Element) {
+        observed.push(target);
+      }
+      disconnect() {}
+    }
+  );
+  try {
+    await show(
+      <MessageScroller label="Переписка" height={200}>
+        <Message>Раз</Message>
+      </MessageScroller>
+    );
+    const box = $(".pui-scroller-box");
+    expect(observed).toEqual([box, $(".pui-scroller-content")]);
+    Object.defineProperty(box, "scrollHeight", { configurable: true, value: 1000 });
+    Object.defineProperty(box, "clientHeight", { configurable: true, value: 200 });
+    box.scrollTop = 0;
+    resized!();
+    expect(box.scrollTop).toBe(1000);
+    box.scrollTop = 100;
+    await act(async () => void box.dispatchEvent(new Event("scroll")));
+    Object.defineProperty(box, "scrollHeight", { configurable: true, value: 1400 });
+    resized!();
+    expect(box.scrollTop).toBe(100);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("MessageScroller: height=\"fill\" без своей высоты занимает место экрана", async () => {
+  await show(
+    <MessageScroller label="Переписка" height="fill">
+      <Message>Раз</Message>
+    </MessageScroller>
+  );
+  expect($(".pui-scroller").classList.contains("pui-scroller-fill")).toBe(true);
+  expect($(".pui-scroller-box").style.height).toBe("");
+});
+
+test("MessageScroller: дни группами, плашка даты в начале своего дня, массивы и фрагменты без повторных ключей", async () => {
+  await show(
+    <MessageScroller label="Переписка">
+      <Message>до</Message>
+      <Marker>Вчера</Marker>
+      <Message>a</Message>
+      {[<Message key="b">b</Message>]}
+      <Marker tone="primary">Новые</Marker>
+      <>
+        <Marker>Сегодня</Marker>
+        <Message>c</Message>
+      </>
+    </MessageScroller>
+  );
+  const content = $(".pui-scroller-content");
+  const [first, yesterday, today] = [...content.children] as HTMLElement[];
+  expect(content.children).toHaveLength(3);
+  expect(first!.className).toBe("pui-message");
+  expect(first!.textContent).toBe("до");
+  expect(yesterday!.className).toBe("pui-scroller-day");
+  expect([...yesterday!.children].map((child) => child.textContent)).toEqual(["Вчера", "a", "b", "Новые"]);
+  expect(today!.className).toBe("pui-scroller-day");
+  expect([...today!.children].map((child) => child.textContent)).toEqual(["Сегодня", "c"]);
+  expect(yesterday!.firstElementChild!.classList.contains("pui-marker")).toBe(true);
+  expect(today!.firstElementChild!.classList.contains("pui-marker")).toBe(true);
+});
+
+test("Gallery: одна картинка размером как в Пачке, пока грузится подложка с кружком", async () => {
+  await show(<Gallery images={[{ src: "/a.jpg", alt: "Офис", width: 800, height: 600 }]} />);
+  let img = $<HTMLImageElement>(".pui-gallery-one > img");
+  expect(img.style.width).toBe("378px");
+  expect(img.getAttribute("style")).toMatch(/aspect-ratio: 1\.333/);
+  expect(img.getAttribute("alt")).toBe("Офис");
+  expect(img.getAttribute("loading")).toBe("lazy");
+  expect($(".pui-gallery").hasAttribute("role")).toBe(false);
+  await show(<Gallery images={[{ src: "/b.jpg", alt: "Высокая", width: 300, height: 1000 }]} />);
+  expect($<HTMLImageElement>(".pui-gallery-one > img").style.width).toBe("113.4px");
+  await show(<Gallery images={[{ src: "/c.jpg", alt: "Без размера" }]} />);
+  img = $<HTMLImageElement>(".pui-gallery-one > img");
+  expect(img.style.width).toBe("197px");
+  expect($(".pui-gallery-one .pui-spinner")).toBeTruthy();
+  expect($(".pui-gallery-one").hasAttribute("data-loaded")).toBe(false);
+  Object.defineProperty(img, "naturalWidth", { configurable: true, value: 100 });
+  Object.defineProperty(img, "naturalHeight", { configurable: true, value: 50 });
+  await act(async () => void img.dispatchEvent(new Event("load")));
+  expect(img.style.width).toBe("100px");
+  expect(img.getAttribute("style")).toContain("aspect-ratio: 2");
+  expect(el.querySelector(".pui-gallery-one .pui-spinner")).toBeNull();
+  expect($(".pui-gallery-one").hasAttribute("data-loaded")).toBe(true);
+});
+
+test("Gallery: сетка, ширина плитки по форме картинки, как в Пачке, группа с именем", async () => {
+  const image = (width: number, height: number) => ({ src: `/${width}x${height}.jpg`, alt: `${width}×${height}`, width, height });
+  await show(<Gallery images={[image(50, 100), image(100, 100), image(200, 100), image(75, 100), image(110, 100), image(600, 100)]} />);
+  const group = $(".pui-gallery");
+  expect(group.getAttribute("role")).toBe("group");
+  expect(group.getAttribute("aria-label")).toBe("Картинки");
+  const tiles = all(".pui-gallery-grid > .pui-gallery-item");
+  expect(tiles.map((tile) => tile.style.getPropertyValue("--pui-span-sm"))).toEqual(["2", "3", "4", "3", "4", "4"]);
+  expect(tiles.map((tile) => tile.style.getPropertyValue("--pui-span-xl"))).toEqual(["3", "5", "7", "4", "6", "7"]);
+  expect(tiles.map((tile) => tile.getAttribute("data-fit"))).toEqual([null, null, null, null, null, "contain"]);
+  await show(<Gallery label="Фото переговорной" images={[{ src: "/a.jpg", alt: "a" }, { src: "/b.jpg", alt: "b" }]} />);
+  expect($(".pui-gallery").getAttribute("aria-label")).toBe("Фото переговорной");
+  expect(all(".pui-gallery-item").map((tile) => tile.style.getPropertyValue("--pui-span-xl"))).toEqual(["5", "5"]);
+});
+
+test("Gallery: onOpen открывает картинку по номеру, отказ уведомлением, без обработчика не нажимается, сломанная со значком, пусто ничего", async () => {
+  const onOpen = vi.fn();
+  await show(<Gallery images={[{ src: "/a.jpg", alt: "Переговорная" }, { src: "/b.jpg", alt: "План офиса" }]} onOpen={onOpen} />);
+  const buttons = all("button.pui-gallery-item");
+  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["Открыть фото Переговорная", "Открыть фото План офиса"]);
+  expect($("img", buttons[1]!).getAttribute("alt")).toBe("");
+  await click(buttons[1]!);
+  expect(onOpen).toHaveBeenCalledWith(1);
+  await show(<Gallery images={[{ src: "/a.jpg", alt: "Переговорная" }]} onOpen={() => Promise.reject(new Error("Не открылось"))} />);
+  await click($("button.pui-gallery-item"));
+  await act(() => new Promise((done) => setTimeout(done, 10)));
+  expect(document.querySelectorAll(".pui-toast")).toHaveLength(1);
+  await show(<Gallery images={[{ src: "/a.jpg", alt: "Переговорная" }]} />);
+  expect(all("button")).toHaveLength(0);
+  expect($("img").getAttribute("alt")).toBe("Переговорная");
+  await act(async () => void $("img").dispatchEvent(new Event("error")));
+  expect(el.querySelector(".pui-gallery-item .pui-spinner")).toBeNull();
+  expect($(".pui-gallery-item svg.pui-icon")).toBeTruthy();
+  await show(<Gallery images={[]} />);
+  expect(el.innerHTML).toBe("");
 });
 
 test("Trace: шаги с состояниями, раскрыт пока что-то идёт, итог в заголовке, слова для диктора", async () => {

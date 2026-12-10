@@ -1,13 +1,15 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Avatar } from "./Avatar.js";
+import { Badge } from "./Badge.js";
 import { Icon } from "./Icon.js";
-import { IconButton } from "./IconButton.js";
 import type { IconName } from "./icons.js";
+import { Menu } from "./Menu.js";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
+import { useTip } from "./internal/tip.js";
 
 export interface MessageProps extends Base<HTMLDivElement> {
-  /** Содержимое: текст, `Markdown`, вложения */
+  /** Содержимое: текст, `Markdown`, картинки `Gallery`, файлы `Attachment` */
   children: ReactNode;
   /** Имя автора. Не передавайте у подряд идущих сообщений одного автора: останется место под аватар */
   name?: string;
@@ -15,35 +17,104 @@ export interface MessageProps extends Base<HTMLDivElement> {
   avatar?: string | null;
   /** Значок вместо букв: `bot` для ассистента */
   icon?: IconName;
-  /** Время рядом с именем, а без имени под текстом: «10:42» */
+  /** Автор бот: после имени серая метка «Бот», как в Пачке. Значок робота вместо букв даёт `icon="bot"` */
+  bot?: boolean;
+  /** Время: «10:42». Рядом с именем, а у сообщения без имени слева, на месте аватара: видно при наведении, на телефоне всегда */
   time?: string;
-  /** Отправка: `sending` идёт, `failed` не ушло (рядом кнопка «Повторить», если есть `onRetry`) */
+  /** Отправка, как в Пачке: `sending` через 4 секунды показывает часы после времени, `failed` красный треугольник, нажатие открывает меню «Повторить отправку» и «Удалить сообщение» */
   status?: "sending" | "failed";
-  /** Нажали «Повторить» у неотправленного сообщения. Вернули промис: кнопка занята */
+  /** Пункт «Повторить отправку» в меню неотправленного сообщения. Может вернуть промис, отказ покажет уведомление */
   onRetry?: () => unknown;
+  /** Пункт «Удалить сообщение» в том же меню: убрать неотправленное из ленты. Может вернуть промис, отказ покажет уведомление */
+  onDelete?: () => unknown;
 }
 
-/** Сообщение в ленте, как в Пачке: строка во всю ширину, слева аватар, справа имя со временем и текст. Свои и чужие выглядят одинаково. Подряд идущие сообщения одного автора ставьте одно под другим без `name`. Несколько сообщений кладите в `MessageScroller` или `Card` вплотную, без промежутков: строку выделяет наведение. Пузырь вокруг текста для ответов ассистента даёт `Bubble`. */
-export function Message({ children, name, avatar, icon, time, status, onRetry, className, style, id, ref }: MessageProps) {
-  const note = status === "sending" ? "Отправляется…" : status === "failed" ? "Не отправлено" : name ? undefined : time;
+const FAILED = "Сообщение не отправлено. Попробуйте повторить отправку";
+
+// Часы отправки как MessageStatusPending веба: круг и две стрелки, большая оборачивается за 1,2 с, малая за 7,2 с.
+// Поле и толщина как scaleFeatherSVG(12 / 20) веба, стрелки крутит CSS, чтобы их останавливало «меньше движения»
+function Clock() {
+  return (
+    <svg className="pui-message-clock" width="18" height="18" viewBox="-6.333 -6.333 36.667 36.667" fill="none" stroke="currentColor" strokeWidth="2.933" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="12" x2="12" y2="5" />
+      <line x1="12" y1="12" x2="12" y2="8" />
+    </svg>
+  );
+}
+
+/** Состояние отправки, как OptimisticMessageStatus веба: часы не сразу, а через 4 секунды; неотправленное открывает меню. */
+function Status({ status, onRetry, onDelete }: Pick<MessageProps, "status" | "onRetry" | "onDelete">) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (status !== "sending") return;
+    const timer = setTimeout(() => setLate(true), 4000);
+    return () => clearTimeout(timer);
+  }, [status]);
+  const [tip, hint] = useTip(FAILED, false);
+  if (status === "sending") {
+    return late ? (
+      <span className="pui-message-status" role="img" aria-label="Отправляется">
+        <Clock />
+      </span>
+    ) : null;
+  }
+  if (!onRetry && !onDelete) {
+    return (
+      <span className="pui-message-status pui-message-failed" role="img" aria-label="Не отправлено">
+        <Icon name="triangle-alert" size={12} />
+      </span>
+    );
+  }
+  return (
+    <>
+      <Menu
+        trigger={
+          <button
+            type="button"
+            className="pui-message-status pui-message-failed"
+            aria-label={FAILED}
+            onPointerOver={tip.onPointerOver}
+            onPointerOut={tip.onPointerOut}
+            onPointerDown={tip.onPointerDown}
+            onFocus={tip.onFocus}
+            onBlur={tip.onBlur}
+          >
+            <Icon name="triangle-alert" size={12} />
+          </button>
+        }
+        items={[onRetry && { label: "Повторить отправку", icon: "rotate-cw", onSelect: onRetry }, onDelete && { label: "Удалить сообщение", icon: "trash-2", onSelect: onDelete }]}
+      />
+      {hint}
+    </>
+  );
+}
+
+/** Сообщение в ленте, как в Пачке: строка во всю ширину, слева аватар, справа имя со временем и текст. Свои и чужие выглядят одинаково. Подряд идущие сообщения одного автора ставьте одно под другим без `name`: время у них слева, на месте аватара. Несколько сообщений кладите в `MessageScroller` или `Card` вплотную, без промежутков: строку выделяет наведение. Пузырь вокруг текста для ответов ассистента даёт `Bubble`. */
+export function Message({ children, name, avatar, icon, bot, time, status, onRetry, onDelete, className, style, id, ref }: MessageProps) {
+  const pictured = Boolean(name || icon);
+  const state = status && <Status key={status} status={status} onRetry={onRetry} onDelete={onDelete} />;
   return (
     <div ref={ref} id={id} className={cx("pui-message", className)} style={style} data-status={status}>
-      {name || icon ? <Avatar name={name ?? "Бот"} src={avatar} icon={icon} size={36} decorative={!!name} /> : <span className="pui-message-gap" aria-hidden="true" />}
+      {pictured ? (
+        <Avatar name={name ?? "Бот"} src={avatar} icon={icon} size={36} decorative={!!name} />
+      ) : (
+        // Без аватара на его месте время, видное при наведении, и состояние отправки, как в вебе
+        <span className="pui-message-gap">
+          {time && <span className="pui-message-gap-time">{time}</span>}
+          {state}
+        </span>
+      )}
       <div className="pui-message-main">
-        {name && (
+        {pictured && (name || bot || time || status) && (
           <div className="pui-message-head">
-            <span className="pui-message-name">{name}</span>
+            {name && <span className="pui-message-name">{name}</span>}
+            {bot && <Badge>Бот</Badge>}
             {time && <span className="pui-message-time">{time}</span>}
+            {state}
           </div>
         )}
         <div className="pui-message-body">{children}</div>
-        {(note || status === "failed") && (
-          <div className="pui-message-note">
-            {status === "failed" && <Icon name="circle-alert" size={14} />}
-            <span>{note}</span>
-            {status === "failed" && onRetry && <IconButton icon="refresh-cw" label="Повторить" size="sm" onClick={onRetry} />}
-          </div>
-        )}
       </div>
     </div>
   );

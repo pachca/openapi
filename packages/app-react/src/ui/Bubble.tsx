@@ -5,7 +5,7 @@ import { cx } from "./internal/cx.js";
 export interface BubbleProps extends Base<HTMLDivElement> {
   /** Текст, `Markdown`, `Attachment`, кнопки */
   children: ReactNode;
-  /** Чьё: `own` своё (цвет приложения), `other` чужое, `plain` без фона, для ответа ассистента на всю ширину. @default "other" */
+  /** Чьё: `own` своё (цвет приложения), `other` чужое (серый фон, как плашки и код в ленте Пачки), `plain` без фона во всю ширину, для ответа ассистента. @default "other" */
   tone?: "own" | "other" | "plain";
 }
 

@@ -117,10 +117,18 @@ test("Message: часы через 4 секунды, треугольник от
   }
   const onRetry = vi.fn();
   const onDelete = vi.fn();
+  // Новое сообщение, а не прежнее с другим статусом: у прежнего тело уже в документе, и ошибка порядка ссылок не видна
+  await show(null);
   await show(<Message name="Дарья Титова" time="10:44" status="failed" onRetry={onRetry} onDelete={onDelete}>Текст</Message>);
   const failed = $<HTMLButtonElement>('.pui-message-head > button.pui-message-failed');
   expect(failed.getAttribute("aria-label")).toBe("Сообщение не отправлено. Попробуйте повторить отправку");
-  // Без фокуса до нажатия: подсказка по фокусу перерисовала бы строку и скрыла, что пункт копирования не появился сразу
+  // Пункт копирования есть с первой отрисовки: меню открывается одним нажатием без указателя, строка с треугольником не
+  // перерисовывается, и пункт, найденный только при следующей отрисовке, не появился бы, как было в браузере
+  await act(async () => void failed.click());
+  await act(() => new Promise((done) => setTimeout(done, 60)));
+  expect(all('[role="menuitem"]', document).map((item) => item.textContent)).toContain("Скопировать текст");
+  await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await act(() => new Promise((done) => setTimeout(done, 200)));
   const open = async () => {
     await act(async () => {
       for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])

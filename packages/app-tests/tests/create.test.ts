@@ -190,7 +190,7 @@ test('AGENTS.md называет только те команды и флаги,
   const help = spawnSync(process.execPath, [join(sdk, 'dist', 'cli', 'bin.js'), '--help'], { encoding: 'utf8' }).stderr;
   const lines = readFileSync(join(dir, 'AGENTS.md'), 'utf8').split('\n').filter((l) => l.includes('npx pachca-app '));
   const used = lines.flatMap((l) => [...l.matchAll(/npx pachca-app ([a-z]+)([^`#]*)/g)].flatMap(([, command, rest]) => [command!, ...rest!.match(/--[a-z-]+/g) ?? []]));
-  expect(used).toContain('--visibility');
+  expect(used).toContain('--listed');
   expect([...new Set(used)].filter((w) => !new RegExp(`(^|[^a-z-])${w}([^a-z-]|$)`, 'm').test(help))).toEqual([]);
 });
 

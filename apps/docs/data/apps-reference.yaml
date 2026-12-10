@@ -52,9 +52,9 @@ commands:
     text: Задаёт, перечисляет и удаляет OAuth-клиент коннекторов, через которые сотрудники входят во внешние сервисы
     flags: [authorize-url, token-url, client-id, mode, app, profile]
   edit:
-    usage: npx pachca-app edit [--name <название>] [--icon <эмодзи>] [--visibility <доступ>]
-    text: Меняет название, иконку и доступ без новой версии
-    flags: [name, icon, visibility, mode, app, profile]
+    usage: npx pachca-app edit [--name <название>] [--icon <эмодзи>] [--listed | --no-listed]
+    text: Меняет название, иконку и показ в списке приложений без новой версии. Кто открывает приложение, задают в его настройках в Пачке
+    flags: [name, icon, listed, no-listed, mode, app, profile]
     flagText: { name: Новое название }
   delete:
     usage: npx pachca-app delete [--mode <режим>]
@@ -66,7 +66,8 @@ flags:
   app: Действовать с приложением по его id, а не с приложением этой папки
   name: Название. У `ship` это название нового приложения, без флага берётся `pachca.name` из `package.json` или имя папки
   icon: Иконка приложения, эмодзи
-  visibility: 'Доступ: `private`, `link` или `public`'
+  listed: Показывать приложение в списке и поиске приложений тем, кто в его аудитории по умолчанию. Кто может открыть, флаг не меняет
+  no-listed: Убрать приложение из списка и поиска приложений. Своей аудитории по умолчанию оно по-прежнему открывается по ссылке
   authorize-url: Адрес страницы входа сервиса (authorize URL). Без флага команда спросит
   token-url: Адрес обмена кода на токен (token URL). Без флага команда спросит
   client-id: Client ID OAuth-клиента, созданного в сервисе. Без флага команда спросит
@@ -91,7 +92,6 @@ flagValues:
   app: id
   name: название
   icon: эмодзи
-  visibility: доступ
   authorize-url: адрес
   token-url: адрес
   client-id: id

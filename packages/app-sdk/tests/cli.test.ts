@@ -119,15 +119,15 @@ describe('CLI Пачки', () => {
     expect(e.message).not.toContain('нет прав apps:read');
   });
 
-  test('403 с кодом: про автора только у отказа по доступу приложения, иначе текст ответа', async () => {
+  test('403 с кодом: not_authorized у приложений это отказ по роли, иначе текст ответа', async () => {
     const refused = async (path: string, code: string, error: string) => {
       const { io } = fakeIo({ exec: () => cliError({ error: `system: ${error}`, field: 'system', code: 403, type: 'PACHCA_API_ERROR', validation_code: code }) });
       return (await call(io, api, 'GET', path).catch((x: unknown) => x)) as ApiError;
     };
-    const hidden = await refused('/apps/k3x9q2m7a1bz', 'not_authorized', 'Приватным приложением управляет только его автор');
-    expect(hidden.message).toBe('GET /apps/k3x9q2m7a1bz: Приватным приложением управляет только его автор, открытым ещё владелец и администраторы пространства');
-    const open = await refused('/apps/k3x9q2m7a1bz/logs', 'not_authorized', 'Действие запрещено');
-    expect(open.message).toContain('Действие запрещено. Приватным приложением управляет только его автор');
+    const one = await refused('/apps/k3x9q2m7a1bz/logs', 'not_authorized', 'Действие запрещено');
+    expect(one).toMatchObject({ status: 403, code: 'not_authorized', text: 'Действие запрещено' });
+    expect(one.message).toMatch(/^GET \/apps\/k3x9q2m7a1bz\/logs: Действие запрещено\. Приложениями управляют владелец и администраторы пространства\./);
+    expect(one.message).not.toContain('автор');
     const denied = await refused('/apps/k3x9q2m7a1bz', 'access_denied', 'Доступ запрещён');
     expect(denied).toMatchObject({ status: 403, code: 'access_denied', message: 'GET /apps/k3x9q2m7a1bz: 403 Доступ запрещён' });
     const role = await refused('/apps', 'not_authorized', 'Действие запрещено');

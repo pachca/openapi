@@ -6010,7 +6010,7 @@ actions:
       description: |-
         List apps
 
-        Apps visible to the caller, in the order they were created, in one list without pagination: open apps from the catalog the caller can open, and every app the caller can change. Private apps of other employees and apps by link the caller does not manage are not in the list. The management fields (`bot_id`, `visibility`, `version`, `hash` and others) come only for apps the caller can change.
+        Apps visible to the caller, in the order they were created, in one list without pagination. An employee gets the apps with `listed: true` whose default audience they are in. An app with `listed: false` opens for its default audience by link but is not in the list. The workspace owner and administrators get every app of the workspace regardless of `listed` and the default audience. A guest gets `403`. The management fields (`bot_id`, `listed`, `version`, `hash` and others) come only for apps the caller can change.
 
         App functions: [List app functions](GET /app_functions/{app_id}).
 
@@ -6133,7 +6133,7 @@ actions:
       description: |-
         New app
 
-        Creates an app with no versions and its bot with no scopes. The code is uploaded by [Upload version](POST /apps/{id}/versions), usually with the `npx pachca-app ship` command from the app folder.
+        Creates an app with no versions and its bot with no scopes. A new app is not shown in the list (`listed: false`), and its default audience is only the author: only they can open it until an owner or administrator changes the audience. The code is uploaded by [Upload version](POST /apps/{id}/versions), usually with the `npx pachca-app ship` command from the app folder.
 
         A custom `id` that is not 12 characters `[0-9a-z]` responds `400` with the `invalid` code, one already taken responds `400` with the `taken` code, a name longer than 255 characters responds `400` with the `too_long` code, no name responds `422` with the `blank` code, and nothing is created. If the apps platform did not respond, the method responds `502`, and neither the bot nor the app remains.
 
@@ -6145,17 +6145,17 @@ actions:
 
         An app of the workspace by its ID. An app of another workspace responds `404`.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].put
     update:
       description: |-
         Edit app
 
-        Changes the name, the icon and the access without a new version. The name changes for the app's bot too. An empty name or one longer than 255 characters, an icon longer than 16 characters and an unknown `visibility` respond `400`, nothing changes.
+        Changes the name, the icon and `listed` without a new version. The name changes for the app's bot too. An empty name or one longer than 255 characters, an icon longer than 16 characters and a `listed` that is not a boolean respond `400`, nothing changes.
 
-        When an owner or administrator closes another employee's app to `private`, they can no longer open it. Only the author can make it `link` or `public` again or delete it.
+        `listed` only shows the app in the list and search of its default audience or removes it from there. It does not change who can open the app and does not reset employees' access. Only the default audience opens the app, its members are changed in the app settings in Pachca. An employee removed from the default audience loses access to the app. An empty default audience means nobody can open the app.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].delete
     update:
       description: |-
@@ -6165,7 +6165,7 @@ actions:
 
         If the apps platform did not respond, the method responds `502` and the app stays, while its data on the platform may already be deleted: repeat the request, repeating is safe. A `404` to the repeated request means the app is already deleted.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/versions'].post
     update:
       description: |-
@@ -6181,7 +6181,7 @@ actions:
 
         If no response arrived (timeout, dropped connection) or `502` came, repeat the same upload: the same build from the same `base_version` responds with the already uploaded version, not `version_conflict`. With `force` a repeat makes one more version.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/source'].get
     update:
       description: |-
@@ -6189,7 +6189,7 @@ actions:
 
         The source of the current version, uploaded with it. The `npx pachca-app pull` command restores the app folder from it. An app with no versions responds `404`.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/logs'].get
     update:
       description: |-
@@ -6199,7 +6199,7 @@ actions:
 
         The log holds the last 200 records, after the platform restarts it is empty. Errors of functions called from the screen do not get into it.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets'].get
     update:
       description: |-
@@ -6207,7 +6207,7 @@ actions:
 
         App secrets: keys of external services and webhook signature secrets, declared by the manifest of the current version or set. Values are not returned.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets/{name}'].put
     update:
       description: |-
@@ -6217,7 +6217,7 @@ actions:
 
         A name not of `[A-Z][A-Z0-9_]*`, a name longer than 64 characters, a value larger than 4 KB and a new secret over the limit of the app respond `422` with the `invalid` code, no value responds `422` with the `blank` code.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets/{name}'].delete
     update:
       description: |-
@@ -6225,7 +6225,7 @@ actions:
 
         Deletes a secret. Deleting a secret that does not exist is not an error. A name not of `[A-Z][A-Z0-9_]*` or longer than 64 characters responds `422` with the `invalid` code.
 
-        A private app is managed only by its author, an open one also by the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/logs'].get.parameters[?(@.name=='n')]
     update:
       description: "Number of records to return. An integer outside the allowed range is replaced with the nearest bound."
@@ -6264,7 +6264,7 @@ actions:
       description: "App ID"
   - target: $.components.schemas.PachcaApp
     update:
-      description: "App. `id`, `name`, `icon` and `avatar_url` come to everyone who can see the app, the other fields only to those who can change it: the author, and for open apps also the workspace owner and administrators."
+      description: "App. `id`, `name`, `icon` and `avatar_url` come to everyone who can see the app, the other fields only to those who can change it: the workspace owner and administrators."
   - target: $.components.schemas.PachcaApp.properties.id
     update:
       description: "App ID: 12 characters `[0-9a-z]`"
@@ -6280,12 +6280,12 @@ actions:
   - target: $.components.schemas.PachcaApp.properties.avatar_url
     update:
       description: "App avatar: the avatar of its bot. `null` until set."
-  - target: $.components.schemas.PachcaApp.properties.visibility
+  - target: $.components.schemas.PachcaApp.properties.listed
     update:
-      description: "Who can open the app"
+      description: "Whether the app is in the app list and search for those in its default audience. `false`: the app opens for them by link but is not in the list or search. Only the default audience can open the app, `listed` does not change that."
   - target: $.components.schemas.PachcaApp.properties.created_by_id
     update:
-      description: "ID of the employee who created the app."
+      description: "ID of the employee who created the app. The author is for information: they have no special rights."
   - target: $.components.schemas.PachcaApp.properties.version
     update:
       description: "Number of the current version. The apps platform assigns it on every upload, `0` while there are no versions."
@@ -6313,9 +6313,9 @@ actions:
   - target: $.components.schemas.AppUpdateRequest.properties.icon
     update:
       description: "Icon: one emoji, up to 16 characters. An empty string removes the icon."
-  - target: $.components.schemas.AppUpdateRequest.properties.visibility
+  - target: $.components.schemas.AppUpdateRequest.properties.listed
     update:
-      description: "Who can open the app"
+      description: "Whether to show the app in the app list and search of its default audience. It does not change who can open the app."
   - target: $.components.schemas.AppVersionRequest
     update:
       description: "App version: the build from `dist` and the source of the folder"
@@ -6397,7 +6397,7 @@ actions:
       description: "Who runs it: `ui` (the app screen), `api` (external API), `webhook` (webhook) or `event:` with the name of a Pachca event"
   - target: $.components.schemas.AppEntryRights.properties.audiences
     update:
-      description: "Audiences the entry point is open to. No field: everyone who sees the app."
+      description: "Audiences the entry point is open to. No field: everyone who can open the app."
   - target: $.components.schemas.AppEntryRights.properties.read
     update:
       description: "Database tables it reads"
@@ -6516,13 +6516,6 @@ actions:
   - target: $.components.schemas.AppSecretRequest.properties.value
     update:
       description: "Secret value, up to 4 KB"
-  - target: $.components.schemas.AppVisibility
-    update:
-      description: "Who can open the app"
-      x-enum-descriptions:
-        private: "Only the app author"
-        link: "Any member of the workspace, guests included, by link, the app is not in the app overview"
-        public: "Any member of the workspace, guests included, by link and in the app overview"
   - target: $.components.schemas.AppPermissionKind
     update:
       description: "Kind of a record in the app's list of scopes"

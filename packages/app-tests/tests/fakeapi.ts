@@ -7,7 +7,7 @@ type FakeApp = {
   id: string;
   name: string;
   icon: string | null;
-  visibility: string;
+  listed: boolean;
   version: number;
   consented?: string;
   /** Точки входа подтверждённой версии: от них считается дифф отказа consent_required. */
@@ -130,21 +130,21 @@ export async function fakeApi(): Promise<FakeApi> {
       if (own !== undefined && apps.has(own)) return refuse(res, 400, 'taken', 'App уже существует');
       if (mode === 'invalid') return refuse(res, 400, 'too_long', 'Название слишком большой длины');
       if (mode === 'unreachable') return refuse(res, 502, 'service_unavailable', 'Платформа приложений недоступна');
-      const app: FakeApp = { id: own ?? `app${String(next++).padStart(9, '0')}`, name: String(body!.name), icon: null, visibility: 'private', version: 0, files: {}, secrets: new Set() };
+      const app: FakeApp = { id: own ?? `app${String(next++).padStart(9, '0')}`, name: String(body!.name), icon: null, listed: false, version: 0, files: {}, secrets: new Set() };
       apps.set(app.id, app);
       if (mode === 'lost') return refuse(res, 502, 'service_unavailable', 'Платформа приложений недоступна');
-      return send(res, 201, { data: { id: app.id, name: app.name, icon: null, visibility: 'private', version: 0 } });
+      return send(res, 201, { data: { id: app.id, name: app.name, icon: null, listed: false, version: 0 } });
     }
     const app = apps.get(id);
     if (!app) return refuse(res, 404, 'not_found', 'Не найдено');
-    const view = () => ({ id: app.id, name: app.name, icon: app.icon, visibility: app.visibility, version: app.version });
+    const view = () => ({ id: app.id, name: app.name, icon: app.icon, listed: app.listed, version: app.version });
     if (!sub) {
       if (req.method === 'GET') {
         if (api.hidden) return refuse(res, api.hidden.status, api.hidden.code, api.hidden.message);
         return send(res, 200, { data: view() });
       }
       if (req.method === 'PUT') {
-        Object.assign(app, Object.fromEntries(Object.entries(body!).filter(([k]) => ['name', 'icon', 'visibility'].includes(k))));
+        Object.assign(app, Object.fromEntries(Object.entries(body!).filter(([k]) => ['name', 'icon', 'listed'].includes(k))));
         return send(res, 200, { data: view() });
       }
       apps.delete(id);

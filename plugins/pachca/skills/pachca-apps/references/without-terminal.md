@@ -36,7 +36,7 @@ Hand over one block to paste into that program, opened in an empty folder:
 
 Nobody on the team has such a program: the text is enough for a developer to start from, and any colleague may build and check the folder. The owner or an administrator uploads it and becomes the author.
 
-Leave `pachca_create_app` out of this: it makes a private app without code that the folder built later does not know. Colleagues see «Нет доступа к приложению», its author «Приложение ещё не загружено».
+Leave `pachca_create_app` out of this: it makes an app without code, open only to its author, that the folder built later does not know. Colleagues see «Нет доступа к приложению», its author «Приложение ещё не загружено».
 
 ## A chat with a code sandbox
 

@@ -14,7 +14,7 @@
 
    This folder knows only the app it was taken from: after the working app's id the next `ship --mode staging` in it makes a new copy with its own base, bot and consent. Say so before uploading.
 
-4. A private app answers only to its author, an open one also to the owner and administrators. The sign-in is not theirs: say whose is needed.
+4. Any app answers to the owner and administrators of the workspace, its author has no special rights. The sign-in is not an owner's or administrator's: say that one is needed.
 5. Read the folder's `AGENTS.md`, «Заметки этого приложения» first.
 
 ## A change: «добавь фильтр», «поменяй тексты»
@@ -35,13 +35,12 @@
 
 ## A colleague cannot open it
 
-Ask for one thing: a screenshot of what is written instead of the app, the link they pressed and where they opened it. Check `visibility` and `version` yourself.
+Ask for one thing: a screenshot of what is written instead of the app, the link they pressed and where they opened it. Check `listed` and `version` yourself. Who is in the default audience the API does not show: ask the person to look in the app settings in Pachca.
 
 | What they see                                                                                 | What it is                                                                                                                                                                                           |
 | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Opened outside Pachca: Outlook, the app's own address in a browser tab                        | Apps open only inside Pachca: on a computer in the browser signed in to it or in the desktop app, on a phone in the Pachca app for iOS or Android. A link to the app in a Pachca chat opens it there |
-| «Нет доступа к приложению»                                                                    | First compare the id in the link with the working app: a link to the copy shows this too, send the right one. Otherwise the app is private: to whom to open it is the person's answer, in words      |
-| The same, the private app belongs to another administrator                                    | Only its author opens it and changes its access, the owner of the workspace cannot either: name the author (`created_by_id` in `pachca_list_apps`)                                                   |
+| «Нет доступа к приложению»                                                                    | First compare the id in the link with the working app: a link to the copy shows this too, send the right one. Otherwise they are not in the default audience: the owner or an administrator adds them in the app settings in Pachca, whom to add is the person's answer |
 | «Приложение ещё не загружено»                                                                 | The first upload stopped at consent                                                                                                                                                                  |
 | «Приложение не найдено»                                                                       | Deleted, or another workspace                                                                                                                                                                        |
 | «Приложение устарело»                                                                         | Update the SDK in the folder and upload                                                                                                                                                              |
@@ -78,24 +77,24 @@ Ask once: «Оставить вид как есть или собрать экр
 
 - Exit code 7, or the app is ahead of the folder. Nothing is lost and nothing is uploaded: say that first. Who uploaded is in the log.
 - Look in git first, then `pull` into a new folder and move the edits there: «Если версию загрузили без вас» at <https://dev.pachca.com/guides/apps/versions.md>. Show the person what both sides changed. Both changed the same thing → they decide between two variants in words.
-- So that it does not repeat: one repository, `.pachca-app.json` committed after each upload, a copy for each author under its own name, access by link or for everyone, because a private app is uploaded only by its author.
+- So that it does not repeat: one repository, `.pachca-app.json` committed after each upload, a copy for each developer under its own name.
 
 ## The working app broke, or someone saw what is not theirs
 
 - Save the evidence first: `npx pachca-app logs -n 200` (or `pachca_list_app_logs`). The log keeps the last 200 records and is empty after the platform restarts.
 - Choose with the person: a repair through the copy, or the previous code from git as a new version.
-- A leak: offer to close the app to `private` while it is repaired. The screen shuts for everyone but the author, the data, the bot and the schedule stay. Closing an app of another author gives it away: only that author can open, change or delete it afterwards, so say it before the call. Other brakes: revoking consents, removing the bot from a chat.
+- A leak: offer to remove everyone from the default audience while it is repaired: the owner or an administrator does it in the app settings in Pachca. The screen shuts for everyone removed, their access is reset, the data, the bot and the schedule stay, and administrators still manage the app and add people back. `--no-listed` only hides it from «Обзор» and closes nothing. Other brakes: revoking consents, removing the bot from a chat.
 
 ## What apps the workspace has
 
-- Pachca has no screen for managing apps: the list, access, log and deletion come from the tools, `pachca apps` commands and the API, so this works in full without a terminal. Read only, change nothing.
-- The steps of the review are the prompt on <https://dev.pachca.com/guides/apps/admin.md>. A `403` on another author's private app is the rule, the owner of the workspace gets it as well.
-- Mark and offer an action for each: the author left or was demoted, a private app others work with, access for everyone with guests in the workspace, an unknown host in the log, a key not set, a forgotten copy (quotas are shared by the whole workspace), an app without a version.
+- The list, `listed`, the log and deletion come from the tools, `pachca apps` commands and the API, so this works without a terminal. Who is in the default audience is seen only in the app settings in Pachca. Read only, change nothing.
+- The steps of the review are the prompt on <https://dev.pachca.com/guides/apps/admin.md>. The owner and administrators see every app of the workspace in the list, whatever `listed` and the default audience.
+- Mark and offer an action for each: the author left or was demoted, an app whose default audience is still only its author while others need it, an unknown host in the log, a key not set, a forgotten copy (quotas are shared by the whole workspace), an app without a version.
 - Consents employees gave and the audit log → `pachca-admin`. In the log an app shows only by the events of its bot: «Журнал аудита» at <https://dev.pachca.com/guides/apps/admin.md>.
 
 ## The author leaves
 
-- An app cannot be handed over. Before demoting, suspending, making a guest or deleting an administrator find their apps by `created_by_id` in `pachca_list_apps`: a private app without its author is managed by nobody, the owner included.
+- An app cannot be handed over, and need not be: the owner and administrators manage it whatever happens to the author. Before demoting, suspending, making a guest or deleting an administrator find their apps by `created_by_id` in `pachca_list_apps`: the bots of these apps are added to chats only by the author, and an app whose default audience is only the author opens for nobody else.
 - What the author does while they are here and what is left when it is too late: «Если автор уйдёт» at <https://dev.pachca.com/guides/apps/access.md>. Make the list of apps, of chats their bots are in and of names of secrets.
 
 ## Close or delete

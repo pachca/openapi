@@ -128,4 +128,4 @@ Then `npx pachca-app preview --shots` until exit 0, and the PNGs of every change
 не так, пришлите скриншот.
 ```
 
-Say what the copy does not show: the records and the bot of the working app. The author is an owner or administrator and passes checks others do not, so before opening ask for a look by a colleague of an ordinary role: the copy opens to them with `npx pachca-app edit --visibility link --mode staging`, after the yes.
+Say what the copy does not show: the records and the bot of the working app. The author is an owner or administrator and passes checks others do not, so before opening ask for a look by a colleague of an ordinary role: after the yes the owner or an administrator adds them to the copy's default audience in its settings in Pachca, and you send them the link.

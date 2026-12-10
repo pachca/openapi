@@ -95,7 +95,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
   const web = a.url === DEFAULT_API ? `https://app.pachca.com/app/${encodeURIComponent(app)}` : undefined;
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
   if (fresh && opts.mode === 'production') {
-    io.err(`  Доступ private: открывает только автор. Открыть коллегам: ${c.bold('npx pachca-app edit --visibility link|public')}\n\n`);
+    io.err(`  Новое приложение открывает только автор, в списке приложений его нет. Кому открыть, задают владелец и администраторы в настройках приложения в Пачке. Показать в списке: ${c.bold('npx pachca-app edit --listed')}\n\n`);
   }
   io.out(`${app}\n`);
   return app;
@@ -439,18 +439,13 @@ export async function connector(io: Io, a: Api, t: Target, sub: string | undefin
   io.err(`  Коннектор ${name} настроен. Сотрудники входят из приложения, токены у платформы, в коде их нет\n`);
 }
 
-const VISIBILITIES = ['private', 'link', 'public'];
-
-export async function edit(io: Io, a: Api, t: Target, patch: { name?: string; icon?: string; visibility?: string }): Promise<void> {
-  if (patch.name === undefined && patch.icon === undefined && patch.visibility === undefined) {
-    throw new CliError('edit: укажите --name, --icon или --visibility', EXIT.usage);
-  }
-  if (patch.visibility !== undefined && !VISIBILITIES.includes(patch.visibility)) {
-    throw new CliError(`edit: --visibility это ${VISIBILITIES.join(', ')}`, EXIT.usage);
+export async function edit(io: Io, a: Api, t: Target, patch: { name?: string; icon?: string; listed?: boolean }): Promise<void> {
+  if (patch.name === undefined && patch.icon === undefined && patch.listed === undefined) {
+    throw new CliError('edit: укажите --name, --icon, --listed или --no-listed', EXIT.usage);
   }
   const app = appOf(io.cwd, a, t);
   const r = await call<PachcaApp>(io, a, 'PUT', `/apps/${encodeURIComponent(app)}`, patch);
-  io.err(`  ${[r.icon, r.name].filter(Boolean).join(' ')}, доступ ${r.visibility}\n`);
+  io.err(`  ${[r.icon, r.name].filter(Boolean).join(' ')}, ${r.listed ? 'в списке приложений' : 'не в списке приложений'}\n`);
 }
 
 export async function remove(io: Io, a: Api, t: Target): Promise<void> {

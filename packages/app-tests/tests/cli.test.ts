@@ -364,7 +364,7 @@ describe('создание приложения', () => {
     await ship('--mode', 'other');
     const pending = stateOf(folder).other!;
     const before = api.apps.size;
-    for (const [status, code, message] of [[403, 'not_authorized', 'Приватным приложением управляет только его автор'], [404, 'not_found', 'Не найдено']] as const) {
+    for (const [status, code, message] of [[403, 'not_authorized', 'Нет доступа к приложению'], [404, 'not_found', 'Не найдено']] as const) {
       api.hidden = { status, code, message };
       const r = await ship('--mode', 'other');
       expect(r.code).toBe(1);
@@ -621,11 +621,15 @@ describe('команды приложения папки', () => {
     expect((await run(['secret', 'set', 'CRM_KEY'], { cwd: empty })).stderr).toContain('ещё не загружалась');
   });
 
-  test('edit: доступ без новой версии', async () => {
-    const r = await run(['edit', '--visibility', 'link', '--icon', '✅']);
+  test('edit: показ в списке без новой версии', async () => {
+    const r = await run(['edit', '--listed', '--icon', '✅']);
     expect(r.code).toBe(0);
-    expect(r.stderr).toContain('доступ link');
-    expect((await run(['edit', '--visibility', 'all'])).code).toBe(2);
+    expect(r.stderr).toContain(', в списке приложений');
+    const off = await run(['edit', '--no-listed']);
+    expect(off.code).toBe(0);
+    expect(off.stderr).toContain('не в списке приложений');
+    expect((await run(['edit', '--listed', '--no-listed'])).code).toBe(2);
+    expect((await run(['edit', '--listed=yes'])).code).toBe(2);
   });
 
   test('delete без терминала ничего не удаляет и просит человека', async () => {

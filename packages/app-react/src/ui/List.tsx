@@ -1,6 +1,7 @@
 import { Children, type ReactNode } from "react";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
+import { MoreError, useMore, type MoreMode } from "./internal/more.js";
 
 export interface ListProps extends Base<HTMLUListElement> {
   /** Строки `ListItem`: `{notes?.map((note) => <ListItem … />)}`. Пока `undefined`, показаны строки-заготовки */
@@ -9,25 +10,49 @@ export interface ListProps extends Base<HTMLUListElement> {
   empty?: ReactNode;
   /** Название списка для экранного диктора */
   label?: string;
+  /** Есть ли записи после показанных. Вместе с `onLoadMore` в конце встаёт продолжение */
+  hasMore?: boolean;
+  /** Попросить следующую часть, обычно `setLimit(limit + 50)`. Пока новые строки не пришли, последней стоит строка-заготовка. Отказ промиса показывает строку с ошибкой и кнопкой «Повторить» */
+  onLoadMore?: () => unknown;
+  /** Как открыть продолжение: `scroll` грузит само, когда конец показался при прокрутке, для списка последним блоком экрана; `button` ставит в конец строку «Показать ещё», когда ниже на экране есть блоки или кнопки. Номера страниц даёт `Pagination`. @default "scroll" */
+  more?: MoreMode;
 }
 
 const SKELETONS = [0, 1, 2];
 
-/** Список записей одной карточкой. Внутри `Card` строки ложатся без своей карточки. */
-export function List({ children, empty, label, className, ...rest }: ListProps) {
+const skeleton = (key: number, ref?: (node: HTMLElement | null) => void, more?: boolean) => (
+  <li key={key} ref={ref} className={cx("pui-list-item pui-list-skeleton", more && "pui-list-more")} aria-hidden="true">
+    <span className="pui-skeleton-line" />
+    <span className="pui-skeleton-line" />
+  </li>
+);
+
+/** Список записей одной карточкой. Внутри `Card` строки ложатся без своей карточки. Длинный показывает частями: `hasMore` и `onLoadMore`. */
+export function List({ children, empty, label, hasMore, onLoadMore, more = "scroll", className, ...rest }: ListProps) {
   const loading = children === undefined;
-  const isEmpty = !loading && Children.toArray(children).length === 0;
+  const count = Children.toArray(children).length;
+  const isEmpty = !loading && count === 0;
+  const next = useMore({ hasMore, onLoadMore, more, count });
   if (isEmpty && !empty) return null;
+  const tail = !loading && count > 0 && next.shown;
   return (
-    <ul {...rest} role="list" className={cx("pui-list", className)} aria-label={label} aria-busy={loading || undefined}>
-      {loading &&
-        SKELETONS.map((row) => (
-          <li key={row} className="pui-list-item pui-list-skeleton" aria-hidden="true">
-            <span className="pui-skeleton-line" />
-            <span className="pui-skeleton-line" />
+    <ul {...rest} role="list" className={cx("pui-list", className)} aria-label={label} aria-busy={loading || (tail && next.waiting) || undefined}>
+      {loading && SKELETONS.map((row) => skeleton(row))}
+      {isEmpty ? <li className="pui-list-empty">{empty}</li> : children}
+      {tail &&
+        (next.failure ? (
+          <li className="pui-list-item pui-list-more pui-list-more-error">
+            <MoreError error={next.failure.error} onRetry={next.retry} />
+          </li>
+        ) : more === "scroll" || next.waiting ? (
+          skeleton(-1, next.target, true)
+        ) : (
+          <li className="pui-list-item pui-list-more">
+            <button type="button" className="pui-more-button" onClick={next.load}>
+              Показать ещё
+            </button>
           </li>
         ))}
-      {isEmpty ? <li className="pui-list-empty">{empty}</li> : children}
     </ul>
   );
 }

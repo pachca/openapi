@@ -1,10 +1,12 @@
 import { useRef, useState, type CSSProperties, type MouseEvent, type ReactElement, type ReactNode } from "react";
+import { ButtonGroup } from "./ButtonGroup.js";
 import { Checkbox } from "./Checkbox.js";
 import { Icon } from "./Icon.js";
 import type { Base } from "./internal/base.js";
 import { useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { useEdges } from "./internal/edges.js";
+import { MoreError, useMore, type MoreMode } from "./internal/more.js";
 import { plural } from "./internal/plural.js";
 import { pressedItself } from "./internal/press.js";
 import { withRender } from "./internal/slot.js";
@@ -64,20 +66,55 @@ export interface TableProps<T> extends Base<HTMLDivElement> {
   selectLabel?: (row: T) => string;
   /** Заголовок первого столбца, пока на экране отмечены строки, функция от числа всех отмеченных: `(count) => count + " заявки"`, как «3 участника» в таблице сотрудников веба. По умолчанию «1 строка», «3 строки», «5 строк» */
   selectedTitle?: (count: number) => string;
-  /** Предел высоты: число пикселей или значение CSS. Строки дальше прокручиваются, а шапка остаётся на месте */
+  /** Кнопки для отмеченных строк: справа в шапке первого столбца рядом с их числом, пока отмечена хоть одна, как в разделе «Участники» Пачки. `IconButton` с подписью, несколько редких в `Menu` со значком `ellipsis`. Обработчик возвращает промис: пока он идёт, кнопка занята */
+  selectedActions?: ReactNode;
+  /** Высота, после которой строки прокручиваются внутри таблицы, а шапка остаётся вверху: число пикселей или значение CSS. Таблица экраном (на экране только `Toolbar`, `Heading`, `Tabs`, `Banner`, таблица и `Pagination` под ней) занимает оставшуюся высоту сама, ей `maxHeight` не нужен */
   maxHeight?: number | string;
+  /** Есть ли строки после показанных. Вместе с `onLoadMore` в конце встаёт продолжение */
+  hasMore?: boolean;
+  /** Попросить следующую часть, обычно `setLimit(limit + 50)`. Пока новые строки не пришли, последней стоит строка-заготовка. Отказ промиса показывает строку с ошибкой и кнопкой «Повторить» */
+  onLoadMore?: () => unknown;
+  /** Как открыть продолжение: `scroll` грузит само, когда конец показался при прокрутке, для таблицы последним блоком экрана; `button` ставит в конец строку «Показать ещё», когда ниже на экране есть блоки или кнопки. Номера страниц даёт `Pagination`. @default "scroll" */
+  more?: MoreMode;
 }
 
 const SKELETON_ROWS = 3;
+// Пустая таблица показывает Empty: высота на пять строк
+const EMPTY_ROWS = 5;
 const OWN = ".pui-table-open";
 
-/** Таблица: строки и столбцы данными. Широкая прокручивается внутри себя, в узком месте прячет столбцы с `hideInPanel`. */
-export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, empty = "Пока ничего нет", sort, onSortChange, selected, onSelectedChange, selectLabel, selectedTitle, maxHeight, className, style, id, ref }: TableProps<T>) {
+/** Таблица: строки и столбцы данными. Широкая прокручивается внутри себя, в узком месте прячет столбцы с `hideInPanel`. Длинную показывает частями: `hasMore` и `onLoadMore`. */
+export function Table<T>({
+  label,
+  rows,
+  columns,
+  rowKey,
+  onRowClick,
+  rowLink,
+  empty = "Пока ничего нет",
+  sort,
+  onSortChange,
+  selected,
+  onSelectedChange,
+  selectLabel,
+  selectedTitle,
+  selectedActions,
+  maxHeight,
+  hasMore,
+  onLoadMore,
+  more = "scroll",
+  className,
+  style,
+  id,
+  ref,
+}: TableProps<T>) {
   const scroll = useRef<HTMLDivElement>(null);
   const overflow = useEdges(scroll);
   const [busy, run] = useBusy();
   const [sorting, runSort] = useBusy();
   const [active, setActive] = useState<string | number>();
+  const next = useMore({ hasMore, onLoadMore, more, count: rows?.length ?? 0 });
+  const tail = rows !== undefined && rows.length > 0 && next.shown;
   const clickable = Boolean(onRowClick || rowLink);
   const selectable = selected !== undefined && onSelectedChange !== undefined;
   if (!selectable && (selected !== undefined || onSelectedChange !== undefined)) warnOnce("Table: selected и onSelectedChange нужны вместе, флажков не будет");
@@ -96,12 +133,23 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
   // Пока отмечены строки, заголовок первого столбца говорит сколько, цветом текста, как «3 участника» в вебе
   const count = chosen.size;
   const pickedTitle = selectable && picked > 0 ? (selectedTitle?.(count) ?? plural(count, "строка", "строки", "строк")) : undefined;
-  const lead = (check: ReactNode, inner: ReactNode) => (
+  const lead = (check: ReactNode, inner: ReactNode, actions?: ReactNode) => (
     <div className="pui-table-lead">
       {check}
       {inner}
+      {actions}
     </div>
   );
+  // Кнопки для отмеченных справа в шапке первого столбца, как в таблице сотрудников веба (employees.tsx: HoverButtons absolute top-2 right-2)
+  const pickedActions =
+    pickedTitle !== undefined && selectedActions !== undefined && selectedActions !== null ? (
+      <ButtonGroup label="Действия с отмеченными строками" className="pui-table-picked-actions">
+        {selectedActions}
+      </ButtonGroup>
+    ) : undefined;
+  // Высота таблицы экраном: не меньше заготовки, строк и Empty, чтобы на низком экране не осталась одна шапка
+  const heightRows = rows === undefined ? SKELETON_ROWS : rows.length === 0 ? EMPTY_ROWS : rows.length + (tail ? 1 : 0);
+  const rootStyle = { "--pui-table-rows": heightRows, ...(maxHeight !== undefined && { maxHeight }), ...style } as CSSProperties;
 
   const open = (event: MouseEvent<HTMLTableRowElement>, row: T) => {
     const own = event.currentTarget.querySelector(OWN);
@@ -153,13 +201,13 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
   };
 
   return (
-    <div ref={ref} id={id} style={maxHeight === undefined ? style : { maxHeight, ...style }} className={cx("pui-table", selectable && "pui-table-selectable", className)}>
+    <div ref={ref} id={id} style={rootStyle} className={cx("pui-table", selectable && "pui-table-selectable", className)}>
       <div
         ref={scroll}
         className="pui-table-scroll"
         {...(overflow ? { role: "region", "aria-label": `${label}: таблица шире экрана`, tabIndex: 0 } : undefined)}
       >
-        <table aria-label={label} aria-busy={rows === undefined || undefined}>
+        <table aria-label={label} aria-busy={rows === undefined || (tail && next.waiting) || undefined}>
           <thead>
             <tr>
               {columns.map((column, index) => {
@@ -196,7 +244,8 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
                             <span className="pui-table-lead-text">{title}</span>
                           ) : (
                             title
-                          )
+                          ),
+                          pickedActions
                         )
                       : title}
                   </th>
@@ -248,6 +297,27 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
                 </tr>
               );
             })}
+            {tail &&
+              (next.failure ? (
+                <tr className="pui-table-more">
+                  <td colSpan={columns.length}>
+                    <MoreError error={next.failure.error} onRetry={next.retry} />
+                  </td>
+                </tr>
+              ) : more === "scroll" || next.waiting ? (
+                // Строка-заготовка как в таблице сотрудников веба: 44 пикселя с переливом, за 250 пикселей до неё просит продолжение
+                <tr ref={next.target} className="pui-table-more" aria-hidden="true">
+                  <td colSpan={columns.length} />
+                </tr>
+              ) : (
+                <tr className="pui-table-more">
+                  <td colSpan={columns.length}>
+                    <button type="button" className="pui-more-button" onClick={next.load}>
+                      Показать ещё
+                    </button>
+                  </td>
+                </tr>
+              ))}
           </tbody>
         </table>
       </div>

@@ -10,7 +10,7 @@
   }
 
   /* Разделы, которые открываются по заголовку */
-  .pui-accordion { display: flex; flex-direction: column; min-width: 0; overflow: clip; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); interpolate-size: allow-keywords; container: pui / inline-size; }
+  .pui-accordion { display: flex; flex-direction: column; min-width: 0; overflow: clip; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); container: pui / inline-size; }
   :is(.pui-card, .pui-dialog) .pui-accordion { background: transparent; }
   .pui-accordion-item + .pui-accordion-item { border-top: 1px solid var(--pui-border); }
   .pui-accordion-summary { display: flex; align-items: center; gap: 12px; padding: 14px 20px; color: var(--pui-foreground); list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
@@ -40,7 +40,7 @@
   .pui-accordion-panel > .pui-list > .pui-list-item, .pui-accordion-panel > .pui-list > .pui-context-area > .pui-list-item { padding: 14px var(--pui-accordion-x); }
 
   /* Скрытая часть под заголовком со стрелкой */
-  .pui-collapsible { min-width: 0; interpolate-size: allow-keywords; }
+  .pui-collapsible { min-width: 0; }
   .pui-collapsible-summary { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 0; border-radius: var(--pui-radius-xs); color: var(--pui-foreground); list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
   .pui-collapsible-summary::-webkit-details-marker { display: none; }
   .pui-collapsible-summary:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 2px; }
@@ -60,10 +60,6 @@
   .pui-collapsible-meta { flex: none; margin-left: 2px; color: var(--pui-muted); font-size: 13px; line-height: 16px; white-space: nowrap; }
   .pui-collapsible-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin-top: 6px; padding-left: 26px; }
   .pui-collapsible-panel > * { flex: none; }
-
-  /* Открытие плавно по высоте там, где браузер это умеет; где нет, раздел открывается сразу */
-  :is(.pui-accordion-item, .pui-collapsible)::details-content { block-size: 0; overflow: clip; transition: block-size 0.2s var(--pui-ease), content-visibility 0.2s allow-discrete; }
-  :is(.pui-accordion-item, .pui-collapsible)[open]::details-content { block-size: auto; }
 
   @container pui (max-width: 511.98px) {
     /* Отступ по ширине всего раздела: панель сама контейнер, поэтому список берёт отступ из переменной */
@@ -233,7 +229,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    :is(.pui-accordion-item, .pui-collapsible)::details-content { transition: none; }
     .pui-accordion-chevron, .pui-collapsible-chevron { transition: none; }
     .pui-sheet { animation-name: pui-fade-in; }
     .pui-drawer { animation-name: pui-fade-in; }

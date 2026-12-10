@@ -863,3 +863,11 @@ test("Command: Esc закрывает окно, пока строка пуста
   await pause(30);
   expect(closed).toHaveBeenCalledTimes(1);
 });
+
+test("Accordion и Collapsible открываются сразу, как details в вебе, поворачивается только стрелка", () => {
+  const css = readFileSync("src/ui/css/72-panels.css", "utf8");
+  expect(css).not.toContain("::details-content");
+  expect(css).not.toContain("interpolate-size");
+  expect(css).toMatch(/\.pui-accordion-chevron \{[^}]*transition: rotate 0\.15s/);
+  expect(css).toMatch(/\.pui-collapsible-chevron \{[^}]*transition: rotate 0\.15s/);
+});

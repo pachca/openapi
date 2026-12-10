@@ -725,6 +725,14 @@ test("CSS: наведение только там, где оно есть, ин�
   expect(sticky).toEqual([]);
 });
 
+test("CSS: строка «Показать ещё» подсвечивается наведением только с мышью, пальцем пока нажата", () => {
+  const rules = sheets.flatMap(({ css }) => rulesOf(css)).filter((rule) => rule.selector.includes(".pui-more-button"));
+  const hover = rules.filter((rule) => rule.selector.includes(":hover"));
+  expect(hover.length).toBeGreaterThan(0);
+  expect(hover.every((rule) => rule.around.includes("@media (hover: hover)"))).toBe(true);
+  expect(rules.some((rule) => rule.selector.includes(":active") && rule.around.includes("@media (hover: none)"))).toBe(true);
+});
+
 test("CSS: на телефоне поля не мельче 16 px, без вспышки касания, места нажатия кнопок от 44 px", () => {
   const rules = sheets.flatMap(({ css }) => rulesOf(css));
   const coarse = (selector: string) => rules.filter((rule) => rule.selector.includes(selector) && rule.around.includes("@media (pointer: coarse)"));
@@ -738,6 +746,8 @@ test("CSS: на телефоне поля не мельче 16 px, без всп
   expect(coarse(".pui-menu-item")[0]?.body).toBe("min-height: 44px;");
   // Строки-действия внизу карточки стоят вплотную: под пальцем по 44, как пункты меню
   expect(coarse(".pui-card-footer > .pui-button")[0]?.body).toBe("min-height: 44px;");
+  // Строка «Показать ещё» в конце списка и таблицы: под пальцем 44
+  expect(coarse(".pui-more-button").some((rule) => rule.selector === ".pui-more-button" && rule.body === "min-height: 44px;")).toBe(true);
   // Сочетание клавиш на телефоне не нажать: в меню его не видно
   expect(rules.some((rule) => rule.selector.startsWith(".pui-menu-end:has(> .pui-kbd)") && rule.around.includes("@media (hover: none) and (pointer: coarse)"))).toBe(true);
   // Долгое нажатие открывает ContextMenu и не выделяет текст под пальцем

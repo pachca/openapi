@@ -20,6 +20,8 @@ import { Skeleton } from "../src/ui/Skeleton.tsx";
 import { Table } from "../src/ui/Table.tsx";
 import { Badge } from "../src/ui/Badge.tsx";
 import { Tooltip } from "../src/ui/Tooltip.tsx";
+import { IconButton } from "../src/ui/IconButton.tsx";
+import { ICONS } from "../src/ui/icons.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -281,6 +283,28 @@ test("ErrorScreen: отказ своим текстом и без повтора
   expect(text(place)).not.toContain("undefined");
   expect(place.querySelector("button")).toBeNull();
   delete (globalThis as { pachca?: unknown }).pachca;
+});
+
+test("ErrorScreen: грустное лицо 28 без подложки, как ошибка ленты сообщений в вебе", async () => {
+  await render(<ErrorScreen error={new TypeError("x")} />);
+  const icon = $(".pui-error-screen > svg.pui-error-screen-icon", place);
+  expect(icon.getAttribute("width")).toBe("28");
+  expect(icon.querySelector("path")!.getAttribute("d")).toBe(ICONS.meh);
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  const rule = css.match(/\.pui-error-screen-icon \{[^}]*\}/)![0];
+  expect(rule).toBe(".pui-error-screen-icon { flex: none; color: var(--pui-muted); }");
+  expect(rule).not.toContain("border-radius: 50%");
+  expect(rule).not.toContain("width: 60px");
+});
+
+test("Skeleton и строки-заготовки видны сразу и пульсируют, как в вебе", () => {
+  const data = readFileSync("src/ui/css/60-data.css", "utf8");
+  const layout = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(data.match(/\.pui-skeleton \{[^}]*\}/)![0]).not.toContain("pui-fade-in");
+  expect(layout.match(/\.pui-list-skeleton > \.pui-skeleton-line \{[^}]*\}/)![0]).not.toContain("pui-fade-in");
+  expect(data).not.toContain(".pui-table-wait .pui-skeleton-line {");
+  expect(data).toMatch(/\.pui-skeleton-line \{[^}]*animation: pui-pulse 2s cubic-bezier\(0\.4, 0, 0\.6, 1\) infinite;/);
+  expect(data).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.pui-skeleton-line, \.pui-skeleton-circle, \.pui-table \.pui-table-more\[aria-hidden\] > td \{ animation: none; \}/);
 });
 
 // ---------------------------------------------------------------- Table
@@ -810,7 +834,141 @@ test("Table: selected без onSelectedChange предупреждает и фл
   expect(el.querySelector("input[type=checkbox]")).toBeNull();
   expect(warn.mock.calls.flat().join(" ")).toContain("selected");
   expect($(".pui-table", el).style.maxHeight).toBe("240px");
+  expect($(".pui-table", el).style.getPropertyValue("--pui-table-rows")).toBe("2");
   await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} maxHeight="50vh" style={{ margin: 1 }} />);
   expect($(".pui-table", el).style.maxHeight).toBe("50vh");
   expect($(".pui-table", el).style.margin).toBe("1px");
+  expect($(".pui-table", el).style.getPropertyValue("--pui-table-rows")).toBe("2");
+});
+
+test("Table экраном: высота по строкам, заготовке и пустому, правило занимает оставшуюся высоту колонки", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const rows = (value: Row[] | undefined, more = false) => (
+    <Table label="Заявки" rows={value} columns={COLUMNS} rowKey={(row) => row.id} hasMore={more} onLoadMore={() => {}} />
+  );
+  const el = await render(rows(undefined));
+  const height = () => $(".pui-table", el).style.getPropertyValue("--pui-table-rows");
+  expect(height()).toBe("3");
+  await render(rows(ROWS));
+  expect(height()).toBe("2");
+  await render(rows(ROWS, true));
+  expect(height()).toBe("3");
+  await render(rows([]));
+  expect(height()).toBe("5");
+  vi.unstubAllGlobals();
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const screen =
+    ".pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-full:has(> .pui-table:last-child, > .pui-table + .pui-pagination:last-child):not(:has(> :not(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-table, .pui-pagination)))";
+  expect(css).toContain(`${screen} { flex: 1 1 0; min-height: 0; padding-bottom: 0; }`);
+  expect(css).toContain(`${screen}::after { flex: none; height: var(--pui-gutter); margin-top: calc(-1 * var(--pui-gutter)); content: ""; }`);
+  expect(css).toContain(`${screen} > .pui-table { flex-shrink: 1; min-height: min(240px, calc(51px + var(--pui-table-rows, 3) * 45px)); }`);
+});
+
+/** Наблюдатель, который сразу видит конец: продолжение просится само */
+class SeenObserver {
+  constructor(readonly callback: (entries: { isIntersecting: boolean }[]) => void) {}
+  open = false;
+  observe() {
+    this.open = true;
+    queueMicrotask(() => this.open && this.callback([{ isIntersecting: true }]));
+  }
+  disconnect() {
+    this.open = false;
+  }
+}
+
+test("Table: hasMore ставит последней строку-заготовку во все столбцы, она просит продолжение сама", async () => {
+  vi.stubGlobal("IntersectionObserver", SeenObserver);
+  const load = deferred();
+  const onLoadMore = vi.fn(() => load.promise);
+  const el = await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} hasMore onLoadMore={onLoadMore} />);
+  await wait(10);
+  const more = $("tbody > tr:last-child", el);
+  expect(more.matches(".pui-table-more[aria-hidden=true]")).toBe(true);
+  expect($("td", more).getAttribute("colspan")).toBe("3");
+  expect(all("td", more)).toHaveLength(1);
+  expect(onLoadMore).toHaveBeenCalledTimes(1);
+  expect($("table", el).getAttribute("aria-busy")).toBe("true");
+  await load.resolve();
+  expect($("table", el).getAttribute("aria-busy")).toBeNull();
+  vi.unstubAllGlobals();
+});
+
+test("Table: more=\"button\" строкой «Показать ещё», она не открывает строку и без флажка; отказ строкой с ролью alert", async () => {
+  vi.stubGlobal("IntersectionObserver", SeenObserver);
+  const onRowClick = vi.fn();
+  const load = deferred();
+  const onLoadMore = vi.fn(() => load.promise);
+  const el = await render(
+    <Table
+      label="Заявки"
+      rows={ROWS}
+      columns={COLUMNS}
+      rowKey={(row) => row.id}
+      onRowClick={onRowClick}
+      selected={[]}
+      onSelectedChange={() => {}}
+      hasMore
+      onLoadMore={onLoadMore}
+      more="button"
+    />
+  );
+  await wait(10);
+  expect(onLoadMore).not.toHaveBeenCalled();
+  const row = $("tbody > tr.pui-table-more", el);
+  expect(row.querySelector("input[type=checkbox]")).toBeNull();
+  expect(row.querySelector(".pui-table-open")).toBeNull();
+  await press($(".pui-more-button", row));
+  expect(onLoadMore).toHaveBeenCalledTimes(1);
+  expect(onRowClick).not.toHaveBeenCalled();
+  expect($("table", el).getAttribute("aria-busy")).toBe("true");
+  expect($("tbody > tr:last-child", el).matches(".pui-table-more[aria-hidden=true]")).toBe(true);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  await load.reject();
+  const alert = $("tbody > tr.pui-table-more [role=alert]", el);
+  expect(text(alert)).toBe("Не удалось загрузить списокПовторить");
+  expect(toasts()).toEqual([]);
+  expect($("table", el).getAttribute("aria-busy")).toBeNull();
+  vi.unstubAllGlobals();
+});
+
+test("Table: selectedActions справа в шапке первого столбца, пока отмечена хоть одна строка", async () => {
+  const remove = vi.fn();
+  const onSelectedChange = vi.fn();
+  const onSortChange = vi.fn();
+  const columns = [{ ...COLUMNS[0]!, sortBy: "title" }, ...COLUMNS.slice(1)];
+  const table = (selected: number[]) => (
+    <Table
+      label="Заявки"
+      rows={ROWS}
+      columns={columns}
+      rowKey={(row) => row.id}
+      selected={selected}
+      onSelectedChange={onSelectedChange}
+      onSortChange={onSortChange}
+      selectedActions={<IconButton icon="trash-2" label="Удалить" onClick={remove} />}
+    />
+  );
+  const el = await render(table([1, 2]));
+  const group = $("th .pui-table-lead > .pui-table-picked-actions[role=group][aria-label='Действия с отмеченными строками']", el);
+  expect(group.previousElementSibling?.classList.contains("pui-table-picked")).toBe(true);
+  await press($("[aria-label=Удалить]", group));
+  expect(remove).toHaveBeenCalledTimes(1);
+  expect(onSelectedChange).not.toHaveBeenCalled();
+  expect(onSortChange).not.toHaveBeenCalled();
+  await render(table([]));
+  expect(el.querySelector(".pui-table-picked-actions")).toBeNull();
+  // Без отметки в шапке кнопка сортировки, и группа не внутри неё
+  expect(el.querySelector(".pui-table-sort .pui-table-picked-actions")).toBeNull();
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  expect(css).toContain(".pui-table-lead > .pui-table-picked-actions { flex: none; margin-left: auto; margin-right: -8px; }");
+});
+
+test("Table: продолжение в CSS: наведение не красит заготовку, прокрутка не держится за неё, перелив как в вебе", () => {
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  expect(css).toMatch(/@media \(hover: hover\) \{\s*\.pui-table tbody > tr:not\(\.pui-table-wait, \.pui-table-none, \.pui-table-more\):hover/);
+  expect(css).not.toContain(".pui-table-wait:hover > td");
+  expect(css).toMatch(/\.pui-table-scroll \{[^}]*overflow-anchor: none;/);
+  expect(css).toContain(".pui-table .pui-table-more > td { height: 44px; max-width: none; padding: 0; overflow: visible; }");
+  expect(css).toContain("linear-gradient(to right, var(--pui-button-accent), color-mix(in oklab, var(--pachca-primary) 5%, transparent), var(--pui-button-accent))");
 });

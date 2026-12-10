@@ -11,6 +11,8 @@ import {
   FilterMulti,
   IconButton,
   Input,
+  List,
+  LoadMore,
   Menu,
   MultiSelect,
   NumberInput,
@@ -109,6 +111,23 @@ export function Types() {
       <DateRangeInput label="Отпуск" from={form.values.from} to={form.values.to} onChange={form.set} />
       <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[{ group: "Сортировка" }, { label: "Сначала новые", checked: true }, "divider", picked.length > 0 && { label: "Удалить", tone: "red", onSelect: () => confirm({ title: "Удаление", confirm: "Удалить" }) }, "divider"]} />
       <Table label="Заявки" rows={items} rowKey={(row) => row._id} onRowClick={(row) => is<Eq<typeof row, Item>>(true)} columns={[{ title: "Название", cell: (row) => row.title }]} />
+      <List label="Заявки" hasMore onLoadMore={() => {}} more="button" />
+      {/* @ts-expect-error продолжение открывается прокруткой или кнопкой */}
+      <List label="Заявки" hasMore onLoadMore={() => {}} more="pages" />
+      <Table
+        label="Заявки"
+        rows={items}
+        rowKey={(row) => row._id}
+        columns={[{ title: "Название", cell: (row) => row.title }]}
+        hasMore
+        onLoadMore={async () => {}}
+        selected={[]}
+        onSelectedChange={() => {}}
+        selectedActions={<IconButton icon="trash-2" label="Удалить" />}
+      />
+      <LoadMore hasMore onLoad={() => {}} more="button" />
+      {/* @ts-expect-error без обработчика продолжения не бывает */}
+      <LoadMore hasMore />
       <Board
         label="Заявки"
         items={items}

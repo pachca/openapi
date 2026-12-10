@@ -45,6 +45,15 @@
   @container pui (max-width: 511.98px) {
     .pui-page-column { --pui-gutter: 12px; }
   }
+  /* Таблица экраном, как «Участники» в вебе (employees.tsx: колонка flex h-full overflow-hidden px-5 pb-5, таблица overflow-auto,
+     шапка sticky top-0): когда на экране только строка фильтров, заголовок, вкладки, баннер, таблица и Pagination под ней, таблица
+     занимает оставшуюся высоту и прокручивается внутри себя, шапка на месте. Строк мало: таблица по ним, как в вебе.
+     Отступ снизу псевдоэлементом: в очень низком окне колонка уходит в прокрутку экрана, и отступ остаётся под таблицей.
+     Ниже заготовки строк таблица не сжимается: на низком телефоне от неё не остаётся одна шапка, прокручивается экран */
+  .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-full:has(> .pui-table:last-child, > .pui-table + .pui-pagination:last-child):not(:has(> :not(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-table, .pui-pagination))) { flex: 1 1 0; min-height: 0; padding-bottom: 0; }
+  .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-full:has(> .pui-table:last-child, > .pui-table + .pui-pagination:last-child):not(:has(> :not(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-table, .pui-pagination)))::after { flex: none; height: var(--pui-gutter); margin-top: calc(-1 * var(--pui-gutter)); content: ""; }
+  .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-full:has(> .pui-table:last-child, > .pui-table + .pui-pagination:last-child):not(:has(> :not(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-table, .pui-pagination))) > * { flex-shrink: 0; }
+  .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-full:has(> .pui-table:last-child, > .pui-table + .pui-pagination:last-child):not(:has(> :not(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-table, .pui-pagination))) > .pui-table { flex-shrink: 1; min-height: min(240px, calc(51px + var(--pui-table-rows, 3) * 45px)); }
   /* Доска прокручивается до самого края окна */
   .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column > .pui-board > .pui-board-scroll { margin-inline: calc(-1 * var(--pui-gutter)); padding-inline: var(--pui-gutter); scroll-padding-inline: var(--pui-gutter); border-radius: 0; }
   /* Экран внутри экрана: прокрутка и отступы уже есть снаружи */
@@ -282,9 +291,9 @@
   .pui-list-item-meta { flex: none; max-width: 100%; font-size: 13px; line-height: 16px; color: var(--pui-muted); }
   .pui-list-item-end { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; max-width: 100%; margin-left: auto; }
   .pui-list-empty { padding: 12px 16px; color: var(--pui-muted); }
-  /* Строка-заготовка как в вебе: название 144 на 14/20 и описание 96 на 13/16, высотой с настоящую строку */
+  /* Строка-заготовка как в вебе: название 144 на 14/20 и описание 96 на 13/16, высотой с настоящую строку. Видна сразу и пульсирует, как SkeletonText веба */
   .pui-list-skeleton { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; }
-  .pui-list-skeleton > .pui-skeleton-line { width: 144px; max-width: 100%; animation: pui-fade-in 0.35s 0.15s backwards, pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .pui-list-skeleton > .pui-skeleton-line { width: 144px; max-width: 100%; }
   .pui-list-skeleton > .pui-skeleton-line + .pui-skeleton-line { width: 96px; height: 16px; }
   @container pui (max-width: 511.98px) {
     .pui-list-item-start { align-self: flex-start; }
@@ -292,11 +301,6 @@
     .pui-list-item-title { flex-wrap: wrap; gap: 4px 8px; }
     .pui-list-item-title:has(> :is(.pui-counter, .pui-dot)) { flex-wrap: nowrap; }
     .pui-list-item-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
-    /* Кнопка с текстом в конце строки уходит под текст, иначе тексту остаётся узкий столбик */
-    .pui-list-item:has(> .pui-list-item-end .pui-button) > .pui-list-item-main { flex-basis: calc(100% - 48px); }
-    .pui-list-item:has(> .pui-list-item-end .pui-button) > .pui-list-item-end { margin-left: 0; }
-    .pui-list-item:has(> .pui-list-item-start):has(> .pui-list-item-end .pui-button) > .pui-list-item-end { margin-left: 48px; }
-    .pui-card-md > .pui-card-body .pui-list-item:has(> .pui-list-item-start):has(> .pui-list-item-end .pui-button) > .pui-list-item-end { margin-left: 44px; }
   }
   /* Список внутри карточки: строки на плашках, в карточке без отступов от края до края */
   .pui-card .pui-list { overflow: visible; border-radius: 0; background: none; box-shadow: none; }
@@ -316,6 +320,33 @@
     .pui-dialog .pui-list-item-opens:hover { background: var(--pui-button-accent); }
   }
   .pui-dialog .pui-list-empty { padding: 8px 10px; }
+  /* Продолжение списка (List hasMore). Строка «Показать ещё» как в тредах веба (threads.tsx: px-5 py-2 text-base font-medium
+     text-foreground-primary hover:bg-card-accent, truncate), с отступом строк своего списка. Заготовка и строка продолжения
+     не держат прокрутку (overflow-anchor), как строки тредов и таблица сотрудников в вебе: иначе браузер прокручивал бы к ней,
+     и она просила бы ещё. Строка отказа как в выданных токенах веба (IssuedTokens: flex items-center gap-3 text-muted, «Повторить»
+     outline md), с отступами строки */
+  .pui-list-more, .pui-load-more { overflow-anchor: none; }
+  .pui-list > .pui-list-item.pui-list-more:not(.pui-list-skeleton, .pui-list-more-error) { padding: 0; }
+  .pui-card-md > .pui-card-body .pui-list-item.pui-list-more:not(.pui-list-skeleton) { background: none; }
+  .pui-more-button { display: block; width: 100%; min-width: 0; padding: 8px 16px; border: 0; border-radius: var(--pui-corner, 0); background: none; color: var(--pui-foreground-primary); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: background-color 0.15s var(--pui-ease); }
+  .pui-more-button:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
+  @media (hover: hover) {
+    .pui-more-button:hover { background: var(--pui-card-accent); }
+    .pui-dialog .pui-more-button:hover { background: var(--pui-button-accent); }
+  }
+  @media (hover: none) {
+    .pui-more-button:active { background: var(--pui-card-accent); }
+    .pui-dialog .pui-more-button:active { background: var(--pui-button-accent); }
+  }
+  /* Под пальцем строка 44, как строки-действия карточки */
+  @media (pointer: coarse) {
+    .pui-more-button { min-height: 44px; }
+  }
+  .pui-card-none > .pui-card-body > .pui-list > .pui-list-more > .pui-more-button { padding-inline: 20px; }
+  .pui-card-md > .pui-card-body .pui-list-more > .pui-more-button, .pui-dialog .pui-list-more > .pui-more-button { padding: 8px 10px; }
+  .pui-accordion-panel > .pui-list > .pui-list-more > .pui-more-button { padding-inline: var(--pui-accordion-x); }
+  .pui-more-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; color: var(--pui-muted); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+  .pui-list-more-error > .pui-more-error { flex: 1 1 auto; }
   /* Между строками заготовки нет промежутка и на плашке в карточке и в окне: заготовка высотой с настоящую строку */
   .pui-list .pui-list-item.pui-list-skeleton { gap: 0; }
   /* Касание: строка подсвечена, пока палец на ней, и на плашке не ниже 44 px */
@@ -343,7 +374,9 @@
   .pui-progress { width: 100%; height: 4px; overflow: hidden; border-radius: 999px; background: var(--pui-primary-soft); }
   .pui-progress-fill { height: 100%; border-radius: inherit; background: var(--pachca-primary); transition: width 0.3s var(--pui-ease); }
 
-  .pui-load-more { display: flex; justify-content: center; padding: 12px; }
+  /* Продолжение после сетки и своих блоков: кружок 16, пока грузит, как в выданных токенах веба (IssuedTokens: p-4, CircularProgress),
+     или кнопка «Показать ещё». Место кружка держится и без него: конец не прыгает */
+  .pui-load-more { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 16px; }
   /* Боковое меню. Рамка (frame) одна задаёт ширину и сетке, и кнопке узкого меню: обе смотрят на один контейнер */
   .pui-sidebar-frame { container: pui / inline-size; width: 100%; min-width: 0; }
   .pui-sidebar-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; width: 100%; }

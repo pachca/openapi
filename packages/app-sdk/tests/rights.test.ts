@@ -16,7 +16,7 @@ type Access =
   | { fetch: string }
   | { run: 'runQuery' | 'runMutation' | 'runAfter' | 'runAt' | 'cancel'; target: string }
   | { caller: 'ui' | 'api' | 'event'; audiences: string[]; visible?: boolean };
-type FetchDecl = string | { connection: string };
+type FetchDecl = string | { connection: string } | { connector: string };
 type Code = 'undeclared' | 'bad_url' | 'scope_missing' | 'bot_only' | 'absent' | CallerCode;
 /** Отказы вызова: их применяет шлюз платформы (Go), SDK их не видит. */
 type CallerCode = 'caller_forbidden' | 'not_in_audience' | 'unknown_function';
@@ -30,17 +30,21 @@ const REF_KIND: Record<string, string> = { internalQuery: 'query', internalMutat
 /** Сценарии слоя SDK: вызов снаружи (caller) и то, чего SDK не видит (`sdk: false`), применяет только платформа. */
 const inSdk = (c: Case) => !('caller' in c.access) && c.sdk !== false;
 
+/** Хосты записи `fetch`, как их кладёт сборка в app.json: строки, у коннектора все его хосты. */
+const hostsOf = (f: FetchDecl): string[] =>
+  typeof f === 'string' ? [f] : 'connection' in f ? [f.connection] : [...rights.connectors[f.connector as keyof typeof rights.connectors].hosts];
+
 const built = (c: Case): BuiltFunction => ({
   docs: c.name,
   ...(PUBLIC.has(c.function.kind) && !c.function.callers ? { callers: { ui: true } } : {}),
   ...c.function,
-  ...(c.function.fetch ? { fetch: c.function.fetch.map((f) => (typeof f === 'string' ? f : f.connection)) } : {}),
+  ...(c.function.fetch ? { fetch: c.function.fetch.flatMap(hostsOf) } : {}),
 }) as BuiltFunction;
 
 test.each(cases.map((c) => [c.name, c] as const))('каталог: объявление принимает загрузка версии: %s', (_, c) => {
   const functions: Record<string, BuiltFunction> = Object.fromEntries(Object.entries(rights.targets).map(([n, kind]) => [n, { kind, docs: n, ...(PUBLIC.has(kind) ? { callers: { ui: true } } : {}) }]));
   functions['c.f'] = built(c);
-  expect(artifactProblems({ connections: rights.connections, audiences: rights.audiences, functions }, [...rights.tables, '_scheduled'])).toEqual([]);
+  expect(artifactProblems({ connections: rights.connections, connectors: rights.connectors, audiences: rights.audiences, functions }, [...rights.tables, '_scheduled'])).toEqual([]);
 });
 
 /** Вид обращения: верхний ключ и метод (`db.get`, `run.runAt`, `pachca.user`). */
@@ -124,8 +128,12 @@ const missing = (ctx: any, path: string[]) => {
   return at === undefined;
 };
 
-/** Объявления функции для обёртки: подключение как `{ host }`, как его кладёт сборка. */
-const declOf = (c: Case) => ({ ...built(c), fetch: c.function.fetch?.map((f) => (typeof f === 'string' ? f : { host: f.connection })) }) as Parameters<typeof declaredCtx>[1];
+/** Объявления функции для обёртки: подключение как `{ host }`, коннектор как `{ hosts }`, как их видит код сборки. */
+const declOf = (c: Case) =>
+  ({
+    ...built(c),
+    fetch: c.function.fetch?.map((f) => (typeof f === 'string' ? f : 'connection' in f ? { host: f.connection } : { hosts: hostsOf(f) })),
+  }) as Parameters<typeof declaredCtx>[1];
 
 async function access(ctx: any, a: Access): Promise<unknown> {
   if ('db' in a) return ctx.db[a.db](a.table, 1, {});
@@ -221,7 +229,7 @@ function tsDecl(c: Case): string {
   // Аудитории в коде это экспорты audience(), returns это значение v
   if (c.function.audiences) parts.push(`audiences: [${c.function.audiences.join(', ')}]`);
   if (c.function.returns) parts.push('returns: v.number()');
-  if (c.function.fetch) parts.push(`fetch: [${c.function.fetch.map((x) => (typeof x === 'string' ? JSON.stringify(x) : 'conn')).join(', ')}]`);
+  if (c.function.fetch) parts.push(`fetch: [${c.function.fetch.map((x) => (typeof x === 'string' ? JSON.stringify(x) : 'connection' in x ? 'conn' : `cnr_${x.connector}`)).join(', ')}]`);
   return parts.join(', ');
 }
 
@@ -251,12 +259,14 @@ function tsAccess(a: Access): string {
 describe('типы ctx (rights.json)', () => {
   const typed = cases.filter(inSdk);
   const header = [
-    'import { audience, connection, createFunctions, defineSchema, defineTable, v, type FunctionRef, type Id } from "../../src/server.ts";',
+    'import { audience, connection, connector, createFunctions, defineSchema, defineTable, v, type FunctionRef, type Id } from "../../src/server.ts";',
     'import type { PachcaApi } from "../../src/generated/pachca.ts";',
     `const schema = defineSchema({ ${rights.tables.map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
     `type Names = ${Object.keys(rights.targets).map((n) => JSON.stringify(n)).join(' | ')};`,
     'const { query, mutation, action, internalQuery, internalMutation, internalAction, job, webhook, pachcaEvent } = createFunctions<typeof schema, PachcaApi, Names>();',
     `const conn = connection(${JSON.stringify({ host: 'api.example.com', ...rights.connections['api.example.com'] })});`,
+    ...Object.entries(rights.connectors).map(([n, c]) => `const cnr_${n} = connector(${JSON.stringify({ name: n, ...c })});`),
+    `void [${Object.keys(rights.connectors).map((n) => `cnr_${n}`).join(', ')}];`,
     ...Object.entries(rights.audiences).map(([n, a]) => `const ${n} = audience(${JSON.stringify(a)});`),
     `void [${Object.keys(rights.audiences).join(', ')}];`,
     ...Object.entries(rights.targets).map(([n, kind]) => `declare const ref_${n.replace('.', '_')}: FunctionRef<${JSON.stringify(REF_KIND[kind])}, {}, unknown, ${JSON.stringify(n)}>;`),

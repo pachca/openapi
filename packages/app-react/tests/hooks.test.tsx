@@ -4,7 +4,7 @@ import { Component, act, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { FunctionRef, JobId, JobStatus, OptimisticStore, Pachca } from "@pachca/app-sdk";
 import jobs from "@pachca/app-sdk/contract/jobs.json" with { type: "json" };
-import { useAction, useJob, useJobStatus, useMutation, usePachca, useQuery } from "../src/index.ts";
+import { useAction, useConnector, useJob, useJobStatus, useMutation, usePachca, useQuery } from "../src/index.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -43,6 +43,7 @@ function fake() {
       return () => void (s.closed = true);
     },
     FunctionError: FakeError as never,
+    connectors: {} as Pachca["connectors"],
   };
   (globalThis as { pachca?: Pachca }).pachca = p;
   const open = (name: string) => subs.filter((s) => s.name === name && !s.closed);
@@ -422,4 +423,73 @@ test("контракт: статус задания из _jobs.get (contract/job
   await act(async () => f.open("_jobs.get")[0]!.onData(jobs.foreign));
   same("jobs.json", "чужое задание", s.state, undefined);
   await r.unmount();
+});
+
+function connectorsFake(initial: { connected: boolean; configured: boolean }) {
+  const state = { ...initial };
+  const calls: string[] = [];
+  (globalThis as { pachca?: unknown }).pachca = {
+    connectors: {
+      status: async (n: string) => (calls.push(`status ${n}`), { ...state }),
+      start: async (n: string) => (calls.push(`start ${n}`), `https://sentry.example.com/oauth/authorize/?name=${n}`),
+      disconnect: async (n: string) => {
+        calls.push(`disconnect ${n}`);
+        state.connected = false;
+      },
+    },
+  };
+  return { state, calls };
+}
+
+test("useConnector: не вошёл, адрес входа, опрос до входа, выход", async () => {
+  const { state, calls } = connectorsFake({ connected: false, configured: true });
+  let view!: ReturnType<typeof useConnector>;
+  const Probe = () => {
+    view = useConnector("sentry");
+    return <span>{view.status}</span>;
+  };
+  const { el, unmount } = await render(<Probe />);
+  assert.equal(el.textContent, "disconnected");
+  assert.equal(view.url, null);
+
+  await act(async () => view.prepare());
+  assert.equal(view.url, "https://sentry.example.com/oauth/authorize/?name=sentry");
+  assert.ok(calls.includes("start sentry"));
+
+  // человек вошёл в сервисе: опрос видит это без действий приложения
+  state.connected = true;
+  await act(async () => {
+    await view.refresh();
+  });
+  assert.equal(el.textContent, "connected");
+  assert.equal(view.url, null);
+
+  await act(async () => view.disconnect());
+  assert.equal(el.textContent, "disconnected");
+  assert.ok(calls.includes("disconnect sentry"));
+  await unmount();
+});
+
+test("useConnector: коннектор не настроен и ошибка платформы", async () => {
+  connectorsFake({ connected: false, configured: false });
+  let view!: ReturnType<typeof useConnector>;
+  const Probe = () => {
+    view = useConnector("sentry");
+    return <span>{view.status}</span>;
+  };
+  const first = await render(<Probe />);
+  assert.equal(first.el.textContent, "unconfigured");
+  await first.unmount();
+
+  (globalThis as { pachca?: unknown }).pachca = {
+    connectors: {
+      status: async () => {
+        throw new Error("нет связи");
+      },
+    },
+  };
+  const second = await render(<Probe />);
+  assert.equal(second.el.textContent, "error");
+  assert.equal(view.error?.message, "нет связи");
+  await second.unmount();
 });

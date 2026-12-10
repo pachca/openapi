@@ -33,6 +33,10 @@ const cases: [string, string, string, string, string?][] = [
   ['два обработчика одного события', TASKS, 'export const onMessage =', 'export const onMessage2 = pachcaEvent("message.new", { docs: "Ещё", handler: () => {} });\nexport const onMessage =', 'message.new'],
   ['хост fetch со схемой', TASKS, 'docs: "Кто вызвал и какое приложение",', 'docs: "Кто вызвал и какое приложение",\n  fetch: ["https://api.example.com"],', 'tasks.whoami: fetch: "https://api.example.com": нужен точный хост'],
   ['имя секрета подключения', TASKS, 'export const whoami = action({\n  docs: "Кто вызвал и какое приложение",', 'import { connection } from "@pachca/app-sdk/server";\nconst crmApi = connection({ host: "api.example.com", secret: "api_key", header: "X-Key" });\nexport const whoami = action({\n  docs: "Кто вызвал и какое приложение",\n  fetch: [crmApi],', 'secret это имя секрета'],
+  ['хост у коннектора и подключения', TASKS, 'export const whoami = action({\n  docs: "Кто вызвал и какое приложение",', 'import { connection, connector } from "@pachca/app-sdk/server";\nconst crmApi = connection({ host: "sentry.example.com", secret: "API_KEY", header: "X-Key" });\nconst sentry = connector({ name: "sentry", hosts: ["sentry.example.com"] });\nexport const whoami = action({\n  docs: "Кто вызвал и какое приложение",\n  fetch: [crmApi, sentry],', 'коннектор sentry: хост «sentry.example.com» уже у подключения'],
+  ['имя коннектора не по маске', TASKS, 'export const whoami = action({\n  docs: "Кто вызвал и какое приложение",', 'import { connector } from "@pachca/app-sdk/server";\nconst sentry = connector({ name: "Sentry", hosts: ["sentry.example.com"] });\nexport const whoami = action({\n  docs: "Кто вызвал и какое приложение",\n  fetch: [sentry],', 'коннектор Sentry: имя это строчные латинские буквы'],
+  ['коннектор с тем же именем и другими хостами', TASKS, 'export const whoami = action({\n  docs: "Кто вызвал и какое приложение",', 'import { connector } from "@pachca/app-sdk/server";\nconst a = connector({ name: "sentry", hosts: ["sentry.example.com"] });\nconst b = connector({ name: "sentry", hosts: ["other.example.com"] });\nexport const whoami = action({\n  docs: "Кто вызвал и какое приложение",\n  fetch: [a, b],', 'tasks.whoami: коннектор sentry объявлен дважды по-разному'],
+  ['хосты коннектора не литералом', TASKS, 'export const whoami = action({\n  docs: "Кто вызвал и какое приложение",', 'import { connector } from "@pachca/app-sdk/server";\nconst host = "sentry.example.com";\nconst sentry = connector({ name: "sentry", hosts: [host] });\nexport const whoami = action({\n  docs: "Кто вызвал и какое приложение",\n  fetch: [sentry],', 'connector({...}) только литералами'],
   ['функции нет в calls', TASKS, 'calls: ["tasks.markReminded"],', 'calls: ["tasks.markReminded", "tasks.nope"],', 'tasks.remindViaAction: calls: функции tasks.nope нет'],
   ['вызов функции не из calls', TASKS, 'calls: ["tasks.markReminded", "tasks.remindViaAction"],', 'calls: ["tasks.markReminded"],'],
   ['таблицы нет в db', TASKS, 'docs: "Отмечает задачу сделанной или снимает отметку",\n  callers: { ui: true },\n  db: { write: ["tasks"] },', 'docs: "Отмечает задачу сделанной или снимает отметку",\n  callers: { ui: true },'],
@@ -47,6 +51,7 @@ const cases: [string, string, string, string, string?][] = [
 // Платформа такую версию примет, поэтому это предупреждения: check проходит
 const warned: [string, string, string, string, string][] = [
   ['лишняя таблица в объявлении', TASKS, 'db: { read: ["_scheduled"] },', 'db: { read: ["_scheduled", "tasks"] },', 'tasks.jobs: db.read tasks объявлено, но не используется'],
+  ['коннектор не берёт ни одна функция', TASKS, 'import { AppError', 'import { connector } from "@pachca/app-sdk/server";\nexport const jira = connector({ name: "jira", hosts: ["jira.example.com"] });\nimport { AppError', 'tasks.jira: коннектор не берёт ни одна функция (fetch)'],
   ['глобальный fetch в функции', TASKS, 'return { total: tasks.length,', 'void fetch("https://api.example.com");\n    return { total: tasks.length,', 'глобальный fetch на платформе не работает, ходите в сеть через ctx.fetch'],
   ['глобальный fetch через globalThis', TASKS, 'return { total: tasks.length,', 'void globalThis.fetch?.("https://api.example.com");\n    return { total: tasks.length,', 'глобальный fetch на платформе не работает'],
 ];
@@ -115,6 +120,10 @@ describe('check', () => {
     const p = await reference('check-conn-as-string', (d) => patch(d, 'server/items.ts', 'fetch: [api],', 'fetch: ["api.example.com"],'));
     expect(p).toContain('fetch: "api.example.com" это хост подключения: укажите само подключение');
   });
+  test('хост коннектора строкой в fetch', async () => {
+    const p = await reference('check-connector-as-string', (d) => patch(d, 'server/items.ts', 'fetch: [api],', 'fetch: ["tracker.example.com"],'));
+    expect(p).toContain('fetch: "tracker.example.com" это хост коннектора: укажите сам коннектор');
+  });
   test('аудитория под двумя именами', async () => {
     const p = await reference('check-audience-alias', (d) =>
       patch(d, 'server/items.ts', 'Кто добавляет пункты в списки" });', 'Кто добавляет пункты в списки" });\nexport const writers = editors;')
@@ -142,6 +151,7 @@ describe('check', () => {
     expect(await check(dir)).toEqual({ ok: true, problems: [] });
     await build(dir, { skipCheck: true, log: () => {} });
     expect(json(dir, 'app.json')).not.toHaveProperty('connections');
+    expect(json(dir, 'app.json')).not.toHaveProperty('connectors');
     expect(json(dir, 'app.json')).not.toHaveProperty('browser');
     expect(json(dir, 'app.json')).not.toHaveProperty('audiences');
   });

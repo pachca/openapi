@@ -554,6 +554,19 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
     return "downloaded";
   }
 
+  // Вход во внешние сервисы в просмотре не настоящий: сервис «настроен», сотрудник не вошёл, ссылка ведёт в никуда.
+  const connectors = Object.freeze({
+    status: async () => ({ connected: false, configured: true }),
+    start: async () => "https://connector.preview.invalid/authorize",
+    disconnect: async () => undefined,
+    ConnectorError: class ConnectorError extends Error {
+      constructor(readonly code: string, message: string, readonly status = 0) {
+        super(message);
+        this.name = "ConnectorError";
+      }
+    },
+  });
+
   const pachca = Object.freeze({
     query: (ref: FunctionRef<"query", unknown, unknown>, args: unknown) =>
       new Promise<unknown>((resolve, reject) => {
@@ -572,6 +585,7 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
     files: Object.freeze({ upload, UploadError }),
     download,
     FunctionError,
+    connectors,
   }) as unknown as Pachca;
 
   return {

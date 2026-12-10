@@ -54,7 +54,7 @@ describe('declarations.json: загрузка версии отклоняет', 
       const kinds = new Set(fns.map(([, v]) => (v === null ? 'removed' : 'set')));
       expect(fns.length === 0 || parts.length === 0, b.name).toBe(true);
       expect(parts.length <= 1, b.name).toBe(true);
-      for (const p of parts) expect(['db', 'audiences', 'connections', 'browser'], b.name).toContain(p);
+      for (const p of parts) expect(['db', 'audiences', 'connections', 'connectors', 'browser'], b.name).toContain(p);
       if (fns.length > 1) expect(kinds.has('removed') || new Set(fns.map(([, v]) => JSON.stringify(v))).size === 1, b.name).toBe(true);
     }
   });

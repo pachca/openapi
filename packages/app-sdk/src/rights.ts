@@ -67,9 +67,34 @@ export type Connection<H extends string = string> = ConnectionInput & { readonly
 export const connection = <const C extends ConnectionInput>(c: C): Connection<C["host"]> & C =>
   ({ ...c, kind: "connection" }) as Connection<C["host"]> & C;
 
-/** Запись `fetch`: подключение или хост литералом (без ключа). */
-export type FetchEntry = Connection | string;
-export type HostOf<F> = F extends Connection<infer H> ? H : F extends string ? F : never;
+/** Параметры коннектора: имя, хосты и права, которые приложение запрашивает у сервиса. */
+export interface ConnectorInput {
+  /** Имя коннектора: строчные латинские буквы, цифры и `-`, с буквы, до 32 символов. По нему фронт начинает вход, а администратор задаёт OAuth-клиент. */
+  readonly name: string;
+  /** От 1 до 5 хостов сервиса: точное имя, можно с портом, без схемы, пути и маски. Хост принадлежит одному коннектору или подключению. */
+  readonly hosts: readonly [string, ...string[]];
+  /** Права, которые приложение запрашивает у сервиса (OAuth scopes), до 30. Их видит человек на экране прав и при входе. */
+  readonly scopes?: readonly string[];
+}
+
+/**
+ * Вход сотрудника во внешний сервис по OAuth (Sentry, Jira, Google): токен каждого сотрудника хранит платформа и сама
+ * добавляет `Authorization: Bearer` в его запросы `ctx.fetch` к `hosts`, код токена не видит. Это данные приложения: права
+ * даёт только `fetch` в объявлении функции (`fetch: [sentry]`), хосты коннектора ей открыты от имени сотрудника, который её
+ * вызвал. В фоне (задание, вебхук, событие Пачки) сотрудника нет, и `ctx.fetch` к хосту коннектора там отказывает.
+ */
+export type Connector<H extends string = string> = {
+  readonly kind: "connector";
+  readonly name: string;
+  readonly hosts: readonly H[];
+  readonly scopes?: readonly string[];
+};
+
+export const connector = <const C extends ConnectorInput>(c: C): Connector<C["hosts"][number]> & C => ({ ...c, kind: "connector" }) as Connector<C["hosts"][number]> & C;
+
+/** Запись `fetch`: подключение, коннектор или хост литералом (без ключа). */
+export type FetchEntry = Connection | Connector | string;
+export type HostOf<F> = F extends Connection<infer H> ? H : F extends Connector<infer H> ? H : F extends string ? F : never;
 /** Адрес запроса на объявленный хост. */
 export type FetchUrl<H extends string> = `https://${H}/${string}` | `https://${H}`;
 

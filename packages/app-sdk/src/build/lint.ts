@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join, normalize } from 'node:path';
 import ops from '../generated/ops.json' with { type: 'json' };
-import type { BuiltFunction } from '../app.js';
+import type { BuiltConnector, BuiltFunction } from '../app.js';
 
 type Node = { type: string; start: number; end: number; [key: string]: any };
 
@@ -119,7 +119,7 @@ interface Imported {
 interface FileLint {
   problems: string[];
   usage: Map<string, Usage>;
-  /** Подключения и аудитории, объявленные в файле (`const x = connection(…)`). */
+  /** Подключения с коннекторами и аудитории, объявленные в файле (`const x = connection(…)`). */
   declared: { connection: Set<string>; audience: Set<string> };
   imported: Imported[];
 }
@@ -135,6 +135,8 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   const builders = new Map<string, string>();
   const connectionFns = new Set<string>();
   const connectionVars = new Set<string>();
+  const connectorFns = new Set<string>();
+  const connectorVars = new Set<string>();
   const audienceFns = new Set<string>();
   const audienceVars = new Set<string>();
   /** Имена из своих модулей: подключением или аудиторией их признаёт файл, откуда импорт. */
@@ -154,17 +156,18 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       const imported = sp.imported.name ?? sp.imported.value;
       if (server && BUILDERS.has(imported)) builders.set(sp.local.name, imported);
       else if (from === '@pachca/app-sdk/server' && imported === 'connection') connectionFns.add(sp.local.name);
+      else if (from === '@pachca/app-sdk/server' && imported === 'connector') connectorFns.add(sp.local.name);
       else if (from === '@pachca/app-sdk/server' && imported === 'audience') audienceFns.add(sp.local.name);
       else if (from === '@pachca/app-sdk/server' && imported === 'createFunctions')
         problems.push(`${at(sp)}: createFunctions вызывает только _generated/server: строители импортируйте оттуда, иначе сборка не прочитает объявления`);
-      // Импорт из своего модуля может быть подключением или аудиторией: это проверяется по файлу, откуда импорт
+      // Импорт из своего модуля может быть подключением, коннектором или аудиторией: это проверяется по файлу, откуда импорт
       else if (from.startsWith('.') && !/(^|\/)_generated\//.test(from)) importedVars.set(sp.local.name, { imported, from: normalize(join(dirname(rel), from)).replace(/\.(c|m)?tsx?$/, '').replace(/\.js$/, '') });
     }
   }
   const module = rel.startsWith('server/') && !rel.slice(7).includes('/') ? basename(rel, '.ts') : null;
-  /** Имя это подключение или аудитория: объявлено в файле или импортировано (тогда проверка по файлу импорта). */
+  /** Имя это подключение (или коннектор) либо аудитория: объявлено в файле или импортировано (тогда проверка по файлу импорта). */
   const fromCode = (x: Node, kind: 'connection' | 'audience') => {
-    if ((kind === 'connection' ? connectionVars : audienceVars).has(x.name)) return true;
+    if (kind === 'connection' ? connectionVars.has(x.name) || connectorVars.has(x.name) : audienceVars.has(x.name)) return true;
     const imp = importedVars.get(x.name);
     if (!imp) return false;
     imported.push({ at: at(x), local: x.name, kind, ...imp });
@@ -184,11 +187,16 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier') {
       const init = bare(n.init);
       if (init?.type === 'CallExpression' && init.callee.type === 'Identifier' && connectionFns.has(init.callee.name)) connectionVars.add(n.id.name);
+      if (init?.type === 'CallExpression' && init.callee.type === 'Identifier' && connectorFns.has(init.callee.name)) connectorVars.add(n.id.name);
       if (init?.type === 'CallExpression' && init.callee.type === 'Identifier' && audienceFns.has(init.callee.name)) audienceVars.add(n.id.name);
     }
     if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier') return;
     if (connectionFns.has(n.callee.name)) {
       if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: connection({...}) только литералами: сборка читает подключение из кода как есть`);
+      return;
+    }
+    if (connectorFns.has(n.callee.name)) {
+      if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: connector({...}) только литералами: сборка читает коннектор из кода как есть`);
       return;
     }
     if (audienceFns.has(n.callee.name)) {
@@ -230,7 +238,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
             const x = bare(e);
             return x && ((x.type === 'Literal' && typeof x.value === 'string') || (x.type === 'Identifier' && fromCode(x, 'connection')));
           });
-        if (!ok) problems.push(`${at(p)}: fetch это список хостов литералами и подключений (connection), объявленных в server/`);
+        if (!ok) problems.push(`${at(p)}: fetch это список хостов литералами, подключений (connection) и коннекторов (connector), объявленных в server/`);
       }
       if (key === 'audiences') {
         const arr = bare(p.value);
@@ -300,7 +308,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       record(path.slice(1), call, u, (msg) => problems.push(`${at(call ?? top)}: ${msg}`));
     });
   }
-  return { problems, usage, declared: { connection: connectionVars, audience: audienceVars }, imported };
+  return { problems, usage, declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars }, imported };
 }
 
 /** Родитель узла внутри `root` (линтер не хранит родителей, а дерево у функции небольшое). */
@@ -374,16 +382,21 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
     if (file?.[i.kind].has(i.imported)) continue;
     problems.push(
       i.kind === 'connection'
-        ? `${i.at}: ${i.local} не подключение: в fetch только хосты литералами и connection({...}), объявленные в server/`
+        ? `${i.at}: ${i.local} не подключение: в fetch только хосты литералами, connection({...}) и connector({...}), объявленные в server/`
         : `${i.at}: ${i.local} не аудитория: в audiences только audience({...}), объявленные в server/`
     );
   }
   return { problems, usage };
 }
 
-/** Объявленное, но не использованное: метод Пачки, таблица, подключение, ссылка из `calls`, файлы. */
-export function usageWarnings(usage: Map<string, Usage>, functions: Readonly<Record<string, BuiltFunction>>): string[] {
+/** Объявленное, но не использованное: метод Пачки, таблица, подключение, коннектор, ссылка из `calls`, файлы. */
+export function usageWarnings(
+  usage: Map<string, Usage>,
+  functions: Readonly<Record<string, BuiltFunction>>,
+  connectors: Readonly<Record<string, BuiltConnector>> = {}
+): string[] {
   const out: string[] = [];
+  const owner = new Map(Object.entries(connectors).flatMap(([name, c]) => c.hosts.map((h) => [h, name] as const)));
   for (const [fn, f] of Object.entries(functions)) {
     const u = usage.get(fn);
     if (!u || u.escaped) continue;
@@ -396,7 +409,18 @@ export function usageWarnings(usage: Map<string, Usage>, functions: Readonly<Rec
     unused('pachca.bot', f.pachca?.bot, u.scopes.bot);
     unused('pachca.user', f.pachca?.user?.filter((s) => s !== 'profile:read' || u.scopes.user.size === 0), u.scopes.user);
     unused('calls', f.calls, u.calls);
-    if (u.hosts) unused('fetch', f.fetch, u.hosts);
+    if (u.hosts) {
+      // Коннектор берут целиком: один из его хостов достаточно, чтобы запись `fetch: [sentry]` была нужна
+      const byConnector = new Map<string, string[]>();
+      for (const h of f.fetch ?? []) {
+        const name = owner.get(h);
+        if (name !== undefined) byConnector.set(name, [...(byConnector.get(name) ?? []), h]);
+      }
+      unused('fetch', f.fetch?.filter((h) => !owner.has(h)), u.hosts);
+      for (const [name, hosts] of byConnector) {
+        if (!hosts.some((h) => u.hosts!.has(h))) out.push(`${fn}: fetch: коннектор ${name} объявлен, но его хосты не используются: уберите из объявления`);
+      }
+    }
     if (f.files && u.files === 'none') out.push(`${fn}: files объявлено, но не используется: уберите из объявления`);
     if (f.files === 'write' && u.files === 'read') out.push(`${fn}: файлы только читаются: files: "read"`);
   }

@@ -199,7 +199,7 @@ const conflictText = (app: string, base: number, current: number | undefined, fl
 const REFUSAL_FIX: Record<string, (ship: string) => string> = {
   protocol_unsupported: (ship) => `Соберите приложение на выпуске SDK: npm i @pachca/app-sdk@latest @pachca/app-react@latest, затем ${ship}. ` +
     'Если в тексте сказано, что платформа ещё не поддерживает протокол, дождитесь её обновления',
-  manifest_invalid: () => 'Исправьте объявления функций, browser.ts или подключения, проверьте npx pachca-app check и загрузите снова',
+  manifest_invalid: () => 'Исправьте объявления функций, browser.ts, подключения или коннекторы, проверьте npx pachca-app check и загрузите снова',
   artifact_invalid: () => 'Исправьте код приложения, проверьте npx pachca-app check и загрузите снова',
   migration_blocked: () => 'Данные приложения не подходят под новую схему, код тут ни при чём. Сначала загрузите версию, где поле необязательное ' +
     'или старого типа, приведите данные мутацией, затем загрузите новую схему: https://dev.pachca.com/guides/apps/migrations',
@@ -382,6 +382,61 @@ export async function secret(io: Io, a: Api, t: Target, sub: string | undefined,
   if (!value) throw new CliError('Значение пустое');
   await call(io, a, 'PUT', `${base}/${name}`, { value });
   io.err(`  Секрет ${name} сохранён. Ключ подключения платформа сама добавит в запросы к его хосту, в коде его не пишите\n`);
+}
+
+const CONNECTOR_NAME = /^[a-z][a-z0-9-]{0,31}$/;
+
+/** Коннектор приложения: объявлен в текущей версии (`connectors` в app.json), `configured` значит, что администратор задал OAuth-клиент. */
+interface AppConnector {
+  name: string;
+  hosts: string[];
+  scopes: string[];
+  configured: boolean;
+  enabled: boolean;
+  redirect_uri?: string;
+}
+
+export interface ConnectorFlags {
+  authorizeUrl?: string;
+  tokenUrl?: string;
+  clientId?: string;
+}
+
+/**
+ * Настройки OAuth-клиента коннектора. Они общие для компании: коннектор с этим именем у всех её приложений входит через
+ * один клиент. Секрет платформа хранит зашифрованным и никому не отдаёт, бэкенд Пачки его не хранит.
+ */
+export async function connector(io: Io, a: Api, t: Target, sub: string | undefined, name: string | undefined, flags: ConnectorFlags): Promise<void> {
+  if (sub !== 'set' && sub !== 'rm' && sub !== 'list') throw new CliError('connector: list, set ИМЯ или rm ИМЯ', EXIT.usage);
+  if (sub !== 'list' && !(name && CONNECTOR_NAME.test(name))) {
+    throw new CliError('Имя коннектора: строчные латинские буквы, цифры и -, как в connector({ name }), например sentry', EXIT.usage);
+  }
+  const base = `/apps/${encodeURIComponent(appOf(io.cwd, a, t))}/connectors`;
+  if (sub === 'list') {
+    const r = await call<AppConnector[] | { connectors?: AppConnector[]; redirect_uri?: string }>(io, a, 'GET', base);
+    const list = Array.isArray(r) ? r : (r?.connectors ?? []);
+    const redirect = (Array.isArray(r) ? undefined : r?.redirect_uri) ?? list.find((c) => c.redirect_uri)?.redirect_uri;
+    for (const c of list) {
+      const note = !c.enabled ? 'вход выключен: у платформы не задан публичный адрес' : c.configured ? 'настроен' : 'не настроен';
+      io.out(`${c.name}\t${note}\t${c.hosts.join(',')}${c.scopes.length ? `\t${c.scopes.join(' ')}` : ''}\n`);
+    }
+    if (!list.length) io.err('  В текущей версии нет коннекторов\n');
+    else if (redirect) io.err(`  Адрес возврата для OAuth-клиента в сервисе (redirect URI): ${redirect}\n`);
+    return;
+  }
+  if (sub === 'rm') {
+    await call(io, a, 'DELETE', `${base}/${name}`);
+    io.err(`  Настройки коннектора ${name} удалены, сотрудники больше не смогут войти через него\n`);
+    return;
+  }
+  const field = async (value: string | undefined, prompt: string) => (value ?? (await io.ask(`  ${prompt}: `))).trim();
+  const authorize_url = await field(flags.authorizeUrl, 'Адрес входа сервиса (authorize URL)');
+  const token_url = await field(flags.tokenUrl, 'Адрес обмена кода на токен (token URL)');
+  const client_id = await field(flags.clientId, 'Client ID');
+  const client_secret = await io.ask('  Client Secret: ', { hidden: true });
+  if (!authorize_url || !token_url || !client_id || !client_secret) throw new CliError('Нужны все четыре значения: authorize URL, token URL, client ID и client secret');
+  await call(io, a, 'PUT', `${base}/${name}`, { authorize_url, token_url, client_id, client_secret });
+  io.err(`  Коннектор ${name} настроен. Сотрудники входят из приложения, токены у платформы, в коде их нет\n`);
 }
 
 const VISIBILITIES = ['private', 'link', 'public'];

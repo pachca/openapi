@@ -44,6 +44,13 @@ commands:
       npx pachca-app secret rm <ИМЯ>
     text: Задаёт, перечисляет и удаляет секреты приложения
     flags: [mode, app, profile]
+  connector:
+    usage: |-
+      npx pachca-app connector set <ИМЯ> [--authorize-url <адрес>] [--token-url <адрес>] [--client-id <id>]
+      npx pachca-app connector list
+      npx pachca-app connector rm <ИМЯ>
+    text: Задаёт, перечисляет и удаляет OAuth-клиент коннекторов, через которые сотрудники входят во внешние сервисы
+    flags: [authorize-url, token-url, client-id, mode, app, profile]
   edit:
     usage: npx pachca-app edit [--name <название>] [--icon <эмодзи>] [--visibility <доступ>]
     text: Меняет название, иконку и доступ без новой версии
@@ -60,6 +67,9 @@ flags:
   name: Название. У `ship` это название нового приложения, без флага берётся `pachca.name` из `package.json` или имя папки
   icon: Иконка приложения, эмодзи
   visibility: 'Доступ: `private`, `link` или `public`'
+  authorize-url: Адрес страницы входа сервиса (authorize URL). Без флага команда спросит
+  token-url: Адрес обмена кода на токен (token URL). Без флага команда спросит
+  client-id: Client ID OAuth-клиента, созданного в сервисе. Без флага команда спросит
   profile: Профиль CLI Пачки, от имени которого выполняется команда
   'n': Сколько записей показать, от 1 до 200. Без флага 50
   follow: Ждать новых записей
@@ -82,6 +92,9 @@ flagValues:
   name: название
   icon: эмодзи
   visibility: доступ
+  authorize-url: адрес
+  token-url: адрес
+  client-id: id
   profile: профиль
   'n': число
   approve-consent-screen: хэш
@@ -127,7 +140,7 @@ declarations:
   db: 'Таблицы, которые функция читает (`read`) и пишет (`write`)'
   files: 'Файлы приложения: `"read"` адреса и описания, `"write"` ещё загрузка и удаление'
   pachca: 'Скоупы API Пачки: от бота (`bot`) и от имени сотрудника (`user`)'
-  fetch: 'Внешние хосты и подключения, куда функция ходит через `ctx.fetch`'
+  fetch: 'Внешние хосты, подключения с ключом и коннекторы (вход сотрудника), куда функция ходит через `ctx.fetch`'
   calls: 'Функции, которые эта вызывает или ставит в очередь: `"модуль.функция"`'
 
 v:
@@ -565,6 +578,9 @@ exports:
         DownloadOptions,
         DownloadStatus,
         Files,
+        Connectors,
+        ConnectorStatus,
+        ConnectorError,
         Pachca,
         FileId,
         FunctionRef,
@@ -591,6 +607,7 @@ exports:
         useJob,
         useJobStatus,
         usePachca,
+        useConnector,
         useFileSrc,
         FileImage,
         FileSrc,
@@ -601,6 +618,7 @@ exports:
         JobStatusView,
         JobError,
         UseJobOptions,
+        ConnectorView,
         PachcaEnv,
         Theme,
         FunctionError,
@@ -618,6 +636,7 @@ exports:
         defineSchema,
         defineTable,
         connection,
+        connector,
         audience,
         doc,
         AppError,
@@ -649,6 +668,7 @@ exports:
         FetchResponse,
         ConnectionInput,
         ConnectionPlace,
+        ConnectorInput,
         WebhookRequest,
         WebhookVerifyRequest,
         WebhookVerifyReply,
@@ -698,6 +718,7 @@ exports:
       PachcaOp: типы ctx.pachca
       ScopeOf: типы ctx.pachca
       Connection: значение connection(), пишут через connection
+      Connector: значение connector(), пишут через connector
       CtxDecl: типы Ctx, пишут через Ctx
       BaseCtx: части ctx, их собирает FnCtx
       DbCtx: части ctx, их собирает FnCtx

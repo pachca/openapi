@@ -196,7 +196,9 @@
   .pui-settings-control > .pui-field:only-child > .pui-field-label, .pui-settings-control > .pui-check-switch:only-child .pui-check-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* Строки ложатся от края до края карточки и окна, в форме тоже: отступы вокруг них сняты */
   :is(.pui-card-md > .pui-card-body, .pui-dialog-body, .pui-card-md > .pui-card-body > .pui-form, .pui-dialog-body > .pui-form) > .pui-settings-row { margin-inline: -20px; }
-  :is(.pui-card-md > .pui-card-body, .pui-dialog-body, .pui-card-md > .pui-card-body > .pui-form, .pui-dialog-body > .pui-form) > .pui-settings-row + .pui-settings-row { margin-top: -16px; }
+  :is(.pui-card-md > .pui-card-body, .pui-card-md > .pui-card-body > .pui-form) > .pui-settings-row + .pui-settings-row { margin-top: -16px; }
+  /* В окне промежуток 20: строки так же вплотную */
+  :is(.pui-dialog-body, .pui-dialog-body > .pui-form) > .pui-settings-row + .pui-settings-row { margin-top: -20px; }
   .pui-card-md > .pui-card-body > .pui-settings-row:first-child, .pui-card-md > .pui-card-body > .pui-form:first-child > .pui-settings-row:first-child { margin-top: -20px; }
   .pui-card-md > .pui-card-body > .pui-settings-row:last-child { margin-bottom: -20px; }
   .pui-dialog-body > .pui-settings-row:first-child, .pui-dialog-body > .pui-form:first-child > .pui-settings-row:first-child { margin-top: -16px; }
@@ -214,6 +216,12 @@
   .pui-list-item:first-child { --pui-corner: var(--pui-list-radius) var(--pui-list-radius) 0 0; }
   .pui-list-item:last-child { --pui-corner: 0 0 var(--pui-list-radius) var(--pui-list-radius); }
   .pui-list-item:only-child { --pui-corner: var(--pui-list-radius); }
+  /* Строка в ContextMenu лежит в его обёртке: черта между строками и углы считаются по обёрткам */
+  :is(.pui-list-item, .pui-context-area) + .pui-context-area > .pui-list-item, .pui-context-area + .pui-list-item { border-top: 1px solid var(--pui-border); }
+  .pui-context-area > .pui-list-item { --pui-corner: 0; }
+  .pui-context-area:first-child > .pui-list-item { --pui-corner: var(--pui-list-radius) var(--pui-list-radius) 0 0; }
+  .pui-context-area:last-child > .pui-list-item { --pui-corner: 0 0 var(--pui-list-radius) var(--pui-list-radius); }
+  .pui-context-area:only-child > .pui-list-item { --pui-corner: var(--pui-list-radius); }
   .pui-list-item-open::before, .pui-list-item-open::after, .pui-list-item-open:focus-visible::after { border-radius: var(--pui-corner, 0); }
   .pui-list-item-start { display: flex; flex: none; align-items: center; color: var(--pui-muted-icon); }
   .pui-list-item-main { display: flex; flex: 1 1 120px; align-items: center; gap: 12px; min-width: 0; }

@@ -12,7 +12,7 @@ export interface DrawerProps extends Base<HTMLDivElement> {
   title: ReactNode;
   /** Строка под заголовком */
   description?: ReactNode;
-  /** Закрыть: Esc, значок «Скрыть» в шапке или нажатие мимо панели. Уберите панель из разметки */
+  /** Закрыть: Esc, крестик в шапке или нажатие мимо панели. Уберите панель из разметки */
   onClose: () => unknown;
   /** Содержимое. Длинное прокручивается внутри панели */
   children?: ReactNode;
@@ -37,13 +37,12 @@ export function Drawer({ title, description, onClose, children, actions, classNa
           finalFocus={() => returnTarget(opener) ?? true}
         >
           <DialogContext value={handle}>
-            <span className="pui-drawer-grip" aria-hidden="true" />
             <div className="pui-drawer-header">
               <div className="pui-drawer-heading">
                 <BaseDialog.Title className="pui-drawer-title">{title}</BaseDialog.Title>
                 {description && <BaseDialog.Description className="pui-drawer-description">{description}</BaseDialog.Description>}
               </div>
-              <IconButton icon="chevron-down" label="Скрыть" onClick={handle.close} />
+              <IconButton icon="x" label="Закрыть" onClick={handle.close} />
             </div>
             <div className="pui-drawer-body">{children}</div>
             <div ref={setFooter} className="pui-drawer-footer">

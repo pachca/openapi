@@ -153,7 +153,9 @@
     --pui-shadow-sm: 0 3px 6px rgb(0 0 0 / 3%);
     --pui-shadow-md: 0 1px 3px rgb(0 0 0 / 8%);
     --pui-shadow-lg: 0 3px 6px rgb(0 0 0 / 5%);
-    --pui-shadow-toast: 0 0 2px rgb(0 0 0 / 4%), 0 4px 11px rgb(0 0 0 / 4%), 0 28px 42px rgb(0 0 0 / 10%);
+    --pui-shadow-toast: 0 0 1.771px rgb(0 0 0 / 4%), 0 3.542px 10.625px rgb(0 0 0 / 4%), 0 28.333px 42.5px rgb(0 0 0 / 10%);
+    /* Панель у кнопки (Popover), как в вебе: мягче и шире тени меню */
+    --pui-shadow-popover: 0 3.54px 10.63px rgb(0 0 0 / 4%);
 
     --pui-ease: cubic-bezier(0.4, 0, 0.2, 1);
     --pui-ease-out: cubic-bezier(0, 0, 0.2, 1);

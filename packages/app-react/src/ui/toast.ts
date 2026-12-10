@@ -14,7 +14,7 @@ export interface ToastOptions {
   action?: ToastAction;
 }
 
-/** Короткое уведомление внизу справа, на телефоне внизу во всю ширину. Исчезает само через 5 секунд: `toast("Заявка отправлена", { tone: "success" })`. */
+/** Короткое уведомление внизу справа по размеру текста, на телефоне тоже. Исчезает само через 5 секунд: `toast("Заявка отправлена", { tone: "success" })`. */
 export function toast(text: string, options: ToastOptions = {}): void {
   showToast({ text, tone: options.tone, action: options.action });
 }

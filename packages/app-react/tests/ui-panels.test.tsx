@@ -606,11 +606,60 @@ test("css панелей: узкое окно, уменьшенное движе
   expect(css).toMatch(/@container pui \(max-width: 511\.98px\) \{[^}]*\.pui-accordion-summary \{ padding-inline: 16px; \}\s*\.pui-accordion-panel \{ --pui-accordion-x: 16px; \}/);
   // Список в разделе берёт отступ раздела из переменной: панель сама контейнер, и её ширина отступ не решает
   expect(css).toMatch(/\.pui-accordion-panel > \.pui-list \{ margin: -16px calc\(-1 \* var\(--pui-accordion-x\)\);/);
-  expect(css).toMatch(/@media \(max-width: 479\.98px\) \{\s*\.pui-sheet \{ width: 100%; border-left: 0; box-shadow: none; \}/);
+  // Панель во всю ширину с той же черты, что окна и палитра команд во весь экран: окна веба до 720 px
+  expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-sheet \{ width: 100%; border-left: 0; box-shadow: none; \}/);
+  expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-command \{ inset: 0; width: 100%; height: 100dvh;[^}]*translate: none; border-radius: 0; box-shadow: var\(--pui-sheet-shadow\); animation: pui-sheet-in 0\.25s/);
+  expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^]*\.pui-command \{ animation-name: pui-fade-in; \}/);
+  // Шапка панели как в вебе: промежутки 20, аватар у названия через 10, кнопки шапки через 12, низ без черты, растворяется только снизу
+  expect(css).toMatch(/\.pui-sheet-header \{[^}]*gap: 20px;/);
+  expect(css).toMatch(/\.pui-sheet-start \{[^}]*margin-right: -10px;/);
+  expect(css).toMatch(/\.pui-sheet-actions \{[^}]*gap: 12px; \}/);
+  expect(css).toMatch(/\.pui-sheet-body \{[^}]*padding: 12px 20px 20px;/);
+  expect(css).not.toMatch(/\.pui-sheet-footer \{[^}]*border-top/);
+  expect(css).not.toMatch(/\.pui-drawer-footer \{[^}]*border-top/);
+  expect(css).toMatch(/\.pui-sheet-body \{ -webkit-mask-image: linear-gradient\(to bottom, #000 calc\(100% - var\(--pui-fade-bottom\)\), transparent\);/);
+  // Подсказка клавиш палитры только с мышью на широком экране, сочетания у команд под пальцем скрыты
+  expect(css).toMatch(/@media \(max-width: 719\.98px\), \(hover: none\) \{\s*\.pui-command-hints \{ display: none; \}/);
+  expect(css).toMatch(/@media \(hover: none\) and \(pointer: coarse\) \{\s*\.pui-command-keys \{ display: none; \}/);
+  expect(css).toMatch(/@media \(pointer: coarse\) \{\s*\.pui-command-item \{ min-height: 44px; \}/);
   expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^]*\.pui-sheet \{ animation-name: pui-fade-in; \}/);
   const rules = css.replace(/:root \{[^}]*\}/, "").replace(/mask-image: [^;]*;/g, "");
   expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|oklch\(|hsl\(/i);
   expect(rules).not.toMatch(/--pui-[a-z-]*\d/);
+});
+
+test("css окон: во весь экран уже 720 и выезжает справа, поля через 20, уведомления по размеру текста, панель у кнопки и меню в две строки как в вебе", () => {
+  const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  const tokens = readFileSync("src/ui/css/00-tokens.css", "utf8");
+  // ConfirmModal веба до 720 px: inset-0 h-dvh w-full rounded-none, translate-x-full за 250 мс, тень 0 20 40 .2, фон тоже 250 мс
+  expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-dialog-backdrop \{ animation-duration: 0\.25s; animation-timing-function: cubic-bezier\(0\.2, 0, 0, 1\); \}\s*\.pui-dialog \{ inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0;[^}]*border-radius: 0; box-shadow: var\(--pui-sheet-shadow\); animation: pui-sheet-in 0\.25s cubic-bezier\(0\.2, 0, 0, 1\); \}/);
+  // Правило во весь экран ниже ширин lg, xl и confirm, а уменьшенное движение ниже него
+  const full = css.indexOf("@media (max-width: 719.98px) {");
+  expect(full).toBeGreaterThan(css.indexOf(".pui-confirm { width: 400px; }"));
+  expect(css.indexOf("@media (prefers-reduced-motion: reduce)")).toBeGreaterThan(full);
+  expect(css).toMatch(/\.pui-dialog-body \{[^}]*gap: 20px;/);
+  expect(css).toMatch(/\.pui-dialog-body > \.pui-form \{ gap: 20px; \}/);
+  expect(css).toMatch(/\.pui-popover \{[^}]*gap: 20px;[^}]*box-shadow: var\(--pui-shadow-popover\);/);
+  expect(tokens).toContain("--pui-shadow-popover: 0 3.54px 10.63px rgb(0 0 0 / 4%);");
+  expect(tokens).toContain("--pui-shadow-toast: 0 0 1.771px rgb(0 0 0 / 4%), 0 3.542px 10.625px rgb(0 0 0 / 4%), 0 28.333px 42.5px rgb(0 0 0 / 10%);");
+  // Уведомление и на телефоне справа по размеру текста, в 24 px от краёв
+  expect(css).toContain(".pui-toasts { position: fixed; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom));");
+  expect(css).not.toMatch(/\.pui-toast \{ left: 0; width: auto/);
+  // Пункт в две строки: название 13/16 600, пояснение 12 на 2 ниже, значок приглушён, галочка нет
+  expect(css).toMatch(/\.pui-menu:has\(\.pui-menu-item-tall\) \{ width: min\(320px, var\(--available-width\)\); \}/);
+  expect(css).toMatch(/\.pui-menu-item-tall \.pui-menu-label \{ font-size: 13px; line-height: 16px; font-weight: 600; \}/);
+  expect(css).toMatch(/\.pui-menu-item-tall:not\(\.pui-menu-item-red\) > \.pui-icon:not\(\.pui-menu-check\) \{ color: var\(--pui-muted\); \}/);
+});
+
+test("css ContextMenu: строки в обёртках с чертой и углами списка, под открытым меню подсвечены", () => {
+  const layout = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const chat = readFileSync("src/ui/css/78-chat.css", "utf8");
+  expect(layout).toContain(":is(.pui-list-item, .pui-context-area) + .pui-context-area > .pui-list-item, .pui-context-area + .pui-list-item { border-top: 1px solid var(--pui-border); }");
+  expect(layout).toContain(".pui-context-area:only-child > .pui-list-item { --pui-corner: var(--pui-list-radius); }");
+  // Правила обёрток раньше списков в карточке и в окне: там строки плашками без черты
+  expect(layout.indexOf(".pui-context-area:only-child")).toBeLessThan(layout.indexOf(".pui-card-md > .pui-card-body .pui-list-item {"));
+  expect(chat).toContain(".pui-context-area[data-popup-open] > .pui-list-item { background: var(--pui-card-accent); }");
+  expect(chat).toContain(".pui-context-area[data-popup-open] > .pui-card { background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }");
 });
 
 function WithDrawer({ onClose, stays }: { onClose?: () => void; stays?: boolean }) {
@@ -638,7 +687,7 @@ function WithDrawer({ onClose, stays }: { onClose?: () => void; stays?: boolean 
   );
 }
 
-test("Drawer: в портале с ролью окна, названа, фокус на панели и обратно, закрывается значком", async () => {
+test("Drawer: в портале с ролью окна, названа, фокус на панели и обратно, без ручки, закрывается крестиком", async () => {
   const { el } = await render(<WithDrawer />);
   await openSheet();
   const drawer = one('[role="dialog"]');
@@ -647,10 +696,11 @@ test("Drawer: в портале с ролью окна, названа, фоку
   expect(document.getElementById(drawer.getAttribute("aria-labelledby")!)?.textContent).toBe("Выберите комнату");
   expect(document.getElementById(drawer.getAttribute("aria-describedby")!)?.textContent).toBe("Свободны сейчас");
   expect(focused()).toBe(drawer);
-  expect(one(".pui-drawer-grip").getAttribute("aria-hidden")).toBe("true");
+  expect(all(".pui-drawer-grip")).toHaveLength(0);
   expect(one(".pui-drawer-body").textContent).toBe("комнаты");
   expect(one(".pui-drawer-footer").textContent).toBe("Забронировать");
-  await click(button("Скрыть"));
+  expect(all(".pui-drawer-header > button").map((b) => b.getAttribute("aria-label"))).toEqual(["Закрыть"]);
+  await click(button("Закрыть"));
   await pause(60);
   expect(all('[role="dialog"]')).toHaveLength(0);
   expect(focused().id).toBe("open");
@@ -756,6 +806,19 @@ test("Command: Enter и нажатие вызывают команду посл�
   await click(all('[role="option"]')[3]!);
   await pause(30);
   expect(toasts().join(" ")).toContain("Не получилось");
+});
+
+test("Command: строка крестика, значки 20, подсказка клавиш внизу", async () => {
+  const closed = vi.fn();
+  await render(<Command label="Команды" items={COMMANDS} onClose={closed} />);
+  await pause(30);
+  const palette = one('[role="dialog"]');
+  expect([...palette.children].map((child) => child.className)).toEqual(["pui-command-close", "pui-command-search", "pui-command-list", "pui-command-hints"]);
+  expect(one(".pui-command-item svg").getAttribute("width")).toBe("20");
+  expect(one('.pui-command-hints[role="note"]').textContent).toBe("↑↓Выбрать↵ОткрытьEscЗакрыть");
+  await click(one(".pui-command-close > button"));
+  expect(one(".pui-command-close > button").getAttribute("aria-label")).toBe("Закрыть");
+  expect(closed).toHaveBeenCalledTimes(1);
 });
 
 test("Command: Esc закрывает окно, пока строка пуста", async () => {

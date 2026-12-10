@@ -165,6 +165,8 @@ test("ContextMenu: правая кнопка по области открыва�
   expect(document.querySelector('[role="menu"]')).toBeNull();
   await act(async () => void $("#area").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })));
   await pause(60);
+  // Обёртка знает, что меню открыто: по ней строка под меню остаётся подсвеченной
+  expect($(".pui-context-area").hasAttribute("data-popup-open")).toBe(true);
   expect(all('[role="menuitem"]').map((item) => item.textContent)).toEqual(["Изменить", "Удалить"]);
   expect($(".pui-menu-item-red").textContent).toBe("Удалить");
   await click(all('[role="menuitem"]')[0]!);

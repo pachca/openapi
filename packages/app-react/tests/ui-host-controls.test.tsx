@@ -36,12 +36,15 @@ test("без параметра угол не занят: ни атрибута,
   expect(html.getAttribute("style")).toBeNull();
 });
 
-test("стили: шапка экрана, шапка панели и узкое окно оставляют угол по --pui-controls-*", () => {
+test("стили: шапка экрана, шапка панели, окно и палитра во весь экран оставляют угол по --pui-controls-*", () => {
   const css = ["00-tokens", "20-layout", "30-overlays", "72-panels"].map((f) => readFileSync(`src/ui/css/${f}.css`, "utf8")).join("\n");
   expect(css).toContain(":root[data-pachca-controls] {");
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-page:not\(\.pui-page-inside\) > \.pui-page-head \{ padding-right: var\(--pui-controls-end\); \}/);
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-sheet-header \{ padding-right: max\(12px, var\(--pui-controls-end\)\); \}/);
-  expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-dialog \{ top: max\(16px, env\(safe-area-inset-top\), var\(--pui-controls-bottom\)\);/);
+  // Низкое широкое окно начинается ниже кнопок, во весь экран (уже 720) шапка окна и строка крестика палитры тоже: свой крестик не рядом с крестиком Пачки
+  expect(css).toMatch(/@media \(min-width: 720px\) and \(max-height: 560px\) \{\s*:root\[data-pachca-controls\] \.pui-dialog \{ top: max\(16px, env\(safe-area-inset-top\), var\(--pui-controls-bottom\)\);/);
+  expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*:root\[data-pachca-controls\] \.pui-dialog-header \{ padding-top: max\(20px, var\(--pui-controls-bottom\)\); \}/);
+  expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-command-close \{ padding-top: max\(10px, var\(--pui-controls-bottom\)\); \}/);
 });
 
 test("сборка приложения не вырезает чтение controls: в sideEffects и сам модуль, и точка входа, которая его подключает", () => {

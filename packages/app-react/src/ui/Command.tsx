@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { Icon } from "./Icon.js";
+import { IconButton } from "./IconButton.js";
 import { Kbd } from "./Kbd.js";
 import { SearchInput } from "./SearchInput.js";
 import type { IconName } from "./icons.js";
@@ -40,7 +41,7 @@ export interface CommandProps extends Base<HTMLDivElement> {
   label: string;
   /** Команды по порядку: сразу или группами с подписью */
   items: readonly (CommandItem | CommandGroup)[];
-  /** Закрыть: Esc, нажатие мимо окна или выбор команды. Уберите окно из разметки */
+  /** Закрыть: Esc, нажатие мимо окна, выбор команды или крестик, когда окно во весь экран (уже 720 пикселей). Уберите окно из разметки */
   onClose: () => unknown;
   /** Текст в пустой строке поиска. @default "Что сделать?" */
   placeholder?: string;
@@ -51,7 +52,7 @@ export interface CommandProps extends Base<HTMLDivElement> {
 const isGroup = (entry: CommandItem | CommandGroup): entry is CommandGroup => "items" in entry;
 const fold = (text: string) => text.toLowerCase().replaceAll("ё", "е");
 
-/** Окно с поиском по командам, как «быстрый переход» в редакторах: сотрудник набирает слово, стрелки выбирают, Enter вызывает. Открыто, пока отрисовано. Сочетание, которое его открывает, оставьте приложению (`keydown` на экране). */
+/** Окно с поиском по командам, как «быстрый переход» в редакторах: сотрудник набирает слово, стрелки выбирают, Enter вызывает, внизу подсказка клавиш. В окне уже 720 пикселей оно во весь экран с крестиком. Открыто, пока отрисовано. Сочетание, которое его открывает, оставьте приложению (`keydown` на экране) и повторите кнопкой. */
 export function Command({ label, items, onClose, placeholder = "Что сделать?", empty = "Ничего не найдено", className, style, id, ref }: CommandProps) {
   const { opener, layer, handle, setPopup, setBackdrop, onOpenChange } = useOverlay(onClose, ref, "fade");
   const [query, setQuery] = useState("");
@@ -104,6 +105,9 @@ export function Command({ label, items, onClose, placeholder = "Что сдел�
           finalFocus={() => returnTarget(opener) ?? true}
         >
           <DialogContext value={handle}>
+            <div className="pui-command-close">
+              <IconButton icon="x" label="Закрыть" onClick={handle.close} />
+            </div>
             <div className="pui-command-search" onKeyDown={onKeyDown} role="combobox" aria-expanded="true" aria-haspopup="listbox" aria-controls={`${base}-list`} aria-activedescendant={active ? `${base}-${active.id}` : undefined}>
               <SearchInput
                 label={label}
@@ -130,7 +134,7 @@ export function Command({ label, items, onClose, placeholder = "Что сдел�
                       onPointerMove={() => !item.disabled && enabled[at] !== item && setAt(enabled.indexOf(item))}
                       onClick={() => pick(item)}
                     >
-                      {item.icon && <Icon name={item.icon} size={18} />}
+                      {item.icon && <Icon name={item.icon} size={20} />}
                       <span className="pui-command-label">{item.label}</span>
                       {item.keys && (
                         <span className="pui-command-keys" aria-hidden="true">
@@ -144,6 +148,23 @@ export function Command({ label, items, onClose, placeholder = "Что сдел�
                 </div>
               ))}
               {flat.length === 0 && <div className="pui-command-empty">{empty}</div>}
+            </div>
+            <div className="pui-command-hints" role="note">
+              <span>
+                <Kbd>↑</Kbd>
+                <Kbd>↓</Kbd>
+                Выбрать
+              </span>
+              <span className="pui-command-hints-end">
+                <span>
+                  <Kbd>↵</Kbd>
+                  Открыть
+                </span>
+                <span>
+                  <Kbd>Esc</Kbd>
+                  Закрыть
+                </span>
+              </span>
             </div>
           </DialogContext>
         </BaseDialog.Popup>

@@ -79,7 +79,12 @@
   .pui-trace-running .pui-trace-title { color: var(--pui-muted); }
   .pui-trace-detail { color: var(--pui-muted); font-size: 13px; line-height: 16px; overflow-wrap: anywhere; }
   .pui-context-area { display: contents; }
-  .pui-hovercard { gap: 8px; padding: 16px; }
+  /* Пока меню открыто, строка или карточка под ним подсвечена, как в вебе (папки чатов, сотрудники) */
+  .pui-context-area[data-popup-open] > .pui-list-item { background: var(--pui-card-accent); }
+  .pui-context-area[data-popup-open] > .pui-card { background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }
+  .pui-dialog .pui-context-area[data-popup-open] > .pui-list-item { background: var(--pui-button-accent); }
+  /* Карточка у наведения с тенью меню, как карточка сотрудника веба (Markup.tsx), а не мягкой тенью Popover */
+  .pui-hovercard { gap: 8px; padding: 16px; box-shadow: var(--pui-shadow-lg); }
   /* Ячейки 40, как CodeInput веба. Где места меньше (карточка в сайдбаре 350), сжимаются, а не вылезают за край */
   .pui-otp { display: flex; gap: 8px; min-width: 0; max-width: 100%; }
   .pui-otp-cell { box-sizing: border-box; flex: 0 1 40px; width: auto; min-width: 0; height: 48px; padding: 7px; border: 1px solid transparent; border-radius: var(--pui-radius-xs); background: var(--pui-primary-soft); color: var(--pui-foreground-primary); font: inherit; font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; caret-color: var(--pui-foreground-primary); transition: border-color 0.2s, background-color 0.2s, opacity 0.2s; }

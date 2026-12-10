@@ -63,6 +63,12 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
  * 1.1.0 removed the arguments that let the server fetch a link a model wrote.
  */
 const UNUSED_RELEASES = new Set(['1.0.0']);
+
+/**
+ * Tools of the apps platform are in beta: their tools and arguments may change
+ * or go in a minor step. Recognised by the scope: `apps:*` and `app_functions:*`.
+ */
+const isBeta = (tool) => /^(apps|app_functions):/.test(String(tool.scope ?? ''));
 const major = (version) => Number(String(version).split('.')[0]);
 const minor = (version) => Number(String(version).split('.')[1]);
 
@@ -291,6 +297,7 @@ async function checkStep() {
   const current = new Map(allTools(manifest).map((tool) => [tool.name, new Set(argsOf(tool))]));
   const removed = [];
   for (const tool of allTools(previous)) {
+    if (isBeta(tool)) continue;
     const args = current.get(tool.name);
     if (!args) removed.push(tool.name);
     else for (const arg of argsOf(tool)) if (!args.has(arg)) removed.push(`${tool.name}.${arg}`);

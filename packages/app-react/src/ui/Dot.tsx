@@ -1,6 +1,7 @@
-import type { CSSProperties } from "react";
+import { useContext, type CSSProperties } from "react";
 import type { Base, Tone } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
+import { TipContext, useTip } from "./internal/tip.js";
 
 export interface DotProps extends Base<HTMLSpanElement> {
   /** Цвет по смыслу. @default "blue" */
@@ -15,13 +16,18 @@ export interface DotProps extends Base<HTMLSpanElement> {
 
 /** Цветной кружок: непрочитанное, категория, состояние. */
 export function Dot({ tone = "blue", color, size = "md", label, className, style, id, ref }: DotProps) {
+  const inTip = useContext(TipContext);
+  const [tip, hint] = useTip(inTip ? null : label, false);
   return (
-    <span
-      ref={ref}
-      id={id}
-      className={cx("pui-dot", !color && `pui-dot-${tone}`, size === "lg" && "pui-dot-lg", className)}
-      style={color ? ({ "--pui-own": color, ...style } as CSSProperties) : style}
-      {...(label ? { role: "img", "aria-label": label, title: label } : { "aria-hidden": true })}
-    />
+    <>
+      <span
+        ref={ref}
+        id={id}
+        className={cx("pui-dot", !color && `pui-dot-${tone}`, size === "lg" && "pui-dot-lg", className)}
+        style={color ? ({ "--pui-own": color, ...style } as CSSProperties) : style}
+        {...(label ? { role: "img", "aria-label": label, ...tip } : { "aria-hidden": true })}
+      />
+      {hint}
+    </>
   );
 }

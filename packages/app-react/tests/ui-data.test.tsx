@@ -19,6 +19,7 @@ import { Person } from "../src/ui/Person.tsx";
 import { Skeleton } from "../src/ui/Skeleton.tsx";
 import { Table } from "../src/ui/Table.tsx";
 import { Badge } from "../src/ui/Badge.tsx";
+import { Tooltip } from "../src/ui/Tooltip.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -49,6 +50,9 @@ const byText = (selector: string, value: string) => {
   return found;
 };
 const toasts = () => all(".pui-toast:not([data-leaving]) p").map(text);
+const point = (el: Element, type: "pointerover" | "pointerout", pointerType = "mouse") =>
+  act(async () => void el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType, relatedTarget: document.body } as PointerEventInit)));
+const tips = () => all(".pui-tip:not([data-leaving])").map(text);
 
 async function press(el: Element) {
   await act(async () => {
@@ -117,6 +121,47 @@ test("Avatar: картинка не загрузилась, остаются б�
   expect(text($(".pui-avatar", el))).toBe("ИП");
 });
 
+test("Avatar, Dot, AvatarGroup: имя в подсказке Пачки под указателем, а не в title, на касание её нет", async () => {
+  const el = await render(
+    <>
+      <Avatar name="Анна Смирнова" />
+      <Dot label="Непрочитано" />
+      <Avatar name="Бот" decorative />
+      <Tooltip content="Своя">
+        <Avatar name="Иван Петров" />
+      </Tooltip>
+      <AvatarGroup people={["Анна", "Иван", "Мария", "Олег"].map((name) => ({ name }))} />
+    </>
+  );
+  expect(all("[title]", el)).toHaveLength(0);
+  const [avatar, decorative, inside] = all(".pui-avatar", el);
+  await point(avatar!, "pointerover", "touch");
+  await wait(350);
+  expect(tips()).toEqual([]);
+  await point(avatar!, "pointerover");
+  await wait(350);
+  expect(tips()).toEqual(["Анна Смирнова"]);
+  expect($(".pui-tip").getAttribute("aria-hidden")).toBe("true");
+  await point(avatar!, "pointerout");
+  await point($(".pui-dot", el), "pointerover");
+  await wait(20);
+  expect(tips()).toEqual(["Непрочитано"]);
+  await point($(".pui-dot", el), "pointerout");
+  await point(decorative!, "pointerover");
+  await wait(350);
+  expect(tips()).toEqual([]);
+  await point(decorative!, "pointerout");
+  await point(inside!, "pointerover");
+  await wait(350);
+  expect(tips()).toEqual(["Своя"]);
+  await point(inside!, "pointerout");
+  await point($(".pui-avatars-rest", el), "pointerover");
+  await wait(20);
+  expect(tips()).toEqual(["Олег"]);
+  await point($(".pui-avatars-rest", el), "pointerout");
+  await wait(200);
+});
+
 test("Person: имя читается один раз, вторая строка и бейдж на месте", async () => {
   const el = await render(<Person name="Анна Смирнова" description="Дизайнер" badge={<Badge>Гость</Badge>} />);
   expect(all("[aria-label]", el)).toHaveLength(0);
@@ -134,7 +179,7 @@ test("AvatarGroup: первые три и число остальных, име�
   expect(text(el)).toBe("");
 });
 
-test("Counter, Dot, Badge, EmojiIcon", async () => {
+test("Counter, Dot, EmojiIcon", async () => {
   const el = await render(
     <>
       <Counter value={0} />
@@ -143,7 +188,6 @@ test("Counter, Dot, Badge, EmojiIcon", async () => {
       <Counter value={1200} max={999} />
       <Dot />
       <Dot label="Непрочитано" />
-      <Badge color="#ffe08a">Техника</Badge>
       <EmojiIcon emoji="🏖" />
     </>
   );
@@ -151,7 +195,6 @@ test("Counter, Dot, Badge, EmojiIcon", async () => {
   const dots = all(".pui-dot", el);
   expect(dots.map((dot) => dot.getAttribute("aria-label"))).toEqual([null, "Непрочитано"]);
   expect(dots[0]!.getAttribute("aria-hidden")).toBe("true");
-  expect($(".pui-badge", el).style.getPropertyValue("--pui-own")).toBe("#ffe08a");
   expect($(".pui-emoji", el).getAttribute("aria-hidden")).toBe("true");
 });
 
@@ -159,14 +202,14 @@ test("Tag: крупный кружок цвета тега и название, 
   const el = await render(
     <>
       <Tag>Вся_компания</Tag>
-      <Tag color="#8a2be2">Design</Tag>
+      <Tag color="#8739E5">Design</Tag>
       <Tag tone="green">Найм</Tag>
     </>
   );
   const tags = all(".pui-tag", el);
   expect(tags.map(text)).toEqual(["Вся_компания", "Design", "Найм"]);
   expect(tags.every((tag) => $(".pui-dot", tag).classList.contains("pui-dot-lg"))).toBe(true);
-  expect($(".pui-dot", tags[1]!).style.getPropertyValue("--pui-own")).toBe("#8a2be2");
+  expect($(".pui-dot", tags[1]!).style.getPropertyValue("--pui-own")).toBe("#8739E5");
   expect($(".pui-dot", tags[2]!).classList.contains("pui-dot-green")).toBe(true);
 });
 

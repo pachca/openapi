@@ -106,7 +106,7 @@
   .pui-grid > * { min-width: 0; }
   @container pui (max-width: 383.98px) { .pui-grid { gap: 12px; } }
   /* Кнопка, метка и значок в столбце не растягиваются на всю ширину */
-  :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover, :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover) > .pui-tooltip) > :is(.pui-button:not(.pui-wide), .pui-icon-button, .pui-badge, .pui-counter, .pui-link, .pui-avatar, .pui-avatars, .pui-emoji, .pui-dot, .pui-icon, .pui-spinner, .pui-kbd, .pui-tag, .pui-attachment, .pui-toggle, .pui-button-group, .pui-bubble) { align-self: flex-start; }
+  :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover, :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover) > .pui-tooltip) > :is(.pui-button:not(.pui-wide), .pui-icon-button, .pui-badge, .pui-counter, .pui-link, .pui-avatar, .pui-avatars, .pui-emoji, .pui-dot, .pui-icon, .pui-spinner, .pui-kbd, .pui-tag, .pui-attachment, .pui-toggle, .pui-button-group, .pui-bubble, .pui-person, .pui-pcard-wrap) { align-self: flex-start; }
 
   /* Заголовок, текст, линия */
   .pui-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; }

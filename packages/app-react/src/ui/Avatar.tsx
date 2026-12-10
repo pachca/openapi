@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Icon } from "./Icon.js";
 import type { IconName } from "./icons.js";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
+import { TipContext, useTip } from "./internal/tip.js";
 
 export interface AvatarProps extends Base<HTMLSpanElement> {
   /** Имя: из него буквы и цвет, у одного имени цвет всегда один */
@@ -39,35 +40,42 @@ export function Avatar({ name, src, size = 36, shape = "circle", icon, decorativ
   const [shown, setShown] = useState<string>();
   const [failed, setFailed] = useState<string>();
   const picture = src && src !== failed ? src : undefined;
+  // Имя в подсказке Пачки под указателем, а не в системной `title`. Внутри `Tooltip` и `PersonCard` своей подсказки нет
+  const inTip = useContext(TipContext);
+  const [tip, hint] = useTip(decorative || inTip ? null : name, false);
   return (
-    <span
-      ref={ref}
-      id={id}
-      style={style}
-      className={cx(
-        "pui-avatar",
-        `pui-avatar-${size}`,
-        shape === "square" && "pui-avatar-square",
-        picture ? "pui-avatar-picture" : icon ? "pui-avatar-icon" : `pui-avatar-c${colorOf(name)}`,
-        className
-      )}
-      {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": name, title: name })}
-    >
-      {picture ? (
-        <img
-          key={picture}
-          src={picture}
-          alt=""
-          draggable={false}
-          className={picture === shown ? "pui-shown" : undefined}
-          onLoad={() => setShown(picture)}
-          onError={() => setFailed(picture)}
-        />
-      ) : icon ? (
-        <Icon name={icon} size={ICON_SIZES[size]} />
-      ) : (
-        lettersOf(name, shape === "square" ? 1 : 2)
-      )}
-    </span>
+    <>
+      <span
+        ref={ref}
+        id={id}
+        style={style}
+        className={cx(
+          "pui-avatar",
+          `pui-avatar-${size}`,
+          shape === "square" && "pui-avatar-square",
+          picture ? "pui-avatar-picture" : icon ? "pui-avatar-icon" : `pui-avatar-c${colorOf(name)}`,
+          className
+        )}
+        {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": name, ...tip })}
+      >
+        {picture ? (
+          <img
+            key={picture}
+            src={picture}
+            alt=""
+            loading="lazy"
+            draggable={false}
+            className={picture === shown ? "pui-shown" : undefined}
+            onLoad={() => setShown(picture)}
+            onError={() => setFailed(picture)}
+          />
+        ) : icon ? (
+          <Icon name={icon} size={ICON_SIZES[size]} />
+        ) : (
+          lettersOf(name, shape === "square" ? 1 : 2)
+        )}
+      </span>
+      {hint}
+    </>
   );
 }

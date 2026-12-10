@@ -14,7 +14,7 @@
   }
 
   /* Аватар */
-  .pui-avatar { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; width: 36px; height: 36px; border-radius: 50%; color: var(--pui-avatar-foreground); font-size: 13px; line-height: 36px; font-weight: 700; white-space: nowrap; vertical-align: middle; -webkit-user-select: none; user-select: none; }
+  .pui-avatar { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; width: 36px; height: 36px; border-radius: 50%; color: var(--pui-avatar-foreground); font-size: 13px; line-height: 36px; font-weight: 700; white-space: nowrap; vertical-align: top; -webkit-user-select: none; user-select: none; }
   .pui-avatar-20 { width: 20px; height: 20px; font-size: 9px; line-height: 20px; font-weight: 800; letter-spacing: -0.3px; }
   .pui-avatar-28 { width: 28px; height: 28px; font-size: 11px; line-height: 28px; }
   .pui-avatar-48 { width: 48px; height: 48px; font-size: 15px; line-height: 48px; }
@@ -34,13 +34,14 @@
   .pui-avatar-c7 { background: var(--pui-avatar-7); }
   .pui-avatar-icon { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
   .pui-avatar-picture { background: var(--pui-accent-elevated); }
-  .pui-avatar > img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.09s linear; }
+  .pui-avatar > img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 90ms ease-in-out; }
   .pui-avatar > img.pui-shown { opacity: 1; }
 
   .pui-person { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; vertical-align: top; text-align: left; }
   .pui-person-two { gap: 12px; }
   .pui-person-text { display: flex; flex-direction: column; min-width: 0; }
   .pui-person-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .pui-person:not(.pui-person-two) .pui-person-line { gap: 8px; }
   .pui-person-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .pui-person-description { overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -65,9 +66,6 @@
   .pui-badge-yellow { background: var(--pui-yellow-banner); color: var(--pui-foreground-yellow); }
   .pui-badge-red { background: var(--pui-destructive-banner); color: var(--pui-destructive); }
   .pui-badge-purple { background: var(--pui-purple-banner); color: var(--pui-purple); }
-  /* Свой фон: текст чёрный или белый, что читается. Фильтр считает это из того же цвета, поэтому годится любая его запись */
-  .pui-badge-own { background: var(--pui-own); color: var(--pui-own); }
-  .pui-badge-own > .pui-badge-text { filter: invert(1) grayscale(1) contrast(999); }
 
   .pui-counter { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--pachca-primary); color: var(--pachca-primary-fg); font-size: 12px; line-height: 20px; font-weight: 500; vertical-align: middle; }
   .pui-counter-muted { background: var(--pui-accent-elevated); color: var(--pui-muted); }

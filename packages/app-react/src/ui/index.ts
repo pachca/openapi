@@ -104,7 +104,7 @@ export { type Tone } from "./internal/base.js";
 export { Avatar, type AvatarProps } from "./Avatar.js";
 export { AvatarGroup, type AvatarGroupProps, type AvatarGroupPerson } from "./AvatarGroup.js";
 export { Person, type PersonProps } from "./Person.js";
-export { PersonCard, type PersonCardProps, type PersonCardPerson } from "./PersonCard.js";
+export { PersonCard, type PersonCardProps, type PersonCardPerson, type PersonCardTag } from "./PersonCard.js";
 export { EmojiIcon, type EmojiIconProps } from "./EmojiIcon.js";
 
 // Графики

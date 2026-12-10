@@ -20,7 +20,7 @@ export function HoverCard({ trigger, children, width = 282, align = "center", cl
     <PreviewCard.Root>
       <PreviewCard.Trigger render={trigger} />
       <PreviewCard.Portal className="pui-portal">
-        <PreviewCard.Positioner className="pui-positioner" positionMethod="fixed" sideOffset={8} collisionPadding={8} align={align}>
+        <PreviewCard.Positioner className="pui-positioner" positionMethod="fixed" side="top" sideOffset={8} collisionPadding={8} align={align}>
           <PreviewCard.Popup ref={ref} id={id} className={cx("pui-popup pui-popover pui-hovercard", className)} style={{ width, ...style }}>
             {children}
           </PreviewCard.Popup>

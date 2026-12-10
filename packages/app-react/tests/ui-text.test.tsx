@@ -535,7 +535,7 @@ const anna: PersonCardPerson = {
   status: "🏖 В отпуске",
   away: "Вернусь 15 декабря",
   presence: "away",
-  tags: ["Продажи", "Москва"],
+  tags: ["Продажи", { name: "Москва", color: "#1270E3" }],
   kind: "guest",
 };
 const card = () => document.querySelector<HTMLElement>(".pui-pcard");
@@ -564,8 +564,15 @@ test("PersonCard: открывается нажатием, показывает 
   assert.equal(text($(".pui-pcard-status", popup)), "🏖 В отпуске");
   assert.equal(text($(".pui-pcard-away", popup)), "Вернусь 15 декабря");
   assert.deepEqual(all(".pui-pcard-contacts p", popup).map(text), ["anna@example.com", "+7 900 123-45-67"]);
-  assert.deepEqual(all(".pui-pcard-tags .pui-tag", popup).map(text), ["Продажи", "Москва"]);
-  assert.equal(text($(".pui-pcard-line .pui-badge", popup)), "Гость");
+  const tags = all(".pui-pcard-tags .pui-tag", popup);
+  assert.deepEqual(tags.map(text), ["Продажи", "Москва"]);
+  assert.equal($(".pui-dot", tags[0]!).style.getPropertyValue("--pui-own"), "");
+  assert.equal($(".pui-dot", tags[1]!).style.getPropertyValue("--pui-own"), "#1270E3");
+  // Как в Пачке: имя, статус, затем «Гость»
+  assert.deepEqual(
+    [...$(".pui-pcard-line", popup).children].map((el) => el.className),
+    ["pui-pcard-name", "pui-pcard-status", "pui-badge pui-badge-gray"]
+  );
   assert.equal($(".pui-pcard-avatar", popup).dataset.presence, "away");
   await key("Escape");
   await wait(200);
@@ -634,6 +641,11 @@ test("PersonCard: кнопка внизу делает своё и закрыв�
       <Avatar name="Анна Смирнова" />
     </PersonCard>
   );
+  // Имя покажет сама карточка: у аватара внутри своей подсказки нет
+  const avatar = $(".pui-pcard-trigger .pui-avatar");
+  await act(async () => void avatar.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })));
+  await wait(350);
+  assert.equal(document.querySelectorAll(".pui-tip").length, 0);
   await press($(".pui-pcard-trigger"));
   await wait(60);
   const write = [...card()!.querySelectorAll("button")].find((b) => text(b) === "Написать")!;
@@ -652,7 +664,7 @@ test("PersonCard: пока сотрудника нет, заготовка, `nul
   await press($(".pui-pcard-trigger"));
   await wait(60);
   assert.equal($('.pui-pcard [role="img"]').getAttribute("aria-label"), "Загрузка");
-  assert.equal(all(".pui-pcard .pui-skeleton-line").length, 2);
+  assert.equal(all(".pui-pcard .pui-skeleton-line").length, 1);
   assert.equal(all(".pui-pcard button").length, 0);
   await render(
     <PersonCard person={null}>

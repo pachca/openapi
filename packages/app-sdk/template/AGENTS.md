@@ -359,9 +359,10 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Календари CalendarWeek(label, date, onDateChange, events, onEventClick, onSlotClick, hours, actions), CalendarMonth(label,
               month, onMonthChange, events, onEventClick, onDayClick, actions), Timeline(label, month, onMonthChange, rows, events,
               onDayClick, actions), weekStart(дата) даёт понедельник для запроса недели
-    Значения  Badge(tone: gray | blue | green | yellow | red) плашка статуса, Tag(tone, color) тег Пачки: кружок и название, Counter(value), Dot(tone), Person(name, src, description),
-              Avatar(name, src), AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг
-              Person или Avatar: карточка сотрудника при наведении или нажатии
+    Значения  Badge(tone: gray | blue | green | yellow | red | purple) плашка статуса или роли, Tag(tone, color) тег Пачки:
+              кружок и название, Counter(value), Dot(tone), Person(name, src, description), Avatar(name, src), AvatarGroup(people),
+              EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг Person или Avatar: карточка сотрудника при
+              наведении или нажатии
     Текст     Markdown(text, size: md | sm, me, onMention) как в Пачке, HTML в тексте остаётся текстом, ExpandableText(lines,
               onMore) режет длинное до «Подробнее», CopyField(value, mono) значение с кнопкой «Скопировать», CodeBlock(code, language)
     Переписка Message(name, avatar, icon, time, status: sending | failed, onRetry) плоская строка как в Пачке, Bubble(tone) пузырь для ответов ассистента, Marker(tone) плашка «Сегодня», Attachment(name,

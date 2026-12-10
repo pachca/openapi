@@ -8,7 +8,7 @@ export interface TagProps extends Base<HTMLSpanElement> {
   children: ReactNode;
   /** Цвет кружка по смыслу. @default "gray" */
   tone?: Tone;
-  /** Свой цвет кружка вместо `tone`, цвет тега из данных */
+  /** Свой цвет кружка вместо `tone`, цвет тега из данных. Цвета тегов Пачки: `#F5317F`, `#FFA84F`, `#54D169`, `#39D7B9`, `#029CF5`, `#1270E3`, `#8739E5`, `#B122E5`, `#E83A30`, `#E86830`, `#C67D53`, `#E88C30`, `#E6D739`, `#A0DF31`, `#30C9E8`, `#848484`, `#333333` */
   color?: string;
 }
 

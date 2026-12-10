@@ -288,7 +288,6 @@ export function BadgeExample() {
       <Badge tone="green">Готово</Badge>
       <Badge tone="red">Отказ</Badge>
       <Badge tone="purple">Важно</Badge>
-      <Badge color="#f4a261">Маркетинг</Badge>
     </Row>
   );
 }
@@ -296,9 +295,9 @@ export function BadgeExample() {
 export function TagExample() {
   return (
     <Row gap={8}>
-      <Tag color="#3b6fe0">Вся_компания</Tag>
-      <Tag color="#888888">Команда_успеха</Tag>
-      <Tag color="#8a2be2">Design</Tag>
+      <Tag color="#1270E3">Вся_компания</Tag>
+      <Tag color="#848484">Команда_успеха</Tag>
+      <Tag color="#8739E5">Design</Tag>
       <Tag tone="green">Найм</Tag>
     </Row>
   );
@@ -333,7 +332,7 @@ export function DotExample() {
         <Dot tone="gray" /> Не в сети
       </Row>
       <Row>
-        <Dot color="#f4a261" /> Маркетинг
+        <Dot color="#FFA84F" /> Маркетинг
       </Row>
     </Row>
   );
@@ -419,11 +418,13 @@ export function PersonCardExample() {
         presence: "online",
         email: "orlova@example.com",
         phone: "+7 900 100-20-30",
-        tags: ["Финансы", "Москва"],
+        tags: [
+          { name: "Финансы", color: "#54D169" },
+          { name: "Москва", color: "#1270E3" },
+        ],
       }}
       actions={
         <Button
-          size="sm"
           icon="user-plus"
           onClick={() => toast("Анна Орлова отвечает за заявку", { tone: "success" })}
         >

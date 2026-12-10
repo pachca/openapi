@@ -9,7 +9,14 @@ import { cx } from "./internal/cx.js";
 import { DialogContext } from "./internal/dialogContext.js";
 import { setOpener } from "./internal/layers.js";
 import { lastSeenText } from "./internal/presence.js";
-import { focusByKeyboard, listen } from "./internal/tip.js";
+import { focusByKeyboard, listen, TipContext } from "./internal/tip.js";
+
+export interface PersonCardTag {
+  /** Название тега */
+  name: string;
+  /** Цвет кружка: цвет тега из данных, например `#54D169` */
+  color?: string;
+}
 
 export interface PersonCardPerson {
   /** Имя и фамилия */
@@ -32,8 +39,8 @@ export interface PersonCardPerson {
   email?: string;
   /** Телефон */
   phone?: string;
-  /** Теги сотрудника */
-  tags?: readonly string[];
+  /** Теги сотрудника: название или `PersonCardTag` с цветом */
+  tags?: readonly (string | PersonCardTag)[];
   /** «Бот» или «Гость» рядом с именем */
   kind?: "bot" | "guest";
 }
@@ -43,7 +50,7 @@ export interface PersonCardProps extends Base<HTMLDivElement> {
   person: PersonCardPerson | null | undefined;
   /** На что навести: `Person`, `Avatar` или имя */
   children: ReactElement;
-  /** Кнопки внизу: «Написать», «Профиль». Нажатие закрывает карточку */
+  /** Кнопки внизу обычного размера: «Написать», «Профиль». Нажатие закрывает карточку */
   actions?: ReactNode;
   /** Карточку открыли или закрыли: удобно загрузить сотрудника только при открытии */
   onOpenChange?: (open: boolean) => unknown;
@@ -98,31 +105,42 @@ export function PersonCard({ person, children, actions, onOpenChange, className,
         change(next);
       }}
     >
-      <Popover.Trigger
-        id={triggerId}
-        render={trigger}
-        nativeButton={children.type === "button"}
-        openOnHover
-        delay={DELAY}
-        closeDelay={150}
-        className="pui-pcard-trigger"
-        onFocus={(event: FocusEvent<HTMLElement>) => {
-          if (!focusByKeyboard() || current.current || event.target !== event.currentTarget) return;
-          clearTimeout(timer.current);
-          timer.current = setTimeout(() => {
-            by.current = "focus";
-            change(true);
-          }, DELAY);
-        }}
-        onBlur={(event: FocusEvent<HTMLElement>) => {
-          clearTimeout(timer.current);
-          const next = event.relatedTarget as Element | null;
-          if (by.current !== "focus" || next?.hasAttribute("data-base-ui-focus-guard") || (next && popup.current?.contains(next))) return;
-          change(false);
-        }}
-      />
+      {/* Аватар внутри без своей подсказки с именем: имя покажет сама карточка */}
+      <TipContext value={true}>
+        <Popover.Trigger
+          id={triggerId}
+          render={trigger}
+          nativeButton={children.type === "button"}
+          openOnHover
+          delay={DELAY}
+          closeDelay={0}
+          className="pui-pcard-trigger"
+          onFocus={(event: FocusEvent<HTMLElement>) => {
+            if (!focusByKeyboard() || current.current || event.target !== event.currentTarget) return;
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => {
+              by.current = "focus";
+              change(true);
+            }, DELAY);
+          }}
+          onBlur={(event: FocusEvent<HTMLElement>) => {
+            clearTimeout(timer.current);
+            const next = event.relatedTarget as Element | null;
+            if (by.current !== "focus" || next?.hasAttribute("data-base-ui-focus-guard") || (next && popup.current?.contains(next))) return;
+            change(false);
+          }}
+        />
+      </TipContext>
       <Popover.Portal className="pui-portal">
-        <Popover.Positioner className="pui-positioner" positionMethod="fixed" side="top" align="start" sideOffset={8} collisionPadding={8}>
+        <Popover.Positioner
+          className="pui-positioner"
+          positionMethod="fixed"
+          side="top"
+          align="start"
+          sideOffset={8}
+          collisionPadding={5}
+          collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "none" }}
+        >
           <Popover.Popup
             ref={setPopup}
             id={id}
@@ -144,8 +162,8 @@ export function PersonCard({ person, children, actions, onOpenChange, className,
                         {person.nickname && <span className="pui-pcard-muted">@{person.nickname.replace(/^@/, "")}</span>}
                         <span className="pui-pcard-line">
                           <span className="pui-pcard-name">{person.name}</span>
-                          {person.kind && <Badge>{person.kind === "bot" ? "Бот" : "Гость"}</Badge>}
                           {person.status && <span className="pui-pcard-status">{person.status}</span>}
+                          {person.kind && <Badge>{person.kind === "bot" ? "Бот" : "Гость"}</Badge>}
                         </span>
                         {person.title && <span className="pui-pcard-title">{person.title}</span>}
                       </div>
@@ -161,9 +179,14 @@ export function PersonCard({ person, children, actions, onOpenChange, className,
                   </div>
                   {person.tags && person.tags.length > 0 && (
                     <div className="pui-pcard-tags">
-                      {person.tags.map((tag, i) => (
-                        <Tag key={`${i}-${tag}`}>{tag}</Tag>
-                      ))}
+                      {person.tags.map((tag, i) => {
+                        const { name, color } = typeof tag === "string" ? { name: tag, color: undefined } : tag;
+                        return (
+                          <Tag key={`${i}-${name}`} {...(color ? { color } : {})}>
+                            {name}
+                          </Tag>
+                        );
+                      })}
                     </div>
                   )}
                   {actions && (
@@ -183,7 +206,6 @@ export function PersonCard({ person, children, actions, onOpenChange, className,
                 <div className="pui-pcard-head" role="img" aria-label="Загрузка">
                   <span className="pui-skeleton-circle pui-pcard-wait" />
                   <div className="pui-pcard-names pui-pcard-wait-lines">
-                    <span className="pui-skeleton-line" />
                     <span className="pui-skeleton-line" />
                   </div>
                 </div>

@@ -74,16 +74,18 @@ describe('документ', () => {
     expect(r.headers['x-content-type-options']).toBe('nosniff');
     expect(r.headers['permissions-policy']).toContain('camera=()');
     expect(r.headers['permissions-policy']).toContain('microphone=()');
+    expect(r.headers['permissions-policy']).toContain('geolocation=()');
   });
 
-  test('камера и микрофон открыты только объявленным: заголовок документа и allow фрейма', async () => {
-    const open = await previewServer({ ...site, devices: ['microphone', 'camera'] }, { mode: 'serve' });
+  test('камера, микрофон и геолокация открыты только объявленным: заголовок документа и allow фрейма', async () => {
+    const open = await previewServer({ ...site, devices: ['microphone', 'geolocation', 'camera'] }, { mode: 'serve' });
     servers.push(open);
     const doc = await call(open.port, '/');
     expect(doc.headers['permissions-policy']).toContain('camera=(self)');
     expect(doc.headers['permissions-policy']).toContain('microphone=(self)');
+    expect(doc.headers['permissions-policy']).toContain('geolocation=(self)');
     const stand = await call(open.port, '/_pachca/stand/');
-    expect(stand.body).toContain('allow="camera; microphone"');
+    expect(stand.body).toContain('allow="camera; geolocation; microphone"');
     const closed = await call((await start('serve')).port, '/_pachca/stand/');
     expect(closed.body).not.toContain('allow=');
   });

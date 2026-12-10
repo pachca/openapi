@@ -88,7 +88,7 @@ void browser.fetch("https://cdn.example.com");
 // @ts-expect-error хоста нет в browser.ts
 void browser.fetch("https://evil.example.com/x");
 
-const media = defineDevice({ camera: true, microphone: true });
+const media = defineDevice({ camera: true, geolocation: true, microphone: true });
 void media.names;
 
 // Аудитории: у открытых функций и событий, хотя бы одна

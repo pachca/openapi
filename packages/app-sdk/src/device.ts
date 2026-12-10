@@ -1,5 +1,5 @@
-/** Камера и микрофон страницы. Другие устройства браузера приложению не отдаются. */
-export const DEVICE_NAMES = ["camera", "microphone"] as const;
+/** Камера, микрофон и геолокация страницы. Другие устройства браузера приложению не отдаются. */
+export const DEVICE_NAMES = ["camera", "geolocation", "microphone"] as const;
 export type DeviceName = (typeof DEVICE_NAMES)[number];
 
 /** Объявление `device.ts`: какие устройства страница может запросить у человека. */
@@ -8,12 +8,12 @@ export interface Device {
 }
 
 /**
- * Камера и микрофон страницы. Пишется в `device.ts` в корне приложения:
- * `export default defineDevice({ camera: true, microphone: true })`.
+ * Камера, микрофон и геолокация страницы. Пишется в `device.ts` в корне приложения:
+ * `export default defineDevice({ camera: true, geolocation: true })`.
  * Человек видит это на экране согласия, хост открывает устройства только такому приложению.
  * Звонок по WebRTC этим не открывается: `RTCPeerConnection` по-прежнему бросает `NotAllowedError`.
  */
-export function defineDevice(d: { camera?: boolean; microphone?: boolean }): Device {
+export function defineDevice(d: { camera?: boolean; geolocation?: boolean; microphone?: boolean }): Device {
   return { names: DEVICE_NAMES.filter((name) => d[name] === true) };
 }
 
@@ -22,8 +22,9 @@ export function deviceProblems(list: readonly string[] | undefined): string[] {
   const out: string[] = [];
   for (const raw of list ?? []) {
     const shown = String(raw).trim();
-    if (shown.toLowerCase() !== "camera" && shown.toLowerCase() !== "microphone") {
-      out.push(`device.ts: "${shown}": нужно camera или microphone`);
+    const known = shown.toLowerCase();
+    if (known !== "camera" && known !== "geolocation" && known !== "microphone") {
+      out.push(`device.ts: "${shown}": нужно camera, geolocation или microphone`);
     }
   }
   return out;

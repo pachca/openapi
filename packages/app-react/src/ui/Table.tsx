@@ -6,7 +6,7 @@ import type { Base } from "./internal/base.js";
 import { useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { useEdges } from "./internal/edges.js";
-import { MoreError, useMore, type MoreMode } from "./internal/more.js";
+import { MoreButton, MoreError, useMore, type MoreMode } from "./internal/more.js";
 import { plural } from "./internal/plural.js";
 import { pressedItself } from "./internal/press.js";
 import { withRender } from "./internal/slot.js";
@@ -310,7 +310,7 @@ export function Table<T>({
                     <MoreError error={next.failure.error} onRetry={next.retry} />
                   </td>
                 </tr>
-              ) : more === "scroll" || next.waiting ? (
+              ) : more === "scroll" ? (
                 // Строка-заготовка как в таблице сотрудников веба: 44 пикселя с переливом, за 250 пикселей до неё просит продолжение
                 <tr ref={next.target} className="pui-table-more" aria-hidden="true">
                   <td colSpan={columns.length} />
@@ -318,9 +318,7 @@ export function Table<T>({
               ) : (
                 <tr className="pui-table-more">
                   <td colSpan={columns.length}>
-                    <button type="button" className="pui-more-button" onClick={next.load}>
-                      Показать ещё
-                    </button>
+                    <MoreButton next={next} />
                   </td>
                 </tr>
               ))}

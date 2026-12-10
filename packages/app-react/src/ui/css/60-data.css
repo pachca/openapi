@@ -247,7 +247,8 @@
     .pui-table .pui-table-first[style] { width: min(var(--pui-width), 58cqi); min-width: min(var(--pui-width), 58cqi); max-width: min(var(--pui-width), 58cqi); }
     .pui-table .pui-table-picks[style] { width: calc(var(--pui-width) + 28px); min-width: calc(var(--pui-width) + 28px); max-width: calc(var(--pui-width) + 28px); }
     .pui-table .pui-table-first.pui-table-picks[style] { width: min(calc(var(--pui-width) + 28px), 58cqi); min-width: min(calc(var(--pui-width) + 28px), 58cqi); max-width: min(calc(var(--pui-width) + 28px), 58cqi); }
-    .pui-table .pui-table-grow { min-width: 140px; }
+    /* В сайдбаре 350 первый столбец уступает до 40% ширины, чтобы таблица из трёх столбцов (название, плашка, сумма) не уходила вбок */
+    .pui-table .pui-table-grow { min-width: min(140px, 40cqi); }
     .pui-table-lead { gap: 12px; }
     .pui-table-lead > .pui-table-picked-actions { margin-right: -4px; }
     .pui-table .pui-table-more :is(.pui-more-button, .pui-more-error) { padding-inline: 12px; }

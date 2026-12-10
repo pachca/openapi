@@ -805,9 +805,12 @@ test("List more=\"button\": после ответа без новых строк
   }
   await show(<App />);
   await click($(".pui-more-button"));
-  expect([...el.querySelectorAll("ul > li")].map((li) => li.textContent)).toEqual(["Заявка 1", "Заявка 2", ""]);
+  // Пока ждём ответа, прежние строки на месте, а строка «Показать ещё» занята: та же подпись, кружок справа
+  expect([...el.querySelectorAll("ul > li")].map((li) => li.textContent)).toEqual(["Заявка 1", "Заявка 2", "Показать ещё"]);
+  expect($<HTMLButtonElement>(".pui-more-button").disabled).toBe(true);
   await act(async () => answer());
   expect($(".pui-more-button").textContent).toBe("Показать ещё");
+  expect($<HTMLButtonElement>(".pui-more-button").disabled).toBe(false);
 });
 
 test("List: ответ без новых строк больше не просит, пока конец не уйдёт из вида и не вернётся", async () => {
@@ -828,7 +831,7 @@ test("List: ответ без новых строк больше не проси
   expect(load).toHaveBeenCalledTimes(2);
 });
 
-test("List: more=\"button\" сам не просит, строка «Показать ещё» просит один раз, пока ждём, на её месте заготовка", async () => {
+test("List: more=\"button\" сам не просит, строка «Показать ещё» просит один раз, пока ждём, она занята и той же высоты", async () => {
   vi.stubGlobal("IntersectionObserver", FakeObserver);
   FakeObserver.visible = true;
   const wait = deferred();
@@ -845,11 +848,18 @@ test("List: more=\"button\" сам не просит, строка «Показ�
   expect(button.type).toBe("button");
   await click(button);
   expect(load).toHaveBeenCalledTimes(1);
-  expect(el.querySelector(".pui-more-button")).toBeNull();
-  expect($("ul > li:last-child").matches(".pui-list-more.pui-list-skeleton")).toBe(true);
+  // Не заготовка в две строки, а та же строка: блоки ниже не прыгают
+  const busy = $<HTMLButtonElement>("ul > li.pui-list-more > button.pui-more-button");
+  expect(el.querySelector(".pui-list-skeleton")).toBeNull();
+  expect(busy.disabled).toBe(true);
+  expect(busy.getAttribute("aria-busy")).toBe("true");
+  expect(busy.querySelector(".pui-spinner")).not.toBeNull();
+  await click(busy);
+  expect(load).toHaveBeenCalledTimes(1);
   expect($("ul").getAttribute("aria-busy")).toBe("true");
   await act(async () => wait.resolve());
   expect($(".pui-more-button").textContent).toBe("Показать ещё");
+  expect(el.querySelector(".pui-more-button .pui-spinner")).toBeNull();
   expect($("ul").getAttribute("aria-busy")).toBeNull();
 });
 
@@ -1077,7 +1087,8 @@ test("ListItem в узком месте: сумма под описанием, �
 test("продолжение списка: строка «Показать ещё» как в тредах веба, заготовка не держит прокрутку, заготовки без появления", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).toContain(".pui-list-more, .pui-load-more { overflow-anchor: none; }");
-  expect(css).toMatch(/\.pui-more-button \{[^}]*padding: 8px 16px;[^}]*color: var\(--pui-foreground-primary\);[^}]*font-size: 14px; line-height: 20px; font-weight: 500; text-align: left;[^}]*text-overflow: ellipsis;/);
+  expect(css).toMatch(/\.pui-more-button \{[^}]*padding: 8px 16px;[^}]*color: var\(--pui-foreground-primary\);[^}]*font-size: 14px; line-height: 20px; font-weight: 500; text-align: left;/);
+  expect(css).toMatch(/\.pui-more-label \{[^}]*overflow: hidden; text-overflow: ellipsis;/);
   expect(css).toContain(".pui-list-skeleton > .pui-skeleton-line { width: 144px; max-width: 100%; }");
   expect(css).toContain(".pui-load-more { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 16px; }");
 });

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../Button.js";
 import { ownText, retryHelps } from "../errorText.js";
+import { Spinner } from "../Spinner.js";
 import { isPromise, useBusy } from "./busy.js";
 
 /** Как открыть продолжение: само при прокрутке или строкой «Показать ещё» */
@@ -146,6 +147,19 @@ export function useMore({ hasMore, onLoadMore, more = "scroll", count, loading =
  * Строка отказа: свой текст отказа или общая фраза, «Повторить», если повтор может помочь. Она выше заготовки и в узком месте
  * переносится: если начало видно, а конец ушёл за край прокрутки, строка доезжает в вид целиком, чтобы «Повторить» не прятался.
  */
+/**
+ * Строка «Показать ещё» у List и Table. Пока грузится, подпись остаётся, справа кружок, как у строки-действия карточки
+ * с `busy`: высота строки не меняется, и блоки ниже не прыгают
+ */
+export function MoreButton({ next }: { next: More }) {
+  return (
+    <button type="button" className="pui-more-button" onClick={next.load} disabled={next.waiting} aria-busy={next.waiting || undefined}>
+      <span className="pui-more-label">Показать ещё</span>
+      {next.waiting && <Spinner size={16} className="pui-more-spinner" />}
+    </button>
+  );
+}
+
 export function MoreError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

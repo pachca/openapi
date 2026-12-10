@@ -1121,7 +1121,10 @@ test("Table: more=\"button\" строкой «Показать ещё», она 
   expect(onLoadMore).toHaveBeenCalledTimes(1);
   expect(onRowClick).not.toHaveBeenCalled();
   expect($("table", el).getAttribute("aria-busy")).toBe("true");
-  expect($("tbody > tr:last-child", el).matches(".pui-table-more[aria-hidden=true]")).toBe(true);
+  // Пока ждём, строка та же: подпись и кружок, кнопка занята
+  const busy = $<HTMLButtonElement>("tbody > tr.pui-table-more:last-child .pui-more-button", el);
+  expect(busy.disabled).toBe(true);
+  expect(busy.querySelector(".pui-spinner")).not.toBeNull();
   vi.spyOn(console, "error").mockImplementation(() => {});
   await load.reject();
   const alert = $("tbody > tr.pui-table-more [role=alert]", el);

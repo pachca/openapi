@@ -1,7 +1,7 @@
 import { Children, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
-import { MoreError, useMore, type MoreMode } from "./internal/more.js";
+import { MoreButton, MoreError, useMore, type MoreMode } from "./internal/more.js";
 
 export interface ListProps extends Base<HTMLUListElement> {
   /** Строки `ListItem`: `{notes?.map((note) => <ListItem … />)}`. Пока `undefined`, показаны строки-заготовки */
@@ -51,13 +51,11 @@ export function List({ children, empty, label, hasMore, onLoadMore, more = "scro
           <li className="pui-list-item pui-list-more pui-list-more-error">
             <MoreError error={next.failure.error} onRetry={next.retry} />
           </li>
-        ) : more === "scroll" || next.waiting ? (
+        ) : more === "scroll" ? (
           skeleton(-1, next.target, true)
         ) : (
           <li className="pui-list-item pui-list-more">
-            <button type="button" className="pui-more-button" onClick={next.load}>
-              Показать ещё
-            </button>
+            <MoreButton next={next} />
           </li>
         ))}
     </ul>

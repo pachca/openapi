@@ -331,15 +331,19 @@
   .pui-list-more, .pui-load-more { overflow-anchor: none; }
   .pui-list > .pui-list-item.pui-list-more:not(.pui-list-skeleton, .pui-list-more-error) { padding: 0; }
   .pui-card-md > .pui-card-body .pui-list-item.pui-list-more:not(.pui-list-skeleton) { background: none; }
-  .pui-more-button { display: block; width: 100%; min-width: 0; padding: 8px 16px; border: 0; border-radius: var(--pui-corner, 0); background: none; color: var(--pui-foreground-primary); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: background-color 0.15s var(--pui-ease); }
+  .pui-more-button { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 8px 16px; border: 0; border-radius: var(--pui-corner, 0); background: none; color: var(--pui-foreground-primary); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; transition: background-color 0.15s var(--pui-ease); }
+  .pui-more-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Пока грузится: подпись та же, кружок справа, высота строки не меняется (как строка-действие карточки с busy) */
+  .pui-more-button:disabled { cursor: default; }
+  .pui-more-spinner { margin-right: 4px; }
   .pui-more-button:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   @media (hover: hover) {
-    .pui-more-button:hover { background: var(--pui-card-accent); }
-    .pui-dialog .pui-more-button:hover { background: var(--pui-button-accent); }
+    .pui-more-button:not(:disabled):hover { background: var(--pui-card-accent); }
+    .pui-dialog .pui-more-button:not(:disabled):hover { background: var(--pui-button-accent); }
   }
   @media (hover: none) {
-    .pui-more-button:active { background: var(--pui-card-accent); }
-    .pui-dialog .pui-more-button:active { background: var(--pui-button-accent); }
+    .pui-more-button:not(:disabled):active { background: var(--pui-card-accent); }
+    .pui-dialog .pui-more-button:not(:disabled):active { background: var(--pui-button-accent); }
   }
   /* Под пальцем строка 44, как строки-действия карточки */
   @media (pointer: coarse) {

@@ -295,6 +295,13 @@ describe('снимки', () => {
     expect(r.shots[1]!.views[0]!.problems).toEqual([{ kind: 'console', message: 'снимок не получился: страница не открылась: net::ERR_CONNECTION_REFUSED' }]);
     expect(r.shots[1]!.views[0]!.png).toBeUndefined();
   });
+
+  test('загрузка на экране: ждём, пока DOM молчит меньше секунды, а загрузка, что держится при молчащем DOM, и есть снимок', async () => {
+    const s = fakeShooter({ fresh: { probe: { loading: true, quietFor: 200 } }, lasting: { probe: { loading: true, quietFor: 1200 } } });
+    const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('fresh'), shot('lasting')], views: ['panel'], settleMs: 60 });
+    expect(r.shots[0]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60 }]);
+    expect(r.shots[1]!.views[0]!.problems).toEqual([]);
+  });
 });
 
 /* ---------------- Отчёт ---------------- */

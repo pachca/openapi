@@ -5,6 +5,7 @@ import { openShooter, PLAYWRIGHT_VERSION } from './browser.js';
 import type { Frame, PageEvent, Shooter, ShooterPage } from './cdp.js';
 import {
   EVENTS_EXPRESSION,
+  LOADING_QUIET_MS,
   measureExpression,
   probeExpression,
   QUIET_MS,
@@ -289,7 +290,9 @@ async function settle(page: ShooterPage, capMs: number): Promise<number | undefi
     } catch {
       probe = undefined;
     }
-    if (probe && probe.ready && probe.started !== false && probe.loading !== true && probe.idle && probe.quiet && probe.fonts && probe.images && probe.motion !== false && page.inflight() === 0) return undefined;
+    // Загрузка, которая держится секунду при молчащем DOM и без ответов в пути, так и останется: экран готов как есть
+    const loaded = probe?.loading !== true || (probe.quietFor ?? 0) >= LOADING_QUIET_MS;
+    if (probe && probe.ready && probe.started !== false && loaded && probe.idle && probe.quiet && probe.fonts && probe.images && probe.motion !== false && page.inflight() === 0) return undefined;
     const spent = Date.now() - started;
     if (spent >= capMs) return spent;
     await new Promise((r) => setTimeout(r, Math.min(50, capMs - spent)));

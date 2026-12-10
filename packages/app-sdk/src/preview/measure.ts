@@ -9,6 +9,11 @@ export const PAGE_SCROLLERS = ['.pui-page-body'] as const;
 export const QUIET_MS = 150;
 /** Дольше экран не ждём: снимок всё равно делается, в отчёте `unsettled`. */
 export const SETTLE_MS = 5000;
+/**
+ * Загрузка на экране, а DOM молчит столько, ответов в пути нет и пример ничего не держит: она так и останется
+ * (запрос со `"skip"`, пример вида загрузки, `List` без строк). Такой экран готов как есть, дальше ждать незачем.
+ */
+export const LOADING_QUIET_MS = 1000;
 
 export interface Probe {
   ready: boolean;
@@ -18,6 +23,8 @@ export interface Probe {
   loading: boolean;
   idle: boolean;
   quiet: boolean;
+  /** Сколько миллисекунд DOM уже не менялся. */
+  quietFor?: number;
   fonts: boolean;
   images: boolean;
   /** Короткие анимации CSS доиграли: появление спиннера, открытие окна. Бесконечные (вращение) не ждём. */
@@ -98,6 +105,7 @@ async function probePage(quietMs: number, motionMs: number): Promise<Probe> {
     loading: !!document.querySelector('.pui-loading, [aria-busy="true"]') && !(hook && typeof hook.held === 'function' && hook.held() > 0),
     idle,
     quiet: now - last >= quietMs,
+    quietFor: Math.max(0, Math.round(now - last)),
     fonts: !document.fonts || document.fonts.status === 'loaded',
     images: Array.from(document.images).every((img) => img.complete || (img.loading === 'lazy' && !inView(img))),
     motion: !(typeof document.getAnimations === 'function' ? document.getAnimations() : []).some((a) => {

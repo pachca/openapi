@@ -131,8 +131,27 @@ describe("подписка", () => {
     p.subscribe(ref("notes.slow"), {}, (v) => got.push(v));
     await s.idle();
     expect(got).toEqual([]);
+    expect(s.held()).toBe(1);
     void p.mutation(ref("notes.hang"), {});
     await s.idle();
+  });
+
+  test("held: запрос, мутация и задание, которым пример ответил pending, держат экран в загрузке нарочно; отменённое задание нет", async () => {
+    const { p, s } = stand();
+    expect(s.held()).toBe(0);
+    p.subscribe(ref("notes.slow"), {}, () => {});
+    await s.idle();
+    expect(s.held()).toBe(1);
+    // Кнопка мутации с ответом pending занята навсегда: снимок дождался экрана, а не недогрузил его
+    void p.mutation(ref("notes.hang"), {});
+    await s.idle();
+    expect(s.held()).toBe(2);
+    const job = (await p.mutation(ref("mail.wait"), {})) as number;
+    expect(s.held()).toBe(3);
+    await p.mutation(ref("mail.send"), { to: "a@b" });
+    expect(s.held()).toBe(3);
+    expect(await p.mutation(ref("_jobs.cancel"), { id: job })).toBe(true);
+    expect(s.held()).toBe(2);
   });
 });
 

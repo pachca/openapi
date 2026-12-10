@@ -373,8 +373,8 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               language угадает сам
     Переписка Message(name, avatar, icon, bot, presence, time, status: sending | failed, onRetry, onDelete) плоская строка как в Пачке,
               сообщения вплотную в MessageScroller(label, height: число | fill, onReachTop) лента, едет за новым, fill на весь
-              экран-переписку, Marker(tone) дата прямо в ленте прилипает к верху, primary граница «Новые сообщения», Gallery(images:
-              { src, alt, width, height }[], onOpen) картинки сообщения, Attachment(name, size, thumbnail, onOpen, onRemove) значок
+              экран-переписку, Marker(tone) дата прямо в ленте прилипает к верху, primary граница «Новые сообщения», Gallery(label,
+              images: { src, alt, width, height }[], onOpen) картинки сообщения, Attachment(name, size, thumbnail, onOpen, onRemove) значок
               и цвет по типу файла, несколько в Row, Bubble(tone) пузырь для ответов ассистента, Trace(steps: { title, detail,
               state: running | done | failed }[]) ход работы ассистента, Questionnaire(questions, answers, onAnswersChange, onSubmit)
     Действия  Button(variant: primary | secondary | ghost | link, danger, size: sm, icon, compactIcon, busy, onClick | render),
@@ -407,7 +407,8 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   кнопки-значка, остальное в `Menu`.
 - Общий `Page` с `NavTabs` один, в корне роутера. Списки, таблицы, доски и витрины во всю ширину, как в вебе Пачки. Экран одной
   записи, настроек или формы оборачивает себя во вложенный `<Page width="narrow">` (колонка 800 пикселей по центру): он только
-  сужает колонку. Шапку с названием рисует Пачка. Кнопка `primary` на экране одна, у календаря она в его `actions`.
+  сужает колонку. Название и значок приложения Пачка показывает над ним сама, поэтому `title` у `Page` и `Card` называет раздел
+  или запись, а не приложение. Кнопка `primary` на экране одна, у календаря она в его `actions`.
 - У раздела свой адрес, `/` переводит на первый (`beforeLoad: () => { throw redirect({ to: "/notes" }) }`), запись лежит под ним
   (`/notes/$id`): так вкладка `<Link to="/notes" />` выбрана и на записи. Вкладка на `/` выбрана только на `/`.
 - На экране записи назад ведёт `back={<Link to="/notes" />}` у `Card`: серая стрелка слева от заголовка. Одно редкое действие это

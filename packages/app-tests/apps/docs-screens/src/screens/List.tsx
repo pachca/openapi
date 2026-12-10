@@ -9,8 +9,6 @@ import { NewItem } from "./NewItem";
 export function ListScreen() {
   const [args, setArgs] = useState({ status: "all", limit: 50 });
   const page = useQuery(api.items.page, args);
-  const [shown, setShown] = useState(page);
-  if (page !== shown && (page || args.limit === 50)) setShown(page); // пока грузится продолжение, на экране прежняя часть
   const [adding, setAdding] = useState(false);
 
   return (
@@ -21,10 +19,10 @@ export function ListScreen() {
       <List
         label="Записи"
         empty={<Empty icon="list" title="Здесь пока пусто" description="Добавьте запись, её увидят все сотрудники" />}
-        hasMore={shown?.more ?? false}
+        hasMore={page?.more}
         onLoadMore={() => setArgs({ ...args, limit: args.limit + 50 })}
       >
-        {shown?.items.map((x) => (
+        {page?.items.map((x) => (
           <ListItem
             key={x._id}
             render={<Link to="/items/$id" params={{ id: String(x._id) }} />}

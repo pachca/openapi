@@ -259,7 +259,7 @@ Read the screens by code, then by snapshots:
 
 - Screens import from `@pachca/app-react/ui` only. No `src/ui` folder, no `src/errors.ts`, no rule on a tag (`button`, `a`, `input`, `main`) in `src/styles.css`, whose first line stays `@import "@pachca/app-react/ui.css";`.
 - Every screen has its four states, the width of the table above, one main button.
-- Icon buttons are `IconButton` with `label`. A list or a table that grows is read in parts: `hasMore` and `onLoadMore`, `LoadMore` after a grid of cards.
+- Icon buttons are `IconButton` with `label`. A list or a table that grows is read in parts: `hasMore` and `onLoadMore`, `LoadMore` after a grid of cards. `List` and `Table` keep their rows while `useQuery` with the new `limit` loads, so pass its rows as they are; a grid before `LoadMore` is drawn by the screen, which keeps the previous part through `shown` (the `LoadMore` example of the docs).
 - Nothing the employee needs lives only in a `Tooltip`, a hint, a hover, a right click, a drag or a shortcut.
 - Own markup only where no component fits, with own classes and colours by `--pachca-*`.
 

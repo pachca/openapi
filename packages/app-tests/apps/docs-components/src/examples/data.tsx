@@ -105,14 +105,12 @@ export function PaginationExample() {
 export function ListMoreExample() {
   const [limit, setLimit] = useState(20);
   const page = useQuery(api.requests.page, { limit });
-  const [shown, setShown] = useState(page);
-  if (page && page !== shown) setShown(page); // пока грузится длинный список, на экране прежний
 
   // Под списком кнопка, поэтому продолжение строкой «Показать ещё», а не само при прокрутке
   return (
     <>
-      <List label="Заявки" empty="Заявок пока нет" hasMore={shown?.more ?? false} onLoadMore={() => setLimit(limit + 20)} more="button">
-        {shown?.requests.map((request) => (
+      <List label="Заявки" empty="Заявок пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)} more="button">
+        {page?.requests.map((request) => (
           <ListItem key={request._id} title={request.title} />
         ))}
       </List>
@@ -124,6 +122,7 @@ export function ListMoreExample() {
 export function LoadMoreExample() {
   const [limit, setLimit] = useState(12);
   const page = useQuery(api.requests.page, { limit });
+  // Сетку рисует экран: пока грузится следующая часть, в ней прежняя, иначе экран станет короче и прокрутка уедет вверх
   const [shown, setShown] = useState(page);
   if (page && page !== shown) setShown(page);
 
@@ -178,8 +177,8 @@ export function TableSelectExample() {
       selectedTitle={(count) => `Счетов: ${count}`}
       selectedActions={
         <>
-          <IconButton icon="check" label="Оплатить" onClick={() => toast("Счета оплачены", { tone: "success" })} />
-          <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[{ label: "Удалить", icon: "trash-2", tone: "red", onSelect: () => setSelected([]) }]} />
+          <IconButton icon="trash-2" label="Удалить" onClick={() => setSelected([])} />
+          <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[{ label: "Оплатить", icon: "check", onSelect: () => toast("Счета оплачены", { tone: "success" }) }]} />
         </>
       }
       columns={[
@@ -194,16 +193,14 @@ export function TableSelectExample() {
 export function TableMoreExample() {
   const [limit, setLimit] = useState(30);
   const page = useQuery(api.requests.page, { limit });
-  const [shown, setShown] = useState(page);
-  if (page && page !== shown) setShown(page); // пока грузится длинный список, на экране прежний
 
   // Таблица последним блоком экрана: следующая часть грузится сама, когда конец показался при прокрутке
   return (
     <Table
       label="Заявки"
-      rows={shown?.requests}
+      rows={page?.requests}
       rowKey={(request) => request._id}
-      hasMore={shown?.more ?? false}
+      hasMore={page?.more}
       onLoadMore={() => setLimit(limit + 30)}
       columns={[
         { title: "Заявка", cell: (request) => request.title },

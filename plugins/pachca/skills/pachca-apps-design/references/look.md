@@ -119,7 +119,8 @@ Components were renamed in the release of December 2026. After `npm install @pac
 | Before                                              | Now                                                                                                                                     |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | A status pill `<Tag tone="green">Готово</Tag>`      | `<Badge tone="green">Готово</Badge>`                                                                                                    |
-| `tag={…}` of `ListItem` and `BoardCard`             | `badge={…}`, with a `Badge` in it                                                                                                       |
+| `tag={…}` of `ListItem`, `BoardCard` and `Person`   | `badge={…}`, with a `Badge` in it                                                                                                       |
+| A text `status` of a `PersonCard` person            | `status: { emoji, title, until }`: the emoji, its title and when it ends                                                                |
 | A number on an icon `<Badge value={3} />`           | `<Counter value={3} />`                                                                                                                 |
 | A pill filled with an own colour `<Tag color="#…">` | The same `Tag` with `color` draws a dot of it next to the name: keep it for a category from the data, a status is a `Badge` with `tone` |
 | `<Page width="wide">`                               | No `width`: `full` is the default. A record and settings keep `narrow`                                                                  |
@@ -127,7 +128,7 @@ Components were renamed in the release of December 2026. After `npm install @pac
 | A `ghost` button with `arrow-left` above a record   | `back={<Link to="/items" />}` of the record's `Card`                                                                                    |
 | `LoadMore` under a `List` or a `Table`              | `hasMore` and `onLoadMore` of the `List` or `Table`, `more="button"` when blocks follow; `LoadMore` stays after a grid of cards         |
 
-Search the folder for each before `check`: `grep -rn -e "<Tag " -e "tag=" -e "<Badge value" -e 'width="wide"' -e 'variant="danger"' -e "arrow-left" -e "<LoadMore" src`.
+Search the folder for each before `check`: `grep -rn -e "<Tag " -e "tag=" -e "<Badge value" -e 'width="wide"' -e 'variant="danger"' -e "arrow-left" -e "<LoadMore" -e "status:" src`.
 
 ## Back to Pachca's design system
 

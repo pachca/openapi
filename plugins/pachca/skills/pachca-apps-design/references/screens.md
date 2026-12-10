@@ -98,7 +98,7 @@ export const day = (date: string): string => new Date(`${date}T12:00`).toLocaleD
 
 ## List
 
-`src/screens/List.tsx`. A row opens its record through `render` with a router `Link`. `hasMore` and `onLoadMore` of `List` ask for 50 more when its end comes into view: nothing follows the list on the screen, so it goes on by itself with a skeleton row last. With blocks or buttons below, `more="button"` puts a «Показать ещё» row instead; numbered pages are `Pagination`. `shown` keeps the part on the screen while the next one loads, and another status starts from the first part. The query `page` of `server/items.ts` reads one row more than `limit`: that row says the list goes on.
+`src/screens/List.tsx`. A row opens its record through `render` with a router `Link`. `hasMore` and `onLoadMore` of `List` ask for 50 more when its end comes into view: nothing follows the list on the screen, so it goes on by itself with a skeleton row last. With blocks or buttons below, `more="button"` puts a «Показать ещё» row instead; numbered pages are `Pagination`. While the next part loads, `useQuery` with the new `limit` gives `undefined`: the list keeps the rows it shows with a skeleton row last, so the scroll stays put, and another status starts from skeleton rows. The query `page` of `server/items.ts` reads one row more than `limit`: that row says the list goes on.
 
 ```tsx
 import { useState } from "react";
@@ -112,8 +112,6 @@ import { NewItem } from "./NewItem";
 export function ListScreen() {
   const [args, setArgs] = useState({ status: "all", limit: 50 });
   const page = useQuery(api.items.page, args);
-  const [shown, setShown] = useState(page);
-  if (page !== shown && (page || args.limit === 50)) setShown(page); // пока грузится продолжение, на экране прежняя часть
   const [adding, setAdding] = useState(false);
 
   return (
@@ -124,10 +122,10 @@ export function ListScreen() {
       <List
         label="Записи"
         empty={<Empty icon="list" title="Здесь пока пусто" description="Добавьте запись, её увидят все сотрудники" />}
-        hasMore={shown?.more ?? false}
+        hasMore={page?.more}
         onLoadMore={() => setArgs({ ...args, limit: args.limit + 50 })}
       >
-        {shown?.items.map((x) => (
+        {page?.items.map((x) => (
           <ListItem
             key={x._id}
             render={<Link to="/items/$id" params={{ id: String(x._id) }} />}
@@ -260,16 +258,14 @@ import { day, money, STATUSES, TONES } from "../../shared/items";
 export function TableScreen() {
   const [limit, setLimit] = useState(50);
   const page = useQuery(api.items.page, { status: "all", limit });
-  const [shown, setShown] = useState(page);
-  if (page && page !== shown) setShown(page); // пока грузится продолжение, на экране прежняя часть
 
   return (
     <Table
       label="Записи"
-      rows={shown?.items}
+      rows={page?.items}
       rowKey={(x) => x._id}
       rowLink={(x) => <Link to="/items/$id" params={{ id: String(x._id) }} />}
-      hasMore={shown?.more ?? false}
+      hasMore={page?.more}
       onLoadMore={() => setLimit(limit + 50)}
       empty={<Empty icon="table-2" title="Записей пока нет" description="Добавьте первую на вкладке «Список»" />}
       columns={[

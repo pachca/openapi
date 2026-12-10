@@ -8,16 +8,14 @@ import { day, money, STATUSES, TONES } from "../../shared/items";
 export function TableScreen() {
   const [limit, setLimit] = useState(50);
   const page = useQuery(api.items.page, { status: "all", limit });
-  const [shown, setShown] = useState(page);
-  if (page && page !== shown) setShown(page); // пока грузится продолжение, на экране прежняя часть
 
   return (
     <Table
       label="Записи"
-      rows={shown?.items}
+      rows={page?.items}
       rowKey={(x) => x._id}
       rowLink={(x) => <Link to="/items/$id" params={{ id: String(x._id) }} />}
-      hasMore={shown?.more ?? false}
+      hasMore={page?.more}
       onLoadMore={() => setLimit(limit + 50)}
       empty={<Empty icon="table-2" title="Записей пока нет" description="Добавьте первую на вкладке «Список»" />}
       columns={[

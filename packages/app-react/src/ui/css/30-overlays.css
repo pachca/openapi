@@ -41,6 +41,8 @@
   .pui-popup:focus-visible { outline: none; }
 
   .pui-menu { min-width: min(220px, var(--available-width)); padding: 4px; }
+  /* Меню по правой кнопке шире, как в вебе (Navigation.tsx: ContextMenu.Popup min-w-[240px]) */
+  .pui-context-menu { min-width: min(240px, var(--available-width)); }
   .pui-menu-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: var(--pui-radius-s); color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
   .pui-menu-item:hover { filter: none; }
   .pui-menu-item:focus-visible { outline: none; }
@@ -53,6 +55,9 @@
   .pui-menu-end { flex: none; margin-left: auto; color: var(--pui-muted); }
   .pui-menu-check { color: var(--pui-foreground-primary); }
   .pui-menu-divider { height: 1px; margin: 4px -4px; background: var(--pui-border); }
+  /* Подпись группы, как в меню веба (Navigation.tsx: GroupLabel px-2.5 py-2 text-base text-muted, truncate): не цель
+     нажатия, поэтому и на телефоне 36 в высоту */
+  .pui-menu-group-label { padding: 8px 10px; overflow: hidden; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; cursor: default; -webkit-user-select: none; user-select: none; }
   /* Пункты в две строки, как меню «Новый чат» веба: меню шириной 320, название 13/16 600, пояснение 12 px 500 на 2 ниже,
      значок приглушён и опущен на 2 px к названию */
   .pui-menu:has(.pui-menu-item-tall) { width: min(320px, var(--available-width)); }

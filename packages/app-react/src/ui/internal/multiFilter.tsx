@@ -5,6 +5,7 @@ import { useBusy } from "./busy.js";
 import { Chevron, ChoiceText, Guard, Tick, emptyText, type ChoiceItem } from "./choice.js";
 import { cx } from "./cx.js";
 import { FieldFrame, useField } from "./field.js";
+import { popupPadding } from "./hostControls.js";
 
 interface Props {
   label: string;
@@ -37,7 +38,7 @@ export function MultiFilter({ label, items, value, onChange, placeholder, name, 
             {busy ? <Spinner size={16} className="pui-choice-spinner" /> : <Chevron />}
           </Parts.Trigger>
           <Parts.Portal className="pui-portal">
-            <Parts.Positioner className="pui-positioner" positionMethod="fixed" align="start" sideOffset={8} collisionPadding={8} alignItemWithTrigger={false}>
+            <Parts.Positioner className="pui-positioner" positionMethod="fixed" align="start" sideOffset={8} collisionPadding={popupPadding()} alignItemWithTrigger={false}>
               <Parts.Popup className="pui-popup pui-choice-popup pui-choice-popup-many">
                 <Parts.List className="pui-choice-list">
                   {items?.length ? (

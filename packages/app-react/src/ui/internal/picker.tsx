@@ -5,6 +5,7 @@ import { useBusy } from "./busy.js";
 import { Chevron, Cross, Guard, type ChoiceItem } from "./choice.js";
 import { cx } from "./cx.js";
 import { FieldFrame, useField, type FieldBase } from "./field.js";
+import { popupPadding } from "./hostControls.js";
 import { Rows, useSearch } from "./search.js";
 
 interface PickerProps extends FieldBase {
@@ -28,7 +29,7 @@ const keepForm = (open: boolean) => (event: { key: string; preventDefault: () =>
 function Popup({ people, children }: { people: boolean; children: ReactNode }) {
   return (
     <Parts.Portal className="pui-portal">
-      <Parts.Positioner className="pui-positioner" positionMethod="fixed" align="start" sideOffset={people ? 5 : 8} collisionPadding={8}>
+      <Parts.Positioner className="pui-positioner" positionMethod="fixed" align="start" sideOffset={people ? 5 : 8} collisionPadding={popupPadding()}>
         <Parts.Popup className={cx("pui-popup pui-choice-popup pui-choice-popup-field", people && "pui-choice-popup-people")}>{children}</Parts.Popup>
       </Parts.Positioner>
     </Parts.Portal>

@@ -3,6 +3,7 @@ import { Popover as BasePopover } from "@base-ui/react/popover";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
 import { DialogContext } from "./internal/dialogContext.js";
+import { popupPadding } from "./internal/hostControls.js";
 import { setOpener } from "./internal/layers.js";
 
 export interface PopoverProps extends Base<HTMLDivElement> {
@@ -36,7 +37,7 @@ export function Popover({ trigger, title, children, width = 282, align = "start"
     <BasePopover.Root open={open} onOpenChange={(next) => setOpen(next)}>
       <BasePopover.Trigger id={triggerId} render={trigger} />
       <BasePopover.Portal className="pui-portal">
-        <BasePopover.Positioner className="pui-positioner" positionMethod="fixed" sideOffset={8} collisionPadding={8} align={align}>
+        <BasePopover.Positioner className="pui-positioner" positionMethod="fixed" sideOffset={8} collisionPadding={popupPadding()} align={align}>
           <BasePopover.Popup
             ref={setPopup}
             id={id}

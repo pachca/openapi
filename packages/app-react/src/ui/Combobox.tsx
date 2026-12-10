@@ -7,6 +7,7 @@ import { useBusy } from "./internal/busy.js";
 import { Chevron, Guard, plain, toItems, type ChoiceItem } from "./internal/choice.js";
 import { cx } from "./internal/cx.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
+import { popupPadding } from "./internal/hostControls.js";
 import type { Options } from "./internal/options.js";
 import { Rows, SearchField, useSearch } from "./internal/search.js";
 
@@ -111,7 +112,7 @@ export function Combobox<V extends string>({
             {busy ? <Spinner size={16} className="pui-choice-spinner" /> : <Chevron />}
           </Parts.Trigger>
           <Parts.Portal className="pui-portal">
-            <Parts.Positioner className="pui-positioner" positionMethod="fixed" align="start" sideOffset={filter ? 5 : 8} collisionPadding={8}>
+            <Parts.Positioner className="pui-positioner" positionMethod="fixed" align="start" sideOffset={filter ? 5 : 8} collisionPadding={popupPadding()}>
               <Parts.Popup className={cx("pui-popup pui-choice-popup pui-choice-popup-search", filter && "pui-choice-popup-filter")} data-moved={moved || undefined} aria-label={label}>
                 <SearchField query={search.query} onClear={() => search.setQuery("")} />
                 <Rows items={items} label={label} onScroll={search.onScroll} />

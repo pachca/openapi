@@ -72,6 +72,26 @@ export function MenuExample() {
   );
 }
 
+export function MenuGroupsExample() {
+  const [order, setOrder] = useState("new");
+  const [done, setDone] = useState(false);
+  const sort = (value: string, label: string) => ({ label, checked: order === value, onSelect: () => setOrder(value) });
+  return (
+    <Menu
+      trigger={<Button icon="arrow-up-down">Вид</Button>}
+      items={[
+        { group: "Сортировка" },
+        sort("new", "Сначала новые"),
+        sort("old", "Сначала старые"),
+        sort("urgent", "Сначала срочные"),
+        "divider",
+        { group: "Показывать" },
+        { label: "Завершённые", checked: done, onSelect: () => setDone(!done) },
+      ]}
+    />
+  );
+}
+
 export function TooltipExample() {
   return (
     <Tooltip content="Отчёт обновляется каждый час">

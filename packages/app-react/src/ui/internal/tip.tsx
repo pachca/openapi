@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { hostCorner } from "./hostControls.js";
 
 // Своя подсказка вместо base-ui Tooltip: он весит 27 КБ gzip, а подсказка есть у каждой IconButton
 const OPEN = 300; // задержка первой
@@ -150,10 +151,13 @@ function Tip({ id, shown, decorative, content }: { id: string; shown: Shown; dec
     if (text.getClientRects().length > 1) tip.style.width = `${text.offsetWidth + PADDING * 2 + 1}px`;
     const at = shown.anchor.getBoundingClientRect();
     const { offsetWidth: width, offsetHeight: height } = tip;
-    const fitsAbove = at.top - GAP - height >= EDGE;
-    const above = fitsAbove || at.top > window.innerHeight - at.bottom;
     const middle = at.left + at.width / 2;
     const left = Math.max(EDGE, Math.min(middle - width / 2, window.innerWidth - EDGE - width));
+    // Над элементом подсказка встаёт, только если не заходит под кнопки Пачки «⋯ ✕»: иначе под ним
+    const corner = hostCorner();
+    const top = corner && left + width > corner.left ? corner.bottom : EDGE;
+    const fitsAbove = at.top - GAP - height >= top;
+    const above = fitsAbove || (top === EDGE && at.top > window.innerHeight - at.bottom);
     const arrow = Math.max(ARROW + 4, Math.min(middle - left, width - ARROW - 4));
     tip.dataset.side = above ? "top" : "bottom";
     tip.style.left = `${left}px`;

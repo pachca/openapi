@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type MouseEvent, type PointerEvent } from "react";
 import { Icon } from "../Icon.js";
 import { errorText } from "../errorText.js";
+import type { IconName } from "../icons.js";
+import type { ToastOptions } from "../toast.js";
 import { cx } from "./cx.js";
 import { mountPart } from "./host.js";
 
@@ -8,10 +10,13 @@ interface ToastData {
   id: number;
   text: string;
   description?: string | undefined;
-  tone?: "success" | "error" | undefined;
+  tone?: ToastOptions["tone"] | undefined;
   action?: { label: string; onClick: () => unknown } | undefined;
   leaving?: boolean;
 }
+
+// Значки как в уведомлениях веба (ToastManager.tsx): CircleCheck, CircleAlert, Info, CircleQuestionMark, 20 px цветом текста
+const ICON = { success: "circle-check", error: "circle-alert", info: "info", help: "circle-question-mark" } as const satisfies Record<NonNullable<ToastOptions["tone"]>, IconName>;
 
 const SECONDS = 5;
 const MAX = 3;
@@ -149,7 +154,7 @@ function Toast({ toast }: { toast: ToastData }) {
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
     >
-      {toast.tone && <Icon name={toast.tone === "error" ? "circle-alert" : "circle-check"} size={20} />}
+      {toast.tone && <Icon name={ICON[toast.tone]} size={20} />}
       <div className="pui-toast-text">
         <p>{toast.text}</p>
         {toast.description && <p className="pui-toast-description">{toast.description}</p>}

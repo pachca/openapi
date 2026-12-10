@@ -373,4 +373,7 @@
   @media (prefers-reduced-motion: reduce) {
     .pui-timeline-wait { animation: pui-fade-in 0.15s backwards; }
   }
+
+  /* Экран без шапки: строка чисел дней прилипает ниже кнопок Пачки «⋯ ✕», а не под ними */
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body .pui-timeline-days { top: var(--pui-controls-bottom); }
 }

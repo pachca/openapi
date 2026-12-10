@@ -7,6 +7,7 @@ import type { Base } from "./internal/base.js";
 import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { DialogContext } from "./internal/dialogContext.js";
+import { popupPadding } from "./internal/hostControls.js";
 import { setOpener } from "./internal/layers.js";
 import { lastSeenText } from "./internal/presence.js";
 import { focusByKeyboard, listen, TipContext } from "./internal/tip.js";
@@ -138,7 +139,7 @@ export function PersonCard({ person, children, actions, onOpenChange, className,
           side="top"
           align="start"
           sideOffset={8}
-          collisionPadding={5}
+          collisionPadding={popupPadding(5)}
           collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "none" }}
         >
           <Popover.Popup

@@ -757,6 +757,10 @@ test("Command: окно с названием, фокус в поиске, гр�
   expect(all('[role="option"]').map((item) => item.textContent)).toEqual(["Новая заявка⌘N", "Доска", "Архив"]);
   expect(all('[role="option"]').map((item) => item.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
   expect(one(".pui-command-title").textContent).toBe("Переход");
+  // Подпись группы как подпись группы меню веба: 14/20 обычным начертанием, приглушённая
+  expect(readFileSync("src/ui/css/72-panels.css", "utf8")).toMatch(
+    /\.pui-command-title \{ padding: 8px 10px; overflow: hidden; color: var\(--pui-muted\); font-size: 14px; line-height: 20px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; \}/
+  );
   expect(one(".pui-command-keys").getAttribute("aria-hidden")).toBe("true");
   expect(focused().getAttribute("aria-activedescendant")).toBe(all('[role="option"]')[0]!.id);
   expect(all('[role="option"]')[2]!.getAttribute("aria-disabled")).toBe("true");

@@ -371,8 +371,9 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               Trace(steps: { title, detail, state: running | done | failed }[]) ход работы ассистента, Questionnaire(questions,
               answers, onAnswersChange, onSubmit) ответ на каждый вопрос
     Действия  Button(variant: primary | secondary | ghost | danger | link, size: sm, icon, compactIcon, busy, onClick | render),
-              IconButton(icon, label), Menu(trigger, items: { label, icon, description, onSelect }[]), Popover(trigger), Tooltip(content),
-              CopyButton(value, label, variant: icon | button, wide), Toggle(pressed, onPressedChange, icon), ButtonGroup(label) кнопки одним блоком,
+              IconButton(icon, label), Menu(trigger, items: { label, icon, description, onSelect }[] и подписи групп { group }),
+              Popover(trigger), Tooltip(content), CopyButton(value, label, variant: icon | button, wide), Toggle(pressed,
+              onPressedChange, icon), ButtonGroup(label) кнопки одним блоком,
               ContextMenu(items) по правой кнопке и HoverCard(trigger) по наведению только дополняют кнопку: на телефоне их нет
     Форма     form = useForm({ title: "", days: null as number | null }), Form(submit, onSubmit, actions) на экране,
               FormDialog(title, submit, onSubmit, onClose) в окне, в полях {...form.field("title")}, во флажках {...form.check("ok")}
@@ -388,8 +389,9 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, actions, headerActions) панель справа,
               Drawer(title, onClose, actions) панель снизу для короткого выбора, Command(label, items: { id, label, icon, keys,
               keywords, onSelect }[] или группы { title, items }, onClose) окно поиска команд, рядом видимая кнопка, которая его открывает,
-              await confirm({ title, text, confirm, danger }), toast(text, { tone: "success", description }), Banner(tone, title, actions),
-              Empty(title, description, icon, action), Loading, Skeleton, Spinner, ErrorScreen(error, onRetry), errorText(ошибка)
+              await confirm({ title, text, confirm, danger }), toast(text, { tone: success | error | info | help, description }),
+              Banner(tone, title, actions), Empty(title, description, icon, action), Loading, Skeleton, Spinner, ErrorScreen(error,
+              onRetry), errorText(ошибка)
 
 - Шапка `Page`: без `title` вкладки слева, справа от них `search` и `actions`, одна строка; с `title` две строки, сверху заголовок, поиск и
   кнопки, ниже вкладки. В узком окне поиск уходит строкой под вкладки на всю ширину. Значками там становятся кнопки с `compactIcon`,
@@ -445,11 +447,14 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   окна в `<html data-pachca-theme="light|dark">`, коду (canvas) её даёт `usePachca().theme`, а готовый цвет `getComputedStyle(el).color`
   у элемента с `color: var(--pachca-primary)` в CSS (`getPropertyValue` вернёт формулу, а не цвет). Цвет читайте при каждой отрисовке,
   потому что хук сообщает только о смене темы. Новый цвет пространства `canvas` возьмёт при следующей отрисовке.
-- В вебе Пачка рисует поверх правого верхнего угла свои кнопки «⋯ ✕» (крестик закрывает приложение) и передаёт их место
-  параметром `controls`. Шапки `Page`, `Sheet`, узкий `Dialog` и экран без шапки оставляют угол сами. Своя вёрстка у верхнего края (своя шапка,
-  игра, `canvas`) оставляет справа `calc(var(--pachca-controls-right, 0px) + var(--pachca-controls-width, 0px) + 8px)`, высота
-  угла `--pachca-controls-top` плюс `--pachca-controls-height`. Свою кнопку закрытия в этом углу не ставьте, `Sheet` закрывается
-  значком «Скрыть панель» слева от заголовка (с `onBack` вместо него стрелка «Назад»). `preview --shots` рисует кнопки на снимках и называет то, что под ними.
+- В вебе Пачка рисует поверх правого верхнего угла свои кнопки «⋯ ✕» (крестик закрывает приложение) и передаёт их место параметром
+  `controls`. Шапки `Page`, `Sheet`, узкий `Dialog` и экран без шапки оставляют угол сами, а меню, списки и подсказки компонентов
+  под него не встают. Своя вёрстка у верхнего края (своя шапка, игра, `canvas`) оставляет справа
+  `calc(var(--pachca-controls-right, 0px) + var(--pachca-controls-width, 0px) + 8px)`, высота угла `--pachca-controls-top` плюс
+  `--pachca-controls-height`, своё всплывающее встаёт ниже
+  `calc(var(--pachca-controls-top, 0px) + var(--pachca-controls-height, 0px) + 8px)`. Свою кнопку закрытия в этом углу не ставьте,
+  `Sheet` закрывается значком «Скрыть панель» слева от заголовка (с `onBack` вместо него стрелка «Назад»). `preview --shots` рисует
+  кнопки на снимках и называет то, что под ними.
 - Если в `src/styles.css` нет строки с `ui.css`, приложение сделано до компонентов. Спросите человека, оставить вид (менять
   нечего) или перейти на компоненты. Переход по шагам:
   1. Обновите оба пакета.

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -210,8 +211,25 @@ test("ContextMenu: правая кнопка по области открыва�
   expect($(".pui-context-area").hasAttribute("data-popup-open")).toBe(true);
   expect(all('[role="menuitem"]').map((item) => item.textContent)).toEqual(["Изменить", "Удалить"]);
   expect($(".pui-menu-item-red").textContent).toBe("Удалить");
+  // Шире меню по кнопке, как меню по правой кнопке веба
+  expect($('[role="menu"]').classList.contains("pui-context-menu")).toBe(true);
   await click(all('[role="menuitem"]')[0]!);
   expect(onSelect).toHaveBeenCalledTimes(1);
+});
+
+test("ContextMenu: подпись группы над пунктами, как в меню по правой кнопке в сайдбаре Пачки", async () => {
+  await show(
+    <ContextMenu items={[{ group: "Показывать в сайдбаре" }, { label: "Все", checked: true }, { label: "Только непрочитанные", checked: false }]}>
+      <div id="area">Папка</div>
+    </ContextMenu>
+  );
+  await act(async () => void $("#area").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })));
+  await pause(60);
+  const group = $('[role="menu"] [role="group"]');
+  expect(group.querySelector(".pui-menu-group-label")!.textContent).toBe("Показывать в сайдбаре");
+  expect(group.querySelectorAll('[role="menuitemcheckbox"]')).toHaveLength(2);
+  const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  expect(css).toMatch(/\.pui-context-menu \{ min-width: min\(240px, var\(--available-width\)\); \}/);
 });
 
 test("HoverCard: триггер остаётся, карточка с содержимым открывается по фокусу с клавиатуры", async () => {

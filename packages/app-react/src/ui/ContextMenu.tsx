@@ -5,11 +5,12 @@ import { MenuList, tidy, type MenuItem } from "./Menu.js";
 import type { Base } from "./internal/base.js";
 import { useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
+import { popupPadding } from "./internal/hostControls.js";
 
 export interface ContextMenuProps extends Base<HTMLDivElement> {
   /** Область, по которой нажимают правой кнопкой: строка списка, карточка, плитка */
   children: ReactNode;
-  /** Пункты: те же, что у `Menu`: действия, черта, удаление */
+  /** Пункты: те же, что у `Menu`: действия, подписи групп, черта, удаление */
   items: readonly MenuItem[];
 }
 
@@ -30,8 +31,8 @@ export function ContextMenu({ children, items, className, style, id, ref }: Cont
         </BaseContextMenu.Trigger>
       )}
       <BaseContextMenu.Portal className="pui-portal">
-        <BaseContextMenu.Positioner className="pui-positioner" positionMethod="fixed" collisionPadding={8}>
-          <BaseContextMenu.Popup ref={ref} id={id} className={cx("pui-popup pui-menu", className)} style={style}>
+        <BaseContextMenu.Positioner className="pui-positioner" positionMethod="fixed" collisionPadding={popupPadding()}>
+          <BaseContextMenu.Popup ref={ref} id={id} className={cx("pui-popup pui-menu pui-context-menu", className)} style={style}>
             <MenuList items={shown} onSelect={(item) => item.onSelect && void run(() => item.onSelect!())} />
           </BaseContextMenu.Popup>
         </BaseContextMenu.Positioner>

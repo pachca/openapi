@@ -85,7 +85,8 @@
   .pui-command-search > .pui-search { background: var(--pui-background-search); }
   .pui-command-list { flex: 1 1 auto; min-height: 0; max-height: calc(100dvh - 240px); padding: 8px 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .pui-command-group + .pui-command-group { margin-top: 8px; }
-  .pui-command-title { padding: 4px 10px; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-weight: 500; }
+  /* Подпись группы как подпись группы в меню веба (Navigation.tsx: GroupLabel px-2.5 py-2 text-base text-muted), та же, что .pui-menu-group-label */
+  .pui-command-title { padding: 8px 10px; overflow: hidden; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
   .pui-command-item { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 8px 10px; border-radius: var(--pui-radius-s); font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; }
   .pui-command-item > .pui-icon { flex: none; color: var(--pui-muted-icon); }
   .pui-command-item[aria-selected="true"] { background: var(--pui-card-accent); }
@@ -243,4 +244,6 @@
 
   /* Шапка панели у верхнего края: значки слева от кнопок Пачки «⋯ ✕» */
   :root[data-pachca-controls] .pui-sheet-header { padding-right: max(12px, var(--pui-controls-end)); }
+  /* Низкое окно: панель снизу не выше места под кнопками Пачки «⋯ ✕», её крестик не заходит под них */
+  :root[data-pachca-controls] .pui-drawer { max-height: min(85dvh, 640px, calc(100dvh - var(--pui-controls-bottom))); }
 }

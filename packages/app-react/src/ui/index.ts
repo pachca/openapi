@@ -18,7 +18,7 @@ export { ExpandableText, type ExpandableTextProps } from "./ExpandableText.js";
 // Действия
 export { Button, type ButtonProps } from "./Button.js";
 export { IconButton, type IconButtonProps } from "./IconButton.js";
-export { Menu, type MenuProps, type MenuAction, type MenuItem } from "./Menu.js";
+export { Menu, type MenuProps, type MenuAction, type MenuGroup, type MenuItem } from "./Menu.js";
 export { Tooltip, type TooltipProps } from "./Tooltip.js";
 export { Popover, type PopoverProps } from "./Popover.js";
 export { Kbd, type KbdProps } from "./Kbd.js";

@@ -71,6 +71,8 @@ export function Types() {
   form.set("days", "3");
   is<Eq<ReturnType<typeof confirm>, Promise<boolean>>>(true);
   toast("Готово", { tone: "success", action: { label: "Отменить", onClick: () => {} } });
+  toast("Подсказка", { tone: "help", description: "Что делать дальше" });
+  toast("Сведения", { tone: "info" });
   // @ts-expect-error такого значка нет
   const wrong: IconName = "no-such-icon";
 
@@ -95,7 +97,7 @@ export function Types() {
       <Tabs label="Заявки" items={[{ value: "new", label: "Новые", count: 2 }]} value={tab} onChange={setTab} />
       <Switch label="Срочно" {...form.check("urgent")} />
       <DateRangeInput label="Отпуск" from={form.values.from} to={form.values.to} onChange={form.set} />
-      <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[picked.length > 0 && { label: "Удалить", tone: "red", onSelect: () => confirm({ title: "Удаление", confirm: "Удалить" }) }, "divider"]} />
+      <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[{ group: "Сортировка" }, { label: "Сначала новые", checked: true }, "divider", picked.length > 0 && { label: "Удалить", tone: "red", onSelect: () => confirm({ title: "Удаление", confirm: "Удалить" }) }, "divider"]} />
       <Table label="Заявки" rows={items} rowKey={(row) => row._id} onRowClick={(row) => is<Eq<typeof row, Item>>(true)} columns={[{ title: "Название", cell: (row) => row.title }]} />
       <Board
         label="Заявки"

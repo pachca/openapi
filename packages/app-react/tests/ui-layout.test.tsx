@@ -155,10 +155,10 @@ test("Page: шапка без заголовка с поиском в узком
   // Шапка оставляет угол всем строкам, кроме поиска под ними: он один заходит в место угла
   expect(block).toMatch(/@container pui \(max-width: 700px\) \{\s+:root\[data-pachca-controls\] \.pui-page:not\(\.pui-page-inside\) > \.pui-page-head-search:not\(\.pui-page-head-rows\) > \.pui-page-search:not\(:only-child\) \{ margin-right: calc\(-1 \* var\(--pui-controls-end\)\); \}/);
   // Кнопки с подписями ушли под вкладки, угол оставляют вкладки, а шапка без отступа: поиску заходить некуда
-  expect(block).toContain(":has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact)) > .pui-page-search { margin-right: 0; }");
+  expect(block).toContain(":has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) > .pui-page-search { margin-right: 0; }");
   // Кнопки-значки в верхней строке рядом со сжатыми вкладками, как в шапке без поиска
   expect(css).toContain(
-    ".pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact))) > .pui-page-tabs { flex-basis: 0; }"
+    ".pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-tabs { flex-basis: 0; }"
   );
 });
 

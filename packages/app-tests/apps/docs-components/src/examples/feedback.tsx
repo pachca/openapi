@@ -78,6 +78,7 @@ export function ToastExample() {
       <Button onClick={() => toast("Заявка удалена", { action: { label: "Вернуть", onClick: restore } })}>
         Удалить
       </Button>
+      <Button onClick={() => toast("Напоминание включено", { tone: "info", description: "Пришлём сообщение за день до срока" })}>Напомнить</Button>
     </Row>
   );
 }

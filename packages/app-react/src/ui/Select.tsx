@@ -7,6 +7,7 @@ import { useBusy } from "./internal/busy.js";
 import { Chevron, ChoiceText, Guard, emptyText, toItems } from "./internal/choice.js";
 import { cx } from "./internal/cx.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
+import { popupPadding } from "./internal/hostControls.js";
 import type { Options } from "./internal/options.js";
 
 export interface SelectProps<V extends string = string> extends FieldBase, Base<HTMLButtonElement> {
@@ -77,7 +78,7 @@ export function Select<V extends string>({
             {busy ? <Spinner size={16} className="pui-choice-spinner" /> : <Chevron />}
           </Parts.Trigger>
           <Parts.Portal className="pui-portal">
-            <Parts.Positioner className="pui-positioner" positionMethod="fixed" align={described ? "end" : "start"} sideOffset={8} collisionPadding={8} alignItemWithTrigger={false}>
+            <Parts.Positioner className="pui-positioner" positionMethod="fixed" align={described ? "end" : "start"} sideOffset={8} collisionPadding={popupPadding()} alignItemWithTrigger={false}>
               <Parts.Popup className={cx("pui-popup pui-choice-popup", described ? "pui-choice-popup-described" : filter && "pui-choice-popup-hug")}>
                 <Parts.List className="pui-choice-list">
                   {items?.length ? (

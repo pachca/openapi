@@ -741,23 +741,31 @@ test("Table: флажки выбора в первой ячейке, флажо�
   await render(table([2]));
   expect(head().indeterminate).toBe(false);
   expect(head().checked).toBe(true);
+  // Пока отмечено, заголовок первого столбца говорит сколько, цветом текста, как «3 участника» в вебе
+  expect(text($("th .pui-table-picked", el))).toBe("1 строка");
   expect(all("tbody tr", el).map((row) => row.hasAttribute("data-selected"))).toEqual([false, true]);
   await press(head());
   expect(onSelectedChange).toHaveBeenLastCalledWith([]);
   await render(table([1, 2]));
   expect(head().checked).toBe(true);
+  expect(text($("th .pui-table-picked", el))).toBe("2 строки");
   await press(head());
   expect(onSelectedChange).toHaveBeenLastCalledWith([]);
   await render(table([]));
   expect(head().checked).toBe(false);
+  expect(el.querySelector(".pui-table-picked")).toBeNull();
+  expect(text($("th .pui-table-lead", el))).toBe("Выбрать все строкиЗаявка");
   await press(head());
   expect(onSelectedChange).toHaveBeenLastCalledWith([1, 2]);
   // Ключи строк, которых на экране нет, «Выбрать все» и снятие не трогают
   await render(table([9]));
   expect(head().checked).toBe(false);
+  expect(el.querySelector(".pui-table-picked")).toBeNull();
   await press(head());
   expect(onSelectedChange).toHaveBeenLastCalledWith([9, 1, 2]);
   await render(table([9, 1]));
+  // Число всех отмеченных, и тех, что не на экране: с ними работают действия над отмеченным
+  expect(text($("th .pui-table-picked", el))).toBe("2 строки");
   await press(head());
   expect(onSelectedChange).toHaveBeenLastCalledWith([9]);
   // Загрузка и пусто: столбцов столько же, выбрать нечего
@@ -769,18 +777,31 @@ test("Table: флажки выбора в первой ячейке, флажо�
   expect(head().disabled).toBe(true);
 });
 
-test("Table: флажок в первом видимом столбце, когда первый прячется в узкой таблице; без кнопки строки содержимое после флажка", async () => {
+test("Table: с выбором строк флажки всегда в первом столбце, и hideInPanel его не прячет; без выбора прячет; без кнопки строки содержимое после флажка", async () => {
   const columns = [
+    { title: "Заявка", cell: (row: Row) => row.title, width: 200, hideInPanel: true },
     { title: "Номер", cell: (row: Row) => String(row.id), hideInPanel: true },
-    { title: "Заявка", cell: (row: Row) => row.title, width: 200 },
+    { title: "Сумма", cell: (row: Row) => String(row.id) },
   ];
-  const el = await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} selected={[]} onSelectedChange={() => {}} />);
+  const el = await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} selected={[]} onSelectedChange={() => {}} onRowClick={() => {}} />);
   const ths = all("th", el);
-  expect(ths[0]!.querySelector("input")).toBeNull();
-  expect(ths[1]!.querySelector("input")).not.toBeNull();
-  expect(ths[1]!.classList.contains("pui-table-picks")).toBe(true);
-  expect(all("tbody tr:first-child td", el)[1]!.classList.contains("pui-table-picks")).toBe(true);
+  expect(ths[0]!.querySelector("input")).not.toBeNull();
+  expect(ths.map((th) => th.classList.contains("pui-hide-in-panel"))).toEqual([false, true, false]);
+  expect(ths[0]!.classList.contains("pui-table-picks")).toBe(true);
+  expect(ths[0]!.classList.contains("pui-table-first")).toBe(true);
+  // Кнопка строки там же, где флажки: в первом столбце
+  expect(all("tbody tr:first-child td", el)[0]!.querySelector(".pui-table-open")).not.toBeNull();
+  await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} />);
+  expect(all("th", el).map((th) => th.classList.contains("pui-hide-in-panel"))).toEqual([true, true, false]);
+  await render(<Table label="Заявки" rows={ROWS} columns={columns.slice(0, 2)} rowKey={(row) => row.id} selected={[]} onSelectedChange={() => {}} />);
   expect(text($("tbody tr:first-child .pui-table-lead > .pui-table-lead-text", el))).toBe("Ноутбуки");
+});
+
+test("Table: свой заголовок отмеченных строк", async () => {
+  const el = await render(
+    <Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} selected={[1, 2]} onSelectedChange={() => {}} selectedTitle={(count) => `Заявок: ${count}`} />
+  );
+  expect(text($("th .pui-table-picked", el))).toBe("Заявок: 2");
 });
 
 test("Table: selected без onSelectedChange предупреждает и флажков нет; maxHeight ограничивает высоту", async () => {

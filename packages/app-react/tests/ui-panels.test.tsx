@@ -661,7 +661,7 @@ test("css ContextMenu: строки в обёртках с чертой и уг�
   // Правила строк по прямому потомку списка видят и строку в обёртке: в карточке без отступов и в Accordion
   expect(layout).toContain(".pui-card-none > .pui-card-body > .pui-list > .pui-context-area > .pui-list-item { --pui-corner: 0; padding-inline: 20px; }");
   expect(readFileSync("src/ui/css/72-panels.css", "utf8")).toContain(".pui-accordion-panel > .pui-list > .pui-context-area > .pui-list-item { padding: 14px var(--pui-accordion-x); }");
-  expect(chat).toContain(".pui-context-area[data-popup-open] > .pui-list-item { background: var(--pui-card-accent); }");
+  expect(chat).toContain(".pui-context-area[data-popup-open] > .pui-list-item, .pui-list .pui-context-row[data-popup-open] { background: var(--pui-card-accent); }");
   expect(chat).toContain(".pui-context-area[data-popup-open] > .pui-card { background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }");
 });
 
@@ -748,12 +748,17 @@ test("Command: окно с названием, фокус в поиске, гр�
   await pause(30);
   const palette = one('[role="dialog"]');
   expect(palette.getAttribute("aria-label")).toBe("Команды");
-  expect(focused().getAttribute("role")).toBe("searchbox");
+  // Фокус у самого поля списка: роль, связь со списком и выбранная строка на input, обёртка без роли
+  expect(focused().getAttribute("role")).toBe("combobox");
+  expect(focused().getAttribute("aria-controls")).toBe(one('[role="listbox"]').id);
+  expect(focused().getAttribute("aria-expanded")).toBe("true");
+  expect(one(".pui-command-search").getAttribute("role")).toBeNull();
+  expect(all('[role="searchbox"]')).toHaveLength(0);
   expect(all('[role="option"]').map((item) => item.textContent)).toEqual(["Новая заявка⌘N", "Доска", "Архив"]);
   expect(all('[role="option"]').map((item) => item.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
   expect(one(".pui-command-title").textContent).toBe("Переход");
   expect(one(".pui-command-keys").getAttribute("aria-hidden")).toBe("true");
-  expect(one('[role="combobox"]').getAttribute("aria-activedescendant")).toBe(all('[role="option"]')[0]!.id);
+  expect(focused().getAttribute("aria-activedescendant")).toBe(all('[role="option"]')[0]!.id);
   expect(all('[role="option"]')[2]!.getAttribute("aria-disabled")).toBe("true");
 });
 
@@ -776,10 +781,21 @@ test("Command: поиск по названию и словам, ё как е, �
   expect(selected()).toBe(0);
   await key(input, "ArrowUp");
   expect(selected()).toBe(1);
+  expect(input.getAttribute("aria-activedescendant")).toBe(all('[role="option"]')[1]!.id);
+  // Home и End двигают курсор в строке поиска, а не выбор
   await key(input, "End");
   expect(selected()).toBe(1);
   await key(input, "Home");
-  expect(selected()).toBe(0);
+  expect(selected()).toBe(1);
+});
+
+test("Command: повтор клавиши в сочетании рисуется дважды без предупреждения о ключах", async () => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  await render(<Command label="Команды" items={[{ id: "go", label: "К доске", keys: ["G", "G"], onSelect: () => {} }]} onClose={() => {}} />);
+  await pause(30);
+  expect(all(".pui-command-keys > .pui-kbd").map((kbd) => kbd.textContent)).toEqual(["G", "G"]);
+  expect(errors.mock.calls.flat().join(" ")).not.toContain("same key");
+  errors.mockRestore();
 });
 
 test("Command: Enter и нажатие вызывают команду после закрытия окна, недоступная не вызывается, отказ уведомлением", async () => {

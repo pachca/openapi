@@ -7,6 +7,7 @@ import { mountPart } from "./host.js";
 interface ToastData {
   id: number;
   text: string;
+  description?: string | undefined;
   tone?: "success" | "error" | undefined;
   action?: { label: string; onClick: () => unknown } | undefined;
   leaving?: boolean;
@@ -36,7 +37,7 @@ const close = (id: number) => {
 
 export function showToast(data: Omit<ToastData, "id" | "leaving">): void {
   mountPart("toasts", Toasts);
-  const others = toasts.filter((t) => t.text !== data.text || t.leaving); // повтор того же текста не копится
+  const others = toasts.filter((t) => t.text !== data.text || t.description !== data.description || t.leaving); // повтор того же текста не копится
   set([...others, { ...data, id: nextId++ }]);
   const shown = toasts.filter((t) => !t.leaving);
   for (const old of shown.slice(0, -MAX)) close(old.id);
@@ -151,6 +152,7 @@ function Toast({ toast }: { toast: ToastData }) {
       {toast.tone && <Icon name={toast.tone === "error" ? "circle-alert" : "circle-check"} size={20} />}
       <div className="pui-toast-text">
         <p>{toast.text}</p>
+        {toast.description && <p className="pui-toast-description">{toast.description}</p>}
         {toast.action && (
           <button
             type="button"

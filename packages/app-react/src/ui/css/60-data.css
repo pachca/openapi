@@ -157,13 +157,19 @@
   /* Флажок выбора в первой ячейке перед её содержимым, отступ 16, как в вебе (сотрудники, emoji). Отмеченная строка не подсвечивается:
      отметку показывает флажок. Столбцу с заданной шириной к ней добавляется место флажка */
   .pui-table-lead { display: flex; align-items: center; gap: 16px; min-width: 0; }
-  .pui-table-lead > .pui-check > .pui-check-place { min-width: 18px; }
+  /* Флажок выбора строк как в таблице сотрудников веба (employees.tsx): 16 со скруглением 4, обводка без тени и подложки, галочка 12 */
+  .pui-table-lead > .pui-check > .pui-check-place { min-width: 16px; }
+  .pui-table-lead .pui-tick { width: 16px; height: 16px; box-shadow: none; }
+  .pui-table-lead .pui-tick:not(:checked, :indeterminate, :disabled) { background: none; }
+  .pui-table-lead .pui-tick-marks { width: 12px; height: 12px; }
+  /* Сколько строк отмечено: на месте заголовка первого столбца, цветом текста */
+  .pui-table th .pui-table-picked { color: var(--pui-foreground); }
   .pui-table-lead > :not(.pui-check, .pui-hidden) { flex: 1 1 auto; min-width: 0; }
   .pui-table-lead > .pui-table-sort { flex: 0 1 auto; }
   .pui-table-lead-text { overflow: hidden; text-overflow: ellipsis; }
   .pui-table-selectable td.pui-table-main { padding-left: 16px; }
   .pui-table-selectable .pui-table-lead > .pui-table-open { padding-left: 0; }
-  .pui-table .pui-table-picks[style] { width: calc(var(--pui-width) + 34px); min-width: calc(var(--pui-width) + 34px); max-width: calc(var(--pui-width) + 34px); }
+  .pui-table .pui-table-picks[style] { width: calc(var(--pui-width) + 32px); min-width: calc(var(--pui-width) + 32px); max-width: calc(var(--pui-width) + 32px); }
   /* Заголовок с сортировкой */
   .pui-table-sort { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
   .pui-table-sort > .pui-icon { flex: none; opacity: 0.5; }
@@ -200,8 +206,8 @@
     .pui-table .pui-table-main { padding: 0; }
     .pui-table .pui-table-open { padding-inline: 12px; }
     .pui-table .pui-table-first[style] { width: min(var(--pui-width), 58cqi); min-width: min(var(--pui-width), 58cqi); max-width: min(var(--pui-width), 58cqi); }
-    .pui-table .pui-table-picks[style] { width: calc(var(--pui-width) + 30px); min-width: calc(var(--pui-width) + 30px); max-width: calc(var(--pui-width) + 30px); }
-    .pui-table .pui-table-first.pui-table-picks[style] { width: min(calc(var(--pui-width) + 30px), 58cqi); min-width: min(calc(var(--pui-width) + 30px), 58cqi); max-width: min(calc(var(--pui-width) + 30px), 58cqi); }
+    .pui-table .pui-table-picks[style] { width: calc(var(--pui-width) + 28px); min-width: calc(var(--pui-width) + 28px); max-width: calc(var(--pui-width) + 28px); }
+    .pui-table .pui-table-first.pui-table-picks[style] { width: min(calc(var(--pui-width) + 28px), 58cqi); min-width: min(calc(var(--pui-width) + 28px), 58cqi); max-width: min(calc(var(--pui-width) + 28px), 58cqi); }
     .pui-table .pui-table-grow { min-width: 140px; }
     .pui-table-lead { gap: 12px; }
     .pui-table-selectable td.pui-table-main { padding-left: 12px; }

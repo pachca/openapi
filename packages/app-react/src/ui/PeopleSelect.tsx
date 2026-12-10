@@ -17,7 +17,7 @@ export interface PeopleSelectProps extends FieldBase, Base<HTMLInputElement> {
   placeholder?: string;
   /** Имя поля, его передаёт `form.field` */
   name?: string;
-  /** `filter` для строки фильтров над списком: текст со стрелкой без рамки и подписи (её читает диктор), в списке поиск и первой строкой «Все» сбрасывает выбор. Пока никто не выбран, стоит `placeholder`. @default "field" */
+  /** `filter` для строки фильтров над списком: текст со стрелкой без обводки и подписи (её читает диктор), в списке поиск и первой строкой «Все» сбрасывает выбор. Пока никто не выбран, стоит `placeholder`. @default "field" */
   variant?: "field" | "filter";
   /** Подпись строки, которая сбрасывает выбор, только для `variant="filter"`. Выбор сбросили: `onChange("")`. `false` убирает строку. @default "Все" */
   allLabel?: string | false;

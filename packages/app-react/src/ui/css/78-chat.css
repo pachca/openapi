@@ -43,6 +43,12 @@
     .pui-attachment:has(> :is(button, a).pui-attachment-open:active) { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
   }
   .pui-attachment-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--pui-radius-s); background: var(--pui-own, #bdbdbd); color: var(--pachca-primary-fg); }
+  /* Плитка с уменьшенной картинкой, как у файлов в вебе (MessageUploads): подложка bg-accent, картинка во всю плитку и проявляется за 100 мс,
+     у видео затемнение 20% и белый значок воспроизведения 14 */
+  .pui-attachment-thumb { position: relative; overflow: hidden; background: var(--pui-accent); }
+  .pui-attachment-thumb > img { width: 100%; height: 100%; object-fit: cover; transition: opacity 0.1s ease-out; }
+  .pui-attachment-thumb > img:not([data-loaded]) { opacity: 0; }
+  .pui-attachment-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 20%); color: #fff; }
   .pui-attachment-text { display: flex; flex-direction: column; min-width: 0; }
   .pui-attachment-name { overflow: hidden; font-size: 14px; line-height: 20px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .pui-attachment-size { margin-top: 2px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
@@ -50,6 +56,10 @@
   .pui-scroller { position: relative; overflow: hidden; }
   .pui-scroller-box { display: flex; flex-direction: column; padding: 10px; overflow: hidden auto; overscroll-behavior: contain; background: var(--pui-background); scrollbar-gutter: stable; scrollbar-width: thin; }
   .pui-scroller-box > :first-child { margin-top: auto; }
+  /* Палец: на краю ленты прокрутка переходит к экрану, как у часов CalendarWeek, а лента не выше 70% экрана, иначе её не пролистать мимо */
+  @media (pointer: coarse) {
+    .pui-scroller-box { overscroll-behavior-y: auto; max-height: 70dvh; }
+  }
   :is(.pui-card, .pui-dialog, .pui-sheet, .pui-drawer, .pui-popup) .pui-scroller-box { background: none; }
   .pui-scroller-box:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-scroller-box > * { flex: none; }
@@ -66,7 +76,7 @@
     .pui-scroller-down:active { background: linear-gradient(var(--pui-button-accent), var(--pui-button-accent)), var(--pui-scroller-surface); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .pui-scroller-down { transition: none; }
+    .pui-scroller-down, .pui-attachment-thumb > img { transition: none; }
   }
   .pui-trace-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
   .pui-trace-step { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; }
@@ -78,15 +88,16 @@
   .pui-trace-title { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
   .pui-trace-running .pui-trace-title { color: var(--pui-muted); }
   .pui-trace-detail { color: var(--pui-muted); font-size: 13px; line-height: 16px; overflow-wrap: anywhere; }
+  /* Строка списка ListItem сама принимает правую кнопку (pui-context-row), всё остальное лежит в обёртке без своего места в раскладке */
   .pui-context-area { display: contents; }
   /* На телефоне меню открывает долгое нажатие: то же нажатие не начинает выделение текста под пальцем. Поля внутри выделяют свой текст */
   @media (pointer: coarse) {
-    .pui-context-area { -webkit-user-select: none; user-select: none; }
+    .pui-context-area, .pui-context-row { -webkit-user-select: none; user-select: none; }
   }
   /* Пока меню открыто, строка или карточка под ним подсвечена, как в вебе (папки чатов, сотрудники) */
-  .pui-context-area[data-popup-open] > .pui-list-item { background: var(--pui-card-accent); }
+  .pui-context-area[data-popup-open] > .pui-list-item, .pui-list .pui-context-row[data-popup-open] { background: var(--pui-card-accent); }
   .pui-context-area[data-popup-open] > .pui-card { background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }
-  .pui-dialog .pui-context-area[data-popup-open] > .pui-list-item { background: var(--pui-button-accent); }
+  .pui-dialog .pui-context-area[data-popup-open] > .pui-list-item, .pui-dialog .pui-list .pui-context-row[data-popup-open] { background: var(--pui-button-accent); }
   /* Карточка у наведения с тенью меню, как карточка сотрудника веба (Markup.tsx), а не мягкой тенью Popover */
   .pui-hovercard { gap: 8px; padding: 16px; box-shadow: var(--pui-shadow-lg); }
   /* Ячейки 40, как CodeInput веба. Где места меньше (карточка в сайдбаре 350), сжимаются до 24, а не вылезают за край.
@@ -94,7 +105,8 @@
   .pui-otp { display: flex; gap: 8px; min-width: 0; max-width: 100%; }
   .pui-otp-cell { box-sizing: border-box; flex: 0 1 40px; width: auto; min-width: 24px; height: 48px; padding: 7px 0; border: 1px solid transparent; border-radius: var(--pui-radius-xs); background: var(--pui-primary-soft); color: var(--pui-foreground-primary); font: inherit; font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; caret-color: var(--pui-foreground-primary); transition: border-color 0.2s, background-color 0.2s, opacity 0.2s; }
   .pui-otp-cell:focus { border-color: var(--pachca-primary); outline: none; }
-  .pui-otp-cell:disabled { opacity: 0.6; }
+  /* Недоступное поле и код на проверке бледнее, как read-only:opacity-60 у CodeInput веба */
+  .pui-otp-cell:is(:disabled, :read-only) { opacity: 0.6; }
   .pui-otp-invalid .pui-otp-cell { background: color-mix(in oklab, var(--pui-destructive) 12%, transparent); color: var(--pui-destructive); }
   .pui-otp-invalid .pui-otp-cell:focus { border-color: var(--pui-destructive); }
   /* Чёрточка 10 на 1 между половинами кода, как в вебе, красная при ошибке */

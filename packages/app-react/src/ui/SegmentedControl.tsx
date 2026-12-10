@@ -22,7 +22,7 @@ export interface SegmentedControlProps<V extends string = string> extends FieldB
   iconOnly?: boolean;
 }
 
-/** Переключатель из двух-пяти коротких вариантов в одну строку: вид («Карточки», «Таблица»), период, важность. Занимает ширину вариантов. На сером фоне страницы в рамке, выбранный белый, в карточке, окне и панели без рамки, выбранный на светлой подложке. */
+/** Переключатель из двух-пяти коротких вариантов в одну строку: вид («Карточки», «Таблица»), период, важность. Занимает ширину вариантов. На сером фоне страницы с обводкой, выбранный белый, в карточке, окне и панели без обводки, выбранный на светлой подложке. */
 export function SegmentedControl<V extends string>({ value, onChange, options, name, iconOnly = false, className, style, id, ref, ...field }: SegmentedControlProps<V>) {
   const ids = useField(field, id);
   const group = useId();

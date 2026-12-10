@@ -1,7 +1,7 @@
 import { useRef, useState, type FocusEvent, type PointerEvent, type ReactElement } from "react";
 import { Icon } from "./Icon.js";
 import { IconButton } from "./IconButton.js";
-import type { IconName } from "./icons.js";
+import { ICONS, type IconName } from "./icons.js";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
 import { withRender } from "./internal/slot.js";
@@ -16,6 +16,8 @@ export interface AttachmentProps extends Base<HTMLElement> {
   icon?: IconName;
   /** Цвет плитки со значком. По умолчанию по расширению, как у файлов в Пачке: PDF красный, Word синий, Excel зелёный, PowerPoint оранжевый, картинка фиолетовая, видео синее, звук жёлтый, архив коричневый, неизвестный тип серый */
   color?: string;
+  /** Адрес уменьшенной картинки (`ctx.files.url`): у картинки и видео она заполняет плитку вместо значка, у видео поверх неё значок воспроизведения, как у файлов в Пачке. Не загрузилась: значок типа */
+  thumbnail?: string;
   /** Нажали на вложение: открыть, скачать. Вернули промис: оно занято */
   onOpen?: () => unknown;
   /** Ссылка роутера или `<a href="https://…">` вместо кнопки */
@@ -69,9 +71,13 @@ function kindOf(name: string): { color: string; icon: IconName | Glyph } {
 }
 
 /** Файл в сообщении или в поле ответа, как в Пачке: плитка со значком цвета типа файла, название, размер. Карточка шириной 328 пикселей, в узком месте по ширине места. Несколько файлов ставьте в `Row`: с промежутком 8 в сообщении, 4 в поле ответа. */
-export function Attachment({ name, size, icon, color, onOpen, render, onRemove, className, style, id, ref }: AttachmentProps) {
+export function Attachment({ name, size, icon, color, thumbnail, onOpen, render, onRemove, className, style, id, ref }: AttachmentProps) {
   const kind = kindOf(name);
   const glyph = icon ? undefined : GLYPHS[kind.icon as Glyph];
+  // Картинка в плитке, как FileThumbnail веба: у картинки и видео, проявляется после загрузки, сломанная возвращает значок
+  const [thumb, setThumb] = useState<{ src: string; state: "loading" | "loaded" | "failed" }>();
+  const thumbState = thumb?.src === thumbnail ? thumb?.state : "loading";
+  const pictured = thumbnail !== undefined && thumbState !== "failed" && (kind.icon === "image" || kind.icon === "video");
   const nameRef = useRef<HTMLSpanElement>(null);
   // Подсказка с полным названием, только когда оно обрезано: как BaseTooltip у файла в вебе (offsetWidth < scrollWidth)
   const [cut, setCut] = useState(false);
@@ -83,8 +89,27 @@ export function Attachment({ name, size, icon, color, onOpen, render, onRemove, 
   const onCard = (event: PointerEvent<HTMLElement> | FocusEvent<HTMLElement>) => !(event.target as Element).closest(".pui-attachment > .pui-icon-button");
   const body = (
     <>
-      <span className="pui-attachment-icon" style={{ "--pui-own": color ?? kind.color } as never}>
-        {glyph ? (
+      <span className={cx("pui-attachment-icon", pictured && "pui-attachment-thumb")} style={pictured ? undefined : ({ "--pui-own": color ?? kind.color } as never)}>
+        {pictured ? (
+          <>
+            <img
+              src={thumbnail}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              data-loaded={thumbState === "loaded" || undefined}
+              onLoad={() => setThumb({ src: thumbnail, state: "loaded" })}
+              onError={() => setThumb({ src: thumbnail, state: "failed" })}
+            />
+            {kind.icon === "video" && (
+              <span className="pui-attachment-play">
+                <svg width={14} height={14} viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                  <path d={ICONS.play} />
+                </svg>
+              </span>
+            )}
+          </>
+        ) : glyph ? (
           <svg className="pui-icon" width={20} height={20} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
             {glyph.map(([d, even], index) => (
               <path key={index} d={d} fillRule={even ? "evenodd" : undefined} clipRule={even ? "evenodd" : undefined} />

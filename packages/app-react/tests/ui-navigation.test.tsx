@@ -64,7 +64,9 @@ test("Pagination: меньше двух страниц ничего не рис�
   expect($("[aria-current=page]").textContent).toBe("1");
   expect($<HTMLButtonElement>('button[aria-label="Предыдущая страница"]').disabled).toBe(true);
   expect($<HTMLButtonElement>('button[aria-label="Следующая страница"]').disabled).toBe(false);
-  expect($(".pui-pagination-status").textContent).toBe("1 из 12");
+  expect($(".pui-pagination-status").textContent).toBe("Страница 1 из 12");
+  // Строка видна только в узком месте, где номеров нет: диктор её читает
+  expect($(".pui-pagination-status").hasAttribute("aria-hidden")).toBe(false);
   expect($('button[aria-label="Страница 4"]').getAttribute("aria-current")).toBeNull();
   await show(<Pagination page={12} pages={12} label="Заявки, страницы" onPageChange={() => {}} />);
   expect($("nav").getAttribute("aria-label")).toBe("Заявки, страницы");
@@ -180,7 +182,7 @@ test("Sidebar: пункты ссылками роутера, aria-current ста
     <Sidebar
       items={[
         { id: "a", label: "Общие", icon: "settings", render: <a href="/general" aria-current="page" /> },
-        { id: "b", label: "Сотрудники", icon: "user", render: <a href="/people" /> },
+        { id: "b", label: "Сотрудники", icon: "user", count: 120, render: <a href="/people" /> },
       ]}
       collapsed
       onCollapsedChange={onCollapsedChange}
@@ -188,8 +190,16 @@ test("Sidebar: пункты ссылками роутера, aria-current ста
   );
   expect(all("a.pui-sidebar-item").map((link) => link.getAttribute("href"))).toEqual(["/general", "/people"]);
   expect($(".pui-sidebar-layout").hasAttribute("data-collapsed")).toBe(true);
-  expect(all(".pui-sidebar-item").map((item) => item.getAttribute("aria-label"))).toEqual(["Общие", "Сотрудники"]);
+  // В свёрнутом меню подпись спрятана: диктор слышит название вместе с числом в углу значка
+  expect(all(".pui-sidebar-item").map((item) => item.getAttribute("aria-label"))).toEqual(["Общие", "Сотрудники, 99+"]);
   expect($(".pui-sidebar-toggle").textContent).toBe("Общие");
+  // Роутер переставил отметку: кнопка узкого меню называет новый раздел, наблюдатель один на всё время
+  await act(async () => {
+    all("a.pui-sidebar-item")[0]!.removeAttribute("aria-current");
+    all("a.pui-sidebar-item")[1]!.setAttribute("aria-current", "page");
+  });
+  await act(async () => new Promise((done) => setTimeout(done, 0)));
+  expect($(".pui-sidebar-toggle").textContent).toBe("Сотрудники");
   const collapse = $('button[aria-label="Развернуть меню"]');
   await click(collapse);
   expect(onCollapsedChange).toHaveBeenLastCalledWith(false);

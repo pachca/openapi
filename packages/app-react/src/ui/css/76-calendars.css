@@ -288,6 +288,8 @@
     .pui-steps:not([data-many]) .pui-steps-meta { flex-direction: column; align-items: flex-start; }
     .pui-steps:not([data-many]) .pui-steps-dot { display: none; }
   }
+  /* Пороги ниже не раскладка узкого места (она по 511.98 и 700, как у всех компонентов), а сколько столбцов помещается:
+     семь дней недели от 640, тридцать один номер дня шкалы от 1000, время в ячейке месяца от 800 (столбец не уже 115) */
   @container pui (min-width: 640px) {
     .pui-week-only-narrow { display: none; }
   }

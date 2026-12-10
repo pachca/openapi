@@ -77,16 +77,17 @@ export function Sidebar({ label = "Разделы", items, value, onChange, head
   const collapsible = onCollapsedChange !== undefined;
   const shut = collapsible && collapsed;
 
-  // Название текущего раздела на кнопке узкого меню: пункт выбранный через `value` или тот, что роутер отметил сам
+  // Название текущего раздела на кнопке узкого меню: пункт выбранный через `value` или тот, что роутер отметил сам.
+  // Наблюдатель один на всё время: он видит и смену отметки, и новые пункты, и новое название пункта
   useEffect(() => {
     const element = nav.current;
     if (!element) return;
     const read = () => setCurrent(element.querySelector('[aria-current="page"]')?.getAttribute("data-label") ?? undefined);
     read();
     const watch = new MutationObserver(read);
-    watch.observe(element, { attributes: true, attributeFilter: ["aria-current"], subtree: true });
+    watch.observe(element, { attributes: true, attributeFilter: ["aria-current", "data-label"], childList: true, subtree: true });
     return () => watch.disconnect();
-  });
+  }, []);
 
   return (
     <div ref={ref} id={id} className={cx("pui-sidebar-frame", className)} style={style}>
@@ -144,7 +145,8 @@ function Entry({ item, active, shut, onPick }: { item: SidebarItem; active: bool
     className: "pui-sidebar-item",
     children: body,
     "data-label": item.label,
-    "aria-label": shut ? item.label : undefined,
+    // В свёрнутом меню подпись спрятана: имя пункта для диктора вместе с числом, как его видно в углу значка
+    "aria-label": shut ? (item.count === undefined ? item.label : `${item.label}, ${countText(item.count)}`) : undefined,
     onPointerOver: tip.onPointerOver,
     onPointerOut: tip.onPointerOut,
     onPointerDown: tip.onPointerDown,

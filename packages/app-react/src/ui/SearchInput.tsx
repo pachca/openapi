@@ -1,8 +1,10 @@
+import { useContext } from "react";
 import type { Base } from "./internal/base.js";
 import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { isTouch } from "./internal/touch.js";
 import { useOwnRef } from "./internal/refs.js";
+import { SearchAria } from "./internal/searchAria.js";
 import { Icon } from "./Icon.js";
 import { Spinner } from "./Spinner.js";
 
@@ -28,6 +30,7 @@ export interface SearchInputProps extends Base<HTMLInputElement> {
 /** Строка поиска над списком: лупа, крестик, Esc очищает. Подпись не видна, её заменяет лупа. Ширину задаёт место: в шапке `Page` и в `Toolbar` широкого экрана до 360 пикселей, в узком месте и в колонке во всю ширину. */
 export function SearchInput({ value, onChange, label = "Поиск", placeholder = "Поиск…", busy, disabled, autoFocus, name, className, style, id, ref }: SearchInputProps) {
   const [own, attach] = useOwnRef(ref);
+  const aria = useContext(SearchAria);
   const clear = () => {
     runReported(() => onChange(""));
     own.current?.focus();
@@ -64,6 +67,7 @@ export function SearchInput({ value, onChange, label = "Поиск", placeholder
         value={value}
         disabled={disabled}
         autoFocus={autoFocus}
+        {...aria}
         onChange={(event) => runReported(() => onChange(event.target.value))}
         onKeyDown={(event) => {
           if (event.key === "Enter") {

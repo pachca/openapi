@@ -19,7 +19,7 @@ export interface ToggleGroupProps<V extends string = string> extends FieldBase, 
   iconOnly?: boolean;
 }
 
-/** Несколько включаемых вариантов в одну строку, как дни повтора в Пачке: кнопки равной ширины во всю строку, отмеченные залиты основным цветом. С `iconOnly` строка значков: жирный, курсив, ссылка. Один вариант из нескольких выбирают в `SegmentedControl`, а длинный список в `MultiSelect`. */
+/** Несколько включаемых вариантов в одну строку, как дни повтора в Пачке: кнопки равной ширины во всю строку, отмеченные подсвечены бледным основным цветом. С `iconOnly` строка значков: жирный, курсив, ссылка. Один вариант из нескольких выбирают в `SegmentedControl`, а длинный список в `MultiSelect`. */
 export function ToggleGroup<V extends string>({ value, onChange, options, iconOnly = false, className, style, id, ref, ...field }: ToggleGroupProps<V>) {
   const ids = useField(field, id);
   const [pending, choose] = usePending(onChange);

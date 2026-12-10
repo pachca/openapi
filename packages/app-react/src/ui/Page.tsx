@@ -11,9 +11,9 @@ export interface PageProps extends Base<HTMLDivElement> {
   search?: ReactNode;
   /** Вкладки: `Tabs` или `NavTabs`. Без `title` слева в верхней строке, с `title` второй строкой */
   tabs?: ReactNode;
-  /** Кнопки справа в верхней строке, главная последней. Когда приложение открыто в сайдбаре или в мобильном приложении Пачки, а значок есть у каждой, остаются только значки */
+  /** Кнопки справа в верхней строке, главная последней. В узкой шапке значками становятся кнопки с `compactIcon`, а в шапке без `title` не шире 512 пикселей любые кнопки, если значок есть у каждой */
   actions?: ReactNode;
-  /** Ширина содержимого, как в вебе Пачки. `full` во всё окно с отступами 20 пикселей: списки, таблицы, доски, витрины, где много записей. `narrow` колонка до 800 пикселей по центру: одна запись, настройки, форма. Экран со своей шириной оборачивает себя во вложенный `<Page width="narrow">`, он только сужает колонку общего. @default "full" */
+  /** Ширина содержимого, как в вебе Пачки. `full` во всё окно с отступами 20 пикселей (в узком месте 12): списки, таблицы, доски, витрины, где много записей. `narrow` колонка до 800 пикселей по центру: одна запись, настройки, форма. Экран со своей шириной оборачивает себя во вложенный `<Page width="narrow">`, он только сужает колонку общего. @default "full" */
   width?: "full" | "narrow";
 }
 
@@ -28,7 +28,7 @@ export function Page({ children, title, search, tabs, actions, width = "full", c
     <Inside value={true}>
       <div {...rest} className={cx("pui-page", inside && "pui-page-inside", className)}>
         {rows ? (
-          <div className="pui-page-head pui-page-head-rows">
+          <div className={cx("pui-page-head pui-page-head-rows", Boolean(search) && "pui-page-head-search")}>
             <div className="pui-page-bar">
               {title && <div className="pui-page-title">{title}</div>}
               {search && <div className="pui-page-search">{search}</div>}

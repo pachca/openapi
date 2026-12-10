@@ -1,7 +1,7 @@
 import { OTPField } from "@base-ui/react/otp-field";
 import { Fragment } from "react";
 import type { Base } from "./internal/base.js";
-import { runReported } from "./internal/busy.js";
+import { runReported, useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
 
@@ -16,7 +16,7 @@ export interface OtpInputProps extends FieldBase, Omit<Base<HTMLDivElement>, "re
   kind?: "digits" | "text";
   /** Прятать знаки точками, как пароль */
   mask?: boolean;
-  /** Код набран целиком: проверьте его. Вернули промис: поля заняты, отказ покажет уведомление */
+  /** Код набран целиком: проверьте его. Вернули промис: пока он идёт, ячейки только для чтения и бледнее, как в вебе, отказ покажет уведомление */
   onComplete?: (value: string) => unknown;
   /** Поставить курсор в первую ячейку, когда экран открылся */
   autoFocus?: boolean;
@@ -27,11 +27,15 @@ export interface OtpInputProps extends FieldBase, Omit<Base<HTMLDivElement>, "re
 /** Поле для кода из СМС или письма: отдельная ячейка на каждый знак, между половинами кода чёрточка, курсор сам идёт дальше, код можно вставить целиком, браузер и телефон подставляют его из сообщения. В узком месте ячейки сжимаются. */
 export function OtpInput({ value, onChange, length = 6, kind = "digits", mask, onComplete, autoFocus, name, className, style, id, ...field }: OtpInputProps) {
   const ids = useField(field, id);
+  // Пока проверяется набранный код, ячейки только для чтения: как CodeInput веба (readOnly и aria-busy), фокус остаётся на месте
+  const [busy, run] = useBusy();
   return (
     <FieldFrame {...field} ids={ids} className={className} style={style}>
       <OTPField.Root
         {...ids.control}
         className={cx("pui-otp", !!ids.error && "pui-otp-invalid")}
+        aria-busy={busy || undefined}
+        readOnly={busy}
         length={length}
         value={value}
         mask={mask}
@@ -40,7 +44,7 @@ export function OtpInput({ value, onChange, length = 6, kind = "digits", mask, o
         required={field.required}
         disabled={field.disabled}
         onValueChange={(next) => runReported(() => onChange(next))}
-        onValueComplete={(complete) => runReported(() => onComplete?.(complete))}
+        onValueComplete={(complete) => void run(() => onComplete?.(complete))}
       >
         {Array.from({ length }, (_, index) => (
           <Fragment key={index}>

@@ -17,7 +17,7 @@ export interface MultiSelectProps<V extends string = string> extends FieldBase, 
   placeholder?: string;
   /** Имя поля, его передаёт `form.field` */
   name?: string;
-  /** `filter` для строки фильтров над списком: текст со стрелкой без рамки и подписи (её читает диктор), в списке флажки без поиска. Пока ничего не выбрано, стоит `placeholder`, приглушённый, затем «Первое +2». @default "field" */
+  /** `filter` для строки фильтров над списком: текст со стрелкой без обводки и подписи (её читает диктор), в списке флажки без поиска. Пока ничего не выбрано, стоит `placeholder`, приглушённый, затем «Первое +2». @default "field" */
   variant?: "field" | "filter";
 }
 

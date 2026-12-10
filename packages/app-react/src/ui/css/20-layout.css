@@ -11,29 +11,38 @@
   .pui-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; min-height: 59px; margin-left: auto; padding: 9px 20px; }
   /* Шапка с заголовком, сетка. Широкое окно: сверху заголовок, поиск и кнопки, ниже вкладки. Узкое окно, как у экрана «Участники» в вебе:
      заголовок и кнопки (значками), вкладки второй строкой, поиск третьей на всю ширину. Каждая строка 60 пикселей вместе с линией под ней.
-     Последняя дорожка оставляет место кнопкам Пачки «⋯ ✕», но только верхней строке: вкладки и поиск идут под ними на всю ширину */
-  .pui-page-head-rows { --pui-bar-end: 0px; display: grid; grid-template-columns: minmax(160px, 1fr) minmax(172px, 372px) max-content var(--pui-bar-end); align-items: center; padding: 0 20px; min-height: 0; }
+     Последняя дорожка оставляет место кнопкам Пачки «⋯ ✕», но только верхней строке: вкладки и поиск идут под ними на всю ширину.
+     Дорожка поиска есть, только когда есть поиск: пустая забирала бы место заголовка, сетка растит её раньше дорожки 1fr */
+  .pui-page-head-rows { --pui-bar-end: 0px; display: grid; grid-template-columns: minmax(160px, 1fr) max-content var(--pui-bar-end); align-items: center; padding: 0 20px; min-height: 0; }
+  .pui-page-head-rows.pui-page-head-search { grid-template-columns: minmax(160px, 1fr) minmax(172px, 372px) max-content var(--pui-bar-end); }
   .pui-page-bar { display: contents; }
   .pui-page-title { grid-row: 1; grid-column: 1; min-width: 0; overflow: hidden; font-size: 18px; line-height: 59px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .pui-page-head-rows > .pui-page-bar > .pui-page-search { grid-row: 1; grid-column: 2; display: flex; min-width: 0; margin-left: 12px; }
   .pui-page-head-rows > .pui-page-bar > .pui-page-search > * { flex: 1 1 auto; }
-  .pui-page-head-rows > .pui-page-bar > .pui-page-actions { grid-row: 1; grid-column: 3; min-height: 0; margin-left: 12px; padding: 0; }
+  /* Кнопки в предпоследней дорожке: перед местом кнопок Пачки, с поиском и без него */
+  .pui-page-head-rows > .pui-page-bar > .pui-page-actions { grid-row: 1; grid-column: -3; min-height: 0; margin-left: 12px; padding: 0; }
   .pui-page-head-rows > .pui-page-tabs { grid-row: 2; grid-column: 1 / -1; margin-inline: -20px; padding-left: 10px; border-top: 1px solid var(--pui-border); }
   /* Без заголовка поиск стоит в одной строке со вкладками и кнопками */
   .pui-page-head > .pui-page-search { align-self: center; flex: 0 1 360px; margin-left: 12px; }
   .pui-page-head > .pui-page-search + .pui-page-actions { padding-left: 12px; }
   @container pui (max-width: 700px) {
-    .pui-page-head-rows { grid-template-columns: minmax(0, 1fr) max-content var(--pui-bar-end); }
-    .pui-page-head-rows > .pui-page-bar > .pui-page-actions { grid-column: 2; }
+    /* Заголовку остаётся не меньше 96 пикселей (девять-десять букв): кнопки, которым не хватило места, переносятся строкой ниже в своей ячейке */
+    .pui-page-head-rows, .pui-page-head-rows.pui-page-head-search { grid-template-columns: minmax(min(96px, 100%), 1fr) minmax(0, max-content) var(--pui-bar-end); }
+    .pui-page-head-rows > .pui-page-bar > .pui-page-actions { padding-block: 11px; }
     .pui-page-head-rows > .pui-page-bar > .pui-page-search { grid-row: 3; grid-column: 1 / -1; margin: 0 -20px; padding: 12px 20px; border-top: 1px solid var(--pui-border); }
     .pui-page-head.pui-page-head-search { flex-wrap: wrap; }
     .pui-page-head > .pui-page-search { flex: 1 1 100%; order: 1; margin: 0; padding: 12px 20px; border-top: 1px solid var(--pui-border); }
+    .pui-page-head > .pui-page-search:only-child { border-top: 0; }
   }
   .pui-page-body { position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow: auto; background: var(--pui-background-secondary); scrollbar-width: thin; }
   /* Прокрутка экрана на краю не тянет за собой Пачку вокруг */
   .pui-page:not(.pui-page-inside) > .pui-page-body { overscroll-behavior-y: contain; }
   .pui-page-column { --pui-gutter: 20px; display: flex; flex: 1 0 auto; flex-direction: column; gap: var(--pui-gutter); width: 100%; margin: 0 auto; padding: var(--pui-gutter); }
   .pui-page-narrow { max-width: calc(800px + 2 * var(--pui-gutter)); }
+  /* Узкое место (сайдбар, телефон): отступы и промежутки 12, как p-5 @max-sm:p-3 колонок настроек и витрины ботов в вебе */
+  @container pui (max-width: 511.98px) {
+    .pui-page-column { --pui-gutter: 12px; }
+  }
   /* Доска прокручивается до самого края окна */
   .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column > .pui-board > .pui-board-scroll { margin-inline: calc(-1 * var(--pui-gutter)); padding-inline: var(--pui-gutter); scroll-padding-inline: var(--pui-gutter); border-radius: 0; }
   /* Экран внутри экрана: прокрутка и отступы уже есть снаружи */
@@ -52,6 +61,8 @@
      Иначе, и без поддержки :has, кнопки переносятся под вкладки */
   @container pui (max-width: 511.98px) {
     .pui-page-head:not(.pui-page-head-rows, .pui-page-head-search):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact))) { flex-wrap: nowrap; }
+    /* С поиском шапка переносится (поиск своей строкой), а вкладки сжимаются и прокручиваются: значки остаются рядом с ними в верхней строке */
+    .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact))) > .pui-page-tabs { flex-basis: 0; }
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact))) :is(.pui-button-with-icon, .pui-button-compact) { width: auto; padding: 0 10px; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); font-size: 0; }
     @media (hover: hover) {
       .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact))) :is(.pui-button-with-icon, .pui-button-compact):hover { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
@@ -89,6 +100,8 @@
   /* Узкое место, как в вебе: поиск своей строкой во всю ширину, фильтры под ним, число записей тоже своей строкой */
   @container pui (max-width: 511.98px) {
     .pui-toolbar-start > .pui-search { flex: 1 1 100%; max-width: none; }
+    /* С поиском строка фильтров сама во всю ширину: кнопки справа уходят строкой ниже, а не сжимают поиск рядом с собой */
+    .pui-toolbar-start:has(> .pui-search) { flex-basis: 100%; }
     .pui-toolbar-start > .pui-field { flex: 1 1 140px; }
     .pui-toolbar-start:has(> .pui-field-filter) > .pui-search { margin-bottom: 12px; }
     .pui-toolbar-start > .pui-text:first-child { flex: 1 1 100%; line-height: 36px; }
@@ -219,7 +232,8 @@
   .pui-list-item:first-child { --pui-corner: var(--pui-list-radius) var(--pui-list-radius) 0 0; }
   .pui-list-item:last-child { --pui-corner: 0 0 var(--pui-list-radius) var(--pui-list-radius); }
   .pui-list-item:only-child { --pui-corner: var(--pui-list-radius); }
-  /* Строка в ContextMenu лежит в его обёртке: черта между строками и углы считаются по обёрткам */
+  /* ListItem прямо в ContextMenu сам принимает правую кнопку и остаётся строкой списка. Строка внутри своего компонента лежит в обёртке ContextMenu:
+     тогда черта между строками и углы считаются по обёрткам */
   :is(.pui-list-item, .pui-context-area) + .pui-context-area > .pui-list-item, .pui-context-area + .pui-list-item { border-top: 1px solid var(--pui-border); }
   .pui-context-area > .pui-list-item { --pui-corner: 0; }
   .pui-context-area:first-child > .pui-list-item { --pui-corner: var(--pui-list-radius) var(--pui-list-radius) 0 0; }
@@ -324,7 +338,8 @@
   .pui-sidebar-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-sidebar-count { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-inline: 4px; padding: 0 5px; border-radius: 10px; background: var(--pachca-primary); color: var(--pachca-primary-fg); font-size: 12px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .pui-sidebar-item[aria-current="page"] .pui-sidebar-count { background: var(--pachca-primary-fg); color: var(--pui-foreground-primary); }
-  .pui-sidebar-content { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  /* Содержимое рядом с меню свой контейнер: таблица, строка фильтров и сетка в нём узнают ширину своей колонки, а не всей рамки с меню */
+  .pui-sidebar-content { container: pui / inline-size; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
   /* Значок кнопки «Свернуть» на одной линии со значками пунктов (10 пикселей от края) */
   .pui-sidebar-collapse { align-self: flex-start; margin-left: 6px; }
   [data-collapsed] > .pui-sidebar .pui-sidebar-item { justify-content: center; padding-inline: 0; }
@@ -392,6 +407,10 @@
   .pui-pagination-page { color: var(--pui-foreground); }
   .pui-pagination-gap { display: flex; align-items: center; justify-content: center; min-width: 24px; color: var(--pui-muted); }
   .pui-pagination-status { display: none; min-width: 72px; color: var(--pui-muted); font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+  /* Палец: номера страниц шириной 44, места нажатия соседей не заходят друг на друга */
+  @media (pointer: coarse) {
+    .pui-pagination-page { min-width: 44px; }
+  }
   @container pui (max-width: 511.98px) {
     .pui-pagination-bar { justify-content: space-between; }
     .pui-pagination-numbers { display: none; }
@@ -412,10 +431,16 @@
   @container pui (max-width: 1023.98px) {
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-narrow { padding-top: max(var(--pui-gutter), var(--pui-controls-bottom)); }
   }
+  /* Шапка без заголовка с поиском (не шире 700): вкладки и кнопки, и перенесённые тоже, остаются перед углом Пачки, а поиск последней строкой
+     под ними заходит в место угла и идёт во всю ширину. Поиск без вкладок и кнопок сам верхняя строка: угол оставляет и он */
+  @container pui (max-width: 700px) {
+    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head-search:not(.pui-page-head-rows) > .pui-page-search:not(:only-child) { margin-right: calc(-1 * var(--pui-controls-end)); }
+  }
   /* Кнопки с подписями в узкой шапке уходят под вкладки: угол оставляет строка вкладок, кнопки ниже во всю ширину */
   @container pui (max-width: 511.98px) {
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact)) { padding-right: 0; }
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact)) > .pui-page-tabs { padding-right: var(--pui-controls-end); }
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact)) > .pui-page-actions { padding-right: 20px; }
+    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact)) > .pui-page-search { margin-right: 0; }
   }
 }

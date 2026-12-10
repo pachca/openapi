@@ -5,6 +5,7 @@ import type { Base } from "./internal/base.js";
 import { useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { useEdges } from "./internal/edges.js";
+import { plural } from "./internal/plural.js";
 import { pressedItself } from "./internal/press.js";
 import { withRender } from "./internal/slot.js";
 import { warnOnce } from "./internal/warn.js";
@@ -18,7 +19,7 @@ export interface TableColumn<T> {
   align?: "left" | "right";
   /** Ширина: число пикселей или значение CSS. Первый столбец без неё занимает всё свободное место */
   width?: number | string;
-  /** Не показывать в узкой таблице, например когда приложение открыто в сайдбаре или в мобильном приложении Пачки. @default false */
+  /** Не показывать в узкой таблице, например когда приложение открыто в сайдбаре или в мобильном приложении Пачки. У первого столбца таблицы с выбором строк не действует: в нём флажки. @default false */
   hideInPanel?: boolean;
   /** Спрятать заголовок с экрана, например у столбца с кнопками. @default false */
   hideTitle?: boolean;
@@ -55,12 +56,14 @@ export interface TableProps<T> extends Base<HTMLDivElement> {
   sort?: TableSort;
   /** Нажали заголовок столбца с `sortBy`: первый раз по возрастанию, повторное нажатие меняет направление. Строки упорядочивает экран, а промис занимает заголовок */
   onSortChange?: (sort: TableSort) => unknown;
-  /** Ключи отмеченных строк. Вместе с `onSelectedChange` в первом столбце перед содержимым появляются флажки, а в шапке флажок «Выбрать все строки» */
+  /** Ключи отмеченных строк. Вместе с `onSelectedChange` в первом столбце перед содержимым появляются флажки, а в шапке флажок «Выбрать все строки». Пока отмечена хоть одна строка, заголовок первого столбца показывает, сколько отмечено */
   selected?: readonly Key[];
   /** Отметку изменили: новый список ключей. Флажок в шапке отмечен, когда отмечена хоть одна строка на экране: нажатие снимает отметку со всех строк на экране, а когда не отмечено ничего, отмечает их все */
   onSelectedChange?: (keys: Key[]) => unknown;
   /** Подпись флажка строки для экранного диктора, функция от строки: `(row) => "Выбрать " + row.title`. @default "Выбрать строку" */
   selectLabel?: (row: T) => string;
+  /** Заголовок первого столбца, пока на экране отмечены строки, функция от числа всех отмеченных: `(count) => count + " заявки"`, как «3 участника» в таблице сотрудников веба. По умолчанию «1 строка», «3 строки», «5 строк» */
+  selectedTitle?: (count: number) => string;
   /** Предел высоты: число пикселей или значение CSS. Строки дальше прокручиваются, а шапка остаётся на месте */
   maxHeight?: number | string;
 }
@@ -69,7 +72,7 @@ const SKELETON_ROWS = 3;
 const OWN = ".pui-table-open";
 
 /** Таблица: строки и столбцы данными. Широкая прокручивается внутри себя, в узком месте прячет столбцы с `hideInPanel`. */
-export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, empty = "Пока ничего нет", sort, onSortChange, selected, onSelectedChange, selectLabel, maxHeight, className, style, id, ref }: TableProps<T>) {
+export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, empty = "Пока ничего нет", sort, onSortChange, selected, onSelectedChange, selectLabel, selectedTitle, maxHeight, className, style, id, ref }: TableProps<T>) {
   const scroll = useRef<HTMLDivElement>(null);
   const overflow = useEdges(scroll);
   const [busy, run] = useBusy();
@@ -86,8 +89,13 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
   // Как в вебе Пачки: флажок в шапке отмечен, когда отмечено хоть что-то, и нажатие тогда снимает всё
   const toggleAll = (all: boolean) => onSelectedChange?.(all ? [...chosen, ...keys.filter((key) => !chosen.has(key))] : [...chosen].filter((key) => !keys.includes(key)));
   const toggle = (key: Key, on: boolean) => onSelectedChange?.(on ? [...chosen, key] : [...chosen].filter((one) => one !== key));
+  // Как в таблице сотрудников веба: флажки всегда в первом столбце, поэтому с выбором строк он не прячется и в узкой таблице
+  const hidden = (column: TableColumn<T>, index: number) => Boolean(column.hideInPanel) && !(selectable && index === 0);
   // Первый столбец, который виден всегда: в нём кнопка или ссылка строки и флажок выбора
-  const main = Math.max(0, columns.findIndex((column) => !column.hideInPanel));
+  const main = Math.max(0, columns.findIndex((column, index) => !hidden(column, index)));
+  // Пока отмечены строки, заголовок первого столбца говорит сколько, цветом текста, как «3 участника» в вебе
+  const count = chosen.size;
+  const pickedTitle = selectable && picked > 0 ? (selectedTitle?.(count) ?? plural(count, "строка", "строки", "строк")) : undefined;
   const lead = (check: ReactNode, inner: ReactNode) => (
     <div className="pui-table-lead">
       {check}
@@ -114,7 +122,7 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
       index === 0 && column.width === undefined && "pui-table-grow",
       selectable && index === main && "pui-table-picks",
       column.align === "right" && "pui-table-right",
-      column.hideInPanel && "pui-hide-in-panel"
+      hidden(column, index) && "pui-hide-in-panel"
     ),
     style:
       column.width === undefined
@@ -182,7 +190,13 @@ export function Table<T>({ label, rows, columns, rowKey, onRowClick, rowLink, em
                     {selectable && index === main
                       ? lead(
                           <Checkbox hideLabel label="Выбрать все строки" checked={picked > 0} disabled={keys.length === 0} onChange={toggleAll} />,
-                          typeof title === "string" ? <span className="pui-table-lead-text">{title}</span> : title
+                          pickedTitle !== undefined ? (
+                            <span className="pui-table-lead-text pui-table-picked">{pickedTitle}</span>
+                          ) : typeof title === "string" ? (
+                            <span className="pui-table-lead-text">{title}</span>
+                          ) : (
+                            title
+                          )
                         )
                       : title}
                   </th>

@@ -137,6 +137,37 @@ test("Page: с title две строки (заголовок, поиск и кн
   await show(<Page title="Только заголовок">тело</Page>);
   expect(el.querySelector(".pui-page-tabs")).toBeNull();
   expect($(".pui-page-title").textContent).toBe("Только заголовок");
+  expect($(".pui-page-head").classList.contains("pui-page-head-search")).toBe(false);
+});
+
+test("Page: дорожка поиска в шапке с заголовком только при поиске, кнопки в предпоследней дорожке, в узкой шапке заголовку не меньше 96", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  // Пустая дорожка поиска забирала до 372 пикселей у заголовка: сетка растит её раньше 1fr
+  expect(css).toContain(".pui-page-head-rows { --pui-bar-end: 0px; display: grid; grid-template-columns: minmax(160px, 1fr) max-content var(--pui-bar-end);");
+  expect(css).toContain(".pui-page-head-rows.pui-page-head-search { grid-template-columns: minmax(160px, 1fr) minmax(172px, 372px) max-content var(--pui-bar-end); }");
+  expect(css).toContain(".pui-page-head-rows > .pui-page-bar > .pui-page-actions { grid-row: 1; grid-column: -3;");
+  expect(css).toContain(".pui-page-head-rows, .pui-page-head-rows.pui-page-head-search { grid-template-columns: minmax(min(96px, 100%), 1fr) minmax(0, max-content) var(--pui-bar-end); }");
+});
+
+test("Page: шапка без заголовка с поиском в узком окне: вкладки и кнопки перед углом Пачки, поиск последней строкой во всю ширину", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const block = css.slice(css.indexOf("Шапка без заголовка с поиском"));
+  // Шапка оставляет угол всем строкам, кроме поиска под ними: он один заходит в место угла
+  expect(block).toMatch(/@container pui \(max-width: 700px\) \{\s+:root\[data-pachca-controls\] \.pui-page:not\(\.pui-page-inside\) > \.pui-page-head-search:not\(\.pui-page-head-rows\) > \.pui-page-search:not\(:only-child\) \{ margin-right: calc\(-1 \* var\(--pui-controls-end\)\); \}/);
+  // Кнопки с подписями ушли под вкладки, угол оставляют вкладки, а шапка без отступа: поиску заходить некуда
+  expect(block).toContain(":has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact)) > .pui-page-search { margin-right: 0; }");
+  // Кнопки-значки в верхней строке рядом со сжатыми вкладками, как в шапке без поиска
+  expect(css).toContain(
+    ".pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact))) > .pui-page-tabs { flex-basis: 0; }"
+  );
+});
+
+test("Page и Toolbar: в узком месте отступы колонки 12, как @max-sm:p-3 в вебе; поиск в строке фильтров своей строкой, кнопки ниже", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toMatch(/@container pui \(max-width: 511\.98px\) \{\s+\.pui-page-column \{ --pui-gutter: 12px; \}/);
+  expect(css).toContain(".pui-toolbar-start:has(> .pui-search) { flex-basis: 100%; }");
+  // Содержимое рядом с Sidebar меряет свою колонку, а не рамку с меню
+  expect(css).toContain(".pui-sidebar-content { container: pui / inline-size;");
 });
 
 test("Page: узкий экран внутри общего экрана с вкладками остаётся узким", async () => {

@@ -265,8 +265,12 @@
     .pui-radio-row::after { content: ""; position: absolute; inset: -12px 0; }
     /* Вариант 44 px с рамкой и отступом: поле варианта занимает и отступ, но не выходит за рамку */
     .pui-segment { padding-block: 9px; }
-    .pui-segments-icons .pui-segment { width: 38px; height: 38px; padding: 0; }
     .pui-segment-place > .pui-segment-input { top: -2px; bottom: -2px; height: auto; }
+    /* Значки остаются 28 (ряд 34, как кнопки 36 рядом в шапке), а место нажатия 44 в высоту выходит за рамку, как у значков ToggleGroup.
+       Ряд значков короткий и не прокручивается вбок, поэтому ничего не обрезает места нажатия */
+    .pui-segments-icons { overflow: visible; }
+    .pui-segments-icons .pui-segment { padding: 0; }
+    .pui-segments-icons .pui-segment-place > .pui-segment-input { top: -8px; bottom: -8px; }
     .pui-filter, .pui-toggles:not(.pui-toggles-icons) { padding-block: 6px; margin-block: -6px; }
     /* Значок остаётся 28, место нажатия 44 в высоту и во весь шаг 32 в ширину: соседей не перекрывает */
     .pui-toggle-place::after { content: ""; position: absolute; inset: -8px -2px; }

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import { StrictMode, act, useState, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -648,6 +649,14 @@ test("toast: роль по тону, область объявляется ди�
   await render(<Dialog title="Окно" onClose={() => {}} />);
   await wait(60);
   assert.equal($(".pui-toasts").closest('[aria-hidden="true"]'), null);
+});
+
+test("toast: пояснение под текстом обычным начертанием до трёх строк, как Toast.Description веба", async () => {
+  await act(async () => toast("Ошибка удаления", { tone: "error", description: "Сотрудник уже удалён" }));
+  assert.equal($(".pui-toast-text > p:first-child").textContent, "Ошибка удаления");
+  assert.equal($(".pui-toast-description").textContent, "Сотрудник уже удалён");
+  const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  assert.match(css, /\.pui-toast-text > \.pui-toast-description \{ max-height: 60px; font-weight: 400; -webkit-line-clamp: 3; line-clamp: 3; \}/);
 });
 
 test("toast: действие закрывает его, отказ действия показывает следующее", async () => {

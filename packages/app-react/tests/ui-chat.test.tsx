@@ -140,6 +140,27 @@ test("Attachment: цвет и значок плитки по расширени�
   expect([own.color, own.box]).toEqual(["#123456", "0 0 24 24"]);
 });
 
+test("Attachment: уменьшенная картинка в плитке у картинки и видео, у видео значок воспроизведения, сломанная возвращает значок типа", async () => {
+  await show(<Attachment key="photo" name="Фото.jpg" thumbnail="/_files/thumb.jpg" />);
+  const img = $<HTMLImageElement>(".pui-attachment-icon > img");
+  expect($(".pui-attachment-icon").classList.contains("pui-attachment-thumb")).toBe(true);
+  expect(img.getAttribute("src")).toBe("/_files/thumb.jpg");
+  expect(img.getAttribute("alt")).toBe("");
+  // Проявляется после загрузки, как FileThumbnail веба
+  expect(img.hasAttribute("data-loaded")).toBe(false);
+  await act(async () => void img.dispatchEvent(new Event("load")));
+  expect(img.hasAttribute("data-loaded")).toBe(true);
+  expect(el.querySelector(".pui-attachment-play")).toBeNull();
+  await act(async () => void img.dispatchEvent(new Event("error")));
+  expect(el.querySelector(".pui-attachment-icon > img")).toBeNull();
+  expect($(".pui-attachment-icon").style.getPropertyValue("--pui-own")).toBe("#A330DD");
+  await show(<Attachment key="video" name="Ролик.mp4" thumbnail="/_files/video.jpg" />);
+  expect($(".pui-attachment-play svg").getAttribute("fill")).toBe("currentColor");
+  // У документа картинки нет: значок типа
+  await show(<Attachment key="doc" name="Договор.pdf" thumbnail="/_files/doc.jpg" />);
+  expect(el.querySelector(".pui-attachment-icon > img")).toBeNull();
+});
+
 test("Attachment: обрезанное название целиком в подсказке под указателем, необрезанное без подсказки; крестик обычного размера", async () => {
   vi.useFakeTimers();
   try {

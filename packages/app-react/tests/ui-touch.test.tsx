@@ -622,6 +622,7 @@ test("CSS: на телефоне поля не мельче 16 px, без всп
   expect(rules.some((rule) => rule.selector.startsWith(".pui-menu-end:has(> .pui-kbd)") && rule.around.includes("@media (hover: none) and (pointer: coarse)"))).toBe(true);
   // Долгое нажатие открывает ContextMenu и не выделяет текст под пальцем
   expect(coarse(".pui-context-area")[0]?.body).toContain("user-select: none");
+  expect(coarse(".pui-context-row")[0]?.body).toContain("user-select: none");
 });
 
 test("CSS: ряды, что прокручиваются вбок, на краю не тянут за собой экран и Пачку", () => {

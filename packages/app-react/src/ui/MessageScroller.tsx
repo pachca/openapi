@@ -8,7 +8,7 @@ export interface MessageScrollerProps extends Base<HTMLDivElement> {
   label: string;
   /** `Message`, `Marker`, `Trace` по порядку, новые внизу */
   children: ReactNode;
-  /** Высота ленты в пикселях: дальше она прокручивается. @default 420 */
+  /** Высота ленты в пикселях: дальше она прокручивается. На телефоне не выше 70% экрана, а на краю ленты палец листает уже экран. @default 420 */
   height?: number;
   /** Сотрудник долистал до самого верха: подгрузите более ранние. Вернули промис: пока он идёт, повторно не вызывается */
   onReachTop?: () => unknown;

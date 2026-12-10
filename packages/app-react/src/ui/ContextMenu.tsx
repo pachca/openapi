@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { ContextMenu as BaseContextMenu } from "@base-ui/react/context-menu";
+import { ListItem } from "./ListItem.js";
 import { MenuList, tidy, type MenuItem } from "./Menu.js";
 import type { Base } from "./internal/base.js";
 import { useBusy } from "./internal/busy.js";
@@ -16,11 +17,18 @@ export interface ContextMenuProps extends Base<HTMLDivElement> {
 export function ContextMenu({ children, items, className, style, id, ref }: ContextMenuProps) {
   const [busy, run] = useBusy();
   const shown = tidy(items);
+  // Строка списка сама принимает правую кнопку: `li` остаётся прямым потомком `ul`, и диктор считает строки списка.
+  // Остальное лежит в обёртке без своего места в раскладке
+  const row = isValidElement(children) && children.type === ListItem;
   return (
     <BaseContextMenu.Root>
-      <BaseContextMenu.Trigger className="pui-context-area" aria-busy={busy || undefined}>
-        {children}
-      </BaseContextMenu.Trigger>
+      {row ? (
+        <BaseContextMenu.Trigger render={children as ReactElement} className="pui-context-row" aria-busy={busy || undefined} />
+      ) : (
+        <BaseContextMenu.Trigger className="pui-context-area" aria-busy={busy || undefined}>
+          {children}
+        </BaseContextMenu.Trigger>
+      )}
       <BaseContextMenu.Portal className="pui-portal">
         <BaseContextMenu.Positioner className="pui-positioner" positionMethod="fixed" collisionPadding={8}>
           <BaseContextMenu.Popup ref={ref} id={id} className={cx("pui-popup pui-menu", className)} style={style}>

@@ -168,6 +168,8 @@
   .pui-toast > .pui-icon { margin-bottom: auto; }
   .pui-toast-text { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
   .pui-toast-text > p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; white-space: pre-line; }
+  /* Пояснение как Toast.Description веба (ToastManager): 14/20 обычным начертанием, не больше трёх строк */
+  .pui-toast-text > .pui-toast-description { max-height: 60px; font-weight: 400; -webkit-line-clamp: 3; line-clamp: 3; }
   .pui-toast-text > .pui-link { margin-top: 8px; }
   .pui-toast > .pui-icon-button { width: 24px; height: 24px; margin-bottom: auto; padding: 0; }
   .pui-toast > .pui-icon-button > .pui-icon { stroke-width: 3.2; }

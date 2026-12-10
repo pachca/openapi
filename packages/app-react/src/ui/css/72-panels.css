@@ -127,7 +127,8 @@
   .pui-drawer-body > * { flex: none; }
   .pui-drawer-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; }
   .pui-drawer-footer:empty { display: none; }
-  @media (max-width: 479.98px) {
+  /* Тот же порог, что у окон: в окне уже 720 (сайдбар, телефон) панель во всю ширину, кнопки друг под другом */
+  @media (max-width: 719.98px) {
     .pui-drawer { width: 100%; box-shadow: none; }
     .pui-drawer-footer { flex-direction: column-reverse; align-items: stretch; }
     .pui-drawer-footer > * { width: 100%; }

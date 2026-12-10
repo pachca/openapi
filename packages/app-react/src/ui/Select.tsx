@@ -20,7 +20,7 @@ export interface SelectProps<V extends string = string> extends FieldBase, Base<
   placeholder?: string;
   /** Имя поля, его передаёт `form.field` */
   name?: string;
-  /** `filter` для строки фильтров над списком: текст со стрелкой без рамки и подписи, подпись читает только диктор. Текст приглушён, пока не наведёшь или не откроешь список. @default "field" */
+  /** `filter` для строки фильтров над списком: текст со стрелкой без обводки и подписи, подпись читает только диктор. Текст приглушён, пока не наведёшь или не откроешь список. @default "field" */
   variant?: "field" | "filter";
 }
 

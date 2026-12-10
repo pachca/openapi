@@ -93,7 +93,9 @@ export function Pagination({
             ),
           )}
         </div>
-        <span className="pui-pagination-status" aria-hidden="true">
+        {/* В узком месте номеров нет: текущую страницу называет эта строка, и диктору тоже. В широком она скрыта вместе с display: none */}
+        <span className="pui-pagination-status">
+          <span className="pui-hidden">Страница </span>
           {current} из {pages}
         </span>
         <IconButton

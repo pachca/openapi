@@ -6,6 +6,8 @@ import { Carousel } from "../src/ui/Carousel.tsx";
 import { CodeBlock } from "../src/ui/CodeBlock.tsx";
 import { ContextMenu } from "../src/ui/ContextMenu.tsx";
 import { HoverCard } from "../src/ui/HoverCard.tsx";
+import { List } from "../src/ui/List.tsx";
+import { ListItem } from "../src/ui/ListItem.tsx";
 import { OtpInput } from "../src/ui/OtpInput.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -105,6 +107,22 @@ test("OtpInput: ячейка на знак с именем, первая яче�
   expect(cells().map((cell) => cell.value)).toEqual(["1", "2", "3", "4"]);
 });
 
+test("OtpInput: пока проверяется набранный код, ячейки только для чтения и заняты, после ответа снова правятся, отказ уведомлением", async () => {
+  let finish: (ok: boolean) => void = () => {};
+  const onComplete = vi.fn(() => new Promise<void>((resolve, reject) => (finish = (ok) => (ok ? resolve() : reject(new Error("Неверный код"))))));
+  await show(<Otp onComplete={onComplete} />);
+  const cells = () => all<HTMLInputElement>(".pui-otp-cell");
+  for (const [index, digit] of ["1", "2", "3", "4"].entries()) await typeInto(cells()[index]!, digit);
+  expect(onComplete).toHaveBeenCalledTimes(1);
+  expect($(".pui-otp").getAttribute("aria-busy")).toBe("true");
+  expect(cells().every((cell) => cell.readOnly)).toBe(true);
+  await act(async () => finish(false));
+  await pause(10);
+  expect($(".pui-otp").hasAttribute("aria-busy")).toBe(false);
+  expect(cells().some((cell) => cell.readOnly)).toBe(false);
+  expect(document.querySelector(".pui-toast")).not.toBeNull();
+});
+
 test("OtpInput: ошибка красит ячейки, недоступное поле, маска", async () => {
   await show(<OtpInput label="Код" value="12" onChange={() => {}} error="Неверный код" />);
   expect($(".pui-otp").classList.contains("pui-otp-invalid")).toBe(true);
@@ -153,6 +171,29 @@ test("Carousel: область с именем, слайды названы по
   expect(document.querySelector(".pui-carousel-bar")).toBeNull();
   // Слайд 360, как витрина приложений бота в вебе
   expect($(".pui-carousel-track").style.getPropertyValue("--pui-slide")).toBe("360px");
+});
+
+test("ContextMenu: строка списка сама принимает правую кнопку, li остаётся прямым потомком ul, под открытым меню строка отмечена", async () => {
+  const onSelect = vi.fn();
+  await show(
+    <List label="Заявки">
+      <ContextMenu items={[{ label: "Изменить", onSelect }]}>
+        <ListItem title="Первая" className="own" />
+      </ContextMenu>
+      <ListItem title="Вторая" />
+    </List>
+  );
+  const rows = all("ul > li");
+  expect(rows).toHaveLength(2);
+  expect(document.querySelector(".pui-context-area")).toBeNull();
+  expect(rows[0]!.className).toContain("pui-list-item");
+  expect(rows[0]!.className).toContain("pui-context-row");
+  expect(rows[0]!.className).toContain("own");
+  await act(async () => void rows[0]!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })));
+  await pause(60);
+  expect(rows[0]!.hasAttribute("data-popup-open")).toBe(true);
+  await click(all('[role="menuitem"]')[0]!);
+  expect(onSelect).toHaveBeenCalledTimes(1);
 });
 
 test("ContextMenu: правая кнопка по области открывает меню с теми же пунктами, что у Menu, выбор вызывает действие", async () => {

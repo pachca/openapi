@@ -10,6 +10,7 @@ import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { DialogContext } from "./internal/dialogContext.js";
 import { returnTarget } from "./internal/layers.js";
+import { SearchAria } from "./internal/searchAria.js";
 import { useOverlay } from "./internal/overlay.js";
 
 export interface CommandItem {
@@ -80,11 +81,10 @@ export function Command({ label, items, onClose, placeholder = "Что сдел�
     setAt(next);
     queueMicrotask(() => list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" }));
   };
+  // Home и End остаются строке поиска: курсор в начало и в конец набранного, как в поле списка по правилам WAI-ARIA
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "ArrowDown") move(1);
     else if (event.key === "ArrowUp") move(-1);
-    else if (event.key === "Home") setAt(0);
-    else if (event.key === "End") setAt(Math.max(0, enabled.length - 1));
     else if (event.key === "Enter" && active && !event.repeat) pick(active);
     else return;
     event.preventDefault();
@@ -108,16 +108,28 @@ export function Command({ label, items, onClose, placeholder = "Что сдел�
             <div className="pui-command-close">
               <IconButton icon="x" label="Закрыть" onClick={handle.close} />
             </div>
-            <div className="pui-command-search" onKeyDown={onKeyDown} role="combobox" aria-expanded="true" aria-haspopup="listbox" aria-controls={`${base}-list`} aria-activedescendant={active ? `${base}-${active.id}` : undefined}>
-              <SearchInput
-                label={label}
-                placeholder={placeholder}
-                value={query}
-                onChange={(next) => {
-                  setQuery(next);
-                  setAt(0);
+            {/* Роль поля списка и выбранная строка на самом input: фокус у него, и диктор читает строку, на которую перешли стрелкой */}
+            <div className="pui-command-search" onKeyDown={onKeyDown}>
+              <SearchAria
+                value={{
+                  role: "combobox",
+                  "aria-expanded": true,
+                  "aria-haspopup": "listbox",
+                  "aria-autocomplete": "list",
+                  "aria-controls": `${base}-list`,
+                  "aria-activedescendant": active ? `${base}-${active.id}` : undefined,
                 }}
-              />
+              >
+                <SearchInput
+                  label={label}
+                  placeholder={placeholder}
+                  value={query}
+                  onChange={(next) => {
+                    setQuery(next);
+                    setAt(0);
+                  }}
+                />
+              </SearchAria>
             </div>
             <div ref={list} id={`${base}-list`} role="listbox" aria-label={label} className="pui-command-list">
               {groups.map((group, index) => (
@@ -139,8 +151,8 @@ export function Command({ label, items, onClose, placeholder = "Что сдел�
                       <span className="pui-command-label">{item.label}</span>
                       {item.keys && (
                         <span className="pui-command-keys" aria-hidden="true">
-                          {item.keys.map((key) => (
-                            <Kbd key={key}>{key}</Kbd>
+                          {item.keys.map((key, index) => (
+                            <Kbd key={`${index}-${key}`}>{key}</Kbd>
                           ))}
                         </span>
                       )}

@@ -338,6 +338,9 @@ test("Tag: крупный кружок цвета тега и название, 
   // Без цвета кружок бледный, как у тега без цвета в вебе (UserCustomTags.tsx: var(--color-accent-elevated))
   expect($(".pui-dot", tags[0]!).style.getPropertyValue("--pui-own")).toBe("var(--pui-accent-elevated)");
   expect($(".pui-dot", tags[0]!).classList.contains("pui-dot-gray")).toBe(false);
+  // В ячейке таблицы тег без цвета только названием, как в таблице сотрудников веба (CustomTagList.tsx:61)
+  expect(tags.map((tag) => tag.classList.contains("pui-tag-plain"))).toEqual([true, false, false]);
+  expect(readFileSync("src/ui/css/60-data.css", "utf8")).toContain(".pui-table td .pui-tag-plain > .pui-dot { display: none; }");
   expect($(".pui-dot", tags[1]!).style.getPropertyValue("--pui-own")).toBe("#8739E5");
   expect($(".pui-dot", tags[2]!).classList.contains("pui-dot-green")).toBe(true);
   // Обрезанное название видно целиком под указателем, как title тега в вебе

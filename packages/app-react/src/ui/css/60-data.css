@@ -168,6 +168,8 @@
   .pui-table td .pui-tag { display: inline; margin-right: 12px; font-size: 12px; line-height: 16px; white-space: nowrap; vertical-align: baseline; }
   .pui-table td .pui-tag:last-child { margin-right: 0; }
   .pui-table td .pui-tag > .pui-dot { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: middle; }
+  /* Тег без цвета в таблице только названием, как CustomTagList в таблице сотрудников веба (CustomTagList.tsx:61: кружок только при color_id) */
+  .pui-table td .pui-tag-plain > .pui-dot { display: none; }
   .pui-table td .pui-tag > .pui-dot::before { display: block; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid var(--pui-own, var(--pachca-primary)); background: none; }
   .pui-table td .pui-tag-text { display: inline; overflow: visible; }
   .pui-table tbody > tr:last-child > td { border-bottom: 0; }

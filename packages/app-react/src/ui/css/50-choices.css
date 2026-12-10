@@ -259,7 +259,9 @@
   @media (pointer: coarse) {
     .pui-picker-input, .pui-choice-search-input, .pui-choice-button, .pui-choice-popup-filter .pui-choice-search-input { font-size: 16px; }
     /* Фильтр это кнопка, а не поле: iOS её не увеличивает, текст как у соседних фильтров */
-    .pui-field-filter .pui-choice-button { font-size: 14px; }
+    .pui-field-filter .pui-choice-button { position: relative; font-size: 14px; }
+    /* Фильтр виден в 36, как строка фильтров веба, а место нажатия 44, как у кнопок (10-base.css) */
+    .pui-field-filter .pui-choice-button::after { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2); }
     .pui-choice-row { min-height: 44px; }
     .pui-choice-row:not(:has(.pui-choice-more)) { padding-block: 12px; }
     .pui-picked-remove { position: relative; }

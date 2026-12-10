@@ -318,7 +318,7 @@ test("раскладка принимает класс, стиль и ref, св�
       <Facts ref={keep("facts")} items={[]} />
       <Stat ref={keep("stat")} label="Всего" value={1} />
       <Progress ref={keep("progress")} label="Готово" value={1} />
-      <LoadMore ref={keep("more")} hasMore onLoad={() => {}} />
+      <LoadMore ref={keep("more")} hasMore onLoadMore={() => {}} />
     </Page>
   );
   for (const [name, node] of Object.entries(refs)) assert.ok(node instanceof HTMLElement, name);
@@ -939,14 +939,14 @@ test("LoadMore после сетки: кружок, пока грузит сам
   FakeObserver.visible = true;
   const wait = deferred();
   const load = vi.fn(() => wait.promise);
-  await show(<LoadMore hasMore={false} onLoad={load} />);
+  await show(<LoadMore hasMore={false} onLoadMore={load} />);
   expect(el.innerHTML).toBe("");
   await show(
     <>
       <Grid>
         <Card title="Идея" />
       </Grid>
-      <LoadMore hasMore onLoad={load} />
+      <LoadMore hasMore onLoadMore={load} />
     </>
   );
   await settle();
@@ -960,7 +960,7 @@ test("LoadMore после сетки: кружок, пока грузит сам
 
   // Кнопкой: сама не просит, кнопка обычного размера
   const press = vi.fn(() => Promise.resolve());
-  await show(<LoadMore hasMore onLoad={press} more="button" />);
+  await show(<LoadMore hasMore onLoadMore={press} more="button" />);
   await settle();
   expect(press).not.toHaveBeenCalled();
   const button = $(".pui-load-more > button");
@@ -982,12 +982,12 @@ test("LoadMore: следит ближайшая прокрутка по высо
   scroller.append(still);
   el.append(scroller);
   const inner = createRoot(still);
-  await act(async () => inner.render(<LoadMore hasMore onLoad={() => {}} />));
+  await act(async () => inner.render(<LoadMore hasMore onLoadMore={() => {}} />));
   expect(FakeObserver.last()?.options.root).toBe(scroller);
   await act(async () => inner.unmount());
 });
 
-test("LoadMore: синхронный onLoad не зацикливается", async () => {
+test("LoadMore: синхронный onLoadMore не зацикливается", async () => {
   vi.stubGlobal("IntersectionObserver", FakeObserver);
   FakeObserver.visible = true;
   const load = vi.fn();
@@ -996,7 +996,7 @@ test("LoadMore: синхронный onLoad не зацикливается", as
     return (
       <LoadMore
         hasMore
-        onLoad={() => {
+        onLoadMore={() => {
           load();
           setLimit(limit + 20);
         }}
@@ -1020,7 +1020,7 @@ test("LoadMore: грузит сам, пока записи добавляютс�
     return (
       <LoadMore
         hasMore
-        onLoad={async () => {
+        onLoadMore={async () => {
           load();
           await new Promise((resolve) => setTimeout(resolve, 5));
           if (count < 3) setCount(count + 1);
@@ -1049,7 +1049,7 @@ test("LoadMore: карточки в той же строке сетки коне
             <Card key={index} title={`Идея ${index + 1}`} />
           ))}
         </Grid>
-        <LoadMore hasMore onLoad={() => (load(), setLimit(limit + 2))} more="button" />
+        <LoadMore hasMore onLoadMore={() => (load(), setLimit(limit + 2))} more="button" />
       </>
     );
   }

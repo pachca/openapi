@@ -133,7 +133,7 @@ export function LoadMoreExample() {
           <Card key={request._id} title={request.title} />
         ))}
       </Grid>
-      <LoadMore hasMore={shown?.more ?? false} onLoad={() => setLimit(limit + 12)} />
+      <LoadMore hasMore={shown?.more ?? false} onLoadMore={() => setLimit(limit + 12)} />
     </>
   );
 }

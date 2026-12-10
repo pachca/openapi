@@ -346,7 +346,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               Carousel(label, slideWidth) лента карточек, листается полосой прокрутки и пальцем
     Отбор     Filter и FilterMulti(label, value, onChange, options), SearchInput(value, onChange)
     Список    List(label, empty, hasMore, onLoadMore, more: scroll | button) с <ListItem title badge description meta start end
-              onClick render />, Pagination(page, pages, onPageChange), LoadMore(hasMore, onLoad, more) после сетки карточек
+              onClick render />, Pagination(page, pages, onPageChange), LoadMore(hasMore, onLoadMore, more) после сетки карточек
     Таблица   Table(label, rows, rowKey, columns: { title, cell, align, hideInPanel, sortBy }[], onRowClick | rowLink, empty, sort,
               onSortChange, selected, onSelectedChange, selectedTitle, selectedActions, maxHeight, hasMore, onLoadMore, more)
               флажки выбора в первом столбце, кнопки для отмеченных в его шапке

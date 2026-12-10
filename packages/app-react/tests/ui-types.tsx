@@ -125,7 +125,7 @@ export function Types() {
         onSelectedChange={() => {}}
         selectedActions={<IconButton icon="trash-2" label="Удалить" />}
       />
-      <LoadMore hasMore onLoad={() => {}} more="button" />
+      <LoadMore hasMore onLoadMore={() => {}} more="button" />
       {/* @ts-expect-error без обработчика продолжения не бывает */}
       <LoadMore hasMore />
       <Board

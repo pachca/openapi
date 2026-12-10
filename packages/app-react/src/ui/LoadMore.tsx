@@ -8,16 +8,16 @@ import { useOwnRef } from "./internal/refs.js";
 
 export interface LoadMoreProps extends Base<HTMLDivElement> {
   /** Попросить следующую часть, обычно `setLimit(limit + 20)`. Пока новые записи не пришли, второй раз не просит. Сетку перед ним рисует экран: пока `useQuery` с новым `limit` отдаёт `undefined`, держите в ней прежнюю часть (`const [shown, setShown] = useState(page); if (page && page !== shown) setShown(page)`), иначе экран станет короче и прокрутка уедет вверх. Отказ промиса показывает строку с ошибкой и кнопкой «Повторить» */
-  onLoad: () => unknown;
+  onLoadMore: () => unknown;
   /** Есть ли записи после показанных. Без этого ничего не рисуется */
   hasMore: boolean;
   /** Как открыть продолжение: `scroll` грузит само, когда конец показался при прокрутке, и показывает кружок, пока грузит; `button` ставит кнопку «Показать ещё», когда ниже на экране есть блоки или кнопки. @default "scroll" */
   more?: MoreMode;
 }
 
-/** Продолжение для того, что не `List` и не `Table`: сетка карточек, свой блок. Ставьте сразу после него. У списка и таблицы есть свои `hasMore` и `onLoadMore`. */
-export function LoadMore({ onLoad, hasMore, more = "scroll", className, style, id, ref }: LoadMoreProps) {
-  const next = useMore({ hasMore, onLoadMore: onLoad, more });
+/** Продолжение для того, что не `List` и не `Table`: сетка карточек, свой блок. Ставьте сразу после него. Свойства те же, что у `List` и `Table`: `hasMore`, `onLoadMore` и `more`. */
+export function LoadMore({ onLoadMore, hasMore, more = "scroll", className, style, id, ref }: LoadMoreProps) {
+  const next = useMore({ hasMore, onLoadMore, more });
   const [, attach] = useOwnRef(ref);
   const { target } = next;
   // Одна и та же функция между отрисовками: иначе React снимал бы и ставил ссылку каждый раз, и конец терялся

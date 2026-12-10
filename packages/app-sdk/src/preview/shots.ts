@@ -369,7 +369,9 @@ async function shootView(
       for (const started = Date.now(); ; ) {
         view.png = await page.screenshot();
         const after = await page.evaluate<Measured>(measureExpression());
-        if (JSON.stringify(after) === JSON.stringify(m)) break;
+        // Кадр снимка мог запустить появление меню, которое до него ждало кадра: тогда на снимке оно полупрозрачное
+        const moving = await page.evaluate<Probe>(probeExpression(QUIET_MS), 2000).then((p) => p.motion === false, () => false);
+        if (JSON.stringify(after) === JSON.stringify(m) && !moving) break;
         m = after;
         if (Date.now() - started >= cap) {
           unsettled = cap;

@@ -1,5 +1,25 @@
 [
   {
+    "version": "2026.12.2",
+    "date": "10 декабря 2026",
+    "changes": [
+      {
+        "type": "+",
+        "command": "app-functions",
+        "description": "Новые команды — функции приложений, открытые внешнему API: список, поиск, вызов функции чтения и вызов функции"
+      },
+      {
+        "type": "+",
+        "command": "apps",
+        "description": "Новые команды `pachca apps search`, `get-access`, `update-access`, `list-audiences`, `update-audience`, `list-connectors`, `set-connector` и `delete-connector`"
+      },
+      {
+        "type": "~",
+        "description": "`pachca apps update` принимает `--listed` вместо `--visibility`, а `pachca apps create-version` — `--app` вместо `--manifest` и `--functions`. Команды приложений в бете."
+      }
+    ]
+  },
+  {
     "version": "2026.12.1",
     "date": "7 декабря 2026",
     "changes": [

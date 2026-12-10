@@ -173,7 +173,8 @@ export function HoverCardExample() {
     <Text>
       Заявка пришла от отдела{" "}
       <HoverCard trigger={<a href="https://pachca.com">продаж</a>}>
-        <Text>Отдел продаж: 12 сотрудников, руководитель Дарья Титова.</Text>
+        Отдел продаж: 12 сотрудников
+        <Text tone="muted">руководитель Дарья Титова</Text>
       </HoverCard>
     </Text>
   );

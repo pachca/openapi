@@ -16,7 +16,7 @@ import {
 export function MessageExample() {
   return (
     <MessageScroller label="Переписка" height={300}>
-      <Message name="Дарья Титова" time="10:42">Монитор заказали, привезут в четверг</Message>
+      <Message name="Дарья Титова" presence="online" time="10:42">Монитор заказали, привезут в четверг</Message>
       <Message time="10:43">
         Счёт и договор во вложениях
         <Attachment name="Счёт № 142.pdf" size="96 КБ" onOpen={() => toast("Открыли файл")} />

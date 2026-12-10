@@ -35,6 +35,8 @@ import {
   Badge,
   Text,
   toast,
+  today,
+  addDays,
   Tag,
 } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
@@ -383,18 +385,46 @@ export function BadgeExample() {
       <Badge tone="green">Готово</Badge>
       <Badge tone="red">Отказ</Badge>
       <Badge tone="purple">Важно</Badge>
+      <Badge size="md">Гость</Badge>
     </Row>
   );
 }
 
 export function TagExample() {
+  const staff = [
+    { id: 1, name: "Анна Орлова", tags: [{ name: "Финансы", color: "#54D169" }, { name: "Москва", color: "#1270E3" }, { name: "Наставник", color: "#FFA84F" }] },
+    { id: 2, name: "Марат Галеев", tags: [{ name: "Без_цвета" }, { name: "Design", color: "#8739E5" }] },
+  ];
   return (
-    <Row gap={8}>
-      <Tag color="#1270E3">Вся_компания</Tag>
-      <Tag color="#848484">Команда_успеха</Tag>
-      <Tag color="#8739E5">Design</Tag>
-      <Tag tone="green">Найм</Tag>
-    </Row>
+    <Stack gap={16}>
+      <Row gap={8}>
+        <Tag color="#1270E3">Вся_компания</Tag>
+        <Tag color="#848484">Команда_успеха</Tag>
+        <Tag color="#FFA84F">Маркетинг</Tag>
+        <Tag tone="green">Найм</Tag>
+        <Tag>Без_цвета</Tag>
+      </Row>
+      <Table
+        label="Теги сотрудников"
+        rows={staff}
+        rowKey={(person) => person.id}
+        columns={[
+          { title: "Сотрудник", cell: (person) => <Person name={person.name} /> },
+          {
+            title: "Теги",
+            cell: (person) => (
+              <>
+                {person.tags.map((tag) => (
+                  <Tag key={tag.name} {...(tag.color ? { color: tag.color } : {})}>
+                    {tag.name}
+                  </Tag>
+                ))}
+              </>
+            ),
+          },
+        ]}
+      />
+    </Stack>
   );
 }
 
@@ -417,18 +447,10 @@ export function CounterExample() {
 export function DotExample() {
   return (
     <Row gap={16}>
-      <Row>
-        <Dot tone="green" /> На связи
-      </Row>
-      <Row>
-        <Dot tone="yellow" /> На встрече
-      </Row>
-      <Row>
-        <Dot tone="gray" /> Не в сети
-      </Row>
-      <Row>
-        <Dot color="#FFA84F" /> Маркетинг
-      </Row>
+      <Dot tone="green">В сети</Dot>
+      <Dot tone="yellow">Нет на месте</Dot>
+      <Dot tone="gray">Не в сети</Dot>
+      <Dot label="Непрочитано" />
     </Row>
   );
 }
@@ -436,10 +458,11 @@ export function DotExample() {
 export function AvatarExample() {
   return (
     <Row gap={16}>
-      <Avatar name="Анна Орлова" size={20} />
+      <Avatar name="Анна Орлова" size={20} presence="online" />
       <Avatar name="Марат Галеев" size={28} />
-      <Avatar name="Дарья Титова" />
+      <Avatar name="Дарья Титова" presence="away" />
       <Avatar name="Игорь Смирнов" size={48} />
+      <Avatar name="Ольга Серова" size={60} presence="online" />
       <Avatar name="Заявки" shape="square" size={48} />
       <Avatar name="Бот заявок" icon="bot" size={48} />
     </Row>
@@ -461,7 +484,12 @@ export function AvatarGroupExample() {
 export function PersonExample() {
   return (
     <Row gap={24}>
-      <Person name="Анна Орлова" />
+      <Person name="Анна Орлова" presence="online" />
+      <Person
+        name="Дарья Титова"
+        presence="away"
+        status={{ emoji: "🏖", title: "В отпуске", until: `${addDays(today(), 3)}T18:00` }}
+      />
       <Person name="Марат Галеев" description="Системный администратор" />
       <Person name="Ольга Серова" description="Подрядчик" badge={<Badge>Гость</Badge>} />
     </Row>
@@ -511,11 +539,16 @@ export function PersonCardExample() {
         nickname: "orlova",
         title: "Бухгалтер",
         presence: "online",
+        status: { emoji: "🏖", title: "В отпуске", until: `${addDays(today(), 3)}T18:00` },
         email: "orlova@example.com",
         phone: "+7 900 100-20-30",
         tags: [
           { name: "Финансы", color: "#54D169" },
           { name: "Москва", color: "#1270E3" },
+          { name: "Бухгалтерия_и_налоговая_отчётность", color: "#8739E5" },
+          { name: "Наставник", color: "#FFA84F" },
+          { name: "Офис" },
+          { name: "Найм", color: "#E83A30" },
         ],
       }}
       actions={

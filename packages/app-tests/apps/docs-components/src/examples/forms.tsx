@@ -267,9 +267,9 @@ export function MultiSelectExample() {
 export function PeopleSelectExample() {
   const [owner, setOwner] = useState("");
   const people = [
-    { id: "1", name: "Анна Орлова", description: "Бухгалтер" },
-    { id: "2", name: "Марат Галеев", description: "Системный администратор" },
-    { id: "3", name: "Дарья Титова", description: "Дизайнер" },
+    { id: "1", name: "Анна Орлова", description: "Бухгалтер", presence: "online" as const },
+    { id: "2", name: "Марат Галеев", description: "Системный администратор", presence: "online" as const },
+    { id: "3", name: "Дарья Титова", description: "Дизайнер", presence: "away" as const },
     { id: "4", name: "Игорь Смирнов", description: "Руководитель отдела продаж" },
   ];
   return <PeopleSelect label="Ответственный" required options={people} value={owner} onChange={setOwner} />;

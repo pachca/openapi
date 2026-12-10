@@ -362,15 +362,16 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Календари CalendarWeek(label, date, onDateChange, events, onEventClick, onSlotClick, hours, actions), CalendarMonth(label,
               month, onMonthChange, events, onEventClick, onDayClick, actions), Timeline(label, month, onMonthChange, rows, events,
               onDayClick, actions), weekStart(дата) даёт понедельник для запроса недели
-    Значения  Badge(tone: gray | blue | green | yellow | red | purple) плашка статуса или роли, Tag(tone, color) тег Пачки:
-              кружок и название, Counter(value), Dot(tone), Person(name, src, description), Avatar(name, src), AvatarGroup(people),
-              EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг Person или Avatar: карточка сотрудника при
-              наведении или нажатии
+    Значения  Badge(tone: gray | blue | green | yellow | red | purple, size: sm | md) плашка статуса или роли, Tag(tone, color)
+              тег Пачки: кружок и название, в ячейке таблицы мельче, Counter(value), Dot(tone, children) кружок, с подписью «В сети»,
+              Person(name, src, description, presence, status), Avatar(name, src, size, presence) точка «в сети» на аватаре,
+              AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг Person или Avatar:
+              карточка сотрудника при наведении или нажатии
     Текст     Markdown(text, size: md | sm, me, onMention) как сообщение в Пачке: пустая строка остаётся пустой, код в цвете
               и копируется нажатием, HTML в тексте остаётся текстом, ExpandableText(lines, onMore) режет длинное до «Подробнее»,
               CopyField(value, mono) значение с кнопкой «Скопировать», CodeBlock(code, language, label) код в цвете, язык без
               language угадает сам
-    Переписка Message(name, avatar, icon, bot, time, status: sending | failed, onRetry, onDelete) плоская строка как в Пачке,
+    Переписка Message(name, avatar, icon, bot, presence, time, status: sending | failed, onRetry, onDelete) плоская строка как в Пачке,
               сообщения вплотную в MessageScroller(label, height: число | fill, onReachTop) лента, едет за новым, fill на весь
               экран-переписку, Marker(tone) дата прямо в ленте прилипает к верху, primary граница «Новые сообщения», Gallery(images:
               { src, alt, width, height }[], onOpen) картинки сообщения, Attachment(name, size, thumbnail, onOpen, onRemove) значок
@@ -390,7 +391,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               OtpInput(length, onComplete) код из СМС: отказ onComplete под полем, принятый зелёный, Field вокруг своего поля.
               У каждого label (обязателен), hint, required, hideLabel
     Выбор     Select, Combobox с поиском, MultiSelect, RadioGroup, SegmentedControl: options это { open: "Открыта" } или
-              { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, avatar, description }[]. В строке фильтров над
+              { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, avatar, description, presence }[]. В строке фильтров над
               списком Select, MultiSelect, Combobox и PeopleSelect с variant="filter": текст со стрелкой без обводки.
               SegmentedControl: переключатель вида («Карточки», «Таблица») или периода, с iconOnly только значки из start (label подсказка), ToggleGroup включаются несколько (дни недели), с iconOnly строка значков
     Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, actions, headerActions) панель справа,

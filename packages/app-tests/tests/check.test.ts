@@ -96,6 +96,45 @@ describe('check', () => {
     expect(r.problems.join('\n')).toContain('@pachca/app-react 2026.1.0 и @pachca/app-sdk 0.0.0 разных версий');
   });
 
+  // Проверки сборки по объявлениям: хосты как их сравнивают типы и обёртка, подключение явно, у аудитории одно имя
+  const reference = async (name: string, edit: (dir: string) => void) => {
+    const dir = copy('reference', name);
+    edit(dir);
+    return (await check(dir)).problems.join('\n');
+  };
+  test('хост fetch заглавными', async () => {
+    const p = await reference('check-host-case', (d) => patch(d, 'server/items.ts', 'fetch: [api],', 'fetch: [api, "Mail.example.com"],'));
+    expect(p).toContain('хост "Mail.example.com" пишите строчными без пробелов: "mail.example.com"');
+  });
+  test('хост подключения заглавными', async () => {
+    const p = await reference('check-conn-host-case', (d) => patch(d, 'server/items.ts', 'connection({ host: "api.example.com"', 'connection({ host: "API.example.com"'));
+    // Тип подключения уже не пускает заглавные; сборка без типов (skipCheck) отклоняет то же
+    expect(p).toMatch(/подключение: хост "API.example.com" пишите строчными|TS2345/);
+  });
+  test('хост подключения строкой в fetch', async () => {
+    const p = await reference('check-conn-as-string', (d) => patch(d, 'server/items.ts', 'fetch: [api],', 'fetch: ["api.example.com"],'));
+    expect(p).toContain('fetch: "api.example.com" это хост подключения: укажите само подключение');
+  });
+  test('аудитория под двумя именами', async () => {
+    const p = await reference('check-audience-alias', (d) =>
+      patch(d, 'server/items.ts', 'Кто добавляет пункты в списки" });', 'Кто добавляет пункты в списки" });\nexport const writers = editors;')
+    );
+    expect(p).toMatch(/аудитория уже экспортирована как (editors|writers)/);
+  });
+  test('одно имя аудитории в двух модулях', async () => {
+    const p = await reference('check-audience-twice', (d) =>
+      writeFileSync(
+        join(d, 'server/more.ts'),
+        'import { audience } from "@pachca/app-sdk/server";\nimport { query } from "../_generated/server";\nexport const editors = audience({ name: "Другие", docs: "Другие" });\nexport const one = query({ docs: "Один", callers: { ui: true }, audiences: [editors], args: {}, handler: () => 1 });\n'
+      )
+    );
+    expect(p).toContain('аудитория editors уже объявлена в другом модуле');
+  });
+  test('в audiences не аудитория', async () => {
+    const p = await reference('check-audience-value', (d) => patch(d, 'server/items.ts', 'audiences: [editors],', 'audiences: [api],'));
+    expect(p).toMatch(/api не аудитория|audiences это список аудиторий/);
+  });
+
   test('приложение без browser.ts и подключений', async () => {
     const dir = copy('reference', 'check-bare');
     rmSync(join(dir, 'browser.ts'));

@@ -42,7 +42,7 @@
     {"name": "цепочка: событие без audiences вызывает функцию с аудиторией", "problem": "`bot.onClick` (без audiences: всем, кто видит приложение) вызывает `t.save` (planners)", "base": "событие для аудитории", "patch": {"functions": {"bot.onClick": {"audiences": null}}}},
     {"name": "таблицы нет в схеме", "problem": "таблицы missing нет", "typed": false, "base": "запрос с чтением и вызовом с экрана", "patch": {"functions": {"notes.list": {"db": {"read": ["missing"]}}}}},
     {"name": "запрос пишет", "problem": "запрос только читает", "typed": false, "base": "запрос с чтением и вызовом с экрана", "patch": {"functions": {"notes.list": {"db": {"write": ["notes"]}}}}},
-    {"name": "запись в задания", "problem": "пишет только платформа", "base": "мутация пишет и ставит действие", "patch": {"functions": {"notes.add": {"db": {"write": ["_scheduled"]}}}}},
+    {"name": "запись в задания", "problem": "пишет только платформа", "typed": false, "base": "мутация пишет и ставит действие", "patch": {"functions": {"notes.add": {"db": {"write": ["_scheduled"]}}}}},
     {"name": "запись в таблицу не из схемы", "problem": "db.write: таблицы missing нет", "typed": false, "base": "мутация пишет и ставит действие", "patch": {"functions": {"notes.add": {"db": {"write": ["missing"]}}}}},
     {"name": "db у действия", "problem": "db бывает только у запросов и мутаций", "typed": false, "base": "действие с подключением и пользователем", "patch": {"functions": {"a.run": {"db": {"read": ["notes"]}}}}},
     {"name": "db у задания", "problem": "db бывает только у запросов и мутаций", "typed": false, "base": "ключ в начале пути и прокси", "patch": {"functions": {"a.send": {"db": {"read": ["notes"]}}}}},

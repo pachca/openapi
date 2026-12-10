@@ -2,9 +2,9 @@ import type { PachcaClientOf, PachcaDownload, PachcaFileInput, PachcaOp, PachcaS
 import type { FileId } from "../../src/server.ts";
 
 /** Стороны ctx.pachca по скоупам объявления, как их собирает PachcaCtx. */
-type Sides<Api, Bot extends string, User extends string> = {
-  bot: PachcaClientOf<Api, Bot, "bot", "stub"> & SideFilesOf<Bot, "bot">;
-  user: PachcaClientOf<Api, User | "profile:read", "user", "stub"> & SideFilesOf<User | "profile:read", "user">;
+type Sides<Api, Bot extends string, User extends string, Files = "write"> = {
+  bot: PachcaClientOf<Api, Bot, "bot", "stub", Files> & SideFilesOf<Bot, "bot", "stub", Files>;
+  user: PachcaClientOf<Api, User | "profile:read", "user", "stub", Files> & SideFilesOf<User | "profile:read", "user", "stub", Files>;
 };
 
 type Api = {
@@ -23,6 +23,9 @@ type Api = {
 declare const full: Sides<Api, "messages:create" | "uploads:write" | "link_previews:write" | "files:read" | "profile_avatar:write", "messages:create" | "uploads:write">;
 declare const bare: Sides<Api, "messages:create", never>;
 declare const none: Sides<Api, never, never>;
+/** Без files в объявлении: файл приложения не читается и не пишется, байты из кода загружаются. */
+declare const noFiles: Sides<Api, "uploads:write" | "files:read" | "profile_avatar:write", never, never>;
+declare const readFiles: Sides<Api, "files:read", never, "read">;
 
 export async function scopes() {
   const file: PachcaUploadedFile = await full.bot.uploadFile("3f2a4c1e-0b6d-4f10-9a52-6f6a3a0f1c11");
@@ -41,6 +44,19 @@ export async function scopes() {
   await full.user.saveFile({ id: 1 });
   // @ts-expect-error метод только для бота у пользователя отсутствует
   await full.user.messages.addLinkPreviews({ path: { id: 1 } });
+}
+
+export async function appFiles(id: FileId) {
+  await noFiles.bot.uploadFile({ data: "x", name: "a.txt" });
+  // @ts-expect-error uuid файла приложения только при files в объявлении
+  await noFiles.bot.uploadFile(id);
+  await noFiles.bot.profile.updateProfileAvatar({ body: { image: { data: "x", name: "a.png" } } });
+  // @ts-expect-error аватар из файла приложения только при files в объявлении
+  await noFiles.bot.profile.updateProfileAvatar({ body: { image: id } });
+  // @ts-expect-error saveFile пишет файл приложения: нужен files: "write"
+  await noFiles.bot.saveFile({ id: 1 });
+  // @ts-expect-error при files: "read" saveFile тоже нельзя
+  await readFiles.bot.saveFile({ id: 1 });
 }
 
 type Hint<F> = F extends (hint: infer H) => never ? H : never;

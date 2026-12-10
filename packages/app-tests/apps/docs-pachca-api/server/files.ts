@@ -31,6 +31,7 @@ export const report = action({
 export const keep = action({
   docs: "Сохраняет в приложение вложения сообщения от имени сотрудника и возвращает их число",
   callers: { ui: true },
+  files: "write", // saveFile пишет вложение в файлы приложения
   pachca: { user: ["messages:read", "files:read"] },
   calls: ["files.add"],
   args: { messageId: v.number() },

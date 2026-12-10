@@ -11,12 +11,14 @@ let n = 0;
 
 const HEAD = 'import { audience, connection, v } from "@pachca/app-sdk/server";\nimport { api, internal } from "../_generated/api";\nimport { query, mutation, action, internalAction, webhook, type Ctx } from "../_generated/server";\n';
 
-async function lint(code: string, head = HEAD) {
+/** Линтер на server/m.ts с шапкой импортов и другими файлами приложения (`other`: путь → код). */
+async function lint(code: string, head = HEAD, other: Record<string, string> = {}) {
   const dir = join(root, String(n++));
   rmSync(dir, { recursive: true, force: true });
-  mkdirSync(join(dir, 'server'), { recursive: true });
+  mkdirSync(join(dir, 'server/lib'), { recursive: true });
   writeFileSync(join(dir, 'server/m.ts'), head + code);
-  return lintSources(dir, ['server/m.ts']);
+  for (const [rel, text] of Object.entries(other)) writeFileSync(join(dir, rel), text);
+  return lintSources(dir, ['server/m.ts', ...Object.keys(other)]);
 }
 
 describe('отклоняет', () => {
@@ -56,6 +58,35 @@ describe('отклоняет', () => {
     const r = await lint(code);
     expect(r.problems.join('\n')).toMatch(re);
   });
+  // Обходы правила «только литералы»: строители не из _generated/server и чужие значения под видом подключения или аудитории
+  test('реэкспорт _generated/server', async () => {
+    const r = await lint('', HEAD, { 'server/lib/b.ts': 'export { query } from "../../_generated/server";\n' });
+    expect(r.problems.join('\n')).toMatch(/не реэкспортируйте _generated\/server/);
+  });
+  test('реэкспорт _generated/server целиком', async () => {
+    const r = await lint('', HEAD, { 'server/lib/b.ts': 'export * from "../../_generated/server";\n' });
+    expect(r.problems.join('\n')).toMatch(/не реэкспортируйте _generated\/server/);
+  });
+  test('свой createFunctions', async () => {
+    const r = await lint('', 'import { createFunctions } from "@pachca/app-sdk/server";\nexport const { query } = createFunctions();\n');
+    expect(r.problems.join('\n')).toMatch(/createFunctions вызывает только _generated\/server/);
+  });
+  test('импорт не подключения в fetch', async () => {
+    const r = await lint('import { host } from "./lib/cfg";\nexport const a = action({ docs: "x", callers: { ui: true }, fetch: [host], args: {}, handler: async () => 1 });', HEAD, {
+      'server/lib/cfg.ts': 'export const host = process.env.HOST as "a.example.com";\n',
+    });
+    expect(r.problems.join('\n')).toMatch(/host не подключение/);
+  });
+  test('импорт не аудитории в audiences', async () => {
+    const r = await lint('import { admins } from "./lib/cfg";\nexport const q = query({ docs: "x", callers: { ui: true }, audiences: [admins], args: {}, handler: async () => 1 });', HEAD, {
+      'server/lib/cfg.ts': 'export const admins = { name: "А" };\n',
+    });
+    expect(r.problems.join('\n')).toMatch(/admins не аудитория/);
+  });
+  test('импорт из файла вне сборки', async () => {
+    const r = await lint('import { mail } from "./nowhere";\nexport const a = action({ docs: "x", callers: { ui: true }, fetch: [mail], args: {}, handler: async () => 1 });');
+    expect(r.problems.join('\n')).toMatch(/mail не подключение/);
+  });
   test('строители через import * as', async () => {
     const r = await lint('export const q = s.query({ docs: "x", callers: { ui: true }, args: {}, handler: async () => 1 });', 'import * as s from "../_generated/server";\n');
     expect(r.problems.join('\n')).toMatch(/вызывайте query\(\{…\}\) прямо/);
@@ -73,11 +104,22 @@ describe('принимает', () => {
     // ctx хелперу без типа Ctx<…> линтер не проверяет: его цель меньше ошибок, а не безопасность. Обращение хелпера
     // к необъявленному отклонит обёртка ctx в сборке (undeclared), а предупреждений о лишнем у функции нет (escaped)
     ['ctx хелперу без типа', 'function h(c: any) { return c.db.query("other").collect(); }\nexport const q = query({ docs: "x", callers: { ui: true }, db: { read: ["notes"] }, args: {}, handler: async (ctx) => h(ctx) });'],
-    ['аудитория своя и из модуля', 'import { admins } from "./audiences";\nexport const planners = audience({ name: "Планировщики", docs: "Планируют" });\nexport const q = query({ docs: "x", callers: { ui: true }, audiences: [planners, admins], args: {}, handler: async () => 1 });'],
+
     ['ссылки api и internal', 'export const a = action({ docs: "x", callers: { ui: true }, calls: ["m.q", "m.m"], args: {}, handler: async (ctx) => { await ctx.runQuery(api.m.q, {}); await ctx.scheduler.runAfter(0, internal.m.m, {}); } });'],
   ];
   test.each(ok)('%s', async (_, code) => {
     expect((await lint(code)).problems).toEqual([]);
+  });
+  test('аудитория и подключение свои и из модуля', async () => {
+    const r = await lint(
+      'import { admins } from "./audiences";\nimport { mail } from "./lib/conn.ts";\nexport const planners = audience({ name: "Планировщики", docs: "Планируют" });\nexport const q = query({ docs: "x", callers: { ui: true }, audiences: [planners, admins], args: {}, handler: async () => 1 });\nexport const a = action({ docs: "x", callers: { ui: true }, fetch: [mail], args: {}, handler: async () => 1 });',
+      HEAD,
+      {
+        'server/audiences.ts': 'import { audience } from "@pachca/app-sdk/server";\nexport const admins = audience({ name: "Админы", docs: "Админы" });\n',
+        'server/lib/conn.ts': 'import { connection } from "@pachca/app-sdk/server";\nexport const mail = connection({ host: "api.mail.example", docs: "Почта", key: { header: "Authorization" } });\n',
+      }
+    );
+    expect(r.problems).toEqual([]);
   });
 });
 

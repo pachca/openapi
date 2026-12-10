@@ -26,6 +26,8 @@ export const list = query({
 export const cancel = mutation({
   docs: "Отменяет задание планировщика, которое ещё не началось. Отменяет администратор",
   callers: { ui: true },
+  // Отменяет задания только этих функций: задание другой функции платформа не отменит
+  calls: ["digest.tick", "digest.post", "invoices.charge", "reminders.deliver"],
   args: { id: v.id("_scheduled") },
   handler: (ctx, args) => {
     checkAdmin(ctx.actor);

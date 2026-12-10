@@ -44,6 +44,7 @@ export const remove = mutation({
   docs: "Удаляет своё напоминание и снимает его отправку",
   callers: { ui: true },
   db: { write: ["reminders"] },
+  calls: ["reminders.deliver"], // отменяет только задание функции из calls
   args: { id: v.id("reminders") },
   handler: async (ctx, args) => {
     const reminder = await ctx.db.get("reminders", args.id);

@@ -25,7 +25,8 @@ const method = (client: Record<string, unknown>, name: string) => {
 for (const c of fixture.calls) {
   test(`pachca-transport.json: ${c.what}`, async () => {
     const { t, sent } = transport(c.reply);
-    const run = method(pachcaClient(t, c.side as 'bot' | 'user', fixture.scopes[c.side as 'bot' | 'user']), c.method)(c.args);
+    // Формат запросов к транспорту: файлы приложения объявлены (права на них проверяет rights.json)
+    const run = method(pachcaClient(t, c.side as 'bot' | 'user', fixture.scopes[c.side as 'bot' | 'user'], 'write'), c.method)(c.args);
     if (c.error) {
       const e = (await run.catch((x: unknown) => x)) as PachcaError;
       same('pachca-transport.json', `${c.method}: ошибка`, [e instanceof PachcaError, e.status, e.code, e.message], [true, c.error.status, c.error.code, 'message' in c.error ? c.error.message : e.message]);
@@ -65,6 +66,7 @@ test('withDeclarations: ctx.pachca из транспорта, сторона с�
   };
   const def = withDeclarations('a.run', {
     kind: 'action',
+    files: 'read',
     pachca: fixture.scopes,
     handler: async (ctx: any, _args: unknown) => [typeof ctx.pachca.bot.chats.listChats, await ctx.pachca.bot.uploadFile('x')],
   });
@@ -84,6 +86,6 @@ test('ответ Пачки с ошибкой у файловых методов
   t.uploadFile = async () => {
     throw Object.assign(new Error('Пачка ответила 403'), { name: 'PachcaError', status: 403, body: { errors: [{ code: 'forbidden', message: 'нельзя' }] } });
   };
-  const e = (await (pachcaClient(t, 'bot', fixture.scopes.bot).uploadFile as (f: string) => Promise<unknown>)('x').catch((x: unknown) => x)) as PachcaError;
+  const e = (await (pachcaClient(t, 'bot', fixture.scopes.bot, 'read').uploadFile as (f: string) => Promise<unknown>)('x').catch((x: unknown) => x)) as PachcaError;
   expect([e instanceof PachcaError, e.status, e.code, e.message]).toStrictEqual([true, 403, 'forbidden', 'нельзя']);
 });

@@ -75,6 +75,7 @@ export const disable = mutation({
   docs: "Выключает ежедневную сводку и снимает её следующий запуск. Выключает администратор",
   callers: { ui: true },
   db: { write: ["digests"] },
+  calls: ["digest.tick"], // отменяет только задание функции из calls
   args: {},
   handler: async (ctx) => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {

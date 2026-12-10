@@ -13,22 +13,29 @@ type Call<A, R> = {} extends A ? (args?: A) => Promise<R> : (args: A) => Promise
 /** Метод без скоупа: вызов не компилируется, а текст ошибки говорит, что добавить в объявление функции. */
 type ScopeRequired<Scope extends string, Side extends string> = (scopeRequired: `добавьте "${Scope}" в pachca.${Side} объявления функции`) => never;
 
+/**
+ * Аргументы без файлов приложения: поле файла (`PachcaFileInput`) принимает только байты из кода. uuid файла приложения
+ * метод читает из хранилища, а это право `files` объявления.
+ */
+type BytesOnly<A> = [A] extends [PachcaFileInput] ? ([PachcaFileInput] extends [A] ? PachcaBytesInput : A) : A extends object ? { [K in keyof A]: BytesOnly<A[K]> } : A;
+type ArgsOf<A, Files> = HasFiles<Files> extends true ? A : BytesOnly<A>;
+
 /** Клиент одной стороны: методы со скоупом из объявления функции вызываются, остальные остаются заглушками с подсказкой. */
-export type PachcaClient<Api, Scopes extends string, Side extends "bot" | "user"> = {
+export type PachcaClient<Api, Scopes extends string, Side extends "bot" | "user", Files = never> = {
   [S in keyof Api]: {
     [M in keyof Api[S] as Side extends "user" ? (Api[S][M] extends PachcaOp<string, true, unknown, unknown> ? never : M) : M]:
-      Api[S][M] extends PachcaOp<infer Sc, boolean, infer A, infer R> ? ([Sc] extends [Scopes] ? Call<A, R> : ScopeRequired<Sc, Side>) : never;
+      Api[S][M] extends PachcaOp<infer Sc, boolean, infer A, infer R> ? ([Sc] extends [Scopes] ? Call<ArgsOf<A, Files>, R> : ScopeRequired<Sc, Side>) : never;
   };
 };
 
 /** Клиент стороны по объявленным скоупам: `stub` оставляет методы без скоупа заглушками с подсказкой, `pick` убирает их. */
-export type PachcaClientOf<Api, Scopes extends string, Side extends "bot" | "user", Mode extends "stub" | "pick"> = Mode extends "stub"
-  ? PachcaClient<Api, Scopes, Side>
+export type PachcaClientOf<Api, Scopes extends string, Side extends "bot" | "user", Mode extends "stub" | "pick", Files = never> = Mode extends "stub"
+  ? PachcaClient<Api, Scopes, Side, Files>
   : {
       [S in keyof Api]: {
         [M in keyof Api[S] as Api[S][M] extends PachcaOp<infer Sc, infer B, unknown, unknown>
           ? [Sc] extends [Scopes] ? (Side extends "user" ? (B extends true ? never : M) : M) : never
-          : never]: Api[S][M] extends PachcaOp<string, boolean, infer A, infer R> ? Call<A, R> : never;
+          : never]: Api[S][M] extends PachcaOp<string, boolean, infer A, infer R> ? Call<ArgsOf<A, Files>, R> : never;
       };
     };
 
@@ -84,15 +91,15 @@ export interface PachcaSavedFile {
 export interface PachcaFileMethods {
   /**
    * Загружает файл в Пачку и возвращает описание для поля `files` сообщения:
-   * `messages.createMessage({ body: { message: { …, files: [file] } } })`. Нужен скоуп `uploads:write`. Аргумент это uuid
-   * файла приложения или байты с именем (`PachcaFileInput`). У файла приложения права проверяйте сами (например,
+   * `messages.createMessage({ body: { message: { …, files: [file] } } })`. Нужен скоуп `uploads:write`. Аргумент это байты
+   * с именем или uuid файла приложения (`PachcaFileInput`), uuid только при `files` в объявлении. У файла приложения права проверяйте сами (например,
    * `(await ctx.files.metadata(id))?.owner === ctx.actor?.id`). Отказ платформы (`scope_missing`, `not_found`,
    * `file_too_large`, `files_disabled`, `upload_failed`) это `Error` с `code`, отказ Пачки это `PachcaError`.
    */
   uploadFile(file: PachcaFileInput): Promise<PachcaUploadedFile>;
   /**
    * Скачивает вложение Пачки (`id` из поля `id` вложения, `target` как у `files.downloadFile`) прямо в файлы приложения
-   * и возвращает uuid нового файла: дальше `ctx.files.url(id)` или поле `v.file()`. Нужен скоуп `files:read`, в коде
+   * и возвращает uuid нового файла: дальше `ctx.files.url(id)` или поле `v.file()`. Нужен скоуп `files:read` и `files: "write"`, в коде
    * приложения содержимое не появляется. Владелец файла это `ctx.actor` вызова (в задании и вебхуке без владельца), лимиты и
    * квота как у файлов приложения (`file_too_large`, `quota_exceeded`). Отказ Пачки (`confidential_download_denied`…)
    * это `PachcaError`.
@@ -100,14 +107,28 @@ export interface PachcaFileMethods {
   saveFile(args: { id: number; target?: "pdf_preview" | "pdf_first_page" | "thumb" | "image"; name?: string }): Promise<PachcaSavedFile>;
 }
 
-/** Методы файлов со скоупами: без скоупа `stub` оставляет заглушку с подсказкой, `pick` убирает метод. */
-export type SideFilesOf<Scopes extends string, Side extends "bot" | "user", Mode extends "stub" | "pick" = "stub"> = Mode extends "stub"
+/** Байты из кода с именем: загрузка в Пачку без файлов приложения. */
+export type PachcaBytesInput = Exclude<PachcaFileInput, string>;
+/** Файл приложения без `files` в объявлении: вызов не компилируется, текст ошибки говорит, что добавить. */
+type FilesRequired<Level extends string> = (filesRequired: `добавьте files: "${Level}" в объявление функции`) => never;
+type HasFiles<Files> = [Files] extends [never] ? false : [Files] extends ["read" | "write"] ? true : false;
+type WritesFiles<Files> = [Files] extends [never] ? false : [Files] extends ["write"] ? true : false;
+/** `uploadFile`: uuid файла приложения только при `files` в объявлении, иначе только байты из кода. */
+type UploadOf<Files> = HasFiles<Files> extends true ? PachcaFileMethods["uploadFile"] : (file: PachcaBytesInput) => Promise<PachcaUploadedFile>;
+
+/**
+ * Методы файлов со скоупами: без скоупа `stub` оставляет заглушку с подсказкой, `pick` убирает метод. Файл приложения
+ * они трогают только по `files` объявления: `uploadFile(uuid)` читает его (`files: "read"`), `saveFile` пишет (`files: "write"`).
+ */
+export type SideFilesOf<Scopes extends string, Side extends "bot" | "user", Mode extends "stub" | "pick" = "stub", Files = never> = Mode extends "stub"
   ? {
-      uploadFile: ["uploads:write"] extends [Scopes] ? PachcaFileMethods["uploadFile"] : ScopeRequired<"uploads:write", Side>;
-      saveFile: ["files:read"] extends [Scopes] ? PachcaFileMethods["saveFile"] : ScopeRequired<"files:read", Side>;
+      uploadFile: ["uploads:write"] extends [Scopes] ? UploadOf<Files> : ScopeRequired<"uploads:write", Side>;
+      saveFile: ["files:read"] extends [Scopes]
+        ? WritesFiles<Files> extends true ? PachcaFileMethods["saveFile"] : FilesRequired<"write">
+        : ScopeRequired<"files:read", Side>;
     }
-  : (["uploads:write"] extends [Scopes] ? Pick<PachcaFileMethods, "uploadFile"> : {}) &
-      (["files:read"] extends [Scopes] ? Pick<PachcaFileMethods, "saveFile"> : {});
+  : (["uploads:write"] extends [Scopes] ? { uploadFile: UploadOf<Files> } : {}) &
+      (["files:read"] extends [Scopes] ? (WritesFiles<Files> extends true ? Pick<PachcaFileMethods, "saveFile"> : {}) : {});
 
 /** Ответ Пачки с ошибкой: `status` HTTP, `code` из тела (`insufficient_scope`, `not_found`, `role_forbidden`…). */
 export class PachcaError extends Error {

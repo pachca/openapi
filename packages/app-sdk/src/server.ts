@@ -378,8 +378,11 @@ export interface Scheduler<C extends string = string> {
   runAfter<A>(delayMs: number, ref: FunctionRef<"mutation" | "action" | "job", A, unknown, C>, args: A): Promise<Id<"_scheduled">>;
   /** В момент `timestampMs` (миллисекунды от эпохи). Только функции из `calls`. */
   runAt<A>(timestampMs: number, ref: FunctionRef<"mutation" | "action" | "job", A, unknown, C>, args: A): Promise<Id<"_scheduled">>;
-  /** Отменить ещё не начавшееся задание. Начавшееся отменить нельзя. Вернёт `true`, если задание отменено. */
-  cancel(id: Id<"_scheduled">): Promise<boolean>;
+  /**
+   * Отменить ещё не начавшееся задание. Начавшееся отменить нельзя. Вернёт `true`, если задание отменено. Только задание
+   * функции из `calls`: без `calls` вызов не компилируется, задание другой функции отменять отказывает платформа.
+   */
+  readonly cancel: [C] extends [never] ? (callsRequired: "добавьте в calls функцию задания") => never : (id: Id<"_scheduled">) => Promise<boolean>;
 }
 
 /** Сессия загрузки файла. */
@@ -479,7 +482,7 @@ export type FilesCtx<F> = Present<F> extends false ? {} : [F] extends ["write"] 
 
 /**
  * `ctx.scheduler`, `ctx.runQuery` и `ctx.runMutation` по `calls`: принимают только ссылки на функции из списка.
- * `ctx.scheduler` есть у мутаций и действий всегда: отменить своё задание (`cancel`) можно без `calls`.
+ * `ctx.scheduler` есть у мутаций и действий всегда, а ставит и отменяет он только задания функций из `calls`.
  */
 export type CallsCtx<C extends string, Run extends "schedule" | "all"> = {
   /** Задания по расписанию. Мутация по расписанию выполняется ровно один раз, действие не больше одного раза, автоповторов нет. */
@@ -504,14 +507,14 @@ export type FetchCtx<F> =
  * списков `{ data, meta }`). Метод без скоупа в объявлении не компилируется. Ошибка Пачки это `PachcaError`.
  * `stub`: метод без скоупа остаётся заглушкой с подсказкой, `pick`: его нет (для хелперов, `Ctx<…>`).
  */
-export type PachcaCtx<Api, P, Mode extends "stub" | "pick" = "stub"> =
+export type PachcaCtx<Api, P, Mode extends "stub" | "pick" = "stub", Fl = never> =
   Present<ListOf<P, "bot"> | ListOf<P, "user">> extends false
     ? {}
     : {
-        readonly pachca: (Present<ListOf<P, "bot">> extends true ? { readonly bot: Side<Api, ListOf<P, "bot">, "bot", Mode> } : {}) &
-          (Present<ListOf<P, "user">> extends true ? { readonly user: Side<Api, ListOf<P, "user"> | "profile:read", "user", Mode> } : {});
+        readonly pachca: (Present<ListOf<P, "bot">> extends true ? { readonly bot: Side<Api, ListOf<P, "bot">, "bot", Mode, Fl> } : {}) &
+          (Present<ListOf<P, "user">> extends true ? { readonly user: Side<Api, ListOf<P, "user"> | "profile:read", "user", Mode, Fl> } : {});
       };
-type Side<Api, Sc extends string, S extends "bot" | "user", Mode extends "stub" | "pick"> = PachcaClientOf<Api, Sc, S, Mode> & SideFilesOf<Sc, S, Mode>;
+type Side<Api, Sc extends string, S extends "bot" | "user", Mode extends "stub" | "pick", Fl> = PachcaClientOf<Api, Sc, S, Mode, Fl> & SideFilesOf<Sc, S, Mode, Fl>;
 
 /** Объявления, которые сужают `ctx`. */
 export interface CtxDecl {
@@ -531,7 +534,7 @@ export type HelperCtx<S extends Schema, Api, D extends CtxDecl> = BaseCtx &
   FilesCtx<D["files"]> &
   (Present<ListOf<D, "calls">> extends true ? { readonly scheduler: Scheduler<ListOf<D, "calls">> } : {}) &
   FetchCtx<D["fetch"] extends readonly (infer E)[] ? E : never> &
-  PachcaCtx<Api, D["pachca"], "pick">;
+  PachcaCtx<Api, D["pachca"], "pick", D["files"]>;
 
 /** Что умеет вид функции: какие объявления он принимает. */
 interface Caps {
@@ -565,7 +568,7 @@ type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
     }
   : {}) &
   (K["db"] extends "write"
-    ? { db?: Db & { read?: readonly TableName<S>[]; write?: readonly TableName<S>[] } }
+    ? { db?: Db & { read?: readonly TableName<S>[]; write?: readonly Exclude<TableName<S>, `_${string}`>[] } }
     : K["db"] extends "read"
       ? { db?: Db & { read?: readonly TableName<S>[]; write?: never } }
       : {}) &
@@ -584,7 +587,7 @@ export type FnCtx<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C extends
   FilesCtx<Fl> &
   (K["run"] extends "none" ? {} : CallsCtx<C, K["run"] extends "all" ? "all" : "schedule">) &
   FetchCtx<F extends readonly (infer E)[] ? E : never> &
-  PachcaCtx<Api, P>;
+  PachcaCtx<Api, P, "stub", Fl>;
 
 type IsAnyOrUnknown<T> = 0 extends 1 & T ? true : unknown extends T ? true : false;
 /** Без `returns` функция не открыта внешнему API: `callers.api` требует `returns`. */
@@ -593,8 +596,6 @@ type WithoutReturns<K extends Caps> = (K["public"] extends true ? { callers: { r
  * Обработчик без `returns` возвращает известный тип. При `any` и `unknown` у вызова строителя появляется `this` с этим
  * требованием, вызов его не даёт и не компилируется. Проверка в `this` и `R = never` по умолчанию, потому что первый проход
  * вывода типов не видит обработчик с параметрами: проверка в самом объявлении увидела бы `unknown` и сломала бы вывод `ctx`.
- */
-/**
  * Ключ латиницей: tsc печатает не-ASCII в типах как `\uXXXX`. Текст ключа ищет `check` и добавляет пояснение по-русски
  * с файлом и строкой (`RETURNS_REQUIRED` в build).
  */

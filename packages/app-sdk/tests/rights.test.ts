@@ -12,7 +12,7 @@ import { typecheck } from './tsc.ts';
 type Access =
   | { db: string; table: string }
   | { files: string }
-  | { pachca: 'bot' | 'user'; method: string }
+  | { pachca: 'bot' | 'user'; method: string; file?: 'app' }
   | { fetch: string }
   | { run: 'runQuery' | 'runMutation' | 'runAfter' | 'runAt' | 'cancel'; target: string }
   | { caller: 'ui' | 'api' | 'event'; audiences: string[]; visible?: boolean };
@@ -22,13 +22,13 @@ type Code = 'undeclared' | 'bad_url' | 'scope_missing' | 'bot_only' | 'absent' |
 type CallerCode = 'caller_forbidden' | 'not_in_audience' | 'unknown_function';
 const SDK_CODES = new Set(['undeclared', 'bad_url', 'scope_missing', 'bot_only', 'absent']);
 const CALLER_CODES = new Set<string>(['caller_forbidden', 'not_in_audience', 'unknown_function']);
-type Case = { name: string; function: Omit<BuiltFunction, 'fetch'> & { fetch?: FetchDecl[] }; access: Access; allow: boolean; code?: Code };
+type Case = { name: string; function: Omit<BuiltFunction, 'fetch'> & { fetch?: FetchDecl[] }; access: Access; allow: boolean; code?: Code; sdk?: false };
 
 const cases = rights.cases as unknown as Case[];
 const PUBLIC = new Set(['query', 'mutation', 'action', 'job']);
 const REF_KIND: Record<string, string> = { internalQuery: 'query', internalMutation: 'mutation', internalAction: 'action', job: 'job' };
-/** Слой SDK, который проверяет вид обращения. Вызов снаружи (caller) применяет только шлюз платформы. */
-const inSdk = (a: Access) => !('caller' in a);
+/** Сценарии слоя SDK: вызов снаружи (caller) и то, чего SDK не видит (`sdk: false`), применяет только платформа. */
+const inSdk = (c: Case) => !('caller' in c.access) && c.sdk !== false;
 
 const built = (c: Case): BuiltFunction => ({
   docs: c.name,
@@ -60,12 +60,12 @@ test('каталог: у каждого вида обращения есть и 
 test('каталог: у отказа есть code своего слоя, у разрешения нет', () => {
   for (const c of cases) {
     if (c.allow) expect(c.code, c.name).toBeUndefined();
-    else expect((inSdk(c.access) ? SDK_CODES : CALLER_CODES).has(c.code ?? ''), `${c.name}: code ${c.code}`).toBe(true);
+    else expect(('caller' in c.access ? CALLER_CODES : SDK_CODES).has(c.code ?? ''), `${c.name}: code ${c.code}`).toBe(true);
   }
 });
 
 test('каталог: у каждого отказа вызова и каждого способа вызова есть и разрешение, и отказ', () => {
-  const callers = cases.filter((c) => !inSdk(c.access));
+  const callers = cases.filter((c) => 'caller' in c.access);
   expect([...new Set(callers.filter((c) => !c.allow).map((c) => c.code))].sort()).toEqual([...CALLER_CODES].sort());
   for (const way of ['ui', 'api', 'event']) {
     const of = callers.filter((c) => 'caller' in c.access && c.access.caller === way);
@@ -132,7 +132,8 @@ async function access(ctx: any, a: Access): Promise<unknown> {
   if ('files' in a) return ctx.files[a.files]('x');
   if ('pachca' in a) {
     const side = ctx.pachca[a.pachca];
-    if (a.method === 'uploadFile' || a.method === 'saveFile') return side[a.method]('x');
+    if (a.method === 'uploadFile') return side.uploadFile(a.file === 'app' ? 'x' : { data: 'x', name: 'a.txt' });
+    if (a.method === 'saveFile') return side.saveFile({ id: 1 });
     const [s, m] = a.method.split('.') as [string, string];
     return side[s][m]({ path: { id: 1 }, body: {} });
   }
@@ -143,7 +144,7 @@ async function access(ctx: any, a: Access): Promise<unknown> {
 }
 
 describe('обёртка ctx (rights.json)', () => {
-  test.each(cases.filter((c) => inSdk(c.access)).map((c) => [c.name, c] as const))('%s', async (_, c) => {
+  test.each(cases.filter(inSdk).map((c) => [c.name, c] as const))('%s', async (_, c) => {
     const { raw, seen } = rawCtx();
     const ctx = declaredCtx(`c.${c.name}`, declOf(c), raw);
     const result = await Promise.resolve()
@@ -230,9 +231,16 @@ function tsAccess(a: Access): string {
     return { query: `ctx.db.query(${t})`, get: `ctx.db.get(${t}, 1 as never)`, insert: `ctx.db.insert(${t}, {} as never)`, patch: `ctx.db.patch(${t}, 1 as never, {})`, delete: `ctx.db.delete(${t}, 1 as never)` }[a.db]!;
   }
   if ('files' in a) return { url: 'ctx.files.url("x")', metadata: 'ctx.files.metadata("x")', generateUploadUrl: 'ctx.files.generateUploadUrl({} as never)', delete: 'ctx.files.delete("x")' }[a.files]!;
-  if ('pachca' in a) return `{ const m = ctx.pachca.${a.pachca}.${a.method}; const ok: Callable<typeof m> = true; void ok; }`;
+  if ('pachca' in a) {
+    // Настоящий вызов с аргументами метода: заглушка без права их не принимает
+    const call = `ctx.pachca.${a.pachca}.${a.method}`;
+    if (a.method === 'uploadFile') return `${call}(${a.file === 'app' ? '"x"' : '{ data: "x", name: "a.txt" }'})`;
+    if (a.method === 'saveFile') return `${call}({ id: 1 })`;
+    const [s, m] = a.method.split('.');
+    return `${call}({} as PachcaApi[${JSON.stringify(s)}][${JSON.stringify(m)}]["_args"])`;
+  }
   if ('fetch' in a) return `ctx.fetch(${JSON.stringify(a.fetch)})`;
-  if ('run' in a && a.run === 'cancel') return 'ctx.scheduler.cancel(1 as never)';
+  if ('run' in a && a.run === 'cancel') return 'ctx.scheduler.cancel(1 as Id<"_scheduled">)';
   if ('run' in a) {
     const r = `ref_${a.target.replace('.', '_')}`;
     return a.run === 'runAfter' || a.run === 'runAt' ? `ctx.scheduler.${a.run}(0, ${r}, {})` : `ctx.${a.run}(${r}, {})`;
@@ -241,9 +249,9 @@ function tsAccess(a: Access): string {
 }
 
 describe('типы ctx (rights.json)', () => {
-  const typed = cases.filter((c) => inSdk(c.access));
+  const typed = cases.filter(inSdk);
   const header = [
-    'import { audience, connection, createFunctions, defineSchema, defineTable, v, type FunctionRef } from "../../src/server.ts";',
+    'import { audience, connection, createFunctions, defineSchema, defineTable, v, type FunctionRef, type Id } from "../../src/server.ts";',
     'import type { PachcaApi } from "../../src/generated/pachca.ts";',
     `const schema = defineSchema({ ${rights.tables.map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
     `type Names = ${Object.keys(rights.targets).map((n) => JSON.stringify(n)).join(' | ')};`,
@@ -251,7 +259,6 @@ describe('типы ctx (rights.json)', () => {
     `const conn = connection(${JSON.stringify({ host: 'api.example.com', ...rights.connections['api.example.com'] })});`,
     ...Object.entries(rights.audiences).map(([n, a]) => `const ${n} = audience(${JSON.stringify(a)});`),
     `void [${Object.keys(rights.audiences).join(', ')}];`,
-    'type Callable<F> = F extends (...a: any[]) => infer R ? ([R] extends [never] ? false : true) : false;',
     ...Object.entries(rights.targets).map(([n, kind]) => `declare const ref_${n.replace('.', '_')}: FunctionRef<${JSON.stringify(REF_KIND[kind])}, {}, unknown, ${JSON.stringify(n)}>;`),
     'void [query, mutation, action, internalQuery, internalMutation, internalAction, job, webhook, pachcaEvent];',
   ];
@@ -268,7 +275,7 @@ describe('типы ctx (rights.json)', () => {
   });
 
   // Сценарии вызова применяет только платформа, но их объявления пишутся в коде и компилируются
-  const callers = cases.filter((c) => !inSdk(c.access));
+  const callers = cases.filter((c) => 'caller' in c.access);
   const d = typecheck('rights-callers', header, callers.map((c, i) => [
     `export const case${i} = ${open(c)}`,
     `  handler: async () => ${c.function.returns ? '1' : '{}'},`,

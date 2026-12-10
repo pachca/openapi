@@ -96,9 +96,17 @@ export async function introspect(dir: string, tmp: string, define: Record<string
       audiences[name] ??= { name: typeof a.name === 'string' ? a.name : '', docs: typeof a.docs === 'string' ? a.docs : '' };
     }
   }
+  // Хост как есть: типы и обёртка сравнивают адрес ctx.fetch с ним без приведения, поэтому другой регистр или пробелы это ошибка
+  const hostOf = (fn: string, raw: unknown) => {
+    const host = String(raw ?? '');
+    if (host !== host.trim().toLowerCase()) problems.push(`${fn}: хост "${host}" пишите строчными без пробелов: "${host.trim().toLowerCase()}"`);
+    return host;
+  };
+  /** Хосты строкой в fetch по функциям: строка с хостом подключения прятала бы, что функция получает его ключ. */
+  const plain: [string, string][] = [];
   const take = (fn: string, c: Conn) => {
     used.add(c);
-    const host = String(c.host ?? '').trim().toLowerCase();
+    const host = hostOf(`${fn}: подключение`, c.host);
     const conn = pick(c, CONNECTION_FIELDS);
     const prev = connections[host];
     if (prev && JSON.stringify(prev) !== JSON.stringify(conn)) problems.push(`${fn}: подключение ${host} объявлено дважды по-разному: одно подключение на хост`);
@@ -108,7 +116,11 @@ export async function introspect(dir: string, tmp: string, define: Record<string
   for (const [name, def] of Object.entries(entry.functions as Record<string, Def>)) {
     if (!/^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$/.test(name)) throw new BuildError(`${name}: имя функции это латиница, цифры и _, с буквы`);
     const fromPlatform = def.kind === 'webhook' || def.kind === 'pachcaEvent';
-    const fetch = def.fetch?.map((f) => (typeof f === 'string' ? f.trim().toLowerCase() : take(name, f)));
+    const fetch = def.fetch?.map((f) => {
+      if (typeof f !== 'string') return take(name, f);
+      plain.push([name, f]);
+      return hostOf(`${name}: fetch`, f);
+    });
     const webhook: BuiltWebhook | undefined =
       def.kind === 'webhook'
         ? {
@@ -134,6 +146,8 @@ export async function introspect(dir: string, tmp: string, define: Record<string
       ...(def.returns ? { returns: def.returns.schema } : {}),
     };
   }
+  for (const [fn, host] of plain)
+    if (Object.hasOwn(connections, host)) problems.push(`${fn}: fetch: "${host}" это хост подключения: укажите само подключение (fetch: [имя]), тогда ключ подключения виден в объявлении`);
   const unused = Object.entries((entry.connections ?? {}) as Record<string, Conn>)
     .filter(([, c]) => !used.has(c))
     .map(([n]) => n);

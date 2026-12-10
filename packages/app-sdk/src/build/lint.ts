@@ -2,7 +2,7 @@
 // не использованном. Цель меньше ошибок, а не безопасность: права применяет платформа по `app.json`.
 
 import { readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, normalize } from 'node:path';
 import ops from '../generated/ops.json' with { type: 'json' };
 import type { BuiltFunction } from '../app.js';
 
@@ -106,10 +106,25 @@ const newUsage = (): Usage => ({
   escaped: false, read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, calls: new Set(), hosts: new Set(), files: 'none',
 });
 
+/** Подключение или аудитория из импорта: проверяется по файлу, откуда импорт, когда прочитаны все файлы. */
+interface Imported {
+  at: string;
+  local: string;
+  imported: string;
+  /** Файл без расширения относительно корня приложения. */
+  from: string;
+  kind: 'connection' | 'audience';
+}
+
 interface FileLint {
   problems: string[];
   usage: Map<string, Usage>;
+  /** Подключения и аудитории, объявленные в файле (`const x = connection(…)`). */
+  declared: { connection: Set<string>; audience: Set<string> };
+  imported: Imported[];
 }
+
+const GENERATED_SERVER = /(^|\/)_generated\/server(\.\w+)?$/;
 
 function lintFile(rel: string, program: Node, code: string): FileLint {
   const problems: string[] = [];
@@ -122,10 +137,16 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   const connectionVars = new Set<string>();
   const audienceFns = new Set<string>();
   const audienceVars = new Set<string>();
+  /** Имена из своих модулей: подключением или аудиторией их признаёт файл, откуда импорт. */
+  const importedVars = new Map<string, { imported: string; from: string }>();
+  const imported: Imported[] = [];
   for (const s of program.body as Node[]) {
+    // Строители только из _generated/server: реэкспорт прячет от сборки, какое объявление чьё
+    if ((s.type === 'ExportNamedDeclaration' || s.type === 'ExportAllDeclaration') && s.source && GENERATED_SERVER.test(String(s.source.value)))
+      problems.push(`${at(s)}: не реэкспортируйте _generated/server: строители импортируйте в каждом модуле прямо оттуда, так сборка читает объявления`);
     if (s.type !== 'ImportDeclaration') continue;
     const from = String(s.source.value);
-    const server = /(^|\/)_generated\/server(\.\w+)?$/.test(from);
+    const server = GENERATED_SERVER.test(from);
     for (const sp of s.specifiers as Node[]) {
       if (sp.type === 'ImportNamespaceSpecifier' && server)
         problems.push(`${at(sp)}: строители импортируйте по имени (import { query } from "…/_generated/server") и вызывайте query({…}) прямо: так сборка читает объявление`);
@@ -134,14 +155,21 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       if (server && BUILDERS.has(imported)) builders.set(sp.local.name, imported);
       else if (from === '@pachca/app-sdk/server' && imported === 'connection') connectionFns.add(sp.local.name);
       else if (from === '@pachca/app-sdk/server' && imported === 'audience') audienceFns.add(sp.local.name);
-      // Импорт из своего модуля может быть подключением или аудиторией: их проверяет файл модуля. Ссылки и строители SDK ими не бывают
-      else if (!/(^|\/)_generated\//.test(from) && !from.startsWith('@pachca/')) {
-        connectionVars.add(sp.local.name);
-        audienceVars.add(sp.local.name);
-      }
+      else if (from === '@pachca/app-sdk/server' && imported === 'createFunctions')
+        problems.push(`${at(sp)}: createFunctions вызывает только _generated/server: строители импортируйте оттуда, иначе сборка не прочитает объявления`);
+      // Импорт из своего модуля может быть подключением или аудиторией: это проверяется по файлу, откуда импорт
+      else if (from.startsWith('.') && !/(^|\/)_generated\//.test(from)) importedVars.set(sp.local.name, { imported, from: normalize(join(dirname(rel), from)).replace(/\.(c|m)?tsx?$/, '').replace(/\.js$/, '') });
     }
   }
   const module = rel.startsWith('server/') && !rel.slice(7).includes('/') ? basename(rel, '.ts') : null;
+  /** Имя это подключение или аудитория: объявлено в файле или импортировано (тогда проверка по файлу импорта). */
+  const fromCode = (x: Node, kind: 'connection' | 'audience') => {
+    if ((kind === 'connection' ? connectionVars : audienceVars).has(x.name)) return true;
+    const imp = importedVars.get(x.name);
+    if (!imp) return false;
+    imported.push({ at: at(x), local: x.name, kind, ...imp });
+    return true;
+  };
 
   const roots: { param: Node; body: Node; usage: Usage }[] = [];
 
@@ -200,7 +228,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
           arr?.type === 'ArrayExpression' &&
           arr.elements.every((e: Node | null) => {
             const x = bare(e);
-            return x && ((x.type === 'Literal' && typeof x.value === 'string') || (x.type === 'Identifier' && connectionVars.has(x.name)));
+            return x && ((x.type === 'Literal' && typeof x.value === 'string') || (x.type === 'Identifier' && fromCode(x, 'connection')));
           });
         if (!ok) problems.push(`${at(p)}: fetch это список хостов литералами и подключений (connection), объявленных в server/`);
       }
@@ -210,7 +238,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
           arr?.type === 'ArrayExpression' &&
           arr.elements.every((e: Node | null) => {
             const x = bare(e);
-            return x?.type === 'Identifier' && audienceVars.has(x.name);
+            return x?.type === 'Identifier' && fromCode(x, 'audience');
           });
         if (!ok) problems.push(`${at(p)}: audiences это список аудиторий (audience), объявленных в server/, по имени: audiences: [planners]`);
       }
@@ -272,7 +300,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       record(path.slice(1), call, u, (msg) => problems.push(`${at(call ?? top)}: ${msg}`));
     });
   }
-  return { problems, usage };
+  return { problems, usage, declared: { connection: connectionVars, audience: audienceVars }, imported };
 }
 
 /** Родитель узла внутри `root` (линтер не хранит родителей, а дерево у функции небольшое). */
@@ -328,6 +356,8 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
   const parse = await loadParser();
   const problems: string[] = [];
   const usage = new Map<string, Usage>();
+  const declared = new Map<string, FileLint['declared']>();
+  const imported: Imported[] = [];
   for (const rel of inputs) {
     if (!/\.(c|m)?tsx?$/.test(rel) || /(^|\/)node_modules\/|^_generated\//.test(rel) || rel.startsWith('..') || rel.startsWith('/')) continue;
     const code = readFileSync(join(dir, rel), 'utf8');
@@ -335,6 +365,18 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
     const r = lintFile(rel, program, code);
     problems.push(...r.problems);
     for (const [k, v] of r.usage) usage.set(k, v);
+    declared.set(rel.replace(/\.(c|m)?tsx?$/, ''), r.declared);
+    imported.push(...r.imported);
+  }
+  // Импортированное имя в fetch и audiences должно быть connection() или audience() того файла, откуда импорт
+  for (const i of imported) {
+    const file = declared.get(i.from) ?? declared.get(`${i.from}/index`);
+    if (file?.[i.kind].has(i.imported)) continue;
+    problems.push(
+      i.kind === 'connection'
+        ? `${i.at}: ${i.local} не подключение: в fetch только хосты литералами и connection({...}), объявленные в server/`
+        : `${i.at}: ${i.local} не аудитория: в audiences только audience({...}), объявленные в server/`
+    );
   }
   return { problems, usage };
 }

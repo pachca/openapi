@@ -49,12 +49,16 @@
   .pui-trace-detail { color: var(--pui-muted); font-size: 13px; line-height: 16px; overflow-wrap: anywhere; }
   .pui-context-area { display: contents; }
   .pui-hovercard { gap: 8px; padding: 16px; }
-  .pui-otp { display: inline-flex; gap: 8px; }
-  .pui-otp-cell { box-sizing: border-box; width: 40px; height: 48px; padding: 7px; border: 1px solid transparent; border-radius: var(--pui-radius-xs); background: var(--pui-primary-soft); color: var(--pui-foreground-primary); font: inherit; font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; caret-color: var(--pui-foreground-primary); transition: border-color 0.2s, background-color 0.2s; }
+  /* Ячейки 40, как CodeInput веба. Где места меньше (карточка в сайдбаре 350), сжимаются, а не вылезают за край */
+  .pui-otp { display: flex; gap: 8px; min-width: 0; max-width: 100%; }
+  .pui-otp-cell { box-sizing: border-box; flex: 0 1 40px; width: auto; min-width: 0; height: 48px; padding: 7px; border: 1px solid transparent; border-radius: var(--pui-radius-xs); background: var(--pui-primary-soft); color: var(--pui-foreground-primary); font: inherit; font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; caret-color: var(--pui-foreground-primary); transition: border-color 0.2s, background-color 0.2s, opacity 0.2s; }
   .pui-otp-cell:focus { border-color: var(--pachca-primary); outline: none; }
-  .pui-otp-cell:disabled { opacity: 0.5; }
+  .pui-otp-cell:disabled { opacity: 0.6; }
   .pui-otp-invalid .pui-otp-cell { background: color-mix(in oklab, var(--pui-destructive) 12%, transparent); color: var(--pui-destructive); }
   .pui-otp-invalid .pui-otp-cell:focus { border-color: var(--pui-destructive); }
+  /* Чёрточка 10 на 1 между половинами кода, как в вебе, красная при ошибке */
+  .pui-otp-dash { flex: 0 1 10px; align-self: center; min-width: 6px; height: 1px; background: var(--pui-foreground); }
+  .pui-otp-invalid .pui-otp-dash { background: var(--pui-destructive); }
   .pui-carousel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .pui-carousel-track { display: flex; gap: 16px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
   .pui-carousel-track::-webkit-scrollbar { display: none; }

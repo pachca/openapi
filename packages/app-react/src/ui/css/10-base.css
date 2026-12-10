@@ -101,10 +101,11 @@
 
   /* Подпись, подсказка и ошибка поля */
   .pui-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  .pui-field-label { font-size: 13px; line-height: 16px; font-weight: 500; }
+  /* Длинный адрес или имя файла в подписи, подсказке и ошибке переносится, а не раздвигает узкую карточку */
+  .pui-field-label { font-size: 13px; line-height: 16px; font-weight: 500; overflow-wrap: anywhere; }
   .pui-field-star { font-weight: 400; color: var(--pui-destructive); }
-  .pui-field-hint { font-size: 13px; line-height: 16px; color: var(--pui-muted); }
-  .pui-field-error { font-size: 13px; line-height: 16px; color: var(--pui-destructive); }
+  .pui-field-hint { font-size: 13px; line-height: 16px; color: var(--pui-muted); overflow-wrap: anywhere; }
+  .pui-field-error { font-size: 13px; line-height: 16px; color: var(--pui-destructive); overflow-wrap: anywhere; }
 
   @media (prefers-reduced-motion: reduce) {
     .pui-button, .pui-button-label { transition: none; }

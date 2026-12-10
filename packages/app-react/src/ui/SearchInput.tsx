@@ -25,7 +25,7 @@ export interface SearchInputProps extends Base<HTMLInputElement> {
   name?: string;
 }
 
-/** Строка поиска над списком: лупа, крестик, Esc очищает. Подпись не видна, её заменяет лупа. */
+/** Строка поиска над списком: лупа, крестик, Esc очищает. Подпись не видна, её заменяет лупа. Ширину задаёт место: в шапке `Page` и в `Toolbar` широкого экрана до 360 пикселей, в узком месте и в колонке во всю ширину. */
 export function SearchInput({ value, onChange, label = "Поиск", placeholder = "Поиск…", busy, disabled, autoFocus, name, className, style, id, ref }: SearchInputProps) {
   const [own, attach] = useOwnRef(ref);
   const clear = () => {
@@ -78,7 +78,7 @@ export function SearchInput({ value, onChange, label = "Поиск", placeholder
         }}
       />
       {value && !disabled && (
-        <button type="button" className="pui-search-clear" tabIndex={-1} aria-label="Очистить" onMouseDown={(event) => event.preventDefault()} onClick={clear}>
+        <button type="button" className="pui-search-clear" tabIndex={-1} aria-label="Очистить поиск" onMouseDown={(event) => event.preventDefault()} onClick={clear}>
           <Icon name="x" />
         </button>
       )}

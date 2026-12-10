@@ -55,6 +55,8 @@ export function TimeInput({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null); // текст, пока его набирают
   const [active, setActive] = useState("");
+  // Строку выделила мышь: список под ней не прокручивается, как в вебе (прокрутка только от стрелок и набора)
+  const byPointer = useRef(false);
   const times = useMemo(() => timesOf(Math.max(1, step), min, max), [step, min, max]);
   const text = draft ?? value;
 
@@ -68,6 +70,10 @@ export function TimeInput({
   };
   useLayoutEffect(() => {
     if (!open) return;
+    if (byPointer.current) {
+      byPointer.current = false;
+      return;
+    }
     const at = active || nearest();
     const frame = requestAnimationFrame(() => {
       const row = popup.current?.querySelector(`[data-time="${at}"]`);
@@ -81,6 +87,7 @@ export function TimeInput({
   };
   const show = () => {
     if (open || field.disabled) return;
+    byPointer.current = false;
     setActive(value && times.includes(value) ? value : "");
     setOpen(true);
   };
@@ -100,6 +107,7 @@ export function TimeInput({
   };
   const type = (raw: string) => {
     const next = raw.length > text.length || isTime(raw) ? maskTime(raw) : raw.replace(/[^\d:]/g, "");
+    byPointer.current = false;
     setDraft(next);
     if (!next) set("");
     else if (isTime(next) && !(min && next < min) && !(max && next > max)) set(next);
@@ -107,7 +115,14 @@ export function TimeInput({
     if (!open) setOpen(true);
   };
 
+  // Заливка одна: строка под мышью, а когда мышь ушла со списка, ни одной, как в списке веба (data-highlighted). Касание её не двигает
+  const point = (time: string) => {
+    if (time === active) return;
+    byPointer.current = true;
+    setActive(time);
+  };
   const onKeyDown = (event: KeyboardEvent) => {
+    byPointer.current = false;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       if (!open) return show();
@@ -179,6 +194,15 @@ export function TimeInput({
               aria-selected={time === value}
               data-time={time}
               data-active={time === active || undefined}
+              onMouseMove={(event) => {
+                // Список прокрутили под неподвижной мышью (Safari шлёт такое движение): выделение остаётся у стрелок
+                if (event.movementX === 0 && event.movementY === 0) return;
+                point(time);
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType === "touch" || (event.relatedTarget instanceof Element && event.relatedTarget.closest(".pui-time-row"))) return;
+                point("");
+              }}
               onClick={() => choose(time)}
             >
               {time}

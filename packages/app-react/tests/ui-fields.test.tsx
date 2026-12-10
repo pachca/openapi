@@ -177,7 +177,7 @@ test("SearchInput: крестик и Esc очищают, Esc с пустой с�
   );
   const input = one<HTMLInputElement>("input");
   expect(input.getAttribute("aria-label")).toBe("Поиск заявок");
-  await click(button("Очистить"));
+  await click(button("Очистить поиск"));
   expect(seen.mock.calls).toEqual([[""]]);
   expect(document.activeElement).toBe(input);
   expect(all("button")).toHaveLength(0);
@@ -750,6 +750,44 @@ test("TimeInput: список получасов, стрелки, Enter выби
   await click(all('[role="option"]').find((o) => o.textContent === "11:00")!);
   expect(seen).toHaveBeenLastCalledWith("11:00");
   expect(send).not.toHaveBeenCalled();
+});
+
+test("поле только для чтения: обводка фокуса только с клавиатуры, после нажатия мышью её нет, как в вебе", async () => {
+  await render(
+    <>
+      <Input label="Номер" readOnly value="REQ-1" onChange={() => {}} />
+      <Textarea label="Текст" readOnly value="Готово" onChange={() => {}} />
+    </>
+  );
+  for (const field of [labelled("Номер"), labelled("Текст")]) {
+    const frame = field.classList.contains("pui-textarea") ? field : field.closest(".pui-control")!;
+    await act(async () => void document.dispatchEvent(new Event("pointerdown")));
+    await focus(field);
+    expect(frame.hasAttribute("data-keyboard")).toBe(false);
+    await act(async () => void field.blur());
+    await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" })));
+    await focus(field);
+    expect(frame.hasAttribute("data-keyboard")).toBe(true);
+    await act(async () => void field.blur());
+    expect(frame.hasAttribute("data-keyboard")).toBe(false);
+  }
+});
+
+test("TimeInput: заливка у одной строки: сначала у выбранной, потом под мышью, ушла мышь со списка — ни у одной", async () => {
+  await render(<TimeInput label="Время" value="10:00" onChange={() => {}} />);
+  const input = labelled("Время");
+  await focus(input);
+  await key(input, "ArrowDown");
+  await pause(50);
+  const row = (time: string) => all('[role="option"]').find((o) => o.textContent === time)!;
+  const filled = () => all("[data-active]").map((o) => o.textContent);
+  expect(filled()).toEqual(["10:00"]);
+  await act(async () => void row("12:00").dispatchEvent(new MouseEvent("mousemove", { bubbles: true, movementY: 4 })));
+  expect(filled()).toEqual(["12:00"]);
+  expect(row("10:00").getAttribute("aria-selected")).toBe("true");
+  expect(input.getAttribute("aria-activedescendant")).toBe(row("12:00").id);
+  await act(async () => void row("12:00").dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse", relatedTarget: document.body })));
+  expect(filled()).toEqual([]);
 });
 
 // FileInput

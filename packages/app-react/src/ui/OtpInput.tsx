@@ -1,4 +1,5 @@
 import { OTPField } from "@base-ui/react/otp-field";
+import { Fragment } from "react";
 import type { Base } from "./internal/base.js";
 import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
@@ -23,7 +24,7 @@ export interface OtpInputProps extends FieldBase, Omit<Base<HTMLDivElement>, "re
   name?: string;
 }
 
-/** Поле для кода из СМС или письма: отдельная ячейка на каждый знак, курсор сам идёт дальше, код можно вставить целиком, браузер и телефон подставляют его из сообщения. */
+/** Поле для кода из СМС или письма: отдельная ячейка на каждый знак, между половинами кода чёрточка, курсор сам идёт дальше, код можно вставить целиком, браузер и телефон подставляют его из сообщения. В узком месте ячейки сжимаются. */
 export function OtpInput({ value, onChange, length = 6, kind = "digits", mask, onComplete, autoFocus, name, className, style, id, ...field }: OtpInputProps) {
   const ids = useField(field, id);
   return (
@@ -42,7 +43,11 @@ export function OtpInput({ value, onChange, length = 6, kind = "digits", mask, o
         onValueComplete={(complete) => runReported(() => onComplete?.(complete))}
       >
         {Array.from({ length }, (_, index) => (
-          <OTPField.Input key={index} className="pui-otp-cell" autoFocus={autoFocus && index === 0} aria-label={index === 0 ? undefined : `Знак ${index + 1} из ${length}`} />
+          <Fragment key={index}>
+            <OTPField.Input className="pui-otp-cell" autoFocus={autoFocus && index === 0} aria-label={index === 0 ? undefined : `Символ ${index + 1} из ${length}`} />
+            {/* Чёрточка между половинами кода чётной длины, как в вебе */}
+            {index + 1 === length / 2 && <span className="pui-otp-dash" aria-hidden="true" />}
+          </Fragment>
         ))}
       </OTPField.Root>
     </FieldFrame>

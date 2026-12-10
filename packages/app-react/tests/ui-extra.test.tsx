@@ -77,14 +77,18 @@ async function typeInto(input: HTMLInputElement, text: string) {
   });
 }
 
-test("OtpInput: ячейка на знак с именем, первая ячейка названа подписью поля, ввод идёт по ячейкам, готовый код сообщает, буквы в цифровом коде отбрасываются", async () => {
+test("OtpInput: ячейка на знак с именем, первая ячейка названа подписью поля, чёрточка между половинами, ввод идёт по ячейкам, готовый код сообщает, буквы в цифровом коде отбрасываются", async () => {
   const onComplete = vi.fn();
   const onValue = vi.fn();
   await show(<Otp onComplete={onComplete} onValue={onValue} />);
   const cells = () => all<HTMLInputElement>(".pui-otp-cell");
   expect(cells()).toHaveLength(4);
-  expect(cells().map((cell) => cell.getAttribute("aria-label"))).toEqual([null, "Знак 2 из 4", "Знак 3 из 4", "Знак 4 из 4"]);
+  expect(cells().map((cell) => cell.getAttribute("aria-label"))).toEqual([null, "Символ 2 из 4", "Символ 3 из 4", "Символ 4 из 4"]);
   expect(cells()[0]!.id).toBe(document.querySelector("label")!.getAttribute("for"));
+  // Чёрточка между половинами кода, как в вебе, диктору не видна
+  expect(all(".pui-otp-dash")).toHaveLength(1);
+  expect(cells()[1]!.nextElementSibling!.classList.contains("pui-otp-dash")).toBe(true);
+  expect(cells()[1]!.nextElementSibling!.getAttribute("aria-hidden")).toBe("true");
   await typeInto(cells()[0]!, "1");
   expect(onValue).toHaveBeenLastCalledWith("1");
   await typeInto(cells()[1]!, "z");

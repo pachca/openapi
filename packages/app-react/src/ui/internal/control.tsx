@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode, Ref } from "react";
 import { cx } from "./cx.js";
+import { useKeyboardFocus } from "./keyboardFocus.js";
 
 interface ControlBoxProps {
   invalid?: boolean | undefined;
@@ -16,6 +17,7 @@ interface ControlBoxProps {
 
 /** Рамка поля ввода: место слева, сам ввод, место справа. Нажатие на любую её часть ставит курсор в поле. */
 export function ControlBox({ invalid, disabled, readOnly, open, start, end, className, ref, onClick, children }: ControlBoxProps) {
+  const { keyboard, onFocus, onBlur } = useKeyboardFocus(readOnly && !disabled);
   return (
     <div
       ref={ref}
@@ -23,7 +25,10 @@ export function ControlBox({ invalid, disabled, readOnly, open, start, end, clas
       data-invalid={invalid || undefined}
       data-disabled={disabled || undefined}
       data-readonly={readOnly || undefined}
+      data-keyboard={keyboard || undefined}
       data-open={open || undefined}
+      onFocus={onFocus}
+      onBlur={onBlur}
       onMouseDown={(event) => {
         const pressed = (event.target as Element).closest("input, button, a");
         if (pressed && event.currentTarget.contains(pressed)) return;

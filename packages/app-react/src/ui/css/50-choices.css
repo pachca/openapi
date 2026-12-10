@@ -40,8 +40,9 @@
   /* Список под полем */
   .pui-choice-popup { width: max(var(--anchor-width), 200px); max-height: min(var(--available-height), 250px); padding: 4px; outline: none; }
   .pui-choice-popup-described { width: max(var(--anchor-width), 320px); max-height: min(var(--available-height), 280px); }
-  /* Список фильтра Select по самому длинному варианту, как сортировка в вебе: подпись не обрезается */
-  .pui-choice-popup-hug { width: max-content; min-width: max(var(--anchor-width), 200px); max-width: var(--available-width); }
+  /* Список фильтра Select по самому длинному варианту, как сортировка в вебе: подпись не обрезается. Высотой до 176, как max-h-44
+     у сортировки тредов, задач и эмодзи (threads.tsx, tasks.tsx, company/emoji.tsx) */
+  .pui-choice-popup-hug { width: max-content; min-width: max(var(--anchor-width), 200px); max-width: var(--available-width); max-height: min(var(--available-height), 176px); }
   .pui-choice-popup-search, .pui-choice-popup-field { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
   .pui-choice-popup-field { width: var(--anchor-width); }
   .pui-choice-popup-people { max-height: min(var(--available-height), 240px); }

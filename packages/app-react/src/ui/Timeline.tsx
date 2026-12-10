@@ -175,6 +175,9 @@ export function Timeline<E extends TimelineEvent, R extends TimelineRow = Timeli
   };
   const onTrackClick = (event: MouseEvent<HTMLDivElement>, row: R, index: number) => {
     if (!event.currentTarget.contains(event.target as Node) || onBar(event.target)) return;
+    // С onDayClick касание рядом с узкой полосой отмечает день, а не открывает её: иначе свободные дни возле короткой полосы
+    // (в узком месте день меньше 10 пикселей) пальцем было бы не выбрать. Промах безвреден: первое касание только отмечает день,
+    // выбирает его второе, и отмеченный день видно, а полоса открывается касанием по ней
     if (!onDayClick) {
       // Палец промахнулся мимо узкой полосы: касание рядом с ней попадает в неё. Нажатие всплывёт обратно и остановится на onBar
       if (pointer.current === "touch") nearBar(event.currentTarget, event.clientX, event.clientY)?.click();

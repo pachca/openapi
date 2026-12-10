@@ -780,4 +780,6 @@ test("списки как в вебе: Select с пояснениями под �
   expect((await popup(2)).classes).toEqual(["pui-choice-popup-many"]);
   expect((await popup(4)).classes).toEqual(["pui-choice-popup-field"]);
   expect((await popup(5)).classes).toEqual(["pui-choice-popup-field", "pui-choice-popup-people"]);
+  // Список фильтра Select высотой до 176, как сортировка тредов, задач и эмодзи в вебе (max-h-44)
+  expect(readFileSync("src/ui/css/50-choices.css", "utf8")).toMatch(/\.pui-choice-popup-hug \{[^}]*max-height: min\(var\(--available-height\), 176px\); \}/);
 });

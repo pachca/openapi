@@ -127,13 +127,12 @@
   .pui-dialog-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 20px; }
   .pui-dialog-footer:empty { padding-bottom: 0; }
   .pui-confirm > .pui-dialog-header { padding-bottom: 10px; }
-  /* Содержимое уходит под края: растворяется в верхних и нижних 16 px, пока есть что прокручивать */
+  /* Содержимое растворяется только у нижнего края, пока есть что прокручивать, как список окна «Добавить участников» веба
+     (ChatInformation.tsx: ScrollShadow shadows="bottom") и как Sheet. Верхний край ни одно окно веба не растворяет */
   @supports (animation-timeline: scroll()) {
-    .pui-dialog-body { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--pui-fade-top), #000 calc(100% - var(--pui-fade-bottom)), transparent); mask-image: linear-gradient(to bottom, transparent, #000 var(--pui-fade-top), #000 calc(100% - var(--pui-fade-bottom)), transparent); animation: pui-fade-top linear both, pui-fade-bottom linear both; animation-timeline: scroll(self), scroll(self); animation-range: 0 16px, calc(100% - 16px) 100%; }
+    .pui-dialog-body { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--pui-fade-bottom)), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--pui-fade-bottom)), transparent); animation: pui-fade-bottom linear both; animation-timeline: scroll(self); animation-range: calc(100% - 16px) 100%; }
   }
-  @property --pui-fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
   @property --pui-fade-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
-  @keyframes pui-fade-top { from { --pui-fade-top: 0px; } to { --pui-fade-top: 16px; } }
   @keyframes pui-fade-bottom { from { --pui-fade-bottom: 16px; } to { --pui-fade-bottom: 0px; } }
   .pui-dialog-ghost, .pui-dialog-ghost * { animation: none; pointer-events: none; }
   /* Низкое окно: окно у верхнего края */

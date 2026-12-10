@@ -618,6 +618,10 @@ test("css панелей: узкое окно, уменьшенное движе
   expect(css).not.toMatch(/\.pui-sheet-footer \{[^}]*border-top/);
   expect(css).not.toMatch(/\.pui-drawer-footer \{[^}]*border-top/);
   expect(css).toMatch(/\.pui-sheet-body \{ -webkit-mask-image: linear-gradient\(to bottom, #000 calc\(100% - var\(--pui-fade-bottom\)\), transparent\);/);
+  // Окно тоже растворяется только снизу, как список окна «Добавить участников» веба: верхний край ни одно окно веба не растворяет
+  const overlays = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  expect(overlays).toMatch(/\.pui-dialog-body \{ -webkit-mask-image: linear-gradient\(to bottom, #000 calc\(100% - var\(--pui-fade-bottom\)\), transparent\);/);
+  expect(overlays).not.toContain("--pui-fade-top");
   // Подсказка клавиш палитры только с мышью на широком экране, сочетания у команд под пальцем скрыты
   expect(css).toMatch(/@media \(max-width: 719\.98px\), \(hover: none\) \{\s*\.pui-command-hints \{ display: none; \}/);
   expect(css).toMatch(/@media \(hover: none\) and \(pointer: coarse\) \{\s*\.pui-command-keys \{ display: none; \}/);

@@ -15,13 +15,13 @@ No answer means Pachca's design system. Write the answer into «Заметки �
 
 Take what the person sent: the main colour, the font, the logo, or a picture (their site, a brand page, a screen they like). From a picture take by eye the colour of its main buttons and links, the font of its text, the corners of its cards and of its buttons. Write the five values to the person in one line and go on.
 
-| Variable                 | What it paints                                                    | In Pachca's design system                              |
-| ------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------ |
-| `--pachca-primary`       | The main button, the chosen tab, filter and row, links, the focus | The workspace colour, Pachca's blue by default         |
-| `--pachca-primary-fg`    | Text and icon on the main button                                  | White, near black on a light colour in the light theme |
-| `--pachca-font`          | Every text                                                        | The system font                                        |
-| `--pachca-radius`        | Cards. Fields, windows and tables take a part of it               | `10px`                                                 |
-| `--pachca-radius-button` | Buttons                                                           | `999px`, round                                         |
+| Variable                 | What it paints                                                                                                             | In Pachca's design system                              |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `--pachca-primary`       | The main button, the chosen tab, filter and row, links, the focus                                                          | The workspace colour, Pachca's blue by default         |
+| `--pachca-primary-fg`    | Text and icon on the main button                                                                                           | White, near black on a light colour in the light theme |
+| `--pachca-font`          | Every text                                                                                                                 | The system font                                        |
+| `--pachca-radius`        | Cards of a catalog (`Card` with `onClick`) whole. Cards, fields, windows and tables take a part of it: 6 of the default 10 | `10px`                                                 |
+| `--pachca-radius-button` | Buttons                                                                                                                    | `999px`, round                                         |
 
 <!-- prettier-ignore-start -->
 
@@ -94,7 +94,7 @@ Something no component covers (notes on a board, a seat map): your own classes i
 
 In the web Pachca draws its buttons «⋯ ✕» over the top right corner of the app (the cross closes it) and passes their place in the parameter `controls`. The mobile apps of Pachca draw nothing over the app.
 
-- The headers of `Page` and `Sheet`, a narrow `Dialog` and a screen without a header leave the corner free themselves.
+- The headers of `Page` and `Sheet`, a `Dialog` below 720 pixels (it fills the screen, its header starts below the buttons) and a screen without a header leave the corner free themselves.
 - Own markup at the top edge (an own header, a game, a canvas) keeps free on the right `calc(var(--pachca-controls-right, 0px) + var(--pachca-controls-width, 0px) + 8px)`. The corner is `--pachca-controls-top` plus `--pachca-controls-height` high.
 - No close button of your own in that corner. `Sheet` closes with the icon «Скрыть панель» left of its title.
 - `npx pachca-app preview --shots` draws the buttons on the shots and names what lies under them with a `✖`.

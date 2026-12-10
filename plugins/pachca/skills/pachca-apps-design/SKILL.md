@@ -43,15 +43,15 @@ Many records:
 
 One record:
 
-| The screen shows                                                                       | Take                                                                                                                     |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| A record at its own address, opened by a link from a list or from the bot              | A screen under its section (`/items/$id`): `Card` with `Facts`, a long text in `ExpandableText` of `Markdown`            |
-| Who approved and who is next, the stages of a process                                  | `Steps` in the card of the record                                                                                        |
-| Details one looks at and closes, back in the same place: a booking, a row of a summary | `Sheet`                                                                                                                  |
-| A short choice from the bottom, filters on a phone                                     | `Drawer`                                                                                                                 |
-| Settings                                                                               | `Card` of `SettingsRow`, each with a `Switch`, a `Select` or a button; rare ones in `Collapsible`, groups in `Accordion` |
-| Parts of a screen                                                                      | `Heading` over a part, `Text` for a paragraph, `Stack` and `Row` for own groups, `Divider` between parts                 |
-| A value to copy: an address, a key, a link                                             | `CopyField`, a button alone `CopyButton`; code the app shows: `CodeBlock`                                                |
+| The screen shows                                                                       | Take                                                                                                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A record at its own address, opened by a link from a list or from the bot              | A screen under its section (`/items/$id`): `Card` with `Facts`, a long text in `ExpandableText` of `Markdown`                                                                                                                                                                                          |
+| Who approved and who is next, the stages of a process                                  | `Steps` in the card of the record                                                                                                                                                                                                                                                                      |
+| Details one looks at and closes, back in the same place: a booking, a row of a summary | `Sheet`                                                                                                                                                                                                                                                                                                |
+| A short choice from the bottom, filters on a phone                                     | `Drawer`                                                                                                                                                                                                                                                                                               |
+| Settings                                                                               | `Card` of `SettingsRow`, each with a `Switch`, a `Select` or a button; rare ones in `Collapsible`, groups in `Accordion`                                                                                                                                                                               |
+| Parts of a screen                                                                      | `Heading` over a part, `Text` for a paragraph, `Stack` and `Row` for own groups, `Divider` between parts                                                                                                                                                                                               |
+| A value to copy: an address, a key, a link                                             | `CopyField`, a button alone `CopyButton`: the icon confirms with a toast, the labelled one (`variant="button"`) can be `wide` under a description in a card or a dialog; code the app shows: `CodeBlock`, it scrolls long lines sideways and has a «Переносить строки» button, so do not pre-wrap them |
 
 Input:
 
@@ -68,30 +68,30 @@ Input:
 
 Choosing:
 
-| What is chosen                                                    | Take                                                                                                                                                   |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| One of two to five short options, all visible: a view, a period   | `SegmentedControl`                                                                                                                                     |
-| One of several, each with an explanation                          | `RadioGroup`                                                                                                                                           |
-| One of up to twenty                                               | `Select`                                                                                                                                               |
-| One of a long list, with search                                   | `Combobox`                                                                                                                                             |
-| Several                                                           | `MultiSelect`; tags with their colours: options with `color`                                                                                           |
-| An employee, several                                              | `PeopleSelect`, `PeopleMultiSelect`                                                                                                                    |
-| Yes or no in a form                                               | `Checkbox`                                                                                                                                             |
-| A setting that acts at once                                       | `Switch`                                                                                                                                               |
-| Which records a list shows                                        | `Filter`, several at once `FilterMulti`; a row of filters above a table: `Select`, `MultiSelect`, `Combobox` or `PeopleSelect` with `variant="filter"` |
-| Several switches in one row (days of the week), one on-off button | `ToggleGroup`, `Toggle`; related buttons glued together: `ButtonGroup`                                                                                 |
-| A search over the list                                            | `SearchInput` in `Toolbar` or in the header of `Page`                                                                                                  |
+| What is chosen                                                    | Take                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One of two to five short options, all visible: a view, a period   | `SegmentedControl`                                                                                                                                                                                                                                                                                                |
+| One of several, each with an explanation                          | `RadioGroup`                                                                                                                                                                                                                                                                                                      |
+| One of up to twenty                                               | `Select`                                                                                                                                                                                                                                                                                                          |
+| One of a long list, with search                                   | `Combobox`                                                                                                                                                                                                                                                                                                        |
+| Several                                                           | `MultiSelect`; tags with their colours: options with `color`                                                                                                                                                                                                                                                      |
+| An employee, several                                              | `PeopleSelect`, `PeopleMultiSelect`                                                                                                                                                                                                                                                                               |
+| Yes or no in a form                                               | `Checkbox`                                                                                                                                                                                                                                                                                                        |
+| A setting that acts at once                                       | `Switch`                                                                                                                                                                                                                                                                                                          |
+| Which records a list shows                                        | `Filter`, several at once `FilterMulti`; a row of filters above a table: `Select`, `MultiSelect`, `Combobox` or `PeopleSelect` with `variant="filter"`, each as wide as its text up to 256 pixels, its list as wide as the longest option                                                                         |
+| Several switches in one row (days of the week), one on-off button | `ToggleGroup`: equal-width buttons across the row, the checked ones tinted, as the repeat days in Pachca, with `iconOnly` a row of formatting icons; `Toggle`. Related buttons as one block (an action with its menu arrow, «Назад» and «Вперёд»): `ButtonGroup`; a group of only `IconButton` is a bordered card |
+| A search over the list                                            | `SearchInput` in `Toolbar` or in the header of `Page`: up to 360 pixels in a wide header or `Toolbar`, the whole width of a narrow row or a column                                                                                                                                                                |
 
 Feedback:
 
-| What happened                                          | Take                                                                                                               |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| An action went through                                 | `toast`. A refusal the components show themselves                                                                  |
-| A step that cannot be undone: deleting                 | `confirm` with `danger`                                                                                            |
-| Something that stays on the screen: a limit, a warning | `Banner`                                                                                                           |
-| No records yet                                         | `Empty` that says what to do first, with its action                                                                |
-| Loading                                                | `undefined` into the component as it is; a screen of one record `Loading`; own markup `Skeleton`, inline `Spinner` |
-| The screen failed                                      | `ErrorScreen` in `defaultErrorComponent` of the router; the text of a refusal in own markup: `errorText`           |
+| What happened                                          | Take                                                                                                                                                                                         |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An action went through                                 | `toast`. A refusal the components show themselves                                                                                                                                            |
+| A step that cannot be undone: deleting                 | `confirm` with `danger`                                                                                                                                                                      |
+| Something that stays on the screen: a limit, a warning | `Banner`                                                                                                                                                                                     |
+| No records yet                                         | `Empty` that says what to do first, with its action                                                                                                                                          |
+| Loading                                                | `undefined` into the component as it is; a screen of one record returns `Loading` (`<Loading />`), centred in the free height by itself, no wrapper; own markup `Skeleton`, inline `Spinner` |
+| The screen failed                                      | `ErrorScreen` in `defaultErrorComponent` of the router; the text of a refusal in own markup: `errorText`                                                                                     |
 
 Navigation and actions:
 
@@ -123,24 +123,24 @@ A chart draws its legend, tooltip, loading and the table for a screen reader its
 
 Feeds and assistants:
 
-| The screen shows                                                       | Take                                                       |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------- |
-| A feed: a chat with an assistant, comments on a record, a log of calls | `Message` rows and `Marker` dates inside `MessageScroller` |
-| An assistant's answer that types letter by letter                      | `Bubble`                                                   |
-| The progress of an assistant's work or of a long operation             | `Trace`                                                    |
-| Questions with options that clarify a task                             | `Questionnaire`                                            |
-| A file in a message or in the reply field                              | `Attachment`                                               |
-| Text as Pachca shows it, written by employees                          | `Markdown`: HTML in it stays text                          |
+| The screen shows                                                       | Take                                                                                                                                                              |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A feed: a chat with an assistant, comments on a record, a log of calls | `Message` rows and `Marker` dates inside `MessageScroller`, or in a `Card` when there is no scroll: the messages go adjacent, no `Stack` gap between them         |
+| An assistant's answer that types letter by letter                      | `Bubble`                                                                                                                                                          |
+| The progress of an assistant's work or of a long operation             | `Trace`                                                                                                                                                           |
+| Questions with options that clarify a task                             | `Questionnaire`                                                                                                                                                   |
+| A file in a message or in the reply field                              | `Attachment`: several in a `Row`, gap 8 in a message, 4 in the reply field. Its type sets the icon and the colour as in Pachca: do not override `icon` or `color` |
+| Text as Pachca shows it, written by employees                          | `Markdown`: HTML in it stays text                                                                                                                                 |
 
 Values:
 
-| The value                                          | Take                                                                                                                            |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| The status of a record                             | `Badge` with `tone`: waiting `yellow`, in progress `blue`, done `green`, refused `red`                                          |
-| A tag or a category from the data, with its colour | `Tag`: a dot and a name                                                                                                         |
-| How many new or waiting                            | `Counter`; unread or a state in a row: `Dot`                                                                                    |
-| An employee                                        | `Person`; a picture alone `Avatar`, several `AvatarGroup`; contacts by a tap or hover: `PersonCard` around `Person` or `Avatar` |
-| The mark of a section or a category                | `EmojiIcon`, `Icon` by name                                                                                                     |
+| The value                                          | Take                                                                                                                                                                                                                                       |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The status of a record                             | `Badge` with `tone`: waiting `yellow`, in progress `blue`, done `green`, refused `red`. A badge has no colour of its own: a coloured category is always a `Tag`                                                                            |
+| A tag or a category from the data, with its colour | `Tag`: a dot and a name, Pachca's tag colours are listed in its `color`                                                                                                                                                                    |
+| How many new or waiting                            | `Counter`; unread or a state in a row: `Dot`                                                                                                                                                                                               |
+| An employee                                        | `Person`; a picture alone `Avatar`, several `AvatarGroup`; contacts by a tap or hover: `PersonCard` around `Person` or `Avatar`, its tags may carry colours from the data (`{ name, color }`), its actions are buttons of the regular size |
+| The mark of a section or a category                | `EmojiIcon`, `Icon` by name                                                                                                                                                                                                                |
 
 Nothing fits (notes on a board, a seat map): own markup next to the components, [look.md](references/look.md#own-markup). A second component library brings its own look into the app: take Pachca's components.
 
@@ -148,7 +148,7 @@ Nothing fits (notes on a board, a seat map): own markup next to the components, 
 
 1. One `Page` with `NavTabs` in the root of the router. Each section has its address, `/` redirects to the first one, a record lives under its section (`/items/$id`), so the tab stays chosen on it. Pachca draws the header with the app's name: no heading with it.
 2. One `Button variant="primary"` per screen, in `actions` of `Toolbar` with search and filters on its left. On a screen of `CalendarWeek`, `CalendarMonth` or `Timeline` it goes into `actions` of the calendar, with no `Toolbar` above.
-3. Four states: loading (the `undefined` of `useQuery` goes into `List`, `Table`, `Board`, a chart or a calendar as it is, a screen of one record returns `<Loading />`), empty (`Empty` with the first action), error (`ErrorScreen` of the router, the tabs stay), data. Where a role decides, a fifth: `Empty` with `icon="lock"`.
+3. Four states: loading (the `undefined` of `useQuery` goes into `List`, `Table`, `Board`, a chart or a calendar as it is, a screen of one record returns `<Loading />`, which centres itself in the free height), empty (`Empty` with the first action), error (`ErrorScreen` of the router, the tabs stay), data. Where a role decides, a fifth: `Empty` with `icon="lock"`.
 4. A screen of one record: back is `<Button variant="ghost" icon="arrow-left" render={<Link to="/items" />}>`, one rare action is an `IconButton` in `actions` of its `Card`, several go into a `Menu`.
 5. A handler returns the promise of the call: `onClick={() => remove({ id })}`. The button shows it is busy, a refusal comes as a toast, in a form as a line above the button. No `try`/`catch` and no busy flag of your own.
 6. A window is open while it is drawn: `{adding && <NewItem onClose={() => setAdding(false)} />}`. Deleting asks `confirm` first.
@@ -160,13 +160,14 @@ The blocks of [screens.md](references/screens.md) keep all of this: copy one, pu
 
 Pachca's own screens follow one rule, and so do the apps:
 
-| The screen shows                                                               | Width                                      | In Pachca                                                                        |
-| ------------------------------------------------------------------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| Many records: a table, a list, a board, a catalog of cards, a calendar, a feed | The whole window, with the page gutters    | «Участники», both tabs of «Боты», «Напоминания», «Треды», «Важные сообщения»     |
-| One record, settings, a form on a screen of its own                            | A centred column of cards up to 800 pixels | The API settings, the page of one bot, the Exchange and Google Calendar settings |
+| The screen shows                                                               | Width                                        | `Page`                                                      | In Pachca                                                                        |
+| ------------------------------------------------------------------------------ | -------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Many records: a table, a list, a board, a catalog of cards, a calendar, a feed | The whole window, with 20-pixel page gutters | Nothing to set: `width` is `full` by default                | «Участники», both tabs of «Боты», «Напоминания», «Треды», «Важные сообщения»     |
+| One record, settings, a form on a screen of its own                            | A centred column of cards up to 800 pixels   | The screen wraps itself in a nested `<Page width="narrow">` | The API settings, the page of one bot, the Exchange and Google Calendar settings |
 
-- Records fill the width: more columns of a table fit before it scrolls sideways, a board shows more columns, a catalog more cards in a row (`Grid` of `Card`, cards from about 300 pixels: `min={300}`).
-- A record, settings and a form keep a column: a line of text stays readable and the fields do not stretch over 1100 pixels. Such a screen wraps itself in a nested `<Page width="narrow">`: it narrows the column only, the tabs and the buttons stay with the shared `Page`.
+- `width` of `Page` is `full` or `narrow`, and `full` is the default, so the root `Page` and every list screen set nothing.
+- Records fill the width: more columns of a table fit before it scrolls sideways, a board shows more columns, a catalog more cards in a row (`Grid` of `Card`, cards from about 300 pixels: `min={300}`; three cards and more keep their width and leave the rest of a row empty, as the bot catalog does).
+- A record, settings and a form keep a column no wider than 800 pixels: a line of text stays readable and the fields do not stretch. The nested `<Page width="narrow">` narrows the column only, the tabs and the buttons stay with the shared `Page`.
 - In the sidebar and on a phone both are the whole width.
 
 ## The first screen
@@ -189,27 +190,32 @@ The same code opens in three places:
 
 Make it work at 350 pixels first: what holds in the sidebar holds on a phone. Inside `Page` the components rebuild themselves:
 
-| Component                                       | In the sidebar and on a phone                                                                         |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| The header of `Page`                            | The search takes its own row across the width, buttons keep only their icons when each has one        |
-| `Toolbar`                                       | Filters and buttons wrap to the next row                                                              |
-| `Filter`, `FilterMulti`, the columns of `Board` | Scroll sideways                                                                                       |
-| `ListItem`                                      | The sum and a button with text go under the description                                               |
-| `Table`                                         | Scrolls sideways inside itself, columns with `hideInPanel` hide: keep the first column and the status |
-| `CalendarWeek`, `CalendarMonth`, `Timeline`     | One day; a list by days; the names above the bars                                                     |
-| `Steps`, `Facts`, `Row`, `Grid`                 | A column; a long value under its label; parts wrap; fewer columns                                     |
-| `Breadcrumb`, `Sidebar`                         | The last two levels; the menu hides under a button with the current section                           |
-| `Dialog`, `FormDialog`, `confirm`               | Fit the width; on a phone a tap past a window with a form does not close it                           |
-| `Sheet`, `toast`                                | The whole width; `toast` on a phone at the bottom across the width                                    |
+| Component                                       | In the sidebar and on a phone                                                                                                                                                                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The header of `Page`                            | The search takes its own row across the width, buttons keep only their icons when each has one                                                                                                                                                          |
+| `Toolbar`                                       | The search takes its own row across the width with the filters below it, a leading `Text` count («46 участников») takes its own row, buttons wrap to the next row                                                                                       |
+| `Filter`, `FilterMulti`, the columns of `Board` | Scroll sideways (filter chips below 512 pixels of the container)                                                                                                                                                                                        |
+| `Button`, `ButtonGroup`                         | A label wider than its column ends in «…», a `link` button wraps. A `ButtonGroup` of three text buttons cuts every label at 350 pixels: keep two parts, or separate buttons in a `Row`, which wraps                                                     |
+| `Row`                                           | Parts wrap. An `Input` with text at both ends or with a button inside keeps at least 240 pixels and goes to the next line rather than shrink: on a phone give it its own line                                                                           |
+| `ListItem`                                      | The sum and a button with text go under the description                                                                                                                                                                                                 |
+| `Table`                                         | Scrolls sideways inside itself, columns with `hideInPanel` hide: keep the first column and the status. The selection checkbox sits in the first visible column, so a table with selectable rows keeps its first column without `hideInPanel`            |
+| `CalendarWeek`, `CalendarMonth`, `Timeline`     | From 512 pixels of the container down: one day; a list by days titled «Сегодня», «Завтра» or the weekday; the names above the bars. A `Button` in their `actions` with an `icon` (or `compactIcon`) becomes an icon button instead of wrapping its text |
+| Charts                                          | From 512 pixels down the legend of a ring goes under it, the label of a horizontal bar over the bar                                                                                                                                                     |
+| `Steps`, `Facts`, `Grid`                        | A column (steps go into a row only above 700 pixels); a long value under its label; fewer columns, the gap 12                                                                                                                                           |
+| `Breadcrumb`, `Sidebar`                         | The last two levels, links 44 pixels tall under a finger; the menu folds under a button with the current section from 700 pixels of the container down, its rows are 44 pixels on touch                                                                 |
+| `Dialog`, `FormDialog`, `confirm`, `Command`    | Below 720 pixels they fill the screen and slide in from the right, as the web windows do. With Pachca's corner buttons the header starts below them. `Command` gets a cross in its top row, rows 44 pixels high and no shortcut keys                    |
+| `Sheet`, `Drawer`                               | The whole width; `Drawer` closes with a cross, its buttons stack across the width                                                                                                                                                                       |
+| `toast`                                         | Bottom right, sized to its text, 24 pixels from the edges, on a phone too. A finger dismisses it by swiping right or down                                                                                                                               |
 
 On touch they already have targets of at least 44 pixels, pressed feedback without a hover that sticks, 16-pixel text in fields so that iOS does not zoom, a first tap on a chart or a free slot that shows it and a second that presses. What they cannot give is what a phone does not have:
 
-| Never rely on                                                                            | Missing on a phone                           | Instead                                                                              |
-| ---------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `Tooltip`, the hint of `IconButton`, the name on `Avatar` and `AvatarGroup`, `HoverCard` | Hover                                        | The meaning on the screen: a label, a `Person`, a `PersonCard`, which opens by a tap |
-| `ContextMenu`                                                                            | The right click, a long press on some phones | The same items in a `Menu` or as buttons                                             |
-| Dragging: a card of `Board` by the mouse, own drag                                       | Drag                                         | A button or a `Menu` item; `Board` moves a card from its menu                        |
-| A shortcut: `Kbd`, `Command` opened by a key                                             | The keyboard                                 | A button that does the same                                                          |
+| Never rely on                                                                            | Missing on a phone                                   | Instead                                                                                                   |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `Tooltip`, the hint of `IconButton`, the name on `Avatar` and `AvatarGroup`, `HoverCard` | Hover                                                | The meaning on the screen: a label, a `Person`, a `PersonCard`, which opens by a tap                      |
+| `ContextMenu`                                                                            | The right click, a long press on some phones         | The same items in a `Menu` or as buttons                                                                  |
+| Dragging: a card of `Board` by the mouse, own drag                                       | Drag                                                 | A button or a `Menu` item; `Board` moves a card from its menu                                             |
+| A shortcut: `Kbd`, `Command` opened by a key                                             | The keyboard                                         | A visible button that does the same: `Command` always has a button that opens it, the key only adds to it |
+| An action only in a `toast`                                                              | Time: it hides by itself and a finger swipes it away | The action on the screen too                                                                              |
 
 Own markup: nothing fixed wider than 350 pixels, the wide layout added by `@container` or `@media (min-width: …)`. In the web Pachca draws its buttons «⋯ ✕» over the top right corner, the mobile apps do not: [look.md](references/look.md#pachcas-corner).
 

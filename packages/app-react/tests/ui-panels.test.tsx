@@ -824,6 +824,17 @@ test("Command: строка крестика, значки 20, подсказк�
   expect(closed).toHaveBeenCalledTimes(1);
 });
 
+test("Command: мышь над строкой выбирает её, палец, который ведёт по списку, выбор не трогает", async () => {
+  await render(<Command label="Команды" items={COMMANDS} onClose={() => {}} />);
+  await pause(30);
+  const selected = () => all('[role="option"]').findIndex((item) => item.getAttribute("aria-selected") === "true");
+  const move = (item: Element, pointerType: string) => act(async () => void item.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType })));
+  await move(all('[role="option"]')[1]!, "touch");
+  expect(selected()).toBe(0);
+  await move(all('[role="option"]')[1]!, "mouse");
+  expect(selected()).toBe(1);
+});
+
 test("Command: Esc закрывает окно, пока строка пуста", async () => {
   const closed = vi.fn();
   await render(<Command label="Команды" items={COMMANDS} onClose={closed} />);

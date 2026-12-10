@@ -72,7 +72,8 @@
   .pui-time { min-width: 110px; }
   .pui-time > .pui-control-end { padding-right: 10px; }
   .pui-date-range { display: flex; flex-wrap: wrap; gap: 8px; }
-  .pui-date-range > .pui-control { flex: 1 1 140px; width: auto; }
+  /* Поле не уже даты целиком со значком и крестиком: где двум полям тесно, второе уходит строкой ниже, а не режет дату многоточием */
+  .pui-date-range > .pui-control { flex: 1 1 150px; width: auto; }
 
   .pui-calendar-popup { padding: 12px; border-radius: var(--pui-radius-m); cursor: default; }
   .pui-calendar { width: 238px; -webkit-user-select: none; user-select: none; }
@@ -189,6 +190,8 @@
     .pui-calendar-day { width: 100%; height: 100%; }
     .pui-time-row { height: 44px; }
     .pui-file-failed > button { padding-block: 12px; margin-block: -12px; }
+    /* Дата 16 px шире: поле периода тоже */
+    .pui-date-range > .pui-control { flex-basis: 160px; }
   }
 
   @media (prefers-reduced-motion: reduce) {

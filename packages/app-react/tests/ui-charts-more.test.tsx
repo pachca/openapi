@@ -211,6 +211,30 @@ test("RadialChart: шесть колец не рисуются, предупре
   expect(warns.mock.calls.flat().join(" ")).toContain("больше 5 колец");
 });
 
+test("RadarChart: в узкой карточке боковые подписи получают место целиком, многоугольник меньше", async () => {
+  type Skill = { name: string; value: number };
+  const skills: Skill[] = [
+    { name: "Скорость", value: 80 },
+    { name: "Поддержка", value: 60 },
+    { name: "Цена", value: 40 },
+    { name: "Качество", value: 70 },
+  ];
+  const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth")!;
+  const sides = () => all(".pui-radar-label").filter((label) => label.dataset.side !== "middle").map((label) => label.style.maxWidth);
+  try {
+    // Карточка в сайдбаре 350: на график 266 px
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 266 });
+    await show(<RadarChart label="Оценки" data={skills} category={(s) => s.name} series={[{ label: "Оценка", value: (s: Skill) => s.value }]} />);
+    expect(sides()).toEqual(["71px", "71px"]);
+    // Широкая карточка как раньше: 84 на подпись
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 600 });
+    await show(<RadarChart key="wide" label="Оценки" data={skills} category={(s) => s.name} series={[{ label: "Оценка", value: (s: Skill) => s.value }]} />);
+    expect(sides()).toEqual(["76px", "76px"]);
+  } finally {
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", width);
+  }
+});
+
 test("RadarChart: оси, многоугольники рядов, подписи, таблица, выбор оси стрелками", async () => {
   type Skill = { name: string; now: number; goal: number | null };
   const skills: Skill[] = [

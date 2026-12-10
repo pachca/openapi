@@ -167,8 +167,11 @@ test("Sidebar: пункты и группы, выбранный по value, на
   await show(<Sidebar items={ITEMS} value="people" onChange={onChange} label="Настройки" />);
   expect(all(".pui-sidebar-item").map((item) => item.getAttribute("aria-current"))).toEqual([null, "page", null]);
   expect($("nav").getAttribute("aria-label")).toBe("Настройки");
-  // Название раздела на кнопке узкого меню
+  // Название раздела на кнопке узкого меню: своим элементом с многоточием, стрелка рядом в той же строке
   expect($(".pui-sidebar-toggle").textContent).toBe("Сотрудники");
+  expect($(".pui-sidebar-toggle-text").textContent).toBe("Сотрудники");
+  expect($(".pui-sidebar-toggle-text").nextElementSibling?.tagName.toLowerCase()).toBe("svg");
+  expect(readFileSync("src/ui/css/20-layout.css", "utf8")).toMatch(/\.pui-sidebar-toggle \.pui-button-text \{ display: flex;/);
 });
 
 test("Sidebar: пункты ссылками роутера, aria-current ставит роутер, свёрнутое меню и кнопка сворачивания", async () => {

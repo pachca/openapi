@@ -99,7 +99,7 @@ export function Sidebar({ label = "Разделы", items, value, onChange, head
             aria-controls={listId}
             onClick={() => setOpen(!open)}
           >
-            {current ?? label}
+            <span className="pui-sidebar-toggle-text">{current ?? label}</span>
             <Icon name={open ? "chevron-up" : "chevron-down"} size={16} />
           </Button>
           <div id={listId} className="pui-sidebar-panel" onClickCapture={(event) => (event.target as Element).closest(".pui-sidebar-item") && setOpen(false)}>

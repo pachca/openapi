@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type MouseEvent, type PointerEvent } from "react";
 import { Icon } from "../Icon.js";
 import { errorText } from "../errorText.js";
 import { cx } from "./cx.js";
@@ -16,6 +16,7 @@ const SECONDS = 5;
 const MAX = 3;
 const LEAVE = 500; // гаснет, потом убирается
 const GAP = 10;
+const SWIPE = 40; // смахнуть пальцем вправо или вниз дальше 40 px, как уведомления веба (base-ui Toast)
 let toasts: ToastData[] = [];
 let nextId = 1;
 const listeners = new Set<() => void>();
@@ -70,9 +71,20 @@ function Toasts() {
 /** Нажатие мышью оставляет фокус там, где он был: в поле или в окне под уведомлением. */
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
+interface Swipe {
+  pointer: number;
+  x: number;
+  y: number;
+  /** Ось выбирает первое движение пальца: вбок уведомление едет за ним, вниз остаётся на месте */
+  axis?: "x" | "y";
+  dx: number;
+  dy: number;
+}
+
 function Toast({ toast }: { toast: ToastData }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const held = useRef({ pointer: false, focus: false });
+  const swipe = useRef<Swipe | null>(null);
   const start = () => {
     clearTimeout(timer.current);
     if (held.current.pointer || held.current.focus) return;
@@ -86,6 +98,41 @@ function Toast({ toast }: { toast: ToastData }) {
     held.current[what] = on;
     start();
   };
+  // Пальцем уведомление смахивают вправо или вниз, как в вебе: вправо оно уезжает за край, вниз гаснет,
+  // короче 40 px возвращается на место. Мышь не смахивает: у неё есть крестик, а текст можно выделить
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" || event.button !== 0 || toast.leaving) return;
+    if ((event.target as Element).closest("button, a")) return;
+    swipe.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0 };
+    event.currentTarget.dataset.swiping = "";
+    hold("pointer", true);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const now = swipe.current;
+    if (!now || now.pointer !== event.pointerId) return;
+    const dx = event.clientX - now.x;
+    const dy = event.clientY - now.y;
+    if (!now.axis && Math.hypot(dx, dy) >= 1) now.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    now.dx = now.axis === "x" ? dx : 0;
+    now.dy = now.axis === "y" ? dy : 0;
+    // Влево не смахивается: уведомление поддаётся, но всё слабее, как в вебе
+    const shift = now.dx >= 0 ? now.dx : -Math.sqrt(-now.dx);
+    event.currentTarget.style.setProperty("--pui-toast-swipe", `${shift}px`);
+  };
+  const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    const now = swipe.current;
+    if (!now || now.pointer !== event.pointerId) return;
+    swipe.current = null;
+    const el = event.currentTarget;
+    delete el.dataset.swiping;
+    const away = event.type === "pointerup" ? (now.dx > SWIPE ? "right" : now.dy > SWIPE ? "down" : undefined) : undefined;
+    if (away) {
+      el.dataset.swipe = away;
+      close(toast.id);
+    } else el.style.removeProperty("--pui-toast-swipe");
+    hold("pointer", false);
+  };
   return (
     <div
       className={cx("pui-toast", toast.tone && `pui-toast-${toast.tone}`)}
@@ -96,6 +143,10 @@ function Toast({ toast }: { toast: ToastData }) {
       onPointerLeave={() => hold("pointer", false)}
       onFocus={() => hold("focus", true)}
       onBlur={() => hold("focus", false)}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
     >
       {toast.tone && <Icon name={toast.tone === "error" ? "circle-alert" : "circle-check"} size={20} />}
       <div className="pui-toast-text">

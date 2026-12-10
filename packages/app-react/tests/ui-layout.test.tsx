@@ -151,6 +151,13 @@ test("Page: узкий экран внутри общего экрана с вк
   expect(css.indexOf(".pui-page-inside > .pui-page-body > .pui-page-narrow { max-width: 800px; }")).toBeGreaterThan(reset);
 });
 
+test("Row: поле с текстом в начале и в конце или с кнопкой внутри не делит строку с соседом, пока самому значению тесно", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-row > :is(.pui-stack, .pui-field) { flex: 1 1 160px; min-width: 0; }");
+  // Дата и время со значком и крестиком сюда не попадают: им хватает 160
+  expect(css).toContain(".pui-row > .pui-field:has(.pui-control-has-start.pui-control-has-end:not(.pui-date, .pui-time), .pui-control-end > .pui-button) { flex-basis: 240px; }");
+});
+
 test("Toolbar: без фильтров и кнопок строки нет", async () => {
   await show(
     <Page>

@@ -106,6 +106,9 @@
   .pui-row-align-end { align-items: flex-end; }
   .pui-row > :is(.pui-text, .pui-heading) { min-width: 0; }
   .pui-row > :is(.pui-stack, .pui-field) { flex: 1 1 160px; min-width: 0; }
+  /* Поле, где текст и в начале, и в конце («https://» … «.pachca.com»), или с кнопкой внутри, в строке не уже 240:
+     на телефоне шириной 430 два таких поля в ряд оставляли самому значению пару букв, теперь второе уходит строкой ниже */
+  .pui-row > .pui-field:has(.pui-control-has-start.pui-control-has-end:not(.pui-date, .pui-time), .pui-control-end > .pui-button) { flex-basis: 240px; }
   .pui-row > .pui-field ~ .pui-button { align-self: flex-end; }
   .pui-row > .pui-wide { flex: 1 1 0; width: auto; }
   .pui-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--pui-grid-min, 200px), 100%), 1fr)); gap: 20px; min-width: 0; }
@@ -343,6 +346,11 @@
     .pui-sidebar-layout, .pui-sidebar-layout[data-collapsed] { grid-template-columns: minmax(0, 1fr); gap: 16px; }
     .pui-sidebar { position: static; }
     .pui-sidebar-toggle { display: flex; justify-content: space-between; width: 100%; }
+    /* Название раздела слева с многоточием, стрелка справа в той же строке */
+    .pui-sidebar-toggle > .pui-button-label { flex: 1 1 auto; }
+    .pui-sidebar-toggle .pui-button-text { display: flex; flex: 1 1 auto; align-items: center; justify-content: space-between; gap: 6px; }
+    .pui-sidebar-toggle-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pui-sidebar-toggle .pui-button-text > .pui-icon { flex: none; }
     .pui-sidebar-panel { display: none; margin-top: 8px; padding: 8px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background: var(--pui-card); }
     .pui-sidebar[data-open] > .pui-sidebar-panel { display: flex; }
     .pui-sidebar .pui-sidebar-collapse { display: none; }

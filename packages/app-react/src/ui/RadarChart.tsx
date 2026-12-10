@@ -1,6 +1,6 @@
 import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { Base } from "./internal/base.js";
-import { fullText, formatValue, numberOf, placeOf, scaleOf, tonesOf, type ChartFormat, type ChartSeries } from "./internal/chart.js";
+import { fullText, formatValue, numberOf, placeOf, scaleOf, textWidth, tonesOf, type ChartFormat, type ChartSeries } from "./internal/chart.js";
 import { ChartEmpty, ChartLegend, ChartLive, ChartTable, ChartTip, readout, useActive, useWidth, type TipAnchor, type TipRow } from "./internal/chartParts.js";
 import { cx } from "./internal/cx.js";
 import { warnOnce } from "./internal/warn.js";
@@ -42,11 +42,14 @@ export function RadarChart<T>({ label, data, category, series, area = true, form
   const titles = rows.map((row) => category(row));
 
   // Подписи осей стоят снаружи: по бокам им нужно место, сверху и снизу одна строка
-  const room = Math.max(56, Math.min(84, width * 0.2));
+  const angle = (index: number) => -Math.PI / 2 + (index * 2 * Math.PI) / Math.max(1, count);
+  // В узкой карточке (сайдбар 350, телефон) боковым подписям дают столько же, сколько в широкой (до 84), если до трети ширины,
+  // а многоугольник становится меньше: «Поддержка» читается целиком, а не «Подде…»
+  const widest = Math.max(0, ...titles.filter((_, index) => Math.abs(Math.cos(angle(index))) > 0.3).map((title) => Math.ceil(textWidth(title)) + 12));
+  const room = Math.max(56, Math.min(84, width * 0.2), Math.min(84, widest, width * 0.3));
   const cx0 = width / 2;
   const cy0 = height / 2;
   const radius = Math.max(24, Math.min(width / 2 - room, height / 2 - 22));
-  const angle = (index: number) => -Math.PI / 2 + (index * 2 * Math.PI) / Math.max(1, count);
   const at = (index: number, part: number): [number, number] => [round(cx0 + radius * part * Math.cos(angle(index))), round(cy0 + radius * part * Math.sin(angle(index)))];
   // Пока данных нет, оси неизвестны: серый шестиугольник
   const ghost = Array.from({ length: 6 }, (_, index) => `${round(cx0 + radius * Math.cos(-Math.PI / 2 + (index * Math.PI) / 3))},${round(cy0 + radius * Math.sin(-Math.PI / 2 + (index * Math.PI) / 3))}`).join(" ");

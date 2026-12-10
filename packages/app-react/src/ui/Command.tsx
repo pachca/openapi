@@ -52,7 +52,7 @@ export interface CommandProps extends Base<HTMLDivElement> {
 const isGroup = (entry: CommandItem | CommandGroup): entry is CommandGroup => "items" in entry;
 const fold = (text: string) => text.toLowerCase().replaceAll("ё", "е");
 
-/** Окно с поиском по командам, как «быстрый переход» в редакторах: сотрудник набирает слово, стрелки выбирают, Enter вызывает, внизу подсказка клавиш. В окне уже 720 пикселей оно во весь экран с крестиком. Открыто, пока отрисовано. Сочетание, которое его открывает, оставьте приложению (`keydown` на экране) и повторите кнопкой. */
+/** Окно с поиском по командам, как «быстрый переход» в редакторах: сотрудник набирает слово, стрелки выбирают, Enter вызывает, внизу подсказка клавиш. В окне уже 720 пикселей оно во весь экран с крестиком. Открыто, пока отрисовано. Сочетание, которое его открывает, оставьте приложению (`keydown` на экране). На телефоне сочетаний нет: рядом поставьте кнопку, которая открывает окно, сочетание только дополняет её. */
 export function Command({ label, items, onClose, placeholder = "Что сделать?", empty = "Ничего не найдено", className, style, id, ref }: CommandProps) {
   const { opener, layer, handle, setPopup, setBackdrop, onOpenChange } = useOverlay(onClose, ref, "fade");
   const [query, setQuery] = useState("");
@@ -131,7 +131,8 @@ export function Command({ label, items, onClose, placeholder = "Что сдел�
                       aria-selected={item === active}
                       aria-disabled={item.disabled || undefined}
                       className="pui-command-item"
-                      onPointerMove={() => !item.disabled && enabled[at] !== item && setAt(enabled.indexOf(item))}
+                      // Палец, который прокручивает список, строку не выбирает: выбор идёт за мышью и стрелками
+                      onPointerMove={(event) => event.pointerType !== "touch" && !item.disabled && enabled[at] !== item && setAt(enabled.indexOf(item))}
                       onClick={() => pick(item)}
                     >
                       {item.icon && <Icon name={item.icon} size={20} />}

@@ -270,6 +270,52 @@ test("toast: палец держит уведомление, только пок
   }
 });
 
+test("toast: пальцем смахивают вправо или вниз дальше 40 px, короче возвращается, мышь не смахивает", async () => {
+  await render(<span />);
+  // Уведомления живут в общем месте страницы (.pui-host), мимо помощника $
+  const shown = () => document.querySelector<HTMLElement>(".pui-toast:not([data-leaving])")!;
+  const swipe = async (pointerType: string, to: { clientX: number; clientY: number }) => {
+    const item = shown();
+    await pointer(item, "pointerdown", pointerType, { clientX: 100, clientY: 100 });
+    await pointer(item, "pointermove", pointerType, to);
+    return item;
+  };
+  await act(async () => toast("Сохранено"));
+  let item = await swipe("touch", { clientX: 120, clientY: 101 });
+  expect(item.hasAttribute("data-swiping")).toBe(true);
+  expect(item.style.getPropertyValue("--pui-toast-swipe")).toBe("20px");
+  await pointer(item, "pointerup", "touch", { clientX: 120, clientY: 101 });
+  expect(item.hasAttribute("data-leaving")).toBe(false);
+  expect(item.hasAttribute("data-swiping")).toBe(false);
+  expect(item.style.getPropertyValue("--pui-toast-swipe")).toBe("");
+
+  // Влево не смахивается: поддаётся всё слабее и возвращается
+  item = await swipe("touch", { clientX: 0, clientY: 100 });
+  expect(item.style.getPropertyValue("--pui-toast-swipe")).toBe("-10px");
+  await pointer(item, "pointerup", "touch", { clientX: 0, clientY: 100 });
+  expect(item.hasAttribute("data-leaving")).toBe(false);
+
+  item = await swipe("touch", { clientX: 160, clientY: 105 });
+  await pointer(item, "pointerup", "touch", { clientX: 160, clientY: 105 });
+  expect(item.getAttribute("data-swipe")).toBe("right");
+  expect(item.hasAttribute("data-leaving")).toBe(true);
+
+  await act(async () => toast("Удалено"));
+  item = await swipe("touch", { clientX: 102, clientY: 150 });
+  expect(item.style.getPropertyValue("--pui-toast-swipe")).toBe("0px");
+  await pointer(item, "pointerup", "touch", { clientX: 102, clientY: 150 });
+  expect(item.getAttribute("data-swipe")).toBe("down");
+
+  await act(async () => toast("Отправлено"));
+  item = await swipe("mouse", { clientX: 200, clientY: 100 });
+  await pointer(item, "pointerup", "mouse", { clientX: 200, clientY: 100 });
+  expect(item.hasAttribute("data-leaving")).toBe(false);
+  expect(item.style.getPropertyValue("--pui-toast-swipe")).toBe("");
+  await tap(shown().querySelector(".pui-icon-button")!, "mouse");
+  await wait(550);
+  expect(document.querySelectorAll(".pui-toast:not([data-leaving])")).toHaveLength(0);
+});
+
 // ──────────────────────────── доска
 
 type Item = { id: string; title: string; status: string };
@@ -574,4 +620,15 @@ test("CSS: на телефоне поля не мельче 16 px, без всп
   expect(coarse(".pui-menu-item")[0]?.body).toBe("min-height: 44px;");
   // Сочетание клавиш на телефоне не нажать: в меню его не видно
   expect(rules.some((rule) => rule.selector.startsWith(".pui-menu-end:has(> .pui-kbd)") && rule.around.includes("@media (hover: none) and (pointer: coarse)"))).toBe(true);
+  // Долгое нажатие открывает ContextMenu и не выделяет текст под пальцем
+  expect(coarse(".pui-context-area")[0]?.body).toContain("user-select: none");
+});
+
+test("CSS: ряды, что прокручиваются вбок, на краю не тянут за собой экран и Пачку", () => {
+  const rules = sheets.flatMap(({ css }) => rulesOf(css));
+  for (const row of [".pui-segments", ".pui-toggles", ".pui-tabs-list", ".pui-carousel-track"]) {
+    const own = rules.filter((rule) => rule.selector === row && rule.body.includes("overflow-x: auto") || rule.selector === row && rule.body.includes("overflow: auto hidden"));
+    expect(own.length, row).toBeGreaterThan(0);
+    expect(own.some((rule) => rule.body.includes("overscroll-behavior-x: contain")), row).toBe(true);
+  }
 });

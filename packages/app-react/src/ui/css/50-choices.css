@@ -174,7 +174,7 @@
 
   /* Варианты в одну строку */
   /* Переключатель из коротких вариантов. На сером фоне страницы в рамке, выбранный белый. На белом (карточка, окно, панель) без рамки, выбранный тёмный на светлой подложке. С iconOnly только значки */
-  .pui-segments { position: relative; display: flex; width: fit-content; max-width: 100%; padding: 2px; overflow-x: auto; border: 1px solid var(--pui-border-accent); border-radius: var(--pui-radius-s); scrollbar-width: none; }
+  .pui-segments { position: relative; display: flex; width: fit-content; max-width: 100%; padding: 2px; overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--pui-border-accent); border-radius: var(--pui-radius-s); scrollbar-width: none; }
   .pui-segments::-webkit-scrollbar, .pui-filter::-webkit-scrollbar, .pui-toggles::-webkit-scrollbar { display: none; }
   :is(.pui-segments, .pui-filter, .pui-toggles, .pui-tabs-list)[data-after] { -webkit-mask-image: linear-gradient(to left, transparent, #000 24px); mask-image: linear-gradient(to left, transparent, #000 24px); }
   :is(.pui-segments, .pui-filter, .pui-toggles, .pui-tabs-list)[data-before] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }

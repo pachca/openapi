@@ -120,9 +120,9 @@ test("Message: часы через 4 секунды, треугольник от
   await show(<Message name="Дарья Титова" time="10:44" status="failed" onRetry={onRetry} onDelete={onDelete}>Текст</Message>);
   const failed = $<HTMLButtonElement>('.pui-message-head > button.pui-message-failed');
   expect(failed.getAttribute("aria-label")).toBe("Сообщение не отправлено. Попробуйте повторить отправку");
+  // Без фокуса до нажатия: подсказка по фокусу перерисовала бы строку и скрыла, что пункт копирования не появился сразу
   const open = async () => {
     await act(async () => {
-      failed.focus();
       for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])
         failed.dispatchEvent(new (type.startsWith("pointer") ? PointerEvent : MouseEvent)(type, { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" } as PointerEventInit));
     });

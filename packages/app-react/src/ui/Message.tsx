@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Avatar } from "./Avatar.js";
 import { Badge } from "./Badge.js";
 import { Icon } from "./Icon.js";
@@ -62,9 +62,10 @@ function Status({ status, onRetry, onDelete, body }: Pick<MessageProps, "status"
     const timer = setTimeout(() => setLate(true), 4000);
     return () => clearTimeout(timer);
   }, [status]);
-  // Есть ли в сообщении текст: картинкам и файлам пункт копирования не нужен
+  // Есть ли в сообщении текст: картинкам и файлам пункт копирования не нужен. После отрисовки, а не в useLayoutEffect: тело
+  // сообщения стоит в дереве после строки с именем, и в её useLayoutEffect ссылки на него ещё нет
   const [hasText, setHasText] = useState(false);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const next = textOf(body.current) !== "";
     if (next !== hasText) setHasText(next);
   });

@@ -199,6 +199,68 @@ test("Toolbar: без фильтров и кнопок строки нет", asy
   expect(document.querySelector(".pui-toolbar")).toBeNull();
 });
 
+test("Toolbar: первая на экране остаётся наверху, как фильтры тредов в вебе; вторая и в карточке нет", async () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const rule = css.match(/\n  (:is\([^\n]*\) > \.pui-toolbar:first-child) \{ position: sticky; top: 0; z-index: 10;[^\n]*\}/);
+  expect(rule).not.toBeNull();
+  expect(rule![0]).toContain("background: var(--pui-background-secondary);");
+  // happy-dom не разбирает сложные селекторы внутри :is: каждый путь проверяется отдельно
+  const paths = rule![1]!.slice(":is(".length, -") > .pui-toolbar:first-child".length).split(/, (?=\.pui-page:not)/);
+  expect(paths).toHaveLength(2);
+  const sticky = paths.map((path) => `${path} > .pui-toolbar:first-child`).join(", ");
+  await show(
+    <Page>
+      <Toolbar>
+        <Text>первая</Text>
+      </Toolbar>
+      <Toolbar>
+        <Text>вторая</Text>
+      </Toolbar>
+      <Card title="Карточка">
+        <Toolbar>
+          <Text>в карточке</Text>
+        </Toolbar>
+      </Card>
+    </Page>
+  );
+  const toolbars = [...el.querySelectorAll<HTMLElement>(".pui-toolbar")];
+  expect(toolbars.map((toolbar) => toolbar.matches(sticky))).toEqual([true, false, false]);
+  // Вложенный узкий экран без шапки первым: его первая строка тоже липкая
+  await show(
+    <Page>
+      <Page width="narrow">
+        <Toolbar>
+          <Text>фильтры</Text>
+        </Toolbar>
+      </Page>
+    </Page>
+  );
+  expect($(".pui-toolbar").matches(sticky)).toBe(true);
+  // На экране без шапки под углом Пачки «⋯ ✕» строка начинается у верха, а её содержимое ниже кнопок
+  expect(css).toMatch(/:root\[data-pachca-controls\] [^\n]*> \.pui-toolbar:first-child \{ margin-top: calc\(-1 \* max\(var\(--pui-gutter\), var\(--pui-controls-bottom\)\)\); padding-top: calc\(max\(var\(--pui-gutter\), var\(--pui-controls-bottom\)\) - var\(--pui-gutter\) \+ 12px\); \}/);
+});
+
+test("Toolbar: липкая строка пишет экрану свою высоту, шкала и меню прилипают под ней", async () => {
+  const style = document.createElement("style");
+  style.textContent = ".pui-toolbar { position: sticky; }";
+  document.head.append(style);
+  await show(
+    <Page>
+      <Toolbar>
+        <Text>фильтры</Text>
+      </Toolbar>
+    </Page>
+  );
+  expect($(".pui-page-body").style.getPropertyValue("--pui-sticky-top")).toMatch(/^\d+px$/);
+  await show(<Page>пусто</Page>);
+  expect($(".pui-page-body").style.getPropertyValue("--pui-sticky-top")).toBe("");
+  style.remove();
+  expect(readFileSync("src/ui/css/76-calendars.css", "utf8")).toContain(".pui-timeline-days { position: sticky; top: var(--pui-sticky-top, 0px);");
+  expect(readFileSync("src/ui/css/20-layout.css", "utf8")).toContain(".pui-sidebar { position: sticky; top: var(--pui-sticky-top, 0px);");
+  // Переход по якорю не прячет блок под липкой строкой
+  expect(readFileSync("src/ui/css/20-layout.css", "utf8")).toContain(".pui-page-body { scroll-padding-top: var(--pui-sticky-top, 0px); }");
+});
+
 test("раскладка принимает класс, стиль и ref, свой стиль сильнее", async () => {
   const refs: Record<string, HTMLElement | null> = {};
   const keep = (name: string) => (node: HTMLElement | null) => void (refs[name] = node);

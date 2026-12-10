@@ -341,7 +341,8 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Разделы   NavTabs с <NavTab render={<Link to="/notes" />} count> по адресам, Tabs(label, value, onChange, items) внутри экрана,
               раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta),
               Breadcrumb(items: { label, render }[]) путь к записи, Sidebar(label, items: { id, label, icon, count, render }[] или группы
-              { title, items }, value, onChange, header, footer, collapsed, onCollapsedChange) боковое меню разделов с содержимым в children,
+              { title, items, collapsible, defaultOpen }, value, onChange, header, footer, collapsed, onCollapsedChange) боковое меню
+              разделов с содержимым в children,
               Carousel(label) лента карточек
     Отбор     Filter и FilterMulti(label, value, onChange, options), SearchInput(value, onChange)
     Список    List(label, empty) с <ListItem title badge description meta start end onClick render />, LoadMore(hasMore, onLoad), Pagination(page, pages, onPageChange)
@@ -378,10 +379,11 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Форма     form = useForm({ title: "", days: null as number | null }), Form(submit, onSubmit, actions) на экране,
               FormDialog(title, submit, onSubmit, onClose) в окне, в полях {...form.field("title")}, во флажках {...form.check("ok")}
     Поля      Input(type, placeholder, maxLength), Textarea, NumberInput(min, max, unit), DateInput "2026-12-02" (today(),
-              addDays(дата, дни)), DateRangeInput(from, to), TimeInput "10:30", FileInput(value, multiple, maxSize), Checkbox и
-              Switch(checked), Slider(value, onChange, onCommit, min, max, step, format, marks), RangeSlider(value: { from, to },
-              minGap), Calendar(value, onChange, min, max) открытый месяц, OtpInput(length, onComplete) код из СМС, Field вокруг своего
-              поля. У каждого label (обязателен), hint, required, hideLabel
+              addDays(дата, дни), yearArrows), DateRangeInput(from, to, yearArrows), TimeInput "10:30", FileInput(value, multiple,
+              maxSize, onFiles), Checkbox и Switch(checked), Slider(value, onChange, onCommit, min, max, step, format, marks),
+              RangeSlider(value: { from, to }, minGap), Calendar(value, onChange, min, max, yearArrows) открытый месяц,
+              OtpInput(length, onComplete) код из СМС: отказ onComplete под полем, принятый зелёный, Field вокруг своего поля.
+              У каждого label (обязателен), hint, required, hideLabel
     Выбор     Select, Combobox с поиском, MultiSelect, RadioGroup, SegmentedControl: options это { open: "Открыта" } или
               { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, avatar, description }[]. В строке фильтров над
               списком Select, MultiSelect, Combobox и PeopleSelect с variant="filter": текст со стрелкой без обводки.

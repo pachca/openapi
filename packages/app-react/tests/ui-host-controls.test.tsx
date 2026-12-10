@@ -91,7 +91,7 @@ test("стили: шапка экрана, шапка панели, окно и 
   // Панель снизу в низком окне не заходит крестиком под кнопки, строка дней Timeline на экране без шапки прилипает ниже них
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-drawer \{ max-height: min\(85dvh, 640px, calc\(100dvh - var\(--pui-controls-bottom\)\)\); \}/);
   expect(readFileSync("src/ui/css/76-calendars.css", "utf8")).toMatch(
-    /:root\[data-pachca-controls\] \.pui-page:not\(\.pui-page-inside\):not\(:has\(> \.pui-page-head\)\) > \.pui-page-body \.pui-timeline-days \{ top: var\(--pui-controls-bottom\); \}/
+    /:root\[data-pachca-controls\] \.pui-page:not\(\.pui-page-inside\):not\(:has\(> \.pui-page-head\)\) > \.pui-page-body \.pui-timeline-days \{ top: max\(var\(--pui-controls-bottom\), var\(--pui-sticky-top, 0px\)\); \}/
   );
 });
 

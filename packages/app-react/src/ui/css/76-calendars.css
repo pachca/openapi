@@ -225,7 +225,8 @@
   /* Шкала по дням месяца */
   .pui-timeline { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px 20px 20px; overflow: clip; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
   .pui-timeline-days, .pui-timeline-row { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: center; column-gap: 12px; }
-  .pui-timeline-days { position: sticky; top: 0; z-index: 2; margin: -16px -20px 0; padding: 16px 20px 4px; background: var(--pui-card); }
+  /* Строка чисел дней прилипает под липкой строкой фильтров экрана (её высоту пишет Toolbar), без неё у верха */
+  .pui-timeline-days { position: sticky; top: var(--pui-sticky-top, 0px); z-index: 2; margin: -16px -20px 0; padding: 16px 20px 4px; background: var(--pui-card); }
   .pui-timeline-numbers { display: grid; grid-template-columns: repeat(var(--pui-timeline-days), minmax(0, 1fr)); color: var(--pui-muted); font-size: 12px; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
   .pui-timeline-numbers > [data-weekend] { color: var(--pui-foreground-disabled); }
   .pui-timeline-numbers > [data-today] { color: var(--pui-foreground-primary); font-weight: 500; }
@@ -375,5 +376,5 @@
   }
 
   /* Экран без шапки: строка чисел дней прилипает ниже кнопок Пачки «⋯ ✕», а не под ними */
-  :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body .pui-timeline-days { top: var(--pui-controls-bottom); }
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body .pui-timeline-days { top: max(var(--pui-controls-bottom), var(--pui-sticky-top, 0px)); }
 }

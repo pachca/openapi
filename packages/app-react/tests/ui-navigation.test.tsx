@@ -263,6 +263,66 @@ test("Sidebar: кнопка узкого меню открывает списо�
   expect($("nav").hasAttribute("data-open")).toBe(false);
 });
 
+test("Sidebar: сворачиваемая группа как папка чатов веба: стрелка, сумма чисел у свёрнутой, группа с текущим пунктом раскрывается", async () => {
+  const groups = (value: string) => (
+    <Sidebar
+      value={value}
+      onChange={() => {}}
+      items={[
+        { id: "general", label: "Общие" },
+        { title: "Доступ", collapsible: true, items: [{ id: "people", label: "Сотрудники", count: 24 }, { id: "roles", label: "Роли", count: 5 }, { id: "keys", label: "Ключи", count: "новое" }] },
+        { title: "Оплата", collapsible: true, defaultOpen: false, items: [{ id: "plan", label: "Тариф", count: 2 }, { id: "bills", label: "Счета" }] },
+        { title: "Справочники", items: [{ id: "deps", label: "Отделы" }] },
+      ]}
+    />
+  );
+  await show(groups("general"));
+  const toggles = () => all(".pui-sidebar-group-toggle");
+  const [access, pay] = toggles();
+  expect(toggles()).toHaveLength(2);
+  expect(access!.tagName).toBe("BUTTON");
+  expect(access!.textContent).toBe("Доступ");
+  expect(access!.getAttribute("aria-expanded")).toBe("true");
+  expect(document.getElementById(access!.getAttribute("aria-controls")!)?.className).toBe("pui-sidebar-group-items");
+  expect($(".pui-sidebar-caret", access).getAttribute("aria-hidden")).toBe("true");
+  // Свёрнутая с начала: сумма чисел её пунктов справа
+  expect(pay!.getAttribute("aria-expanded")).toBe("false");
+  expect(pay!.closest(".pui-sidebar-group")!.hasAttribute("data-closed")).toBe(true);
+  expect($(".pui-sidebar-count", pay).textContent).toBe("2");
+  // Нажатие сворачивает: 24 + 5, строка пропускается
+  await click(access!);
+  expect(access!.getAttribute("aria-expanded")).toBe("false");
+  expect(access!.closest(".pui-sidebar-group")!.hasAttribute("data-closed")).toBe(true);
+  expect($(".pui-sidebar-count", access).textContent).toBe("29");
+  await click(access!);
+  expect(access!.querySelector(".pui-sidebar-count")).toBeNull();
+  // Группа без collapsible: подпись без кнопки
+  expect($(".pui-sidebar-title").textContent).toBe("Справочники");
+  // Выбрали пункт свёрнутой группы: она раскрывается, кнопка узкого меню называет пункт
+  await show(groups("bills"));
+  await act(async () => new Promise((done) => setTimeout(done, 0)));
+  expect(pay!.getAttribute("aria-expanded")).toBe("true");
+  expect($(".pui-sidebar-toggle-text").textContent).toBe("Счета");
+  // Свернуть группу с текущим пунктом можно, название на кнопке узкого меню остаётся
+  await click(pay!);
+  await act(async () => new Promise((done) => setTimeout(done, 0)));
+  expect(pay!.getAttribute("aria-expanded")).toBe("false");
+  expect($(".pui-sidebar-toggle-text").textContent).toBe("Счета");
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-sidebar-group[data-closed] > .pui-sidebar-group-items { display: none; }");
+  expect(css).toContain("[data-closed] > .pui-sidebar-group-toggle > .pui-sidebar-caret { rotate: -90deg; }");
+  // В меню, свёрнутом в значки, пункты свёрнутых групп видны
+  expect(css).toContain("[data-collapsed] > .pui-sidebar .pui-sidebar-group[data-closed] > .pui-sidebar-group-items { display: flex; }");
+});
+
+test("Sidebar: наведение на строку заметно на сером фоне экрана, как в навигации веба, в узком меню как в карточке", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain("--pui-sidebar-hover: light-dark(var(--pui-accent-elevated), var(--pui-card-accent))");
+  expect(css).toMatch(/@media \(hover: hover\) \{\s*\.pui-sidebar-item:not\(\[aria-current="page"\], :disabled\):hover, \.pui-sidebar-group-toggle:hover \{ background: var\(--pui-sidebar-hover\); \}/);
+  expect(css).toMatch(/\.pui-sidebar-panel \{[^}]*--pui-sidebar-hover: var\(--pui-card-accent\); \}/);
+  expect(css).toContain(":is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-sidebar { --pui-sidebar-hover: var(--pui-card-accent); }");
+});
+
 test("Calendar: открыт сразу на месяце выбранного дня, нажатие дня отдаёт дату, min и max закрывают дни, подпись и недоступность", async () => {
   const onChange = vi.fn();
   await show(<Calendar label="Дата приёма" value="2026-12-09" onChange={onChange} min="2026-12-03" max="2026-12-20" />);
@@ -279,4 +339,15 @@ test("Calendar: открыт сразу на месяце выбранного �
   await show(<Calendar label="Дата" value="" onChange={onChange} disabled />);
   expect($(".pui-calendar-inline").hasAttribute("inert")).toBe(true);
   expect(el.querySelector('[aria-selected="true"]')).toBeNull();
+});
+
+test("Calendar: yearArrows={false} убирает стрелки года, Shift+PageDown листает год", async () => {
+  const arrows = () => all(".pui-calendar-arrow").map((button) => button.getAttribute("aria-label"));
+  await show(<Calendar label="Бронь" value="2026-12-09" onChange={() => {}} />);
+  expect(arrows()).toEqual(["Предыдущий год", "Предыдущий месяц", "Следующий месяц", "Следующий год"]);
+  await show(<Calendar label="Бронь" value="2026-12-09" onChange={() => {}} yearArrows={false} />);
+  expect(arrows()).toEqual(["Предыдущий месяц", "Следующий месяц"]);
+  const day = $('[aria-selected="true"] > button');
+  await act(async () => void day.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", shiftKey: true, bubbles: true })));
+  expect($(".pui-calendar-title").textContent).toBe("Декабрь 2027");
 });

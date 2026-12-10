@@ -28,6 +28,13 @@ export interface SidebarGroup {
   title?: string;
   /** Пункты группы по порядку */
   items: readonly SidebarItem[];
+  /**
+   * Группу сворачивают нажатием на подпись, как папки чатов в вебе: у подписи стрелка, у свёрнутой группы справа сумма чисел её
+   * пунктов. Группа, где пункт выбран через `value` или отмечен роутером, раскрывается сама. Нужна `title`
+   */
+  collapsible?: boolean;
+  /** Раскрыта ли сворачиваемая группа, когда экран открылся. @default true */
+  defaultOpen?: boolean;
 }
 
 export interface SidebarProps extends Base<HTMLDivElement> {
@@ -55,10 +62,10 @@ const isGroup = (entry: SidebarItem | SidebarGroup): entry is SidebarGroup => "i
 
 /** Пункты без группы, идущие подряд, ложатся в одну группу без подписи: строки вплотную, как в навигации веба, а отступ только между группами */
 function groupsOf(items: readonly (SidebarItem | SidebarGroup)[]): SidebarGroup[] {
-  const groups: { title?: string; items: SidebarItem[]; plain?: true }[] = [];
+  const groups: (SidebarGroup & { items: SidebarItem[]; plain?: true })[] = [];
   for (const entry of items) {
     const last = groups.at(-1);
-    if (isGroup(entry)) groups.push({ title: entry.title, items: [...entry.items] });
+    if (isGroup(entry)) groups.push({ ...entry, items: [...entry.items] });
     else if (last?.plain) last.items.push(entry);
     else groups.push({ items: [entry], plain: true });
   }
@@ -106,14 +113,21 @@ export function Sidebar({ label = "Разделы", items, value, onChange, head
           <div id={listId} className="pui-sidebar-panel" onClickCapture={(event) => (event.target as Element).closest(".pui-sidebar-item") && setOpen(false)}>
             {header && <div className="pui-sidebar-header">{header}</div>}
             <div className="pui-sidebar-groups">
-              {groupsOf(items).map((group, index) => (
-                <div key={index} className="pui-sidebar-group" role={group.title ? "group" : undefined} aria-label={group.title}>
-                  {group.title && <div className="pui-sidebar-title">{group.title}</div>}
-                  {group.items.map((item) => (
-                    <Entry key={item.id} item={item} active={value === item.id} shut={shut} onPick={() => onChange?.(item.id)} />
-                  ))}
-                </div>
-              ))}
+              {groupsOf(items).map((group, index) => {
+                const entries = group.items.map((item) => (
+                  <Entry key={item.id} item={item} active={value === item.id} shut={shut} onPick={() => onChange?.(item.id)} />
+                ));
+                return group.collapsible && group.title ? (
+                  <FoldingGroup key={index} title={group.title} items={group.items} defaultOpen={group.defaultOpen}>
+                    {entries}
+                  </FoldingGroup>
+                ) : (
+                  <div key={index} className="pui-sidebar-group" role={group.title ? "group" : undefined} aria-label={group.title}>
+                    {group.title && <div className="pui-sidebar-title">{group.title}</div>}
+                    {entries}
+                  </div>
+                );
+              })}
             </div>
             {footer && <div className="pui-sidebar-footer">{footer}</div>}
             {collapsible && (
@@ -127,6 +141,49 @@ export function Sidebar({ label = "Разделы", items, value, onChange, head
           </div>
         </nav>
         <div className="pui-sidebar-content">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Стрелка папки чатов веба (ArrowDownSmall, arrow-down.svg): залитый треугольник, у свёрнутой повёрнут влево */
+function Caret() {
+  return (
+    <svg className="pui-sidebar-caret" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path d="M10.707 12.2929C10.3165 12.6834 9.68332 12.6834 9.29279 12.2929L5.70701 8.70711C5.07704 8.07714 5.52321 7 6.41411 7H13.5857C14.4766 7 14.9228 8.07714 14.2928 8.70711L10.707 12.2929Z" />
+    </svg>
+  );
+}
+
+/** Группа, которую сворачивают нажатием на подпись, как папка чатов в навигации веба (ChatFolders.tsx) */
+function FoldingGroup({ title, items, defaultOpen = true, children }: { title: string; items: readonly SidebarItem[]; defaultOpen?: boolean | undefined; children: ReactNode }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const itemsId = useId();
+  const list = useRef<HTMLDivElement>(null);
+  // Пункт группы стал текущим (выбран через value или отмечен роутером): группа раскрывается, чтобы его было видно.
+  // Свернуть группу с текущим пунктом можно: наблюдатель ждёт следующей смены отметки
+  useEffect(() => {
+    const element = list.current;
+    if (!element) return;
+    const check = () => {
+      if (element.querySelector('[aria-current="page"]')) setOpen(true);
+    };
+    check();
+    const watch = new MutationObserver(check);
+    watch.observe(element, { attributes: true, attributeFilter: ["aria-current"], subtree: true });
+    return () => watch.disconnect();
+  }, []);
+  // У свёрнутой папки веба справа сумма непрочитанного её чатов: здесь сумма чисел пунктов, строки пропускаются
+  const sum = items.reduce((total, item) => total + (typeof item.count === "number" ? item.count : 0), 0);
+  return (
+    <div className="pui-sidebar-group" role="group" aria-label={title} data-closed={!open || undefined}>
+      <button type="button" className="pui-sidebar-group-toggle" aria-expanded={open} aria-controls={itemsId} onClick={() => setOpen(!open)}>
+        <Caret />
+        <span className="pui-sidebar-label">{title}</span>
+        {!open && sum > 0 && <span className="pui-sidebar-count">{countText(sum)}</span>}
+      </button>
+      <div ref={list} id={itemsId} className="pui-sidebar-group-items">
+        {children}
       </div>
     </div>
   );

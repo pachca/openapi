@@ -22,17 +22,20 @@
   /* Фильтр в строке над списком (variant="filter"): текст со стрелкой без рамки и фона, как в вебе */
   .pui-field-filter { flex: none; width: auto; max-width: 100%; }
   .pui-field-filter .pui-choice { width: auto; max-width: 100%; }
-  .pui-field-filter .pui-choice-button { width: auto; max-width: min(100%, 256px); gap: 0; padding: 0; border-width: 0; border-radius: var(--pui-radius-xs); background: none; box-shadow: none; font-weight: 500; }
+  /* Цвет у самой кнопки, текст и стрелка через 4 пикселя берут его, как фильтры тредов, задач и эмодзи в вебе (gap-1, стрелка без своего цвета).
+     Пока выбран первый вариант или ничего, текст приглушён и темнеет при наведении и открытии, другой выбранный обычного цвета */
+  .pui-field-filter .pui-choice-button { width: auto; max-width: min(100%, 256px); gap: 4px; padding: 0; border-width: 0; border-radius: var(--pui-radius-xs); background: none; box-shadow: none; color: var(--pui-foreground); font-weight: 500; }
   .pui-field-filter .pui-choice-value { flex: none; max-width: 100%; }
-  .pui-field-filter .pui-choice-chevron { color: var(--pui-muted); }
-  /* Фильтр с поиском (Combobox и PeopleSelect): аватар, имя и стрелка через 4 пикселя */
-  .pui-field-filter-search .pui-choice-button, .pui-field-filter-search .pui-choice-value { gap: 4px; }
+  .pui-field-filter :is(.pui-choice-value, .pui-choice-value[data-empty], .pui-choice-chevron) { color: inherit; }
+  /* Фильтр с поиском (Combobox и PeopleSelect): аватар и имя тоже через 4 пикселя */
+  .pui-field-filter-search .pui-choice-value { gap: 4px; }
   .pui-field-filter .pui-choice-button:focus-visible { outline: 2px solid var(--pui-border-elevated); outline-offset: 2px; }
-  .pui-field-filter-quiet .pui-choice-value, .pui-field-filter-quiet .pui-choice-value[data-empty] { color: var(--pui-muted); }
+  .pui-field-filter-quiet .pui-choice-button, .pui-field-filter .pui-choice-button:where(:has(> .pui-choice-value[data-empty])) { color: var(--pui-muted); }
   @media (hover: hover) {
-    .pui-field-filter .pui-choice-button:hover .pui-choice-value { color: var(--pui-foreground); }
+    .pui-field-filter .pui-choice-button:hover { color: var(--pui-foreground); }
   }
-  .pui-field-filter .pui-choice-button[data-popup-open] .pui-choice-value { color: var(--pui-foreground); }
+  .pui-field-filter .pui-choice-button[data-popup-open] { color: var(--pui-foreground); }
+  .pui-field-filter .pui-choice-button:disabled { color: var(--pui-foreground-disabled); }
 
   /* Список под полем */
   .pui-choice-popup { width: max(var(--anchor-width), 200px); max-height: min(var(--available-height), 250px); padding: 4px; outline: none; }
@@ -188,7 +191,9 @@
   }
   .pui-segment-input:checked + .pui-segment { background: var(--pui-background); color: var(--pui-foreground); }
   :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segments { border-color: transparent; }
-  :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segment-input:checked + .pui-segment { background: var(--pui-background-secondary); }
+  /* В карточке выбранный вариант на подложке card-accent, как переключатель эмодзи и стикеров веба (EmojiStickerPicker.tsx bg-card-accent):
+     в тёмной теме светлее карточки, а не темнее, как был фон экрана */
+  :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segment-input:checked + .pui-segment { background: var(--pui-card-accent); }
   .pui-segment-input:focus-visible + .pui-segment { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-segment-input:disabled { cursor: default; }
   .pui-segments-icons .pui-segment { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; }

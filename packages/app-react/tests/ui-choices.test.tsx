@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -473,6 +474,8 @@ test("SegmentedControl: с текстом или только значками, 
   expect(radios.map((one) => one.getAttribute("aria-label"))).toEqual(["Карточки", "Таблица"]);
   await act(async () => radios[1]!.click());
   expect(onChange).toHaveBeenCalledWith("table");
+  // В карточке выбранный вариант на подложке card-accent, как переключатель эмодзи и стикеров веба: в тёмной теме светлее карточки
+  expect(readFileSync("src/ui/css/50-choices.css", "utf8")).toContain(":is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segment-input:checked + .pui-segment { background: var(--pui-card-accent); }");
 });
 
 test("RadioGroup, SegmentedControl, Filter: один выбран, значение наружу, занят выбираемый вариант", async () => {
@@ -685,6 +688,25 @@ test("variant=\"filter\": текст со стрелкой без подписи
   expect(rows).toHaveLength(4);
   expect(document.querySelector('[role="option"]')?.hasAttribute("data-muted")).toBe(true);
   expect(document.querySelector(".pui-choice-popup-filter")?.hasAttribute("data-moved")).toBe(false);
+});
+
+test("Select variant=\"filter\": приглушён, пока выбран первый вариант или ничего, другой выбор обычного цвета, стрелка цвета текста", async () => {
+  const el = await render(
+    <>
+      <Select variant="filter" label="Порядок" value="open" onChange={() => {}} options={STATUS} />
+      <Select variant="filter" label="Порядок" value="work" onChange={() => {}} options={STATUS} />
+      <Select variant="filter" label="Порядок" value={NONE} onChange={() => {}} options={STATUS} />
+      <Select variant="filter" label="Порядок" value={NONE} onChange={() => {}} options={undefined as typeof STATUS | undefined} />
+    </>
+  );
+  expect([...el.querySelectorAll(".pui-field-filter")].map((field) => field.classList.contains("pui-field-filter-quiet"))).toEqual([true, false, true, true]);
+  const css = readFileSync("src/ui/css/50-choices.css", "utf8");
+  expect(css).toContain(".pui-field-filter :is(.pui-choice-value, .pui-choice-value[data-empty], .pui-choice-chevron) { color: inherit; }");
+  expect(css).toMatch(/\.pui-field-filter \.pui-choice-button \{ width: auto; max-width: min\(100%, 256px\); gap: 4px;/);
+  expect(css).toContain(".pui-field-filter-quiet .pui-choice-button, .pui-field-filter .pui-choice-button:where(:has(> .pui-choice-value[data-empty])) { color: var(--pui-muted); }");
+  expect(css).toMatch(/@media \(hover: hover\) \{\s*\.pui-field-filter \.pui-choice-button:hover \{ color: var\(--pui-foreground\); \}/);
+  expect(readFileSync("src/ui/Select.tsx", "utf8")).toContain("sideOffset={filter ? 5 : 8}");
+  expect(errors).toEqual([]);
 });
 
 test("списки как в вебе: Select с пояснениями под правым краем поля, фильтр Select по содержимому, у сотрудников свой список и простой крестик", async () => {

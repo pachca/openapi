@@ -21,7 +21,11 @@ export interface SelectProps<V extends string = string> extends FieldBase, Base<
   placeholder?: string;
   /** Имя поля, его передаёт `form.field` */
   name?: string;
-  /** `filter` для строки фильтров над списком: текст со стрелкой без обводки и подписи, подпись читает только диктор. Текст приглушён, пока не наведёшь или не откроешь список. @default "field" */
+  /**
+   * `filter` для строки фильтров над списком: текст со стрелкой без обводки и подписи, подпись читает только диктор. Пока выбран
+   * первый вариант (обычно «Все» или порядок по умолчанию), текст приглушён и темнеет при наведении и открытии, другой выбранный
+   * вариант виден обычным цветом, как фильтры тредов и задач в вебе. @default "field"
+   */
   variant?: "field" | "filter";
 }
 
@@ -49,11 +53,13 @@ export function Select<V extends string>({
   const items = useMemo(() => toItems(options), [options]);
   const chosen = items?.find((item) => item.value === value);
   const filter = variant === "filter";
+  // Фильтр по умолчанию (первый вариант или ничего) приглушён, другой выбор виден, как text-foreground у фильтров тредов веба
+  const quiet = filter && (value === "" || value === items?.[0]?.value);
   // Список с пояснениями шире поля: встаёт под его правым краем, как поля выбора в настройках веба
   const described = items?.some((item) => item.description) ?? false;
 
   return (
-    <FieldFrame ids={ids} label={label} hideLabel={hideLabel || filter} hint={filter ? undefined : hint} error={filter ? undefined : error} required={required} className={cx(filter && "pui-field-filter pui-field-filter-quiet", className)} style={style}>
+    <FieldFrame ids={ids} label={label} hideLabel={hideLabel || filter} hint={filter ? undefined : hint} error={filter ? undefined : error} required={required} className={cx(filter && "pui-field-filter", quiet && "pui-field-filter-quiet", className)} style={style}>
       <div className="pui-choice">
         <Parts.Root
           value={chosen ? chosen.value : null}
@@ -78,7 +84,7 @@ export function Select<V extends string>({
             {busy ? <Spinner size={16} className="pui-choice-spinner" /> : <Chevron />}
           </Parts.Trigger>
           <Parts.Portal className="pui-portal">
-            <Parts.Positioner className="pui-positioner" positionMethod="fixed" align={described ? "end" : "start"} sideOffset={8} collisionPadding={popupPadding()} alignItemWithTrigger={false}>
+            <Parts.Positioner className="pui-positioner" positionMethod="fixed" align={described ? "end" : "start"} sideOffset={filter ? 5 : 8} collisionPadding={popupPadding()} alignItemWithTrigger={false}>
               <Parts.Popup className={cx("pui-popup pui-choice-popup", described ? "pui-choice-popup-described" : filter && "pui-choice-popup-hug")}>
                 <Parts.List className="pui-choice-list">
                   {items?.length ? (

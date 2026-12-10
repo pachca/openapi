@@ -170,6 +170,7 @@ export function SidebarExample() {
         { id: "general", label: "Общие", icon: "settings" },
         {
           title: "Доступ",
+          collapsible: true,
           items: [
             { id: "people", label: "Сотрудники", icon: "user", count: 24 },
             { id: "roles", label: "Роли и права", icon: "key-round" },

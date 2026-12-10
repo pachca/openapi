@@ -7,7 +7,7 @@ import { MoreError, useMore, type MoreMode } from "./internal/more.js";
 import { useOwnRef } from "./internal/refs.js";
 
 export interface LoadMoreProps extends Base<HTMLDivElement> {
-  /** Попросить следующую часть, обычно `setLimit(limit + 20)`. Пока новые записи не пришли, второй раз не просит. Отказ промиса показывает строку с ошибкой и кнопкой «Повторить» */
+  /** Попросить следующую часть, обычно `setLimit(limit + 20)`. Пока новые записи не пришли, второй раз не просит. Сетку перед ним рисует экран: пока `useQuery` с новым `limit` отдаёт `undefined`, держите в ней прежнюю часть (`const [shown, setShown] = useState(page); if (page && page !== shown) setShown(page)`), иначе экран станет короче и прокрутка уедет вверх. Отказ промиса показывает строку с ошибкой и кнопкой «Повторить» */
   onLoad: () => unknown;
   /** Есть ли записи после показанных. Без этого ничего не рисуется */
   hasMore: boolean;

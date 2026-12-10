@@ -10,8 +10,10 @@ interface MoreOptions {
   hasMore?: boolean;
   onLoadMore?: (() => unknown) | undefined;
   more?: MoreMode | undefined;
-  /** Сколько строк показано (List, Table). Без него, как у отдельного LoadMore, новые строки узнаются по сдвигу конца */
+  /** Сколько строк показано (List, Table). Без него, как у отдельного LoadMore, новые строки узнаются по блокам перед ним */
   count?: number | undefined;
+  /** Строк сейчас нет, потому что они грузятся: List и Table получили `undefined` */
+  loading?: boolean | undefined;
 }
 
 export interface More {
@@ -25,16 +27,25 @@ export interface More {
   target: (node: HTMLElement | null) => void;
   load: () => void;
   retry: () => void;
+  /**
+   * Попросили продолжение, и строки на время стали `undefined`: так делает `useQuery`, пока грузится ответ с новым `limit`.
+   * Список и таблица на это время показывают прежние строки и заготовку последней, а не три заготовки: иначе экран стал бы
+   * короче, и прокрутка уехала бы вверх
+   */
+  held: boolean;
 }
+
+/** Просьба о продолжении: только что попросили, на время просьбы строк не стало (держим прежние) или ничего не просили */
+type Ask = "asked" | "held" | null;
 
 /**
  * Продолжение длинного списка, как в вебе Пачки (employees.tsx, threads.tsx: InViewTrigger за 250 px до конца, threshold 0.01).
  * `scroll` просит само, когда конец показался, `button` только по нажатию. Пока новые строки не пришли, просьба не повторяется:
- * обработчик без промиса (`setLimit`) ждёт, пока изменится число строк или пропадёт `hasMore`, промис ждёт сам себя.
- * Отказ остаётся строкой с «Повторить», без уведомления. Ответ без новых строк больше не просит, пока конец не уйдёт из вида и не вернётся.
+ * обработчик без промиса (`setLimit`) ждёт ответа `useQuery` (строки на время стали `undefined` и вернулись), смены числа строк
+ * или пропажи `hasMore`, промис ждёт сам себя. Отказ остаётся строкой с «Повторить», без уведомления. Ответ без новых строк
+ * больше не просит, пока конец не уйдёт из вида и не вернётся.
  */
-export function useMore({ hasMore, onLoadMore, more = "scroll", count }: MoreOptions): More {
-  const shown = Boolean(hasMore) && onLoadMore !== undefined;
+export function useMore({ hasMore, onLoadMore, more = "scroll", count, loading = false }: MoreOptions): More {
   const [node, setNode] = useState<HTMLElement | null>(null);
   const [failure, setFailure] = useState<{ error: unknown } | null>(null);
   const [askedAt, setAskedAt] = useState<number | null>(null);
@@ -43,14 +54,36 @@ export function useMore({ hasMore, onLoadMore, more = "scroll", count }: MoreOpt
     setFailure({ error });
     setAskedAt(null);
   });
-  // Отдельный LoadMore не знает числа строк: конец сдвинулся, значит строки добавились
-  const [end, setEnd] = useState(0);
+  // Попросили, и в следующей отрисовке строк нет: это `useQuery` с новым `limit`, держим прежние до ответа. Строки есть: обработчик
+  // добавил их сам или ещё добавит, ждём смены их числа. Ответ после `undefined` пришёл: ждать больше нечего, даже если новых нет
+  const [ask, setAsk] = useState<Ask>(null);
+  if (ask === "asked") setAsk(loading ? "held" : null);
+  if (ask === "held" && !loading) {
+    setAsk(null);
+    setAskedAt(null);
+  }
+  const held = ask !== null && loading;
+  const shown = (Boolean(hasMore) || held) && onLoadMore !== undefined;
+  // Отдельный LoadMore не знает числа строк: строки добавились, если изменились блоки перед ним (карточки в той же строке сетки
+  // конец не сдвигают) или сдвинулся он сам
+  const [version, setVersion] = useState(0);
+  const position = useRef<number | null>(null);
   useEffect(() => {
     if (count !== undefined || !node) return;
     const next = positionOf(node);
-    if (next !== end) setEnd(next);
+    if (position.current !== null && next !== position.current) setVersion((n) => n + 1);
+    position.current = next;
   });
-  const key = count ?? end;
+  useEffect(() => {
+    const parent = node?.parentElement;
+    if (count !== undefined || !node || !parent || typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver((records) => {
+      if (records.some((record) => !node.contains(record.target))) setVersion((n) => n + 1);
+    });
+    observer.observe(parent, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [count, node]);
+  const key = held && askedAt !== null ? askedAt : (count ?? version);
   const waiting = shown && (busy || askedAt === key);
 
   // Продолжения не стало (кончился список, сменился отбор): прежняя просьба и отказ к новому списку не относятся
@@ -66,6 +99,7 @@ export function useMore({ hasMore, onLoadMore, more = "scroll", count }: MoreOpt
   const start = () => {
     if (!onLoadMore) return;
     setAskedAt(key);
+    setAsk("asked");
     void run(() => {
       const result = onLoadMore();
       // Промис завершился: строки уже пришли, ждать смены числа не нужно
@@ -105,7 +139,7 @@ export function useMore({ hasMore, onLoadMore, more = "scroll", count }: MoreOpt
     return () => observer.disconnect();
   }, [shown, more, key, waiting, failure, node]);
 
-  return { shown, waiting, failure, target: setNode, load, retry };
+  return { shown, waiting, failure, target: setNode, load, retry, held };
 }
 
 /**

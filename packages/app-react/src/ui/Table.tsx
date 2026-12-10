@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type MouseEvent, type ReactElement, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { ButtonGroup } from "./ButtonGroup.js";
 import { Checkbox } from "./Checkbox.js";
 import { Icon } from "./Icon.js";
@@ -72,7 +72,7 @@ export interface TableProps<T> extends Base<HTMLDivElement> {
   maxHeight?: number | string;
   /** Есть ли строки после показанных. Вместе с `onLoadMore` в конце встаёт продолжение */
   hasMore?: boolean;
-  /** Попросить следующую часть, обычно `setLimit(limit + 50)`. Пока новые строки не пришли, последней стоит строка-заготовка. Отказ промиса показывает строку с ошибкой и кнопкой «Повторить» */
+  /** Попросить следующую часть, обычно `setLimit(limit + 50)`. Пока новые строки не пришли, последней стоит строка-заготовка, а прежние остаются на месте, даже если `useQuery` с новым `limit` на это время отдал `undefined`: прокрутка не уезжает. Отказ промиса показывает строку с ошибкой и кнопкой «Повторить» */
   onLoadMore?: () => unknown;
   /** Как открыть продолжение: `scroll` грузит само, когда конец показался при прокрутке, для таблицы последним блоком экрана; `button` ставит в конец строку «Показать ещё», когда ниже на экране есть блоки или кнопки. Номера страниц даёт `Pagination`. @default "scroll" */
   more?: MoreMode;
@@ -86,7 +86,7 @@ const OWN = ".pui-table-open";
 /** Таблица: строки и столбцы данными. Широкая прокручивается внутри себя, в узком месте прячет столбцы с `hideInPanel`. Длинную показывает частями: `hasMore` и `onLoadMore`. */
 export function Table<T>({
   label,
-  rows,
+  rows: given,
   columns,
   rowKey,
   onRowClick,
@@ -113,7 +113,13 @@ export function Table<T>({
   const [busy, run] = useBusy();
   const [sorting, runSort] = useBusy();
   const [active, setActive] = useState<string | number>();
-  const next = useMore({ hasMore, onLoadMore, more, count: rows?.length ?? 0 });
+  const next = useMore({ hasMore, onLoadMore, more, count: given?.length ?? 0, loading: given === undefined });
+  // Последние показанные строки: пока грузится продолжение, а строк на время нет (`useQuery` с новым `limit`), стоят они
+  const kept = useRef<readonly T[] | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (given !== undefined && given.length > 0) kept.current = given;
+  });
+  const rows = next.held && kept.current !== undefined ? kept.current : given;
   const tail = rows !== undefined && rows.length > 0 && next.shown;
   const clickable = Boolean(onRowClick || rowLink);
   const selectable = selected !== undefined && onSelectedChange !== undefined;

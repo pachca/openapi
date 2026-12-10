@@ -1051,6 +1051,48 @@ test("Table: hasMore ставит последней строку-заготов
   vi.unstubAllGlobals();
 });
 
+test("Table: пока useQuery с новым limit отдаёт undefined, прежние строки и выбор стоят, последней заготовка", async () => {
+  vi.stubGlobal("IntersectionObserver", SeenObserver);
+  const onLoadMore = vi.fn();
+  let answer: () => void = () => {};
+  function App() {
+    const [limit, setLimit] = useState(2);
+    const [loaded, setLoaded] = useState(2);
+    answer = () => setLoaded(limit);
+    const rows = loaded === limit ? [...ROWS, ...ROWS.map((row) => ({ ...row, id: row.id + 10 }))].slice(0, limit) : undefined;
+    return (
+      <Table
+        label="Заявки"
+        rows={rows}
+        columns={COLUMNS}
+        rowKey={(row) => row.id}
+        selected={[1]}
+        onSelectedChange={() => {}}
+        hasMore={rows ? true : undefined}
+        onLoadMore={() => (onLoadMore(), setLimit(limit + 2))}
+      />
+    );
+  }
+  const el = await render(<App />);
+  await wait(10);
+  expect(onLoadMore).toHaveBeenCalledTimes(1);
+  // Не три заготовки во всю таблицу, а прежние две строки с отметкой и заготовка последней: таблица не короче
+  const body = all("tbody > tr", el);
+  expect(body).toHaveLength(3);
+  expect(body[0]!.getAttribute("data-selected")).toBe("true");
+  expect(el.querySelectorAll(".pui-table-wait")).toHaveLength(0);
+  expect(body[2]!.matches(".pui-table-more[aria-hidden=true]")).toBe(true);
+  expect($("table", el).getAttribute("aria-busy")).toBe("true");
+  expect($(".pui-table", el).style.getPropertyValue("--pui-table-rows")).toBe("3");
+  await wait(10);
+  expect(onLoadMore).toHaveBeenCalledTimes(1);
+  vi.stubGlobal("IntersectionObserver", undefined);
+  await act(async () => answer());
+  expect(all("tbody > tr:not(.pui-table-more)", el)).toHaveLength(4);
+  expect($("table", el).getAttribute("aria-busy")).toBeNull();
+  vi.unstubAllGlobals();
+});
+
 test("Table: more=\"button\" строкой «Показать ещё», она не открывает строку и без флажка; отказ строкой с ролью alert", async () => {
   vi.stubGlobal("IntersectionObserver", SeenObserver);
   const onRowClick = vi.fn();

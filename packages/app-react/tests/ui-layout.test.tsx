@@ -741,6 +741,75 @@ test("List: hasMore и onLoadMore ставят последней строку-�
   expect($("ul").getAttribute("aria-busy")).toBeNull();
 });
 
+test("List: пока useQuery с новым limit отдаёт undefined, прежние строки стоят, последней заготовка, прокрутка не уезжает", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  FakeObserver.visible = true;
+  const load = vi.fn();
+  let answer: (count?: number) => void = () => {};
+  let filter: () => void = () => {};
+  // Как useQuery(api.items.page, { status, limit }): с новыми аргументами undefined, пока не пришёл ответ
+  function App() {
+    const [args, setArgs] = useState({ status: "open", limit: 2 });
+    const [page, setPage] = useState<{ key: string; count: number } | null>({ key: "open:2", count: 2 });
+    answer = (count = args.limit) => setPage({ key: `${args.status}:${args.limit}`, count });
+    filter = () => setArgs({ status: "done", limit: 2 });
+    const items = page?.key === `${args.status}:${args.limit}` ? rows(page.count) : undefined;
+    return (
+      <List label="Заявки" hasMore={items ? true : undefined} onLoadMore={() => (load(), setArgs({ ...args, limit: args.limit + 2 }))}>
+        {items}
+      </List>
+    );
+  }
+  await show(<App />);
+  await settle();
+  expect(load).toHaveBeenCalledTimes(1);
+  // Строки на время стали undefined: не три заготовки, а прежние две и заготовка последней
+  expect([...el.querySelectorAll("ul > li")].map((li) => li.textContent)).toEqual(["Заявка 1", "Заявка 2", ""]);
+  expect($("ul > li:last-child").matches(".pui-list-more.pui-list-skeleton")).toBe(true);
+  expect(el.querySelectorAll(".pui-list-skeleton")).toHaveLength(1);
+  expect($("ul").getAttribute("aria-busy")).toBe("true");
+  await settle();
+  expect(load).toHaveBeenCalledTimes(1);
+  // Ответ пришёл, конец ниже экрана: четыре строки, второй раз не просим
+  FakeObserver.visible = false;
+  await act(async () => answer());
+  await settle();
+  expect(el.querySelectorAll(".pui-list-item:not(.pui-list-skeleton)")).toHaveLength(4);
+  expect($("ul").getAttribute("aria-busy")).toBeNull();
+  expect(load).toHaveBeenCalledTimes(1);
+  // Ответ без новых строк: ждать больше нечего, сам не просит, пока конец не уйдёт из вида и не вернётся
+  await FakeObserver.set(true);
+  expect(load).toHaveBeenCalledTimes(2);
+  await act(async () => answer(4));
+  await settle();
+  expect($("ul").getAttribute("aria-busy")).toBeNull();
+  expect(load).toHaveBeenCalledTimes(2);
+  // Сменился отбор без просьбы о продолжении: это новый список, три заготовки
+  await act(async () => filter());
+  expect(el.querySelectorAll(".pui-list-skeleton")).toHaveLength(3);
+  expect(el.textContent).not.toContain("Заявка");
+});
+
+test("List more=\"button\": после ответа без новых строк кнопка «Показать ещё» снова нажимается", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  let answer: () => void = () => {};
+  function App() {
+    const [limit, setLimit] = useState(2);
+    const [loaded, setLoaded] = useState(2);
+    answer = () => setLoaded(limit);
+    return (
+      <List label="Заявки" hasMore={loaded === limit || undefined} onLoadMore={() => setLimit(limit + 2)} more="button">
+        {loaded === limit ? rows(2) : undefined}
+      </List>
+    );
+  }
+  await show(<App />);
+  await click($(".pui-more-button"));
+  expect([...el.querySelectorAll("ul > li")].map((li) => li.textContent)).toEqual(["Заявка 1", "Заявка 2", ""]);
+  await act(async () => answer());
+  expect($(".pui-more-button").textContent).toBe("Показать ещё");
+});
+
 test("List: ответ без новых строк больше не просит, пока конец не уйдёт из вида и не вернётся", async () => {
   vi.stubGlobal("IntersectionObserver", FakeObserver);
   FakeObserver.visible = true;
@@ -962,6 +1031,38 @@ test("LoadMore: грузит сам, пока записи добавляютс�
   await show(<App />);
   for (let i = 0; i < 6; i++) await settle();
   expect(load).toHaveBeenCalledTimes(3);
+});
+
+test("LoadMore: карточки в той же строке сетки конец не сдвигают, но ожидание кончается, и кнопка снова нажимается", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top: 500 }) as DOMRect);
+  let answer: () => void = () => {};
+  const load = vi.fn();
+  function App() {
+    const [limit, setLimit] = useState(2);
+    const [shown, setShown] = useState(2);
+    answer = () => setShown(limit);
+    return (
+      <>
+        <Grid>
+          {Array.from({ length: shown }, (_, index) => (
+            <Card key={index} title={`Идея ${index + 1}`} />
+          ))}
+        </Grid>
+        <LoadMore hasMore onLoad={() => (load(), setLimit(limit + 2))} more="button" />
+      </>
+    );
+  }
+  await show(<App />);
+  await click($(".pui-load-more > button"));
+  expect(load).toHaveBeenCalledTimes(1);
+  expect($(".pui-load-more > button").getAttribute("aria-busy")).toBe("true");
+  await act(async () => answer());
+  await settle();
+  expect(el.querySelectorAll(".pui-card")).toHaveLength(4);
+  expect($(".pui-load-more > button").hasAttribute("aria-busy")).toBe(false);
+  await click($(".pui-load-more > button"));
+  expect(load).toHaveBeenCalledTimes(2);
 });
 
 test("ListItem в узком месте: сумма под описанием, кнопки в конце остаются справа, как строки ботов в вебе", () => {

@@ -57,6 +57,13 @@ const OPERATION_OVERRIDES: Record<string, string> = {
   'GET /apps/{id}/secrets': '/api/apps/list-secrets',
   'PUT /apps/{id}/secrets/{name}': '/api/apps/set-secret',
   'DELETE /apps/{id}/secrets/{name}': '/api/apps/delete-secret',
+  'GET /apps/{id}/access': '/api/apps/get-access',
+  'PUT /apps/{id}/access': '/api/apps/update-access',
+  'GET /apps/{id}/audiences': '/api/apps/list-audiences',
+  'PUT /apps/{id}/audiences/{name}': '/api/apps/update-audience',
+  'GET /apps/{id}/connectors': '/api/apps/list-connectors',
+  'PUT /apps/{id}/connectors/{name}': '/api/apps/set-connector',
+  'DELETE /apps/{id}/connectors/{name}': '/api/apps/delete-connector',
 };
 
 export function generateUrlFromOperation(endpoint: Endpoint): string {

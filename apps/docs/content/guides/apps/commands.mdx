@@ -221,13 +221,13 @@ OLD_KEY	не объявлен в текущей версии
 
 <AppRef id="command:connector" />
 
-Настройки OAuth-клиента для [входа сотрудников во внешний сервис](/guides/apps/services#vhod-ot-imeni-sotrudnika). Они общие для компании: коннектор с таким именем у всех её приложений входит через один клиент. Менять их могут владелец и администраторы пространства.
+Настройки OAuth-клиента для [входа сотрудников во внешний сервис](/guides/apps/services#vhod-ot-imeni-sotrudnika). Они общие для компании: коннектор с таким именем у всех её приложений входит через один клиент. Менять их могут владелец и администраторы пространства. За подкомандами стоят методы [Список коннекторов приложения](GET /apps/{id}/connectors), [Задание OAuth-клиента коннектора](PUT /apps/{id}/connectors/{name}) и [Удаление OAuth-клиента коннектора](DELETE /apps/{id}/connectors/{name}), без папки приложения те же действия дают `pachca apps list-connectors`, `set-connector` и `delete-connector`.
 
 | Подкоманда | Что делает | Куда печатает |
 | --- | --- | --- |
 | `connector set ИМЯ` | Задаёт или заменяет клиент: адрес входа, адрес обмена кода, client id, client secret | stderr |
 | `connector list` | Коннекторы текущей версии: имя, «настроен» или «не настроен», хосты и права через табуляцию | stdout |
-| `connector rm ИМЯ` | Удаляет клиент: сотрудники больше не смогут войти, уже вошедшие работают до отзыва токена | stderr |
+| `connector rm ИМЯ` | Удаляет клиент: сотрудники больше не смогут войти, а токены уже вошедших платформа без клиента не обновит | stderr |
 
 Имя берётся из `connector({ name })` в коде текущей версии. `list` в конце печатает адрес возврата (redirect URI): его вписывают в OAuth-клиент в сервисе. Client secret вводят скрыто или передают потоком, как значение [секрета](#komanda-secret), в аргументы его не кладут.
 
@@ -308,14 +308,18 @@ npm create @pachca/app@latest -- --list
 | Список приложений | нет | [Список приложений](GET /apps) | `pachca_list_apps` |
 | Создать приложение | `ship` в первый раз | [Новое приложение](POST /apps) | `pachca_create_app` |
 | Узнать версию и доступ | нет | [Информация о приложении](GET /apps/{id}) | `pachca_get_app` |
-| Название, иконка, доступ | `edit` | [Редактирование приложения](PUT /apps/{id}) | `pachca_update_app` |
+| Название, иконка, показ в «Обзоре» | `edit` | [Редактирование приложения](PUT /apps/{id}) | `pachca_update_app` |
+| Кто открывает приложение | нет, `pachca apps get-access` и `update-access` | [Аудитория по умолчанию](GET /apps/{id}/access), [Изменение аудитории по умолчанию](PUT /apps/{id}/access) | `pachca_get_app_access`, `pachca_update_app_access` |
+| Состав аудиторий функций | нет, `pachca apps list-audiences` и `update-audience` | [Список аудиторий приложения](GET /apps/{id}/audiences), [Изменение состава аудитории](PUT /apps/{id}/audiences/{name}) | `pachca_list_app_audiences`, `pachca_update_app_audience` |
 | Загрузить версию | `ship` | [Загрузка версии](POST /apps/{id}/versions) | нет |
 | Исходники текущей версии | `pull` | [Исходники приложения](GET /apps/{id}/source) | нет |
 | Журнал | `logs` | [Журнал приложения](GET /apps/{id}/logs) | `pachca_list_app_logs` |
 | Имена секретов | `secret list` | [Список секретов приложения](GET /apps/{id}/secrets) | `pachca_list_app_secrets` |
 | Задать секрет | `secret set` | [Задание секрета приложения](PUT /apps/{id}/secrets/{name}) | нет |
 | Удалить секрет | `secret rm` | [Удаление секрета приложения](DELETE /apps/{id}/secrets/{name}) | нет |
-| Коннекторы и их настройка | `connector list`, `connector set`, `connector rm` | `GET /apps/{id}/connectors`, `PUT` и `DELETE /apps/{id}/connectors/{name}` | нет |
+| Коннекторы | `connector list` | [Список коннекторов приложения](GET /apps/{id}/connectors) | `pachca_list_app_connectors` |
+| Задать клиент коннектора | `connector set` | [Задание OAuth-клиента коннектора](PUT /apps/{id}/connectors/{name}) | нет |
+| Удалить клиент коннектора | `connector rm` | [Удаление OAuth-клиента коннектора](DELETE /apps/{id}/connectors/{name}) | нет |
 | Удалить приложение | `delete` | [Удаление приложения](DELETE /apps/{id}) | `pachca_delete_app` |
 
 Приложение, созданное методом API или через MCP, ещё пустое. Первую версию в него можно загрузить из любой папки командой `npx pachca-app ship --app <id>`.

@@ -95,7 +95,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
   const web = a.url === DEFAULT_API ? `https://app.pachca.com/app/${encodeURIComponent(app)}` : undefined;
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
   if (fresh && opts.mode === 'production') {
-    io.err(`  Новое приложение открывает только автор, в списке приложений его нет. Кому открыть, задают владелец и администраторы в настройках приложения в Пачке. Показать в списке: ${c.bold('npx pachca-app edit --listed')}\n\n`);
+    io.err(`  Новое приложение открывает только автор, в списке приложений его нет. Кому открыть, задают владелец и администраторы: ${c.bold(`pachca apps update-access ${app} --rules '[{"users":[ID]}]'`)}. Показать в списке: ${c.bold('npx pachca-app edit --listed')}\n\n`);
   }
   io.out(`${app}\n`);
   return app;
@@ -386,14 +386,17 @@ export async function secret(io: Io, a: Api, t: Target, sub: string | undefined,
 
 const CONNECTOR_NAME = /^[a-z][a-z0-9-]{0,31}$/;
 
-/** Коннектор приложения: объявлен в текущей версии (`connectors` в app.json), `configured` значит, что администратор задал OAuth-клиент. */
+/**
+ * Коннектор приложения из `GET /apps/{id}/connectors`: объявлен в текущей версии (`connectors` в app.json), `configured`
+ * значит, что администратор задал OAuth-клиент. Поля как в ответе API, в snake_case: сгенерированный `AppConnector` в camelCase.
+ */
 interface AppConnector {
   name: string;
   hosts: string[];
   scopes: string[];
   configured: boolean;
   enabled: boolean;
-  redirect_uri?: string;
+  redirect_uri: string;
 }
 
 export interface ConnectorFlags {
@@ -413,9 +416,8 @@ export async function connector(io: Io, a: Api, t: Target, sub: string | undefin
   }
   const base = `/apps/${encodeURIComponent(appOf(io.cwd, a, t))}/connectors`;
   if (sub === 'list') {
-    const r = await call<AppConnector[] | { connectors?: AppConnector[]; redirect_uri?: string }>(io, a, 'GET', base);
-    const list = Array.isArray(r) ? r : (r?.connectors ?? []);
-    const redirect = (Array.isArray(r) ? undefined : r?.redirect_uri) ?? list.find((c) => c.redirect_uri)?.redirect_uri;
+    const list = (await call<AppConnector[]>(io, a, 'GET', base)) ?? [];
+    const redirect = list.find((c) => c.redirect_uri)?.redirect_uri;
     for (const c of list) {
       const note = !c.enabled ? 'вход выключен: у платформы не задан публичный адрес' : c.configured ? 'настроен' : 'не настроен';
       io.out(`${c.name}\t${note}\t${c.hosts.join(',')}${c.scopes.length ? `\t${c.scopes.join(' ')}` : ''}\n`);

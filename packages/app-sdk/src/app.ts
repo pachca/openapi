@@ -13,7 +13,7 @@ export type BuiltConnection = { secret?: string; header?: string; prefix?: strin
 export type BuiltConnector = { hosts: readonly string[]; scopes?: readonly string[] };
 export type BuiltWebhook = { signature?: { header?: string; secret?: string }; allow?: readonly string[]; id?: { header?: string; json?: string }; verify?: boolean; body?: unknown };
 
-/** Аудитория: название и описание для админа. Ключ записи это имя экспорта `audience`. Состав задаёт админ в настройках приложения. */
+/** Аудитория: название и описание для админа. Ключ записи это имя экспорта `audience`. Состав задают владелец и администраторы: `pachca apps update-audience`. */
 export type BuiltAudience = { name?: string; docs?: string };
 
 /** Функция в `app.json`: вид, схемы и объявления как в коде, хосты `fetch` строками. */

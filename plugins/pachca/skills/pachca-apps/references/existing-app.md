@@ -35,12 +35,12 @@
 
 ## A colleague cannot open it
 
-Ask for one thing: a screenshot of what is written instead of the app, the link they pressed and where they opened it. Check `listed` and `version` yourself. Who is in the default audience the API does not show: ask the person to look in the app settings in Pachca.
+Ask for one thing: a screenshot of what is written instead of the app, the link they pressed and where they opened it. Check `listed` and `version` yourself, and who is in the default audience with `pachca_get_app_access` (`pachca apps get-access <id>`).
 
 | What they see                                                                                 | What it is                                                                                                                                                                                           |
 | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Opened outside Pachca: Outlook, the app's own address in a browser tab                        | Apps open only inside Pachca: on a computer in the browser signed in to it or in the desktop app, on a phone in the Pachca app for iOS or Android. A link to the app in a Pachca chat opens it there |
-| «Нет доступа к приложению»                                                                    | First compare the id in the link with the working app: a link to the copy shows this too, send the right one. Otherwise they are not in the default audience: the owner or an administrator adds them in the app settings in Pachca, whom to add is the person's answer |
+| «Нет доступа к приложению»                                                                    | First compare the id in the link with the working app: a link to the copy shows this too, send the right one. Otherwise they are not in the default audience: add a rule with `pachca_update_app_access`, keeping the rules already there (the list is replaced whole), whom to add is the person's answer |
 | «Приложение ещё не загружено»                                                                 | The first upload stopped at consent                                                                                                                                                                  |
 | «Приложение не найдено»                                                                       | Deleted, or another workspace                                                                                                                                                                        |
 | «Приложение устарело»                                                                         | Update the SDK in the folder and upload                                                                                                                                                              |
@@ -83,11 +83,11 @@ Ask once: «Оставить вид как есть или собрать экр
 
 - Save the evidence first: `npx pachca-app logs -n 200` (or `pachca_list_app_logs`). The log keeps the last 200 records and is empty after the platform restarts.
 - Choose with the person: a repair through the copy, or the previous code from git as a new version.
-- A leak: offer to remove everyone from the default audience while it is repaired: the owner or an administrator does it in the app settings in Pachca. The screen shuts for everyone removed, their access is reset, the data, the bot and the schedule stay, and administrators still manage the app and add people back. `--no-listed` only hides it from «Обзор» and closes nothing. Other brakes: revoking consents, removing the bot from a chat.
+- A leak: offer to remove everyone from the default audience while it is repaired: save the rules from `pachca_get_app_access`, then `pachca_update_app_access` with `rules: []` (`pachca apps update-access <id> --rules '[]'`). The screen shuts for everyone removed, their access is reset, the data, the bot and the schedule stay, and administrators still manage the app and add people back. `--no-listed` only hides it from «Обзор» and closes nothing. Other brakes: revoking consents, removing the bot from a chat.
 
 ## What apps the workspace has
 
-- The list, `listed`, the log and deletion come from the tools, `pachca apps` commands and the API, so this works without a terminal. Who is in the default audience is seen only in the app settings in Pachca. Read only, change nothing.
+- The list, `listed`, the log and deletion come from the tools, `pachca apps` commands and the API, so this works without a terminal. Who opens each app: `pachca_get_app_access`, who is in the audiences of its functions: `pachca_list_app_audiences`. Read only, change nothing.
 - The steps of the review are the prompt on <https://dev.pachca.com/guides/apps/admin.md>. The owner and administrators see every app of the workspace in the list, whatever `listed` and the default audience.
 - Mark and offer an action for each: the author left or was demoted, an app whose default audience is still only its author while others need it, an unknown host in the log, a key not set, a forgotten copy (quotas are shared by the whole workspace), an app without a version.
 - Consents employees gave and the audit log → `pachca-admin`. In the log an app shows only by the events of its bot: «Журнал аудита» at <https://dev.pachca.com/guides/apps/admin.md>.

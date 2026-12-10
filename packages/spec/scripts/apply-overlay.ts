@@ -68,6 +68,8 @@ const RU_TO_EN: Record<string, string> = {
 	'Бот задач': 'Tasks bot',
 	'Заметки': 'Notes',
 	'Заметки команды': 'Team notes',
+	'Менеджеры заказов': 'Order managers',
+	'Менеджеры, которые ведут заказы': 'Managers who handle orders',
 	'Таблица notes создана': 'Table notes created',
 	'Таблица exports создана': 'Table exports created',
 	'Бот релизов': 'Release bot',

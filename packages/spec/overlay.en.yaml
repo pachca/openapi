@@ -6153,7 +6153,7 @@ actions:
 
         Changes the name, the icon and `listed` without a new version. The name changes for the app's bot too. An empty name or one longer than 255 characters, an icon longer than 16 characters and a `listed` that is not a boolean respond `400`, nothing changes.
 
-        `listed` only shows the app in the list and search of its default audience or removes it from there. It does not change who can open the app and does not reset employees' access. Only the default audience opens the app, its members are changed in the app settings in Pachca. An employee removed from the default audience loses access to the app. An empty default audience means nobody can open the app.
+        `listed` only shows the app in the list and search of its default audience or removes it from there. It does not change who can open the app and does not reset employees' access. Only the default audience opens the app, it is changed with [Change default audience](PUT /apps/{id}/access).
 
         The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].delete
@@ -6536,3 +6536,212 @@ actions:
         csp: "The app frontend broke the browser restrictions"
         event: "A Pachca event for the app: accepted or not, the reason is in `reason`"
         platform: "A version upload or its refusal (the refusal code is in `reason`), a platform warning about the version"
+  - target: $.paths['/apps/{id}/access'].get
+    update:
+      description: |-
+        Default audience
+
+        Who opens the app. Only those in the default audience open it: the author, the owner and administrators who are not in it do not open the app, but manage it. `rules: null` means «all employees»: the roles `owner`, `admin` and `user`, without guests, multi-guests and bots. An empty list means nobody can open the app. A new app has only its author there.
+
+        The audience is changed with [Change default audience](PUT /apps/{id}/access). Whether the app is shown to it in the list and search of apps is decided by `listed` in [Edit app](PUT /apps/{id}).
+
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/access'].put
+    update:
+      description: |-
+        Change default audience
+
+        Replaces the default audience as a whole, without a new version. `rules: null` opens the app to all employees (the roles `owner`, `admin` and `user`), a list of rules opens it to those who match at least one rule, an empty list leaves nobody, the author included. A rule is an object with exactly one field `users`, `tags`, `chats` or `roles` and a list of 1 to 500 values. Users, tags and chats only of this workspace.
+
+        Whoever was in the previous audience and is not in the new one loses access: the apps platform closes their connections to the app and no longer accepts the launch tokens issued to them earlier. The app data, its bot and `listed` do not change. The response is the default audience after the change.
+
+        A request without `rules` responds `422` with the `blank` code, it does not open the app to everyone. `rules` that is not a list, more than 100 rules, a rule not of one field, an empty list of values or more than 500, an unknown role, a user, tag or chat not of the workspace respond `422` with the `invalid` code, nothing changes.
+
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/audiences'].get
+    update:
+      description: |-
+        List app audiences
+
+        The audiences the code of the current version declares (`audience()` exports), with their members. A function with `audiences` is called only by someone who opens the app and is in at least one of its audiences. A new audience comes with a version empty, one removed from the code disappears with its members, the members of the others are kept on a version upload. An empty list if there are no audiences or no versions.
+
+        The members are changed with [Change audience members](PUT /apps/{id}/audiences/{name}).
+
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/audiences/{name}'].put
+    update:
+      description: |-
+        Change audience members
+
+        Replaces the members of one audience as a whole, without a new version. The rules are the same as for the default audience in [Change default audience](PUT /apps/{id}/access): an object with exactly one field `users`, `tags`, `chats` or `roles` and a list of 1 to 500 values. An empty list closes the audience: nobody calls its functions. The audiences themselves are declared by the code, this method neither creates nor deletes an audience.
+
+        After the change access to the app is reset for everyone: the apps platform closes the connections and no longer accepts the launch tokens issued earlier, an employee gets the new audiences the next time they open the app. The response is all audiences of the app after the change.
+
+        No `rules`, `rules` that is not a list, more than 100 rules, a rule not of one field, an empty list of values or more than 500, an unknown role, a user, tag or chat not of the workspace respond `422` with the `invalid` code. An audience that the current version does not have responds `404` with the `not_found` code. In both cases nothing changes.
+
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/connectors'].get
+    update:
+      description: |-
+        List app connectors
+
+        The connectors of the current version (`connector()` in the code) and the state of their OAuth clients on the apps platform. Through a connector functions call an external service on behalf of an employee: everyone signs in to the service themselves, the platform keeps their token. For employees to sign in, the owner or an administrator registers an OAuth client in the service with the redirect address from `redirect_uri` and sets it with [Set connector OAuth client](PUT /apps/{id}/connectors/{name}).
+
+        The method does not return the client id and the client secret. An empty list if there are no connectors or no versions. If the apps platform did not respond, the method responds `502`.
+
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/connectors/{name}'].put
+    update:
+      description: |-
+        Set connector OAuth client
+
+        Creates or replaces the OAuth client of a connector declared in the current version of the app. The client is shared by the workspace: a connector with this name signs in through it in all its apps. The client id and the secret are kept only by the apps platform, no method returns them.
+
+        A name not of `[a-z][a-z0-9-]*` or longer than 32 characters and a connector the current version does not have respond `422` with the `invalid` code. A field with no value, empty or not a string responds `422` with the `blank` code. `authorize_url` or `token_url` longer than 2048 bytes, `client_id` or `client_secret` longer than 4096 bytes respond `422` with the `invalid` code, as does a refusal of the platform, for example an address that is not `https`: then the reason is in the error text. If the apps platform did not respond, the method responds `502`.
+
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/connectors/{name}'].delete
+    update:
+      description: |-
+        Delete connector OAuth client
+
+        Erases the OAuth client of a connector on the apps platform. The client is shared by the workspace, so sign-in through a connector with this name disappears in all its apps: employees no longer sign in to the service, and the platform cannot refresh the tokens of those already signed in without the client. It also deletes the client of a connector no longer in the code, so that the secret does not stay on the platform.
+
+        A name not of `[a-z][a-z0-9-]*` or longer than 32 characters responds `422` with the `invalid` code. A connector that this app does not have but another app of the workspace has responds `422` with the `invalid` code too: its client cannot be erased with this method. If the apps platform did not respond, the method responds `502`.
+
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/access'].get.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/access'].put.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/audiences'].get.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/audiences/{name}'].put.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/audiences/{name}'].put.parameters[?(@.name=='name')]
+    update:
+      description: "Audience name: `key` from [List app audiences](GET /apps/{id}/audiences)"
+  - target: $.paths['/apps/{id}/connectors'].get.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/connectors/{name}'].put.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/connectors/{name}'].put.parameters[?(@.name=='name')]
+    update:
+      description: "Connector name: `name` from [List app connectors](GET /apps/{id}/connectors)"
+  - target: $.paths['/apps/{id}/connectors/{name}'].delete.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/connectors/{name}'].delete.parameters[?(@.name=='name')]
+    update:
+      description: "Connector name"
+  - target: $.components.schemas.AppAudienceRole
+    update:
+      description: "Workspace role for an audience rule"
+      x-enum-descriptions:
+        owner: "Workspace owner"
+        admin: "Administrator"
+        user: "Employee"
+        multi_guest: "Multi-guest"
+        guest: "Guest"
+  - target: $.components.schemas.AppAudienceUsersRule
+    update:
+      description: "Audience rule by users"
+  - target: $.components.schemas.AppAudienceUsersRule.properties.users
+    update:
+      description: "IDs of workspace users, 1 to 500. A bot gets into an audience only this way, by its ID."
+  - target: $.components.schemas.AppAudienceTagsRule
+    update:
+      description: "Audience rule by tags"
+  - target: $.components.schemas.AppAudienceTagsRule.properties.tags
+    update:
+      description: "IDs of workspace tags, 1 to 500: the audience is everyone who has at least one of them"
+  - target: $.components.schemas.AppAudienceChatsRule
+    update:
+      description: "Audience rule by chats"
+  - target: $.components.schemas.AppAudienceChatsRule.properties.chats
+    update:
+      description: "IDs of workspace chats, 1 to 500: the audience is all members of at least one of them"
+  - target: $.components.schemas.AppAudienceRolesRule
+    update:
+      description: "Audience rule by roles"
+  - target: $.components.schemas.AppAudienceRolesRule.properties.roles
+    update:
+      description: "Workspace roles, 1 to 5: the audience is everyone who has one of them. A role does not include bots."
+  - target: $.components.schemas.AppAudienceRule
+    update:
+      description: "Audience rule: an object with exactly one field `users`, `tags`, `chats` or `roles` and a non-empty list of values. A person is in the audience if they match at least one rule."
+  - target: $.components.schemas.AppAccess
+    update:
+      description: "Default audience: who opens the app"
+  - target: $.components.schemas.AppAccess.properties.rules
+    update:
+      description: "Rules of the default audience. `null`: all employees, that is the roles `owner`, `admin` and `user`, without guests, multi-guests and bots. An empty list: nobody opens the app."
+  - target: $.components.schemas.AppAccessRequest
+    update:
+      description: "Request to change the default audience"
+  - target: $.components.schemas.AppAccessRequest.properties.rules
+    update:
+      description: "Rules of the default audience, up to 100. `null` opens the app to all employees (the roles `owner`, `admin` and `user`), an empty list leaves nobody. The field is required: a request without it does not open the app to everyone."
+  - target: $.components.schemas.AppAudience
+    update:
+      description: "App audience: the code declares it, the owner and administrators set its members"
+  - target: $.components.schemas.AppAudience.properties.key
+    update:
+      description: "Audience name in the code: the name of the `audience()` export. Functions name it in `audiences`."
+  - target: $.components.schemas.AppAudience.properties.name
+    update:
+      description: "Audience title"
+  - target: $.components.schemas.AppAudience.properties.docs
+    update:
+      description: "Description by the author: who is in the audience and why they need access"
+  - target: $.components.schemas.AppAudience.properties.rules
+    update:
+      description: "Audience members. An empty list: nobody is in the audience, and nobody calls its functions."
+  - target: $.components.schemas.AppAudienceRequest
+    update:
+      description: "Request to change audience members"
+  - target: $.components.schemas.AppAudienceRequest.properties.rules
+    update:
+      description: "Audience members as a whole, up to 100 rules. An empty list closes the audience."
+  - target: $.components.schemas.AppConnector
+    update:
+      description: "App connector and the state of its OAuth client"
+  - target: $.components.schemas.AppConnector.properties.name
+    update:
+      description: "Connector name: `name` from `connector()` in the app code"
+  - target: $.components.schemas.AppConnector.properties.hosts
+    update:
+      description: "Hosts of the service that functions call with an employee's token"
+  - target: $.components.schemas.AppConnector.properties.scopes
+    update:
+      description: "Scopes the app asks of the service"
+  - target: $.components.schemas.AppConnector.properties.configured
+    update:
+      description: "The OAuth client is set. While `false`, employees do not sign in to the service."
+  - target: $.components.schemas.AppConnector.properties.enabled
+    update:
+      description: "The apps platform accepts the return from a sign-in to a service. One value for all connectors: `false` means sign-in does not work in any of them until the platform is configured."
+  - target: $.components.schemas.AppConnector.properties.redirect_uri
+    update:
+      description: "Redirect address (redirect URI), one for all connectors. It is entered in the OAuth client when it is registered in the service."
+  - target: $.components.schemas.AppConnectorRequest
+    update:
+      description: "Connector OAuth client"
+  - target: $.components.schemas.AppConnectorRequest.properties.authorize_url
+    update:
+      description: "Address of the service sign-in page (authorize URL), `https`, up to 2048 bytes"
+  - target: $.components.schemas.AppConnectorRequest.properties.token_url
+    update:
+      description: "Address of the code-for-token exchange (token URL), `https`, up to 2048 bytes"
+  - target: $.components.schemas.AppConnectorRequest.properties.client_id
+    update:
+      description: "Client ID in the service, up to 4096 bytes"
+  - target: $.components.schemas.AppConnectorRequest.properties.client_secret
+    update:
+      description: "Client secret in the service, up to 4096 bytes. The apps platform keeps it, it is never returned."

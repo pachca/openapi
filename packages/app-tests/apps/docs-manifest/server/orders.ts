@@ -16,7 +16,7 @@ export const geo = connection({ host: "geo.example.com:8443", secret: "GEO_KEY",
 // Сотрудник входит в трекер сам, токен платформа добавит в запросы от его имени. Хосты тоже перечисляют точно
 export const tracker = connector({ name: "tracker", hosts: ["tracker.example.com", "api.tracker.example.com"], scopes: ["issues:read"] });
 
-// Аудитория: кому из сотрудников открыты функции с ней. Состав задают в настройках приложения в Пачке
+// Аудитория: кому из сотрудников открыты функции с ней. Состав задают методом PUT /apps/{id}/audiences/{name}
 export const managers = audience({ name: "Менеджеры заказов", docs: "Менеджеры, которые ведут заказы" });
 
 export const list = query({

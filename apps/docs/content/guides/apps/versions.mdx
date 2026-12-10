@@ -159,7 +159,7 @@ npx -p @pachca/app-sdk pachca-app pull duty --app k3x9q2m7a1bz
 
 С `--mode staging` команды `logs`, `secret`, `edit` и `delete` тоже обращаются к копии, а `check` и `build` берут [переменные этого режима](/guides/apps/project#peremennye-i-rezhimy).
 
-Чтобы показать копию коллеге, добавьте его в аудиторию по умолчанию копии в её настройках в Пачке и пришлите ссылку. В «Обзор» копия попадёт командой:
+Чтобы показать копию коллеге, добавьте его в аудиторию по умолчанию копии командой `pachca apps update-access` с id копии и пришлите ссылку. В «Обзор» копия попадёт командой:
 
 ```bash
 npx pachca-app edit --listed --mode staging

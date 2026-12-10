@@ -11791,6 +11791,165 @@ model AppSecretRequest {
   value: string;
 }
 
+@doc("Роль в пространстве для правила аудитории")
+@extension("x-enum-descriptions", #{
+  owner: "Владелец пространства",
+  admin: "Администратор",
+  user: "Сотрудник",
+  multi_guest: "Мульти-гость",
+  guest: "Гость",
+})
+enum AppAudienceRole {
+  @doc("Владелец пространства")
+  owner: "owner",
+
+  @doc("Администратор")
+  admin: "admin",
+
+  @doc("Сотрудник")
+  user: "user",
+
+  @doc("Мульти-гость")
+  multi_guest: "multi_guest",
+
+  @doc("Гость")
+  guest: "guest",
+}
+
+@doc("Правило аудитории по пользователям")
+model AppAudienceUsersRule {
+  @doc("Идентификаторы пользователей пространства, от 1 до 500. Бот входит в аудиторию только так, по идентификатору.")
+  @example(#[12, 186])
+  @minItems(1)
+  @maxItems(500)
+  users: int32[];
+}
+
+@doc("Правило аудитории по тегам")
+model AppAudienceTagsRule {
+  @doc("Идентификаторы тегов пространства, от 1 до 500: в аудитории все, у кого есть хотя бы один из них")
+  @example(#[86])
+  @minItems(1)
+  @maxItems(500)
+  tags: int32[];
+}
+
+@doc("Правило аудитории по чатам")
+model AppAudienceChatsRule {
+  @doc("Идентификаторы чатов пространства, от 1 до 500: в аудитории все участники хотя бы одного из них")
+  @example(#[334])
+  @minItems(1)
+  @maxItems(500)
+  chats: int32[];
+}
+
+@doc("Правило аудитории по ролям")
+model AppAudienceRolesRule {
+  @doc("Роли в пространстве, от 1 до 5: в аудитории все, у кого одна из них. Ботов роль не включает.")
+  @example(#[AppAudienceRole.admin, AppAudienceRole.user])
+  @minItems(1)
+  @maxItems(5)
+  roles: AppAudienceRole[];
+}
+
+@doc("Правило аудитории: объект ровно с одним полем `users`, `tags`, `chats` или `roles` и непустым списком значений. Человек входит в аудиторию, если подходит хотя бы под одно правило.")
+@oneOf
+union AppAudienceRule {
+  AppAudienceUsersRule,
+  AppAudienceTagsRule,
+  AppAudienceChatsRule,
+  AppAudienceRolesRule,
+}
+
+@doc("Аудитория по умолчанию: кто открывает приложение")
+model AppAccess {
+  @doc("Правила аудитории по умолчанию. `null`: все сотрудники, то есть роли `owner`, `admin` и `user`, без гостей, мульти-гостей и ботов. Пустой список: приложение не открывает никто.")
+  @example(#[#{ users: #[12, 186] }, #{ roles: #[AppAudienceRole.admin] }])
+  rules: AppAudienceRule[] | null;
+}
+
+@doc("Запрос на изменение аудитории по умолчанию")
+model AppAccessRequest {
+  @doc("Правила аудитории по умолчанию, до 100. `null` открывает приложение всем сотрудникам (роли `owner`, `admin` и `user`), пустой список не оставляет никого. Поле обязательно: запрос без него не открывает приложение всем.")
+  @example(#[#{ users: #[12, 186] }, #{ tags: #[86] }])
+  @maxItems(100)
+  rules: AppAudienceRule[] | null;
+}
+
+@doc("Аудитория приложения: её объявляет код, состав задают владелец и администраторы")
+model AppAudience {
+  @doc("Имя аудитории в коде: имя экспорта `audience()`. Его указывают функции в `audiences`.")
+  @example("managers")
+  key: string;
+
+  @doc("Название аудитории")
+  @example("Менеджеры заказов")
+  name: string;
+
+  @doc("Описание от автора: кто в аудитории и зачем им доступ")
+  @example("Менеджеры, которые ведут заказы")
+  docs: string;
+
+  @doc("Состав аудитории. Пустой список: в аудитории никого нет, и её функции не вызывает никто.")
+  @example(#[#{ tags: #[86] }])
+  rules: AppAudienceRule[];
+}
+
+@doc("Запрос на изменение состава аудитории")
+model AppAudienceRequest {
+  @doc("Состав аудитории целиком, до 100 правил. Пустой список закрывает аудиторию.")
+  @example(#[#{ tags: #[86] }, #{ users: #[186] }])
+  @maxItems(100)
+  rules: AppAudienceRule[];
+}
+
+@doc("Коннектор приложения и состояние его OAuth-клиента")
+model AppConnector {
+  @doc("Имя коннектора: `name` из `connector()` в коде приложения")
+  @example("sentry")
+  name: string;
+
+  @doc("Хосты сервиса, куда функции ходят с токеном сотрудника")
+  @example(#["sentry.io"])
+  hosts: string[];
+
+  @doc("Права, которые приложение просит у сервиса")
+  @example(#["org:read", "project:read"])
+  scopes: string[];
+
+  @doc("OAuth-клиент задан. Пока `false`, сотрудники в сервис не входят.")
+  @example(false)
+  configured: boolean;
+
+  @doc("Платформа приложений принимает возврат со входа в сервис. Одно значение на все коннекторы: `false` значит, что вход не работает ни в одном, пока платформу не настроят.")
+  @example(true)
+  enabled: boolean;
+
+  @doc("Адрес возврата (redirect URI), один на все коннекторы. Его вписывают в OAuth-клиент при регистрации в сервисе.")
+  @example("https://apps.example.com/_oauth/callback")
+  redirect_uri: string;
+}
+
+@doc("OAuth-клиент коннектора")
+model AppConnectorRequest {
+  @doc("Адрес страницы входа сервиса (authorize URL), `https`, до 2048 байт")
+  @example("https://sentry.io/oauth/authorize/")
+  authorize_url: string;
+
+  @doc("Адрес обмена кода на токен (token URL), `https`, до 2048 байт")
+  @example("https://sentry.io/oauth/token/")
+  token_url: string;
+
+  @doc("Идентификатор клиента в сервисе, до 4096 байт")
+  @example("b6f1c2d3e4")
+  client_id: string;
+
+  @doc("Секрет клиента в сервисе, до 4096 байт. Его хранит платформа приложений, обратно он не возвращается.")
+  @example("9a8b7c6d5e4f")
+  @secret
+  client_secret: string;
+}
+
 @route("/apps")
 @tag("Apps")
 interface AppOperations {
@@ -11935,7 +12094,7 @@ interface AppOperations {
 
 Меняет название, иконку и `listed` без новой версии. Название меняется и у бота приложения. Пустое название или длиннее 255 символов, иконка длиннее 16 символов и `listed` не логическим значением отвечают `400`, ничего не меняется.
 
-`listed` только показывает приложение в списке и поиске его аудитории по умолчанию или убирает оттуда. Кто может открыть приложение, оно не меняет, и доступы сотрудников не сбрасывает. Открывает приложение только его аудитория по умолчанию, её состав меняют в настройках приложения в Пачке. Сотрудник, которого убрали из аудитории по умолчанию, теряет доступ к приложению. Пустая аудитория по умолчанию значит, что приложение не открывает никто.
+`listed` только показывает приложение в списке и поиске его аудитории по умолчанию или убирает оттуда. Кто может открыть приложение, оно не меняет, и доступы сотрудников не сбрасывает. Открывает приложение только его аудитория по умолчанию, её меняют методом [Изменение аудитории по умолчанию](PUT /apps/{id}/access).
 
 Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
 """)
@@ -12270,6 +12429,315 @@ interface AppOperations {
 
     @doc("Имя секрета")
     @extension("example", "API_KEY")
+    @path name: string
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+    roles: #["owner", "admin"],
+  })
+  @doc("""
+Аудитория по умолчанию
+
+Кто открывает приложение. Открывает его только тот, кто входит в аудиторию по умолчанию: автор, владелец и администраторы, которых в ней нет, приложение не открывают, но управляют им. `rules: null` значит «все сотрудники»: роли `owner`, `admin` и `user`, без гостей, мульти-гостей и ботов. Пустой список значит, что приложение не открывает никто. У нового приложения в ней только автор.
+
+Меняют аудиторию методом [Изменение аудитории по умолчанию](PUT /apps/{id}/access). Показывать ли приложение ей в списке и поиске приложений, решает `listed` в методе [Редактирование приложения](PUT /apps/{id}).
+
+Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @route("/{id}/access")
+  @get
+  getAppAccess(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppAccess>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("""
+Изменение аудитории по умолчанию
+
+Заменяет аудиторию по умолчанию целиком, без новой версии. `rules: null` открывает приложение всем сотрудникам (роли `owner`, `admin` и `user`), список правил открывает его тем, кто подходит хотя бы под одно правило, пустой список не оставляет никого, автора тоже. Правило это объект ровно с одним полем `users`, `tags`, `chats` или `roles` и списком от 1 до 500 значений. Пользователи, теги и чаты только из этого пространства.
+
+Кто был в прежней аудитории и не попал в новую, теряет доступ: платформа приложений закрывает его соединения с приложением и не принимает выданные ему раньше токены запуска. Данные приложения, его бот и `listed` не меняются. Ответ: аудитория по умолчанию после изменения.
+
+Запрос без `rules` отвечает `422` с кодом `blank`, приложение он всем не открывает. `rules` не список, больше 100 правил, правило не из одного поля, пустой список значений или больше 500, неизвестная роль, пользователь, тег или чат не из пространства отвечают `422` с кодом `invalid`, ничего не меняется.
+
+Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @route("/{id}/access")
+  @put
+  updateAppAccess(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+
+    @body request: AppAccessRequest
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppAccess>;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+    roles: #["owner", "admin"],
+  })
+  @doc("""
+Список аудиторий приложения
+
+Аудитории, которые объявляет код текущей версии (экспорты `audience()`), с их составом. Функцию с `audiences` вызывает только тот, кто открывает приложение и входит хотя бы в одну из её аудиторий. Новая аудитория приходит с версией пустой, убранная из кода пропадает вместе с составом, состав остальных при загрузке версии сохраняется. Пустой список, если аудиторий или версий нет.
+
+Состав меняют методом [Изменение состава аудитории](PUT /apps/{id}/audiences/{name}).
+
+Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @route("/{id}/audiences")
+  @get
+  listAppAudiences(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppAudience[]>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("""
+Изменение состава аудитории
+
+Заменяет состав одной аудитории целиком, без новой версии. Правила те же, что у аудитории по умолчанию в методе [Изменение аудитории по умолчанию](PUT /apps/{id}/access): объект ровно с одним полем `users`, `tags`, `chats` или `roles` и списком от 1 до 500 значений. Пустой список закрывает аудиторию: её функции не вызывает никто. Сами аудитории объявляет код, создать или удалить аудиторию этим методом нельзя.
+
+После изменения доступ к приложению сбрасывается у всех: платформа приложений закрывает соединения и не принимает выданные раньше токены запуска, новые аудитории сотрудник получает при следующем открытии. Ответ: все аудитории приложения после изменения.
+
+Без `rules`, `rules` не список, больше 100 правил, правило не из одного поля, пустой список значений или больше 500, неизвестная роль, пользователь, тег или чат не из пространства отвечают `422` с кодом `invalid`. Аудитория, которой нет в текущей версии, отвечает `404` с кодом `not_found`. В обоих случаях ничего не меняется.
+
+Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @route("/{id}/audiences/{name}")
+  @put
+  updateAppAudience(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+
+    @doc("Имя аудитории: `key` из [Списка аудиторий приложения](GET /apps/{id}/audiences)")
+    @extension("example", "managers")
+    @path name: string,
+
+    @body request: AppAudienceRequest
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppAudience[]>;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+    roles: #["owner", "admin"],
+  })
+  @doc("""
+Список коннекторов приложения
+
+Коннекторы текущей версии (`connector()` в коде) и состояние их OAuth-клиентов на платформе приложений. Через коннектор функции ходят во внешний сервис от имени сотрудника: каждый входит в сервис сам, его токен хранит платформа. Чтобы сотрудники могли войти, владелец или администратор регистрирует в сервисе OAuth-клиент с адресом возврата из `redirect_uri` и задаёт его методом [Задание OAuth-клиента коннектора](PUT /apps/{id}/connectors/{name}).
+
+Client id и секрет клиента метод не возвращает. Пустой список, если коннекторов или версий нет. Если платформа приложений не ответила, метод отвечает `502`.
+
+Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @route("/{id}/connectors")
+  @get
+  listAppConnectors(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppConnector[]>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("""
+Задание OAuth-клиента коннектора
+
+Создаёт или заменяет OAuth-клиент коннектора, который объявлен в текущей версии приложения. Клиент общий для пространства: коннектор с этим именем во всех его приложениях входит через него. Client id и секрет хранит только платформа приложений, обратно их не возвращает ни один метод.
+
+Имя не из `[a-z][a-z0-9-]*` или длиннее 32 символов и коннектор, которого нет в текущей версии, отвечают `422` с кодом `invalid`. Поле без значения, пустое или не строкой отвечает `422` с кодом `blank`. `authorize_url` или `token_url` длиннее 2048 байт, `client_id` или `client_secret` длиннее 4096 байт отвечают `422` с кодом `invalid`, как и отказ платформы, например адрес не `https`: тогда причина в тексте ошибки. Если платформа приложений не ответила, метод отвечает `502`.
+
+Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @extension("x-mcp-skip", "The body carries the client secret of the external service. Through a tool it would pass through the model context and its logs; `npx pachca-app connector set` reads it from stdin or a hidden prompt.")
+  @route("/{id}/connectors/{name}")
+  @put
+  setAppConnector(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+
+    @doc("Имя коннектора: `name` из [Списка коннекторов приложения](GET /apps/{id}/connectors)")
+    @extension("example", "sentry")
+    @path name: string,
+
+    @body request: AppConnectorRequest
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("""
+Удаление OAuth-клиента коннектора
+
+Стирает OAuth-клиент коннектора на платформе приложений. Клиент общий для пространства, поэтому вход через коннектор с этим именем пропадает во всех его приложениях: сотрудники больше не входят в сервис, а токены тех, кто уже вошёл, платформа без клиента не обновит. Удаляет и клиент коннектора, которого в коде уже нет, чтобы секрет не оставался на платформе.
+
+Имя не из `[a-z][a-z0-9-]*` или длиннее 32 символов отвечает `422` с кодом `invalid`. Коннектор, которого нет в этом приложении, но есть в другом приложении пространства, тоже отвечает `422` с кодом `invalid`: его клиент этим методом не стереть. Если платформа приложений не ответила, метод отвечает `502`.
+
+Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @extension("x-mcp-skip", "Removes the OAuth client a person registered in the external service, for every app of the workspace with this connector: only that person sets it again, with its secret. Clients are set and removed by a person: `npx pachca-app connector rm`.")
+  @route("/{id}/connectors/{name}")
+  @delete
+  deleteAppConnector(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+
+    @doc("Имя коннектора")
+    @extension("example", "sentry")
     @path name: string
   ): {
     @statusCode _: 204;

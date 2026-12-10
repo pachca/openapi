@@ -321,3 +321,25 @@ hideTableOfContents: true
 - [Журнал приложения](GET /apps/{id}/logs)
 
 <ModelSchema name="AppLogEntry" />
+
+## Аудитория по умолчанию
+
+- [Аудитория по умолчанию](GET /apps/{id}/access)
+- [Изменение аудитории по умолчанию](PUT /apps/{id}/access)
+
+<ModelSchema name="AppAccess" />
+
+## Аудитория приложения
+
+- [Список аудиторий приложения](GET /apps/{id}/audiences)
+- [Изменение состава аудитории](PUT /apps/{id}/audiences/{name})
+
+<ModelSchema name="AppAudience" />
+
+## Коннектор приложения
+
+- [Список коннекторов приложения](GET /apps/{id}/connectors)
+- [Задание OAuth-клиента коннектора](PUT /apps/{id}/connectors/{name})
+- [Удаление OAuth-клиента коннектора](DELETE /apps/{id}/connectors/{name})
+
+<ModelSchema name="AppConnector" />

@@ -2095,7 +2095,7 @@ model InviteLink {
   drafts_write: #["owner", "admin", "user", "multi_guest"],
   important_messages_read: #["owner", "admin", "user", "multi_guest"],
   important_messages_write: #["owner", "admin", "user", "multi_guest"],
-  apps_read: #["owner", "admin", "user", "multi_guest", "bot"],
+  apps_read: #["owner", "admin", "user", "multi_guest"],
   apps_write: #["owner", "admin"],
   app_functions_read: #["owner", "admin", "user", "multi_guest", "bot"],
   app_functions_use: #["owner", "admin", "user", "multi_guest", "bot"],

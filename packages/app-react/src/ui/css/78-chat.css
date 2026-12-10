@@ -103,6 +103,9 @@
   /* Ячейки 40, как CodeInput веба. Где места меньше (карточка в сайдбаре 350), сжимаются до 24, а не вылезают за край.
      Знак стоит по центру, поэтому без отступов по бокам: у узкой ячейки вся ширина остаётся знаку */
   .pui-otp { display: flex; gap: 8px; min-width: 0; max-width: 100%; }
+  /* Подпись, ячейки и текст под ними по центру, как код входа в вебе (CodeInput justify-center, текст отказа text-center) */
+  .pui-field-otp { text-align: center; }
+  .pui-field-otp > .pui-otp { justify-content: center; }
   .pui-otp-cell { box-sizing: border-box; flex: 0 1 40px; width: auto; min-width: 24px; height: 48px; padding: 7px 0; border: 1px solid transparent; border-radius: var(--pui-radius-xs); background: var(--pui-primary-soft); color: var(--pui-foreground-primary); font: inherit; font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; caret-color: var(--pui-foreground-primary); transition: border-color 0.2s, background-color 0.2s, opacity 0.2s; }
   .pui-otp-cell:focus { border-color: var(--pachca-primary); outline: none; }
   /* Недоступное поле и код на проверке бледнее, как read-only:opacity-60 у CodeInput веба */
@@ -112,6 +115,15 @@
   /* Чёрточка 10 на 1 между половинами кода, как в вебе, красная при ошибке */
   .pui-otp-dash { flex: 0 1 10px; align-self: center; min-width: 6px; height: 1px; background: var(--pui-foreground); }
   .pui-otp-invalid .pui-otp-dash { background: var(--pui-destructive); }
+  /* Принятый код зелёный, как status success у CodeInput веба. Знаки темнее зелёного веба: его светлый зелёный на зелёной подложке не даёт контраста 3:1 */
+  .pui-otp-done .pui-otp-cell { border-color: var(--pui-green); background: var(--pui-green-banner); color: var(--pachca-green); caret-color: var(--pachca-green); }
+  .pui-otp-done .pui-otp-cell:read-only { opacity: 1; }
+  /* Отказ вздрагивает, как animate-shake веба (app.css: 320ms ease-out, -4, 3, -2, 1) */
+  @keyframes pui-shake { 15% { translate: -4px 0; } 35% { translate: 3px 0; } 55% { translate: -2px 0; } 75% { translate: 1px 0; } }
+  .pui-otp[data-shake] { animation: pui-shake 320ms ease-out both; }
+  @media (prefers-reduced-motion: reduce) {
+    .pui-otp[data-shake] { animation: none; }
+  }
   .pui-carousel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   /* Лента как витрина приложений бота в вебе: слайд 360, не шире 85 %, под слайдами тонкая полоса прокрутки через 8 */
   .pui-carousel-track { display: flex; gap: 16px; padding-bottom: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-color: var(--pui-border) transparent; scrollbar-width: thin; }

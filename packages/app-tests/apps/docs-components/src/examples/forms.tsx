@@ -437,10 +437,13 @@ export function ToggleGroupExample() {
 
 export function OtpInputExample() {
   const [code, setCode] = useState("");
-  return <OtpInput label="Код из СМС" hint="Шесть цифр, код можно вставить целиком" value={code} onChange={setCode} onComplete={(done) => toast(`Код ${done} принят`, { tone: "success" })} />;
+  const check = useMutation(api.codes.check);
+  // Отказ мутации поле покажет под ячейками и сотрёт код, принятый код станет зелёным
+  return <OtpInput label="Код из СМС" hint="Шесть цифр, код можно вставить целиком" value={code} onChange={setCode} onComplete={(done) => check({ code: done })} />;
 }
 
 export function CalendarExample() {
   const [date, setDate] = useState(addDays(today(), 2));
-  return <Calendar label="Дата приёма" value={date} onChange={setDate} min={today()} max={addDays(today(), 60)} />;
+  // Близкие даты: стрелки года не нужны, Shift+PageDown всё равно листает год
+  return <Calendar label="Дата приёма" value={date} onChange={setDate} min={today()} max={addDays(today(), 60)} yearArrows={false} />;
 }

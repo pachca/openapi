@@ -16,8 +16,12 @@ export interface FileInputProps extends FieldBase, Base<HTMLDivElement> {
   value?: File[];
   /** Список выбранных поменялся: добавили или убрали файл. Нужен вместе с `value` */
   onChange?: (files: File[]) => unknown;
-  /** Загрузить сразу, как выбрали. Вернули промис: поле покажет загрузку, после неё уберёт файлы из списка, а при отказе предложит повторить */
-  onFiles?: (files: File[]) => unknown;
+  /**
+   * Загрузить сразу, как выбрали. Вернули промис: поле покажет загрузку, после неё уберёт файлы из списка, а при отказе предложит
+   * повторить. `progress(file)` передайте в `onProgress` у `pachca.files.upload`: строка файла покажет процент рядом с размером,
+   * «45% · 2.3 МБ», как в вебе Пачки
+   */
+  onFiles?: (files: File[], progress: (file: File) => (percent: number) => void) => unknown;
   /** Что принимать: `".pdf,.docx"`, `"image/*"` */
   accept?: string;
   /** Можно несколько файлов */
@@ -47,6 +51,9 @@ export function FileInput({
   const [refused, setRefused] = useState<string>();
   const [failed, setFailed] = useState<string>();
   const [over, setOver] = useState(false);
+  // Ход загрузки по файлам: отчёты прошлой загрузки сюда уже не пишут
+  const [percents, setPercents] = useState<ReadonlyMap<File, number>>(new Map());
+  const batch = useRef(0);
   // На телефоне файл не перетащить: вся область открывает выбор фото, камеры или файла
   const [touch] = useState(isTouch);
   const [busy, run] = useBusy((error) => {
@@ -92,12 +99,23 @@ export function FileInput({
   const send = (next: File[]) => {
     if (!onFiles) return;
     let uploaded = false;
+    let mine = 0;
+    const progress = (file: File) => (percent: number) => {
+      if (mine === 0 || batch.current !== mine) return;
+      const value = Math.min(100, Math.max(0, Math.round(percent)));
+      setPercents((prev) => (prev.get(file) === value ? prev : new Map(prev).set(file, value)));
+    };
     void run(() => {
+      mine = ++batch.current;
       setFailed(undefined);
-      const result = onFiles(next);
+      setPercents(new Map());
+      const result = onFiles(next, progress);
       uploaded = typeof (result as { then?: unknown } | null | undefined)?.then === "function";
       return result;
     }).then((ok) => {
+      if (mine === 0) return; // загрузка уже шла: этот запуск не начался
+      if (batch.current === mine) batch.current++;
+      setPercents(new Map());
       if (ok && uploaded) keep([]);
     });
   };
@@ -139,7 +157,15 @@ export function FileInput({
     <FieldFrame {...shown} ids={ids} group className={className} style={style}>
       <div ref={ref} className={cx("pui-files", over && files.length > 0 && "pui-files-over")} {...drop}>
         {files.map((file, i) => (
-          <FileRow key={`${file.name}-${file.size}-${file.lastModified}-${i}`} file={file} busy={busy} failed={failed} onRetry={() => send(files)} onRemove={() => remove(file)} />
+          <FileRow
+            key={`${file.name}-${file.size}-${file.lastModified}-${i}`}
+            file={file}
+            busy={busy}
+            percent={percents.get(file)}
+            failed={failed}
+            onRetry={() => send(files)}
+            onRemove={() => remove(file)}
+          />
         ))}
         {files.length === 0 ? (
           <button
@@ -188,12 +214,13 @@ export function FileInput({
 interface FileRowProps {
   file: File;
   busy: boolean;
+  percent: number | undefined;
   failed: string | undefined;
   onRetry: () => void;
   onRemove: () => void;
 }
 
-function FileRow({ file, busy, failed, onRetry, onRemove }: FileRowProps) {
+function FileRow({ file, busy, percent, failed, onRetry, onRemove }: FileRowProps) {
   const { kind, icon } = kindOf(file);
   return (
     <div className="pui-file" data-kind={kind}>
@@ -210,7 +237,7 @@ function FileRow({ file, busy, failed, onRetry, onRemove }: FileRowProps) {
             </button>
           </span>
         ) : (
-          <span className="pui-file-size">{sizeText(file.size)}</span>
+          <span className="pui-file-size">{busy && percent !== undefined ? `${percent}% · ${sizeText(file.size)}` : sizeText(file.size)}</span>
         )}
       </span>
       <button type="button" className="pui-icon-button" aria-label={`Убрать ${file.name}`} disabled={busy} onClick={onRemove}>

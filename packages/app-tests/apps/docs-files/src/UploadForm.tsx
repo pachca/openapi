@@ -1,23 +1,23 @@
 import { useRef, useState } from "react";
 import { useMutation } from "@pachca/app-react";
-import { Button, FileInput, Progress, Row } from "@pachca/app-react/ui";
+import { Button, FileInput, type FileInputProps } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 
 export function UploadForm() {
   const add = useMutation(api.documents.add);
   const discard = useMutation(api.documents.discard);
-  const [percent, setPercent] = useState<number>();
+  const [uploading, setUploading] = useState(false);
   const abort = useRef<AbortController>(null);
 
-  // Отказ действия или мутации поле покажет своим текстом и предложит повторить загрузку
-  const upload = async ([file]: File[]) => {
+  // Ход загрузки поле покажет в строке файла, отказ действия или мутации своим текстом и предложит повторить загрузку
+  const upload: FileInputProps["onFiles"] = async ([file], progress) => {
     if (!file) return;
     abort.current = new AbortController();
-    setPercent(0);
+    setUploading(true);
     try {
       const id = await pachca.files.upload(file, {
         createSession: api.documents.createUpload,
-        onProgress: setPercent,
+        onProgress: progress(file),
         signal: abort.current.signal,
       });
       await add({ title: file.name, file: id }).catch(async (err) => {
@@ -25,20 +25,17 @@ export function UploadForm() {
         throw err;
       });
     } finally {
-      setPercent(undefined);
+      setUploading(false);
     }
   };
 
   return (
     <>
       <FileInput label="Документ" accept="image/png,image/jpeg,application/pdf" onFiles={upload} />
-      {percent !== undefined && (
-        <Row>
-          <Progress label="Загружено, %" value={percent} max={100} />
-          <Button size="sm" onClick={() => abort.current?.abort()}>
-            Отменить
-          </Button>
-        </Row>
+      {uploading && (
+        <Button size="sm" onClick={() => abort.current?.abort()}>
+          Отменить
+        </Button>
       )}
     </>
   );

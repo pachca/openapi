@@ -135,8 +135,9 @@
   /* Длинный адрес или имя файла в подписи, подсказке и ошибке переносится, а не раздвигает узкую карточку */
   .pui-field-label { font-size: 13px; line-height: 16px; font-weight: 500; overflow-wrap: anywhere; }
   .pui-field-star { font-weight: 400; color: var(--pui-destructive); }
-  .pui-field-hint { font-size: 13px; line-height: 16px; color: var(--pui-muted); overflow-wrap: anywhere; }
-  .pui-field-error { font-size: 13px; line-height: 16px; color: var(--pui-destructive); overflow-wrap: anywhere; }
+  /* Подсказка и ошибка 14/20, как в общем поле веба (ui/FieldWrapper.tsx: text-base), подпись 13/16 500 */
+  .pui-field-hint { font-size: 14px; line-height: 20px; color: var(--pui-muted); overflow-wrap: anywhere; }
+  .pui-field-error { font-size: 14px; line-height: 20px; color: var(--pui-destructive); overflow-wrap: anywhere; }
 
   @media (prefers-reduced-motion: reduce) {
     .pui-button, .pui-button-label { transition: none; }

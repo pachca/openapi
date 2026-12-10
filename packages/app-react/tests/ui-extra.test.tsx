@@ -108,26 +108,83 @@ test("OtpInput: ячейка на знак с именем, первая яче�
   expect(cells().map((cell) => cell.value)).toEqual(["1", "2", "3", "4"]);
 });
 
-test("OtpInput: пока проверяется набранный код, ячейки только для чтения и заняты, после ответа снова правятся, отказ уведомлением", async () => {
-  let finish: (ok: boolean) => void = () => {};
-  const onComplete = vi.fn(() => new Promise<void>((resolve, reject) => (finish = (ok) => (ok ? resolve() : reject(new Error("Неверный код"))))));
+test("OtpInput: пока проверяется набранный код, ячейки только для чтения и заняты, после ответа снова правятся, отказ текстом под полем", async () => {
+  class FunctionError extends Error {
+    constructor(readonly status: number, readonly code: string, message: string) {
+      super(message);
+    }
+  }
+  (globalThis as { pachca?: unknown }).pachca = { FunctionError };
+  let finish: (error?: Error) => void = () => {};
+  const onComplete = vi.fn(() => new Promise<void>((resolve, reject) => (finish = (error) => (error ? reject(error) : resolve()))));
   await show(<Otp onComplete={onComplete} />);
   const cells = () => all<HTMLInputElement>(".pui-otp-cell");
   for (const [index, digit] of ["1", "2", "3", "4"].entries()) await typeInto(cells()[index]!, digit);
   expect(onComplete).toHaveBeenCalledTimes(1);
   expect($(".pui-otp").getAttribute("aria-busy")).toBe("true");
   expect(cells().every((cell) => cell.readOnly)).toBe(true);
-  await act(async () => finish(false));
+  await act(async () => finish(new FunctionError(400, "wrong_code", "Неверный код")));
   await pause(10);
   expect($(".pui-otp").hasAttribute("aria-busy")).toBe(false);
   expect(cells().some((cell) => cell.readOnly)).toBe(false);
-  expect(document.querySelector(".pui-toast")).not.toBeNull();
+  // Отказ под полем, как код входа в вебе: ячейки красные и вздрагивают, уведомления нет
+  expect($(".pui-field-error").textContent).toBe("Неверный код");
+  expect($(".pui-otp").classList.contains("pui-otp-invalid")).toBe(true);
+  expect($(".pui-otp").hasAttribute("data-shake")).toBe(true);
+  expect(cells()[0]!.getAttribute("aria-invalid")).toBe("true");
+  expect(document.querySelector(".pui-toast")).toBeNull();
+  // Код стёрт для нового набора, курсор в первой ячейке, как в вебе
+  expect(cells().map((cell) => cell.value)).toEqual(["", "", "", ""]);
+  expect(document.activeElement).toBe(cells()[0]);
+  // Вздрагивание кончилось: признак снят, чтобы следующий отказ вздрогнул снова
+  await act(async () => void $(".pui-otp").dispatchEvent(new Event("animationend", { bubbles: true })));
+  expect($(".pui-otp").hasAttribute("data-shake")).toBe(false);
+  // Первый знак убирает отказ, набранный заново код снова проверяется
+  await typeInto(cells()[0]!, "5");
+  expect(document.querySelector(".pui-field-error")).toBeNull();
+  expect($(".pui-otp").classList.contains("pui-otp-invalid")).toBe(false);
+  for (const [index, digit] of ["6", "7", "8"].entries()) await typeInto(cells()[index + 1]!, digit);
+  expect(onComplete).toHaveBeenLastCalledWith("5678");
+  // Сбой без своего текста: общая фраза
+  await act(async () => finish(new Error("boom")));
+  await pause(10);
+  expect($(".pui-field-error").textContent).toBe("Не получилось. Повторите");
+  delete (globalThis as { pachca?: unknown }).pachca;
+});
+
+test("OtpInput: принятый код зелёный, пока он в поле, ошибка важнее", async () => {
+  let finish: () => void = () => {};
+  const onComplete = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+  await show(<Otp onComplete={onComplete} />);
+  const cells = () => all<HTMLInputElement>(".pui-otp-cell");
+  for (const [index, digit] of ["1", "2", "3", "4"].entries()) await typeInto(cells()[index]!, digit);
+  expect($(".pui-otp").classList.contains("pui-otp-done")).toBe(false);
+  await act(async () => finish());
+  await pause(10);
+  expect($(".pui-otp").classList.contains("pui-otp-done")).toBe(true);
+  await typeInto(cells()[3]!, "5");
+  expect($(".pui-otp").classList.contains("pui-otp-done")).toBe(false);
+  // Без проверки (onComplete без промиса или его нет) зелёного нет
+  await show(<Otp onComplete={() => {}} />);
+  for (const [index, digit] of ["1", "2", "3", "4"].entries()) await typeInto(cells()[index]!, digit);
+  await pause(10);
+  expect($(".pui-otp").classList.contains("pui-otp-done")).toBe(false);
+  // Ошибка автора: красные ячейки и вздрагивание, даже если код только что приняли
+  await show(<OtpInput label="Код" value="1234" onChange={() => {}} error="Код устарел" onComplete={() => Promise.resolve()} />);
+  expect($(".pui-otp").className).toBe("pui-otp pui-otp-invalid");
+  expect($(".pui-otp").hasAttribute("data-shake")).toBe(true);
 });
 
 test("OtpInput: ошибка красит ячейки, недоступное поле, маска", async () => {
   await show(<OtpInput label="Код" value="12" onChange={() => {}} error="Неверный код" />);
   expect($(".pui-otp").classList.contains("pui-otp-invalid")).toBe(true);
   expect(document.body.textContent).toContain("Неверный код");
+  // Поле по центру, как код входа в вебе
+  expect($("[data-pui-field]").classList.contains("pui-field-otp")).toBe(true);
+  const css = readFileSync("src/ui/css/78-chat.css", "utf8");
+  expect(css).toContain(".pui-field-otp > .pui-otp { justify-content: center; }");
+  expect(css).toContain(".pui-otp[data-shake] { animation: pui-shake 320ms ease-out both; }");
+  expect(css.indexOf(".pui-otp[data-shake] { animation: none; }")).toBeGreaterThan(css.indexOf(".pui-otp[data-shake] { animation: pui-shake"));
   await show(<OtpInput label="Код" value="" onChange={() => {}} disabled mask />);
   expect(all<HTMLInputElement>(".pui-otp-cell").every((cell) => cell.disabled)).toBe(true);
   expect($<HTMLInputElement>(".pui-otp-cell").type).toBe("password");

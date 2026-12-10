@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import { StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -646,6 +647,28 @@ test("DateInput: min и max выключают дни и стрелки, сег�
   expect(document.activeElement).toBe(day);
 });
 
+test("DateInput и DateRangeInput: yearArrows={false} оставляет в календаре только стрелки месяца", async () => {
+  const arrows = () => all(".pui-calendar-arrow").map((b) => b.getAttribute("aria-label"));
+  await render(<DateInput label="Бронь" value="2026-12-02" onChange={() => {}} yearArrows={false} />);
+  await focus(labelled("Бронь"));
+  await key(labelled("Бронь"), "ArrowDown");
+  await pause(50);
+  expect(arrows()).toEqual(["Предыдущий месяц", "Следующий месяц"]);
+  await key(document.activeElement!, "PageDown", { shiftKey: true });
+  expect(document.activeElement?.getAttribute("aria-label")?.split(",")[0]).toBe("2 декабря 2027");
+  await key(document.activeElement!, "Escape");
+  await render(<DateRangeInput label="Период" from="2026-12-07" to="2026-12-11" onChange={() => {}} yearArrows={false} />);
+  for (const part of ["Период, начало", "Период, конец"]) {
+    const input = one<HTMLInputElement>(`[aria-label="${part}"]`);
+    await focus(input);
+    await key(input, "ArrowDown");
+    await pause(50);
+    expect(arrows(), part).toEqual(["Предыдущий месяц", "Следующий месяц"]);
+    await key(document.activeElement!, "Escape");
+    await pause(50);
+  }
+});
+
 test("DateRangeInput: обе даты сразу, последний день не раньше первого, у полей свои имена", async () => {
   const seen = vi.fn();
   await render(
@@ -790,6 +813,15 @@ test("TimeInput: заливка у одной строки: сначала у в
   expect(filled()).toEqual([]);
 });
 
+test("подсказка и ошибка поля 14/20, как в общем поле веба, у переключателя 13/16", () => {
+  const base = readFileSync("src/ui/css/10-base.css", "utf8");
+  expect(base).toContain(".pui-field-hint { font-size: 14px; line-height: 20px;");
+  expect(base).toContain(".pui-field-error { font-size: 14px; line-height: 20px;");
+  expect(base).toContain(".pui-field-label { font-size: 13px; line-height: 16px; font-weight: 500;");
+  const choices = readFileSync("src/ui/css/50-choices.css", "utf8");
+  expect(choices).toMatch(/\.pui-check-switch > \.pui-check-text > :is\(\.pui-field-hint, \.pui-field-error\) \{[^}]*font-size: 13px; line-height: 16px;/);
+});
+
 // FileInput
 
 const file = (name: string, size = 10, type = "") => new File([new Uint8Array(size)], name, { type });
@@ -844,13 +876,57 @@ test("FileInput onFiles: пока грузит, второй раз не взя�
   await render(<FileInput label="Файл" multiple onFiles={onFiles} />);
   const a = file("а.pdf");
   await choose([a]);
-  expect(onFiles.mock.calls).toEqual([[[a]]]);
+  expect(onFiles.mock.calls).toEqual([[[a], expect.any(Function)]]);
   expect(button("Добавить файл").disabled).toBe(true);
   expect(button("Убрать а.pdf").disabled).toBe(true);
   await choose([file("б.pdf")]);
   expect(onFiles).toHaveBeenCalledTimes(1);
   await act(async () => work.resolve());
   expect(all(".pui-file")).toHaveLength(0);
+});
+
+test("FileInput onFiles: progress(file) пишет процент рядом с размером", async () => {
+  const work = deferred();
+  const onFiles = vi.fn((_files: File[], _progress: (file: File) => (percent: number) => void) => work.promise);
+  await render(<FileInput label="Файл" multiple onFiles={onFiles} />);
+  const a = file("а.pdf", 1536);
+  const b = file("б.pdf", 512);
+  await choose([a, b]);
+  const sizes = () => all(".pui-file-size").map((e) => e.textContent!.replace(/\u00a0/g, " "));
+  expect(sizes()).toEqual(["1.5 КБ", "512 Б"]);
+  const progress = onFiles.mock.calls[0]![1];
+  const ofA = progress(a);
+  await act(async () => ofA(45.4));
+  expect(sizes()).toEqual(["45% · 1.5 КБ", "512 Б"]);
+  await act(async () => ofA(140));
+  await act(async () => progress(b)(-5));
+  expect(sizes()).toEqual(["100% · 1.5 КБ", "0% · 512 Б"]);
+  const log = vi.spyOn(console, "error");
+  await act(async () => work.resolve());
+  expect(all(".pui-file")).toHaveLength(0);
+  await act(async () => ofA(50));
+  expect(all(".pui-file")).toHaveLength(0);
+  expect(log).not.toHaveBeenCalled();
+});
+
+test("FileInput onFiles: отчёт прошлой загрузки не попадает в повтор", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  let fail = true;
+  const onFiles = vi.fn((_files: File[], _progress: (file: File) => (percent: number) => void) =>
+    fail ? Promise.reject(new Error("нет")) : new Promise<void>(() => {})
+  );
+  await render(<FileInput label="Файл" onFiles={onFiles} />);
+  const a = file("а.pdf", 512);
+  await choose([a]);
+  await pause();
+  const old = onFiles.mock.calls[0]![1](a);
+  fail = false;
+  await click(button("Повторить загрузку"));
+  await act(async () => old(70));
+  const size = () => one(".pui-file-size").textContent!.replace(/\u00a0/g, " ");
+  expect(size()).toBe("512 Б");
+  await act(async () => onFiles.mock.calls[1]![1](a)(30));
+  expect(size()).toBe("30% · 512 Б");
 });
 
 test("FileInput onFiles: отказ оставляет файл, повтор загружает снова", async () => {
@@ -874,10 +950,10 @@ test("FileInput onFiles без промиса: список остаётся, у
   await render(<FileInput label="Файл" onFiles={onFiles} />);
   const a = file("а.pdf");
   await choose([a]);
-  expect(onFiles.mock.calls).toEqual([[[a]]]);
+  expect(onFiles.mock.calls).toEqual([[[a], expect.any(Function)]]);
   expect(all(".pui-file")).toHaveLength(1);
   await click(button("Убрать а.pdf"));
-  expect(onFiles).toHaveBeenLastCalledWith([]);
+  expect(onFiles).toHaveBeenLastCalledWith([], expect.any(Function));
 });
 
 test("FileInput: перетаскивание", async () => {

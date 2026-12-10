@@ -154,7 +154,7 @@
   .pui-file[data-kind="markdown"] > .pui-file-tile { background: var(--pui-file-markdown); }
   .pui-file-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
   .pui-file-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-file-size { font-size: 13px; line-height: 16px; color: var(--pui-muted); }
+  .pui-file-size { font-size: 13px; line-height: 16px; color: var(--pui-muted); font-variant-numeric: tabular-nums; }
   .pui-file-failed { font-size: 13px; line-height: 16px; color: var(--pui-destructive); }
   .pui-file-failed > button { padding: 0; border: 0; background: none; color: inherit; font-weight: 500; text-align: left; }
   @media (hover: hover) {

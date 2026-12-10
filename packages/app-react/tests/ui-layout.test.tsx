@@ -357,6 +357,56 @@ test("Card: onClick и render без title предупреждают автор
   expect(warn.mock.calls).toEqual([["@pachca/app-react/ui: Card: onClick и render работают только вместе с title. Без заголовка карточка не открывается"]]);
 });
 
+test("Card: back ставит ссылку «Назад» слева от заголовка", async () => {
+  await show(<Card title="Заявка" description="№ 14" back={<a href="/requests" />} actions={<Button>Изменить</Button>} />);
+  const back = $<HTMLAnchorElement>(".pui-card-head > .pui-card-lead > a.pui-icon-button.pui-card-back");
+  expect(back.getAttribute("aria-label")).toBe("Назад");
+  expect(back.getAttribute("href")).toBe("/requests");
+  expect(back.nextElementSibling?.classList.contains("pui-card-heading")).toBe(true);
+  expect(back.nextElementSibling?.textContent).toBe("Заявка№ 14");
+  const card = $("section");
+  expect(el.querySelector(`#${CSS.escape(card.getAttribute("aria-labelledby")!)}`)?.textContent).toBe("Заявка");
+  // Без back разметка шапки прежняя
+  await show(<Card title="Заявка" />);
+  expect(el.querySelector(".pui-card-lead")).toBeNull();
+  expect($(".pui-card-head > .pui-card-heading").textContent).toBe("Заявка");
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-card-lead { display: flex; flex: 1 1 160px; align-items: flex-start; gap: 12px; min-width: 0; }");
+  expect(css).toContain(".pui-card-back { margin: -4px 0 -4px -6px; }");
+});
+
+test("Card: back без title предупреждает автора и стрелки не ставит", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await show(<Card back={<a href="/x" />}>Текст</Card>);
+  expect(el.querySelector("a")).toBeNull();
+  expect(warn.mock.calls).toEqual([["@pachca/app-react/ui: Card: back работает только вместе с title. Без заголовка стрелку «Назад» не к чему поставить"]]);
+});
+
+test("Card: footer под телом под чертой, кнопки внутри работают сами", async () => {
+  const remove = vi.fn();
+  await show(
+    <Card title="Удаление бота" footer={<Button variant="ghost" icon="trash-2" danger onClick={remove}>Удалить бота</Button>}>
+      <Text>Бот исчезнет из всех чатов.</Text>
+    </Card>
+  );
+  const card = $("section");
+  expect([...card.children].map((child) => child.className)).toEqual(["pui-card-head", "pui-card-body", "pui-card-footer"]);
+  const button = $<HTMLButtonElement>(".pui-card-footer > button");
+  expect(button.className).toContain("pui-button-ghost pui-button-danger");
+  await click(button);
+  expect(remove).toHaveBeenCalledTimes(1);
+  // Без тела строки сразу под шапкой: черту рисует шапка
+  await show(<Card title="Помощь" footer={<Button variant="ghost" icon="book-open">Перейти в базу знаний</Button>} />);
+  expect([...$("section").children].map((child) => child.className)).toEqual(["pui-card-head", "pui-card-footer"]);
+  await show(<Card title="Помощь" />);
+  expect(el.querySelector(".pui-card-footer")).toBeNull();
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-card-footer { display: flex; flex-direction: column; padding: 8px 0; border-top: 1px solid var(--pui-border); }");
+  expect(css).toContain(".pui-card-footer:first-child, .pui-card-head + .pui-card-footer { border-top: 0; }");
+  expect(css).toContain(".pui-card-footer > .pui-button { width: 100%; justify-content: flex-start; padding-inline: 19px; border-radius: 0; }");
+  expect(css).toContain('.pui-card-footer > .pui-button[aria-busy="true"] > .pui-button-label { opacity: 1; }');
+});
+
 test("ListItem: без обработчика это не кнопка", async () => {
   await show(
     <List label="Заявки">

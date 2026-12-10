@@ -59,7 +59,7 @@
   .pui-choice-popup-filter > .pui-choice-search > .pui-icon { display: none; }
   .pui-choice-popup-filter .pui-choice-search-input { height: 32px; font-size: 13px; line-height: 16px; font-weight: 400; }
   .pui-choice-popup-filter .pui-choice-search-input::placeholder { color: var(--pui-muted); }
-  .pui-choice-popup-filter > .pui-choice-search > .pui-icon-button { margin-right: -8px; }
+  .pui-choice-popup-filter > .pui-choice-search > .pui-icon-button { margin-right: -8px; color: var(--pui-muted); }
   .pui-choice-popup-filter > .pui-choice-list { padding: 0 8px 8px; scroll-padding-block: 8px; }
   .pui-choice-popup-filter .pui-choice-empty:not(:empty) { padding: 8px 12px; font-size: 13px; line-height: 16px; }
   .pui-choice-row[data-muted] .pui-choice-title { color: var(--pui-muted); }
@@ -82,7 +82,8 @@
   /* В Select текст внутри отступа списка: от края те же 8 и 14 пикселей */
   .pui-choice-popup:not(.pui-choice-popup-search, .pui-choice-popup-field) .pui-choice-empty:not(:empty) { padding: 4px 10px; }
   .pui-choice-search { position: relative; z-index: 1; display: flex; flex: none; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; background: var(--pui-card); box-shadow: var(--pui-shadow-md); color: var(--pui-muted); }
-  .pui-choice-search > .pui-icon-button { margin-right: -6px; }
+  /* Очистить поиск в списке выбора цвета текста, как в Combobox веба (GuestChatSelect.tsx, employees.tsx: IconButton tone="secondary"). У фильтра поле как SearchInput веба, там крестик серый */
+  .pui-choice-search > .pui-icon-button { margin-right: -6px; color: var(--pui-foreground); }
   .pui-choice-search-input { flex: 1; min-width: 0; height: 36px; margin: 0; padding: 0; border: 0; outline: none; background: none; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; }
 
   /* Поле с поиском внутри: MultiSelect, PeopleSelect, PeopleMultiSelect */

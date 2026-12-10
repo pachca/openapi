@@ -122,6 +122,30 @@ test("IconButton: ссылка роутера вместо кнопки", async 
   assert.equal(clicked, 1);
 });
 
+test("IconButton: размеры 24, 28 и 36 и цвета как в вебе: серый, цвета текста, основной, красный", async () => {
+  await render(
+    <>
+      <IconButton icon="x" label="Убрать адрес" size="lg" />
+      <IconButton icon="panel-left" label="Разделы" tone="default" />
+      <IconButton icon="star" label="В избранное" tone="primary" size="sm" />
+      <IconButton icon="settings" label="Настройки" />
+    </>
+  );
+  const [lg, plain, primary, muted] = all("button");
+  assert.equal(lg!.className, "pui-icon-button pui-icon-button-lg");
+  assert.equal(plain!.className, "pui-icon-button pui-icon-button-md pui-icon-button-default");
+  assert.equal(primary!.className, "pui-icon-button pui-icon-button-sm pui-icon-button-primary");
+  assert.equal(muted!.className, "pui-icon-button pui-icon-button-md");
+  const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  assert.ok(css.includes(".pui-icon-button-lg { padding: 8px; }"));
+  assert.ok(css.includes(".pui-icon-button-default { color: var(--pui-foreground); }"));
+  assert.ok(css.includes(".pui-icon-button-danger:hover { background: var(--pui-destructive-banner); }"));
+  // Крестик поиска в списке выбора цвета текста, как в Combobox веба, у фильтра серый, как SearchInput веба
+  const choices = readFileSync("src/ui/css/50-choices.css", "utf8");
+  assert.ok(choices.includes(".pui-choice-search > .pui-icon-button { margin-right: -6px; color: var(--pui-foreground); }"));
+  assert.ok(choices.includes(".pui-choice-popup-filter > .pui-choice-search > .pui-icon-button { margin-right: -8px; color: var(--pui-muted); }"));
+});
+
 test("IconButton: подсказка под указателем через 300 мс, на касание её нет, нажатие её убирает", async () => {
   await render(<IconButton icon="x" label="Закрыть" />);
   const button = $("button");
@@ -488,7 +512,7 @@ test("Dialog: без полей фокус на главной кнопке, б�
       actions={
         <>
           <Button>Отменить</Button>
-          <Button variant="danger">Удалить</Button>
+          <Button variant="primary" danger>Удалить</Button>
         </>
       }
     >
@@ -512,7 +536,8 @@ test("Dialog: рядом с кнопкой удаления фокус на гл
     <WithDialog
       actions={
         <>
-          <Button variant="danger">Удалить</Button>
+          <Button danger>Отклонить</Button>
+          <Button variant="primary" danger>Удалить</Button>
           <Button variant="primary">Согласовать</Button>
         </>
       }
@@ -526,7 +551,7 @@ test("Dialog: рядом с кнопкой удаления фокус на гл
 
 test("Dialog: повтор Enter, который держат с открытия окна, не нажимает кнопку и не отправляет форму", async () => {
   await render(
-    <WithDialog actions={<Button variant="danger">Удалить</Button>}>
+    <WithDialog actions={<Button variant="primary" danger>Удалить</Button>}>
       <input id="name" />
       <textarea id="text" />
     </WithDialog>
@@ -655,6 +680,7 @@ test("confirm: фокус на действии, Enter соглашается, �
   assert.deepEqual(titles(), ["Удаление"]);
   assert.equal(text(document.getElementById($('[role="dialog"]').getAttribute("aria-describedby")!)), "Действие нельзя отменить.");
   assert.equal(text(focused()), "Удалить");
+  assert(focused().classList.contains("pui-button-primary"));
   assert(focused().classList.contains("pui-button-danger"));
   await press(focused());
   await wait(30);

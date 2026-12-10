@@ -69,6 +69,8 @@
      рядом с кнопкой открытого меню, кнопками не считаются: иначе по нажатию «⋯» шапка перестраивается, и меню закрывается */
   @container pui (max-width: 511.98px) {
     .pui-page-head:not(.pui-page-head-rows, .pui-page-head-search):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) { flex-wrap: nowrap; }
+    /* Значки стоят в ряд и не сжимаются: сжимаются и прокручиваются вкладки, иначе два значка встают друг под другом */
+    .pui-page-head:not(.pui-page-head-rows, .pui-page-head-search):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-actions { flex: none; flex-wrap: nowrap; }
     /* С поиском шапка переносится (поиск своей строкой), а вкладки сжимаются и прокручиваются: значки остаются рядом с ними в верхней строке */
     .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-tabs { flex-basis: 0; }
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact) { width: auto; padding: 0 10px; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); font-size: 0; }
@@ -79,6 +81,9 @@
       .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact):active { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
     }
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact):disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); }
+    /* Нажатая Toggle и значком остаётся нажатой, как в широкой шапке: иначе правило значка выше её перекрасит, и в сайдбаре и на телефоне не видно, включена ли она */
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact).pui-toggle[aria-pressed="true"] { border-color: transparent; background: var(--pui-primary-soft); box-shadow: none; color: var(--pui-foreground-primary); }
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact).pui-toggle[aria-pressed="true"]:disabled { color: var(--pui-foreground-disabled); }
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact) > .pui-button-label { gap: 0; }
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) .pui-button-compact > .pui-button-label > .pui-compact-icon { display: block; }
   }
@@ -168,13 +173,31 @@
   .pui-card-title { font-size: 15px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
   .pui-card-description { font-size: 13px; line-height: 16px; color: var(--pui-muted); overflow-wrap: break-word; }
   .pui-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+  /* Стрелка «Назад» слева от заголовка, как на экране бота в вебе (integrations.bots_.$botId.tsx: IconButton muted, -ml-1.5, gap-3): кнопка 28 стоит на строке заголовка 20 */
+  .pui-card-lead { display: flex; flex: 1 1 160px; align-items: flex-start; gap: 12px; min-width: 0; }
+  .pui-card-lead > .pui-card-heading { flex: 1 1 auto; }
+  .pui-card-back { margin: -4px 0 -4px -6px; }
   .pui-card-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 16px; min-width: 0; padding: 20px; }
   .pui-card-none { overflow: hidden; overflow: clip; }
   .pui-card-none > .pui-card-body { gap: 0; padding: 0; }
+  /* Строки-действия внизу под чертой, как в настройках бота и в профиле в вебе (integrations.bots_.$botId.tsx, profile/index.tsx:
+     border-t py-2, кнопка ghost lg во всю ширину, подпись слева, без скругления, отступ 20). Прозрачная обводка кнопки берёт пиксель у отступа */
+  .pui-card-footer { display: flex; flex-direction: column; padding: 8px 0; border-top: 1px solid var(--pui-border); }
+  .pui-card-footer:first-child, .pui-card-head + .pui-card-footer { border-top: 0; }
+  .pui-card-footer > .pui-button { width: 100%; justify-content: flex-start; padding-inline: 19px; border-radius: 0; }
+  .pui-card-footer > .pui-button:focus-visible { outline-offset: -2px; }
+  /* Пока идёт действие, подпись остаётся, а кружок справа: в вебе у этих строк занятости нет, а пустая строка непонятна */
+  .pui-card-footer > .pui-button[aria-busy="true"] > .pui-button-label { opacity: 1; }
+  .pui-card-footer > .pui-button > .pui-button-spinner { inset-inline: auto 19px; }
+  /* Под пальцем строки по 44: места нажатия соседних строк не заходят друг на друга, как у пунктов меню */
+  @media (pointer: coarse) {
+    .pui-card-footer > .pui-button { min-height: 44px; }
+  }
   /* Карточка, которая открывается целиком: витрина */
   .pui-card-opens { --pui-card-radius: var(--pui-radius-l); isolation: isolate; transition: background-color 0.15s var(--pui-ease); }
   .pui-card-opens > .pui-card-head { align-items: flex-start; }
   .pui-card-opens > .pui-card-head:not(:last-child) { padding-bottom: 0; border-bottom: 0; }
+  .pui-card-opens > .pui-card-head:has(+ .pui-card-footer) { padding-bottom: 20px; border-bottom: 1px solid var(--pui-border); }
   .pui-card-opens > .pui-card-body { padding-top: 12px; }
   .pui-card-opens > .pui-card-head .pui-card-description { font-size: 14px; line-height: 20px; color: var(--pui-foreground); }
   @media (hover: hover) {

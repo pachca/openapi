@@ -6,19 +6,26 @@
 
   /* Кнопка из одного значка */
   .pui-icon-button { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted); -webkit-user-select: none; user-select: none; }
+  /* Размеры как в вебе (ui/IconButton.tsx: sm p-0.5, md p-1, lg p-2): значок 20 в кнопке 24, 28 или 36 */
   .pui-icon-button-sm { padding: 2px; }
+  .pui-icon-button-lg { padding: 8px; }
+  /* Цвета как в вебе: muted серый, default цвета текста (secondary), primary и danger. Подложка при наведении 12% цвета значка, у primary и danger своя, как bg-primary-banner и bg-destructive-banner в вебе */
+  .pui-icon-button-default { color: var(--pui-foreground); }
   .pui-icon-button-primary { color: var(--pui-foreground-primary); }
   .pui-icon-button-danger { color: var(--pui-destructive); }
   .pui-icon-button:hover { filter: none; }
   .pui-icon-button[aria-expanded="true"] { background: color-mix(in oklab, currentcolor 12%, transparent); }
   .pui-icon-button-primary[aria-expanded="true"] { background: var(--pui-primary-banner); }
+  .pui-icon-button-danger[aria-expanded="true"] { background: var(--pui-destructive-banner); }
   @media (hover: hover) {
     .pui-icon-button:hover { background: color-mix(in oklab, currentcolor 12%, transparent); }
     .pui-icon-button-primary:hover { background: var(--pui-primary-banner); }
+    .pui-icon-button-danger:hover { background: var(--pui-destructive-banner); }
   }
   @media (hover: none) {
     .pui-icon-button:active { background: color-mix(in oklab, currentcolor 12%, transparent); }
     .pui-icon-button-primary:active { background: var(--pui-primary-banner); }
+    .pui-icon-button-danger:active { background: var(--pui-destructive-banner); }
   }
   .pui-icon-button:disabled { background: transparent; opacity: 0.5; }
   .pui-icon-button[aria-busy="true"] { cursor: default; }

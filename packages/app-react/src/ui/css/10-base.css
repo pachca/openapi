@@ -49,7 +49,7 @@
   /* Черта между частями: от верха и низа 6 пикселей внутри обводки, поверх соседа под указателем. На залитых белая */
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):not(:nth-child(1 of .pui-button, .pui-icon-button))::before { content: ""; position: absolute; z-index: 2; inset-block: 6px; inset-inline-start: -1px; width: 1px; background: var(--pui-border); pointer-events: none; }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button-primary:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { background: var(--pachca-primary-fg); }
-  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button-danger:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { background: var(--pui-destructive-foreground); }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button-primary.pui-button-danger:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { background: var(--pui-destructive-foreground); }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):disabled + :is(.pui-button, .pui-icon-button):disabled::before { background: transparent; }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button { padding-inline: 10px; }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button > .pui-button-label { gap: 12px; }
@@ -63,10 +63,11 @@
   .pui-button-group:not(:has(> .pui-button)) { padding: 2px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-sm); }
   .pui-button-group:not(:has(> .pui-button)) > .pui-icon-button { margin: 0; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted-icon); }
   .pui-button-group:not(:has(> .pui-button)) > .pui-icon-button[aria-expanded="true"] { background: var(--pui-card-high); color: var(--pui-foreground); }
-  /* Нажатая кнопка с текстом залита основным цветом, из одного значка как нажатое оформление текста в Пачке: серая подложка и тёмный значок */
+  /* Нажатая кнопка с текстом как выбранный день повтора в вебе (ScheduleMessageModal.tsx: border-primary-soft bg-primary-soft text-foreground-primary,
+     у выбранного своего наведения нет) и как нажатая часть ToggleGroup: рядом с главной кнопкой она не выглядит второй главной.
+     Обводка становится прозрачной, а не пропадает: ширина не прыгает. Из одного значка как нажатое оформление текста: серая подложка и тёмный значок */
   .pui-button.pui-toggle[aria-pressed="true"] { border-color: transparent; background: var(--pui-primary-soft); color: var(--pui-foreground-primary); box-shadow: none; }
   .pui-icon-button.pui-toggle[aria-pressed="true"] { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); color: var(--pui-foreground); }
-  .pui-button.pui-toggle[aria-pressed="true"]:active { border-color: transparent; background: var(--pui-primary-soft); }
   .pui-button-sm { min-height: 32px; padding: 0 10px; font-size: 13px; line-height: 16px; }
   /* Подпись исчезает через 150 мс после начала действия, а возвращается сразу, как в вебе */
   .pui-button-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; transition: opacity 0.15s; }
@@ -75,11 +76,17 @@
   .pui-button-primary { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
   /* Тень только в светлой теме, как у кнопки outline в вебе (dark:shadow-none) */
   .pui-button-secondary { border-color: var(--pui-border); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); }
-  .pui-button-danger { background: var(--pui-destructive); color: var(--pui-destructive-foreground); }
-  /* У залитой кнопки в вебе рамки нет: прозрачная рамка здесь берёт пиксель у отступа, чтобы ширина совпала */
-  .pui-button-primary, .pui-button-danger { padding-inline: 13px; }
-  .pui-button-sm:is(.pui-button-primary, .pui-button-danger) { padding-inline: 9px; }
-  .pui-button-ghost { padding: 0 10px; border-radius: var(--pui-radius-s); color: var(--pui-foreground-primary); }
+  /* danger: залитая красная, как fill destructive в вебе (окно удаления), у остальных красная подпись, как ghost и outline destructive («Удалить бота») */
+  .pui-button-primary.pui-button-danger { background: var(--pui-destructive); color: var(--pui-destructive-foreground); }
+  .pui-button-danger:not(.pui-button-primary) { color: var(--pui-destructive); }
+  /* У залитой кнопки в вебе обводки нет: прозрачная обводка здесь берёт пиксель у отступа, чтобы ширина совпала */
+  .pui-button-primary { padding-inline: 13px; }
+  .pui-button-sm.pui-button-primary { padding-inline: 9px; }
+  /* ghost как в вебе (ui/Button.tsx): обычная 36 с отступами 20 и значком в 12 от подписи (lg: gap-3 px-5), маленькая 32 и 13/16 (md: text-sm), значок в 4 (gap-1) */
+  .pui-button-ghost { border-radius: var(--pui-radius-s); color: var(--pui-foreground-primary); }
+  .pui-button-ghost:where(:not(.pui-button-sm)) { padding-inline: 19px; }
+  .pui-button-ghost:where(:not(.pui-button-sm)) > .pui-button-label { gap: 12px; }
+  .pui-button-ghost.pui-button-sm > .pui-button-label { gap: 4px; }
   /* Ссылка переносится, а не обрезается, как link в вебе (whitespace-normal); у маленькой значок ближе (gap-1) */
   .pui-button-link { min-height: 20px; padding: 0; border: 0; color: var(--pui-foreground-primary); white-space: normal; }
   .pui-button-link .pui-button-text { overflow: visible; text-overflow: clip; white-space: normal; }
@@ -87,25 +94,26 @@
   /* Отклик: под указателем при наведении, на телефоне пока палец на кнопке */
   @media (hover: hover) {
     .pui-button-group > :hover { z-index: 1; }
-    .pui-button-group:has(> .pui-button) > :is(.pui-button-secondary, .pui-icon-button):hover:enabled { border-color: var(--pui-border); background: var(--pui-button-accent); }
+    .pui-button-group:has(> .pui-button) > :is(.pui-button-secondary, .pui-icon-button):hover:enabled:not([aria-pressed="true"]) { border-color: var(--pui-border); background: var(--pui-button-accent); }
     .pui-button-group:not(:has(> .pui-button)) > .pui-icon-button:hover:enabled { background: var(--pui-card-high); color: var(--pui-foreground); }
-    .pui-button.pui-toggle[aria-pressed="true"]:hover { border-color: transparent; background: var(--pui-primary-soft); }
     .pui-button-primary:hover { background: var(--pui-primary-accent); }
     .pui-button-secondary:hover { background: light-dark(var(--pui-accent), var(--pui-button-accent)); border-color: light-dark(var(--pui-border), transparent); }
-    .pui-button-danger:hover { background: var(--pui-destructive-accent); }
+    .pui-button-primary.pui-button-danger:hover:not(:disabled) { background: var(--pui-destructive-accent); }
     .pui-button-ghost:hover { background: light-dark(var(--pui-accent), var(--pui-button)); }
     .pui-button-link:hover { filter: brightness(1.1); }
   }
   @media (hover: none) {
-    .pui-button-group:has(> .pui-button) > :is(.pui-button-secondary, .pui-icon-button):active:enabled { border-color: var(--pui-border); background: var(--pui-button-accent); }
+    .pui-button-group:has(> .pui-button) > :is(.pui-button-secondary, .pui-icon-button):active:enabled:not([aria-pressed="true"]) { border-color: var(--pui-border); background: var(--pui-button-accent); }
     .pui-button-group:not(:has(> .pui-button)) > .pui-icon-button:active:enabled { background: var(--pui-card-high); color: var(--pui-foreground); }
     .pui-button-primary:active { background: var(--pui-primary-accent); }
     .pui-button-secondary:active { background: light-dark(var(--pui-accent), var(--pui-button-accent)); border-color: light-dark(var(--pui-border), transparent); }
-    .pui-button-danger:active { background: var(--pui-destructive-accent); }
+    .pui-button-primary.pui-button-danger:active:not(:disabled) { background: var(--pui-destructive-accent); }
     .pui-button-ghost:active { background: light-dark(var(--pui-accent), var(--pui-button)); }
     .pui-button-link:active { filter: brightness(1.1); }
   }
   .pui-button:disabled { background: var(--pui-button-disabled); border-color: transparent; color: var(--pui-foreground-disabled); }
+  /* Нажатая и недоступная: подложка нажатой остаётся, а подпись серая, как у недоступной нажатой части ToggleGroup. Правило нажатой сильнее общего */
+  .pui-button.pui-toggle[aria-pressed="true"]:disabled { color: var(--pui-foreground-disabled); }
   .pui-button:disabled:not(.pui-button-secondary) { box-shadow: none; }
   .pui-button-ghost:disabled, .pui-button-link:disabled { background: transparent; }
   .pui-button[aria-busy="true"] { cursor: default; }

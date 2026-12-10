@@ -9,8 +9,10 @@ import { withRender } from "./internal/slot.js";
 export interface ButtonProps extends Omit<ComponentProps<"button">, "onClick" | "type"> {
   /** Текст: глагол или существительное, «Сохранить», «Заявка». Не помещается в узком месте: кончается многоточием, у `link` переносится */
   children: ReactNode;
-  /** `primary` одна на экран или окно, `danger` для удаления. @default "secondary" */
-  variant?: "primary" | "secondary" | "ghost" | "danger" | "link";
+  /** `primary` одна на экран или окно, `secondary` обычная, `ghost` без фона и обводки: строка-действие в `footer` карточки или тихая кнопка рядом с текстом, `link` ссылка в тексте. @default "secondary" */
+  variant?: "primary" | "secondary" | "ghost" | "link";
+  /** Красная, для удаления и других необратимых действий: с `variant="primary"` залита красным (главная кнопка окна удаления), у остальных красная подпись, как «Удалить бота» в вебе Пачки */
+  danger?: boolean;
   /** `sm` для строк списка и таблицы. @default "md" */
   size?: "md" | "sm";
   /** Значок перед текстом */
@@ -35,6 +37,7 @@ export interface ButtonProps extends Omit<ComponentProps<"button">, "onClick" | 
 export function Button({
   children,
   variant = "secondary",
+  danger = false,
   size = "md",
   icon,
   compactIcon,
@@ -51,7 +54,7 @@ export function Button({
   const waiting = busy || running;
   const props = {
     ...rest,
-    className: cx("pui-button", `pui-button-${variant}`, `pui-button-${size}`, icon && "pui-button-with-icon", !icon && compactIcon && "pui-button-compact", wide && "pui-wide", className),
+    className: cx("pui-button", `pui-button-${variant}`, danger && "pui-button-danger", `pui-button-${size}`, icon && "pui-button-with-icon", !icon && compactIcon && "pui-button-compact", wide && "pui-wide", className),
     "aria-busy": waiting || undefined,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
       if (waiting) return event.preventDefault();

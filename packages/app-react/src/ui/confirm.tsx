@@ -61,7 +61,7 @@ function Confirm() {
       actions={
         <>
           <Button onClick={() => answer(false)}>{cancel}</Button>
-          <Button variant={danger ? "danger" : "primary"} onClick={() => answer(true)}>
+          <Button variant="primary" danger={danger} onClick={() => answer(true)}>
             {yes}
           </Button>
         </>

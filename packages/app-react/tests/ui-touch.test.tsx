@@ -736,6 +736,8 @@ test("CSS: на телефоне поля не мельче 16 px, без всп
   expect(rules.find((rule) => rule.selector === "html")?.body).toContain("-webkit-tap-highlight-color: transparent");
   expect(coarse(":is(.pui-button, .pui-icon-button, .pui-link)::after")[0]?.body).toContain("inset: min(0px, (100% - 44px) / 2)");
   expect(coarse(".pui-menu-item")[0]?.body).toBe("min-height: 44px;");
+  // Строки-действия внизу карточки стоят вплотную: под пальцем по 44, как пункты меню
+  expect(coarse(".pui-card-footer > .pui-button")[0]?.body).toBe("min-height: 44px;");
   // Сочетание клавиш на телефоне не нажать: в меню его не видно
   expect(rules.some((rule) => rule.selector.startsWith(".pui-menu-end:has(> .pui-kbd)") && rule.around.includes("@media (hover: none) and (pointer: coarse)"))).toBe(true);
   // Долгое нажатие открывает ContextMenu и не выделяет текст под пальцем

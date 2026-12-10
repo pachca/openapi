@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -39,6 +40,34 @@ const click = (target: HTMLElement) =>
   act(async () => {
     target.click();
   });
+
+/** Правила файла стилей со списком @-блоков вокруг, как в ui-touch. */
+function rulesOf(file: string) {
+  const css = readFileSync(`src/ui/css/${file}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const out: { selector: string; body: string; around: string[] }[] = [];
+  const stack: string[] = [];
+  let start = 0;
+  for (let i = 0; i < css.length; i++) {
+    if (css[i] === "{") {
+      const prelude = css.slice(start, i).trim();
+      if (prelude.startsWith("@")) {
+        stack.push(prelude);
+        start = i + 1;
+      } else {
+        const end = css.indexOf("}", i);
+        out.push({ selector: prelude, body: css.slice(i + 1, end).trim(), around: [...stack] });
+        i = end;
+        start = end + 1;
+      }
+    } else if (css[i] === "}") {
+      stack.pop();
+      start = i + 1;
+    }
+  }
+  return out;
+}
+const base = rulesOf("10-base.css");
+const rule = (selector: string, rules = base) => rules.find((one) => one.selector === selector);
 
 test("Toggle: aria-pressed, нажатие отдаёт противоположное, значок отдельно и вместо названия", async () => {
   const onPressedChange = vi.fn();
@@ -97,6 +126,70 @@ test("Button: текст в своём элементе, чтобы в узко�
   await show(<Button icon="plus">Добавить участника</Button>);
   expect($(".pui-button > .pui-button-label > .pui-button-text").textContent).toBe("Добавить участника");
   expect($(".pui-button-label > svg + .pui-button-text")).toBeTruthy();
+});
+
+test("Button: danger красит любую кнопку: у primary заливка, у остальных подпись", async () => {
+  await show(
+    <>
+      <Button variant="primary" danger>Удалить</Button>
+      <Button danger>Сбросить</Button>
+      <Button variant="ghost" icon="trash-2" danger>Удалить бота</Button>
+      <Button variant="link" danger>Отозвать</Button>
+      <Button>Отменить</Button>
+    </>
+  );
+  const [primary, secondary, ghost, link, plain] = all("button");
+  expect(primary!.className).toContain("pui-button-primary pui-button-danger");
+  expect(secondary!.className).toContain("pui-button-secondary pui-button-danger");
+  expect(ghost!.className).toContain("pui-button-ghost pui-button-danger");
+  expect(link!.className).toContain("pui-button-link pui-button-danger");
+  for (const button of [primary, secondary, ghost, link]) expect(button!.hasAttribute("danger")).toBe(false);
+  expect(plain!.classList.contains("pui-button-danger")).toBe(false);
+  // Залитая красная как fill destructive в вебе, у остальных красная подпись, как ghost destructive «Удалить бота»
+  expect(rule(".pui-button-primary.pui-button-danger")?.body).toBe("background: var(--pui-destructive); color: var(--pui-destructive-foreground);");
+  expect(rule(".pui-button-danger:not(.pui-button-primary)")?.body).toBe("color: var(--pui-destructive);");
+  const hover = rule(".pui-button-primary.pui-button-danger:hover:not(:disabled)");
+  expect(hover?.body).toBe("background: var(--pui-destructive-accent);");
+  expect(hover?.around).toContain("@media (hover: hover)");
+  expect(rule(".pui-button-primary.pui-button-danger:active:not(:disabled)")?.around).toContain("@media (hover: none)");
+  // Недоступная выглядит недоступной: общее правило стоит после красных и с той же силой
+  const order = (selector: string) => base.findIndex((one) => one.selector === selector);
+  expect(order(".pui-button:disabled")).toBeGreaterThan(order(".pui-button-danger:not(.pui-button-primary)"));
+  expect(order(".pui-button:disabled")).toBeGreaterThan(order(".pui-button-primary.pui-button-danger"));
+});
+
+test("Button ghost как в вебе: обычная с отступами 20 и значком в 12, маленькая 32 со значком в 4", () => {
+  expect(rule(".pui-button-ghost")?.body).toBe("border-radius: var(--pui-radius-s); color: var(--pui-foreground-primary);");
+  expect(rule(".pui-button-ghost:where(:not(.pui-button-sm))")?.body).toBe("padding-inline: 19px;");
+  expect(rule(".pui-button-ghost:where(:not(.pui-button-sm)) > .pui-button-label")?.body).toBe("gap: 12px;");
+  expect(rule(".pui-button-ghost.pui-button-sm > .pui-button-label")?.body).toBe("gap: 4px;");
+  expect(rule(".pui-button-sm")?.body).toBe("min-height: 32px; padding: 0 10px; font-size: 13px; line-height: 16px;");
+  const hover = rule(".pui-button-ghost:hover");
+  expect(hover?.body).toBe("background: light-dark(var(--pui-accent), var(--pui-button));");
+  expect(hover?.around).toContain("@media (hover: hover)");
+  expect(rule(".pui-button-ghost:disabled, .pui-button-link:disabled")?.body).toBe("background: transparent;");
+});
+
+test("Toggle: нажатая с названием как выбранный день повтора, недоступная нажатая видна нажатой, в узкой шапке тоже", () => {
+  expect(rule('.pui-button.pui-toggle[aria-pressed="true"]')?.body).toBe("border-color: transparent; background: var(--pui-primary-soft); color: var(--pui-foreground-primary); box-shadow: none;");
+  // Общее правило недоступной слабее нажатой: подложка нажатой остаётся, подпись серая, как у ToggleGroup
+  expect(rule('.pui-button.pui-toggle[aria-pressed="true"]:disabled')?.body).toBe("color: var(--pui-foreground-disabled);");
+  expect(rule('.pui-segment-input:disabled:checked + .pui-chip, .pui-chip:disabled[aria-pressed="true"]', rulesOf("50-choices.css"))?.body).toBe("background: var(--pui-primary-soft); color: var(--pui-foreground-disabled);");
+  // Наведение на часть группы не перекрашивает нажатую
+  for (const at of ["@media (hover: hover)", "@media (hover: none)"]) {
+    const group = base.filter((one) => one.around.includes(at) && one.selector.startsWith(".pui-button-group:has(> .pui-button) > :is(.pui-button-secondary, .pui-icon-button)"));
+    expect(group.length, at).toBe(1);
+    expect(group[0]!.selector, at).toContain(':not([aria-pressed="true"])');
+  }
+  // В узкой шапке Page кнопка со значком становится значком, нажатая остаётся нажатой
+  const narrow = rulesOf("20-layout.css").filter((one) => one.around.includes("@container pui (max-width: 511.98px)") && one.selector.includes('.pui-toggle[aria-pressed="true"]'));
+  expect(narrow.map((one) => one.body)).toEqual([
+    "border-color: transparent; background: var(--pui-primary-soft); box-shadow: none; color: var(--pui-foreground-primary);",
+    "color: var(--pui-foreground-disabled);",
+  ]);
+  // Два значка в узкой шапке стоят в ряд: сжимаются вкладки, а не кнопки
+  const row = rulesOf("20-layout.css").filter((one) => one.around.includes("@container pui (max-width: 511.98px)") && one.selector.endsWith(" > .pui-page-actions") && one.selector.includes("pui-button-compact"));
+  expect(row.map((one) => one.body)).toContain("flex: none; flex-wrap: nowrap;");
 });
 
 test("Toggle: промис занимает кнопку, отказ уведомлением", async () => {

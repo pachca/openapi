@@ -2,7 +2,9 @@ import { useState } from "react";
 import {
   BarChart,
   Board,
+  Button,
   CalendarMonth,
+  Card,
   Combobox,
   DateRangeInput,
   Filter,
@@ -20,6 +22,7 @@ import {
   Table,
   Tabs,
   Timeline,
+  Toggle,
   confirm,
   toast,
   useForm,
@@ -83,6 +86,13 @@ export function Types() {
       <Input value="" onChange={() => {}} />
       {/* @ts-expect-error без подписи кнопки из значка не бывает */}
       <IconButton icon={icon} />
+      <IconButton icon="x" label="Убрать адрес" size="lg" tone="default" />
+      <Button variant="ghost" icon="trash-2" danger>Удалить бота</Button>
+      {/* @ts-expect-error красной кнопку делает danger, а не variant */}
+      <Button variant="danger">Удалить</Button>
+      {/* @ts-expect-error у переключателя красного вида нет */}
+      <Toggle danger pressed onPressedChange={() => {}}>Только мои</Toggle>
+      <Card title="Заявка" back={<a href="/requests" />} footer={<Button variant="ghost" icon="book-open">Документация</Button>} />
       <NumberInput label="Дни" {...form.field("days")} />
       {/* @ts-expect-error поле числа не для строки */}
       <NumberInput label="Название" {...form.field("title")} />

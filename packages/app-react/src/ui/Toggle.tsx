@@ -4,7 +4,7 @@ import { IconButton } from "./IconButton.js";
 import type { IconName } from "./icons.js";
 import { cx } from "./internal/cx.js";
 
-export interface ToggleProps extends Omit<ButtonProps, "variant" | "onClick" | "render" | "type" | "icon" | "children"> {
+export interface ToggleProps extends Omit<ButtonProps, "variant" | "danger" | "onClick" | "render" | "type" | "icon" | "children"> {
   /** Включена ли кнопка */
   pressed: boolean;
   /** Нажали: новое состояние. Вернули промис: кнопка сама покажет, что сохраняет, и сообщит об отказе */
@@ -17,7 +17,7 @@ export interface ToggleProps extends Omit<ButtonProps, "variant" | "onClick" | "
   label?: string;
 }
 
-/** Кнопка, которая включается и выключается: жирный текст, закрепить, показывать только мои. Для настройки, которая действует сразу, берите `Switch`. */
+/** Кнопка, которая включается и выключается: показывать только мои, закрепить. Нажатая кнопка с названием получает светлую подложку и подпись основного цвета, как выбранный день повтора в Пачке, из одного значка серую подложку, как нажатое оформление текста. Для настройки, которая действует сразу, берите `Switch`, для нескольких связанных вариантов `ToggleGroup`. */
 export function Toggle({ pressed, onPressedChange, children, icon, label, size = "md", className, ...rest }: ToggleProps) {
   const own = cx("pui-toggle", className);
   if (children === undefined && icon) {

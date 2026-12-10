@@ -1147,6 +1147,7 @@ test("Form: disabled не даёт отправить, danger красит кн�
   );
   const submit = button("Удалить");
   expect(submit.disabled).toBe(true);
+  expect(submit.className).toContain("pui-button-primary");
   expect(submit.className).toContain("pui-button-danger");
   await click(submit);
   expect(send).not.toHaveBeenCalled();

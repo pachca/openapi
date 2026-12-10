@@ -8,7 +8,7 @@ import { cx } from "./internal/cx.js";
 import { addDays, addMonths, monthOf, monthTitle, today, weekday } from "./internal/dates.js";
 import { ScheduleHead } from "./internal/scheduleHead.js";
 import { dayNumber, dayText, lanes, monthProp, periodText, spanOf, toneClass, type ScheduleTone, type Span } from "./internal/schedule.js";
-import { focusVisible } from "./internal/touch.js";
+import { focusVisible, isTouch } from "./internal/touch.js";
 import { warnOnce } from "./internal/warn.js";
 
 /** Строка шкалы: сотрудник, переговорка, машина. */
@@ -48,7 +48,7 @@ export interface TimelineProps<E extends TimelineEvent, R extends TimelineRow = 
   rows: readonly R[];
   /** Полосы. Пока `undefined`, строки мигают заготовкой, а без строк видна загрузка */
   events: readonly E[] | undefined;
-  /** Нажатие на полосу. Без него на телефоне касание полосы показывает её надпись и период под строкой */
+  /** Нажатие на полосу. На телефоне касание рядом с полосой уже 36 пикселей попадает в неё, если у шкалы нет `onDayClick`. Без onEventClick касание полосы показывает её надпись и период под строкой */
   onEventClick?: (event: E) => unknown;
   /** Нажатие на свободный день строки: например, добавить отпуск с этого дня. На телефоне первое касание показывает день, повторное касание того же дня выбирает его */
   onDayClick?: (cell: { row: R; date: string }) => unknown;
@@ -62,6 +62,25 @@ export interface TimelineProps<E extends TimelineEvent, R extends TimelineRow = 
 const ROW_TONES: readonly ScheduleTone[] = ["blue", "green", "yellow", "purple", "red"];
 /** Числа над шкалой, которые видны и в узком месте. */
 const MARKS = new Set([0, 7, 14, 21, 28]);
+/** Полоса уже этого под пальцем ловит касание в такой ширине вокруг своей середины, как самый маленький день календаря под пальцем. */
+const REACH = 36;
+
+/** Полоса дорожки рядом с касанием: узкая ловит его в 36 пикселях вокруг середины, из нескольких ближайшая. */
+function nearBar(track: HTMLElement, x: number, y: number): HTMLElement | undefined {
+  let near: HTMLElement | undefined;
+  let best = Infinity;
+  for (const bar of track.querySelectorAll<HTMLElement>(".pui-timeline-bar")) {
+    const rect = bar.getBoundingClientRect();
+    // Плюс пиксель сверху и снизу: зазор 2 между дорожками
+    if (y < rect.top - 1 || y > rect.bottom + 1) continue;
+    const away = Math.abs(x - (rect.left + rect.width / 2));
+    if (away <= Math.max(rect.width, REACH) / 2 && away < best) {
+      near = bar;
+      best = away;
+    }
+  }
+  return near;
+}
 
 interface Bar<E> {
   event: E;
@@ -104,6 +123,7 @@ export function Timeline<E extends TimelineEvent, R extends TimelineRow = Timeli
   // Полоса, которую нажали пальцем: её надпись видна под строкой, на узкой шкале полосы без текста
   const [said, setSaid] = useState<E["id"] | null>(null);
   const [focus, setFocus] = useState<{ row: number; day: number; icon: boolean } | null>(null);
+  const [touch] = useState(isTouch);
 
   const bars = useMemo(() => {
     const last = days[days.length - 1]!;
@@ -154,7 +174,12 @@ export function Timeline<E extends TimelineEvent, R extends TimelineRow = Timeli
     setHover((was) => (was?.row === row && was.day === at.day && was.icon === at.icon ? was : { row, ...at }));
   };
   const onTrackClick = (event: MouseEvent<HTMLDivElement>, row: R, index: number) => {
-    if (!onDayClick || !event.currentTarget.contains(event.target as Node) || onBar(event.target)) return;
+    if (!event.currentTarget.contains(event.target as Node) || onBar(event.target)) return;
+    if (!onDayClick) {
+      // Палец промахнулся мимо узкой полосы: касание рядом с ней попадает в неё. Нажатие всплывёт обратно и остановится на onBar
+      if (pointer.current === "touch") nearBar(event.currentTarget, event.clientX, event.clientY)?.click();
+      return;
+    }
     const at = dayAt(event, event.currentTarget);
     if (focus?.row === index) setFocus({ row: index, ...at });
     if (pointer.current === "touch") {
@@ -257,7 +282,7 @@ export function Timeline<E extends TimelineEvent, R extends TimelineRow = Timeli
                     onPointerDown={(event) => (pointer.current = event.pointerType)}
                     onPointerMove={onDayClick ? (event) => event.pointerType !== "touch" && onPointerMove(event, index) : undefined}
                     onPointerLeave={onDayClick ? (event) => event.pointerType !== "touch" && setHover(null) : undefined}
-                    onClick={onDayClick ? (event) => onTrackClick(event, row, index) : undefined}
+                    onClick={onDayClick || touch ? (event) => onTrackClick(event, row, index) : undefined}
                     onKeyDown={(event) => onKeyDown(event, row, index)}
                     onFocus={(event) => {
                       if (event.target !== event.currentTarget || !onDayClick || !focusVisible(event.currentTarget)) return;

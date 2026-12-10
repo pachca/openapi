@@ -6,6 +6,7 @@ import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { addDays, today, WEEKDAYS_SHORT } from "./internal/dates.js";
 import { ScheduleHead } from "./internal/scheduleHead.js";
+import { SchedulePeek } from "./internal/schedulePeek.js";
 import {
   DAY,
   dayNumber,
@@ -25,7 +26,7 @@ import {
   type Span,
 } from "./internal/schedule.js";
 import { fromMinutes } from "./internal/times.js";
-import { focusVisible } from "./internal/touch.js";
+import { focusVisible, isTouch } from "./internal/touch.js";
 import { warnOnce } from "./internal/warn.js";
 
 /** Свободное время, которое нажали. */
@@ -45,7 +46,7 @@ export interface CalendarWeekProps<E extends CalendarEvent> extends Base<HTMLDiv
   onDateChange: (date: string) => unknown;
   /** События. Пока `undefined`, календарь показывает загрузку */
   events: readonly E[] | undefined;
-  /** Нажатие на событие */
+  /** Нажатие на событие. Без него на телефоне и планшете касание события показывает его название целиком и время в панели у события, мышью они видны в подсказке */
   onEventClick?: (event: E) => unknown;
   /** Нажатие на свободное время: например, забронировать с этого времени. На телефоне первое касание показывает время, повторное касание по нему выбирает его */
   onSlotClick?: (slot: CalendarSlot) => unknown;
@@ -59,11 +60,12 @@ export interface CalendarWeekProps<E extends CalendarEvent> extends Base<HTMLDiv
   actions?: ReactNode;
 }
 
-/** Высота часа в пикселях: 0,8 пикселя на минуту. */
+/** Высота часа в пикселях: 0,8 пикселя на минуту. Под пальцем 64, чтобы получасовая бронь была 30 пикселей. */
 const HOUR = 48;
-const PX = HOUR / 60;
-/** Самое короткое событие всё равно не ниже этого. */
+const HOUR_TOUCH = 64;
+/** Самое короткое событие всё равно не ниже этого, под пальцем не ниже получаса. */
 const LOWEST = 20;
+const LOWEST_TOUCH = 32;
 
 interface Dated<E> {
   event: E;
@@ -91,7 +93,7 @@ function workHours(hours: readonly [number, number]): readonly [number, number] 
   return [8, 20];
 }
 
-/** Неделя по дням и часам для бронирований и встреч: пересекающиеся события рядом, линия текущего времени, нажатие на свободное время. В узком месте один день. */
+/** Неделя по дням и часам для бронирований и встреч: пересекающиеся события рядом, линия текущего времени, нажатие на свободное время. В узком месте один день. Под пальцем час выше, 64 пикселя вместо 48, и событие не ниже получаса. */
 export function CalendarWeek<E extends CalendarEvent>({
   label,
   date: given,
@@ -126,6 +128,13 @@ export function CalendarWeek<E extends CalendarEvent>({
   const [minuteNow, setMinuteNow] = useState(nowMinute);
   const showsToday = days.includes(now);
   const loading = events === undefined;
+  const [touch] = useState(isTouch);
+  const hour = touch ? HOUR_TOUCH : HOUR;
+  const lowest = touch ? LOWEST_TOUCH : LOWEST;
+  // Сначала умножение: места событий в целых пикселях
+  const toPx = (minute: number) => (minute * hour) / 60;
+  const toMinute = (px: number) => (px * 60) / hour;
+  const shortest = toMinute(lowest);
 
   const dated = useMemo(
     () =>
@@ -161,12 +170,12 @@ export function CalendarWeek<E extends CalendarEvent>({
           cutTop: item.span.start < start,
           cutBottom: item.span.end > end,
         }));
-      // Короткое событие рисуется не ниже 20 пикселей: соседей по рисунку ставим рядом, а не друг на друга
-      const columns = overlapColumns(cut.map((item) => ({ start: item.from, end: Math.max(item.to, item.from + LOWEST / PX) })));
+      // Короткое событие рисуется не ниже 20 пикселей (под пальцем получаса): соседей по рисунку ставим рядом, а не друг на друга
+      const columns = overlapColumns(cut.map((item) => ({ start: item.from, end: Math.max(item.to, item.from + shortest) })));
       return cut.map((item, k) => ({ ...item, ...columns[k]! })).sort((x, y) => x.from - y.from || x.column - y.column);
     });
     return { allDay: whole.map((item, index) => ({ ...item, lane: laneOf[index]! })), pieces: byDay };
-  }, [dated, days, first]);
+  }, [dated, days, first, shortest]);
 
   // Прокрутка к началу рабочего дня или к раннему событию: при открытии, на новой неделе и когда события пришли
   useEffect(() => {
@@ -174,8 +183,8 @@ export function CalendarWeek<E extends CalendarEvent>({
     if (!body.current || scrolledFor.current === key) return;
     scrolledFor.current = key;
     const starts = pieces.flat().filter((piece) => !piece.cutTop).map((piece) => Math.floor(piece.from / 60) * 60);
-    body.current.scrollTop = Math.max(0, Math.min(workStart * 60, ...starts) * PX - 8);
-  }, [first, loading, pieces, workStart]);
+    body.current.scrollTop = Math.max(0, (Math.min(workStart * 60, ...starts) * hour) / 60 - 8);
+  }, [first, loading, pieces, workStart, hour]);
 
   useEffect(() => {
     if (!showsToday) return;
@@ -194,21 +203,22 @@ export function CalendarWeek<E extends CalendarEvent>({
   useEffect(() => {
     const scroller = body.current;
     if (!focused || !scroller) return;
-    const top = slot * PX;
-    const bottom = top + slotStep * PX;
+    const top = (slot * hour) / 60;
+    const bottom = top + (slotStep * hour) / 60;
     if (top < scroller.scrollTop) scroller.scrollTop = top - 8;
     else if (bottom > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = bottom - scroller.clientHeight + 8;
-  }, [slot, focused, slotStep]);
+  }, [slot, focused, slotStep, hour]);
 
   const clampSlot = (minute: number) => Math.max(0, Math.min(DAY - slotStep, minute));
   const slotAt = (event: { clientY: number }, column: HTMLElement) =>
-    clampSlot(Math.floor((event.clientY - column.getBoundingClientRect().top) / PX / slotStep) * slotStep);
+    clampSlot(Math.floor(toMinute(event.clientY - column.getBoundingClientRect().top) / slotStep) * slotStep);
   const pick = (day: string, minute: number) => onSlotClick && runReported(() => onSlotClick({ date: day, time: fromMinutes(minute) }));
   const open = (event: E) => onEventClick && runReported(() => onEventClick(event));
   const onEvent = (target: EventTarget) => (target as Element).closest(".pui-week-event");
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>, day: string) => {
-    if (!onSlotClick) return;
+    // Указатель над панелью события: она в портале, но событие всплывает сюда по дереву React
+    if (!onSlotClick || !event.currentTarget.contains(event.target as Node)) return;
     if (onEvent(event.target)) return setHover(null);
     const minute = slotAt(event, event.currentTarget);
     setHover((was) => (was?.day === day && was.minute === minute ? was : { day, minute }));
@@ -220,7 +230,7 @@ export function CalendarWeek<E extends CalendarEvent>({
     if (pointer.current === "touch") {
       // Выбирает касание внутри показанного времени, любое другое переносит его
       const y = event.clientY - event.currentTarget.getBoundingClientRect().top;
-      if (hover?.touch && hover.day === day && y >= hover.minute * PX && y <= hover.minute * PX + Math.max(LOWEST, slotStep * PX)) {
+      if (hover?.touch && hover.day === day && y >= toPx(hover.minute) && y <= toPx(hover.minute) + Math.max(lowest, toPx(slotStep))) {
         setHover(null);
         pick(day, hover.minute);
       } else setHover({ day, minute, touch: true });
@@ -257,23 +267,23 @@ export function CalendarWeek<E extends CalendarEvent>({
     move();
   };
 
-  const ghost = (minute: number, keyboard: boolean, touch = false) => (
+  const ghost = (minute: number, keyboard: boolean, tapped = false) => (
     <span
       className="pui-week-ghost"
       data-focus={keyboard || undefined}
-      data-touch={touch || undefined}
-      style={{ top: minute * PX + 1, height: Math.max(LOWEST, slotStep * PX) - 2 }}
+      data-touch={tapped || undefined}
+      style={{ top: toPx(minute) + 1, height: Math.max(lowest, toPx(slotStep)) - 2 }}
       aria-hidden="true"
     >
-      {touch && <Icon name="plus" size={12} />}
+      {tapped && <Icon name="plus" size={12} />}
       {timeText(minute)}
     </span>
   );
 
   const piece = (item: Piece<E>) => {
     const { event, span } = item;
-    const top = item.from * PX + 1;
-    const tall = Math.max(LOWEST, (item.to - item.from) * PX) - 2;
+    const top = toPx(item.from) + 1;
+    const tall = Math.max(lowest, toPx(item.to - item.from)) - 2;
     const roomy = tall >= 40;
     const range = timeRange(minuteIn(span.start, span.from), minuteIn(span.end, span.to));
     const look = roomy ? (
@@ -303,8 +313,12 @@ export function CalendarWeek<E extends CalendarEvent>({
       <button key={key} type="button" {...props} aria-label={spanLabel(event.title, span)} onClick={() => open(event)}>
         {look}
       </button>
+    ) : touch ? (
+      <SchedulePeek key={key} {...props} name={event.title} span={span} tone={event.tone}>
+        {look}
+      </SchedulePeek>
     ) : (
-      <div key={key} {...props}>
+      <div key={key} {...props} title={spanLabel(event.title, span)}>
         <span aria-hidden="true" className="pui-week-look">
           {look}
         </span>
@@ -353,7 +367,7 @@ export function CalendarWeek<E extends CalendarEvent>({
         today={!showsToday ? { onClick: () => onDateChange(now) } : date !== now ? { onClick: () => onDateChange(now), className: "pui-week-only-narrow" } : undefined}
         actions={actions}
       />
-      <div className="pui-week">
+      <div className="pui-week" style={{ "--pui-week-hour": `${hour}px` } as CSSProperties}>
         <div className="pui-week-days pui-week-only-wide" aria-hidden="true">
           <span />
           {days.map((day, index) => (
@@ -380,8 +394,13 @@ export function CalendarWeek<E extends CalendarEvent>({
           ))}
         </div>
         {laneCount > 0 && (
-          <div className="pui-week-allday" data-none={allDay.every((item) => item.span.to < date || item.span.from > date) || undefined}>
-            <span className="pui-week-allday-label">Весь день</span>
+          // Строка над часами без подписи: «Весь день» не помещается в столбец часов, остаётся именем для диктора
+          <div
+            className="pui-week-allday"
+            role="group"
+            aria-label="Весь день"
+            data-none={allDay.every((item) => item.span.to < date || item.span.from > date) || undefined}
+          >
             <div className="pui-week-bars">
               {allDay.map((item) => {
                 const props = {
@@ -395,8 +414,12 @@ export function CalendarWeek<E extends CalendarEvent>({
                   <button key={item.event.id} type="button" {...props} aria-label={text} onClick={() => open(item.event)}>
                     {item.event.title}
                   </button>
+                ) : touch ? (
+                  <SchedulePeek key={item.event.id} {...props} name={item.event.title} span={item.span} tone={item.event.tone}>
+                    {item.event.title}
+                  </SchedulePeek>
                 ) : (
-                  <div key={item.event.id} {...props}>
+                  <div key={item.event.id} {...props} title={text}>
                     <span aria-hidden="true" className="pui-week-look">
                       {item.event.title}
                     </span>
@@ -411,7 +434,7 @@ export function CalendarWeek<E extends CalendarEvent>({
           <div className="pui-week-grid">
             <div className="pui-week-hours" aria-hidden="true">
               {Array.from({ length: 23 }, (_, index) => (
-                <span key={index} style={{ top: (index + 1) * HOUR }}>
+                <span key={index} style={{ top: (index + 1) * hour }}>
                   {fromMinutes((index + 1) * 60)}
                 </span>
               ))}
@@ -439,13 +462,13 @@ export function CalendarWeek<E extends CalendarEvent>({
                     <span className="pui-week-off" style={{ top: 0, bottom: 0 }} />
                   ) : (
                     <>
-                      {workStart > 0 && <span className="pui-week-off" style={{ top: 0, height: workStart * HOUR }} />}
-                      {workEnd < 24 && <span className="pui-week-off" style={{ top: workEnd * HOUR, bottom: 0 }} />}
+                      {workStart > 0 && <span className="pui-week-off" style={{ top: 0, height: workStart * hour }} />}
+                      {workEnd < 24 && <span className="pui-week-off" style={{ top: workEnd * hour, bottom: 0 }} />}
                     </>
                   )}
                   {hover?.day === day && !(focused && day === date && hover.minute === slot) && ghost(hover.minute, false, hover.touch)}
                   {focused && day === date && ghost(slot, true)}
-                  {day === now && <span className="pui-week-now" style={{ top: minuteNow * PX }} />}
+                  {day === now && <span className="pui-week-now" style={{ top: toPx(minuteNow) }} />}
                   {pieces[index]!.map(piece)}
                 </div>
               );

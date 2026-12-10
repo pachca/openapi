@@ -269,6 +269,11 @@ export function spanMeta(span: Span): string {
   return span.from === span.to ? timeRange(start, end) : `${momentText(span.from, start)} – ${momentText(span.to, end)}`;
 }
 
+/** Когда событие, для панели события: «Среда, 2 декабря, 09:30–10:00», «Среда, 2 декабря, весь день», «3–11 декабря». */
+export function peekMeta(span: Span): string {
+  return span.from !== span.to ? spanMeta(span) : `${weekdayTitle(span.from)}, ${span.allDay ? "весь день" : spanMeta(span)}`;
+}
+
 /** Имя события для экранного диктора: «Планёрка, 2 декабря, 09:30–10:00», «Отпуск, 3–11 декабря», «Сдача отчёта, 2 декабря, весь день». */
 export function spanLabel(title: string, span: Span): string {
   if (span.allDay) return span.from === span.to ? `${title}, ${dayText(span.from)}, весь день` : `${title}, ${periodText(span.from, span.to)}`;

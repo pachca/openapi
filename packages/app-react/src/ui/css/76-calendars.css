@@ -42,6 +42,12 @@
   .pui-sched-title { min-width: 128px; overflow: hidden; font-size: 15px; line-height: 20px; font-weight: 500; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
   .pui-sched-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
   .pui-sched-spinner { position: absolute; inset: 0; z-index: 3; margin: auto; }
+  /* Панель события без onEventClick под пальцем: как строка списка по дням */
+  .pui-sched-peek { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+  .pui-sched-peek-mark { flex: none; width: 3px; height: 20px; border-radius: 2px; background: var(--pui-sched-solid); }
+  .pui-sched-peek-text { display: flex; flex-direction: column; min-width: 0; }
+  .pui-sched-peek-title { font-weight: 500; overflow-wrap: anywhere; }
+  .pui-sched-peek-meta { color: var(--pui-muted); font-size: 13px; line-height: 16px; }
   /* Узкое место: кнопка со значком справа становится значком, как в шапке экрана и в шапке веба (outline lg radius md):
      42×36, отступы 10 вокруг значка 20, тень только в светлой теме. Подпись остаётся именем для диктора */
   @container pui (max-width: 511.98px) {
@@ -61,7 +67,8 @@
 
   /* Месяц сеткой */
   /* Поверхность календаря как карточка веба (Paper): скругление 6, тень md, фон карточки */
-  .pui-month { position: relative; overflow: clip; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
+  /* Строки событий в дне: первая под числом, шаг и высота строки (под пальцем выше, внизу) */
+  .pui-month { --pui-month-top: 34px; --pui-month-pitch: 22px; --pui-month-chip: 20px; position: relative; overflow: clip; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
   /* Дни недели над столбцами, как заголовки столбцов и дни недели в вебе: 13/16, обычный вес */
   .pui-month-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); height: 32px; border-bottom: 1px solid var(--pui-border); color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
   .pui-month-weekdays > span { display: flex; align-items: center; min-width: 0; padding: 0 8px; }
@@ -71,14 +78,19 @@
   .pui-month-cell + .pui-month-cell { border-left: 1px solid var(--pui-border); }
   .pui-month-cell[data-weekend] { background: var(--pui-sched-weekend); }
   .pui-month-clickable { cursor: pointer; }
-  .pui-month-day { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; border: 0; border-radius: 12px; background: transparent; color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* Число дня как день в выборе даты веба: 14/20 500, скругление 6, наведение card-accent. Квадрат 28, а не 34 веба:
+     так в неделе 104 помещаются три строки событий по 22 (4 + 28 + 2 + 2 × 22 + 20 = 98) */
+  .pui-month-day { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--pui-radius-s); background: transparent; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
   @media (hover: hover) {
     button.pui-month-day:hover { background: var(--pui-card-accent); }
+    /* День с onDayClick: под указателем светлеет вся ячейка, как свободное время недели и день шкалы, а над событием нет */
+    .pui-month-clickable:hover:not(:has(:is(.pui-month-event, .pui-month-more):hover)) { background-image: linear-gradient(var(--pui-sched-hover), var(--pui-sched-hover)); }
   }
   /* Дни соседних месяцев приглушены, как в выборе даты веба (outside: text-muted), а не как недоступные */
   .pui-month-cell[data-outside] > .pui-month-day { color: var(--pui-muted); }
-  .pui-month-cell > .pui-month-day[aria-current="date"] { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
-  .pui-month-event, .pui-month-more { --pui-month-in: 4px; --pui-month-out: 4px; position: absolute; top: calc(30px + var(--pui-month-lane) * 22px); left: calc(var(--pui-month-col) * 100% / 7 + var(--pui-month-in)); display: flex; align-items: center; gap: 6px; width: calc(var(--pui-month-span, 1) * 100% / 7 - var(--pui-month-in) - var(--pui-month-out)); height: 20px; padding: 0 6px; overflow: hidden; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; white-space: nowrap; }
+  /* Сегодня в обводке, как в выборе даты веба (today: !border-border), число остаётся 500 кнопки дня */
+  .pui-month-cell > .pui-month-day[aria-current="date"] { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }
+  .pui-month-event, .pui-month-more { --pui-month-in: 4px; --pui-month-out: 4px; position: absolute; top: calc(var(--pui-month-top) + var(--pui-month-lane) * var(--pui-month-pitch)); left: calc(var(--pui-month-col) * 100% / 7 + var(--pui-month-in)); display: flex; align-items: center; gap: 6px; width: calc(var(--pui-month-span, 1) * 100% / 7 - var(--pui-month-in) - var(--pui-month-out)); height: var(--pui-month-chip); padding: 0 6px; overflow: hidden; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; white-space: nowrap; }
   .pui-month-look { display: contents; }
   .pui-month-bar { background: var(--pui-sched-fill); }
   .pui-month-bar:is([data-cont="start"], [data-cont="both"]) { --pui-month-in: 2px; border-start-start-radius: 0; border-end-start-radius: 0; }
@@ -137,11 +149,11 @@
   .pui-month-mini { display: none; }
   .pui-month-mini-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
   /* Как выбор даты веба: дни недели 14/20 обычным весом, день квадратом 34 по центру столбца (44 под пальцем),
-     соседний месяц приглушён, сегодня жирным в обводке */
+     соседний месяц приглушён, сегодня в обводке (today: !border-border, число 500 кнопки дня) */
   .pui-month-mini-row:first-child { height: 24px; align-items: center; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 400; text-align: center; }
   .pui-month-mini-day { position: relative; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin-inline: auto; padding: 0; border: 0; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .pui-month-mini-day[data-outside] { color: var(--pui-muted); }
-  .pui-month-mini-day[aria-current="date"] { color: var(--pui-foreground); font-weight: 700; box-shadow: inset 0 0 0 1px var(--pui-border); }
+  .pui-month-mini-day[aria-current="date"] { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }
   .pui-month-mini-day:focus-visible { outline-offset: -2px; }
   /* Точка дня с событиями под числом, не касаясь его: в квадрате 34 у нижнего края, в квадрате под палец выше */
   .pui-month-mini-dot { position: absolute; bottom: 3px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--pui-muted-icon); }
@@ -155,37 +167,36 @@
   .pui-week-days { flex: none; height: 52px; border-bottom: 1px solid var(--pui-border); }
   .pui-week-day { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
   .pui-week-weekday { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
-  .pui-week-number { display: flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 4px; border-radius: 16px; color: var(--pui-foreground); font-size: 18px; line-height: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .pui-week-number { display: flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 4px; border-radius: var(--pui-radius-s); color: var(--pui-foreground); font-size: 18px; line-height: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .pui-week-day[data-weekend] > .pui-week-number { color: var(--pui-muted); }
-  .pui-week-day[data-today] > .pui-week-number { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
+  /* Сегодня в обводке, как в выборе даты веба (today: !border-border, число 500 кнопки дня) */
+  .pui-week-day[data-today] > .pui-week-number { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }
   .pui-week-strip { display: grid; flex: none; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 8px; border-bottom: 1px solid var(--pui-border); }
   .pui-week-pick { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 5px 0; border: 1px solid transparent; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); }
   @media (hover: hover) {
     .pui-week-pick:hover { background: var(--pui-card-accent); }
   }
   .pui-week-pick-number { font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
-  /* Сегодня жирным в обводке и тогда, когда выбрано, как в выборе даты веба (today: font-bold !border-border) */
+  /* Сегодня в обводке и тогда, когда выбрано, как в выборе даты веба (today: !border-border, число 500 кнопки дня) */
   .pui-week-pick[data-today] { border-color: var(--pui-border); }
-  .pui-week-pick[data-today] > .pui-week-pick-number { font-weight: 700; }
   .pui-week-pick[aria-pressed="true"] { border-color: transparent; background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
   .pui-week-pick[aria-pressed="true"][data-today] { border-color: var(--pui-border); }
   .pui-week-pick[aria-pressed="true"] > .pui-week-weekday { color: var(--pui-foreground-primary); }
   .pui-week-allday { flex: none; border-bottom: 1px solid var(--pui-border); }
-  .pui-week-allday-label { padding: 6px 8px 6px 4px; color: var(--pui-muted); font-size: 12px; line-height: 16px; text-align: right; }
   .pui-week-bars { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 20px; row-gap: 2px; min-width: 0; padding: 4px 0; }
   .pui-week-bar { grid-row: var(--pui-week-lane); grid-column: var(--pui-week-col); display: block; min-width: 0; margin: 0 4px; padding: 0 6px; overflow: hidden; border: 0; border-radius: var(--pui-radius-xs); background: var(--pui-sched-fill); color: var(--pui-foreground); font-size: 12px; line-height: 20px; font-weight: 500; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
   .pui-week-bar:is([data-cont="start"], [data-cont="both"]) { margin-left: 0; border-start-start-radius: 0; border-end-start-radius: 0; }
   .pui-week-bar:is([data-cont="end"], [data-cont="both"]) { margin-right: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
-  .pui-week-look { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   @media (hover: hover) {
     button.pui-week-bar:hover { background: color-mix(in oklab, var(--pui-sched-fill), var(--pui-sched-solid) 12%); }
   }
   .pui-week-bar:focus-visible { outline-offset: 1px; }
   .pui-week-body { flex: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-  .pui-week-grid { position: relative; height: calc(24 * 48px); }
+  /* Высота часа приходит от компонента: 48, под пальцем 64 */
+  .pui-week-grid { position: relative; height: calc(24 * var(--pui-week-hour, 48px)); }
   .pui-week-hours { position: relative; }
   .pui-week-hours > span { position: absolute; right: 8px; translate: 0 -50%; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .pui-week-col { position: relative; min-width: 0; border-left: 1px solid var(--pui-border); background-image: linear-gradient(var(--pui-border) 1px, transparent 1px); background-size: 100% 48px; }
+  .pui-week-col { position: relative; min-width: 0; border-left: 1px solid var(--pui-border); background-image: linear-gradient(var(--pui-border) 1px, transparent 1px); background-size: 100% var(--pui-week-hour, 48px); }
   .pui-week-free { cursor: pointer; }
   .pui-week-col:focus-visible { outline: none; }
   .pui-week-off { position: absolute; right: 0; left: 0; background: var(--pui-sched-off); pointer-events: none; }
@@ -335,7 +346,8 @@
 
   /* Касание: отклик, пока палец на месте */
   @media (hover: none) {
-    button.pui-month-item:active, button.pui-month-list-row:active, button.pui-month-timed:active, .pui-month-mini-day:active, .pui-week-pick:not([aria-pressed="true"]):active { background: var(--pui-card-accent); }
+    button.pui-month-item:active, button.pui-month-list-row:active, button.pui-month-timed:active, button.pui-month-day:active, .pui-month-mini-day:active, .pui-week-pick:not([aria-pressed="true"]):active { background: var(--pui-card-accent); }
+    .pui-month-clickable:active:not(:has(:is(.pui-month-event, .pui-month-more):active)) { background-image: linear-gradient(var(--pui-sched-hover), var(--pui-sched-hover)); }
     button.pui-month-bar:active, button.pui-week-bar:active, button.pui-week-event:active { background: color-mix(in oklab, var(--pui-sched-fill), var(--pui-sched-solid) 12%); }
     button.pui-timeline-bar:active { background-image: linear-gradient(var(--pui-sched-hover), var(--pui-sched-hover)); }
     .pui-month-more:active { text-decoration: underline; }
@@ -353,6 +365,9 @@
     .pui-month-mini-dot { bottom: 5px; }
     /* Строки окна «ещё N» не ниже 44, как пункты меню */
     .pui-month-list-row { min-height: 44px; }
+    /* Планшет: строки событий месяца 26 под палец с шагом 28, неделя выше, чтобы три строки поместились */
+    .pui-month { --pui-month-pitch: 28px; --pui-month-chip: 26px; }
+    .pui-month-week { min-height: 122px; }
   }
 
   @media (prefers-reduced-motion: reduce) {

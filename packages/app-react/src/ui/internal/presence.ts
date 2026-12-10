@@ -60,3 +60,18 @@ export function statusUntilText(until: string, now: Date = new Date()): string |
   if (days === 1 && parsed.minute === 0) return "Сегодня";
   return days === 0 ? `до ${time(date)}` : `до ${two(date.getDate())}.${two(date.getMonth() + 1)} ${time(date)}`;
 }
+
+/**
+ * Статус строкой рядом с именем, как getUserStatusTitle веба (UserStatus.tsx): название и «до 18:00», если срок сегодня,
+ * «до 12.12» без времени, если позже. Без названия строки нет, прошедший или непонятный срок не пишется.
+ */
+export function statusLineText(title: string | undefined, until: string | undefined, now: Date = new Date()): string | undefined {
+  const base = title?.trim();
+  if (!base) return;
+  const parsed = until ? parseWhen(until) : undefined;
+  if (!parsed || parsed.minute === null) return base;
+  const [y, m, d] = parsed.day.split("-").map(Number) as [number, number, number];
+  const date = new Date(y, m - 1, d, Math.floor(parsed.minute / 60), parsed.minute % 60);
+  if (date.getTime() <= now.getTime()) return base;
+  return day(date) === day(now) ? `${base} до ${time(date)}` : `${base} до ${two(date.getDate())}.${two(date.getMonth() + 1)}`;
+}

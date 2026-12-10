@@ -6,7 +6,9 @@ import { cx } from "./cx.js";
 import { loadedHighlighter, loadHighlighter } from "./highlight.js";
 
 // Подписи языков сразу, до загрузки раскраски: имена как beautifyLowlightLanguage веба, псевдонимы как LANGUAGE_ALIASES веба
-// и грамматик highlight.js. Язык, которого здесь нет, подписан как есть
+// и грамматик highlight.js. Язык, которого здесь нет, подписан как есть. Одно отличие нарочно: html, xhtml и svg веб сводит
+// к грамматике xml и подписывает «XML» (SyntaxHighlighter.tsx: xml: ['xml', 'html', 'xhtml', 'svg']), здесь подпись та, что
+// написал автор, а раскраска та же xml
 const LANGS: Record<string, string> = {
   js: "JavaScript",
   jsx: "JavaScript",

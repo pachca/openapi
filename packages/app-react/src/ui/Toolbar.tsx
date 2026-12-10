@@ -17,18 +17,33 @@ export interface ToolbarProps extends Base<HTMLDivElement> {
 export function Toolbar({ children, actions, className, ref, ...rest }: ToolbarProps) {
   const [own, attach] = useOwnRef(ref);
   const shown = !!children || !!actions;
-  // Липкая строка сообщает экрану свою высоту: липкие заголовки ниже (шкала Timeline, меню Sidebar) прилипают под ней, а не за ней
+  // Липкая строка сообщает экрану свою высоту: липкие заголовки ниже (шкала Timeline, меню Sidebar) прилипают под ней, а не за ней,
+  // а фокус и прокрутка к блоку не прячут его под строкой. Пишет в прокрутку внешнего экрана, и когда строка стоит во вложенном.
+  // Липкая ли она, решает CSS по месту (первая в колонке): блок, вставленный выше или убранный, это меняет, поэтому проверка
+  // повторяется при смене соседей. Нелипкая строка чужое значение не трогает
   useLayoutEffect(() => {
     const toolbar = own.current;
-    const body = toolbar?.closest<HTMLElement>(".pui-page-body");
-    if (!toolbar || !body || typeof ResizeObserver === "undefined" || getComputedStyle(toolbar).position !== "sticky") return;
-    const measure = () => body.style.setProperty("--pui-sticky-top", `${toolbar.offsetHeight}px`);
+    const body = toolbar?.closest<HTMLElement>(".pui-page:not(.pui-page-inside) > .pui-page-body");
+    if (!toolbar || !body || typeof ResizeObserver === "undefined") return;
+    let mine = false;
+    const measure = () => {
+      if (getComputedStyle(toolbar).position === "sticky") {
+        body.style.setProperty("--pui-sticky-top", `${toolbar.offsetHeight}px`);
+        mine = true;
+      } else if (mine) {
+        body.style.removeProperty("--pui-sticky-top");
+        mine = false;
+      }
+    };
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(toolbar);
+    const resize = new ResizeObserver(measure);
+    resize.observe(toolbar);
+    const neighbours = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(measure);
+    for (const column of new Set([toolbar.parentElement, toolbar.closest(".pui-page-inside")?.parentElement])) if (column) neighbours?.observe(column, { childList: true });
     return () => {
-      observer.disconnect();
-      body.style.removeProperty("--pui-sticky-top");
+      resize.disconnect();
+      neighbours?.disconnect();
+      if (mine) body.style.removeProperty("--pui-sticky-top");
     };
   }, [own, shown]);
   if (!shown) return null; // ни фильтров, ни кнопок по роли: пустая строка оставила бы отступ

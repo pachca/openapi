@@ -15,7 +15,7 @@ import { CodeBlock } from "../src/ui/CodeBlock.tsx";
 import { loadHighlighter } from "../src/ui/internal/highlight.ts";
 import { renderMarkdown } from "../src/ui/internal/markdown.tsx";
 import { fitTags } from "../src/ui/internal/fitTags.ts";
-import { lastSeenText, statusUntilText } from "../src/ui/internal/presence.ts";
+import { lastSeenText, statusLineText, statusUntilText } from "../src/ui/internal/presence.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -716,8 +716,9 @@ test("PersonCard: открывается нажатием, показывает 
   const emoji = $(".pui-status-emoji", popup);
   assert.equal(text(emoji), "🏖");
   assert.equal(emoji.getAttribute("aria-label"), "Статус: В отпуске, до 12.12 18:00");
-  // Без наведения (телефон) название и срок написаны рядом, с мышью их прячет CSS и показывает подсказка
-  assert.equal(text($(".pui-status-text", popup)), "В отпуске до 12.12 18:00");
+  // Без наведения (телефон) название и срок написаны рядом словами строки веба (getUserStatusTitle: день без времени),
+  // с мышью их прячет CSS и показывает подсказка
+  assert.equal(text($(".pui-status-text", popup)), "В отпуске до 12.12");
   assert.equal(text($(".pui-pcard-away", popup)), "Вернусь 15 декабря");
   assert.deepEqual(all(".pui-pcard-contacts p", popup).map(text), ["anna@example.com", "+7 900 123-45-67"]);
   const tags = all(".pui-pcard-tags > .pui-tag", popup);
@@ -944,6 +945,13 @@ test("PersonCard: срок статуса словами веба", () => {
   assert.equal(statusUntilText("2026-12-09T18:00", now), undefined);
   assert.equal(statusUntilText("завтра", now), undefined);
   assert(warnings.some((w) => String(w).includes("«завтра»")));
+  // Строкой рядом с именем, как getUserStatusTitle веба: сегодня время, позже только день, в полночь тоже день
+  assert.equal(statusLineText("Обед", "2026-12-10T18:00", now), "Обед до 18:00");
+  assert.equal(statusLineText("Отпуск", "2026-12-12T18:00", now), "Отпуск до 12.12");
+  assert.equal(statusLineText("Обед", "2026-12-11T00:00", now), "Обед до 11.12");
+  assert.equal(statusLineText("Обед", "2026-12-09T18:00", now), "Обед");
+  assert.equal(statusLineText("Обед", undefined, now), "Обед");
+  assert.equal(statusLineText(" ", "2026-12-10T18:00", now), undefined);
 });
 
 test("PersonCard: когда был в сети, словами веба", () => {

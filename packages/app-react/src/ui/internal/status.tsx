@@ -1,12 +1,13 @@
 // Статус сотрудника после имени, как UserStatus веба (legacy/components/UserStatus.tsx): эмодзи, название и срок в подсказке.
 import { useContext } from "react";
 import type { PersonStatus } from "../Person.js";
-import { statusUntilText } from "./presence.js";
+import { statusLineText, statusUntilText } from "./presence.js";
 import { TipContext, useTip } from "./tip.js";
 
 /**
- * Эмодзи статуса. Под указателем подсказка: эмодзи с названием, ниже срок, как в вебе. `inline` пишет название и срок рядом,
- * их видно только без наведения (телефон): подсказки там нет. Внутри `Tooltip` и `PersonCard` своей подсказки нет.
+ * Эмодзи статуса. Под указателем подсказка: эмодзи с названием, ниже срок, как в вебе. `inline` пишет название и срок рядом
+ * словами строки веба («Обед до 18:00», «Отпуск до 12.12»), их видно только без наведения (телефон): подсказки там нет.
+ * Внутри `Tooltip` и `PersonCard` своей подсказки нет.
  */
 export function StatusEmoji({ status, inline = false }: { status: PersonStatus; inline?: boolean }) {
   const inTip = useContext(TipContext);
@@ -23,15 +24,15 @@ export function StatusEmoji({ status, inline = false }: { status: PersonStatus; 
   );
   const [tip, hint] = useTip(inTip || !status.emoji ? null : content, false);
   if (!status.emoji) return null;
-  const said = status.title?.trim();
+  const line = inline ? statusLineText(status.title, status.until) : undefined;
   return (
     <span className="pui-status">
       <span className="pui-status-emoji" role="img" aria-label={`Статус: ${title}${until ? `, ${until.toLowerCase()}` : ""}`} {...tip}>
         {status.emoji}
       </span>
-      {inline && (said || until) && (
+      {line && (
         <span className="pui-status-text" aria-hidden="true">
-          {[said, until?.toLowerCase()].filter(Boolean).join(" ")}
+          {line}
         </span>
       )}
       {hint}

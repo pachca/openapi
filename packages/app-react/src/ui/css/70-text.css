@@ -19,8 +19,10 @@
   .pui-md-code { padding: 1px 5px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-xs); background: var(--pui-accent-elevated); font-family: var(--pui-mono); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
   .pui-md-pre { min-width: 0; }
-  /* Блок кода в тексте отступает на 4 сверху и снизу, как py-1 у блока кода в сообщении веба */
+  /* Блок кода в тексте отступает на 4 сверху и снизу, как py-1 у блока кода в сообщении веба. Если текст начинается с кода,
+     у всех его блоков кода снизу 2 (Markup.tsx: codeBlockIsFirst ? 'pt-1 pb-0.5' : 'py-1') */
   :is(.pui-md, .pui-md-quote) > .pui-md-pre { margin-block: 4px; }
+  .pui-md:has(> .pui-md-pre:first-child) :is(.pui-md, .pui-md-quote) > .pui-md-pre, .pui-md:has(> .pui-md-pre:first-child) > .pui-md-pre { margin-bottom: 2px; }
   .pui-md-pre-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 28px; padding: 0 4px 0 10px; border: 1px solid var(--pui-border); border-bottom: 0; border-radius: var(--pui-radius-xs) var(--pui-radius-xs) 0 0; background: var(--pui-accent-elevated); -webkit-user-select: none; user-select: none; }
   .pui-md-lang { min-width: 0; overflow: hidden; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
   /* Кнопки шапки как в вебе: 24 на 24 через 2, значок переноса 14, копирования 16, видны при наведении или фокусе с клавиатуры,

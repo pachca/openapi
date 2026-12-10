@@ -82,9 +82,12 @@
   /* У залитой кнопки в вебе обводки нет: прозрачная обводка здесь берёт пиксель у отступа, чтобы ширина совпала */
   .pui-button-primary { padding-inline: 13px; }
   .pui-button-sm.pui-button-primary { padding-inline: 9px; }
-  /* ghost как в вебе (ui/Button.tsx): обычная 36 с отступами 20 и значком в 12 от подписи (lg: gap-3 px-5), маленькая 32 и 13/16 (md: text-sm), значок в 4 (gap-1) */
+  /* ghost как в вебе (ui/Button.tsx): обычная 36 с отступами 20 и значком в 12 от подписи (lg: gap-3 px-5), маленькая 32 и 13/16 (md: text-sm), значок в 4 (gap-1).
+     Своих отступов у маленькой в вебе нет, их дают места: ни одного (MessageInput.tsx:1308, Navigation.tsx:1171) или px-1 (BillingPrices.tsx:83).
+     Здесь px-1: 3 и пиксель прозрачной обводки, чтобы подложка наведения не прилегала к буквам */
   .pui-button-ghost { border-radius: var(--pui-radius-s); color: var(--pui-foreground-primary); }
   .pui-button-ghost:where(:not(.pui-button-sm)) { padding-inline: 19px; }
+  .pui-button-ghost.pui-button-sm { padding-inline: 3px; }
   .pui-button-ghost:where(:not(.pui-button-sm)) > .pui-button-label { gap: 12px; }
   .pui-button-ghost.pui-button-sm > .pui-button-label { gap: 4px; }
   /* Ссылка переносится, а не обрезается, как link в вебе (whitespace-normal); у маленькой значок ближе (gap-1) */

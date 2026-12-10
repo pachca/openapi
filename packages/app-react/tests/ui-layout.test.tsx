@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { Banner } from "../src/ui/Banner.tsx";
 import { Button } from "../src/ui/Button.tsx";
 import { Counter } from "../src/ui/Counter.tsx";
 import { Card } from "../src/ui/Card.tsx";
@@ -253,6 +254,39 @@ test("Toolbar: липкая строка пишет экрану свою выс
   );
   expect($(".pui-page-body").style.getPropertyValue("--pui-sticky-top")).toMatch(/^\d+px$/);
   await show(<Page>пусто</Page>);
+  expect($(".pui-page-body").style.getPropertyValue("--pui-sticky-top")).toBe("");
+  // Во вложенном экране высоту получает прокрутка внешнего: её scroll-padding-top не прячет фокус под строкой
+  await show(
+    <Page>
+      <Page width="narrow">
+        <Toolbar>
+          <Text>фильтры</Text>
+        </Toolbar>
+      </Page>
+    </Page>
+  );
+  const [outer, inner] = [...el.querySelectorAll<HTMLElement>(".pui-page-body")];
+  expect(outer!.style.getPropertyValue("--pui-sticky-top")).toMatch(/^\d+px$/);
+  expect(inner!.style.getPropertyValue("--pui-sticky-top")).toBe("");
+  // Липкая только первая в колонке: блок выше делает её обычной, и высота снимается; вторая нелипкая чужое не трогает
+  style.textContent = ".pui-page-column > .pui-toolbar:first-child { position: sticky; }";
+  function Screen({ banner }: { banner: boolean }) {
+    return (
+      <Page>
+        {banner && <Banner tone="blue" title="Сверху" />}
+        <Toolbar>
+          <Text>первая</Text>
+        </Toolbar>
+        <Toolbar>
+          <Text>вторая</Text>
+        </Toolbar>
+      </Page>
+    );
+  }
+  await show(<Screen banner={false} />);
+  expect($(".pui-page-body").style.getPropertyValue("--pui-sticky-top")).toMatch(/^\d+px$/);
+  await show(<Screen banner />);
+  await act(() => new Promise((done) => setTimeout(done, 0)));
   expect($(".pui-page-body").style.getPropertyValue("--pui-sticky-top")).toBe("");
   style.remove();
   expect(readFileSync("src/ui/css/76-calendars.css", "utf8")).toContain(".pui-timeline-days { position: sticky; top: var(--pui-sticky-top, 0px);");

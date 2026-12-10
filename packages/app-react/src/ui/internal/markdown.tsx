@@ -623,7 +623,8 @@ export interface MarkdownView {
   onMention: ((nickname: string) => unknown) | undefined;
 }
 
-// Код в строке копируется нажатием, как в сообщениях Пачки (Markup.tsx веба): если ничего не выделено и он не внутри ссылки
+// Код в строке копируется нажатием, как в сообщениях Пачки (Markup.tsx веба): если ничего не выделено и он не внутри ссылки.
+// Как и в вебе, это добавка для мыши и пальца, а не кнопка: код в длинном тексте не встаёт в обход Tab, с клавиатуры его выделяют
 const copyInline = (value: string) => (event: MouseEvent<HTMLElement>) => {
   if (document.getSelection()?.toString()) return;
   const code = event.currentTarget;

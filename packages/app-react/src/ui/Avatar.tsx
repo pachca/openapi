@@ -11,8 +11,8 @@ export interface AvatarProps extends Base<HTMLSpanElement> {
   name: string;
   /** Адрес картинки. Без неё и когда она не загрузилась, видны буквы */
   src?: string | null;
-  /** Сторона в пикселях: 20 в строке текста, 36 в списке, 60 в карточке сотрудника, 88 в профиле. @default 36 */
-  size?: 20 | 28 | 36 | 48 | 60 | 88;
+  /** Сторона в пикселях: 20 в строке текста, 36 в списке, 60 в карточке сотрудника, 88 в форме профиля, 112 в профиле чата, 240 в профиле сотрудника. @default 36 */
+  size?: 20 | 28 | 36 | 48 | 60 | 88 | 112 | 240;
   /** `circle` для сотрудников, чатов и ботов, `square` для приложений. @default "circle" */
   shape?: "circle" | "square";
   /** Значок вместо букв: `bot` для бота, `key-round` для токена */
@@ -23,7 +23,7 @@ export interface AvatarProps extends Base<HTMLSpanElement> {
   decorative?: boolean;
 }
 
-const ICON_SIZES = { 20: 12, 28: 16, 36: 20, 48: 28, 60: 28, 88: 28 } as const;
+const ICON_SIZES = { 20: 12, 28: 16, 36: 20, 48: 28, 60: 28, 88: 28, 112: 28, 240: 28 } as const;
 
 /** Номер цвета по имени: то же правило, что у веба, поэтому цвета совпадают. */
 function colorOf(name: string): number {

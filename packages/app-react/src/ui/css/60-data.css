@@ -26,12 +26,20 @@
   /* 60 как аватар карточки сотрудника веба (size n: h-15 text-[18px]) */
   .pui-avatar-60 { --pui-avatar-dot: 12px; --pui-avatar-dot-at: 3px; --pui-avatar-cut: radial-gradient(circle 8.75px at 51.25px 51.25px, transparent 98%, #000); width: 60px; height: 60px; font-size: 18px; line-height: 60px; }
   .pui-avatar-88 { --pui-avatar-dot: 14px; --pui-avatar-dot-at: 6px; --pui-avatar-cut: radial-gradient(circle 9px at 75px 75px, transparent 98%, #000); width: 88px; height: 88px; font-size: 34px; line-height: 88px; }
+  /* 112 как в профиле чата веба (size xxl), 240 как в профиле сотрудника (size xxxl). Значок крупнее набора Icon: 40, как в звонке веба на 112, и 80, как буквы на 240 */
+  .pui-avatar-112 { --pui-avatar-dot: 14px; --pui-avatar-dot-at: 10px; --pui-avatar-cut: radial-gradient(circle 9px at 95px 95px, transparent 98%, #000); width: 112px; height: 112px; font-size: 46px; line-height: 112px; }
+  .pui-avatar-240 { --pui-avatar-dot: 14px; --pui-avatar-dot-at: 28px; --pui-avatar-cut: radial-gradient(circle 9px at 205px 205px, transparent 98%, #000); width: 240px; height: 240px; font-size: 80px; line-height: 240px; }
+  .pui-avatar-112 .pui-icon { width: 40px; height: 40px; }
+  .pui-avatar-240 .pui-icon { width: 80px; height: 80px; }
   .pui-avatar-square { border-radius: var(--pui-radius-s); font-size: 14px; font-weight: 500; letter-spacing: 0; }
   .pui-avatar-square.pui-avatar-20 { border-radius: calc(var(--pachca-radius) * 0.5); font-size: 12px; }
   .pui-avatar-square.pui-avatar-28 { font-size: 13px; }
-  .pui-avatar-square.pui-avatar-48 { border-radius: var(--pui-radius-m); font-size: 18px; }
-  .pui-avatar-square.pui-avatar-60 { border-radius: var(--pui-radius-m); font-size: 22px; }
-  .pui-avatar-square.pui-avatar-88 { border-radius: var(--pui-radius-l); font-size: 34px; }
+  /* Квадрат приложения: у 20 и 36 скругление списков веба (ui/AvatarCircle.tsx), от 48 доля 28%, как значок на странице приложения (prototype/apps/appAvatar.ts) */
+  .pui-avatar-square.pui-avatar-48 { border-radius: 28%; font-size: 18px; }
+  .pui-avatar-square.pui-avatar-60 { border-radius: 28%; font-size: 22px; }
+  .pui-avatar-square.pui-avatar-88 { border-radius: 28%; font-size: 34px; }
+  .pui-avatar-square.pui-avatar-112 { border-radius: 28%; font-size: 46px; }
+  .pui-avatar-square.pui-avatar-240 { border-radius: 28%; font-size: 80px; }
   .pui-avatar-c0 { background: var(--pui-avatar-0); }
   .pui-avatar-c1 { background: var(--pui-avatar-1); }
   .pui-avatar-c2 { background: var(--pui-avatar-2); }

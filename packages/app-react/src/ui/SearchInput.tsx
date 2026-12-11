@@ -47,7 +47,7 @@ export function SearchInput({ value, onChange, label = "Поиск", placeholder
         own.current?.focus();
       }}
     >
-      {busy ? <Spinner size={18} className="pui-search-spinner" /> : <Icon name="search" className="pui-search-icon" />}
+      {busy ? <Spinner size={16} className="pui-search-spinner" /> : <Icon name="search" className="pui-search-icon" />}
       <input
         ref={attach}
         id={id}

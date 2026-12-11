@@ -3,7 +3,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { PreviewEvent } from './bridge.js';
-import { APP_HEADERS, appCsp, STAND_CSP } from './csp.js';
+import { APP_HEADERS, appCsp, permissionsPolicy, STAND_CSP } from './csp.js';
 import { controlsParam, parseControls } from './host-controls.js';
 import { pathError, type PreviewSite } from './site.js';
 import { STAND_CSS, standPage } from './stand-page.js';
@@ -127,7 +127,11 @@ function listen(server: ReturnType<typeof createServer>, port: number): Promise<
 export async function previewServer(site: PreviewSite, options: ServerOptions): Promise<PreviewServer> {
   let port = 0;
   const serve = options.mode === 'serve';
-  const appHeaders = { 'Content-Security-Policy': appCsp(site.browserHosts), ...APP_HEADERS };
+  const appHeaders = {
+    'Content-Security-Policy': appCsp(site.browserHosts),
+    'Permissions-Policy': permissionsPolicy(site.devices),
+    ...APP_HEADERS,
+  };
 
   const send = (req: IncomingMessage, res: ServerResponse, status: number, headers: Record<string, string>, body: string | Buffer = '') => {
     res.writeHead(status, { 'Cache-Control': 'no-store', ...headers });

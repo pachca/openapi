@@ -32,6 +32,8 @@ export interface PreviewSite {
   readonly functions: number;
   /** Хосты browser.ts в нижнем регистре: их разрешает CSP, как в Пачке. */
   readonly browserHosts: readonly string[];
+  /** Камера и микрофон из device.ts: их открывают Permissions-Policy и allow фрейма. */
+  readonly devices: readonly string[];
   /** `/_pachca/sdk.js`: подменный window.pachca с примерами. */
   readonly sdk: string;
   /** `/_pachca/stand.js`. */
@@ -134,6 +136,12 @@ export async function previewBuild(dir: string, functions: Readonly<Record<strin
   const define = await envDefine(dir, mode);
   const browserFile = existsSync(join(dir, 'browser.ts')) ? await nodeBundle(dir, join(dir, 'browser.ts'), join(out, 'browser.mjs'), define) : {};
   const browserHosts = ((browserFile.default as { hosts?: readonly string[] } | undefined)?.hosts ?? []).map((h) => h.trim().toLowerCase());
+  const deviceFile = existsSync(join(dir, 'device.ts')) ? await nodeBundle(dir, join(dir, 'device.ts'), join(out, 'device.mjs'), define) : {};
+  const deviceNames = (deviceFile.default as { names?: unknown } | undefined)?.names;
+  if (existsSync(join(dir, 'device.ts')) && !Array.isArray(deviceNames)) {
+    throw new BuildError('device.ts: нужен export default defineDevice({ camera: true })');
+  }
+  const devices = (Array.isArray(deviceNames) ? deviceNames : []).map(String);
 
   const previewFile = join(dir, 'preview.ts');
   const hasPreview = existsSync(previewFile);
@@ -173,7 +181,7 @@ export async function previewBuild(dir: string, functions: Readonly<Record<strin
   }
   const title = /<title[^>]*>([^<]*)<\/title>/i.exec(files.get('index.html')?.toString('utf8') ?? '')?.[1]?.trim();
   return {
-    dir, mode, title: title ? decode(title) : basename(dir), hasPreview, shots, kinds, functions: Object.keys(functions).length, browserHosts,
+    dir, mode, title: title ? decode(title) : basename(dir), hasPreview, shots, kinds, functions: Object.keys(functions).length, browserHosts, devices,
     sdk: sdk.outputFiles[0]!.text, stand: stand.outputFiles[0]!.text, files, maps,
   };
 }

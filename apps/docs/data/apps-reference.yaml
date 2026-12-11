@@ -592,6 +592,10 @@ exports:
         defineBrowser,
         Browser,
         BrowserUrl,
+        defineDevice,
+        DEVICE_NAMES,
+        Device,
+        DeviceName,
       ]
     internal:
       browserAllows: проверка адреса для превью и fetch браузера

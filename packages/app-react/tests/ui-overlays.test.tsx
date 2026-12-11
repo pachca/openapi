@@ -140,10 +140,9 @@ test("IconButton: размеры 24, 28 и 36 и цвета как в вебе: 
   assert.ok(css.includes(".pui-icon-button-lg { padding: 8px; }"));
   assert.ok(css.includes(".pui-icon-button-default { color: var(--pui-foreground); }"));
   assert.ok(css.includes(".pui-icon-button-danger:hover { background: var(--pui-destructive-banner); }"));
-  // Крестик поиска в списке выбора цвета текста, как в Combobox веба, у фильтра серый, как SearchInput веба
+  // Крестик поиска в списке серый, как SearchInput веба
   const choices = readFileSync("src/ui/css/50-choices.css", "utf8");
-  assert.ok(choices.includes(".pui-choice-search > .pui-icon-button { margin-right: -6px; color: var(--pui-foreground); }"));
-  assert.ok(choices.includes(".pui-choice-popup-filter > .pui-choice-search > .pui-icon-button { margin-right: -8px; color: var(--pui-muted); }"));
+  assert.ok(choices.includes(".pui-choice-search > .pui-icon-button { margin-right: -8px; color: var(--pui-muted); }"));
 });
 
 test("IconButton: подсказка под указателем через 300 мс, на касание её нет, нажатие её убирает", async () => {

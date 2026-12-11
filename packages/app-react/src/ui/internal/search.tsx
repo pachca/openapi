@@ -118,9 +118,6 @@ export function SearchField({ query, onClear }: { query: string; onClear: () => 
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="pui-choice-search">
-      <svg className="pui-icon" width="20" height="20" viewBox="-2.667 -2.667 29.333 29.333" fill="none" stroke="currentColor" strokeWidth="2.347" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="m21 21-4.34-4.34M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0" />
-      </svg>
       <Parts.Input ref={input} className="pui-choice-search-input" placeholder="Поиск…" aria-label="Поиск" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
       {query !== "" && (
         <button

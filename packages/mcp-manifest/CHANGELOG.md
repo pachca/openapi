@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.15.0 (2026-12-10)
+
+New tools for app functions and app access, and `listed` instead of `visibility`. The tools of Pachca apps (scopes `apps:*` and `app_functions:*`) are in beta, so a removed argument of theirs is not a major step. schema_version stays 1.2.0.
+
+- New tools for app functions open to the external API: `pachca_list_app_functions`, `pachca_search_app_functions`, `pachca_read_app_function` and `pachca_call_app_function` (scopes `app_functions:read` and `app_functions:use`).
+- New tools of the Apps section: `pachca_search_apps`, `pachca_get_app_access`, `pachca_update_app_access`, `pachca_list_app_audiences`, `pachca_update_app_audience` and `pachca_list_app_connectors`. The OAuth client of a connector is set and removed by a person only, it holds the service secret.
+- `pachca_update_app`: the argument `listed` replaces `visibility`; an app opens only to its default audience.
+- `pachca_list_apps` is available to every employee with `apps:read`, and it and `pachca_get_app` give the management fields only for apps the caller can change. `pachca_create_app`, `pachca_get_app` and `pachca_update_app` return `listed` instead of `visibility`.
+- `pachca_get_token_info`: the scopes `app_functions:read` and `app_functions:use` in the output schema.
+- Server refusals: `405` and `500` explain the answers of app functions.
+- Folder `skills/`: the skills of plugin 1.1.4 (rights declared by each function, the default audience and `listed`, no special rights of the app author).
+
 ## 1.14.0 (2026-12-07)
 
 A new output field after the API audit of 7 December, texts, and the skills of plugin 1.1.3. The tools and arguments are unchanged and schema_version stays 1.2.0.

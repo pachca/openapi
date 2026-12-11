@@ -558,10 +558,6 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 их при загрузке версии, сотрудник — в вопросе браузера. Если приложению нужны и права пользователя, устройства перечислены
 на том же экране согласия. `getUserMedia`, `MediaRecorder` и `navigator.geolocation` после этого работают, `RTCPeerConnection` нет.
 
-Снимок, звук и место можно попросить у Пачки, не открывая камеру во фрейме: `pachca.capture(via, { kind: "photo" | "audio" })`
-кладёт файл через функцию загрузки `via` и возвращает uuid, `pachca.locate()` возвращает `{ latitude, longitude, accuracy }`.
-`device.ts` для этого не нужен.
-
 Воркеры из своего файла и из `blob:` работают, сервис-воркеры нет. WebRTC (`RTCPeerConnection`) бросает `NotAllowedError`, живые
 данные между сотрудниками идут через подписки (`useQuery`). WebAssembly не компилируется: берите библиотеки без wasm. Нельзя inline-скрипты и `onclick=` (стили inline можно), `eval`, вложенные фреймы,
 `<form action>` (берите `Form` или `preventDefault`), OAuth на фронте (права сотрудника даёт `pachca: { user }` действия). Во фрейме

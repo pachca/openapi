@@ -584,58 +584,6 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
     subscribe,
     files: Object.freeze({ upload, UploadError }),
     download,
-    capture: async (via: unknown, options: { kind?: string } = {}) => {
-      const kind = options.kind;
-      if (kind !== "photo" && kind !== "audio") throw new FunctionError(0, "bad_kind", "pachca.capture: нужно photo или audio");
-      const devices = globalThis.navigator?.mediaDevices;
-      if (!devices?.getUserMedia) {
-        throw new FunctionError(0, "host_unsupported", "pachca: съёмка недоступна в этой версии Пачки, человеку нужно обновить Пачку");
-      }
-      const stream = await devices.getUserMedia(kind === "photo" ? { video: true } : { audio: true });
-      try {
-        const blob =
-          kind === "photo"
-            ? await new Promise<Blob>((resolve, reject) => {
-                const video = document.createElement("video");
-                video.srcObject = stream;
-                video.muted = true;
-                video.play().then(() => {
-                  const canvas = document.createElement("canvas");
-                  canvas.width = video.videoWidth || 1280;
-                  canvas.height = video.videoHeight || 720;
-                  canvas.getContext("2d")?.drawImage(video, 0, 0);
-                  canvas.toBlob((shot) => (shot ? resolve(shot) : reject(new FunctionError(0, "capture_failed", "pachca: снимок не пришёл"))), "image/jpeg", 0.85);
-                }, reject);
-              })
-            : await new Promise<Blob>((resolve) => {
-                const recorder = new MediaRecorder(stream);
-                const chunks: Blob[] = [];
-                recorder.addEventListener("dataavailable", (event) => {
-                  if (event.data.size > 0) chunks.push(event.data);
-                });
-                recorder.addEventListener("stop", () => resolve(new Blob(chunks, { type: recorder.mimeType || "audio/webm" })), { once: true });
-                const stop = document.createElement("button");
-                stop.type = "button";
-                stop.textContent = "Остановить запись";
-                stop.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;font:14px system-ui;color:#1f2329;padding:8px 14px;border-radius:8px;border:1px solid #c8ccd4;background:#fff";
-                stop.addEventListener("click", () => recorder.stop(), { once: true });
-                document.body.append(stop);
-                recorder.addEventListener("stop", () => stop.remove(), { once: true });
-                recorder.start();
-              });
-        const name = kind === "photo" ? "photo.jpg" : "audio.webm";
-        const file = new File([blob], name, { type: blob.type || (kind === "photo" ? "image/jpeg" : "audio/webm") });
-        return await upload(via, file);
-      } finally {
-        stream.getTracks().forEach((track) => track.stop());
-      }
-    },
-    locate: async () => {
-      const geo = globalThis.navigator?.geolocation;
-      if (!geo) throw new FunctionError(0, "host_unsupported", "pachca: съёмка недоступна в этой версии Пачки, человеку нужно обновить Пачку");
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => geo.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000 }));
-      return { latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy };
-    },
     FunctionError,
     connectors,
   }) as unknown as Pachca;

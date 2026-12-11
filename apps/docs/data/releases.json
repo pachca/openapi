@@ -1,6 +1,150 @@
 [
   {
     "product": "apps",
+    "version": "2026.12.4",
+    "date": "2026-12-11",
+    "changes": [
+      {
+        "type": "~",
+        "description": "`npx pachca-app check` проверяет хосты Пачки в `fetch` функций и подключениях так же, как платформа при загрузке версии"
+      }
+    ]
+  },
+  {
+    "product": "apps",
+    "version": "2026.12.3",
+    "date": "2026-12-10",
+    "changes": [
+      {
+        "type": "~",
+        "description": "Права приложения объявляет каждая функция рядом со своим `handler`: `db`, `files`, `pachca`, `fetch`, `calls`, `callers` и `audiences`, а `manifest.ts` больше нет. Необъявленное не пропускают TypeScript, `npx pachca-app check` и обёртка `ctx`."
+      },
+      {
+        "type": "+",
+        "description": "`connector()` в `server/`: вход сотрудника во внешний сервис по OAuth, на экране `useConnector` из `@pachca/app-react` и `pachca.connectors`, а OAuth-клиент задают владелец или администратор командой `npx pachca-app connector set`"
+      },
+      {
+        "type": "+",
+        "description": "`browser.ts` с `defineBrowser` объявляет хосты, на которые ходит экран, а `browser.fetch` не компилируется с адресом на другой хост"
+      },
+      {
+        "type": "~",
+        "description": "`pachca.files.upload` и `pachca.download` с `Blob` открывают сессию функцией загрузки приложения с `files: \"write\"`, встроенной больше нет, а `FileImage` и `useFileSrc` из `@pachca/app-react` показывают картинку файла приложения без лишних перезагрузок"
+      },
+      {
+        "type": "~",
+        "description": "`npx pachca-app edit` принимает `--listed` и `--no-listed` вместо `--visibility`: открывает приложение только его аудитория по умолчанию"
+      },
+      {
+        "type": "~",
+        "description": "Запрос согласия при загрузке версии показывает точки входа с правами каждой функции и изменения базы, а снова согласие спрашивают, только когда прав стало больше"
+      },
+      {
+        "type": "~",
+        "description": "Заготовка нового приложения, её `AGENTS.md` и шесть готовых приложений `--from` написаны на объявлениях функций. Платформа приложений в бете."
+      }
+    ]
+  },
+  {
+    "product": "plugin",
+    "version": "1.1.4",
+    "date": "2026-12-10",
+    "changes": [
+      {
+        "type": "~",
+        "description": "`pachca-apps`: права объявляет каждая функция рядом со своим кодом, коллегам приложение открывает аудитория по умолчанию, а показ в «Обзоре» задаёт `listed`"
+      },
+      {
+        "type": "~",
+        "description": "`pachca-admin`: у автора приложения нет особых прав, приложениями пространства управляют владелец и администраторы, а перед отключением сотрудника агент проверяет, что нужные приложения открыты не ему одному"
+      }
+    ]
+  },
+  {
+    "product": "mcp",
+    "version": "1.15.0",
+    "date": "2026-12-10",
+    "changes": [
+      {
+        "type": "+",
+        "description": "`pachca_list_app_functions`, `pachca_search_app_functions`, `pachca_read_app_function` и `pachca_call_app_function`: вызов функций приложений, открытых внешнему API"
+      },
+      {
+        "type": "+",
+        "description": "`pachca_search_apps`, `pachca_get_app_access`, `pachca_update_app_access`, `pachca_list_app_audiences`, `pachca_update_app_audience` и `pachca_list_app_connectors`: поиск приложений, аудитория по умолчанию, аудитории и коннекторы"
+      },
+      {
+        "type": "~",
+        "description": "`pachca_update_app`: аргумент `listed` вместо `visibility`, а `pachca_list_apps` доступен всем сотрудникам с `apps:read`. Инструменты приложений в бете."
+      },
+      {
+        "type": "~",
+        "description": "Инструкции сервера объясняют отказы функций приложений, скиллы в папке `skills/` обновлены как в плагине 1.1.4"
+      }
+    ]
+  },
+  {
+    "product": "cli",
+    "version": "2026.12.2",
+    "date": "2026-12-10",
+    "changes": [
+      {
+        "type": "+",
+        "description": "Новые команды `pachca app-functions list`, `search`, `read` и `call` — функции приложений, открытые внешнему API"
+      },
+      {
+        "type": "+",
+        "description": "Новые команды `pachca apps search`, `get-access`, `update-access`, `list-audiences`, `update-audience`, `list-connectors`, `set-connector` и `delete-connector`"
+      },
+      {
+        "type": "~",
+        "description": "`pachca apps update` принимает `--listed` вместо `--visibility`, а `pachca apps create-version` — `--app` вместо `--manifest` и `--functions`. Команды приложений в бете."
+      }
+    ]
+  },
+  {
+    "product": "sdk",
+    "version": "1.12.0",
+    "date": "2026-12-10",
+    "changes": [
+      {
+        "type": "+",
+        "description": "Сервис `appFunctions`: список, поиск и вызов функций приложений"
+      },
+      {
+        "type": "+",
+        "description": "Методы приложений: поиск, аудитория по умолчанию, аудитории и OAuth-клиенты коннекторов"
+      },
+      {
+        "type": "~",
+        "description": "Приложения (в бете): поле `listed` вместо `visibility` и типа `AppVisibility`, поля управления в модели приложения необязательные, тело загрузки версии — поле `app`"
+      }
+    ]
+  },
+  {
+    "product": "n8n",
+    "version": "2.2.17",
+    "date": "2026-12-10",
+    "changes": [
+      {
+        "type": "~",
+        "description": "Операции и поля те же, что в 2.2.16: функции приложений в ноду не входят, как и методы приложений"
+      }
+    ]
+  },
+  {
+    "product": "generator",
+    "version": "1.5.1",
+    "date": "2026-12-10",
+    "changes": [
+      {
+        "type": "~",
+        "description": "Язык `apps`: таблица методов клиента больше не несёт роли пользователя, их проверяет Пачка по токену"
+      }
+    ]
+  },
+  {
+    "product": "apps",
     "version": "2026.12.2",
     "date": "2026-12-07",
     "changes": [

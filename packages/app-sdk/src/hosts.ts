@@ -30,8 +30,6 @@ export function isClosedPachcaHost(h: string): boolean {
   return isPachcaHost(h) && !isPachcaOpenApiHost(h);
 }
 
-export const PACHCA_FETCH_HINT = `это API Пачки, в него функция ходит через ctx.pachca, а ctx.fetch только в открытый API ${PACHCA_OPEN_API}`;
-
 /** Почему запись `browser` не подходит, или `null`. */
 export function browserHostError(h: string): string | null {
   const [name = "", port] = h.split(":", 2);

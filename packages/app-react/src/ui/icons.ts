@@ -1,4 +1,5 @@
 // Значки lucide 0.525 (ISC и MIT, тексты лицензий в THIRD_PARTY_LICENSES): контуры для viewBox 24.
+// Кроме chevron-down и chevron-up: это приплюснутый шеврон веба Пачки (SquashedChevronDown), как у полей и фильтров.
 export const ICONS = {
   "alarm-clock": "M4 13a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 9v4l2 2M5 3 2 6M0 0m22 6-3-3M6.38 18.7 4 21M17.64 18.67 20 21",
   "archive": "M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-18a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1zM4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4",
@@ -25,10 +26,10 @@ export const ICONS = {
   "chart-pie": "M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1zM21.21 15.89A10 10 0 1 1 8 2.83",
   "check": "M20 6 9 17l-5-5",
   "check-check": "M18 6 7 17l-5-5M0 0m22 10-7.5 7.5L13 16",
-  "chevron-down": "M0 0m6 9 6 6 6-6",
+  "chevron-down": "M0 0m7.2 10.8 4.8 3.6 4.8-3.6",
   "chevron-left": "M0 0m15 18-6-6 6-6",
   "chevron-right": "M0 0m9 18 6-6-6-6",
-  "chevron-up": "M0 0m18 15-6-6-6 6",
+  "chevron-up": "M0 0m7.2 13.2 4.8-3.6 4.8 3.6",
   "chevrons-left": "M0 0m11 17-5-5 5-5M0 0m18 17-5-5 5-5",
   "chevrons-right": "M0 0m6 17 5-5-5-5M0 0m13 17 5-5-5-5",
   "circle": "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0",

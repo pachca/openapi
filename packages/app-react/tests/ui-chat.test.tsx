@@ -13,6 +13,7 @@ import { Message } from "../src/ui/Message.tsx";
 import { MessageScroller } from "../src/ui/MessageScroller.tsx";
 import { Questionnaire } from "../src/ui/Questionnaire.tsx";
 import { Trace } from "../src/ui/Trace.tsx";
+import { withTheme } from "../src/ui/internal/preview.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -527,6 +528,51 @@ test("Lightbox поверх Dialog: Esc и нажатие по пелене за
   await click(box()!.querySelector<HTMLElement>(".pui-lightbox-stage")!);
   expect(box()).toBeNull();
   expect(onClose).not.toHaveBeenCalled();
+});
+
+test("Lightbox: нажатия и клавиши в просмотре не доходят до того, что вокруг Gallery, Esc закрывает", async () => {
+  const parentClick = vi.fn();
+  const parentKey = vi.fn();
+  await show(
+    <div onClick={parentClick} onKeyDown={parentKey}>
+      <Gallery images={[{ src: "/a.jpg", alt: "Офис" }, { src: "/b.jpg", alt: "План" }]} />
+    </div>,
+  );
+  await click(all("button.pui-gallery-item")[0]!);
+  parentClick.mockClear();
+  const box = () => document.querySelector<HTMLElement>(".pui-lightbox");
+  await click(box()!.querySelector<HTMLButtonElement>('button[aria-label="Увеличить"]')!);
+  await act(async () => void box()!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+  expect(box()!.querySelector(".pui-lightbox-name")!.textContent).toBe("План");
+  await click(box()!.querySelector<HTMLButtonElement>('button[aria-label="Закрыть"]')!);
+  expect(box()).toBeNull();
+  expect(parentClick).not.toHaveBeenCalled();
+  expect(parentKey).not.toHaveBeenCalled();
+});
+
+test("Lightbox: картинка не открылась, кнопка «Скачать файл» скачивает и не закрывает просмотр", async () => {
+  const onDownload = vi.fn();
+  const onClose = vi.fn();
+  await show(<Lightbox files={[{ src: "/x.jpg", name: "Схема.jpg" }]} onClose={onClose} onDownload={onDownload} />);
+  const box = () => document.querySelector<HTMLElement>(".pui-lightbox")!;
+  await act(async () => void box().querySelector(".pui-lightbox-image")!.dispatchEvent(new Event("error")));
+  const save = [...box().querySelectorAll("button")].find((b) => b.textContent?.includes("Скачать файл"))!;
+  await act(async () => void save.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 })));
+  await click(save);
+  expect(onDownload).toHaveBeenCalledWith(0);
+  expect(onClose).not.toHaveBeenCalled();
+  // Нажатие мимо плашки по-прежнему закрывает
+  await click(box().querySelector<HTMLElement>(".pui-lightbox-stage")!);
+  expect(onClose).toHaveBeenCalled();
+});
+
+test("Lightbox: документ HTML знает тему Пачки, на телефоне стрелка «Дальше» без пустого места перед ней", () => {
+  expect(withTheme("<!doctype html><html lang=ru><body>x</body></html>", true)).toBe('<!doctype html><html data-pachca-theme="dark" lang=ru><body>x</body></html>');
+  expect(withTheme("<h1>Без html</h1>", false)).toBe("<h1>Без html</h1>");
+  const css = readFileSync("src/ui/css/78-chat.css", "utf8");
+  expect(css).toContain('.pui-lightbox-frame[data-dark] { background: var(--pui-background); color-scheme: dark; }');
+  expect(css).toContain('.pui-lightbox-stage:not([data-kind="image"]) ~ .pui-lightbox-next { right: auto; left: max(16px, env(safe-area-inset-left)); }');
+  expect(css).toContain('.pui-lightbox-stage:not([data-kind="image"]) ~ .pui-lightbox-prev ~ .pui-lightbox-next { left: calc(max(16px, env(safe-area-inset-left)) + 48px); }');
 });
 
 test("Lightbox: чем показать, решает расширение, остальное предлагает скачать", async () => {

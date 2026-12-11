@@ -291,7 +291,9 @@
   `pachca.download(await pachca.query(api.<модуль>.fileUrl, { id }))`. `<a href>` и `window.open` на `/_files` во фрейме не скачивают.
 - PDF: ни `Lightbox`, ни браузер во фрейме его не показывают, обычно хватает скачивания. Нужно видеть прямо на экране:
   `npm install pdfjs-dist`, он читает файл через `fetch` и рисует страницы на `canvas`. Грузите его `import()` по нажатию, воркер
-  берите из самого пакета (с CDN не загрузится), WebAssembly у него выключите. Сборка вырастет примерно на 2 МБ из 10.
+  берите из самого пакета (с CDN не загрузится), WebAssembly у него выключите: `import workerSrc from
+  "pdfjs-dist/build/pdf.worker.min.mjs?url"`, `GlobalWorkerOptions.workerSrc = workerSrc`, `getDocument({ url, useWasm: false })`.
+  Сборка вырастет примерно на 2 МБ из 10.
 - `ctx.files.url`, `metadata` и `delete` владельца не проверяют: сначала найдите документ с файлом и проверьте право.
 - Удаляя документ, зовите `ctx.files.delete(id)`: ссылки платформа не считает, а файлы занимают квоту пространства. Файл до 10 МБ.
 - Ошибки: `file_too_large` 413, `quota_exceeded` 422, `rate_limited` 429, `file_invalid` 422, `bad_filename` 422, `files_disabled` 503.
@@ -543,7 +545,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 - Серверное действие с `fetch`: всё с ключом (в браузер его не передать), запись вовне, ответ, которого сотруднику видеть не нужно.
 
 Воркеры из своего файла и из `blob:` работают, сервис-воркеры нет. WebRTC (`RTCPeerConnection`) бросает `NotAllowedError`, живые
-данные между сотрудниками идут через подписки (`useQuery`). WebAssembly не компилируется: берите библиотеки без wasm. Нельзя inline-скрипты и `onclick=` (стили inline можно), `eval`, вложенные фреймы,
+данные между сотрудниками идут через подписки (`useQuery`). WebAssembly не компилируется: берите библиотеки без wasm. Нельзя inline-скрипты и `onclick=` (стили inline можно), `eval`, вложенные фреймы (кроме документа HTML без скриптов в `Lightbox`),
 `<form action>` (берите `Form` или `preventDefault`), OAuth на фронте (права сотрудника даёт `manifest.pachca.user`). Во фрейме
 открывается только `index.html`, другие `.html` и SVG как страницы получат 403. Запросы, скрипты и документы, которые браузер или
 платформа не пустили, видны в `npx pachca-app logs` (вид «фронт»), отменённые переходы нет.

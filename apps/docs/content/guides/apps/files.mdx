@@ -89,6 +89,21 @@ related:
 
 PDF в компонентах нет, а встроенный просмотрщик браузера во фрейме не работает. Обычно хватает скачивания. Если документ нужно читать прямо на экране, поставьте в приложение библиотеку [`pdfjs-dist`](https://www.npmjs.com/package/pdfjs-dist): она читает файл через `fetch` и рисует страницы на `canvas`. Грузите её `import()` по нажатию, воркер берите из самого пакета, а WebAssembly у неё выключите. Сборка вырастет примерно на 2 МБ из 10.
 
+```ts
+import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+
+export async function drawFirstPage(url: string, canvas: HTMLCanvasElement) {
+  const pdfjs = await import("pdfjs-dist");
+  pdfjs.GlobalWorkerOptions.workerSrc = workerSrc; // воркер из сборки: с CDN он не загрузится
+  const pdf = await pdfjs.getDocument({ url, useWasm: false }).promise;
+  const page = await pdf.getPage(1);
+  const viewport = page.getViewport({ scale: 1 });
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  await page.render({ canvas, viewport }).promise;
+}
+```
+
 Платформа отдаёт такие файлы без типа, поэтому тип задаёт экран:
 
 <AppSource app="docs-files" file="src/preview.ts" />

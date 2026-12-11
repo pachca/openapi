@@ -216,6 +216,7 @@
   .pui-lightbox-sheet-code > .pui-code-block { margin: 0; }
   .pui-lightbox-sheet-code pre { max-height: none; }
   .pui-lightbox-frame { align-self: stretch; width: 100%; max-width: 1152px; border: 0; border-radius: var(--pui-radius-m); background: #fff; color-scheme: light; }
+  .pui-lightbox-frame[data-dark] { background: var(--pui-background); color-scheme: dark; }
   .pui-lightbox-video { max-width: 100%; max-height: 100%; }
   .pui-lightbox-audio { width: min(400px, 100%); }
   .pui-lightbox-none { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(398px, calc(100% - 32px)); padding: 32px; border-radius: var(--pui-radius-m); background: #191d1e; text-align: center; }
@@ -240,7 +241,8 @@
     .pui-lightbox-stage:not([data-kind="image"]) { padding: 56px 8px 80px; }
     /* Стрелки в нижний ряд к кнопкам: по краям они закрывают документ */
     .pui-lightbox-stage:not([data-kind="image"]) ~ :is(.pui-lightbox-prev, .pui-lightbox-next) { top: auto; bottom: max(22px, env(safe-area-inset-bottom)); }
-    .pui-lightbox-stage:not([data-kind="image"]) ~ .pui-lightbox-next { right: auto; left: calc(max(16px, env(safe-area-inset-left)) + 48px); }
+    .pui-lightbox-stage:not([data-kind="image"]) ~ .pui-lightbox-next { right: auto; left: max(16px, env(safe-area-inset-left)); }
+    .pui-lightbox-stage:not([data-kind="image"]) ~ .pui-lightbox-prev ~ .pui-lightbox-next { left: calc(max(16px, env(safe-area-inset-left)) + 48px); }
     .pui-lightbox-tools { flex-direction: row; gap: 20px; padding: 12px; }
   }
   @media (prefers-reduced-motion: reduce) {

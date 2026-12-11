@@ -1,6 +1,6 @@
 // Что и как показывает Lightbox, кроме картинок. Платформа запрещает фреймы по адресу и отдаёт видео, звук и SVG без типа,
 // поэтому файл читается `fetch`: медиа играет из Blob с типом по расширению, текст и HTML берутся строкой.
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "../Button.js";
 import { CodeBlock } from "../CodeBlock.js";
 import { Icon } from "../Icon.js";
@@ -8,6 +8,22 @@ import type { LightboxFile, LightboxKind } from "../Lightbox.js";
 import { Markdown } from "../Markdown.js";
 import { Spinner } from "../Spinner.js";
 import { cx } from "./cx.js";
+
+// Тема окна для документа HTML, как HtmlPreviewFrame.tsx веба: prefers-color-scheme во фрейме показал бы тему системы
+const readDark = () => {
+  const theme = document.documentElement.getAttribute("data-pachca-theme");
+  if (theme) return theme === "dark";
+  return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+};
+const subscribeTheme = (onChange: () => void) => {
+  if (typeof MutationObserver === "undefined") return () => {};
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-pachca-theme"] });
+  return () => observer.disconnect();
+};
+
+/** Тема Пачки атрибутом `data-pachca-theme` у `<html>` документа, как withPreviewTheme в legacy/lib/sanitize-html.ts:141. Перекраситься документ решает сам. */
+export const withTheme = (html: string, dark: boolean) => html.replace(/<html(?=[\s>])/i, `<html data-pachca-theme="${dark ? "dark" : "light"}"`);
 
 // Текстовые файлы больше не показываются, как в TextViewer.tsx веба
 const MAX_TEXT = 1024 * 1024;
@@ -124,6 +140,7 @@ export function FileView({ file, kind, onDownload }: { file: LightboxFile; kind:
   const text = kind === "html" || kind === "markdown" || kind === "text";
   const remote = useRemote(media || text ? file.src : null, media ? "url" : "text", media ? (mimeOf(file) ?? (kind === "video" ? "video/mp4" : "audio/mpeg")) : undefined);
   const [broken, setBroken] = useState(false);
+  const dark = useSyncExternalStore(subscribeTheme, readDark, () => false);
 
   if (kind === "other") return <NoPreview title="Этот файл без превью" onDownload={onDownload} />;
   if (broken || remote.status === "failed") return <NoPreview title="Не удалось открыть файл" onDownload={onDownload} />;
@@ -134,7 +151,8 @@ export function FileView({ file, kind, onDownload }: { file: LightboxFile; kind:
   if (kind === "audio") return <audio className="pui-lightbox-audio" src={remote.value} aria-label={file.name} controls onError={() => setBroken(true)} />;
   // Пустой sandbox: скрипты, формы и переходы документа не работают, а стили и картинки платформы видны.
   // allow-scripts и allow-same-origin добавлять нельзя: вместе они снимают песочницу
-  if (kind === "html") return <iframe className="pui-lightbox-frame" title={file.name} sandbox="" srcDoc={remote.value} />;
+  // Документ без своего фона в тёмной теме браузер рисует на белом холсте, до загрузки виден фон Пачки, как в вебе
+  if (kind === "html") return <iframe className="pui-lightbox-frame" data-dark={dark || undefined} title={file.name} sandbox="" srcDoc={withTheme(remote.value, dark)} />;
   const extension = fileExtension(file);
   return (
     <div className={cx("pui-lightbox-sheet", kind === "text" && "pui-lightbox-sheet-code")} tabIndex={0}>

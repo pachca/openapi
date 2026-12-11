@@ -42,6 +42,7 @@ type View = typeof FIT;
 type Point = { x: number; y: number };
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
 /** Файлы крупно поверх экрана, как в Пачке: листать стрелками, увеличивать картинки, скачивать. Видео и звук играют, HTML открывается без скриптов, Markdown и код как в Пачке. Открыт, пока отрисован: `{opened !== null && <Lightbox … />}`. У `Gallery` без `onOpen` он уже есть, свой нужен для файла в другом месте: в строке списка, в таблице, у `Attachment`. */
 export function Lightbox({ files, defaultIndex = 0, onClose, onDownload, className, style, id, ref }: LightboxProps) {
@@ -68,12 +69,12 @@ export function Lightbox({ files, defaultIndex = 0, onClose, onDownload, classNa
     const img = picture.current;
     return !!img && (img.offsetWidth * scale > window.innerWidth || img.offsetHeight * scale > window.innerHeight);
   };
-  // Увод ограничен краями картинки: совсем за экран её не утащить
+  // Увод ограничен краями картинки: край увеличенной доходит до края окна, но не дальше. Что помещается, стоит по центру
   const placed = (next: View): View => {
     const scale = clamp(next.scale, MIN_SCALE, MAX_SCALE);
     if (scale <= 1) return { scale, x: 0, y: 0 };
-    const x = ((picture.current?.offsetWidth ?? 0) * scale) / 2;
-    const y = ((picture.current?.offsetHeight ?? 0) * scale) / 2;
+    const x = Math.max(0, ((picture.current?.offsetWidth ?? 0) * scale - (stage?.clientWidth || window.innerWidth)) / 2);
+    const y = Math.max(0, ((picture.current?.offsetHeight ?? 0) * scale - (stage?.clientHeight || window.innerHeight)) / 2);
     return { scale, x: clamp(next.x, -x, x), y: clamp(next.y, -y, y) };
   };
   const zoom = (factor: number) => setView((now) => placed({ ...now, scale: now.scale * factor }));
@@ -100,17 +101,32 @@ export function Lightbox({ files, defaultIndex = 0, onClose, onDownload, classNa
     return () => stage.removeEventListener("wheel", onWheel);
   }, [stage]);
 
+  // Нажатие в документ HTML уводит фокус в его фрейм, и клавиши туда не доходят: фокус возвращается просмотру,
+  // чтобы Esc закрывал и стрелки листали. Прокрутка колесом и пальцем во фрейме работает и без фокуса
+  useEffect(() => {
+    if (kind !== "html") return;
+    const onBlur = () =>
+      setTimeout(() => {
+        const now = document.activeElement;
+        if (now instanceof HTMLIFrameElement && layer.popup?.contains(now)) layer.popup.focus({ preventScroll: true });
+      });
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, [kind, layer]);
+
   if (!file) return null;
   const download = onDownload && (() => onDownload(index));
 
   const onKeyDown = (event: KeyboardEvent) => {
-    // У плеера стрелки перематывают
-    if (event.metaKey || event.ctrlKey || event.altKey || (event.target as Element).closest("video, audio")) return;
-    if (event.key === "ArrowLeft") go(-1);
-    else if (event.key === "ArrowRight") go(1);
-    else if (event.key === "+" || event.key === "=") zoom(2);
-    else if (event.key === "-") zoom(0.5);
-    else if (event.key === "0") setView(FIT);
+    const target = event.target as HTMLElement;
+    // У плеера стрелки перематывают, а широкий код в фокусе прокручивают вбок
+    const scrolls = target !== event.currentTarget && target.scrollWidth > target.clientWidth;
+    if (event.metaKey || event.ctrlKey || event.altKey || target.closest("video, audio")) return;
+    if (event.key === "ArrowLeft" && !scrolls) go(-1);
+    else if (event.key === "ArrowRight" && !scrolls) go(1);
+    else if (kind === "image" && (event.key === "+" || event.key === "=")) zoom(2);
+    else if (kind === "image" && event.key === "-") zoom(0.5);
+    else if (kind === "image" && event.key === "0") setView(FIT);
     else return;
     event.preventDefault();
   };
@@ -120,7 +136,8 @@ export function Lightbox({ files, defaultIndex = 0, onClose, onDownload, classNa
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   };
   const onPointerDown = (event: ReactPointerEvent) => {
-    if (event.button !== 0 || kind !== "image") return;
+    // Пока картинки нет, на её месте плашка с кнопкой: нажатие достаётся ей
+    if (event.button !== 0 || kind !== "image" || status !== "loaded") return;
     const g = gesture.current;
     if (g.points.size === 0) g.moved = false;
     g.points.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -162,7 +179,8 @@ export function Lightbox({ files, defaultIndex = 0, onClose, onDownload, classNa
   // Нажатие по картинке увеличивает, пока она помещается в окно, дальше возвращает; мимо картинки закрывает
   const onClick = (target: EventTarget) => {
     if (kind === "image" && gesture.current.moved) return;
-    if (kind !== "image") return target === stage ? handle.close() : undefined;
+    // Документ и плашка «не удалось открыть» закрываются нажатием мимо них, их кнопки работают сами
+    if (kind !== "image" || status === "failed") return target === stage ? handle.close() : undefined;
     if (target !== picture.current) return handle.close();
     if (status !== "loaded") return;
     setView((now) => (now.scale >= MAX_SCALE || overflows(now.scale) ? FIT : placed({ ...now, scale: now.scale * 2 })));
@@ -179,9 +197,17 @@ export function Lightbox({ files, defaultIndex = 0, onClose, onDownload, classNa
           data-pui-layer=""
           initialFocus={() => layer.popup}
           finalFocus={() => returnTarget(opener) ?? true}
-          onKeyDown={onKeyDown}
-          // Просмотр в портале, а события React всё равно всплывают к месту, где он отрисован: меню сообщения под ним не открывается
-          onContextMenu={(event) => event.stopPropagation()}
+          // Просмотр в портале, а события React всё равно всплывают к месту, где он отрисован: Gallery в карточке или строке
+          // с onClick открыла бы запись, а меню сообщения под ним открылось бы. Esc уходит дальше: им закрывается окно
+          onKeyDown={(event) => {
+            onKeyDown(event);
+            if (event.key !== "Escape") event.stopPropagation();
+          }}
+          onClick={stop}
+          onDoubleClick={stop}
+          onPointerDown={stop}
+          onMouseDown={stop}
+          onContextMenu={stop}
         >
           <div
             ref={setStage}

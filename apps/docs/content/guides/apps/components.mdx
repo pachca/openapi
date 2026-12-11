@@ -686,7 +686,7 @@ related:
 | TXT, CSV, JSON, YAML и файлы с кодом | Как в [`CodeBlock`](#codeblock), JSON с отступами |
 | Остальные, в том числе PDF, DOCX и XLSX | «Этот файл без превью» и кнопка «Скачать файл» |
 
-HTML, Markdown и текст больше мегабайта не показываются.
+HTML, Markdown и текст больше мегабайта не показываются. Если PDF нужно читать прямо на экране, это делает [отдельная библиотека](/guides/apps/files#pokazat).
 
 Кнопка «Скачать» появляется с `onDownload`. Фрейм сам файлы не сохраняет, поэтому в обработчике зовите [`pachca.download`](/guides/apps/files) с адресом, который функция отдала через `ctx.files.url(id, { download: true })`. В `src` кладите адрес без `download`: из `ctx.files.url(id)` или из `public/`.
 

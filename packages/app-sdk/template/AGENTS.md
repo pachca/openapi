@@ -289,6 +289,9 @@
   Картинки отдаются inline, остальное как attachment, SVG и HTML не исполняются.
 - Скачать файл: `query` проверяет право и отдаёт `ctx.files.url(id, { download: true })`, экран по нажатию зовёт
   `pachca.download(await pachca.query(api.<модуль>.fileUrl, { id }))`. `<a href>` и `window.open` на `/_files` во фрейме не скачивают.
+- PDF: ни `Lightbox`, ни браузер во фрейме его не показывают, обычно хватает скачивания. Нужно видеть прямо на экране:
+  `npm install pdfjs-dist`, он читает файл через `fetch` и рисует страницы на `canvas`. Грузите его `import()` по нажатию, воркер
+  берите из самого пакета (с CDN не загрузится), WebAssembly у него выключите. Сборка вырастет примерно на 2 МБ из 10.
 - `ctx.files.url`, `metadata` и `delete` владельца не проверяют: сначала найдите документ с файлом и проверьте право.
 - Удаляя документ, зовите `ctx.files.delete(id)`: ссылки платформа не считает, а файлы занимают квоту пространства. Файл до 10 МБ.
 - Ошибки: `file_too_large` 413, `quota_exceeded` 422, `rate_limited` 429, `file_invalid` 422, `bad_filename` 422, `files_disabled` 503.

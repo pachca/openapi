@@ -22,7 +22,7 @@ const subscribeTheme = (onChange: () => void) => {
   return () => observer.disconnect();
 };
 
-/** Тема Пачки атрибутом `data-pachca-theme` у `<html>` документа, как withPreviewTheme в legacy/lib/sanitize-html.ts:141. Перекраситься документ решает сам. */
+/** Тема Пачки атрибутом `data-pachca-theme` у `<html>` документа, как withPreviewTheme в legacy/lib/sanitize-html.ts:141. Перекраситься документ решает сам: свои цвета и `color-scheme: dark` под `[data-pachca-theme="dark"]`. Без тёмной схемы браузер рисует его на белом, как в вебе (HtmlPreviewFrame.tsx:8). */
 export const withTheme = (html: string, dark: boolean) => html.replace(/<html(?=[\s>])/i, `<html data-pachca-theme="${dark ? "dark" : "light"}"`);
 
 // Текстовые файлы больше не показываются, как в TextViewer.tsx веба
@@ -149,7 +149,8 @@ export function FileView({ file, kind, onDownload }: { file: LightboxFile; kind:
 
   if (kind === "video") return <video className="pui-lightbox-video" src={remote.value} aria-label={file.name} controls playsInline onError={() => setBroken(true)} />;
   if (kind === "audio") return <audio className="pui-lightbox-audio" src={remote.value} aria-label={file.name} controls onError={() => setBroken(true)} />;
-  // Пустой sandbox: скрипты, формы и переходы документа не работают, а стили и картинки платформы видны.
+  // Пустой sandbox: скрипты, формы и переходы документа не работают, стили и картинки data: и с хостов browser.ts видны.
+  // Картинку по адресу приложения Safari показывает, а Chrome нет: у документа без своего origin 'self' не совпадает.
   // allow-scripts и allow-same-origin добавлять нельзя: вместе они снимают песочницу
   // Документ без своего фона в тёмной теме браузер рисует на белом холсте, до загрузки виден фон Пачки, как в вебе
   if (kind === "html") return <iframe className="pui-lightbox-frame" data-dark={dark || undefined} title={file.name} sandbox="" srcDoc={withTheme(remote.value, dark)} />;

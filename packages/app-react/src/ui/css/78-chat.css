@@ -141,6 +141,7 @@
   .pui-scroller-down { --pui-scroller-surface: var(--pui-background); }
   :is(.pui-card, .pui-dialog, .pui-drawer, .pui-popup) .pui-scroller-down { --pui-scroller-surface: var(--pui-card); }
   .pui-scroller-down[data-away] { bottom: 16px; opacity: 1; pointer-events: auto; }
+  .pui-scroller-down .pui-icon { rotate: 90deg; }
   @media (hover: hover) {
     .pui-scroller-down:hover { background: linear-gradient(var(--pui-button-accent), var(--pui-button-accent)), var(--pui-scroller-surface); }
   }

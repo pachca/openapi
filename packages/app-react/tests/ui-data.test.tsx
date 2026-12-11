@@ -153,6 +153,10 @@ test("CSS: точка и вырез аватара по размерам веб�
   expect(vars(".pui-avatar-88")).toEqual(["14px", "6px", cut("9px", "75px")]);
   expect(vars(".pui-avatar-112")).toEqual(["14px", "10px", cut("9px", "95px")]);
   expect(vars(".pui-avatar-240")).toEqual(["14px", "28px", cut("9px", "205px")]);
+  // Квадрат приложения от 48 как значок приложения в макетах веба (AppIcon): доля 28% и жирная буква 26 у 48 и 44 у 88
+  expect(css).toContain(".pui-avatar-square:is(.pui-avatar-48, .pui-avatar-60, .pui-avatar-88, .pui-avatar-112, .pui-avatar-240) { border-radius: 28%; font-weight: 700; }");
+  expect(css).toContain(".pui-avatar-square.pui-avatar-48 { font-size: 26px; }");
+  expect(css).toContain(".pui-avatar-square.pui-avatar-88 { font-size: 44px; }");
   expect(css).toContain(".pui-avatar[data-presence] > .pui-avatar-face { -webkit-mask-image: var(--pui-avatar-cut); mask-image: var(--pui-avatar-cut); }");
   expect(css).toMatch(/\.pui-avatar\[data-presence\]::after \{[^}]*background: var\(--pui-green\)/);
   expect(css).toContain('.pui-avatar[data-presence="away"]::after { background: var(--pui-yellow); }');

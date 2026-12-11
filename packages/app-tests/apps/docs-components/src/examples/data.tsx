@@ -378,11 +378,11 @@ export function BadgeExample() {
     <Row>
       <Badge>Черновик</Badge>
       <Badge tone="yellow">Ждёт</Badge>
-      <Badge tone="blue">Идёт</Badge>
+      <Badge tone="blue">В работе</Badge>
       <Badge tone="green">Готово</Badge>
       <Badge tone="red">Отказ</Badge>
       <Badge tone="purple">Важно</Badge>
-      <Badge size="md">Приглашённый гость</Badge>
+      <Badge size="md">Гость</Badge>
     </Row>
   );
 }

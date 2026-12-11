@@ -101,8 +101,10 @@ export function MessageScroller({ label, children, height = 420, onReachTop, cla
         </div>
       </div>
       {/* Кнопка есть всегда: выезжает снизу и уезжает обратно, как в вебе. Пока не нужна, её не нажать, не выбрать с клавиатуры и не услышать */}
+      {/* Обычный шеврон вниз, как ChevronDown в legacy/components/Messages.tsx:3601: chevron-right, повёрнутый стилем.
+          Значок chevron-down приплюснутый, как у полей выбора */}
       <IconButton
-        icon="chevron-down"
+        icon="chevron-right"
         label="К последним"
         className="pui-scroller-down"
         data-away={away || undefined}

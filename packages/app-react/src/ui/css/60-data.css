@@ -34,12 +34,15 @@
   .pui-avatar-square { border-radius: var(--pui-radius-s); font-size: 14px; font-weight: 500; letter-spacing: 0; }
   .pui-avatar-square.pui-avatar-20 { border-radius: calc(var(--pachca-radius) * 0.5); font-size: 12px; }
   .pui-avatar-square.pui-avatar-28 { font-size: 13px; }
-  /* Квадрат приложения: у 20 и 36 скругление списков веба (ui/AvatarCircle.tsx), от 48 доля 28%, как значок на странице приложения (prototype/apps/appAvatar.ts) */
-  .pui-avatar-square.pui-avatar-48 { border-radius: 28%; font-size: 18px; }
-  .pui-avatar-square.pui-avatar-60 { border-radius: 28%; font-size: 22px; }
-  .pui-avatar-square.pui-avatar-88 { border-radius: 28%; font-size: 34px; }
-  .pui-avatar-square.pui-avatar-112 { border-radius: 28%; font-size: 46px; }
-  .pui-avatar-square.pui-avatar-240 { border-radius: 28%; font-size: 80px; }
+  /* Квадрат приложения: у 20 и 36 скругление списков веба (ui/AvatarCircle.tsx:40). От 48 значок приложения из макетов веба
+     (prototype/apps/AppIcon.tsx:9, appAvatar.ts:10): доля 28% и жирная буква 26 у 48 и 44 у 88. Своего угла пространства
+     у него нет, как и в вебе. 60, 112 и 240 в макетах нет: буква в половину стороны, как у 88 */
+  .pui-avatar-square:is(.pui-avatar-48, .pui-avatar-60, .pui-avatar-88, .pui-avatar-112, .pui-avatar-240) { border-radius: 28%; font-weight: 700; }
+  .pui-avatar-square.pui-avatar-48 { font-size: 26px; }
+  .pui-avatar-square.pui-avatar-60 { font-size: 30px; }
+  .pui-avatar-square.pui-avatar-88 { font-size: 44px; }
+  .pui-avatar-square.pui-avatar-112 { font-size: 56px; }
+  .pui-avatar-square.pui-avatar-240 { font-size: 120px; }
   .pui-avatar-c0 { background: var(--pui-avatar-0); }
   .pui-avatar-c1 { background: var(--pui-avatar-1); }
   .pui-avatar-c2 { background: var(--pui-avatar-2); }

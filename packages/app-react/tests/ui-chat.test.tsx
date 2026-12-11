@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, useState, type ReactNode } from "react";
@@ -305,6 +306,8 @@ test("MessageScroller: лента с именем и live, высота, кно�
   expect(down.hasAttribute("data-away")).toBe(true);
   expect(down.hasAttribute("inert")).toBe(false);
   expect(down.getAttribute("aria-label")).toBe("К последним");
+  // Обычный шеврон вниз, как в вебе: chevron-right, повёрнутый стилем
+  expect(readFileSync("src/ui/css/78-chat.css", "utf8")).toContain(".pui-scroller-down .pui-icon { rotate: 90deg; }");
   box.scrollTo = vi.fn() as never;
   down.focus();
   await click(down);

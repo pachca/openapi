@@ -7,7 +7,7 @@ export interface BadgeProps extends Base<HTMLSpanElement> {
   children: ReactNode;
   /** Смысл: `gray` нейтрально, `blue` идёт, `green` готово, `yellow` ждёт, `red` отказ, `purple` особое. @default "gray" */
   tone?: "gray" | "blue" | "green" | "yellow" | "red" | "purple";
-  /** `md` выше на 4 пикселя: рядом с крупным заголовком, как «Гость» под именем в профиле Пачки. @default "sm" */
+  /** `md` выше на 4 пикселя: берите его для бейджа из двух слов, «Ждёт согласия». Для одного слова `sm`. @default "sm" */
   size?: "sm" | "md";
 }
 

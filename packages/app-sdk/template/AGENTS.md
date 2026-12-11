@@ -362,7 +362,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Календари CalendarWeek(label, date, onDateChange, events, onEventClick, onSlotClick, hours, actions), CalendarMonth(label,
               month, onMonthChange, events, onEventClick, onDayClick, actions), Timeline(label, month, onMonthChange, rows, events,
               onDayClick, actions), weekStart(дата) даёт понедельник для запроса недели
-    Значения  Badge(tone: gray | blue | green | yellow | red | purple, size: sm | md) плашка статуса или роли, Tag(tone, color)
+    Значения  Badge(tone: gray | blue | green | yellow | red | purple, size: sm | md) плашка статуса или роли, md для двух слов, Tag(tone, color)
               тег Пачки: кружок и название, в ячейке таблицы мельче, Counter(value), Dot(tone, children) кружок, с подписью «В сети»,
               Person(name, src, description, presence, status), Avatar(name, src, size, presence) точка «в сети» на аватаре,
               AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг Person или Avatar:

@@ -20,6 +20,8 @@
   .pui-control-input { flex: 1; min-width: 0; width: 100%; min-height: 34px; padding: 6px 14px; border: 0; border-radius: inherit; background: transparent; outline: 0; text-overflow: ellipsis; cursor: inherit; -webkit-appearance: none; appearance: none; }
   .pui-control-start, .pui-control-end { display: flex; flex: none; align-items: center; color: var(--pui-muted); }
   .pui-control-start { padding-left: 10px; }
+  /* Значок в начале поля 16, а линия как у 20: в вебе значки поля это size 20 со scaleFeatherSVG(15 / 20) (Discussion.tsx:2245) */
+  .pui-control-start > .pui-icon { width: 16px; height: 16px; stroke-width: 2.4; }
   .pui-control-has-start > .pui-control-input { padding-left: 7px; }
   .pui-control-end { padding-right: 3px; }
   /* Текст вплотную к месту справа, а со значком слева через 7, как промежуток gap-[7px] в вебе. У даты и времени через 8 (gap-2) */

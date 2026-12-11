@@ -85,7 +85,7 @@
   /* Подпись группы как подпись группы в меню веба (Navigation.tsx: GroupLabel px-2.5 py-2 text-base text-muted), та же, что .pui-menu-group-label */
   .pui-command-title { padding: 8px 10px; overflow: hidden; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
   .pui-command-item { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 8px 10px; border-radius: var(--pui-radius-s); font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; }
-  .pui-command-item > .pui-icon { flex: none; color: var(--pui-muted-icon); }
+  .pui-command-item > .pui-icon { flex: none; }
   .pui-command-item[aria-selected="true"] { background: var(--pui-card-accent); }
   .pui-command-item[aria-disabled="true"] { opacity: 0.5; cursor: default; }
   .pui-command-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

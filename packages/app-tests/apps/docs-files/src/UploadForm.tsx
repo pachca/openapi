@@ -9,7 +9,7 @@ export function UploadForm() {
   // Ход загрузки поле покажет в строке файла, крестик отменит её через signal, отказ действия или мутации покажет своим текстом и
   // предложит повторить загрузку
   const save: FileInputProps["onFile"] = async (file, upload) => {
-    const id = await pachca.files.upload(file, { ...upload, createSession: api.documents.createUpload });
+    const id = await pachca.files.upload(api.documents.createUpload, file, upload);
     await add({ title: file.name, file: id }).catch(async (err) => {
       await discard({ file: id }).catch(() => {}); // документ не записан, файл больше не нужен
       throw err;

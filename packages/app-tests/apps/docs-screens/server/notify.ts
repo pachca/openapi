@@ -4,6 +4,9 @@ import { internalAction, internalQuery } from "../_generated/server";
 
 /** Бот пишет в личные сообщения каждому, кого выбрали в настройках. */
 export const added = internalAction({
+  docs: "Бот пишет о новой записи в личные сообщения каждому, кого выбрали в настройках",
+  pachca: { bot: ["messages:create"] },
+  calls: ["notify.watchers"],
   args: { title: v.string() },
   handler: async (ctx, { title }): Promise<void> => {
     for (const { userId } of await ctx.runQuery(internal.notify.watchers, {})) {
@@ -19,6 +22,8 @@ export const added = internalAction({
 });
 
 export const watchers = internalQuery({
+  docs: "Сотрудники, которых оповещают о новых записях, до 200",
+  db: { read: ["watchers"] },
   args: {},
   handler: (ctx) => ctx.db.query("watchers").withIndex("by_user").take(200),
 });

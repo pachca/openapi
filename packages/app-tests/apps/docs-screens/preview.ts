@@ -106,7 +106,9 @@ export default definePreview(api, {
       add: (args, { actor }) => {
         const title = args.title.trim();
         if (!title || title.length > 120) return fail("bad_title", "Название от 1 до 120 символов");
-        items.push({ ...args, _id: next++, _creationTime: Date.now(), title, status: "new", owner: actor.id });
+        const _id = next++;
+        items.push({ ...args, _id, _creationTime: Date.now(), title, status: "new", owner: actor.id });
+        return _id;
       },
       discard: () => {}, // файл в просмотре живёт до перезапуска, удалять нечего
       setStatus: ({ id, status }, { actor }) => {

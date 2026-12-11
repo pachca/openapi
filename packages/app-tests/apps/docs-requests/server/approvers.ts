@@ -5,6 +5,9 @@ import { admin, employee, isAdmin } from "./lib/access";
 import { canApprove, fullName } from "./lib/people";
 
 export const me = query({
+  docs: "Кто открыл приложение: согласующий ли он и администратор ли",
+  callers: { ui: true },
+  db: { read: ["approvers"] },
   args: {},
   handler: async (ctx) => {
     const { id } = employee(ctx.actor);
@@ -14,6 +17,9 @@ export const me = query({
 });
 
 export const list = query({
+  docs: "Согласующие, до 200",
+  callers: { ui: true },
+  db: { read: ["approvers"] },
   args: {},
   handler: async (ctx) => {
     employee(ctx.actor);
@@ -22,6 +28,9 @@ export const list = query({
 });
 
 export const search = action({
+  docs: "Ищет в Пачке сотрудников, которых можно назначить согласующими",
+  callers: { ui: true },
+  pachca: { bot: ["users:read"] },
   args: { text: v.string() },
   handler: async (ctx, args) => {
     admin(ctx.actor);
@@ -33,6 +42,10 @@ export const search = action({
 
 /** Имя и роль берём из Пачки, а не из аргументов: то, что прислал фронт, мог подменить тот, кто его открыл. */
 export const add = action({
+  docs: "Назначает сотрудника согласующим, имя берёт из Пачки",
+  callers: { ui: true },
+  pachca: { bot: ["users:read"] },
+  calls: ["approvers.save"],
   args: { userId: v.string() },
   handler: async (ctx, args): Promise<void> => {
     admin(ctx.actor);
@@ -48,6 +61,8 @@ export const add = action({
 });
 
 export const save = internalMutation({
+  docs: "Добавляет согласующего или обновляет его имя",
+  db: { write: ["approvers"] },
   args: { userId: v.string(), name: v.string() },
   handler: async (ctx, args) => {
     const known = await ctx.db.query("approvers").withIndex("by_user", (q) => q.eq("userId", args.userId)).first();
@@ -57,6 +72,9 @@ export const save = internalMutation({
 });
 
 export const remove = mutation({
+  docs: "Убирает сотрудника из согласующих",
+  callers: { ui: true },
+  db: { write: ["approvers"] },
   args: { id: v.id("approvers") },
   handler: async (ctx, args) => {
     admin(ctx.actor);

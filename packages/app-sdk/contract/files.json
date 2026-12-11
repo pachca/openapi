@@ -1,5 +1,7 @@
 {
+  "_comment": "Сессию открывает функция загрузки приложения (`ctx.files.generateUploadUrl`), встроенной нет. `request` это описание файла, которое клиент передаёт функции загрузки, `temporaryRequest` то же для временного файла `pachca.download(via, blob)`: функция добавляет `temporary: true`, и сессия содержит `downloadUrl`.",
   "request": { "filename": "photo.png", "size": 1024, "contentType": "image/png" },
+  "temporaryRequest": { "filename": "report.csv", "size": 2048, "contentType": "text/csv", "temporary": true },
   "strategies": ["presigned_upload", "upload_url"],
   "sessions": {
     "presigned": {
@@ -18,6 +20,12 @@
       "uploadUuid": "0b6f7c1e-8d2a-4c3b-9e4f-5a6b7c8d9e0f",
       "uploadUrl": "/_files/0b6f7c1e-8d2a-4c3b-9e4f-5a6b7c8d9e0f/content",
       "strategy": ["upload_url"]
+    },
+    "temporary": {
+      "uploadUuid": "7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6",
+      "uploadUrl": "/_files/7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6/content",
+      "strategy": ["upload_url"],
+      "downloadUrl": "/_files/7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6?exp=4102444800&sig=AbC123&dl=1"
     }
   },
   "routes": {

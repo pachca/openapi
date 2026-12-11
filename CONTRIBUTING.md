@@ -36,6 +36,8 @@ npx turbo check      # lint + typecheck + knip + format:check + test — CI runs
 bun turbo dev        # docs dev server (http://localhost:3000)
 ```
 
+`check` is capped to fit a 16 GB laptop: turbo runs half the cores' worth of tasks (`concurrency` in `turbo.json`), vitest at most half the cores per package, and `packages/app-tests`, which builds apps and starts headless Chrome per file, two workers.
+
 Targeted regeneration:
 
 | Regenerate                                                 | Command                                             |

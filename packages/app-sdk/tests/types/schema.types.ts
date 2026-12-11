@@ -20,7 +20,7 @@ export const ok: Pick<Task, "project" | "legacy"> = { project: projectId, legacy
 export const wrongTable: Task["project"] = taskId;
 // @ts-expect-error число не id
 export const plainNumber: Task["project"] = 5;
-export const refSchema: { type: string; "x-table"?: unknown; "x-ref"?: unknown } = v.ref("projects").schema;
+export const refSchema: { readonly [key: string]: unknown } = v.ref("projects").schema;
 
 declare const db: DbWriter<S>;
 export async function writes() {

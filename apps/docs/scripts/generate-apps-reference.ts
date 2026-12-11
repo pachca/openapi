@@ -1,7 +1,7 @@
 /**
  * Reference of the «Приложения» pages from the code they describe.
  *
- * Reads packages/app-sdk (commands, flags, exit codes, manifest fields, `v`,
+ * Reads packages/app-sdk (commands, flags, exit codes, declaration fields, `v`,
  * function builders, `ctx`, events, error codes, API methods and scopes, the
  * views of `pachca-app preview --shots`),
  * packages/app-react (hooks and the components of src/ui), the template of a new
@@ -39,8 +39,7 @@ interface Texts {
   flags: Record<string, string>;
   flagValues: Record<string, string>;
   exitCodes: Record<string, { text: string; todo: string }>;
-  manifest: Record<string, string>;
-  manifestInternal: Record<string, string>;
+  declarations: Record<string, string>;
   v: Record<string, { ts: string; args?: string; table: boolean; text: string }>;
   builders: Record<string, { who: string; text: string }>;
   ctx: Record<string, string>;
@@ -113,11 +112,13 @@ const main = sourceFile(path.join(SDK, 'src/cli/main.ts'));
 const io = sourceFile(path.join(SDK, 'src/cli/io.ts'));
 const setup = sourceFile(path.join(SDK, 'src/cli/setup.ts'));
 const server = sourceFile(path.join(SDK, 'src/server.ts'));
+const rights = sourceFile(path.join(SDK, 'src/rights.ts'));
 const client = sourceFile(path.join(SDK, 'src/index.ts'));
 const events = sourceFile(path.join(SDK, 'src/events.ts'));
 const jobs = sourceFile(path.join(SDK, 'src/jobs.ts'));
 const pachca = sourceFile(path.join(SDK, 'src/pachca.ts'));
 const hooks = sourceFile(path.join(PACKAGES, 'app-react/src/index.ts'));
+const fileHooks = sourceFile(path.join(PACKAGES, 'app-react/src/files.tsx'));
 const preview = sourceFile(path.join(SDK, 'src/preview/index.ts'));
 
 function missing(what: string, file: ts.SourceFile): never {
@@ -206,8 +207,7 @@ function printed(file: ts.SourceFile, name: string): string | null {
         s.name,
         s.typeParameters,
         s.heritageClauses,
-        // Fields an author does not write (manifestInternal) are not shown.
-        s.members.filter((m) => name !== 'ManifestInput' || !(keyName(m) in texts.manifestInternal))
+        s.members
       );
     }
     if (ts.isTypeAliasDeclaration(s) && s.name.text === name) node = s;
@@ -393,22 +393,17 @@ function previewViews() {
 
 // ---- manifest, schema, functions -------------------------------------------
 
-function manifest() {
-  const fields = interfaceOf(server, 'ManifestInput').members.filter(ts.isPropertySignature);
+function declarations() {
+  const fields = interfaceOf(rights, 'Declarations').members.filter(ts.isPropertySignature);
   same(
-    'manifest',
-    fields.map(keyName).filter((n) => !(n in texts.manifestInternal)),
-    Object.keys(texts.manifest),
-    'ManifestInput of packages/app-sdk/src/server.ts'
+    'declarations',
+    fields.map(keyName),
+    Object.keys(texts.declarations),
+    'Declarations of packages/app-sdk/src/rights.ts'
   );
-  for (const n of Object.keys(texts.manifestInternal)) {
-    if (!fields.some((f) => keyName(f) === n)) {
-      problems.push(`${TEXTS}: remove manifestInternal.${n} (not in ManifestInput)`);
-    }
-  }
-  blocks.manifest = table(
+  blocks.declarations = table(
     ['Поле', 'Что задаёт'],
-    Object.entries(texts.manifest).map(([n, t]) => [code(n), t])
+    Object.entries(texts.declarations).map(([n, t]) => [code(n), t])
   );
 }
 
@@ -437,7 +432,7 @@ function functions() {
   for (const p of (ret as ts.ObjectLiteralExpression).properties) {
     const type = p.getText(server);
     const ctx =
-      /Builder<(\w+)Ctx</.exec(type)?.[1] ??
+      /Builder<[^>]*?\b(\w+)Caps\b/.exec(type)?.[1] ??
       (/(WebhookBuilder|PachcaEventBuilder)</.test(type) ? 'Background' : undefined);
     if (!ctx) missing(`ctx type of ${keyName(p)}`, server);
     kinds[keyName(p)] = ctx!;
@@ -658,7 +653,7 @@ function signatures() {
       path.relative(path.resolve(DOCS, '../..'), file.fileName)
     );
   }
-  const files = [client, hooks, server, pachca, events, jobs, preview];
+  const files = [client, hooks, fileHooks, server, rights, pachca, events, jobs, preview];
   for (const name of new Set(Object.values(texts.exports).flatMap((e) => e.public))) {
     const source = files.map((f) => printed(f, name)).find((p) => p !== null);
     const short = texts.signatures[name];
@@ -1121,7 +1116,7 @@ function versions() {
 async function run() {
   commands();
   previewViews();
-  manifest();
+  declarations();
   validators();
   functions();
   eventsAndStates();

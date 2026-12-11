@@ -22,7 +22,7 @@ Every screen is made of the components of `@pachca/app-react/ui`. The blocks bel
 | Who has approved a record and who is next                               | `Steps` in the `Card` of the record. Requests with approval as a whole: `docs-requests`                                                                                                                                                                                                    |
 | Settings for administrators: a switch, employees found in Pachca        | `src/screens/Settings.tsx` and `server/settings.ts` of `docs-screens`                                                                                                                                                                                                                      |
 
-Other shapes are ready apps: one employee asks and another approves in `docs-requests`, a month by days in `docs-vacations`, notes with likes in `docs-ideas`, a vote with shares in `docs-poll`. The blocks call the rest of `server/items.ts` (`list`, `get`, `add`, `discard`, `remove`, `fileUrl`, each record with `ownerName` and `canEdit`). It needs `schema.ts`, `server/people.ts`, `server/notify.ts`, `server/lib/access.ts` and the bot rights `users:read` and `messages:create` in `manifest.ts`, the router needs `src/useMe.ts`. These files and every file the table names come with `--from screens`, or from the same release by `npm pack` as in step 3 of `pachca-apps`, in `package/dist/examples/screens/<path>`.
+Other shapes are ready apps: one employee asks and another approves in `docs-requests`, a month by days in `docs-vacations`, notes with likes in `docs-ideas`, a vote with shares in `docs-poll`. The blocks call the rest of `server/items.ts` (`list`, `get`, `add`, `discard`, `remove`, `fileUrl`, each record with `ownerName` and `canEdit`). It needs `schema.ts`, `server/people.ts`, `server/notify.ts`, `server/lib/access.ts` (their functions declare the bot rights `users:read` and `messages:create`), the router needs `src/useMe.ts`. These files and every file the table names come with `--from screens`, or from the same release by `npm pack` as in step 3 of `pachca-apps`, in `package/dist/examples/screens/<path>`.
 
 <!-- prettier-ignore-start -->
 ## Router
@@ -146,6 +146,9 @@ export function ListScreen() {
 ```tsx
 /** Начало списка, от новых к старым: экран растит `limit`, когда список долистали до конца. Лишняя строка говорит, что список не кончился. */
 export const page = query({
+  docs: "Начало списка записей в статусе или всех, новые сверху, и признак, что есть ещё",
+  callers: { ui: true },
+  db: { read: ["items", "people"] },
   args: { status: v.string(), limit: v.number() },
   handler: async (ctx, args) => {
     const me = employee(ctx.actor);
@@ -160,7 +163,7 @@ export const page = query({
 
 ## Form in a window
 
-`src/screens/NewItem.tsx`. `FormDialog` draws the button, shows a refusal above it and closes itself after success. The file goes up before the mutation, the table keeps it as `file: v.optional(v.file())`. When the mutation refuses, the file is already uploaded: `discard` deletes it if this employee uploaded it and no record refers to it (the index `by_file`).
+`src/screens/NewItem.tsx`. `FormDialog` draws the button, shows a refusal above it and closes itself after success. The file goes up before the mutation through the app's upload function `api.items.upload` (a mutation with `files: "write"` that checks the file and returns `ctx.files.generateUploadUrl`; there is no built-in one), the table keeps it as `file: v.optional(v.file())`. When the mutation refuses, the file is already uploaded: `discard` deletes it if this employee uploaded it and no record refers to it (the index `by_file`).
 
 ```tsx
 import { useMutation } from "@pachca/app-react";
@@ -174,7 +177,7 @@ export function NewItem({ onClose }: { onClose: () => void }) {
 
   const submit = async () => {
     const { title, sum, dueOn, files } = form.values;
-    const file = files[0] && (await pachca.files.upload(files[0]));
+    const file = files[0] && (await pachca.files.upload(api.items.upload, files[0]));
     await add({ title, sum: sum ?? 0, dueOn: dueOn || undefined, file }).catch(async (e) => {
       if (file) await discard({ file }).catch(() => {}); // запись не добавлена, файл больше не нужен
       throw e;

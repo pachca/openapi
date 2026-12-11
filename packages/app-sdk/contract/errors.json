@@ -1,10 +1,12 @@
 {
   "_comment": "Коды ошибок, на которые опирается собранное приложение (SDK, @pachca/app-react, код функций). Изменение кода или статуса требует подъёма версии протокола, см. contract/README.md.",
   "function": {
-    "_comment": "Отказ вызова функции: ответ /_fn ({error, message} со статусом) и ошибка в result и transition шлюза ({code, message, status}).",
+    "_comment": "Отказ вызова функции: ответ /_fn ({error, message} со статусом), ошибка в result и transition шлюза ({code, message, status}) и ответ внешнего API. caller_forbidden: функция не открыта этому способу вызова (callers). not_in_audience: вызывающему не видно приложение или он не входит ни в одну аудиторию функции (audiences).",
     "invalid_args": 400,
     "invalid_result": 500,
     "unknown_function": 404,
+    "caller_forbidden": 403,
+    "not_in_audience": 403,
     "method_not_allowed": 405,
     "read_only": 403,
     "consent_required": 403,
@@ -16,26 +18,45 @@
     "unknown_function": 404,
     "rate_limited": 429
   },
-  "fatal": ["unauthorized", "version_changed", "protocol", "overloaded", "consent_required"],
+  "api": {
+    "_comment": "Отказы внешнего API приложения (/api на его хосте) до вызова функции, кроме отказов из раздела function. unauthorized: нет токена или он недействителен. scope_required: токену не хватает app_functions:read (query), app_functions:use (mutation, action) или прав Пачки цепочки функции. consent_required (раздел function): у приложения есть права пользователя, а он их не подтвердил. unavailable: бэкенд не ответил о токене, повторить позже. idempotency_in_progress: запрос с этим Idempotency-Key ещё выполняется. idempotency_conflict: ключ уже использован с другим запросом.",
+    "unauthorized": 401,
+    "scope_required": 403,
+    "rate_limited": 429,
+    "unavailable": 503,
+    "idempotency_in_progress": 409,
+    "idempotency_conflict": 422
+  },
+  "fatal": ["unauthorized", "version_changed", "protocol", "overloaded", "consent_required", "access_changed"],
   "client": {
-    "_comment": "Коды, которые SDK создаёт сам, без ответа платформы; 0 значит без HTTP-статуса.",
+    "_comment": "Коды, которые SDK создаёт сам, без ответа платформы; 0 значит без HTTP-статуса. undeclared: обращение функции к тому, чего нет в её объявлении (таблица, хост, функция, сторона Пачки), отказ обёртки ctx в сборке до платформы. access_changed: платформа закрыла соединение кодом fatal access_changed (доступ человека к приложению изменился), документ остановлен до перезапуска.",
     "connection_lost": 0,
     "version_changed": 409,
     "launch_required": 401,
     "closed": 0,
     "host_unsupported": 0,
     "bad_url": 0,
+    "undeclared": 0,
     "bad_filename": 0,
-    "download_failed": 0
+    "download_failed": 0,
+    "access_changed": 409
   },
   "job": {
     "_comment": "Код упавшего задания без AppError. AppError (4xx) доходит своим кодом.",
     "failed": "job_failed"
   },
   "pachca": {
-    "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет прав в манифесте (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
+    "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет скоупа в объявлении функции (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
     "scope_missing": 403,
     "response_too_large": 502
+  },
+  "access": {
+    "_comment": "Отказ платформы в обращении функции, которого нет в объявлении её точки входа (ctx.db, ctx.files, ctx.scheduler, ctx.fetch, ctx.pachca, runQuery, runMutation). Обёртка ctx в сборке отказывает раньше кодами client, эти приходят, если обращение прошло мимо неё. В коде функции это Error с полем code. undeclared: нет в объявлении, absent: этой части ctx у функции нет, bad_url: адрес не https://<хост>/…, scope_missing: у стороны Пачки нет скоупа метода, bot_only: метод только для бота.",
+    "undeclared": 403,
+    "absent": 403,
+    "bad_url": 403,
+    "scope_missing": 403,
+    "bot_only": 403
   },
   "deploy": {
     "_comment": "Отказы загрузки версии (тело {code, message, ...}), по ним pachca-app ведёт агента. sdk_outdated: сборка без manifest.sdk или на SDK ниже минимальной версии платформы. protocol_unsupported: протокол сборки платформа не выполняет, принимаемые версии в accepted. manifest_invalid, artifact_invalid, migration_blocked, quota_exceeded: что чинить, по строке в problems.",

@@ -1,6 +1,6 @@
 import { PROTOCOL } from '@pachca/app-sdk';
 import { artifact, build, SDK_VERSION, sources } from '@pachca/app-sdk/build';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { app, copy, json, patch } from './apps.js';
@@ -12,31 +12,31 @@ describe('apps/tasks', () => {
     expect(await build(dir, { log: () => {} })).toMatchObject({ functions: 16, tables: 1, mode: 'production' });
   });
 
-  test('functions.json: виды функций', () => {
-    const fns = json(dir, 'functions.json');
+  test('app.json, functions: виды функций', () => {
+    const fns = json(dir, 'app.json').functions;
     expect([...new Set(Object.values<{ kind: string }>(fns).map((f) => f.kind))].sort()).toEqual([
       'action', 'internalAction', 'internalMutation', 'job', 'mutation', 'pachcaEvent', 'query', 'webhook',
     ]);
   });
 
-  test('functions.json: аргументы и результат как JSON Schema', () => {
-    const fns = json(dir, 'functions.json');
+  test('app.json, functions: аргументы и результат как JSON Schema', () => {
+    const fns = json(dir, 'app.json').functions;
     expect(fns['tasks.add'].args.required).toEqual(['text']);
     expect(fns['tasks.add'].args.additionalProperties).toBe(false);
     expect(fns['tasks.toggle'].args.properties.id['x-table']).toBe('tasks');
     expect(fns['tasks.toggle'].returns.type).toBe('boolean');
   });
 
-  test('functions.json: вебхук без аргументов, с телом и проверкой адреса', () => {
-    const fns = json(dir, 'functions.json');
+  test('app.json, functions: вебхук без аргументов, с телом и проверкой адреса', () => {
+    const fns = json(dir, 'app.json').functions;
     expect('args' in fns['tasks.orders']).toBe(false);
-    expect(fns['tasks.crm'].body.required).toEqual(['order_id', 'status']);
-    expect(fns['tasks.crm'].verify).toBe(true);
-    expect('body' in fns['tasks.orders'] || 'verify' in fns['tasks.orders']).toBe(false);
+    expect(fns['tasks.crm'].webhook.body.required).toEqual(['order_id', 'status']);
+    expect(fns['tasks.crm'].webhook.verify).toBe(true);
+    expect(fns['tasks.orders'].webhook).toEqual({ signature: { header: 'X-Signature', secret: 'ORDERS_SECRET' }, allow: ['127.0.0.1', '10.0.0.0/8'] });
   });
 
-  test('functions.json: событие Пачки', () => {
-    expect(json(dir, 'functions.json')['tasks.onMessage']).toEqual({ kind: 'pachcaEvent', event: 'message.new' });
+  test('app.json, functions: событие Пачки', () => {
+    expect(json(dir, 'app.json').functions['tasks.onMessage']).toEqual({ kind: 'pachcaEvent', docs: 'Задача из сообщения в чате', calls: ['tasks.addFromHook'], event: 'message.new' });
   });
 
   test('schema.json: поля, обязательные поля и индекс', () => {
@@ -46,8 +46,12 @@ describe('apps/tasks', () => {
     expect(Object.keys(tasks.indexes)).toEqual(['by_owner']);
   });
 
-  test('manifest.json: протокол, версия SDK и база', () => {
-    expect(json(dir, 'manifest.json')).toMatchObject({ protocol: PROTOCOL, sdk: SDK_VERSION, db: true });
+  test('app.json: протокол, версия SDK и база первыми, функции последними', () => {
+    const app = json(dir, 'app.json');
+    expect(app).toMatchObject({ protocol: PROTOCOL, sdk: SDK_VERSION, db: true });
+    expect(Object.keys(app).slice(0, 3)).toEqual(['protocol', 'sdk', 'db']);
+    expect(Object.keys(app).at(-1)).toBe('functions');
+    expect(existsSync(join(dir, 'dist/manifest.json')) || existsSync(join(dir, 'dist/functions.json'))).toBe(false);
   });
 
   test('app.js: один модуль без кода проверки', () => {
@@ -64,7 +68,7 @@ describe('apps/tasks', () => {
 
   test('артефакт: всё из dist, статика в base64', () => {
     const a = artifact(dir);
-    expect(Object.keys(a).sort()).toEqual(['code', 'functions', 'manifest', 'schema', 'static']);
+    expect(Object.keys(a).sort()).toEqual(['app', 'code', 'schema', 'static']);
     expect(Buffer.from(a.static['index.html']!, 'base64').toString()).toContain('<div id="root">');
   });
 });
@@ -72,13 +76,13 @@ describe('apps/tasks', () => {
 describe('функции по экспортам модулей', () => {
   test('псевдоним, реэкспорт и общий код в подпапке; обычные экспорты не функции', async () => {
     const dir = copy('tasks', 'build-exports');
-    writeFileSync(join(dir, 'server/lib.ts'), 'import { query } from "../_generated/server";\nexport const hidden = query({ args: {}, handler: () => 1 });\n');
+    writeFileSync(join(dir, 'server/lib.ts'), 'import { query } from "../_generated/server";\nexport const hidden = query({ docs: "x", callers: { ui: true }, args: {}, handler: () => 1 });\n');
     writeFileSync(
       join(dir, 'server/extra.ts'),
-      'import { query } from "../_generated/server";\nconst pingImpl = query({ args: {}, handler: () => "pong" });\nexport { pingImpl as ping };\nexport { hidden as fromLib } from "./lib";\nexport const plain = 42;\nexport function helper() { return 1; }\n'
+      'import { query } from "../_generated/server";\nconst pingImpl = query({ docs: "x", callers: { ui: true }, args: {}, handler: () => "pong" });\nexport { pingImpl as ping };\nexport { hidden as fromLib } from "./lib";\nexport const plain = 42;\nexport function helper() { return 1; }\n'
     );
     await build(dir, { log: () => {} });
-    const fns = json(dir, 'functions.json');
+    const fns = json(dir, 'app.json').functions;
     expect(fns['extra.ping']).toMatchObject({ kind: 'query' });
     expect(fns['extra.fromLib']).toMatchObject({ kind: 'query' });
     expect(fns['lib.hidden']).toMatchObject({ kind: 'query' });
@@ -99,7 +103,7 @@ test('исходники версии: только вошедшее в сбор
   writeFileSync(join(dir, 'package.json'), '{"private":true}\n');
   await build(dir, { log: () => {} });
   const files = Object.keys(sources(dir));
-  expect(files).toEqual(expect.arrayContaining(['package.json', 'manifest.ts', 'schema.ts', 'index.html', 'server/tasks.ts', 'src/main.tsx', 'src/styles.css', 'public/logo.txt']));
+  expect(files).toEqual(expect.arrayContaining(['package.json', 'schema.ts', 'index.html', 'server/tasks.ts', 'src/main.tsx', 'src/styles.css', 'public/logo.txt']));
   expect(files.filter((f) => /^\.env|^\.npmrc|^notes|^scripts\/|_generated|dist\/|node_modules/.test(f))).toEqual([]);
 });
 

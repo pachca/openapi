@@ -5,6 +5,9 @@ import { employee } from "./lib/employee";
 import statuses from "./lib/statuses.json";
 
 export const status = action({
+  docs: "Статус заказа клиента по номеру из сервиса заказов",
+  callers: { ui: true },
+  fetch: ["api.example.com", "test.api.example.com"],
   args: { number: v.string() },
   handler: async (ctx, args) => {
     employee(ctx.actor);

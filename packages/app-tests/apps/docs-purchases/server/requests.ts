@@ -6,6 +6,9 @@ import { namesOf } from "./people";
 
 /** Доска целиком: из последней колонки сто свежих карточек, из остальных до тысячи. */
 export const board = query({
+  docs: "Доска заявок по колонкам, все или только свои, с именем автора",
+  callers: { ui: true },
+  db: { read: ["requests", "people"] },
   args: { mine: v.boolean() },
   handler: async (ctx, { mine }) => {
     const { id } = employee(ctx.actor);
@@ -24,6 +27,9 @@ export const board = query({
 });
 
 export const create = mutation({
+  docs: "Новая заявка на закупку в первой колонке",
+  callers: { ui: true },
+  db: { write: ["requests"] },
   args: { title: v.string(), sum: v.number(), category: v.string() },
   handler: async (ctx, args): Promise<void> => {
     const { id } = employee(ctx.actor);
@@ -37,6 +43,9 @@ export const create = mutation({
 
 /** Решение по заявке принимает владелец или администратор пространства. */
 export const move = mutation({
+  docs: "Переносит заявку в другую колонку, только администратор",
+  callers: { ui: true },
+  db: { write: ["requests"] },
   args: { id: v.id("requests"), status: v.string() },
   handler: async (ctx, { id, status }): Promise<void> => {
     employee(ctx.actor);
@@ -49,6 +58,9 @@ export const move = mutation({
 
 /** Автор убирает свою заявку, пока её не взяли, администратор убирает любую. */
 export const remove = mutation({
+  docs: "Удаляет заявку: автор свою, пока её не взяли, администратор любую",
+  callers: { ui: true },
+  db: { write: ["requests"] },
   args: { id: v.id("requests") },
   handler: async (ctx, { id }): Promise<void> => {
     const me = employee(ctx.actor);

@@ -7,7 +7,7 @@ import { compilerOptions, isFile, tscBin, walk } from './files.js';
 
 const SOURCE_FILES = [
   'package.json', 'package-lock.json', 'bun.lock', 'bun.lockb', 'pnpm-lock.yaml', 'yarn.lock',
-  'manifest.ts', 'schema.ts', 'preview.ts', 'index.html', '.gitignore', 'AGENTS.md', 'README.md',
+  'browser.ts', 'schema.ts', 'preview.ts', 'index.html', '.gitignore', 'AGENTS.md', 'README.md',
 ];
 const POSTCSS = /^(postcss\.config\.[cm]?[jt]s|\.postcssrc(\.(json|ya?ml|[cm]?[jt]s))?)$/;
 const STYLE = /\.(css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/;
@@ -115,7 +115,7 @@ function typeFiles(tmp: string, dir: string, graph: string[], folder: Dirent[]):
   return (r.stdout ?? '').split(/\r?\n/).filter(Boolean).map((f) => resolve(dir, f));
 }
 
-/** Исходники версии: граф сборки сервера, фронта, манифеста и схемы, типы, стили и файлы проекта. Не вся папка: в ней бывают ключи и чужие файлы. */
+/** Исходники версии: граф сборки сервера, фронта, browser.ts и схемы, типы, стили и файлы проекта. Не вся папка: в ней бывают ключи и чужие файлы. */
 export async function builtSources(dir: string, tmp: string, inputs: string[], log: (message: string) => void): Promise<string[]> {
   const real = realpathSync(dir);
   const used = new Set(inputs);

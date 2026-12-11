@@ -30,7 +30,7 @@ export interface PreviewSite {
   readonly kinds: Kinds;
   /** Сколько функций у приложения (все виды). */
   readonly functions: number;
-  /** Хосты manifest.browser в нижнем регистре: их разрешает CSP, как в Пачке. */
+  /** Хосты browser.ts в нижнем регистре: их разрешает CSP, как в Пачке. */
   readonly browserHosts: readonly string[];
   /** `/_pachca/sdk.js`: подменный window.pachca с примерами. */
   readonly sdk: string;
@@ -132,8 +132,8 @@ export async function previewBuild(dir: string, functions: Readonly<Record<strin
   refuseStatic(dir, staticDir);
 
   const define = await envDefine(dir, mode);
-  const manifest = await nodeBundle(dir, join(dir, 'manifest.ts'), join(out, 'manifest.mjs'), define);
-  const browserHosts = ((manifest.default as { browser?: readonly string[] } | undefined)?.browser ?? []).map((h) => h.trim().toLowerCase());
+  const browserFile = existsSync(join(dir, 'browser.ts')) ? await nodeBundle(dir, join(dir, 'browser.ts'), join(out, 'browser.mjs'), define) : {};
+  const browserHosts = ((browserFile.default as { hosts?: readonly string[] } | undefined)?.hosts ?? []).map((h) => h.trim().toLowerCase());
 
   const previewFile = join(dir, 'preview.ts');
   const hasPreview = existsSync(previewFile);

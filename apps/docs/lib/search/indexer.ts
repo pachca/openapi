@@ -296,8 +296,10 @@ function extractEndpointSchemaFields(endpoint: Endpoint): EndpointSchemaResult {
     }
   }
 
-  // Extract from responses (only add fields not already present from request body)
-  for (const response of Object.values(endpoint.responses)) {
+  // Extract from responses (only add fields not already present from request body). Error bodies are left out:
+  // every method shares them, so their codes would point at every method alike; the errors page holds them.
+  for (const [status, response] of Object.entries(endpoint.responses)) {
+    if (Number(status) >= 400) continue;
     if (response.content) {
       for (const mediaType of Object.values(response.content)) {
         const result = extractSchemaFields(mediaType.schema);

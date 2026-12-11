@@ -9,7 +9,7 @@ export function NewItem({ onClose }: { onClose: () => void }) {
 
   const submit = async () => {
     const { title, sum, dueOn, files } = form.values;
-    const file = files[0] && (await pachca.files.upload(files[0]));
+    const file = files[0] && (await pachca.files.upload(api.items.upload, files[0]));
     await add({ title, sum: sum ?? 0, dueOn: dueOn || undefined, file }).catch(async (e) => {
       if (file) await discard({ file }).catch(() => {}); // запись не добавлена, файл больше не нужен
       throw e;

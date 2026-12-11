@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import { useFileSrc } from "../files.js";
 import { Icon } from "./Icon.js";
 import type { IconName } from "./icons.js";
 import type { Base } from "./internal/base.js";
@@ -9,7 +10,7 @@ import { TipContext, useTip } from "./internal/tip.js";
 export interface AvatarProps extends Base<HTMLSpanElement> {
   /** Имя: из него буквы и цвет, у одного имени цвет всегда один */
   name: string;
-  /** Адрес картинки. Без неё и когда она не загрузилась, видны буквы */
+  /** Адрес картинки, например из `ctx.files.url`: его держит `useFileSrc`, новый адрес того же файла не перекачивает картинку. Без неё и когда она не загрузилась, видны буквы */
   src?: string | null;
   /** Сторона в пикселях: 20 в строке текста, 36 в списке, 60 в карточке сотрудника, 88 в форме профиля, 112 в профиле чата, 240 в профиле сотрудника. @default 36 */
   size?: 20 | 28 | 36 | 48 | 60 | 88 | 112 | 240;
@@ -43,7 +44,9 @@ function lettersOf(name: string, count: number): string {
 export function Avatar({ name, src, size = 36, shape = "circle", icon, presence, decorative = false, className, style, id, ref }: AvatarProps) {
   const [shown, setShown] = useState<string>();
   const [failed, setFailed] = useState<string>();
-  const picture = src && src !== failed ? src : undefined;
+  // Адрес файла приложения держит useFileSrc: истёкший он обновит сам, а не покажет буквы
+  const file = useFileSrc(src);
+  const picture = file.src && file.src !== failed ? file.src : undefined;
   // Точка в сети только у круглого: у квадратного аватара приложения её в Пачке не бывает
   const dot = shape === "circle" ? presenceOf(presence) : undefined;
   // Имя в подсказке Пачки под указателем, а не в системной `title`. Внутри `Tooltip` и `PersonCard` своей подсказки нет
@@ -70,7 +73,9 @@ export function Avatar({ name, src, size = 36, shape = "circle", icon, presence,
               draggable={false}
               className={picture === shown ? "pui-shown" : undefined}
               onLoad={() => setShown(picture)}
-              onError={() => setFailed(picture)}
+              onError={(event) => {
+                if (!file.onError(event)) setFailed(picture);
+              }}
             />
           ) : icon ? (
             <Icon name={icon} size={ICON_SIZES[size]} />

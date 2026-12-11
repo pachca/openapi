@@ -2,7 +2,9 @@ import { randomInt } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS } from '../build/index.js';
-import type { PachcaApp, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
+import type {
+  PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryKind, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource,
+} from '../generated/pachca.js';
 import { ApiError, call, DEFAULT_API, type Api } from './api.js';
 import { CliError, colors, confirm, EXIT, step, type Io } from './io.js';
 import { appOf, forget, modeOf, saveState, target } from './state.js';
@@ -93,7 +95,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
   const web = a.url === DEFAULT_API ? `https://app.pachca.com/app/${encodeURIComponent(app)}` : undefined;
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
   if (fresh && opts.mode === 'production') {
-    io.err(`  Доступ private: открывает только автор. Открыть коллегам: ${c.bold('npx pachca-app edit --visibility link|public')}\n\n`);
+    io.err(`  Новое приложение открывает только автор, в списке приложений его нет. Кому открыть, задают владелец и администраторы: ${c.bold(`pachca apps update-access ${app} --rules '[{"users":[ID]}]'`)}. Показать в списке: ${c.bold('npx pachca-app edit --listed')}\n\n`);
   }
   io.out(`${app}\n`);
   return app;
@@ -152,6 +154,42 @@ const itemLine = (io: Io, i: AppPermissionItem) => {
   return `${i.removed ? c.dim('убрано ') : i.new ? c.cyan('НОВОЕ ') : ''}${i.text}${i.scope && i.kind !== 'net' ? c.dim(` (${i.scope})`) : ''}`;
 };
 
+const KIND_TEXT: Record<AppEntryKind, string> = {
+  query: 'запрос', mutation: 'мутация', action: 'действие', job: 'задание', webhook: 'вебхук', pachcaEvent: 'событие Пачки',
+};
+const CALLER_TEXT: Record<string, string> = { ui: 'экран', api: 'API', webhook: 'вебхук' };
+const FILES_TEXT: Record<string, string> = { read: 'чтение', write: 'запись' };
+const RIGHTS_TEXT: [keyof AppEntryRights, string, (v: string) => string][] = [
+  ['callers', 'запускает', (v) => (v.startsWith('event:') ? `событие ${v.slice(6)}` : CALLER_TEXT[v] ?? v)],
+  ['audiences', 'аудитории', (v) => v],
+  ['read', 'читает', (v) => v],
+  ['write', 'пишет', (v) => v],
+  ['files', 'файлы', (v) => FILES_TEXT[v] ?? v],
+  ['bot', 'бот', (v) => v],
+  ['user', 'от имени пользователя', (v) => v],
+  ['fetch', 'сеть', (v) => v],
+  ['reaches', 'вызывает', (v) => v],
+];
+
+/** Права точки входа одной строкой: «запускает экран · читает tasks · сеть api.crm.ru». */
+const rightsText = (r: AppEntryRights | undefined) =>
+  RIGHTS_TEXT.filter(([k]) => r?.[k]?.length).map(([k, label, one]) => `${label} ${r![k]!.map(one).join(', ')}`).join(' · ');
+
+/** Точки входа сборки относительно текущей версии: новые целиком, изменённые разницей, убранные именем. */
+function entryLines(io: Io, entries: AppEntry[], diff: AppEntryDiff[]): string[] {
+  const c = colors(io);
+  const kind = new Map(entries.map((e) => [e.fn, e.kind]));
+  return diff.map((d) => {
+    if (d.status === 'removed') return `${c.dim('−')} ${d.fn} ${c.dim('убрана')}`;
+    if (d.status === 'added') {
+      const k = kind.get(d.fn);
+      return `${c.cyan('+')} ${d.fn}${k ? c.dim(` ${KIND_TEXT[k] ?? k}`) : ''}${d.added ? ` · ${rightsText(d.added)}` : ''}`;
+    }
+    const parts = [d.added && `${c.cyan('добавлено')} ${rightsText(d.added)}`, d.removed && `${c.dim('убрано')} ${rightsText(d.removed)}`];
+    return `${c.cyan('~')} ${d.fn} · ${parts.filter(Boolean).join(' · ')}`;
+  });
+}
+
 const conflictText = (app: string, base: number, current: number | undefined, flags: Flags) =>
   `Приложение ${app} обновили${current ? ` до версии ${current}` : ''}, а эта папка сделана от ${base ? `версии ${base}` : 'пустого приложения'}. ` +
   `Скачайте текущую версию в новую папку (${command('pull ../<папка>', { app, mode: flags.mode, profile: flags.profile })}), ` +
@@ -161,7 +199,7 @@ const conflictText = (app: string, base: number, current: number | undefined, fl
 const REFUSAL_FIX: Record<string, (ship: string) => string> = {
   protocol_unsupported: (ship) => `Соберите приложение на выпуске SDK: npm i @pachca/app-sdk@latest @pachca/app-react@latest, затем ${ship}. ` +
     'Если в тексте сказано, что платформа ещё не поддерживает протокол, дождитесь её обновления',
-  manifest_invalid: () => 'Исправьте manifest.ts или функции, на которые он ссылается, проверьте npx pachca-app check и загрузите снова',
+  manifest_invalid: () => 'Исправьте объявления функций, browser.ts, подключения или коннекторы, проверьте npx pachca-app check и загрузите снова',
   artifact_invalid: () => 'Исправьте код приложения, проверьте npx pachca-app check и загрузите снова',
   migration_blocked: () => 'Данные приложения не подходят под новую схему, код тут ни при чём. Сначала загрузите версию, где поле необязательное ' +
     'или старого типа, приведите данные мутацией, затем загрузите новую схему: https://dev.pachca.com/guides/apps/migrations',
@@ -170,7 +208,7 @@ const REFUSAL_FIX: Record<string, (ship: string) => string> = {
 // Отказы API до платформы: загрузка больше предела и права, которые приложениям не выдаются
 const STATUS_FIX: Record<number, string> = {
   413: 'Уменьшите папку приложения, файлы загружаются в base64, это на треть больше их размера. Обычно место занимают картинки, шрифты, видео и тяжёлые зависимости',
-  422: 'Исправьте то, что названо выше (обычно это права в manifest.ts), проверьте npx pachca-app check и загрузите снова',
+  422: 'Исправьте то, что названо выше (обычно это объявления функций), проверьте npx pachca-app check и загрузите снова',
 };
 
 function refusal(e: ApiError, ship: string): CliError | undefined {
@@ -225,15 +263,26 @@ async function upload(io: Io, a: Api, app: string, release: object, opts: ShipOp
     released = await send(opts.approve);
   } catch (e) {
     if (!(e instanceof ApiError) || e.code !== 'consent_required') throw e;
-    const consent = e.payload as { hash?: string; items?: AppPermissionItem[] } | undefined;
+    const consent = e.payload as Partial<AppConsentRequired> | undefined;
     if (!consent?.hash) {
       throw new CliError('Пачка просит согласия на права, но CLI Пачки не передал подробности отказа. Обновите CLI Пачки: ' +
         `npm i -g @pachca/cli@latest, затем повторите ${same}`, EXIT.error);
     }
     const items = consent.items ?? [];
-    const title = !base ? '' : items.some((i) => i.new || i.removed) ? 'изменились, ' : 'прежние, изменилось другое в манифесте, ';
+    const title = !base ? '' : items.some((i) => i.new || i.removed) ? 'изменились, ' : 'прежние, изменилось другое, ';
     io.err(`  ${c.cyan('!')} ${'Права'.padEnd(14)}${title}приложение сможет:\n`);
     for (const i of items) io.err(`    ${c.dim('·')} ${itemLine(io, i)}\n`);
+    // Точки входа и база: Пачка без них в отказе (до обновления бэкенда) показывает только права
+    if (consent.diff && consent.entries) {
+      const lines = entryLines(io, consent.entries, consent.diff);
+      io.err(`  ${c.cyan('!')} ${'Точки входа'.padEnd(14)}${lines.length ? (base ? 'изменились:' : 'кто и что запускает:') : c.dim('без изменений')}\n`);
+      for (const l of lines) io.err(`    ${l}\n`);
+    }
+    if (consent.migrations) {
+      const migrations = consent.migrations.filter((m) => !SERVICE_CHANGE.test(m));
+      io.err(`  ${c.cyan('!')} ${'База'.padEnd(14)}${migrations.length ? 'после загрузки:' : c.dim('без изменений')}\n`);
+      for (const m of migrations) io.err(`    ${c.dim('·')} ${m}\n`);
+    }
     if (!(await confirm(io, `\n  Подтвердить эти права и загрузить? [y/N] `))) {
       io.err(`\n  ${c.cyan('!')} Ничего не загружено. Покажите список человеку и после его согласия загрузите эту же сборку: ` +
         `${c.bold(command('ship', { ...flagsOf(a, opts), approve: consent.hash }))}\n` +
@@ -318,7 +367,7 @@ export async function secret(io: Io, a: Api, t: Target, sub: string | undefined,
   if (sub === 'list') {
     const list = await call<AppSecret[]>(io, a, 'GET', base);
     for (const s of list) {
-      const note = !s.set ? 'не задан' : !s.declared ? 'не объявлен в манифесте текущей версии' : '';
+      const note = !s.set ? 'не задан' : !s.declared ? 'не объявлен в текущей версии' : '';
       io.out(`${s.name}${note ? `\t${note}` : ''}\n`);
     }
     if (!list.length) io.err('  Секретов нет\n');
@@ -335,18 +384,70 @@ export async function secret(io: Io, a: Api, t: Target, sub: string | undefined,
   io.err(`  Секрет ${name} сохранён. Ключ подключения платформа сама добавит в запросы к его хосту, в коде его не пишите\n`);
 }
 
-const VISIBILITIES = ['private', 'link', 'public'];
+const CONNECTOR_NAME = /^[a-z][a-z0-9-]{0,31}$/;
 
-export async function edit(io: Io, a: Api, t: Target, patch: { name?: string; icon?: string; visibility?: string }): Promise<void> {
-  if (patch.name === undefined && patch.icon === undefined && patch.visibility === undefined) {
-    throw new CliError('edit: укажите --name, --icon или --visibility', EXIT.usage);
+/**
+ * Коннектор приложения из `GET /apps/{id}/connectors`: объявлен в текущей версии (`connectors` в app.json), `configured`
+ * значит, что администратор задал OAuth-клиент. Поля как в ответе API, в snake_case: сгенерированный `AppConnector` в camelCase.
+ */
+interface AppConnector {
+  name: string;
+  hosts: string[];
+  scopes: string[];
+  configured: boolean;
+  enabled: boolean;
+  redirect_uri: string;
+}
+
+export interface ConnectorFlags {
+  authorizeUrl?: string;
+  tokenUrl?: string;
+  clientId?: string;
+}
+
+/**
+ * Настройки OAuth-клиента коннектора. Они общие для компании: коннектор с этим именем у всех её приложений входит через
+ * один клиент. Секрет платформа хранит зашифрованным и никому не отдаёт, бэкенд Пачки его не хранит.
+ */
+export async function connector(io: Io, a: Api, t: Target, sub: string | undefined, name: string | undefined, flags: ConnectorFlags): Promise<void> {
+  if (sub !== 'set' && sub !== 'rm' && sub !== 'list') throw new CliError('connector: list, set ИМЯ или rm ИМЯ', EXIT.usage);
+  if (sub !== 'list' && !(name && CONNECTOR_NAME.test(name))) {
+    throw new CliError('Имя коннектора: строчные латинские буквы, цифры и -, как в connector({ name }), например sentry', EXIT.usage);
   }
-  if (patch.visibility !== undefined && !VISIBILITIES.includes(patch.visibility)) {
-    throw new CliError(`edit: --visibility это ${VISIBILITIES.join(', ')}`, EXIT.usage);
+  const base = `/apps/${encodeURIComponent(appOf(io.cwd, a, t))}/connectors`;
+  if (sub === 'list') {
+    const list = (await call<AppConnector[]>(io, a, 'GET', base)) ?? [];
+    const redirect = list.find((c) => c.redirect_uri)?.redirect_uri;
+    for (const c of list) {
+      const note = !c.enabled ? 'вход выключен: у платформы не задан публичный адрес' : c.configured ? 'настроен' : 'не настроен';
+      io.out(`${c.name}\t${note}\t${c.hosts.join(',')}${c.scopes.length ? `\t${c.scopes.join(' ')}` : ''}\n`);
+    }
+    if (!list.length) io.err('  В текущей версии нет коннекторов\n');
+    else if (redirect) io.err(`  Адрес возврата для OAuth-клиента в сервисе (redirect URI): ${redirect}\n`);
+    return;
+  }
+  if (sub === 'rm') {
+    await call(io, a, 'DELETE', `${base}/${name}`);
+    io.err(`  Настройки коннектора ${name} удалены, сотрудники больше не смогут войти через него\n`);
+    return;
+  }
+  const field = async (value: string | undefined, prompt: string) => (value ?? (await io.ask(`  ${prompt}: `))).trim();
+  const authorize_url = await field(flags.authorizeUrl, 'Адрес входа сервиса (authorize URL)');
+  const token_url = await field(flags.tokenUrl, 'Адрес обмена кода на токен (token URL)');
+  const client_id = await field(flags.clientId, 'Client ID');
+  const client_secret = await io.ask('  Client Secret: ', { hidden: true });
+  if (!authorize_url || !token_url || !client_id || !client_secret) throw new CliError('Нужны все четыре значения: authorize URL, token URL, client ID и client secret');
+  await call(io, a, 'PUT', `${base}/${name}`, { authorize_url, token_url, client_id, client_secret });
+  io.err(`  Коннектор ${name} настроен. Сотрудники входят из приложения, токены у платформы, в коде их нет\n`);
+}
+
+export async function edit(io: Io, a: Api, t: Target, patch: { name?: string; icon?: string; listed?: boolean }): Promise<void> {
+  if (patch.name === undefined && patch.icon === undefined && patch.listed === undefined) {
+    throw new CliError('edit: укажите --name, --icon, --listed или --no-listed', EXIT.usage);
   }
   const app = appOf(io.cwd, a, t);
   const r = await call<PachcaApp>(io, a, 'PUT', `/apps/${encodeURIComponent(app)}`, patch);
-  io.err(`  ${[r.icon, r.name].filter(Boolean).join(' ')}, доступ ${r.visibility}\n`);
+  io.err(`  ${[r.icon, r.name].filter(Boolean).join(' ')}, ${r.listed ? 'в списке приложений' : 'не в списке приложений'}\n`);
 }
 
 export async function remove(io: Io, a: Api, t: Target): Promise<void> {

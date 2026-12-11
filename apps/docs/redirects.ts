@@ -5,6 +5,15 @@ type Redirect = {
 };
 
 const redirects: Redirect[] = [
+  // Манифеста приложения больше нет: права объявляет каждая функция, хосты браузера
+  // в browser.ts. Страница «Манифест» стала «Объявлениями функций».
+  { source: '/guides/apps/manifest', destination: '/guides/apps/declarations', permanent: true },
+  {
+    source: '/guides/apps/manifest.md',
+    destination: '/guides/apps/declarations.md',
+    permanent: true,
+  },
+
   // Гайд по Albato уехал в help-центр. Сам `/guides/albato` редиректит proxy.ts,
   // но `.md`-двойник туда не доходит: matcher исключает всё, что кончается на
   // `.md`. А llms.txt и skill.md обещают агентам, что `.md` можно дописать

@@ -3,6 +3,9 @@ import { pachcaEvent } from "../_generated/server";
 import { AREAS, MAX_TEXT } from "./lib/form";
 
 export const onSubmit = pachcaEvent("view.submit", {
+  docs: "Сохраняет идею из формы и публикует её в чате с кнопкой голосования",
+  pachca: { bot: ["messages:create"] },
+  calls: ["ideas.add", "ideas.posted"],
   handler: async (ctx, event): Promise<void> => {
     if (event.callback_id !== "idea" || event.chat_id === null) return;
     const text = String(event.data.text ?? "").trim();

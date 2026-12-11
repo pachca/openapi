@@ -81,7 +81,7 @@
   .pui-calendar-disabled { opacity: 0.5; }
   .pui-calendar-head { display: flex; align-items: center; height: 32px; margin: -1px 4px 6px; }
   .pui-calendar-title { flex: 1; text-align: center; font-weight: 500; white-space: nowrap; }
-  .pui-calendar-arrow { display: flex; flex: none; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted-icon); }
+  .pui-calendar-arrow { display: flex; flex: none; padding: 6px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted-icon); }
   @media (hover: hover) {
     .pui-calendar-arrow:hover { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
   }

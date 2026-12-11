@@ -77,7 +77,7 @@ export function Calendar({ value, min, max, range, focused, years = true, onSele
   const atMax = !!max && month >= monthOf(max);
   const arrow = (icon: IconName, label: string, months: number) => (
     <button type="button" className="pui-calendar-arrow" aria-label={label} disabled={months < 0 ? atMin : atMax} onClick={() => show(months)}>
-      <Icon name={icon} size={24} />
+      <Icon name={icon} size={20} />
     </button>
   );
 

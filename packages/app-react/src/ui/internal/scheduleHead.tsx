@@ -23,14 +23,14 @@ interface ScheduleHeadProps {
 }
 
 /** Строка над календарём: стрелки, заголовок, «Сегодня» и кнопки приложения справа.
- *  Стрелки как у месяца в выборе даты веба и у `Calendar`: значок 24 в коробке 32, приглушённый цвет. */
+ *  Стрелки как у `Calendar`: значок 20 в коробке 32, приглушённый цвет. */
 export function ScheduleHead({ titleId, title, steps, today, actions }: ScheduleHeadProps) {
   return (
     <div className="pui-sched-head">
       <div className="pui-sched-nav">
         {steps.map((step) => (
           <button key={step.prev} type="button" className={cx("pui-calendar-arrow", step.className)} aria-label={step.prev} onClick={step.onPrev}>
-            <Icon name="chevron-left" size={24} />
+            <Icon name="chevron-left" size={20} />
           </button>
         ))}
         <span id={titleId} className="pui-sched-title" aria-live="polite">
@@ -38,7 +38,7 @@ export function ScheduleHead({ titleId, title, steps, today, actions }: Schedule
         </span>
         {steps.map((step) => (
           <button key={step.next} type="button" className={cx("pui-calendar-arrow", step.className)} aria-label={step.next} onClick={step.onNext}>
-            <Icon name="chevron-right" size={24} />
+            <Icon name="chevron-right" size={20} />
           </button>
         ))}
       </div>

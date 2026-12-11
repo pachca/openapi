@@ -178,9 +178,9 @@ test("CalendarMonth: понедельник первым, только неде�
 test("CalendarMonth: стрелки, PageDown и «Сегодня» листают месяцы", async () => {
   const onMonth = vi.fn();
   await render(<Month onMonth={onMonth} />);
-  // Стрелки как у месяца в выборе даты веба и у Calendar: значок 24, без подсказки при наведении
+  // Стрелки как у Calendar: значок 20, меньше вебовских 24
   expect(byLabel("Следующий месяц").className).toContain("pui-calendar-arrow");
-  expect(byLabel("Следующий месяц").querySelector("svg")!.getAttribute("width")).toBe("24");
+  expect(byLabel("Следующий месяц").querySelector("svg")!.getAttribute("width")).toBe("20");
   await press(byLabel("Следующий месяц"));
   expect(onMonth).toHaveBeenLastCalledWith("2027-01");
   expect(text($(".pui-sched-title"))).toBe("Январь 2027");

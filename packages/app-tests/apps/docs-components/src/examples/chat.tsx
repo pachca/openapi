@@ -3,6 +3,9 @@ import {
   Attachment,
   Bubble,
   Gallery,
+  Lightbox,
+  List,
+  ListItem,
   Marker,
   Message,
   MessageScroller,
@@ -85,9 +88,26 @@ export function GalleryExample() {
           { src: "/plan.jpg", alt: "План этажа", width: 360, height: 540 },
           { src: "/team.jpg", alt: "Команда", width: 480, height: 480 },
         ]}
-        onOpen={(index) => toast(`Открыли картинку ${index + 1}`)}
       />
     </Message>
+  );
+}
+
+export function LightboxExample() {
+  const [opened, setOpened] = useState<number | null>(null);
+  const images = [
+    { src: "/plan.jpg", alt: "План этажа" },
+    { src: "/team.jpg", alt: "Команда" },
+  ];
+  return (
+    <>
+      <List>
+        {images.map((image, index) => (
+          <ListItem key={image.src} title={image.alt} onClick={() => setOpened(index)} />
+        ))}
+      </List>
+      {opened !== null && <Lightbox images={images} defaultIndex={opened} onClose={() => setOpened(null)} />}
+    </>
   );
 }
 

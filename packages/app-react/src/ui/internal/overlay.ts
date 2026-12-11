@@ -6,7 +6,7 @@ import { leaveGhost } from "./ghost.js";
 import { openLayer, ownsEvent, setOpener, syncLayers, type Layer } from "./layers.js";
 import { isTouch } from "./touch.js";
 
-export function useOverlay(onClose: () => unknown, ref: Ref<HTMLDivElement> | undefined, motion: "fade" | "slide" | "rise") {
+export function useOverlay(onClose: () => unknown, ref: Ref<HTMLDivElement> | undefined, motion: "fade" | "slide" | "rise" | "image") {
   const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
   const [footer, setFooter] = useState<HTMLElement | null>(null);
   const [layer] = useState<Layer>(() => ({ popup: null, backdrop: null }));
@@ -24,7 +24,8 @@ export function useOverlay(onClose: () => unknown, ref: Ref<HTMLDivElement> | un
       mounted.current = false;
       // Окно во весь экран (уже 720 px, как в вебе) уезжает вправо за 250 мс, как появилось
       const full = motion === "fade" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 719.98px)").matches;
-      if (layer.popup) leaveGhost(layer.popup, layer.backdrop, full ? "slide" : motion, full ? 250 : undefined);
+      // Просмотр картинок гаснет на месте в окне любой ширины
+      if (layer.popup) leaveGhost(layer.popup, layer.backdrop, full ? "slide" : motion === "image" ? "fade" : motion, full ? 250 : undefined);
     };
   }, [layer, motion]);
 

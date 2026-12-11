@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { Icon } from "./Icon.js";
+import { Lightbox } from "./Lightbox.js";
 import { Spinner } from "./Spinner.js";
 import type { Base } from "./internal/base.js";
 import { runReported } from "./internal/busy.js";
@@ -19,8 +20,10 @@ export interface GalleryImage {
 export interface GalleryProps extends Base<HTMLDivElement> {
   /** Картинки по порядку */
   images: readonly GalleryImage[];
-  /** Нажали на картинку: номер по порядку с нуля. Откройте её крупно, например в `Dialog`. Без обработчика картинки не нажимаются. Может вернуть промис, отказ покажет уведомление */
+  /** Своё действие по нажатию, номер картинки по порядку с нуля. Без него картинка открывается крупно в `Lightbox`. Может вернуть промис, отказ покажет уведомление */
   onOpen?: (index: number) => unknown;
+  /** Кнопка «Скачать» в просмотре крупно, как `onDownload` у `Lightbox`. С `onOpen` не нужна */
+  onDownload?: (index: number) => unknown;
   /** Имя группы для экранного диктора, когда картинок несколько. @default "Картинки" */
   label?: string;
 }
@@ -44,7 +47,7 @@ function spans(ratio: number | undefined): CSSProperties {
 interface TileProps {
   image: GalleryImage;
   one: boolean;
-  onOpen: (() => void) | undefined;
+  onOpen: () => void;
 }
 
 function Tile({ image, one, onOpen }: TileProps) {
@@ -64,7 +67,7 @@ function Tile({ image, one, onOpen }: TileProps) {
   const img = (
     <img
       src={image.src}
-      alt={onOpen ? "" : image.alt}
+      alt=""
       loading="lazy"
       decoding="async"
       style={imgStyle}
@@ -89,23 +92,23 @@ function Tile({ image, one, onOpen }: TileProps) {
       {status === "failed" && <Icon name="image" size={24} />}
     </>
   );
-  return onOpen ? (
+  return (
     <button type="button" {...props} aria-label={`Открыть фото ${image.alt}`} onClick={onOpen}>
       {content}
     </button>
-  ) : (
-    <div {...props}>{content}</div>
   );
 }
 
-/** Картинки в сообщении, как в Пачке. Одна стоит своим размером: не шире 378 и не выше 380. Несколько встают сеткой: в узком месте (уже 384 пикселей) по две квадратами, шире строками по 136, а от 672 по 232, и ширина каждой по её форме. Пока картинка грузится, на её месте подложка с кружком. Кладите в `Message` после текста, файлы рядом в `Row` из `Attachment`. Видео сюда не кладите. */
-export function Gallery({ images, onOpen, label = "Картинки", className, style, id, ref }: GalleryProps) {
+/** Картинки в сообщении, как в Пачке. Одна стоит своим размером: не шире 378 и не выше 380. Несколько встают сеткой: в узком месте (уже 384 пикселей) по две квадратами, шире строками по 136, а от 672 по 232, и ширина каждой по её форме. Пока картинка грузится, на её месте подложка с кружком. По нажатию открывается крупно, листается и увеличивается. Кладите в `Message` после текста, файлы рядом в `Row` из `Attachment`. Видео сюда не кладите. */
+export function Gallery({ images, onOpen, onDownload, label = "Картинки", className, style, id, ref }: GalleryProps) {
+  const [opened, setOpened] = useState<number | null>(null);
   if (images.length === 0) return null;
   const many = images.length > 1;
-  const tiles = images.map((image, index) => <Tile key={index} image={image} one={!many} onOpen={onOpen ? () => runReported(() => onOpen(index)) : undefined} />);
+  const tiles = images.map((image, index) => <Tile key={index} image={image} one={!many} onOpen={onOpen ? () => runReported(() => onOpen(index)) : () => setOpened(index)} />);
   return (
     <div ref={ref} id={id} className={cx("pui-gallery", className)} style={style} role={many ? "group" : undefined} aria-label={many ? label : undefined}>
       {many ? <div className="pui-gallery-grid">{tiles}</div> : tiles}
+      {opened !== null && <Lightbox images={images} defaultIndex={opened} onClose={() => setOpened(null)} onDownload={onDownload} />}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Attachment } from "../src/ui/Attachment.tsx";
 import { Bubble } from "../src/ui/Bubble.tsx";
+import { Dialog } from "../src/ui/Dialog.tsx";
 import { Gallery } from "../src/ui/Gallery.tsx";
 import { Marker } from "../src/ui/Marker.tsx";
 import { Message } from "../src/ui/Message.tsx";
@@ -411,7 +412,8 @@ test("Gallery: одна картинка размером как в Пачке, 
   let img = $<HTMLImageElement>(".pui-gallery-one > img");
   expect(img.style.width).toBe("378px");
   expect(img.getAttribute("style")).toMatch(/aspect-ratio: 1\.333/);
-  expect(img.getAttribute("alt")).toBe("Офис");
+  expect(img.getAttribute("alt")).toBe("");
+  expect($("button.pui-gallery-one").getAttribute("aria-label")).toBe("Открыть фото Офис");
   expect(img.getAttribute("loading")).toBe("lazy");
   expect($(".pui-gallery").hasAttribute("role")).toBe(false);
   await show(<Gallery images={[{ src: "/b.jpg", alt: "Высокая", width: 300, height: 1000 }]} />);
@@ -445,7 +447,7 @@ test("Gallery: сетка, ширина плитки по форме карти�
   expect(all(".pui-gallery-item").map((tile) => tile.style.getPropertyValue("--pui-span-xl"))).toEqual(["5", "5"]);
 });
 
-test("Gallery: onOpen открывает картинку по номеру, отказ уведомлением, без обработчика не нажимается, сломанная со значком, пусто ничего", async () => {
+test("Gallery: onOpen открывает картинку по номеру, отказ уведомлением, без обработчика открывает просмотр, сломанная со значком, пусто ничего", async () => {
   const onOpen = vi.fn();
   await show(<Gallery images={[{ src: "/a.jpg", alt: "Переговорная" }, { src: "/b.jpg", alt: "План офиса" }]} onOpen={onOpen} />);
   const buttons = all("button.pui-gallery-item");
@@ -458,13 +460,69 @@ test("Gallery: onOpen открывает картинку по номеру, о�
   await act(() => new Promise((done) => setTimeout(done, 10)));
   expect(document.querySelectorAll(".pui-toast")).toHaveLength(1);
   await show(<Gallery images={[{ src: "/a.jpg", alt: "Переговорная" }]} />);
-  expect(all("button")).toHaveLength(0);
-  expect($("img").getAttribute("alt")).toBe("Переговорная");
   await act(async () => void $("img").dispatchEvent(new Event("error")));
   expect(el.querySelector(".pui-gallery-item .pui-spinner")).toBeNull();
   expect($(".pui-gallery-item svg.pui-icon")).toBeTruthy();
   await show(<Gallery images={[]} />);
   expect(el.innerHTML).toBe("");
+});
+
+test("Gallery без onOpen открывает Lightbox с нажатой картинки: стрелки до краёв, увеличение вдвое, скачать, крестик", async () => {
+  const onDownload = vi.fn();
+  const images = ["Офис", "План", "Команда"].map((alt, index) => ({ src: `/${index}.jpg`, alt }));
+  await show(<Gallery images={images} onDownload={onDownload} />);
+  expect(document.querySelector(".pui-lightbox")).toBeNull();
+  await click(all("button.pui-gallery-item")[1]!);
+  const box = () => document.querySelector<HTMLElement>(".pui-lightbox")!;
+  const button = (name: string) => box().querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+  const picture = () => box().querySelector<HTMLImageElement>(".pui-lightbox-image")!;
+  const key = (value: string) => act(async () => void box().dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true })));
+  expect(picture().getAttribute("src")).toBe("/1.jpg");
+  expect(box().querySelector(".pui-lightbox-name")!.textContent).toBe("План");
+  await click(button("Скачать")!);
+  expect(onDownload).toHaveBeenCalledWith(1);
+  await click(button("Увеличить")!);
+  expect(picture().style.scale).toBe("2");
+  await click(button("Увеличить")!);
+  expect(picture().style.scale).toBe("4");
+  expect(button("Увеличить")!.disabled).toBe(true);
+  // Следующая картинка открывается своим размером
+  await key("ArrowRight");
+  expect(picture().getAttribute("src")).toBe("/2.jpg");
+  expect(picture().style.scale).toBe("1");
+  expect(button("Следующая картинка")).toBeNull();
+  await key("ArrowRight");
+  expect(picture().getAttribute("src")).toBe("/2.jpg");
+  await click(button("Предыдущая картинка")!);
+  await key("ArrowLeft");
+  expect(picture().getAttribute("src")).toBe("/0.jpg");
+  expect(button("Предыдущая картинка")).toBeNull();
+  await key("-");
+  expect(picture().style.scale).toBe("0.5");
+  await key("0");
+  expect(picture().style.scale).toBe("1");
+  await act(async () => void picture().dispatchEvent(new Event("error")));
+  expect(box().textContent).toContain("Не удалось открыть картинку");
+  await click(button("Закрыть")!);
+  expect(document.querySelector(".pui-lightbox")).toBeNull();
+});
+
+test("Lightbox поверх Dialog: Esc и нажатие по пелене закрывают только его", async () => {
+  const onClose = vi.fn();
+  await show(
+    <Dialog title="Фото" onClose={onClose}>
+      <Gallery images={[{ src: "/a.jpg", alt: "Офис" }]} />
+    </Dialog>,
+  );
+  const box = () => document.querySelector<HTMLElement>(".pui-lightbox");
+  const open = () => click(document.querySelector<HTMLButtonElement>("button.pui-gallery-item")!);
+  await open();
+  await act(async () => void box()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  expect(box()).toBeNull();
+  await open();
+  await click(box()!.querySelector<HTMLElement>(".pui-lightbox-stage")!);
+  expect(box()).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
 });
 
 test("Trace: шаги с состояниями, раскрыт пока что-то идёт, итог в заголовке, слова для диктора", async () => {

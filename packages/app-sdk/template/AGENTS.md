@@ -374,7 +374,9 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Переписка Message(name, avatar, icon, bot, presence, time, status: sending | failed, onRetry, onDelete) плоская строка как в Пачке,
               сообщения вплотную в MessageScroller(label, height: число | fill, onReachTop) лента, едет за новым, fill на весь
               экран-переписку, Marker(tone) дата прямо в ленте прилипает к верху, primary граница «Новые сообщения», Gallery(label,
-              images: { src, alt, width, height }[], onOpen) картинки сообщения, Attachment(name, size, thumbnail, onOpen, onRemove) значок
+              images: { src, alt, width, height }[], onDownload) картинки сообщения, по нажатию открываются крупно с листанием и
+              увеличением, onOpen своё действие взамен, Lightbox(images, defaultIndex, onClose, onDownload) тот же просмотр из другого
+              места: открыт, пока отрисован, Attachment(name, size, thumbnail, onOpen, onRemove) значок
               и цвет по типу файла, несколько в Row, Bubble(tone) пузырь для ответов ассистента, Trace(steps: { title, detail,
               state: running | done | failed }[]) ход работы ассистента, Questionnaire(questions, answers, onAnswersChange, onSubmit)
     Действия  Button(variant: primary | secondary | ghost | link, danger, size: sm, icon, compactIcon, busy, onClick | render),

@@ -74,6 +74,7 @@ export { Bubble, type BubbleProps } from "./Bubble.js";
 export { Marker, type MarkerProps } from "./Marker.js";
 export { Attachment, type AttachmentProps } from "./Attachment.js";
 export { Gallery, type GalleryProps, type GalleryImage } from "./Gallery.js";
+export { Lightbox, type LightboxProps } from "./Lightbox.js";
 export { MessageScroller, type MessageScrollerProps } from "./MessageScroller.js";
 export { Trace, type TraceProps, type TraceStep } from "./Trace.js";
 export { Questionnaire, type QuestionnaireProps, type Question } from "./Questionnaire.js";

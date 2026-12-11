@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 
-import { browserHostProblems, isPachcaHost, PACHCA_HOST_HINT } from "./hosts.js";
+import { browserHostProblems, isClosedPachcaHost, isPachcaHost, PACHCA_HOST_HINT } from "./hosts.js";
 import { scopeProblems } from "./scopes.js";
 import { FUNCTION_KINDS } from "./server.js";
 
@@ -100,7 +100,7 @@ function connectionProblems(host: string, c: BuiltConnection): string[] {
   const out: string[] = [];
   const at = `подключение ${host}`;
   if (!HOST.test(host)) out.push(`${at}: нужен точный хост, можно с портом, без схемы, пути и маски`);
-  else if (isPachcaHost(host)) out.push(`${at}: ${PACHCA_HOST_HINT}`);
+  else if (isClosedPachcaHost(host)) out.push(`${at}: ${PACHCA_HOST_HINT}`);
   const places = [c.header, c.query, c.path].filter(Boolean).length;
   if (c.secret !== undefined) {
     if (!SECRET_NAME.test(c.secret)) out.push(`${at}: secret это имя секрета: ${SECRET_NAME_HINT}`);
@@ -193,7 +193,7 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   if (f.fetch?.length && (QUERY.has(f.kind) || MUTATION.has(f.kind))) out.push(`${fn}: fetch бывает только у действий`);
   for (const h of f.fetch ?? []) {
     if (!HOST.test(h)) out.push(`${fn}: fetch: "${h}": нужен точный хост, можно с портом, без схемы, пути и маски`);
-    else if (isPachcaHost(h)) out.push(`${fn}: fetch: "${h}": ${PACHCA_HOST_HINT}`);
+    else if (isClosedPachcaHost(h)) out.push(`${fn}: fetch: "${h}": ${PACHCA_HOST_HINT}`);
   }
   const can = callable(f.kind);
   if (new Set(f.calls).size !== (f.calls?.length ?? 0)) out.push(`${fn}: calls: функция повторяется`);

@@ -139,7 +139,7 @@ Feeds and assistants:
 | Questions with options that clarify a task                             | `Questionnaire`                                                                                    |
 | A file in a message or in the reply field                              | `Attachment`, several in a `Row`                                                                   |
 | Pictures of a message                                                  | `Gallery`: one picture at its size, several in a grid, a click opens it large                      |
-| A picture opened large from elsewhere                                  | `Lightbox`: arrows, zoom, download; open while rendered                                            |
+| A file opened large: a picture, video, audio, HTML, Markdown, code     | `Lightbox`: by the extension of `name`, other files only offer a download; open while rendered     |
 | Text as Pachca shows it, written by employees                          | `Markdown`: HTML in it stays text                                                                  |
 
 Messages go adjacent, with no `Stack` gap between them; a bot's message has `bot`, a failed one `status="failed"` with `onRetry` and `onDelete` in its menu. Files in a `Row` go with a gap of 8 in a message and 4 in the reply field. The type of a file sets the icon and the colour of its tile as in Pachca: do not override `icon` or `color`; a picture or a video fills the tile with its `thumbnail`.

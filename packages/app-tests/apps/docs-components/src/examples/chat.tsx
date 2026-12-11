@@ -95,18 +95,19 @@ export function GalleryExample() {
 
 export function LightboxExample() {
   const [opened, setOpened] = useState<number | null>(null);
-  const images = [
-    { src: "/plan.jpg", alt: "План этажа" },
-    { src: "/team.jpg", alt: "Команда" },
+  const files = [
+    { src: "/plan.jpg", name: "План этажа.jpg" },
+    { src: "/rules.md", name: "Правила офиса.md" },
+    { src: "/rooms.csv", name: "Переговорные.csv" },
   ];
   return (
     <>
       <List>
-        {images.map((image, index) => (
-          <ListItem key={image.src} title={image.alt} onClick={() => setOpened(index)} />
+        {files.map((file, index) => (
+          <ListItem key={file.src} title={file.name} onClick={() => setOpened(index)} />
         ))}
       </List>
-      {opened !== null && <Lightbox images={images} defaultIndex={opened} onClose={() => setOpened(null)} />}
+      {opened !== null && <Lightbox files={files} defaultIndex={opened} onClose={() => setOpened(null)} />}
     </>
   );
 }

@@ -6,6 +6,7 @@ import { Attachment } from "../src/ui/Attachment.tsx";
 import { Bubble } from "../src/ui/Bubble.tsx";
 import { Dialog } from "../src/ui/Dialog.tsx";
 import { Gallery } from "../src/ui/Gallery.tsx";
+import { Lightbox } from "../src/ui/Lightbox.tsx";
 import { Marker } from "../src/ui/Marker.tsx";
 import { Message } from "../src/ui/Message.tsx";
 import { MessageScroller } from "../src/ui/MessageScroller.tsx";
@@ -490,13 +491,13 @@ test("Gallery без onOpen открывает Lightbox с нажатой кар
   await key("ArrowRight");
   expect(picture().getAttribute("src")).toBe("/2.jpg");
   expect(picture().style.scale).toBe("1");
-  expect(button("Следующая картинка")).toBeNull();
+  expect(button("Дальше по файлам")).toBeNull();
   await key("ArrowRight");
   expect(picture().getAttribute("src")).toBe("/2.jpg");
-  await click(button("Предыдущая картинка")!);
+  await click(button("Назад по файлам")!);
   await key("ArrowLeft");
   expect(picture().getAttribute("src")).toBe("/0.jpg");
-  expect(button("Предыдущая картинка")).toBeNull();
+  expect(button("Назад по файлам")).toBeNull();
   await key("-");
   expect(picture().style.scale).toBe("0.5");
   await key("0");
@@ -523,6 +524,53 @@ test("Lightbox поверх Dialog: Esc и нажатие по пелене за
   await click(box()!.querySelector<HTMLElement>(".pui-lightbox-stage")!);
   expect(box()).toBeNull();
   expect(onClose).not.toHaveBeenCalled();
+});
+
+test("Lightbox: чем показать, решает расширение, остальное предлагает скачать", async () => {
+  const bodies: Record<string, string> = { "/r": "<h1>Отчёт</h1><script>x()</script>", "/m": "# Итоги", "/j": '{"a":1}', "/v": "video", "/big": "x".repeat(1024 * 1024 + 1) };
+  vi.stubGlobal("fetch", vi.fn(async (src: string) => (src in bodies ? new Response(bodies[src]) : new Response("", { status: 404 }))));
+  vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => `blob:${(blob as Blob).type}`);
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  const onDownload = vi.fn();
+  const files = [
+    { src: "/r", name: "Отчёт.html" },
+    { src: "/m", name: "Итоги.md" },
+    { src: "/j", name: "data.json" },
+    { src: "/v", name: "Ролик.mov" },
+    { src: "/d", name: "Договор.docx" },
+    { src: "/big", name: "app.log" },
+    { src: "/none", name: "нет.txt" },
+  ];
+  await show(<Lightbox files={files} onClose={() => {}} onDownload={onDownload} />);
+  const box = () => document.querySelector<HTMLElement>(".pui-lightbox")!;
+  const settle = () => act(() => new Promise((done) => setTimeout(done, 20)));
+  const next = async () => {
+    await click(box().querySelector<HTMLButtonElement>('button[aria-label="Дальше по файлам"]')!);
+    await settle();
+  };
+  const stage = () => box().querySelector<HTMLElement>(".pui-lightbox-stage")!;
+  await settle();
+  // HTML в рамке без прав: скрипты документа не запускаются
+  const frame = box().querySelector("iframe")!;
+  expect(frame.getAttribute("sandbox")).toBe("");
+  expect(frame.getAttribute("srcdoc")).toContain("<h1>Отчёт</h1>");
+  expect(box().querySelector('button[aria-label="Увеличить"]')).toBeNull();
+  await next();
+  expect(stage().querySelector(".pui-lightbox-sheet h1, .pui-lightbox-sheet h2, .pui-lightbox-sheet h3")?.textContent ?? stage().textContent).toContain("Итоги");
+  await next();
+  expect(stage().querySelector("code")!.textContent).toContain('"a": 1');
+  await next();
+  expect(box().querySelector("video")!.getAttribute("src")).toBe("blob:video/quicktime");
+  await next();
+  expect(stage().textContent).toContain("Этот файл без превью");
+  await click([...stage().querySelectorAll("button")].find((b) => b.textContent?.includes("Скачать файл"))!);
+  expect(onDownload).toHaveBeenCalledWith(4);
+  await next();
+  expect(stage().textContent).toContain("Файл слишком большой для просмотра");
+  await next();
+  expect(stage().textContent).toContain("Не удалось открыть файл");
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 test("Trace: шаги с состояниями, раскрыт пока что-то идёт, итог в заголовке, слова для диктора", async () => {

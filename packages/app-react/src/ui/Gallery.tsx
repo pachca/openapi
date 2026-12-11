@@ -108,7 +108,7 @@ export function Gallery({ images, onOpen, onDownload, label = "Картинки"
   return (
     <div ref={ref} id={id} className={cx("pui-gallery", className)} style={style} role={many ? "group" : undefined} aria-label={many ? label : undefined}>
       {many ? <div className="pui-gallery-grid">{tiles}</div> : tiles}
-      {opened !== null && <Lightbox images={images} defaultIndex={opened} onClose={() => setOpened(null)} onDownload={onDownload} />}
+      {opened !== null && <Lightbox files={images.map((image) => ({ src: image.src, name: image.alt, kind: "image" }))} defaultIndex={opened} onClose={() => setOpened(null)} onDownload={onDownload} />}
     </div>
   );
 }

@@ -164,6 +164,18 @@ export interface Pachca {
    */
   download(url: string): Promise<DownloadStatus>;
   download<A>(via: UploadFunction<A>, blob: Blob, options: DownloadOptions): Promise<DownloadStatus>;
+  /**
+   * Снимок или запись звука силами Пачки. Хост спрашивает человека на своём origin, снимает и отдаёт байты в функцию
+   * загрузки `via` (`action` или `mutation` с `files: "write"`). Обратно приходит uuid файла. `kind` это `photo` или `audio`.
+   * Показ как у любого файла: `ctx.files.url`. Отказ это `FunctionError` с `code`: `host_unsupported`, `denied`, `cancelled`,
+   * `busy`, `capture_failed`. Ошибки загрузки как у `files.upload`.
+   */
+  capture<A>(via: UploadFunction<A>, options: { kind: "photo" | "audio" }): Promise<FileId>;
+  /**
+   * Место устройства силами Пачки. Хост спрашивает человека и возвращает координаты в градусах и точность в метрах.
+   * Файла нет. Отказ тот же, что у `capture`.
+   */
+  locate(): Promise<{ latitude: number; longitude: number; accuracy: number }>;
   /** Класс ошибок вызова: `error instanceof pachca.FunctionError`. */
   readonly FunctionError: abstract new (...args: never[]) => FunctionError;
   /** Вход сотрудника во внешние сервисы приложения (`connector()` в `server/`). */

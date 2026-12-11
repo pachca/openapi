@@ -31,7 +31,7 @@ export function Breadcrumb({ items, label = "Путь", className, style, id, re
               {index === 1 && items.length > 2 && (
                 <li className="pui-breadcrumb-more" aria-hidden="true">
                   …
-                  <Icon name="chevron-right" size={14} />
+                  <Icon name="chevron-right" size={16} />
                 </li>
               )}
               <li className="pui-breadcrumb-item" data-far={index < items.length - 2 || undefined}>
@@ -42,7 +42,7 @@ export function Breadcrumb({ items, label = "Путь", className, style, id, re
                 ) : (
                   withRender(item.render, { className: "pui-breadcrumb-link", children: item.label, title: item.label })
                 )}
-                {!last && <Icon name="chevron-right" size={14} />}
+                {!last && <Icon name="chevron-right" size={16} />}
               </li>
             </Fragment>
           );

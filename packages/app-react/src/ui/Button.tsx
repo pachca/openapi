@@ -11,7 +11,7 @@ export interface ButtonProps extends Omit<ComponentProps<"button">, "onClick" | 
   children: ReactNode;
   /** `primary` одна на экран или окно, `secondary` обычная, `ghost` без фона и обводки: строка-действие в `footer` карточки или тихая кнопка рядом с текстом, `link` ссылка в тексте. @default "secondary" */
   variant?: "primary" | "secondary" | "ghost" | "link";
-  /** Красная, для удаления и других необратимых действий: с `variant="primary"` залита красным (главная кнопка окна удаления), у остальных красная подпись, как «Удалить бота» в вебе Пачки */
+  /** Красная, для удаления и других необратимых действий: с `variant="primary"` залита красным (главная кнопка окна удаления), у остальных красная подпись без рамки, как «Удалить бота» в вебе Пачки. Белой кнопки с рамкой и красной подписью в Пачке нет, поэтому `secondary` с `danger` выглядит как `ghost` */
   danger?: boolean;
   /** `sm` для строк списка и таблицы. @default "md" */
   size?: "md" | "sm";
@@ -52,9 +52,11 @@ export function Button({
 }: ButtonProps) {
   const [running, run] = useBusy();
   const waiting = busy || running;
+  // Белой кнопки с рамкой и красной подписью в Пачке нет: красная без заливки стоит без рамки
+  const look = danger && variant === "secondary" ? "ghost" : variant;
   const props = {
     ...rest,
-    className: cx("pui-button", `pui-button-${variant}`, danger && "pui-button-danger", `pui-button-${size}`, icon && "pui-button-with-icon", !icon && compactIcon && "pui-button-compact", wide && "pui-wide", className),
+    className: cx("pui-button", `pui-button-${look}`, danger && "pui-button-danger", `pui-button-${size}`, icon && "pui-button-with-icon", !icon && compactIcon && "pui-button-compact", wide && "pui-wide", className),
     "aria-busy": waiting || undefined,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
       if (waiting) return event.preventDefault();

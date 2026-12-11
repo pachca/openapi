@@ -128,7 +128,7 @@ test("Button: текст в своём элементе, чтобы в узко�
   expect($(".pui-button-label > svg + .pui-button-text")).toBeTruthy();
 });
 
-test("Button: danger красит любую кнопку: у primary заливка, у остальных подпись", async () => {
+test("Button: danger красит любую кнопку: у primary заливка, у остальных подпись без рамки", async () => {
   await show(
     <>
       <Button variant="primary" danger>Удалить</Button>
@@ -140,7 +140,9 @@ test("Button: danger красит любую кнопку: у primary залив
   );
   const [primary, secondary, ghost, link, plain] = all("button");
   expect(primary!.className).toContain("pui-button-primary pui-button-danger");
-  expect(secondary!.className).toContain("pui-button-secondary pui-button-danger");
+  // Белой с рамкой и красной подписью в Пачке нет
+  expect(secondary!.className).toContain("pui-button-ghost pui-button-danger");
+  expect(secondary!.classList.contains("pui-button-secondary")).toBe(false);
   expect(ghost!.className).toContain("pui-button-ghost pui-button-danger");
   expect(link!.className).toContain("pui-button-link pui-button-danger");
   for (const button of [primary, secondary, ghost, link]) expect(button!.hasAttribute("danger")).toBe(false);

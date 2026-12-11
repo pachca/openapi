@@ -1,6 +1,17 @@
 [
   {
     "product": "apps",
+    "version": "2026.12.4",
+    "date": "2026-12-11",
+    "changes": [
+      {
+        "type": "~",
+        "description": "`npx pachca-app check` проверяет хосты Пачки в `fetch` функций и подключениях так же, как платформа при загрузке версии"
+      }
+    ]
+  },
+  {
+    "product": "apps",
     "version": "2026.12.3",
     "date": "2026-12-10",
     "changes": [

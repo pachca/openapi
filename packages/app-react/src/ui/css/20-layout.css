@@ -238,7 +238,8 @@
   .pui-open:focus-visible::after { outline: 2px solid var(--pui-focus); outline-offset: -2px; border-radius: inherit; }
   .pui-open[aria-current]::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--pui-card-accent); }
   .pui-open[aria-busy="true"] { cursor: default; }
-  .pui-card-open:focus-visible::after { border-radius: var(--pui-card-radius); }
+  /* Рамка фокуса и фон открытой сейчас карточки повторяют её скругление */
+  .pui-card-open:focus-visible::after, .pui-card-open[aria-current]::before { border-radius: var(--pui-card-radius); }
   /* Всё, что нажимается само, лежит выше этой области */
   :where(.pui-list-item-opens, .pui-card-opens) :where(a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [role="switch"], [role="radio"], [tabindex]):where(:not(.pui-open)) { position: relative; z-index: 1; }
 

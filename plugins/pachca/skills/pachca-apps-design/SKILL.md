@@ -102,18 +102,18 @@ Feedback:
 
 Navigation and actions:
 
-| The task                                                   | Take                                                                                                                                                    |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Two to five sections, each with its address                | `NavTabs` of `NavTab` in `tabs` of the root `Page`                                                                                                      |
-| Several lists inside one screen, no address of their own   | `Tabs`                                                                                                                                                  |
-| A long list of sections with groups: settings, a directory | `Sidebar`, a side menu of sections; a rare group folds: `collapsible`, closed at first with `defaultOpen: false`                                        |
-| Where the employee is, deep inside                         | `Breadcrumb`. One step back to the list is `back` of the record's `Card`: a grey arrow left of its title                                                |
-| The main action                                            | `Button` with `variant="primary"`, one per screen                                                                                                       |
-| An action of a row or a record                             | `IconButton` with `label`, several in `Menu` behind `IconButton icon="ellipsis"`, labelled groups in it: `{ group }`                                    |
-| A link or deleting at the bottom of a record or settings   | `footer` of its `Card`: rows of `<Button variant="ghost" icon="trash-2" danger>` across the width. `danger` makes any button red: `primary` filled, the others without a border|
-| A small panel at a button: options of a view               | `Popover`                                                                                                                                               |
-| Commands found by a word                                   | `Command`, opened by a button too                                                                                                                       |
-| A hint, the right click, a card on hover, a key            | `Tooltip`, `ContextMenu`, `HoverCard`, `Kbd`: additions only, see «The sidebar and the phone»                                                           |
+| The task                                                   | Take                                                                                                                                                                            |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two to five sections, each with its address                | `NavTabs` of `NavTab` in `tabs` of the root `Page`                                                                                                                              |
+| Several lists inside one screen, no address of their own   | `Tabs`                                                                                                                                                                          |
+| A long list of sections with groups: settings, a directory | `Sidebar`, a side menu of sections; a rare group folds: `collapsible`, closed at first with `defaultOpen: false`                                                                |
+| Where the employee is, deep inside                         | `Breadcrumb`. One step back to the list is `back` of the record's `Card`: a grey arrow left of its title                                                                        |
+| The main action                                            | `Button` with `variant="primary"`, one per screen                                                                                                                               |
+| An action of a row or a record                             | `IconButton` with `label`, several in `Menu` behind `IconButton icon="ellipsis"`, labelled groups in it: `{ group }`                                                            |
+| A link or deleting at the bottom of a record or settings   | `footer` of its `Card`: rows of `<Button variant="ghost" icon="trash-2" danger>` across the width. `danger` makes any button red: `primary` filled, the others without a border |
+| A small panel at a button: options of a view               | `Popover`                                                                                                                                                                       |
+| Commands found by a word                                   | `Command`, opened by a button too                                                                                                                                               |
+| A hint, the right click, a card on hover, a key            | `Tooltip`, `ContextMenu`, `HoverCard`, `Kbd`: additions only, see «The sidebar and the phone»                                                                                   |
 
 Numbers:
 
@@ -139,7 +139,7 @@ Feeds and assistants:
 | Questions with options that clarify a task                             | `Questionnaire`                                                                                    |
 | A file in a message or in the reply field                              | `Attachment`, several in a `Row`                                                                   |
 | Pictures of a message                                                  | `Gallery`: one picture at its size, several in a grid, a click opens it large                      |
-| A file opened large: a picture, video, audio, HTML, Markdown, code     | `Lightbox`: by the extension of `name`, others only download (PDF: see `AGENTS.md`)                 |
+| A file opened large: a picture, video, audio, HTML, Markdown, code     | `Lightbox`: by the extension of `name`, others only download (PDF: see `AGENTS.md`)                |
 | Text as Pachca shows it, written by employees                          | `Markdown`: HTML in it stays text                                                                  |
 
 Messages go adjacent, with no `Stack` gap between them; a bot's message has `bot`, a failed one `status="failed"` with `onRetry` and `onDelete` in its menu. Files in a `Row` go with a gap of 8 in a message and 4 in the reply field. The type of a file sets the icon and the colour of its tile as in Pachca: do not override `icon` or `color`; a picture or a video fills the tile with its `thumbnail`.

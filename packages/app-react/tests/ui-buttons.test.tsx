@@ -179,7 +179,7 @@ test("Toggle: нажатая с названием как выбранный д�
   expect(rule('.pui-segment-input:disabled:checked + .pui-chip, .pui-chip:disabled[aria-pressed="true"]', rulesOf("50-choices.css"))?.body).toBe("background: var(--pui-primary-soft); color: var(--pui-foreground-disabled);");
   // Наведение на часть группы не перекрашивает нажатую
   for (const at of ["@media (hover: hover)", "@media (hover: none)"]) {
-    const group = base.filter((one) => one.around.includes(at) && one.selector.startsWith(".pui-button-group:has(> .pui-button) > :is(.pui-button-secondary, .pui-icon-button)"));
+    const group = base.filter((one) => one.around.includes(at) && one.selector.startsWith(".pui-button-group:has(> .pui-button) > :is(.pui-button-secondary, .pui-button-ghost, .pui-icon-button)"));
     expect(group.length, at).toBe(1);
     expect(group[0]!.selector, at).toContain(':not([aria-pressed="true"])');
   }
@@ -293,4 +293,17 @@ test("ButtonGroup: группа с именем, кнопки внутри ос�
   await show(<ButtonGroup orientation="vertical"><Button>Раз</Button><Button>Два</Button></ButtonGroup>);
   expect($('[role="group"]').classList.contains("pui-button-group-vertical")).toBe(true);
   expect($('[role="group"]').hasAttribute("aria-label")).toBe(false);
+});
+
+test("ButtonGroup: тихая часть в рамке группы с обычной подписью, у недоступной части черта остаётся, синий столбик только у доступной primary", () => {
+  const G = ".pui-button-group:not(.pui-button-group-vertical):has(> .pui-button)";
+  // danger без primary Button рисует как ghost: в группе он в рамке, как остальные, и без красной подписи
+  expect(rule(".pui-button-group > .pui-button-ghost:enabled")?.body).toBe("border-color: var(--pui-border); background: var(--pui-button); color: var(--pui-foreground);");
+  expect(rule(".pui-button-group > .pui-button-ghost:disabled")?.body).toBe("background: var(--pui-button-disabled);");
+  // Как в DoubleButton веба: столбик прозрачный, черта на месте
+  expect(rule(`${G} > :is(.pui-button, .pui-icon-button):disabled:not(:nth-child(1 of .pui-button, .pui-icon-button))::before`)?.body).toBe(
+    "border-color: transparent; background: linear-gradient(var(--pui-border), var(--pui-border)) center / 1px calc(100% - 12px) no-repeat transparent;",
+  );
+  expect(rule(`${G} > .pui-button-primary:enabled:not(:nth-child(1 of .pui-button, .pui-icon-button))::before`)).toBeTruthy();
+  expect(rule(`${G} > :is(.pui-button, .pui-icon-button):not(:nth-child(1 of .pui-button, .pui-icon-button))`)?.body).toContain("margin-inline-start: 1px;");
 });

@@ -20,8 +20,10 @@
   .pui-control-input { flex: 1; min-width: 0; width: 100%; min-height: 34px; padding: 6px 14px; border: 0; border-radius: inherit; background: transparent; outline: 0; text-overflow: ellipsis; cursor: inherit; -webkit-appearance: none; appearance: none; }
   .pui-control-start, .pui-control-end { display: flex; flex: none; align-items: center; color: var(--pui-muted); }
   .pui-control-start { padding-left: 10px; }
-  /* Значок в начале поля 16, а линия как у 20: в вебе значки поля это size 20 со scaleFeatherSVG(15 / 20) (Discussion.tsx:2245) */
-  .pui-control-start > .pui-icon { width: 16px; height: 16px; stroke-width: 2.4; }
+  /* Значок в начале поля рисуется 16 в месте 20 с линией 1.6, как лупа поиска в вебе: size 20 со scaleFeatherSVG(15 / 20)
+     (Discussion.tsx:2057, employees.tsx:2926, assets/icons/utils.ts:1). Место остаётся 20, поэтому текст стоит там же, где в вебе.
+     У даты и времени значок 20, как CalendarIcon в legacy/ui/DatePicker/index.tsx:58 */
+  .pui-control:not(.pui-date, .pui-time) > .pui-control-start > .pui-icon { width: 16px; height: 16px; margin: 2px; stroke-width: 2.4; }
   .pui-control-has-start > .pui-control-input { padding-left: 7px; }
   .pui-control-end { padding-right: 3px; }
   /* Текст вплотную к месту справа, а со значком слева через 7, как промежуток gap-[7px] в вебе. У даты и времени через 8 (gap-2) */
@@ -30,13 +32,20 @@
   :is(.pui-date, .pui-time).pui-control-has-end > .pui-control-input { padding-right: 8px; }
   /* Единица измерения (своя у SDK, в вебе её нет): через 3 от числа, как было, чтобы длинное число её не касалось */
   .pui-control-unit { padding-right: 11px; padding-left: 3px; white-space: nowrap; }
-  /* Кнопка с текстом внутри поля без обводки и фона, как ghost: в вебе в конце поля стоят только такие (endSlot у legacy/ui/Input),
-     высотой 28, как size-7 в PropertiesSettings.tsx */
+  /* Кнопка внутри поля тихая, как кнопки в конце поля веба: IconButton ghost высотой 28 (p-1 и значок 20, ui/IconButton.tsx:26;
+     size-7 в PropertiesSettings.tsx:352) с углом rounded-sm (ui/IconButton.tsx:30). Подпись цветом ссылки, под указателем
+     подложка primary-banner, у красной destructive-banner (ui/IconButton.tsx:52, :58). Своей кнопки с текстом в вебе там нет */
   .pui-control-end > .pui-button { min-height: 28px; padding-inline: 9px; }
-  .pui-control-end > .pui-button-secondary { border-color: transparent; border-radius: var(--pui-radius-s); background: transparent; box-shadow: none; }
-  .pui-control-end > .pui-button-secondary:not(:disabled, .pui-button-danger) { color: var(--pui-foreground-primary); }
+  .pui-control-end > :is(.pui-button-secondary, .pui-button-ghost) { border-color: transparent; border-radius: var(--pui-radius-xs); background: transparent; box-shadow: none; }
+  .pui-control-end > .pui-button-secondary:not(:disabled) { color: var(--pui-foreground-primary); }
+  .pui-control[data-disabled] > .pui-control-end > .pui-button { color: var(--pui-foreground-disabled); }
   @media (hover: hover) {
-    .pui-control-end > .pui-button-secondary:not(:disabled):hover { border-color: transparent; background: light-dark(var(--pui-accent), var(--pui-button)); }
+    .pui-control-end > :is(.pui-button-secondary, .pui-button-ghost):not(:disabled):hover { border-color: transparent; background: var(--pui-primary-banner); }
+    .pui-control-end > .pui-button-danger:not(.pui-button-primary, :disabled):hover { background: var(--pui-destructive-banner); }
+  }
+  @media (hover: none) {
+    .pui-control-end > :is(.pui-button-secondary, .pui-button-ghost):not(:disabled):active { border-color: transparent; background: var(--pui-primary-banner); }
+    .pui-control-end > .pui-button-danger:not(.pui-button-primary, :disabled):active { background: var(--pui-destructive-banner); }
   }
   .pui-control-clear { display: flex; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted-icon); }
   @media (hover: hover) {
@@ -63,9 +72,10 @@
   }
   .pui-search:focus-within { border-color: var(--pui-border-elevated); }
   .pui-search[data-disabled] { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); pointer-events: none; }
-  /* Лупа 16 с линией как у 20, как значок в начале поля */
-  .pui-search-icon { width: 16px; height: 16px; stroke-width: 2.4; color: var(--pui-muted-icon); }
-  .pui-search-spinner { animation: pui-spin 0.75s linear infinite, pui-fade-in 0.1s 0.35s backwards; }
+  /* Лупа 16 в месте 20 с линией 1.6, как Search со scaleFeatherSVG(15 / 20) в поиске чата веба (Discussion.tsx:2057):
+     текст поиска стоит там же, где в legacy/ui/SearchInput.tsx. Значок загрузки той же величины на том же месте */
+  .pui-search-icon { width: 16px; height: 16px; margin: 2px; stroke-width: 2.4; color: var(--pui-muted-icon); }
+  .pui-search-spinner { margin: 2px; animation: pui-spin 0.75s linear infinite, pui-fade-in 0.1s 0.35s backwards; }
   .pui-search-input { flex: 1; min-width: 0; min-height: 34px; padding: 6px 0; border: 0; background: transparent; outline: 0; font-weight: 500; text-overflow: ellipsis; }
   .pui-search-clear { display: flex; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted); }
   @media (hover: hover) {

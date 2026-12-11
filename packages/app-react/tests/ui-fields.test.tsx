@@ -1365,3 +1365,22 @@ test("выключенные поля не реагируют", async () => {
   expect(one<HTMLButtonElement>(".pui-files-zone").disabled).toBe(true);
   expect(all('[aria-label="Очистить"]')).toHaveLength(0);
 });
+
+test("Input: текст и число в конце поля стоят как окончание, значок в начале рисуется 16 в месте 20, у даты и времени 20", async () => {
+  await render(
+    <>
+      <Input label="Адрес" end=".pachca.com" value="" onChange={() => {}} />
+      <Input label="Остаток" end={0} value="" onChange={() => {}} />
+    </>,
+  );
+  const units = [...document.querySelectorAll(".pui-control-unit")].map((one) => one.textContent);
+  expect(units).toEqual([".pachca.com", "0"]);
+  expect(labelled("Остаток").closest(".pui-control")?.classList.contains("pui-control-has-end")).toBe(true);
+  const fields = readFileSync("src/ui/css/40-fields.css", "utf8");
+  // Место 20 остаётся, поэтому текст стоит там же, где в вебе (scaleFeatherSVG(15 / 20) в поиске чата)
+  expect(fields).toContain(".pui-control:not(.pui-date, .pui-time) > .pui-control-start > .pui-icon { width: 16px; height: 16px; margin: 2px; stroke-width: 2.4; }");
+  expect(fields).toContain(".pui-search-icon { width: 16px; height: 16px; margin: 2px; stroke-width: 2.4; color: var(--pui-muted-icon); }");
+  // Кнопка внутри поля как IconButton ghost веба: угол rounded-sm, подложка primary-banner и под пальцем тоже
+  expect(fields).toContain(".pui-control-end > :is(.pui-button-secondary, .pui-button-ghost) { border-color: transparent; border-radius: var(--pui-radius-xs); background: transparent; box-shadow: none; }");
+  expect(fields).toMatch(/@media \(hover: none\) \{\s*\.pui-control-end > :is\(\.pui-button-secondary, \.pui-button-ghost\):not\(:disabled\):active \{ border-color: transparent; background: var\(--pui-primary-banner\); \}/);
+});

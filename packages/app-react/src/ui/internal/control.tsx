@@ -18,10 +18,12 @@ interface ControlBoxProps {
 /** Рамка поля ввода: место слева, сам ввод, место справа. Нажатие на любую её часть ставит курсор в поле. */
 export function ControlBox({ invalid, disabled, readOnly, open, start, end, className, ref, onClick, children }: ControlBoxProps) {
   const { keyboard, onFocus, onBlur } = useKeyboardFocus(readOnly && !disabled);
+  // Число в конце тоже текст: 0 показывается, пустая строка и false нет
+  const hasEnd = end != null && end !== false && end !== "";
   return (
     <div
       ref={ref}
-      className={cx("pui-control", !!start && "pui-control-has-start", !!end && "pui-control-has-end", className)}
+      className={cx("pui-control", !!start && "pui-control-has-start", hasEnd && "pui-control-has-end", className)}
       data-invalid={invalid || undefined}
       data-disabled={disabled || undefined}
       data-readonly={readOnly || undefined}
@@ -39,8 +41,11 @@ export function ControlBox({ invalid, disabled, readOnly, open, start, end, clas
     >
       {start && <span className="pui-control-start">{start}</span>}
       {children}
-      {/* Текст в конце отстоит от края как текст поля, 14: pr-3.5 в legacy/ui/Input веба. Кнопка и значок стоят у края, 3 */}
-      {end && <span className="pui-control-end">{typeof end === "string" ? <span className="pui-control-unit">{end}</span> : end}</span>}
+      {/* Текст в конце кончается там же, где кончался бы текст поля без него: 14 от края, pr-3.5 в legacy/ui/Input/index.tsx:28.
+          Своего текста в конце поля в вебе нет. Кнопка и значок стоят у края, 3 */}
+      {hasEnd && (
+        <span className="pui-control-end">{typeof end === "string" || typeof end === "number" ? <span className="pui-control-unit">{end}</span> : end}</span>
+      )}
     </div>
   );
 }

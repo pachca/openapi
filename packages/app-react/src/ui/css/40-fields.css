@@ -28,6 +28,14 @@
   :is(.pui-date, .pui-time).pui-control-has-end > .pui-control-input { padding-right: 8px; }
   /* Единица измерения (своя у SDK, в вебе её нет): через 3 от числа, как было, чтобы длинное число её не касалось */
   .pui-control-unit { padding-right: 11px; padding-left: 3px; white-space: nowrap; }
+  /* Кнопка с текстом внутри поля без обводки и фона, как ghost: в вебе в конце поля стоят только такие (endSlot у legacy/ui/Input),
+     высотой 28, как size-7 в PropertiesSettings.tsx */
+  .pui-control-end > .pui-button { min-height: 28px; padding-inline: 9px; }
+  .pui-control-end > .pui-button-secondary { border-color: transparent; border-radius: var(--pui-radius-s); background: transparent; box-shadow: none; }
+  .pui-control-end > .pui-button-secondary:not(:disabled, .pui-button-danger) { color: var(--pui-foreground-primary); }
+  @media (hover: hover) {
+    .pui-control-end > .pui-button-secondary:not(:disabled):hover { border-color: transparent; background: light-dark(var(--pui-accent), var(--pui-button)); }
+  }
   .pui-control-clear { display: flex; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted-icon); }
   @media (hover: hover) {
     .pui-control-clear:hover { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }

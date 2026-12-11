@@ -23,7 +23,7 @@ export interface InputProps extends FieldBase, Base<HTMLInputElement> {
   readOnly?: boolean;
   /** Слева внутри поля: `<Icon name="link" />` */
   start?: ReactNode;
-  /** Справа внутри поля: `IconButton` «Скопировать» или единица измерения */
+  /** Справа внутри поля: `IconButton` «Скопировать», `Button` «Применить» (внутри поля он без обводки, как `ghost`) или единица измерения */
   end?: ReactNode;
   /** Подсказка браузеру, что подставить: `email`, `name`, `tel`. @default "off" */
   autoComplete?: string;

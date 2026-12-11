@@ -15,7 +15,7 @@
   .pui-accordion-item + .pui-accordion-item { border-top: 1px solid var(--pui-border); }
   .pui-accordion-summary { display: flex; align-items: center; gap: 12px; padding: 14px 20px; color: var(--pui-foreground); list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
   .pui-accordion-summary::-webkit-details-marker { display: none; }
-  /* Наведение заголовок не подсвечивает, как в вебе: поворачивается только стрелка. Касание подсвечено, пока палец на нём */
+  /* Наведение заголовок не подсвечивает, как в вебе: меняется только стрелка. Касание подсвечено, пока палец на нём */
   @media (hover: none) {
     .pui-accordion-summary:active { background: var(--pui-card-accent); }
   }
@@ -23,8 +23,10 @@
   .pui-accordion-item:first-child > .pui-accordion-summary:focus-visible { border-radius: var(--pui-radius-s) var(--pui-radius-s) 0 0; }
   .pui-accordion-item:last-child:not([open]) > .pui-accordion-summary:focus-visible { border-radius: 0 0 var(--pui-radius-s) var(--pui-radius-s); }
   .pui-accordion-item:only-child:not([open]) > .pui-accordion-summary:focus-visible { border-radius: var(--pui-radius-s); }
-  .pui-accordion-chevron { color: var(--pui-muted-icon); rotate: -90deg; transition: rotate 0.15s var(--pui-ease); }
-  .pui-accordion-item[open] > .pui-accordion-summary > .pui-accordion-chevron { rotate: none; }
+  .pui-accordion-chevron { color: var(--pui-muted-icon); }
+  /* Свёрнуто: шеврон вправо, как в пути, раскрыто: приплюснутый вниз, как у полей. Это два значка, виден один; узкий занимает то же место */
+  .pui-chevron-closed { margin-inline: 2px; }
+  :is(.pui-accordion-item, .pui-collapsible)[open] > summary > .pui-chevron-closed, :is(.pui-accordion-item, .pui-collapsible):not([open]) > summary > .pui-chevron-open { display: none; }
   .pui-accordion-icon { color: var(--pui-muted-icon); }
   /* Пояснение справа в одной строке с заголовком, как в вебе (разрешения бота): заголовок берёт остальное и переносится по словам,
      а пояснение обрезается многоточием, только когда заголовку не хватает места на самое длинное слово */
@@ -44,8 +46,7 @@
   .pui-collapsible-summary { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 0; border-radius: var(--pui-radius-xs); color: var(--pui-foreground); list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
   .pui-collapsible-summary::-webkit-details-marker { display: none; }
   .pui-collapsible-summary:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 2px; }
-  .pui-collapsible-chevron { color: var(--pui-muted-icon); rotate: -90deg; transition: rotate 0.15s var(--pui-ease), color 0.15s var(--pui-ease); }
-  .pui-collapsible[open] > .pui-collapsible-summary > .pui-collapsible-chevron { rotate: none; }
+  .pui-collapsible-chevron { color: var(--pui-muted-icon); transition: color 0.15s var(--pui-ease); }
   @media (hover: hover) {
     .pui-collapsible-summary:hover > .pui-collapsible-chevron { color: var(--pui-foreground); }
   }
@@ -229,7 +230,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pui-accordion-chevron, .pui-collapsible-chevron { transition: none; }
+    .pui-collapsible-chevron { transition: none; }
     .pui-sheet { animation-name: pui-fade-in; }
     .pui-drawer { animation-name: pui-fade-in; }
     .pui-command { animation-name: pui-fade-in; }

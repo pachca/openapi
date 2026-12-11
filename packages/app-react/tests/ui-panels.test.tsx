@@ -128,7 +128,8 @@ test("Accordion: разделы на родных details, заголовок о
   expect(all(".pui-accordion-summary").map((s) => s.tagName)).toEqual(["SUMMARY", "SUMMARY", "SUMMARY"]);
   expect(opened()).toEqual([false, false, false]);
   expect(all(".pui-accordion-meta").map((m) => m.textContent)).toEqual(["4", "Нужна роль владельца"]);
-  expect(all(".pui-accordion-item:nth-child(2) .pui-icon")).toHaveLength(2);
+  // Значок раздела и два шеврона, из которых виден один
+  expect(all(".pui-accordion-item:nth-child(2) .pui-icon")).toHaveLength(3);
   await click(summary("Чаты"));
   await click(summary("Сообщения"));
   expect(opened()).toEqual([true, true, false]);
@@ -868,10 +869,11 @@ test("Command: Esc закрывает окно, пока строка пуста
   expect(closed).toHaveBeenCalledTimes(1);
 });
 
-test("Accordion и Collapsible открываются сразу, как details в вебе, поворачивается только стрелка", () => {
+test("Accordion и Collapsible открываются сразу, как details в вебе, меняется только стрелка", () => {
   const css = readFileSync("src/ui/css/72-panels.css", "utf8");
   expect(css).not.toContain("::details-content");
   expect(css).not.toContain("interpolate-size");
-  expect(css).toMatch(/\.pui-accordion-chevron \{[^}]*transition: rotate 0\.15s/);
-  expect(css).toMatch(/\.pui-collapsible-chevron \{[^}]*transition: rotate 0\.15s/);
+  // Свёрнуто шеврон вправо, как в пути, раскрыто приплюснутый вниз: виден один из двух
+  expect(css).toContain(":is(.pui-accordion-item, .pui-collapsible)[open] > summary > .pui-chevron-closed, :is(.pui-accordion-item, .pui-collapsible):not([open]) > summary > .pui-chevron-open { display: none; }");
+  expect(css).not.toContain("rotate:");
 });

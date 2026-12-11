@@ -36,7 +36,8 @@ export function Collapsible({ title, children, meta, open, onOpenChange, default
   return (
     <details ref={attach} id={id} className={cx("pui-collapsible", className)} style={style} open={isOpen} onToggle={(event) => details.sync(event, isOpen, set)}>
       <summary className="pui-collapsible-summary" onClickCapture={(event) => details.press(event, () => set(!isOpen))}>
-        <Icon name="chevron-down" className="pui-collapsible-chevron" />
+        <Icon name="chevron-right" size={16} className="pui-collapsible-chevron pui-chevron-closed" />
+        <Icon name="chevron-down" className="pui-collapsible-chevron pui-chevron-open" />
         <span className="pui-collapsible-title">{title}</span>
         {meta !== undefined && meta !== null && meta !== false && <span className="pui-collapsible-meta">{meta}</span>}
       </summary>

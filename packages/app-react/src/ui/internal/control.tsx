@@ -39,7 +39,8 @@ export function ControlBox({ invalid, disabled, readOnly, open, start, end, clas
     >
       {start && <span className="pui-control-start">{start}</span>}
       {children}
-      {end && <span className="pui-control-end">{end}</span>}
+      {/* Текст в конце отстоит от края как текст поля, 14: pr-3.5 в legacy/ui/Input веба. Кнопка и значок стоят у края, 3 */}
+      {end && <span className="pui-control-end">{typeof end === "string" ? <span className="pui-control-unit">{end}</span> : end}</span>}
     </div>
   );
 }

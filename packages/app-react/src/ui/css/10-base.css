@@ -42,15 +42,16 @@
   .pui-button-group > :is(.pui-button, .pui-icon-button) { border-radius: 0; box-shadow: none; }
   .pui-button-group > .pui-button { flex: 0 1 auto; min-width: 0; }
   .pui-button-group > :is(.pui-button, .pui-icon-button):is(:focus-visible, [aria-pressed="true"]) { z-index: 1; }
-  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):not(:nth-child(1 of .pui-button, .pui-icon-button)) { margin-left: -1px; border-inline-start-color: transparent; }
-  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):not(:nth-last-child(1 of .pui-button, .pui-icon-button)) { border-inline-end-color: transparent; }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):not(:nth-child(1 of .pui-button, .pui-icon-button)) { margin-left: 1px; border-inline-start-width: 0; }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):not(:nth-last-child(1 of .pui-button, .pui-icon-button)) { border-inline-end-width: 0; }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :nth-child(1 of .pui-button, .pui-icon-button) { border-start-start-radius: var(--pui-radius-s); border-end-start-radius: var(--pui-radius-s); }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :nth-last-child(1 of .pui-button, .pui-icon-button) { border-start-end-radius: var(--pui-radius-s); border-end-end-radius: var(--pui-radius-s); }
-  /* Черта между частями: от верха и низа 6 пикселей внутри обводки, поверх соседа под указателем. На залитых белая */
-  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):not(:nth-child(1 of .pui-button, .pui-icon-button))::before { content: ""; position: absolute; z-index: 2; inset-block: 6px; inset-inline-start: -1px; width: 1px; background: var(--pui-border); pointer-events: none; }
-  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button-primary:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { background: var(--pachca-primary-fg); }
-  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button-primary.pui-button-danger:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { background: var(--pui-destructive-foreground); }
-  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):disabled + :is(.pui-button, .pui-icon-button):disabled::before { background: transparent; }
+  /* Черта между частями, как в двойной кнопке веба: свой столбик в 1 пиксель между частями, рамка сверху и снизу идёт сквозь него
+     без щербин, а сама черта короче на 6 сверху и снизу. Под указателем заливается часть, черта остаётся короткой. На залитых белая */
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):not(:nth-child(1 of .pui-button, .pui-icon-button))::before { content: ""; position: absolute; z-index: 2; inset-block: -1px; inset-inline-start: -1px; width: 1px; border-block: 1px solid var(--pui-border); background: linear-gradient(var(--pui-border), var(--pui-border)) center / 1px calc(100% - 12px) no-repeat var(--pui-button); pointer-events: none; }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button-primary:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { border-color: transparent; background: linear-gradient(var(--pachca-primary-fg), var(--pachca-primary-fg)) center / 1px calc(100% - 12px) no-repeat var(--pachca-primary); }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button-primary.pui-button-danger:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { border-color: transparent; background: linear-gradient(var(--pui-destructive-foreground), var(--pui-destructive-foreground)) center / 1px calc(100% - 12px) no-repeat var(--pui-destructive); }
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):disabled + :is(.pui-button, .pui-icon-button):disabled::before { border-color: transparent; background: var(--pui-button-disabled); }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button { padding-inline: 10px; }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button > .pui-button-label { gap: 12px; }
   .pui-button-group:has(> .pui-button) > .pui-icon-button { align-self: stretch; padding: 0 4px; border: 1px solid var(--pui-border); background: var(--pui-button); color: var(--pui-foreground); }

@@ -171,10 +171,9 @@
   .pui-table-scroll:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-table table { width: 100%; border-collapse: separate; border-spacing: 0; }
   .pui-table th, .pui-table td { overflow: hidden; max-width: 320px; padding: 0 16px; border-bottom: 1px solid var(--pui-border); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-table th { position: sticky; top: 0; z-index: 4; height: 50px; background: var(--pui-card); color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 500; }
-  /* Ячейки 13/16, первый столбец и сотрудник в любой ячейке 14/20, как в таблицах веба */
-  .pui-table td { height: 44px; font-size: 13px; line-height: 16px; }
-  .pui-table td .pui-person { font-size: 14px; line-height: 20px; }
+  .pui-table th { position: sticky; top: 0; z-index: 4; height: 50px; background: var(--pui-card); color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 500; }
+  /* Заголовки и ячейки 14/20, первый столбец жирнее (500) */
+  .pui-table td { height: 44px; font-size: 14px; line-height: 20px; }
   /* Теги в ячейке строкой: тот же тег с кружком 20, что везде, через 12. Строку обрезает многоточием сама ячейка */
   .pui-table td .pui-tag { margin-right: 12px; white-space: nowrap; }
   .pui-table td .pui-tag:last-child { margin-right: 0; }

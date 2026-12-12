@@ -238,7 +238,9 @@ for (const key of Object.keys(blocks)) {
 // The page «Компоненты» has no reference of each component: its table names every public component
 // and function of @pachca/app-react/ui, and names nothing else in its first column.
 const uiNames = [
-  ...fs.readFileSync(path.join(UI, 'index.ts'), 'utf-8').matchAll(/export\s+(type\s+)?\{([^}]*)\}/g),
+  ...fs
+    .readFileSync(path.join(UI, 'index.ts'), 'utf-8')
+    .matchAll(/export\s+(type\s+)?\{([^}]*)\}/g),
 ]
   .filter((m) => !m[1])
   .flatMap((m) => m[2].split(','))
@@ -256,7 +258,8 @@ for (const name of uiNames) {
   if (!listed.has(name)) errors.push(`components.mdx: в таблице компонентов нет \`${name}\``);
 }
 for (const name of listed) {
-  if (!uiNames.includes(name)) errors.push(`components.mdx: \`${name}\` нет в @pachca/app-react/ui`);
+  if (!uiNames.includes(name))
+    errors.push(`components.mdx: \`${name}\` нет в @pachca/app-react/ui`);
 }
 
 const PROMPTS = path.join(DOCS, 'content/prompts');

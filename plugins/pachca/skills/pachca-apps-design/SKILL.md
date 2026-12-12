@@ -67,7 +67,7 @@ Input:
 | Text, a number                                                    | `Input`, `Textarea`, `NumberInput` with `unit`, a code from an SMS `OtpInput`: `onComplete` checks it, a refusal shows under the cells, an accepted code turns green                        |
 | A number within limits where the place on a scale matters         | `Slider`, from and to `RangeSlider`. An exact sum is a `NumberInput`                                                                                                                        |
 | A date, a period, a time                                          | `DateInput` (days from `today` and `addDays`), `DateRangeInput`, `TimeInput`; an open month on the screen: `Calendar`; near dates (a booking) without the year arrows: `yearArrows={false}` |
-| Files                                                             | `FileInput`; each file uploaded at once with its percent, ✕ cancels it: `onFile(file, upload)` and `pachca.files.upload(file, upload)`                                                      |
+| Files                                                             | `FileInput`; each file uploaded at once with its percent, ✕ cancels it: `onFile(file, upload)` and `pachca.files.upload(api.<module>.upload, file, upload)`                                 |
 | A control of your own                                             | `Field` around it: the label, the hint and the error                                                                                                                                        |
 
 Choosing:
@@ -102,18 +102,18 @@ Feedback:
 
 Navigation and actions:
 
-| The task                                                   | Take                                                                                                                                                                            |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Two to five sections, each with its address                | `NavTabs` of `NavTab` in `tabs` of the root `Page`                                                                                                                              |
-| Several lists inside one screen, no address of their own   | `Tabs`                                                                                                                                                                          |
-| A long list of sections with groups: settings, a directory | `Sidebar`, a side menu of sections; a rare group folds: `collapsible`, closed at first with `defaultOpen: false`                                                                |
-| Where the employee is, deep inside                         | `Breadcrumb`. One step back to the list is `back` of the record's `Card`: a grey arrow left of its title                                                                        |
-| The main action                                            | `Button` with `variant="primary"`, one per screen                                                                                                                               |
-| An action of a row or a record                             | `IconButton` with `label`, several in `Menu` behind `IconButton icon="ellipsis"`, labelled groups in it: `{ group }`                                                            |
+| The task                                                   | Take                                                                                                                                                                          |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two to five sections, each with its address                | `NavTabs` of `NavTab` in `tabs` of the root `Page`                                                                                                                            |
+| Several lists inside one screen, no address of their own   | `Tabs`                                                                                                                                                                        |
+| A long list of sections with groups: settings, a directory | `Sidebar`, a side menu of sections; a rare group folds: `collapsible`, closed at first with `defaultOpen: false`                                                              |
+| Where the employee is, deep inside                         | `Breadcrumb`. One step back to the list is `back` of the record's `Card`: a grey arrow left of its title                                                                      |
+| The main action                                            | `Button` with `variant="primary"`, one per screen                                                                                                                             |
+| An action of a row or a record                             | `IconButton` with `label`, several in `Menu` behind `IconButton icon="ellipsis"`, labelled groups in it: `{ group }`                                                          |
 | A link or deleting at the bottom of a record or settings   | `footer` of its `Card`: rows of `<Button variant="ghost" icon="trash" danger>` across the width. `danger` makes any button red: `primary` filled, the others without a border |
-| A small panel at a button: options of a view               | `Popover`                                                                                                                                                                       |
-| Commands found by a word                                   | `Command`, opened by a button too                                                                                                                                               |
-| A hint, the right click, a card on hover, a key            | `Tooltip`, `ContextMenu`, `HoverCard`, `Kbd`: additions only, see «The sidebar and the phone»                                                                                   |
+| A small panel at a button: options of a view               | `Popover`                                                                                                                                                                     |
+| Commands found by a word                                   | `Command`, opened by a button too                                                                                                                                             |
+| A hint, the right click, a card on hover, a key            | `Tooltip`, `ContextMenu`, `HoverCard`, `Kbd`: additions only, see «The sidebar and the phone»                                                                                 |
 
 Numbers:
 

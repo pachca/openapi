@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
 
@@ -24,6 +24,27 @@ export function Page({ children, title, search, tabs, actions, width = "full", c
   const inside = useContext(Inside);
   const Body = inside ? "div" : "main";
   const rows = Boolean(title);
+  const head = useRef<HTMLDivElement>(null);
+  const hasHead = !rows && Boolean(tabs || search || actions);
+  // Шапка без заголовка: когда кнопки (и поиск) не поместились рядом со вкладками и перенеслись строкой ниже, место кнопок Пачки «⋯ ✕»
+  // нужно только первой строке. Перенос решает сам flex-wrap по ширине содержимого, из CSS его не узнать: шапка ставит себе data-wrapped.
+  // Мерится шапка без признака, поэтому ответ зависит только от ширины, и признак сам перенос не меняет и не мигает на границе
+  useLayoutEffect(() => {
+    const element = head.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const tabsElement = element.querySelector<HTMLElement>(":scope > .pui-page-tabs");
+    const measure = () => {
+      element.removeAttribute("data-wrapped");
+      const rest = [...element.querySelectorAll<HTMLElement>(":scope > .pui-page-search, :scope > .pui-page-actions")];
+      const wrapped = !!tabsElement && rest.length > 0 && rest.every((item) => item.offsetTop >= tabsElement.offsetTop + tabsElement.offsetHeight);
+      element.toggleAttribute("data-wrapped", wrapped);
+    };
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(element);
+    for (const child of element.children) resize.observe(child);
+    return () => resize.disconnect();
+  }, [hasHead, search !== undefined, actions !== undefined, tabs !== undefined]);
   return (
     <Inside value={true}>
       <div {...rest} className={cx("pui-page", inside && "pui-page-inside", className)}>
@@ -38,7 +59,7 @@ export function Page({ children, title, search, tabs, actions, width = "full", c
           </div>
         ) : (
           (tabs || search || actions) && (
-            <div className={cx("pui-page-head", Boolean(search) && "pui-page-head-search")}>
+            <div ref={head} className={cx("pui-page-head", Boolean(search) && "pui-page-head-search")}>
               {tabs && <div className="pui-page-tabs">{tabs}</div>}
               {search && <div className="pui-page-search">{search}</div>}
               {actions && <div className="pui-page-actions">{actions}</div>}

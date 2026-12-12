@@ -530,6 +530,11 @@
   @container pui (max-width: 700px) {
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head-search:not(.pui-page-head-rows) > .pui-page-search:not(:only-child) { margin-right: calc(-1 * var(--pui-controls-end)); }
   }
+  /* Кнопки не поместились рядом со вкладками и перенеслись на вторую строку (Page ставит data-wrapped): угол оставляет только строка вкладок,
+     кнопки ниже идут до края с обычным отступом 20. Отступ справа у вкладок, а не у шапки: линия под ними доходит до края окна */
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head[data-wrapped]:not(.pui-page-head-rows) { padding-right: 0; }
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head[data-wrapped]:not(.pui-page-head-rows) > .pui-page-tabs { padding-right: var(--pui-controls-end); }
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head[data-wrapped]:not(.pui-page-head-rows) > .pui-page-actions { padding-right: 20px; }
   /* Кнопки с подписями в узкой шапке уходят под вкладки: угол оставляет строка вкладок, кнопки ниже во всю ширину */
   @container pui (max-width: 511.98px) {
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) { padding-right: 0; }

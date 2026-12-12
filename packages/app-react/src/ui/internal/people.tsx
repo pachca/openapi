@@ -18,13 +18,13 @@ export interface PersonOption {
   presence?: "online" | "away" | "offline";
 }
 
-/** Что точка на аватаре значит для экранного диктора: аватар в строке скрыт от него, поэтому «в сети» читается после имени. */
+/** Что точка на аватаре значит для экранного диктора: аватар в строке скрыт от него, поэтому «в сети» читается после имени. @internal */
 export const spokenPresence = (presence: PersonOption["presence"]): string | undefined => {
   const dot = presenceOf(presence);
   return dot && presenceText(dot);
 };
 
-/** Сотрудники строками списка: фото слева, поиск и по имени, и по должности. */
+/** Сотрудники строками списка: фото слева, поиск и по имени, и по должности. @internal */
 export const toPeople = (people: readonly PersonOption[] | undefined): readonly ChoiceItem[] | undefined =>
   people?.map(({ id, name, avatar, description, disabled, presence }) => ({
     value: id,
@@ -36,5 +36,5 @@ export const toPeople = (people: readonly PersonOption[] | undefined): readonly 
     start: <Avatar name={name} src={avatar} size={20} presence={presence} decorative />,
   }));
 
-/** Сотрудника нет в списке: удалён или список урезан. */
+/** Сотрудника нет в списке: удалён или список урезан. @internal */
 export const unknownPerson = (): string => "Нет в списке";

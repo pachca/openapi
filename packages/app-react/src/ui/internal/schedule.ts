@@ -22,19 +22,20 @@ export interface CalendarEvent {
 export type ScheduleTone = Tone | "purple";
 
 const TONES: readonly string[] = ["gray", "blue", "green", "yellow", "red", "purple"];
-/** Класс цвета события: заливка и сплошной цвет в переменных. */
+/** CSS-класс цвета события по `tone`: без цвета или с неизвестным цветом берётся `fallback`. @internal */
 export const toneClass = (tone: string | undefined, fallback: ScheduleTone = "blue"): string =>
   `pui-sched-${tone && TONES.includes(tone) ? tone : fallback}`;
 
+/** @internal */
 export const DAY = 1440;
 const MS_IN_DAY = 86_400_000;
 
-/** Номер дня от 1970-01-01. */
+/** Номер дня от 1970-01-01. @internal */
 export function dayNumber(day: string): number {
   const [y, m, d] = day.split("-").map(Number) as [number, number, number];
   return Math.round(Date.UTC(y, m - 1, d) / MS_IN_DAY);
 }
-/** День по номеру. */
+/** День по номеру. @internal */
 export const dayOfNumber = (n: number): string => new Date(n * MS_IN_DAY).toISOString().slice(0, 10);
 
 const two = (n: number) => String(n).padStart(2, "0");
@@ -43,7 +44,7 @@ const localDay = (date: Date) => `${date.getFullYear()}-${two(date.getMonth() + 
 const LOCAL = /^(\d{4}-\d\d-\d\d)[T ](\d\d):(\d\d)(?::\d\d(?:\.\d+)?)?$/;
 const ZONED = /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)$/i;
 
-/** День и минута из текста: `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM`, а момент с `Z` или поясом переводится в часы устройства. */
+/** День и минута из текста: `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM`, а момент с `Z` или поясом переводится в часы устройства. @internal */
 export function parseWhen(text: unknown): { day: string; minute: number | null } | undefined {
   if (typeof text !== "string") return undefined;
   const value = text.trim();
@@ -62,7 +63,7 @@ export function parseWhen(text: unknown): { day: string; minute: number | null }
 
 const FORMATS = "«YYYY-MM-DD» или «YYYY-MM-DDTHH:MM»";
 
-/** День из свойства-даты компонента. Время отбрасывается, другое заменяется сегодняшним днём с предупреждением. */
+/** День из свойства-даты компонента. Время отбрасывается, другое заменяется сегодняшним днём с предупреждением. @internal */
 export function dayProp(component: string, name: string, value: string): string {
   const when = parseWhen(value);
   if (when) return when.day;
@@ -70,7 +71,7 @@ export function dayProp(component: string, name: string, value: string): string 
   return today();
 }
 
-/** Месяц `YYYY-MM` из свойства компонента. Другое заменяется текущим месяцем с предупреждением. */
+/** Месяц `YYYY-MM` из свойства компонента. Другое заменяется текущим месяцем с предупреждением. @internal */
 export function monthProp(component: string, value: string): string {
   if (typeof value === "string" && isDate(`${value}-01`)) return value;
   const when = parseWhen(value);
@@ -104,6 +105,7 @@ export interface Span {
 /**
  * Разобрать начало и конец события. Неверное начало пропускает событие с предупреждением, неверный конец
  * считается отсутствующим. Событие со временем, которое кончается в 00:00, кончается в предыдущий день.
+ * @internal
  */
 export function spanOf(component: string, title: string, start: string, end: string | undefined): Span | undefined {
   const first = parseWhen(start);
@@ -132,12 +134,13 @@ export function spanOf(component: string, title: string, start: string, end: str
   return { from: first.day, to: dayOfNumber(Math.floor((finish - 1) / DAY)), start: at, end: finish, allDay: false };
 }
 
-/** Минута внутри дня `day`: 0…1440. */
+/** Минута внутри дня `day`: 0…1440. @internal */
 export const minuteIn = (abs: number, day: string): number => abs - dayNumber(day) * DAY;
 
 /**
  * Дорожки для полос: каждая получает самую верхнюю свободную на всём своём отрезке.
  * Порядок: раньше начало, потом длиннее, потом `tie`. Ответ: номер дорожки для каждого элемента по порядку входа.
+ * @internal
  */
 export function lanes<T>(items: readonly T[], range: (item: T) => readonly [number, number], tie?: (a: T, b: T) => number): number[] {
   const order = items.map((_, index) => index);
@@ -161,6 +164,7 @@ export function lanes<T>(items: readonly T[], range: (item: T) => readonly [numb
 /**
  * Колонки для событий одного дня, которые пересекаются: пересекающиеся собираются в группу, каждое встаёт в первую
  * свободную колонку, `columns` это ширина группы.
+ * @internal
  */
 export function overlapColumns(items: readonly { start: number; end: number }[]): { column: number; columns: number }[] {
   const order = items.map((_, index) => index).sort((x, y) => items[x]!.start - items[y]!.start || items[y]!.end - items[x]!.end);
@@ -196,35 +200,35 @@ const ymd = (day: string) => day.split("-").map(Number) as [number, number, numb
 const thisYear = () => Number(today().slice(0, 4));
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** «2 декабря», в другом году «2 декабря 2025 г.» */
+/** «2 декабря», в другом году «2 декабря 2025 г.» @internal */
 export function dayText(day: string): string {
   const [y, m, d] = ymd(day);
   return `${d} ${MONTHS_OF[m - 1]}${y === thisYear() ? "" : ` ${y} г.`}`;
 }
 
-/** «1 дек»: первое число месяца в сетке. */
+/** «1 дек»: первое число месяца в сетке. @internal */
 export function shortDay(day: string): string {
   const [, m, d] = ymd(day);
   return `${d} ${MONTHS_SHORT[m - 1]}`;
 }
 
-/** «09:30» */
+/** «09:30» @internal */
 export const timeText = (minute: number): string => fromMinutes(Math.max(0, Math.min(DAY, minute)));
 
-/** «09:30–10:00» */
+/** «09:30–10:00» @internal */
 export const timeRange = (start: number, end: number): string => `${timeText(start)}–${timeText(end)}`;
 
-/** «2 декабря в 14:30» */
+/** «2 декабря в 14:30» @internal */
 export const momentText = (day: string, minute: number): string => `${dayText(day)} в ${timeText(minute)}`;
 
-/** Дата и время или только дата: для шагов и подписей. Неверный текст даёт пустую строку. */
+/** Дата и время или только дата: для шагов и подписей. Неверный текст даёт пустую строку. @internal */
 export function whenText(text: string): string {
   const when = parseWhen(text);
   if (!when) return "";
   return when.minute === null ? dayText(when.day) : momentText(when.day, when.minute);
 }
 
-/** «3–11 декабря», «21 ноя – 3 дек», через Новый год «21 дек – 3 янв», далеко «28 дек 2024 – 3 янв 2025» */
+/** «3–11 декабря», «21 ноя – 3 дек», через Новый год «21 дек – 3 янв», далеко «28 дек 2024 – 3 янв 2025» @internal */
 export function periodText(from: string, to: string): string {
   if (from === to) return dayText(from);
   const [fy, fm, fd] = ymd(from);
@@ -238,7 +242,7 @@ export function periodText(from: string, to: string): string {
   return `${fd} ${MONTHS_SHORT[fm - 1]} ${fy} – ${td} ${MONTHS_SHORT[tm - 1]} ${ty}`;
 }
 
-/** Заголовок недели: «30 ноября – 6 декабря 2026», «1–7 декабря 2026», «28 дек 2026 – 3 янв 2027» */
+/** Заголовок недели: «30 ноября – 6 декабря 2026», «1–7 декабря 2026», «28 дек 2026 – 3 янв 2027» @internal */
 export function weekTitle(from: string, to: string): string {
   const [fy, fm, fd] = ymd(from);
   const [ty, tm, td] = ymd(to);
@@ -247,12 +251,13 @@ export function weekTitle(from: string, to: string): string {
   return `${fd}–${td} ${MONTHS_OF[fm - 1]} ${ty}`;
 }
 
-/** «Среда, 2 декабря». */
+/** «Среда, 2 декабря». @internal */
 export function weekdayTitle(day: string): string {
   return `${capital(WEEKDAYS[weekday(day)]!)}, ${dayText(day)}`;
 }
 
 /** Заголовок дня в списке по дням: «Сегодня» и «среда, 2 декабря», «Завтра» и «четверг, 3 декабря»,
+ * @internal
  *  в другие дни день недели и дата: «Вторник» и «1 декабря». */
 export function agendaDay(day: string): { label: string; date: string } {
   const now = today();
@@ -261,7 +266,7 @@ export function agendaDay(day: string): { label: string; date: string } {
   return near ? { label: near, date: `${name}, ${dayText(day)}` } : { label: capital(name), date: dayText(day) };
 }
 
-/** Когда событие, для строки списка: «09:30–10:00», «Весь день», «3–11 декабря». */
+/** Когда событие, для строки списка: «09:30–10:00», «Весь день», «3–11 декабря». @internal */
 export function spanMeta(span: Span): string {
   if (span.allDay) return span.from === span.to ? "Весь день" : periodText(span.from, span.to);
   const start = minuteIn(span.start, span.from);
@@ -269,12 +274,12 @@ export function spanMeta(span: Span): string {
   return span.from === span.to ? timeRange(start, end) : `${momentText(span.from, start)} – ${momentText(span.to, end)}`;
 }
 
-/** Когда событие, для панели события: «Среда, 2 декабря, 09:30–10:00», «Среда, 2 декабря, весь день», «3–11 декабря». */
+/** Когда событие, для панели события: «Среда, 2 декабря, 09:30–10:00», «Среда, 2 декабря, весь день», «3–11 декабря». @internal */
 export function peekMeta(span: Span): string {
   return span.from !== span.to ? spanMeta(span) : `${weekdayTitle(span.from)}, ${span.allDay ? "весь день" : spanMeta(span)}`;
 }
 
-/** Имя события для экранного диктора: «Планёрка, 2 декабря, 09:30–10:00», «Отпуск, 3–11 декабря», «Сдача отчёта, 2 декабря, весь день». */
+/** Имя события для экранного диктора: «Планёрка, 2 декабря, 09:30–10:00», «Отпуск, 3–11 декабря», «Сдача отчёта, 2 декабря, весь день». @internal */
 export function spanLabel(title: string, span: Span): string {
   if (span.allDay) return span.from === span.to ? `${title}, ${dayText(span.from)}, весь день` : `${title}, ${periodText(span.from, span.to)}`;
   if (span.from !== span.to) return `${title}, ${spanMeta(span)}`;

@@ -23,7 +23,7 @@ export interface Option<V extends string = string> {
  */
 export type Options<V extends string = string> = readonly Option<V>[] | Readonly<Record<V, string>>;
 
-/** Варианты всегда массивом. */
+/** Варианты всегда массивом. @internal */
 export function toOptions<V extends string>(options: Options<V>): readonly Option<V>[] {
   if (Array.isArray(options)) return options as readonly Option<V>[];
   const keys = Object.keys(options);

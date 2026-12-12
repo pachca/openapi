@@ -17,7 +17,7 @@ export interface PaginationProps extends Base<HTMLElement> {
 
 const WIDE = 7;
 
-/** Какие номера показать: первая и последняя, окно вокруг текущей, между ними многоточие. */
+/** Какие номера показать: первая и последняя, окно вокруг текущей, между ними многоточие. @internal */
 export function pagesOf(page: number, pages: number): (number | "gap")[] {
   if (pages <= WIDE)
     return Array.from({ length: pages }, (_, index) => index + 1);

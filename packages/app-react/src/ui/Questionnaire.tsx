@@ -29,7 +29,7 @@ export interface QuestionnaireProps extends Base<HTMLFormElement> {
   submit?: string;
 }
 
-/** Уточняющие вопросы с вариантами ответа: ассистент не хватает данных, мастер из нескольких выборов. Один ответ на вопрос выбирают переключателем, несколько флажками. */
+/** Уточняющие вопросы с вариантами ответа: ассистенту не хватает данных, мастер из нескольких выборов. Один ответ на вопрос выбирают переключателем, несколько флажками. */
 export function Questionnaire({ questions, answers, onAnswersChange, onSubmit, submit = "Ответить", className, style, id, ref }: QuestionnaireProps) {
   const set = (question: string, value: string[]) => onAnswersChange({ ...Object.fromEntries(Object.entries(answers).map(([key, list]) => [key, [...list]])), [question]: value });
   return (

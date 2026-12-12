@@ -80,7 +80,7 @@ export interface FileImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>
   readonly src: string | null | undefined;
 }
 
-/** `<img>` для файла приложения: `<FileImage src={note.imageUrl} alt="" />`. Адрес держит `useFileSrc`. */
+/** `<img>` для файла приложения: `<FileImage src={note.imageUrl} alt="" />`. Адрес держит, как `useFileSrc`: новый адрес того же файла не перекачивает картинку. */
 export function FileImage({ src, onError, ...rest }: FileImageProps) {
   const file = useFileSrc(src);
   if (!file.src) return null;

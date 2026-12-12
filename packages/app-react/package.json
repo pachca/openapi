@@ -29,7 +29,7 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json --emitDeclarationOnly && tsc -p tsconfig.build.json --declaration false --removeComments && node scripts/build-css.mjs",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json --emitDeclarationOnly --stripInternal && tsc -p tsconfig.build.json --declaration false --removeComments && node ../../scripts/prune-declarations.mjs && node scripts/build-css.mjs",
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit && vitest run"
   },

@@ -155,7 +155,7 @@ export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: r
   };
 }
 
-/** Объявления функции, как их видит обёртка. */
+/** Объявления функции, по которым строится её `ctx`. */
 interface Declared {
   kind?: string;
   db?: { read?: readonly string[]; write?: readonly string[] };
@@ -194,9 +194,8 @@ const QUERY_KINDS = new Set(["query", "internalQuery"]);
 const RUN_KINDS = new Set(["action", "internalAction", "job", "webhook", "pachcaEvent"]);
 
 /**
- * `ctx` функции по её объявлениям: только объявленные части, таблицы, ссылки, хосты и скоупы. Защитой это не считается
- * (её дают проверки платформы по тем же объявлениям), это понятная ошибка в месте обращения. Проверенное значение (имя
- * таблицы, адрес, имя функции) приводится к строке один раз и уходит платформе уже приведённым.
+ * `ctx` функции по её объявлениям: только объявленные части, таблицы, функции из `calls`, хосты и скоупы. Обращение
+ * к необъявленному бросает понятную ошибку в месте обращения.
  */
 export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<string, unknown> {
   const ctx: Record<string, unknown> = { actor: raw.actor ?? null, app: raw.app };
@@ -284,7 +283,7 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
   return ctx;
 }
 
-/** Функция сборки: обработчик получает `ctx` по объявлениям (`declaredCtx`). */
+/** Функция `name` с обработчиком, который получает `ctx` по объявлениям (`declaredCtx`). */
 export function withDeclarations<D extends Def>(name: string, def: D): D {
   return { ...def, handler: (ctx: RawCtx, args: unknown) => def.handler(declaredCtx(name, def, ctx) as RawCtx, args) };
 }

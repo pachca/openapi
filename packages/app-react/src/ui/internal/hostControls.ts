@@ -7,7 +7,7 @@
 
 const NAMES = ["top", "right", "width", "height"] as const;
 
-/** Четыре неотрицательных числа через запятую, не больше 400 каждое, ширина и высота больше нуля. Иначе `null`. */
+/** Место кнопок Пачки «⋯ ✕» из параметра `controls`: сверху, справа, ширина и высота в пикселях. Неверное значение даёт `null`. @internal */
 export function parseControls(value: string | null | undefined): [number, number, number, number] | null {
   if (!value) return null;
   const parts = value.split(",");
@@ -17,6 +17,7 @@ export function parseControls(value: string | null | undefined): [number, number
   return n[2]! > 0 && n[3]! > 0 ? (n as [number, number, number, number]) : null;
 }
 
+/** @internal */
 export function applyHostControls(doc: Document | undefined = globalThis.document): void {
   if (!doc?.documentElement) return;
   const html = doc.documentElement;
@@ -35,7 +36,7 @@ export function applyHostControls(doc: Document | undefined = globalThis.documen
 
 applyHostControls();
 
-/** Кнопки Пачки «⋯ ✕» в координатах окна с запасом 8 px, как `--pui-controls-end` и `--pui-controls-bottom`: правее `left` и выше `bottom` всплывающее не встаёт. `null`, когда кнопок нет: мобильные приложения Пачки, вид телефона в просмотре. */
+/** Кнопки Пачки «⋯ ✕» в координатах окна с запасом 8 px: правее `left` и выше `bottom` всплывающее не встаёт. `null`, когда кнопок нет: мобильные приложения Пачки, вид телефона в просмотре. @internal */
 export function hostCorner(doc: Document | undefined = globalThis.document): { left: number; bottom: number } | null {
   const html = doc?.documentElement;
   if (!html?.hasAttribute("data-pachca-controls")) return null;
@@ -50,7 +51,7 @@ export function hostCorner(doc: Document | undefined = globalThis.document): { l
   return { left: (doc!.defaultView?.innerWidth ?? 0) - right - width - 8, bottom: top + height + 8 };
 }
 
-/** Отступ всплывающей панели base-ui от краёв окна: `edge` со всех сторон, а сверху до низа кнопок Пачки «⋯ ✕» с запасом, если они есть. Панель, которой над элементом тесно, открывается под ним. */
+/** Отступ всплывающей панели от краёв окна: `edge` со всех сторон, а сверху до низа кнопок Пачки «⋯ ✕» с запасом, если они есть. Панель, которой над элементом тесно, открывается под ним. @internal */
 export function popupPadding(edge = 8): number | { top: number; right: number; bottom: number; left: number } {
   const corner = hostCorner();
   return corner ? { top: Math.max(edge, corner.bottom), right: edge, bottom: edge, left: edge } : edge;

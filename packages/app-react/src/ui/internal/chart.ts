@@ -20,10 +20,10 @@ export interface ChartSeries<T> {
   tone?: ChartTone;
 }
 
-/** Порядок цветов: соседние различимы и при нарушениях цветового зрения. Дальше шести только серый. */
+/** Порядок цветов: соседние различимы и при нарушениях цветового зрения. Дальше шести только серый. @internal */
 export const CHART_TONES: readonly ChartTone[] = ["blue", "green", "yellow", "purple", "red", "cyan"];
 
-/** Цвет по месту в списке: седьмой и дальше серые, автор получает предупреждение. */
+/** Цвет по месту в списке: седьмой и дальше серые, автор получает предупреждение. @internal */
 export function tonesOf(component: string, tones: readonly (ChartTone | undefined)[]): ChartTone[] {
   return tones.map((tone, index) => {
     if (tone) return tone;
@@ -33,7 +33,7 @@ export function tonesOf(component: string, tones: readonly (ChartTone | undefine
   });
 }
 
-/** Число или пропуск: `null`, `undefined` и `NaN` значения не имеют. */
+/** Число или пропуск: `null`, `undefined` и `NaN` значения не имеют. @internal */
 export const numberOf = (value: number | null | undefined): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
 
@@ -45,7 +45,7 @@ const RUB = " ₽";
 // Минус ноль печатается как «-0»
 const clean = (value: number) => (Object.is(value, -0) ? 0 : value);
 
-/** «12 500», «4 990 ₽», «42%», «—» для пропуска. */
+/** «12 500», «4 990 ₽», «42%», «—» для пропуска. @internal */
 export function formatValue(value: number | null | undefined, format: ChartFormat = "number"): string {
   const number = numberOf(value);
   if (number === null) return "—";
@@ -54,13 +54,13 @@ export function formatValue(value: number | null | undefined, format: ChartForma
   return formatGrouped(number) + (format === "currency" ? RUB : "");
 }
 
-/** Подпись деления оси: от 10 000 коротко, «10 тыс.», «1,2 млн». */
+/** Подпись деления оси: от 10 000 коротко, «10 тыс.», «1,2 млн». @internal */
 export function formatTick(value: number, format: ChartFormat, compact: boolean): string {
   if (typeof format === "function" || format === "percent" || !compact) return formatValue(value, format);
   return SHORT().format(clean(value)) + (format === "currency" ? RUB : "");
 }
 
-/** Доля в процентах для подписи: «42%», «7,5%». */
+/** Доля в процентах для подписи: «42%», «7,5%». @internal */
 export const formatShare = (share: number): string => `${SHARE().format(share)}%`;
 
 /** Ось значений: пределы, деления и место значения от 0 (низ) до 1 (верх). */
@@ -76,7 +76,7 @@ export interface ChartScale {
 
 const round = (value: number) => clean(Number(value.toPrecision(12)));
 
-/** Деления с круглым шагом 1, 2, 2,5 или 5 на степень десяти, от трёх до шести. Ноль всегда на оси. */
+/** Деления с круглым шагом 1, 2, 2,5 или 5 на степень десяти, от трёх до шести. Ноль всегда на оси. @internal */
 export function scaleOf(values: readonly number[]): ChartScale {
   const min = Math.min(0, ...values);
   const max = Math.max(0, ...values);
@@ -100,27 +100,27 @@ export function scaleOf(values: readonly number[]): ChartScale {
   return { lo, hi, ticks, hidden: false, compact: Math.max(Math.abs(lo), Math.abs(hi)) >= 10000 };
 }
 
-/** Место значения на оси: 0 внизу, 1 вверху. */
+/** Место значения на оси: 0 внизу, 1 вверху. @internal */
 export const placeOf = (scale: ChartScale, value: number): number => (value - scale.lo) / (scale.hi - scale.lo);
 
 const MONTHS_SHORT = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
 const isMonth = (text: string) => /^\d{4}-\d\d$/.test(text) && isDate(`${text}-01`);
 
-/** Подпись под осью: дата `YYYY-MM-DD` как «2 дек», месяц `YYYY-MM` как «дек», остальное как есть. */
+/** Подпись под осью: дата `YYYY-MM-DD` как «2 дек», месяц `YYYY-MM` как «дек», остальное как есть. @internal */
 export function axisText(category: string): string {
   if (isDate(category)) return `${Number(category.slice(8))} ${MONTHS_OF_SHORT[Number(category.slice(5, 7)) - 1]}`;
   if (isMonth(category)) return MONTHS_SHORT[Number(category.slice(5)) - 1]!;
   return category;
 }
 
-/** Подпись в подсказке и таблице: «2 декабря 2026», «Декабрь 2026», остальное как есть. */
+/** Подпись в подсказке и таблице: «2 декабря 2026», «Декабрь 2026», остальное как есть. @internal */
 export function fullText(category: string): string {
   if (isDate(category)) return `${Number(category.slice(8))} ${MONTHS_OF[Number(category.slice(5, 7)) - 1]} ${category.slice(0, 4)}`;
   if (isMonth(category)) return monthTitle(category);
   return category;
 }
 
-/** Доли в процентах с одной цифрой после запятой, вместе ровно 100. */
+/** Доли в процентах с одной цифрой после запятой, вместе ровно 100. @internal */
 export function sharesOf(values: readonly number[]): number[] {
   const total = values.reduce((sum, value) => sum + value, 0);
   if (total <= 0) return values.map(() => 0);
@@ -136,7 +136,7 @@ export function sharesOf(values: readonly number[]): number[] {
   return tenths.map((value) => value / 10);
 }
 
-/** Ширина текста на глаз в пикселях при размере шрифта `size`: кириллица шире цифр. */
+/** Ширина текста на глаз в пикселях при размере шрифта `size`: кириллица шире цифр. @internal */
 export function textWidth(text: string, size = 12): number {
   let width = 0;
   for (const char of text) width += /[А-ЯЁA-Z]/.test(char) ? 0.72 : /[а-яёa-z]/.test(char) ? 0.6 : char === " " || char === "\u00a0" ? 0.3 : 0.56;
@@ -149,6 +149,7 @@ export type LabelAlign = "start" | "middle" | "end";
 /**
  * Какие подписи оси показать, чтобы между ними оставалось 8 px: каждую n-ю с первой и последнюю, если влезает.
  * `centers` в пикселях от левого края, `width` вся ширина.
+ * @internal
  */
 export function thinLabels(texts: readonly string[], centers: readonly number[], width: number): Map<number, LabelAlign> {
   const shown = new Map<number, LabelAlign>();

@@ -62,7 +62,7 @@ interface SegmentProps {
   onPick: () => void;
 }
 
-/** Один вариант переключателя. Без подписи на экране её показывает подсказка. */
+/** Один вариант переключателя. Без подписи на экране её показывает подсказка. @internal */
 export function Segment({ option, kind = "radio", name, checked, required, disabled, busy, iconOnly, onPick }: SegmentProps) {
   const [tip, hint] = useTip(iconOnly ? option.label : null, false);
   return (

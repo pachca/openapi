@@ -53,13 +53,13 @@ export function Menu(props: MenuProps) {
   return <PlacedMenu {...props} />;
 }
 
-/** Где встаёт меню, для своих компонентов: справа от кнопки по её середине, как меню неотправленного сообщения в `Message`. */
+/** Где встаёт меню: под кнопкой или справа от неё по её середине, и отступ от кнопки. */
 interface Placement {
   side?: "bottom" | "right";
   sideOffset?: number;
 }
 
-/** `Menu` со стороной и отступом: внутри SDK, у автора меню всегда под кнопкой. */
+/** `Menu` со стороной и отступом от кнопки. @internal */
 export function PlacedMenu({ trigger, items, align, side = "bottom", sideOffset = 8, className, style, id, ref }: MenuProps & Placement) {
   const [busy, run] = useBusy();
   const [open, setOpen] = useState(false);
@@ -102,7 +102,7 @@ type Shown = MenuAction | MenuGroup | "divider";
 
 const isGroup = (item: Shown): item is MenuGroup => typeof item === "object" && "group" in item;
 
-/** Пункты, подписи групп и черты меню: общая часть `Menu` и `ContextMenu`. Подпись с пунктами после неё до черты или следующей подписи это одна группа: диктор читает подпись, стрелки её пропускают. */
+/** Пункты, подписи групп и черты меню. Подпись с пунктами после неё до черты или следующей подписи это одна группа: диктор читает подпись, стрелки её пропускают. @internal */
 export function MenuList({ items, onSelect }: { items: readonly Shown[]; onSelect: (item: MenuAction) => void }) {
   const out: ReactNode[] = [];
   for (let i = 0; i < items.length; ) {
@@ -159,7 +159,7 @@ function Item({ item, onSelect }: { item: MenuAction; onSelect: () => void }) {
   );
 }
 
-/** Убрать пустые пункты, подписи без пунктов под ними и черты, которым после этого нечего разделять. */
+/** Убрать пустые пункты, подписи без пунктов под ними и черты, которым после этого нечего разделять. @internal */
 export function tidy(items: readonly MenuItem[]): Shown[] {
   const shown: Shown[] = [];
   const last = () => shown[shown.length - 1];

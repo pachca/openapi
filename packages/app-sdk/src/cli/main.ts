@@ -28,6 +28,7 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
   pull <папка> --app <id>   исходники текущей версии в новую папку, копию с --mode <режим>
   logs [-n 50] [-f]         журнал приложения на платформе, записи в stdout
   secret set|rm NAME        задать (скрытым вводом или из stdin) или удалить секрет приложения
+  secret set NAME --basic   сохранить логин:пароль в Base64 для заголовка с prefix "Basic "
   secret list               имена секретов
   connector set|rm NAME     OAuth-клиент коннектора (вход в сервис от имени сотрудника): задать или удалить, секрет скрытым вводом
       --authorize-url <адрес> --token-url <адрес> --client-id <id>   вместо вопросов, секрет всё равно спрашивается или идёт из stdin
@@ -64,6 +65,7 @@ const OPTIONS = {
   n: { type: 'string', short: 'n' },
   follow: { type: 'boolean', short: 'f' },
   'approve-consent-screen': { type: 'string' },
+  basic: { type: 'boolean' },
   force: { type: 'boolean' },
   shots: { type: 'boolean' },
   view: { type: 'string', multiple: true },
@@ -103,6 +105,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     io.err(HELP);
     return f.help ? 0 : EXIT.usage;
   }
+  if (f.basic && (cmd !== 'secret' || rest[0] !== 'set')) throw new CliError('--basic только для secret set NAME', EXIT.usage);
   const mode = f.mode ?? 'production';
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(mode)) throw new CliError('--mode: латиница в нижнем регистре, цифры и -, например staging', EXIT.usage);
   const auth = { profile: f.profile };
@@ -146,7 +149,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
       return 0;
     }
     case 'secret':
-      await secret(io, await resolveApi(io, auth), t, rest[0], rest[1]);
+      await secret(io, await resolveApi(io, auth), t, rest[0], rest[1], f.basic);
       return 0;
     case 'connector':
       await connector(io, await resolveApi(io, auth), t, rest[0], rest[1], { authorizeUrl: f['authorize-url'], tokenUrl: f['token-url'], clientId: f['client-id'] });

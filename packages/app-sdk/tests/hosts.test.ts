@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { readFileSync } from "node:fs";
+import { connection } from "../src/rights.ts";
 import { browserHostError, browserHostProblems } from "../src/hosts.ts";
 import { artifactProblems, type BuiltApp } from "../src/app.ts";
 import declarations from "../contract/declarations.json" with { type: "json" };
@@ -60,4 +61,29 @@ test("хосты Пачки: ни browser.ts, ни fetch, ни подключе�
     assert.deepEqual(artifactProblems(withHost(h, true), declarations.tables), [], h);
     assert.deepEqual(artifactProblems(withConnector(h), declarations.tables), [], h);
   }
+});
+
+test("подключение с несколькими заголовками", () => {
+  const host = "bi.example.com";
+  const app = withHost(host, false);
+  const headers = [
+    { header: "Authorization", secret: "BASIC", prefix: "Basic " },
+    { header: "X-API-Key", secret: "KEY" },
+  ];
+  app.connections = { [host]: connection({ host, headers }) };
+  assert.deepEqual(artifactProblems(app, declarations.tables), []);
+  for (const bad of [
+    { header: "authorization", secret: "OTHER" },
+    { header: "Host", secret: "OTHER" },
+    { header: "X-Other", secret: "KEY" },
+    { header: "X-Other", secret: "OTHER", prefix: "\n" },
+  ]) {
+    app.connections = { [host]: { headers: [...headers, bad] } };
+    assert.ok(artifactProblems(app, declarations.tables).length);
+  }
+  const many = Array.from({ length: 21 }, (_, i) => ({ header: `X-Key-${i}`, secret: `KEY_${i}` }));
+  app.connections = { [host]: { headers: many.slice(0, 20) } };
+  assert.deepEqual(artifactProblems(app, declarations.tables), []);
+  app.connections = { [host]: { headers: many } };
+  assert.ok(artifactProblems(app, declarations.tables).includes("ключей подключений больше 20"));
 });

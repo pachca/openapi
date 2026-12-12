@@ -34,9 +34,9 @@
     /* Заголовку остаётся не меньше 96 пикселей (девять-десять букв): кнопки, которым не хватило места, переносятся строкой ниже в своей ячейке */
     .pui-page-head-rows, .pui-page-head-rows.pui-page-head-search { grid-template-columns: minmax(min(96px, 100%), 1fr) minmax(0, max-content) var(--pui-bar-end); }
     .pui-page-head-rows > .pui-page-bar > .pui-page-actions { padding-block: 11px; }
-    .pui-page-head-rows > .pui-page-bar > .pui-page-search { grid-row: 3; grid-column: 1 / -1; margin: 0 -20px; padding: 12px 20px; border-top: 1px solid var(--pui-border); }
+    .pui-page-head-rows > .pui-page-bar > .pui-page-search { grid-row: 3; grid-column: 1 / -1; margin: 0 -20px; padding: 11px 20px 12px; border-top: 1px solid var(--pui-border); }
     .pui-page-head.pui-page-head-search { flex-wrap: wrap; }
-    .pui-page-head > .pui-page-search { flex: 1 1 100%; order: 1; margin: 0; padding: 12px 20px; border-top: 1px solid var(--pui-border); }
+    .pui-page-head > .pui-page-search { flex: 1 1 100%; order: 1; margin: 0; padding: 11px 20px 12px; border-top: 1px solid var(--pui-border); }
     .pui-page-head > .pui-page-search:only-child { border-top: 0; }
     .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) { flex-wrap: wrap; }
     .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-tabs { flex-basis: 0; }

@@ -159,10 +159,10 @@ test("Page: шапка без заголовка с поиском в узком
   const both = ":not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions)";
   expect(block).toContain(`> .pui-page-head${both} > .pui-page-search { margin-right: 0; }`);
   expect(block).toContain(`> .pui-page-head${both} > .pui-page-actions { padding-right: var(--pui-controls-end); }`);
-  // Кнопок под вкладки правила больше нет: тесно, вкладки опускаются, строка идёт справа налево
+  // Кнопок под вкладки правила больше нет, вкладки не опускаются: одна строка, вкладки прокручиваются, поиск в узком окне своей строкой
   expect(css).not.toContain("уходят под вкладки: угол");
-  expect(css).toContain(`.pui-page-head${both} { flex-direction: row-reverse; }`);
-  expect(css).toContain(`.pui-page-head${both} > .pui-page-tabs { order: 3; }`);
+  expect(css).toContain(`.pui-page-head${both} { flex-wrap: nowrap; }`);
+  expect(css).not.toContain("row-reverse");
   // Кнопки-значки в верхней строке рядом со сжатыми вкладками, как в шапке без поиска
   expect(css).toContain(
     ".pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-tabs { flex-basis: 0; }"

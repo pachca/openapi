@@ -97,7 +97,7 @@
   .pui-picker[data-disabled] .pui-picker-input[data-chosen]::placeholder { color: inherit; }
   .pui-picker-chips { display: flex; flex: 1; flex-wrap: wrap; align-items: center; min-width: 0; max-height: 198px; padding: 3px 14px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--pui-border) transparent; }
   .pui-picker-chips > .pui-picker-input { margin: 4px 0; }
-  .pui-picked { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 20px; margin: 4px 0; padding-right: 8px; font-size: 13px; line-height: 20px; font-weight: 500; cursor: default; }
+  .pui-picked { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 20px; margin: 4px 0; padding-right: 8px; line-height: 20px; font-weight: 500; cursor: default; }
   /* Теги: кружок, название и крестик с теми же промежутками, что у сотрудников (6 и крестик на -4), фишки через 8 */
   .pui-picked[data-tag] { margin: 4px 8px 4px 0; padding-right: 0; }
   .pui-picked:focus-visible { outline-offset: 0; border-radius: var(--pui-radius-xs); }

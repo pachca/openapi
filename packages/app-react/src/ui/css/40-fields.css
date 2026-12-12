@@ -58,10 +58,10 @@
   .pui-own-group { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
   .pui-own-field > select { padding-inline: 10px; }
   /* Несколько строк как Textarea веба: 13/20, отступы 7 7 7 14, без тени. Двойной класс сильнее общего правила рамки выше */
-  .pui-own-field.pui-own-field > textarea { width: 100%; min-height: 76px; padding: 7px 7px 7px 14px; font-size: 13px; box-shadow: none; resize: vertical; }
+  .pui-own-field.pui-own-field > textarea { width: 100%; min-height: 76px; padding: 7px 7px 7px 14px; box-shadow: none; resize: vertical; }
 
   /* Несколько строк */
-  .pui-textarea { display: block; width: 100%; min-height: 36px; max-height: 336px; padding: 7px 7px 7px 14px; font-size: 13px; box-shadow: none; resize: vertical; scrollbar-width: thin; }
+  .pui-textarea { display: block; width: 100%; min-height: 36px; max-height: 336px; padding: 7px 7px 7px 14px; box-shadow: none; resize: vertical; scrollbar-width: thin; }
   .pui-textarea[data-autosize] { resize: none; }
 
   /* Поиск */

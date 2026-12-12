@@ -63,7 +63,7 @@ export function ConfirmExample() {
     toast("Заявка удалена", { tone: "success" });
   };
   return (
-    <Button icon="trash-2" onClick={drop}>
+    <Button icon="trash" onClick={drop}>
       Удалить заявку
     </Button>
   );

@@ -1159,7 +1159,7 @@ test("Table: selectedActions справа в шапке первого стол�
       selected={selected}
       onSelectedChange={onSelectedChange}
       onSortChange={onSortChange}
-      selectedActions={<IconButton icon="trash-2" label="Удалить" onClick={remove} />}
+      selectedActions={<IconButton icon="trash" label="Удалить" onClick={remove} />}
     />
   );
   const el = await render(table([1, 2]));

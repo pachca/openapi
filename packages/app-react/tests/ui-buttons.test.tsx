@@ -133,7 +133,7 @@ test("Button: danger красит любую кнопку: у primary залив
     <>
       <Button variant="primary" danger>Удалить</Button>
       <Button danger>Сбросить</Button>
-      <Button variant="ghost" icon="trash-2" danger>Удалить бота</Button>
+      <Button variant="ghost" icon="trash" danger>Удалить бота</Button>
       <Button variant="link" danger>Отозвать</Button>
       <Button>Отменить</Button>
     </>

@@ -25,7 +25,7 @@ export function CardScreen() {
 
   return (
     <Page width="narrow">
-      <Card title={item.title} back={<Link to="/items" />} actions={item.canEdit && <IconButton icon="trash-2" label="Удалить" tone="danger" onClick={drop} />}>
+      <Card title={item.title} back={<Link to="/items" />} actions={item.canEdit && <IconButton icon="trash" label="Удалить" tone="danger" onClick={drop} />}>
         <Facts
           items={[
             { label: "Статус", value: <Badge tone={TONES[item.status]}>{STATUSES[item.status]}</Badge> },

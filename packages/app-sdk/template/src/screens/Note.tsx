@@ -26,7 +26,7 @@ export function NoteScreen() {
   // Вложенный Page только сужает колонку экрана, вкладки остаются у общего
   return (
     <Page width="narrow">
-      <Card title="Заметка" description={day.format(note._creationTime)} back={<Link to="/notes" />} actions={<IconButton icon="trash-2" label="Удалить" tone="danger" onClick={onRemove} />}>
+      <Card title="Заметка" description={day.format(note._creationTime)} back={<Link to="/notes" />} actions={<IconButton icon="trash" label="Удалить" tone="danger" onClick={onRemove} />}>
         <Text>{note.text}</Text>
         <Row>
           <Button variant="primary" busy={send.isRunning} onClick={() => send.start({ text: note.text })}>

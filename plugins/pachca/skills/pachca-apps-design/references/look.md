@@ -124,13 +124,14 @@ Components were renamed in the release of December 2026. After `npm install @pac
 | A number on an icon `<Badge value={3} />`           | `<Counter value={3} />`                                                                                                                 |
 | A pill filled with an own colour `<Tag color="#…">` | The same `Tag` with `color` draws a dot of it next to the name: keep it for a category from the data, a status is a `Badge` with `tone` |
 | `<Page width="wide">`                               | No `width`: `full` is the default. A record and settings keep `narrow`                                                                  |
+| Icons `trash-2`, `pencil`, `reply`                  | `trash`, `edit`, `corner-up-left`: the icons of Pachca's message menu; `corner-up-right` and `pin-off` are new                          |
 | `<Button variant="danger">`                         | `<Button danger>`; the main button of a deleting window `<Button variant="primary" danger>`                                             |
 | A `ghost` button with `arrow-left` above a record   | `back={<Link to="/items" />}` of the record's `Card`                                                                                    |
 | `LoadMore` under a `List` or a `Table`              | `hasMore` and `onLoadMore` of the `List` or `Table`, `more="button"` when blocks follow; `LoadMore` stays after a grid of cards         |
 | `<LoadMore onLoad={…}>` after a grid of cards       | `<LoadMore onLoadMore={…}>`: the same name as on `List` and `Table`                                                                     |
 | `onFiles={(files) => …}` of a `FileInput`           | `onFile={(file, upload) => pachca.files.upload(file, upload)}`: called for each file, its ✕ cancels that upload                         |
 
-Search the folder for each before `check`: `grep -rn -e "<Tag " -e "tag=" -e "<Badge value" -e 'width="wide"' -e 'variant="danger"' -e "arrow-left" -e "<LoadMore" -e "onLoad=" -e "onFiles=" -e "status:" src`.
+Search the folder for each before `check`: `grep -rn -e "<Tag " -e "tag=" -e "<Badge value" -e 'width="wide"' -e 'variant="danger"' -e "trash-2" -e '"pencil"' -e '"reply"' -e "arrow-left" -e "<LoadMore" -e "onLoad=" -e "onFiles=" -e "status:" src`.
 
 ## Back to Pachca's design system
 

@@ -53,7 +53,7 @@ export function IconButtonExample() {
       <IconButton icon="settings" label="Настройки" render={<Link to="/settings" />} />
       <IconButton icon="panel-left" label="Разделы" tone="default" onClick={() => toast("Открыли разделы")} />
       <IconButton icon="x" label="Убрать адрес" size="lg" onClick={() => toast("Адрес убран")} />
-      <IconButton icon="trash-2" label="Удалить" tone="danger" onClick={() => toast("Заявка удалена")} />
+      <IconButton icon="trash" label="Удалить" tone="danger" onClick={() => toast("Заявка удалена")} />
     </Row>
   );
 }
@@ -64,11 +64,11 @@ export function MenuExample() {
     <Menu
       trigger={<IconButton icon="ellipsis" label="Действия с заявкой" />}
       items={[
-        { label: "Изменить", icon: "pencil", onSelect: () => toast("Открыли заявку") },
+        { label: "Изменить", icon: "edit", onSelect: () => toast("Открыли заявку") },
         { label: "Без уведомлений", icon: "bell-off", checked: muted, onSelect: () => setMuted(!muted) },
         { label: "Открыть архив", icon: "archive", render: <Link to="/archive" /> },
         "divider",
-        { label: "Удалить", icon: "trash-2", tone: "red", onSelect: () => toast("Заявка удалена") },
+        { label: "Удалить", icon: "trash", tone: "red", onSelect: () => toast("Заявка удалена") },
       ]}
     />
   );
@@ -158,9 +158,9 @@ export function ContextMenuExample() {
     <ContextMenu
       items={[
         { label: "Открыть", icon: "eye", onSelect: () => toast("Открыли заявку") },
-        { label: "Изменить", icon: "pencil", onSelect: () => toast("Изменили заявку") },
+        { label: "Изменить", icon: "edit", onSelect: () => toast("Изменили заявку") },
         "divider",
-        { label: "Удалить", icon: "trash-2", tone: "red", onSelect: () => toast("Заявку удалили") },
+        { label: "Удалить", icon: "trash", tone: "red", onSelect: () => toast("Заявку удалили") },
       ]}
     >
       <Card title="Монитор 27 дюймов" description="Нажмите правой кнопкой, на телефоне долгим нажатием" />

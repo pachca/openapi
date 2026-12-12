@@ -124,7 +124,7 @@ function Status({ status, onRetry, onDelete, body }: Pick<MessageProps, "status"
         items={[
           onRetry && { label: "Повторить отправку", icon: "rotate-cw", onSelect: onRetry },
           hasText && { label: "Скопировать текст", icon: "copy", onSelect: copy },
-          onDelete && { label: "Удалить сообщение", icon: "trash-2", onSelect: onDelete },
+          onDelete && { label: "Удалить сообщение", icon: "trash", onSelect: onDelete },
         ]}
       />
       {hint}

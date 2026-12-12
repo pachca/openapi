@@ -425,7 +425,7 @@ test("Card: back без title предупреждает автора и стр�
 test("Card: footer под телом под чертой, кнопки внутри работают сами", async () => {
   const remove = vi.fn();
   await show(
-    <Card title="Удаление бота" footer={<Button variant="ghost" icon="trash-2" danger onClick={remove}>Удалить бота</Button>}>
+    <Card title="Удаление бота" footer={<Button variant="ghost" icon="trash" danger onClick={remove}>Удалить бота</Button>}>
       <Text>Бот исчезнет из всех чатов.</Text>
     </Card>
   );

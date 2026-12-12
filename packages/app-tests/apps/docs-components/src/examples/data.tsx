@@ -177,7 +177,7 @@ export function TableSelectExample() {
       selectedTitle={(count) => `Счетов: ${count}`}
       selectedActions={
         <>
-          <IconButton icon="trash-2" label="Удалить" onClick={() => setSelected([])} />
+          <IconButton icon="trash" label="Удалить" onClick={() => setSelected([])} />
           <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[{ label: "Оплатить", icon: "check", onSelect: () => toast("Счета оплачены", { tone: "success" }) }]} />
         </>
       }
@@ -263,7 +263,7 @@ export function CardExample() {
         title="Переезд в новый офис"
         description="14 декабря"
         actions={
-          <Button size="sm" icon="pencil">
+          <Button size="sm" icon="edit">
             Изменить
           </Button>
         }
@@ -286,7 +286,7 @@ export function CardExample() {
             </Button>
             <Button
               variant="ghost"
-              icon="trash-2"
+              icon="trash"
               danger
               onClick={async () => {
                 if (await confirm({ title: "Удаление бота", text: "Бот перестанет писать согласующим.", confirm: "Удалить", danger: true })) toast("Бот удалён");

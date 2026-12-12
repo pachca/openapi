@@ -97,7 +97,7 @@ const open = async (trigger: string) => {
 test("IconButton: подпись это имя кнопки, промис занимает кнопку и второй раз не вызывает", async () => {
   const job = later();
   let calls = 0;
-  await render(<IconButton icon="trash-2" label="Удалить" tone="danger" onClick={() => (calls++, job.promise)} />);
+  await render(<IconButton icon="trash" label="Удалить" tone="danger" onClick={() => (calls++, job.promise)} />);
   const button = $("button");
   assert.equal(button.getAttribute("aria-label"), "Удалить");
   assert.equal(button.getAttribute("type"), "button");
@@ -260,7 +260,7 @@ test("Menu: пустые пункты и лишние черты пропада�
   await render(
     <Menu
       trigger={dots}
-      items={["divider", false, { label: "Изменить", icon: "pencil", onSelect: () => edited++ }, "divider", null, "divider", { label: "Удалить", tone: "red" }, undefined, "divider"]}
+      items={["divider", false, { label: "Изменить", icon: "edit", onSelect: () => edited++ }, "divider", null, "divider", { label: "Удалить", tone: "red" }, undefined, "divider"]}
     />
   );
   await open("button");

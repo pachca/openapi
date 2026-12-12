@@ -52,7 +52,7 @@ export interface SidebarProps extends Base<HTMLDivElement> {
   footer?: ReactNode;
   /** Меню свёрнуто в значки. Работает вместе с `onCollapsedChange`, и тогда у каждого пункта должен быть значок */
   collapsed?: boolean;
-  /** Нажали «Свернуть» или «Развернуть». Пока свойства нет, кнопки нет */
+  /** Нажали «Свернуть» или «Развернуть». Кнопка стоит над пунктами. Пока свойства нет, кнопки нет */
   onCollapsedChange?: (collapsed: boolean) => unknown;
   /** Содержимое справа от меню: экран выбранного раздела. В узком месте меню становится кнопкой с названием раздела над ним */
   children?: ReactNode;
@@ -111,6 +111,14 @@ export function Sidebar({ label = "Разделы", items, value, onChange, head
             <Icon name={open ? "chevron-up" : "chevron-down"} size={16} />
           </Button>
           <div id={listId} className="pui-sidebar-panel" onClickCapture={(event) => (event.target as Element).closest(".pui-sidebar-item") && setOpen(false)}>
+            {collapsible && (
+              <IconButton
+                icon={shut ? "panel-left-open" : "panel-left-close"}
+                label={shut ? "Развернуть меню" : "Свернуть меню"}
+                className="pui-sidebar-collapse"
+                onClick={() => onCollapsedChange(!shut)}
+              />
+            )}
             {header && <div className="pui-sidebar-header">{header}</div>}
             <div className="pui-sidebar-groups">
               {groupsOf(items).map((group, index) => {
@@ -130,14 +138,6 @@ export function Sidebar({ label = "Разделы", items, value, onChange, head
               })}
             </div>
             {footer && <div className="pui-sidebar-footer">{footer}</div>}
-            {collapsible && (
-              <IconButton
-                icon={shut ? "panel-left-open" : "panel-left-close"}
-                label={shut ? "Развернуть меню" : "Свернуть меню"}
-                className="pui-sidebar-collapse"
-                onClick={() => onCollapsedChange(!shut)}
-              />
-            )}
           </div>
         </nav>
         <div className="pui-sidebar-content">{children}</div>

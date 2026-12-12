@@ -442,7 +442,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               month, onMonthChange, events, onEventClick, onDayClick, actions), Timeline(label, month, onMonthChange, rows, events,
               onDayClick, actions), weekStart(дата) даёт понедельник для запроса недели
     Значения  Badge(tone: gray | blue | green | yellow | red | purple, size: sm | md) плашка статуса или роли, md рядом с крупным заголовком, Tag(tone, color)
-              тег Пачки: кружок и название, в ячейке таблицы мельче, Counter(value), Dot(tone, children) кружок, с подписью «В сети»,
+              тег Пачки: кружок и название, Counter(value), Dot(tone, children) кружок, с подписью «В сети»,
               Person(name, src, description, presence, status), Avatar(name, src, size, presence) точка «в сети» на аватаре,
               AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг Person или Avatar:
               карточка сотрудника при наведении или нажатии

@@ -414,10 +414,10 @@
   .pui-sidebar-header, .pui-sidebar-footer { min-width: 0; }
   /* Строка над пунктами: название или логотип слева (с отступом 2: логотип 36 встаёт там же, где в свёрнутом меню по центру колонки в 40), справа кнопка сворачивания */
   .pui-sidebar-top { display: flex; align-items: center; gap: 8px; min-height: 36px; }
-  .pui-sidebar-top > .pui-sidebar-header { flex: 1 1 auto; padding-left: 2px; overflow: hidden; }
-  /* Логотип в строке: Avatar с мягкой тенью, как значок пространства в навигации. Тень не обрезается полем строки */
+  /* Поле сверху и снизу 8 убрано отрицательным отступом: тень логотипа не обрезается, а строка остаётся высотой 36 */
+  .pui-sidebar-top > .pui-sidebar-header { flex: 1 1 auto; margin-block: -8px; padding: 8px 0 8px 2px; overflow: hidden; }
+  /* Логотип в строке: Avatar с мягкой тенью, как значок пространства в навигации */
   .pui-sidebar-header .pui-avatar { box-shadow: var(--pui-shadow-sm); }
-  .pui-sidebar-top > .pui-sidebar-header { padding-block: 8px; margin-block: -8px; }
   /* Группы через 8 пикселей (mb-2), строки внутри вплотную, подпись группы строкой 36 пикселей 13/16, как в мобильной навигации веба */
   .pui-sidebar-groups { display: flex; flex-direction: column; gap: 8px; }
   .pui-sidebar-group { display: flex; flex-direction: column; gap: 0; }
@@ -457,6 +457,8 @@
     [data-collapsed] > .pui-sidebar .pui-sidebar-top { flex-direction: column; gap: 8px; }
     [data-collapsed] > .pui-sidebar .pui-sidebar-top > .pui-sidebar-header { display: flex; flex: none; justify-content: center; width: 100%; padding-left: 0; }
     [data-collapsed] > .pui-sidebar .pui-sidebar-header > :not(:first-child), [data-collapsed] > .pui-sidebar .pui-sidebar-header > :only-child > :not(:first-child) { display: none; }
+    /* Название строкой, без логотипа, в колонку 40 не помещается: в свёрнутом меню остаётся только кнопка */
+    [data-collapsed] > .pui-sidebar .pui-sidebar-header:not(:has(> *)) { display: none; }
   }
   [data-collapsed] > .pui-sidebar .pui-sidebar-collapse { margin: 0; }
   @media (hover: hover) {

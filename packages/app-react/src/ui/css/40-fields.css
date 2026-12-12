@@ -57,7 +57,7 @@
   .pui-own-field > :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select) { width: 100%; min-height: 36px; padding: 6px 14px; }
   .pui-own-group { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
   .pui-own-field > select { padding-inline: 10px; }
-  /* Несколько строк как Textarea веба: 13/20, отступы 7 7 7 14, без тени. Двойной класс сильнее общего правила рамки выше */
+  /* Несколько строк как Textarea веба: отступы 7 7 7 14, без тени, текст 14, как в остальных полях (в вебе 13). Двойной класс сильнее общего правила рамки выше */
   .pui-own-field.pui-own-field > textarea { width: 100%; min-height: 76px; padding: 7px 7px 7px 14px; box-shadow: none; resize: vertical; }
 
   /* Несколько строк */

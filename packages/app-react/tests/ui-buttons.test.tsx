@@ -184,13 +184,13 @@ test("Toggle: нажатая с названием как выбранный д�
     expect(group[0]!.selector, at).toContain(':not([aria-pressed="true"])');
   }
   // В узкой шапке Page кнопка со значком становится значком, нажатая остаётся нажатой
-  const narrow = rulesOf("20-layout.css").filter((one) => one.around.includes("@container pui (max-width: 511.98px)") && one.selector.includes('.pui-toggle[aria-pressed="true"]'));
+  const narrow = rulesOf("20-layout.css").filter((one) => one.around.includes("@container pui (max-width: 700px)") && one.selector.includes('.pui-toggle[aria-pressed="true"]'));
   expect(narrow.map((one) => one.body)).toEqual([
     "border-color: transparent; background: var(--pui-primary-soft); box-shadow: none; color: var(--pui-foreground-primary);",
     "color: var(--pui-foreground-disabled);",
   ]);
   // Два значка в узкой шапке стоят в ряд: сжимаются вкладки, а не кнопки
-  const row = rulesOf("20-layout.css").filter((one) => one.around.includes("@container pui (max-width: 511.98px)") && one.selector.endsWith(" > .pui-page-actions") && one.selector.includes("pui-button-compact"));
+  const row = rulesOf("20-layout.css").filter((one) => one.around.includes("@container pui (max-width: 700px)") && one.selector.endsWith(" > .pui-page-actions") && one.selector.includes("pui-button-compact"));
   expect(row.map((one) => one.body)).toContain("flex: none; flex-wrap: nowrap;");
 });
 

@@ -50,7 +50,7 @@
   .pui-sched-peek-meta { color: var(--pui-muted); font-size: 13px; line-height: 16px; }
   /* Узкое место: кнопка со значком справа становится значком, как в шапке экрана и в шапке веба (outline lg radius md):
      42×36, отступы 10 вокруг значка 20, тень только в светлой теме. Подпись остаётся именем для диктора */
-  @container pui (max-width: 511.98px) {
+  @container pui (max-width: 700px) {
     .pui-sched-actions > :is(.pui-button-with-icon, .pui-button-compact) { width: auto; padding: 0 10px; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: var(--pui-sched-action-shadow); color: var(--pui-foreground); font-size: 0; }
     @media (hover: hover) {
       .pui-sched-actions > :is(.pui-button-with-icon, .pui-button-compact):hover { border-color: var(--pui-sched-action-hover-border); background: var(--pui-sched-action-hover); }

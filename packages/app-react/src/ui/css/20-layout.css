@@ -83,11 +83,11 @@
      Выше липких заголовков таблицы и шкалы (до 5): их липкий верх сдвигает высота строки, её пишет Toolbar */
   :is(.pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column, .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child { position: sticky; top: 0; z-index: 10; margin: calc(-1 * var(--pui-gutter)) calc(-1 * var(--pui-gutter)) calc(-1 * var(--pui-gutter)); padding: 12px var(--pui-gutter); background: var(--pui-background-secondary); }
   .pui-compact-icon { display: none; }
-  /* Узкая верхняя строка, как в вебе: когда у всех кнопок есть значок, от них остаются значки, а вкладки прокручиваются.
+  /* Узкая верхняя строка (до 700, как шапка с заголовком), как в вебе: когда у всех кнопок есть значок, от них остаются значки, а вкладки прокручиваются.
      Кнопка-значок как в шапке веба (outline lg radius md): 42×36, отступы 10 вокруг значка 20, тень только в светлой теме.
      Иначе, и без поддержки :has, кнопки переносятся под вкладки. Невидимые стражи фокуса и aria-owns, которые base-ui ставит
      рядом с кнопкой открытого меню, кнопками не считаются: иначе по нажатию «⋯» шапка перестраивается, и меню закрывается */
-  @container pui (max-width: 511.98px) {
+  @container pui (max-width: 700px) {
     .pui-page-head:not(.pui-page-head-rows, .pui-page-head-search):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) { flex-wrap: nowrap; }
     /* Значки стоят в ряд и не сжимаются: сжимаются и прокручиваются вкладки, иначе два значка встают друг под другом */
     .pui-page-head:not(.pui-page-head-rows, .pui-page-head-search):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-actions { flex: none; flex-wrap: nowrap; }

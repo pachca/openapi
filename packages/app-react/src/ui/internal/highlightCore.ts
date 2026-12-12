@@ -1,6 +1,6 @@
 // Раскраска кода, как SyntaxHighlighter веба (legacy/ui/SyntaxHighlighter/SyntaxHighlighter.tsx): lowlight с общими
 // грамматиками highlight.js, 1С и PowerShell, те же псевдонимы и то же угадывание языка. Файл грузится отдельно через
-// import() в highlight.ts: приложение без блоков кода его не собирает, с ними запускает при первом блоке
+// import() в highlight.ts: приложение без блоков кода его не скачивает
 import $1c from "highlight.js/lib/languages/1c";
 import powershell from "highlight.js/lib/languages/powershell";
 import { common, createLowlight } from "lowlight";

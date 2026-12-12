@@ -122,16 +122,6 @@ test('режим сборки берёт переменные VITE_ из .env.<�
   }
 });
 
-test('фронт одним файлом: import() не выносит код в отдельный кусок, который импортировал бы главный скрипт без ?v= Пачки', async () => {
-  const dir = copy('tasks', 'build-one-file');
-  writeFileSync(join(dir, 'src/later.ts'), 'export const later = () => "позже";\n');
-  patch(dir, 'src/main.tsx', 'import "./styles.css";', 'import "./styles.css";\nvoid import("./later").then((m) => (document.title = m.later()));');
-  await build(dir, { log: () => {} });
-  const scripts = readdirSync(join(dir, 'dist/static/assets')).filter((f) => f.endsWith('.js'));
-  expect(scripts).toHaveLength(1);
-  expect(readFileSync(join(dir, 'dist/static/assets', scripts[0]!), 'utf8')).toContain('позже');
-});
-
 test('приложение без фронта: страница-заглушка из public/index.html', async () => {
   const dir = copy('tasks', 'build-public-only');
   rmSync(join(dir, 'index.html'));

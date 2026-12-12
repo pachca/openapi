@@ -194,8 +194,13 @@ export async function buildFront(dir: string, outDir: string, mode: string, log:
       outDir, emptyOutDir: true, assetsInlineLimit: graph.asset, sourcemap: options.sourcemap ?? false,
       // React, роутер и компоненты вместе больше порога Vite в 500 КБ, а предел платформы 10 МБ на сборку
       chunkSizeWarningLimit: 2000,
-      // "use client" в библиотеках React для браузерной сборки ничего не значит, предупреждение только шумит
-      rolldownOptions: { onwarn: (w, warn) => void (w.code !== 'MODULE_LEVEL_DIRECTIVE' && warn(w)) },
+      rolldownOptions: {
+        // "use client" в библиотеках React для браузерной сборки ничего не значит, предупреждение только шумит
+        onwarn: (w, warn) => void (w.code !== 'MODULE_LEVEL_DIRECTIVE' && warn(w)),
+        // Один файл, import() внутри него: Пачка подключает главный скрипт с ?v=версия, а отдельный кусок импортирует его
+        // по адресу без версии, браузер выполняет приложение второй раз, и второй createRoot перерисовывает экран с нуля
+        output: { codeSplitting: false },
+      },
     },
   });
   return graph.files();

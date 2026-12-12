@@ -236,7 +236,8 @@
   /* Кнопки Пачки в углу окна приложения: крестик и название ниже них */
   :root[data-pachca-controls] .pui-lightbox .pui-lightbox-close, :root[data-pachca-controls] .pui-lightbox-name { top: max(16px, env(safe-area-inset-top), var(--pui-controls-bottom)); }
   @container pui (max-width: 511.98px) {
-    .pui-lightbox-name { left: 16px; max-width: calc(100% - 84px); translate: none; }
+    /* В узком окне название слева в одной строке с крестиком: верх как у крестика, а не 8 пикселей веба над ним по центру */
+    .pui-lightbox-name { top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); max-width: calc(100% - 84px); translate: none; }
     .pui-lightbox-image { max-width: 100%; }
     .pui-lightbox-stage:not([data-kind="image"]) { padding: 56px 8px 80px; }
     /* Стрелки в нижний ряд к кнопкам: по краям они закрывают документ */

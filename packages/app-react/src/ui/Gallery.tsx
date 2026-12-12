@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import { useFileSrc } from "../files.js";
 import { Icon } from "./Icon.js";
 import { Lightbox } from "./Lightbox.js";
 import { Spinner } from "./Spinner.js";
@@ -7,7 +8,7 @@ import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 
 export interface GalleryImage {
-  /** Адрес картинки: `ctx.files.url(id)` или файл из `public/` */
+  /** Адрес картинки: `ctx.files.url(id)` или файл из `public/`. Новый адрес того же файла из `useQuery` картинку не перекачивает */
   src: string;
   /** Что на картинке: читает экранный диктор, а кнопка называется «Открыть фото …» */
   alt: string;
@@ -51,9 +52,12 @@ interface TileProps {
 }
 
 function Tile({ image, one, onOpen }: TileProps) {
+  // Адрес файла приложения держит useFileSrc: новый адрес того же файла не показывает кружок и не качает картинку заново
+  const file = useFileSrc(image.src);
+  const src = file.src ?? image.src;
   const [state, setState] = useState<{ src: string; status: "loaded" | "failed"; natural?: Size }>();
-  const status = state?.src === image.src ? state.status : "loading";
-  const size = sizeOf(image) ?? (state?.src === image.src ? state.natural : undefined);
+  const status = state?.src === src ? state.status : "loading";
+  const size = sizeOf(image) ?? (state?.src === src ? state.natural : undefined);
   const ratio = size ? size.width / size.height : undefined;
   let style: CSSProperties | undefined;
   let imgStyle: CSSProperties | undefined;
@@ -66,16 +70,17 @@ function Tile({ image, one, onOpen }: TileProps) {
   }
   const img = (
     <img
-      src={image.src}
+      src={src}
       alt=""
       loading="lazy"
       decoding="async"
       style={imgStyle}
       onLoad={(event) => {
         const { naturalWidth, naturalHeight } = event.currentTarget;
-        setState({ src: image.src, status: "loaded", natural: naturalWidth && naturalHeight ? { width: naturalWidth, height: naturalHeight } : undefined });
+        setState({ src, status: "loaded", natural: naturalWidth && naturalHeight ? { width: naturalWidth, height: naturalHeight } : undefined });
       }}
-      onError={() => setState({ src: image.src, status: "failed" })}
+      // Истёкший адрес useFileSrc сменит на свежий, сломанной картинка считается, только когда свежего нет
+      onError={() => file.onError() || setState({ src, status: "failed" })}
     />
   );
   const props = {

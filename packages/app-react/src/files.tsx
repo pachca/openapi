@@ -42,12 +42,13 @@ export interface FileSrc {
  * - Картинка на экране не перекачивается: `src` не меняется, когда запрос прислал новый адрес того же файла.
  * - Новый показ того же файла берёт прошлый адрес, пока он действует, и браузер находит картинку в кэше.
  * - Ошибка загрузки (адрес истёк, пока картинка грузилась) переключает на последний адрес из запроса.
+ * - Не загрузилась, а свежего адреса ещё не было: следующий адрес того же файла из запроса пробуется сам.
  *
  * Другой файл показывается сразу. Адрес не из `ctx.files.url` (статика, `data:`) отдаётся как есть.
  */
 export function useFileSrc(url: string | null | undefined): FileSrc {
   const fresh = url ? parse(url) : null;
-  const [state, setState] = useState<{ key: string | null; src: string | undefined }>(() => ({
+  const [state, setState] = useState<{ key: string | null; src: string | undefined; failed?: boolean }>(() => ({
     key: fresh?.uuid ?? url ?? null,
     src: fresh ? pick(fresh) : (url ?? undefined),
   }));
@@ -56,9 +57,17 @@ export function useFileSrc(url: string | null | undefined): FileSrc {
   if (key !== state.key) {
     current = { key, src: fresh ? pick(fresh) : (url ?? undefined) };
     setState(current);
+  } else if (state.failed && fresh && fresh.url !== state.src) {
+    // Показанный адрес не загрузился, а запрос прислал новый: пробуем его
+    shown.set(fresh.uuid, fresh);
+    current = { key, src: fresh.url };
+    setState(current);
   }
   const onError = () => {
-    if (!fresh || current.src === fresh.url) return false;
+    if (!fresh || current.src === fresh.url) {
+      if (!current.failed) setState({ ...current, failed: true });
+      return false;
+    }
     shown.set(fresh.uuid, fresh);
     setState({ key, src: fresh.url });
     return true;

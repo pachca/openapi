@@ -1,4 +1,5 @@
 import { useRef, useState, type FocusEvent, type PointerEvent, type ReactElement } from "react";
+import { useFileSrc } from "../files.js";
 import { Icon } from "./Icon.js";
 import { IconButton } from "./IconButton.js";
 import { ICONS, type IconName } from "./icons.js";
@@ -75,8 +76,10 @@ export function Attachment({ name, size, icon, color, thumbnail, onOpen, render,
   const kind = kindOf(name);
   const glyph = icon ? undefined : GLYPHS[kind.icon as Glyph];
   // Картинка в плитке, как FileThumbnail веба: у картинки и видео, проявляется после загрузки, сломанная возвращает значок
+  // Адрес файла приложения держит useFileSrc: новый адрес той же миниатюры её не перекачивает
+  const file = useFileSrc(thumbnail);
   const [thumb, setThumb] = useState<{ src: string; state: "loading" | "loaded" | "failed" }>();
-  const thumbState = thumb?.src === thumbnail ? thumb?.state : "loading";
+  const thumbState = thumb?.src === file.src ? thumb?.state : "loading";
   const pictured = thumbnail !== undefined && thumbState !== "failed" && (kind.icon === "image" || kind.icon === "video");
   const nameRef = useRef<HTMLSpanElement>(null);
   // Подсказка с полным названием, только когда оно обрезано: как BaseTooltip у файла в вебе (offsetWidth < scrollWidth)
@@ -93,13 +96,13 @@ export function Attachment({ name, size, icon, color, thumbnail, onOpen, render,
         {pictured ? (
           <>
             <img
-              src={thumbnail}
+              src={file.src}
               alt=""
               loading="lazy"
               decoding="async"
               data-loaded={thumbState === "loaded" || undefined}
-              onLoad={() => setThumb({ src: thumbnail, state: "loaded" })}
-              onError={() => setThumb({ src: thumbnail, state: "failed" })}
+              onLoad={() => file.src && setThumb({ src: file.src, state: "loaded" })}
+              onError={() => file.onError() || (file.src && setThumb({ src: file.src, state: "failed" }))}
             />
             {kind.icon === "video" && (
               <span className="pui-attachment-play">

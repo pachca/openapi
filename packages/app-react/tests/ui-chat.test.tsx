@@ -566,13 +566,16 @@ test("Lightbox: картинка не открылась, кнопка «Ска�
   expect(onClose).toHaveBeenCalled();
 });
 
-test("Lightbox: документ HTML знает тему Пачки, на телефоне стрелка «Дальше» без пустого места перед ней", () => {
+test("Lightbox: документ HTML знает тему Пачки, на телефоне стрелка «Дальше» без пустого места перед ней, название в строку с крестиком", () => {
   expect(withTheme("<!doctype html><html lang=ru><body>x</body></html>", true)).toBe('<!doctype html><html data-pachca-theme="dark" lang=ru><body>x</body></html>');
   expect(withTheme("<h1>Без html</h1>", false)).toBe("<h1>Без html</h1>");
   const css = readFileSync("src/ui/css/78-chat.css", "utf8");
   expect(css).toContain('.pui-lightbox-frame[data-dark] { background: var(--pui-background); color-scheme: dark; }');
   expect(css).toContain('.pui-lightbox-stage:not([data-kind="image"]) ~ .pui-lightbox-next { right: auto; left: max(16px, env(safe-area-inset-left)); }');
   expect(css).toContain('.pui-lightbox-stage:not([data-kind="image"]) ~ .pui-lightbox-prev ~ .pui-lightbox-next { left: calc(max(16px, env(safe-area-inset-left)) + 48px); }');
+  // В узком окне название слева на одной линии с крестиком
+  expect(css).toContain(".pui-lightbox-name { top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left));");
+  expect(css).toContain(".pui-lightbox .pui-lightbox-close { position: absolute; top: max(16px, env(safe-area-inset-top));");
 });
 
 test("Lightbox: чем показать, решает расширение, остальное предлагает скачать", async () => {

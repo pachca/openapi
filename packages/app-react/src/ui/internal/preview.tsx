@@ -135,12 +135,16 @@ const pretty = (code: string) => {
 };
 
 /** Всё, что не картинка. */
-export function FileView({ file, kind, onDownload }: { file: LightboxFile; kind: Exclude<LightboxKind, "image">; onDownload?: (() => unknown) | undefined }) {
+export function FileView({ file, kind, onExpired, onDownload }: { file: LightboxFile; kind: Exclude<LightboxKind, "image">; onExpired?: () => boolean; onDownload?: (() => unknown) | undefined }) {
   const media = kind === "video" || kind === "audio";
   const text = kind === "html" || kind === "markdown" || kind === "text";
   const remote = useRemote(media || text ? file.src : null, media ? "url" : "text", media ? (mimeOf(file) ?? (kind === "video" ? "video/mp4" : "audio/mpeg")) : undefined);
   const [broken, setBroken] = useState(false);
   const dark = useSyncExternalStore(subscribeTheme, readDark, () => false);
+  // Не прочитался по истёкшему адресу: просмотр берёт свежий, и FileView начинается заново с новым ключом
+  useEffect(() => {
+    if (remote.status === "failed") onExpired?.();
+  }, [remote.status]);
 
   if (kind === "other") return <NoPreview title="Этот файл без превью" onDownload={onDownload} />;
   if (broken || remote.status === "failed") return <NoPreview title="Не удалось открыть файл" onDownload={onDownload} />;

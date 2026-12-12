@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
+import { useFileSrc } from "../files.js";
 import { IconButton } from "./IconButton.js";
 import { Spinner } from "./Spinner.js";
 import type { Base } from "./internal/base.js";
@@ -11,7 +12,7 @@ import { FileView, NoPreview, kindOf, mimeOf, fileExtension, useRemote } from ".
 export type LightboxKind = "image" | "video" | "audio" | "html" | "markdown" | "text" | "other";
 
 export interface LightboxFile {
-  /** Адрес файла: `ctx.files.url(id)` или файл из `public/` */
+  /** Адрес файла: `ctx.files.url(id)` или файл из `public/`. Новый адрес того же файла из `useQuery` не перезагружает его: видео не начинается сначала */
   src: string;
   /** Имя файла «Отчёт.html» или что на картинке: видно сверху. Расширение говорит, чем показать файл */
   name: string;
@@ -58,11 +59,19 @@ export function Lightbox({ files, defaultIndex = 0, onClose, onDownload, classNa
   const index = clamp(wanted, 0, files.length - 1);
   const file = files[index];
   const kind = file ? kindOf(file) : "other";
+  // Адрес файла приложения держит useFileSrc: новый адрес того же файла не перезагружает картинку, видео и документ,
+  // истёкший он меняет на свежий
+  const held = useFileSrc(file?.src);
+  const src = held.src ?? file?.src;
   // SVG платформа отдаёт без типа: img покажет его только из Blob
   const vector = !!file && kind === "image" && fileExtension(file) === "svg";
-  const remote = useRemote(vector ? file.src : null, "url", vector ? mimeOf(file) : undefined);
-  const source = !vector ? file?.src : remote.status === "ready" ? remote.value : undefined;
+  const remote = useRemote(vector ? (src ?? null) : null, "url", vector ? mimeOf(file) : undefined);
+  const source = !vector ? src : remote.status === "ready" ? remote.value : undefined;
   const status = vector && remote.status === "failed" ? "failed" : source && state?.src === source ? state.status : "loading";
+  // SVG читается fetch: не прочитался по истёкшему адресу, пробуем свежий
+  useEffect(() => {
+    if (vector && remote.status === "failed") held.onError();
+  }, [vector, remote.status]);
 
   /** Увеличенная картинка не помещается в окно: тогда её тянут */
   const overflows = (scale: number) => {
@@ -225,7 +234,7 @@ export function Lightbox({ files, defaultIndex = 0, onClose, onDownload, classNa
             }}
           >
             {kind !== "image" ? (
-              <FileView key={file.src} file={file} kind={kind} onDownload={download} />
+              <FileView key={src} file={src ? { ...file, src } : file} kind={kind} onExpired={held.onError} onDownload={download} />
             ) : status === "failed" ? (
               <NoPreview title="Не удалось открыть картинку" onDownload={download} />
             ) : (
@@ -241,7 +250,7 @@ export function Lightbox({ files, defaultIndex = 0, onClose, onDownload, classNa
                     data-loaded={status === "loaded" || undefined}
                     style={{ translate: `${view.x}px ${view.y}px`, scale: String(view.scale) }}
                     onLoad={() => setState({ src: source, status: "loaded" })}
-                    onError={() => setState({ src: source, status: "failed" })}
+                    onError={() => held.onError() || setState({ src: source, status: "failed" })}
                   />
                 )}
                 {status === "loading" && <Spinner />}

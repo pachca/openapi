@@ -51,9 +51,10 @@
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):not(:nth-child(1 of .pui-button, .pui-icon-button))::before { content: ""; position: absolute; z-index: 2; inset-block: -1px; inset-inline-start: -1px; width: 1px; border-block: 1px solid var(--pui-border); background: linear-gradient(var(--pui-border), var(--pui-border)) center / 1px calc(100% - 12px) no-repeat var(--pui-button); pointer-events: none; }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button-primary:enabled:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { border-color: transparent; background: linear-gradient(var(--pachca-primary-fg), var(--pachca-primary-fg)) center / 1px calc(100% - 12px) no-repeat var(--pachca-primary); }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button-primary.pui-button-danger:enabled:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { border-color: transparent; background: linear-gradient(var(--pui-destructive-foreground), var(--pui-destructive-foreground)) center / 1px calc(100% - 12px) no-repeat var(--pui-destructive); }
-  /* У недоступной части столбик прозрачный, а черта остаётся, как в DoubleButton веба: border-transparent bg-transparent у столбика,
-     bg-border у черты (legacy/ui/DoubleButton/index.tsx:81, :105-107) */
-  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):disabled:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { border-color: transparent; background: linear-gradient(var(--pui-border), var(--pui-border)) center / 1px calc(100% - 12px) no-repeat transparent; }
+  /* У недоступной части черта остаётся, как в DoubleButton веба: bg-border у черты (legacy/ui/DoubleButton/index.tsx:81, :105-107).
+     Столбик между частями закрашен цветом недоступной кнопки: у веба обе части в одном блоке, а здесь без заливки в щели видна подложка
+     страницы и белая черта идёт на всю высоту */
+  .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):disabled:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { border-color: transparent; background: linear-gradient(var(--pui-border), var(--pui-border)) center / 1px calc(100% - 12px) no-repeat var(--pui-button-disabled); }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button { padding-inline: 10px; }
   /* Тихая часть в группе в рамке, как остальные: иначе блок рвётся. Красной остаётся только подпись `danger` у `primary`,
      белой части с красной подписью в Пачке нет: outline destructive в вебе выходит обычной подписью (ui/Button.tsx:27, :133) */

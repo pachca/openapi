@@ -300,9 +300,9 @@ test("ButtonGroup: тихая часть в рамке группы с обыч�
   // danger без primary Button рисует как ghost: в группе он в рамке, как остальные, и без красной подписи
   expect(rule(".pui-button-group > .pui-button-ghost:enabled")?.body).toBe("border-color: var(--pui-border); background: var(--pui-button); color: var(--pui-foreground);");
   expect(rule(".pui-button-group > .pui-button-ghost:disabled")?.body).toBe("background: var(--pui-button-disabled);");
-  // Как в DoubleButton веба: столбик прозрачный, черта на месте
+  // Как в DoubleButton веба: черта на месте, столбик закрашен цветом недоступной кнопки
   expect(rule(`${G} > :is(.pui-button, .pui-icon-button):disabled:not(:nth-child(1 of .pui-button, .pui-icon-button))::before`)?.body).toBe(
-    "border-color: transparent; background: linear-gradient(var(--pui-border), var(--pui-border)) center / 1px calc(100% - 12px) no-repeat transparent;",
+    "border-color: transparent; background: linear-gradient(var(--pui-border), var(--pui-border)) center / 1px calc(100% - 12px) no-repeat var(--pui-button-disabled);",
   );
   expect(rule(`${G} > .pui-button-primary:enabled:not(:nth-child(1 of .pui-button, .pui-icon-button))::before`)).toBeTruthy();
   expect(rule(`${G} > :is(.pui-button, .pui-icon-button):not(:nth-child(1 of .pui-button, .pui-icon-button))`)?.body).toContain("margin-inline-start: 1px;");

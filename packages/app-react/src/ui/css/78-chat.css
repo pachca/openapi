@@ -33,8 +33,6 @@
   .pui-message-status { display: inline-flex; flex: none; align-items: center; justify-content: center; color: var(--pui-muted-icon); }
   .pui-message-head > .pui-message-status { margin-left: -2px; }
   .pui-message-gap > .pui-message-status { margin-right: -6px; }
-  .pui-message-clock line { transform-origin: 12px 12px; animation: pui-spin 1.2s linear infinite; }
-  .pui-message-clock line + line { animation-duration: 7.2s; }
   .pui-message-failed { position: relative; width: 18px; height: 20px; padding: 0; border: 0; border-radius: var(--pui-radius-xs); background: none; color: var(--pui-destructive); font: inherit; }
   button.pui-message-failed { cursor: pointer; }
   button.pui-message-failed:focus-visible { outline-offset: 0; }
@@ -43,9 +41,6 @@
   }
   /* Меню неотправленного шириной 236, как Menu.Popup w-[236px] в OptimisticMessageStatus.tsx веба */
   .pui-menu.pui-message-menu { width: min(236px, var(--available-width)); min-width: 0; }
-  @media (prefers-reduced-motion: reduce) {
-    .pui-message-clock line { animation: none; }
-  }
   /* Наведение как в вебе: в ленте bg-accent на фоне ленты, на карточке и в окне card-accent */
   @media (hover: hover) {
     .pui-message:hover { background: var(--pui-card-accent); }

@@ -36,14 +36,23 @@ export interface MessageProps extends Base<HTMLDivElement> {
 
 const FAILED = "Сообщение не отправлено. Попробуйте повторить отправку";
 
-// Часы отправки как MessageStatusPending веба: круг и две стрелки, большая оборачивается за 1,2 с, малая за 7,2 с.
-// Поле и толщина как scaleFeatherSVG(12 / 20) веба, стрелки крутит CSS, чтобы их останавливало «меньше движения»
+// Часы отправки: круг и две стрелки, без вращения. Поле и толщина как scaleFeatherSVG(12 / 20) веба
 function Clock() {
   return (
     <svg className="pui-message-clock" width="18" height="18" viewBox="-6.333 -6.333 36.667 36.667" fill="none" stroke="currentColor" strokeWidth="2.933" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="10" />
       <line x1="12" y1="12" x2="12" y2="5" />
       <line x1="12" y1="12" x2="12" y2="8" />
+    </svg>
+  );
+}
+
+// Треугольник неотправленного: контур тонкий, восклицательный знак толще, чтобы читался в 12 пикселях
+function Alert() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path strokeWidth="2" d="M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+      <path strokeWidth="3.4" d="M12 9.5v3.5M12 17h.01" />
     </svg>
   );
 }
@@ -80,7 +89,7 @@ function Status({ status, onRetry, onDelete, body }: Pick<MessageProps, "status"
   if (!onRetry && !onDelete) {
     return (
       <span className="pui-message-status pui-message-failed" role="img" aria-label="Не отправлено">
-        <Icon name="triangle-alert" size={12} />
+        <Alert />
       </span>
     );
   }
@@ -109,7 +118,7 @@ function Status({ status, onRetry, onDelete, body }: Pick<MessageProps, "status"
             onFocus={tip.onFocus}
             onBlur={tip.onBlur}
           >
-            <Icon name="triangle-alert" size={12} />
+            <Alert />
           </button>
         }
         items={[

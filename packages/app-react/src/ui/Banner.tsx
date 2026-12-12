@@ -17,7 +17,7 @@ export interface BannerProps extends Base<HTMLDivElement> {
   onClose?: () => unknown;
 }
 
-const ICONS = { blue: "info", gray: "info", yellow: "triangle-alert", red: "triangle-alert", green: "circle-check" } as const;
+const ICONS = { blue: "info", gray: "info", yellow: "triangle-alert", red: "triangle-alert", green: "circle-check-big" } as const;
 
 /** Сообщение внутри страницы, карточки или окна. О результате действия сообщает `toast`. */
 export function Banner({ children, tone = "blue", title, actions, onClose, className, style, id, ref }: BannerProps) {

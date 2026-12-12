@@ -2,6 +2,18 @@ import type { ReactNode } from "react";
 import { Avatar } from "./Avatar.js";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
+import { presenceOf, presenceText } from "./internal/presence.js";
+import { StatusEmoji } from "./internal/status.js";
+
+/** Статус сотрудника, как в Пачке: эмодзи, название и срок. */
+export interface PersonStatus {
+  /** Эмодзи: «🏖» */
+  emoji: string;
+  /** Название: «В отпуске». Без него в подсказке «Без названия» */
+  title?: string;
+  /** До какого момента, `YYYY-MM-DDTHH:MM` или строка ISO с поясом. В подсказке «до 18:00», «до 12.12 18:00» или «Сегодня», если до полуночи */
+  until?: string;
+}
 
 export interface PersonProps extends Base<HTMLSpanElement> {
   /** Имя сотрудника */
@@ -10,23 +22,32 @@ export interface PersonProps extends Base<HTMLSpanElement> {
   src?: string | null;
   /** Вторая строка: должность, никнейм, отдел */
   description?: ReactNode;
-  /** `Tag` после имени: «Гость», «Бот» */
-  tag?: ReactNode;
+  /** `Badge` после имени: «Гость», «Бот» */
+  badge?: ReactNode;
   /** Сторона аватара в пикселях. @default 20, с `description` 36 */
   size?: 20 | 28 | 36 | 48;
+  /** В сети: точка на аватаре, как в списке сотрудников Пачки. Экранный диктор прочитает её после имени */
+  presence?: "online" | "away" | "offline";
+  /** Статус: эмодзи после имени, название и срок в подсказке под указателем, как в Пачке. На телефоне подсказки нет, поэтому название и срок написаны рядом приглушённо («Обед до 18:00») и обрезаются раньше имени */
+  status?: PersonStatus;
 }
 
 /** Сотрудник одной строкой: аватар и имя. Годится в ячейку таблицы, в карточку и в текст. */
-export function Person({ name, src, description, tag, size, className, style, id, ref }: PersonProps) {
+export function Person({ name, src, description, badge, size, presence, status, className, style, id, ref }: PersonProps) {
+  const dot = presenceOf(presence);
   return (
     <span ref={ref} id={id} style={style} className={cx("pui-person", Boolean(description) && "pui-person-two", className)}>
-      <Avatar name={name} src={src} size={size ?? (description ? 36 : 20)} decorative />
+      <Avatar name={name} src={src} size={size ?? (description ? 36 : 20)} presence={dot} decorative />
       <span className="pui-person-text">
         <span className="pui-person-line">
-          <span className="pui-person-name" title={name}>
-            {name}
+          <span className="pui-person-who">
+            <span className="pui-person-name" title={name}>
+              {name}
+            </span>
+            {dot && <span className="pui-hidden">, {presenceText(dot)}</span>}
+            {status?.emoji && <StatusEmoji status={status} inline />}
           </span>
-          {tag}
+          {badge}
         </span>
         {description && <span className="pui-person-description">{description}</span>}
       </span>

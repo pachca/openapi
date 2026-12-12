@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
+import { useOwnRef } from "./internal/refs.js";
 
 export interface ToolbarProps extends Base<HTMLDivElement> {
   /** Слева: `SearchInput`, `Filter`, `Select` с `hideLabel` */
@@ -9,11 +10,45 @@ export interface ToolbarProps extends Base<HTMLDivElement> {
   actions?: ReactNode;
 }
 
-/** Строка над списком или таблицей: поиск и фильтры слева, кнопки справа. */
-export function Toolbar({ children, actions, className, ...rest }: ToolbarProps) {
-  if (!children && !actions) return null; // ни фильтров, ни кнопок по роли: пустая строка оставила бы отступ
+/**
+ * Строка над списком или таблицей: поиск и фильтры слева, кнопки справа. Первая на экране остаётся наверху, пока список
+ * прокручивается.
+ */
+export function Toolbar({ children, actions, className, ref, ...rest }: ToolbarProps) {
+  const [own, attach] = useOwnRef(ref);
+  const shown = !!children || !!actions;
+  // Липкая строка сообщает экрану свою высоту: липкие заголовки ниже (шкала Timeline, меню Sidebar) прилипают под ней, а не за ней,
+  // а фокус и прокрутка к блоку не прячут его под строкой. Пишет в прокрутку внешнего экрана, и когда строка стоит во вложенном.
+  // Липкая ли она, решает CSS по месту (первая в колонке): блок, вставленный выше или убранный, это меняет, поэтому проверка
+  // повторяется при смене соседей. Нелипкая строка чужое значение не трогает
+  useLayoutEffect(() => {
+    const toolbar = own.current;
+    const body = toolbar?.closest<HTMLElement>(".pui-page:not(.pui-page-inside) > .pui-page-body");
+    if (!toolbar || !body || typeof ResizeObserver === "undefined") return;
+    let mine = false;
+    const measure = () => {
+      if (getComputedStyle(toolbar).position === "sticky") {
+        body.style.setProperty("--pui-sticky-top", `${toolbar.offsetHeight}px`);
+        mine = true;
+      } else if (mine) {
+        body.style.removeProperty("--pui-sticky-top");
+        mine = false;
+      }
+    };
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(toolbar);
+    const neighbours = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(measure);
+    for (const column of new Set([toolbar.parentElement, toolbar.closest(".pui-page-inside")?.parentElement])) if (column) neighbours?.observe(column, { childList: true });
+    return () => {
+      resize.disconnect();
+      neighbours?.disconnect();
+      if (mine) body.style.removeProperty("--pui-sticky-top");
+    };
+  }, [own, shown]);
+  if (!shown) return null; // ни фильтров, ни кнопок по роли: пустая строка оставила бы отступ
   return (
-    <div {...rest} className={cx("pui-toolbar", className)}>
+    <div {...rest} ref={attach} className={cx("pui-toolbar", className)}>
       {children && <div className="pui-toolbar-start">{children}</div>}
       {actions && <div className="pui-toolbar-actions">{actions}</div>}
     </div>

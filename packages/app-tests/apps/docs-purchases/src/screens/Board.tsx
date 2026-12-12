@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Board, BoardCard, Button, Empty, Filter, Loading, Page, Tag, Toolbar } from "@pachca/app-react/ui";
+import { Avatar, Board, BoardCard, Button, Empty, Filter, Loading, Page, Badge, Toolbar } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { CATEGORIES, COLUMNS, FIRST_COLUMN } from "../../shared/board";
@@ -42,7 +42,7 @@ export function BoardScreen() {
         onOpen={(r) => setOpenId(r._id)}
         card={(r) => (
           <BoardCard
-            tag={<Tag tone={CATEGORIES[r.category]?.tone}>{CATEGORIES[r.category]?.name ?? r.category}</Tag>}
+            badge={<Badge tone={CATEGORIES[r.category]?.tone}>{CATEGORIES[r.category]?.name ?? r.category}</Badge>}
             title={r.title}
             meta={rubles(r.sum)}
             end={<Avatar name={r.authorName} size={20} />}

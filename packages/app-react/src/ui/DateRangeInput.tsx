@@ -22,10 +22,15 @@ export interface DateRangeInputProps extends FieldBase, Base<HTMLDivElement> {
   min?: string;
   /** Самая поздняя дата, `YYYY-MM-DD` */
   max?: string;
+  /**
+   * Стрелки на год назад и вперёд по краям месяца, для дальних дат вроде даты рождения. Для близких дат (бронь, отложенная
+   * отправка, срок статуса) передайте `false`: останутся стрелки месяца, Shift+PageUp и Shift+PageDown листают год. @default true
+   */
+  yearArrows?: boolean;
 }
 
 /** Две даты рядом, первый и последний день: отпуск, период отчёта. */
-export function DateRangeInput({ from, to, onChange, min: rawMin, max: rawMax, className, style, id, ref, ...field }: DateRangeInputProps) {
+export function DateRangeInput({ from, to, onChange, min: rawMin, max: rawMax, yearArrows, className, style, id, ref, ...field }: DateRangeInputProps) {
   checkValue("DateRangeInput", "from", from);
   checkValue("DateRangeInput", "to", to);
   const min = limitOf("DateRangeInput", "min", rawMin);
@@ -35,7 +40,7 @@ export function DateRangeInput({ from, to, onChange, min: rawMin, max: rawMax, c
   const ids = useField(shown, id);
   const range = isDate(from) && isDate(to) ? { from, to } : undefined;
   const { id: controlId, ...described } = ids.control;
-  const common = { range, required: field.required, disabled: field.disabled };
+  const common = { range, years: yearArrows, required: field.required, disabled: field.disabled };
   return (
     <FieldFrame {...shown} ids={ids} group className={className} style={style}>
       <div ref={ref} className="pui-date-range" role="group" aria-labelledby={ids.labelId}>

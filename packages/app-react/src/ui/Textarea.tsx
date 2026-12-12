@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect } from "react";
 import type { Base } from "./internal/base.js";
 import { runReported } from "./internal/busy.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
+import { useKeyboardFocus } from "./internal/keyboardFocus.js";
 import { useOwnRef } from "./internal/refs.js";
 
 export interface TextareaProps extends FieldBase, Base<HTMLTextAreaElement> {
@@ -47,6 +48,7 @@ export function Textarea({
 }: TextareaProps) {
   const ids = useField(field, id);
   const [own, attach] = useOwnRef(ref);
+  const { keyboard, onFocus, onBlur } = useKeyboardFocus(readOnly && !field.disabled);
 
   useLayoutEffect(() => {
     if (own.current && autosize) fit(own.current);
@@ -73,6 +75,9 @@ export function Textarea({
         className="pui-textarea"
         data-invalid={ids.error ? true : undefined}
         data-autosize={autosize || undefined}
+        data-keyboard={keyboard || undefined}
+        onFocus={onFocus}
+        onBlur={onBlur}
         name={name}
         rows={rows}
         value={value}

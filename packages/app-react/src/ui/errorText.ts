@@ -20,14 +20,14 @@ export function errorText(error: unknown): string {
   return ownText(error) ?? (isFunctionError(error) ? "Не получилось. Повторите позже" : "Не получилось. Повторите");
 }
 
-/** Свой текст отказа: платформы или `AppError` со статусом 4xx. У сбоя своего текста нет. */
+/** Свой текст отказа: платформы или `AppError` со статусом 4xx. У сбоя своего текста нет. @internal */
 export function ownText(error: unknown): string | undefined {
   if (!isFunctionError(error)) return undefined;
   const expected = error.status >= 400 && error.status < 500;
   return TEXTS[error.code] ?? (expected ? error.message : undefined);
 }
 
-/** Поможет ли повтор. Отказ по правилу приложения (`AppError` 4xx) повтор не изменит, сбой и обрыв связи могут пройти. */
+/** Поможет ли повтор. Отказ по правилу приложения (`AppError` 4xx) повтор не изменит, сбой и обрыв связи могут пройти. @internal */
 export function retryHelps(error: unknown): boolean {
   if (!isFunctionError(error) || PASSING.has(error.code)) return true;
   return !(error.status >= 400 && error.status < 500);

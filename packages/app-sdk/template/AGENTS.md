@@ -13,7 +13,8 @@
 новую папку из них создаёт `npm create @pachca/app@latest <папка> -- --from <имя>` (имена даёт
 `npm create @pachca/app@latest -- --list`).
 Путь от просьбы до приложения у коллег (что спросить, с какого готового приложения начать, согласие на права, копия, доступ)
-описывает скилл `pachca-apps` плагина Пачки. Если он подключён, идите по его шагам, а команды, код и проверки берите отсюда.
+описывает скилл `pachca-apps` плагина Пачки, экраны (какой компонент взять, ширина, сайдбар и телефон, свой стиль) скилл
+`pachca-apps-design`. Если они подключены, идите по их шагам, а команды, код и проверки берите отсюда.
 Раздел «Приложения» включают пространству по запросу на https://pachca.com/custom-apps: без него работают код, `check` и `build`, но
 не `ship`.
 
@@ -220,8 +221,8 @@
   подключение с ключом или коннектор с входом сотрудника (см. ключи ниже). `ctx.fetch` принимает только адрес `https://<объявленный хост>/…`. Хосты Пачки
   (`pachca.com` и поддомены) нельзя ни в `fetch`, ни в `browser.ts`: в API Пачки только через `ctx.pachca`.
 - `calls: ["модуль.функция"]`: без него нет `ctx.runQuery` и `ctx.runMutation`, а `ctx.scheduler.runAfter` и `runAt` принимают только
-  функции из `calls`. `ctx.scheduler` у всех видов, кроме запросов, есть всегда, `cancel` работает без `calls`. Мутация через `calls` только
-  ставит в очередь, у запросов `calls` нет.
+  функции из `calls`. `ctx.scheduler` у всех видов, кроме запросов, есть всегда, а `cancel` отменяет только задание функции из
+  `calls`. Мутация через `calls` только ставит в очередь, у запросов `calls` нет.
 - `ctx` используйте как есть: `ctx.db.query("notes")`. Деструктуризацию `({ db }) =>`, `ctx` в переменной, `as any` и вычисляемые
   имена таблиц и методов `check` не пропустит.
 - Общий код типизирует `ctx` тем, что ему нужно: `Ctx<{ db: { read: ["notes"] } }>` из `_generated/server` (поля `db`, `files`,
@@ -354,12 +355,18 @@
 - Показ: запрос отдаёт `await ctx.files.url(id)`, адрес `/_files/…` на 10–20 минут. В документе храните uuid, а не адрес. Экран
   берёт адрес из `useQuery` (платформа сама присылает новый до истечения старого) и показывает `<FileImage src={item.imageUrl} />`
   или `<img {...useFileSrc(item.imageUrl)} />` из `@pachca/app-react`: картинка на экране не перекачивается при новом адресе, а
-  новый показ берёт её из кэша браузера. Разовый `pachca.query` адрес не обновит. Картинки отдаются inline, остальное как
+  новый показ берёт её из кэша браузера. `Avatar`, `Gallery`, `Lightbox` и миниатюра `Attachment` держат адрес так же сами. Разовый
+  `pachca.query` адрес не обновит. Картинки отдаются inline, остальное как
   attachment, SVG и HTML не исполняются.
 - Скачать файл: `query` проверяет право и отдаёт `ctx.files.url(id, { download: true })`, экран по нажатию зовёт
   `pachca.download(await pachca.query(api.<модуль>.fileUrl, { id }))`. Файл, собранный на экране (CSV): функция загрузки с
   `ctx.files.generateUploadUrl({ ...args, temporary: true })` и `pachca.download(api.<модуль>.export, blob, { filename })`, временный
   файл живёт час. `<a href>` и `window.open` на `/_files` во фрейме не скачивают.
+- PDF: ни `Lightbox`, ни браузер во фрейме его не показывают, обычно хватает скачивания. Нужно видеть прямо на экране:
+  `npm install pdfjs-dist`, он читает файл через `fetch` и рисует страницы на `canvas`. Грузите его `import()` по нажатию, воркер
+  берите из самого пакета (с CDN не загрузится), WebAssembly у него выключите: `import workerSrc from
+  "pdfjs-dist/build/pdf.worker.min.mjs?url"`, `GlobalWorkerOptions.workerSrc = workerSrc`, `getDocument({ url, useWasm: false })`.
+  Сборка вырастет примерно на 2 МБ из 10.
 - `ctx.files.url`, `metadata` и `delete` владельца не проверяют: сначала найдите документ с файлом и проверьте право.
 - Удаляя документ, зовите `ctx.files.delete(id)`: ссылки платформа не считает, а файлы занимают квоту пространства. Файл до 10 МБ.
 - Ошибки: `file_too_large` 413, `quota_exceeded` 422, `rate_limited` 429, `file_invalid` 422, `bad_filename` 422, `files_disabled` 503.
@@ -408,65 +415,114 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 Обе темы, клавиатура, загрузка и ошибки в них уже есть.
 В скобках главные свойства, все с пояснениями в `node_modules/@pachca/app-react/dist/ui/<Имя>.d.ts`, значки в `icons.d.ts` там же.
 
-    Экран     Page(tabs, actions, width: wide | narrow | full), Toolbar(actions), Card(title, description, actions, onClick),
-              Heading(level, actions), Text(tone, size, lines), Stack, Row(justify, align), Grid(min), Divider
+    Экран     Page(title, search, tabs, actions, width: full | narrow), Toolbar(actions), Card(title, description, actions, back,
+              footer, onClick), Heading(level, actions), Text(tone, size, lines), Stack, Row(justify, align), Grid(min), Divider
     Разделы   NavTabs с <NavTab render={<Link to="/notes" />} count> по адресам, Tabs(label, value, onChange, items) внутри экрана,
-              раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta)
+              раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta),
+              Breadcrumb(items: { label, render }[]) путь к записи, Sidebar(label, items: { id, label, icon, count, render }[] или группы
+              { title, items, collapsible, defaultOpen }, value, onChange, header, footer, collapsed, onCollapsedChange) боковое меню
+              разделов с содержимым в children,
+              Carousel(label, slideWidth) лента карточек, листается полосой прокрутки и пальцем
     Отбор     Filter и FilterMulti(label, value, onChange, options), SearchInput(value, onChange)
-    Список    List(label, empty) с <ListItem title tag description meta start end onClick render />, LoadMore(hasMore, onLoad)
-    Таблица   Table(label, rows, rowKey, columns: { title, cell, align, hideInPanel }[], onRowClick | rowLink, empty)
+    Список    List(label, empty, hasMore, onLoadMore, more: scroll | button) с <ListItem title badge description meta start end
+              onClick render />, Pagination(page, pages, onPageChange), LoadMore(hasMore, onLoadMore, more) после сетки карточек
+    Таблица   Table(label, rows, rowKey, columns: { title, cell, align, hideInPanel, sortBy }[], onRowClick | rowLink, empty, sort,
+              onSortChange, selected, onSelectedChange, selectedTitle, selectedActions, maxHeight, hasMore, onLoadMore, more)
+              флажки выбора в первом столбце, кнопки для отмеченных в его шапке
     Доска     Board(label, items, itemKey, columns: { id, title, tone }[], columnOf, card, onOpen, onMove), в card
-              <BoardCard title tag meta end />
+              <BoardCard title badge meta end />
     Запись    Facts(items: { label, value }[]), SettingsRow(title, description) с полем внутри, Stat(label, value, hint, progress,
               trend), Progress(label, value, max), Steps(label, items: { title, state, person, date, note }[], kind) шаги
-    Графики   BarChart(label, data, category, series: { label, value, tone }[], stacked, orientation, format, onClick),
-              LineChart(label, data, category, series, area), DonutChart(label, data, category, value), Sparkline(label, values)
-              в строке таблицы. format: number | currency | percent
+    Графики   BarChart(label, data, category, series: { label, value, tone }[], stacked, orientation, values, tone(строка),
+              format, onClick), LineChart(label, data, category, series, area, stacked, curve: linear | step | smooth, dots),
+              DonutChart(label, data, category, value) и PieChart с теми же свойствами, RadialChart(label, data, category, value, max, shape: full | half)
+              кольца-показатели, RadarChart(label, data, category, series, area) от трёх осей, Sparkline(label, values) в строке
+              таблицы. format: number | currency | percent
     Календари CalendarWeek(label, date, onDateChange, events, onEventClick, onSlotClick, hours, actions), CalendarMonth(label,
               month, onMonthChange, events, onEventClick, onDayClick, actions), Timeline(label, month, onMonthChange, rows, events,
               onDayClick, actions), weekStart(дата) даёт понедельник для запроса недели
-    Значения  Tag(tone: gray | blue | green | yellow | red), Badge(value), Dot(tone), Person(name, src, description),
-              Avatar(name, src), AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг
-              Person или Avatar: карточка сотрудника при наведении или нажатии
-    Текст     Markdown(text, size: md | sm, me, onMention) как в Пачке, HTML в тексте остаётся текстом, ExpandableText(lines,
-              onMore) режет длинное до «Подробнее», CopyField(value, mono) значение с кнопкой «Скопировать»
-    Действия  Button(variant: primary | secondary | ghost | danger | link, size: sm, icon, busy, onClick | render),
-              IconButton(icon, label), Menu(trigger, items: { label, icon, onSelect }[]), Popover(trigger), Tooltip(content),
-              CopyButton(value, label, variant: icon | button)
+    Значения  Badge(tone: gray | blue | green | yellow | red | purple, size: sm | md) плашка статуса или роли, md рядом с крупным заголовком, Tag(tone, color)
+              тег Пачки: кружок и название, Counter(value), Dot(tone, children) кружок, с подписью «В сети»,
+              Person(name, src, description, presence, status), Avatar(name, src, size, presence) точка «в сети» на аватаре,
+              AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг Person или Avatar:
+              карточка сотрудника при наведении или нажатии
+    Текст     Markdown(text, size: md | sm, me, onMention) как сообщение в Пачке: пустая строка остаётся пустой, код в цвете
+              и копируется нажатием, HTML в тексте остаётся текстом, ExpandableText(lines, onMore) режет длинное до «Подробнее»,
+              CopyField(value, mono) значение с кнопкой «Скопировать», CodeBlock(code, language, label) код в цвете, язык без
+              language угадает сам
+    Переписка Message(name, avatar, icon, bot, presence, time, status: sending | failed, onRetry, onDelete) плоская строка,
+              сообщения вплотную в MessageScroller(label, height: число | fill, onReachTop) лента, едет за новым, fill на весь
+              экран-переписку, Marker(tone) дата прямо в ленте прилипает к верху, primary граница «Новые сообщения», Gallery(label,
+              images: { src, alt, width, height }[], onDownload) картинки сообщения, по нажатию открываются крупно с листанием и
+              увеличением, onOpen своё действие взамен, Lightbox(files: { src, name, kind }[], defaultIndex, onClose, onDownload)
+              файлы крупно: картинки, видео, звук, HTML без скриптов, Markdown, текст и код, вид по расширению name, прочее
+              (и PDF) только скачать, открыт, пока отрисован, Attachment(name, size, thumbnail, onOpen, onRemove) значок
+              и цвет по типу файла, несколько в Row, Bubble(tone) пузырь для ответов ассистента, Trace(steps: { title, detail,
+              state: running | done | failed }[]) ход работы ассистента, Questionnaire(questions, answers, onAnswersChange, onSubmit)
+    Действия  Button(variant: primary | secondary | ghost | link, danger, size: sm, icon, compactIcon, busy, onClick | render),
+              IconButton(icon, label, tone, size: sm | lg), Menu(trigger, items: { label, icon, description, onSelect }[] и подписи
+              групп { group }), Popover(trigger), Tooltip(content), CopyButton(value, label, copiedLabel, variant: icon | button, wide),
+              Toggle(pressed, onPressedChange, icon), ButtonGroup(label) кнопки одним блоком,
+              ContextMenu(items) по правой кнопке и HoverCard(trigger) по наведению только дополняют кнопку: на телефоне их нет
     Форма     form = useForm({ title: "", days: null as number | null }), Form(submit, onSubmit, actions) на экране,
               FormDialog(title, submit, onSubmit, onClose) в окне, в полях {...form.field("title")}, во флажках {...form.check("ok")}
     Поля      Input(type, placeholder, maxLength), Textarea, NumberInput(min, max, unit), DateInput "2026-12-02" (today(),
-              addDays(дата, дни)), DateRangeInput(from, to), TimeInput "10:30", FileInput(value, multiple, maxSize), Checkbox и
-              Switch(checked), Slider(value, onChange, onCommit, min, max, step, format, marks), RangeSlider(value: { from, to },
-              minGap), Field вокруг своего поля. У каждого label (обязателен), hint, required, hideLabel
+              addDays(дата, дни), yearArrows), DateRangeInput(from, to, yearArrows), TimeInput "10:30", FileInput(value, multiple,
+              maxSize, onFile), Checkbox и Switch(checked), Slider(value, onChange, onCommit, min, max, step, format, marks),
+              RangeSlider(value: { from, to }, minGap), Calendar(value, onChange, min, max, yearArrows) открытый месяц,
+              OtpInput(length, onComplete) код из СМС: отказ onComplete под полем, принятый зелёный, Field вокруг своего поля.
+              У каждого label (обязателен), hint, required, hideLabel
     Выбор     Select, Combobox с поиском, MultiSelect, RadioGroup, SegmentedControl: options это { open: "Открыта" } или
-              { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, avatar, description }[]
+              { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, avatar, description, presence }[]. В строке фильтров над
+              списком Select, MultiSelect, Combobox и PeopleSelect с variant="filter": текст со стрелкой без обводки.
+              SegmentedControl: переключатель вида («Карточки», «Таблица») или периода, с iconOnly только значки из start (label подсказка), ToggleGroup включаются несколько (дни недели), с iconOnly строка значков
     Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, actions, headerActions) панель справа,
-              await confirm({ title, text, confirm, danger }), toast(text, { tone: "success" }), Banner(tone, title, actions),
-              Empty(title, description, icon, action), Loading, Skeleton, Spinner, ErrorScreen(error, onRetry), errorText(ошибка)
+              Drawer(title, onClose, actions) панель снизу для короткого выбора, Command(label, items: { id, label, icon, keys,
+              keywords, onSelect }[] или группы { title, items }, onClose) окно поиска команд, рядом видимая кнопка, которая его открывает,
+              await confirm({ title, text, confirm, danger }), toast(text, { tone: success | error | info | help, description }),
+              Banner(tone, title, actions), Empty(title, description, icon, action), Loading, Skeleton, Spinner, ErrorScreen(error,
+              onRetry), errorText(ошибка)
 
-- Общий `Page` с `NavTabs` один, в корне роутера. Экран со своей шириной оборачивает себя во вложенный `<Page width="narrow">`: он
-  только сужает колонку. Шапку с названием рисует Пачка. Кнопка `primary` на экране одна, у календаря она в его `actions`.
+- Шапка `Page`: без `title` вкладки слева, справа от них `search` и `actions`, одна строка; с `title` две строки, сверху заголовок, поиск и
+  кнопки, ниже вкладки. Вкладки и кнопки в одной строке, вкладки при тесноте прокручиваются. В узком окне поиск уходит строкой под вкладки на всю ширину. Значками там становятся кнопки с `compactIcon`,
+  а в шапке без `title` (не шире 700 пикселей) любые кнопки, если значок есть у каждой. В сайдбаре рядом с заголовком помещаются две
+  кнопки-значка, остальное в `Menu`.
+- Общий `Page` с `NavTabs` один, в корне роутера. Списки, таблицы, доски и витрины во всю ширину. Экран одной
+  записи, настроек или формы оборачивает себя во вложенный `<Page width="narrow">` (колонка 800 пикселей по центру): он только
+  сужает колонку. Название и значок приложения Пачка показывает над ним сама, поэтому `title` у `Page` и `Card` называет раздел
+  или запись, а не приложение. Кнопка `primary` на экране одна, у календаря она в его `actions`.
 - У раздела свой адрес, `/` переводит на первый (`beforeLoad: () => { throw redirect({ to: "/notes" }) }`), запись лежит под ним
   (`/notes/$id`): так вкладка `<Link to="/notes" />` выбрана и на записи. Вкладка на `/` выбрана только на `/`.
-- На экране записи назад ведёт `<Button variant="ghost" icon="arrow-left" render={<Link to="/notes" />}>`, одно редкое действие это
-  `IconButton`, несколько в `Menu` со значком `ellipsis`.
+- На экране записи назад ведёт `back={<Link to="/notes" />}` у `Card`: серая стрелка слева от заголовка. Одно редкое действие это
+  `IconButton`, несколько в `Menu` со значком `ellipsis`. Ссылка или удаление внизу карточки записи или настроек это `footer` с
+  `<Button variant="ghost" icon="trash" danger>`: строка во всю ширину под чертой. `danger` у `variant="primary"` заливает кнопку
+  красным (главная кнопка окна удаления, её ставит `confirm`), у остальных красная подпись без рамки.
 - Значения, а не события: `value` и `onChange(value)`. Обработчик возвращает промис (`onClick={() => remove({ id })}`): пока он идёт,
   кнопка занята, отказ сотрудник увидит уведомлением, в форме строкой над кнопкой. Своих `try/catch` и признаков занятости не пишите.
 - У экрана четыре состояния. Загрузка: `undefined` отдайте как есть (`rows={items}`, `<List>{items?.map(…)}</List>`), экрану записи
   `<Loading />`. Пусто: `Empty` с первым действием. Ошибка: `ErrorScreen` в `defaultErrorComponent` роутера, вкладки остаются. Данные.
+- Длинный список и таблицу показывают частями: `hasMore` и `onLoadMore` у `List` или `Table`. Если после них на экране ничего нет,
+  продолжение грузится само при прокрутке, последней стоит строка-заготовка. Если ниже идут блоки или кнопки, поставьте
+  `more="button"`: в конце будет строка «Показать ещё». `onLoadMore={() => setLimit(limit + 50)}` и строки прямо из `useQuery`:
+  пока ответ с новым `limit` не пришёл, список и таблица держат прежние строки, и прокрутка остаётся на месте. Номера страниц,
+  когда ищут «страницу 7», даёт `Pagination` под списком. `LoadMore` нужен после сетки карточек и своих блоков: сетку рисует
+  экран, поэтому, пока грузится продолжение, держите в ней прежнюю часть
+  (`const [shown, setShown] = useState(page); if (page && page !== shown) setShown(page);`). Таблица экраном (на нём только `Toolbar`, `Heading`, `Tabs`, `Banner`,
+  таблица и `Pagination`) сама занимает оставшуюся высоту и прокручивается внутри себя, шапка остаётся на месте.
 - Окно открыто, пока отрисовано: `{adding && <FormDialog … onClose={() => setAdding(false)} />}`, после успеха закроется само.
   Перед удалением спросите: `if (!(await confirm({ …, danger: true }))) return`. Экран должен работать от 350 пикселей, ширины сайдбара.
 - Экран должен работать и на телефоне: тот же код без отдельной сборки открывается в мобильном приложении Пачки для iOS и Android
   во весь экран шириной около 360–430 пикселей, почти как сайдбар. Наведения, правой кнопки мыши, перетаскивания и сочетаний клавиш
   там нет: `Tooltip` и подсказка `IconButton` от касания не открываются, поэтому важного в них не держите, действие по наведению,
-  правой кнопке или перетаскиванию повторите кнопкой или пунктом `Menu`, а сочетание (`Kbd`) только дополняет кнопку. Проверка: до
+  правой кнопке или перетаскиванию повторите кнопкой или пунктом `Menu`, а сочетание (`Kbd`) только дополняет кнопку. Окна `Dialog`,
+  `FormDialog`, `confirm` и `Command` там во весь экран, `toast` внизу справа смахивают пальцем. Проверка: до
   загрузки `npx pachca-app preview --shots --view phone` (390 пикселей с касанием), после `ship` автор присылает себе в личный чат
   Пачки ссылку из строки `web` и нажимает её на телефоне. Подробнее: «Экран на телефоне» на
   https://dev.pachca.com/guides/apps/interface.md.
 - Сводка: сверху `Grid` из `Stat` с `trend`, ниже `Card` на каждый график. `BarChart` сравнивает месяцы и отделы (`stacked` делит
-  столбик на части, `orientation="horizontal"` для длинных подписей), `LineChart` показывает ход по дням, `DonutChart` доли целого
-  (мелкие сложит в «Другое» сам). Подсказку, легенду, заготовку на `undefined` и таблицу значений для экранного диктора график рисует
+  столбик на части, `orientation="horizontal"` для длинных подписей), `LineChart` показывает ход по дням (`stacked` кладёт ряды друг на друга, `curve="step"` для
+  лимитов), `DonutChart` и `PieChart` доли целого (мелкие сложит в «Другое» сам), `RadialChart` прогресс к цели, `RadarChart`
+  сравнение на общих осях. Подсказку, легенду, заготовку на `undefined` и таблицу значений для экранного диктора график рисует
   сам, свою таблицу ради диктора не добавляйте. Запрос отдаёт посчитанные суммы за период, а не все записи.
 - Даты: `CalendarWeek` для брони по часам (переговорки, машины), `CalendarMonth` для событий по дням (мероприятия, сроки, релизы),
   `Timeline` для того, кто когда (отпуска, дежурства, командировки: строка на сотрудника). В узком месте неделя становится днём,
@@ -492,11 +548,14 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   окна в `<html data-pachca-theme="light|dark">`, коду (canvas) её даёт `usePachca().theme`, а готовый цвет `getComputedStyle(el).color`
   у элемента с `color: var(--pachca-primary)` в CSS (`getPropertyValue` вернёт формулу, а не цвет). Цвет читайте при каждой отрисовке,
   потому что хук сообщает только о смене темы. Новый цвет пространства `canvas` возьмёт при следующей отрисовке.
-- В вебе Пачка рисует поверх правого верхнего угла свои кнопки «⋯ ✕» (крестик закрывает приложение) и передаёт их место
-  параметром `controls`. Шапки `Page`, `Sheet`, узкий `Dialog` и экран без шапки оставляют угол сами. Своя вёрстка у верхнего края (своя шапка,
-  игра, `canvas`) оставляет справа `calc(var(--pachca-controls-right, 0px) + var(--pachca-controls-width, 0px) + 8px)`, высота
-  угла `--pachca-controls-top` плюс `--pachca-controls-height`. Свою кнопку закрытия в этом углу не ставьте, `Sheet` закрывается
-  значком «Скрыть панель» слева от заголовка (с `onBack` вместо него стрелка «Назад»). `preview --shots` рисует кнопки на снимках и называет то, что под ними.
+- На компьютере Пачка рисует поверх правого верхнего угла свои кнопки «⋯ ✕» (крестик закрывает приложение) и передаёт их место параметром
+  `controls`. Шапки `Page`, `Sheet`, узкий `Dialog` и экран без шапки оставляют угол сами, а меню, списки и подсказки компонентов
+  под него не встают. Своя вёрстка у верхнего края (своя шапка, игра, `canvas`) оставляет справа
+  `calc(var(--pachca-controls-right, 0px) + var(--pachca-controls-width, 0px) + 8px)`, высота угла `--pachca-controls-top` плюс
+  `--pachca-controls-height`, своё всплывающее встаёт ниже
+  `calc(var(--pachca-controls-top, 0px) + var(--pachca-controls-height, 0px) + 8px)`. Свою кнопку закрытия в этом углу не ставьте,
+  `Sheet` закрывается значком «Скрыть панель» слева от заголовка (с `onBack` вместо него стрелка «Назад»). `preview --shots` рисует
+  кнопки на снимках и называет то, что под ними.
 - Если в `src/styles.css` нет строки с `ui.css`, приложение сделано до компонентов. Спросите человека, оставить вид (менять
   нечего) или перейти на компоненты. Переход по шагам:
   1. Обновите оба пакета.
@@ -554,7 +613,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 - Серверное действие с `fetch`: всё с ключом (в браузер его не передать), запись вовне, ответ, которого сотруднику видеть не нужно.
 
 Воркеры из своего файла и из `blob:` работают, сервис-воркеры нет. WebRTC (`RTCPeerConnection`) бросает `NotAllowedError`, живые
-данные между сотрудниками идут через подписки (`useQuery`). WebAssembly не компилируется: берите библиотеки без wasm. Нельзя inline-скрипты и `onclick=` (стили inline можно), `eval`, вложенные фреймы,
+данные между сотрудниками идут через подписки (`useQuery`). WebAssembly не компилируется: берите библиотеки без wasm. Нельзя inline-скрипты и `onclick=` (стили inline можно), `eval`, вложенные фреймы (кроме документа HTML без скриптов в `Lightbox`),
 `<form action>` (берите `Form` или `preventDefault`), OAuth на фронте (права сотрудника даёт `pachca: { user }` действия). Во фрейме
 открывается только `index.html`, другие `.html` и SVG как страницы получат 403. Запросы, скрипты и документы, которые браузер или
 платформа не пустили, видны в `npx pachca-app logs` (вид «фронт»), отменённые переходы нет.

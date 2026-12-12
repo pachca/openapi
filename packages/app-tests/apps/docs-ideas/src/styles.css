@@ -1,7 +1,8 @@
 @import "@pachca/app-react/ui.css";
 
 /* Стикеры: в тёмной теме приглушены, но светлые, поэтому текст на них всегда тёмный */
-.ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 16px; padding: 4px; }
+/* Отступ вокруг стикеров оставляет место наклону и крестику с его зоной касания: на телефоне у страницы поля всего 12 пикселей */
+.ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 16px; padding: 12px; }
 .idea { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; min-height: 140px; padding: 14px; border-radius: calc(var(--pachca-radius) * 0.6); color: var(--pachca-ink); box-shadow: 0 2px 6px rgb(0 0 0 / 8%); }
 .idea:nth-child(6n + 1) { rotate: -1.2deg; }
 .idea:nth-child(6n + 2) { rotate: 0.8deg; }

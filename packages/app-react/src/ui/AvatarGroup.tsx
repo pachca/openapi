@@ -1,6 +1,8 @@
+import { useContext, type CSSProperties, type ReactNode } from "react";
 import { Avatar } from "./Avatar.js";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
+import { TipContext, useTip } from "./internal/tip.js";
 
 export interface AvatarGroupPerson {
   /** Имя сотрудника */
@@ -32,15 +34,29 @@ export function AvatarGroup({ people, max = 3, size = 20, className, style, id, 
       aria-label={people.map((person) => person.name).join(", ")}
     >
       {people.slice(0, max).map((person, index) => (
-        <span key={index} className="pui-avatars-item" style={{ zIndex: max - index }} title={person.name}>
+        <Hinted key={index} className="pui-avatars-item" style={{ zIndex: max - index }} hint={person.name}>
           <Avatar name={person.name} src={person.src} size={size} decorative />
-        </span>
+        </Hinted>
       ))}
       {rest.length > 0 && (
-        <span className="pui-avatars-rest" title={rest.map((person) => person.name).join(", ")}>
+        <Hinted className="pui-avatars-rest" hint={rest.map((person) => person.name).join(", ")}>
           +{rest.length}
-        </span>
+        </Hinted>
       )}
     </span>
+  );
+}
+
+/** Часть группы с именем в подсказке Пачки под указателем. */
+function Hinted({ hint, className, style, children }: { hint: string; className: string; style?: CSSProperties; children: ReactNode }) {
+  const inTip = useContext(TipContext);
+  const [tip, shown] = useTip(inTip ? null : hint, false);
+  return (
+    <>
+      <span {...tip} className={className} style={style}>
+        {children}
+      </span>
+      {shown}
+    </>
   );
 }

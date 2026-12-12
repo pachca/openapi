@@ -24,11 +24,11 @@ export interface SheetProps extends Base<HTMLDivElement> {
   actions?: ReactNode;
   /** Стрелка «Назад» слева в шапке на месте значка «Скрыть панель» */
   onBack?: () => unknown;
-  /** Ширина: `md` 400, `lg` 560, `xl` 720. В узком окне панель во всю ширину. @default "md" */
+  /** Ширина: `md` 400, `lg` 560, `xl` 720. В окне уже 720 пикселей панель во всю ширину. @default "md" */
   size?: "md" | "lg" | "xl";
 }
 
-/** Панель справа поверх экрана с подробностями записи. Открыта, пока отрисована. Когда приложение открыто в сайдбаре Пачки, панель занимает всю ширину. */
+/** Панель справа поверх экрана с подробностями записи. Открыта, пока отрисована. Когда приложение открыто в сайдбаре или в мобильном приложении Пачки, панель занимает всю ширину. */
 export function Sheet({ title, description, onClose, children, start, headerActions, actions, onBack, size = "md", className, style, id, ref }: SheetProps) {
   const { opener, layer, setFooter, handle, setPopup, setBackdrop, onOpenChange } = useOverlay(onClose, ref, "slide");
 

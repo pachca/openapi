@@ -1,20 +1,70 @@
 @layer pachca {
   /* Экран. Контейнер pui не прокручивается и занимает всё окно, поэтому position: fixed и sticky внутри работают как обычно */
   .pui-page { display: flex; flex-direction: column; width: 100%; height: 100dvh; container: pui / inline-size; }
-  .pui-page-head { display: flex; flex: none; flex-wrap: wrap; min-height: 55px; border-bottom: 1px solid var(--pui-border); background: var(--pui-background); }
+  .pui-page-head { display: flex; flex: none; flex-wrap: wrap; min-height: 60px; border-bottom: 1px solid var(--pui-border); background: var(--pui-background); }
   /* Линия под вкладками продолжает нижнюю границу строки, а когда кнопки перенеслись, отделяет вкладки от кнопок */
   .pui-page-tabs { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; padding-left: 10px; box-shadow: 0 1px 0 var(--pui-border); }
   .pui-page-tabs > :first-child:last-child { flex: 1 1 auto; min-width: 0; }
-  /* Черта выбранной вкладки лежит поверх нижней границы, как в вебе */
+  /* Черта выбранной вкладки лежит поверх нижней границы */
   .pui-page-head > .pui-page-tabs > .pui-tabs { margin-bottom: -1px; }
-  .pui-page-head > .pui-page-tabs .pui-tabs-list { align-items: flex-start; height: 55px; }
-  .pui-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-height: 54px; margin-left: auto; padding: 9px 20px; }
+  .pui-page-head > .pui-page-tabs .pui-tabs-list { align-items: flex-start; height: 60px; }
+  /* У Page внутри экрана шапка в рамке с overflow: hidden, и всё, что лежит поверх нижней границы, обрезается: черта выбранной вкладки
+     из 2 пикселей оставалась в 1. Там черта целиком над рамкой: вкладки заканчиваются там, где рамка начинается */
+  .pui-page-inside > .pui-page-head > .pui-page-tabs > .pui-tabs { margin-bottom: 0; }
+  .pui-page-inside > .pui-page-head > .pui-page-tabs .pui-tabs-list { height: 59px; }
+  .pui-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; min-height: 59px; margin-left: auto; padding: 9px 20px; }
+  /* Шапка с заголовком, сетка. Широкое окно: сверху заголовок, поиск и кнопки, ниже вкладки. Узкое окно:
+     заголовок и кнопки (значками), вкладки второй строкой, поиск третьей на всю ширину. Каждая строка 60 пикселей вместе с линией под ней.
+     Последняя дорожка оставляет место кнопкам Пачки «⋯ ✕», но только верхней строке: вкладки и поиск идут под ними на всю ширину.
+     Дорожка поиска есть, только когда есть поиск: пустая забирала бы место заголовка, сетка растит её раньше дорожки 1fr */
+  .pui-page-head-rows { --pui-bar-end: 0px; display: grid; grid-template-columns: minmax(160px, 1fr) max-content var(--pui-bar-end); align-items: center; padding: 0 20px; min-height: 0; }
+  .pui-page-head-rows.pui-page-head-search { grid-template-columns: minmax(160px, 1fr) minmax(172px, 372px) max-content var(--pui-bar-end); }
+  .pui-page-bar { display: contents; }
+  .pui-page-title { grid-row: 1; grid-column: 1; min-width: 0; overflow: hidden; font-size: 18px; line-height: 59px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-page-head-rows > .pui-page-bar > .pui-page-search { grid-row: 1; grid-column: 2; display: flex; min-width: 0; margin-left: 12px; }
+  .pui-page-head-rows > .pui-page-bar > .pui-page-search > * { flex: 1 1 auto; }
+  /* Кнопки в предпоследней дорожке: перед местом кнопок Пачки, с поиском и без него */
+  .pui-page-head-rows > .pui-page-bar > .pui-page-actions { grid-row: 1; grid-column: -3; min-height: 0; margin-left: 12px; padding: 0; }
+  .pui-page-head-rows > .pui-page-tabs { grid-row: 2; grid-column: 1 / -1; margin-inline: -20px; padding-left: 10px; border-top: 1px solid var(--pui-border); }
+  /* Без заголовка поиск стоит в одной строке со вкладками и кнопками */
+  .pui-page-head > .pui-page-search { align-self: center; flex: 0 1 360px; margin-left: 12px; }
+  .pui-page-head > .pui-page-search + .pui-page-actions { padding-left: 12px; }
+  /* Вкладки и кнопки: одна строка, вкладки никогда не опускаются. Кнопки не сжимаются, поиск сжимается первым (не уже 160), вкладки следом
+     и прокручиваются. Поиск уходит своей строкой только в узком окне (до 700, ниже) */
+  .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) { flex-wrap: nowrap; }
+  .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-actions { flex: none; flex-wrap: nowrap; }
+  .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-search { flex: 0 4 360px; min-width: 160px; }
+  @container pui (max-width: 700px) {
+    /* Заголовку остаётся не меньше 96 пикселей (девять-десять букв): кнопки, которым не хватило места, переносятся строкой ниже в своей ячейке */
+    .pui-page-head-rows, .pui-page-head-rows.pui-page-head-search { grid-template-columns: minmax(min(96px, 100%), 1fr) minmax(0, max-content) var(--pui-bar-end); }
+    .pui-page-head-rows > .pui-page-bar > .pui-page-actions { padding-block: 11px; }
+    .pui-page-head-rows > .pui-page-bar > .pui-page-search { grid-row: 3; grid-column: 1 / -1; margin: 0 -20px; padding: 11px 20px 12px; border-top: 1px solid var(--pui-border); }
+    .pui-page-head.pui-page-head-search { flex-wrap: wrap; }
+    .pui-page-head > .pui-page-search { flex: 1 1 100%; order: 1; margin: 0; padding: 11px 20px 12px; border-top: 1px solid var(--pui-border); }
+    .pui-page-head > .pui-page-search:only-child { border-top: 0; }
+    .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) { flex-wrap: wrap; }
+    .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-tabs { flex-basis: 0; }
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-search { flex: 1 1 100%; min-width: 0; }
+  }
   .pui-page-body { position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow: auto; background: var(--pui-background-secondary); scrollbar-width: thin; }
   /* Прокрутка экрана на краю не тянет за собой Пачку вокруг */
   .pui-page:not(.pui-page-inside) > .pui-page-body { overscroll-behavior-y: contain; }
+  /* Переход по якорю и фокус с клавиатуры не прячут блок под липкой строкой фильтров: её высоту пишет Toolbar */
+  .pui-page-body { scroll-padding-top: var(--pui-sticky-top, 0px); }
   .pui-page-column { --pui-gutter: 20px; display: flex; flex: 1 0 auto; flex-direction: column; gap: var(--pui-gutter); width: 100%; margin: 0 auto; padding: var(--pui-gutter); }
-  .pui-page-wide { max-width: calc(1120px + 2 * var(--pui-gutter)); }
   .pui-page-narrow { max-width: calc(800px + 2 * var(--pui-gutter)); }
+  /* Узкое место (сайдбар, телефон): отступы и промежутки 12 вместо 20 */
+  @container pui (max-width: 511.98px) {
+    .pui-page-column { --pui-gutter: 12px; }
+  }
+  /* Таблица экраном: когда на экране только строка фильтров, заголовок, вкладки, баннер, таблица и Pagination под ней, таблица
+     занимает оставшуюся высоту и прокручивается внутри себя, шапка на месте. Строк мало: таблица по ним.
+     Отступ снизу псевдоэлементом: в очень низком окне колонка уходит в прокрутку экрана, и отступ остаётся под таблицей.
+     Ниже заготовки строк таблица не сжимается: на низком телефоне от неё не остаётся одна шапка, прокручивается экран */
+  .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-full:has(> .pui-table:last-child, > .pui-table + .pui-pagination:last-child):not(:has(> :not(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-table, .pui-pagination))) { flex: 1 1 0; min-height: 0; padding-bottom: 0; }
+  .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-full:has(> .pui-table:last-child, > .pui-table + .pui-pagination:last-child):not(:has(> :not(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-table, .pui-pagination)))::after { flex: none; height: var(--pui-gutter); margin-top: calc(-1 * var(--pui-gutter)); content: ""; }
+  .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-full:has(> .pui-table:last-child, > .pui-table + .pui-pagination:last-child):not(:has(> :not(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-table, .pui-pagination))) > * { flex-shrink: 0; }
+  .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-full:has(> .pui-table:last-child, > .pui-table + .pui-pagination:last-child):not(:has(> :not(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-table, .pui-pagination))) > .pui-table { flex-shrink: 1; min-height: min(240px, calc(51px + var(--pui-table-rows, 3) * 45px)); }
   /* Доска прокручивается до самого края окна */
   .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column > .pui-board > .pui-board-scroll { margin-inline: calc(-1 * var(--pui-gutter)); padding-inline: var(--pui-gutter); scroll-padding-inline: var(--pui-gutter); border-radius: 0; }
   /* Экран внутри экрана: прокрутка и отступы уже есть снаружи */
@@ -23,23 +73,54 @@
   .pui-page-inside > .pui-page-body { display: block; overflow: visible; background: none; }
   .pui-page-inside > .pui-page-body > .pui-page-column { max-width: none; padding: 0; }
   .pui-page-inside > .pui-page-body > .pui-page-narrow { max-width: 800px; }
+  /* Вложенный экран с лентой на весь экран (MessageScroller height="fill") передаёт высоту внешнего дальше, а не стоит блоком по содержимому */
+  .pui-page-inside:has(> .pui-page-body > .pui-page-column > .pui-scroller-fill) { display: flex; flex: 1 0 auto; }
+  .pui-page-inside:has(> .pui-page-body > .pui-page-column > .pui-scroller-fill) > .pui-page-body { display: flex; flex: 1 0 auto; }
   /* Заголовок и строка фильтров ближе к тому, к чему относятся */
   .pui-page-column > .pui-toolbar:first-child { margin-top: calc(12px - var(--pui-gutter)); }
   .pui-page-column > :is(.pui-heading, .pui-toolbar) { margin-bottom: calc(12px - var(--pui-gutter)); }
   .pui-page-inside > .pui-page-body > .pui-page-column > .pui-toolbar:first-child { margin-top: 0; }
-  /* Узкая верхняя строка, как в вебе: когда у всех кнопок есть значок, от них остаются значки, а вкладки прокручиваются.
-     Иначе, и без поддержки :has, кнопки переносятся под вкладки */
-  @container pui (max-width: 479.98px) {
-    .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) { flex-wrap: nowrap; }
-    .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) .pui-button-with-icon { width: 36px; padding: 0; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: var(--pui-shadow-sm); color: var(--pui-foreground); font-size: 0; }
+  /* Первая строка фильтров экрана остаётся наверху, пока список прокручивается. Так же у вложенного узкого экрана без шапки, который стоит первым.
+     На месте строка там же, где была: текст в 12 от верха и 12 до следующего блока. Серый фон до краёв колонки, строки уходят под него.
+     Выше липких заголовков таблицы и шкалы (до 5): их липкий верх сдвигает высота строки, её пишет Toolbar */
+  :is(.pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column, .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child { position: sticky; top: 0; z-index: 10; margin: calc(-1 * var(--pui-gutter)) calc(-1 * var(--pui-gutter)) calc(-1 * var(--pui-gutter)); padding: 12px var(--pui-gutter); background: var(--pui-background-secondary); }
+  .pui-compact-icon { display: none; }
+  /* Узкая верхняя строка (до 700, как шапка с заголовком): когда у всех кнопок есть значок, от них остаются значки, а вкладки прокручиваются.
+     Кнопка-значок 42×36, отступы 10 вокруг значка 20, тень только в светлой теме.
+     Иначе, и без поддержки :has, кнопки переносятся под вкладки. Невидимые стражи фокуса и aria-owns, которые base-ui ставит
+     рядом с кнопкой открытого меню, кнопками не считаются: иначе по нажатию «⋯» шапка перестраивается, и меню закрывается */
+  @container pui (max-width: 700px) {
+    .pui-page-head:not(.pui-page-head-rows, .pui-page-head-search):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) { flex-wrap: nowrap; }
+    /* Значки стоят в ряд и не сжимаются: сжимаются и прокручиваются вкладки, иначе два значка встают друг под другом */
+    .pui-page-head:not(.pui-page-head-rows, .pui-page-head-search):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-actions { flex: none; flex-wrap: nowrap; }
+    /* С поиском шапка переносится (поиск своей строкой), а вкладки сжимаются и прокручиваются: значки остаются рядом с ними в верхней строке */
+    .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-tabs { flex-basis: 0; }
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact) { width: auto; padding: 0 10px; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); font-size: 0; }
     @media (hover: hover) {
-      .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) .pui-button-with-icon:hover { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
+      .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact):hover { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
     }
     @media (hover: none) {
-      .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) .pui-button-with-icon:active { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
+      .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact):active { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
     }
-    .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) .pui-button-with-icon:disabled { border-color: transparent; background: var(--pui-button-disabled); box-shadow: none; color: var(--pui-foreground-disabled); }
-    .pui-page-head:has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon))) .pui-button-with-icon > .pui-button-label { gap: 0; }
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact):disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); }
+    /* Нажатая Toggle и значком остаётся нажатой, как в широкой шапке: иначе правило значка выше её перекрасит, и в сайдбаре и на телефоне не видно, включена ли она */
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact).pui-toggle[aria-pressed="true"] { border-color: transparent; background: var(--pui-primary-soft); box-shadow: none; color: var(--pui-foreground-primary); }
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact).pui-toggle[aria-pressed="true"]:disabled { color: var(--pui-foreground-disabled); }
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact) > .pui-button-label { gap: 0; }
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) .pui-button-compact > .pui-button-label > .pui-compact-icon { display: block; }
+  }
+  /* Шапка в две строки (до 700 пикселей): кнопка с `compactIcon` становится значком там же, где поиск уходит третьей строкой. Кнопки без него, в том числе со значком `icon`, остаются с подписью */
+  @container pui (max-width: 700px) {
+    .pui-page-bar .pui-button-compact { width: auto; padding: 0 10px; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); font-size: 0; }
+    @media (hover: hover) {
+      .pui-page-bar .pui-button-compact:hover { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
+    }
+    @media (hover: none) {
+      .pui-page-bar .pui-button-compact:active { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
+    }
+    .pui-page-bar .pui-button-compact:disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); }
+    .pui-page-bar .pui-button-compact > .pui-button-label { gap: 0; }
+    .pui-page-bar .pui-button-compact > .pui-button-label > .pui-compact-icon { display: block; }
   }
 
   /* Строка над содержимым */
@@ -48,8 +129,18 @@
   .pui-toolbar-start > * { max-width: 100%; }
   .pui-toolbar-start > .pui-search { flex: 1 1 200px; max-width: 360px; }
   .pui-toolbar-start > .pui-field { flex: 0 1 200px; min-width: 0; }
+  .pui-toolbar-start > .pui-field.pui-field-filter { flex: 0 1 auto; }
+  .pui-toolbar-start:has(> .pui-field-filter) { column-gap: 20px; row-gap: 0; }
   .pui-toolbar-start > .pui-field ~ .pui-button, .pui-toolbar:has(> .pui-toolbar-start > .pui-field > .pui-field-label:not(.pui-hidden)) > .pui-toolbar-actions { align-self: flex-end; }
-  @container pui (max-width: 479.98px) { .pui-toolbar-start > :is(.pui-field, .pui-search) { flex: 1 1 140px; } }
+  /* Узкое место: поиск своей строкой во всю ширину, фильтры под ним, число записей тоже своей строкой */
+  @container pui (max-width: 511.98px) {
+    .pui-toolbar-start > .pui-search { flex: 1 1 100%; max-width: none; }
+    /* С поиском строка фильтров сама во всю ширину: кнопки справа уходят строкой ниже, а не сжимают поиск рядом с собой */
+    .pui-toolbar-start:has(> .pui-search) { flex-basis: 100%; }
+    .pui-toolbar-start > .pui-field { flex: 1 1 140px; }
+    .pui-toolbar-start:has(> .pui-field-filter) > .pui-search { margin-bottom: 12px; }
+    .pui-toolbar-start > .pui-text:first-child { flex: 1 1 100%; line-height: 36px; }
+  }
   .pui-toolbar-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; margin-left: auto; }
 
   /* Раскладка */
@@ -63,13 +154,20 @@
   .pui-row-align-end { align-items: flex-end; }
   .pui-row > :is(.pui-text, .pui-heading) { min-width: 0; }
   .pui-row > :is(.pui-stack, .pui-field) { flex: 1 1 160px; min-width: 0; }
+  /* Поле, где текст и в начале, и в конце («https://» … «.pachca.com»), или с кнопкой внутри, в строке не уже 240:
+     на телефоне шириной 430 два таких поля в ряд оставляли самому значению пару букв, теперь второе уходит строкой ниже */
+  .pui-row > .pui-field:has(.pui-control-has-start.pui-control-has-end:not(.pui-date, .pui-time), .pui-control-end > .pui-button) { flex-basis: 240px; }
   .pui-row > .pui-field ~ .pui-button { align-self: flex-end; }
+  /* Месяц Calendar не сжимается рядом с текстом: ему нужна своя ширина, иначе сетка дней вылезает из рамки */
+  .pui-row > .pui-field:has(> .pui-calendar-inline) { flex: 0 0 auto; max-width: 100%; }
   .pui-row > .pui-wide { flex: 1 1 0; width: auto; }
   .pui-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--pui-grid-min, 200px), 100%), 1fr)); gap: 20px; min-width: 0; }
+  /* Три карточки и больше не растягиваются на пустые дорожки (auto-fill). Показатели Stat растягиваются */
+  .pui-grid:has(> .pui-card:nth-child(3)) { grid-template-columns: repeat(auto-fill, minmax(min(var(--pui-grid-min, 200px), 100%), 1fr)); }
   .pui-grid > * { min-width: 0; }
-  @container pui (max-width: 383.98px) { .pui-grid { gap: 12px; } }
+  @container pui (max-width: 511.98px) { .pui-grid { gap: 12px; } }
   /* Кнопка, метка и значок в столбце не растягиваются на всю ширину */
-  :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover, :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover) > .pui-tooltip) > :is(.pui-button:not(.pui-wide), .pui-icon-button, .pui-tag, .pui-badge, .pui-link, .pui-avatar, .pui-avatars, .pui-emoji, .pui-dot, .pui-icon, .pui-spinner, .pui-kbd) { align-self: flex-start; }
+  :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover, :is(.pui-stack, .pui-page-column, .pui-card-body, .pui-form, .pui-dialog-body, .pui-popover) > .pui-tooltip) > :is(.pui-button:not(.pui-wide), .pui-icon-button, .pui-badge, .pui-counter, .pui-link, .pui-avatar, .pui-avatars, .pui-emoji, .pui-dot, .pui-icon, .pui-spinner, .pui-kbd, .pui-tag, .pui-attachment, .pui-toggle, .pui-button-group, .pui-bubble:not(.pui-bubble-plain), .pui-person, .pui-pcard-wrap) { align-self: flex-start; }
 
   /* Заголовок, текст, линия */
   .pui-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; }
@@ -90,23 +188,40 @@
   .pui-divider-label { display: flex; align-items: center; gap: 12px; width: 100%; font-size: 13px; line-height: 16px; color: var(--pui-muted); }
   .pui-divider-label::before, .pui-divider-label::after { content: ""; flex: 1; border-top: 1px solid var(--pui-border); }
 
-  /* Карточка. На экране настроек и вокруг полей скругление блока настроек, иначе скругление содержимого */
+  /* Карточка: скругление 6, у витрины (Card с onClick) 10. Список на узком экране тоже 6 */
   .pui-page-narrow { --pui-surface-radius: var(--pui-radius-s); }
-  .pui-card { --pui-card-radius: var(--pui-surface-radius, var(--pui-radius-l)); position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: var(--pui-card-radius); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
-  .pui-card:has(> .pui-card-body > :is(.pui-settings-row, .pui-form, .pui-field)) { --pui-card-radius: var(--pui-radius-s); }
+  .pui-card { --pui-card-radius: var(--pui-radius-s); position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: var(--pui-card-radius); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
   .pui-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 20px; }
   .pui-card-head:not(:last-child) { border-bottom: 1px solid var(--pui-border); }
   .pui-card-heading { display: flex; flex: 1 1 160px; flex-direction: column; gap: 4px; min-width: 0; }
   .pui-card-title { font-size: 15px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
   .pui-card-description { font-size: 13px; line-height: 16px; color: var(--pui-muted); overflow-wrap: break-word; }
   .pui-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+  /* Стрелка «Назад» слева от заголовка, приглушённая, в 12 от него: кнопка 28 стоит на строке заголовка 20 */
+  .pui-card-lead { display: flex; flex: 1 1 160px; align-items: flex-start; gap: 12px; min-width: 0; }
+  .pui-card-lead > .pui-card-heading { flex: 1 1 auto; }
+  .pui-card-back { margin: -4px 0 -4px -6px; }
   .pui-card-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 16px; min-width: 0; padding: 20px; }
   .pui-card-none { overflow: hidden; overflow: clip; }
   .pui-card-none > .pui-card-body { gap: 0; padding: 0; }
+  /* Строки-действия внизу под чертой: сверху и снизу 8, кнопка ghost во всю ширину, подпись слева, без скругления, отступ 20.
+     Прозрачная обводка кнопки берёт пиксель у отступа */
+  .pui-card-footer { display: flex; flex-direction: column; padding: 8px 0; border-top: 1px solid var(--pui-border); }
+  .pui-card-footer:first-child, .pui-card-head + .pui-card-footer { border-top: 0; }
+  .pui-card-footer > .pui-button { width: 100%; justify-content: flex-start; padding-inline: 19px; border-radius: 0; }
+  .pui-card-footer > .pui-button:focus-visible { outline-offset: -2px; }
+  /* Пока идёт действие, подпись остаётся, а кружок справа: пустая строка непонятна */
+  .pui-card-footer > .pui-button[aria-busy="true"] > .pui-button-label { opacity: 1; }
+  .pui-card-footer > .pui-button > .pui-button-spinner { inset-inline: auto 19px; }
+  /* Под пальцем строки по 44: места нажатия соседних строк не заходят друг на друга, как у пунктов меню */
+  @media (pointer: coarse) {
+    .pui-card-footer > .pui-button { min-height: 44px; }
+  }
   /* Карточка, которая открывается целиком: витрина */
-  .pui-card-opens { isolation: isolate; transition: background-color 0.15s var(--pui-ease); }
+  .pui-card-opens { --pui-card-radius: var(--pui-radius-l); isolation: isolate; transition: background-color 0.15s var(--pui-ease); }
   .pui-card-opens > .pui-card-head { align-items: flex-start; }
   .pui-card-opens > .pui-card-head:not(:last-child) { padding-bottom: 0; border-bottom: 0; }
+  .pui-card-opens > .pui-card-head:has(+ .pui-card-footer) { padding-bottom: 20px; border-bottom: 1px solid var(--pui-border); }
   .pui-card-opens > .pui-card-body { padding-top: 12px; }
   .pui-card-opens > .pui-card-head .pui-card-description { font-size: 14px; line-height: 20px; color: var(--pui-foreground); }
   @media (hover: hover) {
@@ -135,7 +250,8 @@
   .pui-open:focus-visible::after { outline: 2px solid var(--pui-focus); outline-offset: -2px; border-radius: inherit; }
   .pui-open[aria-current]::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--pui-card-accent); }
   .pui-open[aria-busy="true"] { cursor: default; }
-  .pui-card-open:focus-visible::after { border-radius: var(--pui-card-radius); }
+  /* Рамка фокуса и фон открытой сейчас карточки повторяют её скругление */
+  .pui-card-open:focus-visible::after, .pui-card-open[aria-current]::before { border-radius: var(--pui-card-radius); }
   /* Всё, что нажимается само, лежит выше этой области */
   :where(.pui-list-item-opens, .pui-card-opens) :where(a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [role="switch"], [role="radio"], [tabindex]):where(:not(.pui-open)) { position: relative; z-index: 1; }
 
@@ -152,7 +268,9 @@
   .pui-settings-control > .pui-field:only-child > .pui-field-label, .pui-settings-control > .pui-check-switch:only-child .pui-check-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* Строки ложатся от края до края карточки и окна, в форме тоже: отступы вокруг них сняты */
   :is(.pui-card-md > .pui-card-body, .pui-dialog-body, .pui-card-md > .pui-card-body > .pui-form, .pui-dialog-body > .pui-form) > .pui-settings-row { margin-inline: -20px; }
-  :is(.pui-card-md > .pui-card-body, .pui-dialog-body, .pui-card-md > .pui-card-body > .pui-form, .pui-dialog-body > .pui-form) > .pui-settings-row + .pui-settings-row { margin-top: -16px; }
+  :is(.pui-card-md > .pui-card-body, .pui-card-md > .pui-card-body > .pui-form) > .pui-settings-row + .pui-settings-row { margin-top: -16px; }
+  /* В окне промежуток 20: строки так же вплотную */
+  :is(.pui-dialog-body, .pui-dialog-body > .pui-form) > .pui-settings-row + .pui-settings-row { margin-top: -20px; }
   .pui-card-md > .pui-card-body > .pui-settings-row:first-child, .pui-card-md > .pui-card-body > .pui-form:first-child > .pui-settings-row:first-child { margin-top: -20px; }
   .pui-card-md > .pui-card-body > .pui-settings-row:last-child { margin-bottom: -20px; }
   .pui-dialog-body > .pui-settings-row:first-child, .pui-dialog-body > .pui-form:first-child > .pui-settings-row:first-child { margin-top: -16px; }
@@ -170,6 +288,13 @@
   .pui-list-item:first-child { --pui-corner: var(--pui-list-radius) var(--pui-list-radius) 0 0; }
   .pui-list-item:last-child { --pui-corner: 0 0 var(--pui-list-radius) var(--pui-list-radius); }
   .pui-list-item:only-child { --pui-corner: var(--pui-list-radius); }
+  /* ListItem прямо в ContextMenu сам принимает правую кнопку и остаётся строкой списка. Строка внутри своего компонента лежит в обёртке ContextMenu:
+     тогда черта между строками и углы считаются по обёрткам */
+  :is(.pui-list-item, .pui-context-area) + .pui-context-area > .pui-list-item, .pui-context-area + .pui-list-item { border-top: 1px solid var(--pui-border); }
+  .pui-context-area > .pui-list-item { --pui-corner: 0; }
+  .pui-context-area:first-child > .pui-list-item { --pui-corner: var(--pui-list-radius) var(--pui-list-radius) 0 0; }
+  .pui-context-area:last-child > .pui-list-item { --pui-corner: 0 0 var(--pui-list-radius) var(--pui-list-radius); }
+  .pui-context-area:only-child > .pui-list-item { --pui-corner: var(--pui-list-radius); }
   .pui-list-item-open::before, .pui-list-item-open::after, .pui-list-item-open:focus-visible::after { border-radius: var(--pui-corner, 0); }
   .pui-list-item-start { display: flex; flex: none; align-items: center; color: var(--pui-muted-icon); }
   .pui-list-item-main { display: flex; flex: 1 1 120px; align-items: center; gap: 12px; min-width: 0; }
@@ -177,24 +302,21 @@
   .pui-list-item-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 500; }
   .pui-list-item-open { display: block; min-width: 0; line-height: inherit; }
   .pui-list-item-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-list-item-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 13px; line-height: 16px; color: var(--pui-muted); }
+  /* Описание одной строкой с многоточием */
+  .pui-list-item-description { display: block; overflow: hidden; font-size: 13px; line-height: 16px; color: var(--pui-muted); text-overflow: ellipsis; white-space: nowrap; }
   .pui-list-item-meta { flex: none; max-width: 100%; font-size: 13px; line-height: 16px; color: var(--pui-muted); }
-  .pui-list-item-end { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; max-width: 100%; margin-left: auto; }
+  .pui-list-item-end { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; max-width: 100%; margin-left: auto; }
   .pui-list-empty { padding: 12px 16px; color: var(--pui-muted); }
-  .pui-list-skeleton { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 8px; padding-block: 17px; }
-  .pui-list-skeleton > span { width: 128px; height: 10px; border-radius: 4px / 10px; background: var(--pui-skeleton); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite, pui-fade-in 0.35s 0.15s backwards; }
-  .pui-list-skeleton > span + span { width: 96px; height: 8px; }
-  @container pui (max-width: 479.98px) {
+  /* Строка-заготовка: название 144 на 14/20 и описание 96 на 13/16, высотой с настоящую строку. Видна сразу и пульсирует */
+  .pui-list-skeleton { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; }
+  .pui-list-skeleton > .pui-skeleton-line { width: 144px; max-width: 100%; }
+  .pui-list-skeleton > .pui-skeleton-line + .pui-skeleton-line { width: 96px; height: 16px; }
+  @container pui (max-width: 511.98px) {
     .pui-list-item-start { align-self: flex-start; }
     .pui-list-item-main { flex-direction: column; align-items: stretch; gap: 2px; }
     .pui-list-item-title { flex-wrap: wrap; gap: 4px 8px; }
-    .pui-list-item-title:has(> :is(.pui-badge, .pui-dot)) { flex-wrap: nowrap; }
+    .pui-list-item-title:has(> :is(.pui-counter, .pui-dot)) { flex-wrap: nowrap; }
     .pui-list-item-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
-    /* Кнопка с текстом в конце строки уходит под текст, иначе тексту остаётся узкий столбик */
-    .pui-list-item:has(> .pui-list-item-end .pui-button) > .pui-list-item-main { flex-basis: calc(100% - 48px); }
-    .pui-list-item:has(> .pui-list-item-end .pui-button) > .pui-list-item-end { margin-left: 0; }
-    .pui-list-item:has(> .pui-list-item-start):has(> .pui-list-item-end .pui-button) > .pui-list-item-end { margin-left: 48px; }
-    .pui-card-md > .pui-card-body .pui-list-item:has(> .pui-list-item-start):has(> .pui-list-item-end .pui-button) > .pui-list-item-end { margin-left: 44px; }
   }
   /* Список внутри карточки: строки на плашках, в карточке без отступов от края до края */
   .pui-card .pui-list { overflow: visible; border-radius: 0; background: none; box-shadow: none; }
@@ -204,7 +326,7 @@
   @media (hover: hover) {
     .pui-card-md > .pui-card-body .pui-list-item-opens:hover { background: var(--pui-card-accent); }
   }
-  .pui-card-none > .pui-card-body > .pui-list > .pui-list-item { --pui-corner: 0; padding-inline: 20px; }
+  .pui-card-none > .pui-card-body > .pui-list > .pui-list-item, .pui-card-none > .pui-card-body > .pui-list > .pui-context-area > .pui-list-item { --pui-corner: 0; padding-inline: 20px; }
   .pui-card-none > .pui-card-body > .pui-list > .pui-list-empty { padding: 12px 20px; }
 
   /* Список в окне */
@@ -214,6 +336,37 @@
     .pui-dialog .pui-list-item-opens:hover { background: var(--pui-button-accent); }
   }
   .pui-dialog .pui-list-empty { padding: 8px 10px; }
+  /* Продолжение списка (List hasMore). Строка «Показать ещё»: подпись 14/20 500 цветом ссылки в одну строку, с отступом строк
+     своего списка. Заготовка и строка продолжения не держат прокрутку (overflow-anchor): иначе браузер прокручивал бы к ней,
+     и она просила бы ещё. Строка отказа: приглушённый текст и кнопка «Повторить» в 12 от него, с отступами строки */
+  .pui-list-more, .pui-load-more { overflow-anchor: none; }
+  .pui-list > .pui-list-item.pui-list-more:not(.pui-list-skeleton, .pui-list-more-error) { padding: 0; }
+  .pui-card-md > .pui-card-body .pui-list-item.pui-list-more:not(.pui-list-skeleton) { background: none; }
+  .pui-more-button { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 8px 16px; border: 0; border-radius: var(--pui-corner, 0); background: none; color: var(--pui-foreground-primary); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; transition: background-color 0.15s var(--pui-ease); }
+  .pui-more-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Пока грузится: подпись та же, кружок справа, высота строки не меняется (как строка-действие карточки с busy) */
+  .pui-more-button:disabled { cursor: default; }
+  .pui-more-spinner { margin-right: 4px; }
+  .pui-more-button:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
+  @media (hover: hover) {
+    .pui-more-button:not(:disabled):hover { background: var(--pui-card-accent); }
+    .pui-dialog .pui-more-button:not(:disabled):hover { background: var(--pui-button-accent); }
+  }
+  @media (hover: none) {
+    .pui-more-button:not(:disabled):active { background: var(--pui-card-accent); }
+    .pui-dialog .pui-more-button:not(:disabled):active { background: var(--pui-button-accent); }
+  }
+  /* Под пальцем строка 44, как строки-действия карточки */
+  @media (pointer: coarse) {
+    .pui-more-button { min-height: 44px; }
+  }
+  .pui-card-none > .pui-card-body > .pui-list > .pui-list-more > .pui-more-button { padding-inline: 20px; }
+  .pui-card-md > .pui-card-body .pui-list-more > .pui-more-button, .pui-dialog .pui-list-more > .pui-more-button { padding: 8px 10px; }
+  .pui-accordion-panel > .pui-list > .pui-list-more > .pui-more-button { padding-inline: var(--pui-accordion-x); }
+  .pui-more-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; color: var(--pui-muted); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+  .pui-list-more-error > .pui-more-error { flex: 1 1 auto; }
+  /* Между строками заготовки нет промежутка и на плашке в карточке и в окне: заготовка высотой с настоящую строку */
+  .pui-list .pui-list-item.pui-list-skeleton { gap: 0; }
   /* Касание: строка подсвечена, пока палец на ней, и на плашке не ниже 44 px */
   @media (hover: none) {
     .pui-list-item-opens:has(.pui-open:active), .pui-card-md > .pui-card-body .pui-list-item-opens:has(.pui-open:active) { background: var(--pui-card-accent); }
@@ -231,37 +384,177 @@
   .pui-fact > dd { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
 
   /* Показатель и полоса */
-  .pui-stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 20px; border-radius: var(--pui-surface-radius, var(--pui-radius-l)); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
+  .pui-stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 20px; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
   .pui-stat-label, .pui-stat-hint { font-size: 13px; line-height: 16px; color: var(--pui-muted); overflow-wrap: break-word; }
-  .pui-stat-value { font-size: 24px; line-height: 32px; font-weight: 500; overflow-wrap: anywhere; }
+  .pui-stat-value { font-size: 24px; line-height: 32px; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .pui-stat > .pui-progress { margin-top: 8px; }
   .pui-card .pui-stat { padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .pui-progress { width: 100%; height: 4px; overflow: hidden; border-radius: 999px; background: var(--pui-primary-soft); }
   .pui-progress-fill { height: 100%; border-radius: inherit; background: var(--pachca-primary); transition: width 0.3s var(--pui-ease); }
 
-  .pui-load-more { display: flex; justify-content: center; padding: 12px; }
+  /* Продолжение после сетки и своих блоков: кружок 16, пока грузит,
+     или кнопка «Показать ещё». Место кружка держится и без него: конец не прыгает */
+  .pui-load-more { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 16px; }
+  /* Боковое меню. Рамка (frame) одна задаёт ширину и сетке, и кнопке узкого меню: обе смотрят на один контейнер */
+  .pui-sidebar-frame { container: pui / inline-size; width: 100%; min-width: 0; }
+  .pui-sidebar-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; width: 100%; }
+  /* Свёрнутое меню: пункты 40 на 36 */
+  .pui-sidebar-layout[data-collapsed] { grid-template-columns: 40px minmax(0, 1fr); }
+  /* Наведение на строку на 2 темнее серого фона экрана. В тёмной теме полупрозрачный card-accent */
+  .pui-sidebar { position: sticky; top: var(--pui-sticky-top, 0px); min-width: 0; --pui-sidebar-hover: light-dark(var(--pui-accent-elevated), var(--pui-card-accent)); }
+  /* На белой карточке, в окне и панели наведение как у строк в карточке */
+  :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-sidebar { --pui-sidebar-hover: var(--pui-card-accent); }
+  .pui-sidebar-toggle { display: none; }
+  .pui-sidebar-panel { display: flex; flex-direction: column; gap: 12px; }
+  .pui-sidebar-header, .pui-sidebar-footer { min-width: 0; }
+  /* Строка над пунктами: название или логотип слева (с отступом 2: логотип 36 встаёт там же, где в свёрнутом меню по центру колонки в 40), справа кнопка сворачивания */
+  .pui-sidebar-top { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+  /* Поле сверху и снизу 8 убрано отрицательным отступом: тень логотипа не обрезается, а строка остаётся высотой 36 */
+  .pui-sidebar-top > .pui-sidebar-header { flex: 1 1 auto; margin-block: -8px; padding: 8px 0 8px 2px; overflow: hidden; }
+  /* Логотип в строке: Avatar с мягкой тенью */
+  .pui-sidebar-header .pui-avatar { box-shadow: var(--pui-shadow-sm); }
+  /* Группы через 8 пикселей, строки внутри вплотную, подпись группы строкой 36 пикселей 13/16 */
+  .pui-sidebar-groups { display: flex; flex-direction: column; gap: 8px; }
+  .pui-sidebar-group { display: flex; flex-direction: column; gap: 0; }
+  .pui-sidebar-title { display: flex; align-items: center; min-height: 36px; padding: 0 10px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
+  /* Сворачиваемая группа: строка 36, отступы 4 6 4 10, промежуток 6,
+     стрелка 20 и подпись 14/20 500 приглушённые, стрелка свёрнутой повёрнута влево за 150 мс */
+  .pui-sidebar-group-items { display: flex; flex-direction: column; }
+  .pui-sidebar-group[data-closed] > .pui-sidebar-group-items { display: none; }
+  .pui-sidebar-group-toggle { display: flex; align-items: center; gap: 6px; width: 100%; height: 36px; padding: 4px 6px 4px 10px; border: 0; border-radius: var(--pui-radius-s); background: none; color: var(--pui-muted); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; text-align: left; cursor: pointer; }
+  .pui-sidebar-group-toggle:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
+  .pui-sidebar-caret { flex: none; color: var(--pui-muted); transition: rotate 150ms var(--pui-ease); }
+  [data-closed] > .pui-sidebar-group-toggle > .pui-sidebar-caret { rotate: -90deg; }
+  /* Пункт меню: 36 пикселей, отступы 4 6 4 10, промежуток 6, значок 20, подпись 14/20 500 */
+  .pui-sidebar-item { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; height: 36px; padding: 4px 6px 4px 10px; border: 0; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); font: inherit; font-weight: 500; font-size: 14px; line-height: 20px; text-align: left; text-decoration: none; cursor: pointer; }
+  .pui-sidebar-item:hover { filter: none; }
+  .pui-sidebar-item > .pui-icon { flex: none; color: var(--pui-foreground); }
+  .pui-sidebar-item > .pui-icon + .pui-sidebar-label { padding-left: 4px; }
+  .pui-sidebar-item:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
+  .pui-sidebar-item:disabled { opacity: 0.5; cursor: default; }
+  .pui-sidebar-item[aria-current="page"] { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
+  .pui-sidebar-item[aria-current="page"] > .pui-icon { color: inherit; }
+  .pui-sidebar-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-sidebar-count { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-inline: 4px; padding: 0 5px; border-radius: 10px; background: var(--pachca-primary); color: var(--pachca-primary-fg); font-size: 12px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .pui-sidebar-item[aria-current="page"] .pui-sidebar-count { background: var(--pachca-primary-fg); color: var(--pui-foreground-primary); }
+  /* Содержимое рядом с меню свой контейнер: таблица, строка фильтров и сетка в нём узнают ширину своей колонки, а не всей рамки с меню */
+  .pui-sidebar-content { container: pui / inline-size; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  /* Значок кнопки «Свернуть» на одной линии со значками пунктов (10 пикселей от края) */
+  .pui-sidebar-collapse { flex: none; margin: 0 6px 0 auto; }
+  [data-collapsed] > .pui-sidebar .pui-sidebar-item { justify-content: center; padding-inline: 0; }
+  [data-collapsed] > .pui-sidebar :is(.pui-sidebar-label, .pui-sidebar-title, .pui-sidebar-group-toggle, .pui-sidebar-footer) { display: none; }
+  /* В меню, свёрнутом в значки, подписей групп нет: значки всех пунктов видны всегда */
+  [data-collapsed] > .pui-sidebar .pui-sidebar-group[data-closed] > .pui-sidebar-group-items { display: flex; }
+  /* Число у свёрнутого пункта остаётся в правом верхнем углу */
+  [data-collapsed] > .pui-sidebar .pui-sidebar-count { position: absolute; top: 0; right: 2px; margin: 0; }
+  /* Свёрнутое меню: сверху логотип, под ним кнопка; остаётся первый элемент header */
+  @container pui (min-width: 700.02px) {
+    [data-collapsed] > .pui-sidebar .pui-sidebar-top { flex-direction: column; gap: 8px; }
+    [data-collapsed] > .pui-sidebar .pui-sidebar-top > .pui-sidebar-header { display: flex; flex: none; justify-content: center; width: 100%; padding-left: 0; }
+    [data-collapsed] > .pui-sidebar .pui-sidebar-header > :not(:first-child), [data-collapsed] > .pui-sidebar .pui-sidebar-header > :only-child > :not(:first-child) { display: none; }
+    /* Название строкой, без логотипа, в колонку 40 не помещается: в свёрнутом меню остаётся только кнопка */
+    [data-collapsed] > .pui-sidebar .pui-sidebar-header:not(:has(> *)) { display: none; }
+  }
+  [data-collapsed] > .pui-sidebar .pui-sidebar-collapse { margin: 0; }
+  @media (hover: hover) {
+    .pui-sidebar-item:not([aria-current="page"], :disabled):hover, .pui-sidebar-group-toggle:hover { background: var(--pui-sidebar-hover); }
+  }
+  /* Касание: строка 44 пикселя и отклик, пока палец на ней */
+  @media (pointer: coarse) {
+    .pui-sidebar-item, .pui-sidebar-group-toggle { height: auto; min-height: 44px; }
+  }
+  @media (hover: none) {
+    .pui-sidebar-item:not([aria-current="page"], :disabled):active, .pui-sidebar-group-toggle:active { background: var(--pui-sidebar-hover); }
+  }
+  @container pui (max-width: 700px) {
+    .pui-sidebar-layout, .pui-sidebar-layout[data-collapsed] { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .pui-sidebar { position: static; }
+    .pui-sidebar-toggle { display: flex; justify-content: space-between; width: 100%; }
+    /* Название раздела слева с многоточием, стрелка справа в той же строке */
+    .pui-sidebar-toggle > .pui-button-label { flex: 1 1 auto; }
+    .pui-sidebar-toggle .pui-button-text { display: flex; flex: 1 1 auto; align-items: center; justify-content: space-between; gap: 6px; }
+    .pui-sidebar-toggle-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pui-sidebar-toggle .pui-button-text > .pui-icon { flex: none; }
+    /* Список узкого меню на карточке: наведение как у строк в карточке */
+    .pui-sidebar-panel { display: none; margin-top: 8px; padding: 8px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background: var(--pui-card); --pui-sidebar-hover: var(--pui-card-accent); }
+    .pui-sidebar[data-open] > .pui-sidebar-panel { display: flex; }
+    .pui-sidebar .pui-sidebar-collapse { display: none; }
+    [data-collapsed] > .pui-sidebar .pui-sidebar-item { justify-content: flex-start; padding: 4px 6px 4px 10px; }
+    [data-collapsed] > .pui-sidebar :is(.pui-sidebar-label, .pui-sidebar-footer) { display: block; }
+    [data-collapsed] > .pui-sidebar :is(.pui-sidebar-title, .pui-sidebar-group-toggle) { display: flex; }
+    [data-collapsed] > .pui-sidebar .pui-sidebar-group[data-closed] > .pui-sidebar-group-items { display: none; }
+    [data-collapsed] > .pui-sidebar .pui-sidebar-count { position: static; margin-inline: 4px; }
+  }
+  .pui-breadcrumb { container: pui / inline-size; width: 100%; min-width: 0; }
+  .pui-breadcrumb-list { display: flex; align-items: center; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 20px; }
+  .pui-breadcrumb-item, .pui-breadcrumb-more { display: flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; margin-right: 4px; color: var(--pui-muted); }
+  .pui-breadcrumb-more { flex: none; }
+  .pui-breadcrumb-item:not(:last-child) { min-width: 9ch; }
+  .pui-breadcrumb-item:last-child { min-width: 12ch; margin-right: 0; }
+  .pui-breadcrumb-more { display: none; }
+  .pui-breadcrumb-item > .pui-icon, .pui-breadcrumb-more > .pui-icon { flex: none; color: var(--pui-muted-icon, var(--pui-muted)); }
+  .pui-breadcrumb-link, .pui-breadcrumb-text { overflow: hidden; min-width: 0; max-width: 24ch; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-breadcrumb-link { color: inherit; text-decoration: none; border-radius: var(--pui-radius-s); }
+  .pui-breadcrumb-link:hover { filter: none; }
+  /* Палец: место нажатия ссылки 44 пикселя в высоту, строка той же высоты */
+  @media (pointer: coarse) {
+    .pui-breadcrumb-link { padding-block: 12px; margin-block: -12px; }
+  }
+  .pui-breadcrumb-link:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 2px; }
+  .pui-breadcrumb-text[aria-current] { color: var(--pui-foreground); font-weight: 500; }
+  .pui-breadcrumb-item:last-child .pui-breadcrumb-text { max-width: none; }
+  @media (hover: hover) {
+    .pui-breadcrumb-link:hover { color: var(--pui-foreground); }
+  }
+  @container pui (max-width: 511.98px) {
+    .pui-breadcrumb-item[data-far] { display: none; }
+    .pui-breadcrumb-more { display: flex; }
+    .pui-breadcrumb-link, .pui-breadcrumb-text { max-width: 16ch; }
+  }
+  .pui-pagination { container: pui / inline-size; width: 100%; }
+  .pui-pagination-bar { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 12px; }
+  .pui-pagination-numbers { display: flex; align-items: center; gap: 2px; }
+  .pui-pagination-page { min-width: 32px; padding-inline: 8px; font-variant-numeric: tabular-nums; }
+  .pui-pagination-page { color: var(--pui-foreground); }
+  .pui-pagination-gap { display: flex; align-items: center; justify-content: center; min-width: 24px; color: var(--pui-muted); }
+  .pui-pagination-status { display: none; min-width: 72px; color: var(--pui-muted); font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+  /* Палец: номера страниц шириной 44, места нажатия соседей не заходят друг на друга */
+  @media (pointer: coarse) {
+    .pui-pagination-page { min-width: 44px; }
+  }
+  @container pui (max-width: 511.98px) {
+    .pui-pagination-bar { justify-content: space-between; }
+    .pui-pagination-numbers { display: none; }
+    .pui-pagination-status { display: block; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
-    .pui-progress-fill, .pui-list-item, .pui-card-opens { transition: none; }
-    .pui-list-skeleton > span { animation: none; }
+    .pui-progress-fill, .pui-list-item, .pui-card-opens, .pui-sidebar-caret { transition: none; }
   }
 
   /* Шапка экрана у верхнего края: кнопки и вкладки не заходят под кнопки Пачки «⋯ ✕» */
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head { padding-right: var(--pui-controls-end); }
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head > .pui-page-actions { padding-right: 0; }
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head.pui-page-head-rows { --pui-bar-end: max(0px, calc(var(--pui-controls-end) - 20px)); padding-right: 20px; }
   /* Экран без шапки: колонка, которая доходит до кнопок Пачки «⋯ ✕» у правого края, начинается ниже них.
-     Пороги: ширина колонки и два отступа по 92 px, чтобы угол 112 px остался справа от неё */
+     Порог узкой колонки: её ширина и два отступа по 92 px, чтобы угол 112 px остался справа от неё */
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-full { padding-top: max(var(--pui-gutter), var(--pui-controls-bottom)); }
-  @container pui (max-width: 1343.98px) {
-    :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-wide { padding-top: max(var(--pui-gutter), var(--pui-controls-bottom)); }
-  }
   @container pui (max-width: 1023.98px) {
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-narrow { padding-top: max(var(--pui-gutter), var(--pui-controls-bottom)); }
   }
-  /* Кнопки с подписями в узкой шапке уходят под вкладки: угол оставляет строка вкладок, кнопки ниже во всю ширину */
-  @container pui (max-width: 479.98px) {
-    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon)) { padding-right: 0; }
-    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon)) > .pui-page-tabs { padding-right: var(--pui-controls-end); }
-    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon)) > .pui-page-actions { padding-right: 20px; }
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body { scroll-padding-top: max(var(--pui-controls-bottom), var(--pui-sticky-top, 0px)); }
+  /* Липкая строка фильтров такого экрана начинается у самого верха, а её содержимое там же, где было: и прилипнув, оно ниже кнопок Пачки */
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-full, .pui-page-full > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child { margin-top: calc(-1 * max(var(--pui-gutter), var(--pui-controls-bottom))); padding-top: calc(max(var(--pui-gutter), var(--pui-controls-bottom)) - var(--pui-gutter) + 12px); }
+  @container pui (max-width: 1023.98px) {
+    :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-narrow, .pui-page-narrow > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child { margin-top: calc(-1 * max(var(--pui-gutter), var(--pui-controls-bottom))); padding-top: calc(max(var(--pui-gutter), var(--pui-controls-bottom)) - var(--pui-gutter) + 12px); }
   }
+  /* Шапка без заголовка с поиском (не шире 700): вкладки и кнопки, и перенесённые тоже, остаются перед углом Пачки, а поиск последней строкой
+     под ними заходит в место угла и идёт во всю ширину. Поиск без вкладок и кнопок сам верхняя строка: угол оставляет и он */
+  @container pui (max-width: 700px) {
+    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head-search:not(.pui-page-head-rows) > .pui-page-search:not(:only-child) { margin-right: calc(-1 * var(--pui-controls-end)); }
+  }
+  /* Вкладки и кнопки: угол оставляют кнопки, отступ у них, а не у шапки. Поиск своей строкой ниже идёт до края окна */
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) { padding-right: 0; }
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-actions { padding-right: var(--pui-controls-end); }
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-search { margin-right: 0; }
 }

@@ -107,10 +107,10 @@ const all = Object.entries(modules).flatMap(([m, mod]) => Object.entries(mod).ma
 
 export const functions = Object.fromEntries(all.filter((e): e is readonly [string, Def] => isFunction(e[1])).map(([n, v]) => [n, withDeclarations(n, v)]));
 
-/** Подключения, объявленные в модулях: сборка предупреждает о тех, что не взяла ни одна функция. */
+/** Подключения, объявленные в модулях server/. */
 export const connections = Object.fromEntries(all.filter(([, v]) => isConnection(v)));
 
-/** Коннекторы, объявленные в модулях: сборка предупреждает о тех, что не взяла ни одна функция. */
+/** Коннекторы, объявленные в модулях server/. */
 export const connectors = Object.fromEntries(all.filter(([, v]) => isConnector(v)));
 
 /** Аудитории, экспортированные модулями: имя аудитории это имя экспорта. */
@@ -124,7 +124,7 @@ export interface CheckOptions {
   mode?: string;
   /** Предупреждения: то, что платформа примет, но работать не будет. Результат проверки они не меняют. */
   log?: (message: string) => void;
-  /** Вернуть функции приложения и их вид (`CheckResult.functions`): `preview` берёт их без второй сборки сервера. */
+  /** Вернуть функции приложения и их объявления в `CheckResult.functions`. */
   functions?: boolean;
 }
 

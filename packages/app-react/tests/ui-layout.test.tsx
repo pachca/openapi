@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { Banner } from "../src/ui/Banner.tsx";
 import { Button } from "../src/ui/Button.tsx";
-import { Badge } from "../src/ui/Badge.tsx";
+import { Counter } from "../src/ui/Counter.tsx";
 import { Card } from "../src/ui/Card.tsx";
 import { Divider } from "../src/ui/Divider.tsx";
 import { Empty } from "../src/ui/Empty.tsx";
@@ -85,6 +86,95 @@ test("Page: без вкладок и кнопок верхней строки н
   expect(el.querySelectorAll("main")).toHaveLength(1);
   expect(el.querySelectorAll(".pui-page-head")).toHaveLength(1);
   expect(el.querySelectorAll(".pui-page-inside")).toHaveLength(1);
+  // По умолчанию во всю ширину: предела 1120 нет
+  expect(el.querySelectorAll(".pui-page-full")).toHaveLength(2);
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).not.toContain("pui-page-wide");
+  expect(css).not.toContain("1120px");
+});
+
+test("Button: compactIcon добавляет скрытый значок для узкой шапки, с icon не нужен", async () => {
+  await show(
+    <>
+      <Button compactIcon="plus">Добавить</Button>
+      <Button icon="settings" compactIcon="plus">Настройки</Button>
+      <Button>Закрыть</Button>
+    </>
+  );
+  const [compact, both, plain] = [...el.querySelectorAll("button")];
+  expect(compact.classList.contains("pui-button-compact")).toBe(true);
+  expect(compact.querySelector(".pui-compact-icon")).not.toBeNull();
+  expect(compact.textContent).toBe("Добавить");
+  expect(both.classList.contains("pui-button-compact")).toBe(false);
+  expect(both.classList.contains("pui-button-with-icon")).toBe(true);
+  expect(both.querySelector(".pui-compact-icon")).toBeNull();
+  expect(plain.querySelector("svg")).toBeNull();
+});
+
+test("Page: с title две строки (заголовок, поиск и кнопки сверху, вкладки ниже), без title вкладки, поиск и кнопки в одной", async () => {
+  await show(
+    <Page title="Участники" search={<i>поиск</i>} tabs={<b>вкладки</b>} actions={<Button>Добавить</Button>}>
+      тело
+    </Page>
+  );
+  expect(el.querySelectorAll(".pui-page-head")).toHaveLength(1);
+  expect($(".pui-page-head").classList.contains("pui-page-head-rows")).toBe(true);
+  expect([...$(".pui-page-bar").children].map((c) => `${c.className}:${c.textContent}`)).toEqual([
+    "pui-page-title:Участники",
+    "pui-page-search:поиск",
+    "pui-page-actions:Добавить",
+  ]);
+  expect($(".pui-page-head-rows").lastElementChild?.className).toBe("pui-page-tabs");
+
+  await show(
+    <Page search={<i>поиск</i>} tabs={<b>вкладки</b>} actions={<Button>Добавить</Button>}>
+      тело
+    </Page>
+  );
+  expect(el.querySelector(".pui-page-bar")).toBeNull();
+  expect([...$(".pui-page-head").children].map((c) => c.className)).toEqual(["pui-page-tabs", "pui-page-search", "pui-page-actions"]);
+  expect($(".pui-page-head").classList.contains("pui-page-head-search")).toBe(true);
+
+  await show(<Page title="Только заголовок">тело</Page>);
+  expect(el.querySelector(".pui-page-tabs")).toBeNull();
+  expect($(".pui-page-title").textContent).toBe("Только заголовок");
+  expect($(".pui-page-head").classList.contains("pui-page-head-search")).toBe(false);
+});
+
+test("Page: дорожка поиска в шапке с заголовком только при поиске, кнопки в предпоследней дорожке, в узкой шапке заголовку не меньше 96", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  // Пустая дорожка поиска забирала до 372 пикселей у заголовка: сетка растит её раньше 1fr
+  expect(css).toContain(".pui-page-head-rows { --pui-bar-end: 0px; display: grid; grid-template-columns: minmax(160px, 1fr) max-content var(--pui-bar-end);");
+  expect(css).toContain(".pui-page-head-rows.pui-page-head-search { grid-template-columns: minmax(160px, 1fr) minmax(172px, 372px) max-content var(--pui-bar-end); }");
+  expect(css).toContain(".pui-page-head-rows > .pui-page-bar > .pui-page-actions { grid-row: 1; grid-column: -3;");
+  expect(css).toContain(".pui-page-head-rows, .pui-page-head-rows.pui-page-head-search { grid-template-columns: minmax(min(96px, 100%), 1fr) minmax(0, max-content) var(--pui-bar-end); }");
+});
+
+test("Page: шапка без заголовка с поиском в узком окне: кнопки перед углом Пачки, вкладки при тесноте ниже, поиск последней строкой во всю ширину", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const block = css.slice(css.indexOf("Шапка без заголовка с поиском"));
+  // Шапка оставляет угол всем строкам, кроме поиска под ними: он один заходит в место угла
+  expect(block).toMatch(/@container pui \(max-width: 700px\) \{\s+:root\[data-pachca-controls\] \.pui-page:not\(\.pui-page-inside\) > \.pui-page-head-search:not\(\.pui-page-head-rows\) > \.pui-page-search:not\(:only-child\) \{ margin-right: calc\(-1 \* var\(--pui-controls-end\)\); \}/);
+  // Вкладки и кнопки: кнопки всегда в верхней строке и несут отступ под угол сами, шапка без отступа, поиску заходить некуда
+  const both = ":not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions)";
+  expect(block).toContain(`> .pui-page-head${both} > .pui-page-search { margin-right: 0; }`);
+  expect(block).toContain(`> .pui-page-head${both} > .pui-page-actions { padding-right: var(--pui-controls-end); }`);
+  // Кнопок под вкладки правила больше нет, вкладки не опускаются: одна строка, вкладки прокручиваются, поиск в узком окне своей строкой
+  expect(css).not.toContain("уходят под вкладки: угол");
+  expect(css).toContain(`.pui-page-head${both} { flex-wrap: nowrap; }`);
+  expect(css).not.toContain("row-reverse");
+  // Кнопки-значки в верхней строке рядом со сжатыми вкладками, как в шапке без поиска
+  expect(css).toContain(
+    ".pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-tabs { flex-basis: 0; }"
+  );
+});
+
+test("Page и Toolbar: в узком месте отступы колонки 12; поиск в строке фильтров своей строкой, кнопки ниже", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toMatch(/@container pui \(max-width: 511\.98px\) \{\s+\.pui-page-column \{ --pui-gutter: 12px; \}/);
+  expect(css).toContain(".pui-toolbar-start:has(> .pui-search) { flex-basis: 100%; }");
+  // Содержимое рядом с Sidebar меряет свою колонку, а не рамку с меню
+  expect(css).toContain(".pui-sidebar-content { container: pui / inline-size;");
 });
 
 test("Page: узкий экран внутри общего экрана с вкладками остаётся узким", async () => {
@@ -99,6 +189,13 @@ test("Page: узкий экран внутри общего экрана с вк
   expect(css.indexOf(".pui-page-inside > .pui-page-body > .pui-page-narrow { max-width: 800px; }")).toBeGreaterThan(reset);
 });
 
+test("Row: поле с текстом в начале и в конце или с кнопкой внутри не делит строку с соседом, пока самому значению тесно", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-row > :is(.pui-stack, .pui-field) { flex: 1 1 160px; min-width: 0; }");
+  // Дата и время со значком и крестиком сюда не попадают: им хватает 160
+  expect(css).toContain(".pui-row > .pui-field:has(.pui-control-has-start.pui-control-has-end:not(.pui-date, .pui-time), .pui-control-end > .pui-button) { flex-basis: 240px; }");
+});
+
 test("Toolbar: без фильтров и кнопок строки нет", async () => {
   await show(
     <Page>
@@ -107,6 +204,101 @@ test("Toolbar: без фильтров и кнопок строки нет", asy
     </Page>
   );
   expect(document.querySelector(".pui-toolbar")).toBeNull();
+});
+
+test("Toolbar: первая на экране остаётся наверху; вторая и в карточке нет", async () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const rule = css.match(/\n  (:is\([^\n]*\) > \.pui-toolbar:first-child) \{ position: sticky; top: 0; z-index: 10;[^\n]*\}/);
+  expect(rule).not.toBeNull();
+  expect(rule![0]).toContain("background: var(--pui-background-secondary);");
+  // happy-dom не разбирает сложные селекторы внутри :is: каждый путь проверяется отдельно
+  const paths = rule![1]!.slice(":is(".length, -") > .pui-toolbar:first-child".length).split(/, (?=\.pui-page:not)/);
+  expect(paths).toHaveLength(2);
+  const sticky = paths.map((path) => `${path} > .pui-toolbar:first-child`).join(", ");
+  await show(
+    <Page>
+      <Toolbar>
+        <Text>первая</Text>
+      </Toolbar>
+      <Toolbar>
+        <Text>вторая</Text>
+      </Toolbar>
+      <Card title="Карточка">
+        <Toolbar>
+          <Text>в карточке</Text>
+        </Toolbar>
+      </Card>
+    </Page>
+  );
+  const toolbars = [...el.querySelectorAll<HTMLElement>(".pui-toolbar")];
+  expect(toolbars.map((toolbar) => toolbar.matches(sticky))).toEqual([true, false, false]);
+  // Вложенный узкий экран без шапки первым: его первая строка тоже липкая
+  await show(
+    <Page>
+      <Page width="narrow">
+        <Toolbar>
+          <Text>фильтры</Text>
+        </Toolbar>
+      </Page>
+    </Page>
+  );
+  expect($(".pui-toolbar").matches(sticky)).toBe(true);
+  // На экране без шапки под углом Пачки «⋯ ✕» строка начинается у верха, а её содержимое ниже кнопок
+  expect(css).toMatch(/:root\[data-pachca-controls\] [^\n]*> \.pui-toolbar:first-child \{ margin-top: calc\(-1 \* max\(var\(--pui-gutter\), var\(--pui-controls-bottom\)\)\); padding-top: calc\(max\(var\(--pui-gutter\), var\(--pui-controls-bottom\)\) - var\(--pui-gutter\) \+ 12px\); \}/);
+});
+
+test("Toolbar: липкая строка пишет экрану свою высоту, шкала и меню прилипают под ней", async () => {
+  const style = document.createElement("style");
+  style.textContent = ".pui-toolbar { position: sticky; }";
+  document.head.append(style);
+  await show(
+    <Page>
+      <Toolbar>
+        <Text>фильтры</Text>
+      </Toolbar>
+    </Page>
+  );
+  expect($(".pui-page-body").style.getPropertyValue("--pui-sticky-top")).toMatch(/^\d+px$/);
+  await show(<Page>пусто</Page>);
+  expect($(".pui-page-body").style.getPropertyValue("--pui-sticky-top")).toBe("");
+  // Во вложенном экране высоту получает прокрутка внешнего: её scroll-padding-top не прячет фокус под строкой
+  await show(
+    <Page>
+      <Page width="narrow">
+        <Toolbar>
+          <Text>фильтры</Text>
+        </Toolbar>
+      </Page>
+    </Page>
+  );
+  const [outer, inner] = [...el.querySelectorAll<HTMLElement>(".pui-page-body")];
+  expect(outer!.style.getPropertyValue("--pui-sticky-top")).toMatch(/^\d+px$/);
+  expect(inner!.style.getPropertyValue("--pui-sticky-top")).toBe("");
+  // Липкая только первая в колонке: блок выше делает её обычной, и высота снимается; вторая нелипкая чужое не трогает
+  style.textContent = ".pui-page-column > .pui-toolbar:first-child { position: sticky; }";
+  function Screen({ banner }: { banner: boolean }) {
+    return (
+      <Page>
+        {banner && <Banner tone="blue" title="Сверху" />}
+        <Toolbar>
+          <Text>первая</Text>
+        </Toolbar>
+        <Toolbar>
+          <Text>вторая</Text>
+        </Toolbar>
+      </Page>
+    );
+  }
+  await show(<Screen banner={false} />);
+  expect($(".pui-page-body").style.getPropertyValue("--pui-sticky-top")).toMatch(/^\d+px$/);
+  await show(<Screen banner />);
+  await act(() => new Promise((done) => setTimeout(done, 0)));
+  expect($(".pui-page-body").style.getPropertyValue("--pui-sticky-top")).toBe("");
+  style.remove();
+  expect(readFileSync("src/ui/css/76-calendars.css", "utf8")).toContain(".pui-timeline-days { position: sticky; top: var(--pui-sticky-top, 0px);");
+  expect(readFileSync("src/ui/css/20-layout.css", "utf8")).toContain(".pui-sidebar { position: sticky; top: var(--pui-sticky-top, 0px);");
+  // Переход по якорю не прячет блок под липкой строкой
+  expect(readFileSync("src/ui/css/20-layout.css", "utf8")).toContain(".pui-page-body { scroll-padding-top: var(--pui-sticky-top, 0px); }");
 });
 
 test("раскладка принимает класс, стиль и ref, свой стиль сильнее", async () => {
@@ -132,7 +324,7 @@ test("раскладка принимает класс, стиль и ref, св�
       <Facts ref={keep("facts")} items={[]} />
       <Stat ref={keep("stat")} label="Всего" value={1} />
       <Progress ref={keep("progress")} label="Готово" value={1} />
-      <LoadMore ref={keep("more")} hasMore onLoad={() => {}} />
+      <LoadMore ref={keep("more")} hasMore onLoadMore={() => {}} />
     </Page>
   );
   for (const [name, node] of Object.entries(refs)) assert.ok(node instanceof HTMLElement, name);
@@ -203,6 +395,56 @@ test("Card: onClick и render без title предупреждают автор
   expect(el.querySelector("button")).toBeNull();
   expect(el.querySelector(".pui-card-opens")).toBeNull();
   expect(warn.mock.calls).toEqual([["@pachca/app-react/ui: Card: onClick и render работают только вместе с title. Без заголовка карточка не открывается"]]);
+});
+
+test("Card: back ставит ссылку «Назад» слева от заголовка", async () => {
+  await show(<Card title="Заявка" description="№ 14" back={<a href="/requests" />} actions={<Button>Изменить</Button>} />);
+  const back = $<HTMLAnchorElement>(".pui-card-head > .pui-card-lead > a.pui-icon-button.pui-card-back");
+  expect(back.getAttribute("aria-label")).toBe("Назад");
+  expect(back.getAttribute("href")).toBe("/requests");
+  expect(back.nextElementSibling?.classList.contains("pui-card-heading")).toBe(true);
+  expect(back.nextElementSibling?.textContent).toBe("Заявка№ 14");
+  const card = $("section");
+  expect(el.querySelector(`#${CSS.escape(card.getAttribute("aria-labelledby")!)}`)?.textContent).toBe("Заявка");
+  // Без back разметка шапки прежняя
+  await show(<Card title="Заявка" />);
+  expect(el.querySelector(".pui-card-lead")).toBeNull();
+  expect($(".pui-card-head > .pui-card-heading").textContent).toBe("Заявка");
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-card-lead { display: flex; flex: 1 1 160px; align-items: flex-start; gap: 12px; min-width: 0; }");
+  expect(css).toContain(".pui-card-back { margin: -4px 0 -4px -6px; }");
+});
+
+test("Card: back без title предупреждает автора и стрелки не ставит", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await show(<Card back={<a href="/x" />}>Текст</Card>);
+  expect(el.querySelector("a")).toBeNull();
+  expect(warn.mock.calls).toEqual([["@pachca/app-react/ui: Card: back работает только вместе с title. Без заголовка стрелку «Назад» не к чему поставить"]]);
+});
+
+test("Card: footer под телом под чертой, кнопки внутри работают сами", async () => {
+  const remove = vi.fn();
+  await show(
+    <Card title="Удаление бота" footer={<Button variant="ghost" icon="trash" danger onClick={remove}>Удалить бота</Button>}>
+      <Text>Бот исчезнет из всех чатов.</Text>
+    </Card>
+  );
+  const card = $("section");
+  expect([...card.children].map((child) => child.className)).toEqual(["pui-card-head", "pui-card-body", "pui-card-footer"]);
+  const button = $<HTMLButtonElement>(".pui-card-footer > button");
+  expect(button.className).toContain("pui-button-ghost pui-button-danger");
+  await click(button);
+  expect(remove).toHaveBeenCalledTimes(1);
+  // Без тела строки сразу под шапкой: черту рисует шапка
+  await show(<Card title="Помощь" footer={<Button variant="ghost" icon="book-open">Перейти в базу знаний</Button>} />);
+  expect([...$("section").children].map((child) => child.className)).toEqual(["pui-card-head", "pui-card-footer"]);
+  await show(<Card title="Помощь" />);
+  expect(el.querySelector(".pui-card-footer")).toBeNull();
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-card-footer { display: flex; flex-direction: column; padding: 8px 0; border-top: 1px solid var(--pui-border); }");
+  expect(css).toContain(".pui-card-footer:first-child, .pui-card-head + .pui-card-footer { border-top: 0; }");
+  expect(css).toContain(".pui-card-footer > .pui-button { width: 100%; justify-content: flex-start; padding-inline: 19px; border-radius: 0; }");
+  expect(css).toContain('.pui-card-footer > .pui-button[aria-busy="true"] > .pui-button-label { opacity: 1; }');
 });
 
 test("ListItem: без обработчика это не кнопка", async () => {
@@ -406,9 +648,9 @@ test("Stat: число с разрядами, текст как есть, пол
   expect($(".pui-stat-value").textContent).toBe("0");
 });
 
-test("Badge: больше max показано как «max+»", async () => {
-  await show(<Badge value={150} max={9} />);
-  expect($(".pui-badge").textContent).toBe("9+");
+test("Counter: больше max показано как «max+»", async () => {
+  await show(<Counter value={150} max={9} />);
+  expect($(".pui-counter").textContent).toBe("9+");
 });
 
 test("Progress: значение в пределах от нуля до max", async () => {
@@ -427,17 +669,30 @@ test("Progress: значение в пределах от нуля до max", as
 class FakeObserver {
   static all: FakeObserver[] = [];
   open = false;
-  constructor(readonly callback: (entries: { isIntersecting: boolean }[]) => void) {
+  constructor(
+    readonly callback: (entries: { isIntersecting: boolean }[]) => void,
+    readonly options: IntersectionObserverInit = {}
+  ) {
     FakeObserver.all.push(this);
   }
   observe() {
     this.open = true;
-    queueMicrotask(() => this.open && FakeObserver.visible && this.callback([{ isIntersecting: true }]));
+    queueMicrotask(() => this.open && this.callback([{ isIntersecting: FakeObserver.visible }]));
   }
   disconnect() {
     this.open = false;
   }
   static visible = true;
+  /** Конец ушёл из вида или вернулся: колбэк открытых наблюдателей */
+  static set(visible: boolean) {
+    FakeObserver.visible = visible;
+    return act(async () => {
+      for (const one of FakeObserver.all) if (one.open) one.callback([{ isIntersecting: visible }]);
+    });
+  }
+  static last() {
+    return FakeObserver.all.at(-1);
+  }
 }
 
 const settle = () =>
@@ -445,34 +700,343 @@ const settle = () =>
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
-test("LoadMore: без продолжения пусто, кнопка грузит и ждёт", async () => {
-  vi.stubGlobal("IntersectionObserver", undefined);
-  const wait = deferred();
-  const load = vi.fn(() => wait.promise);
-  await show(<LoadMore hasMore={false} onLoad={load} />);
-  expect(el.innerHTML).toBe("");
-  await show(<LoadMore hasMore onLoad={load} />);
-  await click($("button"));
-  await click($("button"));
-  expect(load).toHaveBeenCalledTimes(1);
-  expect($("button").getAttribute("aria-busy")).toBe("true");
-  await act(async () => wait.resolve());
-  expect($("button").getAttribute("aria-busy")).toBeNull();
-});
+class FunctionError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string
+  ) {
+    super(message);
+  }
+}
 
-test("LoadMore: грузит сам, пока строки добавляются, и останавливается, когда перестали", async () => {
+const rows = (count: number) => Array.from({ length: count }, (_, index) => <ListItem key={index} title={`Заявка ${index + 1}`} />);
+
+test("List: hasMore и onLoadMore ставят последней строку-заготовку, она сама просит продолжение один раз", async () => {
   vi.stubGlobal("IntersectionObserver", FakeObserver);
   FakeObserver.visible = true;
-  let rows = 1;
-  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top: rows * 100 }) as DOMRect);
+  const load = vi.fn();
+  const list = (count: number, hasMore = true) => (
+    <List label="Заявки" hasMore={hasMore} onLoadMore={load}>
+      {rows(count)}
+    </List>
+  );
+  await show(list(2));
+  await settle();
+  const last = $("ul > li:last-child");
+  expect(last.matches(".pui-list-more.pui-list-skeleton")).toBe(true);
+  expect(last.getAttribute("aria-hidden")).toBe("true");
+  expect(el.querySelectorAll(".pui-list-item")).toHaveLength(3);
+  expect(load).toHaveBeenCalledTimes(1);
+  // Обработчик без промиса (setLimit): ждём новых строк, второй раз не просим
+  expect($("ul").getAttribute("aria-busy")).toBe("true");
+  expect(FakeObserver.last()?.options).toMatchObject({ root: null, rootMargin: "250px 0px", threshold: 0.01 });
+  await settle();
+  expect(load).toHaveBeenCalledTimes(1);
+  // Новые строки пришли, конец ниже экрана: не просим
+  FakeObserver.visible = false;
+  await show(list(6));
+  await settle();
+  expect($("ul").getAttribute("aria-busy")).toBeNull();
+  expect(load).toHaveBeenCalledTimes(1);
+  // Долистали: просим следующую часть
+  await FakeObserver.set(true);
+  expect(load).toHaveBeenCalledTimes(2);
+  await show(list(6, false));
+  expect(el.querySelector(".pui-list-more")).toBeNull();
+  expect($("ul").getAttribute("aria-busy")).toBeNull();
+});
+
+test("List: пока useQuery с новым limit отдаёт undefined, прежние строки стоят, последней заготовка, прокрутка не уезжает", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  FakeObserver.visible = true;
+  const load = vi.fn();
+  let answer: (count?: number) => void = () => {};
+  let filter: () => void = () => {};
+  // Как useQuery(api.items.page, { status, limit }): с новыми аргументами undefined, пока не пришёл ответ
+  function App() {
+    const [args, setArgs] = useState({ status: "open", limit: 2 });
+    const [page, setPage] = useState<{ key: string; count: number } | null>({ key: "open:2", count: 2 });
+    answer = (count = args.limit) => setPage({ key: `${args.status}:${args.limit}`, count });
+    filter = () => setArgs({ status: "done", limit: 2 });
+    const items = page?.key === `${args.status}:${args.limit}` ? rows(page.count) : undefined;
+    return (
+      <List label="Заявки" hasMore={items ? true : undefined} onLoadMore={() => (load(), setArgs({ ...args, limit: args.limit + 2 }))}>
+        {items}
+      </List>
+    );
+  }
+  await show(<App />);
+  await settle();
+  expect(load).toHaveBeenCalledTimes(1);
+  // Строки на время стали undefined: не три заготовки, а прежние две и заготовка последней
+  expect([...el.querySelectorAll("ul > li")].map((li) => li.textContent)).toEqual(["Заявка 1", "Заявка 2", ""]);
+  expect($("ul > li:last-child").matches(".pui-list-more.pui-list-skeleton")).toBe(true);
+  expect(el.querySelectorAll(".pui-list-skeleton")).toHaveLength(1);
+  expect($("ul").getAttribute("aria-busy")).toBe("true");
+  await settle();
+  expect(load).toHaveBeenCalledTimes(1);
+  // Ответ пришёл, конец ниже экрана: четыре строки, второй раз не просим
+  FakeObserver.visible = false;
+  await act(async () => answer());
+  await settle();
+  expect(el.querySelectorAll(".pui-list-item:not(.pui-list-skeleton)")).toHaveLength(4);
+  expect($("ul").getAttribute("aria-busy")).toBeNull();
+  expect(load).toHaveBeenCalledTimes(1);
+  // Ответ без новых строк: ждать больше нечего, сам не просит, пока конец не уйдёт из вида и не вернётся
+  await FakeObserver.set(true);
+  expect(load).toHaveBeenCalledTimes(2);
+  await act(async () => answer(4));
+  await settle();
+  expect($("ul").getAttribute("aria-busy")).toBeNull();
+  expect(load).toHaveBeenCalledTimes(2);
+  // Сменился отбор без просьбы о продолжении: это новый список, три заготовки
+  await act(async () => filter());
+  expect(el.querySelectorAll(".pui-list-skeleton")).toHaveLength(3);
+  expect(el.textContent).not.toContain("Заявка");
+});
+
+test("List more=\"button\": после ответа без новых строк кнопка «Показать ещё» снова нажимается", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  let answer: () => void = () => {};
+  function App() {
+    const [limit, setLimit] = useState(2);
+    const [loaded, setLoaded] = useState(2);
+    answer = () => setLoaded(limit);
+    return (
+      <List label="Заявки" hasMore={loaded === limit || undefined} onLoadMore={() => setLimit(limit + 2)} more="button">
+        {loaded === limit ? rows(2) : undefined}
+      </List>
+    );
+  }
+  await show(<App />);
+  await click($(".pui-more-button"));
+  // Пока ждём ответа, прежние строки на месте, а строка «Показать ещё» занята: та же подпись, кружок справа
+  expect([...el.querySelectorAll("ul > li")].map((li) => li.textContent)).toEqual(["Заявка 1", "Заявка 2", "Показать ещё"]);
+  expect($<HTMLButtonElement>(".pui-more-button").disabled).toBe(true);
+  await act(async () => answer());
+  expect($(".pui-more-button").textContent).toBe("Показать ещё");
+  expect($<HTMLButtonElement>(".pui-more-button").disabled).toBe(false);
+});
+
+test("List: ответ без новых строк больше не просит, пока конец не уйдёт из вида и не вернётся", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  FakeObserver.visible = true;
+  const load = vi.fn(() => Promise.resolve());
+  await show(
+    <List label="Заявки" hasMore onLoadMore={load}>
+      {rows(2)}
+    </List>
+  );
+  for (let i = 0; i < 4; i++) await settle();
+  expect(load).toHaveBeenCalledTimes(1);
+  expect($("ul").getAttribute("aria-busy")).toBeNull();
+  await FakeObserver.set(false);
+  await FakeObserver.set(true);
+  await settle();
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
+test("List: more=\"button\" сам не просит, строка «Показать ещё» просит один раз, пока ждём, она занята и той же высоты", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  FakeObserver.visible = true;
+  const wait = deferred();
+  const load = vi.fn(() => wait.promise);
+  await show(
+    <List label="Заявки" hasMore onLoadMore={load} more="button">
+      {rows(2)}
+    </List>
+  );
+  await settle();
+  expect(load).not.toHaveBeenCalled();
+  const button = $<HTMLButtonElement>("ul > li.pui-list-more > button.pui-more-button");
+  expect(button.textContent).toBe("Показать ещё");
+  expect(button.type).toBe("button");
+  await click(button);
+  expect(load).toHaveBeenCalledTimes(1);
+  // Не заготовка в две строки, а та же строка: блоки ниже не прыгают
+  const busy = $<HTMLButtonElement>("ul > li.pui-list-more > button.pui-more-button");
+  expect(el.querySelector(".pui-list-skeleton")).toBeNull();
+  expect(busy.disabled).toBe(true);
+  expect(busy.getAttribute("aria-busy")).toBe("true");
+  expect(busy.querySelector(".pui-spinner")).not.toBeNull();
+  await click(busy);
+  expect(load).toHaveBeenCalledTimes(1);
+  expect($("ul").getAttribute("aria-busy")).toBe("true");
+  await act(async () => wait.resolve());
+  expect($(".pui-more-button").textContent).toBe("Показать ещё");
+  expect(el.querySelector(".pui-more-button .pui-spinner")).toBeNull();
+  expect($("ul").getAttribute("aria-busy")).toBeNull();
+});
+
+test("List: отказ строкой с «Повторить» без уведомления, отказ по правилу приложения своим текстом без кнопки", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  vi.stubGlobal("pachca", { FunctionError });
+  FakeObserver.visible = true;
+  // Уведомления прежних тестов остаются в документе: новых быть не должно
+  const before = toasts();
+  let error: unknown = new FunctionError(500, "function_error", "boom at line 3");
+  const load = vi.fn(() => Promise.reject(error));
+  const list = () => (
+    <List label="Заявки" hasMore onLoadMore={load}>
+      {rows(2)}
+    </List>
+  );
+  await show(list());
+  for (let i = 0; i < 4; i++) await settle();
+  expect(load).toHaveBeenCalledTimes(1);
+  const alert = $("ul > li.pui-list-more [role=alert]");
+  expect(alert.textContent).toBe("Не удалось загрузить списокПовторить");
+  expect(toasts()).toBe(before);
+  expect(errors).toHaveBeenCalledWith(error);
+  // Пока отказ на экране, сам не просит
+  await FakeObserver.set(false);
+  await FakeObserver.set(true);
+  expect(load).toHaveBeenCalledTimes(1);
+  error = new FunctionError(403, "forbidden", "Список доступен только руководителям");
+  await click($("[role=alert] button"));
+  for (let i = 0; i < 2; i++) await settle();
+  expect(load).toHaveBeenCalledTimes(2);
+  expect($("[role=alert]").textContent).toBe("Список доступен только руководителям");
+  expect(el.querySelector("[role=alert] button")).toBeNull();
+});
+
+test("List: строка отказа выше заготовки и ушла концом за край прокрутки: доезжает в вид, ушедшую целиком не трогает", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  FakeObserver.visible = true;
+  const into = vi.fn();
+  const place = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+  vi.stubGlobal("innerHeight", 700);
+  try {
+    HTMLElement.prototype.scrollIntoView = into;
+    let top = 660;
+    place.mockImplementation(function (this: HTMLElement) {
+      return (this.classList.contains("pui-more-error") ? { top, bottom: top + 88 } : { top: 0, bottom: 0 }) as DOMRect;
+    });
+    const load = vi.fn(() => Promise.reject(new Error("Сервер не ответил")));
+    await show(
+      <List label="Заявки" hasMore onLoadMore={load}>
+        {rows(2)}
+      </List>
+    );
+    for (let i = 0; i < 4; i++) await settle();
+    expect(into).toHaveBeenCalledTimes(1);
+    expect(into).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+    // Сотрудник ушёл прокруткой выше, пока грузилось: строку не видно, экран не дёргаем
+    top = 900;
+    await click($("[role=alert] button"));
+    for (let i = 0; i < 4; i++) await settle();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(into).toHaveBeenCalledTimes(1);
+  } finally {
+    place.mockRestore();
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+  }
+});
+
+test("List: пока строк нет или список пуст, продолжения нет", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  const load = vi.fn();
+  await show(<List label="Заявки" hasMore onLoadMore={load} />);
+  expect(el.querySelectorAll(".pui-list-skeleton")).toHaveLength(3);
+  expect(el.querySelector(".pui-list-more")).toBeNull();
+  await show(
+    <List label="Заявки" hasMore onLoadMore={load} empty="Пусто">
+      {[]}
+    </List>
+  );
+  expect(el.querySelector(".pui-list-more")).toBeNull();
+  await settle();
+  expect(load).not.toHaveBeenCalled();
+});
+
+test("LoadMore после сетки: кружок, пока грузит сам, кнопка без самостоятельной загрузки, следит ближайшая прокрутка", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  FakeObserver.visible = true;
+  const wait = deferred();
+  const load = vi.fn(() => wait.promise);
+  await show(<LoadMore hasMore={false} onLoadMore={load} />);
+  expect(el.innerHTML).toBe("");
+  await show(
+    <>
+      <Grid>
+        <Card title="Идея" />
+      </Grid>
+      <LoadMore hasMore onLoadMore={load} />
+    </>
+  );
+  await settle();
+  expect(load).toHaveBeenCalledTimes(1);
+  expect($(".pui-load-more").getAttribute("aria-busy")).toBe("true");
+  expect(el.querySelector(".pui-load-more .pui-spinner")).not.toBeNull();
+  await act(async () => wait.resolve());
+  expect($(".pui-load-more").getAttribute("aria-busy")).toBeNull();
+  expect(el.querySelector(".pui-load-more .pui-spinner")).toBeNull();
+  expect(FakeObserver.last()?.options).toMatchObject({ root: null, rootMargin: "250px 0px", threshold: 0.01 });
+
+  // Кнопкой: сама не просит, кнопка обычного размера
+  const press = vi.fn(() => Promise.resolve());
+  await show(<LoadMore hasMore onLoadMore={press} more="button" />);
+  await settle();
+  expect(press).not.toHaveBeenCalled();
+  const button = $(".pui-load-more > button");
+  expect(button.textContent).toBe("Показать ещё");
+  expect(button.classList.contains("pui-button-md")).toBe(true);
+  await click(button);
+  expect(press).toHaveBeenCalledTimes(1);
+});
+
+test("LoadMore: следит ближайшая прокрутка по высоте, которая прокручивается", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  FakeObserver.visible = false;
+  const scroller = document.createElement("div");
+  scroller.style.overflowY = "auto";
+  Object.defineProperty(scroller, "scrollHeight", { value: 1000 });
+  Object.defineProperty(scroller, "clientHeight", { value: 500 });
+  const still = document.createElement("div");
+  still.style.overflowY = "auto";
+  scroller.append(still);
+  el.append(scroller);
+  const inner = createRoot(still);
+  await act(async () => inner.render(<LoadMore hasMore onLoadMore={() => {}} />));
+  expect(FakeObserver.last()?.options.root).toBe(scroller);
+  await act(async () => inner.unmount());
+});
+
+test("LoadMore: синхронный onLoadMore не зацикливается", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  FakeObserver.visible = true;
   const load = vi.fn();
   function App() {
-    const [count, setCount] = useState(1);
-    rows = count;
+    const [limit, setLimit] = useState(20);
     return (
       <LoadMore
         hasMore
-        onLoad={async () => {
+        onLoadMore={() => {
+          load();
+          setLimit(limit + 20);
+        }}
+      />
+    );
+  }
+  await show(<App />);
+  for (let i = 0; i < 4; i++) await settle();
+  expect(load).toHaveBeenCalledTimes(1);
+});
+
+test("LoadMore: грузит сам, пока записи добавляются, и останавливается, когда перестали", async () => {
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  FakeObserver.visible = true;
+  let added = 1;
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top: added * 100 }) as DOMRect);
+  const load = vi.fn();
+  function App() {
+    const [count, setCount] = useState(1);
+    added = count;
+    return (
+      <LoadMore
+        hasMore
+        onLoadMore={async () => {
           load();
           await new Promise((resolve) => setTimeout(resolve, 5));
           if (count < 3) setCount(count + 1);
@@ -485,45 +1049,52 @@ test("LoadMore: грузит сам, пока строки добавляютс�
   expect(load).toHaveBeenCalledTimes(3);
 });
 
-test("LoadMore: после отказа сам не повторяет, кнопка работает", async () => {
+test("LoadMore: карточки в той же строке сетки конец не сдвигают, но ожидание кончается, и кнопка снова нажимается", async () => {
   vi.stubGlobal("IntersectionObserver", FakeObserver);
-  FakeObserver.visible = true;
-  const load = vi.fn(() => Promise.reject(new Error("нет связи")));
-  await show(<LoadMore hasMore onLoad={load} />);
-  for (let i = 0; i < 4; i++) await settle();
-  expect(load).toHaveBeenCalledTimes(1);
-  expect(toasts()).toContain("Не получилось. Повторите");
-  await click($("button"));
-  await settle();
-  expect(load).toHaveBeenCalledTimes(2);
-});
-
-test("LoadMore: пока конец списка не виден, не грузит", async () => {
-  vi.stubGlobal("IntersectionObserver", FakeObserver);
-  FakeObserver.visible = false;
-  const load = vi.fn();
-  await show(<LoadMore hasMore onLoad={load} />);
-  await settle();
-  expect(load).not.toHaveBeenCalled();
-});
-
-test("синхронный onLoad не зацикливается", async () => {
-  vi.stubGlobal("IntersectionObserver", FakeObserver);
-  FakeObserver.visible = true;
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top: 500 }) as DOMRect);
+  let answer: () => void = () => {};
   const load = vi.fn();
   function App() {
-    const [limit, setLimit] = useState(20);
+    const [limit, setLimit] = useState(2);
+    const [shown, setShown] = useState(2);
+    answer = () => setShown(limit);
     return (
-      <LoadMore
-        hasMore
-        onLoad={() => {
-          load();
-          setLimit(limit + 20);
-        }}
-      />
+      <>
+        <Grid>
+          {Array.from({ length: shown }, (_, index) => (
+            <Card key={index} title={`Идея ${index + 1}`} />
+          ))}
+        </Grid>
+        <LoadMore hasMore onLoadMore={() => (load(), setLimit(limit + 2))} more="button" />
+      </>
     );
   }
   await show(<App />);
-  for (let i = 0; i < 4; i++) await settle();
+  await click($(".pui-load-more > button"));
   expect(load).toHaveBeenCalledTimes(1);
+  expect($(".pui-load-more > button").getAttribute("aria-busy")).toBe("true");
+  await act(async () => answer());
+  await settle();
+  expect(el.querySelectorAll(".pui-card")).toHaveLength(4);
+  expect($(".pui-load-more > button").hasAttribute("aria-busy")).toBe(false);
+  await click($(".pui-load-more > button"));
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
+test("ListItem в узком месте: сумма под описанием, кнопки в конце остаются справа", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).not.toContain(".pui-list-item:has(> .pui-list-item-end .pui-button)");
+  expect(css).toMatch(/@container pui \(max-width: 511\.98px\) \{\s*\.pui-list-item-start \{ align-self: flex-start; \}\s*\.pui-list-item-main \{ flex-direction: column;/);
+  // Конец строки переносится, только когда тексту меньше 120
+  expect(css).toContain(".pui-list-item-main { display: flex; flex: 1 1 120px;");
+  expect(css).toContain(".pui-list-item-end { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; max-width: 100%; margin-left: auto; }");
+});
+
+test("продолжение списка: строка «Показать ещё», заготовка не держит прокрутку, заготовки без появления", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-list-more, .pui-load-more { overflow-anchor: none; }");
+  expect(css).toMatch(/\.pui-more-button \{[^}]*padding: 8px 16px;[^}]*color: var\(--pui-foreground-primary\);[^}]*font-size: 14px; line-height: 20px; font-weight: 500; text-align: left;/);
+  expect(css).toMatch(/\.pui-more-label \{[^}]*overflow: hidden; text-overflow: ellipsis;/);
+  expect(css).toContain(".pui-list-skeleton > .pui-skeleton-line { width: 144px; max-width: 100%; }");
+  expect(css).toContain(".pui-load-more { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 16px; }");
 });

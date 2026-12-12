@@ -37,7 +37,7 @@ export type BuiltFunctions = Readonly<Record<string, BuiltFunction>>;
 
 /** `app.json` без версий протокола и SDK: всё, что сборка узнала о приложении из кода. Схема базы в `schema.json`. */
 export interface BuiltApp {
-  /** Нужна ли база: таблицы, вебхуки и события (они идут через очередь в ней). */
+  /** Нужна ли база: есть таблицы, вебхуки или события Пачки. */
   db?: boolean;
   audiences?: Readonly<Record<string, BuiltAudience>>;
   connections?: Readonly<Record<string, BuiltConnection>>;
@@ -319,7 +319,7 @@ function chainProblems(functions: BuiltFunctions): string[] {
   return out;
 }
 
-/** Нужна ли база: таблицы схемы, вебхуки и события Пачки (они идут через очередь в ней). */
+/** Нужна ли база: есть таблицы схемы, вебхуки или события Пачки. */
 export function builtDb(functions: BuiltFunctions, tables: readonly string[]): boolean {
   return tables.some((t) => !t.startsWith("_")) || Object.values(functions).some((f) => f.kind === "webhook" || f.kind === "pachcaEvent");
 }

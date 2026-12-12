@@ -9,6 +9,11 @@ export const PAGE_SCROLLERS = ['.pui-page-body'] as const;
 export const QUIET_MS = 150;
 /** Дольше экран не ждём: снимок всё равно делается, в отчёте `unsettled`. */
 export const SETTLE_MS = 5000;
+/**
+ * Загрузка на экране, а DOM молчит столько, ответов в пути нет и пример ничего не держит: она так и останется
+ * (запрос со `"skip"`, пример вида загрузки, `List` без строк). Такой экран готов как есть, дальше ждать незачем.
+ */
+export const LOADING_QUIET_MS = 1000;
 
 export interface Probe {
   ready: boolean;
@@ -18,9 +23,12 @@ export interface Probe {
   loading: boolean;
   idle: boolean;
   quiet: boolean;
+  /** Сколько миллисекунд DOM уже не менялся. */
+  quietFor?: number;
   fonts: boolean;
   images: boolean;
-  /** Короткие анимации CSS доиграли: появление спиннера, открытие окна. Бесконечные (вращение) не ждём. */
+  /** Короткие анимации CSS доиграли: появление спиннера, открытие окна. Бесконечные (вращение) не ждём. Меню или список base-ui
+   * с `data-starting-style` или `data-ending-style` ещё открывается или закрывается, даже если его переход не начался. */
   motion: boolean;
 }
 
@@ -98,9 +106,12 @@ async function probePage(quietMs: number, motionMs: number): Promise<Probe> {
     loading: !!document.querySelector('.pui-loading, [aria-busy="true"]') && !(hook && typeof hook.held === 'function' && hook.held() > 0),
     idle,
     quiet: now - last >= quietMs,
+    quietFor: Math.max(0, Math.round(now - last)),
     fonts: !document.fonts || document.fonts.status === 'loaded',
     images: Array.from(document.images).every((img) => img.complete || (img.loading === 'lazy' && !inView(img))),
-    motion: !(typeof document.getAnimations === 'function' ? document.getAnimations() : []).some((a) => {
+    // Всплывающее base-ui стоит прозрачным с data-starting-style до кадра, в котором начнётся появление: на занятой машине
+    // этот кадр бывает только по снимку, и меню выходит на нём полупрозрачным
+    motion: !document.querySelector('[data-starting-style],[data-ending-style]') && !(typeof document.getAnimations === 'function' ? document.getAnimations() : []).some((a) => {
       // Анимация, которая ещё не стартовала (вкладка не рисовала кадр), держит экран в начальном виде, например прозрачным
       if ((a.playState !== 'running' && !a.pending) || !a.effect) return false;
       const t = a.effect.getComputedTiming();
@@ -286,7 +297,8 @@ function measurePage(scrollerSelectors: string[]): Measured {
   const zone = { top: px('top'), right: W - px('right'), width: px('width'), height: px('height') };
   if ([zone.top, zone.right, zone.width, zone.height].every(Number.isFinite) && zone.width > 0 && zone.height > 0) {
     const z = { left: zone.right - zone.width, right: zone.right, top: zone.top, bottom: zone.top + zone.height };
-    const ACTIVE = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[role="button"],[role="link"],[role="tab"],[role="checkbox"],[role="switch"],[tabindex]:not([tabindex="-1"])';
+    // Пункты открытого меню и списка (tabindex -1) тоже: всплывающее под углом не нажать
+    const ACTIVE = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[role="button"],[role="link"],[role="tab"],[role="checkbox"],[role="switch"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="option"],[tabindex]:not([tabindex="-1"])';
     for (const el of Array.from(document.querySelectorAll(ACTIVE))) {
       if (covered.length >= 3) break;
       if (el.closest('[data-pachca-preview-controls],[inert],[aria-hidden="true"]') || el.parentElement?.closest(ACTIVE)) continue;

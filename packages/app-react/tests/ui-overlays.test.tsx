@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import { StrictMode, act, useState, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -10,11 +11,14 @@ import { Kbd } from "../src/ui/Kbd.tsx";
 import { Menu } from "../src/ui/Menu.tsx";
 import { NavTab } from "../src/ui/NavTab.tsx";
 import { NavTabs } from "../src/ui/NavTabs.tsx";
+import { Page } from "../src/ui/Page.tsx";
 import { Popover } from "../src/ui/Popover.tsx";
 import { Tabs } from "../src/ui/Tabs.tsx";
 import { Tooltip } from "../src/ui/Tooltip.tsx";
 import { confirm } from "../src/ui/confirm.tsx";
 import { useDialog } from "../src/ui/internal/dialogContext.ts";
+import { applyHostControls } from "../src/ui/internal/hostControls.ts";
+import { ICONS } from "../src/ui/icons.ts";
 import { toast } from "../src/ui/toast.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -93,7 +97,7 @@ const open = async (trigger: string) => {
 test("IconButton: подпись это имя кнопки, промис занимает кнопку и второй раз не вызывает", async () => {
   const job = later();
   let calls = 0;
-  await render(<IconButton icon="trash-2" label="Удалить" tone="danger" onClick={() => (calls++, job.promise)} />);
+  await render(<IconButton icon="trash" label="Удалить" tone="danger" onClick={() => (calls++, job.promise)} />);
   const button = $("button");
   assert.equal(button.getAttribute("aria-label"), "Удалить");
   assert.equal(button.getAttribute("type"), "button");
@@ -116,6 +120,29 @@ test("IconButton: ссылка роутера вместо кнопки", async 
   assert.equal(all("svg", link).length, 1);
   await press(link);
   assert.equal(clicked, 1);
+});
+
+test("IconButton: размеры 24, 28 и 36 и цвета: серый, цвета текста, основной, красный", async () => {
+  await render(
+    <>
+      <IconButton icon="x" label="Убрать адрес" size="lg" />
+      <IconButton icon="panel-left" label="Разделы" tone="default" />
+      <IconButton icon="star" label="В избранное" tone="primary" size="sm" />
+      <IconButton icon="settings" label="Настройки" />
+    </>
+  );
+  const [lg, plain, primary, muted] = all("button");
+  assert.equal(lg!.className, "pui-icon-button pui-icon-button-lg");
+  assert.equal(plain!.className, "pui-icon-button pui-icon-button-md pui-icon-button-default");
+  assert.equal(primary!.className, "pui-icon-button pui-icon-button-sm pui-icon-button-primary");
+  assert.equal(muted!.className, "pui-icon-button pui-icon-button-md");
+  const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  assert.ok(css.includes(".pui-icon-button-lg { padding: 8px; }"));
+  assert.ok(css.includes(".pui-icon-button-default { color: var(--pui-foreground); }"));
+  assert.ok(css.includes(".pui-icon-button-danger:hover { background: var(--pui-destructive-banner); }"));
+  // Поиск в списке рисуется как поиск в шапке: тот же .pui-search с лупой и крестиком
+  const choices = readFileSync("src/ui/css/50-choices.css", "utf8");
+  assert.ok(choices.includes(".pui-choice-search { flex: none; width: auto; margin: 8px; }"));
 });
 
 test("IconButton: подсказка под указателем через 300 мс, на касание её нет, нажатие её убирает", async () => {
@@ -191,6 +218,39 @@ test("Tooltip может стоять вокруг кнопки меню и вн
   assert.equal(all('[role="menuitem"]').length, 1);
 });
 
+test("Tooltip не встаёт под кнопки Пачки «⋯ ✕»: у правого края уходит под кнопку, левее и без кнопок над ней", async () => {
+  const html = document.documentElement;
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(80);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(28);
+  const side = async (left: number) => {
+    await wait(250);
+    await render(<IconButton key={left} icon="ellipsis" label="Действия" />);
+    const button = $("button");
+    button.getBoundingClientRect = () => new DOMRect(left, 70, 28, 28);
+    await point(button, "pointerover");
+    await wait(350);
+    const shown = $(".pui-tip").dataset.side;
+    await point(button, "pointerout");
+    await wait(200);
+    return shown;
+  };
+  const clear = () => {
+    html.removeAttribute("data-pachca-controls");
+    for (const name of ["top", "right", "width", "height"]) html.style.removeProperty(`--pachca-controls-${name}`);
+    history.replaceState(null, "", "/");
+  };
+  try {
+    history.replaceState(null, "", "/?controls=12,20,84,36");
+    applyHostControls(document);
+    assert.equal(await side(window.innerWidth - 60), "bottom", "над кнопкой подсказка зашла бы под угол");
+    assert.equal(await side(100), "top", "слева от угла места сверху хватает");
+    clear();
+    assert.equal(await side(window.innerWidth - 60), "top", "без кнопок Пачки угол свободен");
+  } finally {
+    clear();
+  }
+});
+
 // ───────────────────────────── Menu
 
 const dots = <IconButton icon="ellipsis" label="Действия" />;
@@ -200,7 +260,7 @@ test("Menu: пустые пункты и лишние черты пропада�
   await render(
     <Menu
       trigger={dots}
-      items={["divider", false, { label: "Изменить", icon: "pencil", onSelect: () => edited++ }, "divider", null, "divider", { label: "Удалить", tone: "red" }, undefined, "divider"]}
+      items={["divider", false, { label: "Изменить", icon: "edit", onSelect: () => edited++ }, "divider", null, "divider", { label: "Удалить", tone: "red" }, undefined, "divider"]}
     />
   );
   await open("button");
@@ -211,6 +271,65 @@ test("Menu: пустые пункты и лишние черты пропада�
   await wait(200);
   assert.equal(edited, 1);
   assert.equal(all('[role="menu"]').length, 0);
+});
+
+test("Menu: подпись группы над пунктами до черты, пустые подписи пропадают, стрелки её пропускают", async () => {
+  const chosen: string[] = [];
+  await render(
+    <Menu
+      trigger={<Button>Вид</Button>}
+      items={[
+        { group: "Сортировка" },
+        { label: "Сначала новые", checked: true, onSelect: () => chosen.push("новые") },
+        { label: "Сначала старые", checked: false, onSelect: () => chosen.push("старые") },
+        "divider",
+        { group: "Пусто" },
+        "divider",
+        { label: "Удалить", tone: "red" },
+        { group: "В конце" },
+      ]}
+    />
+  );
+  const button = $("button");
+  await act(async () => button.focus());
+  await key("ArrowDown");
+  await wait(60);
+  const menu = $('[role="menu"]');
+  const groups = all('[role="group"]', menu);
+  assert.equal(groups.length, 1);
+  const label = document.getElementById(groups[0]!.getAttribute("aria-labelledby")!)!;
+  assert.ok(label.classList.contains("pui-menu-group-label"));
+  assert.equal(text(label), "Сортировка");
+  assert.deepEqual(all('[role="menuitemcheckbox"]', groups[0]!).map(text), ["Сначала новые", "Сначала старые"]);
+  assert.deepEqual(all(".pui-menu-group-label", menu).map(text), ["Сортировка"], "подписи без пунктов под ними не видны");
+  assert.equal(all(".pui-menu-divider", menu).length, 1);
+  assert.equal(text(focused()), "Сначала новые", "стрелка сразу на пункт, подпись не цель");
+  await key("Enter");
+  await wait(200);
+  assert.deepEqual(chosen, ["новые"]);
+  const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  assert.match(css, /\.pui-menu-group-label \{ padding: 8px 10px; overflow: hidden; color: var\(--pui-muted\); font-size: 14px; line-height: 20px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap;/);
+});
+
+test("Menu в шапке Page: открытое меню не перестраивает шапку, стражи фокуса base-ui кнопками не считаются", async () => {
+  await render(
+    <Page
+      tabs={
+        <NavTabs label="Разделы">
+          <NavTab render={<a href="#a" />}>Заявки</NavTab>
+        </NavTabs>
+      }
+      actions={<Menu trigger={<Button compactIcon="ellipsis">Ещё</Button>} items={[{ label: "Настройки" }]} />}
+    />
+  );
+  await open(".pui-page-actions button");
+  assert.equal(all('[role="menu"]').length, 1);
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const lists = [...css.matchAll(/\.pui-page-actions > (:not\([^)]*\))/g)].map((m) => m[1]!);
+  assert.ok(lists.length >= 10);
+  const extra = all(".pui-page-actions > *").filter((el) => el.tagName !== "BUTTON");
+  assert.ok(extra.length > 0, "base-ui ставит стражей рядом с кнопкой открытого меню");
+  for (const list of new Set(lists)) for (const el of extra) assert.equal(el.matches(list), false, `${el.outerHTML.slice(0, 80)} считается кнопкой шапки`);
 });
 
 test("Menu: отключённый пункт не срабатывает, отмеченный читается отмеченным, ссылка остаётся ссылкой", async () => {
@@ -392,7 +511,7 @@ test("Dialog: без полей фокус на главной кнопке, б�
       actions={
         <>
           <Button>Отменить</Button>
-          <Button variant="danger">Удалить</Button>
+          <Button variant="primary" danger>Удалить</Button>
         </>
       }
     >
@@ -416,7 +535,8 @@ test("Dialog: рядом с кнопкой удаления фокус на гл
     <WithDialog
       actions={
         <>
-          <Button variant="danger">Удалить</Button>
+          <Button danger>Отклонить</Button>
+          <Button variant="primary" danger>Удалить</Button>
           <Button variant="primary">Согласовать</Button>
         </>
       }
@@ -430,7 +550,7 @@ test("Dialog: рядом с кнопкой удаления фокус на гл
 
 test("Dialog: повтор Enter, который держат с открытия окна, не нажимает кнопку и не отправляет форму", async () => {
   await render(
-    <WithDialog actions={<Button variant="danger">Удалить</Button>}>
+    <WithDialog actions={<Button variant="primary" danger>Удалить</Button>}>
       <input id="name" />
       <textarea id="text" />
     </WithDialog>
@@ -559,6 +679,7 @@ test("confirm: фокус на действии, Enter соглашается, �
   assert.deepEqual(titles(), ["Удаление"]);
   assert.equal(text(document.getElementById($('[role="dialog"]').getAttribute("aria-describedby")!)), "Действие нельзя отменить.");
   assert.equal(text(focused()), "Удалить");
+  assert(focused().classList.contains("pui-button-primary"));
   assert(focused().classList.contains("pui-button-danger"));
   await press(focused());
   await wait(30);
@@ -648,6 +769,28 @@ test("toast: роль по тону, область объявляется ди�
   await render(<Dialog title="Окно" onClose={() => {}} />);
   await wait(60);
   assert.equal($(".pui-toasts").closest('[aria-hidden="true"]'), null);
+});
+
+test("toast: пояснение под текстом обычным начертанием до трёх строк", async () => {
+  await act(async () => toast("Ошибка удаления", { tone: "error", description: "Сотрудник уже удалён" }));
+  assert.equal($(".pui-toast-text > p:first-child").textContent, "Ошибка удаления");
+  assert.equal($(".pui-toast-description").textContent, "Сотрудник уже удалён");
+  const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  assert.match(css, /\.pui-toast-text > \.pui-toast-description \{ max-height: 60px; font-weight: 400; -webkit-line-clamp: 3; line-clamp: 3; \}/);
+});
+
+test("toast: значок по тону как в Пачке: info и help, без тона без значка", async () => {
+  await act(async () => toast("Запись включена", { tone: "info" }));
+  const info = $(".pui-toast-info");
+  assert.equal(info.getAttribute("role"), "status");
+  assert.equal($("svg path", info).getAttribute("d"), ICONS.info);
+  await act(async () => toast("Нужна помощь?", { tone: "help", description: "Напишите в чат поддержки" }));
+  const help = $(".pui-toast-help");
+  assert.equal(help.getAttribute("role"), "status");
+  assert.equal($("svg path", help).getAttribute("d"), ICONS["circle-question-mark"]);
+  await act(async () => toast("Сохранено"));
+  const plain = all(".pui-toast:not([data-leaving])").find((el) => text($("p", el)) === "Сохранено")!;
+  assert.equal(plain.querySelector(".pui-toast-text")!.previousElementSibling, null, "перед текстом ничего");
 });
 
 test("toast: действие закрывает его, отказ действия показывает следующее", async () => {

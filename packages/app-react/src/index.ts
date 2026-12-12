@@ -63,8 +63,8 @@ export function useQuery<F extends AnyRef<"query">>(
 export interface ReactMutation<F extends AnyRef<"mutation">> {
   (...args: OptionalArgs<ArgsOf<F>>): Promise<ResultOf<F>>;
   /**
-   * Та же мутация, но сразу показывает ожидаемый результат: `update` меняет живые запросы через `store.setQuery`. Слой
-   * держится, пока сервер не подтвердит запись, и заменяется настоящим значением, при отказе просто снимается.
+   * Та же мутация, но сразу показывает ожидаемый результат: `update` меняет живые запросы через `store.setQuery`.
+   * Ожидаемое значение держится, пока сервер не подтвердит запись, потом его сменяет настоящее, а при отказе оно просто пропадает.
    */
   withOptimisticUpdate(update: (store: OptimisticStore, args: ArgsOf<F>) => void): ReactMutation<F>;
 }
@@ -260,7 +260,7 @@ export function useJob<F extends AnyRef<"job">>(ref: F, options?: UseJobOptions)
 export type Theme = "light" | "dark";
 
 export interface PachcaEnv {
-  /** Тема окна Пачки. Меняется на лету: хост шлёт её мосту, мост ставит `<html data-pachca-theme>`. */
+  /** Тема окна Пачки, меняется на лету. Та же тема стоит в `<html data-pachca-theme>` для своей вёрстки. */
   readonly theme: Theme;
 }
 
@@ -278,7 +278,7 @@ const subscribeTheme = (onChange: () => void) => {
 };
 
 /**
- * Окружение Пачки. Сейчас это тема окна (`light` или `dark`), она меняется без перезагрузки. Для оформления хватает CSS
+ * Окружение Пачки: тема окна (`light` или `dark`), она меняется без перезагрузки. Для оформления хватает CSS
  * `:root[data-pachca-theme="dark"]`, хук нужен, когда тема влияет на код (графики, canvas). Пользователь приложения есть
  * только на сервере (`ctx.actor`).
  */
@@ -297,7 +297,7 @@ export interface ConnectorView {
   readonly url: string | null;
   /** Последняя ошибка платформы, у `status: "error"` и у неудавшегося `prepare` или `disconnect`. */
   readonly error: Error | null;
-  /** Готовит адрес входа (`pachca.connectors.start`). Пока адрес показан, состояние опрашивается раз в 2 секунды и при возврате на вкладку. */
+  /** Готовит адрес входа в `url`. Пока адрес показан, состояние перечитывается само, в том числе когда сотрудник вернулся на вкладку. */
   prepare(): Promise<void>;
   /** Снимает вход сотрудника. */
   disconnect(): Promise<void>;

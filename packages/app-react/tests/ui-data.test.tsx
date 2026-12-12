@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Avatar } from "../src/ui/Avatar.tsx";
 import { AvatarGroup } from "../src/ui/AvatarGroup.tsx";
-import { Badge } from "../src/ui/Badge.tsx";
+import { Counter } from "../src/ui/Counter.tsx";
 import { Banner } from "../src/ui/Banner.tsx";
 import { Board } from "../src/ui/Board.tsx";
 import { BoardCard } from "../src/ui/BoardCard.tsx";
 import { Dot } from "../src/ui/Dot.tsx";
+import { Tag } from "../src/ui/Tag.tsx";
 import { EmojiIcon } from "../src/ui/EmojiIcon.tsx";
 import { Empty } from "../src/ui/Empty.tsx";
 import { ErrorScreen } from "../src/ui/ErrorScreen.tsx";
@@ -17,7 +18,10 @@ import { Loading } from "../src/ui/Loading.tsx";
 import { Person } from "../src/ui/Person.tsx";
 import { Skeleton } from "../src/ui/Skeleton.tsx";
 import { Table } from "../src/ui/Table.tsx";
-import { Tag } from "../src/ui/Tag.tsx";
+import { Badge } from "../src/ui/Badge.tsx";
+import { Tooltip } from "../src/ui/Tooltip.tsx";
+import { IconButton } from "../src/ui/IconButton.tsx";
+import { ICONS } from "../src/ui/icons.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -48,6 +52,9 @@ const byText = (selector: string, value: string) => {
   return found;
 };
 const toasts = () => all(".pui-toast:not([data-leaving]) p").map(text);
+const point = (el: Element, type: "pointerover" | "pointerout", pointerType = "mouse") =>
+  act(async () => void el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType, relatedTarget: document.body } as PointerEventInit)));
+const tips = () => all(".pui-tip:not([data-leaving])").map(text);
 
 async function press(el: Element) {
   await act(async () => {
@@ -77,7 +84,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-// ---------------------------------------------------------------- Avatar, Person, Tag…
+// ---------------------------------------------------------------- Avatar, Person, Badge…
 
 test("Avatar: буквы, имя для диктора, один цвет у одного имени", async () => {
   const el = await render(
@@ -95,12 +102,66 @@ test("Avatar: буквы, имя для диктора, один цвет у о�
   expect(list.map(text)).toEqual(["АС", "АС", "АС", "О", "ОР", "", ""]);
   expect(list[0]!.getAttribute("role")).toBe("img");
   expect(list[0]!.getAttribute("aria-label")).toBe("Анна Смирнова");
-  const color = (i: number) => list[i]!.className.match(/pui-avatar-c\d/)?.[0];
+  // Цвет у лица внутри корня: вырез под точку «в сети» маскирует только его
+  const color = (i: number) => $(".pui-avatar-face", list[i]!).className.match(/pui-avatar-c\d/)?.[0];
   expect(color(0)).toBeDefined();
   expect(color(2)).toBe(color(0));
   expect(list[6]!.getAttribute("aria-hidden")).toBe("true");
   expect(list[6]!.getAttribute("aria-label")).toBeNull();
   expect(list[6]!.querySelector("svg")).not.toBeNull();
+});
+
+test("Avatar: точка «в сети» с вырезом, как в Пачке, и имя для диктора с ней", async () => {
+  const el = await render(
+    <>
+      <Avatar name="Анна Смирнова" presence="online" />
+      <Avatar name="Анна Смирнова" presence="away" size={60} />
+      <Avatar name="Анна Смирнова" presence="offline" />
+      <Avatar name="Заявки" shape="square" presence="online" />
+      <Avatar name="Анна Смирнова" presence="online" decorative />
+    </>
+  );
+  const [online, away, offline, square, decorative] = all(".pui-avatar", el);
+  expect(online!.dataset.presence).toBe("online");
+  expect(online!.getAttribute("aria-label")).toBe("Анна Смирнова, в сети");
+  expect(away!.dataset.presence).toBe("away");
+  expect(away!.getAttribute("aria-label")).toBe("Анна Смирнова, нет на месте");
+  expect(away!.classList.contains("pui-avatar-60")).toBe(true);
+  expect(offline!.hasAttribute("data-presence")).toBe(false);
+  expect(offline!.getAttribute("aria-label")).toBe("Анна Смирнова");
+  // У квадратного аватара приложения точки не бывает
+  expect(square!.hasAttribute("data-presence")).toBe(false);
+  expect(decorative!.dataset.presence).toBe("online");
+  expect(decorative!.getAttribute("aria-label")).toBeNull();
+  // Корень держит только лицо: точку рисует ::after корня поверх выреза
+  expect([...online!.children].map((child) => child.className)).toEqual([expect.stringMatching(/^pui-avatar-face pui-avatar-c\d$/)]);
+});
+
+test("CSS: точка и вырез аватара для каждого размера", () => {
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  const vars = (selector: string) => {
+    const body = new RegExp(`\\n\\s*${selector.replace(/\./g, "\\.")} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+    const get = (name: string) => new RegExp(`--pui-avatar-${name}: ([^;]+);`).exec(body)?.[1];
+    return [get("dot"), get("dot-at"), get("cut")];
+  };
+  const cut = (r: string, at: string) => `radial-gradient(circle ${r} at ${at} ${at}, transparent 98%, #000)`;
+  expect(vars(".pui-avatar")).toEqual(["10px", "0px", cut("7px", "31px")]);
+  expect(vars(".pui-avatar-20")).toEqual(["8px", "-1px", cut("6px", "17px")]);
+  expect(vars(".pui-avatar-28")).toEqual(["8px", "0px", cut("6px", "24px")]);
+  expect(vars(".pui-avatar-48")).toEqual(["10px", "2px", cut("7px", "41px")]);
+  expect(vars(".pui-avatar-60")).toEqual(["12px", "3px", cut("8.75px", "51.25px")]);
+  expect(vars(".pui-avatar-88")).toEqual(["14px", "6px", cut("9px", "75px")]);
+  expect(vars(".pui-avatar-112")).toEqual(["14px", "10px", cut("9px", "95px")]);
+  expect(vars(".pui-avatar-240")).toEqual(["14px", "28px", cut("9px", "205px")]);
+  // Квадрат приложения от 48: доля 28% и жирная буква 26 у 48 и 44 у 88
+  expect(css).toContain(".pui-avatar-square:is(.pui-avatar-48, .pui-avatar-60, .pui-avatar-88, .pui-avatar-112, .pui-avatar-240) { border-radius: 28%; font-weight: 700; }");
+  expect(css).toContain(".pui-avatar-square.pui-avatar-48 { font-size: 26px; }");
+  expect(css).toContain(".pui-avatar-square.pui-avatar-88 { font-size: 44px; }");
+  expect(css).toContain(".pui-avatar[data-presence] > .pui-avatar-face { -webkit-mask-image: var(--pui-avatar-cut); mask-image: var(--pui-avatar-cut); }");
+  expect(css).toMatch(/\.pui-avatar\[data-presence\]::after \{[^}]*background: var\(--pui-green\)/);
+  expect(css).toContain('.pui-avatar[data-presence="away"]::after { background: var(--pui-yellow); }');
+  // Корень не обрезает: иначе точка у края 20 пикселей (right -1) срезалась бы
+  expect(/\n\s*\.pui-avatar \{([^}]*)\}/.exec(css)?.[1]).not.toContain("overflow");
 });
 
 test("Avatar: картинка не загрузилась, остаются буквы, новая картинка пробуется заново", async () => {
@@ -116,11 +177,92 @@ test("Avatar: картинка не загрузилась, остаются б�
   expect(text($(".pui-avatar", el))).toBe("ИП");
 });
 
-test("Person: имя читается один раз, вторая строка и метка на месте", async () => {
-  const el = await render(<Person name="Анна Смирнова" description="Дизайнер" tag={<Tag>Гость</Tag>} />);
+test("Avatar, Dot, AvatarGroup: имя в подсказке Пачки под указателем, а не в title, на касание её нет", async () => {
+  const el = await render(
+    <>
+      <Avatar name="Анна Смирнова" />
+      <Dot label="Непрочитано" />
+      <Avatar name="Бот" decorative />
+      <Tooltip content="Своя">
+        <Avatar name="Иван Петров" />
+      </Tooltip>
+      <AvatarGroup people={["Анна", "Иван", "Мария", "Олег"].map((name) => ({ name }))} />
+    </>
+  );
+  expect(all("[title]", el)).toHaveLength(0);
+  const [avatar, decorative, inside] = all(".pui-avatar", el);
+  await point(avatar!, "pointerover", "touch");
+  await wait(350);
+  expect(tips()).toEqual([]);
+  await point(avatar!, "pointerover");
+  await wait(350);
+  expect(tips()).toEqual(["Анна Смирнова"]);
+  expect($(".pui-tip").getAttribute("aria-hidden")).toBe("true");
+  await point(avatar!, "pointerout");
+  await point($(".pui-dot", el), "pointerover");
+  await wait(20);
+  expect(tips()).toEqual(["Непрочитано"]);
+  await point($(".pui-dot", el), "pointerout");
+  await point(decorative!, "pointerover");
+  await wait(350);
+  expect(tips()).toEqual([]);
+  await point(decorative!, "pointerout");
+  await point(inside!, "pointerover");
+  await wait(350);
+  expect(tips()).toEqual(["Своя"]);
+  await point(inside!, "pointerout");
+  await point($(".pui-avatars-rest", el), "pointerover");
+  await wait(20);
+  expect(tips()).toEqual(["Олег"]);
+  await point($(".pui-avatars-rest", el), "pointerout");
+  await wait(200);
+});
+
+test("Person: имя читается один раз, вторая строка и бейдж на месте", async () => {
+  const el = await render(<Person name="Анна Смирнова" description="Дизайнер" badge={<Badge>Гость</Badge>} />);
   expect(all("[aria-label]", el)).toHaveLength(0);
   expect(text($(".pui-person-text", el))).toBe("Анна СмирноваГостьДизайнер");
   expect($(".pui-avatar", el).className).toContain("pui-avatar-36");
+});
+
+test("Person: точка «в сети» на аватаре, диктор читает её после имени", async () => {
+  const el = await render(
+    <>
+      <Person name="Анна Смирнова" presence="online" />
+      <Person name="Дарья Титова" presence="away" />
+      <Person name="Олег" presence="offline" />
+    </>
+  );
+  const [anna, daria, oleg] = all(".pui-person", el);
+  expect($(".pui-avatar", anna!).dataset.presence).toBe("online");
+  expect(text($(".pui-person-who .pui-hidden", anna!))).toBe(", в сети");
+  expect(text($(".pui-person-who .pui-hidden", daria!))).toBe(", нет на месте");
+  expect(oleg!.querySelector(".pui-hidden")).toBeNull();
+  expect($(".pui-avatar", oleg!).hasAttribute("data-presence")).toBe(false);
+});
+
+test("Person: статус эмодзи после имени, название и срок в подсказке под указателем", async () => {
+  // Часы только для Date: срок считается от «сейчас», а таймеры подсказки идут как обычно
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 10, 12, 0) });
+  onTestFinished(() => void vi.useRealTimers());
+  const el = await render(<Person name="Анна" status={{ emoji: "🏖", title: "В отпуске", until: "2026-12-12T18:00" }} badge={<Badge>Гость</Badge>} />);
+  expect([...$(".pui-person-who", el).children].map((child) => child.className)).toEqual(["pui-person-name", "pui-status"]);
+  const emoji = $(".pui-status-emoji", el);
+  expect(text(emoji)).toBe("🏖");
+  expect(emoji.getAttribute("aria-label")).toBe("Статус: В отпуске, до 12.12 18:00");
+  // Название и срок написаны рядом строкой: CSS показывает их только без наведения (телефон), там подсказки нет
+  expect(text($(".pui-status-text", el))).toBe("В отпуске до 12.12");
+  expect($(".pui-status-text", el).getAttribute("aria-hidden")).toBe("true");
+  expect(readFileSync("src/ui/css/60-data.css", "utf8")).toContain(".pui-person-who > .pui-status { flex-shrink: 1000; min-width: 14px; }");
+  await point(emoji, "pointerover");
+  await wait(350);
+  expect(tips()).toEqual(["🏖В отпускедо 12.12 18:00"]);
+  await point(emoji, "pointerout");
+  await wait(200);
+  await render(<Person name="Анна" status={{ emoji: "🏖" }} />);
+  expect($(".pui-status-emoji", el).getAttribute("aria-label")).toBe("Статус: Без названия");
+  await render(<Person name="Анна" status={{ emoji: "" }} />);
+  expect(el.querySelector(".pui-status")).toBeNull();
 });
 
 test("AvatarGroup: первые три и число остальных, имена всех", async () => {
@@ -133,25 +275,110 @@ test("AvatarGroup: первые три и число остальных, име�
   expect(text(el)).toBe("");
 });
 
-test("Badge, Dot, Tag, EmojiIcon", async () => {
+test("Badge: `md` выше на 4", async () => {
   const el = await render(
     <>
-      <Badge value={0} />
-      <Badge value={7} />
-      <Badge value={100} />
-      <Badge value={1200} max={999} />
+      <Badge>Гость</Badge>
+      <Badge size="md">Гость</Badge>
+    </>
+  );
+  const [sm, md] = all(".pui-badge", el);
+  expect(sm!.classList.contains("pui-badge-md")).toBe(false);
+  expect(md!.classList.contains("pui-badge-md")).toBe(true);
+  expect(readFileSync("src/ui/css/60-data.css", "utf8")).toContain(".pui-badge-md { padding: 4px 10px; }");
+});
+
+test("Counter, Dot, EmojiIcon", async () => {
+  const el = await render(
+    <>
+      <Counter value={0} />
+      <Counter value={7} />
+      <Counter value={100} />
+      <Counter value={1200} max={999} />
       <Dot />
       <Dot label="Непрочитано" />
-      <Tag color="#ffe08a">Техника</Tag>
       <EmojiIcon emoji="🏖" />
     </>
   );
-  expect(all(".pui-badge", el).map(text)).toEqual(["7", "99+", "999+"]);
+  expect(all(".pui-counter", el).map(text)).toEqual(["7", "99+", "999+"]);
   const dots = all(".pui-dot", el);
   expect(dots.map((dot) => dot.getAttribute("aria-label"))).toEqual([null, "Непрочитано"]);
   expect(dots[0]!.getAttribute("aria-hidden")).toBe("true");
-  expect($(".pui-tag", el).style.getPropertyValue("--pui-own")).toBe("#ffe08a");
   expect($(".pui-emoji", el).getAttribute("aria-hidden")).toBe("true");
+  // Цвет кружка одной переменной: её же берёт кружок тега
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  expect(css).toContain(".pui-dot-green { --pui-own: var(--pui-green); }");
+  expect(css).not.toContain(".pui-dot-green::before");
+});
+
+test("Dot с подписью: кружок 12 через 6 от текста, текст читается сам", async () => {
+  const el = await render(
+    <>
+      <Dot tone="green">В сети</Dot>
+      <Dot color="#FFA84F">Маркетинг</Dot>
+    </>
+  );
+  const [online, own] = all(".pui-dot", el);
+  expect(online!.className).toBe("pui-dot pui-dot-text pui-dot-green");
+  expect(online!.hasAttribute("aria-hidden")).toBe(false);
+  expect(online!.hasAttribute("role")).toBe(false);
+  expect(text(online!)).toBe("В сети");
+  expect(own!.style.getPropertyValue("--pui-own")).toBe("#FFA84F");
+  await point(online!, "pointerover");
+  await wait(350);
+  expect(tips()).toEqual([]);
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  expect(css).toContain(".pui-dot-text::before { flex: none; width: 12px; height: 12px; }");
+  expect(/\.pui-dot-text \{[^}]*gap: 6px/.test(css)).toBe(true);
+});
+
+test("Tag: крупный кружок цвета тега и название, свой цвет попадает в кружок", async () => {
+  const el = await render(
+    <>
+      <Tag>Вся_компания</Tag>
+      <Tag color="#8739E5">Design</Tag>
+      <Tag tone="green">Найм</Tag>
+    </>
+  );
+  const tags = all(".pui-tag", el);
+  expect(tags.map(text)).toEqual(["Вся_компания", "Design", "Найм"]);
+  expect(tags.every((tag) => $(".pui-dot", tag).classList.contains("pui-dot-lg"))).toBe(true);
+  // Без цвета кружок бледный, а не серый
+  expect($(".pui-dot", tags[0]!).style.getPropertyValue("--pui-own")).toBe("var(--pui-accent-elevated)");
+  expect($(".pui-dot", tags[0]!).classList.contains("pui-dot-gray")).toBe(false);
+  // Тег без цвета везде с бледным кружком, и в ячейке таблицы тоже
+  expect(tags.map((tag) => tag.classList.contains("pui-tag-plain"))).toEqual([false, false, false]);
+  expect($(".pui-dot", tags[1]!).style.getPropertyValue("--pui-own")).toBe("#8739E5");
+  expect($(".pui-dot", tags[2]!).classList.contains("pui-dot-green")).toBe(true);
+  // Обрезанное название видно целиком под указателем
+  expect($(".pui-tag-text", tags[0]!).getAttribute("title")).toBe("Вся_компания");
+  await render(
+    <Tag>
+      <b>Жирный</b>
+    </Tag>
+  );
+  expect($(".pui-tag-text", el).hasAttribute("title")).toBe(false);
+});
+
+test("Tag в таблице: строкой через 12, тот же тег с кружком 20, что везде", async () => {
+  const rows = [{ id: 1, name: "Анна", tags: ["Финансы", "Москва"] }];
+  const el = await render(
+    <Table
+      label="Теги"
+      rows={rows}
+      rowKey={(row) => row.id}
+      columns={[
+        { title: "Имя", cell: (row) => row.name },
+        { title: "Теги", cell: (row) => <>{row.tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}</> },
+      ]}
+    />
+  );
+  expect(el.querySelector(".pui-table td > .pui-tag + .pui-tag")).not.toBeNull();
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  expect(css).toContain(".pui-table td .pui-tag { margin-right: 12px; white-space: nowrap; }");
+  expect(css).toContain(".pui-table td .pui-tag:last-child { margin-right: 0; }");
+  // Кольца и мелкого текста у тега в таблице нет
+  expect(css).not.toContain(".pui-table td .pui-tag > .pui-dot");
 });
 
 // ---------------------------------------------------------------- Banner, Empty, Loading, ErrorScreen
@@ -222,6 +449,28 @@ test("ErrorScreen: отказ своим текстом и без повтора
   expect(text(place)).not.toContain("undefined");
   expect(place.querySelector("button")).toBeNull();
   delete (globalThis as { pachca?: unknown }).pachca;
+});
+
+test("ErrorScreen: грустное лицо 28 без подложки", async () => {
+  await render(<ErrorScreen error={new TypeError("x")} />);
+  const icon = $(".pui-error-screen > svg.pui-error-screen-icon", place);
+  expect(icon.getAttribute("width")).toBe("28");
+  expect(icon.querySelector("path")!.getAttribute("d")).toBe(ICONS.meh);
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  const rule = css.match(/\.pui-error-screen-icon \{[^}]*\}/)![0];
+  expect(rule).toBe(".pui-error-screen-icon { flex: none; color: var(--pui-muted); }");
+  expect(rule).not.toContain("border-radius: 50%");
+  expect(rule).not.toContain("width: 60px");
+});
+
+test("Skeleton и строки-заготовки видны сразу и пульсируют", () => {
+  const data = readFileSync("src/ui/css/60-data.css", "utf8");
+  const layout = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(data.match(/\.pui-skeleton \{[^}]*\}/)![0]).not.toContain("pui-fade-in");
+  expect(layout.match(/\.pui-list-skeleton > \.pui-skeleton-line \{[^}]*\}/)![0]).not.toContain("pui-fade-in");
+  expect(data).not.toContain(".pui-table-wait .pui-skeleton-line {");
+  expect(data).toMatch(/\.pui-skeleton-line \{[^}]*animation: pui-pulse 2s cubic-bezier\(0\.4, 0, 0\.6, 1\) infinite;/);
+  expect(data).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.pui-skeleton-line, \.pui-skeleton-circle, \.pui-table \.pui-table-more\[aria-hidden\] > td \{ animation: none; \}/);
 });
 
 // ---------------------------------------------------------------- Table
@@ -601,4 +850,336 @@ test("Board: отказ onOpen уведомлением, второй раз н�
   expect(onOpen).toHaveBeenCalledTimes(1);
   await opening.reject();
   expect(toasts()).toEqual(["Не получилось. Повторите"]);
+});
+
+test("Table: sortBy делает заголовок кнопкой, aria-sort и стрелка по порядку, повтор меняет направление", async () => {
+  const onSortChange = vi.fn();
+  const columns = [
+    { title: "Заявка", cell: (row: Row) => row.title, sortBy: "title" },
+    { title: "Сумма", cell: (row: Row) => row.sum, align: "right" as const, sortBy: "sum" },
+    { title: "Срок", cell: () => "" },
+    { title: "Действия", hideTitle: true, cell: () => "", sortBy: "none" },
+  ];
+  const table = (sort?: { by: string; direction: "asc" | "desc" }) => (
+    <Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} sort={sort} onSortChange={onSortChange} />
+  );
+  const el = await render(table());
+  const ths = all("th", el);
+  expect(ths.map((th) => th.getAttribute("aria-sort"))).toEqual(["none", "none", null, null]);
+  expect(all("th button", el).map(text)).toEqual(["Заявка", "Сумма"]);
+  await press(byText("th button", "Сумма"));
+  expect(onSortChange).toHaveBeenLastCalledWith({ by: "sum", direction: "asc" });
+  await render(table({ by: "sum", direction: "asc" }));
+  expect(all("th", el)[1]!.getAttribute("aria-sort")).toBe("ascending");
+  expect(all("th", el)[0]!.getAttribute("aria-sort")).toBe("none");
+  expect(byText("th button", "Сумма").dataset.sorted).toBe("asc");
+  await press(byText("th button", "Сумма"));
+  expect(onSortChange).toHaveBeenLastCalledWith({ by: "sum", direction: "desc" });
+  await render(table({ by: "sum", direction: "desc" }));
+  expect(all("th", el)[1]!.getAttribute("aria-sort")).toBe("descending");
+  await press(byText("th button", "Заявка"));
+  expect(onSortChange).toHaveBeenLastCalledWith({ by: "title", direction: "asc" });
+});
+
+test("Table: промис сортировки занимает заголовок, отказ уведомлением; без onSortChange заголовок обычный", async () => {
+  const wait = deferred();
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const columns = [{ title: "Заявка", cell: (row: Row) => row.title, sortBy: "title" }];
+  const el = await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} onSortChange={() => wait.promise} />);
+  await press($("th button", el));
+  expect($("th button", el).getAttribute("aria-busy")).toBe("true");
+  await wait.resolve();
+  expect($("th button", el).getAttribute("aria-busy")).toBeNull();
+  await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} />);
+  expect(el.querySelector("th button")).toBeNull();
+  expect(el.querySelector("th")!.hasAttribute("aria-sort")).toBe(false);
+  expect(warn.mock.calls.flat().join(" ")).toContain("sortBy");
+});
+
+test("Table: флажки выбора в первой ячейке, флажок шапки отмечен при любой отметке и снимает всё, строка с кнопкой не открывается флажком", async () => {
+  const onSelectedChange = vi.fn();
+  const onRowClick = vi.fn();
+  const table = (selected: number[], rows: readonly Row[] | undefined | "loading" = ROWS) => (
+    <Table
+      label="Заявки"
+      rows={rows === "loading" ? undefined : rows}
+      columns={COLUMNS}
+      rowKey={(row) => row.id}
+      selected={selected}
+      onSelectedChange={onSelectedChange}
+      selectLabel={(row) => `Выбрать ${row.title}`}
+      onRowClick={onRowClick}
+    />
+  );
+  const el = await render(table([]));
+  expect($(".pui-table", el).classList.contains("pui-table-selectable")).toBe(true);
+  // Отдельного столбца нет: флажок в первой ячейке перед её содержимым
+  expect(all("th", el)).toHaveLength(COLUMNS.length);
+  expect(all("tbody tr:first-child td", el)).toHaveLength(COLUMNS.length);
+  const head = () => $<HTMLInputElement>("thead input[type=checkbox]", el);
+  expect(head().closest("th")).toBe(all("th", el)[0]!);
+  expect(text($("th .pui-table-lead", el))).toBe("Выбрать все строкиЗаявка");
+  expect(text(head().labels![0]!)).toBe("Выбрать все строки");
+  expect(all("tbody input[type=checkbox]", el)).toHaveLength(2);
+  expect(all("tbody input[type=checkbox]", el).map((box) => box.closest("td")!.classList.contains("pui-table-first"))).toEqual([true, true]);
+  expect(all("tbody .pui-table-lead > .pui-table-open", el).map(text)).toEqual(["Ноутбуки", "Кофе"]);
+  expect(all("tbody label", el).map(text)).toEqual(["Выбрать Ноутбуки", "Выбрать Кофе"]);
+  await press(all("tbody input[type=checkbox]", el)[1]!);
+  expect(onSelectedChange).toHaveBeenLastCalledWith([2]);
+  expect(onRowClick).not.toHaveBeenCalled();
+  // Часть отмечена: флажок шапки просто отмечен, без черты, нажатие снимает всё
+  await render(table([2]));
+  expect(head().indeterminate).toBe(false);
+  expect(head().checked).toBe(true);
+  // Пока отмечено, заголовок первого столбца говорит сколько, цветом текста
+  expect(text($("th .pui-table-picked", el))).toBe("1 строка");
+  expect(all("tbody tr", el).map((row) => row.hasAttribute("data-selected"))).toEqual([false, true]);
+  await press(head());
+  expect(onSelectedChange).toHaveBeenLastCalledWith([]);
+  await render(table([1, 2]));
+  expect(head().checked).toBe(true);
+  expect(text($("th .pui-table-picked", el))).toBe("2 строки");
+  await press(head());
+  expect(onSelectedChange).toHaveBeenLastCalledWith([]);
+  await render(table([]));
+  expect(head().checked).toBe(false);
+  expect(el.querySelector(".pui-table-picked")).toBeNull();
+  expect(text($("th .pui-table-lead", el))).toBe("Выбрать все строкиЗаявка");
+  await press(head());
+  expect(onSelectedChange).toHaveBeenLastCalledWith([1, 2]);
+  // Ключи строк, которых на экране нет, «Выбрать все» и снятие не трогают
+  await render(table([9]));
+  expect(head().checked).toBe(false);
+  expect(el.querySelector(".pui-table-picked")).toBeNull();
+  await press(head());
+  expect(onSelectedChange).toHaveBeenLastCalledWith([9, 1, 2]);
+  await render(table([9, 1]));
+  // Число всех отмеченных, и тех, что не на экране: с ними работают действия над отмеченным
+  expect(text($("th .pui-table-picked", el))).toBe("2 строки");
+  await press(head());
+  expect(onSelectedChange).toHaveBeenLastCalledWith([9]);
+  // Загрузка и пусто: столбцов столько же, выбрать нечего
+  await render(table([], "loading"));
+  expect(all("tbody tr:first-child td", el)).toHaveLength(COLUMNS.length);
+  expect(head().disabled).toBe(true);
+  await render(table([], []));
+  expect($("tbody td", el).getAttribute("colspan")).toBe(String(COLUMNS.length));
+  expect(head().disabled).toBe(true);
+});
+
+test("Table: с выбором строк флажки всегда в первом столбце, и hideInPanel его не прячет; без выбора прячет; без кнопки строки содержимое после флажка", async () => {
+  const columns = [
+    { title: "Заявка", cell: (row: Row) => row.title, width: 200, hideInPanel: true },
+    { title: "Номер", cell: (row: Row) => String(row.id), hideInPanel: true },
+    { title: "Сумма", cell: (row: Row) => String(row.id) },
+  ];
+  const el = await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} selected={[]} onSelectedChange={() => {}} onRowClick={() => {}} />);
+  const ths = all("th", el);
+  expect(ths[0]!.querySelector("input")).not.toBeNull();
+  expect(ths.map((th) => th.classList.contains("pui-hide-in-panel"))).toEqual([false, true, false]);
+  expect(ths[0]!.classList.contains("pui-table-picks")).toBe(true);
+  expect(ths[0]!.classList.contains("pui-table-first")).toBe(true);
+  // Кнопка строки там же, где флажки: в первом столбце
+  expect(all("tbody tr:first-child td", el)[0]!.querySelector(".pui-table-open")).not.toBeNull();
+  await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} />);
+  expect(all("th", el).map((th) => th.classList.contains("pui-hide-in-panel"))).toEqual([true, true, false]);
+  await render(<Table label="Заявки" rows={ROWS} columns={columns.slice(0, 2)} rowKey={(row) => row.id} selected={[]} onSelectedChange={() => {}} />);
+  expect(text($("tbody tr:first-child .pui-table-lead > .pui-table-lead-text", el))).toBe("Ноутбуки");
+});
+
+test("Table: свой заголовок отмеченных строк", async () => {
+  const el = await render(
+    <Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} selected={[1, 2]} onSelectedChange={() => {}} selectedTitle={(count) => `Заявок: ${count}`} />
+  );
+  expect(text($("th .pui-table-picked", el))).toBe("Заявок: 2");
+});
+
+test("Table: selected без onSelectedChange предупреждает и флажков нет; maxHeight ограничивает высоту", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const el = await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} selected={[1]} maxHeight={240} />);
+  expect(el.querySelector("input[type=checkbox]")).toBeNull();
+  expect(warn.mock.calls.flat().join(" ")).toContain("selected");
+  expect($(".pui-table", el).style.maxHeight).toBe("240px");
+  expect($(".pui-table", el).style.getPropertyValue("--pui-table-rows")).toBe("2");
+  await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} maxHeight="50vh" style={{ margin: 1 }} />);
+  expect($(".pui-table", el).style.maxHeight).toBe("50vh");
+  expect($(".pui-table", el).style.margin).toBe("1px");
+  expect($(".pui-table", el).style.getPropertyValue("--pui-table-rows")).toBe("2");
+});
+
+test("Table экраном: высота по строкам, заготовке и пустому, правило занимает оставшуюся высоту колонки", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const rows = (value: Row[] | undefined, more = false) => (
+    <Table label="Заявки" rows={value} columns={COLUMNS} rowKey={(row) => row.id} hasMore={more} onLoadMore={() => {}} />
+  );
+  const el = await render(rows(undefined));
+  const height = () => $(".pui-table", el).style.getPropertyValue("--pui-table-rows");
+  expect(height()).toBe("3");
+  await render(rows(ROWS));
+  expect(height()).toBe("2");
+  await render(rows(ROWS, true));
+  expect(height()).toBe("3");
+  await render(rows([]));
+  expect(height()).toBe("5");
+  vi.unstubAllGlobals();
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const screen =
+    ".pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-full:has(> .pui-table:last-child, > .pui-table + .pui-pagination:last-child):not(:has(> :not(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-table, .pui-pagination)))";
+  expect(css).toContain(`${screen} { flex: 1 1 0; min-height: 0; padding-bottom: 0; }`);
+  expect(css).toContain(`${screen}::after { flex: none; height: var(--pui-gutter); margin-top: calc(-1 * var(--pui-gutter)); content: ""; }`);
+  expect(css).toContain(`${screen} > .pui-table { flex-shrink: 1; min-height: min(240px, calc(51px + var(--pui-table-rows, 3) * 45px)); }`);
+});
+
+/** Наблюдатель, который сразу видит конец: продолжение просится само */
+class SeenObserver {
+  constructor(readonly callback: (entries: { isIntersecting: boolean }[]) => void) {}
+  open = false;
+  observe() {
+    this.open = true;
+    queueMicrotask(() => this.open && this.callback([{ isIntersecting: true }]));
+  }
+  disconnect() {
+    this.open = false;
+  }
+}
+
+test("Table: hasMore ставит последней строку-заготовку во все столбцы, она просит продолжение сама", async () => {
+  vi.stubGlobal("IntersectionObserver", SeenObserver);
+  const load = deferred();
+  const onLoadMore = vi.fn(() => load.promise);
+  const el = await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} hasMore onLoadMore={onLoadMore} />);
+  await wait(10);
+  const more = $("tbody > tr:last-child", el);
+  expect(more.matches(".pui-table-more[aria-hidden=true]")).toBe(true);
+  expect($("td", more).getAttribute("colspan")).toBe("3");
+  expect(all("td", more)).toHaveLength(1);
+  expect(onLoadMore).toHaveBeenCalledTimes(1);
+  expect($("table", el).getAttribute("aria-busy")).toBe("true");
+  await load.resolve();
+  expect($("table", el).getAttribute("aria-busy")).toBeNull();
+  vi.unstubAllGlobals();
+});
+
+test("Table: пока useQuery с новым limit отдаёт undefined, прежние строки и выбор стоят, последней заготовка", async () => {
+  vi.stubGlobal("IntersectionObserver", SeenObserver);
+  const onLoadMore = vi.fn();
+  let answer: () => void = () => {};
+  function App() {
+    const [limit, setLimit] = useState(2);
+    const [loaded, setLoaded] = useState(2);
+    answer = () => setLoaded(limit);
+    const rows = loaded === limit ? [...ROWS, ...ROWS.map((row) => ({ ...row, id: row.id + 10 }))].slice(0, limit) : undefined;
+    return (
+      <Table
+        label="Заявки"
+        rows={rows}
+        columns={COLUMNS}
+        rowKey={(row) => row.id}
+        selected={[1]}
+        onSelectedChange={() => {}}
+        hasMore={rows ? true : undefined}
+        onLoadMore={() => (onLoadMore(), setLimit(limit + 2))}
+      />
+    );
+  }
+  const el = await render(<App />);
+  await wait(10);
+  expect(onLoadMore).toHaveBeenCalledTimes(1);
+  // Не три заготовки во всю таблицу, а прежние две строки с отметкой и заготовка последней: таблица не короче
+  const body = all("tbody > tr", el);
+  expect(body).toHaveLength(3);
+  expect(body[0]!.getAttribute("data-selected")).toBe("true");
+  expect(el.querySelectorAll(".pui-table-wait")).toHaveLength(0);
+  expect(body[2]!.matches(".pui-table-more[aria-hidden=true]")).toBe(true);
+  expect($("table", el).getAttribute("aria-busy")).toBe("true");
+  expect($(".pui-table", el).style.getPropertyValue("--pui-table-rows")).toBe("3");
+  await wait(10);
+  expect(onLoadMore).toHaveBeenCalledTimes(1);
+  vi.stubGlobal("IntersectionObserver", undefined);
+  await act(async () => answer());
+  expect(all("tbody > tr:not(.pui-table-more)", el)).toHaveLength(4);
+  expect($("table", el).getAttribute("aria-busy")).toBeNull();
+  vi.unstubAllGlobals();
+});
+
+test("Table: more=\"button\" строкой «Показать ещё», она не открывает строку и без флажка; отказ строкой с ролью alert", async () => {
+  vi.stubGlobal("IntersectionObserver", SeenObserver);
+  const onRowClick = vi.fn();
+  const load = deferred();
+  const onLoadMore = vi.fn(() => load.promise);
+  const el = await render(
+    <Table
+      label="Заявки"
+      rows={ROWS}
+      columns={COLUMNS}
+      rowKey={(row) => row.id}
+      onRowClick={onRowClick}
+      selected={[]}
+      onSelectedChange={() => {}}
+      hasMore
+      onLoadMore={onLoadMore}
+      more="button"
+    />
+  );
+  await wait(10);
+  expect(onLoadMore).not.toHaveBeenCalled();
+  const row = $("tbody > tr.pui-table-more", el);
+  expect(row.querySelector("input[type=checkbox]")).toBeNull();
+  expect(row.querySelector(".pui-table-open")).toBeNull();
+  await press($(".pui-more-button", row));
+  expect(onLoadMore).toHaveBeenCalledTimes(1);
+  expect(onRowClick).not.toHaveBeenCalled();
+  expect($("table", el).getAttribute("aria-busy")).toBe("true");
+  // Пока ждём, строка та же: подпись и кружок, кнопка занята
+  const busy = $<HTMLButtonElement>("tbody > tr.pui-table-more:last-child .pui-more-button", el);
+  expect(busy.disabled).toBe(true);
+  expect(busy.querySelector(".pui-spinner")).not.toBeNull();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  await load.reject();
+  const alert = $("tbody > tr.pui-table-more [role=alert]", el);
+  expect(text(alert)).toBe("Не удалось загрузить списокПовторить");
+  expect(toasts()).toEqual([]);
+  expect($("table", el).getAttribute("aria-busy")).toBeNull();
+  vi.unstubAllGlobals();
+});
+
+test("Table: selectedActions справа в шапке первого столбца, пока отмечена хоть одна строка", async () => {
+  const remove = vi.fn();
+  const onSelectedChange = vi.fn();
+  const onSortChange = vi.fn();
+  const columns = [{ ...COLUMNS[0]!, sortBy: "title" }, ...COLUMNS.slice(1)];
+  const table = (selected: number[]) => (
+    <Table
+      label="Заявки"
+      rows={ROWS}
+      columns={columns}
+      rowKey={(row) => row.id}
+      selected={selected}
+      onSelectedChange={onSelectedChange}
+      onSortChange={onSortChange}
+      selectedActions={<IconButton icon="trash" label="Удалить" onClick={remove} />}
+    />
+  );
+  const el = await render(table([1, 2]));
+  const group = $("th .pui-table-lead > .pui-table-picked-actions[role=group][aria-label='Действия с отмеченными строками']", el);
+  expect(group.previousElementSibling?.classList.contains("pui-table-picked")).toBe(true);
+  await press($("[aria-label=Удалить]", group));
+  expect(remove).toHaveBeenCalledTimes(1);
+  expect(onSelectedChange).not.toHaveBeenCalled();
+  expect(onSortChange).not.toHaveBeenCalled();
+  await render(table([]));
+  expect(el.querySelector(".pui-table-picked-actions")).toBeNull();
+  // Без отметки в шапке кнопка сортировки, и группа не внутри неё
+  expect(el.querySelector(".pui-table-sort .pui-table-picked-actions")).toBeNull();
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  expect(css).toContain(".pui-table-lead > .pui-table-picked-actions { flex: none; margin-left: auto; margin-right: -8px; }");
+});
+
+test("Table: продолжение в CSS: наведение не красит заготовку, прокрутка не держится за неё, перелив с оттенком основного цвета", () => {
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  expect(css).toMatch(/@media \(hover: hover\) \{\s*\.pui-table tbody > tr:not\(\.pui-table-wait, \.pui-table-none, \.pui-table-more\):hover/);
+  expect(css).not.toContain(".pui-table-wait:hover > td");
+  expect(css).toMatch(/\.pui-table-scroll \{[^}]*overflow-anchor: none;/);
+  expect(css).toContain(".pui-table .pui-table-more > td { height: 44px; max-width: none; padding: 0; overflow: visible; }");
+  expect(css).toContain("linear-gradient(to right, var(--pui-button-accent), color-mix(in oklab, var(--pachca-primary) 5%, transparent), var(--pui-button-accent))");
 });

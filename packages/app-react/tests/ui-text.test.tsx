@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, test, vi } from "vitest";
 import { StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Avatar } from "../src/ui/Avatar.tsx";
@@ -11,10 +11,16 @@ import { Markdown } from "../src/ui/Markdown.tsx";
 import { Person } from "../src/ui/Person.tsx";
 import { PersonCard, type PersonCardPerson } from "../src/ui/PersonCard.tsx";
 import { ICONS } from "../src/ui/icons.ts";
+import { CodeBlock } from "../src/ui/CodeBlock.tsx";
+import { loadHighlighter } from "../src/ui/internal/highlight.ts";
 import { renderMarkdown } from "../src/ui/internal/markdown.tsx";
-import { lastSeenText } from "../src/ui/internal/presence.ts";
+import { fitTags } from "../src/ui/internal/fitTags.ts";
+import { lastSeenText, statusLineText, statusUntilText } from "../src/ui/internal/presence.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// Раскраска кода грузится заранее: блоки кода раскрашены с первого кадра, и загрузка не приходит посреди другого теста
+beforeAll(() => loadHighlighter(), 30_000);
 
 let root: Root;
 let place: HTMLElement;
@@ -32,6 +38,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   await act(async () => root.unmount());
   await wait(20);
   assert.deepEqual(errors.filter((e) => !(e instanceof Error) || e.message !== "нет"), []);
@@ -69,6 +76,8 @@ async function key(name: string, el: Element = focused()) {
   });
 }
 const md = (source: string, props: Partial<Parameters<typeof Markdown>[0]> = {}) => render(<Markdown text={source} {...props} />);
+/** Блоки текста без пустых строк между ними */
+const blocks = () => [...$(".pui-md").children].filter((el) => !el.classList.contains("pui-md-blank")) as HTMLElement[];
 /** Копирование командой: что скопировано и получилось ли. */
 function stubCopy(result: boolean) {
   const copied: string[] = [];
@@ -86,10 +95,12 @@ function stubCopy(result: boolean) {
 test("Markdown: абзацы, перенос строки, заголовки ниже заголовка карточки", async () => {
   await md("# Итоги\n\nПервая строка\nвторая строка\n\n## Детали\n### Мелкое\n#Без пробела");
   const root = $(".pui-md");
+  // Пустая строка между блоками остаётся пустой строкой, как в сообщении Пачки, без неё блоки вплотную
   assert.deepEqual(
     [...root.children].map((el) => el.tagName),
-    ["H3", "P", "H4", "H5", "P"]
+    ["H3", "DIV", "P", "DIV", "H4", "H5", "P"]
   );
+  assert.deepEqual(all(".pui-md-blank", root).map((el) => el.innerHTML), ["<br>", "<br>"]);
   assert.equal($("h3").className, "pui-md-h1");
   assert.equal($("h4").className, "pui-md-h2");
   assert.equal($("h5").className, "pui-md-h3");
@@ -119,7 +130,7 @@ test("Markdown: вложенное выделение и подчёркиван�
 
 test("Markdown: списки, вложенность, номер начала, задачи", async () => {
   await md("1. Первый\n2. Второй\n   - вложенный\n     - глубже\n3. Третий\n\n7) седьмой\n8) восьмой\n\n- [x] Готово\n- [ ] Не готово\n\n* a\n* b\n\n98. a\n99. b\n100. c");
-  const [ol, seventh, tasks, plain, wide] = [...$(".pui-md").children] as HTMLElement[];
+  const [ol, seventh, tasks, plain, wide] = blocks();
   assert.equal(ol!.tagName, "OL");
   assert.equal(all(":scope > li", ol!).length, 3);
   assert.equal(text($("li > ul > li", ol!).firstChild), "вложенный");
@@ -137,7 +148,7 @@ test("Markdown: списки, вложенность, номер начала, �
 
 test("Markdown: пункт с выделением и вложенным списком или вторым абзацем без повторных ключей", async () => {
   await md("- **A**\n  - b\n\n- [x] **A**\n\n  b");
-  const [list, tasks] = [...$(".pui-md").children] as HTMLElement[];
+  const [list, tasks] = blocks();
   assert.equal(text($("li > strong", list!)), "A");
   assert.equal(text($("li > ul > li", list!)), "b");
   assert.equal(text($(".pui-md-task-text > strong", tasks!)), "A");
@@ -147,13 +158,19 @@ test("Markdown: пункт с выделением и вложенным спи�
 
 test("Markdown: цитата, черта, блок кода с языком и без", async () => {
   await md("> Цитата **важная**\n> вторая строка\n\n---\n\n```ts\nconst a = 1;\n  отступ\n```\n\n~~~\nтекст\n~~~\n\n```python\nprint(1)");
-  const [quote, hr, ts, plain, py] = [...$(".pui-md").children] as HTMLElement[];
+  const [quote, hr, ts, plain, py] = blocks();
   assert.equal(quote!.tagName, "BLOCKQUOTE");
   assert.equal($("p", quote!).innerHTML, "Цитата <strong>важная</strong><br>вторая строка");
+  // Кавычки Пачки в углу цитаты: украшение, диктор их не читает
+  assert.equal($("svg.pui-md-quote-mark", quote!).getAttribute("aria-hidden"), "true");
+  assert.equal($("svg.pui-md-quote-mark", quote!).getAttribute("viewBox"), "0 0 20 20");
   assert.equal(hr!.tagName, "HR");
   assert.equal(text($(".pui-md-lang", ts!)), "TypeScript");
   assert.equal(text($("pre code", ts!)), "const a = 1;\n  отступ");
-  assert.equal($("button", ts!).getAttribute("aria-label"), "Скопировать код");
+  assert.deepEqual(all("button", ts!).map((button) => button.getAttribute("aria-label")), ["Переносить строки", "Скопировать код"]);
+  // Длинную строку прокручивают и с клавиатуры, как у CodeBlock
+  assert.equal($("pre", ts!).getAttribute("tabindex"), "0");
+  assert.equal($("pre", ts!).getAttribute("aria-label"), "Код");
   assert.equal(text($(".pui-md-lang", plain!)), "Текст");
   // Незакрытый блок идёт до конца текста
   assert.equal(text($(".pui-md-lang", py!)), "Python");
@@ -261,11 +278,111 @@ test("Markdown: пустой текст ничего не рисует, sm ме�
 test("Markdown: блок кода копируется кнопкой", async () => {
   const { copied } = stubCopy(true);
   await md("```sh\nbun install\n```");
-  await press($(".pui-md-pre button"));
+  await press($(".pui-md-pre .pui-copy"));
   await wait(0);
   assert.deepEqual(copied, ["bun install"]);
-  assert.equal(text($('.pui-md-pre [role="status"]')), "Скопировано");
+  // Уведомление называет скопированное
+  assert.deepEqual(toasts(), ["Сниппет кода скопирован"]);
 });
+
+test("Markdown: перенос строк кода один на все блоки и запомнен", async () => {
+  localStorage.removeItem("pachca:wrap-code");
+  await md("```sh\nbun install\n```\n\n```\nдругой\n```");
+  const blocks = all(".pui-md-pre");
+  assert.deepEqual(blocks.map((block) => block.hasAttribute("data-wrap")), [false, false]);
+  await press($(".pui-md-wrap", blocks[0]!));
+  assert.deepEqual(blocks.map((block) => block.hasAttribute("data-wrap")), [true, true]);
+  assert.equal($(".pui-md-wrap", blocks[1]!).getAttribute("aria-label"), "Не переносить строки");
+  assert.equal(localStorage.getItem("pachca:wrap-code"), "true");
+  await press($(".pui-md-wrap", blocks[1]!));
+  assert.deepEqual(blocks.map((block) => block.hasAttribute("data-wrap")), [false, false]);
+  assert.equal(localStorage.getItem("pachca:wrap-code"), "false");
+});
+
+test("Markdown: пустые строки как в сообщении: каждая пустая строка остаётся, по краям не в счёт", async () => {
+  await md("a\n\n\nb");
+  assert.deepEqual([...$(".pui-md").children].map((el) => el.tagName), ["P", "DIV", "P"]);
+  assert.equal($(".pui-md-blank").innerHTML, "<br><br>");
+  assert.equal($(".pui-md-blank").getAttribute("aria-hidden"), "true");
+  await md("\n\nтекст\n\n");
+  assert.deepEqual([...$(".pui-md").children].map((el) => el.tagName), ["P"]);
+  await md("> раз\n>\n> два");
+  assert.deepEqual([...$("blockquote").children].map((el) => el.tagName), ["P", "DIV", "P", "svg"]);
+  await md("- a\n\nТекст\n- b\nстрока сразу под списком");
+  assert.deepEqual([...$(".pui-md").children].map((el) => el.tagName), ["UL", "DIV", "P", "UL"]);
+  assert.equal(text($(".pui-md > ul:last-child > li")), "b\nстрока сразу под списком".replace("\n", ""));
+});
+
+test("Markdown: блок ```bash раскрашен, подпись Bash", async () => {
+  await md("Установка:\n```bash\nnpm install --save lowlight # пакет\n```");
+  assert.equal(text($(".pui-md-lang")), "Bash");
+  assert(all("pre code [class^=hljs]").length > 0);
+  assert.equal(text($(".pui-md-pre .hljs-comment")), "# пакет");
+  assert.equal(text($("pre code")), "npm install --save lowlight # пакет");
+});
+
+test("Markdown: код в строке копируется нажатием, как в Пачке, но не из ссылки и не при выделении", async () => {
+  const { copied } = stubCopy(true);
+  await md("Команда `bun install` здесь и [`код`](https://example.com)");
+  const [code, linked] = all(".pui-md-code");
+  await press(code!);
+  await wait(0);
+  assert.deepEqual(copied, ["bun install"]);
+  assert.deepEqual(toasts(), ["Скопировано в буфер обмена"]);
+  // Ссылка в тесте никуда не переходит
+  linked!.closest("a")!.addEventListener("click", (event) => event.preventDefault());
+  await press(linked!);
+  await wait(0);
+  assert.deepEqual(copied, ["bun install"]);
+  vi.spyOn(document, "getSelection").mockReturnValue({ toString: () => "bun" } as Selection);
+  await press(code!);
+  await wait(0);
+  assert.deepEqual(copied, ["bun install"]);
+});
+
+test("Markdown: код в строке без команды и буфера обмена: уведомление об отказе", async () => {
+  stubCopy(false);
+  vi.stubGlobal("navigator", {});
+  await md("Команда `bun install`");
+  await press($(".pui-md-code"));
+  await wait(10);
+  assert.deepEqual(toasts(), ["Не удалось скопировать"]);
+});
+
+test("CodeBlock: раскраска как в Пачке: язык из language или угаданный, без языка «Текст», огромный код не раскрашен", async () => {
+  await render(<CodeBlock code="const a = 1" language="ts" />);
+  assert.equal(text($(".pui-md-lang")), "TypeScript");
+  assert.equal(text($(".hljs-keyword")), "const");
+  assert.equal(text($(".hljs-number")), "1");
+  await render(<CodeBlock code={'{"a":1}'} />);
+  assert.equal(text($(".pui-md-lang")), "JSON");
+  assert.equal(text($(".hljs-attr")), '"a"');
+  await render(<CodeBlock code="текст" />);
+  assert.equal(text($(".pui-md-lang")), "Текст");
+  assert.equal(all("pre code [class^=hljs]").length, 0);
+  // Псевдонимы грамматик и подпись html, а не XML
+  await render(<CodeBlock code="fun main() = println(1)" language="kt" />);
+  assert.equal(text($(".pui-md-lang")), "Kotlin");
+  assert(all("pre code [class^=hljs]").length > 0);
+  await render(<CodeBlock code="<b>a</b>" language="html" />);
+  assert.equal(text($(".pui-md-lang")), "HTML");
+  assert(all(".hljs-name").length > 0);
+  // Незнакомый язык подписан как есть и не угадывается
+  await render(<CodeBlock code="def f(x): return x" language="Cobol" />);
+  assert.equal(text($(".pui-md-lang")), "Cobol");
+  assert.equal(all("pre code [class^=hljs]").length, 0);
+  // Угаданный по коду язык
+  await render(<CodeBlock code={"import os\nfrom pathlib import Path\n\ndef main() -> None:\n    print(Path.cwd())"} />);
+  assert.equal(text($(".pui-md-lang")), "Python");
+  const huge = "const a = 1;\n".repeat(8_000);
+  await render(<CodeBlock code={huge} language="ts" />);
+  assert.equal(all("pre code [class^=hljs]").length, 0);
+  assert.equal(text($("pre code")), huge);
+  // CodeBlock не выше 500 (класс), блок кода в Markdown во всю высоту
+  assert.equal($(".pui-md-pre").className, "pui-md-pre pui-code-block");
+  await md("```\nx\n```");
+  assert.equal($(".pui-md-pre").classList.contains("pui-code-block"), false);
+}, 20_000);
 
 test("Markdown: девять уровней списка и цитат не ломают разбор, глубже текст", async () => {
   const list = Array.from({ length: 12 }, (_, level) => `${"  ".repeat(level)}- уровень ${level + 1}`).join("\n");
@@ -393,7 +510,7 @@ test("ExpandableText: текст стал длиннее, кнопка появ�
 
 // ───────────────────────────── CopyButton
 
-test("CopyButton: копирует командой, на две секунды «Скопировано», второе нажатие продлевает", async () => {
+test("CopyButton: значок копирует командой и показывает уведомление, значок не меняется, отметка на две секунды, второе нажатие продлевает", async () => {
   const { copied } = stubCopy(true);
   let calls = 0;
   await render(<CopyButton value="https://example.com/invite" label="Скопировать ссылку" onCopy={() => void (calls += 1)} />);
@@ -408,8 +525,10 @@ test("CopyButton: копирует командой, на две секунды 
     assert.deepEqual(copied, ["https://example.com/invite"]);
     assert.equal(calls, 1);
     assert.equal(button.dataset.copied, "true");
-    assert.equal(iconOf(button), ICONS.check);
-    assert.equal(text($('[role="status"]')), "Скопировано");
+    assert.equal(iconOf(button), ICONS.copy);
+    assert.equal(button.getAttribute("aria-label"), "Скопировать ссылку");
+    assert.deepEqual(toasts(), ["Скопировано"]);
+    assert.equal(all('[role="status"]', place).length, 0);
     await act(async () => void vi.advanceTimersByTime(1500));
     await press(button);
     await act(async () => void (await Promise.resolve()));
@@ -418,7 +537,6 @@ test("CopyButton: копирует командой, на две секунды 
     await act(async () => void vi.advanceTimersByTime(600));
     assert.equal(button.hasAttribute("data-copied"), false);
     assert.equal(iconOf(button), ICONS.copy);
-    assert.equal(text($('[role="status"]')), "");
     assert.equal(calls, 2);
   } finally {
     vi.useRealTimers();
@@ -457,6 +575,8 @@ test("CopyButton: без команды через буфер обмена бр�
   assert.deepEqual(written, ["токен"]);
   assert.equal(text(button), "Скопировано");
   assert.equal(iconOf(button), ICONS.check);
+  assert.equal(text($('[role="status"]', place)), "Скопировано");
+  assert.deepEqual(toasts(), []);
 
   vi.stubGlobal("navigator", { clipboard: { writeText: () => Promise.reject(new Error("запрещено")) } });
   let calls = 0;
@@ -468,16 +588,17 @@ test("CopyButton: без команды через буфер обмена бр�
   assert.equal($("button.pui-copy").hasAttribute("data-copied"), false);
 });
 
-test("CopyButton: кнопка с подписью держит «Скопировано» 2,5 секунды, недоступная не копирует", async () => {
+test("CopyButton: кнопка с подписью держит «Скопировано» 2,5 секунды, во всю ширину по wide, недоступная не копирует", async () => {
   const { copied } = stubCopy(true);
   await render(
     <>
-      <CopyButton value="a" variant="button" label="Скопировать ссылку" size="sm" />
+      <CopyButton value="a" variant="button" label="Скопировать ссылку" size="sm" wide />
       <CopyButton value="b" disabled />
     </>
   );
   const [button, off] = all("button");
   assert(button!.classList.contains("pui-button-sm"));
+  assert(button!.classList.contains("pui-wide"));
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     await press(button!);
@@ -491,6 +612,31 @@ test("CopyButton: кнопка с подписью держит «Скопиро
   }
   assert.equal((off as HTMLButtonElement).disabled, true);
   assert.deepEqual(copied, ["a"]);
+});
+
+test("CopyButton: copiedLabel называет скопированное в уведомлении у значка и в подписи кнопки", async () => {
+  stubCopy(true);
+  await render(
+    <>
+      <CopyButton value="https://example.com" label="Скопировать ссылку" copiedLabel="Ссылка скопирована" />
+      <CopyButton value="токен" variant="button" label="Скопировать токен" copiedLabel="Токен скопирован" />
+    </>
+  );
+  const [icon, button] = all("button");
+  await press(icon!);
+  await wait(0);
+  assert.deepEqual(toasts(), ["Ссылка скопирована"]);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await press(button!);
+    await act(async () => void (await Promise.resolve()));
+    assert.equal(text(button), "Токен скопирован");
+    assert.equal(text($('[role="status"]', place)), "Токен скопирован");
+    await act(async () => void vi.advanceTimersByTime(2600));
+    assert.equal(text(button), "Скопировать токен");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 // ───────────────────────────── CopyField
@@ -532,15 +678,21 @@ const anna: PersonCardPerson = {
   title: "Руководитель отдела продаж",
   email: "anna@example.com",
   phone: "+7 900 123-45-67",
-  status: "🏖 В отпуске",
+  status: { emoji: "🏖", title: "В отпуске", until: "2026-12-12T18:00" },
   away: "Вернусь 15 декабря",
   presence: "away",
-  tags: ["Продажи", "Москва"],
+  tags: ["Продажи", { name: "Москва", color: "#1270E3" }],
   kind: "guest",
 };
 const card = () => document.querySelector<HTMLElement>(".pui-pcard");
 
+/** «Сейчас» для сроков статуса: 10 декабря 2026, 12:00. Таймеры идут как обычно */
+function fixNow() {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 10, 12, 0) });
+}
+
 test("PersonCard: открывается нажатием, показывает сотрудника, Esc закрывает", async () => {
+  fixNow();
   const seen: boolean[] = [];
   await render(
     <PersonCard person={anna} onOpenChange={(open) => void seen.push(open)}>
@@ -561,12 +713,34 @@ test("PersonCard: открывается нажатием, показывает 
   assert.equal(text($(".pui-pcard-name", popup)), "Анна Смирнова");
   assert(all(".pui-pcard-muted", popup).some((el) => text(el) === "@anna"));
   assert.equal(text($(".pui-pcard-title", popup)), "Руководитель отдела продаж");
-  assert.equal(text($(".pui-pcard-status", popup)), "🏖 В отпуске");
+  const emoji = $(".pui-status-emoji", popup);
+  assert.equal(text(emoji), "🏖");
+  assert.equal(emoji.getAttribute("aria-label"), "Статус: В отпуске, до 12.12 18:00");
+  // Без наведения (телефон) название и срок написаны рядом строкой (день без времени),
+  // с мышью их прячет CSS и показывает подсказка
+  assert.equal(text($(".pui-status-text", popup)), "В отпуске до 12.12");
   assert.equal(text($(".pui-pcard-away", popup)), "Вернусь 15 декабря");
   assert.deepEqual(all(".pui-pcard-contacts p", popup).map(text), ["anna@example.com", "+7 900 123-45-67"]);
-  assert.deepEqual(all(".pui-pcard-tags .pui-tag", popup).map(text), ["Продажи", "Москва"]);
-  assert.equal(text($(".pui-pcard-line .pui-tag", popup)), "Гость");
-  assert.equal($(".pui-pcard-avatar", popup).dataset.presence, "away");
+  const tags = all(".pui-pcard-tags > .pui-tag", popup);
+  assert.deepEqual(tags.map(text), ["Продажи", "Москва"]);
+  // Тег без цвета бледный, а не прозрачный
+  assert.equal($(".pui-dot", tags[0]!).style.getPropertyValue("--pui-own"), "var(--pui-accent-elevated)");
+  assert.equal($(".pui-dot", tags[1]!).style.getPropertyValue("--pui-own"), "#1270E3");
+  // Ширины нет (страница не разложена): видны все теги, без «+N»
+  assert.equal(popup.querySelector(".pui-pcard-tags > .pui-pcard-more"), null);
+  // Как в Пачке: имя, для диктора «нет на месте», статус, затем «Гость»
+  assert.deepEqual(
+    [...$(".pui-pcard-line", popup).children].map((el) => el.className),
+    ["pui-pcard-name", "pui-hidden", "pui-status", "pui-badge pui-badge-gray"]
+  );
+  assert.equal(text($(".pui-pcard-line > .pui-hidden", popup)), ", нет на месте");
+  // Аватар 60 с жёлтой точкой
+  assert.equal($(".pui-avatar-60", popup).dataset.presence, "away");
+  // Название и срок статуса в подсказке под указателем
+  await act(async () => void emoji.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })));
+  await wait(350);
+  assert.deepEqual(all(".pui-tip:not([data-leaving])").map(text), ["🏖В отпускедо 12.12 18:00"]);
+  await act(async () => void emoji.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse", relatedTarget: document.body })));
   await key("Escape");
   await wait(200);
   assert.equal(card(), null);
@@ -634,6 +808,11 @@ test("PersonCard: кнопка внизу делает своё и закрыв�
       <Avatar name="Анна Смирнова" />
     </PersonCard>
   );
+  // Имя покажет сама карточка: у аватара внутри своей подсказки нет
+  const avatar = $(".pui-pcard-trigger .pui-avatar");
+  await act(async () => void avatar.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })));
+  await wait(350);
+  assert.equal(document.querySelectorAll(".pui-tip").length, 0);
   await press($(".pui-pcard-trigger"));
   await wait(60);
   const write = [...card()!.querySelectorAll("button")].find((b) => text(b) === "Написать")!;
@@ -643,24 +822,32 @@ test("PersonCard: кнопка внизу делает своё и закрыв�
   assert.equal(card(), null);
 });
 
-test("PersonCard: пока сотрудника нет, заготовка, `null` не найден, пустые поля не рисуются", async () => {
+test("PersonCard: пока сотрудника нет, заготовка и кнопки, `null` не найден без кнопок, пустые поля не рисуются", async () => {
+  let wrote = 0;
   await render(
-    <PersonCard person={undefined} actions={<Button>Написать</Button>}>
+    <PersonCard person={undefined} actions={<Button onClick={() => void (wrote += 1)}>Написать</Button>}>
       <span>Анна</span>
     </PersonCard>
   );
   await press($(".pui-pcard-trigger"));
   await wait(60);
   assert.equal($('.pui-pcard [role="img"]').getAttribute("aria-label"), "Загрузка");
-  assert.equal(all(".pui-pcard .pui-skeleton-line").length, 2);
-  assert.equal(all(".pui-pcard button").length, 0);
+  assert.equal(all(".pui-pcard .pui-skeleton-line").length, 1);
+  // Кнопки видны и до загрузки и закрывают карточку
+  assert.equal(all(".pui-pcard button").length, 1);
+  await press($(".pui-pcard button"));
+  await wait(200);
+  assert.equal(wrote, 1);
+  assert.equal(card(), null);
   await render(
-    <PersonCard person={null}>
+    <PersonCard person={null} actions={<Button>Написать</Button>}>
       <span>Анна</span>
     </PersonCard>
   );
-  await wait(20);
+  await press($(".pui-pcard-trigger"));
+  await wait(60);
   assert.equal(text($(".pui-pcard-missing")), "Сотрудник не найден");
+  assert.equal(all(".pui-pcard button").length, 0);
   await render(
     <PersonCard person={{ name: "Борис" }}>
       <span>Анна</span>
@@ -670,7 +857,8 @@ test("PersonCard: пока сотрудника нет, заготовка, `nul
   const popup = card()!;
   assert.equal(text($(".pui-pcard-name", popup)), "Борис");
   assert.equal(all(".pui-pcard-muted, .pui-pcard-title, .pui-pcard-away, .pui-pcard-contacts, .pui-pcard-tags, .pui-pcard-actions", popup).length, 0);
-  assert.equal($(".pui-pcard-avatar", popup).hasAttribute("data-presence"), false);
+  assert.equal($(".pui-avatar-60", popup).hasAttribute("data-presence"), false);
+  assert.equal(popup.querySelector(".pui-status, .pui-hidden"), null);
 });
 
 test("PersonCard: своя кнопка становится триггером сама, без обёртки", async () => {
@@ -689,7 +877,84 @@ test("PersonCard: своя кнопка становится триггером 
   assert(card());
 });
 
-test("PersonCard: когда был в сети, словами веба", () => {
+test("PersonCard: теги в одну строку, лишние в «+N» с кружками и названиями", async () => {
+  const tags = [
+    { name: "Финансы", color: "#54D169" },
+    "Москва",
+    { name: "Бухгалтерия", color: "#8739E5" },
+    { name: "Наставник", color: "#FFA84F" },
+    { name: "Найм", color: "#E83A30" },
+  ];
+  // Строка 300, каждый тег 110, счётчик 60: влезают два (110 + 8 + 110 < 300 − 60 − 8), третий виден меньше чем на треть
+  const width = (el: HTMLElement) =>
+    el.matches(".pui-pcard-measure > .pui-tag") ? 110 : el.matches(".pui-pcard-measure > .pui-pcard-more") ? 60 : 0;
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return width(this);
+  });
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return this.matches(".pui-pcard-tags") ? 300 : 0;
+  });
+  await render(
+    <PersonCard person={{ name: "Анна", tags }}>
+      <span>Анна</span>
+    </PersonCard>
+  );
+  await press($(".pui-pcard-trigger"));
+  await wait(60);
+  const row = $(".pui-pcard-tags");
+  const shown = all(":scope > .pui-tag", row);
+  assert.deepEqual(shown.map(text), ["Финансы", "Москва", "Бухгалтерия", "Наставник", "Найм"]);
+  assert.deepEqual(
+    shown.map((tag) => [tag.classList.contains("pui-pcard-last"), tag.classList.contains("pui-pcard-over")]),
+    [[false, false], [true, false], [false, true], [false, true], [false, true]]
+  );
+  const more = $(":scope > .pui-pcard-more", row);
+  assert.equal(more.getAttribute("aria-hidden"), "true");
+  assert.equal(text(more), "+3");
+  // Кружки трёх скрытых с их названиями под указателем: на телефоне «+N» нет, теги переносятся
+  const dots = all(".pui-pcard-dots > .pui-dot", more);
+  assert.deepEqual(dots.map((dot) => dot.getAttribute("aria-label")), ["Бухгалтерия", "Наставник", "Найм"]);
+  assert.deepEqual(dots.map((dot) => dot.style.getPropertyValue("--pui-own")), ["#8739E5", "#FFA84F", "#E83A30"]);
+  // Невидимая копия для замера: все теги и счётчик со всеми, без подписей
+  const measure = $(":scope > .pui-pcard-measure", row);
+  assert.equal(measure.getAttribute("aria-hidden"), "true");
+  assert.equal(all(".pui-tag", measure).length, 5);
+  assert.equal(text($(".pui-pcard-more", measure)), "+5");
+  assert.equal(all("[aria-label]", measure).length, 0);
+});
+
+test("PersonCard: сколько тегов в строке, без лишнего «+1»", () => {
+  // Все влезают ровно: все, счётчик не нужен, и его место не вычитается
+  assert.equal(fitTags(300, [100, 100, 84], 60), 3);
+  // Не влезают: место счётчика и 8 до него, теги пока влезают
+  assert.equal(fitTags(300, [100, 100, 200], 60), 2);
+  // Следующий тег виден на 162 − 58 + 20 + 8 = 132: при ширине 396 это ровно треть, он остаётся, при 397 уже нет
+  assert.equal(fitTags(200, [50, 396, 100], 30), 2);
+  assert.equal(fitTags(200, [50, 397, 100], 30), 1);
+  // Первый шире места больше чем втрое: он виден обрезанным, а не один «+N»
+  assert.equal(fitTags(200, [600, 50], 30), 1);
+  assert.equal(fitTags(200, [], 30), 0);
+});
+
+test("PersonCard: срок статуса словами", () => {
+  const now = new Date(2026, 11, 10, 12, 0);
+  assert.equal(statusUntilText("2026-12-11T00:00", now), "Сегодня");
+  assert.equal(statusUntilText("2026-12-10T18:00", now), "до 18:00");
+  assert.equal(statusUntilText("2026-12-12T18:00", now), "до 12.12 18:00");
+  assert.equal(statusUntilText(new Date(2026, 11, 11, 9, 30).toISOString(), now), "до 11.12 09:30");
+  assert.equal(statusUntilText("2026-12-09T18:00", now), undefined);
+  assert.equal(statusUntilText("завтра", now), undefined);
+  assert(warnings.some((w) => String(w).includes("«завтра»")));
+  // Строкой рядом с именем: сегодня время, позже только день, в полночь тоже день
+  assert.equal(statusLineText("Обед", "2026-12-10T18:00", now), "Обед до 18:00");
+  assert.equal(statusLineText("Отпуск", "2026-12-12T18:00", now), "Отпуск до 12.12");
+  assert.equal(statusLineText("Обед", "2026-12-11T00:00", now), "Обед до 11.12");
+  assert.equal(statusLineText("Обед", "2026-12-09T18:00", now), "Обед");
+  assert.equal(statusLineText("Обед", undefined, now), "Обед");
+  assert.equal(statusLineText(" ", "2026-12-10T18:00", now), undefined);
+});
+
+test("PersonCard: когда был в сети, словами", () => {
   const now = new Date(2026, 11, 2, 18, 0); // среда, 2 декабря 18:00
   const at = (d: number, h: number, m: number) => new Date(2026, 11, d, h, m).toISOString();
   assert.equal(lastSeenText(at(2, 17, 59), now), "Был(а) в сети 1 мин назад");

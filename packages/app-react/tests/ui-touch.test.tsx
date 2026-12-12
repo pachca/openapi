@@ -270,6 +270,52 @@ test("toast: палец держит уведомление, только пок
   }
 });
 
+test("toast: пальцем смахивают вправо или вниз дальше 40 px, короче возвращается, мышь не смахивает", async () => {
+  await render(<span />);
+  // Уведомления живут в общем месте страницы (.pui-host), мимо помощника $
+  const shown = () => document.querySelector<HTMLElement>(".pui-toast:not([data-leaving])")!;
+  const swipe = async (pointerType: string, to: { clientX: number; clientY: number }) => {
+    const item = shown();
+    await pointer(item, "pointerdown", pointerType, { clientX: 100, clientY: 100 });
+    await pointer(item, "pointermove", pointerType, to);
+    return item;
+  };
+  await act(async () => toast("Сохранено"));
+  let item = await swipe("touch", { clientX: 120, clientY: 101 });
+  expect(item.hasAttribute("data-swiping")).toBe(true);
+  expect(item.style.getPropertyValue("--pui-toast-swipe")).toBe("20px");
+  await pointer(item, "pointerup", "touch", { clientX: 120, clientY: 101 });
+  expect(item.hasAttribute("data-leaving")).toBe(false);
+  expect(item.hasAttribute("data-swiping")).toBe(false);
+  expect(item.style.getPropertyValue("--pui-toast-swipe")).toBe("");
+
+  // Влево не смахивается: поддаётся всё слабее и возвращается
+  item = await swipe("touch", { clientX: 0, clientY: 100 });
+  expect(item.style.getPropertyValue("--pui-toast-swipe")).toBe("-10px");
+  await pointer(item, "pointerup", "touch", { clientX: 0, clientY: 100 });
+  expect(item.hasAttribute("data-leaving")).toBe(false);
+
+  item = await swipe("touch", { clientX: 160, clientY: 105 });
+  await pointer(item, "pointerup", "touch", { clientX: 160, clientY: 105 });
+  expect(item.getAttribute("data-swipe")).toBe("right");
+  expect(item.hasAttribute("data-leaving")).toBe(true);
+
+  await act(async () => toast("Удалено"));
+  item = await swipe("touch", { clientX: 102, clientY: 150 });
+  expect(item.style.getPropertyValue("--pui-toast-swipe")).toBe("0px");
+  await pointer(item, "pointerup", "touch", { clientX: 102, clientY: 150 });
+  expect(item.getAttribute("data-swipe")).toBe("down");
+
+  await act(async () => toast("Отправлено"));
+  item = await swipe("mouse", { clientX: 200, clientY: 100 });
+  await pointer(item, "pointerup", "mouse", { clientX: 200, clientY: 100 });
+  expect(item.hasAttribute("data-leaving")).toBe(false);
+  expect(item.style.getPropertyValue("--pui-toast-swipe")).toBe("");
+  await tap(shown().querySelector(".pui-icon-button")!, "mouse");
+  await wait(550);
+  expect(document.querySelectorAll(".pui-toast:not([data-leaving])")).toHaveLength(0);
+});
+
 // ──────────────────────────── доска
 
 type Item = { id: string; title: string; status: string };
@@ -375,6 +421,86 @@ test("CalendarWeek: мышью бронь первым нажатием, без 
   expect((all(".pui-week-col")[2] as HTMLElement & { onclick: unknown }).onclick).toBeNull();
 });
 
+test("CalendarWeek: под пальцем час 64 пикселя, событие не ниже получаса", async () => {
+  touch = true;
+  const events = [
+    { id: 1, title: "Планёрка", start: "2026-12-02T10:00", end: "2026-12-02T10:30" },
+    { id: 2, title: "Разбор", start: "2026-12-02T10:30", end: "2026-12-02T11:00" },
+    { id: 3, title: "Кофе", start: "2026-12-02T12:00", end: "2026-12-02T12:15" },
+  ];
+  const onSlotClick = vi.fn();
+  await render(<CalendarWeek label="Переговорка" date="2026-12-02" onDateChange={() => {}} events={events} onEventClick={() => {}} onSlotClick={onSlotClick} />);
+  expect($(".pui-week").style.getPropertyValue("--pui-week-hour")).toBe("64px");
+  const [meeting, review, coffee] = all(".pui-week-col[data-day='2026-12-02'] .pui-week-event");
+  expect(meeting!.style.top).toBe("641px");
+  expect(meeting!.style.height).toBe("31px");
+  // Время по-прежнему пропорционально: получасовые подряд не расходятся в колонки
+  expect(review!.style.top).toBe("673px");
+  expect([meeting!.style.width, review!.style.width]).toEqual(["calc((100% - 6px) / 1 - 2px)", "calc((100% - 6px) / 1 - 2px)"]);
+  // 15 минут под пальцем тоже 30 пикселей, а не 18
+  expect(coffee!.style.height).toBe("31px");
+  expect(all(".pui-week-hours > span")[12]!.style.top).toBe("832px");
+  // Касание отсчитывает время по той же высоте: 13:00 это 832 пикселя
+  const column = $(".pui-week-col[data-day='2026-12-02']");
+  stubRect(column, { top: 0, width: 300, height: 1536 });
+  await tap(column, "touch", { clientY: 840 });
+  expect(text($(".pui-week-ghost[data-touch]", column))).toBe("13:00");
+  expect($(".pui-week-ghost[data-touch]", column).style.height).toBe("31px");
+  await tap(column, "touch", { clientY: 850 });
+  expect(onSlotClick).toHaveBeenLastCalledWith({ date: "2026-12-02", time: "13:00" });
+  // Мышью час 48
+  touch = false;
+  await render(<CalendarWeek key="mouse" label="Переговорка" date="2026-12-02" onDateChange={() => {}} events={events} onEventClick={() => {}} />);
+  expect($(".pui-week").style.getPropertyValue("--pui-week-hour")).toBe("48px");
+  expect($(".pui-week-event").style.top).toBe("481px");
+});
+
+test("CalendarWeek и CalendarMonth: событие без onEventClick под пальцем открывает название целиком и время, мышью подсказка", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 2, 12));
+  try {
+    touch = true;
+    const long = "Созвон с подрядчиком по договору поставки оборудования для нового офиса";
+    const events = [
+      { id: 1, title: long, start: "2026-12-02T10:00", end: "2026-12-02T10:30" },
+      { id: 2, title: "Ремонт", start: "2026-12-04", tone: "gray" as const },
+    ];
+    await render(<CalendarWeek label="Переговорка" date="2026-12-02" onDateChange={() => {}} events={events} />);
+    const event = $(".pui-week-event");
+    expect(event.tagName).toBe("BUTTON");
+    expect(event.getAttribute("aria-label")).toBe(`${long}, 2 декабря, 10:00–10:30`);
+    await tap(event, "touch");
+    await wait(300);
+    expect(text($(".pui-sched-peek-title"))).toBe(long);
+    expect(text($(".pui-sched-peek-meta"))).toBe("Среда, 2 декабря, 10:00–10:30");
+    const bar = $(".pui-week-bar");
+    expect(bar.tagName).toBe("BUTTON");
+    await tap(bar, "touch");
+    await wait(300);
+    expect(text(all(".pui-sched-peek-title").at(-1)!)).toBe("Ремонт");
+    expect(text(all(".pui-sched-peek-meta").at(-1)!)).toBe("Пятница, 4 декабря, весь день");
+    // Месяц: та же панель у события сетки
+    await render(<CalendarMonth key="month" label="Отпуска" month="2026-12" onMonthChange={() => {}} events={[{ id: 3, title: long, start: "2026-12-09" }]} />);
+    const chip = $(".pui-month-event");
+    expect(chip.tagName).toBe("BUTTON");
+    await tap(chip, "touch");
+    await wait(300);
+    expect(text(all(".pui-sched-peek-title").at(-1)!)).toBe(long);
+    expect(text(all(".pui-sched-peek-meta").at(-1)!)).toBe("Среда, 9 декабря, весь день");
+    // Мышью событие не кнопка: название целиком и время в подсказке
+    touch = false;
+    await render(<CalendarWeek key="mouse" label="Переговорка" date="2026-12-02" onDateChange={() => {}} events={events} />);
+    expect($(".pui-week-event").tagName).toBe("DIV");
+    expect($(".pui-week-event").title).toBe(`${long}, 2 декабря, 10:00–10:30`);
+    expect($(".pui-week-bar").title).toBe("Ремонт, 4 декабря, весь день");
+    await render(<CalendarMonth key="month-mouse" label="Отпуска" month="2026-12" onMonthChange={() => {}} events={[{ id: 3, title: long, start: "2026-12-09" }]} />);
+    expect($(".pui-month-event").tagName).toBe("DIV");
+    expect($(".pui-month-event").title).toBe(`${long}, 9 декабря, весь день`);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 const ROWS = [{ id: "anna", name: "Анна Иванова" }];
 const TRIP: TimelineEvent[] = [{ id: 7, row: "anna", start: "2026-12-14", end: "2026-12-18", title: "Командировка" }];
 
@@ -408,6 +534,44 @@ test("Timeline: полоса без onEventClick от касания показ�
   expect($(".pui-timeline-said").getAttribute("aria-hidden")).toBe("true");
   await tap(bar, "touch");
   expect(all(".pui-timeline-said")).toHaveLength(0);
+});
+
+test("Timeline: касание рядом с узкой полосой попадает в неё, если свободные дни не нажимаются", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 2, 12));
+  try {
+    touch = true;
+    const duty: TimelineEvent[] = [{ id: 9, row: "anna", start: "2026-12-05", title: "Дежурство" }];
+    const onEventClick = vi.fn();
+    const shown = async (props: { onEventClick?: (event: TimelineEvent) => void; onDayClick?: () => void }, key: string) => {
+      await render(<Timeline key={key} label="Дежурства" month="2026-12" onMonthChange={() => {}} rows={ROWS} events={duty} {...props} />);
+      const track = $(".pui-timeline-track");
+      stubRect(track, { left: 0, width: 310, height: 32 });
+      stubRect($(".pui-timeline-bar", track), { left: 40, width: 10, height: 32 });
+      return track;
+    };
+    let track = await shown({ onEventClick }, "click");
+    // Полоса 10 пикселей ловит касание в 18 от своей середины: 58 это 13 от неё
+    await tap(track, "touch", { clientX: 58, clientY: 16 });
+    expect(onEventClick).toHaveBeenCalledTimes(1);
+    expect(onEventClick).toHaveBeenLastCalledWith(duty[0]);
+    await tap(track, "touch", { clientX: 70, clientY: 16 });
+    expect(onEventClick).toHaveBeenCalledTimes(1);
+    // Мышь попадает точно
+    await tap(track, "mouse", { clientX: 58, clientY: 16 });
+    expect(onEventClick).toHaveBeenCalledTimes(1);
+    // С onDayClick касание свободного дня рядом отмечает день, а не полосу
+    track = await shown({ onEventClick, onDayClick: () => {} }, "days");
+    await tap(track, "touch", { clientX: 58, clientY: 16 });
+    expect($(".pui-timeline-numbers > [data-hover]").textContent).toBe("6");
+    expect(onEventClick).toHaveBeenCalledTimes(1);
+    // Без onEventClick касание рядом показывает надпись и период под строкой
+    track = await shown({}, "said");
+    await tap(track, "touch", { clientX: 58, clientY: 16 });
+    expect(text($(".pui-timeline-said"))).toBe("Дежурство, 5 декабря");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 // ──────────────────────────── графики
@@ -561,14 +725,73 @@ test("CSS: наведение только там, где оно есть, ин�
   expect(sticky).toEqual([]);
 });
 
+test("CSS: строка «Показать ещё» подсвечивается наведением только с мышью, пальцем пока нажата", () => {
+  const rules = sheets.flatMap(({ css }) => rulesOf(css)).filter((rule) => rule.selector.includes(".pui-more-button"));
+  const hover = rules.filter((rule) => rule.selector.includes(":hover"));
+  expect(hover.length).toBeGreaterThan(0);
+  expect(hover.every((rule) => rule.around.includes("@media (hover: hover)"))).toBe(true);
+  expect(rules.some((rule) => rule.selector.includes(":active") && rule.around.includes("@media (hover: none)"))).toBe(true);
+});
+
 test("CSS: на телефоне поля не мельче 16 px, без вспышки касания, места нажатия кнопок от 44 px", () => {
   const rules = sheets.flatMap(({ css }) => rulesOf(css));
   const coarse = (selector: string) => rules.filter((rule) => rule.selector.includes(selector) && rule.around.includes("@media (pointer: coarse)"));
   for (const field of [".pui-control-input", ".pui-textarea", ".pui-search-input", ".pui-picker-input", ".pui-choice-search-input", ".pui-choice-button"])
     expect(coarse(field).some((rule) => rule.body.includes("font-size: 16px")), field).toBe(true);
+  // Поиск фильтра мельче обычного (13 px), на телефоне и он 16 px. Кнопка фильтра не поле: 14 px, как соседние фильтры
+  expect(coarse(".pui-field-filter .pui-choice-button").some((rule) => rule.body.includes("font-size: 14px;"))).toBe(true);
+  // Фильтр в строке фильтров виден в 36, а место нажатия у него 44, как у кнопок
+  expect(coarse(".pui-field-filter .pui-choice-button::after")[0]?.body).toContain("inset: min(0px, (100% - 44px) / 2)");
   expect(rules.find((rule) => rule.selector === "html")?.body).toContain("-webkit-tap-highlight-color: transparent");
   expect(coarse(":is(.pui-button, .pui-icon-button, .pui-link)::after")[0]?.body).toContain("inset: min(0px, (100% - 44px) / 2)");
   expect(coarse(".pui-menu-item")[0]?.body).toBe("min-height: 44px;");
+  // Строки-действия внизу карточки стоят вплотную: под пальцем по 44, как пункты меню
+  expect(coarse(".pui-card-footer > .pui-button")[0]?.body).toBe("min-height: 44px;");
+  // Строка «Показать ещё» в конце списка и таблицы: под пальцем 44
+  expect(coarse(".pui-more-button").some((rule) => rule.selector === ".pui-more-button" && rule.body === "min-height: 44px;")).toBe(true);
   // Сочетание клавиш на телефоне не нажать: в меню его не видно
   expect(rules.some((rule) => rule.selector.startsWith(".pui-menu-end:has(> .pui-kbd)") && rule.around.includes("@media (hover: none) and (pointer: coarse)"))).toBe(true);
+  // Долгое нажатие открывает ContextMenu и не выделяет текст под пальцем
+  expect(coarse(".pui-context-area")[0]?.body).toContain("user-select: none");
+  expect(coarse(".pui-context-row")[0]?.body).toContain("user-select: none");
+});
+
+test("CSS: без наведения теги карточки сотрудника переносятся, а статус написан словами: подсказок там нет", () => {
+  const rules = rulesOf(readFileSync(`${CSS_DIR}/70-text.css`, "utf8"));
+  const hover = (rule: { around: string[] }) => rule.around.includes("@media (hover: hover)");
+  // «+N» с подсказками у кружков и прятанье лишних тегов только с мышью, без неё теги идут в несколько строк
+  const more = rules.filter((rule) => rule.selector === ".pui-pcard-more" && rule.body.includes("display: flex"));
+  expect(more.length).toBeGreaterThan(0);
+  expect(more.every(hover)).toBe(true);
+  const over = rules.filter((rule) => rule.selector.includes(".pui-pcard-over"));
+  expect(over.length).toBeGreaterThan(0);
+  expect(over.every(hover)).toBe(true);
+  expect(rules.find((rule) => rule.selector === ".pui-pcard-tags" && !hover(rule))?.body).toContain("flex-wrap: wrap");
+  expect(rules.find((rule) => rule.selector === ".pui-pcard-more, .pui-pcard-measure" && !hover(rule))?.body).toBe("display: none;");
+  // Название и срок статуса рядом с эмодзи прячутся только с мышью: у неё есть подсказка
+  const hidden = rules.filter((rule) => rule.selector === ".pui-status-text" && rule.body.includes("display: none"));
+  expect(hidden.length).toBe(1);
+  expect(hidden.every(hover)).toBe(true);
+  // В узкой карточке сжимается название статуса, а не имя
+  expect(rules.find((rule) => rule.selector === ".pui-pcard-line > .pui-status")?.body).toContain("flex-shrink: 1000");
+});
+
+test("CSS: ряды, что прокручиваются вбок, на краю не тянут за собой экран и Пачку", () => {
+  const rules = sheets.flatMap(({ css }) => rulesOf(css));
+  for (const row of [".pui-segments", ".pui-toggles", ".pui-tabs-list", ".pui-carousel-track"]) {
+    const own = rules.filter((rule) => rule.selector === row && rule.body.includes("overflow-x: auto") || rule.selector === row && rule.body.includes("overflow: auto hidden"));
+    expect(own.length, row).toBeGreaterThan(0);
+    expect(own.some((rule) => rule.body.includes("overscroll-behavior-x: contain")), row).toBe(true);
+  }
+});
+
+test("CSS: календари под пальцем: строки месяца 26 с шагом 28, нажатый день светлеет целиком", () => {
+  const rules = rulesOf(readFileSync(`${CSS_DIR}/76-calendars.css`, "utf8"));
+  const coarse = rules.filter((rule) => rule.around.includes("@media (pointer: coarse)"));
+  expect(coarse.find((rule) => rule.selector === ".pui-month")?.body).toBe("--pui-month-pitch: 28px; --pui-month-chip: 26px;");
+  expect(coarse.find((rule) => rule.selector === ".pui-month-week")?.body).toBe("min-height: 122px;");
+  const pressed = rules.find((rule) => rule.selector.startsWith(".pui-month-clickable:active:not(") && rule.around.includes("@media (hover: none)"));
+  expect(pressed?.body).toContain("background-image: linear-gradient(var(--pui-sched-hover), var(--pui-sched-hover))");
+  expect(rules.some((rule) => rule.selector.startsWith(".pui-month-clickable:hover:not(") && rule.around.includes("@media (hover: hover)"))).toBe(true);
+  expect(rules.some((rule) => rule.selector.includes("button.pui-month-day:active") && rule.around.includes("@media (hover: none)"))).toBe(true);
 });

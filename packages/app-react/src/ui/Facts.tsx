@@ -6,7 +6,7 @@ import { isEmpty } from "./internal/empty.js";
 export interface Fact {
   /** Что это: «Срок», «Сумма» */
   label: string;
-  /** Значение: текст, `Person`, `Tag`. Пустое показано как «—» */
+  /** Значение: текст, `Person`, `Badge`. Пустое показано как «—» */
   value: ReactNode;
 }
 

@@ -1,6 +1,7 @@
 import { Popover } from "@base-ui/react/popover";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { cx } from "./cx.js";
+import { popupPadding } from "./hostControls.js";
 
 interface FieldPopupProps {
   open: boolean;
@@ -28,7 +29,7 @@ export function FieldPopup({ open, onClose, anchor, popup, label, id, className,
       }}
     >
       <Popover.Portal className="pui-portal">
-        <Popover.Positioner className="pui-positioner" anchor={anchor} positionMethod="fixed" align="start" sideOffset={8} collisionPadding={8}>
+        <Popover.Positioner className="pui-positioner" anchor={anchor} positionMethod="fixed" align="start" sideOffset={8} collisionPadding={popupPadding()}>
           <Popover.Popup
             ref={popup}
             id={id}

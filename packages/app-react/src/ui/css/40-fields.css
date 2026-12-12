@@ -11,16 +11,40 @@
   .pui-control[data-invalid], .pui-textarea[data-invalid], .pui-own-field > [aria-invalid="true"]:is(input, textarea, select) { border-color: var(--pui-destructive); }
   .pui-control:is([data-disabled], [data-readonly]), .pui-textarea:is(:disabled, :read-only), .pui-own-field > :is(input, textarea, select):disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); cursor: default; }
   .pui-control[data-disabled], .pui-textarea:disabled { pointer-events: none; }
-  /* Поле только для чтения тоже показывает, что на нём фокус */
-  .pui-control[data-readonly]:focus-within, .pui-textarea:read-only:focus { border-color: var(--pui-border-elevated); }
+  /* Текст в пустом выключенном поле и поле только для чтения бледнее. У даты и времени
+     он остаётся muted. Своё поле в Field только для чтения выглядит обычным, поэтому его подсказка не бледнеет */
+  .pui-control:not(.pui-date, .pui-time):is([data-disabled], [data-readonly]) > .pui-control-input::placeholder, .pui-textarea:is(:disabled, :read-only)::placeholder, .pui-own-field > :is(input, textarea):disabled::placeholder { color: var(--pui-foreground-disabled); }
+  /* Поле только для чтения без обводки во всех состояниях, и после нажатия мышью или пальцем тоже. Фокус с клавиатуры всё же видно */
+  .pui-control[data-readonly][data-keyboard]:focus-within, .pui-textarea:read-only[data-keyboard]:focus { border-color: var(--pui-border-elevated); }
 
   .pui-control-input { flex: 1; min-width: 0; width: 100%; min-height: 34px; padding: 6px 14px; border: 0; border-radius: inherit; background: transparent; outline: 0; text-overflow: ellipsis; cursor: inherit; -webkit-appearance: none; appearance: none; }
   .pui-control-start, .pui-control-end { display: flex; flex: none; align-items: center; color: var(--pui-muted); }
   .pui-control-start { padding-left: 10px; }
+  /* Значок в начале поля рисуется 16 в месте 20 с линией 1.6. Место остаётся 20, поэтому текст стоит там же, где со значком 20.
+     У даты и времени значок 20 */
+  .pui-control:not(.pui-date, .pui-time) > .pui-control-start > .pui-icon { width: 16px; height: 16px; margin: 2px; stroke-width: 2.4; }
   .pui-control-has-start > .pui-control-input { padding-left: 7px; }
   .pui-control-end { padding-right: 3px; }
-  .pui-control-has-end > .pui-control-input { padding-right: 3px; }
-  .pui-control-unit { padding-right: 11px; white-space: nowrap; }
+  /* Текст вплотную к месту справа, а со значком слева через 7. У даты и времени через 8 */
+  .pui-control-has-end > .pui-control-input { padding-right: 0; }
+  .pui-control-has-start.pui-control-has-end > .pui-control-input { padding-right: 7px; }
+  :is(.pui-date, .pui-time).pui-control-has-end > .pui-control-input { padding-right: 8px; }
+  /* Единица измерения через 3 от числа, чтобы длинное число её не касалось */
+  .pui-control-unit { padding-right: 11px; padding-left: 3px; white-space: nowrap; }
+  /* Кнопка внутри поля тихая: высотой 28, без обводки и тени, с малым скруглением. Подпись цветом ссылки, под указателем
+     подложка primary-banner, у красной destructive-banner */
+  .pui-control-end > .pui-button { min-height: 28px; padding-inline: 9px; }
+  .pui-control-end > :is(.pui-button-secondary, .pui-button-ghost) { border-color: transparent; border-radius: var(--pui-radius-xs); background: transparent; box-shadow: none; }
+  .pui-control-end > .pui-button-secondary:not(:disabled) { color: var(--pui-foreground-primary); }
+  .pui-control[data-disabled] > .pui-control-end > .pui-button { color: var(--pui-foreground-disabled); }
+  @media (hover: hover) {
+    .pui-control-end > :is(.pui-button-secondary, .pui-button-ghost):not(:disabled):hover { border-color: transparent; background: var(--pui-primary-banner); }
+    .pui-control-end > .pui-button-danger:not(.pui-button-primary, :disabled):hover { background: var(--pui-destructive-banner); }
+  }
+  @media (hover: none) {
+    .pui-control-end > :is(.pui-button-secondary, .pui-button-ghost):not(:disabled):active { border-color: transparent; background: var(--pui-primary-banner); }
+    .pui-control-end > .pui-button-danger:not(.pui-button-primary, :disabled):active { background: var(--pui-destructive-banner); }
+  }
   .pui-control-clear { display: flex; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted-icon); }
   @media (hover: hover) {
     .pui-control-clear:hover { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
@@ -31,21 +55,24 @@
   .pui-own-field > :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select) { width: 100%; min-height: 36px; padding: 6px 14px; }
   .pui-own-group { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
   .pui-own-field > select { padding-inline: 10px; }
-  .pui-own-field > textarea { width: 100%; min-height: 76px; padding: 7px 14px; resize: vertical; }
+  /* Несколько строк: отступы 7 7 7 14, без тени, текст 14, как в остальных полях. Двойной класс сильнее общего правила рамки выше */
+  .pui-own-field.pui-own-field > textarea { width: 100%; min-height: 76px; padding: 7px 7px 7px 14px; box-shadow: none; resize: vertical; }
 
   /* Несколько строк */
-  .pui-textarea { display: block; width: 100%; min-height: 36px; max-height: 336px; padding: 7px 14px; resize: vertical; scrollbar-width: thin; }
+  .pui-textarea { display: block; width: 100%; min-height: 36px; max-height: 336px; padding: 7px 7px 7px 14px; box-shadow: none; resize: vertical; scrollbar-width: thin; }
   .pui-textarea[data-autosize] { resize: none; }
 
   /* Поиск */
-  .pui-search { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 360px; min-width: 0; height: 36px; padding: 0 3px 0 10px; border: 1px solid transparent; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); cursor: text; transition: border-color 0.15s var(--pui-ease); }
+  /* Ширину задаёт место: в широкой шапке и строке фильтров не больше 360, в узкой строке и в колонке во всю ширину */
+  .pui-search { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: 36px; padding: 0 4px 0 10px; border: 1px solid transparent; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); cursor: text; transition: border-color 0.15s var(--pui-ease); }
   @media (hover: hover) {
     .pui-search:hover { border-color: var(--pui-border-accent); }
   }
   .pui-search:focus-within { border-color: var(--pui-border-elevated); }
   .pui-search[data-disabled] { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); pointer-events: none; }
-  .pui-search-icon { color: var(--pui-muted-icon); }
-  .pui-search-spinner { margin: 0 1px; animation: pui-spin 0.75s linear infinite, pui-fade-in 0.1s 0.35s backwards; }
+  /* Лупа 16 в месте 20 с линией 1.6, как значок в начале поля. Значок загрузки той же величины на том же месте */
+  .pui-search-icon { width: 16px; height: 16px; margin: 2px; stroke-width: 2.4; color: var(--pui-muted-icon); }
+  .pui-search-spinner { margin: 2px; animation: pui-spin 0.75s linear infinite, pui-fade-in 0.1s 0.35s backwards; }
   .pui-search-input { flex: 1; min-width: 0; min-height: 34px; padding: 6px 0; border: 0; background: transparent; outline: 0; font-weight: 500; text-overflow: ellipsis; }
   .pui-search-clear { display: flex; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted); }
   @media (hover: hover) {
@@ -59,13 +86,16 @@
   .pui-time { min-width: 110px; }
   .pui-time > .pui-control-end { padding-right: 10px; }
   .pui-date-range { display: flex; flex-wrap: wrap; gap: 8px; }
-  .pui-date-range > .pui-control { flex: 1 1 140px; width: auto; }
+  /* Поле не уже даты целиком со значком и крестиком: где двум полям тесно, второе уходит строкой ниже, а не режет дату многоточием */
+  .pui-date-range > .pui-control { flex: 1 1 150px; width: auto; }
 
   .pui-calendar-popup { padding: 12px; border-radius: var(--pui-radius-m); cursor: default; }
   .pui-calendar { width: 238px; -webkit-user-select: none; user-select: none; }
-  .pui-calendar-head { display: flex; align-items: center; height: 32px; margin: -1px 4px 10px; }
+  .pui-calendar-inline { align-self: flex-start; width: fit-content; max-width: 100%; padding: 12px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background: var(--pui-card); }
+  .pui-calendar-disabled { opacity: 0.5; }
+  .pui-calendar-head { display: flex; align-items: center; height: 32px; margin: -1px 4px 6px; }
   .pui-calendar-title { flex: 1; text-align: center; font-weight: 500; white-space: nowrap; }
-  .pui-calendar-arrow { display: flex; flex: none; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted-icon); }
+  .pui-calendar-arrow { display: flex; flex: none; padding: 6px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted-icon); }
   @media (hover: hover) {
     .pui-calendar-arrow:hover { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
   }
@@ -82,15 +112,13 @@
   }
   .pui-calendar-day:focus-visible { outline-offset: -1px; }
   .pui-calendar-cell[data-outside] > .pui-calendar-day { color: var(--pui-muted); }
-  .pui-calendar-cell[aria-selected="true"] > .pui-calendar-day { background: transparent; color: var(--pui-foreground-primary); }
+  .pui-calendar-cell[aria-selected="true"] > .pui-calendar-day { color: var(--pui-foreground-primary); }
   .pui-calendar-day:disabled { color: var(--pui-muted); opacity: 0.4; pointer-events: none; }
 
   .pui-time-popup { width: var(--anchor-width); max-height: min(240px, var(--available-height)); padding: 4px; scrollbar-width: thin; }
   .pui-time-row { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 8px 10px; border-radius: var(--pui-radius-s); font-weight: 500; scroll-margin: 4px; cursor: pointer; -webkit-user-select: none; user-select: none; }
-  .pui-time-row:is([data-active], [aria-selected="true"]) { background: var(--pui-card-accent); }
-  @media (hover: hover) {
-    .pui-time-row:hover { background: var(--pui-card-accent); }
-  }
+  /* Заливка у одной строки, на которую указывают стрелки или мышь. У выбранной только галочка */
+  .pui-time-row[data-active] { background: var(--pui-card-accent); }
   .pui-time-check { color: var(--pui-foreground-primary); }
 
   /* Файлы */
@@ -140,7 +168,7 @@
   .pui-file[data-kind="markdown"] > .pui-file-tile { background: var(--pui-file-markdown); }
   .pui-file-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
   .pui-file-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-file-size { font-size: 13px; line-height: 16px; color: var(--pui-muted); }
+  .pui-file-size { font-size: 13px; line-height: 16px; color: var(--pui-muted); font-variant-numeric: tabular-nums; }
   .pui-file-failed { font-size: 13px; line-height: 16px; color: var(--pui-destructive); }
   .pui-file-failed > button { padding: 0; border: 0; background: none; color: inherit; font-weight: 500; text-align: left; }
   @media (hover: hover) {
@@ -151,7 +179,9 @@
   .pui-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   .pui-form-footer { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
   .pui-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .pui-form-alert { font-size: 13px; line-height: 16px; color: var(--pui-destructive); overflow-wrap: anywhere; }
+  .pui-form-alert { font-size: 14px; line-height: 20px; color: var(--pui-destructive); overflow-wrap: anywhere; }
+  /* Отказ строкой колонки формы: от поля 16, до кнопок 20 */
+  .pui-form-footer:has(> .pui-form-alert) { gap: 20px; margin-top: 0; }
   .pui-form-footer-dialog { flex: 1 1 100%; margin-top: 0; }
   .pui-form-footer-dialog > .pui-form-actions { justify-content: flex-end; }
 
@@ -167,12 +197,15 @@
     .pui-control-input, .pui-textarea, .pui-search-input, .pui-own-field > :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) { font-size: 16px; }
     .pui-control-clear, .pui-search-clear, .pui-calendar-arrow { position: relative; }
     :is(.pui-control-clear, .pui-search-clear, .pui-calendar-arrow)::after { content: ""; position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; translate: -50% -50%; }
-    .pui-calendar { width: 308px; }
-    .pui-calendar-weekdays, .pui-calendar-week { grid-template-columns: repeat(7, 44px); }
-    .pui-calendar-cell { width: 44px; height: 44px; }
-    .pui-calendar-day { width: 42px; height: 42px; }
+    /* Клетки 44, а где места меньше (календарь в карточке на телефоне), сжимаются до 36 */
+    .pui-calendar { width: auto; max-width: 308px; }
+    .pui-calendar-weekdays, .pui-calendar-week { grid-template-columns: repeat(7, minmax(36px, 44px)); }
+    .pui-calendar-cell { width: auto; height: auto; aspect-ratio: 1; }
+    .pui-calendar-day { width: 100%; height: 100%; }
     .pui-time-row { height: 44px; }
     .pui-file-failed > button { padding-block: 12px; margin-block: -12px; }
+    /* Дата 16 px шире: поле периода тоже */
+    .pui-date-range > .pui-control { flex-basis: 160px; }
   }
 
   @media (prefers-reduced-motion: reduce) {

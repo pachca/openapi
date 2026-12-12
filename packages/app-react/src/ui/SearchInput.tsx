@@ -1,8 +1,10 @@
+import { useContext } from "react";
 import type { Base } from "./internal/base.js";
 import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { isTouch } from "./internal/touch.js";
 import { useOwnRef } from "./internal/refs.js";
+import { SearchAria } from "./internal/searchAria.js";
 import { Icon } from "./Icon.js";
 import { Spinner } from "./Spinner.js";
 
@@ -25,9 +27,10 @@ export interface SearchInputProps extends Base<HTMLInputElement> {
   name?: string;
 }
 
-/** Строка поиска над списком: лупа, крестик, Esc очищает. Подпись не видна, её заменяет лупа. */
+/** Строка поиска над списком: лупа, крестик, Esc очищает. Подпись не видна, её заменяет лупа. Ширину задаёт место: в шапке `Page` и в `Toolbar` широкого экрана до 360 пикселей, в узком месте и в колонке во всю ширину. */
 export function SearchInput({ value, onChange, label = "Поиск", placeholder = "Поиск…", busy, disabled, autoFocus, name, className, style, id, ref }: SearchInputProps) {
   const [own, attach] = useOwnRef(ref);
+  const aria = useContext(SearchAria);
   const clear = () => {
     runReported(() => onChange(""));
     own.current?.focus();
@@ -44,7 +47,7 @@ export function SearchInput({ value, onChange, label = "Поиск", placeholder
         own.current?.focus();
       }}
     >
-      {busy ? <Spinner size={18} className="pui-search-spinner" /> : <Icon name="search" className="pui-search-icon" />}
+      {busy ? <Spinner size={16} className="pui-search-spinner" /> : <Icon name="search" className="pui-search-icon" />}
       <input
         ref={attach}
         id={id}
@@ -64,6 +67,7 @@ export function SearchInput({ value, onChange, label = "Поиск", placeholder
         value={value}
         disabled={disabled}
         autoFocus={autoFocus}
+        {...aria}
         onChange={(event) => runReported(() => onChange(event.target.value))}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
@@ -78,7 +82,7 @@ export function SearchInput({ value, onChange, label = "Поиск", placeholder
         }}
       />
       {value && !disabled && (
-        <button type="button" className="pui-search-clear" tabIndex={-1} aria-label="Очистить" onMouseDown={(event) => event.preventDefault()} onClick={clear}>
+        <button type="button" className="pui-search-clear" tabIndex={-1} aria-label="Очистить поиск" onMouseDown={(event) => event.preventDefault()} onClick={clear}>
           <Icon name="x" />
         </button>
       )}

@@ -5,6 +5,7 @@ import { openShooter, PLAYWRIGHT_VERSION } from './browser.js';
 import type { Frame, PageEvent, Shooter, ShooterPage } from './cdp.js';
 import {
   EVENTS_EXPRESSION,
+  LOADING_QUIET_MS,
   measureExpression,
   probeExpression,
   QUIET_MS,
@@ -29,7 +30,7 @@ import {
   type ViewReport,
 } from './report.js';
 import { TALL_CAP, VIEWS, type View } from './views.js';
-import { controlsParam, WEB_CONTROLS } from './host-controls.js';
+import { controlsParam, DESKTOP_CONTROLS } from './host-controls.js';
 
 /** Имя снимка: файл `.preview/<имя>.<вид>.png` и адрес `/_pachca/shot/<имя>`. */
 export const SHOT_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
@@ -270,10 +271,10 @@ async function framesCheck(shooter: Shooter): Promise<void> {
   }
 }
 
-/** Сайдбар и окно это веб Пачки: кнопки «⋯ ✕» поверх угла. В мобильном приложении их нет. */
-function shotUrl(origin: string, shot: PlannedShot, theme: string, web: boolean): string {
+/** Сайдбар и окно это Пачка на компьютере: кнопки «⋯ ✕» поверх угла. В мобильном приложении их нет. */
+function shotUrl(origin: string, shot: PlannedShot, theme: string, desktop: boolean): string {
   const base = origin.replace(/\/+$/, '');
-  const query = `theme=${theme}${web ? `&controls=${controlsParam(WEB_CONTROLS)}` : ''}`;
+  const query = `theme=${theme}${desktop ? `&controls=${controlsParam(DESKTOP_CONTROLS)}` : ''}`;
   return shot.fromFile
     ? `${base}/_pachca/shot/${encodeURIComponent(shot.source ?? shot.name)}?${query}`
     : `${base}/_pachca/shot/?to=${encodeURIComponent(shot.path)}&${query}`;
@@ -289,7 +290,9 @@ async function settle(page: ShooterPage, capMs: number): Promise<number | undefi
     } catch {
       probe = undefined;
     }
-    if (probe && probe.ready && probe.started !== false && probe.loading !== true && probe.idle && probe.quiet && probe.fonts && probe.images && probe.motion !== false && page.inflight() === 0) return undefined;
+    // Загрузка, которая держится секунду при молчащем DOM и без ответов в пути, так и останется: экран готов как есть
+    const loaded = probe?.loading !== true || (probe.quietFor ?? 0) >= LOADING_QUIET_MS;
+    if (probe && probe.ready && probe.started !== false && loaded && probe.idle && probe.quiet && probe.fonts && probe.images && probe.motion !== false && page.inflight() === 0) return undefined;
     const spent = Date.now() - started;
     if (spent >= capMs) return spent;
     await new Promise((r) => setTimeout(r, Math.min(50, capMs - spent)));
@@ -366,7 +369,9 @@ async function shootView(
       for (const started = Date.now(); ; ) {
         view.png = await page.screenshot();
         const after = await page.evaluate<Measured>(measureExpression());
-        if (JSON.stringify(after) === JSON.stringify(m)) break;
+        // Кадр снимка мог запустить появление меню, которое до него ждало кадра: тогда на снимке оно полупрозрачное
+        const moving = await page.evaluate<Probe>(probeExpression(QUIET_MS), 2000).then((p) => p.motion === false, () => false);
+        if (JSON.stringify(after) === JSON.stringify(m) && !moving) break;
         m = after;
         if (Date.now() - started >= cap) {
           unsettled = cap;

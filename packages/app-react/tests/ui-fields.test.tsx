@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import { StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -5,7 +6,7 @@ import { DateInput } from "../src/ui/DateInput.js";
 import { DateRangeInput, type DateRange } from "../src/ui/DateRangeInput.js";
 import { Dialog } from "../src/ui/Dialog.js";
 import { Field } from "../src/ui/Field.js";
-import { FileInput } from "../src/ui/FileInput.js";
+import { FileInput, type FileUpload } from "../src/ui/FileInput.js";
 import { Form } from "../src/ui/Form.js";
 import { FormDialog } from "../src/ui/FormDialog.js";
 import { Input } from "../src/ui/Input.js";
@@ -177,7 +178,7 @@ test("SearchInput: крестик и Esc очищают, Esc с пустой с�
   );
   const input = one<HTMLInputElement>("input");
   expect(input.getAttribute("aria-label")).toBe("Поиск заявок");
-  await click(button("Очистить"));
+  await click(button("Очистить поиск"));
   expect(seen.mock.calls).toEqual([[""]]);
   expect(document.activeElement).toBe(input);
   expect(all("button")).toHaveLength(0);
@@ -646,6 +647,28 @@ test("DateInput: min и max выключают дни и стрелки, сег�
   expect(document.activeElement).toBe(day);
 });
 
+test("DateInput и DateRangeInput: yearArrows={false} оставляет в календаре только стрелки месяца", async () => {
+  const arrows = () => all(".pui-calendar-arrow").map((b) => b.getAttribute("aria-label"));
+  await render(<DateInput label="Бронь" value="2026-12-02" onChange={() => {}} yearArrows={false} />);
+  await focus(labelled("Бронь"));
+  await key(labelled("Бронь"), "ArrowDown");
+  await pause(50);
+  expect(arrows()).toEqual(["Предыдущий месяц", "Следующий месяц"]);
+  await key(document.activeElement!, "PageDown", { shiftKey: true });
+  expect(document.activeElement?.getAttribute("aria-label")?.split(",")[0]).toBe("2 декабря 2027");
+  await key(document.activeElement!, "Escape");
+  await render(<DateRangeInput label="Период" from="2026-12-07" to="2026-12-11" onChange={() => {}} yearArrows={false} />);
+  for (const part of ["Период, начало", "Период, конец"]) {
+    const input = one<HTMLInputElement>(`[aria-label="${part}"]`);
+    await focus(input);
+    await key(input, "ArrowDown");
+    await pause(50);
+    expect(arrows(), part).toEqual(["Предыдущий месяц", "Следующий месяц"]);
+    await key(document.activeElement!, "Escape");
+    await pause(50);
+  }
+});
+
 test("DateRangeInput: обе даты сразу, последний день не раньше первого, у полей свои имена", async () => {
   const seen = vi.fn();
   await render(
@@ -752,6 +775,53 @@ test("TimeInput: список получасов, стрелки, Enter выби
   expect(send).not.toHaveBeenCalled();
 });
 
+test("поле только для чтения: обводка фокуса только с клавиатуры, после нажатия мышью её нет", async () => {
+  await render(
+    <>
+      <Input label="Номер" readOnly value="REQ-1" onChange={() => {}} />
+      <Textarea label="Текст" readOnly value="Готово" onChange={() => {}} />
+    </>
+  );
+  for (const field of [labelled("Номер"), labelled("Текст")]) {
+    const frame = field.classList.contains("pui-textarea") ? field : field.closest(".pui-control")!;
+    await act(async () => void document.dispatchEvent(new Event("pointerdown")));
+    await focus(field);
+    expect(frame.hasAttribute("data-keyboard")).toBe(false);
+    await act(async () => void field.blur());
+    await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" })));
+    await focus(field);
+    expect(frame.hasAttribute("data-keyboard")).toBe(true);
+    await act(async () => void field.blur());
+    expect(frame.hasAttribute("data-keyboard")).toBe(false);
+  }
+});
+
+test("TimeInput: заливка у одной строки: сначала у выбранной, потом под мышью, ушла мышь со списка — ни у одной", async () => {
+  await render(<TimeInput label="Время" value="10:00" onChange={() => {}} />);
+  const input = labelled("Время");
+  await focus(input);
+  await key(input, "ArrowDown");
+  await pause(50);
+  const row = (time: string) => all('[role="option"]').find((o) => o.textContent === time)!;
+  const filled = () => all("[data-active]").map((o) => o.textContent);
+  expect(filled()).toEqual(["10:00"]);
+  await act(async () => void row("12:00").dispatchEvent(new MouseEvent("mousemove", { bubbles: true, movementY: 4 })));
+  expect(filled()).toEqual(["12:00"]);
+  expect(row("10:00").getAttribute("aria-selected")).toBe("true");
+  expect(input.getAttribute("aria-activedescendant")).toBe(row("12:00").id);
+  await act(async () => void row("12:00").dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse", relatedTarget: document.body })));
+  expect(filled()).toEqual([]);
+});
+
+test("подсказка и ошибка поля 14/20, у переключателя 13/16", () => {
+  const base = readFileSync("src/ui/css/10-base.css", "utf8");
+  expect(base).toContain(".pui-field-hint { font-size: 14px; line-height: 20px;");
+  expect(base).toContain(".pui-field-error { font-size: 14px; line-height: 20px;");
+  expect(base).toContain(".pui-field-label { font-size: 13px; line-height: 16px; font-weight: 500;");
+  const choices = readFileSync("src/ui/css/50-choices.css", "utf8");
+  expect(choices).toMatch(/\.pui-check-switch > \.pui-check-text > :is\(\.pui-field-hint, \.pui-field-error\) \{[^}]*font-size: 13px; line-height: 16px;/);
+});
+
 // FileInput
 
 const file = (name: string, size = 10, type = "") => new File([new Uint8Array(size)], name, { type });
@@ -800,46 +870,127 @@ test("FileInput: чужой вид и большой файл не берёт и
   expect(all('[role="alert"]')).toHaveLength(0);
 });
 
-test("FileInput onFiles: пока грузит, второй раз не взять, после успеха список пуст", async () => {
-  const work = deferred();
-  const onFiles = vi.fn(() => work.promise);
-  await render(<FileInput label="Файл" multiple onFiles={onFiles} />);
+test("FileInput onFile: каждый файл грузится отдельно, после успеха его строка уходит, добавить можно и пока грузится", async () => {
+  const works = new Map<string, { resolve: () => void }>();
+  const onFile = vi.fn((picked: File, _upload: FileUpload) => {
+    const work = deferred();
+    works.set(picked.name, work);
+    return work.promise;
+  });
+  await render(<FileInput label="Файл" multiple onFile={onFile} />);
   const a = file("а.pdf");
-  await choose([a]);
-  expect(onFiles.mock.calls).toEqual([[[a]]]);
-  expect(button("Добавить файл").disabled).toBe(true);
-  expect(button("Убрать а.pdf").disabled).toBe(true);
-  await choose([file("б.pdf")]);
-  expect(onFiles).toHaveBeenCalledTimes(1);
-  await act(async () => work.resolve());
+  const b = file("б.pdf");
+  await choose([a, b]);
+  expect(onFile.mock.calls.map(([one]) => one)).toEqual([a, b]);
+  const upload = onFile.mock.calls[0]![1];
+  expect(upload.signal).toBeInstanceOf(AbortSignal);
+  expect(upload.signal.aborted).toBe(false);
+  expect(all(".pui-file[aria-busy=true]")).toHaveLength(2);
+  expect(button("Добавить файл").disabled).toBe(false);
+  await choose([file("в.pdf")]);
+  expect(onFile).toHaveBeenCalledTimes(3);
+  await act(async () => works.get("б.pdf")!.resolve());
+  expect(all(".pui-file-name").map((e) => e.textContent)).toEqual(["а.pdf", "в.pdf"]);
+  await act(async () => works.get("а.pdf")!.resolve());
+  await act(async () => works.get("в.pdf")!.resolve());
   expect(all(".pui-file")).toHaveLength(0);
 });
 
-test("FileInput onFiles: отказ оставляет файл, повтор загружает снова", async () => {
+test("FileInput onFile: две загрузки кончились разом, обе строки уходят", async () => {
+  const seen = vi.fn();
+  const done = deferred();
+  await render(<FileInput label="Файл" multiple onFile={() => done.promise} onChange={seen} />);
+  await choose([file("а.pdf"), file("б.pdf")]);
+  await act(async () => done.resolve());
+  expect(all(".pui-file")).toHaveLength(0);
+  expect(seen).toHaveBeenLastCalledWith([]);
+});
+
+test("FileInput onFile: onProgress пишет процент рядом с размером у своего файла", async () => {
+  const onFile = vi.fn((_file: File, _upload: FileUpload) => new Promise<void>(() => {}));
+  await render(<FileInput label="Файл" multiple onFile={onFile} />);
+  await choose([file("а.pdf", 1536), file("б.pdf", 512)]);
+  const sizes = () => all(".pui-file-size").map((e) => e.textContent!.replace(/\u00a0/g, " "));
+  expect(sizes()).toEqual(["1.5 КБ", "512 Б"]);
+  const [[, ofA], [, ofB]] = onFile.mock.calls as [[File, FileUpload], [File, FileUpload]];
+  await act(async () => ofA.onProgress(45.4));
+  expect(sizes()).toEqual(["45% · 1.5 КБ", "512 Б"]);
+  await act(async () => ofA.onProgress(140));
+  await act(async () => ofB.onProgress(-5));
+  expect(sizes()).toEqual(["100% · 1.5 КБ", "0% · 512 Б"]);
+});
+
+test("FileInput onFile: крестик отменяет загрузку одного файла, остальные идут, отказ после отмены не показывается", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const onFile = vi.fn(
+    (_file: File, { signal }: FileUpload) =>
+      new Promise<void>((_resolve, reject) => signal.addEventListener("abort", () => reject(new DOMException("Отменено", "AbortError"))))
+  );
+  const seen = vi.fn();
+  await render(<FileInput label="Файл" multiple onFile={onFile} onChange={seen} />);
+  const a = file("а.pdf");
+  const b = file("б.pdf");
+  await choose([a, b]);
+  await click(button("Отменить загрузку а.pdf"));
+  await pause();
+  expect(onFile.mock.calls[0]![1].signal.aborted).toBe(true);
+  expect(onFile.mock.calls[1]![1].signal.aborted).toBe(false);
+  expect(seen).toHaveBeenLastCalledWith([b]);
+  expect(all(".pui-file-name").map((e) => e.textContent)).toEqual(["б.pdf"]);
+  expect(all('[role="alert"]')).toHaveLength(0);
+  expect(log).not.toHaveBeenCalled();
+  // Отчёт отменённой загрузки в строку не попадает
+  await act(async () => onFile.mock.calls[0]![1].onProgress(70));
+  expect(all(".pui-file-size").map((e) => e.textContent)).toEqual([one(".pui-file-size").textContent]);
+  expect(one(".pui-file-size").textContent).not.toContain("70%");
+});
+
+test("FileInput onFile: отказ остаётся в строке, повтор загружает только этот файл, отчёт прошлой попытки не попадает в повтор", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   let fail = true;
-  const onFiles = vi.fn(() => (fail ? Promise.reject(new Error("нет")) : Promise.resolve()));
-  await render(<FileInput label="Файл" onFiles={onFiles} />);
-  await choose([file("а.pdf")]);
+  const onFile = vi.fn((_file: File, _upload: FileUpload) => (fail ? Promise.reject(new Error("нет")) : new Promise<void>(() => {})));
+  await render(<FileInput label="Файл" onFile={onFile} />);
+  const a = file("а.pdf", 512);
+  await choose([a]);
   await pause();
   expect(log).toHaveBeenCalledTimes(1);
   expect(one('[role="alert"]').textContent).toContain("Не загрузился");
+  expect(button("Убрать а.pdf")).toBeTruthy();
+  const old = onFile.mock.calls[0]![1];
   fail = false;
   await click(button("Повторить загрузку"));
-  await pause();
-  expect(onFiles).toHaveBeenCalledTimes(2);
+  expect(onFile).toHaveBeenCalledTimes(2);
+  expect(onFile.mock.calls[1]![0]).toBe(a);
+  await act(async () => old.onProgress(70));
+  const size = () => one(".pui-file-size").textContent!.replace(/\u00a0/g, " ");
+  expect(size()).toBe("512 Б");
+  await act(async () => onFile.mock.calls[1]![1].onProgress(30));
+  expect(size()).toBe("30% · 512 Б");
+});
+
+test("FileInput onFile без промиса: файл остаётся в списке, крестик его убирает", async () => {
+  const onFile = vi.fn();
+  await render(<FileInput label="Файл" onFile={onFile} />);
+  const a = file("а.pdf");
+  await choose([a]);
+  expect(onFile.mock.calls).toEqual([[a, expect.objectContaining({ signal: expect.any(AbortSignal), onProgress: expect.any(Function) })]]);
+  expect(all(".pui-file")).toHaveLength(1);
+  expect(all(".pui-file[aria-busy=true]")).toHaveLength(0);
+  await click(button("Убрать а.pdf"));
   expect(all(".pui-file")).toHaveLength(0);
 });
 
-test("FileInput onFiles без промиса: список остаётся, убрать сообщает остаток", async () => {
-  const onFiles = vi.fn();
-  await render(<FileInput label="Файл" onFiles={onFiles} />);
-  const a = file("а.pdf");
-  await choose([a]);
-  expect(onFiles.mock.calls).toEqual([[[a]]]);
-  expect(all(".pui-file")).toHaveLength(1);
-  await click(button("Убрать а.pdf"));
-  expect(onFiles).toHaveBeenLastCalledWith([]);
+test("FileInput onFile: один файл заменяет прежний и отменяет его загрузку, уход с экрана отменяет всё", async () => {
+  const onFile = vi.fn((_file: File, _upload: FileUpload) => new Promise<void>(() => {}));
+  const view = await render(<FileInput label="Файл" onFile={onFile} />);
+  await choose([file("а.pdf")]);
+  await act(async () => onFile.mock.calls[0]![1].onProgress(10));
+  // Один файл: выбор заново через скрытое поле заменяет прежний
+  await choose([file("б.pdf")]);
+  expect(onFile.mock.calls[0]![1].signal.aborted).toBe(true);
+  expect(all(".pui-file-name").map((e) => e.textContent)).toEqual(["б.pdf"]);
+  await view.rerender(<></>);
+  expect(onFile.mock.calls[1]![1].signal.aborted).toBe(true);
 });
 
 test("FileInput: перетаскивание", async () => {
@@ -1033,6 +1184,7 @@ test("Form: disabled не даёт отправить, danger красит кн�
   );
   const submit = button("Удалить");
   expect(submit.disabled).toBe(true);
+  expect(submit.className).toContain("pui-button-primary");
   expect(submit.className).toContain("pui-button-danger");
   await click(submit);
   expect(send).not.toHaveBeenCalled();
@@ -1212,4 +1364,23 @@ test("выключенные поля не реагируют", async () => {
   expect(all('[role="grid"], [role="listbox"]')).toHaveLength(0);
   expect(one<HTMLButtonElement>(".pui-files-zone").disabled).toBe(true);
   expect(all('[aria-label="Очистить"]')).toHaveLength(0);
+});
+
+test("Input: текст и число в конце поля стоят как окончание, значок в начале рисуется 16 в месте 20, у даты и времени 20", async () => {
+  await render(
+    <>
+      <Input label="Адрес" end=".pachca.com" value="" onChange={() => {}} />
+      <Input label="Остаток" end={0} value="" onChange={() => {}} />
+    </>,
+  );
+  const units = [...document.querySelectorAll(".pui-control-unit")].map((one) => one.textContent);
+  expect(units).toEqual([".pachca.com", "0"]);
+  expect(labelled("Остаток").closest(".pui-control")?.classList.contains("pui-control-has-end")).toBe(true);
+  const fields = readFileSync("src/ui/css/40-fields.css", "utf8");
+  // Значок 16 с полями 2 занимает место 20, поэтому текст не сдвигается
+  expect(fields).toContain(".pui-control:not(.pui-date, .pui-time) > .pui-control-start > .pui-icon { width: 16px; height: 16px; margin: 2px; stroke-width: 2.4; }");
+  expect(fields).toContain(".pui-search-icon { width: 16px; height: 16px; margin: 2px; stroke-width: 2.4; color: var(--pui-muted-icon); }");
+  // Кнопка внутри поля без рамки и фона: угол radius-xs, подложка primary-banner и под пальцем тоже
+  expect(fields).toContain(".pui-control-end > :is(.pui-button-secondary, .pui-button-ghost) { border-color: transparent; border-radius: var(--pui-radius-xs); background: transparent; box-shadow: none; }");
+  expect(fields).toMatch(/@media \(hover: none\) \{\s*\.pui-control-end > :is\(\.pui-button-secondary, \.pui-button-ghost\):not\(:disabled\):active \{ border-color: transparent; background: var\(--pui-primary-banner\); \}/);
 });

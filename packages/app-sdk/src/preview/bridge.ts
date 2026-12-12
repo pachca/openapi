@@ -63,7 +63,7 @@ export interface StandIn {
   emit(event: PreviewEvent, key?: string): void;
   /** Резолвится, когда нет ни таймера доставки, ни ответа в пути. Вызовы, которые держит `pending`, не считаются. */
   idle(): Promise<void>;
-  /** Сколько запросов пример держит в загрузке нарочно (`pending`): такая загрузка и есть снимок. */
+  /** Сколько запросов, вызовов и заданий пример держит в загрузке нарочно (`pending`): такая загрузка и занятая кнопка и есть снимок. */
   held(): number;
 }
 
@@ -161,7 +161,15 @@ type Sub = {
   first?: Timer;
 };
 type Layer = { name: string; apply: (store: OptimisticStore) => void };
-type Job = { state: "pending" | "running" | "success" | "failed" | "canceled"; result: unknown; error: { code: string; message: string } | null; runAt: number; finishedAt: number | null };
+type Job = {
+  state: "pending" | "running" | "success" | "failed" | "canceled";
+  result: unknown;
+  error: { code: string; message: string } | null;
+  runAt: number;
+  finishedAt: number | null;
+  /** Ответ примера `pending`: задание идёт, пока его не отменят. */
+  held?: boolean;
+};
 type Timer = { cancel(): void };
 
 const NONE = Symbol("none");
@@ -273,7 +281,8 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
   const jobError = (e: FunctionError) => ({ code: e.code === "function_error" ? "job_failed" : e.code, message: e.message });
   const finishJob = (job: Job, o: Outcome) => {
     if (job.state === "canceled") return;
-    if (o.t === "value") Object.assign(job, { state: "success", result: o.v ?? null, finishedAt: Date.now() });
+    if (o.t === "pending") job.held = true;
+    else if (o.t === "value") Object.assign(job, { state: "success", result: o.v ?? null, finishedAt: Date.now() });
     else if (o.t === "fail") Object.assign(job, { state: "failed", error: jobError(o.e), finishedAt: Date.now() });
   };
   const startJob = (name: string, args: unknown): number => {
@@ -428,12 +437,17 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
     };
   };
 
+  /** Мутации и действия, которым пример ответил `pending`: их кнопка занята навсегда, и это снимок, а не недогруженный экран. */
+  let heldCalls = 0;
   /** Ответ вызова: значение, отказ, без конца (`pending`) или позже (промис). Слой снимается после пересчёта. */
   const answerCall = (name: string, o: Outcome, layer: Layer | undefined, resolve: (v: unknown) => void, reject: (e: unknown) => void) => {
     const drop = () => {
       if (layer) layers = layers.filter((l) => l !== layer);
     };
-    if (o.t === "pending") return;
+    if (o.t === "pending") {
+      heldCalls++;
+      return;
+    }
     if (o.t === "promise") {
       void track(o.p).then(
         (v) => answerCall(name, settle(name, v), layer, resolve, reject),
@@ -595,8 +609,9 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
     emit,
     idle: () => (inflight === 0 ? Promise.resolve() : new Promise<void>((r) => waiters.push(r))),
     held: () => {
-      let n = 0;
+      let n = heldCalls;
       for (const sub of subs.values()) if (sub.state === "pending") n++;
+      for (const job of jobs.values()) if (job.held && job.state === "running") n++;
       return n;
     },
   };
@@ -619,7 +634,7 @@ export interface PreviewHook {
   /** Приложение уже правило DOM: без этого тишина значит «код ещё не выполнился», а не «экран готов». */
   mutated: boolean;
   idle(): Promise<void>;
-  /** Сколько запросов пример держит в загрузке нарочно (`pending`): такая загрузка и есть снимок. */
+  /** Сколько запросов, вызовов и заданий пример держит в загрузке нарочно (`pending`): такая загрузка и занятая кнопка и есть снимок. */
   held(): number;
 }
 
@@ -665,7 +680,7 @@ export function setupTheme(win: Window): void {
 }
 
 /**
- * Кнопки Пачки «⋯ ✕», как в вебе: `?controls=сверху,справа,ширина,высота` (его передаёт Пачка) ставит переменные
+ * Кнопки Пачки «⋯ ✕», как на компьютере: `?controls=сверху,справа,ширина,высота` (его передаёт Пачка) ставит переменные
  * `--pachca-controls-*` и атрибут `data-pachca-controls` на `<html>` и рисует сами кнопки поверх угла. Нажатия они
  * пропускают насквозь, диктор их не читает: на снимке видно, что приложение под ними, а проверка вёрстки называет кнопки
  * приложения в этом углу.
@@ -683,7 +698,7 @@ export function setupControls(win: Window): void {
     const box = doc.createElement("div");
     box.setAttribute("data-pachca-preview-controls", "");
     box.setAttribute("aria-hidden", "true");
-    // Как в вебе Пачки: капсула в виде кнопки участников треда, рамка, фон кнопки, тень в светлой теме, значки серые, как в шапке треда
+    // Капсула: рамка, фон кнопки, тень в светлой теме, значки серые
     box.style.cssText =
       `position:fixed;top:${c.top}px;right:${c.right}px;width:${c.width}px;height:${c.height}px;z-index:2147483647;` +
       "display:flex;align-items:center;box-sizing:border-box;border-radius:999px;pointer-events:none;" +

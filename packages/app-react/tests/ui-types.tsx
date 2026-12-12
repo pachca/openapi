@@ -2,13 +2,17 @@ import { useState } from "react";
 import {
   BarChart,
   Board,
+  Button,
   CalendarMonth,
+  Card,
   Combobox,
   DateRangeInput,
   Filter,
   FilterMulti,
   IconButton,
   Input,
+  List,
+  LoadMore,
   Menu,
   MultiSelect,
   NumberInput,
@@ -20,6 +24,7 @@ import {
   Table,
   Tabs,
   Timeline,
+  Toggle,
   confirm,
   toast,
   useForm,
@@ -71,6 +76,8 @@ export function Types() {
   form.set("days", "3");
   is<Eq<ReturnType<typeof confirm>, Promise<boolean>>>(true);
   toast("Готово", { tone: "success", action: { label: "Отменить", onClick: () => {} } });
+  toast("Подсказка", { tone: "help", description: "Что делать дальше" });
+  toast("Сведения", { tone: "info" });
   // @ts-expect-error такого значка нет
   const wrong: IconName = "no-such-icon";
 
@@ -81,6 +88,13 @@ export function Types() {
       <Input value="" onChange={() => {}} />
       {/* @ts-expect-error без подписи кнопки из значка не бывает */}
       <IconButton icon={icon} />
+      <IconButton icon="x" label="Убрать адрес" size="lg" tone="default" />
+      <Button variant="ghost" icon="trash" danger>Удалить бота</Button>
+      {/* @ts-expect-error красной кнопку делает danger, а не variant */}
+      <Button variant="danger">Удалить</Button>
+      {/* @ts-expect-error у переключателя красного вида нет */}
+      <Toggle danger pressed onPressedChange={() => {}}>Только мои</Toggle>
+      <Card title="Заявка" back={<a href="/requests" />} footer={<Button variant="ghost" icon="book-open">Документация</Button>} />
       <NumberInput label="Дни" {...form.field("days")} />
       {/* @ts-expect-error поле числа не для строки */}
       <NumberInput label="Название" {...form.field("title")} />
@@ -95,8 +109,25 @@ export function Types() {
       <Tabs label="Заявки" items={[{ value: "new", label: "Новые", count: 2 }]} value={tab} onChange={setTab} />
       <Switch label="Срочно" {...form.check("urgent")} />
       <DateRangeInput label="Отпуск" from={form.values.from} to={form.values.to} onChange={form.set} />
-      <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[picked.length > 0 && { label: "Удалить", tone: "red", onSelect: () => confirm({ title: "Удаление", confirm: "Удалить" }) }, "divider"]} />
+      <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[{ group: "Сортировка" }, { label: "Сначала новые", checked: true }, "divider", picked.length > 0 && { label: "Удалить", tone: "red", onSelect: () => confirm({ title: "Удаление", confirm: "Удалить" }) }, "divider"]} />
       <Table label="Заявки" rows={items} rowKey={(row) => row._id} onRowClick={(row) => is<Eq<typeof row, Item>>(true)} columns={[{ title: "Название", cell: (row) => row.title }]} />
+      <List label="Заявки" hasMore onLoadMore={() => {}} more="button" />
+      {/* @ts-expect-error продолжение открывается прокруткой или кнопкой */}
+      <List label="Заявки" hasMore onLoadMore={() => {}} more="pages" />
+      <Table
+        label="Заявки"
+        rows={items}
+        rowKey={(row) => row._id}
+        columns={[{ title: "Название", cell: (row) => row.title }]}
+        hasMore
+        onLoadMore={async () => {}}
+        selected={[]}
+        onSelectedChange={() => {}}
+        selectedActions={<IconButton icon="trash" label="Удалить" />}
+      />
+      <LoadMore hasMore onLoadMore={() => {}} more="button" />
+      {/* @ts-expect-error без обработчика продолжения не бывает */}
+      <LoadMore hasMore />
       <Board
         label="Заявки"
         items={items}

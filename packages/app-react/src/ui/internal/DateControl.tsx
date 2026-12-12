@@ -19,6 +19,8 @@ interface DateControlProps {
   min?: string | undefined;
   max?: string | undefined;
   range?: { from: string; to: string } | undefined;
+  /** Стрелки на год в календаре */
+  years?: boolean | undefined;
   /** Набранное не годится: текст ошибки, `undefined` когда годится */
   onProblem: (problem: string | undefined) => void;
   placeholder: string;
@@ -39,6 +41,7 @@ export function DateControl({
   min,
   max,
   range,
+  years,
   onProblem,
   placeholder,
   required,
@@ -176,7 +179,7 @@ export function DateControl({
           } else if (event.key === "Tab") keepInside(event);
         }}
       >
-        <Calendar value={value} min={min} max={max} range={range} focused={inGrid} onSelect={choose} />
+        <Calendar value={value} min={min} max={max} range={range} years={years} focused={inGrid} onSelect={choose} />
       </FieldPopup>
     </>
   );

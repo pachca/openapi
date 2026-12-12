@@ -1,21 +1,21 @@
 @layer pachca {
   :root {
-    /* Ползунок белый в обеих темах, как в вебе. Тень карточки в тёмной теме не видна, её цвет прозрачный */
+    /* Ползунок белый в обеих темах. Тень карточки в тёмной теме не видна, её цвет прозрачный */
     --pui-slider-thumb: #fff;
     --pui-slider-shadow: 0 1px 3px light-dark(rgb(0 0 0 / 8%), transparent), 0 3px 6px rgb(0 0 0 / 3%);
+    /* Полоса вдавлена */
+    --pui-slider-rail-shadow: inset 0 2px 4px rgb(0 0 0 / 5%);
     /* Тень окна, которое выезжает справа на телефоне */
     --pui-sheet-shadow: 0 20px 40px rgb(0 0 0 / 20%);
   }
 
   /* Разделы, которые открываются по заголовку */
-  .pui-accordion { display: flex; flex-direction: column; min-width: 0; overflow: clip; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); interpolate-size: allow-keywords; container: pui / inline-size; }
+  .pui-accordion { display: flex; flex-direction: column; min-width: 0; overflow: clip; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); container: pui / inline-size; }
   :is(.pui-card, .pui-dialog) .pui-accordion { background: transparent; }
   .pui-accordion-item + .pui-accordion-item { border-top: 1px solid var(--pui-border); }
   .pui-accordion-summary { display: flex; align-items: center; gap: 12px; padding: 14px 20px; color: var(--pui-foreground); list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
   .pui-accordion-summary::-webkit-details-marker { display: none; }
-  @media (hover: hover) {
-    .pui-accordion-summary:hover { background: var(--pui-card-accent); }
-  }
+  /* Наведение заголовок не подсвечивает: меняется только стрелка. Касание подсвечено, пока палец на нём */
   @media (hover: none) {
     .pui-accordion-summary:active { background: var(--pui-card-accent); }
   }
@@ -23,28 +23,30 @@
   .pui-accordion-item:first-child > .pui-accordion-summary:focus-visible { border-radius: var(--pui-radius-s) var(--pui-radius-s) 0 0; }
   .pui-accordion-item:last-child:not([open]) > .pui-accordion-summary:focus-visible { border-radius: 0 0 var(--pui-radius-s) var(--pui-radius-s); }
   .pui-accordion-item:only-child:not([open]) > .pui-accordion-summary:focus-visible { border-radius: var(--pui-radius-s); }
-  .pui-accordion-chevron { color: var(--pui-muted-icon); rotate: -90deg; transition: rotate 0.15s var(--pui-ease); }
-  .pui-accordion-item[open] > .pui-accordion-summary > .pui-accordion-chevron { rotate: none; }
+  .pui-accordion-chevron { color: var(--pui-muted-icon); }
+  /* Свёрнуто: шеврон вправо, как в пути, раскрыто: приплюснутый вниз, как у полей. Это два значка, виден один; узкий занимает то же место */
+  .pui-chevron-closed { margin-inline: 2px; }
+  :is(.pui-accordion-item, .pui-collapsible)[open] > summary > .pui-chevron-closed, :is(.pui-accordion-item, .pui-collapsible):not([open]) > summary > .pui-chevron-open { display: none; }
   .pui-accordion-icon { color: var(--pui-muted-icon); }
-  /* Длинное пояснение справа, которому тесно рядом с заголовком, уходит под него */
-  .pui-accordion-text { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; min-width: 0; }
-  .pui-accordion-title { flex: 1 1 12em; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: break-word; }
-  .pui-accordion-meta { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  /* Пояснение справа в одной строке с заголовком: заголовок берёт остальное и переносится по словам,
+     а пояснение обрезается многоточием, только когда заголовку не хватает места на самое длинное слово */
+  .pui-accordion-text { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; }
+  .pui-accordion-title { flex: 1 1 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: break-word; }
+  .pui-accordion-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
   .pui-accordion-item[data-disabled] > .pui-accordion-summary { background: none; cursor: default; opacity: 0.5; }
   .pui-accordion-panel { --pui-accordion-x: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px var(--pui-accordion-x); border-top: 1px solid var(--pui-border); font-size: 14px; line-height: 20px; container: pui / inline-size; }
   .pui-accordion-panel > * { flex: none; }
   .pui-accordion-panel > p { overflow-wrap: anywhere; }
   /* Список внутри раздела: строки раздела, а не своя карточка */
   .pui-accordion-panel > .pui-list { margin: -16px calc(-1 * var(--pui-accordion-x)); overflow: visible; border-radius: 0; background: none; box-shadow: none; }
-  .pui-accordion-panel > .pui-list > .pui-list-item { padding: 14px var(--pui-accordion-x); }
+  .pui-accordion-panel > .pui-list > .pui-list-item, .pui-accordion-panel > .pui-list > .pui-context-area > .pui-list-item { padding: 14px var(--pui-accordion-x); }
 
   /* Скрытая часть под заголовком со стрелкой */
-  .pui-collapsible { min-width: 0; interpolate-size: allow-keywords; }
+  .pui-collapsible { min-width: 0; }
   .pui-collapsible-summary { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 0; border-radius: var(--pui-radius-xs); color: var(--pui-foreground); list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
   .pui-collapsible-summary::-webkit-details-marker { display: none; }
   .pui-collapsible-summary:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 2px; }
-  .pui-collapsible-chevron { color: var(--pui-muted-icon); rotate: -90deg; transition: rotate 0.15s var(--pui-ease), color 0.15s var(--pui-ease); }
-  .pui-collapsible[open] > .pui-collapsible-summary > .pui-collapsible-chevron { rotate: none; }
+  .pui-collapsible-chevron { color: var(--pui-muted-icon); transition: color 0.15s var(--pui-ease); }
   @media (hover: hover) {
     .pui-collapsible-summary:hover > .pui-collapsible-chevron { color: var(--pui-foreground); }
   }
@@ -60,11 +62,7 @@
   .pui-collapsible-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin-top: 6px; padding-left: 26px; }
   .pui-collapsible-panel > * { flex: none; }
 
-  /* Открытие плавно по высоте там, где браузер это умеет; где нет, раздел открывается сразу */
-  :is(.pui-accordion-item, .pui-collapsible)::details-content { block-size: 0; overflow: clip; transition: block-size 0.2s var(--pui-ease), content-visibility 0.2s allow-discrete; }
-  :is(.pui-accordion-item, .pui-collapsible)[open]::details-content { block-size: auto; }
-
-  @container pui (max-width: 383.98px) {
+  @container pui (max-width: 511.98px) {
     /* Отступ по ширине всего раздела: панель сама контейнер, поэтому список берёт отступ из переменной */
     .pui-accordion-summary { padding-inline: 16px; }
     .pui-accordion-panel { --pui-accordion-x: 16px; }
@@ -73,38 +71,97 @@
   /* Панель справа поверх экрана */
   .pui-sheet { --pui-sheet-width: 400px; position: fixed; inset: 0 0 0 auto; z-index: 1000; display: flex; flex-direction: column; width: min(var(--pui-sheet-width), 100%); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0; border-left: 1px solid var(--pui-border); background: var(--pui-background); box-shadow: var(--pui-sheet-shadow); color: var(--pui-foreground); animation: pui-sheet-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
   @keyframes pui-sheet-in { from { translate: 100% 0; } }
+  .pui-drawer { position: fixed; inset: auto 0 0; z-index: 1000; display: flex; flex-direction: column; width: min(560px, 100%); max-height: min(85dvh, 640px); margin-inline: auto; padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); border-radius: 20px 20px 0 0; background: var(--pui-card); box-shadow: var(--pui-sheet-shadow); color: var(--pui-foreground); animation: pui-drawer-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
+  @keyframes pui-drawer-in { from { translate: 0 100%; } }
+  /* Карточка 520 у верха, лёгкая тень, появляется из 0,96 за 200 мс */
+  .pui-command { position: fixed; top: 64px; left: 50%; z-index: 1000; display: flex; flex-direction: column; width: min(520px, calc(100% - 24px)); translate: -50% 0; overflow: hidden; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-lg); color: var(--pui-foreground); animation: pui-dialog-in 0.2s cubic-bezier(0.2, 0, 0, 1); }
+  .pui-command:focus-visible { outline: none; }
+  /* Крестик своей строкой только во весь экран, где нет Esc и края фона */
+  .pui-command-close { display: none; flex: none; align-items: center; justify-content: flex-end; padding: 10px 10px 0; }
+  .pui-command-search { flex: none; padding: 10px 10px 0; }
+  .pui-command-search > .pui-search { background: var(--pui-background-search); }
+  .pui-command-list { flex: 1 1 auto; min-height: 0; max-height: calc(100dvh - 240px); padding: 8px 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .pui-command-group + .pui-command-group { margin-top: 8px; }
+  /* Подпись группы та же, что .pui-menu-group-label */
+  .pui-command-title { padding: 8px 10px; overflow: hidden; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-command-item { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 8px 10px; border-radius: var(--pui-radius-s); font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; }
+  .pui-command-item > .pui-icon { flex: none; }
+  .pui-command-item[aria-selected="true"] { background: var(--pui-card-accent); }
+  .pui-command-item[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+  .pui-command-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-command-keys { display: flex; flex: none; gap: 4px; }
+  .pui-command-empty { padding: 8px 8px 16px; color: var(--pui-muted); font-size: 14px; line-height: 20px; }
+  /* Подсказка клавиш внизу; на телефоне и в узком окне её нет */
+  .pui-command-hints { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 12px 20px; border-top: 1px solid var(--pui-border); color: var(--pui-muted); font-size: 12px; line-height: 16px; }
+  .pui-command-hints span { display: inline-flex; align-items: center; gap: 4px; }
+  .pui-command-hints .pui-command-hints-end { gap: 12px; }
+  /* Палец: строки не ниже 44 px, отклик, пока палец на строке, сочетаний клавиш не видно */
+  @media (pointer: coarse) {
+    .pui-command-item { min-height: 44px; }
+  }
+  @media (hover: none) {
+    .pui-command-item:active:not([aria-disabled="true"]) { background: var(--pui-card-accent); }
+  }
+  @media (hover: none) and (pointer: coarse) {
+    .pui-command-keys { display: none; }
+  }
+  @media (max-width: 719.98px), (hover: none) {
+    .pui-command-hints { display: none; }
+  }
+  /* Узкое окно и телефон: во весь экран и выезжает справа, со строкой крестика */
+  @media (max-width: 719.98px) {
+    .pui-command { inset: 0; width: 100%; height: 100dvh; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); translate: none; border-radius: 0; box-shadow: var(--pui-sheet-shadow); animation: pui-sheet-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
+    .pui-command-close { display: flex; }
+    .pui-command-list { max-height: none; }
+    :root[data-pachca-controls] .pui-command-close { padding-top: max(10px, var(--pui-controls-bottom)); }
+  }
+  .pui-drawer:focus-visible { outline: none; }
+  /* Без ручки, отступы 20, заголовок 18/26, под шапкой 16 */
+  .pui-drawer-header { display: flex; flex: none; align-items: center; gap: 12px; padding: 20px 20px 16px; }
+  .pui-drawer-heading { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+  .pui-drawer-title { font-size: 18px; line-height: 26px; font-weight: 500; overflow-wrap: anywhere; }
+  .pui-drawer-description { color: var(--pui-muted); font-size: 13px; line-height: 16px; }
+  .pui-drawer-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 16px; min-height: 0; margin-top: -4px; padding: 4px 20px 20px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .pui-drawer-body > * { flex: none; }
+  .pui-drawer-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; }
+  .pui-drawer-footer:empty { display: none; }
+  /* Тот же порог, что у окон: в окне уже 720 (сайдбар, телефон) панель во всю ширину, кнопки друг под другом */
+  @media (max-width: 719.98px) {
+    .pui-drawer { width: 100%; box-shadow: none; }
+    .pui-drawer-footer { flex-direction: column-reverse; align-items: stretch; }
+    .pui-drawer-footer > * { width: 100%; }
+  }
   .pui-sheet:focus-visible { outline: none; }
   .pui-sheet-lg { --pui-sheet-width: 560px; }
   .pui-sheet-xl { --pui-sheet-width: 720px; }
   .pui-sheet::after { position: absolute; inset: 0; background: var(--pui-backdrop-nested); opacity: 0; content: ""; pointer-events: none; transition: opacity 0.2s; }
   .pui-sheet[data-pui-covered]::after { opacity: 1; }
-  .pui-sheet-header { display: flex; flex: none; align-items: center; gap: 12px; min-height: 60px; padding: 11px 20px 10px; border-bottom: 1px solid var(--pui-border); }
-  .pui-sheet-hide { margin-left: -6px; }
-  .pui-sheet-back { margin: 0 -4px 0 -6px; }
-  .pui-sheet-start { display: flex; flex: none; }
+  /* Шапка: промежутки 20, значки ровно по отступу 20, аватар у названия через 10 */
+  .pui-sheet-header { display: flex; flex: none; align-items: center; gap: 20px; min-height: 60px; padding: 11px 20px 10px; border-bottom: 1px solid var(--pui-border); }
+  .pui-sheet-start { display: flex; flex: none; margin-right: -10px; }
   .pui-sheet-heading { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
   .pui-sheet-title { overflow: hidden; font-size: 15px; line-height: 20px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .pui-sheet-description { overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-sheet-actions { display: flex; flex: none; align-items: center; gap: 4px; margin-left: 8px; }
+  .pui-sheet-actions { display: flex; flex: none; align-items: center; gap: 12px; }
   /* Места нажатия соседних кнопок по 44 px не заходят друг на друга */
   @media (pointer: coarse) {
     .pui-sheet-actions { gap: 16px; }
   }
-  .pui-sheet-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 20px; min-height: 0; padding: 20px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; container: pui / inline-size; }
+  .pui-sheet-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 20px; min-height: 0; padding: 12px 20px 20px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; container: pui / inline-size; }
   .pui-sheet-body > * { flex: none; }
   .pui-sheet-body > p { overflow-wrap: anywhere; }
   .pui-sheet-body > .pui-tabs { max-width: none; margin-inline: -20px; padding-inline: 20px; }
   /* Фон панели белый, как у карточек: карточки, списки и таблицы отделяет обводка, а не тень, углы как у окна */
   .pui-sheet-body { --pui-surface-radius: var(--pui-radius-s); }
   .pui-sheet-body :is(.pui-card, .pui-stat), .pui-sheet-body > :is(.pui-list, .pui-table) { border: 1px solid var(--pui-border); box-shadow: none; }
-  .pui-sheet-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--pui-border); }
+  .pui-sheet-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; }
   .pui-sheet-footer:empty { display: none; }
-  /* Содержимое уходит под края: растворяется в верхних и нижних 16 px, пока есть что прокручивать */
+  /* Содержимое растворяется только у нижнего края, пока есть что прокручивать: сверху его отделяет черта шапки */
   @supports (animation-timeline: scroll()) {
-    .pui-sheet-body { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--pui-fade-top), #000 calc(100% - var(--pui-fade-bottom)), transparent); mask-image: linear-gradient(to bottom, transparent, #000 var(--pui-fade-top), #000 calc(100% - var(--pui-fade-bottom)), transparent); animation: pui-fade-top linear both, pui-fade-bottom linear both; animation-timeline: scroll(self), scroll(self); animation-range: 0 16px, calc(100% - 16px) 100%; }
+    .pui-sheet-body { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--pui-fade-bottom)), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--pui-fade-bottom)), transparent); animation: pui-fade-bottom linear both; animation-timeline: scroll(self); animation-range: calc(100% - 16px) 100%; }
   }
-  /* Окно Пачки уже узкое: панель занимает его целиком, как окно на телефоне */
-  @media (max-width: 479.98px) {
+  /* Узкое окно Пачки и телефон: панель занимает окно целиком и с окнами переключается вместе */
+  @media (max-width: 719.98px) {
     .pui-sheet { width: 100%; border-left: 0; box-shadow: none; }
     .pui-sheet { padding-left: env(safe-area-inset-left, 0px); }
   }
@@ -112,11 +169,12 @@
   /* Ползунок */
   .pui-slider { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
   .pui-slider-track { flex: 1 1 auto; min-width: 0; }
-  .pui-slider-box { position: relative; height: 20px; }
+  /* Полоса 20 пикселей в поле 36: по 8 сверху и снизу */
+  .pui-slider-box { position: relative; height: 20px; margin-block: 8px; }
   .pui-slider-input { --pui-slider-fill: var(--pachca-primary); --pui-slider-rest: var(--pui-accent-elevated); display: block; width: 100%; height: 20px; margin: 0; padding: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
   .pui-slider-input:focus-visible { outline: none; }
-  .pui-slider-input::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--pui-slider-fill) var(--pui-fill), var(--pui-slider-rest) var(--pui-fill)); }
-  .pui-slider-input::-moz-range-track { height: 6px; border-radius: 999px; background: var(--pui-slider-rest); }
+  .pui-slider-input::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--pui-slider-fill) var(--pui-fill), var(--pui-slider-rest) var(--pui-fill)); box-shadow: var(--pui-slider-rail-shadow); }
+  .pui-slider-input::-moz-range-track { height: 6px; border-radius: 999px; background: var(--pui-slider-rest); box-shadow: var(--pui-slider-rail-shadow); }
   .pui-slider-input::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--pui-slider-fill); }
   .pui-slider-input::-webkit-slider-thumb { box-sizing: border-box; width: 14px; height: 14px; margin-top: -4px; border: 1px solid var(--pui-border); border-radius: 50%; background: var(--pui-slider-thumb); box-shadow: var(--pui-slider-shadow); cursor: grab; transition: box-shadow 0.15s var(--pui-ease); -webkit-appearance: none; appearance: none; }
   .pui-slider-input::-moz-range-thumb { box-sizing: border-box; width: 14px; height: 14px; border: 1px solid var(--pui-border); border-radius: 50%; background: var(--pui-slider-thumb); box-shadow: var(--pui-slider-shadow); cursor: grab; transition: box-shadow 0.15s var(--pui-ease); }
@@ -124,8 +182,8 @@
   .pui-slider-input:not(:disabled):active::-moz-range-thumb { box-shadow: 0 0 0 4px var(--pui-primary-banner), var(--pui-slider-shadow); }
   .pui-slider-input:active::-webkit-slider-thumb { cursor: grabbing; }
   .pui-slider-input:active::-moz-range-thumb { cursor: grabbing; }
-  .pui-slider-input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--pui-card), 0 0 0 4px var(--pui-focus); }
-  .pui-slider-input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--pui-card), 0 0 0 4px var(--pui-focus); }
+  .pui-slider-input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--pui-focus), var(--pui-slider-shadow); }
+  .pui-slider-input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--pui-focus), var(--pui-slider-shadow); }
   .pui-slider-input:disabled, .pui-slider-box[data-disabled] { --pui-slider-fill: var(--pui-border-elevated); --pui-slider-rest: var(--pui-button-disabled); cursor: default; }
   .pui-slider-input:disabled::-webkit-slider-thumb { border-color: var(--pui-border-elevated); background: var(--pui-button-disabled); box-shadow: none; cursor: default; }
   .pui-slider-input:disabled::-moz-range-thumb { border-color: var(--pui-border-elevated); background: var(--pui-button-disabled); box-shadow: none; cursor: default; }
@@ -136,8 +194,9 @@
   .pui-slider-value { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 6px; color: var(--pui-foreground); font-size: 13px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pui-slider-value[data-disabled] { color: var(--pui-foreground-disabled); }
   /* Подпись спрятана: число справа от полосы */
-  .pui-slider-inline .pui-slider-value { position: static; flex: none; justify-content: flex-end; min-width: var(--pui-slider-value); font-size: 14px; line-height: 20px; }
-  .pui-slider-marks { position: relative; height: 16px; margin-top: 4px; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pui-slider-inline .pui-slider-value { position: static; flex: none; justify-content: flex-end; min-width: var(--pui-slider-value); margin-top: 8px; font-size: 14px; line-height: 20px; }
+  /* Деления у самой полосы: в отступ поля под ней */
+  .pui-slider-marks { position: relative; height: 16px; margin-top: -4px; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pui-slider-mark { position: absolute; top: 0; left: calc(7px + var(--pui-at) * (100% - 14px)); translate: -50% 0; }
   .pui-slider-mark[data-edge="start"] { translate: -7px 0; }
   .pui-slider-mark[data-edge="end"] { translate: calc(7px - 100%) 0; }
@@ -146,11 +205,11 @@
   /* Два ползунка на одной полосе: полоса общая, у самих полей она прозрачная и не ловит нажатия */
   .pui-slider-range .pui-slider-box { --pui-slider-fill: var(--pachca-primary); --pui-slider-rest: var(--pui-accent-elevated); cursor: pointer; touch-action: pan-y; }
   .pui-slider-range .pui-slider-box[data-disabled] { --pui-slider-fill: var(--pui-border-elevated); --pui-slider-rest: var(--pui-button-disabled); cursor: default; }
-  .pui-slider-rail { position: absolute; inset: 7px 0; border-radius: 999px; background: linear-gradient(to right, var(--pui-slider-rest) var(--pui-from), var(--pui-slider-fill) var(--pui-from) var(--pui-to), var(--pui-slider-rest) var(--pui-to)); }
+  .pui-slider-rail { position: absolute; inset: 7px 0; border-radius: 999px; background: linear-gradient(to right, var(--pui-slider-rest) var(--pui-from), var(--pui-slider-fill) var(--pui-from) var(--pui-to), var(--pui-slider-rest) var(--pui-to)); box-shadow: var(--pui-slider-rail-shadow); }
   .pui-slider-range .pui-slider-input { position: absolute; inset: 0; pointer-events: none; }
   .pui-slider-range .pui-slider-input[data-front] { z-index: 1; }
-  .pui-slider-range .pui-slider-input::-webkit-slider-runnable-track { background: transparent; }
-  .pui-slider-range .pui-slider-input::-moz-range-track { background: transparent; }
+  .pui-slider-range .pui-slider-input::-webkit-slider-runnable-track { background: transparent; box-shadow: none; }
+  .pui-slider-range .pui-slider-input::-moz-range-track { background: transparent; box-shadow: none; }
   .pui-slider-range .pui-slider-input::-moz-range-progress { background: transparent; }
   .pui-slider-range .pui-slider-input::-webkit-slider-thumb { pointer-events: auto; }
   .pui-slider-range .pui-slider-input::-moz-range-thumb { pointer-events: auto; }
@@ -171,13 +230,16 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    :is(.pui-accordion-item, .pui-collapsible)::details-content { transition: none; }
-    .pui-accordion-chevron, .pui-collapsible-chevron { transition: none; }
+    .pui-collapsible-chevron { transition: none; }
     .pui-sheet { animation-name: pui-fade-in; }
+    .pui-drawer { animation-name: pui-fade-in; }
+    .pui-command { animation-name: pui-fade-in; }
     .pui-slider-input::-webkit-slider-thumb { transition: none; }
     .pui-slider-input::-moz-range-thumb { transition: none; }
   }
 
   /* Шапка панели у верхнего края: значки слева от кнопок Пачки «⋯ ✕» */
   :root[data-pachca-controls] .pui-sheet-header { padding-right: max(12px, var(--pui-controls-end)); }
+  /* Низкое окно: панель снизу не выше места под кнопками Пачки «⋯ ✕», её крестик не заходит под них */
+  :root[data-pachca-controls] .pui-drawer { max-height: min(85dvh, 640px, calc(100dvh - var(--pui-controls-bottom))); }
 }

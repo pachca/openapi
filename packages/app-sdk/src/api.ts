@@ -3,12 +3,12 @@ import type { ApiFromModules, InternalFromModules } from "./server.js";
 
 export type { ApiFromModules, InternalFromModules, JobsApi };
 
-/** `api.tasks.list` даёт ссылку с именем `tasks.list`. Типы накладывает `_generated/api.ts`. */
+/** Ссылки на функции без типов: `anyApi.tasks.list` это ссылка на `tasks.list`. В коде приложения берите `api` и `internal` из `_generated/api`. */
 export const anyApi: unknown = (function path(parts: string[]): unknown {
   return new Proxy(Object.create(null), {
     get: (_, prop) => (prop === "_name" ? parts.join(".") : typeof prop === "string" ? path([...parts, prop]) : undefined),
   });
 })([]);
 
-/** Встроенные функции заданий `_jobs.get` и `_jobs.cancel`. `_generated/api.ts` кладёт их в `api._jobs`. */
+/** Встроенные функции заданий `_jobs.get` и `_jobs.cancel`. В коде приложения это `api._jobs`. */
 export const jobsApi = (anyApi as { _jobs: JobsApi })._jobs;

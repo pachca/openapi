@@ -12,10 +12,10 @@ export interface IconButtonProps extends Omit<ComponentProps<"button">, "onClick
   icon: IconName;
   /** Что делает кнопка: подсказка под указателем и имя для экранного диктора */
   label: string;
-  /** Цвет значка. @default "muted" */
-  tone?: "muted" | "primary" | "danger";
-  /** `sm` для плотных строк. @default "md" */
-  size?: "md" | "sm";
+  /** Цвет значка: `muted` серый для действий в строке, `default` цвета текста для меню и очистки поиска, `primary` основной для отмеченного, `danger` красный для удаления. @default "muted" */
+  tone?: "muted" | "default" | "primary" | "danger";
+  /** `sm` 24 пикселя для плотных строк, `md` 28, `lg` 36: рядом с полем или кнопкой обычной высоты. @default "md" */
+  size?: "sm" | "md" | "lg";
   /** Показать, что действие идёт. Если `onClick` вернул промис, кнопка показывает это сама */
   busy?: boolean;
   /** Видна, но не нажимается */

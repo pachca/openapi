@@ -1,22 +1,27 @@
 import { useState } from "react";
 import {
+  addDays,
   Button,
   CalendarMonth,
   CalendarWeek,
   Timeline,
   toast,
+  today,
+  weekStart,
   type CalendarEvent,
   type TimelineEvent,
 } from "@pachca/app-react/ui";
 
 export function CalendarMonthExample() {
-  const [month, setMonth] = useState("2026-12");
+  const [month, setMonth] = useState(today().slice(0, 7));
+  // Числа текущего месяца: пример открывается на нём, сегодня видно. В приложении события месяца отдаёт сервер
+  const day = (n: number) => `${today().slice(0, 7)}-${String(n).padStart(2, "0")}`;
   const events: CalendarEvent[] = [
-    { id: 1, title: "Релиз", start: "2026-12-03T18:00", end: "2026-12-03T20:00", tone: "purple" },
-    { id: 2, title: "Конференция", start: "2026-12-08", end: "2026-12-10", tone: "green" },
-    { id: 3, title: "Аудит", start: "2026-12-10T22:00", end: "2026-12-10T23:30", tone: "yellow" },
-    { id: 4, title: "Отчёт", start: "2026-12-15", tone: "red" },
-    { id: 5, title: "Ретро", start: "2026-12-21T11:00", end: "2026-12-21T12:30" },
+    { id: 1, title: "Релиз", start: `${day(3)}T18:00`, end: `${day(3)}T20:00`, tone: "purple" },
+    { id: 2, title: "Конференция", start: day(8), end: day(10), tone: "green" },
+    { id: 3, title: "Аудит", start: `${day(10)}T22:00`, end: `${day(10)}T23:30`, tone: "yellow" },
+    { id: 4, title: "Отчёт", start: day(15), tone: "red" },
+    { id: 5, title: "Ретро", start: `${day(21)}T11:00`, end: `${day(21)}T12:30` },
   ];
   return (
     <CalendarMonth
@@ -30,14 +35,17 @@ export function CalendarMonthExample() {
 }
 
 export function CalendarWeekExample() {
-  const [date, setDate] = useState("2026-12-02");
+  const [date, setDate] = useState(today());
   // В приложении брони недели отдаёт сервер: useQuery(api.rooms.week, { from: weekStart(date) })
+  const monday = weekStart(today());
+  const at = (weekday: number, time: string) => `${addDays(monday, weekday)}T${time}`;
   const bookings: CalendarEvent[] = [
-    { id: 1, title: "Планёрка", start: "2026-11-30T10:00", end: "2026-11-30T10:30" },
-    { id: 2, title: "Разбор продаж", start: "2026-12-01T14:00", end: "2026-12-01T15:30", tone: "purple" },
-    { id: 3, title: "Интервью", start: "2026-12-02T11:00", end: "2026-12-02T12:00", tone: "green" },
-    { id: 4, title: "Демо клиенту", start: "2026-12-02T14:00", end: "2026-12-02T15:00", tone: "red" },
-    { id: 5, title: "Обучение", start: "2026-12-03T13:00", end: "2026-12-03T16:00", tone: "yellow" },
+    { id: 1, title: "Планёрка", start: at(0, "10:00"), end: at(0, "10:30") },
+    { id: 2, title: "Разбор продаж", start: at(1, "14:00"), end: at(1, "15:30"), tone: "purple" },
+    { id: 3, title: "Интервью", start: at(2, "11:00"), end: at(2, "12:00"), tone: "green" },
+    { id: 4, title: "Демо клиенту", start: at(2, "14:00"), end: at(2, "15:00"), tone: "red" },
+    { id: 5, title: "Обучение", start: at(3, "13:00"), end: at(3, "16:00"), tone: "yellow" },
+    { id: 6, title: "Ремонт", start: addDays(monday, 4), tone: "gray" },
   ];
   return (
     <CalendarWeek
@@ -53,7 +61,8 @@ export function CalendarWeekExample() {
 }
 
 export function TimelineExample() {
-  const [month, setMonth] = useState("2026-12");
+  const [month, setMonth] = useState(today().slice(0, 7));
+  const day = (n: number) => `${today().slice(0, 7)}-${String(n).padStart(2, "0")}`;
   const people = [
     { id: 1, name: "Анна Орлова" },
     { id: 2, name: "Марат Галеев" },
@@ -61,11 +70,12 @@ export function TimelineExample() {
     { id: 4, name: "Игорь Смирнов" },
   ];
   const vacations: TimelineEvent[] = [
-    { id: 1, row: 1, start: "2026-12-03", end: "2026-12-11" },
-    { id: 2, row: 2, start: "2026-12-07", end: "2026-12-18" },
-    { id: 3, row: 3, start: "2026-12-14", end: "2026-12-20" },
-    { id: 4, row: 1, start: "2026-12-21", end: "2026-12-25", title: "Командировка", tone: "gray" },
-    { id: 5, row: 4, start: "2026-12-21", end: "2027-01-03" },
+    { id: 1, row: 1, start: day(3), end: day(11) },
+    { id: 2, row: 2, start: day(7), end: day(18) },
+    { id: 3, row: 3, start: day(14), end: day(20) },
+    { id: 4, row: 1, start: day(21), end: day(25), title: "Командировка", tone: "gray" },
+    // Отпуск уходит в следующий месяц
+    { id: 5, row: 4, start: day(21), end: addDays(day(21), 13) },
   ];
   return (
     <Timeline

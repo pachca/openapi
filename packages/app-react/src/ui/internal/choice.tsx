@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Dot } from "../Dot.js";
 import { useBusy } from "./busy.js";
 import { toOptions, type Options } from "./options.js";
 
@@ -9,28 +10,42 @@ export interface ChoiceItem {
   description?: string | undefined;
   disabled?: boolean | undefined;
   start?: ReactNode;
+  /** Цвет тега */
+  color?: string | undefined;
+  /** Приглушённая строка («Все» в фильтре) */
+  muted?: boolean | undefined;
+  /** Только для экранного диктора после подписи: «в сети» у сотрудника, чья точка на аватаре скрыта от диктора */
+  spoken?: string | undefined;
   /** Текст, по которому строку находят: без регистра и «ё» */
   search: string;
 }
 
-/** Без регистра и «ё»: «Алёна» находится и как «алена». */
+/** Без регистра и «ё»: «Алёна» находится и как «алена». @internal */
 export const plain = (text: string): string => text.toLowerCase().replaceAll("ё", "е");
 
-/** Каждое слово запроса встречается в строке, порядок слов не важен. */
+/** Каждое слово запроса встречается в строке, порядок слов не важен. @internal */
 export const matches = (item: ChoiceItem, query: string): boolean =>
   plain(query)
     .split(/\s+/)
     .every((word) => item.search.includes(word));
 
+/** @internal */
 export function toItems<V extends string>(options: Options<V> | undefined): readonly ChoiceItem[] | undefined {
-  return options && toOptions(options).map((option) => ({ ...option, search: plain(`${option.label} ${option.description ?? ""}`) }));
+  return (
+    options &&
+    toOptions(options).map((option) => ({
+      ...option,
+      start: option.start ?? (option.color ? <Dot size="lg" color={option.color} /> : undefined),
+      search: plain(`${option.label} ${option.description ?? ""}`),
+    }))
+  );
 }
 
-/** Что написать в пустом списке: ещё грузится, вариантов нет совсем или ничего не нашлось. */
+/** Что написать в пустом списке: ещё грузится, вариантов нет совсем или ничего не нашлось. @internal */
 export const emptyText = (items: readonly unknown[] | undefined): string =>
   !items ? "Загрузка…" : items.length === 0 ? "Список пуст" : "Ничего не найдено";
 
-/** Выбор одного из нескольких: `pending` показывает, какой вариант сейчас применяется. */
+/** Выбор одного из нескольких: `pending` показывает, какой вариант сейчас применяется. @internal */
 export function usePending<V>(onChange: (value: V) => unknown): [V | undefined, (value: V) => void] {
   const [busy, run] = useBusy();
   const [last, setLast] = useState<V>();
@@ -42,7 +57,7 @@ export function usePending<V>(onChange: (value: V) => unknown): [V | undefined, 
   return [busy ? last : undefined, choose];
 }
 
-/** Стрелка поля выбора, как в вебе: ниже обычной. */
+/** Стрелка поля выбора: ниже обычной. @internal */
 export function Chevron() {
   return (
     <svg className="pui-icon pui-choice-chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -51,7 +66,7 @@ export function Chevron() {
   );
 }
 
-/** Маленький крестик: снять выбор. */
+/** Маленький крестик: снять выбор. @internal */
 export function Cross() {
   return (
     <svg className="pui-icon" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
@@ -60,7 +75,7 @@ export function Cross() {
   );
 }
 
-/** Галочка и черта внутри флажка. */
+/** Галочка и черта внутри флажка. @internal */
 export function TickMarks() {
   return (
     <svg className="pui-tick-marks" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -70,7 +85,7 @@ export function TickMarks() {
   );
 }
 
-/** Флажок строки списка: только вид, нажимают всю строку. */
+/** Флажок строки списка: только вид, нажимают всю строку. @internal */
 export function Tick({ checked }: { checked: boolean }) {
   return (
     <span className="pui-tick-place" aria-hidden="true">
@@ -81,13 +96,14 @@ export function Tick({ checked }: { checked: boolean }) {
   );
 }
 
-/** Значок, текст и пояснение варианта. `title` заменяет текст, когда его рисует список. */
+/** Значок, текст и пояснение варианта. `title` заменяет текст, когда его рисует список. @internal */
 export function ChoiceText({ item, title }: { item: ChoiceItem; title?: ReactNode }) {
   return (
     <>
       {item.start !== undefined && <span className="pui-choice-start">{item.start}</span>}
       <span className="pui-choice-text">
         {title ?? <span className="pui-choice-title">{item.label}</span>}
+        {item.spoken && <span className="pui-hidden">, {item.spoken}</span>}
         {item.description && <span className="pui-choice-more">{item.description}</span>}
       </span>
     </>
@@ -106,10 +122,7 @@ interface GuardProps {
   controlId: string;
 }
 
-/**
- * Родное поле под нарисованным: обязательность проверяет сама форма, и подсказка браузера встаёт у поля.
- * Скрытый элемент самого списка для этого не годится, он стоит в углу страницы.
- */
+/** Скрытое поле формы под выбором: обязательность проверяет сама форма, и подсказка браузера встаёт у поля. @internal */
 export function Guard({ filled, required, disabled, name, value, controlId }: GuardProps) {
   const input = useRef<HTMLInputElement>(null);
   const last = useRef(value);

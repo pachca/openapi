@@ -17,7 +17,7 @@ export interface DialogProps extends Base<HTMLDivElement> {
   children?: ReactNode;
   /** Кнопки внизу справа: сначала «Отменить», последней главная */
   actions?: ReactNode;
-  /** Ширина: `md` 420, `lg` 520, `xl` 760. Когда приложение открыто в сайдбаре или в мобильном приложении Пачки, окно занимает всю ширину с отступами. @default "md" */
+  /** Ширина: `md` 420, `lg` 520, `xl` 760. В окне уже 720 пикселей (сайдбар или мобильное приложение Пачки) окно занимает весь экран и выезжает справа. @default "md" */
   size?: "md" | "lg" | "xl";
 }
 
@@ -37,7 +37,8 @@ export function Dialog({ title, onClose, children, actions, size = "md", classNa
     // На телефоне фокус в поле сразу поднимает клавиатуру поверх окна: фокус на самом окне, как у Sheet
     if (field) return isTouch() ? layer.popup : field;
     const buttons = [...all(BUTTON, footer), ...all(BUTTON, body.current)];
-    const main = buttons.find((b) => b.matches(".pui-button-primary")) ?? buttons.find((b) => b.matches(".pui-button-danger"));
+    // Главная синяя, без неё залитая красная. Кнопка с красной подписью главной не бывает
+    const main = buttons.find((b) => b.matches(".pui-button-primary:not(.pui-button-danger)")) ?? buttons.find((b) => b.matches(".pui-button-primary"));
     return main ?? all(BUTTON, footer)[0] ?? layer.popup;
   };
 

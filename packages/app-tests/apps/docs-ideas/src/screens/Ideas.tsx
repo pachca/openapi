@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Button, Empty, FilterMulti, FormDialog, IconButton, Loading, Page, Tag, Textarea, Toolbar, confirm, useForm } from "@pachca/app-react/ui";
+import { Avatar, Button, Empty, FilterMulti, FormDialog, IconButton, Loading, Page, Badge, Textarea, Toolbar, confirm, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { MAX_LENGTH, TOPIC } from "../../shared/board";
@@ -28,7 +28,7 @@ export function Ideas() {
   return (
     <Page>
       <Toolbar actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Идея</Button>}>
-        <Tag tone="blue">{TOPIC}</Tag>
+        <Badge tone="blue">{TOPIC}</Badge>
         <FilterMulti label="Порядок" value={byVotes ? ["votes"] : []} onChange={(on) => setByVotes(on.length > 0)} options={{ votes: "Сначала популярные" }} />
       </Toolbar>
       {ideas === undefined ? (

@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode, Ref } from "react";
 import { cx } from "./cx.js";
+import { useKeyboardFocus } from "./keyboardFocus.js";
 
 interface ControlBoxProps {
   invalid?: boolean | undefined;
@@ -16,14 +17,20 @@ interface ControlBoxProps {
 
 /** Рамка поля ввода: место слева, сам ввод, место справа. Нажатие на любую её часть ставит курсор в поле. */
 export function ControlBox({ invalid, disabled, readOnly, open, start, end, className, ref, onClick, children }: ControlBoxProps) {
+  const { keyboard, onFocus, onBlur } = useKeyboardFocus(readOnly && !disabled);
+  // Число в конце тоже текст: 0 показывается, пустая строка и false нет
+  const hasEnd = end != null && end !== false && end !== "";
   return (
     <div
       ref={ref}
-      className={cx("pui-control", !!start && "pui-control-has-start", !!end && "pui-control-has-end", className)}
+      className={cx("pui-control", !!start && "pui-control-has-start", hasEnd && "pui-control-has-end", className)}
       data-invalid={invalid || undefined}
       data-disabled={disabled || undefined}
       data-readonly={readOnly || undefined}
+      data-keyboard={keyboard || undefined}
       data-open={open || undefined}
+      onFocus={onFocus}
+      onBlur={onBlur}
       onMouseDown={(event) => {
         const pressed = (event.target as Element).closest("input, button, a");
         if (pressed && event.currentTarget.contains(pressed)) return;
@@ -34,7 +41,11 @@ export function ControlBox({ invalid, disabled, readOnly, open, start, end, clas
     >
       {start && <span className="pui-control-start">{start}</span>}
       {children}
-      {end && <span className="pui-control-end">{end}</span>}
+      {/* Текст в конце кончается там же, где кончался бы текст поля без него: 14 от края.
+          Кнопка и значок стоят у края, 3 */}
+      {hasEnd && (
+        <span className="pui-control-end">{typeof end === "string" || typeof end === "number" ? <span className="pui-control-unit">{end}</span> : end}</span>
+      )}
     </div>
   );
 }

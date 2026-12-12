@@ -7,6 +7,7 @@ import type { IconName } from "./icons.js";
 import type { Base } from "./internal/base.js";
 import { useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
+import { popupPadding } from "./internal/hostControls.js";
 
 export interface MenuAction {
   /** Действие: «Изменить», «Удалить» */
@@ -29,20 +30,37 @@ export interface MenuAction {
   render?: ReactElement;
 }
 
-/** Пункт, черта `"divider"` или пусто: условие пишите прямо в списке, `canEdit && { … }`. */
-export type MenuItem = MenuAction | "divider" | false | null | undefined;
+/** Подпись группы пунктов в меню. */
+export interface MenuGroup {
+  /** Подпись над пунктами, которые идут за ней до черты или следующей подписи: «Сортировка», «Показывать». Приглушённая строка, как в меню Пачки, сама не нажимается */
+  group: string;
+}
+
+/** Пункт, подпись группы `{ group: "Сортировка" }`, черта `"divider"` или пусто: условие пишите прямо в списке, `canEdit && { … }`. */
+export type MenuItem = MenuAction | MenuGroup | "divider" | false | null | undefined;
 
 export interface MenuProps extends Base<HTMLDivElement> {
   /** Кнопка, открывающая меню: `IconButton` со значком `ellipsis` или `Button` */
   trigger: ReactElement;
-  /** Пункты: обычные действия, черта, удаление */
+  /** Пункты: действия, подписи групп, черта, удаление */
   items: readonly MenuItem[];
   /** По какому краю кнопки встаёт меню. @default `"end"` у `IconButton`, иначе `"start"` */
   align?: "start" | "end";
 }
 
 /** Меню действий по кнопке. Закрывается после выбора. */
-export function Menu({ trigger, items, align, className, style, id, ref }: MenuProps) {
+export function Menu(props: MenuProps) {
+  return <PlacedMenu {...props} />;
+}
+
+/** Где встаёт меню: под кнопкой или справа от неё по её середине, и отступ от кнопки. */
+interface Placement {
+  side?: "bottom" | "right";
+  sideOffset?: number;
+}
+
+/** `Menu` со стороной и отступом от кнопки. @internal */
+export function PlacedMenu({ trigger, items, align, side = "bottom", sideOffset = 8, className, style, id, ref }: MenuProps & Placement) {
   const [busy, run] = useBusy();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -66,23 +84,50 @@ export function Menu({ trigger, items, align, className, style, id, ref }: MenuP
         <BaseMenu.Positioner
           className="pui-positioner"
           positionMethod="fixed"
-          sideOffset={8}
-          collisionPadding={8}
-          align={align ?? (trigger.type === IconButton ? "end" : "start")}
+          side={side}
+          sideOffset={sideOffset}
+          collisionPadding={popupPadding()}
+          align={side === "right" ? "center" : (align ?? (trigger.type === IconButton ? "end" : "start"))}
         >
           <BaseMenu.Popup ref={ref} id={id} className={cx("pui-popup pui-menu", className)} style={style}>
-            {shown.map((item, i) =>
-              item === "divider" ? (
-                <div key={i} className="pui-menu-divider" role="separator" />
-              ) : (
-                <Item key={i} item={item} onSelect={() => select(item)} />
-              )
-            )}
+            <MenuList items={shown} onSelect={select} />
           </BaseMenu.Popup>
         </BaseMenu.Positioner>
       </BaseMenu.Portal>
     </BaseMenu.Root>
   );
+}
+
+type Shown = MenuAction | MenuGroup | "divider";
+
+const isGroup = (item: Shown): item is MenuGroup => typeof item === "object" && "group" in item;
+
+/** Пункты, подписи групп и черты меню. Подпись с пунктами после неё до черты или следующей подписи это одна группа: диктор читает подпись, стрелки её пропускают. @internal */
+export function MenuList({ items, onSelect }: { items: readonly Shown[]; onSelect: (item: MenuAction) => void }) {
+  const out: ReactNode[] = [];
+  for (let i = 0; i < items.length; ) {
+    const item = items[i]!;
+    if (item === "divider") {
+      out.push(<div key={i} className="pui-menu-divider" role="separator" />);
+      i += 1;
+    } else if (isGroup(item)) {
+      const at = i;
+      const members: MenuAction[] = [];
+      for (i += 1; i < items.length && items[i] !== "divider" && !isGroup(items[i]!); i += 1) members.push(items[i] as MenuAction);
+      out.push(
+        <BaseMenu.Group key={at} className="pui-menu-group">
+          <BaseMenu.GroupLabel className="pui-menu-group-label">{item.group}</BaseMenu.GroupLabel>
+          {members.map((member, j) => (
+            <Item key={j} item={member} onSelect={() => onSelect(member)} />
+          ))}
+        </BaseMenu.Group>
+      );
+    } else {
+      out.push(<Item key={i} item={item} onSelect={() => onSelect(item)} />);
+      i += 1;
+    }
+  }
+  return out;
 }
 
 function Item({ item, onSelect }: { item: MenuAction; onSelect: () => void }) {
@@ -114,14 +159,16 @@ function Item({ item, onSelect }: { item: MenuAction; onSelect: () => void }) {
   );
 }
 
-/** Убрать пустые пункты и черты, которым после этого нечего разделять. */
-function tidy(items: readonly MenuItem[]): (MenuAction | "divider")[] {
-  const shown: (MenuAction | "divider")[] = [];
+/** Убрать пустые пункты, подписи без пунктов под ними и черты, которым после этого нечего разделять. @internal */
+export function tidy(items: readonly MenuItem[]): Shown[] {
+  const shown: Shown[] = [];
+  const last = () => shown[shown.length - 1];
   for (const item of items) {
     if (!item) continue;
-    if (item === "divider" && (shown.length === 0 || shown[shown.length - 1] === "divider")) continue;
+    if (item === "divider" || isGroup(item)) while (shown.length && isGroup(last()!)) shown.pop();
+    if (item === "divider" && (shown.length === 0 || last() === "divider")) continue;
     shown.push(item);
   }
-  if (shown[shown.length - 1] === "divider") shown.pop();
+  while (shown.length && (last() === "divider" || isGroup(last()!))) shown.pop();
   return shown;
 }

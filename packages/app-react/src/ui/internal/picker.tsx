@@ -5,6 +5,7 @@ import { useBusy } from "./busy.js";
 import { Chevron, Cross, Guard, type ChoiceItem } from "./choice.js";
 import { cx } from "./cx.js";
 import { FieldFrame, useField, type FieldBase } from "./field.js";
+import { popupPadding } from "./hostControls.js";
 import { Rows, useSearch } from "./search.js";
 
 interface PickerProps extends FieldBase {
@@ -24,11 +25,12 @@ const keepForm = (open: boolean) => (event: { key: string; preventDefault: () =>
   if (open && event.key === "Enter") event.preventDefault();
 };
 
-function Popup({ children }: { children: ReactNode }) {
+/** Список под полем. Сотрудники на 5 пикселей ниже поля, до 240 пикселей; подписи на 8 ниже, до 250. */
+function Popup({ people, children }: { people: boolean; children: ReactNode }) {
   return (
     <Parts.Portal className="pui-portal">
-      <Parts.Positioner className="pui-positioner" positionMethod="fixed" align="start" sideOffset={5} collisionPadding={8}>
-        <Parts.Popup className="pui-popup pui-choice-popup pui-choice-popup-field">{children}</Parts.Popup>
+      <Parts.Positioner className="pui-positioner" positionMethod="fixed" align="start" sideOffset={people ? 5 : 8} collisionPadding={popupPadding()}>
+        <Parts.Popup className={cx("pui-popup pui-choice-popup pui-choice-popup-field", people && "pui-choice-popup-people")}>{children}</Parts.Popup>
       </Parts.Positioner>
     </Parts.Portal>
   );
@@ -103,7 +105,7 @@ export function SinglePicker({ value, onChange, items, placeholder, unknown, nam
               <Chevron />
             )}
           </Parts.InputGroup>
-          <Popup>
+          <Popup people>
             <Rows items={items} label={field.label} onScroll={search.onScroll} />
           </Popup>
         </Parts.Root>
@@ -152,11 +154,11 @@ export function MultiPicker({ value, onChange, items, placeholder, unknown, look
                 const item = items?.find((option) => option.value === one);
                 const text = item ? item.label : items ? unknown(one) : "…";
                 return (
-                  <Parts.Chip key={one} className="pui-picked" aria-label={text}>
+                  <Parts.Chip key={one} className="pui-picked" aria-label={item?.spoken ? `${text}, ${item.spoken}` : text} {...(item?.color ? { "data-tag": "" } : {})}>
                     {item?.start !== undefined && <span className="pui-choice-start">{item.start}</span>}
                     <span className="pui-choice-title">{text}</span>
                     {!field.disabled && (
-                      <Parts.ChipRemove className={cx("pui-picked-remove", look === "people" && "pui-icon-button pui-icon-button-sm")} aria-label={`Удалить ${text}`}>
+                      <Parts.ChipRemove className="pui-picked-remove" aria-label={`Удалить ${text}`}>
                         <Cross />
                       </Parts.ChipRemove>
                     )}
@@ -177,7 +179,7 @@ export function MultiPicker({ value, onChange, items, placeholder, unknown, look
             </Parts.Chips>
             {busy && <Spinner size={16} className="pui-picker-busy" />}
           </Parts.InputGroup>
-          <Popup>
+          <Popup people={look === "people"}>
             <Rows items={items} label={field.label} picked={value} onScroll={search.onScroll} />
           </Popup>
         </Parts.Root>

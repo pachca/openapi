@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
 import {
+  addDays,
   Button,
+  Calendar,
   Card,
   Checkbox,
   Combobox,
@@ -18,6 +20,7 @@ import {
   Loading,
   MultiSelect,
   NumberInput,
+  OtpInput,
   PeopleMultiSelect,
   PeopleSelect,
   RadioGroup,
@@ -32,6 +35,8 @@ import {
   Textarea,
   TimeInput,
   toast,
+  today,
+  ToggleGroup,
   useForm,
 } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
@@ -262,9 +267,9 @@ export function MultiSelectExample() {
 export function PeopleSelectExample() {
   const [owner, setOwner] = useState("");
   const people = [
-    { id: "1", name: "Анна Орлова", description: "Бухгалтер" },
-    { id: "2", name: "Марат Галеев", description: "Системный администратор" },
-    { id: "3", name: "Дарья Титова", description: "Дизайнер" },
+    { id: "1", name: "Анна Орлова", description: "Бухгалтер", presence: "online" as const },
+    { id: "2", name: "Марат Галеев", description: "Системный администратор", presence: "online" as const },
+    { id: "3", name: "Дарья Титова", description: "Дизайнер", presence: "away" as const },
     { id: "4", name: "Игорь Смирнов", description: "Руководитель отдела продаж" },
   ];
   return <PeopleSelect label="Ответственный" required options={people} value={owner} onChange={setOwner} />;
@@ -423,4 +428,22 @@ export function CopyFieldExample() {
       <CopyField label="Номер счёта" mono value="INV-2026-00142" />
     </Stack>
   );
+}
+
+export function ToggleGroupExample() {
+  const [days, setDays] = useState<string[]>(["mon", "wed"]);
+  return <ToggleGroup label="Дни дежурства" value={days} onChange={setDays} options={{ mon: "Пн", tue: "Вт", wed: "Ср", thu: "Чт", fri: "Пт" }} />;
+}
+
+export function OtpInputExample() {
+  const [code, setCode] = useState("");
+  const check = useMutation(api.codes.check);
+  // Отказ мутации поле покажет под ячейками и сотрёт код, принятый код станет зелёным
+  return <OtpInput label="Код из СМС" hint="Шесть цифр, код можно вставить целиком" value={code} onChange={setCode} onComplete={(done) => check({ code: done })} />;
+}
+
+export function CalendarExample() {
+  const [date, setDate] = useState(addDays(today(), 2));
+  // Близкие даты: стрелки года не нужны, Shift+PageDown всё равно листает год
+  return <Calendar label="Дата приёма" value={date} onChange={setDate} min={today()} max={addDays(today(), 60)} yearArrows={false} />;
 }

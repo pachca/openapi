@@ -60,7 +60,7 @@ export async function nodeBundle(
   return import(`${pathToFileURL(outfile).href}?t=${Date.now()}`);
 }
 
-/** Файлы, которые читает модуль, без его запуска: граф `preview.ts` для исходников версии. */
+/** Файлы, из которых собирается модуль `entry`, без его запуска. */
 export async function bundleInputs(dir: string, entry: string, define: Record<string, string>): Promise<string[]> {
   const { metafile } = await esbuild({
     entryPoints: [entry], bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
@@ -175,7 +175,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
 }
 
 export interface FrontOptions {
-  /** `hidden`: карты исходников рядом с файлами, без ссылки на них в коде (стек ошибки в просмотре). */
+  /** Карты исходников фронта. `hidden`: рядом с файлами, без ссылки на них в коде. */
   sourcemap?: boolean | 'hidden';
 }
 

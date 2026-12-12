@@ -4,11 +4,12 @@ import { useQuery } from "@pachca/app-react";
 import {
   Avatar,
   AvatarGroup,
-  Badge,
+  Counter,
   Board,
   BoardCard,
   Button,
   Card,
+  confirm,
   Dot,
   EmojiIcon,
   Empty,
@@ -18,6 +19,8 @@ import {
   List,
   ListItem,
   LoadMore,
+  Menu,
+  Pagination,
   Person,
   PersonCard,
   Progress,
@@ -29,9 +32,12 @@ import {
   Steps,
   Switch,
   Table,
-  Tag,
+  Badge,
   Text,
   toast,
+  today,
+  addDays,
+  Tag,
 } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 
@@ -62,7 +68,7 @@ export function ListItemExample() {
     <List label="Заявки">
       <ListItem
         title="Монитор 27 дюймов"
-        tag={<Tag tone="yellow">Ждёт</Tag>}
+        badge={<Badge tone="yellow">Ждёт</Badge>}
         description="Дарья Титова"
         meta="до 10 декабря"
         start={<EmojiIcon emoji="🖥️" />}
@@ -71,7 +77,7 @@ export function ListItemExample() {
       />
       <ListItem
         title="Пропуск в новый офис"
-        tag={<Badge value={2} />}
+        badge={<Counter value={2} />}
         description="Анна Орлова"
         start={<EmojiIcon emoji="🪪" />}
         render={<Link to="/archive" />}
@@ -80,20 +86,54 @@ export function ListItemExample() {
   );
 }
 
-export function LoadMoreExample() {
-  const [limit, setLimit] = useState(20);
-  const page = useQuery(api.requests.page, { limit });
-  const [shown, setShown] = useState(page);
-  if (page && page !== shown) setShown(page); // пока грузится длинный список, на экране прежний
-
+export function PaginationExample() {
+  const titles = Array.from({ length: 240 }, (_, index) => `Заявка № ${index + 1}`);
+  const pageSize = 20;
+  const [page, setPage] = useState(1);
   return (
     <>
-      <List label="Заявки" empty="Заявок пока нет">
-        {shown?.requests.map((request) => (
+      <List label="Заявки">
+        {titles.slice((page - 1) * pageSize, page * pageSize).map((title) => (
+          <ListItem key={title} title={title} />
+        ))}
+      </List>
+      <Pagination page={page} pages={Math.ceil(titles.length / pageSize)} onPageChange={setPage} />
+    </>
+  );
+}
+
+export function ListMoreExample() {
+  const [limit, setLimit] = useState(20);
+  const page = useQuery(api.requests.page, { limit });
+
+  // Под списком кнопка, поэтому продолжение строкой «Показать ещё», а не само при прокрутке
+  return (
+    <>
+      <List label="Заявки" empty="Заявок пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)} more="button">
+        {page?.requests.map((request) => (
           <ListItem key={request._id} title={request.title} />
         ))}
       </List>
-      <LoadMore hasMore={shown?.more ?? false} onLoad={() => setLimit(limit + 20)} />
+      <Button onClick={() => toast("Заявки выгружены")}>Выгрузить</Button>
+    </>
+  );
+}
+
+export function LoadMoreExample() {
+  const [limit, setLimit] = useState(12);
+  const page = useQuery(api.requests.page, { limit });
+  // Сетку рисует экран: пока грузится следующая часть, в ней прежняя, иначе экран станет короче и прокрутка уедет вверх
+  const [shown, setShown] = useState(page);
+  if (page && page !== shown) setShown(page);
+
+  return (
+    <>
+      <Grid min={240}>
+        {shown?.requests.map((request) => (
+          <Card key={request._id} title={request.title} />
+        ))}
+      </Grid>
+      <LoadMore hasMore={shown?.more ?? false} onLoadMore={() => setLimit(limit + 12)} />
     </>
   );
 }
@@ -112,9 +152,59 @@ export function TableExample() {
       onRowClick={(row) => toast(row.title)}
       columns={[
         { title: "Счёт", cell: (row) => row.title },
-        { title: "Оплата", cell: (row) => (row.paid ? <Tag tone="green">Оплачен</Tag> : <Tag>Ждёт</Tag>) },
+        { title: "Оплата", cell: (row) => (row.paid ? <Badge tone="green">Оплачен</Badge> : <Badge>Ждёт</Badge>) },
         { title: "Ответственный", cell: (row) => <Person name={row.owner} />, hideInPanel: true },
         { title: "Сумма", cell: (row) => `${row.sum.toLocaleString("ru-RU")} ₽`, align: "right" },
+      ]}
+    />
+  );
+}
+
+export function TableSelectExample() {
+  const rows = [
+    { id: 1, title: "Ноутбуки для продаж", owner: "Анна Орлова", sum: 1248000 },
+    { id: 2, title: "Аренда зала", owner: "Игорь Смирнов", sum: 86500 },
+    { id: 3, title: "Продление лицензий", owner: "Марат Галеев", sum: 319900 },
+  ];
+  const [selected, setSelected] = useState<(string | number)[]>([1, 3]);
+  return (
+    <Table
+      label="Счета"
+      rows={rows}
+      rowKey={(row) => row.id}
+      selected={selected}
+      onSelectedChange={setSelected}
+      selectedTitle={(count) => `Счетов: ${count}`}
+      selectedActions={
+        <>
+          <IconButton icon="trash" label="Удалить" onClick={() => setSelected([])} />
+          <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[{ label: "Оплатить", icon: "check", onSelect: () => toast("Счета оплачены", { tone: "success" }) }]} />
+        </>
+      }
+      columns={[
+        { title: "Счёт", cell: (row) => row.title },
+        { title: "Ответственный", cell: (row) => <Person name={row.owner} />, hideInPanel: true },
+        { title: "Сумма", cell: (row) => `${row.sum.toLocaleString("ru-RU")} ₽`, align: "right" },
+      ]}
+    />
+  );
+}
+
+export function TableMoreExample() {
+  const [limit, setLimit] = useState(30);
+  const page = useQuery(api.requests.page, { limit });
+
+  // Таблица последним блоком экрана: следующая часть грузится сама, когда конец показался при прокрутке
+  return (
+    <Table
+      label="Заявки"
+      rows={page?.requests}
+      rowKey={(request) => request._id}
+      hasMore={page?.more}
+      onLoadMore={() => setLimit(limit + 30)}
+      columns={[
+        { title: "Заявка", cell: (request) => request.title },
+        { title: "Дней", cell: (request) => request.days, align: "right", width: 96 },
       ]}
     />
   );
@@ -160,7 +250,7 @@ export function BoardCardExample() {
       columnOf={(card) => card.column}
       itemKey={(card) => card.id}
       card={({ kind, title, sum }) => (
-        <BoardCard tag={<Tag>{kind}</Tag>} title={title} meta={sum} end={<AvatarGroup people={people} />} />
+        <BoardCard badge={<Badge>{kind}</Badge>} title={title} meta={sum} end={<AvatarGroup people={people} />} />
       )}
     />
   );
@@ -173,7 +263,7 @@ export function CardExample() {
         title="Переезд в новый офис"
         description="14 декабря"
         actions={
-          <Button size="sm" icon="pencil">
+          <Button size="sm" icon="edit">
             Изменить
           </Button>
         }
@@ -184,6 +274,28 @@ export function CardExample() {
         title="Архив заявок"
         description="Открывается по нажатию на карточку"
         render={<Link to="/archive" />}
+      />
+      <Card
+        title="Бот заявок"
+        description="Пишет согласующим о новых заявках"
+        back={<Link to="/requests" />}
+        footer={
+          <>
+            <Button variant="ghost" icon="book-open" render={<a href="https://dev.pachca.com/guides/apps" />}>
+              Перейти в документацию
+            </Button>
+            <Button
+              variant="ghost"
+              icon="trash"
+              danger
+              onClick={async () => {
+                if (await confirm({ title: "Удаление бота", text: "Бот перестанет писать согласующим.", confirm: "Удалить", danger: true })) toast("Бот удалён");
+              }}
+            >
+              Удалить бота
+            </Button>
+          </>
+        }
       />
     </Stack>
   );
@@ -217,7 +329,7 @@ export function FactsExample() {
     <Card title="Ноутбуки для отдела продаж">
       <Facts
         items={[
-          { label: "Состояние", value: <Tag tone="yellow">Ждёт согласования</Tag> },
+          { label: "Состояние", value: <Badge tone="yellow">Ждёт согласования</Badge> },
           { label: "Автор", value: <Person name="Анна Орлова" /> },
           { label: "Сумма", value: "1 248 000 ₽" },
           { label: "Договор", value: "" },
@@ -261,31 +373,69 @@ export function ProgressExample() {
   );
 }
 
-export function TagExample() {
+export function BadgeExample() {
   return (
     <Row>
-      <Tag>Черновик</Tag>
-      <Tag tone="yellow">Ждёт</Tag>
-      <Tag tone="blue">В работе</Tag>
-      <Tag tone="green">Готово</Tag>
-      <Tag tone="red">Отказ</Tag>
-      <Tag tone="purple">Важно</Tag>
-      <Tag color="#f4a261">Маркетинг</Tag>
+      <Badge>Черновик</Badge>
+      <Badge tone="yellow">Ждёт</Badge>
+      <Badge tone="blue">В работе</Badge>
+      <Badge tone="green">Готово</Badge>
+      <Badge tone="red">Отказ</Badge>
+      <Badge tone="purple">Важно</Badge>
+      <Badge size="md">Гость</Badge>
     </Row>
   );
 }
 
-export function BadgeExample() {
+export function TagExample() {
+  const staff = [
+    { id: 1, name: "Анна Орлова", tags: [{ name: "Финансы", color: "#54D169" }, { name: "Москва", color: "#1270E3" }, { name: "Наставник", color: "#FFA84F" }] },
+    { id: 2, name: "Марат Галеев", tags: [{ name: "Без_цвета" }, { name: "Design", color: "#8739E5" }] },
+  ];
+  return (
+    <Stack gap={16}>
+      <Row gap={8}>
+        <Tag color="#1270E3">Вся_компания</Tag>
+        <Tag color="#848484">Команда_успеха</Tag>
+        <Tag color="#FFA84F">Маркетинг</Tag>
+        <Tag tone="green">Найм</Tag>
+        <Tag>Без_цвета</Tag>
+      </Row>
+      <Table
+        label="Теги сотрудников"
+        rows={staff}
+        rowKey={(person) => person.id}
+        columns={[
+          { title: "Сотрудник", cell: (person) => <Person name={person.name} /> },
+          {
+            title: "Теги",
+            cell: (person) => (
+              <>
+                {person.tags.map((tag) => (
+                  <Tag key={tag.name} {...(tag.color ? { color: tag.color } : {})}>
+                    {tag.name}
+                  </Tag>
+                ))}
+              </>
+            ),
+          },
+        ]}
+      />
+    </Stack>
+  );
+}
+
+export function CounterExample() {
   return (
     <Row gap={16}>
       <Text as="span">
-        На согласовании <Badge value={3} />
+        На согласовании <Counter value={3} />
       </Text>
       <Text as="span">
-        Непрочитанные <Badge value={128} />
+        Непрочитанные <Counter value={128} />
       </Text>
       <Text as="span">
-        Участники <Badge value={24} tone="muted" />
+        Участники <Counter value={24} tone="muted" />
       </Text>
     </Row>
   );
@@ -294,18 +444,10 @@ export function BadgeExample() {
 export function DotExample() {
   return (
     <Row gap={16}>
-      <Row>
-        <Dot tone="green" /> На связи
-      </Row>
-      <Row>
-        <Dot tone="yellow" /> На встрече
-      </Row>
-      <Row>
-        <Dot tone="gray" /> Не в сети
-      </Row>
-      <Row>
-        <Dot color="#f4a261" /> Маркетинг
-      </Row>
+      <Dot tone="green">В сети</Dot>
+      <Dot tone="yellow">Нет на месте</Dot>
+      <Dot tone="gray">Не в сети</Dot>
+      <Dot label="Непрочитано" />
     </Row>
   );
 }
@@ -313,10 +455,11 @@ export function DotExample() {
 export function AvatarExample() {
   return (
     <Row gap={16}>
-      <Avatar name="Анна Орлова" size={20} />
+      <Avatar name="Анна Орлова" size={20} presence="online" />
       <Avatar name="Марат Галеев" size={28} />
-      <Avatar name="Дарья Титова" />
+      <Avatar name="Дарья Титова" presence="away" />
       <Avatar name="Игорь Смирнов" size={48} />
+      <Avatar name="Ольга Серова" size={60} presence="online" />
       <Avatar name="Заявки" shape="square" size={48} />
       <Avatar name="Бот заявок" icon="bot" size={48} />
     </Row>
@@ -338,9 +481,14 @@ export function AvatarGroupExample() {
 export function PersonExample() {
   return (
     <Row gap={24}>
-      <Person name="Анна Орлова" />
+      <Person name="Анна Орлова" presence="online" />
+      <Person
+        name="Дарья Титова"
+        presence="away"
+        status={{ emoji: "🏖", title: "В отпуске", until: `${addDays(today(), 3)}T18:00` }}
+      />
       <Person name="Марат Галеев" description="Системный администратор" />
-      <Person name="Ольга Серова" description="Подрядчик" tag={<Tag>Гость</Tag>} />
+      <Person name="Ольга Серова" description="Подрядчик" badge={<Badge>Гость</Badge>} />
     </Row>
   );
 }
@@ -388,13 +536,20 @@ export function PersonCardExample() {
         nickname: "orlova",
         title: "Бухгалтер",
         presence: "online",
+        status: { emoji: "🏖", title: "В отпуске", until: `${addDays(today(), 3)}T18:00` },
         email: "orlova@example.com",
         phone: "+7 900 100-20-30",
-        tags: ["Финансы", "Москва"],
+        tags: [
+          { name: "Финансы", color: "#54D169" },
+          { name: "Москва", color: "#1270E3" },
+          { name: "Бухгалтерия_и_налоговая_отчётность", color: "#8739E5" },
+          { name: "Наставник", color: "#FFA84F" },
+          { name: "Офис" },
+          { name: "Найм", color: "#E83A30" },
+        ],
       }}
       actions={
         <Button
-          size="sm"
           icon="user-plus"
           onClick={() => toast("Анна Орлова отвечает за заявку", { tone: "success" })}
         >

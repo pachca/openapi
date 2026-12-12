@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, expect, test } from "vitest";
-import { applyHostControls, parseControls } from "../src/ui/internal/hostControls.js";
+import { applyHostControls, hostCorner, parseControls, popupPadding } from "../src/ui/internal/hostControls.js";
 
 const html = document.documentElement;
 
@@ -36,10 +36,69 @@ test("без параметра угол не занят: ни атрибута,
   expect(html.getAttribute("style")).toBeNull();
 });
 
-test("стили: шапка экрана, шапка панели и узкое окно оставляют угол по --pui-controls-*", () => {
+test("угол для всплывающих: без кнопок Пачки ничего не оставляется, с ними сверху до низа кнопок с запасом 8", () => {
+  expect(hostCorner()).toBeNull();
+  expect(popupPadding()).toBe(8);
+  expect(popupPadding(5)).toBe(5);
+
+  history.replaceState(null, "", "/?controls=12,20,84,36");
+  applyHostControls(document);
+  expect(hostCorner()).toEqual({ left: window.innerWidth - 112, bottom: 56 });
+  expect(popupPadding()).toEqual({ top: 56, right: 8, bottom: 8, left: 8 });
+  expect(popupPadding(5)).toEqual({ top: 56, right: 5, bottom: 5, left: 5 });
+});
+
+test("мобильное приложение без controls и неверный controls: угол не занят и у всплывающих", () => {
+  for (const search of ["/?theme=light", "/?controls=1,2,0,4"]) {
+    history.replaceState(null, "", search);
+    applyHostControls(document);
+    expect(hostCorner(), search).toBeNull();
+    expect(popupPadding(), search).toBe(8);
+  }
+});
+
+test("каждая всплывающая панель base-ui обходит угол: collisionPadding через popupPadding", () => {
+  const dirs = ["src/ui", "src/ui/internal"];
+  const tags: string[] = [];
+  for (const dir of dirs) {
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".tsx"))) {
+      const source = readFileSync(`${dir}/${file}`, "utf8");
+      for (const match of source.matchAll(/<\w+\.Positioner\b[^>]*>/g)) tags.push(`${file}: ${match[0]}`);
+    }
+  }
+  expect(tags.length).toBeGreaterThanOrEqual(10);
+  for (const tag of tags) expect(tag, tag).toMatch(/collisionPadding=\{popupPadding\((5)?\)\}/);
+});
+
+test("ничего не оставляется без кнопок Пачки: каждое правило с --pui-controls-* под :root[data-pachca-controls]", () => {
+  const dir = "src/ui/css";
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
+    for (const line of readFileSync(`${dir}/${file}`, "utf8").split("\n")) {
+      if (line.includes("var(--pui-controls-")) expect(line.trim(), `${file}: ${line.trim()}`).toMatch(/^:root\[data-pachca-controls\]/);
+    }
+  }
+});
+
+test("стили: шапка экрана, шапка панели, окно и палитра во весь экран оставляют угол по --pui-controls-*", () => {
   const css = ["00-tokens", "20-layout", "30-overlays", "72-panels"].map((f) => readFileSync(`src/ui/css/${f}.css`, "utf8")).join("\n");
   expect(css).toContain(":root[data-pachca-controls] {");
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-page:not\(\.pui-page-inside\) > \.pui-page-head \{ padding-right: var\(--pui-controls-end\); \}/);
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-sheet-header \{ padding-right: max\(12px, var\(--pui-controls-end\)\); \}/);
-  expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-dialog \{ top: max\(16px, env\(safe-area-inset-top\), var\(--pui-controls-bottom\)\);/);
+  // Низкое широкое окно начинается ниже кнопок, во весь экран (уже 720) шапка окна и строка крестика палитры тоже: свой крестик не рядом с крестиком Пачки
+  expect(css).toMatch(/@media \(min-width: 720px\) and \(max-height: 560px\) \{\s*:root\[data-pachca-controls\] \.pui-dialog \{ top: max\(16px, env\(safe-area-inset-top\), var\(--pui-controls-bottom\)\);/);
+  expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*:root\[data-pachca-controls\] \.pui-dialog-header \{ padding-top: max\(20px, var\(--pui-controls-bottom\)\); \}/);
+  expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-command-close \{ padding-top: max\(10px, var\(--pui-controls-bottom\)\); \}/);
+  // Панель снизу в низком окне не заходит крестиком под кнопки, строка дней Timeline на экране без шапки прилипает ниже них
+  expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-drawer \{ max-height: min\(85dvh, 640px, calc\(100dvh - var\(--pui-controls-bottom\)\)\); \}/);
+  expect(readFileSync("src/ui/css/76-calendars.css", "utf8")).toMatch(
+    /:root\[data-pachca-controls\] \.pui-page:not\(\.pui-page-inside\):not\(:has\(> \.pui-page-head\)\) > \.pui-page-body \.pui-timeline-days \{ top: max\(var\(--pui-controls-bottom\), var\(--pui-sticky-top, 0px\)\); \}/
+  );
+});
+
+test("сборка приложения не вырезает чтение controls: в sideEffects и сам модуль, и точка входа, которая его подключает", () => {
+  // Сборщик (rolldown в vite 8) выбрасывает голый import из модуля, которого нет в sideEffects, и тогда в боевой сборке
+  // нет ни атрибута, ни переменных, а вкладки заходят под кнопки Пачки. Одного hostControls.js в списке мало.
+  const { sideEffects } = JSON.parse(readFileSync("package.json", "utf8")) as { sideEffects: string[] };
+  expect(sideEffects).toEqual(expect.arrayContaining(["./dist/ui/index.js", "./dist/ui/internal/hostControls.js"]));
+  expect(readFileSync("src/ui/index.ts", "utf8")).toContain('import "./internal/hostControls.js";');
 });

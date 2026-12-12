@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { AvatarGroup, Button, Card, Empty, Heading, Icon, Loading, Page, Stack, Stat, Tag, Text, Toolbar } from "@pachca/app-react/ui";
+import { AvatarGroup, Button, Card, Empty, Heading, Icon, Loading, Page, Stack, Stat, Badge, Text, Toolbar } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { today, until } from "../../shared/dates";
@@ -22,7 +22,7 @@ export function Poll() {
   return (
     <Page>
       <Toolbar actions={me.isAdmin && <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Вопрос</Button>}>
-        {poll && <Tag tone={closed ? "gray" : "blue"}>{closed ? "Опрос завершён" : `Опрос открыт ${until(poll.closesOn, today())}`}</Tag>}
+        {poll && <Badge tone={closed ? "gray" : "blue"}>{closed ? "Опрос завершён" : `Опрос открыт ${until(poll.closesOn, today())}`}</Badge>}
       </Toolbar>
       {poll === null ? (
         <Empty icon="chart-column" title="Опросов пока нет" description={me.isAdmin ? "Задайте коллегам первый вопрос" : "Вопрос задаёт администратор пространства"} />

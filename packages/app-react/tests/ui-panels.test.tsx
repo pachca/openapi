@@ -5,6 +5,8 @@ import { createRoot } from "react-dom/client";
 import { Accordion, type AccordionItem } from "../src/ui/Accordion.js";
 import { Button } from "../src/ui/Button.js";
 import { Collapsible } from "../src/ui/Collapsible.js";
+import { Command, type CommandProps } from "../src/ui/Command.js";
+import { Drawer } from "../src/ui/Drawer.js";
 import { Form } from "../src/ui/Form.js";
 import { Input } from "../src/ui/Input.js";
 import { RangeSlider, type NumberRange } from "../src/ui/RangeSlider.js";
@@ -126,7 +128,8 @@ test("Accordion: разделы на родных details, заголовок о
   expect(all(".pui-accordion-summary").map((s) => s.tagName)).toEqual(["SUMMARY", "SUMMARY", "SUMMARY"]);
   expect(opened()).toEqual([false, false, false]);
   expect(all(".pui-accordion-meta").map((m) => m.textContent)).toEqual(["4", "Нужна роль владельца"]);
-  expect(all(".pui-accordion-item:nth-child(2) .pui-icon")).toHaveLength(2);
+  // Значок раздела и два шеврона, из которых виден один
+  expect(all(".pui-accordion-item:nth-child(2) .pui-icon")).toHaveLength(3);
   await click(summary("Чаты"));
   await click(summary("Сообщения"));
   expect(opened()).toEqual([true, true, false]);
@@ -601,12 +604,278 @@ test("confirm поверх панели: Esc закрывает только в�
 test("css панелей: узкое окно, уменьшенное движение, цвета только переменными", () => {
   const css = readFileSync("src/ui/css/72-panels.css", "utf8");
   expect(css.startsWith("@layer pachca {")).toBe(true);
-  expect(css).toMatch(/@container pui \(max-width: 383\.98px\) \{[^}]*\.pui-accordion-summary \{ padding-inline: 16px; \}\s*\.pui-accordion-panel \{ --pui-accordion-x: 16px; \}/);
+  expect(css).toMatch(/@container pui \(max-width: 511\.98px\) \{[^}]*\.pui-accordion-summary \{ padding-inline: 16px; \}\s*\.pui-accordion-panel \{ --pui-accordion-x: 16px; \}/);
   // Список в разделе берёт отступ раздела из переменной: панель сама контейнер, и её ширина отступ не решает
   expect(css).toMatch(/\.pui-accordion-panel > \.pui-list \{ margin: -16px calc\(-1 \* var\(--pui-accordion-x\)\);/);
-  expect(css).toMatch(/@media \(max-width: 479\.98px\) \{\s*\.pui-sheet \{ width: 100%; border-left: 0; box-shadow: none; \}/);
+  // Панель во всю ширину с той же черты, что окна и палитра команд во весь экран: уже 720 px
+  expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-sheet \{ width: 100%; border-left: 0; box-shadow: none; \}/);
+  expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-command \{ inset: 0; width: 100%; height: 100dvh;[^}]*translate: none; border-radius: 0; box-shadow: var\(--pui-sheet-shadow\); animation: pui-sheet-in 0\.25s/);
+  expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^]*\.pui-command \{ animation-name: pui-fade-in; \}/);
+  // Шапка панели: промежутки 20, аватар у названия через 10, кнопки шапки через 12, низ без черты, растворяется только снизу
+  expect(css).toMatch(/\.pui-sheet-header \{[^}]*gap: 20px;/);
+  expect(css).toMatch(/\.pui-sheet-start \{[^}]*margin-right: -10px;/);
+  expect(css).toMatch(/\.pui-sheet-actions \{[^}]*gap: 12px; \}/);
+  expect(css).toMatch(/\.pui-sheet-body \{[^}]*padding: 12px 20px 20px;/);
+  expect(css).not.toMatch(/\.pui-sheet-footer \{[^}]*border-top/);
+  expect(css).not.toMatch(/\.pui-drawer-footer \{[^}]*border-top/);
+  expect(css).toMatch(/\.pui-sheet-body \{ -webkit-mask-image: linear-gradient\(to bottom, #000 calc\(100% - var\(--pui-fade-bottom\)\), transparent\);/);
+  // Окно тоже растворяется только снизу: верхний край ни одно окно не растворяет
+  const overlays = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  expect(overlays).toMatch(/\.pui-dialog-body \{ -webkit-mask-image: linear-gradient\(to bottom, #000 calc\(100% - var\(--pui-fade-bottom\)\), transparent\);/);
+  expect(overlays).not.toContain("--pui-fade-top");
+  // Подсказка клавиш палитры только с мышью на широком экране, сочетания у команд под пальцем скрыты
+  expect(css).toMatch(/@media \(max-width: 719\.98px\), \(hover: none\) \{\s*\.pui-command-hints \{ display: none; \}/);
+  expect(css).toMatch(/@media \(hover: none\) and \(pointer: coarse\) \{\s*\.pui-command-keys \{ display: none; \}/);
+  expect(css).toMatch(/@media \(pointer: coarse\) \{\s*\.pui-command-item \{ min-height: 44px; \}/);
   expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^]*\.pui-sheet \{ animation-name: pui-fade-in; \}/);
   const rules = css.replace(/:root \{[^}]*\}/, "").replace(/mask-image: [^;]*;/g, "");
   expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|oklch\(|hsl\(/i);
   expect(rules).not.toMatch(/--pui-[a-z-]*\d/);
+});
+
+test("css окон: во весь экран уже 720 и выезжает справа, поля через 20, уведомления по размеру текста, панель у кнопки и меню в две строки", () => {
+  const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  const tokens = readFileSync("src/ui/css/00-tokens.css", "utf8");
+  // Окно уже 720 px во весь экран без скругления, выезжает справа за 250 мс, тень 0 20 40 .2, фон тоже 250 мс
+  expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-dialog-backdrop \{ animation-duration: 0\.25s; animation-timing-function: cubic-bezier\(0\.2, 0, 0, 1\); \}\s*\.pui-dialog \{ inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0;[^}]*border-radius: 0; box-shadow: var\(--pui-sheet-shadow\); animation: pui-sheet-in 0\.25s cubic-bezier\(0\.2, 0, 0, 1\); \}/);
+  // Правило во весь экран ниже ширин lg, xl и confirm, а уменьшенное движение ниже него
+  const full = css.indexOf("@media (max-width: 719.98px) {");
+  expect(full).toBeGreaterThan(css.indexOf(".pui-confirm { width: 400px; }"));
+  expect(css.indexOf("@media (prefers-reduced-motion: reduce)")).toBeGreaterThan(full);
+  expect(css).toMatch(/\.pui-dialog-body \{[^}]*gap: 20px;/);
+  expect(css).toMatch(/\.pui-dialog-body > \.pui-form \{ gap: 20px; \}/);
+  expect(css).toMatch(/\.pui-popover \{[^}]*gap: 20px;[^}]*box-shadow: var\(--pui-shadow-popover\);/);
+  expect(tokens).toContain("--pui-shadow-popover: 0 3.54px 10.63px rgb(0 0 0 / 4%);");
+  expect(tokens).toContain("--pui-shadow-toast: 0 0 1.771px rgb(0 0 0 / 4%), 0 3.542px 10.625px rgb(0 0 0 / 4%), 0 28.333px 42.5px rgb(0 0 0 / 10%);");
+  // Уведомление и на телефоне справа по размеру текста, в 24 px от краёв
+  expect(css).toContain(".pui-toasts { position: fixed; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom));");
+  expect(css).not.toMatch(/\.pui-toast \{ left: 0; width: auto/);
+  // Пункт в две строки: ширина 320
+  expect(css).toMatch(/\.pui-menu:has\(\.pui-menu-item-tall\) \{ width: min\(320px, var\(--available-width\)\); \}/);
+  // Название и значок как у обычного пункта, пояснение обычным шрифтом: своих правил у двухстрочного пункта для них нет
+  expect(css).not.toMatch(/\.pui-menu-item-tall \.pui-menu-label/);
+  expect(css).not.toMatch(/\.pui-menu-item-tall \.pui-menu-description/);
+  expect(css).toMatch(/\.pui-menu-description \{ color: var\(--pui-muted\); font-size: 13px; line-height: 16px; font-weight: 400;/);
+});
+
+test("css ContextMenu: строки в обёртках с чертой и углами списка, под открытым меню подсвечены", () => {
+  const layout = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const chat = readFileSync("src/ui/css/78-chat.css", "utf8");
+  expect(layout).toContain(":is(.pui-list-item, .pui-context-area) + .pui-context-area > .pui-list-item, .pui-context-area + .pui-list-item { border-top: 1px solid var(--pui-border); }");
+  expect(layout).toContain(".pui-context-area:only-child > .pui-list-item { --pui-corner: var(--pui-list-radius); }");
+  // Правила обёрток раньше списков в карточке и в окне: там строки плашками без черты
+  expect(layout.indexOf(".pui-context-area:only-child")).toBeLessThan(layout.indexOf(".pui-card-md > .pui-card-body .pui-list-item {"));
+  // Правила строк по прямому потомку списка видят и строку в обёртке: в карточке без отступов и в Accordion
+  expect(layout).toContain(".pui-card-none > .pui-card-body > .pui-list > .pui-context-area > .pui-list-item { --pui-corner: 0; padding-inline: 20px; }");
+  expect(readFileSync("src/ui/css/72-panels.css", "utf8")).toContain(".pui-accordion-panel > .pui-list > .pui-context-area > .pui-list-item { padding: 14px var(--pui-accordion-x); }");
+  expect(chat).toContain(".pui-context-area[data-popup-open] > .pui-list-item, .pui-list .pui-context-row[data-popup-open] { background: var(--pui-card-accent); }");
+  expect(chat).toContain(".pui-context-area[data-popup-open] > .pui-card { background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }");
+});
+
+function WithDrawer({ onClose, stays }: { onClose?: () => void; stays?: boolean }) {
+  const [shown, show] = useState(false);
+  return (
+    <>
+      <button id="open" onClick={() => show(true)}>
+        открыть
+      </button>
+      {shown && (
+        <Drawer
+          title="Выберите комнату"
+          description="Свободны сейчас"
+          actions={<Button variant="primary">Забронировать</Button>}
+          className="mine"
+          onClose={() => {
+            onClose?.();
+            if (!stays) show(false);
+          }}
+        >
+          комнаты
+        </Drawer>
+      )}
+    </>
+  );
+}
+
+test("Drawer: в портале с ролью окна, названа, фокус на панели и обратно, без ручки, закрывается крестиком", async () => {
+  const { el } = await render(<WithDrawer />);
+  await openSheet();
+  const drawer = one('[role="dialog"]');
+  expect(el.contains(drawer)).toBe(false);
+  expect(drawer.className).toBe("pui-drawer mine");
+  expect(document.getElementById(drawer.getAttribute("aria-labelledby")!)?.textContent).toBe("Выберите комнату");
+  expect(document.getElementById(drawer.getAttribute("aria-describedby")!)?.textContent).toBe("Свободны сейчас");
+  expect(focused()).toBe(drawer);
+  expect(all(".pui-drawer-grip")).toHaveLength(0);
+  expect(one(".pui-drawer-body").textContent).toBe("комнаты");
+  expect(one(".pui-drawer-footer").textContent).toBe("Забронировать");
+  expect(all(".pui-drawer-header > button").map((b) => b.getAttribute("aria-label"))).toEqual(["Закрыть"]);
+  await click(button("Закрыть"));
+  await pause(60);
+  expect(all('[role="dialog"]')).toHaveLength(0);
+  expect(focused().id).toBe("open");
+});
+
+test("Drawer: Esc и нажатие на фон просят закрыть, панель открыта, пока её рисуют, пустой низ скрыт", async () => {
+  const closed = vi.fn();
+  await render(<WithDrawer onClose={closed} stays />);
+  await openSheet();
+  await key(focused(), "Escape");
+  await pause(30);
+  expect(closed).toHaveBeenCalledTimes(1);
+  expect(all('[role="dialog"]')).toHaveLength(1);
+  await click(one(".pui-dialog-backdrop"));
+  await pause(30);
+  expect(closed).toHaveBeenCalledTimes(2);
+  await click(one(".pui-drawer-body"));
+  expect(closed).toHaveBeenCalledTimes(2);
+});
+
+test("Drawer: без кнопок низ пуст, без пояснения строки под заголовком нет", async () => {
+  await render(<Drawer title="Пусто" onClose={() => {}} />);
+  await pause(30);
+  expect(one(".pui-drawer-footer").childElementCount).toBe(0);
+  expect(all(".pui-drawer-description")).toHaveLength(0);
+});
+
+async function typeInto(input: HTMLInputElement, text: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+const COMMANDS: CommandProps["items"] = [
+  { id: "new", label: "Новая заявка", keywords: ["создать"], keys: ["⌘", "N"], onSelect: () => {} },
+  { title: "Переход", items: [{ id: "board", label: "Доска", icon: "list", onSelect: () => {} }, { id: "off", label: "Архив", disabled: true, onSelect: () => {} }] },
+];
+
+test("Command: окно с названием, фокус в поиске, группы и подписи, выбранная первая, сочетание только подсказкой", async () => {
+  await render(<Command label="Команды" items={COMMANDS} onClose={() => {}} />);
+  await pause(30);
+  const palette = one('[role="dialog"]');
+  expect(palette.getAttribute("aria-label")).toBe("Команды");
+  // Фокус у самого поля списка: роль, связь со списком и выбранная строка на input, обёртка без роли
+  expect(focused().getAttribute("role")).toBe("combobox");
+  expect(focused().getAttribute("aria-controls")).toBe(one('[role="listbox"]').id);
+  expect(focused().getAttribute("aria-expanded")).toBe("true");
+  expect(one(".pui-command-search").getAttribute("role")).toBeNull();
+  expect(all('[role="searchbox"]')).toHaveLength(0);
+  expect(all('[role="option"]').map((item) => item.textContent)).toEqual(["Новая заявка⌘N", "Доска", "Архив"]);
+  expect(all('[role="option"]').map((item) => item.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
+  expect(one(".pui-command-title").textContent).toBe("Переход");
+  // Подпись группы: 14/20 обычным начертанием, приглушённая
+  expect(readFileSync("src/ui/css/72-panels.css", "utf8")).toMatch(
+    /\.pui-command-title \{ padding: 8px 10px; overflow: hidden; color: var\(--pui-muted\); font-size: 14px; line-height: 20px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; \}/
+  );
+  expect(one(".pui-command-keys").getAttribute("aria-hidden")).toBe("true");
+  expect(focused().getAttribute("aria-activedescendant")).toBe(all('[role="option"]')[0]!.id);
+  expect(all('[role="option"]')[2]!.getAttribute("aria-disabled")).toBe("true");
+});
+
+test("Command: поиск по названию и словам, ё как е, пусто показывает текст, стрелки обходят и пропускают недоступные", async () => {
+  await render(<Command label="Команды" items={COMMANDS} onClose={() => {}} empty="Нет такого" />);
+  await pause(30);
+  const input = one<HTMLInputElement>("input");
+  await typeInto(input, "создать");
+  expect(all('[role="option"]').map((item) => item.textContent)).toEqual(["Новая заявка⌘N"]);
+  await typeInto(input, "ДОСКА");
+  expect(all('[role="option"]').map((item) => item.textContent)).toEqual(["Доска"]);
+  await typeInto(input, "нет");
+  expect(all('[role="option"]')).toHaveLength(0);
+  expect(one(".pui-command-empty").textContent).toBe("Нет такого");
+  await typeInto(input, "");
+  const selected = () => all('[role="option"]').findIndex((item) => item.getAttribute("aria-selected") === "true");
+  await key(input, "ArrowDown");
+  expect(selected()).toBe(1);
+  await key(input, "ArrowDown");
+  expect(selected()).toBe(0);
+  await key(input, "ArrowUp");
+  expect(selected()).toBe(1);
+  expect(input.getAttribute("aria-activedescendant")).toBe(all('[role="option"]')[1]!.id);
+  // Home и End двигают курсор в строке поиска, а не выбор
+  await key(input, "End");
+  expect(selected()).toBe(1);
+  await key(input, "Home");
+  expect(selected()).toBe(1);
+});
+
+test("Command: повтор клавиши в сочетании рисуется дважды без предупреждения о ключах", async () => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  await render(<Command label="Команды" items={[{ id: "go", label: "К доске", keys: ["G", "G"], onSelect: () => {} }]} onClose={() => {}} />);
+  await pause(30);
+  expect(all(".pui-command-keys > .pui-kbd").map((kbd) => kbd.textContent)).toEqual(["G", "G"]);
+  expect(errors.mock.calls.flat().join(" ")).not.toContain("same key");
+  errors.mockRestore();
+});
+
+test("Command: Enter и нажатие вызывают команду после закрытия окна, недоступная не вызывается, отказ уведомлением", async () => {
+  const calls: string[] = [];
+  const items: CommandProps["items"] = [
+    { id: "a", label: "Первая", onSelect: () => void calls.push("a") },
+    { id: "b", label: "Вторая", onSelect: () => void calls.push("b") },
+    { id: "c", label: "Третья", disabled: true, onSelect: () => void calls.push("c") },
+    { id: "d", label: "Сломана", onSelect: () => Promise.reject(new Error("нет")) },
+  ];
+  function Host() {
+    const [shown, show] = useState(true);
+    return shown ? <Command label="Команды" items={items} onClose={() => show(false)} /> : <span id="closed" />;
+  }
+  await render(<Host />);
+  await pause(30);
+  await key(one("input"), "ArrowDown");
+  await key(one("input"), "Enter");
+  await pause(30);
+  expect(calls).toEqual(["b"]);
+  expect(all('[role="dialog"]')).toHaveLength(0);
+  await render(<Host />);
+  await pause(30);
+  await click(all('[role="option"]')[2]!);
+  expect(calls).toEqual(["b"]);
+  expect(all('[role="dialog"]')).toHaveLength(1);
+  await click(all('[role="option"]')[3]!);
+  await pause(30);
+  expect(toasts().join(" ")).toContain("Не получилось");
+});
+
+test("Command: строка крестика, значки 20, подсказка клавиш внизу", async () => {
+  const closed = vi.fn();
+  await render(<Command label="Команды" items={COMMANDS} onClose={closed} />);
+  await pause(30);
+  const palette = one('[role="dialog"]');
+  expect([...palette.children].map((child) => child.className)).toEqual(["pui-command-close", "pui-command-search", "pui-command-list", "pui-command-hints"]);
+  expect(one(".pui-command-item svg").getAttribute("width")).toBe("20");
+  expect(one('.pui-command-hints[role="note"]').textContent).toBe("↑↓Выбрать↵ОткрытьEscЗакрыть");
+  await click(one(".pui-command-close > button"));
+  expect(one(".pui-command-close > button").getAttribute("aria-label")).toBe("Закрыть");
+  expect(closed).toHaveBeenCalledTimes(1);
+});
+
+test("Command: мышь над строкой выбирает её, палец, который ведёт по списку, выбор не трогает", async () => {
+  await render(<Command label="Команды" items={COMMANDS} onClose={() => {}} />);
+  await pause(30);
+  const selected = () => all('[role="option"]').findIndex((item) => item.getAttribute("aria-selected") === "true");
+  const move = (item: Element, pointerType: string) => act(async () => void item.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType })));
+  await move(all('[role="option"]')[1]!, "touch");
+  expect(selected()).toBe(0);
+  await move(all('[role="option"]')[1]!, "mouse");
+  expect(selected()).toBe(1);
+});
+
+test("Command: Esc закрывает окно, пока строка пуста", async () => {
+  const closed = vi.fn();
+  await render(<Command label="Команды" items={COMMANDS} onClose={closed} />);
+  await pause(30);
+  await key(one("input"), "Escape");
+  await pause(30);
+  expect(closed).toHaveBeenCalledTimes(1);
+});
+
+test("Accordion и Collapsible открываются сразу, меняется только стрелка", () => {
+  const css = readFileSync("src/ui/css/72-panels.css", "utf8");
+  expect(css).not.toContain("::details-content");
+  expect(css).not.toContain("interpolate-size");
+  // Свёрнуто шеврон вправо, как в пути, раскрыто приплюснутый вниз: виден один из двух
+  expect(css).toContain(":is(.pui-accordion-item, .pui-collapsible)[open] > summary > .pui-chevron-closed, :is(.pui-accordion-item, .pui-collapsible):not([open]) > summary > .pui-chevron-open { display: none; }");
+  expect(css).not.toContain("rotate:");
 });

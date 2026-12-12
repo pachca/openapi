@@ -5,9 +5,11 @@ import {
   Banner,
   Button,
   Card,
+  Command,
   confirm,
   CopyButton,
   Dialog,
+  Drawer,
   EmojiIcon,
   Empty,
   ErrorScreen,
@@ -15,13 +17,14 @@ import {
   Facts,
   Loading,
   Person,
+  RadioGroup,
   Row,
   Sheet,
   Skeleton,
   Spinner,
   Stack,
   Stat,
-  Tag,
+  Badge,
   Text,
   toast,
 } from "@pachca/app-react/ui";
@@ -60,7 +63,7 @@ export function ConfirmExample() {
     toast("Заявка удалена", { tone: "success" });
   };
   return (
-    <Button icon="trash-2" onClick={drop}>
+    <Button icon="trash" onClick={drop}>
       Удалить заявку
     </Button>
   );
@@ -75,6 +78,7 @@ export function ToastExample() {
       <Button onClick={() => toast("Заявка удалена", { action: { label: "Вернуть", onClick: restore } })}>
         Удалить
       </Button>
+      <Button onClick={() => toast("Напоминание включено", { tone: "info", description: "Пришлём сообщение за день до срока" })}>Напомнить</Button>
     </Row>
   );
 }
@@ -189,13 +193,63 @@ export function SheetExample() {
         >
           <Facts
             items={[
-              { label: "Состояние", value: <Tag tone="yellow">Ждёт согласования</Tag> },
+              { label: "Состояние", value: <Badge tone="yellow">Ждёт согласования</Badge> },
               { label: "Автор", value: <Person name="Дарья Титова" /> },
               { label: "Срок", value: "10 декабря" },
               { label: "Сумма", value: "32 900 ₽" },
             ]}
           />
         </Sheet>
+      )}
+    </>
+  );
+}
+
+export function DrawerExample() {
+  const [open, setOpen] = useState(false);
+  const [room, setRoom] = useState("");
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Выбрать переговорку</Button>
+      {open && (
+        <Drawer
+          title="Выберите переговорку"
+          description="Свободны сейчас"
+          onClose={() => setOpen(false)}
+          actions={
+            <>
+              <Button onClick={() => setOpen(false)}>Отмена</Button>
+              <Button variant="primary" onClick={() => setOpen(false)}>Забронировать</Button>
+            </>
+          }
+        >
+          <RadioGroup label="Комната" hideLabel value={room} onChange={setRoom} options={{ oka: "Ока, 6 мест", volga: "Волга, 10 мест" }} />
+        </Drawer>
+      )}
+    </>
+  );
+}
+
+export function CommandExample() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Открыть команды</Button>
+      {open && (
+        <Command
+          label="Команды"
+          onClose={() => setOpen(false)}
+          items={[
+            { id: "new", label: "Новая заявка", icon: "plus", keys: ["⌘", "N"], keywords: ["создать"], onSelect: () => toast("Новая заявка") },
+            {
+              title: "Переход",
+              items: [
+                { id: "board", label: "Доска заявок", icon: "list", onSelect: () => toast("Доска") },
+                { id: "calendar", label: "Календарь отпусков", icon: "calendar", onSelect: () => toast("Календарь") },
+              ],
+            },
+          ]}
+        />
       )}
     </>
   );

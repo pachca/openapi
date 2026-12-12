@@ -1,7 +1,7 @@
 {
   "name": "pachca",
   "version": "1.1.4",
-  "description": "Connect your AI agent to Pachca team chat: the MCP server with a tool per API method, plus eleven skills, from summarizing a thread to watching one and replying in it.",
+  "description": "Connect your AI agent to Pachca team chat: the MCP server with a tool per API method, plus twelve skills, from summarizing a thread to watching one and replying in it.",
   "author": {
     "name": "Pachca",
     "url": "https://dev.pachca.com"

@@ -24,7 +24,7 @@ export {
 } from "./pachca.js";
 
 
-/** Фрагмент JSON Schema (подмножество). Описание это данные: проверяет их платформа, кода проверки в бандле нет. */
+/** Фрагмент JSON Schema (подмножество). Описание это данные: проверяет их платформа, кода проверки в сборке нет. */
 export type JsonSchema =
   | { readonly type: "string" | "number" | "boolean" | "integer" | "null" | "array" | "object"; readonly [key: string]: unknown }
   | { readonly anyOf: readonly JsonSchema[]; readonly [key: string]: unknown };
@@ -185,7 +185,7 @@ export type DocFields<S extends Schema, N extends TableName<S>> = FieldsOf<S, N>
 };
 
 /**
- * Документ таблицы как значение `v`, как `doc` из `convex-helpers`: поля таблицы и системные `_id`, `_creationTime`. Для
+ * Документ таблицы как значение `v`: поля таблицы и системные `_id`, `_creationTime`. Для
  * `returns` и аргументов, которые возвращают и принимают документы целиком: `returns: v.array(doc(schema, "tasks"))`.
  * Документ с добавочными полями собирают из `.fields`: `v.object({ ...doc(schema, "tasks").fields, ownerName: v.string() })`.
  */
@@ -219,10 +219,8 @@ export interface QueryBuilder<D, I extends IndexMap> extends OrderedQuery<D> {
   ): OrderedQuery<D>;
 }
 
-/**
- * Метки прав в типах `ctx`: только для проверки типов, в значении их нет. Функция вида `(x: T) => void` делает тип
- * контравариантным по `T`: `ctx` с правами шире подходит хелперу с правами уже, а наоборот не компилируется.
- */
+// Функция вида `(x: T) => void` делает тип контравариантным по `T`: поэтому `ctx` с правами шире подходит хелперу с правами уже.
+/** Метки прав в типах `ctx`, в значении их нет: `ctx` с правами шире подходит хелперу с правами уже, а наоборот не компилируется. */
 declare const tablesRight: unique symbol;
 declare const writesRight: unique symbol;
 declare const callsRight: unique symbol;
@@ -277,7 +275,8 @@ export interface Actor {
 /** Ожидаемый отказ функции (не найдено, уже занято, нельзя): клиент получает код 4xx с `code` и `message`, а в журнале
  *  приложения это не «Internal Server Error». Любая другая брошенная ошибка остаётся 500. Мутация откатывается в обоих случаях. */
 export class AppError extends Error {
-  /** Признак для платформы: приложение и SDK собираются в разные бандлы, `instanceof` между ними не работает. */
+  // Признак для платформы: приложение и SDK собираются в разные бандлы, `instanceof` между ними не работает.
+  /** Служебный признак ошибки приложения. */
   readonly isAppError = true;
   readonly code: string;
   readonly status: number;
@@ -385,27 +384,27 @@ export interface Scheduler<C extends string = string> {
   readonly cancel: [C] extends [never] ? (callsRequired: "добавьте в calls функцию задания") => never : (id: Id<"_scheduled">) => Promise<boolean>;
 }
 
-/** Сессия загрузки файла. */
+/**
+ * Сессия загрузки файла: её возвращает `ctx.files.generateUploadUrl`, а функция загрузки отдаёт как есть. Поля сессии
+ * читают `pachca.files.upload` и `pachca.download`.
+ */
 export interface UploadSession {
   readonly uploadUuid: FileId;
-  /** PUT multipart на origin приложения (часть `file`), токен запуска в `Authorization`. */
+  // PUT multipart на origin приложения (часть `file`), токен запуска в `Authorization`.
   readonly uploadUrl: string;
-  /** Порядок, в котором клиент пробует способы; следующий пробуется, если предыдущий не удался. */
+  // Порядок, в котором клиент пробует способы; следующий пробуется, если предыдущий не удался.
   readonly strategy: readonly ("presigned_upload" | "upload_url")[];
   readonly presignedUpload?: {
-    /** Подписаны Content-Type, Content-Length и If-None-Match: * (объект пишется один раз, повтор получает 412). */
+    // Подписаны Content-Type, Content-Length и If-None-Match: * (объект пишется один раз, повтор получает 412).
     readonly url: string;
     readonly method: "PUT";
-    /** Заголовки PUT, передаются как есть. */
+    // Заголовки PUT, передаются как есть.
     readonly headers: Readonly<Record<string, string>>;
     readonly expiresAt: string;
-    /** `POST` сюда подтверждает загрузку. */
+    // `POST` сюда подтверждает загрузку.
     readonly completeUrl: string;
   };
-  /**
-   * Только у временного файла (`temporary: true`): подписанный адрес скачивания, как `ctx.files.url(id, { download: true })`.
-   * Его отдаёт хосту `pachca.download` после загрузки.
-   */
+  /** Только у временного файла (`temporary: true`): адрес скачивания, как `ctx.files.url(id, { download: true })`. */
   readonly downloadUrl?: string;
 }
 
@@ -426,25 +425,25 @@ export interface FilesReader {
   /**
    * Подписанный короткоживущий адрес файла на origin приложения (`/_files/<uuid>?sig=…&exp=…`, живёт 10–20 минут): его можно
    * положить в `<img src>`. Картинки отдаются как есть, остальное как `attachment`. Одно окно времени даёт один и тот же адрес.
-   * `{ download: true }` даёт адрес для `pachca.download`: признак входит в подпись, и картинки тоже отдаются как `attachment`.
+   * `{ download: true }` даёт адрес для `pachca.download`: по нему и картинки отдаются как `attachment`.
    */
   url(id: FileId | string, options?: { download?: boolean }): Promise<string>;
   /** Описание загруженного файла этого приложения; `null`, если нет такого или загрузка не подтверждена. */
   metadata(id: FileId | string): Promise<FileMetadata | null>;
 }
 
-/** Файлы приложения: запись. Хранилище внешнее, размер файла и квота компании ограничены платформой. */
+/** Файлы приложения: запись. Размер файла и квота компании ограничены платформой. */
 export interface FilesWriter extends FilesReader {
+  // С `checksum` в сессии остаётся только способ `upload_url`.
   /**
    * Открывает сессию загрузки для пользователя `ctx.actor` (без пользователя отказ). Размер и тип заявляются сразу и
    * проверяются при загрузке: `size` не больше лимита файла (413), имя без перевода строки и разделителей пути, `contentType` вида
-   * `type/subtype`; с `checksum` (SHA-256 в hex) остаётся только `upload_url`. Из мутации сессия входит в её транзакцию.
+   * `type/subtype`, `checksum` это SHA-256 в hex. Из мутации сессия входит в её транзакцию.
    * `temporary: true` открывает временный файл для `pachca.download(via, blob)`: он живёт час, занимает квоту, в `v.file()`
-   * не записывается, а сессия сразу содержит `downloadUrl`. Вызывается из функции загрузки, которую экран передаёт в
-   * `pachca.files.upload` и `pachca.download`.
+   * не записывается. Вызывается из функции загрузки, которую экран передаёт в `pachca.files.upload` и `pachca.download`.
    */
   generateUploadUrl(input: { filename: string; size: number; contentType: string; checksum?: string; temporary?: boolean }): Promise<UploadSession>;
-  /** Удаляет файл: место в квоте освобождается сразу, содержимое снимает фоновая очистка. Откат мутации возвращает файл. */
+  /** Удаляет файл: место в квоте освобождается сразу. Откат мутации возвращает файл. */
   delete(id: FileId | string): Promise<void>;
 }
 
@@ -592,13 +591,11 @@ export type FnCtx<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C extends
 type IsAnyOrUnknown<T> = 0 extends 1 & T ? true : unknown extends T ? true : false;
 /** Без `returns` функция не открыта внешнему API: `callers.api` требует `returns`. */
 type WithoutReturns<K extends Caps> = (K["public"] extends true ? { callers: { readonly api?: false } } : {}) & { returns?: undefined };
-/**
- * Обработчик без `returns` возвращает известный тип. При `any` и `unknown` у вызова строителя появляется `this` с этим
- * требованием, вызов его не даёт и не компилируется. Проверка в `this` и `R = never` по умолчанию, потому что первый проход
- * вывода типов не видит обработчик с параметрами: проверка в самом объявлении увидела бы `unknown` и сломала бы вывод `ctx`.
- * Ключ латиницей: tsc печатает не-ASCII в типах как `\uXXXX`. Текст ключа ищет `check` и добавляет пояснение по-русски
- * с файлом и строкой (`RETURNS_REQUIRED` в build).
- */
+// При `any` и `unknown` у вызова строителя появляется `this` с этим требованием, вызов его не даёт. Проверка в `this` и
+// `R = never` по умолчанию, потому что первый проход вывода типов не видит обработчик с параметрами: проверка в самом
+// объявлении увидела бы `unknown` и сломала бы вывод `ctx`. Ключ латиницей: tsc печатает не-ASCII в типах как `\uXXXX`.
+// Текст ключа ищет `check` и добавляет пояснение по-русски с файлом и строкой (`RETURNS_REQUIRED` в build).
+/** Обработчик без `returns` возвращает известный тип: при `any` и `unknown` вызов строителя не компилируется, нужен `returns`. */
 type KnownResult<R> = IsAnyOrUnknown<R> extends true ? { "returns is required: the handler returns any or unknown, see npx pachca-app check": never } : unknown;
 /**
  * Строитель функции. Если `returns` задан, обработчик обязан вернуть именно этот тип. Обязателен он у функций, открытых
@@ -668,7 +665,7 @@ interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
   ): PachcaEventDef<E>;
 }
 
-/** Строители функций с типами из схемы приложения, API Пачки и имён функций (см. `_generated/server.ts`). */
+/** Строители функций с типами приложения. В коде приложения их импортируют из `_generated/server`: `import { query } from "../_generated/server"`. */
 export function createFunctions<S extends Schema, Api = {}, Names extends string = string>() {
   const build = (kind: FunctionKind) => (def: { handler: (ctx: any, args: any) => unknown }) => ({ kind, ...def });
   return {
@@ -682,9 +679,9 @@ export function createFunctions<S extends Schema, Api = {}, Names extends string
     /**
      * Внешний вызов, который что-то меняет (письмо, платёж, запись в CRM). Обработчик выполняется как действие, но без
      * пользователя: `ctx.actor` пуст. Напрямую его не вызвать: клиент запускает задание и сразу получает его номер, а
-     * платформа ставит задание в планировщик по гарантиям мутации (по порядку сессии и ровно один раз). Статус, результат
-     * и ошибку клиент читает встроенным запросом; `AppError` доходит с кодом и текстом, непредвиденная ошибка с общим кодом
-     * `job_failed`. Выполняется не больше одного раза, автоповторов нет. Результат хранится в `_scheduled.result` (JSON, до 1 МБ).
+     * запуск, как мутация, проходит по порядку и ровно один раз. Статус, результат и ошибку клиент читает встроенным
+     * запросом; `AppError` доходит с кодом и текстом, непредвиденная ошибка с общим кодом `job_failed`. Выполняется не
+     * больше одного раза, автоповторов нет. Результат хранится в `_scheduled.result` (JSON, до 1 МБ).
      */
     job: build("job") as unknown as Builder<S, Api, Names, BackgroundCaps<true>, "job">,
     webhook: ((def: { handler: (ctx: any, req: any) => unknown }) => ({ kind: "webhook", args: {}, ...def })) as unknown as WebhookBuilder<S, Api, Names>,
@@ -728,6 +725,7 @@ export type InternalFromModules<M> = {
   };
 };
 
-/** Имена `модуль.функция` всех экспортов модулей: из них `calls`. Только ключи, поэтому без циклов в типах. */
+// Только ключи, поэтому без циклов в типах.
+/** Имена `модуль.функция` всех экспортов модулей: из них `calls`. */
 export type FunctionNames<M> = { [Mod in keyof M & string]: `${Mod}.${keyof M[Mod] & string}` }[keyof M & string];
 

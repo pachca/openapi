@@ -272,7 +272,7 @@ export function CalendarWeek<E extends CalendarEvent>({
       className="pui-week-ghost"
       data-focus={keyboard || undefined}
       data-touch={tapped || undefined}
-      style={{ top: toPx(minute) + 1, height: Math.max(lowest, toPx(slotStep)) - 2 }}
+      style={{ top: toPx(minute) + 1, height: Math.max(lowest, toPx(slotStep)) - 1 }}
       aria-hidden="true"
     >
       {tapped && <Icon name="plus" size={12} />}
@@ -283,7 +283,8 @@ export function CalendarWeek<E extends CalendarEvent>({
   const piece = (item: Piece<E>) => {
     const { event, span } = item;
     const top = toPx(item.from) + 1;
-    const tall = Math.max(lowest, toPx(item.to - item.from)) - 2;
+    // Сверху событие под линией часа, снизу доходит до следующей линии
+    const tall = Math.max(lowest, toPx(item.to - item.from)) - 1;
     const roomy = tall >= 40;
     const range = timeRange(minuteIn(span.start, span.from), minuteIn(span.end, span.to));
     const look = roomy ? (

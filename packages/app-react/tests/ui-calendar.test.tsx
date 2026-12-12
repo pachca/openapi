@@ -396,11 +396,11 @@ test("CalendarWeek: пересечения рядом, короткое собы
   expect(interview.style.width).toBe("calc((100% - 6px) / 2 - 2px)");
   expect(meeting.style.left).not.toBe(interview.style.left);
   expect(interview.style.top).toBe(`${9.5 * 48 + 1}px`);
-  expect(interview.style.height).toBe(`${90 * 0.8 - 2}px`);
+  expect(interview.style.height).toBe(`${90 * 0.8 - 1}px`);
   expect(text(interview)).toBe("Собеседование09:30–11:00");
-  // 15 минут это 12 пикселей, но событие занимает 20: 18 и 2 зазора
+  // 15 минут это 12 пикселей, но событие занимает 20: 19 и зазор сверху
   const coffee = byLabel("Кофе, 3 декабря, 12:00–12:15");
-  expect(parseFloat(coffee.style.height) + 2).toBeGreaterThanOrEqual(20);
+  expect(parseFloat(coffee.style.height) + 1).toBeGreaterThanOrEqual(20);
   expect(text(coffee)).toBe("Кофе12:00");
   const night = all(".pui-week-event").filter((el) => el.getAttribute("aria-label")?.startsWith("Релиз"));
   expect(night.map((el) => el.dataset.cut)).toEqual(["bottom", "top"]);

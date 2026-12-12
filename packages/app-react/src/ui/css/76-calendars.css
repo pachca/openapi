@@ -206,7 +206,9 @@
   .pui-week-ghost[data-touch] > .pui-icon { margin-top: 2px; }
   .pui-week-now { position: absolute; right: 0; left: 0; z-index: 2; height: 2px; margin-top: -1px; background: var(--pachca-primary); pointer-events: none; }
   .pui-week-now::before { position: absolute; top: -3px; left: -4.5px; width: 8px; height: 8px; border-radius: 50%; background: var(--pachca-primary); content: ""; }
-  .pui-week-event { position: absolute; display: flex; flex-direction: column; min-width: 0; padding: 2px 6px 2px 9px; overflow: hidden; border: 0; border-radius: var(--pui-radius-xs); background: var(--pui-sched-fill); box-shadow: inset 3px 0 0 var(--pui-sched-solid); color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; }
+  .pui-week-event { position: absolute; display: flex; flex-direction: column; min-width: 0; padding: 2px 6px 2px 9px; overflow: hidden; border: 0; border-radius: var(--pui-radius-xs); background: var(--pui-sched-fill); color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; }
+  /* Полоска слева прямая: её внутренний край не закругляется, скругление только по внешнему углу события */
+  .pui-week-event::before { position: absolute; top: 0; bottom: 0; left: 0; width: 3px; background: var(--pui-sched-solid); content: ""; pointer-events: none; }
   .pui-week-event:not(.pui-week-roomy) { justify-content: center; padding-block: 0; }
   .pui-week-event:is([data-cut="top"], [data-cut="both"]) { border-start-start-radius: 0; border-start-end-radius: 0; }
   .pui-week-event:is([data-cut="bottom"], [data-cut="both"]) { border-end-start-radius: 0; border-end-end-radius: 0; }

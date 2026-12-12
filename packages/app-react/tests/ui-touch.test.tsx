@@ -433,19 +433,19 @@ test("CalendarWeek: под пальцем час 64 пикселя, событи
   expect($(".pui-week").style.getPropertyValue("--pui-week-hour")).toBe("64px");
   const [meeting, review, coffee] = all(".pui-week-col[data-day='2026-12-02'] .pui-week-event");
   expect(meeting!.style.top).toBe("641px");
-  expect(meeting!.style.height).toBe("30px");
+  expect(meeting!.style.height).toBe("31px");
   // Время по-прежнему пропорционально: получасовые подряд не расходятся в колонки
   expect(review!.style.top).toBe("673px");
   expect([meeting!.style.width, review!.style.width]).toEqual(["calc((100% - 6px) / 1 - 2px)", "calc((100% - 6px) / 1 - 2px)"]);
   // 15 минут под пальцем тоже 30 пикселей, а не 18
-  expect(coffee!.style.height).toBe("30px");
+  expect(coffee!.style.height).toBe("31px");
   expect(all(".pui-week-hours > span")[12]!.style.top).toBe("832px");
   // Касание отсчитывает время по той же высоте: 13:00 это 832 пикселя
   const column = $(".pui-week-col[data-day='2026-12-02']");
   stubRect(column, { top: 0, width: 300, height: 1536 });
   await tap(column, "touch", { clientY: 840 });
   expect(text($(".pui-week-ghost[data-touch]", column))).toBe("13:00");
-  expect($(".pui-week-ghost[data-touch]", column).style.height).toBe("30px");
+  expect($(".pui-week-ghost[data-touch]", column).style.height).toBe("31px");
   await tap(column, "touch", { clientY: 850 });
   expect(onSlotClick).toHaveBeenLastCalledWith({ date: "2026-12-02", time: "13:00" });
   // Мышью час 48

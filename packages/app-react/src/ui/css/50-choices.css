@@ -157,8 +157,9 @@
   /* Варианты столбиком */
   .pui-radios { display: flex; flex-direction: column; gap: 16px; }
   /* От подписи до первого варианта 16, как шаг между вариантами: в вебе список вариантов стоит в 16 от вопроса (UserInvitationModal.tsx:311-331,
-     mt-4 и у вопроса, и у каждого варианта), а общий отступ поля 8 ставил подпись ближе, чем соседние варианты друг к другу */
-  .pui-field:has(> .pui-radios) > .pui-field-label { margin-bottom: 8px; }
+     mt-4 и у вопроса, и у каждого варианта), а общий отступ поля 8 ставил подпись ближе, чем соседние варианты друг к другу.
+     Флажки вопроса Questionnaire лежат в Field (внутри .pui-own-group) с тем же шагом и получают тот же отступ */
+  .pui-field:has(> .pui-radios, > .pui-own-group > .pui-radios:only-child) > .pui-field-label { margin-bottom: 8px; }
   .pui-radio-row { position: relative; display: flex; gap: 8px; min-width: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; cursor: pointer; }
   .pui-radio { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 20px; height: 20px; margin: 0; border-radius: 50%; background: var(--pui-background); box-shadow: inset 0 0 0 1px currentcolor; color: var(--pui-border); cursor: pointer; }
   .pui-radio::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: currentcolor; opacity: 0; scale: 0; transition: scale 0.3s cubic-bezier(0.31, 0.57, 0.37, 1.61), opacity 0.3s; }

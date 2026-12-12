@@ -46,13 +46,13 @@ export interface SidebarProps extends Base<HTMLDivElement> {
   value?: string;
   /** Выбрали пункт. Значение, а не событие. Промис не нужен: выбор мгновенный */
   onChange?: (id: string) => unknown;
-  /** Над пунктами: название пространства, `Person`, поиск */
+  /** Строка над пунктами: название или логотип пространства слева, справа кнопка сворачивания. В свёрнутом меню остаётся первый элемент `header` (логотип или `Avatar`, у `Avatar` здесь мягкая тень), под ним кнопка, остальное скрыто */
   header?: ReactNode;
   /** Под пунктами: учётная запись, подсказка, `Button` */
   footer?: ReactNode;
   /** Меню свёрнуто в значки. Работает вместе с `onCollapsedChange`, и тогда у каждого пункта должен быть значок */
   collapsed?: boolean;
-  /** Нажали «Свернуть» или «Развернуть». Кнопка стоит над пунктами. Пока свойства нет, кнопки нет */
+  /** Нажали «Свернуть» или «Развернуть». Кнопка стоит в строке над пунктами, справа от `header`. Пока свойства нет, кнопки нет */
   onCollapsedChange?: (collapsed: boolean) => unknown;
   /** Содержимое справа от меню: экран выбранного раздела. В узком месте меню становится кнопкой с названием раздела над ним */
   children?: ReactNode;
@@ -111,15 +111,19 @@ export function Sidebar({ label = "Разделы", items, value, onChange, head
             <Icon name={open ? "chevron-up" : "chevron-down"} size={16} />
           </Button>
           <div id={listId} className="pui-sidebar-panel" onClickCapture={(event) => (event.target as Element).closest(".pui-sidebar-item") && setOpen(false)}>
-            {collapsible && (
-              <IconButton
-                icon={shut ? "panel-left-open" : "panel-left-close"}
-                label={shut ? "Развернуть меню" : "Свернуть меню"}
-                className="pui-sidebar-collapse"
-                onClick={() => onCollapsedChange(!shut)}
-              />
+            {(header || collapsible) && (
+              <div className="pui-sidebar-top">
+                {header && <div className="pui-sidebar-header">{header}</div>}
+                {collapsible && (
+                  <IconButton
+                    icon={shut ? "panel-left-open" : "panel-left-close"}
+                    label={shut ? "Развернуть меню" : "Свернуть меню"}
+                    className="pui-sidebar-collapse"
+                    onClick={() => onCollapsedChange(!shut)}
+                  />
+                )}
+              </div>
             )}
-            {header && <div className="pui-sidebar-header">{header}</div>}
             <div className="pui-sidebar-groups">
               {groupsOf(items).map((group, index) => {
                 const entries = group.items.map((item) => (

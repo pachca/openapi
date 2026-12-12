@@ -311,6 +311,11 @@ test("Sidebar: сворачиваемая группа как папка чат�
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).toContain(".pui-sidebar-group[data-closed] > .pui-sidebar-group-items { display: none; }");
   expect(css).toContain("[data-closed] > .pui-sidebar-group-toggle > .pui-sidebar-caret { rotate: -90deg; }");
+  // Строка над пунктами: header слева, кнопка справа; в свёрнутом широком меню логотип сверху, кнопка под ним, лишнее из header скрыто
+  expect(css).toContain(".pui-sidebar-collapse { flex: none; margin: 0 6px 0 auto; }");
+  expect(css).toContain("@container pui (min-width: 700.02px) {");
+  expect(css).toContain("[data-collapsed] > .pui-sidebar .pui-sidebar-top { flex-direction: column; gap: 8px; }");
+  expect(css).toContain("[data-collapsed] > .pui-sidebar .pui-sidebar-header > :not(:first-child)");
   // В меню, свёрнутом в значки, пункты свёрнутых групп видны
   expect(css).toContain("[data-collapsed] > .pui-sidebar .pui-sidebar-group[data-closed] > .pui-sidebar-group-items { display: flex; }");
 });

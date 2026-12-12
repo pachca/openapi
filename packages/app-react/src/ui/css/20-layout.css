@@ -8,6 +8,10 @@
   /* Черта выбранной вкладки лежит поверх нижней границы, как в вебе */
   .pui-page-head > .pui-page-tabs > .pui-tabs { margin-bottom: -1px; }
   .pui-page-head > .pui-page-tabs .pui-tabs-list { align-items: flex-start; height: 60px; }
+  /* У Page внутри экрана шапка в рамке с overflow: hidden, и всё, что лежит поверх нижней границы, обрезается: черта выбранной вкладки
+     из 2 пикселей оставалась в 1. Там черта целиком над рамкой: вкладки заканчиваются там, где рамка начинается */
+  .pui-page-inside > .pui-page-head > .pui-page-tabs > .pui-tabs { margin-bottom: 0; }
+  .pui-page-inside > .pui-page-head > .pui-page-tabs .pui-tabs-list { height: 59px; }
   .pui-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; min-height: 59px; margin-left: auto; padding: 9px 20px; }
   /* Шапка с заголовком, сетка. Широкое окно: сверху заголовок, поиск и кнопки, ниже вкладки. Узкое окно, как у экрана «Участники» в вебе:
      заголовок и кнопки (значками), вкладки второй строкой, поиск третьей на всю ширину. Каждая строка 60 пикселей вместе с линией под ней.

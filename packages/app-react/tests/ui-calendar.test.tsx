@@ -630,6 +630,8 @@ test("Steps: слова состояний, текущий шаг, даты, о�
   expect(all(".pui-steps-status").map(text)).toEqual(["Согласовано", "Отклонено", "На согласовании", "Ожидает", "Пропущено"]);
   // Статус шага значком Badge: зелёный, красный, синий, у ожидающих и пропущенных серый
   expect(all(".pui-steps-status").map((badge) => badge.className.match(/pui-badge-(\w+)/)?.[1])).toEqual(["green", "red", "blue", "gray", "gray"]);
+  // Сотрудник шага это Person: имя 500, как везде
+  expect(all(".pui-steps-meta .pui-person.pui-steps-person .pui-person-name").length).toBeGreaterThan(0);
   expect(all("li[aria-current='step']").map((el) => text($(".pui-steps-title", el)))).toEqual(["Финансовый директор"]);
   expect(all(".pui-steps-date").map(text)).toEqual(["1 декабря в 10:15", "2 декабря 2025 г.", "2 декабря"]);
   expect(all(".pui-steps-note-red").map(text)).toEqual(["Нет счёта"]);

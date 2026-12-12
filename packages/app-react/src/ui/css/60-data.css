@@ -175,16 +175,9 @@
   /* Ячейки 13/16, первый столбец и сотрудник в любой ячейке 14/20, как в таблицах веба */
   .pui-table td { height: 44px; font-size: 13px; line-height: 16px; }
   .pui-table td .pui-person { font-size: 14px; line-height: 20px; }
-  /* Теги в ячейке строкой, как CustomTagList inline в таблице сотрудников веба: текст 12/16, через 12, кольцо 12 толщиной 2
-     в цвете тега и 6 до текста (TagColorDot appearance="outline"). Строку обрезает многоточием сама ячейка, в узкой ячейке
-     на всю ширину теги переносятся между собой: отступ справа, как mr-3 last:mr-0 веба, остаётся в конце строки */
-  .pui-table td .pui-tag { display: inline; margin-right: 12px; font-size: 12px; line-height: 16px; white-space: nowrap; vertical-align: baseline; }
+  /* Теги в ячейке строкой: тот же тег с кружком 20, что везде, через 12. Строку обрезает многоточием сама ячейка */
+  .pui-table td .pui-tag { margin-right: 12px; white-space: nowrap; }
   .pui-table td .pui-tag:last-child { margin-right: 0; }
-  .pui-table td .pui-tag > .pui-dot { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: middle; }
-  /* Тег без цвета в таблице только названием, как CustomTagList в таблице сотрудников веба (CustomTagList.tsx:61: кружок только при color_id) */
-  .pui-table td .pui-tag-plain > .pui-dot { display: none; }
-  .pui-table td .pui-tag > .pui-dot::before { display: block; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid var(--pui-own, var(--pachca-primary)); background: none; }
-  .pui-table td .pui-tag-text { display: inline; overflow: visible; }
   .pui-table tbody > tr:last-child > td { border-bottom: 0; }
   .pui-table th[style], .pui-table td[style] { width: var(--pui-width); min-width: var(--pui-width); max-width: var(--pui-width); }
   .pui-table .pui-table-grow { width: 100%; min-width: 270px; max-width: 0; }

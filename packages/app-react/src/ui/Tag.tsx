@@ -15,7 +15,7 @@ export interface TagProps extends Base<HTMLSpanElement> {
 /** Тег сотрудника или записи, как в Пачке: цветной кружок и название. Длинное название обрезается многоточием. Не нажимается; плашку со статусом рисует `Badge`. В ячейке таблицы тег сам мельче: кольцо 12 пикселей и текст 12/16, теги в строку через 12 пикселей, как в таблице сотрудников Пачки. Кладите теги в ячейку подряд, без `Row`. */
 export function Tag({ children, tone, color, className, style, id, ref }: TagProps) {
   return (
-    <span ref={ref} id={id} style={style} className={cx("pui-tag", !color && !tone && "pui-tag-plain", className)}>
+    <span ref={ref} id={id} style={style} className={cx("pui-tag", className)}>
       <Dot size="lg" {...(color ? { color } : tone ? { tone } : { color: "var(--pui-accent-elevated)" })} />
       <span className="pui-tag-text" title={typeof children === "string" ? children : undefined}>
         {children}

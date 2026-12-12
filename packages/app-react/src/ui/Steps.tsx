@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Avatar } from "./Avatar.js";
+import { Person } from "./Person.js";
+import { PersonCard, type PersonCardPerson } from "./PersonCard.js";
 import { Badge, type BadgeProps } from "./Badge.js";
 import { Icon } from "./Icon.js";
 import type { Base } from "./internal/base.js";
@@ -16,6 +17,8 @@ export interface StepPerson {
   name: string;
   /** Адрес фото */
   src?: string | null;
+  /** Карточка сотрудника по наведению на имя, как в Пачке: ник, должность, почта, теги. Без неё имя не открывается */
+  card?: Omit<PersonCardPerson, "name" | "src">;
 }
 
 /** Шаг цепочки. */
@@ -41,6 +44,12 @@ export interface StepsProps extends Base<HTMLDivElement> {
   items: readonly StepItem[];
   /** Слова состояний: согласование или процесс. @default "approval" */
   kind?: "approval" | "process";
+}
+
+/** Сотрудник шага: `Person`, имя 500 как везде; с `card` наведение на имя открывает карточку сотрудника */
+function StepWho({ person }: { person: StepPerson }) {
+  const who = <Person className="pui-steps-person" name={person.name} src={person.src} />;
+  return person.card ? <PersonCard person={{ name: person.name, src: person.src, ...person.card }}>{who}</PersonCard> : who;
 }
 
 /** Статус шага значком: цвет по состоянию */
@@ -88,10 +97,7 @@ export function Steps({ label, items, kind = "approval", className, style, id, r
                 {(item.person || date) && (
                   <p className="pui-steps-meta">
                     {item.person && (
-                      <span className="pui-steps-person">
-                        <Avatar name={item.person.name} src={item.person.src} size={20} decorative />
-                        <span className="pui-steps-name">{item.person.name}</span>
-                      </span>
+                      <StepWho person={item.person} />
                     )}
                     {item.person && date && (
                       <>

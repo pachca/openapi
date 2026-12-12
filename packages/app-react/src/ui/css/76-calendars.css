@@ -278,8 +278,7 @@
   .pui-steps-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 500; overflow-wrap: anywhere; }
   .pui-steps-skipped .pui-steps-title { color: var(--pui-muted); }
   .pui-steps-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
-  .pui-steps-person { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; color: var(--pui-foreground); }
-  .pui-steps-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-steps-person { gap: 6px; color: var(--pui-foreground); }
   .pui-steps-note { position: relative; margin-top: 6px; padding: 6px 10px 6px 12px; overflow: hidden; border-radius: var(--pui-radius-s); background: var(--pui-accent); overflow-wrap: anywhere; }
   /* Обрезается текст внутри: у самой заметки отступ, и пятая строка выглядывала бы в нём */
   .pui-steps-note-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }

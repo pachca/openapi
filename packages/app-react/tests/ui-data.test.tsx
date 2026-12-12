@@ -305,7 +305,7 @@ test("Counter, Dot, EmojiIcon", async () => {
   expect(dots.map((dot) => dot.getAttribute("aria-label"))).toEqual([null, "Непрочитано"]);
   expect(dots[0]!.getAttribute("aria-hidden")).toBe("true");
   expect($(".pui-emoji", el).getAttribute("aria-hidden")).toBe("true");
-  // Цвет кружка одной переменной: её же берёт кольцо тега в таблице
+  // Цвет кружка одной переменной: её же берёт кружок тега
   const css = readFileSync("src/ui/css/60-data.css", "utf8");
   expect(css).toContain(".pui-dot-green { --pui-own: var(--pui-green); }");
   expect(css).not.toContain(".pui-dot-green::before");
@@ -346,9 +346,8 @@ test("Tag: крупный кружок цвета тега и название, 
   // Без цвета кружок бледный, как у тега без цвета в вебе (UserCustomTags.tsx: var(--color-accent-elevated))
   expect($(".pui-dot", tags[0]!).style.getPropertyValue("--pui-own")).toBe("var(--pui-accent-elevated)");
   expect($(".pui-dot", tags[0]!).classList.contains("pui-dot-gray")).toBe(false);
-  // В ячейке таблицы тег без цвета только названием, как в таблице сотрудников веба (CustomTagList.tsx:61)
-  expect(tags.map((tag) => tag.classList.contains("pui-tag-plain"))).toEqual([true, false, false]);
-  expect(readFileSync("src/ui/css/60-data.css", "utf8")).toContain(".pui-table td .pui-tag-plain > .pui-dot { display: none; }");
+  // Тег без цвета везде с бледным кружком, и в ячейке таблицы тоже
+  expect(tags.map((tag) => tag.classList.contains("pui-tag-plain"))).toEqual([false, false, false]);
   expect($(".pui-dot", tags[1]!).style.getPropertyValue("--pui-own")).toBe("#8739E5");
   expect($(".pui-dot", tags[2]!).classList.contains("pui-dot-green")).toBe(true);
   // Обрезанное название видно целиком под указателем, как title тега в вебе
@@ -361,7 +360,7 @@ test("Tag: крупный кружок цвета тега и название, 
   expect($(".pui-tag-text", el).hasAttribute("title")).toBe(false);
 });
 
-test("Tag в таблице: строкой, кольцо 12 и текст 12/16 через 12, как теги в таблице сотрудников веба", async () => {
+test("Tag в таблице: строкой через 12, тот же тег с кружком 20, что везде", async () => {
   const rows = [{ id: 1, name: "Анна", tags: ["Финансы", "Москва"] }];
   const el = await render(
     <Table
@@ -376,11 +375,10 @@ test("Tag в таблице: строкой, кольцо 12 и текст 12/16
   );
   expect(el.querySelector(".pui-table td > .pui-tag + .pui-tag")).not.toBeNull();
   const css = readFileSync("src/ui/css/60-data.css", "utf8");
-  expect(css).toMatch(/\.pui-table td \.pui-tag \{ display: inline; margin-right: 12px; font-size: 12px; line-height: 16px;/);
+  expect(css).toContain(".pui-table td .pui-tag { margin-right: 12px; white-space: nowrap; }");
   expect(css).toContain(".pui-table td .pui-tag:last-child { margin-right: 0; }");
-  expect(css).toMatch(/\.pui-table td \.pui-tag > \.pui-dot \{[^}]*width: 12px; height: 12px; margin-right: 6px/);
-  expect(css).toMatch(/\.pui-table td \.pui-tag > \.pui-dot::before \{[^}]*border: 2px solid var\(--pui-own, var\(--pachca-primary\)\); background: none;/);
-  expect(css).toContain(".pui-table td .pui-tag-text { display: inline; overflow: visible; }");
+  // Кольца и мелкого текста у тега в таблице нет
+  expect(css).not.toContain(".pui-table td .pui-tag > .pui-dot");
 });
 
 // ---------------------------------------------------------------- Banner, Empty, Loading, ErrorScreen

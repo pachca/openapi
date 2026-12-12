@@ -650,10 +650,12 @@ test("css окон: во весь экран уже 720 и выезжает сп
   // Уведомление и на телефоне справа по размеру текста, в 24 px от краёв
   expect(css).toContain(".pui-toasts { position: fixed; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom));");
   expect(css).not.toMatch(/\.pui-toast \{ left: 0; width: auto/);
-  // Пункт в две строки: название 13/16 600, пояснение 12 на 2 ниже, значок приглушён, галочка нет
+  // Пункт в две строки: ширина 320
   expect(css).toMatch(/\.pui-menu:has\(\.pui-menu-item-tall\) \{ width: min\(320px, var\(--available-width\)\); \}/);
-  expect(css).toMatch(/\.pui-menu-item-tall \.pui-menu-label \{ font-size: 13px; line-height: 16px; font-weight: 600; \}/);
-  expect(css).toMatch(/\.pui-menu-item-tall:not\(\.pui-menu-item-red\) > \.pui-icon:not\(\.pui-menu-check\) \{ color: var\(--pui-muted\); \}/);
+  // Название и значок как у обычного пункта, пояснение обычным шрифтом: своих правил у двухстрочного пункта для них нет
+  expect(css).not.toMatch(/\.pui-menu-item-tall \.pui-menu-label/);
+  expect(css).not.toMatch(/\.pui-menu-item-tall \.pui-menu-description/);
+  expect(css).toMatch(/\.pui-menu-description \{ color: var\(--pui-muted\); font-size: 13px; line-height: 16px; font-weight: 400;/);
 });
 
 test("css ContextMenu: строки в обёртках с чертой и углами списка, под открытым меню подсвечены", () => {

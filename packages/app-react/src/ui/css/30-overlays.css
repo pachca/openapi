@@ -75,14 +75,10 @@
   /* Подпись группы, как в меню веба (Navigation.tsx: GroupLabel px-2.5 py-2 text-base text-muted, truncate): не цель
      нажатия, поэтому и на телефоне 36 в высоту */
   .pui-menu-group-label { padding: 8px 10px; overflow: hidden; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; cursor: default; -webkit-user-select: none; user-select: none; }
-  /* Пункты в две строки, как меню «Новый чат» веба: меню шириной 320, название 13/16 600, пояснение 12 px 500 на 2 ниже,
-     значок приглушён и опущен на 2 px к названию */
+  /* Пункты в две строки: название как у обычного пункта (14/20, 500, цвет текста, значок того же цвета), пояснение под ним обычным
+     шрифтом 13/16 приглушённым цветом. Значок стоит у первой строки */
   .pui-menu:has(.pui-menu-item-tall) { width: min(320px, var(--available-width)); }
   .pui-menu-item-tall { align-items: flex-start; max-width: 320px; }
-  .pui-menu-item-tall .pui-menu-label { font-size: 13px; line-height: 16px; font-weight: 600; }
-  .pui-menu-item-tall .pui-menu-description { margin-top: 2px; font-size: 12px; line-height: 16.5px; font-weight: 500; }
-  .pui-menu-item-tall > .pui-icon:not(.pui-menu-check) { margin-top: 2px; }
-  .pui-menu-item-tall:not(.pui-menu-item-red) > .pui-icon:not(.pui-menu-check) { color: var(--pui-muted); }
   /* Под пальцем base-ui пункт не подсвечивает: отклик даёт :active, строка не ниже 44 px.
      Сочетание клавиш на телефоне не нажать: оно не показано, число в конце остаётся */
   @media (hover: none) {

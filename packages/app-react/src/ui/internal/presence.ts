@@ -1,4 +1,4 @@
-// Когда сотрудник был в сети, словами веба Пачки: «Был(а) в сети 5 мин назад».
+// Когда сотрудник был в сети, словами: «Был(а) в сети 5 мин назад».
 import { WEEKDAYS_SHORT } from "./dates.js";
 import { parseWhen } from "./schedule.js";
 import { fromMinutes } from "./times.js";
@@ -35,7 +35,7 @@ export function lastSeenText(moment: string, now: Date = new Date()): string | u
   return `Был(а) в сети ${when}`;
 }
 
-/** Точка «в сети» на аватаре, как UserAvatar веба: `online` и `away`, иначе точки нет. */
+/** Точка «в сети» на аватаре: `online` и `away`, иначе точки нет. */
 export function presenceOf(presence: string | undefined): "online" | "away" | undefined {
   return presence === "online" || presence === "away" ? presence : undefined;
 }
@@ -44,7 +44,7 @@ export function presenceOf(presence: string | undefined): "online" | "away" | un
 export const presenceText = (dot: "online" | "away"): string => (dot === "online" ? "в сети" : "нет на месте");
 
 /**
- * Срок статуса словами веба (UserStatus.tsx: formatUntilDateWithTime, isStatusExpiresEndOfDay): «Сегодня», если статус кончается
+ * Срок статуса словами: «Сегодня», если статус кончается
  * в ближайшую полночь, «до 18:00» в тот же день, «до 12.12 18:00» позже. Прошедший срок `undefined`, непонятный тоже, с предупреждением.
  */
 export function statusUntilText(until: string, now: Date = new Date()): string | undefined {
@@ -62,7 +62,7 @@ export function statusUntilText(until: string, now: Date = new Date()): string |
 }
 
 /**
- * Статус строкой рядом с именем, как getUserStatusTitle веба (UserStatus.tsx): название и «до 18:00», если срок сегодня,
+ * Статус строкой рядом с именем: название и «до 18:00», если срок сегодня,
  * «до 12.12» без времени, если позже. Без названия строки нет, прошедший или непонятный срок не пишется.
  */
 export function statusLineText(title: string | undefined, until: string | undefined, now: Date = new Date()): string | undefined {

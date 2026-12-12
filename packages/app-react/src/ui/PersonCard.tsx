@@ -65,7 +65,7 @@ const DELAY = 450;
 const GAP = 8;
 
 /**
- * Теги в одну строку, как UserGroupTags веба: невидимая копия меряет теги и счётчик, лишние уходят в «+N» с кружками первых
+ * Теги в одну строку: невидимая копия меряет теги и счётчик, лишние уходят в «+N» с кружками первых
  * трёх скрытых и их названиями в подсказке. Скрытые теги не убраны, а спрятаны: диктор прочитает все. Без наведения (телефон)
  * подсказок нет, поэтому CSS переносит теги на нужное число строк, а «+N» и копию не показывает.
  */
@@ -79,7 +79,7 @@ function PersonTags({ tags }: { tags: readonly (string | PersonCardTag)[] }) {
     const el = box.current;
     if (!el) return;
     const measure = () => {
-      // offsetWidth, а не getBoundingClientRect: карточка появляется с масштабом, как в вебе. Не разложено (ширина 0): все теги
+      // offsetWidth, а не getBoundingClientRect: карточка появляется с масштабом. Не разложено (ширина 0): все теги
       const width = el.clientWidth;
       if (width === 0) return setFit(n);
       const widths = [...el.querySelectorAll<HTMLElement>(".pui-pcard-measure > .pui-tag")].map((tag) => tag.offsetWidth);
@@ -161,7 +161,7 @@ export function PersonCard({ person, children, actions, onOpenChange, className,
   const name = person ? person.name : person === null ? "Сотрудник не найден" : "Загрузка";
   const dot = presenceOf(person?.presence);
   const seen = person && !dot && person.lastSeen ? lastSeenText(person.lastSeen) : undefined;
-  // Кнопки видны и пока сотрудник грузится, как в вебе (UserPopper рисует их до загрузки), у ненайденного их нет
+  // Кнопки видны и пока сотрудник грузится, у ненайденного их нет
   const actionsBlock = actions && (
     <div
       className="pui-pcard-actions"

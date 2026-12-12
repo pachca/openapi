@@ -1,14 +1,12 @@
-// Блок кода: общий для CodeBlock и тройных кавычек в Markdown, как CodeBlockHighlighted в Markup.tsx веба
+// Блок кода: общий для CodeBlock и тройных кавычек в Markdown
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type Ref } from "react";
 import { CopyButton } from "../CopyButton.js";
 import { IconButton } from "../IconButton.js";
 import { cx } from "./cx.js";
 import { loadedHighlighter, loadHighlighter } from "./highlight.js";
 
-// Подписи языков сразу, до загрузки раскраски: имена как beautifyLowlightLanguage веба, псевдонимы как LANGUAGE_ALIASES веба
-// и грамматик highlight.js. Язык, которого здесь нет, подписан как есть. Одно отличие нарочно: html, xhtml и svg веб сводит
-// к грамматике xml и подписывает «XML» (SyntaxHighlighter.tsx: xml: ['xml', 'html', 'xhtml', 'svg']), здесь подпись та, что
-// написал автор, а раскраска та же xml
+// Подписи языков сразу, до загрузки раскраски: имена, псевдонимы и псевдонимы грамматик highlight.js. Язык, которого здесь
+// нет, подписан как есть. html, xhtml и svg раскрашиваются грамматикой xml, но подпись у них та, что написал автор
 const LANGS: Record<string, string> = {
   js: "JavaScript",
   jsx: "JavaScript",
@@ -69,7 +67,7 @@ const LANGS: Record<string, string> = {
   pwsh: "PowerShell",
 };
 
-// Переносить ли строки: один выбор на все блоки кода приложения, запомнен, как wrap-code в localStorage веба
+// Переносить ли строки: один выбор на все блоки кода приложения, запомнен в localStorage
 const KEY = "pachca:wrap-code";
 const listeners = new Set<() => void>();
 let wrap: boolean | undefined;

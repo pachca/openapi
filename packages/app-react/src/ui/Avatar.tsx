@@ -27,7 +27,7 @@ export interface AvatarProps extends Base<HTMLSpanElement> {
 // У 112 и 240 значок крупнее набора Icon: 40 и 80 задаёт 60-data.css, здесь только начальный размер
 const ICON_SIZES = { 20: 12, 28: 16, 36: 20, 48: 28, 60: 28, 88: 28, 112: 28, 240: 28 } as const;
 
-/** Номер цвета по имени: то же правило, что у веба, поэтому цвета совпадают. */
+/** Номер цвета по имени: правило то же, что в Пачке, поэтому цвет у сотрудника тот же. */
 function colorOf(name: string): number {
   let hash = 0;
   for (const char of name.trim()) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;

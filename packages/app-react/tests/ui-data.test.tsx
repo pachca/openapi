@@ -137,7 +137,7 @@ test("Avatar: точка «в сети» с вырезом, как в Пачке
   expect([...online!.children].map((child) => child.className)).toEqual([expect.stringMatching(/^pui-avatar-face pui-avatar-c\d$/)]);
 });
 
-test("CSS: точка и вырез аватара по размерам веба (ui/Avatar.tsx: compoundVariants и CLIP_PATHS)", () => {
+test("CSS: точка и вырез аватара для каждого размера", () => {
   const css = readFileSync("src/ui/css/60-data.css", "utf8");
   const vars = (selector: string) => {
     const body = new RegExp(`\\n\\s*${selector.replace(/\./g, "\\.")} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
@@ -153,7 +153,7 @@ test("CSS: точка и вырез аватара по размерам веб�
   expect(vars(".pui-avatar-88")).toEqual(["14px", "6px", cut("9px", "75px")]);
   expect(vars(".pui-avatar-112")).toEqual(["14px", "10px", cut("9px", "95px")]);
   expect(vars(".pui-avatar-240")).toEqual(["14px", "28px", cut("9px", "205px")]);
-  // Квадрат приложения от 48 как значок приложения в макетах веба (AppIcon): доля 28% и жирная буква 26 у 48 и 44 у 88
+  // Квадрат приложения от 48: доля 28% и жирная буква 26 у 48 и 44 у 88
   expect(css).toContain(".pui-avatar-square:is(.pui-avatar-48, .pui-avatar-60, .pui-avatar-88, .pui-avatar-112, .pui-avatar-240) { border-radius: 28%; font-weight: 700; }");
   expect(css).toContain(".pui-avatar-square.pui-avatar-48 { font-size: 26px; }");
   expect(css).toContain(".pui-avatar-square.pui-avatar-88 { font-size: 44px; }");
@@ -250,7 +250,7 @@ test("Person: статус эмодзи после имени, название 
   const emoji = $(".pui-status-emoji", el);
   expect(text(emoji)).toBe("🏖");
   expect(emoji.getAttribute("aria-label")).toBe("Статус: В отпуске, до 12.12 18:00");
-  // Название и срок написаны рядом словами строки веба: CSS показывает их только без наведения (телефон), там подсказки нет
+  // Название и срок написаны рядом строкой: CSS показывает их только без наведения (телефон), там подсказки нет
   expect(text($(".pui-status-text", el))).toBe("В отпуске до 12.12");
   expect($(".pui-status-text", el).getAttribute("aria-hidden")).toBe("true");
   expect(readFileSync("src/ui/css/60-data.css", "utf8")).toContain(".pui-person-who > .pui-status { flex-shrink: 1000; min-width: 14px; }");
@@ -275,7 +275,7 @@ test("AvatarGroup: первые три и число остальных, име�
   expect(text(el)).toBe("");
 });
 
-test("Badge: `md` выше на 4, как Label size=mid веба", async () => {
+test("Badge: `md` выше на 4", async () => {
   const el = await render(
     <>
       <Badge>Гость</Badge>
@@ -311,7 +311,7 @@ test("Counter, Dot, EmojiIcon", async () => {
   expect(css).not.toContain(".pui-dot-green::before");
 });
 
-test("Dot с подписью: кружок 12 через 6 от текста, как «В сети» в профиле веба, текст читается сам", async () => {
+test("Dot с подписью: кружок 12 через 6 от текста, текст читается сам", async () => {
   const el = await render(
     <>
       <Dot tone="green">В сети</Dot>
@@ -343,14 +343,14 @@ test("Tag: крупный кружок цвета тега и название, 
   const tags = all(".pui-tag", el);
   expect(tags.map(text)).toEqual(["Вся_компания", "Design", "Найм"]);
   expect(tags.every((tag) => $(".pui-dot", tag).classList.contains("pui-dot-lg"))).toBe(true);
-  // Без цвета кружок бледный, как у тега без цвета в вебе (UserCustomTags.tsx: var(--color-accent-elevated))
+  // Без цвета кружок бледный, а не серый
   expect($(".pui-dot", tags[0]!).style.getPropertyValue("--pui-own")).toBe("var(--pui-accent-elevated)");
   expect($(".pui-dot", tags[0]!).classList.contains("pui-dot-gray")).toBe(false);
   // Тег без цвета везде с бледным кружком, и в ячейке таблицы тоже
   expect(tags.map((tag) => tag.classList.contains("pui-tag-plain"))).toEqual([false, false, false]);
   expect($(".pui-dot", tags[1]!).style.getPropertyValue("--pui-own")).toBe("#8739E5");
   expect($(".pui-dot", tags[2]!).classList.contains("pui-dot-green")).toBe(true);
-  // Обрезанное название видно целиком под указателем, как title тега в вебе
+  // Обрезанное название видно целиком под указателем
   expect($(".pui-tag-text", tags[0]!).getAttribute("title")).toBe("Вся_компания");
   await render(
     <Tag>
@@ -451,7 +451,7 @@ test("ErrorScreen: отказ своим текстом и без повтора
   delete (globalThis as { pachca?: unknown }).pachca;
 });
 
-test("ErrorScreen: грустное лицо 28 без подложки, как ошибка ленты сообщений в вебе", async () => {
+test("ErrorScreen: грустное лицо 28 без подложки", async () => {
   await render(<ErrorScreen error={new TypeError("x")} />);
   const icon = $(".pui-error-screen > svg.pui-error-screen-icon", place);
   expect(icon.getAttribute("width")).toBe("28");
@@ -463,7 +463,7 @@ test("ErrorScreen: грустное лицо 28 без подложки, как 
   expect(rule).not.toContain("width: 60px");
 });
 
-test("Skeleton и строки-заготовки видны сразу и пульсируют, как в вебе", () => {
+test("Skeleton и строки-заготовки видны сразу и пульсируют", () => {
   const data = readFileSync("src/ui/css/60-data.css", "utf8");
   const layout = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(data.match(/\.pui-skeleton \{[^}]*\}/)![0]).not.toContain("pui-fade-in");
@@ -913,7 +913,7 @@ test("Table: флажки выбора в первой ячейке, флажо�
   );
   const el = await render(table([]));
   expect($(".pui-table", el).classList.contains("pui-table-selectable")).toBe(true);
-  // Отдельного столбца нет: флажок в первой ячейке перед её содержимым, как в вебе
+  // Отдельного столбца нет: флажок в первой ячейке перед её содержимым
   expect(all("th", el)).toHaveLength(COLUMNS.length);
   expect(all("tbody tr:first-child td", el)).toHaveLength(COLUMNS.length);
   const head = () => $<HTMLInputElement>("thead input[type=checkbox]", el);
@@ -931,7 +931,7 @@ test("Table: флажки выбора в первой ячейке, флажо�
   await render(table([2]));
   expect(head().indeterminate).toBe(false);
   expect(head().checked).toBe(true);
-  // Пока отмечено, заголовок первого столбца говорит сколько, цветом текста, как «3 участника» в вебе
+  // Пока отмечено, заголовок первого столбца говорит сколько, цветом текста
   expect(text($("th .pui-table-picked", el))).toBe("1 строка");
   expect(all("tbody tr", el).map((row) => row.hasAttribute("data-selected"))).toEqual([false, true]);
   await press(head());
@@ -1175,7 +1175,7 @@ test("Table: selectedActions справа в шапке первого стол�
   expect(css).toContain(".pui-table-lead > .pui-table-picked-actions { flex: none; margin-left: auto; margin-right: -8px; }");
 });
 
-test("Table: продолжение в CSS: наведение не красит заготовку, прокрутка не держится за неё, перелив как в вебе", () => {
+test("Table: продолжение в CSS: наведение не красит заготовку, прокрутка не держится за неё, перелив с оттенком основного цвета", () => {
   const css = readFileSync("src/ui/css/60-data.css", "utf8");
   expect(css).toMatch(/@media \(hover: hover\) \{\s*\.pui-table tbody > tr:not\(\.pui-table-wait, \.pui-table-none, \.pui-table-more\):hover/);
   expect(css).not.toContain(".pui-table-wait:hover > td");

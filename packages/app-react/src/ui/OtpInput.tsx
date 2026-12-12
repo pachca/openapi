@@ -20,7 +20,7 @@ export interface OtpInputProps extends FieldBase, Omit<Base<HTMLDivElement>, "re
   /**
    * Код набран целиком: проверьте его. Вернули промис: пока он идёт, ячейки только для чтения и бледнее. Промис выполнился: ячейки
    * зелёные, код принят. Отказ: его текст под полем, ячейки красные и вздрагивают, код стирается для нового набора, первый знак убирает
-   * отказ. Так же код входа в вебе Пачки
+   * отказ
    */
   onComplete?: (value: string) => unknown;
   /** Поставить курсор в первую ячейку, когда экран открылся */
@@ -29,17 +29,17 @@ export interface OtpInputProps extends FieldBase, Omit<Base<HTMLDivElement>, "re
   name?: string;
 }
 
-/** Поле для кода из СМС или письма: отдельная ячейка на каждый знак, между половинами кода чёрточка, курсор сам идёт дальше, код можно вставить целиком, браузер и телефон подставляют его из сообщения. Поле стоит по центру, как код входа в вебе. В узком месте ячейки сжимаются. */
+/** Поле для кода из СМС или письма: отдельная ячейка на каждый знак, между половинами кода чёрточка, курсор сам идёт дальше, код можно вставить целиком, браузер и телефон подставляют его из сообщения. Поле стоит по центру. В узком месте ячейки сжимаются. */
 export function OtpInput({ value, onChange, length = 6, kind = "digits", mask, onComplete, autoFocus, name, className, style, id, ...field }: OtpInputProps) {
-  // Отказ проверки под полем, а не уведомлением, как код входа в вебе (widgets/signin): ячейки красные и вздрагивают
+  // Отказ проверки под полем, а не уведомлением: ячейки красные и вздрагивают
   const [refused, setRefused] = useState<string>();
   // Код, который проверка приняла: пока он в поле, ячейки зелёные
   const [accepted, setAccepted] = useState<string>();
   const [shake, setShake] = useState(false);
   const shown = { ...field, error: field.error || refused };
   const ids = useField(shown, id);
-  // Пока проверяется набранный код, ячейки только для чтения: как CodeInput веба (readOnly и aria-busy), фокус остаётся на месте
-  // После отказа код стирается и курсор встаёт в первую ячейку, как в вебе: код набирают заново, и готовый снова проверяется
+  // Пока проверяется набранный код, ячейки только для чтения (readOnly и aria-busy), фокус остаётся на месте
+  // После отказа код стирается и курсор встаёт в первую ячейку: код набирают заново, и готовый снова проверяется
   const root = useRef<HTMLDivElement>(null);
   const retype = useRef(false);
   const [busy, run] = useBusy((error) => {
@@ -98,14 +98,14 @@ export function OtpInput({ value, onChange, length = 6, kind = "digits", mask, o
       >
         {Array.from({ length }, (_, index) => (
           <Fragment key={index}>
-            {/* Каждая ячейка сообщает об ошибке сама, как aria-invalid у ячеек CodeInput веба */}
+            {/* Каждая ячейка сообщает об ошибке сама через aria-invalid */}
             <OTPField.Input
               className="pui-otp-cell"
               autoFocus={autoFocus && index === 0}
               aria-label={index === 0 ? undefined : `Символ ${index + 1} из ${length}`}
               aria-invalid={ids.error ? true : undefined}
             />
-            {/* Чёрточка между половинами кода чётной длины, как в вебе */}
+            {/* Чёрточка между половинами кода чётной длины */}
             {index + 1 === length / 2 && <span className="pui-otp-dash" aria-hidden="true" />}
           </Fragment>
         ))}

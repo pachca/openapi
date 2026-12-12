@@ -11,8 +11,8 @@ interface KeyboardFocus {
 const typed = (target: EventTarget) => target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.classList.contains("pui-control-input"));
 
 /**
- * Поле только для чтения: обводка фокуса видна, только когда на него перешли с клавиатуры. После нажатия мышью или пальцем её нет,
- * как у поля только для чтения в вебе. `:focus-visible` тут не помогает: браузер считает его у любого поля ввода.
+ * Поле только для чтения: обводка фокуса видна, только когда на него перешли с клавиатуры. После нажатия мышью или пальцем её нет.
+ * `:focus-visible` тут не помогает: браузер считает его у любого поля ввода.
  */
 export function useKeyboardFocus(enabled: boolean | undefined): KeyboardFocus {
   const [keyboard, setKeyboard] = useState(false);

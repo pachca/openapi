@@ -86,7 +86,7 @@ test("Page: без вкладок и кнопок верхней строки н
   expect(el.querySelectorAll("main")).toHaveLength(1);
   expect(el.querySelectorAll(".pui-page-head")).toHaveLength(1);
   expect(el.querySelectorAll(".pui-page-inside")).toHaveLength(1);
-  // По умолчанию во всю ширину, как списки и таблицы в вебе: предела 1120 нет
+  // По умолчанию во всю ширину: предела 1120 нет
   expect(el.querySelectorAll(".pui-page-full")).toHaveLength(2);
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).not.toContain("pui-page-wide");
@@ -169,7 +169,7 @@ test("Page: шапка без заголовка с поиском в узком
   );
 });
 
-test("Page и Toolbar: в узком месте отступы колонки 12, как @max-sm:p-3 в вебе; поиск в строке фильтров своей строкой, кнопки ниже", () => {
+test("Page и Toolbar: в узком месте отступы колонки 12; поиск в строке фильтров своей строкой, кнопки ниже", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).toMatch(/@container pui \(max-width: 511\.98px\) \{\s+\.pui-page-column \{ --pui-gutter: 12px; \}/);
   expect(css).toContain(".pui-toolbar-start:has(> .pui-search) { flex-basis: 100%; }");
@@ -206,7 +206,7 @@ test("Toolbar: без фильтров и кнопок строки нет", asy
   expect(document.querySelector(".pui-toolbar")).toBeNull();
 });
 
-test("Toolbar: первая на экране остаётся наверху, как фильтры тредов в вебе; вторая и в карточке нет", async () => {
+test("Toolbar: первая на экране остаётся наверху; вторая и в карточке нет", async () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   const rule = css.match(/\n  (:is\([^\n]*\) > \.pui-toolbar:first-child) \{ position: sticky; top: 0; z-index: 10;[^\n]*\}/);
   expect(rule).not.toBeNull();
@@ -1081,7 +1081,7 @@ test("LoadMore: карточки в той же строке сетки коне
   expect(load).toHaveBeenCalledTimes(2);
 });
 
-test("ListItem в узком месте: сумма под описанием, кнопки в конце остаются справа, как строки ботов в вебе", () => {
+test("ListItem в узком месте: сумма под описанием, кнопки в конце остаются справа", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).not.toContain(".pui-list-item:has(> .pui-list-item-end .pui-button)");
   expect(css).toMatch(/@container pui \(max-width: 511\.98px\) \{\s*\.pui-list-item-start \{ align-self: flex-start; \}\s*\.pui-list-item-main \{ flex-direction: column;/);
@@ -1090,7 +1090,7 @@ test("ListItem в узком месте: сумма под описанием, �
   expect(css).toContain(".pui-list-item-end { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; max-width: 100%; margin-left: auto; }");
 });
 
-test("продолжение списка: строка «Показать ещё» как в тредах веба, заготовка не держит прокрутку, заготовки без появления", () => {
+test("продолжение списка: строка «Показать ещё», заготовка не держит прокрутку, заготовки без появления", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).toContain(".pui-list-more, .pui-load-more { overflow-anchor: none; }");
   expect(css).toMatch(/\.pui-more-button \{[^}]*padding: 8px 16px;[^}]*color: var\(--pui-foreground-primary\);[^}]*font-size: 14px; line-height: 20px; font-weight: 500; text-align: left;/);

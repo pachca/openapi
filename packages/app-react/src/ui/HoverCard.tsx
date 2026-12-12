@@ -19,7 +19,7 @@ export interface HoverCardProps extends Base<HTMLDivElement> {
 export function HoverCard({ trigger, children, width, align = "center", className, style, id, ref }: HoverCardProps) {
   return (
     <PreviewCard.Root>
-      {/* Задержки как у превью реакции веба (ThreadButtonAndReactions.tsx: delay 300, closeDelay 100) */}
+      {/* Показ через 300 мс наведения, скрытие через 100 */}
       <PreviewCard.Trigger render={trigger} delay={300} closeDelay={100} />
       <PreviewCard.Portal className="pui-portal">
         <PreviewCard.Positioner className="pui-positioner" positionMethod="fixed" side="top" sideOffset={4} collisionPadding={popupPadding()} align={align}>

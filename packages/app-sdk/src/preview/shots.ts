@@ -30,7 +30,7 @@ import {
   type ViewReport,
 } from './report.js';
 import { TALL_CAP, VIEWS, type View } from './views.js';
-import { controlsParam, WEB_CONTROLS } from './host-controls.js';
+import { controlsParam, DESKTOP_CONTROLS } from './host-controls.js';
 
 /** Имя снимка: файл `.preview/<имя>.<вид>.png` и адрес `/_pachca/shot/<имя>`. */
 export const SHOT_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
@@ -271,10 +271,10 @@ async function framesCheck(shooter: Shooter): Promise<void> {
   }
 }
 
-/** Сайдбар и окно это веб Пачки: кнопки «⋯ ✕» поверх угла. В мобильном приложении их нет. */
-function shotUrl(origin: string, shot: PlannedShot, theme: string, web: boolean): string {
+/** Сайдбар и окно это Пачка на компьютере: кнопки «⋯ ✕» поверх угла. В мобильном приложении их нет. */
+function shotUrl(origin: string, shot: PlannedShot, theme: string, desktop: boolean): string {
   const base = origin.replace(/\/+$/, '');
-  const query = `theme=${theme}${web ? `&controls=${controlsParam(WEB_CONTROLS)}` : ''}`;
+  const query = `theme=${theme}${desktop ? `&controls=${controlsParam(DESKTOP_CONTROLS)}` : ''}`;
   return shot.fromFile
     ? `${base}/_pachca/shot/${encodeURIComponent(shot.source ?? shot.name)}?${query}`
     : `${base}/_pachca/shot/?to=${encodeURIComponent(shot.path)}&${query}`;

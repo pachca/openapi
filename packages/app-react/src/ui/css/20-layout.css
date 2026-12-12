@@ -5,7 +5,7 @@
   /* Линия под вкладками продолжает нижнюю границу строки, а когда кнопки перенеслись, отделяет вкладки от кнопок */
   .pui-page-tabs { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; padding-left: 10px; box-shadow: 0 1px 0 var(--pui-border); }
   .pui-page-tabs > :first-child:last-child { flex: 1 1 auto; min-width: 0; }
-  /* Черта выбранной вкладки лежит поверх нижней границы, как в вебе */
+  /* Черта выбранной вкладки лежит поверх нижней границы */
   .pui-page-head > .pui-page-tabs > .pui-tabs { margin-bottom: -1px; }
   .pui-page-head > .pui-page-tabs .pui-tabs-list { align-items: flex-start; height: 60px; }
   /* У Page внутри экрана шапка в рамке с overflow: hidden, и всё, что лежит поверх нижней границы, обрезается: черта выбранной вкладки
@@ -13,7 +13,7 @@
   .pui-page-inside > .pui-page-head > .pui-page-tabs > .pui-tabs { margin-bottom: 0; }
   .pui-page-inside > .pui-page-head > .pui-page-tabs .pui-tabs-list { height: 59px; }
   .pui-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; min-height: 59px; margin-left: auto; padding: 9px 20px; }
-  /* Шапка с заголовком, сетка. Широкое окно: сверху заголовок, поиск и кнопки, ниже вкладки. Узкое окно, как у экрана «Участники» в вебе:
+  /* Шапка с заголовком, сетка. Широкое окно: сверху заголовок, поиск и кнопки, ниже вкладки. Узкое окно:
      заголовок и кнопки (значками), вкладки второй строкой, поиск третьей на всю ширину. Каждая строка 60 пикселей вместе с линией под ней.
      Последняя дорожка оставляет место кнопкам Пачки «⋯ ✕», но только верхней строке: вкладки и поиск идут под ними на всю ширину.
      Дорожка поиска есть, только когда есть поиск: пустая забирала бы место заголовка, сетка растит её раньше дорожки 1fr */
@@ -53,13 +53,12 @@
   .pui-page-body { scroll-padding-top: var(--pui-sticky-top, 0px); }
   .pui-page-column { --pui-gutter: 20px; display: flex; flex: 1 0 auto; flex-direction: column; gap: var(--pui-gutter); width: 100%; margin: 0 auto; padding: var(--pui-gutter); }
   .pui-page-narrow { max-width: calc(800px + 2 * var(--pui-gutter)); }
-  /* Узкое место (сайдбар, телефон): отступы и промежутки 12, как p-5 @max-sm:p-3 колонок настроек и витрины ботов в вебе */
+  /* Узкое место (сайдбар, телефон): отступы и промежутки 12 вместо 20 */
   @container pui (max-width: 511.98px) {
     .pui-page-column { --pui-gutter: 12px; }
   }
-  /* Таблица экраном, как «Участники» в вебе (employees.tsx: колонка flex h-full overflow-hidden px-5 pb-5, таблица overflow-auto,
-     шапка sticky top-0): когда на экране только строка фильтров, заголовок, вкладки, баннер, таблица и Pagination под ней, таблица
-     занимает оставшуюся высоту и прокручивается внутри себя, шапка на месте. Строк мало: таблица по ним, как в вебе.
+  /* Таблица экраном: когда на экране только строка фильтров, заголовок, вкладки, баннер, таблица и Pagination под ней, таблица
+     занимает оставшуюся высоту и прокручивается внутри себя, шапка на месте. Строк мало: таблица по ним.
      Отступ снизу псевдоэлементом: в очень низком окне колонка уходит в прокрутку экрана, и отступ остаётся под таблицей.
      Ниже заготовки строк таблица не сжимается: на низком телефоне от неё не остаётся одна шапка, прокручивается экран */
   .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-full:has(> .pui-table:last-child, > .pui-table + .pui-pagination:last-child):not(:has(> :not(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-table, .pui-pagination))) { flex: 1 1 0; min-height: 0; padding-bottom: 0; }
@@ -81,14 +80,13 @@
   .pui-page-column > .pui-toolbar:first-child { margin-top: calc(12px - var(--pui-gutter)); }
   .pui-page-column > :is(.pui-heading, .pui-toolbar) { margin-bottom: calc(12px - var(--pui-gutter)); }
   .pui-page-inside > .pui-page-body > .pui-page-column > .pui-toolbar:first-child { margin-top: 0; }
-  /* Первая строка фильтров экрана остаётся наверху, пока список прокручивается, как фильтры тредов в вебе (threads.tsx:
-     sticky top-0 z-20 bg-background-secondary px-5 py-3). Так же у вложенного узкого экрана без шапки, который стоит первым.
+  /* Первая строка фильтров экрана остаётся наверху, пока список прокручивается. Так же у вложенного узкого экрана без шапки, который стоит первым.
      На месте строка там же, где была: текст в 12 от верха и 12 до следующего блока. Серый фон до краёв колонки, строки уходят под него.
      Выше липких заголовков таблицы и шкалы (до 5): их липкий верх сдвигает высота строки, её пишет Toolbar */
   :is(.pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column, .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child { position: sticky; top: 0; z-index: 10; margin: calc(-1 * var(--pui-gutter)) calc(-1 * var(--pui-gutter)) calc(-1 * var(--pui-gutter)); padding: 12px var(--pui-gutter); background: var(--pui-background-secondary); }
   .pui-compact-icon { display: none; }
-  /* Узкая верхняя строка (до 700, как шапка с заголовком), как в вебе: когда у всех кнопок есть значок, от них остаются значки, а вкладки прокручиваются.
-     Кнопка-значок как в шапке веба (outline lg radius md): 42×36, отступы 10 вокруг значка 20, тень только в светлой теме.
+  /* Узкая верхняя строка (до 700, как шапка с заголовком): когда у всех кнопок есть значок, от них остаются значки, а вкладки прокручиваются.
+     Кнопка-значок 42×36, отступы 10 вокруг значка 20, тень только в светлой теме.
      Иначе, и без поддержки :has, кнопки переносятся под вкладки. Невидимые стражи фокуса и aria-owns, которые base-ui ставит
      рядом с кнопкой открытого меню, кнопками не считаются: иначе по нажатию «⋯» шапка перестраивается, и меню закрывается */
   @container pui (max-width: 700px) {
@@ -111,7 +109,7 @@
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact) > .pui-button-label { gap: 0; }
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) .pui-button-compact > .pui-button-label > .pui-compact-icon { display: block; }
   }
-  /* Шапка в две строки (700 пикселей, как на экране «Участники» в вебе): кнопка с `compactIcon` становится значком там же, где поиск уходит третьей строкой. Кнопки без него, в том числе со значком `icon`, остаются с подписью */
+  /* Шапка в две строки (до 700 пикселей): кнопка с `compactIcon` становится значком там же, где поиск уходит третьей строкой. Кнопки без него, в том числе со значком `icon`, остаются с подписью */
   @container pui (max-width: 700px) {
     .pui-page-bar .pui-button-compact { width: auto; padding: 0 10px; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); font-size: 0; }
     @media (hover: hover) {
@@ -134,7 +132,7 @@
   .pui-toolbar-start > .pui-field.pui-field-filter { flex: 0 1 auto; }
   .pui-toolbar-start:has(> .pui-field-filter) { column-gap: 20px; row-gap: 0; }
   .pui-toolbar-start > .pui-field ~ .pui-button, .pui-toolbar:has(> .pui-toolbar-start > .pui-field > .pui-field-label:not(.pui-hidden)) > .pui-toolbar-actions { align-self: flex-end; }
-  /* Узкое место, как в вебе: поиск своей строкой во всю ширину, фильтры под ним, число записей тоже своей строкой */
+  /* Узкое место: поиск своей строкой во всю ширину, фильтры под ним, число записей тоже своей строкой */
   @container pui (max-width: 511.98px) {
     .pui-toolbar-start > .pui-search { flex: 1 1 100%; max-width: none; }
     /* С поиском строка фильтров сама во всю ширину: кнопки справа уходят строкой ниже, а не сжимают поиск рядом с собой */
@@ -164,7 +162,7 @@
   .pui-row > .pui-field:has(> .pui-calendar-inline) { flex: 0 0 auto; max-width: 100%; }
   .pui-row > .pui-wide { flex: 1 1 0; width: auto; }
   .pui-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--pui-grid-min, 200px), 100%), 1fr)); gap: 20px; min-width: 0; }
-  /* Три карточки и больше не растягиваются на пустые дорожки, как витрина в вебе (auto-fill). Показатели Stat растягиваются */
+  /* Три карточки и больше не растягиваются на пустые дорожки (auto-fill). Показатели Stat растягиваются */
   .pui-grid:has(> .pui-card:nth-child(3)) { grid-template-columns: repeat(auto-fill, minmax(min(var(--pui-grid-min, 200px), 100%), 1fr)); }
   .pui-grid > * { min-width: 0; }
   @container pui (max-width: 511.98px) { .pui-grid { gap: 12px; } }
@@ -190,7 +188,7 @@
   .pui-divider-label { display: flex; align-items: center; gap: 12px; width: 100%; font-size: 13px; line-height: 16px; color: var(--pui-muted); }
   .pui-divider-label::before, .pui-divider-label::after { content: ""; flex: 1; border-top: 1px solid var(--pui-border); }
 
-  /* Карточка: скругление 6, как Paper и карточки записей и настроек в вебе, у витрины (Card с onClick) 10. Список на узком экране тоже 6 */
+  /* Карточка: скругление 6, у витрины (Card с onClick) 10. Список на узком экране тоже 6 */
   .pui-page-narrow { --pui-surface-radius: var(--pui-radius-s); }
   .pui-card { --pui-card-radius: var(--pui-radius-s); position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: var(--pui-card-radius); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
   .pui-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 20px; }
@@ -199,20 +197,20 @@
   .pui-card-title { font-size: 15px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
   .pui-card-description { font-size: 13px; line-height: 16px; color: var(--pui-muted); overflow-wrap: break-word; }
   .pui-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
-  /* Стрелка «Назад» слева от заголовка, как на экране бота в вебе (integrations.bots_.$botId.tsx: IconButton muted, -ml-1.5, gap-3): кнопка 28 стоит на строке заголовка 20 */
+  /* Стрелка «Назад» слева от заголовка, приглушённая, в 12 от него: кнопка 28 стоит на строке заголовка 20 */
   .pui-card-lead { display: flex; flex: 1 1 160px; align-items: flex-start; gap: 12px; min-width: 0; }
   .pui-card-lead > .pui-card-heading { flex: 1 1 auto; }
   .pui-card-back { margin: -4px 0 -4px -6px; }
   .pui-card-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 16px; min-width: 0; padding: 20px; }
   .pui-card-none { overflow: hidden; overflow: clip; }
   .pui-card-none > .pui-card-body { gap: 0; padding: 0; }
-  /* Строки-действия внизу под чертой, как в настройках бота и в профиле в вебе (integrations.bots_.$botId.tsx, profile/index.tsx:
-     border-t py-2, кнопка ghost lg во всю ширину, подпись слева, без скругления, отступ 20). Прозрачная обводка кнопки берёт пиксель у отступа */
+  /* Строки-действия внизу под чертой: сверху и снизу 8, кнопка ghost во всю ширину, подпись слева, без скругления, отступ 20.
+     Прозрачная обводка кнопки берёт пиксель у отступа */
   .pui-card-footer { display: flex; flex-direction: column; padding: 8px 0; border-top: 1px solid var(--pui-border); }
   .pui-card-footer:first-child, .pui-card-head + .pui-card-footer { border-top: 0; }
   .pui-card-footer > .pui-button { width: 100%; justify-content: flex-start; padding-inline: 19px; border-radius: 0; }
   .pui-card-footer > .pui-button:focus-visible { outline-offset: -2px; }
-  /* Пока идёт действие, подпись остаётся, а кружок справа: в вебе у этих строк занятости нет, а пустая строка непонятна */
+  /* Пока идёт действие, подпись остаётся, а кружок справа: пустая строка непонятна */
   .pui-card-footer > .pui-button[aria-busy="true"] > .pui-button-label { opacity: 1; }
   .pui-card-footer > .pui-button > .pui-button-spinner { inset-inline: auto 19px; }
   /* Под пальцем строки по 44: места нажатия соседних строк не заходят друг на друга, как у пунктов меню */
@@ -304,12 +302,12 @@
   .pui-list-item-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 500; }
   .pui-list-item-open { display: block; min-width: 0; line-height: inherit; }
   .pui-list-item-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* Описание одной строкой с многоточием, как в списках веба */
+  /* Описание одной строкой с многоточием */
   .pui-list-item-description { display: block; overflow: hidden; font-size: 13px; line-height: 16px; color: var(--pui-muted); text-overflow: ellipsis; white-space: nowrap; }
   .pui-list-item-meta { flex: none; max-width: 100%; font-size: 13px; line-height: 16px; color: var(--pui-muted); }
   .pui-list-item-end { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; max-width: 100%; margin-left: auto; }
   .pui-list-empty { padding: 12px 16px; color: var(--pui-muted); }
-  /* Строка-заготовка как в вебе: название 144 на 14/20 и описание 96 на 13/16, высотой с настоящую строку. Видна сразу и пульсирует, как SkeletonText веба */
+  /* Строка-заготовка: название 144 на 14/20 и описание 96 на 13/16, высотой с настоящую строку. Видна сразу и пульсирует */
   .pui-list-skeleton { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; }
   .pui-list-skeleton > .pui-skeleton-line { width: 144px; max-width: 100%; }
   .pui-list-skeleton > .pui-skeleton-line + .pui-skeleton-line { width: 96px; height: 16px; }
@@ -338,11 +336,9 @@
     .pui-dialog .pui-list-item-opens:hover { background: var(--pui-button-accent); }
   }
   .pui-dialog .pui-list-empty { padding: 8px 10px; }
-  /* Продолжение списка (List hasMore). Строка «Показать ещё» как в тредах веба (threads.tsx: px-5 py-2 text-base font-medium
-     text-foreground-primary hover:bg-card-accent, truncate), с отступом строк своего списка. Заготовка и строка продолжения
-     не держат прокрутку (overflow-anchor), как строки тредов и таблица сотрудников в вебе: иначе браузер прокручивал бы к ней,
-     и она просила бы ещё. Строка отказа как в выданных токенах веба (IssuedTokens: flex items-center gap-3 text-muted, «Повторить»
-     outline md), с отступами строки */
+  /* Продолжение списка (List hasMore). Строка «Показать ещё»: подпись 14/20 500 цветом ссылки в одну строку, с отступом строк
+     своего списка. Заготовка и строка продолжения не держат прокрутку (overflow-anchor): иначе браузер прокручивал бы к ней,
+     и она просила бы ещё. Строка отказа: приглушённый текст и кнопка «Повторить» в 12 от него, с отступами строки */
   .pui-list-more, .pui-load-more { overflow-anchor: none; }
   .pui-list > .pui-list-item.pui-list-more:not(.pui-list-skeleton, .pui-list-more-error) { padding: 0; }
   .pui-card-md > .pui-card-body .pui-list-item.pui-list-more:not(.pui-list-skeleton) { background: none; }
@@ -396,16 +392,15 @@
   .pui-progress { width: 100%; height: 4px; overflow: hidden; border-radius: 999px; background: var(--pui-primary-soft); }
   .pui-progress-fill { height: 100%; border-radius: inherit; background: var(--pachca-primary); transition: width 0.3s var(--pui-ease); }
 
-  /* Продолжение после сетки и своих блоков: кружок 16, пока грузит, как в выданных токенах веба (IssuedTokens: p-4, CircularProgress),
+  /* Продолжение после сетки и своих блоков: кружок 16, пока грузит,
      или кнопка «Показать ещё». Место кружка держится и без него: конец не прыгает */
   .pui-load-more { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 16px; }
   /* Боковое меню. Рамка (frame) одна задаёт ширину и сетке, и кнопке узкого меню: обе смотрят на один контейнер */
   .pui-sidebar-frame { container: pui / inline-size; width: 100%; min-width: 0; }
   .pui-sidebar-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; width: 100%; }
-  /* Свёрнутое меню: пункты 40 на 36, как навигация веба шириной 60 с отступами 10 */
+  /* Свёрнутое меню: пункты 40 на 36 */
   .pui-sidebar-layout[data-collapsed] { grid-template-columns: 40px minmax(0, 1fr); }
-  /* Наведение на строку на 2 темнее серого фона экрана, как bg-accent на белой навигации веба (Navigation.tsx bg-background,
-     ChatFolders.tsx hover:bg-accent). В тёмной теме полупрозрачный card-accent, около accent веба (27.77 % на 22.7 %) */
+  /* Наведение на строку на 2 темнее серого фона экрана. В тёмной теме полупрозрачный card-accent */
   .pui-sidebar { position: sticky; top: var(--pui-sticky-top, 0px); min-width: 0; --pui-sidebar-hover: light-dark(var(--pui-accent-elevated), var(--pui-card-accent)); }
   /* На белой карточке, в окне и панели наведение как у строк в карточке */
   :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-sidebar { --pui-sidebar-hover: var(--pui-card-accent); }
@@ -416,13 +411,13 @@
   .pui-sidebar-top { display: flex; align-items: center; gap: 8px; min-height: 36px; }
   /* Поле сверху и снизу 8 убрано отрицательным отступом: тень логотипа не обрезается, а строка остаётся высотой 36 */
   .pui-sidebar-top > .pui-sidebar-header { flex: 1 1 auto; margin-block: -8px; padding: 8px 0 8px 2px; overflow: hidden; }
-  /* Логотип в строке: Avatar с мягкой тенью, как значок пространства в навигации */
+  /* Логотип в строке: Avatar с мягкой тенью */
   .pui-sidebar-header .pui-avatar { box-shadow: var(--pui-shadow-sm); }
-  /* Группы через 8 пикселей (mb-2), строки внутри вплотную, подпись группы строкой 36 пикселей 13/16, как в мобильной навигации веба */
+  /* Группы через 8 пикселей, строки внутри вплотную, подпись группы строкой 36 пикселей 13/16 */
   .pui-sidebar-groups { display: flex; flex-direction: column; gap: 8px; }
   .pui-sidebar-group { display: flex; flex-direction: column; gap: 0; }
   .pui-sidebar-title { display: flex; align-items: center; min-height: 36px; padding: 0 10px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
-  /* Сворачиваемая группа как папка чатов веба (ChatFolders.tsx MenuButton): строка 36, отступы 4 6 4 10, промежуток 6,
+  /* Сворачиваемая группа: строка 36, отступы 4 6 4 10, промежуток 6,
      стрелка 20 и подпись 14/20 500 приглушённые, стрелка свёрнутой повёрнута влево за 150 мс */
   .pui-sidebar-group-items { display: flex; flex-direction: column; }
   .pui-sidebar-group[data-closed] > .pui-sidebar-group-items { display: none; }
@@ -430,7 +425,7 @@
   .pui-sidebar-group-toggle:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-sidebar-caret { flex: none; color: var(--pui-muted); transition: rotate 150ms var(--pui-ease); }
   [data-closed] > .pui-sidebar-group-toggle > .pui-sidebar-caret { rotate: -90deg; }
-  /* Строка навигации веба (MenuButton): 36 пикселей, отступы 4 6 4 10, промежуток 6, значок 20, подпись 14/20 500 */
+  /* Пункт меню: 36 пикселей, отступы 4 6 4 10, промежуток 6, значок 20, подпись 14/20 500 */
   .pui-sidebar-item { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; height: 36px; padding: 4px 6px 4px 10px; border: 0; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); font: inherit; font-weight: 500; font-size: 14px; line-height: 20px; text-align: left; text-decoration: none; cursor: pointer; }
   .pui-sidebar-item:hover { filter: none; }
   .pui-sidebar-item > .pui-icon { flex: none; color: var(--pui-foreground); }
@@ -450,7 +445,7 @@
   [data-collapsed] > .pui-sidebar :is(.pui-sidebar-label, .pui-sidebar-title, .pui-sidebar-group-toggle, .pui-sidebar-footer) { display: none; }
   /* В меню, свёрнутом в значки, подписей групп нет: значки всех пунктов видны всегда */
   [data-collapsed] > .pui-sidebar .pui-sidebar-group[data-closed] > .pui-sidebar-group-items { display: flex; }
-  /* Число у свёрнутого пункта остаётся в углу, как в вебе (absolute top-0 right-0.5) */
+  /* Число у свёрнутого пункта остаётся в правом верхнем углу */
   [data-collapsed] > .pui-sidebar .pui-sidebar-count { position: absolute; top: 0; right: 2px; margin: 0; }
   /* Свёрнутое меню: сверху логотип, под ним кнопка; остаётся первый элемент header */
   @container pui (min-width: 700.02px) {

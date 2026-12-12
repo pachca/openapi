@@ -48,7 +48,7 @@
   .pui-sched-peek-text { display: flex; flex-direction: column; min-width: 0; }
   .pui-sched-peek-title { font-weight: 500; overflow-wrap: anywhere; }
   .pui-sched-peek-meta { color: var(--pui-muted); font-size: 13px; line-height: 16px; }
-  /* Узкое место: кнопка со значком справа становится значком, как в шапке экрана и в шапке веба (outline lg radius md):
+  /* Узкое место: кнопка со значком справа становится значком, как в шапке экрана:
      42×36, отступы 10 вокруг значка 20, тень только в светлой теме. Подпись остаётся именем для диктора */
   @container pui (max-width: 700px) {
     .pui-sched-actions > :is(.pui-button-with-icon, .pui-button-compact) { width: auto; padding: 0 10px; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: var(--pui-sched-action-shadow); color: var(--pui-foreground); font-size: 0; }
@@ -66,10 +66,10 @@
   :is(.pui-card, .pui-dialog, .pui-sheet-body) :is(.pui-month, .pui-month-agenda, .pui-week, .pui-timeline) { border: 1px solid var(--pui-border); box-shadow: none; }
 
   /* Месяц сеткой */
-  /* Поверхность календаря как карточка веба (Paper): скругление 6, тень md, фон карточки */
+  /* Поверхность календаря как карточка: скругление 6, тень md, фон карточки */
   /* Строки событий в дне: первая под числом, шаг и высота строки (под пальцем выше, внизу) */
   .pui-month { --pui-month-top: 34px; --pui-month-pitch: 22px; --pui-month-chip: 20px; position: relative; overflow: clip; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
-  /* Дни недели над столбцами, как заголовки столбцов и дни недели в вебе: 13/16, обычный вес */
+  /* Дни недели над столбцами: 13/16, обычный вес */
   .pui-month-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); height: 32px; border-bottom: 1px solid var(--pui-border); color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
   .pui-month-weekdays > span { display: flex; align-items: center; min-width: 0; padding: 0 8px; }
   .pui-month-week { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 104px; }
@@ -78,7 +78,7 @@
   .pui-month-cell + .pui-month-cell { border-left: 1px solid var(--pui-border); }
   .pui-month-cell[data-weekend] { background: var(--pui-sched-weekend); }
   .pui-month-clickable { cursor: pointer; }
-  /* Число дня как день в выборе даты веба: 14/20 500, скругление 6, наведение card-accent. Квадрат 28, а не 34 веба:
+  /* Число дня 14/20 500, скругление 6, наведение card-accent. Квадрат 28:
      так в неделе 104 помещаются три строки событий по 22 (4 + 28 + 2 + 2 × 22 + 20 = 98) */
   .pui-month-day { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--pui-radius-s); background: transparent; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
   @media (hover: hover) {
@@ -86,9 +86,9 @@
     /* День с onDayClick: под указателем светлеет вся ячейка, как свободное время недели и день шкалы, а над событием нет */
     .pui-month-clickable:hover:not(:has(:is(.pui-month-event, .pui-month-more):hover)) { background-image: linear-gradient(var(--pui-sched-hover), var(--pui-sched-hover)); }
   }
-  /* Дни соседних месяцев приглушены, как в выборе даты веба (outside: text-muted), а не как недоступные */
+  /* Дни соседних месяцев приглушены, а не как недоступные */
   .pui-month-cell[data-outside] > .pui-month-day { color: var(--pui-muted); }
-  /* Сегодня в обводке, как в выборе даты веба (today: !border-border), число остаётся 500 кнопки дня */
+  /* Сегодня в обводке, число остаётся 500 кнопки дня */
   .pui-month-cell > .pui-month-day[aria-current="date"] { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }
   .pui-month-event, .pui-month-more { --pui-month-in: 4px; --pui-month-out: 4px; position: absolute; top: calc(var(--pui-month-top) + var(--pui-month-lane) * var(--pui-month-pitch)); left: calc(var(--pui-month-col) * 100% / 7 + var(--pui-month-in)); display: flex; align-items: center; gap: 6px; width: calc(var(--pui-month-span, 1) * 100% / 7 - var(--pui-month-in) - var(--pui-month-out)); height: var(--pui-month-chip); padding: 0 6px; overflow: hidden; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; white-space: nowrap; }
   .pui-month-look { display: contents; }
@@ -104,14 +104,14 @@
   .pui-month-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--pui-sched-solid); }
   .pui-month-time { flex: none; color: var(--pui-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
   .pui-month-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  /* «ещё N» цветом ссылки, как «Показать ещё» в вебе и раскрытие ExpandableText */
+  /* «ещё N» цветом ссылки, как раскрытие ExpandableText */
   .pui-month-more { color: var(--pui-foreground-primary); }
   @media (hover: hover) {
     .pui-month-more:hover { text-decoration: underline; }
   }
   :is(.pui-month-event, .pui-month-more):focus-visible { z-index: 1; outline-offset: 0; }
   /* Все события дня в окне «ещё N» */
-  /* Строки как пункты меню веба (px-2.5 py-2, название 500): текст на одной линии с заголовком окна, 20 от края */
+  /* Строки как пункты меню (отступы 8 и 10, название 500): текст на одной линии с заголовком окна, 20 от края */
   .pui-month-list { display: flex; flex-direction: column; margin: -4px -10px -10px; }
   .pui-month-list-row { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 8px 10px; border: 0; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); font-weight: 400; text-align: left; }
   @media (hover: hover) {
@@ -127,14 +127,14 @@
   .pui-month-root[aria-busy="true"] .pui-month-agenda { min-height: 96px; }
   .pui-month-group { position: relative; }
   .pui-month-group + .pui-month-group { margin-top: 8px; }
-  /* Заголовок дня как в списке напоминаний веба: «Сегодня», «Завтра» или день недели 15/20 500, за ним дата 13/16 приглушённо.
-     Линия под заголовком и между строками, как hr веба, с отступом 16 */
+  /* Заголовок дня: «Сегодня», «Завтра» или день недели 15/20 500, за ним дата 13/16 приглушённо.
+     Линия под заголовком и между строками с отступом 16 */
   .pui-month-group-title { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; padding: 12px 16px 10px; color: var(--pui-foreground); font-size: 15px; line-height: 20px; font-weight: 500; }
   .pui-month-group-date { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
   .pui-month-group-title::after, .pui-month-item + .pui-month-item::before { position: absolute; right: 16px; left: 16px; height: 1px; background: var(--pui-border); content: ""; }
   .pui-month-group-title::after { bottom: 0; }
   .pui-month-item + .pui-month-item::before { top: 0; }
-  /* Строка как строка списка веба: 12 сверху и снизу, длинное название в две строки, а не многоточием */
+  /* Строка: 12 сверху и снизу, длинное название в две строки, а не многоточием */
   .pui-month-item { position: relative; display: flex; align-items: flex-start; gap: 12px; width: 100%; min-width: 0; padding: 12px 16px; border: 0; background: none; color: var(--pui-foreground); font-weight: 400; text-align: left; }
   @media (hover: hover) {
     button.pui-month-item:hover { background: var(--pui-card-accent); }
@@ -148,8 +148,8 @@
   /* Узкое место с выбором дня: маленький месяц над списком, под пальцем день нажимается на 44 px */
   .pui-month-mini { display: none; }
   .pui-month-mini-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-  /* Как выбор даты веба: дни недели 14/20 обычным весом, день квадратом 34 по центру столбца (44 под пальцем),
-     соседний месяц приглушён, сегодня в обводке (today: !border-border, число 500 кнопки дня) */
+  /* Дни недели 14/20 обычным весом, день квадратом 34 по центру столбца (44 под пальцем),
+     соседний месяц приглушён, сегодня в обводке (число 500 кнопки дня) */
   .pui-month-mini-row:first-child { height: 24px; align-items: center; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 400; text-align: center; }
   .pui-month-mini-day { position: relative; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin-inline: auto; padding: 0; border: 0; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .pui-month-mini-day[data-outside] { color: var(--pui-muted); }
@@ -169,7 +169,7 @@
   .pui-week-weekday { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
   .pui-week-number { display: flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 4px; border-radius: var(--pui-radius-s); color: var(--pui-foreground); font-size: 18px; line-height: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .pui-week-day[data-weekend] > .pui-week-number { color: var(--pui-muted); }
-  /* Сегодня в обводке, как в выборе даты веба (today: !border-border, число 500 кнопки дня) */
+  /* Сегодня в обводке, число 500 кнопки дня */
   .pui-week-day[data-today] > .pui-week-number { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }
   .pui-week-strip { display: grid; flex: none; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 8px; border-bottom: 1px solid var(--pui-border); }
   .pui-week-pick { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 5px 0; border: 1px solid transparent; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); }
@@ -177,7 +177,7 @@
     .pui-week-pick:hover { background: var(--pui-card-accent); }
   }
   .pui-week-pick-number { font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
-  /* Сегодня в обводке и тогда, когда выбрано, как в выборе даты веба (today: !border-border, число 500 кнопки дня) */
+  /* Сегодня в обводке и тогда, когда выбрано (число 500 кнопки дня) */
   .pui-week-pick[data-today] { border-color: var(--pui-border); }
   .pui-week-pick[aria-pressed="true"] { border-color: transparent; background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
   .pui-week-pick[aria-pressed="true"][data-today] { border-color: var(--pui-border); }

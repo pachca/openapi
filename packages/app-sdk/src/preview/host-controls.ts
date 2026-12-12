@@ -10,8 +10,8 @@ export interface HostControls {
   height: number;
 }
 
-/** Место кнопок в вебе Пачки, сайдбар и основное окно одинаково. */
-export const WEB_CONTROLS: HostControls = { top: 12, right: 20, width: 84, height: 36 };
+/** Место кнопок в Пачке на компьютере, сайдбар и основное окно одинаково. */
+export const DESKTOP_CONTROLS: HostControls = { top: 12, right: 20, width: 84, height: 36 };
 
 export const controlsParam = (c: HostControls): string => `${c.top},${c.right},${c.width},${c.height}`;
 

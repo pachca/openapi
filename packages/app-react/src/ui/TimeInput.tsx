@@ -55,7 +55,7 @@ export function TimeInput({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null); // текст, пока его набирают
   const [active, setActive] = useState("");
-  // Строку выделила мышь: список под ней не прокручивается, как в вебе (прокрутка только от стрелок и набора)
+  // Строку выделила мышь: список под ней не прокручивается (прокрутка только от стрелок и набора)
   const byPointer = useRef(false);
   const times = useMemo(() => timesOf(Math.max(1, step), min, max), [step, min, max]);
   const text = draft ?? value;
@@ -115,7 +115,7 @@ export function TimeInput({
     if (!open) setOpen(true);
   };
 
-  // Заливка одна: строка под мышью, а когда мышь ушла со списка, ни одной, как в списке веба (data-highlighted). Касание её не двигает
+  // Заливка одна: строка под мышью, а когда мышь ушла со списка, ни одной (data-highlighted). Касание её не двигает
   const point = (time: string) => {
     if (time === active) return;
     byPointer.current = true;

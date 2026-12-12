@@ -9,7 +9,7 @@ import { Markdown } from "../Markdown.js";
 import { Spinner } from "../Spinner.js";
 import { cx } from "./cx.js";
 
-// Тема окна для документа HTML, как HtmlPreviewFrame.tsx веба: prefers-color-scheme во фрейме показал бы тему системы
+// Тема окна для документа HTML: prefers-color-scheme во фрейме показал бы тему системы
 const readDark = () => {
   const theme = document.documentElement.getAttribute("data-pachca-theme");
   if (theme) return theme === "dark";
@@ -22,10 +22,10 @@ const subscribeTheme = (onChange: () => void) => {
   return () => observer.disconnect();
 };
 
-/** Тема Пачки атрибутом `data-pachca-theme` у `<html>` документа, как withPreviewTheme в legacy/lib/sanitize-html.ts:141. Перекраситься документ решает сам: свои цвета и `color-scheme: dark` под `[data-pachca-theme="dark"]`. Без тёмной схемы браузер рисует его на белом, как в вебе (HtmlPreviewFrame.tsx:8). */
+/** Тема Пачки атрибутом `data-pachca-theme` у `<html>` документа. Перекраситься документ решает сам: свои цвета и `color-scheme: dark` под `[data-pachca-theme="dark"]`. Без тёмной схемы браузер рисует его на белом. */
 export const withTheme = (html: string, dark: boolean) => html.replace(/<html(?=[\s>])/i, `<html data-pachca-theme="${dark ? "dark" : "light"}"`);
 
-// Текстовые файлы больше не показываются, как в TextViewer.tsx веба
+// Текстовые файлы больше 1 МБ не показываются
 const MAX_TEXT = 1024 * 1024;
 
 const EXTENSIONS: Record<Exclude<LightboxKind, "other">, string> = {
@@ -108,7 +108,7 @@ export function useRemote(src: string | null, as: "text" | "url", type?: string)
 
 export const mimeOf = (file: LightboxFile) => TYPES[fileExtension(file) ?? ""];
 
-/** Плашка вместо содержимого, как «Этот файл без превью» в вебе. */
+/** Плашка вместо содержимого, когда файл не показать. */
 export function NoPreview({ title, onDownload }: { title: string; onDownload?: (() => unknown) | undefined }) {
   return (
     <div className="pui-lightbox-none">
@@ -156,7 +156,7 @@ export function FileView({ file, kind, onExpired, onDownload }: { file: Lightbox
   // Пустой sandbox: скрипты, формы и переходы документа не работают, стили и картинки data: и с хостов browser.ts видны.
   // Картинку по адресу приложения Safari показывает, а Chrome нет: у документа без своего origin 'self' не совпадает.
   // allow-scripts и allow-same-origin добавлять нельзя: вместе они снимают песочницу
-  // Документ без своего фона в тёмной теме браузер рисует на белом холсте, до загрузки виден фон Пачки, как в вебе
+  // Документ без своего фона в тёмной теме браузер рисует на белом холсте, до загрузки виден фон Пачки
   if (kind === "html") return <iframe className="pui-lightbox-frame" data-dark={dark || undefined} title={file.name} sandbox="" srcDoc={withTheme(remote.value, dark)} />;
   const extension = fileExtension(file);
   return (

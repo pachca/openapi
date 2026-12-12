@@ -95,7 +95,7 @@ test("OtpInput: ячейка на знак с именем, первая яче�
   expect(cells()).toHaveLength(4);
   expect(cells().map((cell) => cell.getAttribute("aria-label"))).toEqual([null, "Символ 2 из 4", "Символ 3 из 4", "Символ 4 из 4"]);
   expect(cells()[0]!.id).toBe(document.querySelector("label")!.getAttribute("for"));
-  // Чёрточка между половинами кода, как в вебе, диктору не видна
+  // Чёрточка между половинами кода, диктору не видна
   expect(all(".pui-otp-dash")).toHaveLength(1);
   expect(cells()[1]!.nextElementSibling!.classList.contains("pui-otp-dash")).toBe(true);
   expect(cells()[1]!.nextElementSibling!.getAttribute("aria-hidden")).toBe("true");
@@ -131,13 +131,13 @@ test("OtpInput: пока проверяется набранный код, яч�
   await pause(10);
   expect($(".pui-otp").hasAttribute("aria-busy")).toBe(false);
   expect(cells().some((cell) => cell.readOnly)).toBe(false);
-  // Отказ под полем, как код входа в вебе: ячейки красные и вздрагивают, уведомления нет
+  // Отказ под полем: ячейки красные и вздрагивают, уведомления нет
   expect($(".pui-field-error").textContent).toBe("Неверный код");
   expect($(".pui-otp").classList.contains("pui-otp-invalid")).toBe(true);
   expect($(".pui-otp").hasAttribute("data-shake")).toBe(true);
   expect(cells()[0]!.getAttribute("aria-invalid")).toBe("true");
   expect(document.querySelector(".pui-toast")).toBeNull();
-  // Код стёрт для нового набора, курсор в первой ячейке, как в вебе
+  // Код стёрт для нового набора, курсор в первой ячейке
   expect(cells().map((cell) => cell.value)).toEqual(["", "", "", ""]);
   expect(document.activeElement).toBe(cells()[0]);
   // Вздрагивание кончилось: признак снят, чтобы следующий отказ вздрогнул снова
@@ -183,7 +183,7 @@ test("OtpInput: ошибка красит ячейки, недоступное �
   await show(<OtpInput label="Код" value="12" onChange={() => {}} error="Неверный код" />);
   expect($(".pui-otp").classList.contains("pui-otp-invalid")).toBe(true);
   expect(document.body.textContent).toContain("Неверный код");
-  // Поле по центру, как код входа в вебе
+  // Поле по центру
   expect($("[data-pui-field]").classList.contains("pui-field-otp")).toBe(true);
   const css = readFileSync("src/ui/css/78-chat.css", "utf8");
   expect(css).toContain(".pui-field-otp > .pui-otp { justify-content: center; }");
@@ -226,7 +226,7 @@ test("Carousel: область с именем, слайды по номеру, 
       <p>Раз</p>
     </Carousel>
   );
-  // Слайд 360, как витрина приложений бота в вебе
+  // Слайд 360
   expect($(".pui-carousel-track").style.getPropertyValue("--pui-slide")).toBe("360px");
 });
 
@@ -267,7 +267,7 @@ test("ContextMenu: правая кнопка по области открыва�
   expect($(".pui-context-area").hasAttribute("data-popup-open")).toBe(true);
   expect(all('[role="menuitem"]').map((item) => item.textContent)).toEqual(["Изменить", "Удалить"]);
   expect($(".pui-menu-item-red").textContent).toBe("Удалить");
-  // Шире меню по кнопке, как меню по правой кнопке веба
+  // Шире меню по кнопке
   expect($('[role="menu"]').classList.contains("pui-context-menu")).toBe(true);
   await click(all('[role="menuitem"]')[0]!);
   expect(onSelect).toHaveBeenCalledTimes(1);
@@ -288,7 +288,7 @@ test("ContextMenu: подпись группы над пунктами, как �
   expect(css).toMatch(/\.pui-context-menu \{ min-width: min\(240px, var\(--available-width\)\); \}/);
 });
 
-test("HoverCard: тёмная карточка как превью реакции веба, открывается через 300 мс под указателем, закрывается через 100", async () => {
+test("HoverCard: тёмная карточка, открывается через 300 мс под указателем, закрывается через 100", async () => {
   await show(
     <HoverCard trigger={<a href="https://example.com">Пачка</a>} width={300}>
       <p>Мессенджер для рабочих чатов</p>

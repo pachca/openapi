@@ -680,7 +680,7 @@ export function setupTheme(win: Window): void {
 }
 
 /**
- * Кнопки Пачки «⋯ ✕», как в вебе: `?controls=сверху,справа,ширина,высота` (его передаёт Пачка) ставит переменные
+ * Кнопки Пачки «⋯ ✕», как на компьютере: `?controls=сверху,справа,ширина,высота` (его передаёт Пачка) ставит переменные
  * `--pachca-controls-*` и атрибут `data-pachca-controls` на `<html>` и рисует сами кнопки поверх угла. Нажатия они
  * пропускают насквозь, диктор их не читает: на снимке видно, что приложение под ними, а проверка вёрстки называет кнопки
  * приложения в этом углу.
@@ -698,7 +698,7 @@ export function setupControls(win: Window): void {
     const box = doc.createElement("div");
     box.setAttribute("data-pachca-preview-controls", "");
     box.setAttribute("aria-hidden", "true");
-    // Как в вебе Пачки: капсула в виде кнопки участников треда, рамка, фон кнопки, тень в светлой теме, значки серые, как в шапке треда
+    // Капсула: рамка, фон кнопки, тень в светлой теме, значки серые
     box.style.cssText =
       `position:fixed;top:${c.top}px;right:${c.right}px;width:${c.width}px;height:${c.height}px;z-index:2147483647;` +
       "display:flex;align-items:center;box-sizing:border-box;border-radius:999px;pointer-events:none;" +

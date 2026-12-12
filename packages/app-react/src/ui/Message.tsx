@@ -36,8 +36,8 @@ export interface MessageProps extends Base<HTMLDivElement> {
 
 const FAILED = "Сообщение не отправлено. Попробуйте повторить отправку";
 
-// Часы отправки как MessageStatusPending веба: круг и две стрелки, поле и толщина как scaleFeatherSVG(12 / 20). В вебе стрелки крутятся,
-// здесь без вращения: кадр его анимации на 2,4 с, большая стрелка вверх, малая на четыре часа, как у обычных часов (в нулевом кадре обе смотрят вверх)
+// Часы отправки: круг и две стрелки, значок 12 пикселей с полями в квадрате 18, линия толще обычной, чтобы читалась.
+// Стрелки стоят: большая вверх, малая на четыре часа, как у обычных часов
 function Clock() {
   return (
     <svg className="pui-message-clock" width="18" height="18" viewBox="-6.333 -6.333 36.667 36.667" fill="none" stroke="currentColor" strokeWidth="2.933" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -62,7 +62,7 @@ function Alert() {
 const textOf = (body: HTMLElement | null): string => (body ? (body.innerText ?? body.textContent ?? "").trim() : "");
 
 /**
- * Состояние отправки, как OptimisticMessageStatus веба: часы не сразу, а через 4 секунды; неотправленное открывает меню справа
+ * Состояние отправки: часы не сразу, а через 4 секунды; неотправленное открывает меню справа
  * от треугольника (side="right" sideOffset 5, ширина 236): повторить, скопировать текст, если он есть, удалить.
  */
 function Status({ status, onRetry, onDelete, body }: Pick<MessageProps, "status" | "onRetry" | "onDelete"> & { body: RefObject<HTMLDivElement | null> }) {
@@ -96,7 +96,7 @@ function Status({ status, onRetry, onDelete, body }: Pick<MessageProps, "status"
   }
   const copy = () => {
     const text = textOf(body.current);
-    // Копирует прямо в нажатии: команда копирования работает только в нём. Подтверждение как у «Скопировать текст» в меню сообщения веба
+    // Копирует прямо в нажатии: команда копирования работает только в нём
     return copyText(text, body.current).then(
       () => toast("Текст скопирован", { tone: "success" }),
       () => toast("Не удалось скопировать", { tone: "error" })
@@ -145,7 +145,7 @@ export function Message({ children, name, avatar, icon, bot, presence, time, sta
       {pictured ? (
         <Avatar name={name ?? "Бот"} src={avatar} icon={icon} size={36} presence={name ? presence : undefined} decorative={!!name} />
       ) : (
-        // Без аватара на его месте время, видное при наведении, и состояние отправки, как в вебе
+        // Без аватара на его месте время, видное при наведении, и состояние отправки
         <span className="pui-message-gap">
           {time && <span className="pui-message-gap-time">{time}</span>}
           {state}

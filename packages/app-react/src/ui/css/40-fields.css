@@ -11,30 +11,28 @@
   .pui-control[data-invalid], .pui-textarea[data-invalid], .pui-own-field > [aria-invalid="true"]:is(input, textarea, select) { border-color: var(--pui-destructive); }
   .pui-control:is([data-disabled], [data-readonly]), .pui-textarea:is(:disabled, :read-only), .pui-own-field > :is(input, textarea, select):disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); cursor: default; }
   .pui-control[data-disabled], .pui-textarea:disabled { pointer-events: none; }
-  /* Текст в пустом выключенном поле и поле только для чтения бледнее, как в вебе (placeholder:text-foreground-disabled). У даты и времени
-     он остаётся muted, как у DatePicker веба. Своё поле в Field только для чтения выглядит обычным, поэтому его подсказка не бледнеет */
+  /* Текст в пустом выключенном поле и поле только для чтения бледнее. У даты и времени
+     он остаётся muted. Своё поле в Field только для чтения выглядит обычным, поэтому его подсказка не бледнеет */
   .pui-control:not(.pui-date, .pui-time):is([data-disabled], [data-readonly]) > .pui-control-input::placeholder, .pui-textarea:is(:disabled, :read-only)::placeholder, .pui-own-field > :is(input, textarea):disabled::placeholder { color: var(--pui-foreground-disabled); }
-  /* Поле только для чтения без обводки во всех состояниях, как в вебе, и после нажатия мышью или пальцем тоже. Фокус с клавиатуры всё же видно */
+  /* Поле только для чтения без обводки во всех состояниях, и после нажатия мышью или пальцем тоже. Фокус с клавиатуры всё же видно */
   .pui-control[data-readonly][data-keyboard]:focus-within, .pui-textarea:read-only[data-keyboard]:focus { border-color: var(--pui-border-elevated); }
 
   .pui-control-input { flex: 1; min-width: 0; width: 100%; min-height: 34px; padding: 6px 14px; border: 0; border-radius: inherit; background: transparent; outline: 0; text-overflow: ellipsis; cursor: inherit; -webkit-appearance: none; appearance: none; }
   .pui-control-start, .pui-control-end { display: flex; flex: none; align-items: center; color: var(--pui-muted); }
   .pui-control-start { padding-left: 10px; }
-  /* Значок в начале поля рисуется 16 в месте 20 с линией 1.6, как лупа поиска в вебе: size 20 со scaleFeatherSVG(15 / 20)
-     (Discussion.tsx:2057, employees.tsx:2926, assets/icons/utils.ts:1). Место остаётся 20, поэтому текст стоит там же, где в вебе.
-     У даты и времени значок 20, как CalendarIcon в legacy/ui/DatePicker/index.tsx:58 */
+  /* Значок в начале поля рисуется 16 в месте 20 с линией 1.6. Место остаётся 20, поэтому текст стоит там же, где со значком 20.
+     У даты и времени значок 20 */
   .pui-control:not(.pui-date, .pui-time) > .pui-control-start > .pui-icon { width: 16px; height: 16px; margin: 2px; stroke-width: 2.4; }
   .pui-control-has-start > .pui-control-input { padding-left: 7px; }
   .pui-control-end { padding-right: 3px; }
-  /* Текст вплотную к месту справа, а со значком слева через 7, как промежуток gap-[7px] в вебе. У даты и времени через 8 (gap-2) */
+  /* Текст вплотную к месту справа, а со значком слева через 7. У даты и времени через 8 */
   .pui-control-has-end > .pui-control-input { padding-right: 0; }
   .pui-control-has-start.pui-control-has-end > .pui-control-input { padding-right: 7px; }
   :is(.pui-date, .pui-time).pui-control-has-end > .pui-control-input { padding-right: 8px; }
-  /* Единица измерения (своя у SDK, в вебе её нет): через 3 от числа, как было, чтобы длинное число её не касалось */
+  /* Единица измерения через 3 от числа, чтобы длинное число её не касалось */
   .pui-control-unit { padding-right: 11px; padding-left: 3px; white-space: nowrap; }
-  /* Кнопка внутри поля тихая, как кнопки в конце поля веба: IconButton ghost высотой 28 (p-1 и значок 20, ui/IconButton.tsx:26;
-     size-7 в PropertiesSettings.tsx:352) с углом rounded-sm (ui/IconButton.tsx:30). Подпись цветом ссылки, под указателем
-     подложка primary-banner, у красной destructive-banner (ui/IconButton.tsx:52, :58). Своей кнопки с текстом в вебе там нет */
+  /* Кнопка внутри поля тихая: высотой 28, без обводки и тени, с малым скруглением. Подпись цветом ссылки, под указателем
+     подложка primary-banner, у красной destructive-banner */
   .pui-control-end > .pui-button { min-height: 28px; padding-inline: 9px; }
   .pui-control-end > :is(.pui-button-secondary, .pui-button-ghost) { border-color: transparent; border-radius: var(--pui-radius-xs); background: transparent; box-shadow: none; }
   .pui-control-end > .pui-button-secondary:not(:disabled) { color: var(--pui-foreground-primary); }
@@ -57,7 +55,7 @@
   .pui-own-field > :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select) { width: 100%; min-height: 36px; padding: 6px 14px; }
   .pui-own-group { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
   .pui-own-field > select { padding-inline: 10px; }
-  /* Несколько строк как Textarea веба: отступы 7 7 7 14, без тени, текст 14, как в остальных полях (в вебе 13). Двойной класс сильнее общего правила рамки выше */
+  /* Несколько строк: отступы 7 7 7 14, без тени, текст 14, как в остальных полях. Двойной класс сильнее общего правила рамки выше */
   .pui-own-field.pui-own-field > textarea { width: 100%; min-height: 76px; padding: 7px 7px 7px 14px; box-shadow: none; resize: vertical; }
 
   /* Несколько строк */
@@ -65,15 +63,14 @@
   .pui-textarea[data-autosize] { resize: none; }
 
   /* Поиск */
-  /* Ширину задаёт место: в широкой шапке и строке фильтров не больше 360, в узкой строке и в колонке во всю ширину, как в вебе */
+  /* Ширину задаёт место: в широкой шапке и строке фильтров не больше 360, в узкой строке и в колонке во всю ширину */
   .pui-search { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: 36px; padding: 0 4px 0 10px; border: 1px solid transparent; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); cursor: text; transition: border-color 0.15s var(--pui-ease); }
   @media (hover: hover) {
     .pui-search:hover { border-color: var(--pui-border-accent); }
   }
   .pui-search:focus-within { border-color: var(--pui-border-elevated); }
   .pui-search[data-disabled] { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); pointer-events: none; }
-  /* Лупа 16 в месте 20 с линией 1.6, как Search со scaleFeatherSVG(15 / 20) в поиске чата веба (Discussion.tsx:2057):
-     текст поиска стоит там же, где в legacy/ui/SearchInput.tsx. Значок загрузки той же величины на том же месте */
+  /* Лупа 16 в месте 20 с линией 1.6, как значок в начале поля. Значок загрузки той же величины на том же месте */
   .pui-search-icon { width: 16px; height: 16px; margin: 2px; stroke-width: 2.4; color: var(--pui-muted-icon); }
   .pui-search-spinner { margin: 2px; animation: pui-spin 0.75s linear infinite, pui-fade-in 0.1s 0.35s backwards; }
   .pui-search-input { flex: 1; min-width: 0; min-height: 34px; padding: 6px 0; border: 0; background: transparent; outline: 0; font-weight: 500; text-overflow: ellipsis; }
@@ -120,7 +117,7 @@
 
   .pui-time-popup { width: var(--anchor-width); max-height: min(240px, var(--available-height)); padding: 4px; scrollbar-width: thin; }
   .pui-time-row { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 8px 10px; border-radius: var(--pui-radius-s); font-weight: 500; scroll-margin: 4px; cursor: pointer; -webkit-user-select: none; user-select: none; }
-  /* Заливка у одной строки, на которую указывают стрелки или мышь, как data-highlighted в вебе. У выбранной только галочка */
+  /* Заливка у одной строки, на которую указывают стрелки или мышь. У выбранной только галочка */
   .pui-time-row[data-active] { background: var(--pui-card-accent); }
   .pui-time-check { color: var(--pui-foreground-primary); }
 
@@ -183,7 +180,7 @@
   .pui-form-footer { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
   .pui-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .pui-form-alert { font-size: 14px; line-height: 20px; color: var(--pui-destructive); overflow-wrap: anywhere; }
-  /* Отказ строкой колонки формы, как в вебе: от поля 16 (gap-4), до кнопок 20 (gap-4 и pt-1) */
+  /* Отказ строкой колонки формы: от поля 16, до кнопок 20 */
   .pui-form-footer:has(> .pui-form-alert) { gap: 20px; margin-top: 0; }
   .pui-form-footer-dialog { flex: 1 1 100%; margin-top: 0; }
   .pui-form-footer-dialog > .pui-form-actions { justify-content: flex-end; }

@@ -12,7 +12,7 @@ export interface ToolbarProps extends Base<HTMLDivElement> {
 
 /**
  * Строка над списком или таблицей: поиск и фильтры слева, кнопки справа. Первая на экране остаётся наверху, пока список
- * прокручивается, как фильтры тредов в вебе.
+ * прокручивается.
  */
 export function Toolbar({ children, actions, className, ref, ...rest }: ToolbarProps) {
   const [own, attach] = useOwnRef(ref);

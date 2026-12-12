@@ -10,23 +10,23 @@
     --pui-avatar-6: linear-gradient(-45deg, #b122e5, #ff63de);
     --pui-avatar-7: linear-gradient(-45deg, #f5317f, #ff7c6e);
     --pui-avatar-foreground: #fff;
-    /* Тень первого столбца, когда таблицу прокрутили вбок: одна в обеих темах, как в вебе */
+    /* Тень первого столбца, когда таблицу прокрутили вбок: одна в обеих темах */
     --pui-edge: rgb(0 0 0 / 16%);
   }
 
   /* Аватар. Корень держит размер, место и точку «в сети», лицо внутри него держит цвет, буквы и картинку: вырез под точку
-     маскирует только лицо, как clip-path веба (ui/Avatar.tsx). Точка и вырез по размерам веба (compoundVariants и CLIP_PATHS):
-     точка, её отступ от края и круг выреза с центром точки, между ними кольцо 2 (у 60 пикселей 2,75) */
+     маскирует только лицо. У каждого размера точка, её отступ от края и круг выреза с центром точки, между ними кольцо 2
+     (у 60 пикселей 2,75) */
   .pui-avatar { --pui-avatar-dot: 10px; --pui-avatar-dot-at: 0px; --pui-avatar-cut: radial-gradient(circle 7px at 31px 31px, transparent 98%, #000); position: relative; display: inline-flex; flex: none; width: 36px; height: 36px; border-radius: 50%; color: var(--pui-avatar-foreground); font-size: 13px; line-height: 36px; font-weight: 700; white-space: nowrap; vertical-align: top; -webkit-user-select: none; user-select: none; }
   .pui-avatar-face { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
   .pui-avatar-20 { --pui-avatar-dot: 8px; --pui-avatar-dot-at: -1px; --pui-avatar-cut: radial-gradient(circle 6px at 17px 17px, transparent 98%, #000); width: 20px; height: 20px; font-size: 9px; line-height: 20px; font-weight: 800; letter-spacing: -0.3px; }
   /* 28 только в SDK: точка 8 у края, кольцо 2, как у соседних размеров */
   .pui-avatar-28 { --pui-avatar-dot: 8px; --pui-avatar-dot-at: 0px; --pui-avatar-cut: radial-gradient(circle 6px at 24px 24px, transparent 98%, #000); width: 28px; height: 28px; font-size: 11px; line-height: 28px; }
   .pui-avatar-48 { --pui-avatar-dot: 10px; --pui-avatar-dot-at: 2px; --pui-avatar-cut: radial-gradient(circle 7px at 41px 41px, transparent 98%, #000); width: 48px; height: 48px; font-size: 15px; line-height: 48px; }
-  /* 60 как аватар карточки сотрудника веба (size n: h-15 text-[18px]) */
+  /* 60 для карточки сотрудника */
   .pui-avatar-60 { --pui-avatar-dot: 12px; --pui-avatar-dot-at: 3px; --pui-avatar-cut: radial-gradient(circle 8.75px at 51.25px 51.25px, transparent 98%, #000); width: 60px; height: 60px; font-size: 18px; line-height: 60px; }
   .pui-avatar-88 { --pui-avatar-dot: 14px; --pui-avatar-dot-at: 6px; --pui-avatar-cut: radial-gradient(circle 9px at 75px 75px, transparent 98%, #000); width: 88px; height: 88px; font-size: 34px; line-height: 88px; }
-  /* 112 как в профиле чата веба (size xxl), 240 как в профиле сотрудника (size xxxl). Значок крупнее набора Icon: 40, как в звонке веба на 112, и 80, как буквы на 240 */
+  /* 112 для профиля чата, 240 для профиля сотрудника. Значок крупнее набора Icon: 40 на 112 и 80, как буквы, на 240 */
   .pui-avatar-112 { --pui-avatar-dot: 14px; --pui-avatar-dot-at: 10px; --pui-avatar-cut: radial-gradient(circle 9px at 95px 95px, transparent 98%, #000); width: 112px; height: 112px; font-size: 46px; line-height: 112px; }
   .pui-avatar-240 { --pui-avatar-dot: 14px; --pui-avatar-dot-at: 28px; --pui-avatar-cut: radial-gradient(circle 9px at 205px 205px, transparent 98%, #000); width: 240px; height: 240px; font-size: 80px; line-height: 240px; }
   .pui-avatar-112 .pui-icon { width: 40px; height: 40px; }
@@ -34,9 +34,8 @@
   .pui-avatar-square { border-radius: var(--pui-radius-s); font-size: 14px; font-weight: 500; letter-spacing: 0; }
   .pui-avatar-square.pui-avatar-20 { border-radius: calc(var(--pachca-radius) * 0.5); font-size: 12px; }
   .pui-avatar-square.pui-avatar-28 { font-size: 13px; }
-  /* Квадрат приложения: у 20 и 36 скругление списков веба (ui/AvatarCircle.tsx:40). От 48 значок приложения из макетов веба
-     (prototype/apps/AppIcon.tsx:9, appAvatar.ts:10): доля 28% и жирная буква 26 у 48 и 44 у 88. Своего угла пространства
-     у него нет, как и в вебе. 60, 112 и 240 в макетах нет: буква в половину стороны, как у 88 */
+  /* Квадрат приложения: у 20 и 36 скругление списков. От 48 значок приложения: доля 28% и жирная буква 26 у 48 и 44 у 88.
+     Своего угла пространства у него нет. У 60, 112 и 240 буква в половину стороны, как у 88 */
   .pui-avatar-square:is(.pui-avatar-48, .pui-avatar-60, .pui-avatar-88, .pui-avatar-112, .pui-avatar-240) { border-radius: 28%; font-weight: 700; }
   .pui-avatar-square.pui-avatar-48 { font-size: 26px; }
   .pui-avatar-square.pui-avatar-60 { font-size: 30px; }
@@ -55,7 +54,7 @@
   .pui-avatar-picture { background: var(--pui-accent-elevated); }
   .pui-avatar-face > img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 90ms ease-in-out; }
   .pui-avatar-face > img.pui-shown { opacity: 1; }
-  /* В сети: зелёная точка, нет на месте: жёлтая (UserAvatars.tsx), в обеих темах одни токены */
+  /* В сети: зелёная точка, нет на месте: жёлтая, в обеих темах одни токены */
   .pui-avatar[data-presence] > .pui-avatar-face { -webkit-mask-image: var(--pui-avatar-cut); mask-image: var(--pui-avatar-cut); }
   .pui-avatar[data-presence]::after { content: ""; position: absolute; right: var(--pui-avatar-dot-at); bottom: var(--pui-avatar-dot-at); width: var(--pui-avatar-dot); height: var(--pui-avatar-dot); border-radius: 50%; background: var(--pui-green); }
   .pui-avatar[data-presence="away"]::after { background: var(--pui-yellow); }
@@ -64,7 +63,7 @@
   .pui-person-two { gap: 12px; }
   .pui-person-text { display: flex; flex-direction: column; min-width: 0; }
   .pui-person-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
-  /* Имя и статус вместе, как withName в UserAvatars.tsx веба: flex items-center gap-1, бейдж после них */
+  /* Имя и статус вместе через 4, бейдж после них */
   .pui-person-who { display: flex; align-items: center; gap: 4px; min-width: 0; }
   /* Статус словами (только без наведения) обрезается раньше имени, как в строке карточки сотрудника */
   .pui-person-who > .pui-status { flex-shrink: 1000; min-width: 14px; }
@@ -86,7 +85,7 @@
 
   /* Метки и счётчики */
   .pui-badge { display: inline-flex; flex: none; max-width: 100%; padding: 2px 8px; border-radius: 16px; font-size: 12px; line-height: 16px; font-weight: 500; vertical-align: middle; }
-  /* Выше на 4, как Label size="mid" веба (legacy/ui/Label: px-2.5 py-1) под именем в профиле */
+  /* Выше на 4, для метки под именем в профиле */
   .pui-badge-md { padding: 4px 10px; }
   .pui-badge-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-badge-gray { background: var(--pui-accent-elevated); color: var(--pui-muted); }
@@ -102,14 +101,14 @@
   .pui-dot { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; vertical-align: middle; }
   .pui-dot::before { width: 8px; height: 8px; border-radius: 50%; background: var(--pui-own, var(--pachca-primary)); content: ""; }
   .pui-dot-lg::before { width: 20px; height: 20px; }
-  /* Цвет кружка одной переменной, как один color у TagColorDot веба: её берут и заливка, и кольцо тега в таблице.
+  /* Цвет кружка одной переменной: её берут и заливка, и кольцо тега в таблице.
      Свой цвет (`color`) ставится в style, у каждой точки своё значение, чужое не наследуется */
   .pui-dot-blue { --pui-own: var(--pachca-primary); }
   .pui-dot-gray { --pui-own: var(--pui-muted-icon); }
   .pui-dot-green { --pui-own: var(--pui-green); }
   .pui-dot-yellow { --pui-own: var(--pui-yellow); }
   .pui-dot-red { --pui-own: var(--pui-destructive); }
-  /* С подписью кружок 12 через 6 от текста, как «В сети» в профиле веба (UserSidebar.tsx: before:mr-1.5 before:h-3 before:w-3) */
+  /* С подписью кружок 12 через 6 от текста, как «В сети» в профиле */
   .pui-dot-text { width: auto; height: auto; justify-content: flex-start; gap: 6px; min-width: 0; max-width: 100%; }
   .pui-dot-text::before { flex: none; width: 12px; height: 12px; }
   .pui-dot-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -144,22 +143,22 @@
   .pui-loading > p { animation: pui-fade-in 0.35s 0.15s backwards; }
 
   .pui-error-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 40px 20px; text-align: center; }
-  /* Грустное лицо 28 без подложки серым, как ошибка в ленте сообщений веба (Messages.tsx: Meh size 28 color #757575, mb-4) */
+  /* Грустное лицо 28 без подложки серым */
   .pui-error-screen-icon { flex: none; color: var(--pui-muted); }
   .pui-error-screen-text { display: flex; flex-direction: column; gap: 4px; max-width: 320px; overflow-wrap: anywhere; }
   .pui-error-screen-text > h2 { font-size: 18px; line-height: 26px; }
   .pui-error-screen-text > p { color: var(--pui-muted); text-wrap: balance; }
   .pui-error-screen > .pui-button > .pui-button-label > .pui-icon { color: var(--pui-foreground-primary); }
-  /* Загрузка и ошибка вместо экрана стоят посередине свободной высоты, как в вебе; в карточке и панели с отступом 40 */
+  /* Загрузка и ошибка вместо экрана стоят посередине свободной высоты; в карточке и панели с отступом 40 */
   .pui-page-column > :is(.pui-loading, .pui-error-screen):last-child { flex: 1 0 auto; }
 
-  /* Видны сразу и пульсируют, как SkeletonText и SkeletonCircle веба (ui/Skeleton.tsx: animate-pulse без появления) */
+  /* Видны сразу, без появления, и пульсируют */
   .pui-skeleton { display: flex; align-items: center; gap: 12px; }
   .pui-skeleton-lines { display: flex; flex: 1; flex-direction: column; min-width: 0; }
   .pui-skeleton-line { display: block; width: 100%; height: 20px; background: var(--pui-skeleton); border-radius: 4px / 10px; transform: scaleY(0.4); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
   .pui-skeleton-line:nth-child(3n + 2) { width: 90%; }
   .pui-skeleton-line:nth-child(3n + 3) { width: 70%; }
-  /* С кружком как загрузка тредов в вебе: кружок у верха строк, первая строка 220 (из двух строк 160), дальше 90% и 70% */
+  /* С кружком: кружок у верха строк, первая строка 220 (из двух строк 160), дальше 90% и 70% */
   .pui-skeleton-circle { flex: none; width: 36px; height: 36px; margin-top: 2px; border-radius: 50%; background: var(--pui-skeleton); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
   .pui-skeleton:has(> .pui-skeleton-circle) { align-items: flex-start; gap: 10px; }
   .pui-skeleton-circle + .pui-skeleton-lines > .pui-skeleton-line:first-child { width: 220px; max-width: 100%; }
@@ -172,7 +171,7 @@
   .pui-table table { width: 100%; border-collapse: separate; border-spacing: 0; }
   .pui-table th, .pui-table td { overflow: hidden; max-width: 320px; padding: 0 16px; border-bottom: 1px solid var(--pui-border); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
   .pui-table th { position: sticky; top: 0; z-index: 4; height: 50px; background: var(--pui-card); color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 500; }
-  /* Ячейки 13/16, первый столбец и сотрудник в любой ячейке 14/20, как в таблицах веба */
+  /* Ячейки 13/16, первый столбец и сотрудник в любой ячейке 14/20 */
   .pui-table td { height: 44px; font-size: 13px; line-height: 16px; }
   .pui-table td .pui-person { font-size: 14px; line-height: 20px; }
   /* Теги в ячейке строкой: тот же тег с кружком 20, что везде, через 12. Строку обрезает многоточием сама ячейка */
@@ -192,10 +191,10 @@
   @media (hover: none) {
     .pui-table tbody > .pui-table-clickable:active > td:not(.pui-table-first), .pui-table tbody > .pui-table-clickable:active > td.pui-table-first::before { background: var(--pui-card-accent); }
   }
-  /* Флажок выбора в первой ячейке перед её содержимым, отступ 16, как в вебе (сотрудники, emoji). Отмеченная строка не подсвечивается:
+  /* Флажок выбора в первой ячейке перед её содержимым, отступ 16. Отмеченная строка не подсвечивается:
      отметку показывает флажок. Столбцу с заданной шириной к ней добавляется место флажка */
   .pui-table-lead { display: flex; align-items: center; gap: 16px; min-width: 0; }
-  /* Флажок выбора строк как в таблице сотрудников веба (employees.tsx): 16 со скруглением 4, обводка без тени и подложки, галочка 12 */
+  /* Флажок выбора строк 16 со скруглением 4, обводка без тени и подложки, галочка 12 */
   .pui-table-lead > .pui-check > .pui-check-place { min-width: 16px; }
   .pui-table-lead .pui-tick { width: 16px; height: 16px; box-shadow: none; }
   .pui-table-lead .pui-tick:not(:checked, :indeterminate, :disabled) { background: none; }
@@ -205,8 +204,7 @@
   .pui-table-lead > :not(.pui-check, .pui-hidden) { flex: 1 1 auto; min-width: 0; }
   .pui-table-lead > .pui-table-sort { flex: 0 1 auto; }
   .pui-table-lead-text { overflow: hidden; text-overflow: ellipsis; }
-  /* Кнопки для отмеченных справа в той же шапке, в 8 от края столбца, как в таблице сотрудников веба (employees.tsx: HoverButtons
-     absolute top-2 right-2): число строк перед ними кончается многоточием */
+  /* Кнопки для отмеченных справа в той же шапке, в 8 от края столбца: число строк перед ними кончается многоточием */
   .pui-table-lead > .pui-table-picked-actions { flex: none; margin-left: auto; margin-right: -8px; }
   .pui-table-selectable td.pui-table-main { padding-left: 16px; }
   .pui-table-selectable .pui-table-lead > .pui-table-open { padding-left: 0; }
@@ -239,9 +237,8 @@
   .pui-table .pui-table-none > td { max-width: 0; font-size: 14px; line-height: 20px; white-space: normal; }
   :is(.pui-table-none, .pui-list-empty) .pui-empty { border: 0; }
   .pui-table-wait > td:not(:first-child) > .pui-skeleton-line { min-width: 48px; }
-  /* Продолжение таблицы (hasMore). Заготовка как в таблице сотрудников веба (employees.tsx: строка 44 с переливом
-     from-button-accent via-primary/5 to-button-accent, animate-pulse). Кнопка «Показать ещё» и отказ строкой во всю ширину,
-     что видна, и на месте при прокрутке вбок. Ячейка без обрезки: иначе липким кнопка была бы внутри неё */
+  /* Продолжение таблицы (hasMore). Заготовка: строка 44 с пульсирующим переливом. Кнопка «Показать ещё» и отказ строкой
+     во всю ширину, что видна, и на месте при прокрутке вбок. Ячейка без обрезки: иначе липким кнопка была бы внутри неё */
   .pui-table .pui-table-more > td { height: 44px; max-width: none; padding: 0; overflow: visible; }
   .pui-table .pui-table-more[aria-hidden] > td { background: linear-gradient(to right, var(--pui-button-accent), color-mix(in oklab, var(--pachca-primary) 5%, transparent), var(--pui-button-accent)); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
   .pui-table .pui-table-more :is(.pui-more-button, .pui-more-error) { position: sticky; left: 0; width: min(100%, 100cqi); padding: 12px 16px; }

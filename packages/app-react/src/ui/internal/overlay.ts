@@ -22,7 +22,7 @@ export function useOverlay(onClose: () => unknown, ref: Ref<HTMLDivElement> | un
     mounted.current = true;
     return () => {
       mounted.current = false;
-      // Окно во весь экран (уже 720 px, как в вебе) уезжает вправо за 250 мс, как появилось
+      // Окно во весь экран (уже 720 px) уезжает вправо за 250 мс, как появилось
       const full = motion === "fade" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 719.98px)").matches;
       // Просмотр картинок гаснет на месте в окне любой ширины
       if (layer.popup) leaveGhost(layer.popup, layer.backdrop, full ? "slide" : motion === "image" ? "fade" : motion, full ? 250 : undefined);

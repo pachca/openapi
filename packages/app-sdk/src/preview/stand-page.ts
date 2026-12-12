@@ -1,7 +1,7 @@
 // Стенд `/_pachca/stand/` показывает приложение сразу в сайдбаре, в мобильном приложении и в основном окне Пачки.
 // Без inline-кода, скрипт и стили отдельными файлами (CSP стенда только свои).
 import type { PreviewSite } from './site.js';
-import { controlsParam, WEB_CONTROLS } from './host-controls.js';
+import { controlsParam, DESKTOP_CONTROLS } from './host-controls.js';
 import { VIEWS } from './views.js';
 
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -23,7 +23,7 @@ export function standPage(site: Pick<PreviewSite, 'title' | 'shots' | 'hasPrevie
   const frames = FRAMES.map(
     (f) =>
       `<figure><figcaption>${f.caption} · ${f.view.width}</figcaption>` +
-      `<iframe data-frame${f.view.touch ? '' : ` data-controls="${controlsParam(WEB_CONTROLS)}"`} title="${f.caption}" width="${f.view.width}" height="${f.view.height}"></iframe></figure>`
+      `<iframe data-frame${f.view.touch ? '' : ` data-controls="${controlsParam(DESKTOP_CONTROLS)}"`} title="${f.caption}" width="${f.view.width}" height="${f.view.height}"></iframe></figure>`
   ).join('\n    ');
   const noPreview = site.hasPreview
     ? ''

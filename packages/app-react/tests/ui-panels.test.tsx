@@ -607,11 +607,11 @@ test("css панелей: узкое окно, уменьшенное движе
   expect(css).toMatch(/@container pui \(max-width: 511\.98px\) \{[^}]*\.pui-accordion-summary \{ padding-inline: 16px; \}\s*\.pui-accordion-panel \{ --pui-accordion-x: 16px; \}/);
   // Список в разделе берёт отступ раздела из переменной: панель сама контейнер, и её ширина отступ не решает
   expect(css).toMatch(/\.pui-accordion-panel > \.pui-list \{ margin: -16px calc\(-1 \* var\(--pui-accordion-x\)\);/);
-  // Панель во всю ширину с той же черты, что окна и палитра команд во весь экран: окна веба до 720 px
+  // Панель во всю ширину с той же черты, что окна и палитра команд во весь экран: уже 720 px
   expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-sheet \{ width: 100%; border-left: 0; box-shadow: none; \}/);
   expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-command \{ inset: 0; width: 100%; height: 100dvh;[^}]*translate: none; border-radius: 0; box-shadow: var\(--pui-sheet-shadow\); animation: pui-sheet-in 0\.25s/);
   expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^]*\.pui-command \{ animation-name: pui-fade-in; \}/);
-  // Шапка панели как в вебе: промежутки 20, аватар у названия через 10, кнопки шапки через 12, низ без черты, растворяется только снизу
+  // Шапка панели: промежутки 20, аватар у названия через 10, кнопки шапки через 12, низ без черты, растворяется только снизу
   expect(css).toMatch(/\.pui-sheet-header \{[^}]*gap: 20px;/);
   expect(css).toMatch(/\.pui-sheet-start \{[^}]*margin-right: -10px;/);
   expect(css).toMatch(/\.pui-sheet-actions \{[^}]*gap: 12px; \}/);
@@ -619,7 +619,7 @@ test("css панелей: узкое окно, уменьшенное движе
   expect(css).not.toMatch(/\.pui-sheet-footer \{[^}]*border-top/);
   expect(css).not.toMatch(/\.pui-drawer-footer \{[^}]*border-top/);
   expect(css).toMatch(/\.pui-sheet-body \{ -webkit-mask-image: linear-gradient\(to bottom, #000 calc\(100% - var\(--pui-fade-bottom\)\), transparent\);/);
-  // Окно тоже растворяется только снизу, как список окна «Добавить участников» веба: верхний край ни одно окно веба не растворяет
+  // Окно тоже растворяется только снизу: верхний край ни одно окно не растворяет
   const overlays = readFileSync("src/ui/css/30-overlays.css", "utf8");
   expect(overlays).toMatch(/\.pui-dialog-body \{ -webkit-mask-image: linear-gradient\(to bottom, #000 calc\(100% - var\(--pui-fade-bottom\)\), transparent\);/);
   expect(overlays).not.toContain("--pui-fade-top");
@@ -633,10 +633,10 @@ test("css панелей: узкое окно, уменьшенное движе
   expect(rules).not.toMatch(/--pui-[a-z-]*\d/);
 });
 
-test("css окон: во весь экран уже 720 и выезжает справа, поля через 20, уведомления по размеру текста, панель у кнопки и меню в две строки как в вебе", () => {
+test("css окон: во весь экран уже 720 и выезжает справа, поля через 20, уведомления по размеру текста, панель у кнопки и меню в две строки", () => {
   const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
   const tokens = readFileSync("src/ui/css/00-tokens.css", "utf8");
-  // ConfirmModal веба до 720 px: inset-0 h-dvh w-full rounded-none, translate-x-full за 250 мс, тень 0 20 40 .2, фон тоже 250 мс
+  // Окно уже 720 px во весь экран без скругления, выезжает справа за 250 мс, тень 0 20 40 .2, фон тоже 250 мс
   expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-dialog-backdrop \{ animation-duration: 0\.25s; animation-timing-function: cubic-bezier\(0\.2, 0, 0, 1\); \}\s*\.pui-dialog \{ inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0;[^}]*border-radius: 0; box-shadow: var\(--pui-sheet-shadow\); animation: pui-sheet-in 0\.25s cubic-bezier\(0\.2, 0, 0, 1\); \}/);
   // Правило во весь экран ниже ширин lg, xl и confirm, а уменьшенное движение ниже него
   const full = css.indexOf("@media (max-width: 719.98px) {");
@@ -764,7 +764,7 @@ test("Command: окно с названием, фокус в поиске, гр�
   expect(all('[role="option"]').map((item) => item.textContent)).toEqual(["Новая заявка⌘N", "Доска", "Архив"]);
   expect(all('[role="option"]').map((item) => item.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
   expect(one(".pui-command-title").textContent).toBe("Переход");
-  // Подпись группы как подпись группы меню веба: 14/20 обычным начертанием, приглушённая
+  // Подпись группы: 14/20 обычным начертанием, приглушённая
   expect(readFileSync("src/ui/css/72-panels.css", "utf8")).toMatch(
     /\.pui-command-title \{ padding: 8px 10px; overflow: hidden; color: var\(--pui-muted\); font-size: 14px; line-height: 20px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; \}/
   );
@@ -871,7 +871,7 @@ test("Command: Esc закрывает окно, пока строка пуста
   expect(closed).toHaveBeenCalledTimes(1);
 });
 
-test("Accordion и Collapsible открываются сразу, как details в вебе, меняется только стрелка", () => {
+test("Accordion и Collapsible открываются сразу, меняется только стрелка", () => {
   const css = readFileSync("src/ui/css/72-panels.css", "utf8");
   expect(css).not.toContain("::details-content");
   expect(css).not.toContain("interpolate-size");

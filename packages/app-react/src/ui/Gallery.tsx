@@ -29,7 +29,7 @@ export interface GalleryProps extends Base<HTMLDivElement> {
   label?: string;
 }
 
-// Размеры одной картинки как DEFAULT_SIZES в MessageUploads.tsx веба: без размеров 197 на 146, сторона не больше 378
+// Размеры одной картинки: без размеров 197 на 146, сторона не больше 378
 const DEFAULT_WIDTH = 197;
 const DEFAULT_HEIGHT = 146;
 const MAX_SIDE = 378;
@@ -38,7 +38,7 @@ type Size = { width: number; height: number };
 
 const sizeOf = (image: GalleryImage): Size | undefined => (image.width && image.height ? { width: image.width, height: image.height } : undefined);
 
-// Сколько колонок по 40 занимает плитка сетки, как col-span в MessageUploads.tsx веба: от 384 пикселей ширины сетки и от 672
+// Сколько колонок по 40 занимает плитка сетки: от 384 пикселей ширины сетки и от 672
 function spans(ratio: number | undefined): CSSProperties {
   const sm = ratio && ratio <= 2 / 3 ? 2 : !ratio || ratio <= 1 ? 3 : 4;
   const xl = ratio && ratio <= 3 / 5 ? 3 : ratio && ratio <= 4 / 5 ? 4 : !ratio || ratio <= 1 ? 5 : ratio <= 6 / 5 ? 6 : 7;
@@ -62,7 +62,7 @@ function Tile({ image, one, onOpen }: TileProps) {
   let style: CSSProperties | undefined;
   let imgStyle: CSSProperties | undefined;
   if (one) {
-    // Ширина одной картинки как в вебе: широкая не шире 378, высокая не выше 378, без размеров 197
+    // Ширина одной картинки: широкая не шире 378, высокая не выше 378, без размеров 197
     const width = !size ? DEFAULT_WIDTH : ratio! >= 1 ? Math.min(size.width, MAX_SIDE) : size.height > MAX_SIDE ? MAX_SIDE * ratio! : size.width;
     imgStyle = { width: `${width}px`, aspectRatio: ratio ?? DEFAULT_WIDTH / DEFAULT_HEIGHT };
   } else {
@@ -87,7 +87,7 @@ function Tile({ image, one, onOpen }: TileProps) {
     className: cx("pui-gallery-item", one && "pui-gallery-one"),
     style,
     "data-loaded": status === "loaded" || undefined,
-    // Очень вытянутая картинка в сетке видна целиком, остальные заполняют плитку, как в вебе
+    // Очень вытянутая картинка в сетке видна целиком, остальные заполняют плитку
     "data-fit": !one && ratio && (ratio < 1 / 5 || ratio > 5) ? "contain" : undefined,
   };
   const content = (

@@ -92,7 +92,7 @@ Something no component covers (notes on a board, a seat map): your own classes i
 
 ## Pachca's corner
 
-In the web Pachca draws its buttons «⋯ ✕» over the top right corner of the app (the cross closes it) and passes their place in the parameter `controls`. The mobile apps of Pachca draw nothing over the app.
+On a computer Pachca draws its buttons «⋯ ✕» over the top right corner of the app (the cross closes it) and passes their place in the parameter `controls`. The mobile apps of Pachca draw nothing over the app.
 
 - The headers of `Page` and `Sheet`, a `Dialog` below 720 pixels (it fills the screen, its header starts below the buttons) and a screen without a header leave the corner free themselves.
 - Menus, the lists of fields, `Popover`, `HoverCard` and `PersonCard` never open under the buttons: a band down to their bottom plus 8 pixels stays free on top, and a popup with no room above its element opens below it. `Tooltip` and chart hints go round the corner itself, `Drawer` stays below it.

@@ -6,10 +6,10 @@
 
   /* Кнопка из одного значка */
   .pui-icon-button { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; padding: 4px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted); -webkit-user-select: none; user-select: none; }
-  /* Размеры как в вебе (ui/IconButton.tsx: sm p-0.5, md p-1, lg p-2): значок 20 в кнопке 24, 28 или 36 */
+  /* Размеры: значок 20 в кнопке 24, 28 или 36 */
   .pui-icon-button-sm { padding: 2px; }
   .pui-icon-button-lg { padding: 8px; }
-  /* Цвета как в вебе: muted серый, default цвета текста (secondary), primary и danger. Подложка при наведении 12% цвета значка, у primary и danger своя, как bg-primary-banner и bg-destructive-banner в вебе */
+  /* Цвета: muted серый, default цвета текста (secondary), primary и danger. Подложка при наведении 12% цвета значка, у primary и danger своя */
   .pui-icon-button-default { color: var(--pui-foreground); }
   .pui-icon-button-primary { color: var(--pui-foreground-primary); }
   .pui-icon-button-danger { color: var(--pui-destructive); }
@@ -39,9 +39,8 @@
   .pui-tip[data-instant] { animation: none; }
   .pui-tip[data-leaving] { opacity: 0; scale: 0.95; animation: none; transition: opacity 0.15s var(--pui-ease), scale 0.15s var(--pui-ease); }
   @keyframes pui-tip-in { from { opacity: 0; scale: 0.95; } }
-  /* Карточка при наведении как превью реакции веба (ThreadButtonAndReactions.tsx: PreviewCard.Popup rounded-md bg-tooltip px-2 py-1.5
-     text-xs font-medium, scale-95 при появлении, стрелка 10 на 5): тёмная, без тени и обводки, текст по центру. Ширина по
-     содержимому не больше 240, как подсказка с прочитавшими (MessageStatus.tsx: max-w-[240px] text-balance) */
+  /* Карточка при наведении: тёмная, без тени и обводки, текст по центру, появляется с 95 % размера, стрелка 10 на 5.
+     Ширина по содержимому, не больше 240 */
   .pui-hovercard { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; box-sizing: border-box; width: max-content; max-width: min(240px, var(--available-width, 240px)); padding: 6px 8px; border-radius: var(--pui-radius-s); background: var(--pui-tooltip); color: var(--pui-tooltip-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: center; text-wrap: balance; overflow-wrap: break-word; transform-origin: var(--transform-origin); transition: scale 0.15s var(--pui-ease), opacity 0.15s var(--pui-ease); }
   .pui-hovercard[data-starting-style], .pui-hovercard[data-ending-style] { opacity: 0; scale: 0.95; }
   .pui-hovercard:focus-visible { outline: none; }
@@ -58,7 +57,7 @@
   .pui-popup:focus-visible { outline: none; }
 
   .pui-menu { min-width: min(220px, var(--available-width)); padding: 4px; }
-  /* Меню по правой кнопке шире, как в вебе (Navigation.tsx: ContextMenu.Popup min-w-[240px]) */
+  /* Меню по правой кнопке шире: от 240 */
   .pui-context-menu { min-width: min(240px, var(--available-width)); }
   .pui-menu-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: var(--pui-radius-s); color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
   .pui-menu-item:hover { filter: none; }
@@ -72,8 +71,7 @@
   .pui-menu-end { flex: none; margin-left: auto; color: var(--pui-muted); }
   .pui-menu-check { color: var(--pui-foreground-primary); }
   .pui-menu-divider { height: 1px; margin: 4px -4px; background: var(--pui-border); }
-  /* Подпись группы, как в меню веба (Navigation.tsx: GroupLabel px-2.5 py-2 text-base text-muted, truncate): не цель
-     нажатия, поэтому и на телефоне 36 в высоту */
+  /* Подпись группы не цель нажатия, поэтому и на телефоне 36 в высоту */
   .pui-menu-group-label { padding: 8px 10px; overflow: hidden; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; cursor: default; -webkit-user-select: none; user-select: none; }
   /* Пункты в две строки: название как у обычного пункта (14/20, 500, цвет текста, значок того же цвета), пояснение под ним обычным
      шрифтом 13/16 приглушённым цветом. Значок стоит у первой строки */
@@ -92,7 +90,7 @@
     .pui-button-label .pui-kbd { display: none; }
   }
 
-  /* Как панель у кнопки в вебе (отложенное сообщение): промежуток 20 и своя мягкая тень */
+  /* Панель у кнопки: промежуток 20 и своя мягкая тень */
   .pui-popover { display: flex; flex-direction: column; gap: 20px; padding: 20px; box-shadow: var(--pui-shadow-popover); container: pui / inline-size; }
   .pui-popover > * { flex: none; }
   .pui-popover > p { overflow-wrap: anywhere; }
@@ -114,7 +112,7 @@
   .pui-dialog[data-pui-covered]::after { opacity: 1; }
   .pui-dialog-header { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 20px 10px; }
   .pui-dialog-title { min-width: 0; font-size: 18px; line-height: 26px; font-weight: 500; overflow-wrap: anywhere; }
-  /* Блоки и поля в окне через 20, как в окнах веба (gap-5 у формы эмодзи и отложенного сообщения) */
+  /* Блоки и поля в окне через 20 */
   .pui-dialog-body { display: flex; flex: 0 1 auto; flex-direction: column; gap: 20px; min-height: 0; margin-block: -4px; padding: 4px 20px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; container: pui / inline-size; }
   .pui-dialog-body > * { flex: none; }
   .pui-dialog-body > .pui-form { gap: 20px; }
@@ -123,8 +121,7 @@
   .pui-dialog-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 20px; }
   .pui-dialog-footer:empty { padding-bottom: 0; }
   .pui-confirm > .pui-dialog-header { padding-bottom: 10px; }
-  /* Содержимое растворяется только у нижнего края, пока есть что прокручивать, как список окна «Добавить участников» веба
-     (ChatInformation.tsx: ScrollShadow shadows="bottom") и как Sheet. Верхний край ни одно окно веба не растворяет */
+  /* Содержимое растворяется только у нижнего края, пока есть что прокручивать, как у Sheet. Верхний край не растворяется */
   @supports (animation-timeline: scroll()) {
     .pui-dialog-body { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--pui-fade-bottom)), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--pui-fade-bottom)), transparent); animation: pui-fade-bottom linear both; animation-timeline: scroll(self); animation-range: calc(100% - 16px) 100%; }
   }
@@ -135,7 +132,7 @@
   @media (max-height: 560px) {
     .pui-dialog { top: max(16px, env(safe-area-inset-top)); max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom))); }
   }
-  /* Узкое окно и телефон: окно во весь экран и выезжает справа, как окна веба до 720 px (ConfirmModal). Шире lg, xl и confirm */
+  /* Узкое окно и телефон, до 720: окно во весь экран и выезжает справа. Шире lg, xl и confirm */
   @media (max-width: 719.98px) {
     .pui-dialog-backdrop { animation-duration: 0.25s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
     .pui-dialog { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); border-radius: 0; box-shadow: var(--pui-sheet-shadow); animation: pui-sheet-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
@@ -149,7 +146,7 @@
   .pui-tabs { min-width: 0; max-width: 100%; border-bottom: 1px solid var(--pui-border); }
   .pui-tabs-list { position: relative; display: flex; align-items: center; margin-inline: -10px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; white-space: nowrap; }
   .pui-tabs-list::-webkit-scrollbar { display: none; }
-  /* Черта выбранной вкладки лежит поверх линии под вкладками, как hr -mt-px в вебе. В шапке экрана это уже сделано, в строке над списком линии нет */
+  /* Черта выбранной вкладки лежит поверх линии под вкладками. В шапке экрана это уже сделано, в строке над списком линии нет */
   .pui-tabs-list { margin-bottom: -1px; }
   .pui-page-tabs .pui-tabs-list, .pui-toolbar .pui-tabs-list { margin-bottom: 0; }
   .pui-tab { flex: none; padding: 20px 10px; border: 0; border-radius: 0; background: none; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none; }
@@ -174,18 +171,18 @@
   .pui-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; min-height: 20px; padding: 2px; border-bottom: 1px solid var(--pui-border); border-radius: var(--pui-radius-xs); background: var(--pui-background-search); color: var(--pui-foreground); font: 13px/16px var(--pachca-font); }
 
   /* Уведомления */
-  /* Внизу справа по размеру текста, на телефоне так же, над системной полосой, как в вебе (ToastManager) */
+  /* Внизу справа по размеру текста, на телефоне так же, над системной полосой */
   .pui-toasts { position: fixed; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); z-index: 10000; pointer-events: none; }
   .pui-toast { position: absolute; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; width: max-content; min-width: 200px; max-width: min(340px, 100vw - 48px); padding: 10px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-toast); color: var(--pui-foreground); pointer-events: auto; transform: translateY(calc(var(--pui-toast-offset, 0px) * -1)); translate: var(--pui-toast-swipe, 0px) 0; touch-action: none; transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), translate 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1); animation: pui-toast-in 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
   .pui-toast[data-leaving] { opacity: 0; pointer-events: none; }
-  /* Смахивание пальцем, как в вебе (ToastManager): пока палец ведёт, уведомление идёт за ним без задержки;
+  /* Смахивание пальцем: пока палец ведёт, уведомление идёт за ним без задержки;
      смахнутое вправо уезжает на полторы своей ширины и гаснет, вниз гаснет на месте, недотянутое возвращается */
   .pui-toast[data-swiping] { transition-property: transform, opacity; }
   .pui-toast[data-leaving][data-swipe="right"] { translate: calc(var(--pui-toast-swipe, 0px) + 150%) 0; }
   .pui-toast > .pui-icon { margin-bottom: auto; }
   .pui-toast-text { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
   .pui-toast-text > p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; white-space: pre-line; }
-  /* Пояснение как Toast.Description веба (ToastManager): 14/20 обычным начертанием, не больше трёх строк */
+  /* Пояснение 14/20 обычным начертанием, не больше трёх строк */
   .pui-toast-text > .pui-toast-description { max-height: 60px; font-weight: 400; -webkit-line-clamp: 3; line-clamp: 3; }
   .pui-toast-text > .pui-link { margin-top: 8px; }
   .pui-toast > .pui-icon-button { width: 24px; height: 24px; margin-bottom: auto; padding: 0; }

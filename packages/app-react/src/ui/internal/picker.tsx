@@ -25,7 +25,7 @@ const keepForm = (open: boolean) => (event: { key: string; preventDefault: () =>
   if (open && event.key === "Enter") event.preventDefault();
 };
 
-/** Список под полем. Сотрудники как в вебе: на 5 пикселей ниже поля, до 240 пикселей; подписи на 8 ниже, до 250. */
+/** Список под полем. Сотрудники на 5 пикселей ниже поля, до 240 пикселей; подписи на 8 ниже, до 250. */
 function Popup({ people, children }: { people: boolean; children: ReactNode }) {
   return (
     <Parts.Portal className="pui-portal">

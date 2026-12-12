@@ -56,7 +56,7 @@ export function usePending<V>(onChange: (value: V) => unknown): [V | undefined, 
   return [busy ? last : undefined, choose];
 }
 
-/** Стрелка поля выбора, как в вебе: ниже обычной. */
+/** Стрелка поля выбора: ниже обычной. */
 export function Chevron() {
   return (
     <svg className="pui-icon pui-choice-chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

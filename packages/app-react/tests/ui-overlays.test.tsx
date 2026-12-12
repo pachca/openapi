@@ -122,7 +122,7 @@ test("IconButton: ссылка роутера вместо кнопки", async 
   assert.equal(clicked, 1);
 });
 
-test("IconButton: размеры 24, 28 и 36 и цвета как в вебе: серый, цвета текста, основной, красный", async () => {
+test("IconButton: размеры 24, 28 и 36 и цвета: серый, цвета текста, основной, красный", async () => {
   await render(
     <>
       <IconButton icon="x" label="Убрать адрес" size="lg" />
@@ -771,7 +771,7 @@ test("toast: роль по тону, область объявляется ди�
   assert.equal($(".pui-toasts").closest('[aria-hidden="true"]'), null);
 });
 
-test("toast: пояснение под текстом обычным начертанием до трёх строк, как Toast.Description веба", async () => {
+test("toast: пояснение под текстом обычным начертанием до трёх строк", async () => {
   await act(async () => toast("Ошибка удаления", { tone: "error", description: "Сотрудник уже удалён" }));
   assert.equal($(".pui-toast-text > p:first-child").textContent, "Ошибка удаления");
   assert.equal($(".pui-toast-description").textContent, "Сотрудник уже удалён");

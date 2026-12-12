@@ -65,12 +65,12 @@ test("Message: аватар, имя со временем рядом, подря
   expect(rows[1]!.querySelector(".pui-message-gap")).not.toBeNull();
   expect(rows[1]!.querySelector(".pui-message-gap-time")).toBeNull();
   expect(rows[1]!.querySelector(".pui-message-name")).toBeNull();
-  // Время подряд идущего на месте аватара, как в вебе, и его читает диктор
+  // Время подряд идущего на месте аватара, и его читает диктор
   expect($(".pui-message-gap .pui-message-gap-time", rows[2]!).textContent).toBe("10:43");
   expect($(".pui-message-gap", rows[2]!).hasAttribute("aria-hidden")).toBe(false);
   expect(rows[3]!.querySelector(".pui-avatar")).not.toBeNull();
   expect(rows[3]!.querySelector(".pui-message-body")!.textContent).toBe("Ответ");
-  // Метка «Бот» между именем и временем, как Label «Бот» веба
+  // Метка «Бот» между именем и временем
   expect([...$(".pui-message-head", rows[4]!).children].map((child) => child.className)).toEqual(["pui-message-name", "pui-badge pui-badge-gray", "pui-message-time"]);
   expect($(".pui-badge", rows[4]!).textContent).toBe("Бот");
   // Значок без имени: строка со временем над текстом
@@ -78,7 +78,7 @@ test("Message: аватар, имя со временем рядом, подря
   expect(all(".pui-message-note")).toHaveLength(0);
 });
 
-test("Message: автор в сети, точка на аватаре, как в ленте веба (UserAvatar withOnline size m)", async () => {
+test("Message: автор в сети, точка на аватаре", async () => {
   await show(
     <>
       <Message name="Дарья Титова" presence="online">Привет</Message>
@@ -99,7 +99,7 @@ test("Message: автор в сети, точка на аватаре, как в
   expect(rows[2]!.querySelector(".pui-hidden")).toBeNull();
 });
 
-test("Message: часы через 4 секунды, треугольник открывает меню повтора и удаления, как в вебе", async () => {
+test("Message: часы через 4 секунды, треугольник открывает меню повтора и удаления", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     await show(
@@ -141,7 +141,7 @@ test("Message: часы через 4 секунды, треугольник от
     await act(() => new Promise((done) => setTimeout(done, 60)));
   };
   await open();
-  // Как OptimisticMessageStatus веба: справа от треугольника, шириной 236, «Скопировать текст», когда в сообщении есть текст
+  // Меню справа от треугольника, шириной 236, «Скопировать текст», когда в сообщении есть текст
   const items = all('[role="menuitem"]', document);
   expect(items.map((item) => item.textContent)).toEqual(["Повторить отправку", "Скопировать текст", "Удалить сообщение"]);
   const menu = $(".pui-menu", document);
@@ -205,7 +205,7 @@ test("Attachment: кнопка открывает, ссылка рендерит
   expect($("span.pui-attachment-open").textContent).toBe("Фото.png");
 });
 
-test("Attachment: цвет и значок плитки по расширению, как fileTypeTile веба; свои значки Пачки у PDF, TXT, RTF и MD", async () => {
+test("Attachment: цвет и значок плитки по расширению; свои значки Пачки у PDF, TXT, RTF и MD", async () => {
   const tile = async (name: string, extra: { icon?: "file"; color?: string } = {}) => {
     await show(<Attachment key={name} name={name} {...extra} />);
     const place = $(".pui-attachment-icon");
@@ -224,9 +224,9 @@ test("Attachment: цвет и значок плитки по расширени�
   expect(await lucide("Установщик.msi")).toEqual(["#424242", "0 0 24 24"]);
   expect(await lucide("Страница.html")).toEqual(["#E44D26", "0 0 24 24"]);
   expect(await lucide("app.js")).toEqual(["#00C3B0", "0 0 24 24"]);
-  // Чего нет в таблице веба, серое с листом: svg, heic, ts, odt, без расширения
+  // Чего нет в таблице расширений, серое с листом: svg, heic, ts, odt, без расширения
   for (const name of ["Схема.svg", "Фото.heic", "index.ts", "Текст.odt", "README"]) expect(await lucide(name)).toEqual(["#BDBDBD", "0 0 24 24"]);
-  // Значки PDF, TXT, RTF и MD залиты на поле 20, как file-type-*.svg веба
+  // Значки PDF, TXT, RTF и MD залиты на поле 20
   const pdf = await tile("Договор.pdf");
   expect([pdf.color, pdf.box, pdf.paths]).toEqual(["#D64A3B", "0 0 20 20", 3]);
   expect((await tile("Заметки.txt")).color).toBe("#78909C");
@@ -244,7 +244,7 @@ test("Attachment: уменьшенная картинка в плитке у к�
   expect($(".pui-attachment-icon").classList.contains("pui-attachment-thumb")).toBe(true);
   expect(img.getAttribute("src")).toBe("/_files/thumb.jpg");
   expect(img.getAttribute("alt")).toBe("");
-  // Проявляется после загрузки, как FileThumbnail веба
+  // Проявляется после загрузки
   expect(img.hasAttribute("data-loaded")).toBe(false);
   await act(async () => void img.dispatchEvent(new Event("load")));
   expect(img.hasAttribute("data-loaded")).toBe(true);
@@ -294,7 +294,7 @@ test("MessageScroller: лента с именем и live, высота, кно�
   expect(box.getAttribute("role")).toBe("log");
   expect(box.getAttribute("aria-label")).toBe("Переписка");
   expect(box.style.height).toBe("200px");
-  // Поля у обёртки, прижатой книзу, как в вебе
+  // Поля у обёртки, прижатой книзу
   expect($(".pui-scroller-box > .pui-scroller-content > .pui-message").textContent).toBe("Раз");
   // Кнопка есть всегда, чтобы выезжать и уезжать, но пока внизу, её не нажать и не услышать
   const down = $(".pui-scroller-down");
@@ -307,7 +307,7 @@ test("MessageScroller: лента с именем и live, высота, кно�
   expect(down.hasAttribute("data-away")).toBe(true);
   expect(down.hasAttribute("inert")).toBe(false);
   expect(down.getAttribute("aria-label")).toBe("К последним");
-  // Обычный шеврон вниз, как в вебе: chevron-right, повёрнутый стилем
+  // Обычный шеврон вниз: chevron-right, повёрнутый стилем
   expect(readFileSync("src/ui/css/78-chat.css", "utf8")).toContain(".pui-scroller-down .pui-icon { rotate: 90deg; }");
   box.scrollTo = vi.fn() as never;
   down.focus();

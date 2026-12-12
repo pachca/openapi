@@ -1,9 +1,9 @@
 @layer pachca {
   :root {
-    /* Ползунок белый в обеих темах, как в вебе. Тень карточки в тёмной теме не видна, её цвет прозрачный */
+    /* Ползунок белый в обеих темах. Тень карточки в тёмной теме не видна, её цвет прозрачный */
     --pui-slider-thumb: #fff;
     --pui-slider-shadow: 0 1px 3px light-dark(rgb(0 0 0 / 8%), transparent), 0 3px 6px rgb(0 0 0 / 3%);
-    /* Полоса вдавлена, как в вебе */
+    /* Полоса вдавлена */
     --pui-slider-rail-shadow: inset 0 2px 4px rgb(0 0 0 / 5%);
     /* Тень окна, которое выезжает справа на телефоне */
     --pui-sheet-shadow: 0 20px 40px rgb(0 0 0 / 20%);
@@ -15,7 +15,7 @@
   .pui-accordion-item + .pui-accordion-item { border-top: 1px solid var(--pui-border); }
   .pui-accordion-summary { display: flex; align-items: center; gap: 12px; padding: 14px 20px; color: var(--pui-foreground); list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
   .pui-accordion-summary::-webkit-details-marker { display: none; }
-  /* Наведение заголовок не подсвечивает, как в вебе: меняется только стрелка. Касание подсвечено, пока палец на нём */
+  /* Наведение заголовок не подсвечивает: меняется только стрелка. Касание подсвечено, пока палец на нём */
   @media (hover: none) {
     .pui-accordion-summary:active { background: var(--pui-card-accent); }
   }
@@ -28,7 +28,7 @@
   .pui-chevron-closed { margin-inline: 2px; }
   :is(.pui-accordion-item, .pui-collapsible)[open] > summary > .pui-chevron-closed, :is(.pui-accordion-item, .pui-collapsible):not([open]) > summary > .pui-chevron-open { display: none; }
   .pui-accordion-icon { color: var(--pui-muted-icon); }
-  /* Пояснение справа в одной строке с заголовком, как в вебе (разрешения бота): заголовок берёт остальное и переносится по словам,
+  /* Пояснение справа в одной строке с заголовком: заголовок берёт остальное и переносится по словам,
      а пояснение обрезается многоточием, только когда заголовку не хватает места на самое длинное слово */
   .pui-accordion-text { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; }
   .pui-accordion-title { flex: 1 1 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: break-word; }
@@ -73,7 +73,7 @@
   @keyframes pui-sheet-in { from { translate: 100% 0; } }
   .pui-drawer { position: fixed; inset: auto 0 0; z-index: 1000; display: flex; flex-direction: column; width: min(560px, 100%); max-height: min(85dvh, 640px); margin-inline: auto; padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); border-radius: 20px 20px 0 0; background: var(--pui-card); box-shadow: var(--pui-sheet-shadow); color: var(--pui-foreground); animation: pui-drawer-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
   @keyframes pui-drawer-in { from { translate: 0 100%; } }
-  /* Как поиск веба (GlobalSearch): карточка 520 у верха, лёгкая тень, появляется из 0,96 за 200 мс */
+  /* Карточка 520 у верха, лёгкая тень, появляется из 0,96 за 200 мс */
   .pui-command { position: fixed; top: 64px; left: 50%; z-index: 1000; display: flex; flex-direction: column; width: min(520px, calc(100% - 24px)); translate: -50% 0; overflow: hidden; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-lg); color: var(--pui-foreground); animation: pui-dialog-in 0.2s cubic-bezier(0.2, 0, 0, 1); }
   .pui-command:focus-visible { outline: none; }
   /* Крестик своей строкой только во весь экран, где нет Esc и края фона */
@@ -82,7 +82,7 @@
   .pui-command-search > .pui-search { background: var(--pui-background-search); }
   .pui-command-list { flex: 1 1 auto; min-height: 0; max-height: calc(100dvh - 240px); padding: 8px 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .pui-command-group + .pui-command-group { margin-top: 8px; }
-  /* Подпись группы как подпись группы в меню веба (Navigation.tsx: GroupLabel px-2.5 py-2 text-base text-muted), та же, что .pui-menu-group-label */
+  /* Подпись группы та же, что .pui-menu-group-label */
   .pui-command-title { padding: 8px 10px; overflow: hidden; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
   .pui-command-item { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 8px 10px; border-radius: var(--pui-radius-s); font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; }
   .pui-command-item > .pui-icon { flex: none; }
@@ -91,7 +91,7 @@
   .pui-command-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-command-keys { display: flex; flex: none; gap: 4px; }
   .pui-command-empty { padding: 8px 8px 16px; color: var(--pui-muted); font-size: 14px; line-height: 20px; }
-  /* Подсказка клавиш внизу, как в поиске веба; на телефоне и в узком окне её нет */
+  /* Подсказка клавиш внизу; на телефоне и в узком окне её нет */
   .pui-command-hints { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 12px 20px; border-top: 1px solid var(--pui-border); color: var(--pui-muted); font-size: 12px; line-height: 16px; }
   .pui-command-hints span { display: inline-flex; align-items: center; gap: 4px; }
   .pui-command-hints .pui-command-hints-end { gap: 12px; }
@@ -108,7 +108,7 @@
   @media (max-width: 719.98px), (hover: none) {
     .pui-command-hints { display: none; }
   }
-  /* Узкое окно и телефон: во весь экран и выезжает справа, как поиск веба до 720 px, со строкой крестика */
+  /* Узкое окно и телефон: во весь экран и выезжает справа, со строкой крестика */
   @media (max-width: 719.98px) {
     .pui-command { inset: 0; width: 100%; height: 100dvh; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); translate: none; border-radius: 0; box-shadow: var(--pui-sheet-shadow); animation: pui-sheet-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
     .pui-command-close { display: flex; }
@@ -116,7 +116,7 @@
     :root[data-pachca-controls] .pui-command-close { padding-top: max(10px, var(--pui-controls-bottom)); }
   }
   .pui-drawer:focus-visible { outline: none; }
-  /* Как нижняя панель веба (DownloadMobileAppBanner): без ручки, отступы 20, заголовок 18/26, под шапкой 16 */
+  /* Без ручки, отступы 20, заголовок 18/26, под шапкой 16 */
   .pui-drawer-header { display: flex; flex: none; align-items: center; gap: 12px; padding: 20px 20px 16px; }
   .pui-drawer-heading { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
   .pui-drawer-title { font-size: 18px; line-height: 26px; font-weight: 500; overflow-wrap: anywhere; }
@@ -136,7 +136,7 @@
   .pui-sheet-xl { --pui-sheet-width: 720px; }
   .pui-sheet::after { position: absolute; inset: 0; background: var(--pui-backdrop-nested); opacity: 0; content: ""; pointer-events: none; transition: opacity 0.2s; }
   .pui-sheet[data-pui-covered]::after { opacity: 1; }
-  /* Шапка как у панелей веба (TaskSidebar, UserSidebar): промежутки 20, значки ровно по отступу 20, аватар у названия через 10 */
+  /* Шапка: промежутки 20, значки ровно по отступу 20, аватар у названия через 10 */
   .pui-sheet-header { display: flex; flex: none; align-items: center; gap: 20px; min-height: 60px; padding: 11px 20px 10px; border-bottom: 1px solid var(--pui-border); }
   .pui-sheet-start { display: flex; flex: none; margin-right: -10px; }
   .pui-sheet-heading { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
@@ -156,11 +156,11 @@
   .pui-sheet-body :is(.pui-card, .pui-stat), .pui-sheet-body > :is(.pui-list, .pui-table) { border: 1px solid var(--pui-border); box-shadow: none; }
   .pui-sheet-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; }
   .pui-sheet-footer:empty { display: none; }
-  /* Содержимое растворяется только у нижнего края, пока есть что прокручивать: сверху его отделяет черта шапки, как в панелях веба */
+  /* Содержимое растворяется только у нижнего края, пока есть что прокручивать: сверху его отделяет черта шапки */
   @supports (animation-timeline: scroll()) {
     .pui-sheet-body { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--pui-fade-bottom)), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--pui-fade-bottom)), transparent); animation: pui-fade-bottom linear both; animation-timeline: scroll(self); animation-range: calc(100% - 16px) 100%; }
   }
-  /* Узкое окно Пачки и телефон: панель занимает окно целиком, как панели веба до 720 px, и с окнами переключается вместе */
+  /* Узкое окно Пачки и телефон: панель занимает окно целиком и с окнами переключается вместе */
   @media (max-width: 719.98px) {
     .pui-sheet { width: 100%; border-left: 0; box-shadow: none; }
     .pui-sheet { padding-left: env(safe-area-inset-left, 0px); }
@@ -169,7 +169,7 @@
   /* Ползунок */
   .pui-slider { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
   .pui-slider-track { flex: 1 1 auto; min-width: 0; }
-  /* Полоса 20 пикселей в поле 36, как в вебе: по 8 сверху и снизу */
+  /* Полоса 20 пикселей в поле 36: по 8 сверху и снизу */
   .pui-slider-box { position: relative; height: 20px; margin-block: 8px; }
   .pui-slider-input { --pui-slider-fill: var(--pachca-primary); --pui-slider-rest: var(--pui-accent-elevated); display: block; width: 100%; height: 20px; margin: 0; padding: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
   .pui-slider-input:focus-visible { outline: none; }

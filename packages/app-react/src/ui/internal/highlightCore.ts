@@ -1,6 +1,5 @@
-// Раскраска кода, как SyntaxHighlighter веба (legacy/ui/SyntaxHighlighter/SyntaxHighlighter.tsx): lowlight с общими
-// грамматиками highlight.js, 1С и PowerShell, те же псевдонимы и то же угадывание языка. Файл грузится отдельно через
-// import() в highlight.ts: приложение без блоков кода его не скачивает
+// Раскраска кода: lowlight с общими грамматиками highlight.js, 1С и PowerShell, псевдонимы языков и угадывание языка по коду.
+// Файл грузится отдельно через import() в highlight.ts: приложение без блоков кода его не скачивает
 import $1c from "highlight.js/lib/languages/1c";
 import powershell from "highlight.js/lib/languages/powershell";
 import { common, createLowlight } from "lowlight";
@@ -38,7 +37,7 @@ const CYRILLIC = /[Ѐ-ӿ]/;
 const SHELL_COMMAND =
   /^\s*(?:\$\s*|sudo\s+)?(?:git|docker|docker-compose|npm|npx|bun|yarn|pnpm|curl|wget|kubectl|ssh|scp|apt|apt-get|brew|make|cd|ls|cat|grep|rm|mkdir|cp|mv|chmod|systemctl|journalctl|psql|redis-cli|tar|find|sed|awk)\b/;
 
-/** Угадать язык по коду, как detectCodeLanguage веба: сначала явные признаки, потом highlight.js по двадцати языкам. */
+/** Угадать язык по коду: сначала явные признаки, потом highlight.js по двадцати языкам. */
 export function detect(code: string): string | undefined {
   const trimmed = code.trim();
   if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
@@ -73,7 +72,7 @@ export function detect(code: string): string | undefined {
   return language;
 }
 
-/** Имя языка из подписи блока, как resolveLowlightLanguage веба: `TS` даёт `typescript`, `html` даёт `xml`. */
+/** Имя языка из подписи блока: `TS` даёт `typescript`, `html` даёт `xml`. */
 export function resolve(language: string): string | undefined {
   if (!language) return undefined;
   const lower = language.toLowerCase();
@@ -126,7 +125,7 @@ const LABELS: Record<string, string> = {
   "1c": "1C",
 };
 
-/** Подпись языка, как beautifyLowlightLanguage веба. Без языка «Текст» (в вебе Plain Text). */
+/** Подпись языка в шапке блока. Без языка «Текст». */
 export function labelOf(language: string): string {
   return language === "plaintext" ? "Текст" : (LABELS[language] ?? language);
 }
@@ -150,9 +149,9 @@ function nodes(list: readonly Node[]): ReactNode[] {
 }
 
 /**
- * Раскрасить код. Язык подписи: имя, псевдоним веба или псевдоним самой грамматики (`kt`, `yml`, `zsh`). Незнакомый язык
+ * Раскрасить код. Язык подписи: имя, псевдоним из `ALIASES` (`ts`, `py`) или псевдоним самой грамматики (`kt`, `yml`, `zsh`). Незнакомый язык
  * не угадывается, а остаётся текстом: автор назвал его сам, и чужая раскраска с его подписью разойдётся. Без языка он
- * угадывается по коду, как в вебе. `language` в ответе это язык раскраски, `plaintext` без неё.
+ * угадывается по коду. `language` в ответе это язык раскраски, `plaintext` без неё.
  */
 export function highlight(code: string, language: string | undefined): { language: string; nodes: ReactNode } {
   const lower = language?.toLowerCase();

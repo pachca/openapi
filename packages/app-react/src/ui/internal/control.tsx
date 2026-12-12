@@ -41,8 +41,8 @@ export function ControlBox({ invalid, disabled, readOnly, open, start, end, clas
     >
       {start && <span className="pui-control-start">{start}</span>}
       {children}
-      {/* Текст в конце кончается там же, где кончался бы текст поля без него: 14 от края, pr-3.5 в legacy/ui/Input/index.tsx:28.
-          Своего текста в конце поля в вебе нет. Кнопка и значок стоят у края, 3 */}
+      {/* Текст в конце кончается там же, где кончался бы текст поля без него: 14 от края.
+          Кнопка и значок стоят у края, 3 */}
       {hasEnd && (
         <span className="pui-control-end">{typeof end === "string" || typeof end === "number" ? <span className="pui-control-unit">{end}</span> : end}</span>
       )}

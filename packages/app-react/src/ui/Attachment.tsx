@@ -27,7 +27,7 @@ export interface AttachmentProps extends Base<HTMLElement> {
   onRemove?: () => unknown;
 }
 
-// Значки PDF, TXT, RTF и MD рисует сама Пачка (assets/icons/sources/file-type-*.svg веба): залитые фигуры на поле 20, не контуры lucide
+// Значки PDF, TXT, RTF и MD свои, как в Пачке: залитые фигуры на поле 20, не контуры lucide
 const SHEET = "M3.333 19.167H15c1.378 0 2.5-1.122 2.5-2.5V6.25a.831.831 0 0 0-.244-.59l-4.584-4.582a.83.83 0 0 0-.589-.245H5a2.503 2.503 0 0 0-2.5 2.5v3.334a.834.834 0 0 0 1.667 0V3.333c0-.459.374-.833.833-.833h5.833v4.167c0 .46.373.833.834.833h4.166v9.167c0 .46-.373.833-.833.833H3.333a.833.833 0 1 0 0 1.667ZM15.072 5.833 12.5 3.262v2.571h2.572Z";
 const P = "M.385 15V9.91h2.103c.381 0 .71.074.987.223.279.147.493.354.644.619.15.263.226.57.226.92 0 .35-.077.658-.231.922a1.55 1.55 0 0 1-.654.609c-.283.144-.62.216-1.009.216h-.835V15H.386Zm1.837-2.55h-.606V10.9h.606c.184 0 .34.032.465.095a.65.65 0 0 1 .286.269c.065.114.097.25.097.408a.839.839 0 0 1-.097.41.665.665 0 0 1-.286.27 1 1 0 0 1-.465.098";
 const F = "M10.065 9.91V15h1.23v-2.046h2.024v-1.002h-2.024v-1.044h2.245V9.91h-3.475Z";
@@ -47,7 +47,7 @@ const GLYPHS: Record<Glyph, readonly (readonly [d: string, even?: boolean])[]> =
   md: [[SHEET, true], ["M1.88 15v-2.95l1.48 1.84 1.48-1.84V15h1.48V9.91H4.84l-1.48 1.85-1.48-1.85H.4V15Zm5.47-2.58H8.82V9.91h1.48v2.51h1.48l-2.21 2.58Z"]],
 };
 
-// Типы и цвета как fileTypeTile и getFileTypeByUrl в MessageUploads.tsx веба. Чего там нет (svg, heic, odt…), серое с листом
+// Типы файлов и их цвета по расширению. Чего здесь нет (svg, heic, odt…), серое с листом
 const KINDS: readonly { ext: string; color: string; icon: IconName | Glyph }[] = [
   { ext: "doc docx", color: "#459AEE", icon: "file-text" },
   { ext: "xls xlsx", color: "#4CAF50", icon: "file-spreadsheet" },
@@ -75,14 +75,14 @@ function kindOf(name: string): { color: string; icon: IconName | Glyph } {
 export function Attachment({ name, size, icon, color, thumbnail, onOpen, render, onRemove, className, style, id, ref }: AttachmentProps) {
   const kind = kindOf(name);
   const glyph = icon ? undefined : GLYPHS[kind.icon as Glyph];
-  // Картинка в плитке, как FileThumbnail веба: у картинки и видео, проявляется после загрузки, сломанная возвращает значок
+  // Картинка в плитке у картинки и видео: проявляется после загрузки, сломанная возвращает значок
   // Адрес файла приложения держит useFileSrc: новый адрес той же миниатюры её не перекачивает
   const file = useFileSrc(thumbnail);
   const [thumb, setThumb] = useState<{ src: string; state: "loading" | "loaded" | "failed" }>();
   const thumbState = thumb?.src === file.src ? thumb?.state : "loading";
   const pictured = thumbnail !== undefined && thumbState !== "failed" && (kind.icon === "image" || kind.icon === "video");
   const nameRef = useRef<HTMLSpanElement>(null);
-  // Подсказка с полным названием, только когда оно обрезано: как BaseTooltip у файла в вебе (offsetWidth < scrollWidth)
+  // Подсказка с полным названием, только когда оно обрезано (offsetWidth < scrollWidth)
   const [cut, setCut] = useState(false);
   const [tip, hint] = useTip(cut ? name : null, false);
   const measure = () => {

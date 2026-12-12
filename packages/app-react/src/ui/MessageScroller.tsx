@@ -30,7 +30,7 @@ function flat(children: ReactNode, prefix = ""): ReactNode[] {
 
 const isDate = (child: ReactNode): child is ReactElement<MarkerProps> => isValidElement<MarkerProps>(child) && child.type === Marker && (child.props.tone ?? "neutral") === "neutral";
 
-/** День ленты, как группа сообщений по дате в вебе (Messages.tsx: relative flex flex-col): плашка даты в начале прилипает, пока листают его. */
+/** День ленты: плашка даты в начале прилипает, пока листают его. */
 function days(children: ReactNode): ReactNode[] {
   const out: ReactNode[] = [];
   let day: { key: string; items: ReactNode[] } | undefined;
@@ -62,8 +62,7 @@ export function MessageScroller({ label, children, height = 420, onReachTop, cla
     if (element && stuck.current) element.scrollTop = element.scrollHeight;
   });
 
-  // Содержимое выросло после отрисовки (картинка загрузилась, код раскрасился, шрифт), или лента стала ниже: низ остаётся внизу,
-  // как ResizeObserver ленты в вебе
+  // Содержимое выросло после отрисовки (картинка загрузилась, код раскрасился, шрифт), или лента стала ниже: низ остаётся внизу
   useEffect(() => {
     const element = box.current;
     const inner = content.current;
@@ -95,13 +94,13 @@ export function MessageScroller({ label, children, height = 420, onReachTop, cla
   return (
     <div ref={ref} id={id} className={cx("pui-scroller", height === "fill" && "pui-scroller-fill", className)} style={style}>
       <div ref={box} className="pui-scroller-box" role="log" aria-label={label} aria-live="polite" tabIndex={0} style={typeof height === "number" ? { height } : undefined} onScroll={onScroll}>
-        {/* Поля внутри обёртки, прижатой книзу, как mt-auto p-2.5 у ленты веба */}
+        {/* Поля внутри обёртки, прижатой книзу */}
         <div ref={content} className="pui-scroller-content">
           {days(children)}
         </div>
       </div>
-      {/* Кнопка есть всегда: выезжает снизу и уезжает обратно, как в вебе. Пока не нужна, её не нажать, не выбрать с клавиатуры и не услышать */}
-      {/* Обычный шеврон вниз, как ChevronDown в legacy/components/Messages.tsx:3601: chevron-right, повёрнутый стилем.
+      {/* Кнопка есть всегда: выезжает снизу и уезжает обратно. Пока не нужна, её не нажать, не выбрать с клавиатуры и не услышать */}
+      {/* Обычный шеврон вниз: chevron-right, повёрнутый стилем.
           Значок chevron-down приплюснутый, как у полей выбора */}
       <IconButton
         icon="chevron-right"

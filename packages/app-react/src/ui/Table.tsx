@@ -64,7 +64,7 @@ export interface TableProps<T> extends Base<HTMLDivElement> {
   onSelectedChange?: (keys: Key[]) => unknown;
   /** Подпись флажка строки для экранного диктора, функция от строки: `(row) => "Выбрать " + row.title`. @default "Выбрать строку" */
   selectLabel?: (row: T) => string;
-  /** Заголовок первого столбца, пока на экране отмечены строки, функция от числа всех отмеченных: `(count) => count + " заявки"`, как «3 участника» в таблице сотрудников веба. По умолчанию «1 строка», «3 строки», «5 строк» */
+  /** Заголовок первого столбца, пока на экране отмечены строки, функция от числа всех отмеченных: `(count) => count + " заявки"`. По умолчанию «1 строка», «3 строки», «5 строк» */
   selectedTitle?: (count: number) => string;
   /** Кнопки для отмеченных строк: справа в шапке первого столбца рядом с их числом, пока отмечена хоть одна, как в разделе «Участники» Пачки. `IconButton` с подписью только для действия, понятного по значку (удалить, добавить тег): его подсказку на телефоне не открыть. Остальные действия пунктами `Menu` со значком `ellipsis`: их подписи видно и на телефоне, а в узкой таблице рядом с числом отмеченных помещаются только значки. Обработчик возвращает промис: пока он идёт, кнопка занята */
   selectedActions?: ReactNode;
@@ -129,14 +129,14 @@ export function Table<T>({
   const chosen = new Set(selected);
   const keys = rows?.map(rowKey) ?? [];
   const picked = keys.filter((key) => chosen.has(key)).length;
-  // Как в вебе Пачки: флажок в шапке отмечен, когда отмечено хоть что-то, и нажатие тогда снимает всё
+  // Флажок в шапке отмечен, когда отмечено хоть что-то, и нажатие тогда снимает всё
   const toggleAll = (all: boolean) => onSelectedChange?.(all ? [...chosen, ...keys.filter((key) => !chosen.has(key))] : [...chosen].filter((key) => !keys.includes(key)));
   const toggle = (key: Key, on: boolean) => onSelectedChange?.(on ? [...chosen, key] : [...chosen].filter((one) => one !== key));
-  // Как в таблице сотрудников веба: флажки всегда в первом столбце, поэтому с выбором строк он не прячется и в узкой таблице
+  // Флажки всегда в первом столбце, поэтому с выбором строк он не прячется и в узкой таблице
   const hidden = (column: TableColumn<T>, index: number) => Boolean(column.hideInPanel) && !(selectable && index === 0);
   // Первый столбец, который виден всегда: в нём кнопка или ссылка строки и флажок выбора
   const main = Math.max(0, columns.findIndex((column, index) => !hidden(column, index)));
-  // Пока отмечены строки, заголовок первого столбца говорит сколько, цветом текста, как «3 участника» в вебе
+  // Пока отмечены строки, заголовок первого столбца говорит сколько, цветом текста
   const count = chosen.size;
   const pickedTitle = selectable && picked > 0 ? (selectedTitle?.(count) ?? plural(count, "строка", "строки", "строк")) : undefined;
   const lead = (check: ReactNode, inner: ReactNode, actions?: ReactNode) => (
@@ -146,7 +146,7 @@ export function Table<T>({
       {actions}
     </div>
   );
-  // Кнопки для отмеченных справа в шапке первого столбца, как в таблице сотрудников веба (employees.tsx: HoverButtons absolute top-2 right-2)
+  // Кнопки для отмеченных справа в шапке первого столбца
   const pickedActions =
     pickedTitle !== undefined && selectedActions !== undefined && selectedActions !== null ? (
       <ButtonGroup label="Действия с отмеченными строками" className="pui-table-picked-actions">
@@ -311,7 +311,7 @@ export function Table<T>({
                   </td>
                 </tr>
               ) : more === "scroll" ? (
-                // Строка-заготовка как в таблице сотрудников веба: 44 пикселя с переливом, за 250 пикселей до неё просит продолжение
+                // Строка-заготовка: 44 пикселя с переливом, за 250 пикселей до неё просит продолжение
                 <tr ref={next.target} className="pui-table-more" aria-hidden="true">
                   <td colSpan={columns.length} />
                 </tr>

@@ -17,7 +17,7 @@ export interface FileInputProps extends FieldBase, Base<HTMLDivElement> {
   /** Список выбранных поменялся: добавили или убрали файл. Нужен вместе с `value` */
   onChange?: (files: File[]) => unknown;
   /**
-   * Загрузить файл сразу, как выбрали: вызывается на каждый файл отдельно, как вложения в вебе Пачки. Второй аргумент передайте
+   * Загрузить файл сразу, как выбрали: вызывается на каждый файл отдельно. Второй аргумент передайте
    * третьим в `pachca.files.upload(api.<модуль>.upload, file, upload)`: в `onProgress` строка файла покажет процент рядом с размером, «45% · 2.3 МБ», а крестик
    * отменит загрузку этого файла через `signal`, остальные продолжатся. Вернули промис: пока он идёт, в строке кружок, после
    * успеха строка уходит, отказ остаётся в строке с «Повторить загрузку». Отказ после отмены не показывается
@@ -66,7 +66,7 @@ export function FileInput({
   const [own, setOwn] = useState<File[]>([]);
   const [refused, setRefused] = useState<string>();
   const [over, setOver] = useState(false);
-  // Загрузки по файлам, как в вебе (MessageUploads.tsx: свой AbortController у каждой): отчёты отменённой и прошлой сюда не пишут
+  // Загрузки по файлам, у каждой свой AbortController: отчёты отменённой и прошлой сюда не пишут
   const [uploads, setUploads] = useState<ReadonlyMap<File, Upload>>(new Map());
   const live = useRef(new Set<AbortController>());
   // На телефоне файл не перетащить: вся область открывает выбор фото, камеры или файла
@@ -105,7 +105,7 @@ export function FileInput({
     };
   }, []);
 
-  // Поле ушло с экрана: его загрузки никто не покажет, их отменяет и веб (MessageUploads.tsx:417-421)
+  // Поле ушло с экрана: его загрузки никто не покажет, поэтому они отменяются
   useEffect(() => {
     const running = live.current;
     return () => {
@@ -291,7 +291,7 @@ function FileRow({ file, upload, onRetry, onRemove }: FileRowProps) {
           <span className="pui-file-size">{busy && upload.percent !== undefined ? `${upload.percent}% · ${sizeText(file.size)}` : sizeText(file.size)}</span>
         )}
       </span>
-      {/* Крестик как в вебе (MessageUploads.tsx:1487-1496): пока грузится, отменяет загрузку этого файла, потом убирает его */}
+      {/* Крестик: пока грузится, отменяет загрузку этого файла, потом убирает его */}
       <button type="button" className="pui-icon-button" aria-label={busy ? `Отменить загрузку ${file.name}` : `Убрать ${file.name}`} onClick={onRemove}>
         <Icon name="x" size={16} />
       </button>

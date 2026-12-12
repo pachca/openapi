@@ -36,8 +36,8 @@
   /* Кнопка */
   .pui-button { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 0; max-width: 100%; min-height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: var(--pachca-radius-button); background: transparent; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; text-decoration: none; transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease), border-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
   .pui-button:hover { filter: none; }
-  /* Группа кнопок. Из Button, как двойная кнопка веба (DoubleButton): блок со скруглением 6 без тени, между частями короткая черта.
-     Из одних значков, как кнопки при наведении в вебе (HoverButtons): карточка с обводкой, внутри значки без обводки */
+  /* Группа кнопок. Из Button: блок со скруглением 6 без тени, между частями короткая черта.
+     Из одних значков: карточка с обводкой, внутри значки без обводки */
   .pui-button-group { display: inline-flex; max-width: 100%; isolation: isolate; }
   .pui-button-group > :is(.pui-button, .pui-icon-button) { border-radius: 0; box-shadow: none; }
   .pui-button-group > .pui-button { flex: 0 1 auto; min-width: 0; }
@@ -46,18 +46,17 @@
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):not(:nth-last-child(1 of .pui-button, .pui-icon-button)) { border-inline-end-width: 0; }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :nth-child(1 of .pui-button, .pui-icon-button) { border-start-start-radius: var(--pui-radius-s); border-end-start-radius: var(--pui-radius-s); }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :nth-last-child(1 of .pui-button, .pui-icon-button) { border-start-end-radius: var(--pui-radius-s); border-end-end-radius: var(--pui-radius-s); }
-  /* Черта между частями, как в двойной кнопке веба: свой столбик в 1 пиксель между частями, рамка сверху и снизу идёт сквозь него
+  /* Черта между частями: свой столбик в 1 пиксель между частями, рамка сверху и снизу идёт сквозь него
      без щербин, а сама черта короче на 6 сверху и снизу. Под указателем заливается часть, черта остаётся короткой. На залитых белая */
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):not(:nth-child(1 of .pui-button, .pui-icon-button))::before { content: ""; position: absolute; z-index: 2; inset-block: -1px; inset-inline-start: -1px; width: 1px; border-block: 1px solid var(--pui-border); background: linear-gradient(var(--pui-border), var(--pui-border)) center / 1px calc(100% - 12px) no-repeat var(--pui-button); pointer-events: none; }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button-primary:enabled:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { border-color: transparent; background: linear-gradient(var(--pachca-primary-fg), var(--pachca-primary-fg)) center / 1px calc(100% - 12px) no-repeat var(--pachca-primary); }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button-primary.pui-button-danger:enabled:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { border-color: transparent; background: linear-gradient(var(--pui-destructive-foreground), var(--pui-destructive-foreground)) center / 1px calc(100% - 12px) no-repeat var(--pui-destructive); }
-  /* У недоступной части черта остаётся, как в DoubleButton веба: bg-border у черты (legacy/ui/DoubleButton/index.tsx:81, :105-107).
-     Столбик между частями закрашен цветом недоступной кнопки: у веба обе части в одном блоке, а здесь без заливки в щели видна подложка
-     страницы и белая черта идёт на всю высоту */
+  /* У недоступной части черта остаётся цветом линии. Столбик между частями закрашен цветом недоступной кнопки, иначе в щели видна
+     подложка страницы и белая черта идёт на всю высоту */
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > :is(.pui-button, .pui-icon-button):disabled:not(:nth-child(1 of .pui-button, .pui-icon-button))::before { border-color: transparent; background: linear-gradient(var(--pui-border), var(--pui-border)) center / 1px calc(100% - 12px) no-repeat var(--pui-button-disabled); }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button { padding-inline: 10px; }
   /* Тихая часть в группе в рамке, как остальные: иначе блок рвётся. Красной остаётся только подпись `danger` у `primary`,
-     белой части с красной подписью в Пачке нет: outline destructive в вебе выходит обычной подписью (ui/Button.tsx:27, :133) */
+     белой части с красной подписью в группе нет */
   .pui-button-group > .pui-button-ghost:enabled { border-color: var(--pui-border); background: var(--pui-button); color: var(--pui-foreground); }
   .pui-button-group > .pui-button-ghost:disabled { background: var(--pui-button-disabled); }
   .pui-button-group:not(.pui-button-group-vertical):has(> .pui-button) > .pui-button > .pui-button-label { gap: 12px; }
@@ -71,35 +70,33 @@
   .pui-button-group:not(:has(> .pui-button)) { padding: 2px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-sm); }
   .pui-button-group:not(:has(> .pui-button)) > .pui-icon-button { margin: 0; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-muted-icon); }
   .pui-button-group:not(:has(> .pui-button)) > .pui-icon-button[aria-expanded="true"] { background: var(--pui-card-high); color: var(--pui-foreground); }
-  /* Нажатая кнопка с текстом как выбранный день повтора в вебе (ScheduleMessageModal.tsx: border-primary-soft bg-primary-soft text-foreground-primary,
-     у выбранного своего наведения нет) и как нажатая часть ToggleGroup: рядом с главной кнопкой она не выглядит второй главной.
+  /* Нажатая кнопка с текстом: мягкая подложка основного цвета, подпись цветом ссылки, своего наведения нет, как у нажатой части
+     ToggleGroup: рядом с главной кнопкой она не выглядит второй главной.
      Обводка становится прозрачной, а не пропадает: ширина не прыгает. Из одного значка как нажатое оформление текста: серая подложка и тёмный значок */
   .pui-button.pui-toggle[aria-pressed="true"] { border-color: transparent; background: var(--pui-primary-soft); color: var(--pui-foreground-primary); box-shadow: none; }
   .pui-icon-button.pui-toggle[aria-pressed="true"] { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); color: var(--pui-foreground); }
   .pui-button-sm { min-height: 32px; padding: 0 10px; font-size: 13px; line-height: 16px; }
-  /* Подпись исчезает через 150 мс после начала действия, а возвращается сразу, как в вебе */
+  /* Подпись исчезает через 150 мс после начала действия, а возвращается сразу */
   .pui-button-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; transition: opacity 0.15s; }
-  /* Текст, которому не хватает места, кончается многоточием, как подписи кнопок в вебе (truncate) */
+  /* Текст, которому не хватает места, кончается многоточием */
   .pui-button-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-button-primary { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
-  /* Тень только в светлой теме, как у кнопки outline в вебе (dark:shadow-none) */
+  /* Тень только в светлой теме */
   .pui-button-secondary { border-color: var(--pui-border); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); }
-  /* danger: залитая красная, как fill destructive в вебе (окно удаления), у остальных красная подпись без рамки, как ghost destructive
-     («Удалить бота», integrations.bots_.$botId.tsx:608-617). secondary с danger Button рисует как ghost */
+  /* danger: у primary залитая красная (окно удаления), у остальных красная подпись без рамки. secondary с danger Button рисует как ghost */
   .pui-button-primary.pui-button-danger { background: var(--pui-destructive); color: var(--pui-destructive-foreground); }
   .pui-button-danger:not(.pui-button-primary) { color: var(--pui-destructive); }
-  /* У залитой кнопки в вебе обводки нет: прозрачная обводка здесь берёт пиксель у отступа, чтобы ширина совпала */
+  /* У залитой кнопки обводка прозрачная и берёт пиксель у отступа: от края до подписи 14, у маленькой 10 */
   .pui-button-primary { padding-inline: 13px; }
   .pui-button-sm.pui-button-primary { padding-inline: 9px; }
-  /* ghost как в вебе (ui/Button.tsx): обычная 36 с отступами 20 и значком в 12 от подписи (lg: gap-3 px-5), маленькая 32 и 13/16 (md: text-sm), значок в 4 (gap-1).
-     Своих отступов у маленькой в вебе нет, их дают места: ни одного (MessageInput.tsx:1308, Navigation.tsx:1171) или px-1 (BillingPrices.tsx:83).
-     Здесь px-1: 3 и пиксель прозрачной обводки, чтобы подложка наведения не прилегала к буквам */
+  /* ghost: обычная 36 с отступами 20 и значком в 12 от подписи, маленькая 32 и 13/16, значок в 4.
+     У маленькой отступ 4: 3 и пиксель прозрачной обводки, чтобы подложка наведения не прилегала к буквам */
   .pui-button-ghost { border-radius: var(--pui-radius-s); color: var(--pui-foreground-primary); }
   .pui-button-ghost:where(:not(.pui-button-sm)) { padding-inline: 19px; }
   .pui-button-ghost.pui-button-sm { padding-inline: 3px; }
   .pui-button-ghost:where(:not(.pui-button-sm)) > .pui-button-label { gap: 12px; }
   .pui-button-ghost.pui-button-sm > .pui-button-label { gap: 4px; }
-  /* Ссылка переносится, а не обрезается, как link в вебе (whitespace-normal); у маленькой значок ближе (gap-1) */
+  /* Ссылка переносится, а не обрезается; у маленькой значок ближе, в 4 */
   .pui-button-link { min-height: 20px; padding: 0; border: 0; color: var(--pui-foreground-primary); white-space: normal; }
   .pui-button-link .pui-button-text { overflow: visible; text-overflow: clip; white-space: normal; }
   .pui-button-link.pui-button-sm > .pui-button-label { gap: 4px; }
@@ -155,7 +152,7 @@
   /* Длинный адрес или имя файла в подписи, подсказке и ошибке переносится, а не раздвигает узкую карточку */
   .pui-field-label { font-size: 13px; line-height: 16px; font-weight: 500; overflow-wrap: anywhere; }
   .pui-field-star { font-weight: 400; color: var(--pui-destructive); }
-  /* Подсказка и ошибка 14/20, как в общем поле веба (ui/FieldWrapper.tsx: text-base), подпись 13/16 500 */
+  /* Подсказка и ошибка 14/20, подпись 13/16 500 */
   .pui-field-hint { font-size: 14px; line-height: 20px; color: var(--pui-muted); overflow-wrap: anywhere; }
   .pui-field-error { font-size: 14px; line-height: 20px; color: var(--pui-destructive); overflow-wrap: anywhere; }
 

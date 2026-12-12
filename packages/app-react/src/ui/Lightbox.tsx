@@ -31,7 +31,7 @@ export interface LightboxProps extends Base<HTMLDivElement> {
   onDownload?: (index: number) => unknown;
 }
 
-// Увеличение как в Lightbox.tsx веба: от половины до четырёх раз, шаг вдвое
+// Увеличение от половины до четырёх раз, шаг вдвое
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 4;
 const FIT = { scale: 1, x: 0, y: 0 };

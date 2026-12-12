@@ -13,16 +13,16 @@
   .pui-choice-button:disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); }
   .pui-choice-value { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 20px; }
   .pui-choice-value[data-empty] { color: var(--pui-muted); }
-  /* Выбранное в поле жирнее подсказки, стрелка цвета значков, как в полях выбора настроек веба */
+  /* Выбранное в поле жирнее подсказки, стрелка цвета значков */
   .pui-choice-value:not([data-empty]) { font-weight: 500; }
   .pui-choice-chevron { color: var(--pui-muted-icon); }
   .pui-choice-spinner { margin: 2px; }
   .pui-choice-title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-choice-start { display: flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; }
-  /* Фильтр в строке над списком (variant="filter"): текст со стрелкой без рамки и фона, как в вебе */
+  /* Фильтр в строке над списком (variant="filter"): текст со стрелкой без рамки и фона */
   .pui-field-filter { flex: none; width: auto; max-width: 100%; }
   .pui-field-filter .pui-choice { width: auto; max-width: 100%; }
-  /* Цвет у самой кнопки, текст и стрелка через 4 пикселя берут его, как фильтры тредов, задач и эмодзи в вебе (gap-1, стрелка без своего цвета).
+  /* Цвет у самой кнопки, текст и стрелка через 4 пикселя берут его (у стрелки своего цвета нет).
      Пока выбран первый вариант или ничего, текст приглушён и темнеет при наведении и открытии, другой выбранный обычного цвета */
   .pui-field-filter .pui-choice-button { width: auto; max-width: min(100%, 256px); gap: 4px; padding: 0; border-width: 0; border-radius: var(--pui-radius-xs); background: none; box-shadow: none; color: var(--pui-foreground); font-weight: 500; }
   .pui-field-filter .pui-choice-value { flex: none; max-width: 100%; }
@@ -40,13 +40,12 @@
   /* Список под полем */
   .pui-choice-popup { width: max(var(--anchor-width), 200px); max-height: min(var(--available-height), 250px); padding: 4px; outline: none; }
   .pui-choice-popup-described { width: max(var(--anchor-width), 320px); max-height: min(var(--available-height), 280px); }
-  /* Список фильтра Select по самому длинному варианту, как сортировка в вебе: подпись не обрезается. Высотой до 176, как max-h-44
-     у сортировки тредов, задач и эмодзи (threads.tsx, tasks.tsx, company/emoji.tsx) */
+  /* Список фильтра Select по самому длинному варианту: подпись не обрезается. Высотой до 176 */
   .pui-choice-popup-hug { width: max-content; min-width: max(var(--anchor-width), 200px); max-width: var(--available-width); max-height: min(var(--available-height), 176px); }
   .pui-choice-popup-search, .pui-choice-popup-field { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
   .pui-choice-popup-field { width: var(--anchor-width); }
   .pui-choice-popup-people { max-height: min(var(--available-height), 240px); }
-  /* Фильтр с флажками ниже, как в вебе */
+  /* Фильтр с флажками ниже */
   .pui-choice-popup.pui-choice-popup-many { max-height: min(var(--available-height), 210px); }
   .pui-choice-list { outline: none; }
   :is(.pui-choice-popup-search, .pui-choice-popup-field) > .pui-choice-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; scroll-padding-block: 4px; scrollbar-width: thin; scrollbar-color: var(--pui-border) transparent; }
@@ -83,7 +82,7 @@
   .pui-picker { position: relative; display: flex; align-items: center; min-height: 36px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: light-dark(var(--pui-background), transparent); box-shadow: var(--pui-shadow-sm); color: var(--pui-foreground); font-size: 14px; line-height: 20px; cursor: text; transition: border-color 0.15s var(--pui-ease); }
   @media (hover: hover) {
     .pui-picker:hover { border-color: var(--pui-border-accent); }
-    /* Поле сотрудников при наведении темнее, как в вебе */
+    /* Поле сотрудников при наведении темнее */
     .pui-picker-people:hover { border-color: var(--pui-border-elevated); }
   }
   .pui-picker:focus-within, .pui-picker[data-popup-open] { border-color: var(--pui-border-elevated); }
@@ -105,7 +104,7 @@
   @media (hover: hover) {
     .pui-picked-remove:hover { background: var(--pui-button-accent); color: var(--pui-foreground); }
   }
-  /* Сотрудники: фишки 20 пикселей через 8, поле до 176 пикселей с обводкой, как в вебе */
+  /* Сотрудники: фишки 20 пикселей через 8, поле до 176 пикселей с обводкой */
   .pui-picker-people > .pui-picker-chips { gap: 0 8px; max-height: 174px; }
   .pui-picker-people .pui-picked { padding: 0; }
   /* Пока в поле не пишут, место для ввода не занимает отдельную строку */
@@ -130,7 +129,7 @@
   .pui-switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--pui-background); transition: translate 0.2s var(--pui-ease); }
   .pui-switch:checked { background: var(--pachca-primary); }
   .pui-switch:checked::before { translate: 8px; }
-  /* Недоступный как в вебе: светлая дорожка, бегунок белый */
+  /* Недоступный: светлая дорожка, бегунок белый */
   .pui-switch:disabled { background: var(--pui-background-search); cursor: default; }
   :is(.pui-check-alone, .pui-settings-control > .pui-check-switch:only-child) > .pui-check-place > .pui-switch { width: 28px; height: 17px; }
   :is(.pui-check-alone, .pui-settings-control > .pui-check-switch:only-child) > .pui-check-place > .pui-switch::before { width: 13px; height: 13px; }
@@ -156,8 +155,8 @@
 
   /* Варианты столбиком */
   .pui-radios { display: flex; flex-direction: column; gap: 16px; }
-  /* От подписи до первого варианта 16, как шаг между вариантами: в вебе список вариантов стоит в 16 от вопроса (UserInvitationModal.tsx:311-331,
-     mt-4 и у вопроса, и у каждого варианта), а общий отступ поля 8 ставил подпись ближе, чем соседние варианты друг к другу.
+  /* От подписи до первого варианта 16, как шаг между вариантами: общий отступ поля 8 ставил подпись ближе, чем соседние варианты
+     друг к другу.
      Флажки вопроса Questionnaire лежат в Field (внутри .pui-own-group) с тем же шагом и получают тот же отступ */
   .pui-field:has(> .pui-radios, > .pui-own-group > .pui-radios:only-child) > .pui-field-label { margin-bottom: 8px; }
   .pui-radio-row { position: relative; display: flex; gap: 8px; min-width: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; cursor: pointer; }
@@ -189,8 +188,7 @@
   .pui-segment-input:checked + .pui-segment { background: var(--pui-background); color: var(--pui-foreground); }
   /* В карточке рамки нет, но её рамка и поля (1 + 2) остались бы отступом: выбранный вариант встаёт вровень с левым краем подписи */
   :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segments { border-color: transparent; margin-left: -3px; max-width: calc(100% + 3px); }
-  /* В карточке выбранный вариант на подложке card-accent, как переключатель эмодзи и стикеров веба (EmojiStickerPicker.tsx bg-card-accent):
-     в тёмной теме светлее карточки, а не темнее, как был фон экрана */
+  /* В карточке выбранный вариант на подложке card-accent: в тёмной теме светлее карточки, а не темнее, как был фон экрана */
   :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segment-input:checked + .pui-segment { background: var(--pui-card-accent); }
   .pui-segment-input:focus-visible + .pui-segment { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-segment-input:disabled { cursor: default; }
@@ -215,13 +213,13 @@
   .pui-segment-input:disabled + .pui-chip, .pui-chip:disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); }
   /* Выбранное в недоступном фильтре остаётся видно, как в недоступном SegmentedControl */
   .pui-segment-input:disabled:checked + .pui-chip, .pui-chip:disabled[aria-pressed="true"] { background: var(--pui-primary-soft); color: var(--pui-foreground-disabled); }
-  /* ToggleGroup, как дни повтора в вебе (ScheduleMessageModal): кнопки равной ширины во всю строку через 4, без фона.
+  /* ToggleGroup: кнопки равной ширины во всю строку через 4, без фона.
      Подписи не помещаются: строка прокручивается вбок */
   .pui-toggles { position: relative; display: flex; gap: 4px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
   .pui-toggles > .pui-chip-place { flex: 1 1 0; min-width: max-content; }
   .pui-toggles .pui-chip { width: 100%; background: transparent; }
   .pui-toggles[aria-invalid="true"] .pui-segment-input:enabled:not(:checked) + .pui-chip { border-color: var(--pui-destructive); }
-  /* С iconOnly строка значков, как оформление текста в вебе (MessageInput): 28×28, серая подложка у нажатого и под указателем */
+  /* С iconOnly строка значков 28×28, серая подложка у нажатого и под указателем */
   .pui-toggles-icons { overflow: visible; }
   .pui-toggle-place { position: relative; display: flex; flex: none; cursor: pointer; }
   .pui-toggle-icon { position: relative; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--pui-radius-xs); color: var(--pui-muted); transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
@@ -256,7 +254,7 @@
     .pui-picker-input, .pui-choice-search-input, .pui-choice-button { font-size: 16px; }
     /* Фильтр это кнопка, а не поле: iOS её не увеличивает, текст как у соседних фильтров */
     .pui-field-filter .pui-choice-button { position: relative; font-size: 14px; }
-    /* Фильтр виден в 36, как строка фильтров веба, а место нажатия 44, как у кнопок (10-base.css) */
+    /* Фильтр виден в 36, а место нажатия 44, как у кнопок (10-base.css) */
     .pui-field-filter .pui-choice-button::after { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2); }
     .pui-choice-row { min-height: 44px; }
     .pui-choice-row:not(:has(.pui-choice-more)) { padding-block: 12px; }

@@ -252,7 +252,7 @@ export function weekdayTitle(day: string): string {
   return `${capital(WEEKDAYS[weekday(day)]!)}, ${dayText(day)}`;
 }
 
-/** Заголовок дня в списке по дням, как в списке напоминаний веба: «Сегодня» и «среда, 2 декабря», «Завтра» и «четверг, 3 декабря»,
+/** Заголовок дня в списке по дням: «Сегодня» и «среда, 2 декабря», «Завтра» и «четверг, 3 декабря»,
  *  в другие дни день недели и дата: «Вторник» и «1 декабря». */
 export function agendaDay(day: string): { label: string; date: string } {
   const now = today();

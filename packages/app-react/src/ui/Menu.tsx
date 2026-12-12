@@ -53,7 +53,7 @@ export function Menu(props: MenuProps) {
   return <PlacedMenu {...props} />;
 }
 
-/** Где встаёт меню, для своих компонентов: справа от кнопки по её середине, как меню неотправленного сообщения в вебе. */
+/** Где встаёт меню, для своих компонентов: справа от кнопки по её середине, как меню неотправленного сообщения в `Message`. */
 interface Placement {
   side?: "bottom" | "right";
   sideOffset?: number;

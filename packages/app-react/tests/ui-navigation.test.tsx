@@ -263,7 +263,7 @@ test("Sidebar: кнопка узкого меню открывает списо�
   expect($("nav").hasAttribute("data-open")).toBe(false);
 });
 
-test("Sidebar: сворачиваемая группа как папка чатов веба: стрелка, сумма чисел у свёрнутой, группа с текущим пунктом раскрывается", async () => {
+test("Sidebar: сворачиваемая группа: стрелка, сумма чисел у свёрнутой, группа с текущим пунктом раскрывается", async () => {
   const groups = (value: string) => (
     <Sidebar
       value={value}
@@ -320,7 +320,7 @@ test("Sidebar: сворачиваемая группа как папка чат�
   expect(css).toContain("[data-collapsed] > .pui-sidebar .pui-sidebar-group[data-closed] > .pui-sidebar-group-items { display: flex; }");
 });
 
-test("Sidebar: наведение на строку заметно на сером фоне экрана, как в навигации веба, в узком меню как в карточке", () => {
+test("Sidebar: наведение на строку заметно на сером фоне экрана, в узком меню как в карточке", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).toContain("--pui-sidebar-hover: light-dark(var(--pui-accent-elevated), var(--pui-card-accent))");
   expect(css).toMatch(/@media \(hover: hover\) \{\s*\.pui-sidebar-item:not\(\[aria-current="page"\], :disabled\):hover, \.pui-sidebar-group-toggle:hover \{ background: var\(--pui-sidebar-hover\); \}/);

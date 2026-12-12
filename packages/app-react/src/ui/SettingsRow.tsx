@@ -17,7 +17,7 @@ const SWITCH = ':is(input[type="checkbox"], [role="switch"], [role="checkbox"]):
 /** Строка настроек внутри `Card`: название и пояснение слева, переключатель, поле или кнопка справа. */
 export function SettingsRow({ title, description, children, className, ...rest }: SettingsRowProps) {
   const control = useRef<HTMLDivElement>(null);
-  // Как в вебе: нажатие на текст строки переключает её переключатель
+  // Нажатие на текст строки переключает её переключатель
   const toggle = (event: MouseEvent) => {
     if ((event.target as Element).closest("a, button, input, label")) return;
     const switches = control.current?.querySelectorAll<HTMLElement>(SWITCH);

@@ -775,7 +775,7 @@ test("TimeInput: список получасов, стрелки, Enter выби
   expect(send).not.toHaveBeenCalled();
 });
 
-test("поле только для чтения: обводка фокуса только с клавиатуры, после нажатия мышью её нет, как в вебе", async () => {
+test("поле только для чтения: обводка фокуса только с клавиатуры, после нажатия мышью её нет", async () => {
   await render(
     <>
       <Input label="Номер" readOnly value="REQ-1" onChange={() => {}} />
@@ -813,7 +813,7 @@ test("TimeInput: заливка у одной строки: сначала у в
   expect(filled()).toEqual([]);
 });
 
-test("подсказка и ошибка поля 14/20, как в общем поле веба, у переключателя 13/16", () => {
+test("подсказка и ошибка поля 14/20, у переключателя 13/16", () => {
   const base = readFileSync("src/ui/css/10-base.css", "utf8");
   expect(base).toContain(".pui-field-hint { font-size: 14px; line-height: 20px;");
   expect(base).toContain(".pui-field-error { font-size: 14px; line-height: 20px;");
@@ -1377,10 +1377,10 @@ test("Input: текст и число в конце поля стоят как �
   expect(units).toEqual([".pachca.com", "0"]);
   expect(labelled("Остаток").closest(".pui-control")?.classList.contains("pui-control-has-end")).toBe(true);
   const fields = readFileSync("src/ui/css/40-fields.css", "utf8");
-  // Место 20 остаётся, поэтому текст стоит там же, где в вебе (scaleFeatherSVG(15 / 20) в поиске чата)
+  // Значок 16 с полями 2 занимает место 20, поэтому текст не сдвигается
   expect(fields).toContain(".pui-control:not(.pui-date, .pui-time) > .pui-control-start > .pui-icon { width: 16px; height: 16px; margin: 2px; stroke-width: 2.4; }");
   expect(fields).toContain(".pui-search-icon { width: 16px; height: 16px; margin: 2px; stroke-width: 2.4; color: var(--pui-muted-icon); }");
-  // Кнопка внутри поля как IconButton ghost веба: угол rounded-sm, подложка primary-banner и под пальцем тоже
+  // Кнопка внутри поля без рамки и фона: угол radius-xs, подложка primary-banner и под пальцем тоже
   expect(fields).toContain(".pui-control-end > :is(.pui-button-secondary, .pui-button-ghost) { border-color: transparent; border-radius: var(--pui-radius-xs); background: transparent; box-shadow: none; }");
   expect(fields).toMatch(/@media \(hover: none\) \{\s*\.pui-control-end > :is\(\.pui-button-secondary, \.pui-button-ghost\):not\(:disabled\):active \{ border-color: transparent; background: var\(--pui-primary-banner\); \}/);
 });

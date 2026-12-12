@@ -178,7 +178,7 @@ test("CalendarMonth: понедельник первым, только неде�
 test("CalendarMonth: стрелки, PageDown и «Сегодня» листают месяцы", async () => {
   const onMonth = vi.fn();
   await render(<Month onMonth={onMonth} />);
-  // Стрелки как у Calendar: значок 20, меньше вебовских 24
+  // Стрелки как у Calendar: значок 20
   expect(byLabel("Следующий месяц").className).toContain("pui-calendar-arrow");
   expect(byLabel("Следующий месяц").querySelector("svg")!.getAttribute("width")).toBe("20");
   await press(byLabel("Следующий месяц"));
@@ -291,7 +291,7 @@ test("CalendarMonth: список по дням для узкого места �
   ];
   await render(<Month events={events} />);
   const agenda = $(".pui-month-agenda");
-  // Заголовок дня как в списке напоминаний веба: «Сегодня», «Завтра» или день недели, за ним дата
+  // Заголовок дня: «Сегодня», «Завтра» или день недели, за ним дата
   expect(all(".pui-month-group-title", agenda).map(text)).toEqual(["Вторник 1 декабря", "Сегодня среда, 2 декабря", "Завтра четверг, 3 декабря", "Пятница 4 декабря"]);
   expect(all(".pui-month-group-date", agenda).map(text)).toEqual(["1 декабря", "среда, 2 декабря", "четверг, 3 декабря", "4 декабря"]);
   expect(all(".pui-month-item-meta", agenda).map(text)).toEqual(["27 ноя – 1 дек", "Весь день", "09:30–10:00", "15:00–16:00", "11:00–12:00"]);
@@ -675,7 +675,7 @@ test("CSS календарей: только слой pachca, без цвето�
   expect(media.filter((query) => !/^@media \((hover: (hover|none)|pointer: coarse|prefers-reduced-motion: reduce)\) $/.test(query))).toEqual([]);
   const rules = css.replace(/:root \{[\s\S]*?\n {2}\}/, "");
   expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|oklch\(|light-dark\(/i);
-  // Поверхности со скруглением 6, как карточки веба, а в карточке, окне и панели обводка вместо тени
+  // Поверхности со скруглением 6, а в карточке, окне и панели обводка вместо тени
   for (const surface of [".pui-month", ".pui-month-agenda", ".pui-week", ".pui-timeline"]) expect(css).toMatch(new RegExp(`\\n  \\${surface} \\{[^}]*border-radius: var\\(--pui-radius-s\\)`));
   expect(css).toContain(":is(.pui-card, .pui-dialog, .pui-sheet-body) :is(.pui-month, .pui-month-agenda, .pui-week, .pui-timeline) { border: 1px solid var(--pui-border); box-shadow: none; }");
   // Полосы на весь день выше под пальцем при любой ширине, а не только в одном дне
@@ -687,7 +687,7 @@ test("CSS календарей: только слой pachca, без цвето�
   expect(css.match(/\.pui-week-look \{/g)).toHaveLength(1);
 });
 
-test("Сегодня в обводке, как в выборе даты веба: число 14/20 500, скругление 6, без заливки основным цветом", () => {
+test("Сегодня в обводке: число 14/20 500, скругление 6, без заливки основным цветом", () => {
   const css = readFileSync("src/ui/css/76-calendars.css", "utf8");
   expect(css).toContain(
     ".pui-month-day { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--pui-radius-s); background: transparent; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }"
@@ -699,7 +699,7 @@ test("Сегодня в обводке, как в выборе даты веба
   const todays = [...css.matchAll(/\n {2}([^{}\n]*(?:aria-current="date"\]|data-today\])[^{}\n]*) \{([^}]*)\}/g)].filter(([, selector]) => !selector!.includes("timeline"));
   expect(todays.length).toBeGreaterThanOrEqual(4);
   expect(todays.filter(([, , body]) => body!.includes("pachca-primary")).map(([, selector]) => selector)).toEqual([]);
-  // Веб ставит font-bold на ячейку дня, а число в кнопке дня 500: жирным сегодня не бывает
+  // Число в кнопке дня 500: жирным сегодня не бывает
   expect(css).not.toContain("font-weight: 700");
   // Строки событий встают под число 28: 4 + 28 + 2
   expect(css).toMatch(/\.pui-month \{ --pui-month-top: 34px; --pui-month-pitch: 22px; --pui-month-chip: 20px;/);

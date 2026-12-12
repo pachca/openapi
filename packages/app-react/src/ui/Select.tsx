@@ -24,7 +24,7 @@ export interface SelectProps<V extends string = string> extends FieldBase, Base<
   /**
    * `filter` для строки фильтров над списком: текст со стрелкой без обводки и подписи, подпись читает только диктор. Пока выбран
    * первый вариант (обычно «Все» или порядок по умолчанию), текст приглушён и темнеет при наведении и открытии, другой выбранный
-   * вариант виден обычным цветом, как фильтры тредов и задач в вебе. @default "field"
+   * вариант виден обычным цветом. @default "field"
    */
   variant?: "field" | "filter";
 }
@@ -53,9 +53,9 @@ export function Select<V extends string>({
   const items = useMemo(() => toItems(options), [options]);
   const chosen = items?.find((item) => item.value === value);
   const filter = variant === "filter";
-  // Фильтр по умолчанию (первый вариант или ничего) приглушён, другой выбор виден, как text-foreground у фильтров тредов веба
+  // Фильтр по умолчанию (первый вариант или ничего) приглушён, другой выбор виден обычным цветом
   const quiet = filter && (value === "" || value === items?.[0]?.value);
-  // Список с пояснениями шире поля: встаёт под его правым краем, как поля выбора в настройках веба
+  // Список с пояснениями шире поля: встаёт под его правым краем
   const described = items?.some((item) => item.description) ?? false;
 
   return (

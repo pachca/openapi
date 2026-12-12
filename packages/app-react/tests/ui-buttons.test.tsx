@@ -147,7 +147,7 @@ test("Button: danger красит любую кнопку: у primary залив
   expect(link!.className).toContain("pui-button-link pui-button-danger");
   for (const button of [primary, secondary, ghost, link]) expect(button!.hasAttribute("danger")).toBe(false);
   expect(plain!.classList.contains("pui-button-danger")).toBe(false);
-  // Залитая красная как fill destructive в вебе, у остальных красная подпись, как ghost destructive «Удалить бота»
+  // Главная залита красным, у остальных красная подпись
   expect(rule(".pui-button-primary.pui-button-danger")?.body).toBe("background: var(--pui-destructive); color: var(--pui-destructive-foreground);");
   expect(rule(".pui-button-danger:not(.pui-button-primary)")?.body).toBe("color: var(--pui-destructive);");
   const hover = rule(".pui-button-primary.pui-button-danger:hover:not(:disabled)");
@@ -160,7 +160,7 @@ test("Button: danger красит любую кнопку: у primary залив
   expect(order(".pui-button:disabled")).toBeGreaterThan(order(".pui-button-primary.pui-button-danger"));
 });
 
-test("Button ghost как в вебе: обычная с отступами 20 и значком в 12, маленькая 32 со значком в 4", () => {
+test("Button ghost: обычная с отступами 20 и значком в 12, маленькая 32 со значком в 4", () => {
   expect(rule(".pui-button-ghost")?.body).toBe("border-radius: var(--pui-radius-s); color: var(--pui-foreground-primary);");
   expect(rule(".pui-button-ghost:where(:not(.pui-button-sm))")?.body).toBe("padding-inline: 19px;");
   expect(rule(".pui-button-ghost:where(:not(.pui-button-sm)) > .pui-button-label")?.body).toBe("gap: 12px;");
@@ -300,7 +300,7 @@ test("ButtonGroup: тихая часть в рамке группы с обыч�
   // danger без primary Button рисует как ghost: в группе он в рамке, как остальные, и без красной подписи
   expect(rule(".pui-button-group > .pui-button-ghost:enabled")?.body).toBe("border-color: var(--pui-border); background: var(--pui-button); color: var(--pui-foreground);");
   expect(rule(".pui-button-group > .pui-button-ghost:disabled")?.body).toBe("background: var(--pui-button-disabled);");
-  // Как в DoubleButton веба: черта на месте, столбик закрашен цветом недоступной кнопки
+  // Черта между кнопками на месте, столбик закрашен цветом недоступной кнопки
   expect(rule(`${G} > :is(.pui-button, .pui-icon-button):disabled:not(:nth-child(1 of .pui-button, .pui-icon-button))::before`)?.body).toBe(
     "border-color: transparent; background: linear-gradient(var(--pui-border), var(--pui-border)) center / 1px calc(100% - 12px) no-repeat var(--pui-button-disabled);",
   );

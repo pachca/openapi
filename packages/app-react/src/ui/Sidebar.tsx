@@ -15,7 +15,7 @@ export interface SidebarItem {
   label: string;
   /** Значок слева. Нужен каждому пункту, если боковое меню сворачивают в значки */
   icon?: IconName;
-  /** Число справа: сколько новых, сколько ждёт. Больше 99 показывается как «99+», как в вебе. Строка для своей записи. В свёрнутом меню число остаётся в углу значка */
+  /** Число справа: сколько новых, сколько ждёт. Больше 99 показывается как «99+». Строка для своей записи. В свёрнутом меню число остаётся в углу значка */
   count?: number | string;
   /** Ссылка роутера: `<Link to="/settings" />`. Текущий пункт роутер отмечает сам через `aria-current="page"`. Без неё пункт кнопка и работает через `value` и `onChange` */
   render?: ReactElement;
@@ -29,7 +29,7 @@ export interface SidebarGroup {
   /** Пункты группы по порядку */
   items: readonly SidebarItem[];
   /**
-   * Группу сворачивают нажатием на подпись, как папки чатов в вебе: у подписи стрелка, у свёрнутой группы справа сумма чисел её
+   * Группу сворачивают нажатием на подпись: у подписи стрелка, у свёрнутой группы справа сумма чисел её
    * пунктов. Группа, где пункт выбран через `value` или отмечен роутером, раскрывается сама. Нужна `title`
    */
   collapsible?: boolean;
@@ -60,7 +60,7 @@ export interface SidebarProps extends Base<HTMLDivElement> {
 
 const isGroup = (entry: SidebarItem | SidebarGroup): entry is SidebarGroup => "items" in entry;
 
-/** Пункты без группы, идущие подряд, ложатся в одну группу без подписи: строки вплотную, как в навигации веба, а отступ только между группами */
+/** Пункты без группы, идущие подряд, ложатся в одну группу без подписи: строки вплотную, а отступ только между группами */
 function groupsOf(items: readonly (SidebarItem | SidebarGroup)[]): SidebarGroup[] {
   const groups: (SidebarGroup & { items: SidebarItem[]; plain?: true })[] = [];
   for (const entry of items) {
@@ -72,7 +72,7 @@ function groupsOf(items: readonly (SidebarItem | SidebarGroup)[]): SidebarGroup[
   return groups;
 }
 
-/** Число на пункте: больше 99 это «99+», как `Badge maxValue={99}` в навигации веба */
+/** Число на пункте: больше 99 это «99+» */
 const countText = (count: number | string) => (typeof count === "number" && count > 99 ? "99+" : count);
 
 /** Боковое меню разделов рядом с содержимым: настройки, администрирование, справочники с разделами. Вкладки `NavTabs` годятся для двух-пяти разделов, меню для длинного списка с группами. В узком месте, например в сайдбаре Пачки или на телефоне, меню прячется под кнопку с названием текущего раздела. */
@@ -150,7 +150,7 @@ export function Sidebar({ label = "Разделы", items, value, onChange, head
   );
 }
 
-/** Стрелка папки чатов веба (ArrowDownSmall, arrow-down.svg): залитый треугольник, у свёрнутой повёрнут влево */
+/** Стрелка сворачиваемой группы: залитый треугольник, у свёрнутой повёрнут влево */
 function Caret() {
   return (
     <svg className="pui-sidebar-caret" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -159,7 +159,7 @@ function Caret() {
   );
 }
 
-/** Группа, которую сворачивают нажатием на подпись, как папка чатов в навигации веба (ChatFolders.tsx) */
+/** Группа, которую сворачивают нажатием на подпись */
 function FoldingGroup({ title, items, defaultOpen = true, children }: { title: string; items: readonly SidebarItem[]; defaultOpen?: boolean | undefined; children: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
   const itemsId = useId();
@@ -177,7 +177,7 @@ function FoldingGroup({ title, items, defaultOpen = true, children }: { title: s
     watch.observe(element, { attributes: true, attributeFilter: ["aria-current"], subtree: true });
     return () => watch.disconnect();
   }, []);
-  // У свёрнутой папки веба справа сумма непрочитанного её чатов: здесь сумма чисел пунктов, строки пропускаются
+  // У свёрнутой группы справа сумма чисел её пунктов, строки пропускаются
   const sum = items.reduce((total, item) => total + (typeof item.count === "number" ? item.count : 0), 0);
   return (
     <div className="pui-sidebar-group" role="group" aria-label={title} data-closed={!open || undefined}>

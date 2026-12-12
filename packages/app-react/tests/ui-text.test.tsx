@@ -281,11 +281,11 @@ test("Markdown: блок кода копируется кнопкой", async ()
   await press($(".pui-md-pre .pui-copy"));
   await wait(0);
   assert.deepEqual(copied, ["bun install"]);
-  // Уведомление называет скопированное, как в вебе
+  // Уведомление называет скопированное
   assert.deepEqual(toasts(), ["Сниппет кода скопирован"]);
 });
 
-test("Markdown: перенос строк кода один на все блоки и запомнен, как в вебе", async () => {
+test("Markdown: перенос строк кода один на все блоки и запомнен", async () => {
   localStorage.removeItem("pachca:wrap-code");
   await md("```sh\nbun install\n```\n\n```\nдругой\n```");
   const blocks = all(".pui-md-pre");
@@ -360,7 +360,7 @@ test("CodeBlock: раскраска как в Пачке: язык из language
   await render(<CodeBlock code="текст" />);
   assert.equal(text($(".pui-md-lang")), "Текст");
   assert.equal(all("pre code [class^=hljs]").length, 0);
-  // Псевдонимы грамматик и подпись html, а не XML, как у веба
+  // Псевдонимы грамматик и подпись html, а не XML
   await render(<CodeBlock code="fun main() = println(1)" language="kt" />);
   assert.equal(text($(".pui-md-lang")), "Kotlin");
   assert(all("pre code [class^=hljs]").length > 0);
@@ -371,7 +371,7 @@ test("CodeBlock: раскраска как в Пачке: язык из language
   await render(<CodeBlock code="def f(x): return x" language="Cobol" />);
   assert.equal(text($(".pui-md-lang")), "Cobol");
   assert.equal(all("pre code [class^=hljs]").length, 0);
-  // Угаданный по коду язык, как detectCodeLanguage веба
+  // Угаданный по коду язык
   await render(<CodeBlock code={"import os\nfrom pathlib import Path\n\ndef main() -> None:\n    print(Path.cwd())"} />);
   assert.equal(text($(".pui-md-lang")), "Python");
   const huge = "const a = 1;\n".repeat(8_000);
@@ -716,14 +716,14 @@ test("PersonCard: открывается нажатием, показывает 
   const emoji = $(".pui-status-emoji", popup);
   assert.equal(text(emoji), "🏖");
   assert.equal(emoji.getAttribute("aria-label"), "Статус: В отпуске, до 12.12 18:00");
-  // Без наведения (телефон) название и срок написаны рядом словами строки веба (getUserStatusTitle: день без времени),
+  // Без наведения (телефон) название и срок написаны рядом строкой (день без времени),
   // с мышью их прячет CSS и показывает подсказка
   assert.equal(text($(".pui-status-text", popup)), "В отпуске до 12.12");
   assert.equal(text($(".pui-pcard-away", popup)), "Вернусь 15 декабря");
   assert.deepEqual(all(".pui-pcard-contacts p", popup).map(text), ["anna@example.com", "+7 900 123-45-67"]);
   const tags = all(".pui-pcard-tags > .pui-tag", popup);
   assert.deepEqual(tags.map(text), ["Продажи", "Москва"]);
-  // Тег без цвета бледный, как в списке тегов профиля веба (UserCustomTags.tsx), а не прозрачный, как в карточке веба
+  // Тег без цвета бледный, а не прозрачный
   assert.equal($(".pui-dot", tags[0]!).style.getPropertyValue("--pui-own"), "var(--pui-accent-elevated)");
   assert.equal($(".pui-dot", tags[1]!).style.getPropertyValue("--pui-own"), "#1270E3");
   // Ширины нет (страница не разложена): видны все теги, без «+N»
@@ -734,7 +734,7 @@ test("PersonCard: открывается нажатием, показывает 
     ["pui-pcard-name", "pui-hidden", "pui-status", "pui-badge pui-badge-gray"]
   );
   assert.equal(text($(".pui-pcard-line > .pui-hidden", popup)), ", нет на месте");
-  // Аватар 60 с жёлтой точкой, как аватар карточки сотрудника веба (size n)
+  // Аватар 60 с жёлтой точкой
   assert.equal($(".pui-avatar-60", popup).dataset.presence, "away");
   // Название и срок статуса в подсказке под указателем
   await act(async () => void emoji.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })));
@@ -833,7 +833,7 @@ test("PersonCard: пока сотрудника нет, заготовка и к
   await wait(60);
   assert.equal($('.pui-pcard [role="img"]').getAttribute("aria-label"), "Загрузка");
   assert.equal(all(".pui-pcard .pui-skeleton-line").length, 1);
-  // Кнопки видны и до загрузки, как в карточке веба (UserPopper рисует «Профиль» сразу), и так же закрывают карточку
+  // Кнопки видны и до загрузки и закрывают карточку
   assert.equal(all(".pui-pcard button").length, 1);
   await press($(".pui-pcard button"));
   await wait(200);
@@ -877,7 +877,7 @@ test("PersonCard: своя кнопка становится триггером 
   assert(card());
 });
 
-test("PersonCard: теги в одну строку, лишние в «+N» с кружками и названиями, как UserGroupTags веба", async () => {
+test("PersonCard: теги в одну строку, лишние в «+N» с кружками и названиями", async () => {
   const tags = [
     { name: "Финансы", color: "#54D169" },
     "Москва",
@@ -923,20 +923,20 @@ test("PersonCard: теги в одну строку, лишние в «+N» с �
   assert.equal(all("[aria-label]", measure).length, 0);
 });
 
-test("PersonCard: сколько тегов в строке, правило веба без лишнего «+1»", () => {
-  // Все влезают ровно: все, счётчик не нужен (веб и тут вычитал место счётчика)
+test("PersonCard: сколько тегов в строке, без лишнего «+1»", () => {
+  // Все влезают ровно: все, счётчик не нужен, и его место не вычитается
   assert.equal(fitTags(300, [100, 100, 84], 60), 3);
   // Не влезают: место счётчика и 8 до него, теги пока влезают
   assert.equal(fitTags(300, [100, 100, 200], 60), 2);
   // Следующий тег виден на 162 − 58 + 20 + 8 = 132: при ширине 396 это ровно треть, он остаётся, при 397 уже нет
   assert.equal(fitTags(200, [50, 396, 100], 30), 2);
   assert.equal(fitTags(200, [50, 397, 100], 30), 1);
-  // Первый шире места больше чем втрое: веб оставлял один «+N», здесь он виден обрезанным
+  // Первый шире места больше чем втрое: он виден обрезанным, а не один «+N»
   assert.equal(fitTags(200, [600, 50], 30), 1);
   assert.equal(fitTags(200, [], 30), 0);
 });
 
-test("PersonCard: срок статуса словами веба", () => {
+test("PersonCard: срок статуса словами", () => {
   const now = new Date(2026, 11, 10, 12, 0);
   assert.equal(statusUntilText("2026-12-11T00:00", now), "Сегодня");
   assert.equal(statusUntilText("2026-12-10T18:00", now), "до 18:00");
@@ -945,7 +945,7 @@ test("PersonCard: срок статуса словами веба", () => {
   assert.equal(statusUntilText("2026-12-09T18:00", now), undefined);
   assert.equal(statusUntilText("завтра", now), undefined);
   assert(warnings.some((w) => String(w).includes("«завтра»")));
-  // Строкой рядом с именем, как getUserStatusTitle веба: сегодня время, позже только день, в полночь тоже день
+  // Строкой рядом с именем: сегодня время, позже только день, в полночь тоже день
   assert.equal(statusLineText("Обед", "2026-12-10T18:00", now), "Обед до 18:00");
   assert.equal(statusLineText("Отпуск", "2026-12-12T18:00", now), "Отпуск до 12.12");
   assert.equal(statusLineText("Обед", "2026-12-11T00:00", now), "Обед до 11.12");
@@ -954,7 +954,7 @@ test("PersonCard: срок статуса словами веба", () => {
   assert.equal(statusLineText(" ", "2026-12-10T18:00", now), undefined);
 });
 
-test("PersonCard: когда был в сети, словами веба", () => {
+test("PersonCard: когда был в сети, словами", () => {
   const now = new Date(2026, 11, 2, 18, 0); // среда, 2 декабря 18:00
   const at = (d: number, h: number, m: number) => new Date(2026, 11, d, h, m).toISOString();
   assert.equal(lastSeenText(at(2, 17, 59), now), "Был(а) в сети 1 мин назад");

@@ -16,9 +16,9 @@ export interface CardProps extends Base {
   description?: ReactNode;
   /** Кнопки справа в шапке */
   actions?: ReactNode;
-  /** Ссылка роутера назад к списку: `back={<Link to="/notes" />}`. Слева от заголовка серая стрелка «Назад», как на экране бота в вебе Пачки. Нужен `title` */
+  /** Ссылка роутера назад к списку: `back={<Link to="/notes" />}`. Слева от заголовка серая стрелка «Назад». Нужен `title` */
   back?: ReactElement;
-  /** Строки-действия внизу карточки под чертой, как «Перейти в базу знаний» и «Удалить бота» в вебе Пачки: `<Button variant="ghost" icon="book-open">`, красная с `danger`. Каждая кнопка во всю ширину, подпись слева */
+  /** Строки-действия внизу карточки под чертой, например «Перейти в базу знаний» и «Удалить бота»: `<Button variant="ghost" icon="book-open">`, красная с `danger`. Каждая кнопка во всю ширину, подпись слева */
   footer?: ReactNode;
   /** `none` убирает отступы вокруг содержимого: для таблицы или картинки во всю ширину. @default "md" */
   padding?: "md" | "none";
@@ -64,7 +64,7 @@ export function Card({ children, title, description, actions, back, footer, padd
       {(title || description || actions) && (
         <div className="pui-card-head">
           {back && title ? (
-            // Стрелка как на экране бота в вебе: серый IconButton 28 с chevron-left на строке заголовка, через 12 от него
+            // Стрелка: серый IconButton 28 с chevron-left на строке заголовка, через 12 от него
             <div className="pui-card-lead">
               <IconButton icon="chevron-left" label="Назад" render={back} className="pui-card-back" />
               {heading}

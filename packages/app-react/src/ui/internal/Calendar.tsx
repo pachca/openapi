@@ -11,7 +11,7 @@ interface CalendarProps {
   range?: { from: string; to: string } | undefined;
   /** Забрать фокус на день, где стоит курсор */
   focused: boolean;
-  /** Стрелки на год по краям месяца, как withYearControl у DatePicker веба */
+  /** Стрелки на год по краям месяца */
   years?: boolean | undefined;
   onSelect: (date: string) => void;
 }

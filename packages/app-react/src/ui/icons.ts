@@ -1,8 +1,8 @@
 // Значки lucide 0.525 (ISC и MIT, тексты лицензий в THIRD_PARTY_LICENSES): контуры для viewBox 24.
-// Кроме chevron-down и chevron-up: это приплюснутый шеврон веба Пачки (SquashedChevronDown), как у полей и фильтров.
-// И кроме edit, pin и pin-off: свои значки веба (assets/icons/images/edit.svg, assets/icons/sources/pin.svg, pin-off.svg) для сетки 20,
-// их контуры перенесены в сетку 24 умножением на 1.2, edit это осевая линия кольца edit.svg (в вебе меню сообщения берёт Edit, а не Pencil).
-// trash это Trash веба, а не Trash2 (в меню сообщения, задачи, тега, пункта «Удалить»), corner-up-left и corner-up-right это «Ответить» и «Переслать» меню сообщения.
+// Кроме chevron-down и chevron-up: это приплюснутый шеврон Пачки, как у полей и фильтров.
+// И кроме edit, pin и pin-off: свои значки Пачки, нарисованы для сетки 20 и перенесены в сетку 24 умножением на 1.2,
+// edit это осевая линия залитого кольца карандаша (Edit, а не Pencil).
+// trash это Trash, а не Trash2 (пункт «Удалить» в меню), corner-up-left и corner-up-right это «Ответить» и «Переслать» в меню сообщения.
 export const ICONS = {
   "alarm-clock": "M4 13a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 9v4l2 2M5 3 2 6M0 0m22 6-3-3M6.38 18.7 4 21M17.64 18.67 20 21",
   "archive": "M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-18a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1zM4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4",

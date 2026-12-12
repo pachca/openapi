@@ -15,14 +15,14 @@ interface ToastData {
   leaving?: boolean;
 }
 
-// Значки как в уведомлениях веба (ToastManager.tsx): CircleCheck, CircleAlert, Info, CircleQuestionMark, 20 px цветом текста
+// Значки уведомлений: CircleCheck, CircleAlert, Info, CircleQuestionMark, 20 px цветом текста
 const ICON = { success: "circle-check", error: "circle-alert", info: "info", help: "circle-question-mark" } as const satisfies Record<NonNullable<ToastOptions["tone"]>, IconName>;
 
 const SECONDS = 5;
 const MAX = 3;
 const LEAVE = 500; // гаснет, потом убирается
 const GAP = 10;
-const SWIPE = 40; // смахнуть пальцем вправо или вниз дальше 40 px, как уведомления веба (base-ui Toast)
+const SWIPE = 40; // смахнуть пальцем вправо или вниз дальше 40 px
 let toasts: ToastData[] = [];
 let nextId = 1;
 const listeners = new Set<() => void>();
@@ -104,7 +104,7 @@ function Toast({ toast }: { toast: ToastData }) {
     held.current[what] = on;
     start();
   };
-  // Пальцем уведомление смахивают вправо или вниз, как в вебе: вправо оно уезжает за край, вниз гаснет,
+  // Пальцем уведомление смахивают вправо или вниз: вправо оно уезжает за край, вниз гаснет,
   // короче 40 px возвращается на место. Мышь не смахивает: у неё есть крестик, а текст можно выделить
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" || event.button !== 0 || toast.leaving) return;
@@ -122,7 +122,7 @@ function Toast({ toast }: { toast: ToastData }) {
     if (!now.axis && Math.hypot(dx, dy) >= 1) now.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
     now.dx = now.axis === "x" ? dx : 0;
     now.dy = now.axis === "y" ? dy : 0;
-    // Влево не смахивается: уведомление поддаётся, но всё слабее, как в вебе
+    // Влево не смахивается: уведомление поддаётся, но всё слабее
     const shift = now.dx >= 0 ? now.dx : -Math.sqrt(-now.dx);
     event.currentTarget.style.setProperty("--pui-toast-swipe", `${shift}px`);
   };

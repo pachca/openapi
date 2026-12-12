@@ -55,7 +55,7 @@ One record:
 | Parts of a screen                                                                      | `Heading` over a part, `Text` for a paragraph, `Stack` and `Row` for own groups, `Divider` between parts                 |
 | A value to copy: an address, a key, a link                                             | `CopyField`, a button alone `CopyButton`; code the app shows: `CodeBlock`                                                |
 
-`CopyButton` as an icon confirms with a toast, the labelled one (`variant="button"`) can be `wide` under a description in a card or a dialog, `copiedLabel` changes its «Скопировано». `CodeBlock` colours code as Pachca does and guesses the language without `language`; it scrolls long lines sideways and has a «Переносить строки» button: do not pre-wrap them.
+`CopyButton` as an icon confirms with a toast, the labelled one (`variant="button"`) can be `wide` under a description in a card or a dialog, `copiedLabel` changes its «Скопировано». `CodeBlock` colours code in Pachca's colours and guesses the language without `language`; it scrolls long lines sideways and has a «Переносить строки» button: do not pre-wrap them.
 
 Input:
 
@@ -142,7 +142,7 @@ Feeds and assistants:
 | A file opened large: a picture, video, audio, HTML, Markdown, code     | `Lightbox`: by the extension of `name`, others only download (PDF: see `AGENTS.md`)                |
 | Text as Pachca shows it, written by employees                          | `Markdown`: HTML in it stays text                                                                  |
 
-Messages go adjacent, with no `Stack` gap between them; a bot's message has `bot`, a failed one `status="failed"` with `onRetry` and `onDelete` in its menu. Files in a `Row` go with a gap of 8 in a message and 4 in the reply field. The type of a file sets the icon and the colour of its tile as in Pachca: do not override `icon` or `color`; a picture or a video fills the tile with its `thumbnail`.
+Messages go adjacent, with no `Stack` gap between them; a bot's message has `bot`, a failed one `status="failed"` with `onRetry` and `onDelete` in its menu. Files in a `Row` go with a gap of 8 in a message and 4 in the reply field. The type of a file sets the icon and the colour of its tile: do not override `icon` or `color`; a picture or a video fills the tile with its `thumbnail`.
 
 Values:
 
@@ -172,17 +172,17 @@ The blocks of [screens.md](references/screens.md) keep all of this: copy one, pu
 
 ## The width of a screen
 
-Pachca's own screens follow one rule, and so do the apps:
+One rule decides it:
 
-| The screen shows                                                               | Width                                        | `Page`                                                      | In Pachca                                                                        |
-| ------------------------------------------------------------------------------ | -------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Many records: a table, a list, a board, a catalog of cards, a calendar, a feed | The whole window, with 20-pixel page gutters | Nothing to set: `width` is `full` by default                | «Участники», both tabs of «Боты», «Напоминания», «Треды», «Важные сообщения»     |
-| One record, settings, a form on a screen of its own                            | A centred column of cards up to 800 pixels   | The screen wraps itself in a nested `<Page width="narrow">` | The API settings, the page of one bot, the Exchange and Google Calendar settings |
+| The screen shows                                                               | Width                                        | `Page`                                                      |
+| ------------------------------------------------------------------------------ | -------------------------------------------- | ----------------------------------------------------------- |
+| Many records: a table, a list, a board, a catalog of cards, a calendar, a feed | The whole window, with 20-pixel page gutters | Nothing to set: `width` is `full` by default                |
+| One record, settings, a form on a screen of its own                            | A centred column of cards up to 800 pixels   | The screen wraps itself in a nested `<Page width="narrow">` |
 
 - `width` of `Page` is `full` or `narrow`, and `full` is the default, so the root `Page` and every list screen set nothing.
 - Records fill the width: more columns of a table fit before it scrolls sideways, a board shows more columns, a catalog more cards in a row (`Grid` of `Card`, cards from about 300 pixels: `min={300}`; three cards and more keep their width and leave the rest of a row empty, as the bot catalog does).
 - A record, settings and a form keep a column no wider than 800 pixels: a line of text stays readable and the fields do not stretch. The nested `<Page width="narrow">` narrows the column only, the tabs and the buttons stay with the shared `Page`.
-- In the sidebar and on a phone both are the whole width, with gutters and gaps of 12 pixels, as in the web.
+- In the sidebar and on a phone both are the whole width, with gutters and gaps of 12 pixels.
 
 ## The first screen
 
@@ -215,7 +215,7 @@ Make it work at 350 pixels first: what holds in the sidebar holds on a phone. In
 - Charts: from 512 pixels down the legend of a ring goes under it, the label of a horizontal bar over the bar.
 - `Steps`, `Facts`, `Grid`: a column (steps go into a row only above 700 pixels); a long value under its label; fewer columns, the gap 12.
 - `Breadcrumb`, `Sidebar`: the last two levels, links 44 pixels tall under a finger; the menu folds under a button with the current section from 700 pixels of the container down, its rows are 44 pixels on touch.
-- `Dialog`, `FormDialog`, `confirm`, `Command`: below 720 pixels they fill the screen and slide in from the right, as the web windows do. With Pachca's corner buttons the header starts below them. `Command` gets a cross in its top row, rows 44 pixels high and no shortcut keys.
+- `Dialog`, `FormDialog`, `confirm`, `Command`: below 720 pixels they fill the screen and slide in from the right. With Pachca's corner buttons the header starts below them. `Command` gets a cross in its top row, rows 44 pixels high and no shortcut keys.
 - `Sheet`, `Drawer`: the whole width; `Drawer` closes with a cross, its buttons stack across the width.
 - `MessageScroller`: with a number on a phone no higher than 70% of the screen, and at its edge a finger scrolls the screen; `height="fill"` takes the rest of the screen for a chat screen.
 - `toast`: bottom right, sized to its text, 24 pixels from the edges, on a phone too. A finger dismisses it by swiping right or down.
@@ -230,7 +230,7 @@ On touch they already have targets of at least 44 pixels, pressed feedback witho
 | A shortcut: `Kbd`, `Command` opened by a key                                             | The keyboard                                         | A visible button that does the same: `Command` always has a button that opens it, the key only adds to it |
 | An action only in a `toast`                                                              | Time: it hides by itself and a finger swipes it away | The action on the screen too                                                                              |
 
-Own markup: nothing fixed wider than 350 pixels, the wide layout added by `@container` or `@media (min-width: …)`. In the web Pachca draws its buttons «⋯ ✕» over the top right corner, the mobile apps do not: [look.md](references/look.md#pachcas-corner).
+Own markup: nothing fixed wider than 350 pixels, the wide layout added by `@container` or `@media (min-width: …)`. On a computer Pachca draws its buttons «⋯ ✕» over the top right corner, the mobile apps do not: [look.md](references/look.md#pachcas-corner).
 
 Check it: `npx pachca-app preview --shots --view panel,phone` until exit 0, then the PNGs. After the copy is up, the person opens it in the sidebar (the button **Открыть в боковой панели** in the app header) and on the phone: they send the link from the `web` line to themselves in a direct message in Pachca and tap it. Snapshots show the layout, the phone shows the real web view.
 

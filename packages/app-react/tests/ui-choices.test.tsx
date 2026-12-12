@@ -410,7 +410,7 @@ test("PeopleSelect: id не из списка подписан, пока спи�
   expect(loading!.placeholder).toBe("");
 });
 
-test("PeopleSelect и PeopleMultiSelect: точка «в сети» на аватаре в списке и в выбранном, как в выборе людей веба", async () => {
+test("PeopleSelect и PeopleMultiSelect: точка «в сети» на аватаре в списке и в выбранном", async () => {
   const people = [
     { id: "1", name: "Анна Смирнова", presence: "online" as const },
     { id: "2", name: "Алёна Ёлкина", presence: "away" as const },
@@ -516,7 +516,7 @@ test("SegmentedControl: с текстом или только значками, 
   expect(radios.map((one) => one.getAttribute("aria-label"))).toEqual(["Карточки", "Таблица"]);
   await act(async () => radios[1]!.click());
   expect(onChange).toHaveBeenCalledWith("table");
-  // В карточке выбранный вариант на подложке card-accent, как переключатель эмодзи и стикеров веба: в тёмной теме светлее карточки
+  // В карточке выбранный вариант на подложке card-accent: в тёмной теме светлее карточки
   expect(readFileSync("src/ui/css/50-choices.css", "utf8")).toContain(":is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segment-input:checked + .pui-segment { background: var(--pui-card-accent); }");
 });
 
@@ -751,7 +751,7 @@ test("Select variant=\"filter\": приглушён, пока выбран пе�
   expect(errors).toEqual([]);
 });
 
-test("списки как в вебе: Select с пояснениями под правым краем поля, фильтр Select по содержимому, у сотрудников свой список и простой крестик", async () => {
+test("списки: Select с пояснениями под правым краем поля, фильтр Select по содержимому, у сотрудников свой список и простой крестик", async () => {
   const el = await render(
     <>
       <Select label="Вид" value="" onChange={() => {}} options={[{ value: "a", label: "Отпуск", description: "От недели" }]} />
@@ -780,6 +780,6 @@ test("списки как в вебе: Select с пояснениями под �
   expect((await popup(2)).classes).toEqual(["pui-choice-popup-many"]);
   expect((await popup(4)).classes).toEqual(["pui-choice-popup-field"]);
   expect((await popup(5)).classes).toEqual(["pui-choice-popup-field", "pui-choice-popup-people"]);
-  // Список фильтра Select высотой до 176, как сортировка тредов, задач и эмодзи в вебе (max-h-44)
+  // Список фильтра Select высотой до 176
   expect(readFileSync("src/ui/css/50-choices.css", "utf8")).toMatch(/\.pui-choice-popup-hug \{[^}]*max-height: min\(var\(--available-height\), 176px\); \}/);
 });

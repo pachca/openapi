@@ -117,21 +117,22 @@ export function Rows({ items, label, picked, onScroll }: RowsProps) {
 export function SearchField({ query, onClear }: { query: string; onClear: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="pui-choice-search">
-      <Parts.Input ref={input} className="pui-choice-search-input" placeholder="Поиск…" aria-label="Поиск" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+    <div className="pui-search pui-choice-search">
+      <Icon name="search" className="pui-search-icon" />
+      <Parts.Input ref={input} className="pui-search-input pui-choice-search-input" placeholder="Поиск…" aria-label="Поиск" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
       {query !== "" && (
         <button
           type="button"
-          className="pui-icon-button"
+          className="pui-search-clear"
+          tabIndex={-1}
           aria-label="Очистить"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             onClear();
             input.current?.focus();
           }}
         >
-          <svg className="pui-icon" width="20" height="20" viewBox="-8 -8 40 40" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
+          <Icon name="x" />
         </button>
       )}
     </div>

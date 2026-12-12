@@ -73,12 +73,9 @@
   .pui-choice-empty:not(:empty) { padding: 8px 14px; color: var(--pui-muted); font-size: 14px; line-height: 20px; }
   /* В Select текст внутри отступа списка: от края те же 8 и 14 пикселей */
   .pui-choice-popup:not(.pui-choice-popup-search, .pui-choice-popup-field) .pui-choice-empty:not(:empty) { padding: 4px 10px; }
-  /* Поиск в списке (Combobox, поле и фильтр одинаково) как в фильтрах веба: поле в обводке без значка, текст 13/16 */
-  .pui-choice-search { display: flex; flex: none; align-items: center; gap: 8px; min-height: 34px; margin: 8px; padding: 0 12px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); color: var(--pui-muted); transition: border-color 0.15s var(--pui-ease); }
-  .pui-choice-search:focus-within { border-color: var(--pui-border-elevated); }
-  .pui-choice-search > .pui-icon-button { margin-right: -8px; color: var(--pui-muted); }
-  .pui-choice-search-input { flex: 1; min-width: 0; height: 32px; margin: 0; padding: 0; border: 0; outline: none; background: none; color: var(--pui-foreground); font-size: 13px; line-height: 16px; font-weight: 400; }
-  .pui-choice-search-input::placeholder { color: var(--pui-muted); }
+  /* Поиск в списке (Combobox, поле и фильтр одинаково) как поиск в шапке: та же заливка, лупа и крестик из SearchInput (.pui-search),
+     здесь только отступ от края списка */
+  .pui-choice-search { flex: none; width: auto; margin: 8px; }
   .pui-choice-popup-search > .pui-choice-list:not([data-empty]) { padding: 0 8px 8px; scroll-padding-block: 8px; }
   .pui-choice-popup-search .pui-choice-empty:not(:empty) { padding: 8px 12px; font-size: 13px; line-height: 16px; }
 

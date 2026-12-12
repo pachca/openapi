@@ -140,9 +140,9 @@ test("IconButton: размеры 24, 28 и 36 и цвета как в вебе: 
   assert.ok(css.includes(".pui-icon-button-lg { padding: 8px; }"));
   assert.ok(css.includes(".pui-icon-button-default { color: var(--pui-foreground); }"));
   assert.ok(css.includes(".pui-icon-button-danger:hover { background: var(--pui-destructive-banner); }"));
-  // Крестик поиска в списке серый, как SearchInput веба
+  // Поиск в списке рисуется как поиск в шапке: тот же .pui-search с лупой и крестиком
   const choices = readFileSync("src/ui/css/50-choices.css", "utf8");
-  assert.ok(choices.includes(".pui-choice-search > .pui-icon-button { margin-right: -8px; color: var(--pui-muted); }"));
+  assert.ok(choices.includes(".pui-choice-search { flex: none; width: auto; margin: 8px; }"));
 });
 
 test("IconButton: подсказка под указателем через 300 мс, на касание её нет, нажатие её убирает", async () => {

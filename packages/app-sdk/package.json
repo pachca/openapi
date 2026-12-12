@@ -49,7 +49,7 @@
   },
   "scripts": {
     "generate": "bun ../generator/bin/generator.ts --spec ../spec/openapi.yaml --output src/generated --lang apps",
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json --emitDeclarationOnly && tsc -p tsconfig.build.json --declaration false --removeComments",
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit && vitest run"
   },

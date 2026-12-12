@@ -21,7 +21,7 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/copy-examples.mjs",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json --removeComments && node scripts/copy-examples.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

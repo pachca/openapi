@@ -37,8 +37,10 @@ export function tonesOf(component: string, tones: readonly (ChartTone | undefine
 export const numberOf = (value: number | null | undefined): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
 
-const SHARE = /* @__PURE__ */ new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
-const SHORT = /* @__PURE__ */ new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 1 });
+let share: Intl.NumberFormat | undefined;
+let short: Intl.NumberFormat | undefined;
+const SHARE = () => (share ??= new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }));
+const SHORT = () => (short ??= new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 1 }));
 const RUB = " ₽";
 // Минус ноль печатается как «-0»
 const clean = (value: number) => (Object.is(value, -0) ? 0 : value);
@@ -48,18 +50,18 @@ export function formatValue(value: number | null | undefined, format: ChartForma
   const number = numberOf(value);
   if (number === null) return "—";
   if (typeof format === "function") return format(number);
-  if (format === "percent") return `${SHARE.format(clean(number))}%`;
+  if (format === "percent") return `${SHARE().format(clean(number))}%`;
   return formatGrouped(number) + (format === "currency" ? RUB : "");
 }
 
 /** Подпись деления оси: от 10 000 коротко, «10 тыс.», «1,2 млн». */
 export function formatTick(value: number, format: ChartFormat, compact: boolean): string {
   if (typeof format === "function" || format === "percent" || !compact) return formatValue(value, format);
-  return SHORT.format(clean(value)) + (format === "currency" ? RUB : "");
+  return SHORT().format(clean(value)) + (format === "currency" ? RUB : "");
 }
 
 /** Доля в процентах для подписи: «42%», «7,5%». */
-export const formatShare = (share: number): string => `${SHARE.format(share)}%`;
+export const formatShare = (share: number): string => `${SHARE().format(share)}%`;
 
 /** Ось значений: пределы, деления и место значения от 0 (низ) до 1 (верх). */
 export interface ChartScale {

@@ -14,12 +14,13 @@ export function formatNumber(value: number | null): string {
   return fraction ? `${grouped},${fraction}` : grouped;
 }
 
-const GROUPED = /* @__PURE__ */ new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
+let grouped: Intl.NumberFormat | undefined;
 
 /** Для показа, не для поля: «4 990», «1 234,5», разряды через неразрывный пробел. Нет числа: «—». */
 export function formatGrouped(value: number | null | undefined): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
-  return GROUPED.format(Object.is(value, -0) ? 0 : value);
+  grouped ??= new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
+  return grouped.format(Object.is(value, -0) ? 0 : value);
 }
 
 /** Оставить в тексте то, из чего состоит число. Последняя точка или запятая отделяет дробную часть. */

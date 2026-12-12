@@ -25,6 +25,14 @@
   /* Без заголовка поиск стоит в одной строке со вкладками и кнопками */
   .pui-page-head > .pui-page-search { align-self: center; flex: 0 1 360px; margin-left: 12px; }
   .pui-page-head > .pui-page-search + .pui-page-actions { padding-left: 12px; }
+  /* Вкладки и кнопки: кнопки всегда в верхней строке, справа, а когда им со вкладками тесно, вкладки опускаются второй строкой на всю ширину.
+     Для этого строка идёт справа налево (row-reverse), порядок на глаз тот же: вкладки, поиск, кнопки. Кнопки занимают остаток строки,
+     чтобы линия под ними доходила до края, а когда вкладки ниже, отделяла их (поверх строки вкладок, иначе она её закрывает). Фокус идёт по порядку в разметке, он не меняется */
+  .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) { flex-direction: row-reverse; }
+  .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-actions { position: relative; z-index: 1; order: 1; flex: 1 1 auto; box-shadow: 0 1px 0 var(--pui-border); }
+  .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-search { position: relative; z-index: 1; order: 2; align-self: stretch; display: flex; align-items: center; margin-left: 0; padding-left: 12px; box-shadow: 0 1px 0 var(--pui-border); }
+  .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-search > * { flex: 1 1 auto; min-width: 0; }
+  .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-tabs { order: 3; }
   @container pui (max-width: 700px) {
     /* Заголовку остаётся не меньше 96 пикселей (девять-десять букв): кнопки, которым не хватило места, переносятся строкой ниже в своей ячейке */
     .pui-page-head-rows, .pui-page-head-rows.pui-page-head-search { grid-template-columns: minmax(min(96px, 100%), 1fr) minmax(0, max-content) var(--pui-bar-end); }
@@ -33,6 +41,7 @@
     .pui-page-head.pui-page-head-search { flex-wrap: wrap; }
     .pui-page-head > .pui-page-search { flex: 1 1 100%; order: 1; margin: 0; padding: 12px 20px; border-top: 1px solid var(--pui-border); }
     .pui-page-head > .pui-page-search:only-child { border-top: 0; }
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-search { order: 4; display: block; align-self: auto; padding: 12px 20px; box-shadow: none; }
   }
   .pui-page-body { position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow: auto; background: var(--pui-background-secondary); scrollbar-width: thin; }
   /* Прокрутка экрана на краю не тянет за собой Пачку вокруг */
@@ -530,16 +539,9 @@
   @container pui (max-width: 700px) {
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head-search:not(.pui-page-head-rows) > .pui-page-search:not(:only-child) { margin-right: calc(-1 * var(--pui-controls-end)); }
   }
-  /* Кнопки не поместились рядом со вкладками и перенеслись на вторую строку (Page ставит data-wrapped): угол оставляет только строка вкладок,
-     кнопки ниже идут до края с обычным отступом 20. Отступ справа у вкладок, а не у шапки: линия под ними доходит до края окна */
-  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head[data-wrapped]:not(.pui-page-head-rows) { padding-right: 0; }
-  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head[data-wrapped]:not(.pui-page-head-rows) > .pui-page-tabs { padding-right: var(--pui-controls-end); }
-  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head[data-wrapped]:not(.pui-page-head-rows) > .pui-page-actions { padding-right: 20px; }
-  /* Кнопки с подписями в узкой шапке уходят под вкладки: угол оставляет строка вкладок, кнопки ниже во всю ширину */
-  @container pui (max-width: 511.98px) {
-    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) { padding-right: 0; }
-    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) > .pui-page-tabs { padding-right: var(--pui-controls-end); }
-    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) > .pui-page-actions { padding-right: 20px; }
-    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) > .pui-page-search { margin-right: 0; }
-  }
+  /* Вкладки и кнопки: угол оставляют кнопки, они всегда в верхней строке. Вкладки, даже опущенные второй строкой, идут до края окна, а поиск ниже них
+     не заходит под угол, потому что отступ у кнопок, а не у шапки */
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) { padding-right: 0; }
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-actions { padding-right: var(--pui-controls-end); }
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-search { margin-right: 0; }
 }

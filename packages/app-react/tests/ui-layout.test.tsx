@@ -150,13 +150,19 @@ test("Page: дорожка поиска в шапке с заголовком т
   expect(css).toContain(".pui-page-head-rows, .pui-page-head-rows.pui-page-head-search { grid-template-columns: minmax(min(96px, 100%), 1fr) minmax(0, max-content) var(--pui-bar-end); }");
 });
 
-test("Page: шапка без заголовка с поиском в узком окне: вкладки и кнопки перед углом Пачки, поиск последней строкой во всю ширину", () => {
+test("Page: шапка без заголовка с поиском в узком окне: кнопки перед углом Пачки, вкладки при тесноте ниже, поиск последней строкой во всю ширину", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   const block = css.slice(css.indexOf("Шапка без заголовка с поиском"));
   // Шапка оставляет угол всем строкам, кроме поиска под ними: он один заходит в место угла
   expect(block).toMatch(/@container pui \(max-width: 700px\) \{\s+:root\[data-pachca-controls\] \.pui-page:not\(\.pui-page-inside\) > \.pui-page-head-search:not\(\.pui-page-head-rows\) > \.pui-page-search:not\(:only-child\) \{ margin-right: calc\(-1 \* var\(--pui-controls-end\)\); \}/);
-  // Кнопки с подписями ушли под вкладки, угол оставляют вкладки, а шапка без отступа: поиску заходить некуда
-  expect(block).toContain(":has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) > .pui-page-search { margin-right: 0; }");
+  // Вкладки и кнопки: кнопки всегда в верхней строке и несут отступ под угол сами, шапка без отступа, поиску заходить некуда
+  const both = ":not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions)";
+  expect(block).toContain(`> .pui-page-head${both} > .pui-page-search { margin-right: 0; }`);
+  expect(block).toContain(`> .pui-page-head${both} > .pui-page-actions { padding-right: var(--pui-controls-end); }`);
+  // Кнопок под вкладки правила больше нет: тесно, вкладки опускаются, строка идёт справа налево
+  expect(css).not.toContain("уходят под вкладки: угол");
+  expect(css).toContain(`.pui-page-head${both} { flex-direction: row-reverse; }`);
+  expect(css).toContain(`.pui-page-head${both} > .pui-page-tabs { order: 3; }`);
   // Кнопки-значки в верхней строке рядом со сжатыми вкладками, как в шапке без поиска
   expect(css).toContain(
     ".pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-tabs { flex-basis: 0; }"

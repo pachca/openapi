@@ -326,7 +326,7 @@ test("Menu в шапке Page: открытое меню не перестраи
   assert.equal(all('[role="menu"]').length, 1);
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   const lists = [...css.matchAll(/\.pui-page-actions > (:not\([^)]*\))/g)].map((m) => m[1]!);
-  assert.ok(lists.length >= 12);
+  assert.ok(lists.length >= 10);
   const extra = all(".pui-page-actions > *").filter((el) => el.tagName !== "BUTTON");
   assert.ok(extra.length > 0, "base-ui ставит стражей рядом с кнопкой открытого меню");
   for (const list of new Set(lists)) for (const el of extra) assert.equal(el.matches(list), false, `${el.outerHTML.slice(0, 80)} считается кнопкой шапки`);

@@ -186,7 +186,8 @@
     .pui-segment-place:hover > .pui-segment { color: var(--pui-foreground); }
   }
   .pui-segment-input:checked + .pui-segment { background: var(--pui-background); color: var(--pui-foreground); }
-  :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segments { border-color: transparent; }
+  /* В карточке рамки нет, но её рамка и поля (1 + 2) остались бы отступом: выбранный вариант встаёт вровень с левым краем подписи */
+  :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segments { border-color: transparent; margin-left: -3px; max-width: calc(100% + 3px); }
   /* В карточке выбранный вариант на подложке card-accent, как переключатель эмодзи и стикеров веба (EmojiStickerPicker.tsx bg-card-accent):
      в тёмной теме светлее карточки, а не темнее, как был фон экрана */
   :is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-segment-input:checked + .pui-segment { background: var(--pui-card-accent); }

@@ -156,6 +156,8 @@
      на телефоне шириной 430 два таких поля в ряд оставляли самому значению пару букв, теперь второе уходит строкой ниже */
   .pui-row > .pui-field:has(.pui-control-has-start.pui-control-has-end:not(.pui-date, .pui-time), .pui-control-end > .pui-button) { flex-basis: 240px; }
   .pui-row > .pui-field ~ .pui-button { align-self: flex-end; }
+  /* Месяц Calendar не сжимается рядом с текстом: ему нужна своя ширина, иначе сетка дней вылезает из рамки */
+  .pui-row > .pui-field:has(> .pui-calendar-inline) { flex: 0 0 auto; max-width: 100%; }
   .pui-row > .pui-wide { flex: 1 1 0; width: auto; }
   .pui-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--pui-grid-min, 200px), 100%), 1fr)); gap: 20px; min-width: 0; }
   /* Три карточки и больше не растягиваются на пустые дорожки, как витрина в вебе (auto-fill). Показатели Stat растягиваются */

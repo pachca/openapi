@@ -229,7 +229,7 @@
   @media (hover: none) {
     .pui-toggle-place:active > .pui-segment-input:enabled + .pui-toggle-icon { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); }
   }
-  .pui-segment-input:checked + .pui-toggle-icon { background: color-mix(in oklab, var(--pui-muted) 12%, transparent); color: var(--pui-foreground); }
+  .pui-segment-input:checked + .pui-toggle-icon { color: var(--pui-foreground); }
   .pui-segment-input:focus-visible + .pui-toggle-icon { outline: 2px solid var(--pui-focus); outline-offset: 2px; }
   .pui-segment-input:disabled + .pui-toggle-icon { opacity: 0.5; }
   .pui-toggles[aria-invalid="true"] .pui-toggle-icon { color: var(--pui-destructive); }

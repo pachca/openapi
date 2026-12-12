@@ -628,6 +628,8 @@ test("Steps: слова состояний, текущий шаг, даты, о�
   const list = $("ol.pui-steps-list");
   expect(list.getAttribute("aria-label")).toBe("Согласование заявки");
   expect(all(".pui-steps-status").map(text)).toEqual(["Согласовано", "Отклонено", "На согласовании", "Ожидает", "Пропущено"]);
+  // Статус шага значком Badge: зелёный, красный, синий, у ожидающих и пропущенных серый
+  expect(all(".pui-steps-status").map((badge) => badge.className.match(/pui-badge-(\w+)/)?.[1])).toEqual(["green", "red", "blue", "gray", "gray"]);
   expect(all("li[aria-current='step']").map((el) => text($(".pui-steps-title", el)))).toEqual(["Финансовый директор"]);
   expect(all(".pui-steps-date").map(text)).toEqual(["1 декабря в 10:15", "2 декабря 2025 г.", "2 декабря"]);
   expect(all(".pui-steps-note-red").map(text)).toEqual(["Нет счёта"]);

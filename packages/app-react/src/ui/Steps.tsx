@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Avatar } from "./Avatar.js";
+import { Badge, type BadgeProps } from "./Badge.js";
 import { Icon } from "./Icon.js";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
@@ -42,6 +43,9 @@ export interface StepsProps extends Base<HTMLDivElement> {
   kind?: "approval" | "process";
 }
 
+/** Статус шага значком: цвет по состоянию */
+const TONES: Record<StepState, NonNullable<BadgeProps["tone"]>> = { done: "green", current: "blue", rejected: "red", waiting: "gray", skipped: "gray" };
+
 const WORDS: Record<"approval" | "process", Record<StepState, string>> = {
   approval: { done: "Согласовано", current: "На согласовании", waiting: "Ожидает", rejected: "Отклонено", skipped: "Пропущено" },
   process: { done: "Готово", current: "В работе", waiting: "Ожидает", rejected: "Остановлено", skipped: "Пропущено" },
@@ -79,7 +83,7 @@ export function Steps({ label, items, kind = "approval", className, style, id, r
               </span>
               <div className="pui-steps-body">
                 <p className="pui-steps-head">
-                  <span className="pui-steps-title">{item.title}</span> <span className="pui-steps-status">{item.status ?? words[state]}</span>
+                  <span className="pui-steps-title">{item.title}</span> <Badge tone={TONES[state]} className="pui-steps-status">{item.status ?? words[state]}</Badge>
                 </p>
                 {(item.person || date) && (
                   <p className="pui-steps-meta">

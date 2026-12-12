@@ -274,13 +274,9 @@
   .pui-steps-done .pui-steps-line { background: var(--pachca-primary); }
   .pui-steps-item:last-child .pui-steps-line { display: none; }
   .pui-steps-body { display: flex; flex-direction: column; min-width: 0; padding-top: 2px; }
-  .pui-steps-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .pui-steps-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   .pui-steps-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 500; overflow-wrap: anywhere; }
   .pui-steps-skipped .pui-steps-title { color: var(--pui-muted); }
-  .pui-steps-status { flex: none; color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 500; }
-  .pui-steps-done .pui-steps-status { color: var(--pachca-green); }
-  .pui-steps-current .pui-steps-status { color: var(--pui-foreground-primary); }
-  .pui-steps-rejected .pui-steps-status { color: var(--pui-destructive); }
   .pui-steps-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
   .pui-steps-person { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; color: var(--pui-foreground); }
   .pui-steps-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

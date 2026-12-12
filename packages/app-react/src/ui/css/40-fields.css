@@ -85,10 +85,6 @@
   /* Дата и время */
   .pui-date .pui-control-start, .pui-time .pui-control-start { color: var(--pui-muted-icon); }
   .pui-date > .pui-control-input, .pui-time > .pui-control-input { padding-left: 8px; }
-  /* Время 13/16, как в вебе (text-sm). Палец получает 16 ниже: iOS увеличивает страницу при фокусе на тексте мельче */
-  @media (pointer: fine) {
-    .pui-time > .pui-control-input { font-size: 13px; line-height: 16px; }
-  }
   .pui-date > .pui-control-end { padding-right: 2px; }
   .pui-time { min-width: 110px; }
   .pui-time > .pui-control-end { padding-right: 10px; }

@@ -863,8 +863,13 @@ function fieldBaseLine(
   return `${line}, кроме ${omitted.map(code).join(', ')}.`;
 }
 
-/** A block per public component or function of src/ui: what it is for and its properties. */
+/**
+ * The JSDoc of every public component and function of src/ui, checked as the reference of a component
+ * would print it. The pages show no reference of the components: the properties live in the `.d.ts` of the
+ * package, and `check-apps` checks that the table of the page «Компоненты» names every component.
+ */
 function components() {
+  const ui: Record<string, string> = {};
   const repo = path.resolve(DOCS, '../..');
   const index = sourceFile(path.join(UI, 'index.ts'));
   const field = sourceFile(path.join(UI, 'internal/field.tsx'));
@@ -929,10 +934,10 @@ function components() {
         parts.push(`Что возвращает, ${code(returned)}:`, propsTable(result, file, where, 'Поле'));
       }
       if (title === 'Icon') parts.push(`Имена значков: ${iconNames().map(code).join(', ')}.`);
-      blocks[`ui:${title}`] = parts.join('\n\n');
+      ui[`ui:${title}`] = parts.join('\n\n');
     }
   }
-  blocks['ui:fields'] = propsTable(fieldBase, field, path.relative(repo, field.fileName));
+  ui['ui:fields'] = propsTable(fieldBase, field, path.relative(repo, field.fileName));
   // Shared types of the fields, the charts and the calendars: a block each.
   const published = new Set(
     index.statements.flatMap((s) =>
@@ -960,7 +965,7 @@ function components() {
         : `Поля ${code(d.name.text)}:`;
       if (alias) heads.add(alias.name.text);
       first ||= `ui:${d.name.text}`;
-      blocks[`ui:${d.name.text}`] = [head, propsTable(d, shared, where, 'Поле')].join('\n\n');
+      ui[`ui:${d.name.text}`] = [head, propsTable(d, shared, where, 'Поле')].join('\n\n');
     }
     // The other public types of the file go under its first block: `ChartTone`, `ChartFormat`.
     for (const a of shared.statements) {
@@ -977,7 +982,7 @@ function components() {
         problems.push(`${where}: JSDoc of ${a.name.text} has < or { outside backticks`);
       }
       const value = a.type.getText(shared).replace(/\s+/g, ' ');
-      blocks[first] +=
+      ui[first] +=
         `\n\n${[`${code(a.name.text)} это ${code(value)}.`, ...(text ? [text] : [])].join(' ')}`;
     }
   }

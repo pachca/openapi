@@ -15,7 +15,7 @@ Every screen of a Pachca app is made of the components of `@pachca/app-react/ui`
 | The frame: themes, the sidebar, the phone, Pachca's corner | <https://dev.pachca.com/guides/apps/interface.md>                                                      |
 | Shots and their report                                     | <https://dev.pachca.com/guides/apps/preview.md>                                                        |
 
-Both match the SDK installed in the folder; <https://dev.pachca.com/guides/apps/components.md> and its pages show every component with an example.
+Both match the SDK installed in the folder; <https://dev.pachca.com/guides/apps/components.md> lists every component in one table, and <https://dev.pachca.com/guides/apps/blocks.md> shows whole parts of a screen built from them.
 
 Speak to the person of what colleagues see and do: «список заявок с фильтром по статусу», «окно с формой», not of components.
 
@@ -277,6 +277,6 @@ Read the screens by code, then by snapshots:
 
 - [references/screens.md](references/screens.md): whole files of `docs-screens`: the router, statuses, a list read in parts, a form in a window, a record, a table
 - [references/look.md](references/look.md): Pachca's design system or the person's own style, a logo, fonts and pictures, own markup and Pachca's corner, an app made before the components, back to Pachca's look
-- <https://dev.pachca.com/guides/apps/components.md>, [forms](https://dev.pachca.com/guides/apps/components-forms.md), [lists and tables](https://dev.pachca.com/guides/apps/components-data.md), [charts and calendars](https://dev.pachca.com/guides/apps/components-charts.md): every component with its props and an example
+- <https://dev.pachca.com/guides/apps/components.md>: every component in one table with what it is for; <https://dev.pachca.com/guides/apps/blocks.md>: whole parts of a screen built from them, with shots
 - <https://dev.pachca.com/guides/apps/interface.md>: the theme, the workspace colour, sizes, «Экран на телефоне», own style; <https://dev.pachca.com/guides/apps/preview.md>: shots and the report
 - The app itself, from a request to colleagues → `pachca-apps`

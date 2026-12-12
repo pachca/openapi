@@ -17,10 +17,10 @@ related:
 
 | Где случилось | Как приходит | Где ловить |
 | --- | --- | --- |
-| `useQuery` | `FunctionError` при отрисовке экрана | `defaultErrorComponent` роутера с [`ErrorScreen`](/guides/apps/components#errorscreen) или свой Error Boundary |
+| `useQuery` | `FunctionError` при отрисовке экрана | `defaultErrorComponent` роутера с [`ErrorScreen`](/guides/apps/components#okna-i-otvet-ekrana) или свой Error Boundary |
 | `useMutation`, `useAction` | Промис отклоняется с `FunctionError` | Не ловить, а вернуть промис в обработчик компонента. Компонент покажет отказ сам. Свой код проверяют `isFunctionError(e)` |
 | `useJob` | Ничего не бросает | Поле `error` хука с `code` и `message` |
-| `pachca.files.upload` | `UploadError` или `FunctionError` | Обработчик `onFile` поля [`FileInput`](/guides/apps/components-forms#fileinput). Поле покажет отказ само. Вне него `try`/`catch` |
+| `pachca.files.upload` | `UploadError` или `FunctionError` | Обработчик `onFile` поля [`FileInput`](/guides/apps/components#formy-i-polya). Поле покажет отказ само. Вне него `try`/`catch` |
 | `pachca.download` | `FunctionError`, для `Blob` ещё `UploadError`. Отказ сотрудника — это результат `cancelled` | Обработчик кнопки. Кнопка покажет отказ сама. Вне него `try`/`catch` |
 | `ctx.pachca` в функции | `PachcaError`, если отказала Пачка, или `Error` с полем `code`, если отказала платформа | `try`/`catch` в функции |
 | `ctx.fetch` в функции | `Error` без кода. Ответ сервиса 4xx или 5xx ошибкой не считается | `try`/`catch` и проверка `res.ok` |
@@ -49,11 +49,11 @@ related:
 
 Любая другая ошибка функции — это сбой. Экран получает код `function_error`, статус 500 и текст ошибки как есть. Тайное в текст ошибки не кладите.
 
-На экране отказ показывают сами [компоненты](/guides/apps/components#promis-i-otkaz). Кнопка показывает его уведомлением, форма строкой над кнопкой. Обработчик только возвращает промис мутации:
+На экране отказ показывают сами [компоненты](/guides/apps/interface#forma-i-otkaz-funktsii). Кнопка показывает его уведомлением, форма строкой над кнопкой. Обработчик только возвращает промис мутации:
 
 <AppSource app="docs-errors" file="src/BookButton.tsx" symbol="BookButton" />
 
-Фразу для сотрудника подбирает функция [`errorText`](/guides/apps/components#errortext) из `@pachca/app-react/ui`, её же зовёт своя разметка, когда отказ показывает сама. Текст `AppError` она показывает как есть, о сбое говорит общими словами. Понятной фразой она заменяет только отказы платформы `invalid_args`, `rate_limited`, `conflict`, `connection_lost` и `version_changed`, у остальных отказов со статусом 4xx показывает текст платформы для автора, например с именами таблицы и поля у `ref_missing`. Такие случаи проверяйте в функции и бросайте свой `AppError`. Чтобы ответить на свой код иначе, например предложить другое время вместо занятого, проверьте `code` через [`isFunctionError`](/guides/apps/client#isfunctionerror).
+Фразу для сотрудника подбирает функция [`errorText`](/guides/apps/components#okna-i-otvet-ekrana) из `@pachca/app-react/ui`, её же зовёт своя разметка, когда отказ показывает сама. Текст `AppError` она показывает как есть, о сбое говорит общими словами. Понятной фразой она заменяет только отказы платформы `invalid_args`, `rate_limited`, `conflict`, `connection_lost` и `version_changed`, у остальных отказов со статусом 4xx показывает текст платформы для автора, например с именами таблицы и поля у `ref_missing`. Такие случаи проверяйте в функции и бросайте свой `AppError`. Чтобы ответить на свой код иначе, например предложить другое время вместо занятого, проверьте `code` через [`isFunctionError`](/guides/apps/client#isfunctionerror).
 
 ## Ошибка API Пачки в функции
 

@@ -1,17 +1,19 @@
 import { isIP } from "node:net";
 
+import { deviceProblems } from "./device.js";
 import { browserHostProblems, isClosedPachcaHost, isPachcaHost, PACHCA_HOST_HINT } from "./hosts.js";
 import { scopeProblems } from "./scopes.js";
+import type { ConnectionInput } from "./rights.js";
 import { FUNCTION_KINDS } from "./server.js";
 
 // `app.json` сборки и правила, по которым платформа принимает версию. Всё в нём выведено из кода: функции и их
 // объявления, аудитории, подключения и коннекторы это экспорты модулей server/, хосты фронта это defineBrowser в browser.ts.
 
 /** Подключение: ключ (`secret`) и его место, прокси. Ключ записи это хост. */
-export type BuiltConnection = { secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
+export type BuiltConnection = { headers?: ConnectionInput["headers"]; secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
 /** Коннектор: хосты, куда платформа добавляет токен сотрудника, и права у сервиса. Ключ записи это `name` из `connector()`. */
 export type BuiltConnector = { hosts: readonly string[]; scopes?: readonly string[] };
-export type BuiltWebhook = { signature?: { header?: string; secret?: string }; allow?: readonly string[]; id?: { header?: string; json?: string }; verify?: boolean; body?: unknown };
+export type BuiltWebhook = { signature?: { header?: string; secret?: string }; allow?: readonly string[]; id?: { header?: string; json?: string }; verify?: boolean; body?: unknown; reply?: { status?: number; type?: string; body?: string } };
 
 /** Аудитория: название и описание для админа. Ключ записи это имя экспорта `audience`. Состав задают владелец и администраторы: `pachca apps update-audience`. */
 export type BuiltAudience = { name?: string; docs?: string };
@@ -45,6 +47,8 @@ export interface BuiltApp {
   connectors?: Readonly<Record<string, BuiltConnector>>;
   /** Хосты фронта из `defineBrowser`. */
   browser?: readonly string[];
+  /** Камера и микрофон из `defineDevice`. */
+  device?: readonly string[];
   functions: BuiltFunctions;
 }
 
@@ -94,6 +98,10 @@ const CALLABLE: Record<string, ReadonlySet<string>> = {
 };
 const callable = (kind: string) => (QUERY.has(kind) ? new Set<string>() : MUTATION.has(kind) ? CALLABLE.mutation! : CALLABLE.action!);
 const DOCS_MAX = 500;
+const REPLY_STATUS: ReadonlySet<number> = new Set([200, 201, 202, 204]);
+const REPLY_TYPES: ReadonlySet<string> = new Set(["text", "json", "xml"]);
+/** Тело ответа вебхука в байтах UTF-8. */
+const REPLY_BODY_MAX = 1024;
 
 /** Подключение: место ключа, прокси. */
 function connectionProblems(host: string, c: BuiltConnection): string[] {
@@ -107,8 +115,22 @@ function connectionProblems(host: string, c: BuiltConnection): string[] {
     if (places !== 1) out.push(`${at}: нужно ровно одно место ключа: header (заголовок), query (параметр адреса) или path (начало пути)`);
   } else if (places) out.push(`${at}: место ключа без secret: добавьте имя секрета`);
   if (!c.header && c.prefix) out.push(`${at}: prefix бывает только у header`);
-  if (c.header && (!HEADER_NAME.test(c.header) || RESERVED_HEADERS.has(c.header.toLowerCase()))) out.push(`${at}: header «${c.header}» не подходит для ключа`);
-  if (c.header && !PREFIX.test(c.prefix ?? "")) out.push(`${at}: prefix это до 32 печатных символов ASCII`);
+  const headers = new Set<string>();
+  const names = new Set([c.secret, c.proxy]);
+  function checkHeader(header: string, prefix?: string) {
+    const key = header.toLowerCase();
+    if (!HEADER_NAME.test(header) || RESERVED_HEADERS.has(key)) out.push(`${at}: header «${header}» не подходит для ключа`);
+    if (!PREFIX.test(prefix ?? "")) out.push(`${at}: prefix это до 32 печатных символов ASCII`);
+    if (headers.has(key)) out.push(`${at}: заголовок ${header} указан дважды`);
+    headers.add(key);
+  }
+  if (c.header) checkHeader(c.header, c.prefix);
+  for (const h of c.headers ?? []) {
+    checkHeader(h.header ?? "", h.prefix);
+    if (!SECRET_NAME.test(h.secret ?? "")) out.push(`${at}: secret это имя секрета: ${SECRET_NAME_HINT}`);
+    else if (names.has(h.secret)) out.push(`${at}: секрет ${h.secret} указан дважды`);
+    names.add(h.secret);
+  }
   if (c.path && !secretPath(c.path)) out.push(`${at}: path «${c.path}» не подходит: нужен путь вида /bot{key} с одним {key}, до 64 символов`);
   if (c.query && !QUERY_NAME.test(c.query)) out.push(`${at}: query «${c.query}» не подходит как имя параметра`);
   if (c.proxy !== undefined && !SECRET_NAME.test(c.proxy)) out.push(`${at}: proxy это имя секрета с адресом прокси: ${SECRET_NAME_HINT}`);
@@ -146,12 +168,34 @@ function webhookProblems(fn: string, name: string, w: BuiltWebhook): string[] {
   if (w.id?.header && !HEADER_NAME.test(w.id.header)) out.push(`${fn}: id.header «${w.id.header}» не имя заголовка`);
   if (w.id?.json && !JSON_PATH.test(w.id.json)) out.push(`${fn}: id.json «${w.id.json}»: нужен путь вида id или data.event.id`);
   if ((w.allow?.length ?? 0) > 20) out.push(`${fn}: allow: больше 20 адресов`);
+  if (w.reply) out.push(...replyProblems(fn, w.reply));
   for (const a of w.allow ?? []) {
     const bits = prefixBits(a);
     if (bits === null) out.push(`${fn}: allow «${a}» не IP-адрес и не сеть CIDR`);
     else if (bits === 0 && !w.signature) out.push(`${fn}: allow «${a}» разрешает любой адрес, а подписи нет: задайте signature или сузьте сеть`);
   }
   return out;
+}
+
+/** Ответ вебхука: статус из списка, тип из списка и только с телом, тело до 1 КБ, у json разбирается. */
+function replyProblems(fn: string, r: NonNullable<BuiltWebhook["reply"]>): string[] {
+  const out: string[] = [];
+  if (r.status !== undefined && !REPLY_STATUS.has(r.status)) out.push(`${fn}: reply.status ${r.status}: можно 200, 201, 202 или 204`);
+  if (r.type !== undefined && !REPLY_TYPES.has(r.type)) out.push(`${fn}: reply.type «${r.type}»: можно text, json или xml`);
+  if (r.type !== undefined && r.body === undefined) out.push(`${fn}: reply.type без body`);
+  if (r.status === 204 && r.body !== undefined) out.push(`${fn}: reply: при status 204 тело не отправляется, уберите body`);
+  if (r.body !== undefined && new TextEncoder().encode(r.body).length > REPLY_BODY_MAX) out.push(`${fn}: reply.body больше 1 КБ`);
+  if (r.type === "json" && r.body !== undefined && !isJson(r.body)) out.push(`${fn}: reply.body не JSON, а type json`);
+  return out;
+}
+
+function isJson(s: string): boolean {
+  try {
+    JSON.parse(s);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Объявления одной функции. */
@@ -217,14 +261,18 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
   if (connections.length > 20) out.push("подключений больше 20");
   for (const [host, c] of connections) out.push(...connectionProblems(host, c));
   const secrets = new Map<string, string>();
+  let keyCount = 0;
   for (const [host, c] of connections) {
-    for (const s of [c.secret, c.proxy]) {
+    const keys = (c.headers ?? []).map((h) => h.secret);
+    keyCount += keys.length + Number(!!c.secret);
+    for (const s of [c.secret, c.proxy, ...keys]) {
       if (!s) continue;
       const other = secrets.get(s);
       if (other !== undefined && other !== host) out.push(`подключение ${host}: секрет ${s} уже у подключения ${other}, нужен свой`);
       secrets.set(s, host);
     }
   }
+  if (keyCount > 20) out.push("ключей подключений больше 20");
   const connectors = Object.entries(m.connectors ?? {});
   if (connectors.length > CONNECTORS_MAX) out.push(`коннекторов больше ${CONNECTORS_MAX}`);
   const owners = new Map<string, string>();
@@ -238,6 +286,7 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
     }
   }
   out.push(...browserHostProblems(m.browser));
+  out.push(...deviceProblems(m.device));
   const audiences = Object.entries(m.audiences ?? {});
   if (audiences.length > AUDIENCES_MAX) out.push(`аудиторий больше ${AUDIENCES_MAX}`);
   for (const [name, a] of audiences) {

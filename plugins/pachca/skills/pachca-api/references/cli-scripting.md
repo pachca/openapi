@@ -14,7 +14,7 @@ Priority, highest first:
 
 Choose by situation:
 
-- **Employee at a terminal**: `pachca auth login` once (browser, one-hour token refreshed by itself). `--no-browser` prints the address and code on a machine without a display. Parallel CLI processes share one refresh.
+- **Employee at a terminal**: `pachca auth login` once (browser, one-hour token refreshed by itself). SSH and headless terminals use a device code automatically. Force it with `--device-code` or `--no-browser`. Parallel CLI processes share one refresh.
 - **CI, scripts, bots**: a ready token (personal from **Интеграции > API**, or a bot token from the bot card). Put it in the CI secret store and pass it as `PACHCA_TOKEN`. Never commit it.
 - **Saving a ready token on a workstation**: pipe it so it stays out of shell history and the process list: `pbpaste | pachca auth login --token -` (or from a secret manager to stdin). Passing the value as an argument leaves a trace in both. A new bot token goes straight from the API into a profile, never shown: `pachca bots create-token <id> --name "CLI" --scopes '["profile:read",…]' -o csv -c token --no-header | pachca auth login --profile <name> --token -` (without `--scopes` the token has no scopes; `profile:read` lets the CLI show the bot's name).
 - **Personal and bot side by side**: separate profiles, for example `--profile bot-notify`; each profile has its own login.

@@ -9,6 +9,7 @@ export const deals = webhook({
   calls: ["tasks.addFromDeal"],
   body: v.object({ id: v.string(), title: v.string(), owner: v.string() }),
   verify: (req) => (req.query.check ? { body: req.query.check } : undefined),
+  reply: { body: "OK" },
   handler: async (ctx, req): Promise<void> => {
     await ctx.runMutation(internal.tasks.addFromDeal, { title: req.body.title, owner: req.body.owner });
   },

@@ -39,11 +39,11 @@ commands:
     flags: ['n', follow, mode, app, profile]
   secret:
     usage: |-
-      npx pachca-app secret set <ИМЯ>
+      npx pachca-app secret set <ИМЯ> [--basic]
       npx pachca-app secret list
       npx pachca-app secret rm <ИМЯ>
     text: Задаёт, перечисляет и удаляет секреты приложения
-    flags: [mode, app, profile]
+    flags: [basic, mode, app, profile]
   connector:
     usage: |-
       npx pachca-app connector set <ИМЯ> [--authorize-url <адрес>] [--token-url <адрес>] [--client-id <id>]
@@ -75,6 +75,7 @@ flags:
   'n': Сколько записей показать, от 1 до 200. Без флага 50
   follow: Ждать новых записей
   approve-consent-screen: Хэш списка прав из отказа `ship`. Человек увидел список и согласился
+  basic: Кодировать пару `логин:пароль` в Base64 для Basic Auth
   force: Загрузить поверх версии из другой папки. Чужие изменения пропадут
   shots: 'Снимки PNG и отчёт в папку `.preview` вместо сервера, затем выход'
   view: 'Виды снимков через запятую, `all` значит все шесть. Без флага виды, отмеченные в таблице видов'
@@ -592,6 +593,10 @@ exports:
         defineBrowser,
         Browser,
         BrowserUrl,
+        defineDevice,
+        DEVICE_NAMES,
+        Device,
+        DeviceName,
       ]
     internal:
       browserAllows: проверка адреса для превью и fetch браузера
@@ -672,6 +677,7 @@ exports:
         WebhookRequest,
         WebhookVerifyRequest,
         WebhookVerifyReply,
+        WebhookReply,
         WebhookAuth,
         WebhookSignature,
         WebhookId,

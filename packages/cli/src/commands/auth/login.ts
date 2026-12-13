@@ -20,12 +20,12 @@ import {
   OAuthError,
   copyToClipboard,
   deviceName,
-  openBrowser,
   pollForToken,
   requestDeviceCode,
   type DeviceCodeGrant,
   type TokenGrant,
 } from '../../oauth.js';
+import { browserLogin, hasLocalBrowser } from '../../browser-login.js';
 
 export default class AuthLogin extends BaseCommand {
   static override description = 'Вход в аккаунт и сохранение профиля';
@@ -33,6 +33,7 @@ export default class AuthLogin extends BaseCommand {
   static override examples = [
     '<%= config.bin %> auth login',
     '<%= config.bin %> auth login --profile personal',
+    '<%= config.bin %> auth login --device-code',
     'pbpaste | <%= config.bin %> auth login --profile bot-notify --token -',
   ];
 
@@ -46,6 +47,10 @@ export default class AuthLogin extends BaseCommand {
     token: Flags.string({
       description:
         'Войти готовым токеном вместо входа через браузер. Значение `-` читает токен из потока ввода, не оставляя его в истории оболочки',
+    }),
+    'device-code': Flags.boolean({
+      description: 'Войти по коду устройства без запуска браузера',
+      default: false,
     }),
     'no-browser': Flags.boolean({
       description: 'Не открывать браузер — только напечатать адрес и код',
@@ -107,7 +112,7 @@ export default class AuthLogin extends BaseCommand {
 
     const grant = flags.token
       ? { access_token: flags.token }
-      : await this.deviceLogin(profileName, !flags['no-browser'], flags.quiet);
+      : await this.login(profileName, flags['device-code'] || flags['no-browser'], flags.quiet);
 
     const tokenInfo = await this.verifyToken(grant.access_token);
     const identity = await fetchIdentity(grant.access_token, tokenInfo.user_id);
@@ -174,25 +179,22 @@ export default class AuthLogin extends BaseCommand {
     }
   }
 
-  /**
-   * Device authorization grant: the user confirms in a browser, we poll.
-   *
-   * The address and the code are printed separately and the ready-made link with
-   * the code baked in is never shown — a link like that works as phishing when it
-   * is forwarded to someone else's device.
-   *
-   * They are printed even under `--quiet`: the browser opens either way, and a
-   * confirmation page with no code to type leaves the person stuck. `--quiet`
-   * drops only the waiting line and the final report.
-   */
-  private async deviceLogin(
-    profileName: string,
-    useBrowser: boolean,
-    quiet?: boolean,
-  ): Promise<TokenGrant> {
+  private async login(profileName: string, deviceOnly: boolean, quiet?: boolean): Promise<TokenGrant> {
+    const device = deviceName(profileName);
+    if (!deviceOnly && hasLocalBrowser()) {
+      if (!quiet) process.stderr.write('Подтвердите вход в браузере. Для отмены нажмите Ctrl+C.\n');
+      try {
+        const grant = await browserLogin(device);
+        if (grant) return grant;
+      } catch (error) {
+        this.failOAuth(error, 'Вход не завершён');
+      }
+    }
+
+    // Always print the address and code separately, even in quiet mode.
     let grant: DeviceCodeGrant;
     try {
-      grant = await requestDeviceCode(deviceName(profileName));
+      grant = await requestDeviceCode(device);
     } catch (error) {
       this.failOAuth(error, 'Не удалось начать вход');
     }
@@ -202,8 +204,6 @@ export default class AuthLogin extends BaseCommand {
     process.stderr.write(`  и введите код: ${grant.user_code}\n`);
     if (copied) process.stderr.write(`  (код скопирован в буфер обмена)\n`);
     if (!quiet) process.stderr.write(`\n  Ожидаю подтверждения…\n`);
-
-    if (useBrowser) openBrowser(grant.verification_uri);
 
     try {
       return await pollForToken(grant);

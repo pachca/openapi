@@ -313,6 +313,8 @@ export interface WebhookDef<B = string> extends Def<"webhook", WebhookRequest<B>
   readonly body?: AnyValidator;
   /** Синхронная проверка адреса при подключении сервиса. */
   readonly verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
+  /** Ответ сервису на принятый запрос. */
+  readonly reply?: WebhookReply;
 }
 /** Обработчик события Пачки (`pachcaEvent`). Клиенту и другим функциям недоступен. */
 export interface PachcaEventDef<E extends PachcaEventType = PachcaEventType> extends Def<"pachcaEvent", PachcaEvents[E], unknown> {
@@ -351,6 +353,20 @@ export interface WebhookRequest<B = string> {
   /** Тело как строка (до 32 КБ). Если в `webhook` задано `body`, то уже разобранный и проверенный объект. */
   readonly body: B;
 }
+
+/**
+ * Ответ сервису на принятый запрос и на его повтор: статус, тип и тело. Без `reply` платформа отвечает 200 и `{"ok":true}`.
+ * Отказы (подпись, адрес, тело, частота) остаются ответами платформы. Ответ статичный: обработчик выполняется позже, его
+ * результат сервис не получает. Тело до 1 КБ; объект уходит как JSON, строка как текст, если `type` не задан.
+ */
+export type WebhookReply =
+  | { readonly status: 204; readonly type?: undefined; readonly body?: undefined }
+  | {
+      readonly status?: 200 | 201 | 202;
+      /** `text` (text/plain), `json` (application/json) или `xml` (application/xml). Без `type` строка это `text`, объект `json`. */
+      readonly type?: "text" | "json" | "xml";
+      readonly body?: string | { readonly [key: string]: unknown } | readonly unknown[];
+    };
 
 /** Запрос, по которому `verify` решает, проверочный ли он. Тело как строка. */
 export interface WebhookVerifyRequest {
@@ -627,7 +643,8 @@ interface Builder<S extends Schema, Api, Names extends string, K extends Caps, K
  * идентификатора (`id`, без него по хэшу тела), упавший обработчик не повторяется. `body` описывает JSON-тело на языке `v`:
  * платформа проверяет его и при ошибке отвечает 400, а `req.body` приходит объектом (лишние поля допускаются). `verify`
  * отвечает сервису на проверку адреса при подключении (`url_verification` у Slack, `hub.challenge` у Meta): без базы и
- * сети, две секунды; вернул `undefined`, значит запрос обычный.
+ * сети, две секунды; вернул `undefined`, значит запрос обычный. `reply` задаёт ответ на принятый запрос и повтор: статус
+ * 200, 201, 202 или 204, тип и тело до 1 КБ; без него 200 и `{"ok":true}`.
  */
 interface WebhookBuilder<S extends Schema, Api, Names extends string> {
   <B extends AnyValidator, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
@@ -635,6 +652,7 @@ interface WebhookBuilder<S extends Schema, Api, Names extends string> {
       WebhookAuth & {
         body: B;
         verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
+        reply?: WebhookReply;
         handler: (ctx: FnCtx<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C>, req: WebhookRequest<TypeOf<B>>) => unknown | Promise<unknown>;
       }
   ): WebhookDef<TypeOf<B>>;
@@ -643,6 +661,7 @@ interface WebhookBuilder<S extends Schema, Api, Names extends string> {
       WebhookAuth & {
         body?: undefined;
         verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
+        reply?: WebhookReply;
         handler: (ctx: FnCtx<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C>, req: WebhookRequest) => unknown | Promise<unknown>;
       }
   ): WebhookDef;

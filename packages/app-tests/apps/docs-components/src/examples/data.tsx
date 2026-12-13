@@ -345,8 +345,9 @@ export function StatExample() {
       <Stat
         label="Открытые заявки"
         value={28}
-        hint="на 4 больше, чем вчера"
         trend={[19, 22, 21, 25, 24, 28]}
+        change={{ value: 17, label: "к прошлой неделе", better: "down" }}
+        info="Заявки, которые ещё никто не закрыл"
       />
       <Stat
         label="Бюджет декабря"
@@ -354,7 +355,7 @@ export function StatExample() {
         hint="осталось 1 240 000 ₽"
         progress={{ value: 62, max: 100 }}
       />
-      <Stat label="Среднее время ответа" value="3 ч 20 мин" />
+      <Stat label="Среднее время ответа" value="3 ч 20 мин" note="цель 4 ч" />
     </Grid>
   );
 }

@@ -64,7 +64,7 @@ related:
 | Список, форма, таблица, доска, окна, уведомления в виде Пачки | Компоненты из `@pachca/app-react/ui` | [Компоненты](/guides/apps/components) |
 | Показать изменения коллеги сразу | `useQuery` обновляет значение сам | [Данные на экране](/guides/apps/interface#dannye-na-ekrane) |
 | Несколько экранов, карточка по ссылке | Роутер из заготовки, путь в ссылке на приложение | [Экраны](/guides/apps/interface#ekrany) |
-| Графики и календари | `BarChart`, `LineChart`, `DonutChart`, `CalendarMonth`, `CalendarWeek` и `Timeline` из `@pachca/app-react/ui` | [Графики и календари](/guides/apps/components-charts) |
+| Графики и календари | `BarChart`, `LineChart`, `DonutChart`, `PieChart`, `RadialChart`, `RadarChart`, `CalendarMonth`, `CalendarWeek` и `Timeline` из `@pachca/app-react/ui` | [Графики](/guides/apps/components#grafiki), [Календари](/guides/apps/components#kalendari) |
 | Карты, редакторы и другие графики | Библиотека из npm в сборке, хосты карты в `browser.ts` | [Сеть браузера](/guides/apps/interface#set-brauzera) |
 | Светлая и тёмная тема, цвет пространства | Компоненты следуют за темой и цветом пространства сами, своей вёрстке цвета переменными, коду тему даёт `usePachca`, а цвет `getComputedStyle` | [Тема](/guides/apps/interface#tema) |
 | Свой стиль | Цвет, шрифт и скругление переменными в `src/styles.css` | [Свой стиль](/guides/apps/interface#svoy-stil) |
@@ -143,7 +143,7 @@ related:
 | Чего нет | Чем заменить |
 | --- | --- |
 | Микрофона, камеры, геолокации, захвата экрана | Снимок или запись сотрудник выбирает файлом через `<input type="file">`. На телефоне это поле открывает и камеру, подробнее в разделе [Экран на телефоне](/guides/apps/interface#ekran-na-telefone) |
-| Окон браузера `alert`, `confirm`, `prompt` и печати | [`confirm`](/guides/apps/components#confirm), [`toast`](/guides/apps/components#toast) и окна компонентов. Для печати соберите файл и дайте его скачать |
+| Окон браузера `alert`, `confirm`, `prompt` и печати | [`confirm`](/guides/apps/components#okna-i-otvet-ekrana), [`toast`](/guides/apps/components#okna-i-otvet-ekrana) и окна компонентов. Для печати соберите файл и дайте его скачать |
 | Перехода и нового окна из кода | Ссылка `<a>`, которую нажимает сотрудник. Открываются только адреса `https://` |
 | Скриптов с чужого адреса, кода внутри `index.html`, `eval` и WebAssembly | Библиотека из npm в сборке, которая обходится без них, код в `src/` |
 | Чужой страницы внутри экрана | Ссылка на неё |
@@ -176,7 +176,7 @@ related:
 | Надстройка Outlook | Нет |
 | Адрес приложения в своей вкладке браузера | Нет, делитесь [ссылкой Пачки](/guides/apps/access#ssylka-na-prilozhenie) |
 
-Когда приложение открыто в сайдбаре или в мобильном приложении Пачки, ширина у него небольшая. Компоненты внутри [`Page`](/guides/apps/components#page) подстраиваются под ширину сами, а свою вёрстку делайте сначала под узкий экран. Размеры собраны в разделе [Размеры и закрытие](/guides/apps/interface#razmery-i-zakrytie). Кто из сотрудников и гостей откроет приложение, сказано на странице [Доступ и управление](/guides/apps/access), а числа собраны на странице [Лимиты](/guides/apps/limits).
+Когда приложение открыто в сайдбаре или в мобильном приложении Пачки, ширина у него небольшая. Компоненты внутри [`Page`](/guides/apps/components#ekran-i-raskladka) подстраиваются под ширину сами, а свою вёрстку делайте сначала под узкий экран. Размеры собраны в разделе [Размеры и закрытие](/guides/apps/interface#razmery-i-zakrytie). Кто из сотрудников и гостей откроет приложение, сказано на странице [Доступ и управление](/guides/apps/access), а числа собраны на странице [Лимиты](/guides/apps/limits).
 
 ## Что дальше
 

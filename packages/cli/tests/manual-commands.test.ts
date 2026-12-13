@@ -261,9 +261,17 @@ describe('manual commands — functional tests', () => {
         setEnv('PATH', tmpDir);
       });
 
-      it('печатает адрес и код', async () => {
+      it('в SSH автоматически использует код устройства', async () => {
+        setEnv('SSH_CONNECTION', 'remote');
         mockExpiredDeviceCode();
-        const { stderr, error } = await runCommand(['auth', 'login', '--no-browser'], { root: CLI_ROOT });
+        const { stderr } = await runCommand(['auth', 'login'], { root: CLI_ROOT });
+        expect(stderr).toContain('введите код: BCDF-GHJK');
+        expect(stderr).not.toContain('Подтвердите вход в браузере');
+      });
+
+      it.each(['--device-code', '--no-browser'])('печатает адрес и код с %s', async (flag) => {
+        mockExpiredDeviceCode();
+        const { stderr, error } = await runCommand(['auth', 'login', flag], { root: CLI_ROOT });
         expect(error).toBeTruthy();
         expect(stderr).toContain('Откройте https://app.pachca.com/apps/authorize');
         expect(stderr).toContain('введите код: BCDF-GHJK');

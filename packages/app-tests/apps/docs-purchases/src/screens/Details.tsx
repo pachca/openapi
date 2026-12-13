@@ -61,7 +61,7 @@ export function Details({ request, me, onAuthor, onClose }: Props) {
                 <>
                   {/* Под названием одна главная кнопка: чат заявки, а без чата правка. Остальное в меню */}
                   {request.chat ? (
-                    <Button icon="message-circle" render={<a href={`https://app.pachca.com/chats/${request.chat}`} />}>
+                    <Button icon="message-circle" href={`https://app.pachca.com/chats/${request.chat}`}>
                       Заявка в чате
                     </Button>
                   ) : (

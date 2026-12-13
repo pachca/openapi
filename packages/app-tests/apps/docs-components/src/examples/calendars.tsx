@@ -2,18 +2,16 @@ import { useState } from "react";
 import {
   addDays,
   Button,
-  CalendarMonth,
-  CalendarWeek,
-  Timeline,
+  Calendar,
   toast,
   today,
   weekStart,
   type CalendarEvent,
-  type TimelineEvent,
+  type CalendarView,
 } from "@pachca/app-react/ui";
 
 export function CalendarMonthExample() {
-  const [month, setMonth] = useState(today().slice(0, 7));
+  const [date, setDate] = useState(today());
   // Числа текущего месяца: пример открывается на нём, сегодня видно. В приложении события месяца отдаёт сервер
   const day = (n: number) => `${today().slice(0, 7)}-${String(n).padStart(2, "0")}`;
   const events: CalendarEvent[] = [
@@ -24,12 +22,12 @@ export function CalendarMonthExample() {
     { id: 5, title: "Ретро", start: `${day(21)}T11:00`, end: `${day(21)}T12:30` },
   ];
   return (
-    <CalendarMonth
+    <Calendar
       label="Релизы и сроки"
-      month={month}
-      onMonthChange={setMonth}
+      date={date}
+      onDateChange={setDate}
       events={events}
-      onEventClick={(event) => toast(event.title)}
+      onEventClick={(event) => toast(event.title ?? "Событие")}
     />
   );
 }
@@ -48,8 +46,9 @@ export function CalendarWeekExample() {
     { id: 6, title: "Ремонт", start: addDays(monday, 4), tone: "gray" },
   ];
   return (
-    <CalendarWeek
+    <Calendar
       label="Переговорка «Большая»"
+      view="week"
       date={date}
       onDateChange={setDate}
       events={bookings}
@@ -61,7 +60,8 @@ export function CalendarWeekExample() {
 }
 
 export function TimelineExample() {
-  const [month, setMonth] = useState(today().slice(0, 7));
+  const [date, setDate] = useState(today());
+  const [view, setView] = useState<CalendarView>("month");
   const day = (n: number) => `${today().slice(0, 7)}-${String(n).padStart(2, "0")}`;
   const people = [
     { id: 1, name: "Анна Орлова" },
@@ -69,7 +69,7 @@ export function TimelineExample() {
     { id: 3, name: "Дарья Титова" },
     { id: 4, name: "Игорь Смирнов" },
   ];
-  const vacations: TimelineEvent[] = [
+  const vacations: CalendarEvent[] = [
     { id: 1, row: 1, start: day(3), end: day(11) },
     { id: 2, row: 2, start: day(7), end: day(18) },
     { id: 3, row: 3, start: day(14), end: day(20) },
@@ -78,10 +78,14 @@ export function TimelineExample() {
     { id: 5, row: 4, start: day(21), end: addDays(day(21), 13) },
   ];
   return (
-    <Timeline
+    <Calendar
       label="Отпуска отдела"
-      month={month}
-      onMonthChange={setMonth}
+      date={date}
+      onDateChange={setDate}
+      view={view}
+      onViewChange={setView}
+      views={["week", "2weeks", "month"]}
+      rowsLabel="Сотрудник"
       rows={people}
       events={vacations}
       actions={

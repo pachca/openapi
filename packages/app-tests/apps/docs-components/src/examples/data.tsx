@@ -281,7 +281,7 @@ export function CardExample() {
         back={<Link to="/requests" />}
         footer={
           <>
-            <Button variant="ghost" icon="book-open" render={<a href="https://dev.pachca.com/guides/apps" />}>
+            <Button variant="ghost" icon="book-open" href="https://dev.pachca.com/guides/apps">
               Перейти в документацию
             </Button>
             <Button

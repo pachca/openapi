@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@pachca/app-react";
 import {
   addDays,
   Button,
-  Calendar,
+  DatePicker,
   Card,
   Checkbox,
   Combobox,
@@ -447,5 +447,5 @@ export function OtpInputExample() {
 export function CalendarExample() {
   const [date, setDate] = useState(addDays(today(), 2));
   // Близкие даты: стрелки года не нужны, Shift+PageDown всё равно листает год
-  return <Calendar label="Дата приёма" value={date} onChange={setDate} min={today()} max={addDays(today(), 60)} yearArrows={false} />;
+  return <DatePicker label="Дата приёма" value={date} onChange={setDate} min={today()} max={addDays(today(), 60)} yearArrows={false} />;
 }

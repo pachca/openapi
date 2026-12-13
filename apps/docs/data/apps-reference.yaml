@@ -672,6 +672,7 @@ exports:
         WebhookRequest,
         WebhookVerifyRequest,
         WebhookVerifyReply,
+        WebhookReply,
         WebhookAuth,
         WebhookSignature,
         WebhookId,

@@ -1,5 +1,6 @@
 import { isIP } from "node:net";
 
+import { deviceProblems } from "./device.js";
 import { browserHostProblems, isClosedPachcaHost, isPachcaHost, PACHCA_HOST_HINT } from "./hosts.js";
 import { scopeProblems } from "./scopes.js";
 import type { ConnectionInput } from "./rights.js";
@@ -46,6 +47,8 @@ export interface BuiltApp {
   connectors?: Readonly<Record<string, BuiltConnector>>;
   /** Хосты фронта из `defineBrowser`. */
   browser?: readonly string[];
+  /** Камера и микрофон из `defineDevice`. */
+  device?: readonly string[];
   functions: BuiltFunctions;
 }
 
@@ -283,6 +286,7 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
     }
   }
   out.push(...browserHostProblems(m.browser));
+  out.push(...deviceProblems(m.device));
   const audiences = Object.entries(m.audiences ?? {});
   if (audiences.length > AUDIENCES_MAX) out.push(`аудиторий больше ${AUDIENCES_MAX}`);
   for (const [name, a] of audiences) {

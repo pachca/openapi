@@ -137,7 +137,7 @@ Components were renamed in the release of December 2026. After `npm install @pac
 | The CalendarMonth component                         | `<Calendar>`: `month="2026-12"` becomes `date="2026-12-01"`, `onMonthChange` becomes `onDateChange` and gets a day, `onDayClick` gets `{ date }` |
 | The CalendarWeek component                          | `<Calendar view="week">`: the same properties                                                                                                    |
 | The Timeline component                              | `<Calendar rows={rows}>`: `month` becomes `date`, `onMonthChange` becomes `onDateChange`; `row` of `onDayClick` is typed as possibly `undefined` |
-| Types `TimelineRow` and `TimelineEvent`             | `CalendarRow` and `CalendarEvent`; `calendarRange(date, view)` gives the days to load                                                            |
+| The types of its rows and events                    | the row and event types of `Calendar`; `calendarRange(date, view)` gives the days to load                                                        |
 
 Search the folder for each before `check`: `grep -rn -e "<Tag " -e "tag=" -e "<Badge value" -e 'width="wide"' -e 'variant="danger"' -e "trash-2" -e '"pencil"' -e '"reply"' -e "arrow-left" -e "SegmentedControl" -e "Filter" -e "<LoadMore" -e "onLoad=" -e "onFiles=" -e "status:" -e "CalendarMonth" -e "CalendarWeek" -e "Timeline" src`.
 

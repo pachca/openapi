@@ -1,8 +1,8 @@
 import { createRootRoute, createRouter } from "@tanstack/react-router";
 import { ErrorScreen } from "@pachca/app-react/ui";
-import { Poll } from "./screens/Poll";
+import { PollScreen } from "./screens/Poll";
 
-const root = createRootRoute({ component: Poll });
+const root = createRootRoute({ component: PollScreen });
 
 export const router = createRouter({
   routeTree: root,

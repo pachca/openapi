@@ -5,9 +5,11 @@ import {
   Banner,
   Button,
   Card,
+  Command,
   confirm,
   CopyButton,
   Dialog,
+  Drawer,
   EmojiIcon,
   Empty,
   ErrorScreen,
@@ -15,15 +17,17 @@ import {
   Facts,
   Loading,
   Person,
+  RadioGroup,
   Row,
   Sheet,
   Skeleton,
   Spinner,
   Stack,
   Stat,
-  Tag,
+  Badge,
   Text,
   toast,
+  Heading,
 } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 
@@ -32,16 +36,10 @@ export function DialogExample() {
   const close = () => setOpen(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>Открыть заявку</Button>
+      <Button onClick={() => setOpen(true)}>Как считаются дни</Button>
       {open && (
-        <Dialog title="Монитор 27 дюймов" onClose={close} actions={<Button onClick={close}>Закрыть</Button>}>
-          <Facts
-            items={[
-              { label: "Автор", value: <Person name="Дарья Титова" /> },
-              { label: "Срок", value: "10 декабря" },
-              { label: "Сумма", value: "32 900 ₽" },
-            ]}
-          />
+        <Dialog title="Как считаются дни отпуска" onClose={close} actions={<Button variant="primary" onClick={close}>Понятно</Button>}>
+          <Text>Считаются все дни с первого по последний, выходные тоже. Праздники из отпуска вычитаются.</Text>
         </Dialog>
       )}
     </>
@@ -60,7 +58,7 @@ export function ConfirmExample() {
     toast("Заявка удалена", { tone: "success" });
   };
   return (
-    <Button icon="trash-2" onClick={drop}>
+    <Button icon="trash" onClick={drop}>
       Удалить заявку
     </Button>
   );
@@ -75,6 +73,7 @@ export function ToastExample() {
       <Button onClick={() => toast("Заявка удалена", { action: { label: "Вернуть", onClick: restore } })}>
         Удалить
       </Button>
+      <Button onClick={() => toast("Напоминание включено", { tone: "info", description: "Пришлём сообщение за день до срока" })}>Напомнить</Button>
     </Row>
   );
 }
@@ -173,7 +172,7 @@ export function SheetExample() {
       <Button onClick={() => setOpen(true)}>Подробнее о заявке</Button>
       {open && (
         <Sheet
-          title="Монитор 27 дюймов"
+          title="Заявка"
           description="№ 142 · Отдел продаж"
           start={<EmojiIcon emoji="🖥️" />}
           headerActions={<CopyButton value="https://example.com/requests/142" label="Скопировать ссылку" />}
@@ -187,15 +186,69 @@ export function SheetExample() {
             </>
           }
         >
+          <Stack gap={4}>
+            <Heading>Монитор 27 дюймов</Heading>
+            <Text>Нужен к понедельнику: на старом мигает половина экрана.</Text>
+          </Stack>
           <Facts
             items={[
-              { label: "Состояние", value: <Tag tone="yellow">Ждёт согласования</Tag> },
+              { label: "Состояние", value: <Badge tone="yellow">Ждёт согласования</Badge> },
               { label: "Автор", value: <Person name="Дарья Титова" /> },
               { label: "Срок", value: "10 декабря" },
               { label: "Сумма", value: "32 900 ₽" },
             ]}
           />
         </Sheet>
+      )}
+    </>
+  );
+}
+
+export function DrawerExample() {
+  const [open, setOpen] = useState(false);
+  const [room, setRoom] = useState("");
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Выбрать переговорку</Button>
+      {open && (
+        <Drawer
+          title="Выберите переговорку"
+          description="Свободны сейчас"
+          onClose={() => setOpen(false)}
+          actions={
+            <>
+              <Button onClick={() => setOpen(false)}>Отмена</Button>
+              <Button variant="primary" onClick={() => setOpen(false)}>Забронировать</Button>
+            </>
+          }
+        >
+          <RadioGroup label="Комната" hideLabel value={room} onChange={setRoom} options={{ oka: "Ока, 6 мест", volga: "Волга, 10 мест" }} />
+        </Drawer>
+      )}
+    </>
+  );
+}
+
+export function CommandExample() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Открыть команды</Button>
+      {open && (
+        <Command
+          label="Команды"
+          onClose={() => setOpen(false)}
+          items={[
+            { id: "new", label: "Новая заявка", icon: "plus", keys: ["⌘", "N"], keywords: ["создать"], onSelect: () => toast("Новая заявка") },
+            {
+              title: "Переход",
+              items: [
+                { id: "board", label: "Доска заявок", icon: "list", onSelect: () => toast("Доска") },
+                { id: "calendar", label: "Календарь отпусков", icon: "calendar", onSelect: () => toast("Календарь") },
+              ],
+            },
+          ]}
+        />
       )}
     </>
   );

@@ -26,7 +26,7 @@ export function Documents() {
             end={
               <Row gap={4}>
                 <IconButton icon="download" label="Скачать" onClick={() => download(d._id)} />
-                <IconButton icon="trash-2" label="Удалить" tone="danger" onClick={() => drop(d._id, d.title)} />
+                <IconButton icon="trash" label="Удалить" tone="danger" onClick={() => drop(d._id, d.title)} />
               </Row>
             }
           />

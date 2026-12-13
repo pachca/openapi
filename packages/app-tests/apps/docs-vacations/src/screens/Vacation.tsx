@@ -1,5 +1,5 @@
 import { useMutation } from "@pachca/app-react";
-import { Button, confirm, Dialog, Text } from "@pachca/app-react/ui";
+import { Button, confirm, Facts, Person, Sheet } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { daysIn } from "../../shared/dates";
@@ -10,27 +10,31 @@ type Props = { vacation: { _id: Id<"vacations">; ownerName: string; from: string
 export function Vacation({ vacation: { _id: id, ownerName, from, to }, own, onClose }: Props) {
   const remove = useMutation(api.vacations.remove);
 
-  // Удалённого отпуска в списке нет, его окно закроется само
+  // Удалённого отпуска в списке нет, его панель закроется сама
   const drop = async () => {
     const text = `Отпуск ${periodName(from, to)} пропадёт из календаря. Действие нельзя отменить.`;
     if (await confirm({ title: "Удаление отпуска", text, confirm: "Удалить", danger: true })) await remove({ id });
   };
 
   return (
-    <Dialog
-      title={ownerName}
+    <Sheet
+      title="Отпуск"
       onClose={onClose}
       actions={
         own && (
-          <Button variant="danger" onClick={drop}>
+          <Button variant="ghost" icon="trash" danger onClick={drop}>
             Удалить отпуск
           </Button>
         )
       }
     >
-      <Text>
-        {periodName(from, to)}, дней: {daysIn(from, to)}
-      </Text>
-    </Dialog>
+      <Facts
+        items={[
+          { label: "Сотрудник", value: <Person name={ownerName} /> },
+          { label: "Даты", value: periodName(from, to) },
+          { label: "Дней", value: daysIn(from, to) },
+        ]}
+      />
+    </Sheet>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@pachca/app-react";
-import { Banner, Button, Loading, Page, Stack, Timeline, today } from "@pachca/app-react/ui";
+import { Banner, Button, Loading, Page, Stack, Text, Timeline, today } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { lastDay } from "../../shared/dates";
@@ -45,7 +45,7 @@ export function Calendar() {
         <Banner tone="yellow">
           <Stack gap={4}>
             {notes.map((note) => (
-              <p key={note}>{note}</p>
+              <Text key={note}>{note}</Text>
             ))}
           </Stack>
         </Banner>

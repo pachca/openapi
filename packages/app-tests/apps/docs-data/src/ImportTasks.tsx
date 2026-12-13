@@ -13,8 +13,7 @@ export function ImportTasks({ project }: { project: Id<"projects"> }) {
   const [done, setDone] = useState(0);
   const [problem, setProblem] = useState("");
 
-  const read = async ([file]: File[]) => {
-    if (!file) return;
+  const read = async (file: File) => {
     const lines = (await file.text()).split(/\r?\n/).filter((line) => line.trim());
     const parsed = lines.map((line) => line.split("\t")).map(([text = "", due]) => ({ text: text.trim(), due: due?.trim() || undefined }));
     const bad = parsed.findIndex((row) => !row.text || (row.due && !isDate(row.due)));
@@ -33,7 +32,7 @@ export function ImportTasks({ project }: { project: Id<"projects"> }) {
 
   return (
     <Stack>
-      <FileInput label="Файл с задачами" hint="Текст и срок через табуляцию" accept=".tsv,.txt" error={problem} onFiles={read} />
+      <FileInput label="Файл с задачами" hint="Текст и срок через табуляцию" accept=".tsv,.txt" error={problem} onFile={read} />
       {rows.length > 0 && <Progress label="Загружено" value={done} max={rows.length} />}
       <Button variant="primary" disabled={done >= rows.length} onClick={run}>
         Загрузить

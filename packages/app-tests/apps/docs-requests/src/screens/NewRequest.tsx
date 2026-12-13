@@ -22,7 +22,7 @@ export function NewRequestScreen() {
   const others = approvers.filter((a) => a.userId !== me.id);
 
   return (
-    <Card title="Новая заявка" className="form">
+    <Card title="Новая заявка">
       <Form submit="Отправить на согласование" onSubmit={submit} disabled={others.length === 0}>
         <Select label="Тип" options={KINDS} {...form.field("kind")} />
         <Row align="start">

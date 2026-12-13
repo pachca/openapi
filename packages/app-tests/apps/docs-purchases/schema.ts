@@ -6,9 +6,9 @@ export default defineSchema({
     title: v.string(),
     sum: v.number(), // рубли
     category: v.string(), // ключ из CATEGORIES
+    comment: v.optional(v.string()),
     status: v.string(), // ключ из COLUMNS
+    chat: v.optional(v.number()), // id чата, где обсуждают заявку: с ним в панели есть кнопка «Заявка в чате». Запишите его, когда заводите такой чат
     author: v.string(),
-  })
-    .index("by_status", ["status"])
-    .index("by_author", ["author", "status"]),
+  }).index("by_status", ["status"]),
 });

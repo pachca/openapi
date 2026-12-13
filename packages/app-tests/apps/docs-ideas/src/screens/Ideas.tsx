@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Button, Empty, FilterMulti, FormDialog, IconButton, Loading, Page, Tag, Textarea, Toolbar, confirm, useForm } from "@pachca/app-react/ui";
+import { Avatar, Badge, Button, Empty, FormDialog, Grid, Loading, Note, Page, Reaction, Textarea, Toggle, Toolbar, confirm, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { MAX_LENGTH, TOPIC } from "../../shared/board";
@@ -28,28 +28,31 @@ export function Ideas() {
   return (
     <Page>
       <Toolbar actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Идея</Button>}>
-        <Tag tone="blue">{TOPIC}</Tag>
-        <FilterMulti label="Порядок" value={byVotes ? ["votes"] : []} onChange={(on) => setByVotes(on.length > 0)} options={{ votes: "Сначала популярные" }} />
+        <Badge tone="blue">{TOPIC}</Badge>
+        <Toggle hideLabel label="Порядок" value={byVotes ? "votes" : "new"} onChange={(order) => setByVotes(order === "votes")} options={{ new: "Новые", votes: "Популярные" }} />
       </Toolbar>
       {ideas === undefined ? (
         <Loading />
       ) : ideas.length === 0 ? (
         <Empty icon="lightbulb" title="Идей пока нет" description="Предложите первую" />
       ) : (
-        <ul className="ideas">
+        <Grid min={220}>
           {ideas.map((idea) => (
-            <li className="idea" key={idea._id}>
-              <p>{idea.text}</p>
-              <footer>
-                <Avatar name={idea.authorName} size={28} />
-                <Button className="vote" size="sm" aria-pressed={idea.voted} aria-label={`Голос за идею, сейчас голосов: ${idea.votes}`} onClick={() => vote({ id: idea._id })}>
-                  👍 {idea.votes}
-                </Button>
-              </footer>
-              {(idea.author === me.id || me.isAdmin) && <IconButton className="remove" icon="x" label="Удалить идею" onClick={() => ask(idea._id, idea.text)} />}
-            </li>
+            <Note
+              key={idea._id}
+              footer={
+                <>
+                  <Avatar name={idea.authorName} size={28} />
+                  <Reaction emoji="👍" count={idea.votes} pressed={idea.voted} label="Голос за идею" onClick={() => vote({ id: idea._id })} />
+                </>
+              }
+              onRemove={idea.author === me.id || me.isAdmin ? () => ask(idea._id, idea.text) : undefined}
+              removeLabel="Удалить идею"
+            >
+              {idea.text}
+            </Note>
           ))}
-        </ul>
+        </Grid>
       )}
       {adding && <NewIdea onClose={() => setAdding(false)} />}
     </Page>

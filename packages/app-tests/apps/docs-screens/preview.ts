@@ -59,7 +59,7 @@ const canEdit = (actor: Actor, item: Item) => item.owner === actor.id || isAdmin
 const named = (actor: Actor, list: Item[]) => list.map((x) => ({ ...x, ownerName: nameOf(x.owner), canEdit: canEdit(actor, x) }));
 const newest = () => [...items].sort((a, b) => b._creationTime - a._creationTime);
 
-/** Пятьдесят строк и «Показать ещё». */
+/** Пятьдесят строк, а в конце строка-заготовка: продолжение грузится при прокрутке. */
 const many = {
   items: Array.from({ length: 50 }, (_, i) => ({
     _id: 100 + i,

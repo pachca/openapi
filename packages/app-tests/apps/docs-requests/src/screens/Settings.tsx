@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAction, useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Button, Card, Input, List, ListItem, Loading, PeopleSelect, Row, SettingsRow, Switch, Text } from "@pachca/app-react/ui";
+import { Avatar, Button, Card, Form, Input, List, ListItem, Loading, PeopleSelect, Row, SettingsRow, Switch, Text } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { period } from "../../shared/dates";
 import { KINDS } from "../../shared/kinds";
@@ -38,15 +38,9 @@ export function SettingsScreen() {
             />
           ))}
         </List>
-        {/* Enter в поле нажимает «Найти» */}
-        <form onSubmit={(e) => e.preventDefault()}>
-          <Row>
-            <Input label="Найти сотрудника" hideLabel placeholder="Имя, фамилия или отдел" value={text} onChange={setText} />
-            <Button type="submit" disabled={!text.trim()} onClick={async () => setFound(await search({ text }))}>
-              Найти
-            </Button>
-          </Row>
-        </form>
+        <Form inline submit="Найти" onSubmit={async () => setFound(await search({ text }))}>
+          <Input label="Найти сотрудника" hideLabel required placeholder="Имя, фамилия или отдел" value={text} onChange={setText} />
+        </Form>
         <List label="Найденные сотрудники">
           {found.map((u) => (
             <ListItem

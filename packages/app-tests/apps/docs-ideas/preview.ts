@@ -37,7 +37,8 @@ const many = Array.from({ length: 30 }, (_, i) => ({
   _creationTime: ago(i),
   text: ["Партнёрская программа", "Подкаст о том, как команды работают без созвонов", "Шаблоны для отделов продаж", "Конкурс историй клиентов"][i % 4]!,
   author: String((i % 5) + 1),
-  votes: (i * 7) % 11,
+  // Отмеченная реакция всегда с голосом: среди них голос самого сотрудника
+  votes: (i * 7) % 11 || (i % 3 === 0 ? 1 : 0),
   authorName: people.get(String((i % 5) + 1)) ?? "Сотрудник",
   voted: i % 3 === 0,
 }));
@@ -74,7 +75,7 @@ export default definePreview(api, {
   },
   shots: [
     { path: "/", name: "ideas" },
-    { path: "/", name: "popular", click: ["Сначала популярные"] },
+    { path: "/", name: "popular", click: ["Популярные"] },
     { path: "/", name: "new", click: ["Идея"] }, // окно «Новая идея»
     { path: "/", name: "many", data: { ideas: { list: many } } },
     { path: "/", name: "empty", data: { ideas: { list: [] } } }, // «Идей пока нет»

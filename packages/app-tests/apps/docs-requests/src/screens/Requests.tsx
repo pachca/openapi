@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, EmojiIcon, Empty, List, ListItem, Tag, Text } from "@pachca/app-react/ui";
+import { Button, EmojiIcon, Empty, List, ListItem, Badge, Text } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { daysIn, period } from "../../shared/dates";
 import { KINDS, STATUSES } from "../../shared/kinds";
@@ -27,7 +27,7 @@ export function RequestsScreen() {
             key={r._id}
             start={<EmojiIcon emoji={ICONS[r.kind]} />}
             title={KINDS[r.kind]}
-            tag={<Tag tone={TONES[r.status]}>{STATUSES[r.status]}</Tag>}
+            badge={<Badge tone={TONES[r.status]}>{STATUSES[r.status]}</Badge>}
             description={`${period(r.startsOn, r.endsOn)}, дней: ${daysIn(r.startsOn, r.endsOn)}`}
             meta={
               <>

@@ -3,9 +3,9 @@ import { Link } from "@tanstack/react-router";
 import {
   Button,
   Card,
+  CodeBlock,
   Divider,
   ExpandableText,
-  Filter,
   Grid,
   Heading,
   List,
@@ -21,6 +21,7 @@ import {
   Text,
   toast,
   Toolbar,
+  Toggle,
 } from "@pachca/app-react/ui";
 
 export function PageExample() {
@@ -60,7 +61,8 @@ export function ToolbarExample() {
       }
     >
       <SearchInput value={query} onChange={setQuery} placeholder="Поиск заявок…" />
-      <Filter
+      <Toggle
+        hideLabel
         label="Состояние"
         value={state}
         onChange={setState}
@@ -156,13 +158,13 @@ export function DividerExample() {
 export function MarkdownExample() {
   const text = [
     "Монитор нужен **к понедельнику**: на старом мигает половина экрана.",
-    "",
     "- 27 дюймов, матовый экран",
     "- подставка с регулировкой высоты",
     "",
     "> Подойдёт и монитор со склада, если он исправен.",
     "",
-    "Модель: https://example.com/monitor-27, вопросы к @galeev",
+    "",
+    "Модель: https://example.com/monitor-27, артикул `MN-27-4K`, вопросы к @galeev",
   ].join("\n");
   return (
     <Card title="Монитор 27 дюймов">
@@ -184,4 +186,8 @@ export function ExpandableTextExample() {
       </ExpandableText>
     </Card>
   );
+}
+
+export function CodeBlockExample() {
+  return <CodeBlock language="json" label="Пример ответа" code={'{\n  "id": 142,\n  "status": "approved"\n}'} />;
 }

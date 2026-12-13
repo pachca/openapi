@@ -17,6 +17,8 @@ import { warnOnce } from "./internal/warn.js";
 export interface TableColumn<T> {
   /** Заголовок столбца */
   title: string;
+  /** Что нарисовать в заголовке вместо названия, например числа дней над шкалой. `title` остаётся названием столбца для экранного диктора, а ширину такого столбца мышью не меняют */
+  header?: ReactNode;
   /** Что в ячейке. Пустое значение рисуется прочерком */
   cell: (row: T) => ReactNode;
   /** `right` для чисел и денег. @default "left" */
@@ -317,6 +319,11 @@ export function Table<T>({
                     {column.title}
                     <Icon size={14} name={current === "asc" ? "arrow-up" : current === "desc" ? "arrow-down" : "arrow-up-down"} />
                   </button>
+                ) : column.header !== undefined ? (
+                  <>
+                    <span className="pui-hidden">{column.title}</span>
+                    {column.header}
+                  </>
                 ) : (
                   column.title
                 );
@@ -340,7 +347,7 @@ export function Table<T>({
                           pickedActions
                         )
                       : title}
-                    {!column.hideTitle && (
+                    {!column.hideTitle && column.header === undefined && (
                       <span
                         className="pui-table-resize"
                         aria-hidden="true"

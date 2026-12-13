@@ -1,14 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { Popover } from "./Popover.js";
-import { Spinner } from "./Spinner.js";
-import type { Base } from "./internal/base.js";
-import { runReported } from "./internal/busy.js";
-import { cx } from "./internal/cx.js";
-import { addDays, addMonths, longDate, monthOf, monthTitle, today, weekday, WEEKDAYS, WEEKDAYS_SHORT, weeksOf } from "./internal/dates.js";
-import { plural } from "./internal/plural.js";
-import { ScheduleHead } from "./internal/scheduleHead.js";
-import { SchedulePeek } from "./internal/schedulePeek.js";
-import { isTouch } from "./internal/touch.js";
+import { Popover } from "../Popover.js";
+import { Spinner } from "../Spinner.js";
+import type { Base } from "./base.js";
+import { runReported } from "./busy.js";
+import { cx } from "./cx.js";
+import { addDays, addMonths, longDate, monthOf, monthTitle, today, weekday, WEEKDAYS, WEEKDAYS_SHORT, weeksOf } from "./dates.js";
+import { plural } from "./plural.js";
+import { SchedulePeek } from "./schedulePeek.js";
+import { isTouch } from "./touch.js";
 import {
   agendaDay,
   dayNumber,
@@ -22,11 +21,11 @@ import {
   timeText,
   toneClass,
   weekdayTitle,
-  type CalendarEvent,
+  type ScheduleEvent,
   type Span,
-} from "./internal/schedule.js";
+} from "./schedule.js";
 
-export interface CalendarMonthProps<E extends CalendarEvent> extends Base<HTMLDivElement> {
+export interface CalendarMonthProps<E extends ScheduleEvent> extends Base<HTMLDivElement> {
   /** Название календаря для экранного диктора: «Отпуска» */
   label: string;
   /** Месяц `YYYY-MM` */
@@ -39,8 +38,6 @@ export interface CalendarMonthProps<E extends CalendarEvent> extends Base<HTMLDi
   onEventClick?: (event: E) => unknown;
   /** Нажатие на день: например, создать событие на эту дату. В узком месте и на телефоне день выбирают в маленьком месяце над списком */
   onDayClick?: (date: string) => unknown;
-  /** Кнопки справа над календарём */
-  actions?: ReactNode;
 }
 
 /** Сколько строк событий видно в дне. Если событий больше, последняя строка становится «ещё N». */
@@ -62,14 +59,14 @@ interface Placed<E> extends Dated<E> {
 }
 
 /** Внутри дня: многодневные первыми, длинные выше, потом на весь день, потом по времени. */
-const inDay = <E extends CalendarEvent>(x: Dated<E>, y: Dated<E>) =>
+const inDay = <E extends ScheduleEvent>(x: Dated<E>, y: Dated<E>) =>
   Number(y.bar) - Number(x.bar) ||
   dayNumber(y.span.to) - dayNumber(y.span.from) - (dayNumber(x.span.to) - dayNumber(x.span.from)) ||
   Number(y.span.allDay) - Number(x.span.allDay) ||
   x.span.start - y.span.start ||
   x.event.title.localeCompare(y.event.title, "ru");
 
-function placeWeek<E extends CalendarEvent>(week: readonly string[], dated: readonly Dated<E>[]) {
+function placeWeek<E extends ScheduleEvent>(week: readonly string[], dated: readonly Dated<E>[]) {
   const first = week[0]!;
   const last = week[6]!;
   const base = dayNumber(first);
@@ -96,20 +93,19 @@ function placeWeek<E extends CalendarEvent>(week: readonly string[], dated: read
 }
 
 /** Месяц сеткой с событиями: понедельник первым, сегодня в обводке, лишнее под «ещё N». В узком месте превращается в список по дням, с `onDayClick` над списком маленький месяц для выбора дня. */
-export function CalendarMonth<E extends CalendarEvent>({
+export function CalendarMonth<E extends ScheduleEvent>({
   label,
   month: given,
   onMonthChange,
   events,
   onEventClick,
   onDayClick,
-  actions,
   className,
   style,
   id,
   ref,
 }: CalendarMonthProps<E>) {
-  const month = monthProp("CalendarMonth", given);
+  const month = monthProp("Calendar", given);
   const now = today();
   const titleId = useId();
   const grid = useRef<HTMLDivElement>(null);
@@ -123,7 +119,7 @@ export function CalendarMonth<E extends CalendarEvent>({
   const dated = useMemo(
     () =>
       (events ?? []).flatMap((event): Dated<E>[] => {
-        const span = spanOf("CalendarMonth", event.title, event.start, event.end);
+        const span = spanOf("Calendar", event.title, event.start, event.end);
         return span ? [{ event, span, bar: span.allDay || span.from !== span.to }] : [];
       }),
     [events]
@@ -171,7 +167,6 @@ export function CalendarMonth<E extends CalendarEvent>({
 
   const open = (event: E) => onEventClick && runReported(() => onEventClick(event));
   const loading = events === undefined;
-  const shift = (months: number) => onMonthChange(monthOf(addMonths(`${month}-01`, months)));
 
   const chip = (item: Placed<E>, tabbable: boolean) => {
     const { event, span } = item;
@@ -283,13 +278,9 @@ export function CalendarMonth<E extends CalendarEvent>({
       aria-label={label}
       aria-busy={loading || undefined}
     >
-      <ScheduleHead
-        titleId={titleId}
-        title={monthTitle(month)}
-        steps={[{ prev: "Предыдущий месяц", next: "Следующий месяц", onPrev: () => shift(-1), onNext: () => shift(1) }]}
-        today={monthOf(now) === month ? undefined : { onClick: () => onMonthChange(monthOf(now)) }}
-        actions={actions}
-      />
+      <span id={titleId} className="pui-hidden">
+        {monthTitle(month)}
+      </span>
       <div ref={grid} className="pui-month" role="grid" aria-labelledby={titleId} onKeyDown={onKeyDown}>
         <div className="pui-month-weekdays" role="row">
           {WEEKDAYS_SHORT.map((name, index) => (

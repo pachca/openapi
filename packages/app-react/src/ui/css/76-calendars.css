@@ -37,10 +37,15 @@
 
   /* Общее у календарей: строка над сеткой */
   .pui-sched { container: pui / inline-size; position: relative; display: flex; flex-direction: column; gap: 12px; width: 100%; min-width: 0; }
-  .pui-sched-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
-  .pui-sched-nav { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
-  .pui-sched-title { min-width: 128px; overflow: hidden; font-size: 15px; line-height: 20px; font-weight: 500; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-sched-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+  /* Панель: месяц с периодом слева, управление справа. Не помещается в строку: встаёт под месяцем с левого края */
+  .pui-sched-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }
+  /* Ширина основы одна на все месяцы, чтобы перенос не зависел от длины названия */
+  .pui-sched-name { display: flex; flex: 1 1 180px; flex-direction: column; gap: 4px; min-width: 0; }
+  .pui-sched-title { overflow: hidden; font-size: 15px; line-height: 20px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-sched-range { overflow: hidden; color: var(--pui-muted); font-size: 13px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-sched-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+  .pui-sched-nav { flex: none; }
+  .pui-sched-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .pui-sched-spinner { position: absolute; inset: 0; z-index: 3; margin: auto; }
   /* Панель события без onEventClick под пальцем: как строка списка по дням */
   .pui-sched-peek { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
@@ -72,6 +77,7 @@
   /* Дни недели над столбцами: 13/16, обычный вес */
   .pui-month-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); height: 32px; border-bottom: 1px solid var(--pui-border); color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
   .pui-month-weekdays > span { display: flex; align-items: center; min-width: 0; padding: 0 8px; }
+  .pui-month-weekdays > span + span { border-inline-start: 1px solid var(--pui-border); }
   .pui-month-week { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 104px; }
   .pui-month-week + .pui-month-week { border-top: 1px solid var(--pui-border); }
   .pui-month-cell { min-width: 0; padding: 4px; }
@@ -88,8 +94,8 @@
   }
   /* Дни соседних месяцев приглушены, а не как недоступные */
   .pui-month-cell[data-outside] > .pui-month-day { color: var(--pui-muted); }
-  /* Сегодня в обводке, число остаётся 500 кнопки дня */
-  .pui-month-cell > .pui-month-day[aria-current="date"] { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }
+  /* Сегодня чёрным кружком, как на шкале дней; число остаётся 500 кнопки дня */
+  .pui-month-cell > .pui-month-day[aria-current="date"] { border-radius: 999px; background: var(--pui-foreground); color: var(--pui-card); }
   .pui-month-event, .pui-month-more { --pui-month-in: 4px; --pui-month-out: 4px; position: absolute; top: calc(var(--pui-month-top) + var(--pui-month-lane) * var(--pui-month-pitch)); left: calc(var(--pui-month-col) * 100% / 7 + var(--pui-month-in)); display: flex; align-items: center; gap: 6px; width: calc(var(--pui-month-span, 1) * 100% / 7 - var(--pui-month-in) - var(--pui-month-out)); height: var(--pui-month-chip); padding: 0 6px; overflow: hidden; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; white-space: nowrap; }
   .pui-month-look { display: contents; }
   .pui-month-bar { background: var(--pui-sched-fill); }
@@ -150,37 +156,35 @@
   .pui-month-mini-row:first-child { height: 24px; align-items: center; color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 400; text-align: center; }
   .pui-month-mini-day { position: relative; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin-inline: auto; padding: 0; border: 0; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .pui-month-mini-day[data-outside] { color: var(--pui-muted); }
-  .pui-month-mini-day[aria-current="date"] { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }
+  .pui-month-mini-day[aria-current="date"] { border-radius: 999px; background: var(--pui-foreground); color: var(--pui-card); }
+  .pui-month-mini-day[aria-current="date"] > .pui-month-mini-dot { background: var(--pui-card); }
   .pui-month-mini-day:focus-visible { outline-offset: -2px; }
   /* Точка дня с событиями под числом, не касаясь его: в квадрате 34 у нижнего края, в квадрате под палец выше */
   .pui-month-mini-dot { position: absolute; bottom: 3px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--pui-muted-icon); }
   @media (hover: hover) {
-    .pui-month-mini-day:hover { background: var(--pui-card-accent); }
+    .pui-month-mini-day:not([aria-current]):hover { background: var(--pui-card-accent); }
   }
 
   /* Неделя по часам */
   .pui-week { position: relative; display: flex; flex-direction: column; overflow: clip; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
   .pui-week-days, .pui-week-allday, .pui-week-grid { display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); }
   .pui-week-days { flex: none; height: 52px; border-bottom: 1px solid var(--pui-border); }
-  .pui-week-day { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
+  .pui-week-day { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; border-inline-start: 1px solid var(--pui-border); }
   .pui-week-weekday { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
   .pui-week-number { display: flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 4px; border-radius: var(--pui-radius-s); color: var(--pui-foreground); font-size: 18px; line-height: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .pui-week-day[data-weekend] > .pui-week-number { color: var(--pui-muted); }
-  /* Сегодня в обводке, число 500 кнопки дня */
-  .pui-week-day[data-today] > .pui-week-number { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }
+  .pui-week-day[data-today] > .pui-week-number { border-radius: 999px; background: var(--pui-foreground); color: var(--pui-card); }
   .pui-week-strip { display: grid; flex: none; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 8px; border-bottom: 1px solid var(--pui-border); }
   .pui-week-pick { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 5px 0; border: 1px solid transparent; border-radius: var(--pui-radius-s); background: none; color: var(--pui-foreground); }
   @media (hover: hover) {
     .pui-week-pick:hover { background: var(--pui-card-accent); }
   }
-  .pui-week-pick-number { font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
-  /* Сегодня в обводке и тогда, когда выбрано (число 500 кнопки дня) */
-  .pui-week-pick[data-today] { border-color: var(--pui-border); }
+  .pui-week-pick-number { min-width: 24px; font-size: 14px; line-height: 24px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: center; }
+  .pui-week-pick[data-today] > .pui-week-pick-number { border-radius: 999px; background: var(--pui-foreground); color: var(--pui-card); }
   .pui-week-pick[aria-pressed="true"] { border-color: transparent; background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
-  .pui-week-pick[aria-pressed="true"][data-today] { border-color: var(--pui-border); }
   .pui-week-pick[aria-pressed="true"] > .pui-week-weekday { color: var(--pui-foreground-primary); }
   .pui-week-allday { flex: none; border-bottom: 1px solid var(--pui-border); }
-  .pui-week-bars { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 20px; row-gap: 2px; min-width: 0; padding: 4px 0; }
+  .pui-week-bars { grid-column: 2 / -1; background-image: repeating-linear-gradient(to right, var(--pui-border) 0 1px, transparent 1px calc(100% / 7)); display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 20px; row-gap: 2px; min-width: 0; padding: 4px 0; }
   .pui-week-bar { grid-row: var(--pui-week-lane); grid-column: var(--pui-week-col); display: block; min-width: 0; margin: 0 4px; padding: 0 6px; overflow: hidden; border: 0; border-radius: var(--pui-radius-xs); background: var(--pui-sched-fill); color: var(--pui-foreground); font-size: 12px; line-height: 20px; font-weight: 500; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
   .pui-week-bar:is([data-cont="start"], [data-cont="both"]) { margin-left: 0; border-start-start-radius: 0; border-end-start-radius: 0; }
   .pui-week-bar:is([data-cont="end"], [data-cont="both"]) { margin-right: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
@@ -188,7 +192,8 @@
     button.pui-week-bar:hover { background: color-mix(in oklab, var(--pui-sched-fill), var(--pui-sched-solid) 12%); }
   }
   .pui-week-bar:focus-visible { outline-offset: 1px; }
-  .pui-week-body { flex: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .pui-week-days, .pui-week-allday { overflow: hidden; scrollbar-gutter: stable; scrollbar-width: thin; }
+  .pui-week-body { flex: none; scrollbar-gutter: stable; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   /* Высота часа приходит от компонента: 48, под пальцем 64 */
   .pui-week-grid { position: relative; height: calc(24 * var(--pui-week-hour, 48px)); }
   .pui-week-hours { position: relative; }
@@ -222,37 +227,73 @@
   .pui-week-line > .pui-week-time { flex-shrink: 0; }
 
   /* Шкала по дням месяца */
-  .pui-timeline { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px 20px 20px; overflow: clip; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
-  .pui-timeline-days, .pui-timeline-row { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: center; column-gap: 12px; }
-  /* Строка чисел дней прилипает под липкой строкой фильтров экрана (её высоту пишет Toolbar), без неё у верха */
-  .pui-timeline-days { position: sticky; top: var(--pui-sticky-top, 0px); z-index: 2; margin: -16px -20px 0; padding: 16px 20px 4px; background: var(--pui-card); }
-  .pui-timeline-numbers { display: grid; grid-template-columns: repeat(var(--pui-timeline-days), minmax(0, 1fr)); color: var(--pui-muted); font-size: 12px; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+  /* Шкала это `Table` из двух столбцов: имя и дни. Шапка, линии, закреплённый столбец и его тень оттуда, здесь только дни и полосы */
+  /* День не уже своей ширины: что не поместилось, прокручивается вбок */
+  .pui-timeline { --pui-timeline-name-width: 208px; --pui-timeline-day: 56px; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
+  .pui-timeline-root[data-view="2weeks"] > .pui-timeline { --pui-timeline-day: 96px; }
+  .pui-timeline-root[data-view="week"] > .pui-timeline { --pui-timeline-day: 112px; }
+  .pui-timeline-scroll { min-height: 0; overflow: auto; overflow-anchor: none; overscroll-behavior-x: contain; scrollbar-width: thin; border-radius: inherit; scroll-padding-inline-start: var(--pui-timeline-name-width); }
+  .pui-timeline-grid { display: flex; flex-direction: column; width: max-content; min-width: 100%; }
+  .pui-timeline-head, .pui-timeline-row { display: grid; grid-template-columns: var(--pui-timeline-name-width) minmax(calc(var(--pui-timeline-days) * var(--pui-timeline-day)), 1fr); }
+  .pui-timeline-head { position: sticky; top: 0; z-index: 3; border-bottom: 1px solid var(--pui-border); background: var(--pui-card); color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 500; }
+  /* Линии строк только у дней, в столбце имён их нет */
+  .pui-timeline-row + .pui-timeline-row > .pui-timeline-days { border-top: 1px solid var(--pui-border); }
+  .pui-timeline-row > .pui-timeline-who { min-height: 44px; }
+  .pui-timeline-who, .pui-timeline-corner { position: sticky; left: 0; z-index: 2; display: flex; align-items: center; min-width: 0; padding: 0 12px 0 20px; background: var(--pui-card); }
+  /* Столбец имён от дней отделяет одна линия: дни заходят под неё на свой первый пиксель, и она не двоится */
+  .pui-timeline-who, .pui-timeline-corner { border-inline-end: 1px solid var(--pui-border); }
+  .pui-timeline-head > .pui-timeline-days, .pui-timeline-row > .pui-timeline-days { margin-inline-start: -1px; }
+  /* Имя, на которое нажимают, занимает всю ячейку */
+  .pui-timeline-who > .pui-person-action { flex: 1; align-self: stretch; }
+  .pui-timeline-days { min-width: 0; }
+  .pui-timeline-none { padding: 32px 20px; color: var(--pui-muted); text-align: center; }
+  /* Дорожка с `clip`, а не `hidden`: подпись длинной полосы прилипает к прокрутке шкалы */
+  .pui-timeline-numbers { display: grid; grid-template-columns: repeat(var(--pui-timeline-days), minmax(0, 1fr)); min-width: calc(var(--pui-timeline-days) * var(--pui-timeline-day)); text-align: center; font-variant-numeric: tabular-nums; }
+  .pui-timeline-numbers > span { padding: 13px 0; overflow: hidden; border-inline-start: 1px solid var(--pui-border); line-height: 24px; white-space: nowrap; }
+  .pui-timeline-numbers small { font-size: inherit; }
+  .pui-timeline-numbers b { font-weight: inherit; }
   .pui-timeline-numbers > [data-weekend] { color: var(--pui-foreground-disabled); }
-  .pui-timeline-numbers > [data-today] { color: var(--pui-foreground-primary); font-weight: 500; }
-  .pui-timeline-row > .pui-timeline-name { min-width: 0; }
-  .pui-timeline-track { position: relative; display: grid; grid-template-columns: repeat(var(--pui-timeline-days), minmax(0, 1fr)); grid-template-rows: repeat(var(--pui-timeline-lanes), 36px); row-gap: 2px; min-width: 0; overflow: hidden; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); }
+  .pui-timeline-numbers > [data-today] { color: var(--pui-foreground); }
+  .pui-timeline-numbers > [data-today] > b { display: inline-block; min-width: 24px; border-radius: 999px; background: var(--pui-foreground); color: var(--pui-card); }
+  .pui-timeline-numbers > [data-hover] { color: var(--pui-foreground); }
+  .pui-timeline-track { position: relative; display: grid; grid-template-columns: repeat(var(--pui-timeline-days), minmax(0, 1fr)); grid-template-rows: repeat(var(--pui-timeline-lanes), 44px); min-width: calc(var(--pui-timeline-days) * var(--pui-timeline-day)); overflow: clip; }
   .pui-timeline-free { cursor: pointer; }
   .pui-timeline-track:focus-visible { outline: none; }
   .pui-timeline-wait { animation: pui-fade-in 0.35s 0.2s backwards, pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
-  .pui-timeline-cell { grid-row: 1 / -1; }
-  .pui-timeline-cell[data-weekend] { background: color-mix(in oklab, var(--pui-foreground) 6%, transparent); }
-  .pui-timeline-cell[data-today] { box-shadow: inset 2px 0 var(--pachca-primary); }
+  .pui-timeline-cell { grid-row: 1 / -1; border-inline-start: 1px solid var(--pui-border); }
+  .pui-timeline-cell[data-weekend] { background: color-mix(in oklab, var(--pui-foreground) 3%, transparent); }
   .pui-timeline-ghost { grid-row: 1 / -1; display: flex; align-items: center; justify-content: center; background: color-mix(in oklab, var(--pui-foreground) 8%, transparent); color: var(--pui-muted); pointer-events: none; }
   .pui-timeline-ghost[data-focus] { outline: 2px solid var(--pui-focus); outline-offset: -2px; border-radius: var(--pui-radius-xs); }
   /* Первое касание пальцем: день отмечен цветом, а не серым, как выходные */
   .pui-timeline-ghost[data-touch] { background: var(--pui-primary-soft); box-shadow: inset 0 0 0 2px var(--pachca-primary); border-radius: var(--pui-radius-xs); color: var(--pui-foreground-primary); }
-  .pui-timeline-bar { position: relative; z-index: 1; display: flex; align-items: center; min-width: 0; padding: 0 10px; overflow: hidden; border: 0; border-radius: var(--pui-radius-s); background: var(--pui-sched-bar); color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; white-space: nowrap; }
-  .pui-timeline-bar > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .pui-timeline-bar:is([data-clipped="start"], [data-clipped="both"]) { border-start-start-radius: 0; border-end-start-radius: 0; }
-  .pui-timeline-bar:is([data-clipped="end"], [data-clipped="both"]) { border-start-end-radius: 0; border-end-end-radius: 0; }
-  .pui-timeline-short { padding: 0; font-size: 0; }
+  /* Полоса это таблетка в цвет вида: светлая заливка, тёмный текст того же тона */
+  .pui-timeline-bar { container-type: inline-size; position: relative; z-index: 1; display: flex; align-items: center; align-self: center; height: 32px; min-width: 0; margin: 0 2px; padding: 0; overflow: clip; border: 0; border-radius: 999px; background: var(--pui-sched-fill); color: color-mix(in oklab, var(--pui-sched-solid) 35%, var(--pui-foreground)); font-size: 13px; line-height: 16px; font-weight: 500; text-align: left; white-space: nowrap; }
+  /* Подпись длинной полосы при прокрутке вбок держится у имён, пока полоса не кончилась */
+  .pui-timeline-label { position: sticky; left: calc(var(--pui-timeline-name-width) + 4px); display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; max-width: 100%; margin: 0 auto; overflow: hidden; }
+  .pui-timeline-bar:is([data-clipped="start"], [data-clipped="both"]) { margin-inline-start: 0; border-start-start-radius: 0; border-end-start-radius: 0; }
+  .pui-timeline-bar:is([data-clipped="end"], [data-clipped="both"]) { margin-inline-end: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
+  .pui-timeline-label > * { display: none; }
+  /* Что видно на полосе, решает её ширина: значок от 20, числа дней без значка от 16 и 36, надпись целиком от 96 */
+  @container (min-width: 16px) {
+    .pui-timeline-bar:not([data-range]) .pui-timeline-num { display: inline; }
+  }
+  @container (min-width: 20px) {
+    .pui-timeline-label > svg { display: block; flex: none; }
+  }
+  @container (min-width: 36px) {
+    .pui-timeline-bar .pui-timeline-num { display: inline; }
+  }
+  @container (min-width: 96px) {
+    .pui-timeline-label { margin: 0; padding: 0 12px; }
+    .pui-timeline-label > .pui-timeline-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .pui-timeline-bar .pui-timeline-num { display: none; }
+  }
   @media (hover: hover) {
     button.pui-timeline-bar:hover { background-image: linear-gradient(var(--pui-sched-hover), var(--pui-sched-hover)); }
   }
   .pui-timeline-bar:focus-visible { outline-offset: -2px; }
-  .pui-timeline-empty { padding: 4px 0; color: var(--pui-muted); text-align: center; }
   /* Полоса, которую нажали пальцем: её надпись и период под дорожкой */
-  .pui-timeline-said { grid-column: 2; min-width: 0; color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; overflow-wrap: anywhere; }
+  .pui-timeline-said { position: sticky; left: var(--pui-timeline-name-width); width: max-content; max-width: 100%; margin: 0; padding: 0 8px 8px; white-space: normal; color: var(--pui-foreground); font-size: 12px; line-height: 16px; font-weight: 500; overflow-wrap: anywhere; }
 
   /* Цепочка шагов */
   .pui-steps { container: pui / inline-size; width: 100%; min-width: 0; }
@@ -294,6 +335,20 @@
     .pui-steps:not([data-many]) .pui-steps-meta { flex-direction: column; align-items: flex-start; }
     .pui-steps:not([data-many]) .pui-steps-dot { display: none; }
   }
+  /* Календарь одной карточкой: панель, под чертой сетка без своих рамок и теней */
+  .pui-events { container: pui / inline-size; display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 0; overflow: clip; border-radius: var(--pui-radius-m); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
+  .pui-events > .pui-sched-head { flex: none; padding: 16px 20px; border-bottom: 1px solid var(--pui-border); }
+  .pui-events > .pui-sched { gap: 0; }
+  /* Не поместилось по высоте: панель на месте, сетка под ней прокручивается */
+  .pui-events > :not(.pui-sched-head) { min-height: 0; overflow-y: auto; }
+  .pui-events > .pui-sched :is(.pui-timeline, .pui-month, .pui-week, .pui-month-agenda) { border: 0; border-radius: 0; box-shadow: none; }
+  /* Ширина постоянная: от названия вида соседние кнопки не сдвигаются */
+  .pui-events-views { width: 128px; }
+  /* Текст и стрелка в тех же 15 от краёв, что у поля `Select` */
+  .pui-events .pui-button-group > .pui-button.pui-events-views { padding-inline: 14px; }
+  .pui-events-views .pui-choice-chevron { margin-right: -6px; }
+  .pui-events-views > .pui-button-label { width: 100%; }
+  .pui-events-views > .pui-button-label > .pui-button-text { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 8px; }
   /* Пороги ниже не раскладка узкого места (она по 511.98 и 700, как у всех компонентов), а сколько столбцов помещается:
      семь дней недели от 640, тридцать один номер дня шкалы от 1000, время в ячейке месяца от 800 (столбец не уже 115) */
   @container pui (min-width: 640px) {
@@ -302,15 +357,20 @@
   @container pui (min-width: 900px) {
     .pui-month-week { min-height: 120px; }
   }
-  @container pui (max-width: 999.98px) {
-    .pui-timeline-numbers > :not([data-mark]) { visibility: hidden; }
-    .pui-timeline-numbers > [data-hover] { visibility: visible; color: var(--pui-foreground); font-weight: 500; }
+  @container pui (max-width: 719.98px) {
+    /* В узком месте в первом столбце одна аватарка без заголовка: имя остаётся диктору */
+    .pui-timeline-root > .pui-timeline { --pui-timeline-name-width: 44px; --pui-timeline-day: 48px; }
+    .pui-timeline-root[data-view="2weeks"] > .pui-timeline, .pui-timeline-root[data-view="week"] > .pui-timeline { --pui-timeline-day: 64px; }
+    /* Только аватарка, по 8 с боков */
+    .pui-timeline-who, .pui-timeline-corner { justify-content: center; padding: 0 8px 0 7px; }
+    /* Под палец нажимается вся ячейка, а не одна аватарка */
+    .pui-timeline-who:has(> .pui-person-action) { padding: 0; }
+    .pui-timeline-who > .pui-person-action { justify-content: center; gap: 0; }
+    .pui-timeline-name > .pui-person-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
   @container pui (max-width: 719.98px) {
-    .pui-timeline { gap: 12px; }
-    .pui-timeline-days, .pui-timeline-row { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
-    .pui-timeline-corner { display: none; }
-    .pui-timeline-said { grid-column: 1; }
+    /* На телефоне вид встаёт в одну строку со стрелками */
+    .pui-events-views { width: 116px; }
   }
   /* В колонке уже 115 пикселей время оставляет названию две буквы: время остаётся в подписи для диктора */
   @container pui (max-width: 799.98px) {
@@ -324,24 +384,15 @@
     .pui-week-bars > .pui-week-bar { grid-row: auto; grid-column: 1 / -1; margin: 0 4px; border-radius: var(--pui-radius-xs); }
     .pui-week-bar[data-off], .pui-week-allday[data-none] { display: none; }
   }
-  @container pui (max-width: 559.98px) {
-    .pui-timeline-bar { padding: 0; font-size: 0; }
-  }
   @container pui (max-width: 511.98px) {
     .pui-month { display: none; }
     .pui-month-agenda { display: block; }
     .pui-month-mini { display: block; padding: 8px 8px 4px; border-bottom: 1px solid var(--pui-border); }
-    .pui-timeline-track { grid-template-rows: repeat(var(--pui-timeline-lanes), 32px); }
-  }
-  @container pui (max-width: 383.98px) {
-    .pui-sched-title { min-width: 0; }
-    .pui-timeline { padding: 12px 16px 16px; }
-    .pui-timeline-days { margin: -12px -16px 0; padding: 12px 16px 4px; }
   }
 
   /* Касание: отклик, пока палец на месте */
   @media (hover: none) {
-    button.pui-month-item:active, button.pui-month-list-row:active, button.pui-month-timed:active, button.pui-month-day:active, .pui-month-mini-day:active, .pui-week-pick:not([aria-pressed="true"]):active { background: var(--pui-card-accent); }
+    button.pui-month-item:active, button.pui-month-list-row:active, button.pui-month-timed:active, button.pui-month-day:active, .pui-month-mini-day:not([aria-current]):active, .pui-week-pick:not([aria-pressed="true"]):active { background: var(--pui-card-accent); }
     .pui-month-clickable:active:not(:has(:is(.pui-month-event, .pui-month-more):active)) { background-image: linear-gradient(var(--pui-sched-hover), var(--pui-sched-hover)); }
     button.pui-month-bar:active, button.pui-week-bar:active, button.pui-week-event:active { background: color-mix(in oklab, var(--pui-sched-fill), var(--pui-sched-solid) 12%); }
     button.pui-timeline-bar:active { background-image: linear-gradient(var(--pui-sched-hover), var(--pui-sched-hover)); }
@@ -368,7 +419,4 @@
   @media (prefers-reduced-motion: reduce) {
     .pui-timeline-wait { animation: pui-fade-in 0.15s backwards; }
   }
-
-  /* Экран без шапки: строка чисел дней прилипает ниже кнопок Пачки «⋯ ✕», а не под ними */
-  :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body .pui-timeline-days { top: max(var(--pui-controls-bottom), var(--pui-sticky-top, 0px)); }
 }

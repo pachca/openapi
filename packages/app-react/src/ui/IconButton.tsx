@@ -22,6 +22,8 @@ export interface IconButtonProps extends Omit<ComponentProps<"button">, "onClick
   disabled?: boolean;
   /** Может вернуть промис: пока он не завершится, второй раз не нажать, отказ покажет уведомление */
   onClick?: (event: MouseEvent<HTMLButtonElement>) => unknown;
+  /** Кнопка-ссылка наружу: чат Пачки или сайт. Экраны своего приложения открывают через `render` */
+  href?: string;
   /** Ссылка роутера вместо кнопки: `render={<Link to="/settings" />}` */
   render?: ReactElement;
 }
@@ -40,6 +42,7 @@ export function IconButton({
   onPointerDown,
   onFocus,
   onBlur,
+  href,
   render,
   className,
   ...rest
@@ -71,9 +74,10 @@ export function IconButton({
       </>
     ),
   };
+  const link = render ?? (href === undefined ? undefined : <a href={href} />);
   return (
     <>
-      {render && !disabled ? withRender(render, props as never) : <button {...props} type="button" disabled={disabled} />}
+      {link && !disabled ? withRender(link, props as never) : <button {...props} type="button" disabled={disabled} />}
       {hint}
     </>
   );

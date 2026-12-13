@@ -30,7 +30,9 @@ export interface ButtonProps extends Omit<ComponentProps<"button">, "onClick" | 
   type?: "button" | "submit";
   /** Может вернуть промис: пока он не завершится, второй раз не нажать, отказ покажет уведомление */
   onClick?: (event: MouseEvent<HTMLButtonElement>) => unknown;
-  /** Ссылка вместо кнопки: экран через роутер `render={<Link to="/new" />}`, чат Пачки `render={<a href="https://app.pachca.com/chats/123" />}` */
+  /** Кнопка-ссылка наружу: чат Пачки `href="https://app.pachca.com/chats/123"` или сайт. Экраны своего приложения открывают через `render` */
+  href?: string;
+  /** Ссылка роутера вместо кнопки: `render={<Link to="/new" />}` */
   render?: ReactElement;
 }
 
@@ -47,6 +49,7 @@ export function Button({
   type = "button",
   disabled,
   onClick,
+  href,
   render,
   className,
   ...rest
@@ -78,5 +81,6 @@ export function Button({
     ),
   };
   // Недоступной ссылки не бывает, её место занимает недоступная кнопка
-  return render && !disabled ? withRender(render, props as never) : <button {...props} type={type} disabled={disabled} />;
+  const link = render ?? (href === undefined ? undefined : <a href={href} />);
+  return link && !disabled ? withRender(link, props as never) : <button {...props} type={type} disabled={disabled} />;
 }

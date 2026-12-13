@@ -185,9 +185,22 @@ test("Facts: без значка значение отступает от под
   expect(css).toContain(".pui-fact:not(.pui-fact-with-icon, .pui-fact-nameless) > dd { margin-top: 6px; }");
 });
 
-test("Page и Toolbar: в узком месте отступы колонки 12; поиск в строке фильтров своей строкой, кнопки ниже", () => {
+test("Первая на экране строка Toolbar стоит в 12 от шапки", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
-  expect(css).toMatch(/@container pui \(max-width: 511\.98px\) \{\s+\.pui-page-column \{ --pui-gutter: 12px; \}/);
+  expect(css).toContain(".pui-page-column > .pui-toolbar:first-child { margin-top: calc(12px - var(--pui-gutter)); }");
+});
+
+test("Календарь экраном: наименьшая высота не оставляет пустого места под короткой шкалой", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const screen = ".pui-page-column:has(> .pui-events:last-child):not(:has(> :not(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-events)))";
+  expect(css).toContain(`${screen} > .pui-events { flex: 0 1 auto; }`);
+  expect(css).toContain(`${screen} > .pui-events:is(:not(:has(.pui-timeline)), :has(.pui-timeline-row ~ .pui-timeline-row ~ .pui-timeline-row)) { min-height: 240px; }`);
+});
+
+test("Page и Toolbar: отступы колонки 20 на любой ширине; в узком месте поиск в строке фильтров своей строкой, кнопки ниже", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-page-column { --pui-gutter: 20px;");
+  expect(css).not.toContain("--pui-gutter: 12px");
   expect(css).toContain(".pui-toolbar-start:has(> .pui-search) { flex-basis: 100%; }");
   // Содержимое рядом с Sidebar меряет свою колонку, а не рамку с меню
   expect(css).toContain(".pui-sidebar-content { container: pui / inline-size;");
@@ -281,7 +294,7 @@ test("экран без шапки: первая строка не сдвига�
   expect(await shiftedDown(<Page><Text>своя вёрстка</Text><Toolbar><Text>фильтры</Text></Toolbar></Page>)).toBe(true);
 });
 
-test("Toolbar: липкая строка пишет экрану свою высоту, шкала и меню прилипают под ней", async () => {
+test("Toolbar: липкая строка пишет экрану свою высоту, меню прилипает под ней", async () => {
   const style = document.createElement("style");
   style.textContent = ".pui-toolbar { position: sticky; }";
   document.head.append(style);
@@ -329,7 +342,6 @@ test("Toolbar: липкая строка пишет экрану свою выс
   await act(() => new Promise((done) => setTimeout(done, 0)));
   expect($(".pui-page-body").style.getPropertyValue("--pui-sticky-top")).toBe("");
   style.remove();
-  expect(readFileSync("src/ui/css/76-calendars.css", "utf8")).toContain(".pui-timeline-days { position: sticky; top: var(--pui-sticky-top, 0px);");
   expect(readFileSync("src/ui/css/20-layout.css", "utf8")).toContain(".pui-sidebar { position: sticky; top: var(--pui-sticky-top, 0px);");
   // Переход по якорю не прячет блок под липкой строкой
   expect(readFileSync("src/ui/css/20-layout.css", "utf8")).toContain(".pui-page-body { scroll-padding-top: var(--pui-sticky-top, 0px); }");

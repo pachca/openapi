@@ -165,8 +165,13 @@
   /* Фон панели белый, как у карточек: карточки, списки и таблицы отделяет обводка, а не тень, углы как у окна */
   .pui-sheet-body { --pui-surface-radius: var(--pui-radius-s); }
   .pui-sheet-body :is(.pui-card, .pui-stat), .pui-sheet-body > :is(.pui-list, .pui-table) { border: 1px solid var(--pui-border); box-shadow: none; }
-  .pui-sheet-body > .pui-list.pui-list-plain { flex: none; margin-inline: -20px; border: 0; }
-  .pui-sheet-body > .pui-list.pui-list-plain .pui-list-item { padding-inline: 20px; border-radius: 0; --pui-corner: 0; }
+  /* Строки как пункты меню: не от края до края, а скруглённой плашкой. Текст строки встаёт по краю заголовков */
+  .pui-sheet-body > .pui-list.pui-list-plain { flex: none; margin-inline: -10px; border: 0; }
+  .pui-sheet-body > .pui-list.pui-list-plain :is(.pui-list-item, .pui-list-empty) { padding: 8px 10px; }
+  /* Заголовок группы в панели выглядит как подпись поля, как «Теги» в профиле Пачки */
+  .pui-sheet-body > .pui-heading-3 .pui-heading-text { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
+  /* Заголовок части и её список это одно целое */
+  .pui-sheet-body > .pui-heading + .pui-list-plain { margin-top: -16px; }
   /* Поиск под вкладками в 10 от краёв и вкладок, строки под ним вплотную */
   .pui-sheet-body > .pui-tabs-search { flex: none; margin: -10px -10px 0; }
   .pui-sheet-body > :is(.pui-tabs, .pui-tabs-search) + .pui-list-plain { margin-top: -10px; }

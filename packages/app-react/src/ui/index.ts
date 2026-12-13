@@ -63,7 +63,7 @@ export { FileInput, type FileInputProps, type FileUpload } from "./FileInput.js"
 export { List, type ListProps } from "./List.js";
 export { ListItem, type ListItemProps } from "./ListItem.js";
 export { LoadMore, type LoadMoreProps } from "./LoadMore.js";
-export { Calendar, type CalendarProps } from "./Calendar.js";
+export { DatePicker, type DatePickerProps } from "./DatePicker.js";
 export { Drawer, type DrawerProps } from "./Drawer.js";
 export { Command, type CommandProps, type CommandItem, type CommandGroup } from "./Command.js";
 export { Message, type MessageProps } from "./Message.js";
@@ -119,10 +119,10 @@ export { Sparkline, type SparklineProps } from "./Sparkline.js";
 export { type ChartSeries, type ChartTone, type ChartFormat } from "./internal/chart.js";
 
 // Календари
-export { CalendarMonth, type CalendarMonthProps } from "./CalendarMonth.js";
-export { CalendarWeek, type CalendarWeekProps, type CalendarSlot } from "./CalendarWeek.js";
-export { Timeline, type TimelineProps, type TimelineRow, type TimelineEvent } from "./Timeline.js";
-export { type CalendarEvent, weekStart } from "./internal/schedule.js";
+export { Calendar, calendarRange, type CalendarProps, type CalendarEvent, type CalendarView } from "./Calendar.js";
+export type { CalendarRow } from "./internal/Timeline.js";
+export type { CalendarSlot } from "./internal/CalendarWeek.js";
+export { weekStart } from "./internal/schedule.js";
 
 // Ответ экрана
 export { Dialog, type DialogProps } from "./Dialog.js";

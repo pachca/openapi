@@ -3,11 +3,12 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { CalendarMonth, type CalendarMonthProps } from "../src/ui/CalendarMonth.tsx";
-import { CalendarWeek, type CalendarWeekProps } from "../src/ui/CalendarWeek.tsx";
+import { Calendar, calendarRange, type CalendarEvent, type CalendarProps, type CalendarView } from "../src/ui/Calendar.tsx";
 import { Steps, type StepItem } from "../src/ui/Steps.tsx";
-import { Timeline, type TimelineEvent, type TimelineProps, type TimelineRow } from "../src/ui/Timeline.tsx";
-import { lanes, overlapColumns, peekMeta, periodText, spanOf, weekStart, weekTitle, whenText, type CalendarEvent } from "../src/ui/internal/schedule.ts";
+import { today } from "../src/ui/internal/dates.ts";
+import type { CalendarRow } from "../src/ui/internal/Timeline.tsx";
+import { lanes, overlapColumns, peekMeta, periodText, spanOf, weekStart, weekTitle, whenText, type ScheduleEvent } from "../src/ui/internal/schedule.ts";
+import { CalendarMonth, CalendarWeek, Timeline, type LineProps, type MonthProps, type WeekProps } from "./calendar-views.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -140,9 +141,9 @@ test("дорожки и колонки пересечений", () => {
 
 // ---------------------------------------------------------------- CalendarMonth
 
-type Ev = CalendarEvent;
+type Ev = ScheduleEvent;
 
-function Month({ start = "2026-12", onMonth, ...rest }: Partial<CalendarMonthProps<Ev>> & { start?: string; onMonth?: (month: string) => void }) {
+function Month({ start = "2026-12", onMonth, ...rest }: Partial<MonthProps<Ev>> & { start?: string; onMonth?: (month: string) => void }) {
   const [month, setMonth] = useState(start);
   return (
     <CalendarMonth
@@ -169,17 +170,17 @@ test("CalendarMonth: понедельник первым, только неде�
   expect(days.at(-1)).toBe("2027-01-03");
   expect($("[aria-current='date']").dataset.date).toBe("2026-12-02");
   expect(text($(".pui-month-day[data-date='2026-12-01']"))).toBe("1 дек");
-  // Сегодня видно: кнопки «Сегодня» нет, фокус в сетке на сегодня
-  expect(all(".pui-sched-today")).toHaveLength(0);
+  // «Сегодня» в панели всегда, между стрелками; фокус в сетке на сегодня
+  expect(all(".pui-sched-today")).toHaveLength(1);
   expect($(".pui-month-day[tabindex='0']").dataset.date).toBe("2026-12-02");
-  expect($(".pui-month").getAttribute("aria-labelledby")).toBe($(".pui-sched-title").id);
+  expect(document.getElementById($(".pui-month").getAttribute("aria-labelledby")!)?.textContent).toBe("Декабрь 2026");
 });
 
 test("CalendarMonth: стрелки, PageDown и «Сегодня» листают месяцы", async () => {
   const onMonth = vi.fn();
   await render(<Month onMonth={onMonth} />);
-  // Стрелки как у Calendar: значок 20
-  expect(byLabel("Следующий месяц").className).toContain("pui-calendar-arrow");
+  // Стрелки и «Сегодня» это ButtonGroup: значок 20
+  expect(byLabel("Следующий месяц").className).toContain("pui-icon-button");
   expect(byLabel("Следующий месяц").querySelector("svg")!.getAttribute("width")).toBe("20");
   await press(byLabel("Следующий месяц"));
   expect(onMonth).toHaveBeenLastCalledWith("2027-01");
@@ -305,13 +306,13 @@ test("CalendarMonth: список по дням для узкого места �
 
 test("CalendarMonth: загрузка, отказ обработчика, много событий и неверные данные", async () => {
   await render(<Month events={undefined} />);
-  expect(byLabel("Отпуска").getAttribute("aria-busy")).toBe("true");
+  expect($(".pui-month-root").getAttribute("aria-busy")).toBe("true");
   expect(all(".pui-sched-spinner")).toHaveLength(2);
   expect(all(".pui-month-none")).toHaveLength(0);
 
   const events: Ev[] = Array.from({ length: 30 }, (_, index) => ({ id: index, title: `Звонок ${index}`, start: "2026-12-16T10:00" }));
   await render(<Month events={events} onEventClick={() => Promise.reject(new Error("нет"))} />);
-  expect(byLabel("Отпуска").getAttribute("aria-busy")).toBe(null);
+  expect($(".pui-month-root").getAttribute("aria-busy")).toBe(null);
   expect(text($(".pui-month-more"))).toBe("ещё 28");
   await press(all("button.pui-month-event")[0]!);
   await wait(10);
@@ -320,12 +321,12 @@ test("CalendarMonth: загрузка, отказ обработчика, мно
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   await render(<Month key="broken" events={[{ id: 1, title: "Сломано", start: "завтра" }]} start="2026-13" />);
   expect(text($(".pui-sched-title"))).toBe("Декабрь 2026");
-  expect(warn.mock.calls.map(([message]) => String(message)).join("\n")).toMatch(/CalendarMonth: month принимает[\s\S]*CalendarMonth: start события «Сломано»/);
+  expect(warn.mock.calls.map(([message]) => String(message)).join("\n")).toMatch(/Calendar: date принимает[\s\S]*Calendar: start события «Сломано»/);
 });
 
 // ---------------------------------------------------------------- CalendarWeek
 
-function Week({ start = "2026-12-02", onDate, ...rest }: Partial<CalendarWeekProps<Ev>> & { start?: string; onDate?: (date: string) => void }) {
+function Week({ start = "2026-12-02", onDate, ...rest }: Partial<WeekProps<Ev>> & { start?: string; onDate?: (date: string) => void }) {
   const [date, setDate] = useState(start);
   return (
     <CalendarWeek
@@ -343,7 +344,8 @@ function Week({ start = "2026-12-02", onDate, ...rest }: Partial<CalendarWeekPro
 
 test("CalendarWeek: заголовки, дни, линия текущего времени только сегодня", async () => {
   await render(<Week />);
-  expect(all(".pui-sched-title > span").map(text)).toEqual(["30 ноября – 6 декабря 2026", "Среда, 2 декабря"]);
+  expect(text($(".pui-sched-title"))).toBe("Декабрь 2026");
+  expect(all(".pui-sched-range > span").map(text)).toEqual(["30 ноя – 6 дек", "Среда, 2 декабря"]);
   expect(all(".pui-week-col").map((el) => el.getAttribute("aria-label"))).toEqual([
     "Понедельник, 30 ноября",
     "Вторник, 1 декабря",
@@ -362,8 +364,9 @@ test("CalendarWeek: заголовки, дни, линия текущего вр
   expect(all(".pui-week-only-narrow").length).toBeGreaterThan(2);
   await render(<Week key="next" start="2026-12-09" />);
   expect(all(".pui-week-now")).toHaveLength(0);
-  expect(all(".pui-sched-today")).toHaveLength(1);
-  expect($(".pui-sched-today").className).not.toContain("pui-week-only");
+  // У недели два набора стрелок с «Сегодня»: для широкого и узкого места
+  expect(all(".pui-sched-today")).toHaveLength(2);
+  expect(all(".pui-sched-nav").map((nav) => nav.className)).toEqual([expect.stringContaining("pui-week-only-wide"), expect.stringContaining("pui-week-only-narrow")]);
 });
 
 test("CalendarWeek: листают недели и дни, выбор дня в полосе", async () => {
@@ -375,7 +378,7 @@ test("CalendarWeek: листают недели и дни, выбор дня в 
   expect(onDate).toHaveBeenLastCalledWith("2026-12-08");
   await press(byLabel("Предыдущая неделя"));
   expect(onDate).toHaveBeenLastCalledWith("2026-12-01");
-  expect($(".pui-sched-today").className).toContain("pui-week-only-narrow");
+  expect(all(".pui-sched-today")).toHaveLength(2);
   await press(byLabel("Пятница, 4 декабря"));
   expect(onDate).toHaveBeenLastCalledWith("2026-12-04");
   expect($(".pui-week-col[data-chosen]").dataset.day).toBe("2026-12-04");
@@ -478,41 +481,41 @@ test("CalendarWeek: часы, шаг, загрузка, без onSlotClick ко�
   await key(chosen, "Enter");
   expect(onSlotClick).toHaveBeenLastCalledWith({ date: "2026-12-02", time: "09:15" });
   await render(<Week events={undefined} />);
-  expect(byLabel("Переговорка").getAttribute("aria-busy")).toBe("true");
+  expect($(".pui-week-root").getAttribute("aria-busy")).toBe("true");
   expect(all(".pui-sched-spinner")).toHaveLength(1);
   expect(all(".pui-week-col[tabindex]")).toHaveLength(0);
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   await render(<Week hours={[20, 8]} />);
-  expect(warn.mock.calls[0]?.[0]).toContain("CalendarWeek: hours");
+  expect(warn.mock.calls[0]?.[0]).toContain("Calendar: hours");
 });
 
 // ---------------------------------------------------------------- Timeline
 
-const ROWS: TimelineRow[] = [
+const ROWS: CalendarRow[] = [
   { id: 1, name: "Игорь Леонов" },
   { id: 2, name: "Анна Иванова" },
   { id: 3, name: "Марат Галеев" },
 ];
 
-function Line({ start = "2026-12", onMonth, ...rest }: Partial<TimelineProps<TimelineEvent>> & { start?: string; onMonth?: (month: string) => void }) {
-  const [month, setMonth] = useState(start);
+function Line({ start = "2026-12-01", onMonth, ...rest }: Partial<LineProps<CalendarEvent>> & { start?: string; onMonth?: (date: string) => void }) {
+  const [date, setDate] = useState(start);
   return (
     <Timeline
       label="Отпуска отдела"
-      month={month}
+      date={date}
       rows={ROWS}
       events={[]}
       {...rest}
-      onMonthChange={(next) => {
+      onDateChange={(next) => {
         onMonth?.(next);
-        setMonth(next);
+        setDate(next);
       }}
     />
   );
 }
 
 test("Timeline: полоса по дням, обрезка краем месяца, дорожки, цвет строки", async () => {
-  const events: TimelineEvent[] = [
+  const events: CalendarEvent[] = [
     { id: "a", row: 2, start: "2026-12-03", end: "2026-12-11" },
     { id: "b", row: 1, start: "2026-11-25", end: "2026-12-03" },
     { id: "c", row: 3, start: "2026-12-07", end: "2026-12-18", title: "Командировка" },
@@ -523,29 +526,68 @@ test("Timeline: полоса по дням, обрезка краем месяц
   await render(<Line events={events} onEventClick={onEventClick} />);
   const anna = byLabel("Анна Иванова: 3–11 декабря");
   expect(anna.style.gridColumn).toBe("3 / 12");
-  expect(text(anna)).toBe("3–11 декабря");
+  expect(text($(".pui-timeline-text", anna))).toBe("3–11 декабря");
   expect(anna.className).toContain("pui-sched-green");
   const igor = byLabel("Игорь Леонов: 25 ноя – 3 дек");
   expect(igor.style.gridColumn).toBe("1 / 4");
   expect(igor.dataset.clipped).toBe("start");
   expect(byLabel("Марат Галеев: 28 дек – 5 янв").dataset.clipped).toBe("end");
   const trip = byLabel("Марат Галеев: Командировка, 7–18 декабря");
-  expect(text(trip)).toBe("Командировка");
+  expect(text($(".pui-timeline-text", trip))).toBe("Командировка");
   const short = byLabel("Марат Галеев: 10–12 декабря");
   expect([trip.style.gridRow, short.style.gridRow]).toEqual(["1", "2"]);
   expect(short.className).toContain("pui-sched-red");
-  expect(short.className).toContain("pui-timeline-short");
   expect(short.title).toBe("Марат Галеев: 10–12 декабря");
+  // Без значка на полосе и надпись, и числа дней: что видно, решает ширина в стилях
+  expect([text($(".pui-timeline-num", short)), short.dataset.range, short.dataset.icon]).toEqual(["10–12", "true", undefined]);
   expect(trip.closest(".pui-timeline-track")!.getAttribute("style")).toContain("--pui-timeline-lanes: 2");
   await press(trip);
   expect(onEventClick).toHaveBeenCalledWith(events[2]);
-  // Числа дней: выходные, сегодня, метки для узкого места. «1» рядом с сегодняшним «2» читалось бы как «12»: её нет
+  // Числа дней: выходные и сегодня
   const numbers = all(".pui-timeline-numbers > span");
   expect(numbers).toHaveLength(31);
   expect(numbers[1]!.dataset.today).toBe("true");
-  expect(numbers.filter((el) => el.dataset.mark === "true").map(text)).toEqual(["2", "8", "15", "22", "29"]);
   expect(numbers[4]!.dataset.weekend).toBe("true");
   expect(all(".pui-timeline-cell[data-today]")).toHaveLength(3);
+});
+
+test("Timeline: две недели и неделя, дни с понедельника, значок на полосе, переключатель периода", async () => {
+  expect(calendarRange("2026-12-10")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+  expect(calendarRange("2026-12-10", "2weeks")).toEqual({ from: "2026-12-07", to: "2026-12-20" });
+  expect(calendarRange("2026-12-31", "week")).toEqual({ from: "2026-12-28", to: "2027-01-03" });
+
+  const onMonth = vi.fn();
+  const onViewChange = vi.fn();
+  const events: CalendarEvent[] = [{ id: "a", row: 1, start: "2026-12-05", end: "2026-12-09", title: "Отпуск", icon: "tree-palm" }];
+  await render(<Line start="2026-12-10" view="2weeks" rowsLabel="Сотрудник" events={events} onEventClick={() => {}} onViewChange={onViewChange} onMonth={onMonth} />);
+  // Название столбца читает только скринридер, на экране угол пустой
+  expect(text($(".pui-timeline-corner > .pui-hidden"))).toBe("Сотрудник");
+  // Имена и дни это столбцы `Table`: закреплённый столбец и тень у него оттуда
+  expect(all(".pui-timeline-who .pui-person")).toHaveLength(all(".pui-timeline-track").length);
+  expect(all(".pui-timeline-numbers > span")).toHaveLength(14);
+  expect(text(all(".pui-timeline-numbers > span")[0]!)).toBe("Пн 7");
+  const bar = byLabel("Игорь Леонов: Отпуск, 5–9 декабря");
+  expect([bar.style.gridColumn, bar.dataset.clipped, bar.dataset.icon]).toEqual(["1 / 4", "start", "true"]);
+  expect(all("svg", bar)).toHaveLength(1);
+  expect(all(".pui-timeline-num", bar)).toHaveLength(0);
+  await press(byLabel("Следующий период"));
+  expect(onMonth).toHaveBeenLastCalledWith("2026-12-21");
+  await press($(".pui-events-views"));
+  await press(all("[role^='menuitem']").find((item) => text(item) === "Месяц")!);
+  expect(onViewChange).toHaveBeenLastCalledWith("month");
+});
+
+test("Timeline: text пишут на полосе вместо title, а title остаётся в подсказке", async () => {
+  const events: CalendarEvent[] = [
+    { id: "a", row: 1, start: "2026-12-08", end: "2026-12-09", title: "Отпуск", icon: "tree-palm", text: "Буду в горах" },
+    { id: "b", row: 2, start: "2026-12-10", title: "Дей-офф", icon: "sun", text: "" },
+  ];
+  await render(<Line start="2026-12-10" view="2weeks" events={events} onEventClick={() => {}} />);
+  const written = byLabel("Игорь Леонов: Отпуск, 8–9 декабря. Буду в горах");
+  expect(text(written)).toBe("Буду в горах");
+  expect(written.title).toBe("Игорь Леонов: Отпуск, 8–9 декабря. Буду в горах");
+  const empty = all(".pui-timeline-bar").find((bar) => bar.title.includes("Дей-офф"))!;
+  expect([text(empty), all("svg", empty).length]).toEqual(["", 1]);
 });
 
 test("Timeline: свободный день мышью и клавиатурой отдаёт строку целиком", async () => {
@@ -579,28 +621,27 @@ test("Timeline: листают месяцы, пусто, загрузка, мн�
   const onMonth = vi.fn();
   await render(<Line onMonth={onMonth} />);
   await press(byLabel("Следующий месяц"));
-  expect(onMonth).toHaveBeenLastCalledWith("2027-01");
+  expect(onMonth).toHaveBeenLastCalledWith("2027-01-01");
   expect(all(".pui-timeline-numbers > span")).toHaveLength(31);
   await press($(".pui-sched-today"));
-  expect(onMonth).toHaveBeenLastCalledWith("2026-12");
-  await render(<Line key="feb" start="2027-02" />);
+  expect(onMonth).toHaveBeenLastCalledWith(today());
+  await render(<Line key="feb" start="2027-02-01" />);
   expect(all(".pui-timeline-numbers > span")).toHaveLength(28);
 
   await render(<Line rows={[]} />);
-  expect(text($(".pui-timeline-empty"))).toBe("Пока ничего нет");
-  expect(all(".pui-timeline-days")).toHaveLength(0);
+  expect(text($(".pui-timeline-none"))).toBe("Пока ничего нет");
   await render(<Line rows={[]} empty="Сотрудников в отделе нет" />);
-  expect(text($(".pui-timeline-empty"))).toBe("Сотрудников в отделе нет");
+  expect(text($(".pui-timeline-none"))).toBe("Сотрудников в отделе нет");
 
   await render(<Line events={undefined} />);
-  expect(byLabel("Отпуска отдела").getAttribute("aria-busy")).toBe("true");
+  expect($(".pui-timeline-root").getAttribute("aria-busy")).toBe("true");
   expect(all(".pui-timeline-wait")).toHaveLength(3);
   expect(all(".pui-timeline-bar")).toHaveLength(0);
   // Строки из того же запроса: пока его нет, загрузка, а не «Пока ничего нет»
   await render(<Line rows={[]} events={undefined} />);
-  expect(byLabel("Отпуска отдела").getAttribute("aria-busy")).toBe("true");
-  expect(all(".pui-timeline-empty .pui-spinner")).toHaveLength(1);
-  expect(text($(".pui-timeline-empty"))).not.toContain("Пока ничего нет");
+  expect($(".pui-timeline-root").getAttribute("aria-busy")).toBe("true");
+  expect(all(".pui-timeline-row.pui-timeline-wait")).toHaveLength(3);
+  expect(all(".pui-timeline-none")).toHaveLength(0);
 
   const many = Array.from({ length: 60 }, (_, index) => ({ id: index, name: `Сотрудник ${index + 1}` }));
   await render(<Line rows={many} events={many.map((row) => ({ id: row.id, row: row.id, start: "2026-12-10" }))} />);
@@ -610,7 +651,7 @@ test("Timeline: листают месяцы, пусто, загрузка, мн�
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   await render(<Line events={[{ id: "x", row: 99, start: "2026-12-10" }]} />);
   expect(all(".pui-timeline-bar")).toHaveLength(0);
-  expect(warn.mock.calls[0]?.[0]).toContain("Timeline: полоса x стоит в строке 99");
+  expect(warn.mock.calls[0]?.[0]).toContain("Calendar: полоса x стоит в строке 99");
 });
 
 // ---------------------------------------------------------------- Steps
@@ -687,21 +728,74 @@ test("CSS календарей: только слой pachca, без цвето�
   expect(css.match(/\.pui-week-look \{/g)).toHaveLength(1);
 });
 
-test("Сегодня в обводке: число 14/20 500, скругление 6, без заливки основным цветом", () => {
+test("Сегодня чёрным кружком: число 14/20 500, без основного цвета", () => {
   const css = readFileSync("src/ui/css/76-calendars.css", "utf8");
   expect(css).toContain(
     ".pui-month-day { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--pui-radius-s); background: transparent; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }"
   );
-  expect(css).toContain('.pui-month-cell > .pui-month-day[aria-current="date"] { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }');
-  expect(css).toContain(".pui-week-day[data-today] > .pui-week-number { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }");
-  expect(css).toContain('.pui-month-mini-day[aria-current="date"] { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }');
-  // Сегодня в днях месяца и недели не залито: основной цвет остаётся только у отметки сегодня на шкале
-  const todays = [...css.matchAll(/\n {2}([^{}\n]*(?:aria-current="date"\]|data-today\])[^{}\n]*) \{([^}]*)\}/g)].filter(([, selector]) => !selector!.includes("timeline"));
+  const black = "{ border-radius: 999px; background: var(--pui-foreground); color: var(--pui-card); }";
+  for (const day of ['.pui-month-cell > .pui-month-day[aria-current="date"]', ".pui-week-day[data-today] > .pui-week-number", ".pui-week-pick[data-today] > .pui-week-pick-number", '.pui-month-mini-day[aria-current="date"]'])
+    expect(css).toContain(`${day} ${black}`);
+  // Основным цветом сегодня не отмечен нигде, колонка дня не залита
+  const todays = [...css.matchAll(/\n {2}([^{}\n]*(?:aria-current="date"\]|data-today\])[^{}\n]*) \{([^}]*)\}/g)]
   expect(todays.length).toBeGreaterThanOrEqual(4);
+  expect(css).not.toContain(".pui-timeline-cell[data-today]");
   expect(todays.filter(([, , body]) => body!.includes("pachca-primary")).map(([, selector]) => selector)).toEqual([]);
   // Число в кнопке дня 500: жирным сегодня не бывает
   expect(css).not.toContain("font-weight: 700");
   // Строки событий встают под число 28: 4 + 28 + 2
   expect(css).toMatch(/\.pui-month \{ --pui-month-top: 34px; --pui-month-pitch: 22px; --pui-month-chip: 20px;/);
   expect(css).toContain("top: calc(var(--pui-month-top) + var(--pui-month-lane) * var(--pui-month-pitch));");
+});
+
+function Events({ view = "2weeks", rows = true, onDate = () => {}, onRow }: { view?: CalendarView; rows?: boolean; onDate?: (date: string) => void; onRow?: (row: { id: number; name: string }) => void }) {
+  return (
+    <Calendar
+      label="Отпуска"
+      date="2026-12-02"
+      view={view}
+      onViewChange={() => {}}
+      onDateChange={onDate}
+      events={[{ id: 1, row: 1, start: "2026-12-07", end: "2026-12-09", title: "Отпуск" }]}
+      {...(rows ? { rows: [{ id: 1, name: "Анна" }, { id: 2, name: "Борис" }] } : {})}
+      {...(onRow ? { onRowClick: onRow } : {})}
+    />
+  );
+}
+
+test("EventCalendar: с onRowClick имя строки это кнопка, без него нет", async () => {
+  const onRow = vi.fn();
+  await render(<Events onRow={onRow} />);
+  await press(all(".pui-timeline-who > button.pui-person")[1]!);
+  expect(onRow).toHaveBeenCalledWith({ id: 2, name: "Борис" });
+  await render(<Events />);
+  expect(all(".pui-timeline-who > button")).toHaveLength(0);
+});
+
+test("EventCalendar: одна панель с месяцем и днями, стрелки листают период, строки без таблицы", async () => {
+  const onDate = vi.fn();
+  await render(<Events onDate={onDate} />);
+  expect(all(".pui-sched-head")).toHaveLength(1);
+  expect(text($(".pui-sched-title"))).toBe("Декабрь 2026");
+  expect(text($(".pui-sched-range"))).toBe("30 ноя – 13 дек");
+  // Листка с датой нет: шапка это строка, название слева и управление справа
+  expect($(".pui-sched-head").firstElementChild!.className).toBe("pui-sched-name");
+  expect(text($(".pui-events-views"))).toBe("2 недели");
+  expect(all("table")).toHaveLength(0);
+  expect(all(".pui-timeline-who .pui-person")).toHaveLength(2);
+  expect(all(".pui-timeline-bar")).toHaveLength(1);
+  await press(byLabel("Следующий период"));
+  expect(onDate).toHaveBeenLastCalledWith("2026-12-14");
+  await press($(".pui-sched-today"));
+  expect(onDate).toHaveBeenLastCalledWith("2026-12-02");
+});
+
+test("EventCalendar без строк: месяц и неделя по часам под той же панелью", async () => {
+  await render(<Events view="month" rows={false} />);
+  expect(all(".pui-sched-head")).toHaveLength(1);
+  expect(all(".pui-month")).toHaveLength(1);
+  expect($(".pui-month").getAttribute("aria-labelledby")).toBeTruthy();
+  await render(<Events key="week" view="week" rows={false} />);
+  expect(all(".pui-sched-head")).toHaveLength(1);
+  expect(all(".pui-week")).toHaveLength(1);
 });

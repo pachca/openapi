@@ -3,7 +3,7 @@ import {
   BarChart,
   Board,
   Button,
-  CalendarMonth,
+  Calendar,
   Card,
   Combobox,
   DateRangeInput,
@@ -21,7 +21,6 @@ import {
   Switch,
   Table,
   Tabs,
-  Timeline,
   Toggle,
   confirm,
   toast,
@@ -138,14 +137,14 @@ export function Types() {
       <BarChart label="Заявки" data={items} category={(row) => row.title} series={[{ label: "Заявки", value: (row) => row.title.length }]} onClick={(row) => is<Eq<typeof row, Item>>(true)} />
       {/* @ts-expect-error у графика есть подпись для диктора */}
       <BarChart data={items} category={(row) => row.title} series={[]} />
-      <CalendarMonth label="Бронь" month="2026-12" onMonthChange={() => {}} events={bookings} onEventClick={(event) => is<Eq<typeof event, Booking>>(true)} />
-      <Timeline
+      <Calendar label="Бронь" date="2026-12-01" onDateChange={() => {}} events={bookings} onEventClick={(event) => is<Eq<typeof event, Booking>>(true)} />
+      <Calendar
         label="Отпуска"
-        month="2026-12"
-        onMonthChange={() => {}}
+        date="2026-12-01"
+        onDateChange={() => {}}
         rows={[{ id: 1, name: "Анна Орлова", team: "Продажи" }] satisfies Worker[]}
         events={[]}
-        onDayClick={({ row, date }) => is<Eq<[typeof row, typeof date], [Worker, string]>>(true)}
+        onDayClick={({ row, date }) => is<Eq<[typeof row, typeof date], [Worker | undefined, string]>>(true)}
       />
       <Slider label="Громкость" value={form.values.days ?? 0} onChange={(next) => form.set("days", next)} />
       {/* @ts-expect-error у ползунка есть подпись */}

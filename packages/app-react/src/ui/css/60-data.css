@@ -32,6 +32,10 @@
   .pui-avatar-112 .pui-icon { width: 40px; height: 40px; }
   .pui-avatar-240 .pui-icon { width: 80px; height: 80px; }
   .pui-avatar-square { border-radius: var(--pui-radius-s); font-size: 14px; font-weight: 500; letter-spacing: 0; }
+  /* Узкий `Calendar` со строками: в первом столбце одна аватарка без имени, поэтому крупнее, размер 28 вместо 20 */
+  @container pui (max-width: 719.98px) {
+    .pui-timeline-name > .pui-avatar { width: 28px; height: 28px; font-size: 11px; line-height: 28px; font-weight: 700; letter-spacing: 0; }
+  }
   .pui-avatar-square.pui-avatar-20 { border-radius: calc(var(--pachca-radius) * 0.5); font-size: 12px; }
   .pui-avatar-square.pui-avatar-28 { font-size: 13px; }
   /* Квадрат приложения: у 20 и 36 скругление списков. От 48 значок приложения: доля 28% и жирная буква 26 у 48 и 44 у 88.
@@ -186,7 +190,7 @@
   .pui-table th[style], .pui-table td[style] { width: var(--pui-width); min-width: var(--pui-width); max-width: var(--pui-width); }
   .pui-table .pui-table-grow { width: 100%; min-width: 270px; max-width: 0; }
   .pui-table .pui-table-right { text-align: right; font-variant-numeric: tabular-nums; }
-  .pui-table .pui-table-first { position: sticky; left: 0; z-index: 3; background: var(--pui-card); transition: box-shadow 0.3s var(--pui-ease); }
+  .pui-table .pui-table-first { position: sticky; left: 0; z-index: 3; background: var(--pui-card); clip-path: inset(0 -6px 0 0); transition: box-shadow 0.3s var(--pui-ease); }
   .pui-table th.pui-table-first { z-index: 5; }
   .pui-table td.pui-table-first { font-size: 14px; line-height: 20px; font-weight: 500; }
   .pui-table td.pui-table-first::before { position: absolute; inset: 0; z-index: -1; content: ""; }
@@ -246,8 +250,9 @@
     .pui-table-sort:hover { color: var(--pui-foreground); }
     .pui-table-sort:hover > .pui-icon { opacity: 1; }
   }
-  /* Тень закреплённого столбца одной полосой на всю высоту: у каждой ячейки она заходит за верх и низ, а лишнее обрезано */
-  .pui-table-scroll[data-before] .pui-table-first { box-shadow: -3px 0 6px 3px var(--pui-edge); clip-path: inset(0 -6px 0 0); }
+  /* Тень закреплённого столбца одной полосой на всю высоту: у каждой ячейки она заходит за верх и низ, а лишнее обрезано.
+     Обрезка стоит всегда: пока тень гаснет, без неё она на миг вылезала на соседние ячейки */
+  .pui-table-scroll[data-before] .pui-table-first { box-shadow: -3px 0 6px 3px var(--pui-edge); }
   /* Справа есть ещё столбцы: край растворяется, как у вкладок и фильтра, в обеих темах */
   .pui-table-scroll[data-after] { -webkit-mask-image: linear-gradient(to left, transparent, #000 32px); mask-image: linear-gradient(to left, transparent, #000 32px); }
   .pui-table-scroll[data-after]:focus-visible { -webkit-mask-image: none; mask-image: none; }

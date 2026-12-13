@@ -1,12 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
-import { Icon } from "./Icon.js";
-import { Spinner } from "./Spinner.js";
-import type { Base } from "./internal/base.js";
-import { runReported } from "./internal/busy.js";
-import { cx } from "./internal/cx.js";
-import { addDays, today, WEEKDAYS_SHORT } from "./internal/dates.js";
-import { ScheduleHead } from "./internal/scheduleHead.js";
-import { SchedulePeek } from "./internal/schedulePeek.js";
+import { Icon } from "../Icon.js";
+import { Spinner } from "../Spinner.js";
+import type { Base } from "./base.js";
+import { runReported } from "./busy.js";
+import { cx } from "./cx.js";
+import { addDays, today, WEEKDAYS_SHORT } from "./dates.js";
+import { SchedulePeek } from "./schedulePeek.js";
 import {
   DAY,
   dayNumber,
@@ -22,12 +21,12 @@ import {
   weekdayTitle,
   weekStart,
   weekTitle,
-  type CalendarEvent,
+  type ScheduleEvent,
   type Span,
-} from "./internal/schedule.js";
-import { fromMinutes } from "./internal/times.js";
-import { focusVisible, isTouch } from "./internal/touch.js";
-import { warnOnce } from "./internal/warn.js";
+} from "./schedule.js";
+import { fromMinutes } from "./times.js";
+import { focusVisible, isTouch } from "./touch.js";
+import { warnOnce } from "./warn.js";
 
 /** Свободное время, которое нажали. */
 export interface CalendarSlot {
@@ -37,7 +36,7 @@ export interface CalendarSlot {
   time: string;
 }
 
-export interface CalendarWeekProps<E extends CalendarEvent> extends Base<HTMLDivElement> {
+export interface CalendarWeekProps<E extends ScheduleEvent> extends Base<HTMLDivElement> {
   /** Название календаря для экранного диктора: «Переговорка» */
   label: string;
   /** День `YYYY-MM-DD`: показана его неделя, в узком месте только он */
@@ -56,8 +55,6 @@ export interface CalendarWeekProps<E extends CalendarEvent> extends Base<HTMLDiv
   step?: 15 | 30 | 60;
   /** Высота прокручиваемой части в пикселях. @default 576 */
   height?: number;
-  /** Кнопки справа над календарём */
-  actions?: ReactNode;
 }
 
 /** Высота часа в пикселях: 0,8 пикселя на минуту. Под пальцем 64, чтобы получасовая бронь была 30 пикселей. */
@@ -89,12 +86,12 @@ const nowMinute = () => {
 function workHours(hours: readonly [number, number]): readonly [number, number] {
   const [start, end] = hours;
   if (Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end <= 24 && start < end) return hours;
-  warnOnce(`CalendarWeek: hours принимает два целых часа от 0 до 24, первый меньше второго, а получил [${hours.join(", ")}]. Взяты 8 и 20`);
+  warnOnce(`Calendar: hours принимает два целых часа от 0 до 24, первый меньше второго, а получил [${hours.join(", ")}]. Взяты 8 и 20`);
   return [8, 20];
 }
 
 /** Неделя по дням и часам для бронирований и встреч: пересекающиеся события рядом, линия текущего времени, нажатие на свободное время. В узком месте один день. Под пальцем час выше, 64 пикселя вместо 48, и событие не ниже получаса. */
-export function CalendarWeek<E extends CalendarEvent>({
+export function CalendarWeek<E extends ScheduleEvent>({
   label,
   date: given,
   onDateChange,
@@ -104,13 +101,12 @@ export function CalendarWeek<E extends CalendarEvent>({
   hours = [8, 20],
   step = 30,
   height = 576,
-  actions,
   className,
   style,
   id,
   ref,
 }: CalendarWeekProps<E>) {
-  const date = dayProp("CalendarWeek", "date", given);
+  const date = dayProp("Calendar", "date", given);
   const now = today();
   const first = weekStart(date);
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(first, index)), [first]);
@@ -139,7 +135,7 @@ export function CalendarWeek<E extends CalendarEvent>({
   const dated = useMemo(
     () =>
       (events ?? []).flatMap((event): Dated<E>[] => {
-        const span = spanOf("CalendarWeek", event.title, event.start, event.end);
+        const span = spanOf("Calendar", event.title, event.start, event.end);
         return span ? [{ event, span }] : [];
       }),
     [events]
@@ -341,33 +337,10 @@ export function CalendarWeek<E extends CalendarEvent>({
       aria-label={label}
       aria-busy={loading || undefined}
     >
-      <ScheduleHead
-        titleId={titleId}
-        title={
-          <>
-            <span className="pui-week-only-wide">{weekTitle(days[0]!, days[6]!)}</span>
-            <span className="pui-week-only-narrow">{weekdayTitle(date)}</span>
-          </>
-        }
-        steps={[
-          {
-            prev: "Предыдущая неделя",
-            next: "Следующая неделя",
-            onPrev: () => onDateChange(addDays(date, -7)),
-            onNext: () => onDateChange(addDays(date, 7)),
-            className: "pui-week-only-wide",
-          },
-          {
-            prev: "Предыдущий день",
-            next: "Следующий день",
-            onPrev: () => onDateChange(addDays(date, -1)),
-            onNext: () => onDateChange(addDays(date, 1)),
-            className: "pui-week-only-narrow",
-          },
-        ]}
-        today={!showsToday ? { onClick: () => onDateChange(now) } : date !== now ? { onClick: () => onDateChange(now), className: "pui-week-only-narrow" } : undefined}
-        actions={actions}
-      />
+      <span id={titleId} className="pui-hidden">
+        <span className="pui-week-only-wide">{weekTitle(days[0]!, days[6]!)}</span>
+        <span className="pui-week-only-narrow">{weekdayTitle(date)}</span>
+      </span>
       <div className="pui-week" style={{ "--pui-week-hour": `${hour}px` } as CSSProperties}>
         <div className="pui-week-days pui-week-only-wide" aria-hidden="true">
           <span />

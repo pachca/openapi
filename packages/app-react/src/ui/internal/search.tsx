@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Combobox as Parts } from "@base-ui/react/combobox";
 import { Icon } from "../Icon.js";
 import { ChoiceText, Tick, emptyText, matches, type ChoiceItem } from "./choice.js";
@@ -111,6 +111,17 @@ export function Rows({ items, label, picked, onScroll }: RowsProps) {
       </Parts.List>
     </>
   );
+}
+
+/** Буква на кнопке списка открывает его и начинает поиск, а не выбирает первое похожее. Пока фокус не в строке поиска, буквы копятся здесь. */
+export function typeToSearch(search: Pick<Search, "open" | "query" | "setOpen" | "setQuery">) {
+  return (event: KeyboardEvent & { preventBaseUIHandler: () => void }) => {
+    if (event.key.length !== 1 || (event.key === " " && !search.open) || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventBaseUIHandler();
+    event.preventDefault();
+    if (!search.open) search.setOpen(true);
+    search.setQuery(search.query + event.key);
+  };
 }
 
 /** Строка поиска над списком. */

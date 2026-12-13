@@ -124,7 +124,7 @@
   /* Лента на весь экран-переписку: всё место под остальным */
   .pui-scroller-fill { display: flex; flex: 1 1 0; flex-direction: column; min-height: 200px; }
   .pui-scroller-fill > .pui-scroller-box { flex: 1 1 auto; min-height: 0; }
-  /* Палец: на краю ленты прокрутка переходит к экрану, как у часов CalendarWeek, а лента не выше 70% экрана, иначе её не пролистать мимо */
+  /* Палец: на краю ленты прокрутка переходит к экрану, как у часов недели в Calendar, а лента не выше 70% экрана, иначе её не пролистать мимо */
   @media (pointer: coarse) {
     .pui-scroller-box { overscroll-behavior-y: auto; max-height: 70dvh; }
     /* Лента на весь экран сама и есть экран */

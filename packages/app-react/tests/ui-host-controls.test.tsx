@@ -90,9 +90,6 @@ test("стили: шапка экрана, шапка панели, окно и 
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-command-close \{ padding-top: max\(10px, var\(--pui-controls-bottom\)\); \}/);
   // Панель снизу в низком окне не заходит крестиком под кнопки, строка дней Timeline на экране без шапки прилипает ниже них
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-drawer \{ max-height: min\(85dvh, 640px, calc\(100dvh - var\(--pui-controls-bottom\)\)\); \}/);
-  expect(readFileSync("src/ui/css/76-calendars.css", "utf8")).toMatch(
-    /:root\[data-pachca-controls\] \.pui-page:not\(\.pui-page-inside\):not\(:has\(> \.pui-page-head\)\) > \.pui-page-body \.pui-timeline-days \{ top: max\(var\(--pui-controls-bottom\), var\(--pui-sticky-top, 0px\)\); \}/
-  );
 });
 
 test("узкая первая строка рядом с кнопками Пачки: метка по центру ряда, переключатель в рамке целиком ниже, значок календаря в ряду", () => {
@@ -101,7 +98,7 @@ test("узкая первая строка рядом с кнопками Пач
   const rules = css
     .split("\n")
     .filter((line) => line.includes(":root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body >"))
-    .map((line) => line.slice(line.search(/> \.pui-(toolbar|sched):first-child/)));
+    .map((line) => line.slice(line.search(/> \.pui-(toolbar|events):first-child/)));
   expect(rules.filter((r) => /> \.pui-toolbar-start \{ flex: 1 1 0; align-content: center; min-height: 36px; \}$/.test(r))).toHaveLength(1);
 
   const framed = rules.filter((r) => r.includes(":has(> .pui-toolbar-start > .pui-field:not(:first-child) > .pui-segments:not(.pui-segments-chips))"));
@@ -114,8 +111,8 @@ test("узкая первая строка рядом с кнопками Пач
 
   expect(rules).toEqual(
     expect.arrayContaining([
-      "> .pui-sched:first-child > .pui-sched-head { column-gap: 8px; }",
-      "> .pui-sched:first-child > .pui-sched-head > .pui-sched-nav { gap: 0; }",
+      "> .pui-events:first-child > .pui-sched-head { column-gap: 8px; }",
+      "> .pui-events:first-child > .pui-sched-head > .pui-sched-nav { gap: 0; }",
     ])
   );
 });

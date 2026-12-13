@@ -178,8 +178,8 @@
   .pui-radio:disabled::before { background: var(--pui-muted-icon); }
 
   /* Варианты в одну строку */
-  /* Переключатель из коротких вариантов. На сером фоне страницы в рамке, выбранный белый. На белом (карточка, окно, панель) без рамки, выбранный тёмный на светлой подложке. С iconOnly только значки */
-  .pui-segments { position: relative; display: flex; width: fit-content; max-width: 100%; padding: 2px; overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--pui-border-accent); border-radius: var(--pui-radius-s); background: var(--pui-background-secondary); scrollbar-width: none; }
+  /* Переключатель из коротких вариантов. Ни рамки, ни отступов вокруг вариантов: крайние стоят вровень с тем, что выше и ниже. На сером фоне страницы виден только выбранный, белый. На белом (карточка, окно, панель) без рамки, выбранный тёмный на светлой подложке. С iconOnly только значки */
+  .pui-segments { position: relative; display: flex; width: fit-content; max-width: 100%; padding: 0; overflow-x: auto; overscroll-behavior-x: contain; border: 0; border-radius: var(--pui-radius-s); background: var(--pui-background-secondary); scrollbar-width: none; }
   .pui-segments::-webkit-scrollbar { display: none; }
   :is(.pui-segments, .pui-tabs-list)[data-after] { -webkit-mask-image: linear-gradient(to left, transparent, #000 24px); mask-image: linear-gradient(to left, transparent, #000 24px); }
   :is(.pui-segments, .pui-tabs-list)[data-before] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }
@@ -208,7 +208,7 @@
 
   .pui-segment-count { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
   /* variant="chips": отдельные кнопки высотой 32, выбранная залита цветом текста, в тёмной теме светлая */
-  .pui-segments.pui-segments-chips { gap: 4px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+  .pui-segments.pui-segments-chips { gap: 4px; border-radius: 0; background: transparent; }
   .pui-segments-chips .pui-segment { min-height: 32px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); color: var(--pui-foreground); }
   .pui-segments-chips.pui-segments-icons .pui-segment { width: 32px; height: 32px; padding: 0; }
   @media (hover: hover) {

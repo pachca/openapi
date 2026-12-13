@@ -6,7 +6,7 @@ import { fromMinutes } from "./times.js";
 import { warnOnce } from "./warn.js";
 
 /** Событие календаря: встреча, бронь, отпуск, срок. */
-export interface CalendarEvent {
+export interface ScheduleEvent {
   /** Чем события отличаются */
   id: string | number;
   /** Название */

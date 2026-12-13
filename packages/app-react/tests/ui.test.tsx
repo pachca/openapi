@@ -56,13 +56,13 @@ test("из @pachca/app-react/ui видно всё, что обещано, и н�
     [
       ["Page", "Toolbar", "Stack", "Row", "Grid", "Heading", "Text", "Divider", "Markdown", "ExpandableText"],
       ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Kbd", "CopyButton", "ButtonGroup"],
-      ["Tabs", "NavTabs", "NavTab", "Accordion", "Collapsible", "Breadcrumb", "Sidebar", "Calendar"],
+      ["Tabs", "NavTabs", "NavTab", "Accordion", "Collapsible", "Breadcrumb", "Sidebar", "DatePicker"],
       ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
       ["Select", "Combobox", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "Toggle", "FileInput"],
       ["List", "ListItem", "LoadMore", "Pagination", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "Steps", "Poll", "Note", "Reaction"],
       ["Badge", "Counter", "Tag", "Dot", "Avatar", "AvatarGroup", "Person", "PersonCard", "EmojiIcon"],
       ["BarChart", "LineChart", "DonutChart", "PieChart", "RadialChart", "RadarChart", "Sparkline"],
-      ["CalendarMonth", "CalendarWeek", "Timeline", "weekStart"],
+      ["Calendar", "calendarRange", "weekStart"],
       ["Dialog", "Sheet", "Drawer", "Command", "ContextMenu", "HoverCard", "OtpInput", "Carousel", "CodeBlock", "Message", "Bubble", "Marker", "Attachment", "Gallery", "Lightbox", "MessageScroller", "Trace", "Questionnaire", "confirm", "toast", "Banner", "Empty", "Loading", "Spinner", "Skeleton", "ErrorScreen", "errorText", "Icon"],
     ]
       .flat()

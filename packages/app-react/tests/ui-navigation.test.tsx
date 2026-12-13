@@ -5,7 +5,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Breadcrumb } from "../src/ui/Breadcrumb.tsx";
 import { Pagination, pagesOf } from "../src/ui/Pagination.tsx";
-import { Calendar } from "../src/ui/Calendar.tsx";
+import { DatePicker } from "../src/ui/DatePicker.tsx";
 import { Sidebar } from "../src/ui/Sidebar.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -333,9 +333,9 @@ test("Sidebar: наведение на строку заметно на серо
   expect(css).toContain(":is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-sidebar { --pui-sidebar-hover: var(--pui-card-accent); }");
 });
 
-test("Calendar: открыт сразу на месяце выбранного дня, нажатие дня отдаёт дату, min и max закрывают дни, подпись и недоступность", async () => {
+test("DatePicker: открыт сразу на месяце выбранного дня, нажатие дня отдаёт дату, min и max закрывают дни, подпись и недоступность", async () => {
   const onChange = vi.fn();
-  await show(<Calendar label="Дата приёма" value="2026-12-09" onChange={onChange} min="2026-12-03" max="2026-12-20" />);
+  await show(<DatePicker label="Дата приёма" value="2026-12-09" onChange={onChange} min="2026-12-03" max="2026-12-20" />);
   expect($('[role="group"]').getAttribute("aria-labelledby")).not.toBeNull();
   expect($(".pui-calendar-title").textContent).toContain("Декабрь");
   expect($('[aria-selected="true"]').textContent).toBe("9");
@@ -346,16 +346,16 @@ test("Calendar: открыт сразу на месяце выбранного �
   expect(onChange).toHaveBeenLastCalledWith("2026-12-15");
   await click(day(21));
   expect(onChange).toHaveBeenCalledTimes(1);
-  await show(<Calendar label="Дата" value="" onChange={onChange} disabled />);
+  await show(<DatePicker label="Дата" value="" onChange={onChange} disabled />);
   expect($(".pui-calendar-inline").hasAttribute("inert")).toBe(true);
   expect(el.querySelector('[aria-selected="true"]')).toBeNull();
 });
 
-test("Calendar: yearArrows={false} убирает стрелки года, Shift+PageDown листает год", async () => {
+test("DatePicker: yearArrows={false} убирает стрелки года, Shift+PageDown листает год", async () => {
   const arrows = () => all(".pui-calendar-arrow").map((button) => button.getAttribute("aria-label"));
-  await show(<Calendar label="Бронь" value="2026-12-09" onChange={() => {}} />);
+  await show(<DatePicker label="Бронь" value="2026-12-09" onChange={() => {}} />);
   expect(arrows()).toEqual(["Предыдущий год", "Предыдущий месяц", "Следующий месяц", "Следующий год"]);
-  await show(<Calendar label="Бронь" value="2026-12-09" onChange={() => {}} yearArrows={false} />);
+  await show(<DatePicker label="Бронь" value="2026-12-09" onChange={() => {}} yearArrows={false} />);
   expect(arrows()).toEqual(["Предыдущий месяц", "Следующий месяц"]);
   const day = $('[aria-selected="true"] > button');
   await act(async () => void day.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", shiftKey: true, bubbles: true })));

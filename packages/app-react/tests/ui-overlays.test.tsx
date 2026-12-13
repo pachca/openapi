@@ -987,3 +987,17 @@ test("Kbd это элемент kbd", async () => {
   await render(<Kbd className="own">Esc</Kbd>);
   assert.equal(text($("kbd.pui-kbd.own")), "Esc");
 });
+
+test("Button и IconButton с href это ссылка, недоступная остаётся кнопкой", async () => {
+  await render(
+    <>
+      <Button href="https://app.pachca.com/chats/1">Написать</Button>
+      <IconButton icon="message-circle" label="Личка" href="https://app.pachca.com/chats/2" />
+      <Button href="https://app.pachca.com/chats/3" disabled>
+        Позже
+      </Button>
+    </>,
+  );
+  assert.deepEqual([...document.querySelectorAll("a.pui-button, a.pui-icon-button")].map((a) => a.getAttribute("href")), ["https://app.pachca.com/chats/1", "https://app.pachca.com/chats/2"]);
+  assert.equal(document.querySelectorAll("button.pui-button:disabled").length, 1);
+});

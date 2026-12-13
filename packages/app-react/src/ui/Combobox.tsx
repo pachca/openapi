@@ -9,7 +9,7 @@ import { cx } from "./internal/cx.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
 import { popupPadding } from "./internal/hostControls.js";
 import type { Options } from "./internal/options.js";
-import { Rows, SearchField, useSearch } from "./internal/search.js";
+import { Rows, SearchField, typeToSearch, useSearch } from "./internal/search.js";
 
 export interface ComboboxProps<V extends string = string> extends FieldBase, Base<HTMLButtonElement> {
   /** Выбранное значение, `""` пока ничего не выбрано */
@@ -96,14 +96,7 @@ export function Combobox<V extends string>({
             className="pui-choice-button"
             aria-labelledby={ids.labelId}
             aria-busy={busy || undefined}
-            onKeyDown={(event) => {
-              // Буква на поле начинает поиск, а не выбирает первое похожее. Пока фокус не в строке поиска, буквы копятся здесь
-              if (event.key.length !== 1 || (event.key === " " && !search.open) || event.ctrlKey || event.metaKey || event.altKey) return;
-              event.preventBaseUIHandler();
-              event.preventDefault();
-              if (!search.open) search.setOpen(true);
-              search.setQuery(search.query + event.key);
-            }}
+            onKeyDown={typeToSearch(search)}
           >
             <span className="pui-choice-value" data-empty={!chosen || undefined}>
               {chosen?.start !== undefined && <span className="pui-choice-start">{chosen.start}</span>}

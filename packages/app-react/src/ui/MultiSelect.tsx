@@ -17,16 +17,18 @@ export interface MultiSelectProps<V extends string = string> extends FieldBase, 
   placeholder?: string;
   /** Имя поля, его передаёт `form.field` */
   name?: string;
-  /** `filter` для строки фильтров над списком: текст со стрелкой без обводки и подписи (её читает диктор), в списке флажки без поиска. Пока ничего не выбрано, стоит `placeholder`, приглушённый, затем «Первое +2». @default "field" */
+  /** `filter` для строки фильтров над списком: текст со стрелкой без обводки и подписи (её читает диктор), в списке флажки, поиск включает `searchable`. Пока ничего не выбрано, стоит `placeholder`, приглушённый, затем «Первое +2». @default "field" */
   variant?: "field" | "filter";
+  /** Строка поиска в списке у `variant="filter"`, когда вариантов много: теги, проекты. У поля она есть всегда. @default false */
+  searchable?: boolean;
 }
 
 /** Выбор нескольких вариантов: выбранные стоят в поле, список с поиском и флажками. */
-export function MultiSelect<V extends string>({ value, onChange, options, placeholder = "Выберите значения", variant = "field", id, ref, ...rest }: MultiSelectProps<V>) {
+export function MultiSelect<V extends string>({ value, onChange, options, placeholder = "Выберите значения", variant = "field", searchable, id, ref, ...rest }: MultiSelectProps<V>) {
   const items = useMemo(() => toItems(options), [options]);
   if (variant === "filter") {
     const { label, name, disabled, className, style } = rest;
-    return <MultiFilter label={label} items={items} value={value} onChange={(next) => onChange(next as V[])} placeholder={placeholder} name={name} disabled={disabled} className={className} style={style} id={id} />;
+    return <MultiFilter label={label} items={items} value={value} onChange={(next) => onChange(next as V[])} placeholder={placeholder} name={name} disabled={disabled} className={className} style={style} id={id} searchable={searchable} />;
   }
   return (
     <MultiPicker

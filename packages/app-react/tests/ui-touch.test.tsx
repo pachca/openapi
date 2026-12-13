@@ -6,8 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { BarChart } from "../src/ui/BarChart.tsx";
 import { Board } from "../src/ui/Board.tsx";
 import { BoardCard } from "../src/ui/BoardCard.tsx";
-import { CalendarMonth } from "../src/ui/CalendarMonth.tsx";
-import { CalendarWeek } from "../src/ui/CalendarWeek.tsx";
+import { CalendarMonth, CalendarWeek, Timeline } from "./calendar-views.tsx";
 import { DonutChart } from "../src/ui/DonutChart.tsx";
 import { FileInput } from "../src/ui/FileInput.tsx";
 import { Form } from "../src/ui/Form.tsx";
@@ -20,7 +19,7 @@ import { SearchInput } from "../src/ui/SearchInput.tsx";
 import { Select } from "../src/ui/Select.tsx";
 import { Sheet } from "../src/ui/Sheet.tsx";
 import { Slider } from "../src/ui/Slider.tsx";
-import { Timeline, type TimelineEvent } from "../src/ui/Timeline.tsx";
+import type { CalendarEvent } from "../src/ui/Calendar.tsx";
 import { toast } from "../src/ui/toast.ts";
 
 // Касание на телефоне в happy-dom: «(pointer: coarse)» по выбору теста, раскладки нет, прямоугольники подставлены.
@@ -502,11 +501,11 @@ test("CalendarWeek и CalendarMonth: событие без onEventClick под �
 });
 
 const ROWS = [{ id: "anna", name: "Анна Иванова" }];
-const TRIP: TimelineEvent[] = [{ id: 7, row: "anna", start: "2026-12-14", end: "2026-12-18", title: "Командировка" }];
+const TRIP: CalendarEvent[] = [{ id: 7, row: "anna", start: "2026-12-14", end: "2026-12-18", title: "Командировка" }];
 
 test("Timeline: пальцем первое касание отмечает день над шкалой, повторное выбирает", async () => {
   const onDayClick = vi.fn();
-  await render(<Timeline label="Отпуска" month="2026-12" onMonthChange={() => {}} rows={ROWS} events={[]} onDayClick={onDayClick} />);
+  await render(<Timeline label="Отпуска" date="2026-12-01" onDateChange={() => {}} rows={ROWS} events={[]} onDayClick={onDayClick} />);
   const track = $(".pui-timeline-track");
   stubRect(track, { left: 0, width: 310, height: 36 });
   // День шириной 10 пикселей: 5 декабря с 40 по 50
@@ -525,7 +524,7 @@ test("Timeline: пальцем первое касание отмечает де
 });
 
 test("Timeline: полоса без onEventClick от касания показывает надпись и период под строкой", async () => {
-  await render(<Timeline label="Отпуска" month="2026-12" onMonthChange={() => {}} rows={ROWS} events={TRIP} />);
+  await render(<Timeline label="Отпуска" date="2026-12-01" onDateChange={() => {}} rows={ROWS} events={TRIP} />);
   const bar = $(".pui-timeline-bar");
   await tap(bar, "mouse");
   expect(all(".pui-timeline-said")).toHaveLength(0);
@@ -541,10 +540,10 @@ test("Timeline: касание рядом с узкой полосой попа�
   vi.setSystemTime(new Date(2026, 11, 2, 12));
   try {
     touch = true;
-    const duty: TimelineEvent[] = [{ id: 9, row: "anna", start: "2026-12-05", title: "Дежурство" }];
+    const duty: CalendarEvent[] = [{ id: 9, row: "anna", start: "2026-12-05", title: "Дежурство" }];
     const onEventClick = vi.fn();
-    const shown = async (props: { onEventClick?: (event: TimelineEvent) => void; onDayClick?: () => void }, key: string) => {
-      await render(<Timeline key={key} label="Дежурства" month="2026-12" onMonthChange={() => {}} rows={ROWS} events={duty} {...props} />);
+    const shown = async (props: { onEventClick?: (event: CalendarEvent) => void; onDayClick?: () => void }, key: string) => {
+      await render(<Timeline key={key} label="Дежурства" date="2026-12-01" onDateChange={() => {}} rows={ROWS} events={duty} {...props} />);
       const track = $(".pui-timeline-track");
       stubRect(track, { left: 0, width: 310, height: 32 });
       stubRect($(".pui-timeline-bar", track), { left: 40, width: 10, height: 32 });

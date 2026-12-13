@@ -3,7 +3,7 @@ import { Icon } from "../Icon.js";
 import type { IconName } from "../icons.js";
 import { addDays, addMonths, clamp, isDate, longDate, monthOf, monthTitle, today, WEEKDAYS, WEEKDAYS_SHORT, weekday, weeksOf, within } from "./dates.js";
 
-interface CalendarProps {
+interface DateGridProps {
   value: string;
   min?: string | undefined;
   max?: string | undefined;
@@ -17,7 +17,7 @@ interface CalendarProps {
 }
 
 /** Месяц с днями: стрелки, Home и End, PageUp и PageDown, с Shift на год. */
-export function Calendar({ value, min, max, range, focused, years = true, onSelect }: CalendarProps) {
+export function DateGrid({ value, min, max, range, focused, years = true, onSelect }: DateGridProps) {
   const start = () => clamp(isDate(value) ? value : today(), min, max);
   const [cursor, setCursor] = useState(start);
   const [month, setMonth] = useState(() => monthOf(cursor));

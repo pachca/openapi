@@ -420,9 +420,11 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 Обе темы, клавиатура, загрузка и ошибки в них уже есть.
 В скобках главные свойства, все с пояснениями в `node_modules/@pachca/app-react/dist/ui/<Имя>.d.ts`, значки в `icons.d.ts` там же.
 
-    Экран     Page(title, search, tabs, actions, width: full | narrow), Toolbar(actions), Card(title, description, actions, back,
+    Экран     Page(title, back, search, tabs, actions, width: full | narrow), Toolbar(actions), Card(title, description, actions, back,
               footer, onClick), Heading(level, actions, below, description, media), Text(tone, size, lines), Stack,
-              Row(justify, align), Grid(min), Divider
+              Row(justify, align), Grid(min), Divider, Split(aside, below, narrow: below | hidden) две колонки экрана записи:
+              главная и боковая 320 справа (сводка, участники, предпросмотр формы), в Page во всю ширину; в узком окне боковая
+              встаёт под главную или прячется
     Разделы   NavTabs с <NavTab render={<Link to="/notes" />} count> по адресам, Tabs(label, value, onChange, items, search) внутри экрана,
               раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta),
               Breadcrumb(items: { label, render }[]) путь к записи, Sidebar(label, items: { id, label, icon, count, render }[] или группы
@@ -441,27 +443,41 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               указателем они всплывают в первом столбце, на телефоне там «…»
     Доска     Board(label, items, itemKey, columns: { id, title, tone }[], columnOf, card, onOpen, onMove), в card
               <BoardCard title badge meta end note />
-    Опрос     Poll(label, options: { value, label, votes, voters }[], value, onChange, total, disabled) один ответ: доли, проценты
-              и кто выбрал
+    Опрос     Poll(label, options: { value, label, image?, note?, votes, voters, correct? }[], value, onChange, total, disabled,
+              multiple, confirm, results, leaders, onAdd, layout: rows | tiles): доля заливает строку, справа кто выбрал
+              и процент; с multiple или confirm (голос потом не изменить) варианты отмечают и шлют кнопкой; картинка стоит
+              справа в строке, а когда она у каждого варианта, они плиткой; results={false} прячет доли до голоса, leaders
+              отмечает победителя кубком. OptionsInput(label, value: { id, label, image?, correct? }[], onChange, min, max,
+              images, mark: one | many) список вариантов в форме одной рамкой: добавить, убрать, переставить; список
+              из буфера обмена встаёт по варианту на строку; с mark и required форма не уйдёт, пока не отмечен
+              правильный ответ.
+              BarList(label, items: { label, value?, icon?, tone? }[], total, max, more, multiple) рейтинг полосками: итоги
+              опроса на карточке в списке, отделы в сводке; строка без value стоит кружком, итоги ещё скрыты
     Стикеры   <Note tone footer onRemove removeLabel> с текстом внутри, в Grid(min={220}). Reaction(emoji, count, pressed, label,
               disabled, onClick) реакция как под сообщением: лайк, голос за идею
     Запись    Facts(items: { label, value, icon?, copy?, hideLabel? }[]): icon только короткому значению (сумма, срок, статус),
               длинному тексту, сотруднику, картинке и меткам без значка. SettingsRow(title, description, start?, below?) строка
               настроек: Switch, Select, Button и Person встают справа, Textarea, CopyField, RadioGroup, несколько Checkbox, Form
               и List сами под текстом, below опускает вниз и Input; start это Avatar 48 у шапки с названием,
-              Stat(label, value, hint, progress, trend), Progress(label, value, max), Steps(label, items: { title, state, person, date, note }[], kind) шаги
+              Stat(label, value, note, hint, progress, trend, change, info, onClick, render): note серая подпись рядом с числом,
+              trend линия под ним во всю ширину, change={{ value, label, better }} строка «↗ +12% к прошлому периоду»
+              (better "up" или "down" красит её зелёным и красным, без него серая, value null «Мало данных для сравнения»),
+              info пояснение за значком «i» в углу, onClick и render открывают плашку целиком,
+              Progress(label, value, max, segments) с segments полоса из делений
+              по одному на участника или шаг («6 из 9»), у Stat это progress={{ value, max, segments }}, Steps(label, items: { title, state, person, date, note }[], kind) шаги
     Графики   BarChart(label, data, category, series: { label, value, tone }[], stacked, orientation, values, tone(строка),
               format, onClick), LineChart(label, data, category, series, area, stacked, curve: linear | step | smooth, dots),
               DonutChart(label, data, category, value) и PieChart с теми же свойствами, RadialChart(label, data, category, value, max, shape: full | half)
-              кольца-показатели, RadarChart(label, data, category, series, area) от трёх осей, Sparkline(label, values) в строке
-              таблицы. format: number | currency | percent
+              кольца-показатели, RadarChart(label, data, category, series, area) от трёх осей, Sparkline(label, values, fromZero) в строке
+              таблицы, с fromZero шкала от нуля, как у линии Stat. format: number | currency | percent
     Календарь Calendar(label, date, onDateChange, view: month | week | 2weeks, onViewChange, views, events, rows, rowsLabel,
               onRowClick, onEventClick, onDayClick, onSlotClick, hours, step, height, actions) один на все случаи: без rows
               месяц или неделя по часам, с rows строки по дням. calendarRange(date, view) даёт дни для запроса,
               weekStart(дата) понедельник для недели
-    Значения  Badge(tone: gray | blue | green | yellow | red | purple, size: sm | md) плашка статуса или роли, md рядом с крупным
-              заголовком, Tag(tone, color, emoji?) тег Пачки: кружок и название, Counter(value), Dot(tone, children) кружок, с подписью «В сети»,
-              Person(name, src, description, presence, status, onClick?), Avatar(name, src, size, presence) точка «в сети» на аватаре,
+    Значения  Badge(tone: gray | blue | green | yellow | red | purple, size: sm | md, icon) плашка статуса или роли, md рядом
+              с крупным заголовком, icon перед текстом (clock у срока), Tag(tone, color, emoji?) тег Пачки: кружок и название, Counter(value), Dot(tone, children) кружок, с подписью «В сети»,
+              Person(name, src, description, presence, status, onClick?), Avatar(name, src, size, presence, icon, tone) точка «в сети» на аватаре,
+              с icon и tone это плашка со значком в цвете (start у SettingsRow: shape="square"),
               AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг Person или Avatar:
               карточка сотрудника при наведении или нажатии
     Текст     Markdown(text, size: md | sm, me, onMention) как сообщение в Пачке: пустая строка остаётся пустой, код в цвете
@@ -482,8 +498,10 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               групп { group }), Popover(trigger), Tooltip(content), CopyButton(value, label, copiedLabel, variant: icon | button, wide),
               ButtonGroup(label) кнопки одним блоком,
               ContextMenu(items) по правой кнопке и HoverCard(trigger) по наведению только дополняют кнопку: на телефоне их нет
-    Форма     form = useForm({ title: "", days: null as number | null }), Form(submit, onSubmit, actions) на экране,
-              FormDialog(title, submit, onSubmit, onClose) в окне, в полях {...form.field("title")}, во флажках {...form.check("ok")}
+    Форма     form = useForm({ title: "", days: null as number | null }), Form(submit, onSubmit, actions, head) на экране,
+              FormDialog(title, submit, onSubmit, onClose) в окне, в полях {...form.field("title")}, во флажках {...form.check("ok")}.
+              Длинная форма на весь экран (создание, правка): Form с head в Page с title и back. Кнопка отправки встаёт в шапку
+              справа, «Отменить» не нужна: назад ведёт стрелка
     Поля      Input(type, placeholder, maxLength), Textarea, NumberInput(min, max, unit), DateInput "2026-12-02" (today(),
               addDays(дата, дни), yearArrows), DateRangeInput(from, to, yearArrows), TimeInput "10:30", FileInput(value, multiple,
               maxSize, onFile), Checkbox и Switch(checked, icon кнопкой из значка),
@@ -496,13 +514,14 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               списком Select, MultiSelect, Combobox и PeopleSelect с variant="filter": текст со стрелкой без обводки; поиск в таком списке MultiSelect включает searchable.
               Toggle(value, onChange, multiple, wrap, variant: segments | chips): переключатель вида («Карточки», «Таблица») или
               периода от двух вариантов, с multiple несколько (дни недели), хотя бы один выбран всегда; у варианта start (значок
-              или Avatar size 20) и count, с iconOnly только значки (label подсказка); одним блоком (segments) до пяти вариантов,
-              больше variant="chips"; «включено или выключено» это Switch
+              или Avatar size 20) и count, с iconOnly только значки (label подсказка); сегментами в ряд (segments) до шести
+              коротких вариантов, больше variant="chips", несколько сразу (multiple) всегда чипами с галочкой у выбранных;
+              «включено или выключено» это Switch
     Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, actions, headerActions) панель справа,
               Drawer(title, onClose, actions) панель снизу для короткого выбора, Command(label, items: { id, label, icon, keys,
               keywords, onSelect }[] или группы { title, items }, onClose) окно поиска команд, рядом видимая кнопка, которая его открывает,
               await confirm({ title, text, confirm, danger }), toast(text, { tone: success | error | info | help, description }),
-              Banner(tone, title, actions), Empty(title, description, icon, action), Loading, Skeleton, Spinner, ErrorScreen(error,
+              Banner(tone, title, icon, actions), Empty(title, description, icon, action), Loading, Skeleton, Spinner, ErrorScreen(error,
               onRetry), errorText(ошибка)
 
 - Шапка `Page`: без `title` вкладки слева, справа от них `search` и `actions`, одна строка; с `title` две строки, сверху заголовок, поиск и
@@ -518,7 +537,9 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   одна, у календаря она в его `actions`.
 - У раздела свой адрес, `/` переводит на первый (`beforeLoad: () => { throw redirect({ to: "/notes" }) }`), запись лежит под ним
   (`/notes/$id`): так вкладка `<Link to="/notes" />` выбрана и на записи. Вкладка на `/` выбрана только на `/`.
-- На экране записи назад ведёт `back={<Link to="/notes" />}` у `Card`: серая стрелка слева от заголовка. Одно редкое действие это
+- На экране записи назад ведёт `back={<Link to="/notes" />}` у `Card`: серая стрелка слева от заголовка. Когда вкладок разделов над
+  записью нет и экран длинный, шапку ему даёт `<Page title="Опрос" back={<Link to="/" />}>`: стрелка стоит в шапке, строки при
+  прокрутке не уходят под кнопки Пачки «⋯ ✕», а у `Card` тогда нет ни заголовка, ни `back`. Одно редкое действие это
   `IconButton`, несколько в `Menu` со значком `ellipsis`. Ссылка или удаление внизу карточки записи или настроек это `footer` с
   `<Button variant="ghost" icon="trash" danger>`: строка во всю ширину под чертой. Такая же строка стоит внизу панели записи, в
   `actions` у `Sheet`. `variant="ghost"` всегда во всю ширину, а `danger` у обычной кнопки заливает её красным.

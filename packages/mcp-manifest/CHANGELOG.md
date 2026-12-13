@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.1 (2026-12-13)
+
+The bundled `pachca` and `pachca-api` skills now explain browser login with PKCE and device code login over SSH. The tools and their schemas are unchanged.
+
 ## 1.15.0 (2026-12-10)
 
 New tools for app functions and app access, and `listed` instead of `visibility`. The tools of Pachca apps (scopes `apps:*` and `app_functions:*`) are in beta, so a removed argument of theirs is not a major step. schema_version stays 1.2.0.

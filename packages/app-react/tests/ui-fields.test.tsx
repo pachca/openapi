@@ -12,6 +12,7 @@ import { FormDialog } from "../src/ui/FormDialog.js";
 import { Input } from "../src/ui/Input.js";
 import { Row } from "../src/ui/Row.js";
 import { NumberInput } from "../src/ui/NumberInput.js";
+import { Page } from "../src/ui/Page.js";
 import { SearchInput } from "../src/ui/SearchInput.js";
 import { Select } from "../src/ui/Select.js";
 import { Textarea } from "../src/ui/Textarea.js";
@@ -1189,6 +1190,96 @@ test("Form: disabled не даёт отправить, danger красит кн�
   await click(submit);
   expect(send).not.toHaveBeenCalled();
   button("Отменить");
+});
+
+test("Form: head ставит кнопку отправки в шапку Page после кнопок экрана, под полями остаётся только отказ", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const scrolled = vi.fn();
+  const had = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+  Element.prototype.scrollIntoView = scrolled; // в jsdom прокрутки нет
+  cleanups.push(() => (had ? Object.defineProperty(Element.prototype, "scrollIntoView", had) : delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView));
+  let fail = true;
+  const send = vi.fn(() => (fail ? Promise.reject(new Error("нет")) : Promise.resolve()));
+  const screen = (form: boolean) => (
+    <Page title="Новый опрос" actions={<button type="button">Черновик</button>}>
+      {form && (
+        <Form head submit="Создать опрос" onSubmit={send} actions={<button type="button">Очистить</button>}>
+          <Held start="Отпуск">{(value, set) => <Input label="Название" value={value} onChange={set} />}</Held>
+        </Form>
+      )}
+    </Page>
+  );
+  const { rerender } = await render(screen(true));
+  const submit = button("Создать опрос");
+  expect(submit.parentElement!.className).toBe("pui-page-submit");
+  expect([...one(".pui-page-actions").querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Черновик", "Очистить", "Создать опрос"]);
+  // В узкой шапке от кнопки остаётся галочка, с формой её связывает атрибут form
+  expect(submit.className).toContain("pui-button-compact");
+  expect(submit.form).toBe(one("form"));
+  expect(all(".pui-form-actions")).toHaveLength(0);
+  expect(all(".pui-form-footer")).toHaveLength(0);
+
+  await click(submit);
+  expect(send).toHaveBeenCalledTimes(1);
+  const alert = one('[role="alert"]');
+  expect(alert.textContent).toBe("Не получилось. Повторите");
+  expect(alert.parentElement!.className).toBe("pui-form-footer");
+  expect(alert.closest("form")).toBe(one("form"));
+  expect(scrolled).toHaveBeenCalledWith({ block: "center" });
+  fail = false;
+  await click(submit);
+  expect(all('[role="alert"]')).toHaveLength(0);
+
+  // Форма ушла с экрана: место в шапке убирается, кнопки экрана остаются
+  await rerender(screen(false));
+  expect(all(".pui-page-submit")).toHaveLength(0);
+  expect([...one(".pui-page-actions").querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Черновик"]);
+
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-page-submit { display: contents; }");
+  expect(css).toContain(".pui-page-submit .pui-button-primary.pui-button-compact:enabled { border-color: transparent; background: var(--pachca-primary); box-shadow: none; color: var(--pachca-primary-fg); }");
+});
+
+test("Form: head без Page с заголовком оставляет кнопку под полями и предупреждает, в окне не действует", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await render(
+    <Page>
+      <Form head submit="Создать" onSubmit={() => {}}>
+        <i />
+      </Form>
+    </Page>
+  );
+  expect(button("Создать").parentElement!.className).toBe("pui-form-actions");
+  expect(button("Создать").className).not.toContain("pui-button-compact");
+  expect(warn.mock.calls.filter(([text]) => String(text).includes("Form: head работает только на экране Page с title"))).toHaveLength(1);
+});
+
+test("Form: поле с ошибкой, которое осталось за краем прокрутки, возвращается в поле зрения", async () => {
+  const send = vi.fn();
+  await render(
+    <div data-frame style={{ overflowY: "auto" }}>
+      <Form submit="Создать" onSubmit={send}>
+        <Held start="">{(value, set) => <Input label="Название" required value={value} onChange={set} />}</Held>
+      </Form>
+    </div>
+  );
+  const frame = one("[data-frame]");
+  Object.defineProperty(frame, "scrollHeight", { value: 1000 });
+  Object.defineProperty(frame, "clientHeight", { value: 300 });
+  frame.getBoundingClientRect = () => ({ top: 0, bottom: 300 }) as DOMRect;
+  const input = labelled("Название");
+  const scrolled = vi.fn();
+  input.scrollIntoView = scrolled;
+  // Поле видно: фокуса хватает
+  input.getBoundingClientRect = () => ({ top: 40, bottom: 72 }) as DOMRect;
+  await click(button("Создать"));
+  expect(document.activeElement).toBe(input);
+  expect(scrolled).not.toHaveBeenCalled();
+  // Курсор уже в поле, а экран прокрутили к кнопке: focus() поле не покажет
+  input.getBoundingClientRect = () => ({ top: -400, bottom: -368 }) as DOMRect;
+  await click(button("Создать"));
+  expect(scrolled).toHaveBeenCalledWith({ block: "center" });
+  expect(send).not.toHaveBeenCalled();
 });
 
 // Окно с формой

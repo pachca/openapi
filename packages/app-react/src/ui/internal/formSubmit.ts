@@ -15,6 +15,27 @@ interface FormSubmit {
   recheck: () => void;
 }
 
+/** Ближайший предок, который прокручивается по вертикали. */
+function scroller(field: HTMLElement): HTMLElement | null {
+  for (let node = field.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight) return node;
+  }
+  return null;
+}
+
+/**
+ * Курсор в первое поле с ошибкой. `focus()` сам показывает поле, только когда фокус в него переходит: если курсор уже там,
+ * а экран с тех пор прокрутили до кнопки или кнопка стоит в шапке, поле осталось бы за краем. Тогда прокручиваем сами.
+ */
+function reveal(field: HTMLElement): void {
+  field.focus();
+  const frame = scroller(field)?.getBoundingClientRect();
+  if (!frame) return;
+  const box = field.getBoundingClientRect();
+  if (box.top < frame.top || box.bottom > frame.bottom) field.scrollIntoView({ block: "center" });
+}
+
 /** Отправка формы: проверка полей, занятость, отказ строкой, закрытие окна после успеха. */
 export function useFormSubmit(form: RefObject<HTMLFormElement | null>, onSubmit: () => unknown, onDone: () => void): FormSubmit {
   const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map());
@@ -54,7 +75,7 @@ export function useFormSubmit(form: RefObject<HTMLFormElement | null>, onSubmit:
       const { fields, loose, first } = checkForm(event.currentTarget);
       setProblems(fields);
       setAlert(loose);
-      if (first) return first.focus();
+      if (first) return reveal(first);
       void run(onSubmit).then((ok) => {
         if (ok && mounted.current) onDone();
       });

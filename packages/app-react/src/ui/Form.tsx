@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./Button.js";
 import type { Base } from "./internal/base.js";
@@ -6,8 +6,10 @@ import { cx } from "./internal/cx.js";
 import { useDialog } from "./internal/dialogContext.js";
 import { FormErrors } from "./internal/formErrors.js";
 import { useFormSubmit } from "./internal/formSubmit.js";
+import { usePageHead } from "./internal/pageHead.js";
 import { useOwnRef } from "./internal/refs.js";
 import { isTouch } from "./internal/touch.js";
+import { warnOnce } from "./internal/warn.js";
 
 export interface FormProps extends Base<HTMLFormElement> {
   /** Поля, одно под другим */
@@ -24,6 +26,8 @@ export interface FormProps extends Base<HTMLFormElement> {
   disabled?: boolean;
   /** Форма внутри окна, которая его не закрывает: комментарий под карточкой. Кнопка остаётся под полями */
   inline?: boolean;
+  /** Кнопка отправки в шапке экрана, справа от заголовка `Page`: экран создания или правки с длинной формой, где кнопка под полями осталась бы за прокруткой. В узкой шапке от неё остаётся синяя галочка. Отказ отправки пишется под полями и сам прокручивается в поле зрения. Нужен `Page` с `title`, в окне не действует */
+  head?: boolean;
 }
 
 // Поля формы по порядку: то, куда переходит «Далее» на клавиатуре телефона
@@ -41,13 +45,26 @@ const typed = (el: Element): el is HTMLInputElement =>
  * Форма: сама рисует кнопку отправки, проверяет поля, показывает отказ, а в `Dialog` закрывает его после успеха.
  * На телефоне клавиша ввода в строке переходит к следующему полю, а в последней отправляет форму, как на компьютере.
  */
-export function Form({ children, onSubmit, submit, actions, danger, disabled, inline, className, style, id, ref }: FormProps) {
+export function Form({ children, onSubmit, submit, actions, danger, disabled, inline, head, className, style, id, ref }: FormProps) {
   const own = useId();
   const formId = id ?? own;
   const around = useDialog();
   const dialog = inline ? null : around;
   const [form, attach] = useOwnRef(ref);
   const { busy, problems, alert, recheck, onSubmit: send } = useFormSubmit(form, onSubmit, () => dialog?.close());
+
+  // Кнопка в шапке экрана: форма просит у `Page` место и рисует кнопку туда порталом, с формой её связывает атрибут `form`
+  const page = usePageHead();
+  const inHead = Boolean(head) && !dialog;
+  if (inHead && !page) warnOnce("Form: head работает только на экране Page с title. Без шапки кнопка остаётся под полями");
+  const want = inHead ? page?.want : undefined;
+  useEffect(() => want?.(), [want]);
+  const slot = inHead ? (page?.slot ?? null) : null;
+  // Отказ отправки под полями длинной формы оказался бы за прокруткой: кнопка наверху, а строка внизу
+  const refusal = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (alert && slot) refusal.current?.scrollIntoView?.({ block: "center" });
+  }, [alert, slot]);
 
   // Клавиша ввода на телефоне: «Далее» в строке, после которой есть поле, «Готово» в последней. Своё `enterKeyHint` автора остаётся
   useLayoutEffect(() => {
@@ -59,18 +76,22 @@ export function Form({ children, onSubmit, submit, actions, danger, disabled, in
     });
   });
 
+  const line = alert && (
+    <p ref={refusal} className="pui-form-alert" role="alert">
+      {alert}
+    </p>
+  );
+  const button = (
+    <Button type="submit" form={formId} variant="primary" danger={danger} busy={busy} disabled={disabled} compactIcon={slot ? "check" : undefined}>
+      {submit}
+    </Button>
+  );
   const footer = (
     <div className={cx("pui-form-footer", dialog && "pui-form-footer-dialog")}>
-      {alert && (
-        <p className="pui-form-alert" role="alert">
-          {alert}
-        </p>
-      )}
+      {line}
       <div className="pui-form-actions">
         {dialog && actions}
-        <Button type="submit" form={formId} variant="primary" danger={danger} busy={busy} disabled={disabled}>
-          {submit}
-        </Button>
+        {button}
         {!dialog && actions}
       </div>
     </div>
@@ -105,7 +126,24 @@ export function Form({ children, onSubmit, submit, actions, danger, disabled, in
       }}
     >
       <FormErrors value={problems}>{children}</FormErrors>
-      {dialog?.footer ? createPortal(footer, dialog.footer) : footer}
+      {inHead && page ? (
+        // Пока шапка не нарисовала место, кнопки нет нигде: под полями она мелькнула бы и исчезла
+        <>
+          {line && <div className="pui-form-footer">{line}</div>}
+          {slot &&
+            createPortal(
+              <>
+                {actions}
+                {button}
+              </>,
+              slot
+            )}
+        </>
+      ) : dialog?.footer ? (
+        createPortal(footer, dialog.footer)
+      ) : (
+        footer
+      )}
     </form>
   );
 }

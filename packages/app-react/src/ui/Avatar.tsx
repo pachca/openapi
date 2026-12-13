@@ -18,6 +18,8 @@ export interface AvatarProps extends Base<HTMLSpanElement> {
   shape?: "circle" | "square";
   /** Значок вместо букв: `bot` для бота, `key-round` для токена */
   icon?: IconName;
+  /** Цвет плашки со значком, как у `Badge`: значок в строке настроек или в шапке блока. Без него плашка в цвете пространства */
+  tone?: "gray" | "blue" | "green" | "yellow" | "red" | "purple";
   /** В сети: `online` зелёная точка, `away` жёлтая (в сети, но нет на месте), `offline` без точки. Под точкой вырез в аватаре, как в Пачке. Только у круглого аватара */
   presence?: "online" | "away" | "offline";
   /** Имя написано рядом: экранный диктор не прочитает его второй раз. @default false */
@@ -41,7 +43,7 @@ function lettersOf(name: string, count: number): string {
 }
 
 /** Картинка сотрудника, чата, бота или приложения. Без картинки рисует буквы на цветном фоне. Имя видно в подсказке под указателем, на телефоне подсказки нет: аватар сотрудника без имени рядом оберните в `PersonCard`, она открывается и касанием. */
-export function Avatar({ name, src, size = 36, shape = "circle", icon, presence, decorative = false, className, style, id, ref }: AvatarProps) {
+export function Avatar({ name, src, size = 36, shape = "circle", icon, tone, presence, decorative = false, className, style, id, ref }: AvatarProps) {
   const [shown, setShown] = useState<string>();
   const [failed, setFailed] = useState<string>();
   // Адрес файла приложения держит useFileSrc: истёкший он обновит сам, а не покажет буквы
@@ -63,7 +65,7 @@ export function Avatar({ name, src, size = 36, shape = "circle", icon, presence,
         {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": dot ? `${name}, ${presenceText(dot)}` : name, ...tip })}
       >
         {/* Лицо отдельно от корня: вырез под точку маскирует только его, а точка рисуется корнем поверх */}
-        <span className={cx("pui-avatar-face", picture ? "pui-avatar-picture" : icon ? "pui-avatar-icon" : `pui-avatar-c${colorOf(name)}`)}>
+        <span className={cx("pui-avatar-face", picture ? "pui-avatar-picture" : icon ? cx("pui-avatar-icon", tone && `pui-avatar-tone-${tone}`) : `pui-avatar-c${colorOf(name)}`)}>
           {picture ? (
             <img
               key={picture}

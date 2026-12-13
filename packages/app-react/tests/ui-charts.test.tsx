@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -478,26 +479,112 @@ test("Sparkline: подпись для диктора с последним, н�
   await show(<Sparkline label="Выручка" values={[5, 5, 5]} tone="green" area={false} height={20} />);
   expect(el.querySelector(".pui-spark-fill")).toBeNull();
   expect($<HTMLElement>(".pui-spark-dot").style.top).toBe("50%");
+  // От нуля: ровный ряд идёт поверху, нули понизу, отрицательное опускает низ шкалы
+  await show(<Sparkline label="Выручка" values={[5, 5, 10]} fromZero />);
+  expect($(".pui-spark-line").getAttribute("d")).toBe("M0,500L500,500L1000,0");
+  await show(<Sparkline label="Выручка" values={[7, 7]} fromZero />);
+  expect($<HTMLElement>(".pui-spark-dot").style.top).toBe("0%");
+  await show(<Sparkline label="Выручка" values={[0, 0]} fromZero />);
+  expect($<HTMLElement>(".pui-spark-dot").style.top).toBe("100%");
+  await show(<Sparkline label="Выручка" values={[-5, 5]} fromZero />);
+  expect($(".pui-spark-line").getAttribute("d")).toBe("M0,1000L1000,0");
   await show(<Sparkline label="Выручка" values={[5, null]} />);
   expect(el.innerHTML).toBe("");
   await show(<Sparkline label="Выручка" values={[]} />);
   expect(el.innerHTML).toBe("");
 });
 
-test("Stat: с trend линия справа от числа, без него разметка прежняя", async () => {
+test("Stat: с trend линия во всю ширину под числом, без него разметка прежняя", async () => {
   const before =
     '<div class="pui-stat"><div class="pui-stat-label">Выручка</div><div class="pui-stat-value">12 500</div><div class="pui-stat-hint">за месяц</div></div>';
-  expect(renderToStaticMarkup(<Stat label="Выручка" value={12500} hint="за месяц" />).replace(/ /g, " ")).toBe(before);
-  await show(<Stat label="Выручка" value={12500} trend={[1, 3, 2]} trendTone="green" />);
-  const row = $(".pui-stat-trend");
-  expect(row.children[0]!.className).toBe("pui-stat-value");
-  const spark = $(".pui-spark", row);
-  expect(spark.classList.contains("pui-chart-green")).toBe(true);
-  expect(spark.style.width).toBe("96px");
+  expect(renderToStaticMarkup(<Stat label="Выручка" value={12500} hint="за месяц" />).replace(/\u00a0/g, " ")).toBe(before);
+  await show(<Stat label="Выручка" value={12500} hint="за месяц" trend={[1, 3, 2]} trendTone="green" />);
+  // Линия стоит своей строкой между числом и пояснением и ширину берёт у плашки
+  expect([...$(".pui-stat").children].map((child) => child.className)).toEqual(["pui-stat-label", "pui-stat-value", "pui-spark pui-chart-green", "pui-stat-hint"]);
+  const spark = $(".pui-spark");
+  expect(spark.style.width).toBe("");
+  expect(spark.style.height).toBe("32px");
   expect(spark.getAttribute("aria-label")).toBe("Выручка: последнее значение 2, наименьшее 1, наибольшее 3");
+  // Шкала линии у показателя от нуля: единица из трёх стоит на трети высоты, а не на дне
+  expect($(".pui-spark-line").getAttribute("d")).toBe("M0,666.7L500,0L1000,333.3");
   await show(<Stat label="Выручка" value={12500} trend={[1]} />);
   expect(el.querySelector(".pui-spark")).toBeNull();
   expect($(".pui-stat-value").textContent!.replace(/\s/g, " ")).toBe("12 500");
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-stat > .pui-spark .pui-spark-dot { display: none; }");
+});
+
+test("Stat: note на строке значения, change последней строкой со стрелкой, знаком и цветом", async () => {
+  const line = () => $(".pui-stat-change").textContent;
+  await show(<Stat label="Ошибки" value={56} note="0,2% вызовов" change={{ value: 12 }} />);
+  const figure = $(".pui-stat-figure");
+  expect([...figure.children].map((child) => [child.className, child.textContent])).toEqual([
+    ["pui-stat-value", "56"],
+    ["pui-stat-note", "0,2% вызовов"],
+  ]);
+  // Без better строка серая: у числа вызовов хорошей стороны нет
+  expect($(".pui-stat").lastElementChild!.className).toBe("pui-stat-change");
+  expect(line()).toBe("+12% к прошлому периоду");
+  expect($(".pui-stat-change path").getAttribute("d")).toBe("M7 7h10v10M7 17 17 7");
+  // Падение ошибок это хорошо: зелёная строка, стрелка вниз, минус и дробь по-русски, диктору сказано словами
+  await show(<Stat label="Ошибки" value={56} change={{ value: -3.52, better: "down" }} />);
+  expect($(".pui-stat-change").className).toBe("pui-stat-change pui-stat-change-good");
+  expect(line()).toBe("−3,5% к прошлому периоду, это лучше");
+  expect($(".pui-stat-change path").getAttribute("d")).toBe("M0 0m7 7 10 10M17 7v10H7");
+  await show(<Stat label="Ошибки" value={56} change={{ value: 12, better: "down", label: "к ноябрю" }} />);
+  expect($(".pui-stat-change").className).toBe("pui-stat-change pui-stat-change-bad");
+  expect(line()).toBe("+12% к ноябрю, это хуже");
+  await show(<Stat label="Выручка" value={56} change={{ value: 4, better: "up" }} />);
+  expect($(".pui-stat-change").className).toBe("pui-stat-change pui-stat-change-good");
+  // Сравнить не с чем и без изменений: серая строка без стрелки
+  await show(<Stat label="Ошибки" value={0} change={{ value: null, better: "down" }} />);
+  expect([$(".pui-stat-change").className, line(), el.querySelector(".pui-stat-change svg")]).toEqual(["pui-stat-change", "Мало данных для сравнения", null]);
+  await show(<Stat label="Ошибки" value={0} change={{ value: 0, better: "down" }} />);
+  expect([$(".pui-stat-change").className, line()]).toEqual(["pui-stat-change", "0% к прошлому периоду"]);
+  // Пустая подпись строку значения не меняет
+  await show(<Stat label="Ошибки" value={56} note="" />);
+  expect(el.querySelector(".pui-stat-figure")).toBeNull();
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-stat-change-good { color: var(--pachca-green); }");
+  expect(css).toContain(".pui-stat-change-bad { color: var(--pachca-red); }");
+  expect(css).toContain(".pui-stat-figure { display: flex; align-items: baseline; gap: 8px; min-width: 0; }");
+});
+
+test("Stat: info ставит значок с пояснением, onClick и render открывают всю плашку", async () => {
+  const opened = vi.fn();
+  await show(<Stat label="Ошибки" value={56} info="Вызовы, которые закончились отказом" onClick={opened} />);
+  const stat = $(".pui-stat");
+  expect(stat.className).toBe("pui-stat pui-stat-opens");
+  // Название и есть кнопка: её область нажатия растянута на плашку, а значок пояснения стоит поверх
+  const open = $<HTMLButtonElement>(".pui-stat-label > button.pui-open.pui-stat-open");
+  expect(open.textContent).toBe("Ошибки");
+  const info = $<HTMLButtonElement>(".pui-stat > button.pui-stat-info");
+  expect(info.getAttribute("aria-label")).toBe("Пояснение «Ошибки»");
+  expect(document.querySelector(".pui-stat-tip")).toBeNull();
+  await click(info);
+  expect(opened).not.toHaveBeenCalled();
+  const panel = document.querySelector<HTMLElement>(".pui-popup.pui-stat-tip");
+  assert.ok(panel);
+  expect(panel.textContent).toBe("Вызовы, которые закончились отказом");
+  expect(panel.getAttribute("aria-labelledby")).toBe(info.id);
+  await press(panel, "Escape");
+  await click(open);
+  expect(opened).toHaveBeenCalledTimes(1);
+  await show(<Stat label="Ошибки" value={56} render={<a href="/errors" />} />);
+  const link = $<HTMLAnchorElement>(".pui-stat-label > a.pui-open.pui-stat-open");
+  expect([link.getAttribute("href"), link.textContent]).toEqual(["/errors", "Ошибки"]);
+  expect(el.querySelector(".pui-stat-info")).toBeNull();
+  await show(<Stat label="Ошибки" value={56} />);
+  expect($(".pui-stat").className).toBe("pui-stat");
+  expect($(".pui-stat-label").innerHTML).toBe("Ошибки");
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  // Наведение только там, где оно есть, палец получает место нажатия 44 вокруг значка 18
+  expect(css).toMatch(/@media \(hover: hover\) \{\n    :where\(\.pui-stat-opens\):hover \{ background-image: linear-gradient\(var\(--pui-card-accent\), var\(--pui-card-accent\)\); \}\n    \.pui-stat-info:hover \{ color: var\(--pachca-primary\); \}/);
+  // Область нажатия названия лежит поверх линии, значок пояснения поверх неё
+  expect(css).toContain(".pui-stat-open::after { z-index: 1; }");
+  expect(css).toContain(".pui-stat-opens > .pui-stat-info { z-index: 2; }");
+  expect(css).toMatch(/@media \(pointer: coarse\) \{\n    \.pui-stat-info::after \{ content: ""; position: absolute; inset: -13px; \}/);
+  expect(css).toContain(".pui-stat:has(> .pui-stat-info) > .pui-stat-label { padding-right: 24px; }");
 });
 
 test("графики принимают класс, стиль, id и ref", async () => {

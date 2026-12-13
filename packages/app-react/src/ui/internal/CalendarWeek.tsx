@@ -4,6 +4,8 @@ import { Spinner } from "../Spinner.js";
 import type { Base } from "./base.js";
 import { runReported } from "./busy.js";
 import { cx } from "./cx.js";
+import { DayStrip } from "./dayStrip.js";
+import { EventWords } from "./eventWords.js";
 import { addDays, today, WEEKDAYS_SHORT } from "./dates.js";
 import { SchedulePeek } from "./schedulePeek.js";
 import {
@@ -43,13 +45,15 @@ export interface CalendarWeekProps<E extends ScheduleEvent> extends Base<HTMLDiv
   date: string;
   /** Листают недели или дни. Загрузите события недели `weekStart(date)` */
   onDateChange: (date: string) => unknown;
+  /** Растёт с каждым «Сегодня»: прокрутить к текущему времени */
+  jump?: number;
   /** События. Пока `undefined`, календарь показывает загрузку */
   events: readonly E[] | undefined;
   /** Нажатие на событие. Без него на телефоне и планшете касание события показывает его название целиком и время в панели у события, мышью они видны в подсказке */
   onEventClick?: (event: E) => unknown;
   /** Нажатие на свободное время: например, забронировать с этого времени. На телефоне первое касание показывает время, повторное касание по нему выбирает его */
   onSlotClick?: (slot: CalendarSlot) => unknown;
-  /** Рабочие часы: остальные затенены, прокрутка начинается с первого. @default [8, 20] */
+  /** Рабочие часы: прокрутка начинается с первого, Home и End с клавиатуры ведут к началу и концу. @default [8, 20] */
   hours?: readonly [number, number];
   /** Шаг свободного времени в минутах. @default 30 */
   step?: 15 | 30 | 60;
@@ -95,6 +99,7 @@ export function CalendarWeek<E extends ScheduleEvent>({
   label,
   date: given,
   onDateChange,
+  jump = 0,
   events,
   onEventClick,
   onSlotClick,
@@ -116,6 +121,8 @@ export function CalendarWeek<E extends ScheduleEvent>({
   const body = useRef<HTMLDivElement>(null);
   const focusing = useRef(false);
   const scrolledFor = useRef("");
+  const jumped = useRef(jump);
+  const toNow = useRef(false);
   const [hover, setHover] = useState<{ day: string; minute: number; touch?: boolean } | null>(null);
   // Чем нажали колонку: палец сначала показывает время, а выбирает повторным касанием
   const pointer = useRef("mouse");
@@ -173,14 +180,27 @@ export function CalendarWeek<E extends ScheduleEvent>({
     return { allDay: whole.map((item, index) => ({ ...item, lane: laneOf[index]! })), pieces: byDay };
   }, [dated, days, first, shortest]);
 
-  // Прокрутка к началу рабочего дня или к раннему событию: при открытии, на новой неделе и когда события пришли
+  // Прокрутка к началу рабочего дня или к раннему событию: при открытии, на новой неделе и когда события пришли.
+  // После «Сегодня» вместо этого к текущему времени: линия на трети высоты
   useEffect(() => {
+    if (jumped.current !== jump) {
+      jumped.current = jump;
+      toNow.current = true;
+      // Неделя с сегодняшним днём уже на экране: крутить сразу, иначе дождаться её
+      if (showsToday) scrolledFor.current = "";
+    }
     const key = `${first}|${loading}`;
     if (!body.current || scrolledFor.current === key) return;
     scrolledFor.current = key;
+    if (toNow.current && showsToday) {
+      body.current.scrollTop = Math.max(0, (nowMinute() * hour) / 60 - body.current.clientHeight / 3);
+      // Пока событий нет, желание не выполнено: когда придут, не уезжать к началу дня
+      if (!loading) toNow.current = false;
+      return;
+    }
     const starts = pieces.flat().filter((piece) => !piece.cutTop).map((piece) => Math.floor(piece.from / 60) * 60);
     body.current.scrollTop = Math.max(0, (Math.min(workStart * 60, ...starts) * hour) / 60 - 8);
-  }, [first, loading, pieces, workStart, hour]);
+  }, [first, loading, pieces, workStart, hour, jump, showsToday]);
 
   useEffect(() => {
     if (!showsToday) return;
@@ -271,7 +291,7 @@ export function CalendarWeek<E extends ScheduleEvent>({
       style={{ top: toPx(minute) + 1, height: Math.max(lowest, toPx(slotStep)) - 1 }}
       aria-hidden="true"
     >
-      {tapped && <Icon name="plus" size={12} />}
+      <Icon name="plus" size={12} />
       {timeText(minute)}
     </span>
   );
@@ -285,12 +305,16 @@ export function CalendarWeek<E extends ScheduleEvent>({
     const range = timeRange(minuteIn(span.start, span.from), minuteIn(span.end, span.to));
     const look = roomy ? (
       <>
-        <span className="pui-week-name">{event.title}</span>
+        <span className="pui-week-name">
+          <EventWords event={event} />
+        </span>
         <span className="pui-week-time">{range}</span>
       </>
     ) : (
       <span className="pui-week-line">
-        <span className="pui-week-name">{event.title}</span>
+        <span className="pui-week-name">
+          <EventWords event={event} />
+        </span>
         <span className="pui-week-time">{timeText(minuteIn(span.start, span.from))}</span>
       </span>
     );
@@ -301,7 +325,7 @@ export function CalendarWeek<E extends ScheduleEvent>({
         height: tall,
         left: `calc((100% - 6px) * ${item.column} / ${item.columns})`,
         width: `calc((100% - 6px) / ${item.columns} - 2px)`,
-        "--pui-week-lines": Math.max(1, Math.floor((tall - 4 - (roomy ? 16 : 0)) / 16)),
+        "--pui-week-lines": Math.max(1, Math.floor((tall - 8 - (roomy ? 16 : 0)) / 16)),
       } as CSSProperties,
       "data-cut": item.cutTop && item.cutBottom ? "both" : item.cutTop ? "top" : item.cutBottom ? "bottom" : undefined,
     };
@@ -344,12 +368,7 @@ export function CalendarWeek<E extends ScheduleEvent>({
       <div className="pui-week" style={{ "--pui-week-hour": `${hour}px` } as CSSProperties}>
         <div className="pui-week-days pui-week-only-wide" aria-hidden="true">
           <span />
-          {days.map((day, index) => (
-            <span key={day} className="pui-week-day" data-today={day === now || undefined} data-weekend={index > 4 || undefined}>
-              <span className="pui-week-weekday">{WEEKDAYS_SHORT[index]}</span>
-              <span className="pui-week-number">{Number(day.slice(8))}</span>
-            </span>
-          ))}
+          <DayStrip days={days} names today={now} />
         </div>
         <div className="pui-week-strip pui-week-only-narrow" role="group" aria-label="Дни недели">
           {days.map((day, index) => (
@@ -386,16 +405,16 @@ export function CalendarWeek<E extends ScheduleEvent>({
                 const text = spanLabel(item.event.title, item.span);
                 return onEventClick ? (
                   <button key={item.event.id} type="button" {...props} aria-label={text} onClick={() => open(item.event)}>
-                    {item.event.title}
+                    <EventWords event={item.event} />
                   </button>
                 ) : touch ? (
                   <SchedulePeek key={item.event.id} {...props} name={item.event.title} span={item.span} tone={item.event.tone}>
-                    {item.event.title}
+                    <EventWords event={item.event} />
                   </SchedulePeek>
                 ) : (
                   <div key={item.event.id} {...props} title={text}>
                     <span aria-hidden="true" className="pui-week-look">
-                      {item.event.title}
+                      <EventWords event={item.event} />
                     </span>
                     <span className="pui-hidden">{text}</span>
                   </div>
@@ -432,14 +451,7 @@ export function CalendarWeek<E extends ScheduleEvent>({
                   onFocus={(event) => event.target === event.currentTarget && focusVisible(event.currentTarget) && setFocused(true)}
                   onBlur={(event) => event.target === event.currentTarget && setFocused(false)}
                 >
-                  {weekend ? (
-                    <span className="pui-week-off" style={{ top: 0, bottom: 0 }} />
-                  ) : (
-                    <>
-                      {workStart > 0 && <span className="pui-week-off" style={{ top: 0, height: workStart * hour }} />}
-                      {workEnd < 24 && <span className="pui-week-off" style={{ top: workEnd * hour, bottom: 0 }} />}
-                    </>
-                  )}
+                  {weekend && <span className="pui-week-off" style={{ top: 0, bottom: 0 }} />}
                   {hover?.day === day && !(focused && day === date && hover.minute === slot) && ghost(hover.minute, false, hover.touch)}
                   {focused && day === date && ghost(slot, true)}
                   {day === now && <span className="pui-week-now" style={{ top: toPx(minuteNow) }} />}

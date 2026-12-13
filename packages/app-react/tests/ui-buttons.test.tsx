@@ -99,7 +99,8 @@ test("Button: danger заливает кнопку, строка во всю ш�
   expect(row!.className).toContain("pui-button-ghost pui-button-danger");
   for (const button of [ghost, row, quiet]) expect(button!.classList.contains("pui-wide")).toBe(true);
   expect(ghost!.className).toContain("pui-button-ghost pui-button-danger");
-  expect(link!.className).toContain("pui-button-link pui-button-danger");
+  // Красной ссылки нет: та же залитая кнопка
+  expect(link!.className).toContain("pui-button-primary pui-button-danger");
   for (const button of [primary, secondary, ghost, link]) expect(button!.hasAttribute("danger")).toBe(false);
   expect(plain!.classList.contains("pui-button-danger")).toBe(false);
   // Главная залита красным, у остальных красная подпись
@@ -288,4 +289,18 @@ test("ButtonGroup: тихая часть в рамке группы с обыч�
   );
   expect(rule(`${G} > .pui-button-primary:enabled:not(:nth-child(1 of .pui-button, .pui-icon-button))::before`)).toBeTruthy();
   expect(rule(`${G} > :is(.pui-button, .pui-icon-button):not(:nth-child(1 of .pui-button, .pui-icon-button))`)?.body).toContain("margin-inline-start: 1px;");
+});
+
+test("Строка без фона одного размера, маленькой она бывает только в группе", async () => {
+  await show(
+    <>
+      <Button variant="ghost" size="sm" icon="download">Скачать</Button>
+      <ButtonGroup label="Действия">
+        <Button variant="ghost" size="sm">Ещё</Button>
+      </ButtonGroup>
+    </>
+  );
+  const [row, grouped] = all("button");
+  expect(row!.classList.contains("pui-button-md")).toBe(true);
+  expect(grouped!.classList.contains("pui-button-sm")).toBe(true);
 });

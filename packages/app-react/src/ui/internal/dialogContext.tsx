@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { GroupContext } from "./group.js";
+import { GroupContext, InlineContext } from "./group.js";
 
 interface DialogHandle {
   /** Закрыть это окно. После того как оно закрылось, ничего не делает: чужое окно поздний ответ не тронет */
@@ -14,7 +14,9 @@ const DialogContext = createContext<DialogHandle | null>(null);
 export function DialogScope({ handle, children }: { handle: DialogHandle; children: ReactNode }) {
   return (
     <GroupContext value={false}>
-      <DialogContext value={handle}>{children}</DialogContext>
+      <InlineContext value={false}>
+        <DialogContext value={handle}>{children}</DialogContext>
+      </InlineContext>
     </GroupContext>
   );
 }

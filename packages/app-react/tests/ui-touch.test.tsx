@@ -511,16 +511,16 @@ test("Timeline: пальцем первое касание отмечает де
   // День шириной 10 пикселей: 5 декабря с 40 по 50
   await tap(track, "touch", { clientX: 45 });
   expect(onDayClick).not.toHaveBeenCalled();
-  expect($(".pui-timeline-numbers > [data-hover]").textContent).toBe("5");
+  expect($(".pui-sched-days > [data-hover]").textContent).toBe("5");
   // Отметка касания своя, цветом: серая слилась бы с выходными
   expect($(".pui-timeline-ghost[data-touch]", track).style.gridColumn).toBe("5");
   // Соседний день переносит отметку, повторное касание выбирает
   await tap(track, "touch", { clientX: 75 });
   expect(onDayClick).not.toHaveBeenCalled();
-  expect($(".pui-timeline-numbers > [data-hover]").textContent).toBe("8");
+  expect($(".pui-sched-days > [data-hover]").textContent).toBe("8");
   await tap(track, "touch", { clientX: 79 });
   expect(onDayClick).toHaveBeenLastCalledWith({ row: ROWS[0], date: "2026-12-08" });
-  expect(all(".pui-timeline-numbers > [data-hover]")).toHaveLength(0);
+  expect(all(".pui-sched-days > [data-hover]")).toHaveLength(0);
 });
 
 test("Timeline: полоса без onEventClick от касания показывает надпись и период под строкой", async () => {
@@ -562,7 +562,7 @@ test("Timeline: касание рядом с узкой полосой попа�
     // С onDayClick касание свободного дня рядом отмечает день, а не полосу
     track = await shown({ onEventClick, onDayClick: () => {} }, "days");
     await tap(track, "touch", { clientX: 58, clientY: 16 });
-    expect($(".pui-timeline-numbers > [data-hover]").textContent).toBe("6");
+    expect($(".pui-sched-days > [data-hover]").textContent).toBe("6");
     expect(onEventClick).toHaveBeenCalledTimes(1);
     // Без onEventClick касание рядом показывает надпись и период под строкой
     track = await shown({}, "said");

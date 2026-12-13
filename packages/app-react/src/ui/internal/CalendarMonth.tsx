@@ -4,6 +4,7 @@ import { Spinner } from "../Spinner.js";
 import type { Base } from "./base.js";
 import { runReported } from "./busy.js";
 import { cx } from "./cx.js";
+import { EventWords } from "./eventWords.js";
 import { addDays, addMonths, longDate, monthOf, monthTitle, today, weekday, WEEKDAYS, WEEKDAYS_SHORT, weeksOf } from "./dates.js";
 import { plural } from "./plural.js";
 import { SchedulePeek } from "./schedulePeek.js";
@@ -175,7 +176,9 @@ export function CalendarMonth<E extends ScheduleEvent>({
       <>
         {!item.bar && <span className="pui-month-dot" />}
         {!item.bar && <span className="pui-month-time">{timeText(minuteIn(span.start, span.from))}</span>}
-        <span className="pui-month-name">{event.title}</span>
+        <span className="pui-month-name">
+          <EventWords event={event} />
+        </span>
       </>
     );
     const props = {
@@ -205,6 +208,7 @@ export function CalendarMonth<E extends ScheduleEvent>({
     <Popover
       key="more"
       width={280}
+      className="pui-month-peek"
       title={weekdayTitle(day)}
       trigger={
         <button
@@ -223,9 +227,11 @@ export function CalendarMonth<E extends ScheduleEvent>({
           {list.map(({ event, span, bar }) => {
             const look = (
               <>
-                <span className={cx("pui-month-swatch", bar && "pui-month-swatch-bar", toneClass(event.tone))} />
+                <span className={cx("pui-month-swatch", toneClass(event.tone))} />
                 {!bar && <span className="pui-month-list-time">{timeText(minuteIn(span.start, span.from))}</span>}
-                <span className="pui-month-list-name">{event.title}</span>
+                <span className="pui-month-list-name">
+                  <EventWords event={event} />
+                </span>
               </>
             );
             return onEventClick ? (
@@ -284,7 +290,7 @@ export function CalendarMonth<E extends ScheduleEvent>({
       <div ref={grid} className="pui-month" role="grid" aria-labelledby={titleId} onKeyDown={onKeyDown}>
         <div className="pui-month-weekdays" role="row">
           {WEEKDAYS_SHORT.map((name, index) => (
-            <span key={name} role="columnheader" aria-label={WEEKDAYS[index]}>
+            <span key={name} role="columnheader" aria-label={WEEKDAYS[index]} data-weekend={index > 4 || undefined}>
               {name}
             </span>
           ))}
@@ -341,7 +347,7 @@ export function CalendarMonth<E extends ScheduleEvent>({
           <div className="pui-month-mini" role="grid" aria-labelledby={titleId} onKeyDown={onKeyDown}>
             <div className="pui-month-mini-row" role="row">
               {WEEKDAYS_SHORT.map((name, index) => (
-                <span key={name} role="columnheader" aria-label={WEEKDAYS[index]}>
+                <span key={name} role="columnheader" aria-label={WEEKDAYS[index]} data-weekend={index > 4 || undefined}>
                   {name}
                 </span>
               ))}
@@ -387,7 +393,9 @@ export function CalendarMonth<E extends ScheduleEvent>({
                   <>
                     <span className={cx("pui-month-mark", toneClass(event.tone))} />
                     <span className="pui-month-item-text">
-                      <span className="pui-month-item-title">{event.title}</span>
+                      <span className="pui-month-item-title">
+                        <EventWords event={event} />
+                      </span>
                       <span className="pui-month-item-meta">{spanMeta(span)}</span>
                     </span>
                   </>

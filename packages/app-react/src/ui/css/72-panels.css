@@ -168,8 +168,10 @@
   /* Строки как пункты меню: не от края до края, а скруглённой плашкой. Текст строки встаёт по краю заголовков */
   .pui-sheet-body > .pui-list.pui-list-plain { flex: none; margin-inline: -10px; border: 0; }
   .pui-sheet-body > .pui-list.pui-list-plain :is(.pui-list-item, .pui-list-empty) { padding: 8px 10px; }
-  /* Заголовок группы в панели выглядит как подпись поля, как «Теги» в профиле Пачки */
-  .pui-sheet-body > .pui-heading-3 .pui-heading-text { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
+  /* Заголовок группы в панели выглядит как подпись поля, как «Теги» в профиле Пачки. Дата в окне «ещё» у месяца набрана так же */
+  .pui-sheet-body > .pui-heading-3 .pui-heading-text, .pui-month-peek .pui-popover-title { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
+  /* Подпись вплотную к своему списку */
+  .pui-month-peek { gap: 8px; }
   /* Заголовок части и её список это одно целое */
   .pui-sheet-body > .pui-heading + .pui-list-plain { margin-top: -16px; }
   /* Поиск под вкладками в 10 от краёв и вкладок, строки под ним вплотную */

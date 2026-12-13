@@ -55,6 +55,13 @@
   .pui-avatar-c6 { background: var(--pui-avatar-6); }
   .pui-avatar-c7 { background: var(--pui-avatar-7); }
   .pui-avatar-icon { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
+  /* Плашка со значком в цвете смысла: те же пары, что у Badge */
+  .pui-avatar-tone-gray { background: var(--pui-accent-elevated); color: var(--pui-muted); }
+  .pui-avatar-tone-blue { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
+  .pui-avatar-tone-green { background: var(--pui-green-banner); color: var(--pachca-green); }
+  .pui-avatar-tone-yellow { background: var(--pui-yellow-banner); color: var(--pui-foreground-yellow); }
+  .pui-avatar-tone-red { background: var(--pui-destructive-banner); color: var(--pui-destructive); }
+  .pui-avatar-tone-purple { background: var(--pui-purple-banner); color: var(--pui-purple); }
   .pui-avatar-picture { background: var(--pui-accent-elevated); }
   .pui-avatar-face > img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 90ms ease-in-out; }
   .pui-avatar-face > img.pui-shown { opacity: 1; }
@@ -93,10 +100,11 @@
   .pui-emoji-48 { width: 48px; height: 48px; border-radius: var(--pui-radius-m); font-size: 26px; }
 
   /* Метки и счётчики */
-  .pui-badge { display: inline-flex; flex: none; max-width: 100%; padding: 2px 8px; border-radius: 16px; font-size: 12px; line-height: 16px; font-weight: 500; vertical-align: middle; }
+  .pui-badge { display: inline-flex; flex: none; align-items: center; gap: 4px; max-width: 100%; padding: 2px 8px; border-radius: 16px; font-size: 12px; line-height: 16px; font-weight: 500; vertical-align: middle; }
   /* Выше на 4, для метки под именем в профиле */
   .pui-badge-md { padding: 4px 10px; }
   .pui-badge-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-badge > .pui-icon { flex: none; }
   .pui-badge-gray { background: var(--pui-accent-elevated); color: var(--pui-muted); }
   .pui-badge-blue { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
   .pui-badge-green { background: var(--pui-green-banner); color: var(--pachca-green); }

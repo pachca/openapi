@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { Icon } from "./Icon.js";
 import { Spinner } from "./Spinner.js";
 import type { Base } from "./internal/base.js";
 import { usePending } from "./internal/choice.js";
@@ -32,13 +33,13 @@ interface ToggleBase<V extends string> extends FieldBase, Base<HTMLDivElement> {
   iconOnly?: boolean;
   /** Переносить на новую строку, когда не помещается. `false` держит варианты в один ряд, он прокручивается вбок. Значки (`iconOnly`) всегда в один ряд. @default true */
   wrap?: boolean;
-  /** `segments` варианты одним блоком, для двух–пяти: вид, период. `chips` отдельные кнопки с обводкой, когда вариантов больше: отбор по сотрудникам, по разделам. Выбранный залит тёмным, в тёмной теме светлым. Чип не шире 240px, длинное название обрезано. Отбор над списком кладите прямо в `Toolbar`. @default "segments" */
-  variant?: "segments" | "chips";
 }
 
 interface ToggleSingle<V extends string> extends ToggleBase<V> {
-  /** Можно выбрать несколько. Последний выбранный не снимается */
+  /** Можно выбрать несколько. Последний выбранный не снимается. Несколько вариантов всегда стоят отдельными кнопками (`chips`): сегменты в ряд значат «один из». У выбранного слева галочка: по ней видно, что выбрать можно не один */
   multiple?: false;
+  /** `segments` варианты в ряд на общей серой подложке, выбранный белой плашкой с тенью, для двух–шести: вид, период, срок. Ряд с текстом скруглён, как кнопки, ряд из одних значков (`iconOnly`) с малыми углами. `chips` отдельные скруглённые кнопки с обводкой, когда вариантов больше: отбор по сотрудникам, по разделам. Выбранный чип залит основным цветом, как выбранный чат в меню Пачки. Чип не шире 240px, длинное название обрезано. Отбор над списком кладите прямо в `Toolbar`. @default "segments" */
+  variant?: "segments" | "chips";
   /** Выбранное значение */
   value: V | "";
   /** Выбрали другое значение. Вернули промис: вариант сам покажет, что сохраняет, и сообщит об отказе */
@@ -47,6 +48,8 @@ interface ToggleSingle<V extends string> extends ToggleBase<V> {
 
 interface ToggleMultiple<V extends string> extends ToggleBase<V> {
   multiple: true;
+  /** С `multiple` варианты всегда отдельными кнопками, у выбранного галочка */
+  variant?: "chips";
   /** Выбранные значения в порядке вариантов, не меньше одного */
   value: readonly V[];
   /** Отметили или сняли вариант: новый список. Вернули промис: вариант сам покажет, что сохраняет, и сообщит об отказе */
@@ -55,11 +58,13 @@ interface ToggleMultiple<V extends string> extends ToggleBase<V> {
 
 export type ToggleProps<V extends string = string> = ToggleSingle<V> | ToggleMultiple<V>;
 
-/** Переключатель из двух и больше коротких вариантов: вид («Карточки», «Таблица»), период, дни недели. Один вариант из нескольких, с `multiple` несколько, но хотя бы один выбран всегда. Слева у варианта значок или аватар, справа число. В общей рамке держите до пяти вариантов, больше показывайте с `variant="chips"`. Для «включено или выключено» берите `Switch`, для длинного списка `Select` или `MultiSelect`. */
+/** Переключатель из двух и больше коротких вариантов: вид («Карточки», «Таблица»), период, дни недели. Один вариант из нескольких, с `multiple` несколько, но хотя бы один выбран всегда. Слева у варианта значок или аватар, справа число. Сегментами в ряд держите до шести коротких вариантов, больше показывайте с `variant="chips"`, несколько сразу всегда стоят чипами с галочкой у выбранных. Для «включено или выключено» берите `Switch`, для длинного списка `Select` или `MultiSelect`. */
 export function Toggle<V extends string>(props: ToggleMultiple<V>): ReactNode;
 export function Toggle<V extends string>(props: ToggleSingle<V>): ReactNode;
 export function Toggle<V extends string>(props: ToggleProps<V>): ReactNode {
   const { value, onChange, options, name, multiple = false, iconOnly = false, wrap = true, variant = "segments", className, style, id, ref, ...field } = props;
+  // Сегменты в ряд читаются как «один из»: две плашки рядом выглядят сломанным выбором, поэтому несколько вариантов всегда чипы
+  const chips = multiple || variant === "chips";
   const ids = useField(field, id);
   const group = useId();
   const [pending, choose] = usePending(onChange as (next: V | V[]) => unknown);
@@ -80,10 +85,11 @@ export function Toggle<V extends string>(props: ToggleProps<V>): ReactNode {
   };
   return (
     <FieldFrame {...field} ids={ids} group className={className} style={style}>
-      <div {...ids.control} ref={attach} role={multiple ? "group" : "radiogroup"} aria-labelledby={ids.labelId} aria-busy={pending !== undefined || undefined} className={cx("pui-segments", wrap && !iconOnly && "pui-segments-wrap", iconOnly && "pui-segments-icons", variant === "chips" && "pui-segments-chips")} data-multiple={multiple || undefined} data-disabled={field.disabled || undefined}>
+      <div {...ids.control} ref={attach} role={multiple ? "group" : "radiogroup"} aria-labelledby={ids.labelId} aria-busy={pending !== undefined || undefined} className={cx("pui-segments", wrap && !iconOnly && "pui-segments-wrap", iconOnly && "pui-segments-icons", chips && "pui-segments-chips")} data-multiple={multiple || undefined} data-disabled={field.disabled || undefined}>
         {all.map((option) => (
           <Segment
-            full={variant === "chips" && !iconOnly}
+            full={chips && !iconOnly}
+            mark={multiple && !iconOnly}
             key={option.value}
             option={option}
             kind={multiple ? "checkbox" : "radio"}
@@ -112,11 +118,13 @@ interface SegmentProps {
   iconOnly: boolean;
   /** Чип обрезает длинное название, полное в подсказке под указателем */
   full: boolean;
+  /** Галочка слева у выбранного: так отличим выбор нескольких от выбора одного */
+  mark: boolean;
   onPick: () => void;
 }
 
 /** Один вариант переключателя. Без подписи на экране её показывает подсказка. */
-function Segment({ option, kind, name, checked, required, disabled, busy, iconOnly, full, onPick }: SegmentProps) {
+function Segment({ option, kind, name, checked, required, disabled, busy, iconOnly, full, mark, onPick }: SegmentProps) {
   const [tip, hint] = useTip(iconOnly ? option.label : null, false);
   return (
     <>
@@ -124,6 +132,11 @@ function Segment({ option, kind, name, checked, required, disabled, busy, iconOn
         <input type={kind} className="pui-segment-input" name={name} value={option.value} checked={checked} required={required} disabled={disabled} aria-label={iconOnly ? option.label : undefined} onChange={onPick} />
         <span className="pui-segment" data-busy={busy || undefined}>
           <span className="pui-segment-label">
+            {mark && (
+              <span className="pui-segment-check" aria-hidden="true">
+                <Icon name="check" size={14} />
+              </span>
+            )}
             {option.start}
             {!iconOnly && <span className="pui-segment-text">{option.label}</span>}
             {!iconOnly && option.count !== undefined && <span className="pui-segment-count">{option.count}</span>}

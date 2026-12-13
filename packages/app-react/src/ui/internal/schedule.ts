@@ -1,5 +1,6 @@
 // Общее у календарей и шкалы: разбор дат событий, дорожки, пересечения, тексты периодов.
 // День здесь строка YYYY-MM-DD, момент считается в минутах от 1970-01-01 по часам устройства без пояса.
+import type { IconName } from "../icons.js";
 import type { Tone } from "./base.js";
 import { addDays, isDate, MONTHS_OF, MONTHS_OF_SHORT as MONTHS_SHORT, today, weekday, WEEKDAYS } from "./dates.js";
 import { fromMinutes } from "./times.js";
@@ -11,6 +12,10 @@ export interface ScheduleEvent {
   id: string | number;
   /** Название */
   title: string;
+  /** Что написано на событии вместо `title` */
+  text?: string;
+  /** Значок перед надписью */
+  icon?: IconName;
   /** Начало: `YYYY-MM-DD` на весь день или `YYYY-MM-DDTHH:MM` */
   start: string;
   /** Конец: для дней последний день включительно, для времени момент окончания. Без него день или 30 минут */

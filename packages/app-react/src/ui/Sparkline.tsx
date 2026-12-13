@@ -12,6 +12,8 @@ export interface SparklineProps extends Base<HTMLSpanElement> {
   tone?: ChartTone;
   /** Залить под линией. @default true */
   area?: boolean;
+  /** Шкала от нуля, а не от наименьшего значения: высота линии показывает саму величину, ровный ряд идёт поверху, а нули понизу. Так рисует `Stat` */
+  fromZero?: boolean;
   /** Ширина в пикселях. По умолчанию во всю ширину места */
   width?: number;
   /** Высота в пикселях. @default 32 */
@@ -23,7 +25,7 @@ export interface SparklineProps extends Base<HTMLSpanElement> {
 const unit = (part: number) => Math.round(part * 10000) / 10;
 
 /** Маленькая линия без осей: как менялась величина. Ставьте рядом с числом или в `Stat` через `trend`. */
-export function Sparkline({ label, values, tone = "blue", area = true, width, height = 32, format = "number", className, style, id, ref }: SparklineProps) {
+export function Sparkline({ label, values, tone = "blue", area = true, fromZero, width, height = 32, format = "number", className, style, id, ref }: SparklineProps) {
   const points = values.map((value) => numberOf(value));
   const numbers = points.filter((value): value is number => value !== null);
   if (numbers.length < 2) return null;
@@ -31,7 +33,9 @@ export function Sparkline({ label, values, tone = "blue", area = true, width, he
   const high = Math.max(...numbers);
   const count = points.length;
   const xOf = (index: number) => index / (count - 1);
-  const yOf = (value: number) => (high > low ? 1 - (value - low) / (high - low) : 0.5);
+  // От нуля: низ шкалы это ноль (или наименьшее, если оно отрицательное), ряд из одних нулей лежит понизу
+  const floor = fromZero ? Math.min(0, low) : low;
+  const yOf = (value: number) => (high > floor ? 1 - (value - floor) / (high - floor) : fromZero ? 1 : 0.5);
   const runs: number[][] = [[]];
   points.forEach((value, index) => (value === null ? runs.push([]) : runs[runs.length - 1]!.push(index)));
   const lines = runs.filter((run) => run.length > 1);

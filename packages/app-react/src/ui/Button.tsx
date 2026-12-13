@@ -4,17 +4,17 @@ import { Spinner } from "./Spinner.js";
 import type { IconName } from "./icons.js";
 import { useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
-import { GroupContext } from "./internal/group.js";
+import { GroupContext, InlineContext } from "./internal/group.js";
 import { withRender } from "./internal/slot.js";
 
 export interface ButtonProps extends Omit<ComponentProps<"button">, "onClick" | "type"> {
   /** Текст: глагол или существительное, «Сохранить», «Заявка». Не помещается в узком месте: кончается многоточием, у `link` переносится */
   children: ReactNode;
-  /** `primary` одна на экран или окно, `secondary` обычная, `ghost` без фона и обводки, всегда во всю ширину: строка-действие внизу панели `Sheet` или в `footer` карточки, `link` ссылка в тексте. @default "secondary" */
+  /** `primary` одна на экран или окно, `secondary` обычная, `ghost` без фона и обводки, всегда во всю ширину и одного размера: строка-действие внизу панели `Sheet` или в `footer` карточки, `link` ссылка в тексте. @default "secondary" */
   variant?: "primary" | "secondary" | "ghost" | "link";
-  /** Красная, для удаления и других необратимых действий: кнопка залита красным, как в Пачке. Строка «Удалить …» внизу панели или карточки записи это `variant="ghost"` или `wide`: красная подпись без фона во всю ширину. С `variant="link"` красная ссылка */
+  /** Красная, для удаления и других необратимых действий: кнопка залита красным, как в Пачке. Строка «Удалить …» внизу панели или карточки записи это `variant="ghost"` или `wide`: красная подпись без фона во всю ширину. Красной ссылки нет: `link` с `danger` это такая же залитая кнопка */
   danger?: boolean;
-  /** `sm` для строк списка и таблицы. @default "md" */
+  /** `sm` для строк списка и таблицы. У строки без фона (`ghost`) не действует. @default "md" */
   size?: "md" | "sm";
   /** Значок перед текстом */
   icon?: IconName;
@@ -41,7 +41,7 @@ export function Button({
   children,
   variant = "secondary",
   danger = false,
-  size = "md",
+  size: asked = "md",
   icon,
   compactIcon,
   busy = false,
@@ -58,9 +58,12 @@ export function Button({
   const waiting = busy || running;
   // В группе кнопок красной бывает только главная часть
   const grouped = useContext(GroupContext);
+  const inline = useContext(InlineContext);
   const red = danger && !(grouped && variant === "secondary");
-  // Как в Пачке: без фона только строка во всю ширину, красная кнопка не во всю ширину залита. Белой с рамкой и красной подписью нет
-  const look = red && variant === "secondary" ? (wide ? "ghost" : "primary") : variant;
+  // Как в Пачке: без фона только строка во всю ширину, красная кнопка не во всю ширину залита. Белой с рамкой и красной подписью нет, красной ссылки тоже
+  const look = red && (variant === "secondary" || variant === "link") ? (wide ? "ghost" : "primary") : variant;
+  // Строка без фона одного размера. Маленькая бывает там, где кнопка стоит по своей подписи: в группе, поле и среди номеров страниц
+  const size = look === "ghost" && !grouped && !inline ? "md" : asked;
   const props = {
     ...rest,
     className: cx("pui-button", `pui-button-${look}`, red && "pui-button-danger", `pui-button-${size}`, icon && "pui-button-with-icon", !icon && compactIcon && "pui-button-compact", (wide || look === "ghost") && "pui-wide", className),

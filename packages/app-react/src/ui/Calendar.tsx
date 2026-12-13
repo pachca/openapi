@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Button } from "./Button.js";
 import { ButtonGroup } from "./ButtonGroup.js";
 import { CalendarMonth } from "./internal/CalendarMonth.js";
@@ -63,7 +63,7 @@ export interface CalendarProps<E extends CalendarEvent, R extends CalendarRow = 
   onDayClick?: (cell: { date: string; row?: R }) => unknown;
   /** Нажатие на свободное время в неделе по часам */
   onSlotClick?: (slot: CalendarSlot) => unknown;
-  /** Рабочие часы недели по часам: остальные затенены, прокрутка начинается с первого. @default [8, 20] */
+  /** Рабочие часы недели по часам: прокрутка начинается с первого (по «Сегодня» с текущего времени), Home и End с клавиатуры ведут к началу и концу. @default [8, 20] */
   hours?: readonly [number, number];
   /** Шаг свободного времени в неделе по часам, в минутах. @default 30 */
   step?: 15 | 30 | 60;
@@ -103,6 +103,7 @@ export function Calendar<E extends CalendarEvent, R extends CalendarRow = Calend
 }: CalendarProps<E, R>) {
   const titleId = useId();
   const now = today();
+  const [jump, setJump] = useState(0);
   const day = dayProp("Calendar", "date", date);
   const offered = views ?? (rows ? (["week", "2weeks", "month"] as const) : (["week", "month"] as const));
   const { from, to } = calendarRange(day, view);
@@ -137,7 +138,10 @@ export function Calendar<E extends CalendarEvent, R extends CalendarRow = Calend
         title={monthTitle(monthOf(byMonth ? from : day))}
         range={range}
         steps={steps}
-        onToday={() => onDateChange(now)}
+        onToday={() => {
+          setJump((value) => value + 1);
+          onDateChange(now);
+        }}
         actions={
           (onViewChange && offered.length > 1) || actions ? (
             <>
@@ -165,6 +169,7 @@ export function Calendar<E extends CalendarEvent, R extends CalendarRow = Calend
           <Timeline
             label={label}
             date={day}
+            jump={jump}
             view={view}
             onDateChange={onDateChange}
             rows={rows}
@@ -176,7 +181,7 @@ export function Calendar<E extends CalendarEvent, R extends CalendarRow = Calend
             {...(empty === undefined ? {} : { empty })}
           />
         ) : view === "week" ? (
-          <CalendarWeek label={label} date={day} onDateChange={onDateChange} events={titled} {...(open ? { onEventClick: open } : {})} {...(onSlotClick ? { onSlotClick } : {})} {...(hours ? { hours } : {})} {...(step ? { step } : {})} {...(height ? { height } : {})} />
+          <CalendarWeek label={label} date={day} onDateChange={onDateChange} jump={jump} events={titled} {...(open ? { onEventClick: open } : {})} {...(onSlotClick ? { onSlotClick } : {})} {...(hours ? { hours } : {})} {...(step ? { step } : {})} {...(height ? { height } : {})} />
         ) : (
           <CalendarMonth
             label={label}

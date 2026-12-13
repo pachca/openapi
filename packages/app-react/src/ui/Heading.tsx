@@ -6,7 +6,7 @@ import { HeadingRow } from "./internal/headingRow.js";
 export interface HeadingProps extends Base<HTMLDivElement> {
   /** Текст заголовка без точки в конце */
   children: ReactNode;
-  /** 1 для экрана одной записи, 2 для части экрана, 3 для группы внутри части: в панели `Sheet` это серая подпись, как у поля. @default 2 */
+  /** 1 для экрана одной записи, 2 для части экрана: размер у них один, 18, крупнее в Пачке бывают только цифры (`Stat`). 3 для группы внутри части, размер 14: в панели `Sheet` это серая подпись, как у поля. @default 2 */
   level?: 1 | 2 | 3;
   /** Кнопки справа от заголовка */
   actions?: ReactNode;

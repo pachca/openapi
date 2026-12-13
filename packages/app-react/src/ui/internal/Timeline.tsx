@@ -5,7 +5,8 @@ import { Person } from "../Person.js";
 import type { Base, Tone } from "./base.js";
 import { runReported } from "./busy.js";
 import { cx } from "./cx.js";
-import { addDays, addMonths, monthOf, monthTitle, today, weekday, WEEKDAYS_SHORT } from "./dates.js";
+import { addDays, addMonths, monthOf, monthTitle, today, weekday } from "./dates.js";
+import { DayStrip } from "./dayStrip.js";
 import { dayNumber, dayProp, dayText, lanes, periodText, spanOf, toneClass, weekStart, type ScheduleTone, type Span } from "./schedule.js";
 import { focusVisible, isTouch } from "./touch.js";
 import { warnOnce } from "./warn.js";
@@ -61,6 +62,8 @@ export interface TimelineProps<E extends TimelineEvent, R extends CalendarRow = 
   date: string;
   /** Листают месяцы или недели: загрузите полосы дней `calendarRange(date, view)` */
   onDateChange: (date: string) => unknown;
+  /** Растёт с каждым «Сегодня»: вернуть шкалу к сегодняшнему дню */
+  jump?: number;
   /** Что видно. @default "month" */
   view?: TimelineView;
   /** Название столбца с именами для чтения с экрана: «Сотрудник», «Переговорка». На экране угол над именами пустой */
@@ -116,6 +119,7 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
   label,
   date,
   onDateChange,
+  jump = 0,
   view = "month",
   rowsLabel,
   rows,
@@ -257,7 +261,8 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
     // Видно дней без столбца имён: пока сегодня помещается, шкала стоит с начала периода
     const seen = box.clientWidth - (box.scrollWidth - width);
     box.scrollLeft = (todayIndex + 1) * day > seen ? Math.max(0, todayIndex - 1) * day : 0;
-  }, [first, count, filled, todayIndex]);
+    // `jump`: «Сегодня» возвращает шкалу, даже если период тот же
+  }, [first, count, filled, todayIndex, jump]);
   // День, выбранный стрелками, не уезжает за край
   useEffect(() => {
     if (focus) scroller()?.querySelector(".pui-timeline-ghost[data-focus]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
@@ -374,14 +379,7 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
               </div>
               <div className="pui-timeline-days" role="columnheader">
                 <span className="pui-hidden">{title}</span>
-                <div className="pui-timeline-numbers" aria-hidden="true">
-                  {days.map((day, index) => (
-                    <span key={day} data-weekend={weekday(day) > 4 || undefined} data-today={index === todayIndex || undefined} data-hover={(hover?.touch && hover.day === index) || undefined}>
-                      {!byMonth && <small>{WEEKDAYS_SHORT[weekday(day)]} </small>}
-                      <b>{Number(day.slice(8))}</b>
-                    </span>
-                  ))}
-                </div>
+                <DayStrip days={days} names={!byMonth} today={now} hover={hover?.touch ? hover.day : undefined} />
               </div>
             </div>
             {loading && !filled

@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode, Ref } from "react";
 import { cx } from "./cx.js";
 import { useKeyboardFocus } from "./keyboardFocus.js";
+import { InlineContext } from "./group.js";
 
 interface ControlBoxProps {
   invalid?: boolean | undefined;
@@ -44,7 +45,9 @@ export function ControlBox({ invalid, disabled, readOnly, open, start, end, clas
       {/* Текст в конце кончается там же, где кончался бы текст поля без него: 14 от края.
           Кнопка и значок стоят у края, 3 */}
       {hasEnd && (
-        <span className="pui-control-end">{typeof end === "string" || typeof end === "number" ? <span className="pui-control-unit">{end}</span> : end}</span>
+        <span className="pui-control-end">
+          <InlineContext value={true}>{typeof end === "string" || typeof end === "number" ? <span className="pui-control-unit">{end}</span> : end}</InlineContext>
+        </span>
       )}
     </div>
   );

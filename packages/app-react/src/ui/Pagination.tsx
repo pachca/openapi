@@ -2,6 +2,7 @@ import { Button } from "./Button.js";
 import { IconButton } from "./IconButton.js";
 import type { Base } from "./internal/base.js";
 import { useBusy } from "./internal/busy.js";
+import { InlineContext } from "./internal/group.js";
 import { cx } from "./internal/cx.js";
 
 export interface PaginationProps extends Base<HTMLElement> {
@@ -68,30 +69,32 @@ export function Pagination({
           onClick={() => go(current - 1)}
         />
         <div className="pui-pagination-numbers">
-          {pagesOf(current, pages).map((item, index) =>
-            item === "gap" ? (
-              <span
-                key={`gap-${index}`}
-                className="pui-pagination-gap"
-                aria-hidden="true"
-              >
-                …
-              </span>
-            ) : (
-              <Button
-                key={item}
-                size="sm"
-                variant={item === current ? "secondary" : "ghost"}
-                className="pui-pagination-page"
-                aria-current={item === current ? "page" : undefined}
-                aria-label={`Страница ${item}`}
-                disabled={busy && item !== current}
-                onClick={() => (item === current ? undefined : go(item))}
-              >
-                {item}
-              </Button>
-            ),
-          )}
+          <InlineContext value={true}>
+            {pagesOf(current, pages).map((item, index) =>
+              item === "gap" ? (
+                <span
+                  key={`gap-${index}`}
+                  className="pui-pagination-gap"
+                  aria-hidden="true"
+                >
+                  …
+                </span>
+              ) : (
+                <Button
+                  key={item}
+                  size="sm"
+                  variant={item === current ? "secondary" : "ghost"}
+                  className="pui-pagination-page"
+                  aria-current={item === current ? "page" : undefined}
+                  aria-label={`Страница ${item}`}
+                  disabled={busy && item !== current}
+                  onClick={() => (item === current ? undefined : go(item))}
+                >
+                  {item}
+                </Button>
+              ),
+            )}
+          </InlineContext>
         </div>
         {/* В узком месте номеров нет: текущую страницу называет эта строка, и диктору тоже. В широком она скрыта вместе с display: none */}
         <span className="pui-pagination-status">

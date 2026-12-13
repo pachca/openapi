@@ -54,12 +54,12 @@ const Link = ({ to, onClick, ...rest }: ComponentProps<"a"> & { to: string }) =>
 test("из @pachca/app-react/ui видно всё, что обещано, и ничего лишнего", () => {
   expect(Object.keys(ui).sort()).toEqual(
     [
-      ["Page", "Toolbar", "Stack", "Row", "Grid", "Heading", "Text", "Divider", "Markdown", "ExpandableText"],
+      ["Page", "Toolbar", "Stack", "Row", "Grid", "Split", "Heading", "Text", "Divider", "Markdown", "ExpandableText"],
       ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Kbd", "CopyButton", "ButtonGroup"],
       ["Tabs", "NavTabs", "NavTab", "Accordion", "Collapsible", "Breadcrumb", "Sidebar", "DatePicker"],
-      ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
+      ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "OptionsInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
       ["Select", "Combobox", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "Toggle", "FileInput"],
-      ["List", "ListItem", "LoadMore", "Pagination", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "Steps", "Poll", "Note", "Reaction"],
+      ["List", "ListItem", "LoadMore", "Pagination", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "BarList", "Steps", "Poll", "Note", "Reaction"],
       ["Badge", "Counter", "Tag", "Dot", "Avatar", "AvatarGroup", "Person", "PersonCard", "EmojiIcon"],
       ["BarChart", "LineChart", "DonutChart", "PieChart", "RadialChart", "RadarChart", "Sparkline"],
       ["Calendar", "calendarRange", "weekStart"],

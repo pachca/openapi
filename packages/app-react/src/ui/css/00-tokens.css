@@ -111,6 +111,8 @@
     --pui-primary-accent: var(--pui-space-primary-accent, light-dark(color-mix(in oklab, var(--pachca-primary) 91%, black), color-mix(in oklab, var(--pachca-primary) 88%, white)));
     /* Фон выбранного в тёмной теме это треть основного цвета на тёмно-сером */
     --pui-primary-soft: var(--pui-space-primary-soft, light-dark(color-mix(in oklab, var(--pachca-primary) 10%, transparent), color-mix(in oklab, var(--pachca-primary) 32.63157895%, oklch(19.78421875% 0 0))));
+    /* Пустая часть шкалы и доля выбранного варианта опроса. В тёмной теме primary-soft почти сливается с карточкой (яркость 31% против 29%), поэтому здесь основной цвет на 36% поверх фона */
+    --pui-primary-track: light-dark(var(--pui-primary-soft), color-mix(in oklab, var(--pachca-primary) 36%, transparent));
     --pui-primary-banner: var(--pui-space-primary-banner, color-mix(in oklab, var(--pachca-primary) 12%, transparent));
     /* Обводка фокуса: основной цвет в обеих темах */
     --pui-focus: var(--pachca-primary);

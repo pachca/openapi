@@ -514,9 +514,19 @@ test("Toggle: с текстом или только значками, имя з�
   expect(radios.map((one) => one.getAttribute("aria-label"))).toEqual(["Карточки", "Таблица"]);
   await act(async () => radios[1]!.click());
   expect(onChange).toHaveBeenCalledWith("table");
-  // Один вид и на странице, и в карточке: светлая подложка, выбранный вариант цветом карточки с тенью (в тёмной теме светлее подложки)
+  // Один вид и на странице, и в карточке: варианты на общей серой подложке высотой с кнопку, выбранный белой плашкой с тенью без рамки (в тёмной теме светлее подложки)
   const css = readFileSync("src/ui/css/50-choices.css", "utf8");
-  expect(css).toContain(".pui-segment-input:checked + .pui-segment { background: var(--pui-card); color: var(--pui-foreground); box-shadow: var(--pui-shadow-md); }");
+  expect(css).toMatch(/\n  \.pui-segments \{[^}]*padding: 3px;[^}]*border-radius: min\(var\(--pachca-radius-button\), 22px\); background: var\(--pui-accent-elevated\);/);
+  // Ряд с текстом скруглён, как кнопки, и остаётся прямоугольником, когда перенёсся на вторую строку
+  expect(css).toMatch(/\n  \.pui-segment \{[^}]*min-height: 30px; padding: 4px 10px; border-radius: min\(var\(--pachca-radius-button\), 19px\);/);
+  // Под указателем у невыбранного темнеет только текст: фон на подложке спорил бы с плашкой выбранного
+  expect(css).toContain(":hover > .pui-segment-input:not(:checked, :disabled) + .pui-segment { color: var(--pui-foreground); }");
+  expect(css).toContain(".pui-segment-input:checked + .pui-segment { background: light-dark(var(--pui-button), var(--pui-button-accent)); color: var(--pui-foreground); box-shadow: light-dark(var(--pui-shadow-md), none); }");
+  // Ряд из одних значков вбок не прокручивается, плашки в нём квадратные с малыми углами
+  expect(css).toContain(".pui-segments.pui-segments-icons { border-radius: var(--pui-radius-s); overflow: visible; }");
+  expect(css).toContain(".pui-segments-icons .pui-segment { width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: var(--pui-radius-xs); }");
+  // У чипов общей подложки нет
+  expect(css).toContain(".pui-segments.pui-segments-chips { gap: 6px; padding: 0; border-radius: 0; background: transparent; }");
   expect(css).not.toMatch(/:is\(\.pui-card[^)]*\)[^{]*pui-segment/);
 });
 
@@ -742,10 +752,37 @@ test("Toggle: по умолчанию переносится по строкам
   expect(icons.querySelector(".pui-segments")!.classList.contains("pui-segments-wrap")).toBe(false);
 });
 
-test("Toggle variant=chips: отдельные кнопки, выбранная залита цветом текста, не синим", async () => {
+test("Toggle variant=chips: кнопки-пилюли, выбранная залита основным цветом, как выбранный чат в меню Пачки; несколько вариантов всегда чипами с галочкой у выбранных", async () => {
   const options = { week: "Неделя", month: "Месяц" };
   const el = await render(<Toggle label="Период" variant="chips" value="week" onChange={() => {}} options={options} />);
   expect(el.querySelector(".pui-segments")!.classList.contains("pui-segments-chips")).toBe(true);
   const css = readFileSync("src/ui/css/50-choices.css", "utf8");
-  expect(css).toContain(".pui-segments-chips .pui-segment-input:checked + .pui-segment { border-color: var(--pui-foreground); background: var(--pui-foreground); color: var(--pui-card); box-shadow: none; }");
+  // Невыбранный чип выглядит как кнопка с обводкой и как реакция: обводка, фон кнопки, тень в светлой теме; скругление берёт у сегмента
+  expect(css).toContain(".pui-segments-chips .pui-segment { min-height: 32px; border: 1px solid var(--pui-border); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); }");
+  expect(css).toContain(".pui-segments-chips .pui-segment-input:checked + .pui-segment { border-color: transparent; background: var(--pachca-primary); color: var(--pachca-primary-fg); box-shadow: none; }");
+  // При выборе обводка, фон и тень меняются вместе: обводка не перекрашивается раньше заливки
+  expect(css).toMatch(/\n  \.pui-segment \{[^}]*transition: color 0\.15s var\(--pui-ease\), background-color 0\.15s var\(--pui-ease\), border-color 0\.15s var\(--pui-ease\), box-shadow 0\.15s var\(--pui-ease\);/);
+  // Аватар стоит в скруглении чипа, чип из одного значка остаётся квадратным
+  expect(css).toContain(".pui-segments-chips .pui-segment:has(> .pui-segment-label > :is(.pui-avatar:first-child, .pui-segment-check:first-child + .pui-avatar)) { padding-left: 5px; }");
+  expect(css).toContain(".pui-segments-chips.pui-segments-icons .pui-segment { width: 32px; height: 32px; padding: 0; border-radius: var(--pui-radius-s); }");
+  // Выбранный под указателем не меняется; с multiple нажатие снимает выбор, и он темнеет
+  expect(css).toContain(".pui-segments-chips[data-multiple] .pui-segment-place:hover > .pui-segment-input:checked:not(:disabled) + .pui-segment { background: var(--pui-primary-accent); }");
+  // Фокус на выбранном виден: светлая обводка внутри заливки
+  expect(css).toContain(".pui-segments-chips .pui-segment-input:checked:focus-visible + .pui-segment { outline-color: var(--pachca-primary-fg); outline-offset: -4px; }");
+  // Сегменты в ряд значат «один из»: с multiple вид чипов встаёт сам, один вариант остаётся сегментами
+  const several = await render(<Toggle multiple label="Дни" value={["week"]} onChange={() => {}} options={options} />);
+  expect(several.querySelector(".pui-segments")!.classList.contains("pui-segments-chips")).toBe(true);
+  const one = await render(<Toggle label="Период" value="week" onChange={() => {}} options={options} />);
+  expect(one.querySelector(".pui-segments")!.classList.contains("pui-segments-chips")).toBe(false);
+  // Галочка у выбранного отличает выбор нескольких от выбора одного: место под неё есть в каждом чипе с multiple и только там
+  expect(several.querySelectorAll(".pui-segment-label > .pui-segment-check:first-child > .pui-icon")).toHaveLength(2);
+  expect(several.querySelector(".pui-segment-check")!.getAttribute("aria-hidden")).toBe("true");
+  expect(el.querySelector(".pui-segment-check")).toBeNull();
+  expect(one.querySelector(".pui-segment-check")).toBeNull();
+  const icons = await render(<Toggle multiple iconOnly label="Дни" value={["week"]} onChange={() => {}} options={options} />);
+  expect(icons.querySelector(".pui-segment-check")).toBeNull();
+  // Место раскрывается вместе с заливкой: ширина, отступ и прозрачность меняются за то же время, что фон и обводка чипа
+  expect(css).toContain(".pui-segment-check { display: flex; justify-content: center; width: 0; margin-inline-end: -6px; overflow: hidden; opacity: 0; transition: width 0.15s var(--pui-ease), margin 0.15s var(--pui-ease), opacity 0.15s var(--pui-ease); }");
+  expect(css).toContain(".pui-segment-input:checked + .pui-segment .pui-segment-check { width: 14px; margin-inline-end: 0; opacity: 1; }");
+  expect(css).toContain(".pui-segment-input:checked + .pui-segment .pui-segment-check:has(+ .pui-avatar) { margin-inline-start: 5px; }");
 });

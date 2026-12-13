@@ -198,9 +198,6 @@
   .pui-spark-line { fill: none; stroke: var(--pui-chart-color); stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .pui-spark-fill { fill: var(--pui-chart-color); fill-opacity: 0.12; stroke: none; }
   .pui-spark-dot { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--pui-chart-color); translate: -50% -50%; }
-  .pui-stat-trend { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 12px; min-width: 0; }
-  .pui-stat-trend > .pui-stat-value { min-width: 0; }
-  .pui-stat-trend > .pui-spark { flex: 0 1 96px; min-width: 48px; }
 
   /* Палец: долгое касание показывает значение, а не выделяет подписи. Строки нажимаемой легенды и столбцов лёжа по 44 px */
   @media (pointer: coarse) {
@@ -218,5 +215,29 @@
     .pui-bar-seg, .pui-bar-horizontal .pui-bar-seg { animation: none; }
     .pui-bar-bar, .pui-bar-cap { transition: none; }
     .pui-chart-wait-bar, .pui-chart-wait-line, .pui-donut-wait { animation: none; }
+  }
+
+  /* Рейтинг полосками: название, число или доля и тонкая полоса под ними. Строка без значения стоит кружком, как вариант до голоса */
+  .pui-bar-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+  .pui-bar-list-row { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .pui-bar-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; font-size: 13px; line-height: 16px; }
+  .pui-bar-list-label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .pui-bar-list-label > .pui-icon { flex: none; }
+  .pui-bar-list-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-bar-list-value { flex: none; color: var(--pui-muted); font-variant-numeric: tabular-nums; }
+  .pui-bar-list-track { height: 4px; overflow: hidden; border-radius: 999px; background: var(--pui-accent-elevated); }
+  .pui-bar-list-fill { display: block; height: 100%; border-radius: inherit; background: var(--pui-muted-icon); transition: width 0.3s var(--pui-ease); }
+  .pui-bar-list-blue { --pui-bar-list-tone: var(--pachca-primary); }
+  .pui-bar-list-green { --pui-bar-list-tone: var(--pachca-green); }
+  .pui-bar-list-yellow { --pui-bar-list-tone: var(--pui-foreground-yellow); }
+  .pui-bar-list-red { --pui-bar-list-tone: var(--pui-destructive); }
+  .pui-bar-list-row[class*="pui-bar-list-"]:not(.pui-bar-list-gray) .pui-bar-list-fill { background: var(--pui-bar-list-tone, var(--pui-muted-icon)); }
+  .pui-bar-list-row:not(.pui-bar-list-gray) .pui-bar-list-label > .pui-icon { color: var(--pui-bar-list-tone, var(--pui-muted)); }
+  .pui-bar-list-row:not(.pui-bar-list-gray) .pui-bar-list-value { color: var(--pui-foreground); font-weight: 500; }
+  .pui-bar-list-dot { flex: none; width: 12px; height: 12px; border: 1px solid var(--pui-muted-icon); border-radius: 50%; }
+  .pui-bar-list-dot-many { border-radius: 4px; }
+  .pui-bar-list-more { font-size: 13px; line-height: 16px; color: var(--pui-muted); }
+  @media (prefers-reduced-motion: reduce) {
+    .pui-bar-list-fill, .pui-progress-tick { transition: none; }
   }
 }

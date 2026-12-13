@@ -86,7 +86,7 @@
   /* У залитой кнопки обводка прозрачная и берёт пиксель у отступа: от края до подписи 14, у маленькой 10 */
   .pui-button-primary { padding-inline: 13px; }
   .pui-button-sm.pui-button-primary { padding-inline: 9px; }
-  /* ghost: обычная 36 с отступами 20 и значком в 12 от подписи, маленькая 32 и 13/16, значок в 4.
+  /* ghost: обычная 36 с отступами 20 и значком в 12 от подписи. Маленькая (только в группе, поле и номерах страниц) 32 и 13/16, значок в 4.
      У маленькой отступ 4: 3 и пиксель прозрачной обводки, чтобы подложка наведения не прилегала к буквам */
   .pui-button-ghost { border-radius: var(--pui-radius-s); color: var(--pui-foreground-primary); }
   .pui-button-ghost:where(:not(.pui-button-sm)) { padding-inline: 19px; }

@@ -144,6 +144,31 @@ test("Page: с title две строки (заголовок, поиск и кн
   expect($(".pui-page-head").classList.contains("pui-page-head-search")).toBe(false);
 });
 
+test("Page: back ставит стрелку «Назад» перед заголовком, многоточие остаётся у текста", async () => {
+  await show(
+    <Page title="Опрос" back={<a href="/polls" />}>
+      тело
+    </Page>
+  );
+  const title = $(".pui-page-title");
+  expect(title.classList.contains("pui-page-title-back")).toBe(true);
+  expect([...title.children].map((c) => c.className)).toEqual(["pui-icon-button pui-icon-button-md", "pui-page-title-text"]);
+  const arrow = $<HTMLAnchorElement>(".pui-page-title > .pui-icon-button");
+  expect(arrow.tagName).toBe("A");
+  expect(arrow.getAttribute("href")).toBe("/polls");
+  expect(arrow.getAttribute("aria-label")).toBe("Назад");
+  expect($(".pui-page-title-text").textContent).toBe("Опрос");
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-page-title-back { display: flex; align-items: center; gap: 12px; overflow: visible; }");
+  // Кнопка стоит на 20 пикселях от края, как текст заголовка без стрелки: отрицательного отступа у неё нет
+  expect(css).not.toContain(".pui-page-back");
+
+  // Без стрелки заголовок остаётся простым текстом
+  await show(<Page title="Опросы">тело</Page>);
+  expect(el.querySelector(".pui-page-title > .pui-icon-button")).toBeNull();
+  expect($(".pui-page-title").children).toHaveLength(0);
+});
+
 test("Page: дорожка поиска в шапке с заголовком только при поиске, кнопки в предпоследней дорожке, в узкой шапке заголовку не меньше 96", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   // Пустая дорожка поиска забирала до 372 пикселей у заголовка: сетка растит её раньше 1fr
@@ -622,7 +647,7 @@ test("кнопка в столбце не растягивается и под �
 function Toggles({ kind }: { kind: "native" | "role" | "two" }) {
   const [on, setOn] = useState(false);
   return (
-    <SettingsRow title="Уведомлять" description={<a href="#help">Подробнее</a>}>
+    <SettingsRow title="Уведомлять" description={<a href="#help">Подробнее</a>} start={<b>У</b>}>
       {kind === "role" ? (
         <span role="switch" aria-checked={on} tabIndex={0} onClick={() => setOn(!on)} />
       ) : (
@@ -646,20 +671,44 @@ test("SettingsRow: start встаёт слева от текста, below кла
   expect(row.firstElementChild!.textContent).toBe("Б");
 });
 
-test("SettingsRow: нажатие на текст переключает единственный переключатель, ссылка в пояснении нет", async () => {
+test("SettingsRow: строка с единственным переключателем нажимается целиком, ссылка в пояснении нет", async () => {
   for (const kind of ["native", "role"] as const) {
     await show(<Toggles key={kind} kind={kind} />);
+    // Указатель над строкой говорит, что она нажимается
+    expect($(".pui-settings-row").hasAttribute("data-toggle")).toBe(true);
     await click($(".pui-settings-title"));
     expect($("output").textContent).toBe("true");
     await click($("a"));
     expect($("output").textContent).toBe("true");
     await click($(".pui-settings-description"));
     expect($("output").textContent).toBe("false");
+    // Поля строки и значок слева тоже переключают, место вокруг самого переключателя нет: там нажимают его
+    await click($(".pui-settings-row"));
+    expect($("output").textContent).toBe("true");
+    await click($(".pui-settings-start"));
+    expect($("output").textContent).toBe("false");
+    await click($(".pui-settings-control"));
+    expect($("output").textContent).toBe("false");
   }
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-settings-row[data-toggle] { cursor: pointer; }");
+});
+
+test("SettingsRow: выключенный переключатель строку не делает нажимаемой", async () => {
+  const change = vi.fn();
+  await show(
+    <SettingsRow title="Свои варианты">
+      <input type="checkbox" role="switch" disabled checked={false} onChange={change} />
+    </SettingsRow>
+  );
+  expect($(".pui-settings-row").hasAttribute("data-toggle")).toBe(false);
+  await click($(".pui-settings-title"));
+  expect(change).not.toHaveBeenCalled();
 });
 
 test("SettingsRow: двух переключателей и кнопки нажатие на текст не трогает", async () => {
   await show(<Toggles kind="two" />);
+  expect($(".pui-settings-row").hasAttribute("data-toggle")).toBe(false);
   await click($(".pui-settings-title"));
   expect($("output").textContent).toBe("false");
   const remove = vi.fn();

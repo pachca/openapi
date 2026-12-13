@@ -10,6 +10,8 @@ export const ICONS = {
   "arrow-left": "M0 0m12 19-7-7 7-7M19 12H5",
   "arrow-right": "M5 12h14M0 0m12 5 7 7-7 7",
   "arrow-up": "M0 0m5 12 7-7 7 7M12 19V5",
+  "arrow-up-right": "M7 7h10v10M7 17 17 7",
+  "arrow-down-right": "M0 0m7 7 10 10M17 7v10H7",
   "arrow-up-down": "M0 0m21 16-4 4-4-4M17 20V4M0 0m3 8 4-4 4 4M7 4v16",
   "at-sign": "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8",
   "ban": "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M0 0m4.9 4.9 14.2 14.2",

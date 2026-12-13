@@ -178,50 +178,66 @@
   .pui-radio:disabled::before { background: var(--pui-muted-icon); }
 
   /* Варианты в одну строку */
-  /* Переключатель из коротких вариантов. Ни рамки, ни отступов вокруг вариантов: крайние стоят вровень с тем, что выше и ниже. На сером фоне страницы виден только выбранный, белый. На белом (карточка, окно, панель) без рамки, выбранный тёмный на светлой подложке. С iconOnly только значки */
-  .pui-segments { position: relative; display: flex; width: fit-content; max-width: 100%; padding: 0; overflow-x: auto; overscroll-behavior-x: contain; border: 0; border-radius: var(--pui-radius-s); background: var(--pui-background-secondary); scrollbar-width: none; }
+  /* Переключатель из коротких вариантов. Варианты лежат на общей серой подложке, как поле поиска, высотой с кнопку (36): выбранный это белая плашка с тенью,
+     в тёмной теме светлее подложки, остальные текстом, под указателем темнеет только текст. Ряд с текстом скруглён, как кнопки; ряд из одних значков (iconOnly) с малыми углами.
+     Радиус ограничен числом, а не 999px: ряд, что перенёсся на вторую строку, остаётся прямоугольником со скруглёнными углами. 22 и 19 это половина высоты под пальцем */
+  .pui-segments { position: relative; display: flex; gap: 2px; width: fit-content; max-width: 100%; padding: 3px; overflow-x: auto; overscroll-behavior-x: contain; border: 0; border-radius: min(var(--pachca-radius-button), 22px); background: var(--pui-accent-elevated); scrollbar-width: none; }
   .pui-segments::-webkit-scrollbar { display: none; }
   :is(.pui-segments, .pui-tabs-list)[data-after] { -webkit-mask-image: linear-gradient(to left, transparent, #000 24px); mask-image: linear-gradient(to left, transparent, #000 24px); }
   :is(.pui-segments, .pui-tabs-list)[data-before] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }
   :is(.pui-segments, .pui-tabs-list)[data-before][data-after] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
-  .pui-segments[data-multiple] { gap: 2px; }
   .pui-segment-place { position: relative; display: flex; flex: none; min-width: max-content; cursor: pointer; }
   /* Переносится по строкам, длинный вариант переносит и свою подпись */
   .pui-segments.pui-segments-wrap { flex-wrap: wrap; row-gap: 2px; overflow: visible; }
   .pui-segments-wrap > .pui-segment-place { min-width: 0; max-width: 100%; }
   .pui-segments-wrap .pui-segment { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .pui-segment-input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-  .pui-segment { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 30px; padding: 4px 10px; border-radius: var(--pui-radius-xs); color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 500; text-align: center; white-space: nowrap; transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
+  .pui-segment { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 30px; padding: 4px 10px; border-radius: min(var(--pachca-radius-button), 19px); color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 500; text-align: center; white-space: nowrap; transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease), border-color 0.15s var(--pui-ease), box-shadow 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
   @media (hover: hover) {
-    .pui-segment-place:hover > .pui-segment { color: var(--pui-foreground); }
+    .pui-segments:not(.pui-segments-chips) .pui-segment-place:hover > .pui-segment-input:not(:checked, :disabled) + .pui-segment { color: var(--pui-foreground); }
   }
-  .pui-segment-input:checked + .pui-segment { background: var(--pui-card); color: var(--pui-foreground); box-shadow: var(--pui-shadow-md); }
-  /* В карточке рамки нет, но её рамка и поля (1 + 2) остались бы отступом: выбранный вариант встаёт вровень с левым краем подписи */
-  /* В карточке выбранный вариант на подложке card-accent: в тёмной теме светлее карточки, а не темнее, как был фон экрана */
+  /* Выбранный: фон кнопки с обводкой и тень без рамки, в тёмной теме плашка светлее подложки */
+  .pui-segment-input:checked + .pui-segment { background: light-dark(var(--pui-button), var(--pui-button-accent)); color: var(--pui-foreground); box-shadow: light-dark(var(--pui-shadow-md), none); }
   .pui-segment-input:focus-visible + .pui-segment { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-segment-input:disabled { cursor: default; }
-  .pui-segments-icons .pui-segment { width: 30px; height: 30px; min-height: 30px; padding: 0; }
+  /* Ряд значков короткий и вбок не прокручивается: ничего не обрезает ни тень выбранного, ни места нажатия */
+  /* Только значки: квадратные плашки с малыми углами, круг под значком читался бы как отдельная кнопка */
+  .pui-segments.pui-segments-icons { border-radius: var(--pui-radius-s); overflow: visible; }
+  .pui-segments-icons .pui-segment { width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: var(--pui-radius-xs); }
   .pui-segment-input:disabled + .pui-segment { color: var(--pui-foreground-disabled); }
   .pui-segments[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--pui-destructive); }
   .pui-segment-label { display: inline-flex; align-items: center; gap: 6px; transition: opacity 0.15s; }
   [data-busy] > .pui-segment-label { opacity: 0; transition-delay: 0.15s; }
 
   .pui-segment-count { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
-  /* variant="chips": отдельные кнопки высотой 32, выбранная залита цветом текста, в тёмной теме светлая */
-  .pui-segments.pui-segments-chips { gap: 4px; border-radius: 0; background: transparent; }
-  .pui-segments-chips .pui-segment { min-height: 32px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card); color: var(--pui-foreground); }
-  .pui-segments-chips.pui-segments-icons .pui-segment { width: 32px; height: 32px; padding: 0; }
+  /* variant="chips": отдельные кнопки-пилюли высотой 32, как реакция под сообщением: обводка, фон и тень кнопки с обводкой, выбранная залита основным цветом, как выбранный чат в меню Пачки.
+     Обводка выбранной прозрачная и меняется вместе с фоном и тенью (transition у .pui-segment): при выборе она не перекрашивается раньше заливки */
+  .pui-segments.pui-segments-chips { gap: 6px; padding: 0; border-radius: 0; background: transparent; }
+  .pui-segments-chips .pui-segment { min-height: 32px; border: 1px solid var(--pui-border); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); }
+  /* Аватар стоит в скруглении: от края чипа до него столько же, сколько сверху и снизу */
+  .pui-segments-chips .pui-segment:has(> .pui-segment-label > :is(.pui-avatar:first-child, .pui-segment-check:first-child + .pui-avatar)) { padding-left: 5px; }
+  /* Несколько сразу (multiple): у выбранного слева галочка 14, как значок в чипе Пачки. По ней выбор нескольких отличим от выбора одного.
+     Место под галочку раскрывается вместе с заливкой: ширина, отступ и прозрачность меняются за те же 0,15 с. Перед аватаром галочка отступает от края, как текст */
+  .pui-segment-check { display: flex; justify-content: center; width: 0; margin-inline-end: -6px; overflow: hidden; opacity: 0; transition: width 0.15s var(--pui-ease), margin 0.15s var(--pui-ease), opacity 0.15s var(--pui-ease); }
+  .pui-segment-input:checked + .pui-segment .pui-segment-check { width: 14px; margin-inline-end: 0; opacity: 1; }
+  .pui-segment-input:checked + .pui-segment .pui-segment-check:has(+ .pui-avatar) { margin-inline-start: 5px; }
+  /* Только значки: квадратная кнопка с малыми углами, как у сегментов */
+  .pui-segments-chips.pui-segments-icons .pui-segment { width: 32px; height: 32px; padding: 0; border-radius: var(--pui-radius-s); }
   @media (hover: hover) {
-    .pui-segments-chips .pui-segment-place:hover > .pui-segment { border-color: var(--pui-border-accent); background: var(--pui-card-accent); }
+    .pui-segments-chips .pui-segment-place:hover > .pui-segment-input:not(:checked, :disabled) + .pui-segment { border-color: light-dark(var(--pui-border), transparent); background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
+    /* Выбранный под указателем не меняется, как выбранный чат. Там, где нажатие снимает выбор (multiple), темнеет, как своя реакция */
+    .pui-segments-chips[data-multiple] .pui-segment-place:hover > .pui-segment-input:checked:not(:disabled) + .pui-segment { background: var(--pui-primary-accent); }
   }
   /* Чип не шире 240px: длинное название обрезается, аватар и число остаются целыми */
   .pui-segments-chips .pui-segment-place { min-width: 0; max-width: min(240px, 100%); }
   .pui-segments-chips .pui-segment, .pui-segments-chips .pui-segment-label { min-width: 0; }
   .pui-segments-chips .pui-segment-label > * { flex: none; }
   .pui-segments-chips .pui-segment-label > .pui-segment-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pui-segments-chips .pui-segment-input:checked + .pui-segment { border-color: var(--pui-foreground); background: var(--pui-foreground); color: var(--pui-card); box-shadow: none; }
+  .pui-segments-chips .pui-segment-input:checked + .pui-segment { border-color: transparent; background: var(--pachca-primary); color: var(--pachca-primary-fg); box-shadow: none; }
+  /* Обводка фокуса основного цвета на такой же заливке не видна: у выбранного она светлая и внутри */
+  .pui-segments-chips .pui-segment-input:checked:focus-visible + .pui-segment { outline-color: var(--pachca-primary-fg); outline-offset: -4px; }
   .pui-segments-chips .pui-segment-input:checked + .pui-segment .pui-segment-count { color: inherit; opacity: 0.65; }
-  .pui-segments-chips .pui-segment-input:disabled + .pui-segment { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); }
+  .pui-segments-chips .pui-segment-input:disabled + .pui-segment { border-color: transparent; box-shadow: none; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); }
   .pui-segments-chips .pui-segment-input:disabled:checked + .pui-segment { border-color: transparent; background: var(--pui-foreground-disabled); color: var(--pui-card); }
   .pui-segments-chips[aria-invalid="true"] { box-shadow: none; outline: 1px solid var(--pui-destructive); outline-offset: 2px; }
 
@@ -250,17 +266,17 @@
     /* Места нажатия соседних строк не наезжают друг на друга */
     .pui-segments.pui-segments-wrap { row-gap: 4px; }
     .pui-segment-place > .pui-segment-input { top: -2px; bottom: -2px; height: auto; }
-    /* Ряд значков короткий и не прокручивается вбок, поэтому ничего не обрезает места нажатия */
-    .pui-segments-icons { overflow: visible; }
     .pui-segments-icons .pui-segment-place > .pui-segment-input { top: -7px; bottom: -7px; }
     .pui-segments.pui-segments-chips { row-gap: 6px; padding-block: 3px; margin-block: -3px; }
     .pui-segments-chips .pui-segment { min-height: 38px; }
+    .pui-segments-chips .pui-segment:has(> .pui-segment-label > :is(.pui-avatar:first-child, .pui-segment-check:first-child + .pui-avatar)) { padding-left: 8px; }
+    .pui-segment-input:checked + .pui-segment .pui-segment-check:has(+ .pui-avatar) { margin-inline-start: 2px; }
     .pui-segments-chips .pui-segment-place > .pui-segment-input { top: -3px; bottom: -3px; }
     .pui-segments-chips.pui-segments-icons .pui-segment-place > .pui-segment-input { top: -6px; bottom: -6px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pui-choice-button, .pui-picker, .pui-picked-remove, .pui-tick, .pui-switch, .pui-switch::before, .pui-radio::before, .pui-segment, .pui-segment-label, .pui-check-label { transition: none; }
+    .pui-choice-button, .pui-picker, .pui-picked-remove, .pui-tick, .pui-switch, .pui-switch::before, .pui-radio::before, .pui-segment, .pui-segment-label, .pui-segment-check, .pui-check-label { transition: none; }
   }
 
   /* Реакция: как под сообщением в Пачке, моя залита основным цветом */
@@ -273,28 +289,79 @@
     .pui-reaction[aria-pressed="true"]:hover:enabled { border-color: transparent; background: var(--pui-primary-accent); }
   }
 
-  /* Опрос: вариант кнопкой во всю ширину, под текстом полоса с долей голосов */
-  .pui-poll { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  .pui-poll-option { position: relative; isolation: isolate; display: flex; align-items: center; gap: 12px; overflow: hidden; width: 100%; min-height: 52px; padding: 8px 16px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background: none; color: var(--pui-foreground); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; text-align: left; cursor: pointer; }
-  .pui-poll-option[aria-pressed="true"] { border-color: var(--pui-foreground-primary); }
+  /* Опрос: вариант строкой во всю ширину, доля голосов заливает её слева. Картинка справа в строке, а когда она есть у каждого варианта, они плиткой */
+  .pui-poll { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .pui-poll-options { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .pui-poll-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr)); align-items: stretch; }
+  .pui-poll-item { position: relative; display: flex; min-width: 0; }
+  .pui-poll-option { position: relative; display: flex; flex-direction: column; overflow: hidden; width: 100%; min-width: 0; padding: 0; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background: var(--pui-card); color: var(--pui-foreground); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; text-align: left; cursor: pointer; transition: border-color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); }
   .pui-poll-option:disabled { cursor: default; }
-  .pui-poll-bar { position: absolute; inset: 0 auto 0 0; z-index: -1; background: var(--pui-accent-elevated); transition: width 0.3s; }
-  .pui-poll-option[aria-pressed="true"] > .pui-poll-bar { background: var(--pui-primary-soft); }
-  .pui-poll-mark { display: flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid var(--pui-muted); border-radius: 50%; background: var(--pui-card); color: var(--pachca-primary-fg); }
-  .pui-poll-option[aria-pressed="true"] > .pui-poll-mark { border-color: var(--pachca-primary); background: var(--pachca-primary); }
-  .pui-poll-option[aria-busy="true"] > .pui-poll-mark { border-color: transparent; color: var(--pui-muted); }
-  .pui-poll-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .pui-poll-mine { margin-left: 8px; color: var(--pui-foreground-primary); font-size: 13px; font-weight: 400; white-space: nowrap; }
-  .pui-poll-option > .pui-poll-voters > * + * { margin-left: 2px; }
-  .pui-poll-percent { flex: none; min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+  /* Выбранный: рамка в два пикселя. Второй пиксель рисует ::after поверх заливки и картинки, тень под ними пропадала бы */
+  .pui-poll-option[aria-pressed="true"] { border-color: var(--pui-foreground-primary); }
+  .pui-poll-option[aria-pressed="true"]:not([data-right], [data-wrong])::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--pui-foreground-primary); border-radius: calc(var(--pui-radius-m) - 1px); pointer-events: none; }
+  .pui-poll-line { position: relative; isolation: isolate; display: flex; flex: 1; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 9px 14px; }
+  .pui-poll-item[data-thumb] .pui-poll-line { padding-right: 58px; }
+  .pui-poll-bar { position: absolute; inset: 0 auto 0 0; z-index: -1; background: var(--pui-accent-elevated); transition: width 0.4s var(--pui-ease); }
+  .pui-poll-option[data-voted] .pui-poll-bar { background: var(--pui-primary-track); }
+  .pui-poll-option[data-leader] .pui-poll-bar { background: var(--pui-yellow-banner); }
+  .pui-poll-option[data-right] .pui-poll-bar { background: var(--pui-green-banner); }
+  .pui-poll-option[data-wrong] .pui-poll-bar { background: var(--pui-destructive-banner); }
+  .pui-poll-option[data-right] { border-color: var(--pachca-green); }
+  .pui-poll-option[data-wrong] { border-color: var(--pachca-red); }
+  .pui-poll-mark { display: flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid var(--pui-muted-icon); border-radius: 50%; background: var(--pui-card); color: var(--pachca-primary-fg); transition: border-color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); }
+  .pui-poll-mark-many { border-radius: 6px; }
+  .pui-poll-mark-none { border-color: transparent; background: none; }
+  .pui-poll-option[aria-pressed="true"] .pui-poll-mark { border-color: var(--pachca-primary); background: var(--pachca-primary); }
+  .pui-poll-option[data-right][aria-pressed="true"] .pui-poll-mark { border-color: var(--pachca-green); background: var(--pachca-green); }
+  .pui-poll-option[data-wrong] .pui-poll-mark { border-color: var(--pachca-red); background: var(--pachca-red); }
+  .pui-poll-option[aria-busy="true"] .pui-poll-mark { border-color: transparent; background: none; color: var(--pui-muted); }
+  .pui-poll-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  .pui-poll-label { min-width: 0; overflow-wrap: anywhere; }
+  /* Вариант из одной картинки: вместо названия его номер, серым */
+  .pui-poll-label-none { color: var(--pui-muted); font-weight: 400; }
+  .pui-poll-option[data-leader] .pui-poll-label, .pui-poll-option[data-leader] .pui-poll-percent { font-weight: 600; }
+  .pui-poll-verdict > .pui-icon { display: inline-block; margin-left: 6px; vertical-align: -3px; }
+  .pui-poll-trophy { color: var(--pui-foreground-yellow); }
+  .pui-poll-note { color: var(--pui-muted); font-size: 12px; line-height: 16px; font-weight: 400; overflow-wrap: anywhere; }
+  .pui-poll-count { flex: none; color: var(--pui-muted); font-size: 13px; font-weight: 400; white-space: nowrap; }
+  .pui-poll-percent { flex: none; min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+  /* Картинка варианта в строке: квадрат 40 у правого края, открывается крупно */
+  .pui-poll-thumb { position: absolute; top: 50%; right: 4px; width: 40px; height: 40px; padding: 0; overflow: hidden; translate: 0 -50%; border: 0; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); cursor: zoom-in; }
+  .pui-poll-thumb > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* Плитка: картинка сверху, отметка на её левом углу, под картинкой название и доля друг под другом: в узкой плитке
+     названию нужна вся ширина, рядом с кружком и процентом оно ломалось по буквам */
+  .pui-poll-image { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--pui-accent); }
+  .pui-poll-card > .pui-poll-line { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 40px; padding: 8px 10px; }
+  .pui-poll-card .pui-poll-text { flex: none; width: 100%; }
+  .pui-poll-card .pui-poll-label { overflow-wrap: break-word; }
+  .pui-poll-card .pui-poll-percent { min-width: 0; text-align: left; color: var(--pui-muted); font-size: 13px; line-height: 18px; font-weight: 400; }
+  .pui-poll-card[data-voted] .pui-poll-percent, .pui-poll-card[data-leader] .pui-poll-percent { color: var(--pui-foreground); font-weight: 600; }
+  .pui-poll-mark-over { position: absolute; top: 8px; left: 8px; z-index: 1; box-shadow: var(--pui-shadow-sm); }
+  .pui-poll-mark-over.pui-poll-mark-none { display: none; }
+  .pui-poll-option[aria-busy="true"] .pui-poll-mark-over { border-color: var(--pui-border); background: var(--pui-card); }
+  .pui-poll-item > .pui-poll-zoom { position: absolute; top: 6px; right: 6px; background: var(--pui-card); box-shadow: var(--pui-shadow-sm); }
+  /* Свой вариант: строка того же роста пунктиром, плюс на месте кружка */
+  .pui-poll-add { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 6px 0 14px; border: 1px dashed var(--pui-border-accent); border-radius: var(--pui-radius-m); transition: border-color 0.15s var(--pui-ease); }
+  .pui-poll-add:focus-within { border-style: solid; border-color: var(--pui-foreground-primary); }
+  .pui-poll-plus { display: flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; color: var(--pui-muted); }
+  .pui-poll-add-input { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; outline: 0; background: none; color: var(--pui-foreground); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; }
+  .pui-poll-add-input::placeholder { color: var(--pui-muted); font-weight: 400; }
+  .pui-poll-add > .pui-button { flex: none; margin-right: 8px; }
   @media (hover: hover) {
-    .pui-poll-option:hover:enabled { border-color: var(--pui-muted); }
+    /* Наведение как у строки списка в карточке. В тёмной теме оттенок прозрачный и ложится и на заливку: доля остаётся видна */
+    .pui-poll-option:hover:enabled { border-color: var(--pui-border-elevated); background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }
+    .pui-poll-option:hover:enabled .pui-poll-bar { background-image: linear-gradient(light-dark(transparent, var(--pui-card-accent)), light-dark(transparent, var(--pui-card-accent))); }
     .pui-poll-option[aria-pressed="true"]:hover:enabled { border-color: var(--pui-foreground-primary); }
+    .pui-poll-add:hover:not(:focus-within) { border-color: var(--pui-border-elevated); }
+  }
+  @media (pointer: coarse) {
+    .pui-poll-line { min-height: 50px; }
   }
   @container pui (max-width: 511.98px) {
-    .pui-poll-option > .pui-poll-voters { display: none; }
+    .pui-poll-line > .pui-poll-voters, .pui-poll-line > .pui-poll-count { display: none; }
+    .pui-poll-line { gap: 10px; padding-inline: 12px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .pui-poll-bar { transition: none; }
+    .pui-poll-bar, .pui-poll-option, .pui-poll-mark { transition: none; }
   }
 }

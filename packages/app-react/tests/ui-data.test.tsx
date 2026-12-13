@@ -23,7 +23,11 @@ import { Tooltip } from "../src/ui/Tooltip.tsx";
 import { IconButton } from "../src/ui/IconButton.tsx";
 import { Note } from "../src/ui/Note.tsx";
 import { Poll } from "../src/ui/Poll.tsx";
+import { OptionsInput, type OptionsInputItem } from "../src/ui/OptionsInput.tsx";
 import { Reaction } from "../src/ui/Reaction.tsx";
+import { BarList } from "../src/ui/BarList.tsx";
+import { Progress } from "../src/ui/Progress.tsx";
+import { Split } from "../src/ui/Split.tsx";
 import { ICONS } from "../src/ui/icons.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -415,6 +419,13 @@ test("Banner: ошибка объявляется сразу, крестик з�
   await render(<Banner>Пояснение</Banner>);
   expect($(".pui-banner", el).getAttribute("role")).toBe("status");
   expect(el.querySelector("button")).toBeNull();
+  // Значок задаёт тон, свой его заменяет, false убирает
+  expect(all(".pui-banner-icon", el)).toHaveLength(1);
+  await render(<Banner icon={false}>Итог</Banner>);
+  expect(all(".pui-banner-icon", el)).toHaveLength(0);
+  expect($(".pui-banner-body", el).firstElementChild!.className).toBe("pui-banner-text");
+  await render(<Banner icon="trophy">Итог</Banner>);
+  expect(all(".pui-banner-icon", el)).toHaveLength(1);
 });
 
 test("Empty, Loading, Skeleton", async () => {
@@ -1300,6 +1311,219 @@ test("Poll: доли от total, свой вариант отмечен и по�
   expect(chosen.mock.calls).toEqual([[2]]);
   await render(<Poll label="Что первым" options={options} disabled onChange={chosen} />);
   expect([...document.querySelectorAll<HTMLButtonElement>(".pui-poll-option")].every((b) => b.disabled)).toBe(true);
+});
+
+const keyDown = (el: Element, key: string) => act(async () => void el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+const type = (input: HTMLInputElement, value: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+test("Poll с несколькими ответами: отмеченное уходит кнопкой, пока итоги скрыты, долей и аватаров нет", async () => {
+  const chosen = vi.fn();
+  const options = [
+    { value: 1, label: "Лофт", votes: 2, voters: [{ name: "Мария Белова" }] },
+    { value: 2, label: "База", votes: 1 },
+  ];
+  await render(<Poll multiple label="Где" results={false} options={options} value={[]} onChange={chosen} />);
+  expect(all(".pui-poll-percent, .pui-poll-bar, .pui-poll-voters, .pui-poll-count")).toEqual([]);
+  // Кнопка на месте сразу, но без отмеченного не нажимается: экран не прыгает после первого нажатия
+  expect($<HTMLButtonElement>(".pui-button").disabled).toBe(true);
+  const [loft, base] = all(".pui-poll-option");
+  await act(async () => loft!.click());
+  await act(async () => base!.click());
+  expect(chosen).not.toHaveBeenCalled();
+  await act(async () => byText(".pui-button", "Проголосовать").click());
+  expect(chosen.mock.calls).toEqual([[[1, 2]]]);
+  await render(<Poll multiple label="Где" options={options} value={[1, 2]} onChange={chosen} />);
+  expect(all(".pui-button")).toEqual([]);
+  await act(async () => base!.click());
+  expect(text($(".pui-button"))).toBe("Изменить голос");
+});
+
+test("Poll с confirm: один ответ отмечают и отправляют кнопкой, у завершённого опроса без голоса кружков нет", async () => {
+  const chosen = vi.fn();
+  const options = [
+    { value: "a", label: "Да", votes: 2 },
+    { value: "b", label: "Нет", votes: 0 },
+  ];
+  await render(<Poll confirm label="Идём" results={false} options={options} onChange={chosen} />);
+  const send = () => $<HTMLButtonElement>(".pui-button");
+  expect(send().disabled).toBe(true);
+  await act(async () => all(".pui-poll-option")[1]!.click());
+  expect(chosen).not.toHaveBeenCalled();
+  expect(all(".pui-poll-option").map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+  await act(async () => send().click());
+  expect(chosen.mock.calls).toEqual([["b"]]);
+  await render(<Poll label="Идём" disabled options={options} onChange={chosen} />);
+  expect(all(".pui-poll-mark")).toEqual([]);
+  // Аватаров нет: справа число голосов словами, у варианта без голосов его нет
+  expect(all(".pui-poll-count").map(text)).toEqual(["2 голоса"]);
+});
+
+test("Poll: лидеры и верный ответ отмечены, свой вариант добавляют Enter, картинка стоит в строке, а когда она у каждого варианта, они плиткой", async () => {
+  const add = vi.fn();
+  const options = [
+    { value: 1, label: "2017", votes: 1, correct: false },
+    { value: 2, label: "", image: "/a.png", votes: 3, correct: true },
+  ];
+  await render(<Poll label="Год" leaders options={options} value={1} onChange={() => {}} onAdd={add} />);
+  expect($(".pui-poll-options").className).not.toContain("pui-poll-tiles");
+  expect(all(".pui-poll-option").map((b) => [b.dataset.leader, b.dataset.right, b.dataset.wrong])).toEqual([
+    [undefined, undefined, "true"],
+    ["true", "true", undefined],
+  ]);
+  expect($(".pui-poll-thumb").getAttribute("aria-label")).toBe("Открыть картинку: Вариант 2");
+  // У викторины нет ни кубка, ни значка у названия: верный ответ зелёный, диктору он назван словами
+  expect(all(".pui-poll-verdict")).toEqual([]);
+  expect(text(all(".pui-poll-option")[0]!)).toContain("Ваш голос, неверно");
+  expect(text(all(".pui-poll-option")[1]!)).toContain("Правильный ответ");
+  expect(all(".pui-poll-option .pui-hidden").map(text)).toEqual(["Ваш голос, неверно", "Правильный ответ"]);
+  const own = $<HTMLInputElement>(".pui-poll-add input");
+  await type(own, "  2021 ");
+  await keyDown(own, "Enter");
+  expect(add.mock.calls).toEqual([["2021"]]);
+  expect(own.value).toBe("");
+
+  const places = [
+    { value: 1, label: "Лофт", image: "/a.png", votes: 2 },
+    { value: 2, label: "", image: "/b.png", votes: 1 },
+  ];
+  await render(<Poll label="Где" leaders disabled options={places} onChange={() => {}} />);
+  expect($(".pui-poll-options").className).toContain("pui-poll-tiles");
+  // Опрос идёт: отметка плитки лежит на картинке, а не в строке с названием
+  await render(<Poll label="Где" multiple results={false} value={[1]} options={places} onChange={() => {}} />);
+  expect(all(".pui-poll-card > .pui-poll-mark-over")).toHaveLength(2);
+  expect(all(".pui-poll-card .pui-poll-line .pui-poll-mark")).toEqual([]);
+  await render(<Poll label="Где" leaders disabled options={places} onChange={() => {}} />);
+  expect(all(".pui-poll-image").map((img) => (img as HTMLImageElement).alt)).toEqual(["Лофт", "Вариант 2"]);
+  expect(all(".pui-poll-zoom")[1]!.getAttribute("aria-label")).toBe("Открыть картинку: Вариант 2");
+  expect(all(".pui-poll-trophy")).toHaveLength(1);
+  await render(<Poll label="Где" layout="rows" disabled options={places} onChange={() => {}} />);
+  expect(all(".pui-poll-thumb")).toHaveLength(2);
+});
+
+test("OptionsInput: две пустые строки из [], Enter ведёт в пустую строку ниже или добавляет новую, стрелки на значке переставляют", async () => {
+  let last: readonly OptionsInputItem[] = [];
+  function Own() {
+    const [value, setValue] = useState<OptionsInputItem[]>([]);
+    last = value;
+    return <OptionsInput label="Варианты" required max={3} value={value} onChange={setValue} />;
+  }
+  await render(<Own />);
+  const inputs = () => all(".pui-options-row input.pui-control-input") as HTMLInputElement[];
+  const remove = () => all('[aria-label^="Убрать"]') as HTMLButtonElement[];
+  expect(inputs()).toHaveLength(2);
+  expect(remove().every((b) => b.disabled)).toBe(true);
+  expect(inputs()[0]!.validationMessage).toBe("Нужно вариантов: не меньше 2");
+  expect(text($(".pui-options-add"))).toBe("Добавить вариант");
+  await type(inputs()[0]!, "Пицца");
+  await keyDown(inputs()[0]!, "Enter");
+  expect(inputs()).toHaveLength(2); // пустая строка ниже уже была
+  expect(document.activeElement).toBe(inputs()[1]);
+  await type(inputs()[1]!, "пицца");
+  expect(inputs()[1]!.validationMessage).toBe("Такой вариант уже есть");
+  await type(inputs()[1]!, "Суши");
+  await keyDown(inputs()[1]!, "Enter");
+  expect(inputs()).toHaveLength(3);
+  expect(document.activeElement).toBe(inputs()[2]);
+  expect(all(".pui-options-add")).toEqual([]); // предел в три варианта
+  await keyDown(all(".pui-options-grip")[1]!, "ArrowUp");
+  expect(last.map((o) => o.label)).toEqual(["Суши", "Пицца", ""]);
+  await act(async () => remove()[2]!.click());
+  expect(last.map((o) => o.label)).toEqual(["Суши", "Пицца"]);
+});
+
+test("OptionsInput: список из буфера встаёт по варианту на строку, без маркеров и повторов, лишнее не помещается", async () => {
+  let last: readonly OptionsInputItem[] = [];
+  function Own() {
+    const [value, setValue] = useState<OptionsInputItem[]>([]);
+    last = value;
+    return <OptionsInput label="Варианты" required max={5} maxLength={10} value={value} onChange={setValue} />;
+  }
+  await render(<Own />);
+  const inputs = () => all(".pui-options-row input.pui-control-input") as HTMLInputElement[];
+  const paste = async (input: HTMLInputElement, text: string) => {
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: { files: [], getData: () => text } });
+    await act(async () => void input.dispatchEvent(event));
+    return event.defaultPrevented;
+  };
+  // Одна строка вставляется как обычный текст: поле её не трогает
+  expect(await paste(inputs()[0]!, "Пицца")).toBe(false);
+  expect(last).toEqual([]);
+  // Маркеры и номера убраны, пустые строки и повтор пропущены, длинная строка обрезана по maxLength
+  expect(await paste(inputs()[0]!, "- Пицца\n\n2) Суши\r\n• пицца\nОчень длинный вариант")).toBe(true);
+  expect(last.map((o) => o.label)).toEqual(["Пицца", "Суши", "Очень длин"]);
+  expect(document.activeElement).toBe(inputs()[2]);
+  // В заполненной строке список встаёт следом за ней, а что не влезло в max, названо под полем
+  expect(await paste(inputs()[0]!, "Бургеры\nПаста\nРамен\nПлов")).toBe(true);
+  expect(last.map((o) => o.label)).toEqual(["Пицца", "Бургеры", "Паста", "Суши", "Очень длин"]);
+  expect(text($(".pui-field-error"))).toBe("Вариантов не больше 5: из списка не поместилось 2");
+  // Следующая правка отказ снимает
+  await type(inputs()[4]!, "Вок");
+  expect(all(".pui-field-error")).toEqual([]);
+});
+
+test("OptionsInput с mark: форма не уйдёт, пока правильный ответ не отмечен", async () => {
+  function Own() {
+    const [value, setValue] = useState<OptionsInputItem[]>([
+      { id: "a", label: "2017" },
+      { id: "b", label: "2019" },
+    ]);
+    return <OptionsInput label="Варианты" required mark="one" value={value} onChange={setValue} />;
+  }
+  await render(<Own />);
+  const inputs = () => all(".pui-options-row input.pui-control-input") as HTMLInputElement[];
+  expect(inputs().map((input) => input.validationMessage)).toEqual(["Отметьте правильный ответ", ""]);
+  await act(async () => (all(".pui-options-mark")[1] as HTMLElement).click());
+  expect(inputs().map((input) => input.validationMessage)).toEqual(["", ""]);
+});
+
+test("Badge со значком, плашка Avatar в цвете, Progress делениями, BarList и Split", async () => {
+  await render(
+    <Split narrow="hidden" aside={<Avatar name="Срок" icon="bell" tone="yellow" shape="square" decorative />} below={<Badge>Ниже</Badge>}>
+      <Badge icon="clock" tone="yellow">
+        5 часов
+      </Badge>
+      <Progress segments value={2} max={5} label="Ответили" />
+      <Progress segments value={30} max={100} label="Просмотрели" />
+      <BarList
+        label="Итоги"
+        total={4}
+        max={2}
+        more={(count) => `и ещё ${count}`}
+        items={[
+          { label: "Склад", value: 3, icon: "check", tone: "blue" },
+          { label: "Отчёты", value: 1 },
+          { label: "Обучение", value: 0 },
+        ]}
+      />
+      <BarList label="Варианты" multiple items={[{ label: "Лофт" }, { label: "База", value: 2 }, { label: "Боулинг", value: 1 }]} />
+    </Split>,
+  );
+  expect($(".pui-split-main .pui-badge > .pui-icon")).toBeTruthy();
+  expect($(".pui-split-aside").className).toContain("pui-split-aside-hidden");
+  expect($(".pui-split-aside > .pui-split-stick")).toBeTruthy(); // прилипает блок внутри колонки, а не сама колонка сетки
+  expect($(".pui-split-aside .pui-avatar-face").className).toContain("pui-avatar-tone-yellow");
+  expect(text($(".pui-split-below"))).toBe("Ниже");
+  const [ticks, solid] = all(".pui-progress");
+  expect([ticks!.children.length, ticks!.querySelectorAll("[data-on]").length, ticks!.getAttribute("aria-valuemax")]).toEqual([5, 2, "5"]);
+  expect(solid!.querySelector(".pui-progress-fill")).toBeTruthy(); // больше 24 делений не рисуем
+  const [results, plain] = all(".pui-bar-list");
+  expect(all(".pui-bar-list-row", results).map((row) => [text($(".pui-bar-list-name", row)), text($(".pui-bar-list-value", row)), $(".pui-bar-list-fill", row).style.width])).toEqual([
+    ["Склад", "75%", "75%"],
+    ["Отчёты", "25%", "25%"],
+  ]);
+  expect(text($(".pui-bar-list-more", results))).toBe("и ещё 1");
+  expect(all(".pui-bar-list-row", results)[0]!.className).toContain("pui-bar-list-blue");
+  // Без total справа сами значения, полосы от наибольшего. Строка без значения стоит квадратом: ответов несколько
+  expect(all(".pui-bar-list-row", plain).map((row) => [row.querySelector(".pui-bar-list-dot-many") !== null, row.querySelector(".pui-bar-list-value")?.textContent, row.querySelector<HTMLElement>(".pui-bar-list-fill")?.style.width])).toEqual([
+    [true, undefined, undefined],
+    [false, "2", "100%"],
+    [false, "1", "50%"],
+  ]);
 });
 
 test("Reaction и Note: реакция ставится нажатием, крестик есть только с onRemove", async () => {

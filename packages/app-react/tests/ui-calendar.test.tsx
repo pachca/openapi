@@ -472,9 +472,11 @@ test("CalendarWeek: часы, шаг, загрузка, без onSlotClick ко�
   const onSlotClick = vi.fn();
   await render(<Week hours={[9, 18]} step={15} onSlotClick={onSlotClick} />);
   const chosen = $(".pui-week-col[data-chosen]");
-  expect(all(".pui-week-off", chosen).map((el) => [el.style.top, el.style.height || el.style.bottom])).toEqual([
-    ["0px", `${9 * 48}px`],
-    [`${18 * 48}px`, "0px"],
+  // Нерабочие часы не затенены, серые только выходные целиком
+  expect(all(".pui-week-off", chosen)).toHaveLength(0);
+  expect(all(".pui-week-off").map((el) => [el.style.top, el.style.bottom])).toEqual([
+    ["0px", "0px"],
+    ["0px", "0px"],
   ]);
   await focus(chosen);
   await key(chosen, "ArrowDown");
@@ -544,7 +546,7 @@ test("Timeline: полоса по дням, обрезка краем месяц
   await press(trip);
   expect(onEventClick).toHaveBeenCalledWith(events[2]);
   // Числа дней: выходные и сегодня
-  const numbers = all(".pui-timeline-numbers > span");
+  const numbers = all(".pui-sched-days > span");
   expect(numbers).toHaveLength(31);
   expect(numbers[1]!.dataset.today).toBe("true");
   expect(numbers[4]!.dataset.weekend).toBe("true");
@@ -564,8 +566,8 @@ test("Timeline: две недели и неделя, дни с понедель�
   expect(text($(".pui-timeline-corner > .pui-hidden"))).toBe("Сотрудник");
   // Имена и дни это столбцы `Table`: закреплённый столбец и тень у него оттуда
   expect(all(".pui-timeline-who .pui-person")).toHaveLength(all(".pui-timeline-track").length);
-  expect(all(".pui-timeline-numbers > span")).toHaveLength(14);
-  expect(text(all(".pui-timeline-numbers > span")[0]!)).toBe("Пн 7");
+  expect(all(".pui-sched-days > span")).toHaveLength(14);
+  expect(text(all(".pui-sched-days > span")[0]!)).toBe("Пн 7");
   const bar = byLabel("Игорь Леонов: Отпуск, 5–9 декабря");
   expect([bar.style.gridColumn, bar.dataset.clipped, bar.dataset.icon]).toEqual(["1 / 4", "start", "true"]);
   expect(all("svg", bar)).toHaveLength(1);
@@ -622,11 +624,11 @@ test("Timeline: листают месяцы, пусто, загрузка, мн�
   await render(<Line onMonth={onMonth} />);
   await press(byLabel("Следующий месяц"));
   expect(onMonth).toHaveBeenLastCalledWith("2027-01-01");
-  expect(all(".pui-timeline-numbers > span")).toHaveLength(31);
+  expect(all(".pui-sched-days > span")).toHaveLength(31);
   await press($(".pui-sched-today"));
   expect(onMonth).toHaveBeenLastCalledWith(today());
   await render(<Line key="feb" start="2027-02-01" />);
-  expect(all(".pui-timeline-numbers > span")).toHaveLength(28);
+  expect(all(".pui-sched-days > span")).toHaveLength(28);
 
   await render(<Line rows={[]} />);
   expect(text($(".pui-timeline-none"))).toBe("Пока ничего нет");
@@ -722,30 +724,47 @@ test("CSS календарей: только слой pachca, без цвето�
   // Полосы на весь день выше под пальцем при любой ширине, а не только в одном дне
   expect(css).toMatch(/\n {2}@media \(pointer: coarse\) \{[^}]*\}\s*\/\*[^*]*\*\/\s*\.pui-week-bars \{ grid-auto-rows: 32px;/);
   // Высота часа от компонента: 48, под пальцем 64
-  expect(css).toContain(".pui-week-grid { position: relative; height: calc(24 * var(--pui-week-hour, 48px)); }");
+  expect(css).toContain(".pui-week-grid { position: relative; height: calc(24 * var(--pui-week-hour, 48px)); margin-top: -1px; }");
   expect(css).toContain("background-size: 100% var(--pui-week-hour, 48px); }");
   // Одно правило вида события: прежнее display: block перекрывалось вторым
   expect(css.match(/\.pui-week-look \{/g)).toHaveLength(1);
 });
 
-test("Сегодня чёрным кружком: число 14/20 500, без основного цвета", () => {
+test("Сегодня чёрным кружком: одна полоса дней у строк и недели, число месяца 13/16 500, без основного цвета", () => {
   const css = readFileSync("src/ui/css/76-calendars.css", "utf8");
+  // Числа месяца прижаты влево: «3» начинается там же, где «10»
   expect(css).toContain(
-    ".pui-month-day { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--pui-radius-s); background: transparent; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }"
+    ".pui-month-day { display: inline-flex; align-items: center; justify-content: flex-start; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--pui-radius-s); background: transparent; color: var(--pui-foreground); font-size: 13px; line-height: 16px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }"
   );
-  const black = "{ border-radius: 999px; background: var(--pui-foreground); color: var(--pui-card); }";
-  for (const day of ['.pui-month-cell > .pui-month-day[aria-current="date"]', ".pui-week-day[data-today] > .pui-week-number", ".pui-week-pick[data-today] > .pui-week-pick-number", '.pui-month-mini-day[aria-current="date"]'])
-    expect(css).toContain(`${day} ${black}`);
+  const black = "border-radius: 999px; background: var(--pui-foreground); color: var(--pui-card); }";
+  for (const day of ['.pui-month-cell > .pui-month-day[aria-current="date"]', ".pui-sched-days > [data-today] > b", ".pui-week-pick[data-today] > .pui-week-pick-number", '.pui-month-mini-day[aria-current="date"]'])
+    expect(css).toMatch(new RegExp(`${day.replace(/[[\]."]/g, "\\$&")} \\{[^}]*${black.replace(/[()]/g, "\\$&")}`));
   // Основным цветом сегодня не отмечен нигде, колонка дня не залита
-  const todays = [...css.matchAll(/\n {2}([^{}\n]*(?:aria-current="date"\]|data-today\])[^{}\n]*) \{([^}]*)\}/g)]
+  const todays = [...css.matchAll(/\n {2}([^{}\n]*(?:aria-current="date"\]|data-today\])[^{}\n]*) \{([^}]*)\}/g)];
   expect(todays.length).toBeGreaterThanOrEqual(4);
   expect(css).not.toContain(".pui-timeline-cell[data-today]");
   expect(todays.filter(([, , body]) => body!.includes("pachca-primary")).map(([, selector]) => selector)).toEqual([]);
+  // Выбранный и отмеченный пальцем день тоже без основного цвета
+  expect(css).not.toContain("--pui-primary-soft");
   // Число в кнопке дня 500: жирным сегодня не бывает
   expect(css).not.toContain("font-weight: 700");
   // Строки событий встают под число 28: 4 + 28 + 2
   expect(css).toMatch(/\.pui-month \{ --pui-month-top: 34px; --pui-month-pitch: 22px; --pui-month-chip: 20px;/);
   expect(css).toContain("top: calc(var(--pui-month-top) + var(--pui-month-lane) * var(--pui-month-pitch));");
+});
+
+test("Неделя по часам и строки по дням: одна полоса дней, выходные помечены одинаково", async () => {
+  await render(<CalendarWeek label="Переговорка" date="2026-12-07" onDateChange={() => {}} events={[]} />);
+  const days = all(".pui-week-days .pui-sched-days > span");
+  expect(days.map(text)).toEqual(["Пн 7", "Вт 8", "Ср 9", "Чт 10", "Пт 11", "Сб 12", "Вс 13"]);
+  expect(days.map((day) => day.dataset.weekend ?? "")).toEqual(["", "", "", "", "", "true", "true"]);
+});
+
+test("Значок и надпись вместо названия видны на событии недели", async () => {
+  await render(<CalendarWeek label="Переговорка" date="2026-12-07" onDateChange={() => {}} events={[{ id: 1, title: "Отпуск", text: "В горах", icon: "plus", start: "2026-12-07" }]} />);
+  const words = $(".pui-week-bar .pui-sched-words");
+  expect(text(words)).toBe("В горах");
+  expect(words.querySelector("svg")).not.toBeNull();
 });
 
 function Events({ view = "2weeks", rows = true, onDate = () => {}, onRow }: { view?: CalendarView; rows?: boolean; onDate?: (date: string) => void; onRow?: (row: { id: number; name: string }) => void }) {
@@ -798,4 +817,23 @@ test("EventCalendar без строк: месяц и неделя по часа�
   await render(<Events key="week" view="week" rows={false} />);
   expect(all(".pui-sched-head")).toHaveLength(1);
   expect(all(".pui-week")).toHaveLength(1);
+});
+
+test("«Сегодня» открывает неделю и прокручивает её к текущему времени", async () => {
+  function Jumping() {
+    const [date, setDate] = useState("2026-11-18");
+    return <Calendar label="Календарь" view="week" date={date} onDateChange={setDate} events={[]} />;
+  }
+  await render(<Jumping />);
+  const body = $(".pui-week-body");
+  // Открытие на другой неделе: начало рабочего дня
+  expect(body.scrollTop).toBe(8 * 48 - 8);
+  await act(async () => void $(".pui-sched-today").click());
+  expect($(".pui-week-col[data-chosen]").getAttribute("data-day")).toBe("2026-12-02");
+  // 09:15 при 48 пикселях на час; высота окна в тесте нулевая, трети от неё нет
+  expect(body.scrollTop).toBe((9 * 60 + 15) * 0.8);
+  // Уже на этой неделе, прокрутили в сторону: кнопка возвращает
+  body.scrollTop = 0;
+  await act(async () => void $(".pui-sched-today").click());
+  expect(body.scrollTop).toBe((9 * 60 + 15) * 0.8);
 });

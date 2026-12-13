@@ -88,7 +88,7 @@ Result: `npx pachca-app build` passes, and `npx pachca-app preview --shots --vie
 
 ## Own markup
 
-Something no component covers (a seat map, a floor plan): your own classes in `src/styles.css` below `:root`, colours by `--pachca-fg`, `--pachca-muted`, `--pachca-line`, `--pachca-card`, `--pachca-primary-text`, `--pachca-primary-soft`, `--pachca-green`, `--pachca-yellow`, `--pachca-red`. They follow both themes and the own style, the neutral and primary ones also the workspace colour. A colour written as a hex stays the same in the dark theme: write it as a `light-dark()` pair. Never a rule on a tag (`button`, `a`, `input`, `main`): it repaints the components too. Charts and calendars are components (`BarChart`, `CalendarWeek` and the rest): their first colour is the main colour, so they take the own style too. In the workspace colour it stays Pachca's blue when that colour is grey or close to one of their other colours. A canvas reads the theme from `usePachca().theme` and a ready colour from `getComputedStyle(el).color` of an element styled `color: var(--pachca-primary)`, read at each draw: `usePachca` reports theme changes only (`getPropertyValue` returns a formula, not a colour). A second component library brings its own look into the app: take the components of Pachca.
+Something no component covers (a seat map, a floor plan): your own classes in `src/styles.css` below `:root`, colours by `--pachca-fg`, `--pachca-muted`, `--pachca-line`, `--pachca-card`, `--pachca-primary-text`, `--pachca-primary-soft`, `--pachca-green`, `--pachca-yellow`, `--pachca-red`. They follow both themes and the own style, the neutral and primary ones also the workspace colour. A colour written as a hex stays the same in the dark theme: write it as a `light-dark()` pair. Never a rule on a tag (`button`, `a`, `input`, `main`): it repaints the components too. Charts and calendars are components (`BarChart`, `Calendar` and the rest): their first colour is the main colour, so they take the own style too. In the workspace colour it stays Pachca's blue when that colour is grey or close to one of their other colours. A canvas reads the theme from `usePachca().theme` and a ready colour from `getComputedStyle(el).color` of an element styled `color: var(--pachca-primary)`, read at each draw: `usePachca` reports theme changes only (`getPropertyValue` returns a formula, not a colour). A second component library brings its own look into the app: take the components of Pachca.
 
 ## Pachca's corner
 
@@ -117,25 +117,29 @@ Ask once: «Оставить вид как есть или собрать экр
 
 Components were renamed in the release of December 2026. After `npm install @pachca/app-sdk@latest @pachca/app-react@latest` an app made earlier needs these changes. `check` names only some of them: an old `<Tag tone>` still compiles and draws a coloured dot instead of a status pill, an old back button and `LoadMore` under a list still work but look unlike Pachca.
 
-| Before                                              | Now                                                                                                                                     |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| A status pill `<Tag tone="green">Готово</Tag>`      | `<Badge tone="green">Готово</Badge>`                                                                                                    |
-| `tag={…}` of `ListItem`, `BoardCard` and `Person`   | `badge={…}`, with a `Badge` in it                                                                                                       |
-| A text `status` of a `PersonCard` person            | `status: { emoji, title, until }`: the emoji, its title and when it ends                                                                |
-| A number on an icon `<Badge value={3} />`           | `<Counter value={3} />`                                                                                                                 |
-| A pill filled with an own colour `<Tag color="#…">` | The same `Tag` with `color` draws a dot of it next to the name: keep it for a category from the data, a status is a `Badge` with `tone` |
-| `<Page width="wide">`                               | No `width`: `full` is the default. A record and settings keep `narrow`                                                                  |
-| Icons `trash-2`, `pencil`, `reply`                  | `trash`, `edit`, `corner-up-left`: the icons of Pachca's message menu; `corner-up-right` and `pin-off` are new                          |
-| The SegmentedControl component                      | `<Toggle>`: the same `value`, `onChange`, `options`                                                                                     |
-| The Filter and FilterMulti components               | `<Toggle hideLabel>`, for several `<Toggle multiple>`: at least one stays chosen                                                        |
-| `<Button variant="danger">`                         | `<Button danger>`, filled red; a deleting row at the bottom of a panel or card `<Button variant="ghost" icon="trash" danger>`           |
-| A `ghost` button with `arrow-left` above a record   | `back={<Link to="/items" />}` of the record's `Card`                                                                                    |
-| A `Dialog` that shows a record                      | `<Sheet title="Заявка">` with the name of the record inside, a `Dialog` for a form                                                      |
-| `LoadMore` under a `List` or a `Table`              | `hasMore` and `onLoadMore` of the `List` or `Table`, `more="button"` when blocks follow; `LoadMore` stays after a grid of cards         |
-| `<LoadMore onLoad={…}>` after a grid of cards       | `<LoadMore onLoadMore={…}>`: the same name as on `List` and `Table`                                                                     |
-| `onFiles={(files) => …}` of a `FileInput`           | `onFile={(file, upload) => pachca.files.upload(api.<module>.upload, file, upload)}`: called for each file, its ✕ cancels that upload    |
+| Before                                              | Now                                                                                                                                              |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A status pill `<Tag tone="green">Готово</Tag>`      | `<Badge tone="green">Готово</Badge>`                                                                                                             |
+| `tag={…}` of `ListItem`, `BoardCard` and `Person`   | `badge={…}`, with a `Badge` in it                                                                                                                |
+| A text `status` of a `PersonCard` person            | `status: { emoji, title, until }`: the emoji, its title and when it ends                                                                         |
+| A number on an icon `<Badge value={3} />`           | `<Counter value={3} />`                                                                                                                          |
+| A pill filled with an own colour `<Tag color="#…">` | The same `Tag` with `color` draws a dot of it next to the name: keep it for a category from the data, a status is a `Badge` with `tone`          |
+| `<Page width="wide">`                               | No `width`: `full` is the default. A record and settings keep `narrow`                                                                           |
+| Icons `trash-2`, `pencil`, `reply`                  | `trash`, `edit`, `corner-up-left`: the icons of Pachca's message menu; `corner-up-right` and `pin-off` are new                                   |
+| The SegmentedControl component                      | `<Toggle>`: the same `value`, `onChange`, `options`                                                                                              |
+| The Filter and FilterMulti components               | `<Toggle hideLabel>`, for several `<Toggle multiple>`: at least one stays chosen                                                                 |
+| `<Button variant="danger">`                         | `<Button danger>`, filled red; a deleting row at the bottom of a panel or card `<Button variant="ghost" icon="trash" danger>`                    |
+| A `ghost` button with `arrow-left` above a record   | `back={<Link to="/items" />}` of the record's `Card`                                                                                             |
+| A `Dialog` that shows a record                      | `<Sheet title="Заявка">` with the name of the record inside, a `Dialog` for a form                                                               |
+| `LoadMore` under a `List` or a `Table`              | `hasMore` and `onLoadMore` of the `List` or `Table`, `more="button"` when blocks follow; `LoadMore` stays after a grid of cards                  |
+| `<LoadMore onLoad={…}>` after a grid of cards       | `<LoadMore onLoadMore={…}>`: the same name as on `List` and `Table`                                                                              |
+| `onFiles={(files) => …}` of a `FileInput`           | `onFile={(file, upload) => pachca.files.upload(api.<module>.upload, file, upload)}`: called for each file, its ✕ cancels that upload             |
+| The CalendarMonth component                         | `<Calendar>`: `month="2026-12"` becomes `date="2026-12-01"`, `onMonthChange` becomes `onDateChange` and gets a day, `onDayClick` gets `{ date }` |
+| The CalendarWeek component                          | `<Calendar view="week">`: the same properties                                                                                                    |
+| The Timeline component                              | `<Calendar rows={rows}>`: `month` becomes `date`, `onMonthChange` becomes `onDateChange`; `row` of `onDayClick` is typed as possibly `undefined` |
+| Types `TimelineRow` and `TimelineEvent`             | `CalendarRow` and `CalendarEvent`; `calendarRange(date, view)` gives the days to load                                                            |
 
-Search the folder for each before `check`: `grep -rn -e "<Tag " -e "tag=" -e "<Badge value" -e 'width="wide"' -e 'variant="danger"' -e "trash-2" -e '"pencil"' -e '"reply"' -e "arrow-left" -e "SegmentedControl" -e "Filter" -e "<LoadMore" -e "onLoad=" -e "onFiles=" -e "status:" src`.
+Search the folder for each before `check`: `grep -rn -e "<Tag " -e "tag=" -e "<Badge value" -e 'width="wide"' -e 'variant="danger"' -e "trash-2" -e '"pencil"' -e '"reply"' -e "arrow-left" -e "SegmentedControl" -e "Filter" -e "<LoadMore" -e "onLoad=" -e "onFiles=" -e "status:" -e "CalendarMonth" -e "CalendarWeek" -e "Timeline" src`.
 
 ## Back to Pachca's design system
 

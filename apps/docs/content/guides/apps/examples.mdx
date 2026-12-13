@@ -17,8 +17,8 @@ related:
   <Card title="Заявки на закупку" icon="SquareKanban" href="/guides/apps/examples#zayavki-na-zakupku">
     Канбан-доска с суммой и категорией на карточках, статус меняют перетаскиванием или из меню карточки
   </Card>
-  <Card title="Отпуска отдела" icon="CalendarDays" href="/guides/apps/examples#otpuska-otdela">
-    Календарь на месяц показывает, кто и когда отсутствует и где отпуска пересекаются
+  <Card title="Отпуска и dayoff" icon="CalendarDays" href="/guides/apps/examples#otpuska-i-dayoff">
+    Календарь на неделю, две или месяц показывает, кто и когда отсутствует
   </Card>
   <Card title="Приоритеты команды" icon="ChartBar" href="/guides/apps/examples#prioritety-komandy">
     Опрос с долями голосов и напоминанием тем, кто не ответил
@@ -50,7 +50,7 @@ related:
 | Приложение | Имя для `--from` | Код | Что просит у Пачки |
 | --- | --- | --- | --- |
 | Заявки на закупку | `purchases` | [docs-purchases](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-purchases) | Бот узнаёт имена сотрудников |
-| Отпуска отдела | `vacations` | [docs-vacations](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-vacations) | Бот узнаёт имена сотрудников |
+| Отпуска и dayoff | `vacations` | [docs-vacations](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-vacations) | Бот узнаёт имена и теги сотрудников, токен администратора ставит статусы |
 | Приоритеты команды | `poll` | [docs-poll](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-poll) | Бот узнаёт имена и пишет сообщения |
 | Мозговой штурм | `ideas` | [docs-ideas](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-ideas) | Бот узнаёт имена сотрудников |
 | Заявки и согласование | `requests` | [docs-requests](https://github.com/pachca/openapi/tree/main/packages/app-tests/apps/docs-requests) | Бот узнаёт имена, пишет и правит сообщения, получает нажатия кнопок |
@@ -93,7 +93,7 @@ related:
     | Приложение | Что и где менять |
     | --- | --- |
     | Заявки на закупку | Колонки и категории в `shared/board.ts` |
-    | Отпуска отдела | Самый длинный отпуск, 60 дней, в `server/vacations.ts` |
+    | Отпуска и dayoff | Самый длинный отпуск, 60 дней, в `server/vacations.ts` |
     | Приоритеты команды | Пояс команды в `shared/dates.ts`, текст напоминания в `server/polls.ts` |
     | Мозговой штурм | Тема и длина идеи в `shared/board.ts` |
     | Заявки и согласование | Типы заявок в `shared/kinds.ts`, значки к ним в `src/looks.ts`, пояс в `shared/dates.ts`, тексты сообщений в `server/notify.ts` |
@@ -125,15 +125,25 @@ related:
 
 <AppSource app="docs-purchases" file="server/people.ts" />
 
-## Отпуска отдела
+## Отпуска и dayoff
 
-Каждый отмечает свой отпуск, а календарь показывает месяц целиком. На нём видно, кто отсутствует и в какие рабочие дни сразу несколько сотрудников. Удалить отпуск может только тот, кто его записал. Строки сотрудников по дням рисует компонент [`Timeline`](/guides/apps/components#kalendari).
+Каждый отмечает свой отпуск, дей-офф или больничный и может написать комментарий, а календарь показывает неделю, две или месяц. Виды отличаются цветом и значком, а на полосе написан комментарий. Над шкалой два отбора: по видам и по тегам сотрудников в Пачке. Если дни не помещаются, шкала прокручивается вбок. Полоса открывает панель справа: там тот, кто записал отпуск, меняет вид, даты и комментарий или удаляет запись. В чужой записи кнопка «Написать» открывает профиль сотрудника в Пачке, откуда ему пишут в личные сообщения. Сетку сотрудников по дням рисует компонент [`Timeline`](/guides/apps/components#kalendari).
 
-<ImageCard src="/images/apps/calendar.webp" alt="Приложение «Отпуска отдела»: декабрь 2026 по неделям, у каждого сотрудника своя строка с цветной полосой отпуска и подписью дат, сегодняшний день отмечен линией, внизу предупреждения «С 3 по 18 декабря в отпуске сразу двое» и «С 25 по 31 декабря в отпуске сразу двое»" caption="Отпуска отдела" maxWidth={1020} />
+<ImageCard src="/images/apps/calendar.webp" alt="Приложение «Отпуска и dayoff»: шкала по дням, у каждого сотрудника своя строка с цветными полосами отпусков, дей-оффов и больничных, сегодняшний день подсвечен, над шкалой отбор по видам и тегам" caption="Отпуска и dayoff" maxWidth={1020} />
 
 Отпуск на стыке месяцев записан в оба, потому что запрос одного месяца читает только его строки. Приём разобран в разделе [Период по месяцам](/guides/apps/data#period-po-mesyatsam).
 
-<AppSource app="docs-vacations" file="server/vacations.ts" symbol="inMonth,add" />
+<AppSource app="docs-vacations" file="server/vacations.ts" symbol="inRange,checkPeriod,add" />
+
+В первый день приложение ставит сотруднику статус «🌴 В отпуске», «☕️ Дей-офф» или «🤒 На больничном» до конца последнего дня и включает «Нет на месте», а комментарий становится ответом тому, кто напишет. Задание ставит `ctx.scheduler.runAt`. Чужой статус приложению через `ctx.pachca` не поставить, поэтому задание ходит в [API Пачки](/api/authorization) с токеном администратора из секрета, как сторонняя интеграция. Выпустите токен с правами `user_status:read` и `user_status:write` и введите его после загрузки:
+
+```bash
+npx pachca-app secret set PACHCA_ADMIN_TOKEN
+```
+
+Без токена записи сохраняются, но статус не ставится. Виды, их цвета и статусы записаны в `shared/kinds.ts`.
+
+<AppSource app="docs-vacations" file="server/statuses.ts" symbol="adminApi,url,put" />
 
 Согласования в этом примере нет. Если отпуск должен кто-то одобрить, возьмите [Заявки и согласование](#zayavki-i-soglasovanie), а календарь добавьте экраном.
 

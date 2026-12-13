@@ -808,7 +808,7 @@ function partsOf(node: ts.InterfaceDeclaration, file: ts.SourceFile, where: stri
     }
   };
   visit(node.members.filter(ts.isPropertySignature).map((m) => typeText(m.type, file)));
-  // A type the data must fit: `Timeline<E extends TimelineEvent, R extends TimelineRow>`
+  // A type the data must fit: `Calendar<E extends CalendarEvent, R extends CalendarRow>`
   visit(
     (node.typeParameters ?? []).flatMap((p) => (p.constraint ? [p.constraint.getText(file)] : []))
   );

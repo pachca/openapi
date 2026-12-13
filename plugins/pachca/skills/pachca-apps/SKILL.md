@@ -69,7 +69,7 @@ The look is one line of that message: Pachca's design system, recommended, or th
 | The main screen                                                                              | Ready app               | `--from`    | Its constants                                                                                                                      |
 | -------------------------------------------------------------------------------------------- | ----------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Cards move through steps: purchases, hiring, releases                                        | «Заявки на закупку»     | `purchases` | Columns and categories in `shared/board.ts`                                                                                        |
-| Who is when, by whole days: vacations, duty, trips                                           | «Отпуска отдела»        | `vacations` | The longest leave, 60 days, in `server/vacations.ts`                                                                               |
+| Who is when, by whole days: vacations, duty, trips                                           | «Отпуска и dayoff»        | `vacations` | The longest leave, 60 days, in `server/vacations.ts`                                                                               |
 | Everyone answers one thing and sees the result                                               | «Приоритеты команды»    | `poll`      | The time zone in `shared/dates.ts`, the reminder text in `server/polls.ts`                                                         |
 | Short cards from everyone, the best rise                                                     | «Мозговой штурм»        | `ideas`     | The topic and the length of an idea in `shared/board.ts`                                                                           |
 | One asks, another decides: leave, access, IT requests                                        | «Заявки и согласование» | `requests`  | Kinds in `shared/kinds.ts`, their icons in `src/looks.ts`, the time zone in `shared/dates.ts`, message texts in `server/notify.ts` |
@@ -77,7 +77,7 @@ The look is one line of that message: Pachca's design system, recommended, or th
 | A list, a register with a card, a table, a dashboard of numbers and charts, any other screen | «Типовые экраны»        | `screens`   | Fields in `schema.ts` and `server/items.ts`, statuses and their colours in `shared/items.ts`                                       |
 | No screen: only a bot or a schedule                                                          | The template itself     | none        | Its examples, removed as below                                                                                                     |
 
-A Latin folder name, and the name colleagues will see (here `duty` takes «Отпуска отдела»):
+A Latin folder name, and the name colleagues will see (here `duty` takes «Отпуска и dayoff»):
 
 ```bash
 npm create @pachca/app@latest duty -- --from vacations --name "Дежурства"

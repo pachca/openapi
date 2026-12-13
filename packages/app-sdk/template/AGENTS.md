@@ -219,7 +219,8 @@
   У запросов и мутаций `pachca` нет.
 - `fetch` у действий и фоновых функций: хост без схемы и пути (`"api.example.com"`, `"api.example.com:8443"`), масок нет,
   подключение с ключом или коннектор с входом сотрудника (см. ключи ниже). `ctx.fetch` принимает только адрес `https://<объявленный хост>/…`. Хосты Пачки
-  (`pachca.com` и поддомены) нельзя ни в `fetch`, ни в `browser.ts`: в API Пачки только через `ctx.pachca`.
+  (`pachca.com` и поддомены) нельзя ни в `fetch`, ни в `browser.ts`: в API Пачки через `ctx.pachca`. Исключение одно: `api.pachca.com` в `fetch`
+  и `connection` с токеном бота или администратора из секрета, для того, чего в `ctx.pachca` нет (например статус другого сотрудника).
 - `calls: ["модуль.функция"]`: без него нет `ctx.runQuery` и `ctx.runMutation`, а `ctx.scheduler.runAfter` и `runAt` принимают только
   функции из `calls`. `ctx.scheduler` у всех видов, кроме запросов, есть всегда, а `cancel` отменяет только задание функции из
   `calls`. Мутация через `calls` только ставит в очередь, у запросов `calls` нет.
@@ -401,7 +402,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   без роутера или `location.href` на свой адрес Пачка отменит, документ во фрейме один.
 - Ссылки наружу только тегом `<a href="https://…">`: адрес Пачки (`https://app.pachca.com/chats/<id>`) открывается в Пачке,
   остальные она покажет с адресом и откроет в браузере. Ссылка кнопкой:
-  `<Button icon="message-circle" render={<a href=… />}>`. Открывает их только клик: `location.href = …`, `window.open`, `a.click()` из
+  `<Button icon="message-circle" href="https://app.pachca.com/chats/<id>">`, значком `<IconButton href="…">`. Открывает их только клик: `location.href = …`, `window.open`, `a.click()` из
   скрипта, `<meta refresh>` и отправка формы на другой адрес отменяются.
 - Кто сотрудник и что ему можно, решает сервер по `ctx.actor`: на фронте сотрудника нет, и проверка там ничего не защищает.
 - После загрузки новой версии открытый документ устаревает: подписка в статусе `outdated`, вызовы падают с `version_changed`, Пачка
@@ -426,12 +427,12 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               разделов с содержимым в children,
               Carousel(label, slideWidth) лента карточек, листается полосой прокрутки и пальцем
     Отбор     Toggle(value, onChange, options, multiple) над списком, SearchInput(value, onChange, filter). В Toolbar слева
-              поиск и фильтры Select variant="filter", а Toggle в рамке рядом с ними ставьте справа, в actions. Число записей
+              поиск и фильтры Select variant="filter", а Toggle одним блоком рядом с ними ставьте справа, в actions. Число записей
               это <Text> первым слева. Чипы (Toggle variant="chips") кладите прямо в Toolbar: они переносятся на ряды, а кнопки
               справа остаются в первой строке
     Список    List(label, empty, hasMore, onLoadMore, more: scroll | button, plain) с <ListItem title badge description meta start end
               onClick render />, Pagination(page, pages, onPageChange), LoadMore(hasMore, onLoadMore, more) после сетки карточек
-    Таблица   Table(label, rows, rowKey, columns: { title, cell, align, hideInPanel, sortBy }[], onRowClick | rowLink, rowActions,
+    Таблица   Table(label, rows, rowKey, columns: { title, header, cell, align, hideInPanel, sortBy }[], onRowClick | rowLink, rowActions,
               empty, sort, onSortChange, selected, onSelectedChange, selectedTitle, selectedActions, maxHeight, hasMore, onLoadMore, more)
               флажки выбора в первом столбце, кнопки для отмеченных в его шапке; rowActions(row) это пункты как у Menu, под
               указателем они всплывают в первом столбце, на телефоне там «…»
@@ -451,9 +452,10 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               DonutChart(label, data, category, value) и PieChart с теми же свойствами, RadialChart(label, data, category, value, max, shape: full | half)
               кольца-показатели, RadarChart(label, data, category, series, area) от трёх осей, Sparkline(label, values) в строке
               таблицы. format: number | currency | percent
-    Календари CalendarWeek(label, date, onDateChange, events, onEventClick, onSlotClick, hours, actions), CalendarMonth(label,
-              month, onMonthChange, events, onEventClick, onDayClick, actions), Timeline(label, month, onMonthChange, rows, events,
-              onDayClick, actions), weekStart(дата) даёт понедельник для запроса недели
+    Календарь Calendar(label, date, onDateChange, view: month | week | 2weeks, onViewChange, views, events, rows, rowsLabel,
+              onRowClick, onEventClick, onDayClick, onSlotClick, hours, step, height, actions) один на все случаи: без rows
+              месяц или неделя по часам, с rows строки по дням. calendarRange(date, view) даёт дни для запроса,
+              weekStart(дата) понедельник для недели
     Значения  Badge(tone: gray | blue | green | yellow | red | purple, size: sm | md) плашка статуса или роли, md рядом с крупным
               заголовком, Tag(tone, color, emoji?) тег Пачки: кружок и название, Counter(value), Dot(tone, children) кружок, с подписью «В сети»,
               Person(name, src, description, presence, status, onClick?), Avatar(name, src, size, presence) точка «в сети» на аватаре,
@@ -483,15 +485,15 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               addDays(дата, дни), yearArrows), DateRangeInput(from, to, yearArrows), TimeInput "10:30", FileInput(value, multiple,
               maxSize, onFile), Checkbox и Switch(checked, icon кнопкой из значка),
               Slider(value, onChange, onCommit, min, max, step, format, marks),
-              RangeSlider(value: { from, to }, minGap), Calendar(value, onChange, min, max, yearArrows) открытый месяц,
+              RangeSlider(value: { from, to }, minGap), DatePicker(value, onChange, min, max, yearArrows) открытый месяц,
               OtpInput(length, onComplete) код из СМС: отказ onComplete под полем, принятый зелёный, Field вокруг своего поля.
               У каждого label (обязателен), hint, required, hideLabel
     Выбор     Select, Combobox с поиском, MultiSelect, RadioGroup, Toggle: options это { open: "Открыта" } или
               { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, avatar, description, presence }[]. В строке фильтров над
-              списком Select, MultiSelect, Combobox и PeopleSelect с variant="filter": текст со стрелкой без обводки.
+              списком Select, MultiSelect, Combobox и PeopleSelect с variant="filter": текст со стрелкой без обводки; поиск в таком списке MultiSelect включает searchable.
               Toggle(value, onChange, multiple, wrap, variant: segments | chips): переключатель вида («Карточки», «Таблица») или
               периода от двух вариантов, с multiple несколько (дни недели), хотя бы один выбран всегда; у варианта start (значок
-              или Avatar size 20) и count, с iconOnly только значки (label подсказка); в рамке (segments) до пяти вариантов,
+              или Avatar size 20) и count, с iconOnly только значки (label подсказка); одним блоком (segments) до пяти вариантов,
               больше variant="chips"; «включено или выключено» это Switch
     Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, actions, headerActions) панель справа,
               Drawer(title, onClose, actions) панель снизу для короткого выбора, Command(label, items: { id, label, icon, keys,
@@ -544,11 +546,14 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   лимитов), `DonutChart` и `PieChart` доли целого (мелкие сложит в «Другое» сам), `RadialChart` прогресс к цели, `RadarChart`
   сравнение на общих осях. Подсказку, легенду, заготовку на `undefined` и таблицу значений для экранного диктора график рисует
   сам, свою таблицу ради диктора не добавляйте. Запрос отдаёт посчитанные суммы за период, а не все записи.
-- Даты: `CalendarWeek` для брони по часам (переговорки, машины), `CalendarMonth` для событий по дням (мероприятия, сроки, релизы),
-  `Timeline` для того, кто когда (отпуска, дежурства, командировки: строка на сотрудника). В узком месте неделя становится днём,
-  месяц списком. Событие `{ id, title, start, end, tone }`, у полосы `Timeline` ещё `row` (`id` строки): день `"2026-12-02"`, время
-  `"2026-12-02T14:30"` без пояса, так и храните. Запрос берёт неделю или месяц по индексу равенством (у записи поле дня или месяца,
-  многодневная кладёт строку на каждый месяц). `onSlotClick` и `onDayClick` открывают форму, мутация отказывает при пересечении.
+- Даты показывает один `Calendar`: шапка со стрелками, «Сегодня», переключатель `views` и под ней сетка. `view="week"` без
+  `rows` это бронь по часам (переговорки, машины), `view="month"` события по дням (мероприятия, сроки, релизы), `rows` это
+  кто когда (отпуска, дежурства, командировки: строка на сотрудника) по дням недели, двух или месяца. В узком месте неделя
+  становится днём, месяц списком. Событие `{ id, title, start, end, tone }`, в строках ещё `row` (`id` строки), `icon` и
+  `text` (надпись вместо `title`, например комментарий; `title` остаётся в подсказке): день `"2026-12-02"`, время
+  `"2026-12-02T14:30"` без пояса, так и храните. Запрос берёт неделю или месяц по индексу равенством (у записи поле дня или
+  месяца, многодневная кладёт строку на каждый месяц). `onSlotClick` и `onDayClick` открывают форму, мутация отказывает при
+  пересечении. Поиск и фильтры ставят `Toolbar` над календарём.
 - Длинное описание: `<ExpandableText><Markdown text={…} /></ExpandableText>`. Цепочку согласующих на записи рисует `Steps`: состояния
   `done`, `current`, `waiting`, `rejected`, `skipped`, причина отказа в `note`.
 - Карточка записи. Подробности, после которых сотрудник вернётся туда же (карточка доски, строка таблицы, бронь в календаре),

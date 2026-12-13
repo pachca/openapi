@@ -18,7 +18,7 @@ type Conn = BuiltConnection & { kind: 'connection'; host: string };
 type Cnr = { kind: 'connector'; name?: unknown; hosts?: readonly unknown[]; scopes?: readonly unknown[] };
 type Aud = { kind: 'audience'; name?: unknown; docs?: unknown };
 type Def = Omit<BuiltFunction, 'fetch' | 'webhook' | 'returns' | 'audiences'> & {
-  args: FieldsDef; returns?: Described; audiences?: readonly unknown[]; body?: Described; verify?: unknown; fetch?: readonly (string | Conn | Cnr)[];
+  args: FieldsDef; returns?: Described; audiences?: readonly unknown[]; body?: Described; verify?: unknown; reply?: { status?: unknown; type?: unknown; body?: unknown }; fetch?: readonly (string | Conn | Cnr)[];
   signature?: BuiltWebhook['signature']; allow?: readonly string[]; id?: BuiltWebhook['id'];
 };
 /** Функция в `app.json`: объявления и схемы аргументов, результата и тела вебхука. */
@@ -80,6 +80,17 @@ export async function envDefine(dir: string, mode: string): Promise<Record<strin
 const pick = <T extends object, K extends keyof T>(o: T, keys: readonly K[]) =>
   Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]])) as Pick<T, K>;
 const CONNECTION_FIELDS = ['secret', 'header', 'prefix', 'query', 'path', 'proxy', 'headers'] as const;
+
+/** Ответ вебхука в app.json: тело всегда строка, объект становится JSON с типом json. */
+function builtReply(fn: string, r: { status?: unknown; type?: unknown; body?: unknown }): NonNullable<BuiltWebhook['reply']> {
+  const object = r.body !== undefined && typeof r.body !== 'string';
+  if (object && r.type !== undefined && r.type !== 'json') throw new BuildError(`${fn}: reply: объект в body уходит как JSON, уберите type или задайте "json"`);
+  return {
+    ...(r.status !== undefined ? { status: r.status as number } : {}),
+    ...(object ? { type: 'json' } : r.type !== undefined ? { type: r.type as string } : {}),
+    ...(r.body !== undefined ? { body: object ? JSON.stringify(r.body) : (r.body as string) } : {}),
+  };
+}
 
 export async function introspect(dir: string, tmp: string, define: Record<string, string>): Promise<Introspected> {
   const entry = await nodeBundle(dir, join(dir, '_generated/entry.ts'), join(tmp, 'entry.mjs'), define);
@@ -143,6 +154,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
             ...pick(def, ['signature', 'allow', 'id'] as const),
             ...(def.body ? { body: def.body.schema } : {}),
             ...(typeof def.verify === 'function' ? { verify: true } : {}),
+            ...(def.reply ? { reply: builtReply(name, def.reply) } : {}),
           }
         : undefined;
     const aud = def.audiences?.map((a) => {

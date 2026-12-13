@@ -133,6 +133,7 @@ export const orders = webhook({
   calls: ["items.mark"],
   body: v.object({ order: v.object({ id: v.string() }), amount: v.number() }),
   verify: (req) => (req.method === "GET" ? { status: 200, body: "ok" } : undefined),
+  reply: { body: { code: 0 } },
   handler: async (ctx, req): Promise<void> => {
     await ctx.runMutation(internal.items.mark, { text: req.body.order.id });
   },

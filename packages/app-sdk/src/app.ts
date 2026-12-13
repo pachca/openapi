@@ -12,7 +12,7 @@ import { FUNCTION_KINDS } from "./server.js";
 export type BuiltConnection = { headers?: ConnectionInput["headers"]; secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
 /** Коннектор: хосты, куда платформа добавляет токен сотрудника, и права у сервиса. Ключ записи это `name` из `connector()`. */
 export type BuiltConnector = { hosts: readonly string[]; scopes?: readonly string[] };
-export type BuiltWebhook = { signature?: { header?: string; secret?: string }; allow?: readonly string[]; id?: { header?: string; json?: string }; verify?: boolean; body?: unknown };
+export type BuiltWebhook = { signature?: { header?: string; secret?: string }; allow?: readonly string[]; id?: { header?: string; json?: string }; verify?: boolean; body?: unknown; reply?: { status?: number; type?: string; body?: string } };
 
 /** Аудитория: название и описание для админа. Ключ записи это имя экспорта `audience`. Состав задают владелец и администраторы: `pachca apps update-audience`. */
 export type BuiltAudience = { name?: string; docs?: string };
@@ -95,6 +95,10 @@ const CALLABLE: Record<string, ReadonlySet<string>> = {
 };
 const callable = (kind: string) => (QUERY.has(kind) ? new Set<string>() : MUTATION.has(kind) ? CALLABLE.mutation! : CALLABLE.action!);
 const DOCS_MAX = 500;
+const REPLY_STATUS: ReadonlySet<number> = new Set([200, 201, 202, 204]);
+const REPLY_TYPES: ReadonlySet<string> = new Set(["text", "json", "xml"]);
+/** Тело ответа вебхука в байтах UTF-8. */
+const REPLY_BODY_MAX = 1024;
 
 /** Подключение: место ключа, прокси. */
 function connectionProblems(host: string, c: BuiltConnection): string[] {
@@ -161,12 +165,34 @@ function webhookProblems(fn: string, name: string, w: BuiltWebhook): string[] {
   if (w.id?.header && !HEADER_NAME.test(w.id.header)) out.push(`${fn}: id.header «${w.id.header}» не имя заголовка`);
   if (w.id?.json && !JSON_PATH.test(w.id.json)) out.push(`${fn}: id.json «${w.id.json}»: нужен путь вида id или data.event.id`);
   if ((w.allow?.length ?? 0) > 20) out.push(`${fn}: allow: больше 20 адресов`);
+  if (w.reply) out.push(...replyProblems(fn, w.reply));
   for (const a of w.allow ?? []) {
     const bits = prefixBits(a);
     if (bits === null) out.push(`${fn}: allow «${a}» не IP-адрес и не сеть CIDR`);
     else if (bits === 0 && !w.signature) out.push(`${fn}: allow «${a}» разрешает любой адрес, а подписи нет: задайте signature или сузьте сеть`);
   }
   return out;
+}
+
+/** Ответ вебхука: статус из списка, тип из списка и только с телом, тело до 1 КБ, у json разбирается. */
+function replyProblems(fn: string, r: NonNullable<BuiltWebhook["reply"]>): string[] {
+  const out: string[] = [];
+  if (r.status !== undefined && !REPLY_STATUS.has(r.status)) out.push(`${fn}: reply.status ${r.status}: можно 200, 201, 202 или 204`);
+  if (r.type !== undefined && !REPLY_TYPES.has(r.type)) out.push(`${fn}: reply.type «${r.type}»: можно text, json или xml`);
+  if (r.type !== undefined && r.body === undefined) out.push(`${fn}: reply.type без body`);
+  if (r.status === 204 && r.body !== undefined) out.push(`${fn}: reply: при status 204 тело не отправляется, уберите body`);
+  if (r.body !== undefined && new TextEncoder().encode(r.body).length > REPLY_BODY_MAX) out.push(`${fn}: reply.body больше 1 КБ`);
+  if (r.type === "json" && r.body !== undefined && !isJson(r.body)) out.push(`${fn}: reply.body не JSON, а type json`);
+  return out;
+}
+
+function isJson(s: string): boolean {
+  try {
+    JSON.parse(s);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Объявления одной функции. */

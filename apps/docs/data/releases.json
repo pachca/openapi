@@ -1,6 +1,25 @@
 [
   {
     "product": "apps",
+    "version": "2026.12.5",
+    "date": "2026-12-13",
+    "changes": [
+      {
+        "type": "+",
+        "description": "`headers` в `connection()`: несколько заголовков с отдельными секретами в одном подключении"
+      },
+      {
+        "type": "+",
+        "description": "`npx pachca-app secret set ИМЯ --basic` кодирует пару `логин:пароль` в Base64 для Basic Auth"
+      },
+      {
+        "type": "+",
+        "description": "`reply` у `webhook()`: статус, тип и тело до 1 КБ, которые получает сервис на принятый запрос"
+      }
+    ]
+  },
+  {
+    "product": "apps",
     "version": "2026.12.4",
     "date": "2026-12-11",
     "changes": [

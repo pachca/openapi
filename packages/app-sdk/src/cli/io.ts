@@ -7,7 +7,7 @@ export interface Io {
   outTty: boolean;
   err(text: string): void;
   out(text: string): void;
-  ask(prompt: string, options?: { hidden?: boolean }): Promise<string>;
+  ask(prompt: string, options?: { hidden?: boolean; preserveWhitespace?: boolean }): Promise<string>;
   run(command: string, args: string[], options?: { cwd?: string; env?: Record<string, string> }): { status: number | null };
   exec(command: string, args: string[], options?: { input?: string; env?: Record<string, string> }): Promise<ExecResult>;
   fetch: typeof fetch;
@@ -61,7 +61,7 @@ export function nodeIo(): Io {
   };
 }
 
-function askLine(prompt: string, options: { hidden?: boolean } = {}): Promise<string> {
+function askLine(prompt: string, options: { hidden?: boolean; preserveWhitespace?: boolean } = {}): Promise<string> {
   // Скрытое значение из канала (секрет) читается целиком: в нём бывают переводы строк (ключ PEM), срезается только последний.
   if (options.hidden && !process.stdin.isTTY) return readPiped();
   return new Promise((done) => {
@@ -79,7 +79,7 @@ function askLine(prompt: string, options: { hidden?: boolean } = {}): Promise<st
         process.stderr.write('\n');
       }
       stdin.pause();
-      done(buf.trim());
+      done(options.preserveWhitespace ? buf : buf.trim());
     };
     const onData = (chunk: string) => {
       for (const ch of chunk) {

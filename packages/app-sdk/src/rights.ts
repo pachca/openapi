@@ -57,7 +57,13 @@ export type ConnectionPlace =
  * SOCKS5-прокси (`socks5://user:password@host:port`), через который идут запросы к хосту.
  * Подключение это данные приложения: права на него даёт только `fetch` в объявлении функции.
  */
-export type ConnectionInput = { readonly host: string; readonly secret?: string; readonly proxy?: string } & (
+export type ConnectionInput = {
+  readonly host: string;
+  readonly secret?: string;
+  readonly proxy?: string;
+  /** Заголовки одного запроса. Для каждого нужен отдельный секрет. */
+  readonly headers?: readonly { readonly header: string; readonly secret: string; readonly prefix?: string }[];
+} & (
   | ConnectionPlace
   | { readonly header?: never; readonly prefix?: never; readonly query?: never; readonly path?: never }
 );

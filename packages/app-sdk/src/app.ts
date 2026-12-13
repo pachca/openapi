@@ -2,13 +2,14 @@ import { isIP } from "node:net";
 
 import { browserHostProblems, isClosedPachcaHost, isPachcaHost, PACHCA_HOST_HINT } from "./hosts.js";
 import { scopeProblems } from "./scopes.js";
+import type { ConnectionInput } from "./rights.js";
 import { FUNCTION_KINDS } from "./server.js";
 
 // `app.json` сборки и правила, по которым платформа принимает версию. Всё в нём выведено из кода: функции и их
 // объявления, аудитории, подключения и коннекторы это экспорты модулей server/, хосты фронта это defineBrowser в browser.ts.
 
 /** Подключение: ключ (`secret`) и его место, прокси. Ключ записи это хост. */
-export type BuiltConnection = { secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
+export type BuiltConnection = { headers?: ConnectionInput["headers"]; secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
 /** Коннектор: хосты, куда платформа добавляет токен сотрудника, и права у сервиса. Ключ записи это `name` из `connector()`. */
 export type BuiltConnector = { hosts: readonly string[]; scopes?: readonly string[] };
 export type BuiltWebhook = { signature?: { header?: string; secret?: string }; allow?: readonly string[]; id?: { header?: string; json?: string }; verify?: boolean; body?: unknown };
@@ -107,8 +108,22 @@ function connectionProblems(host: string, c: BuiltConnection): string[] {
     if (places !== 1) out.push(`${at}: нужно ровно одно место ключа: header (заголовок), query (параметр адреса) или path (начало пути)`);
   } else if (places) out.push(`${at}: место ключа без secret: добавьте имя секрета`);
   if (!c.header && c.prefix) out.push(`${at}: prefix бывает только у header`);
-  if (c.header && (!HEADER_NAME.test(c.header) || RESERVED_HEADERS.has(c.header.toLowerCase()))) out.push(`${at}: header «${c.header}» не подходит для ключа`);
-  if (c.header && !PREFIX.test(c.prefix ?? "")) out.push(`${at}: prefix это до 32 печатных символов ASCII`);
+  const headers = new Set<string>();
+  const names = new Set([c.secret, c.proxy]);
+  function checkHeader(header: string, prefix?: string) {
+    const key = header.toLowerCase();
+    if (!HEADER_NAME.test(header) || RESERVED_HEADERS.has(key)) out.push(`${at}: header «${header}» не подходит для ключа`);
+    if (!PREFIX.test(prefix ?? "")) out.push(`${at}: prefix это до 32 печатных символов ASCII`);
+    if (headers.has(key)) out.push(`${at}: заголовок ${header} указан дважды`);
+    headers.add(key);
+  }
+  if (c.header) checkHeader(c.header, c.prefix);
+  for (const h of c.headers ?? []) {
+    checkHeader(h.header ?? "", h.prefix);
+    if (!SECRET_NAME.test(h.secret ?? "")) out.push(`${at}: secret это имя секрета: ${SECRET_NAME_HINT}`);
+    else if (names.has(h.secret)) out.push(`${at}: секрет ${h.secret} указан дважды`);
+    names.add(h.secret);
+  }
   if (c.path && !secretPath(c.path)) out.push(`${at}: path «${c.path}» не подходит: нужен путь вида /bot{key} с одним {key}, до 64 символов`);
   if (c.query && !QUERY_NAME.test(c.query)) out.push(`${at}: query «${c.query}» не подходит как имя параметра`);
   if (c.proxy !== undefined && !SECRET_NAME.test(c.proxy)) out.push(`${at}: proxy это имя секрета с адресом прокси: ${SECRET_NAME_HINT}`);
@@ -217,14 +232,18 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
   if (connections.length > 20) out.push("подключений больше 20");
   for (const [host, c] of connections) out.push(...connectionProblems(host, c));
   const secrets = new Map<string, string>();
+  let keyCount = 0;
   for (const [host, c] of connections) {
-    for (const s of [c.secret, c.proxy]) {
+    const keys = (c.headers ?? []).map((h) => h.secret);
+    keyCount += keys.length + Number(!!c.secret);
+    for (const s of [c.secret, c.proxy, ...keys]) {
       if (!s) continue;
       const other = secrets.get(s);
       if (other !== undefined && other !== host) out.push(`подключение ${host}: секрет ${s} уже у подключения ${other}, нужен свой`);
       secrets.set(s, host);
     }
   }
+  if (keyCount > 20) out.push("ключей подключений больше 20");
   const connectors = Object.entries(m.connectors ?? {});
   if (connectors.length > CONNECTORS_MAX) out.push(`коннекторов больше ${CONNECTORS_MAX}`);
   const owners = new Map<string, string>();

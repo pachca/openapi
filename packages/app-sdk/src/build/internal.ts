@@ -14,7 +14,7 @@ export class BuildError extends Error {
 }
 
 type Described = { schema: JsonSchema; optional: boolean };
-type Conn = { kind: 'connection'; host: string; secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
+type Conn = BuiltConnection & { kind: 'connection'; host: string };
 type Cnr = { kind: 'connector'; name?: unknown; hosts?: readonly unknown[]; scopes?: readonly unknown[] };
 type Aud = { kind: 'audience'; name?: unknown; docs?: unknown };
 type Def = Omit<BuiltFunction, 'fetch' | 'webhook' | 'returns' | 'audiences'> & {
@@ -79,7 +79,7 @@ export async function envDefine(dir: string, mode: string): Promise<Record<strin
 
 const pick = <T extends object, K extends keyof T>(o: T, keys: readonly K[]) =>
   Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]])) as Pick<T, K>;
-const CONNECTION_FIELDS = ['secret', 'header', 'prefix', 'query', 'path', 'proxy'] as const;
+const CONNECTION_FIELDS = ['secret', 'header', 'prefix', 'query', 'path', 'proxy', 'headers'] as const;
 
 export async function introspect(dir: string, tmp: string, define: Record<string, string>): Promise<Introspected> {
   const entry = await nodeBundle(dir, join(dir, '_generated/entry.ts'), join(tmp, 'entry.mjs'), define);

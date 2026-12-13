@@ -1,20 +1,25 @@
-import type { ComponentProps, MouseEvent, ReactElement, ReactNode } from "react";
+import { useContext, type ComponentProps, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { Icon } from "./Icon.js";
 import { Spinner } from "./Spinner.js";
 import type { IconName } from "./icons.js";
 import { useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
+import { GroupContext } from "./internal/group.js";
 import { withRender } from "./internal/slot.js";
 
 export interface ButtonProps extends Omit<ComponentProps<"button">, "onClick" | "type"> {
-  /** Текст: глагол или существительное, «Сохранить», «Заявка» */
+  /** Текст: глагол или существительное, «Сохранить», «Заявка». Не помещается в узком месте: кончается многоточием, у `link` переносится */
   children: ReactNode;
-  /** `primary` одна на экран или окно, `danger` для удаления. @default "secondary" */
-  variant?: "primary" | "secondary" | "ghost" | "danger" | "link";
+  /** `primary` одна на экран или окно, `secondary` обычная, `ghost` без фона и обводки, всегда во всю ширину: строка-действие внизу панели `Sheet` или в `footer` карточки, `link` ссылка в тексте. @default "secondary" */
+  variant?: "primary" | "secondary" | "ghost" | "link";
+  /** Красная, для удаления и других необратимых действий: кнопка залита красным, как в Пачке. Строка «Удалить …» внизу панели или карточки записи это `variant="ghost"` или `wide`: красная подпись без фона во всю ширину. С `variant="link"` красная ссылка */
+  danger?: boolean;
   /** `sm` для строк списка и таблицы. @default "md" */
   size?: "md" | "sm";
   /** Значок перед текстом */
   icon?: IconName;
+  /** Значок для узкой шапки `Page`: в широкой кнопка только с текстом, в узкой от неё остаётся этот значок (подпись для диктора сохраняется). Вне шапки не виден. Вместе с `icon` не нужен */
+  compactIcon?: IconName;
   /** Показать, что действие идёт. Если `onClick` вернул промис, кнопка показывает это сама */
   busy?: boolean;
   /** Во всю ширину */
@@ -25,7 +30,7 @@ export interface ButtonProps extends Omit<ComponentProps<"button">, "onClick" | 
   type?: "button" | "submit";
   /** Может вернуть промис: пока он не завершится, второй раз не нажать, отказ покажет уведомление */
   onClick?: (event: MouseEvent<HTMLButtonElement>) => unknown;
-  /** Ссылка роутера вместо кнопки: `render={<Link to="/new" />}` */
+  /** Ссылка вместо кнопки: экран через роутер `render={<Link to="/new" />}`, чат Пачки `render={<a href="https://app.pachca.com/chats/123" />}` */
   render?: ReactElement;
 }
 
@@ -33,8 +38,10 @@ export interface ButtonProps extends Omit<ComponentProps<"button">, "onClick" | 
 export function Button({
   children,
   variant = "secondary",
+  danger = false,
   size = "md",
   icon,
+  compactIcon,
   busy = false,
   wide = false,
   type = "button",
@@ -46,9 +53,14 @@ export function Button({
 }: ButtonProps) {
   const [running, run] = useBusy();
   const waiting = busy || running;
+  // В группе кнопок красной бывает только главная часть
+  const grouped = useContext(GroupContext);
+  const red = danger && !(grouped && variant === "secondary");
+  // Как в Пачке: без фона только строка во всю ширину, красная кнопка не во всю ширину залита. Белой с рамкой и красной подписью нет
+  const look = red && variant === "secondary" ? (wide ? "ghost" : "primary") : variant;
   const props = {
     ...rest,
-    className: cx("pui-button", `pui-button-${variant}`, `pui-button-${size}`, icon && "pui-button-with-icon", wide && "pui-wide", className),
+    className: cx("pui-button", `pui-button-${look}`, red && "pui-button-danger", `pui-button-${size}`, icon && "pui-button-with-icon", !icon && compactIcon && "pui-button-compact", (wide || look === "ghost") && "pui-wide", className),
     "aria-busy": waiting || undefined,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
       if (waiting) return event.preventDefault();
@@ -58,7 +70,8 @@ export function Button({
       <>
         <span className="pui-button-label">
           {icon && <Icon name={icon} size={size === "sm" ? 16 : 20} />}
-          {children}
+          {!icon && compactIcon && <Icon name={compactIcon} size={size === "sm" ? 16 : 20} className="pui-compact-icon" />}
+          <span className="pui-button-text">{children}</span>
         </span>
         {waiting && <Spinner size={18} className="pui-button-spinner" />}
       </>

@@ -1,7 +1,9 @@
 import { useMemo } from "react";
+import { Avatar } from "./Avatar.js";
+import { Combobox } from "./Combobox.js";
 import type { Base } from "./internal/base.js";
 import type { FieldBase } from "./internal/field.js";
-import { toPeople, unknownPerson, type PersonOption } from "./internal/people.js";
+import { spokenPresence, toPeople, unknownPerson, type PersonOption } from "./internal/people.js";
 import { SinglePicker } from "./internal/picker.js";
 
 export interface PeopleSelectProps extends FieldBase, Base<HTMLInputElement> {
@@ -15,10 +17,27 @@ export interface PeopleSelectProps extends FieldBase, Base<HTMLInputElement> {
   placeholder?: string;
   /** Имя поля, его передаёт `form.field` */
   name?: string;
+  /** `filter` для строки фильтров над списком: текст со стрелкой без обводки и подписи (её читает диктор), в списке поиск и первой строкой «Все» сбрасывает выбор. Пока никто не выбран, стоит `placeholder`. @default "field" */
+  variant?: "field" | "filter";
+  /** Подпись строки, которая сбрасывает выбор, только для `variant="filter"`. Выбор сбросили: `onChange("")`. `false` убирает строку. @default "Все" */
+  allLabel?: string | false;
 }
 
 /** Выбор одного сотрудника: поиск по имени и должности, в строке аватар. */
-export function PeopleSelect({ value, onChange, options, placeholder = "Выберите сотрудника", id, ref, ...rest }: PeopleSelectProps) {
+export function PeopleSelect({ value, onChange, options, placeholder = "Выберите сотрудника", variant = "field", allLabel, id, ref, ...rest }: PeopleSelectProps) {
   const items = useMemo(() => toPeople(options), [options]);
+  // Строки фильтра идут в Combobox вариантами; «в сети» для диктора доходит до строки вместе с ними (toItems переносит поля варианта)
+  const filtered = useMemo(
+    () =>
+      options?.map(({ id: own, name, avatar, description, disabled, presence }) => {
+        const spoken = spokenPresence(presence);
+        return { value: own, label: name, ...(description ? { description } : {}), ...(disabled ? { disabled } : {}), ...(spoken ? { spoken } : {}), start: <Avatar name={name} src={avatar} size={20} presence={presence} decorative /> };
+      }),
+    [options]
+  );
+  if (variant === "filter") {
+    const { label, hideLabel, disabled, name, className, style } = rest;
+    return <Combobox variant="filter" {...(allLabel === undefined ? {} : { allLabel })} label={label} {...(hideLabel === undefined ? {} : { hideLabel })} {...(disabled === undefined ? {} : { disabled })} {...(name === undefined ? {} : { name })} {...(className === undefined ? {} : { className })} {...(style === undefined ? {} : { style })} options={filtered} value={value} onChange={onChange} placeholder={placeholder} {...(id === undefined ? {} : { id })} />;
+  }
   return <SinglePicker {...rest} items={items} value={value} onChange={onChange} placeholder={placeholder} id={id} inputRef={ref} unknown={unknownPerson} />;
 }

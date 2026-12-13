@@ -7,7 +7,10 @@ import { cx } from "./internal/cx.js";
 import { addDays, addMonths, longDate, monthOf, monthTitle, today, weekday, WEEKDAYS, WEEKDAYS_SHORT, weeksOf } from "./internal/dates.js";
 import { plural } from "./internal/plural.js";
 import { ScheduleHead } from "./internal/scheduleHead.js";
+import { SchedulePeek } from "./internal/schedulePeek.js";
+import { isTouch } from "./internal/touch.js";
 import {
+  agendaDay,
   dayNumber,
   lanes,
   minuteIn,
@@ -32,7 +35,7 @@ export interface CalendarMonthProps<E extends CalendarEvent> extends Base<HTMLDi
   onMonthChange: (month: string) => unknown;
   /** События. Пока `undefined`, календарь показывает загрузку */
   events: readonly E[] | undefined;
-  /** Нажатие на событие */
+  /** Нажатие на событие. Без него на телефоне и планшете касание события показывает его название целиком и время в панели у события, мышью они видны в подсказке */
   onEventClick?: (event: E) => unknown;
   /** Нажатие на день: например, создать событие на эту дату. В узком месте и на телефоне день выбирают в маленьком месяце над списком */
   onDayClick?: (date: string) => unknown;
@@ -92,7 +95,7 @@ function placeWeek<E extends CalendarEvent>(week: readonly string[], dated: read
   return { items, days };
 }
 
-/** Месяц сеткой с событиями: понедельник первым, сегодня выделено, лишнее под «ещё N». В узком месте превращается в список по дням, с `onDayClick` над списком маленький месяц для выбора дня. */
+/** Месяц сеткой с событиями: понедельник первым, сегодня в обводке, лишнее под «ещё N». В узком месте превращается в список по дням, с `onDayClick` над списком маленький месяц для выбора дня. */
 export function CalendarMonth<E extends CalendarEvent>({
   label,
   month: given,
@@ -114,6 +117,7 @@ export function CalendarMonth<E extends CalendarEvent>({
   // Сетка, где листают стрелками: большая или маленький месяц узкого места
   const keysIn = useRef<HTMLElement | null>(null);
   const [cursor, setCursor] = useState(now);
+  const [touch] = useState(isTouch);
   const active = monthOf(cursor) === month ? cursor : monthOf(now) === month ? now : `${month}-01`;
 
   const dated = useMemo(
@@ -188,8 +192,12 @@ export function CalendarMonth<E extends CalendarEvent>({
       <button key={event.id} type="button" {...props} tabIndex={tabbable ? 0 : -1} aria-label={text} onClick={() => open(event)}>
         {look}
       </button>
+    ) : touch ? (
+      <SchedulePeek key={event.id} {...props} tabIndex={tabbable ? 0 : -1} name={event.title} span={span} tone={event.tone}>
+        {look}
+      </SchedulePeek>
     ) : (
-      <div key={event.id} {...props}>
+      <div key={event.id} {...props} title={text}>
         <span aria-hidden="true" className="pui-month-look">
           {look}
         </span>
@@ -376,31 +384,36 @@ export function CalendarMonth<E extends CalendarEvent>({
             ))}
           </div>
         )}
-        {agenda.map(([day, list]) => (
-          <section key={day} className="pui-month-group">
-            <h3 className={cx("pui-month-group-title", day === now && "pui-month-group-today")}>{weekdayTitle(day, { short: true, markToday: true })}</h3>
-            {list.map(({ event, span }) => {
-              const look = (
-                <>
-                  <span className={cx("pui-month-mark", toneClass(event.tone))} />
-                  <span className="pui-month-item-text">
-                    <span className="pui-month-item-title">{event.title}</span>
-                    <span className="pui-month-item-meta">{spanMeta(span)}</span>
-                  </span>
-                </>
-              );
-              return onEventClick ? (
-                <button key={event.id} type="button" className="pui-month-item" onClick={() => open(event)}>
-                  {look}
-                </button>
-              ) : (
-                <div key={event.id} className="pui-month-item">
-                  {look}
-                </div>
-              );
-            })}
-          </section>
-        ))}
+        {agenda.map(([day, list]) => {
+          const heading = agendaDay(day);
+          return (
+            <section key={day} className="pui-month-group">
+              <h3 className="pui-month-group-title">
+                {heading.label} <span className="pui-month-group-date">{heading.date}</span>
+              </h3>
+              {list.map(({ event, span }) => {
+                const look = (
+                  <>
+                    <span className={cx("pui-month-mark", toneClass(event.tone))} />
+                    <span className="pui-month-item-text">
+                      <span className="pui-month-item-title">{event.title}</span>
+                      <span className="pui-month-item-meta">{spanMeta(span)}</span>
+                    </span>
+                  </>
+                );
+                return onEventClick ? (
+                  <button key={event.id} type="button" className="pui-month-item" onClick={() => open(event)}>
+                    {look}
+                  </button>
+                ) : (
+                  <div key={event.id} className="pui-month-item">
+                    {look}
+                  </div>
+                );
+              })}
+            </section>
+          );
+        })}
         {!loading && agenda.length === 0 && <p className="pui-month-none">В этом месяце ничего нет</p>}
         {loading && <Spinner className="pui-sched-spinner" />}
       </div>

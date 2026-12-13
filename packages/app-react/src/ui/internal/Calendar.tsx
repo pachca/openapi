@@ -11,11 +11,13 @@ interface CalendarProps {
   range?: { from: string; to: string } | undefined;
   /** Забрать фокус на день, где стоит курсор */
   focused: boolean;
+  /** Стрелки на год по краям месяца */
+  years?: boolean | undefined;
   onSelect: (date: string) => void;
 }
 
 /** Месяц с днями: стрелки, Home и End, PageUp и PageDown, с Shift на год. */
-export function Calendar({ value, min, max, range, focused, onSelect }: CalendarProps) {
+export function Calendar({ value, min, max, range, focused, years = true, onSelect }: CalendarProps) {
   const start = () => clamp(isDate(value) ? value : today(), min, max);
   const [cursor, setCursor] = useState(start);
   const [month, setMonth] = useState(() => monthOf(cursor));
@@ -75,20 +77,20 @@ export function Calendar({ value, min, max, range, focused, onSelect }: Calendar
   const atMax = !!max && month >= monthOf(max);
   const arrow = (icon: IconName, label: string, months: number) => (
     <button type="button" className="pui-calendar-arrow" aria-label={label} disabled={months < 0 ? atMin : atMax} onClick={() => show(months)}>
-      <Icon name={icon} size={24} />
+      <Icon name={icon} size={20} />
     </button>
   );
 
   return (
     <div className="pui-calendar">
       <div className="pui-calendar-head">
-        {arrow("chevrons-left", "Предыдущий год", -12)}
+        {years && arrow("chevrons-left", "Предыдущий год", -12)}
         {arrow("chevron-left", "Предыдущий месяц", -1)}
         <span id={title} className="pui-calendar-title" aria-live="polite">
           {monthTitle(month)}
         </span>
         {arrow("chevron-right", "Следующий месяц", 1)}
-        {arrow("chevrons-right", "Следующий год", 12)}
+        {years && arrow("chevrons-right", "Следующий год", 12)}
       </div>
       <div ref={grid} role="grid" aria-labelledby={title} onKeyDown={onKeyDown}>
         <div role="row" className="pui-calendar-weekdays">

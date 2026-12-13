@@ -3,14 +3,14 @@ import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { IconButton } from "./IconButton.js";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
-import { DialogContext } from "./internal/dialogContext.js";
+import { DialogScope } from "./internal/dialogContext.js";
 import { returnTarget } from "./internal/layers.js";
 import { useOverlay } from "./internal/overlay.js";
 
 export interface SheetProps extends Base<HTMLDivElement> {
-  /** Заголовок: название записи */
+  /** Заголовок: что это за запись, одно-два слова: «Заявка», «Отпуск», «Бронь». В `children` первым идёт название записи без подписи `<Heading>`, описание, если есть, под ним, потом `Facts`: в шапке одна строка, длинное в неё не помещается */
   title: ReactNode;
-  /** Строка под заголовком: номер, автор, дата */
+  /** Короткая строка под заголовком: номер или дата */
   description?: ReactNode;
   /** Закрыть: Esc, значок «Скрыть панель» слева от заголовка (его нет, когда есть `onBack`) или нажатие мимо панели (на телефоне панель с формой касанием мимо не закрывается). Уберите панель из разметки */
   onClose: () => unknown;
@@ -24,11 +24,11 @@ export interface SheetProps extends Base<HTMLDivElement> {
   actions?: ReactNode;
   /** Стрелка «Назад» слева в шапке на месте значка «Скрыть панель» */
   onBack?: () => unknown;
-  /** Ширина: `md` 400, `lg` 560, `xl` 720. В узком окне панель во всю ширину. @default "md" */
+  /** Ширина: `md` 400, `lg` 560, `xl` 720. В окне уже 720 пикселей панель во всю ширину. @default "md" */
   size?: "md" | "lg" | "xl";
 }
 
-/** Панель справа поверх экрана с подробностями записи. Открыта, пока отрисована. Когда приложение открыто в сайдбаре Пачки, панель занимает всю ширину. */
+/** Панель справа поверх экрана с подробностями записи: по нажатию на карточку доски, строку таблицы или событие календаря. Открыта, пока отрисована. Когда приложение открыто в сайдбаре или в мобильном приложении Пачки, панель занимает всю ширину. */
 export function Sheet({ title, description, onClose, children, start, headerActions, actions, onBack, size = "md", className, style, id, ref }: SheetProps) {
   const { opener, layer, setFooter, handle, setPopup, setBackdrop, onOpenChange } = useOverlay(onClose, ref, "slide");
 
@@ -46,7 +46,7 @@ export function Sheet({ title, description, onClose, children, start, headerActi
           initialFocus={() => layer.popup}
           finalFocus={() => returnTarget(opener) ?? true}
         >
-          <DialogContext value={handle}>
+          <DialogScope handle={handle}>
             <div className="pui-sheet-header">
               {/* Не крестик: крестик в углу у Пачки, он закрывает всё приложение. Со стрелкой «Назад» только она */}
               {onBack ? (
@@ -67,7 +67,7 @@ export function Sheet({ title, description, onClose, children, start, headerActi
             <div ref={setFooter} className="pui-sheet-footer">
               {actions}
             </div>
-          </DialogContext>
+          </DialogScope>
         </BaseDialog.Popup>
       </BaseDialog.Portal>
     </BaseDialog.Root>

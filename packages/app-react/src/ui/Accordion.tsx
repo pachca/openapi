@@ -69,7 +69,8 @@ export function Accordion({ items, open, onOpenChange, defaultOpen = NONE, singl
               aria-disabled={item.disabled || undefined}
               onClickCapture={(event) => details.press(event, () => !item.disabled && set(item.id, !isOpen))}
             >
-              <Icon name="chevron-down" className="pui-accordion-chevron" />
+              <Icon name="chevron-right" size={16} className="pui-accordion-chevron pui-chevron-closed" />
+              <Icon name="chevron-down" className="pui-accordion-chevron pui-chevron-open" />
               {item.icon && <Icon name={item.icon} className="pui-accordion-icon" />}
               <span className="pui-accordion-text">
                 <span className="pui-accordion-title">{item.title}</span>

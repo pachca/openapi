@@ -15,7 +15,7 @@ export interface FormDialogProps extends Base<HTMLDivElement> {
   onClose: () => unknown;
   /** Поля, одно под другим */
   children: ReactNode;
-  /** Ширина: `md` 420, `lg` 520, `xl` 760. @default "md" */
+  /** Ширина: `md` 420, `lg` 520, `xl` 760. В окне уже 720 пикселей окно занимает весь экран и выезжает справа. @default "md" */
   size?: "md" | "lg" | "xl";
   /** Красная кнопка: отправка что-то удаляет */
   danger?: boolean;

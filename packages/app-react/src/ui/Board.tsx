@@ -191,7 +191,7 @@ export function Board<T>({ label, items, columns, columnOf, itemKey, card, onOpe
     if (onOpen && !busy) void run(() => onOpen(item));
   };
 
-  const renderCard = (item: T, column: string) => {
+  const renderCard = (item: T, column: string, place: number) => {
     const key = keyOf(item);
     const canMoveCard = movable(item);
     const canDrag = canMoveCard && !touch;
@@ -239,9 +239,12 @@ export function Board<T>({ label, items, columns, columnOf, itemKey, card, onOpe
           <div className="pui-board-menu">
             <Menu
               trigger={<IconButton icon="ellipsis" label="Переместить" size="sm" disabled={waiting} />}
-              items={columns
-                .filter((one) => one.id !== column)
-                .map((one) => ({ label: `Переместить в «${one.title}»`, onSelect: () => void move(item, one.id, true) }))}
+              // Пункт это название этапа и стрелка в его сторону: что это перемещение, говорит кнопка меню
+              items={columns.flatMap((one, at) =>
+                one.id === column
+                  ? []
+                  : [{ label: one.title, icon: at > place ? ("arrow-right" as const) : ("arrow-left" as const), onSelect: () => void move(item, one.id, true) }]
+              )}
             />
           </div>
         )}
@@ -280,7 +283,7 @@ export function Board<T>({ label, items, columns, columnOf, itemKey, card, onOpe
                     {inside && <span className="pui-board-count">{inside.length}</span>}
                   </div>
                   <ul className="pui-board-list">
-                    {inside?.map((item) => renderCard(item, column.id))}
+                    {inside?.map((item) => renderCard(item, column.id, index))}
                     {!inside &&
                       Array.from({ length: index === 0 ? 2 : 1 }, (_, number) => (
                         <li key={number} className="pui-board-card pui-board-blank" aria-hidden="true">

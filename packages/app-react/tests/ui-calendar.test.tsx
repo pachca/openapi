@@ -7,7 +7,7 @@ import { CalendarMonth, type CalendarMonthProps } from "../src/ui/CalendarMonth.
 import { CalendarWeek, type CalendarWeekProps } from "../src/ui/CalendarWeek.tsx";
 import { Steps, type StepItem } from "../src/ui/Steps.tsx";
 import { Timeline, type TimelineEvent, type TimelineProps, type TimelineRow } from "../src/ui/Timeline.tsx";
-import { lanes, overlapColumns, periodText, spanOf, weekStart, weekTitle, whenText, type CalendarEvent } from "../src/ui/internal/schedule.ts";
+import { lanes, overlapColumns, peekMeta, periodText, spanOf, weekStart, weekTitle, whenText, type CalendarEvent } from "../src/ui/internal/schedule.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -106,6 +106,13 @@ test("тексты периодов: месяц, через месяц, чере
   expect(whenText("2025-12-02")).toBe("2 декабря 2025 г.");
 });
 
+test("время в панели события: день недели и время, весь день, несколько дней", () => {
+  expect(peekMeta(spanOf("Тест", "Планёрка", "2026-12-02T09:30", "2026-12-02T10:00")!)).toBe("Среда, 2 декабря, 09:30–10:00");
+  expect(peekMeta(spanOf("Тест", "Ремонт", "2026-12-02", undefined)!)).toBe("Среда, 2 декабря, весь день");
+  expect(peekMeta(spanOf("Тест", "Отпуск", "2026-12-03", "2026-12-11")!)).toBe("3–11 декабря");
+  expect(peekMeta(spanOf("Тест", "Релиз", "2026-12-01T22:00", "2026-12-02T01:30")!)).toBe("1 декабря в 22:00 – 2 декабря в 01:30");
+});
+
 test("разбор событий: день, время, конец в полночь, пояс, неверное начало", () => {
   const day = spanOf("Тест", "Отпуск", "2026-12-03", "2026-12-11");
   expect(day).toMatchObject({ from: "2026-12-03", to: "2026-12-11", allDay: true });
@@ -171,6 +178,9 @@ test("CalendarMonth: понедельник первым, только неде�
 test("CalendarMonth: стрелки, PageDown и «Сегодня» листают месяцы", async () => {
   const onMonth = vi.fn();
   await render(<Month onMonth={onMonth} />);
+  // Стрелки как у Calendar: значок 20
+  expect(byLabel("Следующий месяц").className).toContain("pui-calendar-arrow");
+  expect(byLabel("Следующий месяц").querySelector("svg")!.getAttribute("width")).toBe("20");
   await press(byLabel("Следующий месяц"));
   expect(onMonth).toHaveBeenLastCalledWith("2027-01");
   expect(text($(".pui-sched-title"))).toBe("Январь 2027");
@@ -276,17 +286,21 @@ test("CalendarMonth: список по дням для узкого места �
     { id: 1, title: "Сдача отчёта", start: "2026-12-02" },
     { id: 2, title: "Планёрка", start: "2026-12-02T09:30", end: "2026-12-02T10:00" },
     { id: 3, title: "Командировка", start: "2026-11-27", end: "2026-12-01" },
+    { id: 4, title: "Демо", start: "2026-12-03T15:00", end: "2026-12-03T16:00" },
+    { id: 5, title: "Ретро", start: "2026-12-04T11:00", end: "2026-12-04T12:00" },
   ];
   await render(<Month events={events} />);
   const agenda = $(".pui-month-agenda");
-  expect(all(".pui-month-group-title", agenda).map(text)).toEqual(["Вт, 1 декабря", "Сегодня, 2 декабря"]);
-  expect(all(".pui-month-item-meta", agenda).map(text)).toEqual(["27 ноя – 1 дек", "Весь день", "09:30–10:00"]);
+  // Заголовок дня: «Сегодня», «Завтра» или день недели, за ним дата
+  expect(all(".pui-month-group-title", agenda).map(text)).toEqual(["Вторник 1 декабря", "Сегодня среда, 2 декабря", "Завтра четверг, 3 декабря", "Пятница 4 декабря"]);
+  expect(all(".pui-month-group-date", agenda).map(text)).toEqual(["1 декабря", "среда, 2 декабря", "четверг, 3 декабря", "4 декабря"]);
+  expect(all(".pui-month-item-meta", agenda).map(text)).toEqual(["27 ноя – 1 дек", "Весь день", "09:30–10:00", "15:00–16:00", "11:00–12:00"]);
   expect(all(".pui-month-none")).toHaveLength(0);
   await render(<Month key="march" events={[]} start="2027-03" />);
   expect(text($(".pui-month-none"))).toBe("В этом месяце ничего нет");
   // Сетка и список вместе в DOM: переключает CSS по ширине
   const css = readFileSync("src/ui/css/76-calendars.css", "utf8");
-  expect(css).toMatch(/@container pui \(max-width: 479\.98px\) \{[^}]*\.pui-month \{ display: none; \}\s*\.pui-month-agenda \{ display: block; \}/);
+  expect(css).toMatch(/@container pui \(max-width: 511\.98px\) \{[^}]*\.pui-month \{ display: none; \}\s*\.pui-month-agenda \{ display: block; \}/);
 });
 
 test("CalendarMonth: загрузка, отказ обработчика, много событий и неверные данные", async () => {
@@ -382,11 +396,11 @@ test("CalendarWeek: пересечения рядом, короткое собы
   expect(interview.style.width).toBe("calc((100% - 6px) / 2 - 2px)");
   expect(meeting.style.left).not.toBe(interview.style.left);
   expect(interview.style.top).toBe(`${9.5 * 48 + 1}px`);
-  expect(interview.style.height).toBe(`${90 * 0.8 - 2}px`);
+  expect(interview.style.height).toBe(`${90 * 0.8 - 1}px`);
   expect(text(interview)).toBe("Собеседование09:30–11:00");
-  // 15 минут это 12 пикселей, но событие занимает 20: 18 и 2 зазора
+  // 15 минут это 12 пикселей, но событие занимает 20: 19 и зазор сверху
   const coffee = byLabel("Кофе, 3 декабря, 12:00–12:15");
-  expect(parseFloat(coffee.style.height) + 2).toBeGreaterThanOrEqual(20);
+  expect(parseFloat(coffee.style.height) + 1).toBeGreaterThanOrEqual(20);
   expect(text(coffee)).toBe("Кофе12:00");
   const night = all(".pui-week-event").filter((el) => el.getAttribute("aria-label")?.startsWith("Релиз"));
   expect(night.map((el) => el.dataset.cut)).toEqual(["bottom", "top"]);
@@ -407,6 +421,10 @@ test("CalendarWeek: весь день отдельной строкой, в уз
   expect(bars.every((el) => el.dataset.off === "true")).toBe(true);
   expect($(".pui-week-allday").dataset.none).toBe("true");
   expect(all(".pui-week-bar .pui-hidden").map(text)).toEqual(["Конференция, 3–8 декабря", "Уборка, 4 декабря, весь день"]);
+  // Строка без подписи: «Весь день» не помещается в столбец часов и остаётся именем строки для диктора
+  expect($(".pui-week-allday").getAttribute("role")).toBe("group");
+  expect($(".pui-week-allday").getAttribute("aria-label")).toBe("Весь день");
+  expect(all(".pui-week-allday-label")).toHaveLength(0);
   await render(<Week events={[]} />);
   expect(all(".pui-week-allday")).toHaveLength(0);
 });
@@ -610,6 +628,10 @@ test("Steps: слова состояний, текущий шаг, даты, о�
   const list = $("ol.pui-steps-list");
   expect(list.getAttribute("aria-label")).toBe("Согласование заявки");
   expect(all(".pui-steps-status").map(text)).toEqual(["Согласовано", "Отклонено", "На согласовании", "Ожидает", "Пропущено"]);
+  // Статус шага значком Badge: зелёный, красный, синий, у ожидающих и пропущенных серый
+  expect(all(".pui-steps-status").map((badge) => badge.className.match(/pui-badge-(\w+)/)?.[1])).toEqual(["green", "red", "blue", "gray", "gray"]);
+  // Сотрудник шага это Person: имя 500, как везде
+  expect(all(".pui-steps-meta .pui-person.pui-steps-person .pui-person-name").length).toBeGreaterThan(0);
   expect(all("li[aria-current='step']").map((el) => text($(".pui-steps-title", el)))).toEqual(["Финансовый директор"]);
   expect(all(".pui-steps-date").map(text)).toEqual(["1 декабря в 10:15", "2 декабря 2025 г.", "2 декабря"]);
   expect(all(".pui-steps-note-red").map(text)).toEqual(["Нет счёта"]);
@@ -641,7 +663,7 @@ test("Steps: больше шести шагов всегда столбиком,
   expect(all(".pui-steps-date")).toHaveLength(0);
   expect(warn.mock.calls.at(-1)?.[0]).toContain("Steps: date шага «Шаг»");
   const css = readFileSync("src/ui/css/76-calendars.css", "utf8");
-  expect(css).toContain("@container pui (min-width: 640px) {\n    .pui-steps:not([data-many]) .pui-steps-list");
+  expect(css).toContain("@container pui (min-width: 700.02px) {\n    .pui-steps:not([data-many]) .pui-steps-list");
 });
 
 test("CSS календарей: только слой pachca, без цветов в правилах и без @media для раскладки", () => {
@@ -653,4 +675,33 @@ test("CSS календарей: только слой pachca, без цвето�
   expect(media.filter((query) => !/^@media \((hover: (hover|none)|pointer: coarse|prefers-reduced-motion: reduce)\) $/.test(query))).toEqual([]);
   const rules = css.replace(/:root \{[\s\S]*?\n {2}\}/, "");
   expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|oklch\(|light-dark\(/i);
+  // Поверхности со скруглением 6, а в карточке, окне и панели обводка вместо тени
+  for (const surface of [".pui-month", ".pui-month-agenda", ".pui-week", ".pui-timeline"]) expect(css).toMatch(new RegExp(`\\n  \\${surface} \\{[^}]*border-radius: var\\(--pui-radius-s\\)`));
+  expect(css).toContain(":is(.pui-card, .pui-dialog, .pui-sheet-body) :is(.pui-month, .pui-month-agenda, .pui-week, .pui-timeline) { border: 1px solid var(--pui-border); box-shadow: none; }");
+  // Полосы на весь день выше под пальцем при любой ширине, а не только в одном дне
+  expect(css).toMatch(/\n {2}@media \(pointer: coarse\) \{[^}]*\}\s*\/\*[^*]*\*\/\s*\.pui-week-bars \{ grid-auto-rows: 32px;/);
+  // Высота часа от компонента: 48, под пальцем 64
+  expect(css).toContain(".pui-week-grid { position: relative; height: calc(24 * var(--pui-week-hour, 48px)); }");
+  expect(css).toContain("background-size: 100% var(--pui-week-hour, 48px); }");
+  // Одно правило вида события: прежнее display: block перекрывалось вторым
+  expect(css.match(/\.pui-week-look \{/g)).toHaveLength(1);
+});
+
+test("Сегодня в обводке: число 14/20 500, скругление 6, без заливки основным цветом", () => {
+  const css = readFileSync("src/ui/css/76-calendars.css", "utf8");
+  expect(css).toContain(
+    ".pui-month-day { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--pui-radius-s); background: transparent; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }"
+  );
+  expect(css).toContain('.pui-month-cell > .pui-month-day[aria-current="date"] { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }');
+  expect(css).toContain(".pui-week-day[data-today] > .pui-week-number { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }");
+  expect(css).toContain('.pui-month-mini-day[aria-current="date"] { color: var(--pui-foreground); box-shadow: inset 0 0 0 1px var(--pui-border); }');
+  // Сегодня в днях месяца и недели не залито: основной цвет остаётся только у отметки сегодня на шкале
+  const todays = [...css.matchAll(/\n {2}([^{}\n]*(?:aria-current="date"\]|data-today\])[^{}\n]*) \{([^}]*)\}/g)].filter(([, selector]) => !selector!.includes("timeline"));
+  expect(todays.length).toBeGreaterThanOrEqual(4);
+  expect(todays.filter(([, , body]) => body!.includes("pachca-primary")).map(([, selector]) => selector)).toEqual([]);
+  // Число в кнопке дня 500: жирным сегодня не бывает
+  expect(css).not.toContain("font-weight: 700");
+  // Строки событий встают под число 28: 4 + 28 + 2
+  expect(css).toMatch(/\.pui-month \{ --pui-month-top: 34px; --pui-month-pitch: 22px; --pui-month-chip: 20px;/);
+  expect(css).toContain("top: calc(var(--pui-month-top) + var(--pui-month-lane) * var(--pui-month-pitch));");
 });

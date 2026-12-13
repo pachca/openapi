@@ -13,6 +13,11 @@ export interface DateInputProps extends FieldBase, Base<HTMLInputElement> {
   min?: string;
   /** Самая поздняя дата, `YYYY-MM-DD` */
   max?: string;
+  /**
+   * Стрелки на год назад и вперёд по краям месяца, для дальних дат вроде даты рождения. Для близких дат (бронь, отложенная
+   * отправка, срок статуса) передайте `false`: останутся стрелки месяца, Shift+PageUp и Shift+PageDown листают год. @default true
+   */
+  yearArrows?: boolean;
   /** Текст в пустом поле. @default "Укажите дату" */
   placeholder?: string;
   /** Поставить курсор сюда, когда экран открылся */
@@ -22,7 +27,7 @@ export interface DateInputProps extends FieldBase, Base<HTMLInputElement> {
 }
 
 /** Поле для даты: её выбирают в календаре или набирают «02.12.2026». Значение без часового пояса, день не съезжает. */
-export function DateInput({ value, onChange, min, max, placeholder = "Укажите дату", autoFocus, name, className, style, id, ref, ...field }: DateInputProps) {
+export function DateInput({ value, onChange, min, max, yearArrows, placeholder = "Укажите дату", autoFocus, name, className, style, id, ref, ...field }: DateInputProps) {
   const [problem, setProblem] = useState<string>();
   const shown = { ...field, error: field.error || problem };
   const ids = useField(shown, id);
@@ -36,6 +41,7 @@ export function DateInput({ value, onChange, min, max, placeholder = "Укажи
         onChange={onChange}
         min={limitOf("DateInput", "min", min)}
         max={limitOf("DateInput", "max", max)}
+        years={yearArrows}
         onProblem={setProblem}
         placeholder={placeholder}
         required={field.required}

@@ -31,6 +31,7 @@ import {
   type TipRow,
 } from "./internal/chartParts.js";
 import { cx } from "./internal/cx.js";
+import { warnOnce } from "./internal/warn.js";
 
 export interface BarChartProps<T> extends Base<HTMLElement> {
   /** Что на графике: подпись для экранного диктора и таблицы */
@@ -49,6 +50,8 @@ export interface BarChartProps<T> extends Base<HTMLElement> {
   format?: ChartFormat;
   /** Высота вертикального графика в пикселях. @default 240 */
   height?: number;
+  /** Цвет столбца по его строке: рейтинг, статусы, плюс и минус разными цветами. Только для одного ряда, легенды при этом нет */
+  tone?: (row: T) => ChartTone;
   /** Подписать значения над столбцами одного ряда. @default false */
   values?: boolean;
   /** Нажатие на столбец. На телефоне первое касание показывает значение, второе нажимает */
@@ -83,6 +86,7 @@ export function BarChart<T>({
   format = "number",
   height = 240,
   values = false,
+  tone,
   onClick,
   empty = "Нет данных",
   className,
@@ -95,6 +99,9 @@ export function BarChart<T>({
   const horizontal = orientation === "horizontal";
   const rows = data ?? [];
   const tones = tonesOf("BarChart", series.map((one) => one.tone));
+  if (tone && series.length > 1) warnOnce("BarChart: tone работает только с одним рядом, у нескольких цвет ряда");
+  // Цвет столбца: свой по строке у единственного ряда, иначе цвет ряда
+  const toneAt = (index: number, at: number): ChartTone => (tone && series.length === 1 ? tone(rows[index]!) : undefined) ?? tones[at]!;
   const matrix = rows.map((row) => series.map((one) => numberOf(one.value(row))));
   const state = data === undefined ? "wait" : matrix.some((line) => line.some((value) => value !== null)) ? "ready" : "empty";
   const together = stacked && series.length > 1;
@@ -122,7 +129,7 @@ export function BarChart<T>({
     : matrix.flatMap((line) => line.filter((value): value is number => value !== null));
 
   const tipRows = (index: number): TipRow[] => {
-    const list: TipRow[] = series.map((one, at) => ({ tone: tones[at], value: formatValue(matrix[index]![at], format), label: one.label }));
+    const list: TipRow[] = series.map((one, at) => ({ tone: toneAt(index, at), value: formatValue(matrix[index]![at], format), label: one.label }));
     if (together) list.push({ value: formatValue(totals[index], format), label: "Всего" });
     return list;
   };
@@ -271,7 +278,7 @@ export function BarChart<T>({
                       ) : (
                         matrix[index]!.map((value, at) => (
                           <div key={at} className="pui-bar-line">
-                            {value !== null && bar(value, tones[at])}
+                            {value !== null && bar(value, toneAt(index, at))}
                             {value !== null && valueAt(value, formatValue(value, format))}
                           </div>
                         ))
@@ -294,14 +301,14 @@ export function BarChart<T>({
   const zero = placeOf(scale, 0);
   const band = width / Math.max(1, rows.length);
   const caps = values && series.length === 1 && !stacked;
-  const slot = (value: number | null, at: number) => {
+  const slot = (value: number | null, at: number, index: number) => {
     if (value === null) return <span key={at} className="pui-bar-slot" />;
     const end = placeOf(scale, value);
     const text = formatValue(value, format);
     return (
       <span key={at} className="pui-bar-slot">
         <span
-          className={cx("pui-bar-bar", `pui-chart-${tones[at]}`, value < 0 && "pui-bar-negative")}
+          className={cx("pui-bar-bar", `pui-chart-${toneAt(index, at)}`, value < 0 && "pui-bar-negative")}
           style={{ bottom: pct(Math.min(zero, end)), height: pct(Math.abs(end - zero)) }}
         />
         {caps && band >= textWidth(text) && (
@@ -356,7 +363,7 @@ export function BarChart<T>({
             <div className={cx("pui-bar-bands", band < 8 && "pui-bar-dense")} style={{ "--pui-bar-zero": pct(zero) } as CSSProperties} aria-hidden="true">
               {rows.map((_, index) => (
                 <div key={index} className="pui-bar-band" data-index={index} data-active={shown === index || undefined}>
-                  <div className="pui-bar-group">{stacked ? stack(index) : matrix[index]!.map(slot)}</div>
+                  <div className="pui-bar-group">{stacked ? stack(index) : matrix[index]!.map((value, at) => slot(value, at, index))}</div>
                 </div>
               ))}
             </div>

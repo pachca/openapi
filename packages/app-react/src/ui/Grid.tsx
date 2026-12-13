@@ -3,7 +3,7 @@ import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
 
 export interface GridProps extends Base<HTMLDivElement> {
-  /** Ячейки: `Card`, `Stat` или своё */
+  /** Ячейки: `Card`, `Stat`, `Note` или своё */
   children?: ReactNode;
   /** Наименьшая ширина колонки в пикселях: колонок столько, сколько помещается. @default 200 */
   min?: number;

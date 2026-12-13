@@ -68,7 +68,7 @@ export function Form({ children, onSubmit, submit, actions, danger, disabled, in
       )}
       <div className="pui-form-actions">
         {dialog && actions}
-        <Button type="submit" form={formId} variant={danger ? "danger" : "primary"} busy={busy} disabled={disabled}>
+        <Button type="submit" form={formId} variant="primary" danger={danger} busy={busy} disabled={disabled}>
           {submit}
         </Button>
         {!dialog && actions}

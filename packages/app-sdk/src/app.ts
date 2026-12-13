@@ -118,6 +118,7 @@ function connectionProblems(host: string, c: BuiltConnection): string[] {
     headers.add(key);
   }
   if (c.header) checkHeader(c.header, c.prefix);
+  if (c.headers && !c.headers.length) out.push(`${at}: headers: нужен хотя бы один заголовок`);
   for (const h of c.headers ?? []) {
     checkHeader(h.header ?? "", h.prefix);
     if (!SECRET_NAME.test(h.secret ?? "")) out.push(`${at}: secret это имя секрета: ${SECRET_NAME_HINT}`);

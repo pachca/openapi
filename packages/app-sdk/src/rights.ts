@@ -119,7 +119,7 @@ export type ScopeOf<Api> = {
   [S in keyof Api]: { [M in keyof Api[S]]: Api[S][M] extends PachcaOp<infer Sc, boolean, unknown, unknown> ? Sc : never }[keyof Api[S]];
 }[keyof Api];
 
-/** Объявления, общие для всех видов функций. Значения только литералами: сборка читает их из кода как есть. */
+/** Объявления, общие для всех видов функций. Значения только литералами, другие `check` не пропустит. */
 export interface Declarations {
   /** Что делает функция, одной-двумя фразами. Из этого строятся отчёт о приложении и описание во внешнем API. */
   readonly docs: string;

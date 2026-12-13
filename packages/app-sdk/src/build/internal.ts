@@ -1,6 +1,6 @@
 // Внутренние шаги сборки, общие для `check`, `build` и `preview`. Из `@pachca/app-sdk/build` не экспортируются.
 import { build as esbuild, type Plugin } from 'esbuild';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { BuiltAudience, BuiltConnection, BuiltConnector, BuiltFunction, BuiltWebhook } from '../app.js';
@@ -60,7 +60,7 @@ export async function nodeBundle(
   return import(`${pathToFileURL(outfile).href}?t=${Date.now()}`);
 }
 
-/** Файлы, которые читает модуль, без его запуска: граф `preview.ts` для исходников версии. */
+/** Файлы, из которых собирается модуль `entry`, без его запуска. */
 export async function bundleInputs(dir: string, entry: string, define: Record<string, string>): Promise<string[]> {
   const { metafile } = await esbuild({
     entryPoints: [entry], bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
@@ -175,7 +175,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
 }
 
 export interface FrontOptions {
-  /** `hidden`: карты исходников рядом с файлами, без ссылки на них в коде (стек ошибки в просмотре). */
+  /** Карты исходников фронта. `hidden`: рядом с файлами, без ссылки на них в коде. */
   sourcemap?: boolean | 'hidden';
 }
 
@@ -199,6 +199,17 @@ export async function buildFront(dir: string, outDir: string, mode: string, log:
     },
   });
   return graph.files();
+}
+
+const VIEWPORT = '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />';
+
+// Экран приложения не масштабируется: поля набраны 14 пикселями, и iOS иначе увеличивала бы экран при вводе
+export function fixViewport(staticDir: string): void {
+  const file = join(staticDir, 'index.html');
+  const html = readFileSync(file, 'utf8');
+  const meta = /<meta\s[^>]*name=["']viewport["'][^>]*>/i;
+  const next = meta.test(html) ? html.replace(meta, VIEWPORT) : /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${VIEWPORT}</head>`) : html;
+  if (next !== html) writeFileSync(file, next);
 }
 
 export const INLINE = 'inline-скрипт заблокирует CSP платформы, перенесите код в';

@@ -304,6 +304,9 @@
   `printf '%s' "$TOKEN" | npx pachca-app secret set NAME`, не аргументом. Платформа добавляет его в каждый `ctx.fetch` к этому хосту
   (тот же заголовок или параметр от кода заменяется), на другие хосты он не уходит, в ответе маскируется, ключ в адресе редиректа даёт
   отказ. Смена хоста сбрасывает ключ: после загрузки его задают заново. Имя `[A-Z][A-Z0-9_]*`.
+- Для нескольких заголовков одного хоста используйте одно подключение
+  `connection({ host: "bi.example.com", headers: [{ header: "Authorization", secret: "MB_BASIC", prefix: "Basic " }, { header: "X-API-Key", secret: "MB_KEY" }] })`.
+  Человек вводит `логин:пароль` в `npx pachca-app secret set MB_BASIC --basic` и ключ в `npx pachca-app secret set MB_KEY`.
 - Вход сотрудника в сервис, где нет общего ключа (Sentry, Jira, Google), это коннектор в `server/`:
   `export const sentry = connector({ name: "sentry", hosts: ["sentry.example.com"], scopes: ["org:read"] })` из
   `@pachca/app-sdk/server`, затем `fetch: [sentry]` у функции. Права даёт только `fetch` функции: он открывает ей все хосты

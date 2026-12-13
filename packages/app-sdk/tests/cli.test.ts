@@ -447,3 +447,20 @@ describe('preview: флаги', () => {
     expect(eventLine({ kind: 'unanswered', name: 'people.hello', fn: 'action' })).toEqual({ problem: false, text: 'без примера, ответ undefined: people.hello' });
   });
 });
+
+test('secret set --basic кодирует только пару логин:пароль и передаёт её через stdin', async () => {
+  const value = 'user:пароль:123';
+  const encoded = Buffer.from(value).toString('base64');
+  const args = ['secret', 'set', 'BASIC', '--basic', '--app', 'abc123def456'];
+  const setup = (answer: string) => fakeIo({
+    answers: [answer],
+    exec: (c) => c.args[0] === '--version' ? { stdout: '@pachca/cli/0.0.0 darwin-arm64 node-v22.14.0\n' } : {},
+  });
+  const { io, execs, err } = setup(value);
+  expect(await main(args, io)).toBe(0);
+  expect(JSON.parse(execs.at(-1)!.input!)).toEqual({ value: encoded });
+  for (const s of [value, encoded]) expect(err() + execs.flatMap((c) => c.args).join(' ')).not.toContain(s);
+  const bad = setup('user');
+  expect(await main(args, bad.io)).not.toBe(0);
+  expect(bad.execs.some((c) => c.args.includes('PUT'))).toBe(false);
+});

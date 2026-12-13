@@ -360,7 +360,7 @@ export async function logs(io: Io, a: Api, t: Target, opts: { n: number; follow:
 
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 
-export async function secret(io: Io, a: Api, t: Target, sub: string | undefined, name: string | undefined): Promise<void> {
+export async function secret(io: Io, a: Api, t: Target, sub: string | undefined, name: string | undefined, basic = false): Promise<void> {
   if (sub !== 'set' && sub !== 'rm' && sub !== 'list') throw new CliError('secret: set NAME, list или rm NAME', EXIT.usage);
   if (sub !== 'list' && !(name && SECRET_NAME.test(name))) throw new CliError('Имя секрета: заглавные латинские буквы, цифры и _, например CRM_KEY', EXIT.usage);
   const base = `/apps/${encodeURIComponent(appOf(io.cwd, a, t))}/secrets`;
@@ -378,7 +378,12 @@ export async function secret(io: Io, a: Api, t: Target, sub: string | undefined,
     io.err(`  Секрет ${name} удалён\n`);
     return;
   }
-  const value = await io.ask(`  Значение ${name}: `, { hidden: true });
+  const prompt = basic ? `  Логин:пароль для ${name}: ` : `  Значение ${name}: `;
+  let value = await io.ask(prompt, { hidden: true, preserveWhitespace: basic });
+  if (basic) {
+    if (!/^[^:\r\n]+:[^\r\n]+$/.test(value)) throw new CliError('Введите логин:пароль одной строкой');
+    value = Buffer.from(value, 'utf8').toString('base64');
+  }
   if (!value) throw new CliError('Значение пустое');
   await call(io, a, 'PUT', `${base}/${name}`, { value });
   io.err(`  Секрет ${name} сохранён. Ключ подключения платформа сама добавит в запросы к его хосту, в коде его не пишите\n`);

@@ -65,6 +65,7 @@ async function postForm(endpoint: string, params: Record<string, string>): Promi
   try {
     response = await fetch(oauthUrl(endpoint), {
       method: 'POST',
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
         Accept: 'application/json',
@@ -143,6 +144,26 @@ export async function requestDeviceCode(device?: string): Promise<DeviceCodeGran
     expires_in: body.expires_in ?? 600,
     interval: Math.max(body.interval ?? MIN_POLL_INTERVAL_SECONDS, MIN_POLL_INTERVAL_SECONDS),
   };
+}
+
+export async function exchangeAuthorizationCode(
+  code: string,
+  verifier: string,
+  redirectUri: string,
+  device?: string,
+): Promise<TokenGrant> {
+  const body = (await postForm('token', {
+    grant_type: 'authorization_code',
+    client_id: CLI_CLIENT_ID,
+    code,
+    code_verifier: verifier,
+    redirect_uri: redirectUri,
+    ...(device ? { device_name: device } : {}),
+  })) as Partial<TokenGrant> | null;
+  if (!body?.access_token || !body.refresh_token) {
+    throw new OAuthError('invalid_response', 'Сервер вернул неполный ответ при обмене кода');
+  }
+  return body as TokenGrant;
 }
 
 async function exchangeDeviceCode(deviceCode: string): Promise<TokenGrant> {
@@ -264,34 +285,26 @@ export function copyToClipboard(text: string): boolean {
   return false;
 }
 
-/**
- * Open the confirmation page. Best effort — the URL is printed either way, and a
- * headless machine has nothing to open it with.
- */
-export function openBrowser(url: string): boolean {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return false;
-  }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
-
-  const [command, args] =
+// Pass the URL as one argument without invoking a shell, including on Windows.
+export async function openBrowser(url: string): Promise<boolean> {
+  if (!URL.canParse(url) || !['https:', 'http:'].includes(new URL(url).protocol)) return false;
+  const [command, ...args] =
     process.platform === 'darwin'
-      ? ['open', [url]]
+      ? ['open', url]
       : process.platform === 'win32'
-        ? ['cmd', ['/c', 'start', '', url]]
-        : ['xdg-open', [url]];
+        ? ['rundll32.exe', 'url.dll,FileProtocolHandler', url]
+        : ['xdg-open', url];
 
-  try {
-    const child = spawn(command, args as string[], { detached: true, stdio: 'ignore' });
-    child.on('error', () => {
-      // no browser on this machine — the printed URL is the fallback
-    });
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { detached: true, stdio: 'ignore' });
+    // Some desktop launchers stay alive for the lifetime of the browser.
+    const timer = setTimeout(() => resolve(true), 3000);
+    const finish = (ok: boolean) => {
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    child.once('error', () => finish(false));
+    child.once('exit', (code) => finish(code === 0));
     child.unref();
-    return true;
-  } catch {
-    return false;
-  }
+  });
 }

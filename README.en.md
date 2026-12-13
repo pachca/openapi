@@ -18,7 +18,7 @@ Everything for working with the API of [Pachca](https://pachca.com), a team chat
 |------|----------|--------------|
 | [MCP server](#mcp-server) | An employee in a program with an AI agent: one tool per API method | tool set: sources in `packages/spec`, package `packages/mcp-manifest`; the server itself runs in Pachca's backend |
 | [CLI](#cli) | The terminal, scripts, CI and agents with a terminal | `packages/cli` |
-| [Skills and plugin](#skills-and-plugin) | An agent with the MCP server, the CLI or code on the API: eleven skills on Pachca tasks that take several steps, and the Pachca plugin for Claude Code, the Claude app, Codex, VS Code and Cursor | `plugins/pachca` |
+| [Skills and plugin](#skills-and-plugin) | An agent with the MCP server, the CLI or code on the API: twelve skills on Pachca tasks that take several steps, and the Pachca plugin for Claude Code, the Claude app, Codex, VS Code and Cursor | `plugins/pachca` |
 | [SDKs](#sdk) and the [generator](#generator) | Your own code in TypeScript, Python, Go, Kotlin, Swift and C# | `sdk/`, `packages/generator` |
 | [Apps](#apps) | A team that needs its own tool right in Pachca: requests, a schedule, a register. An agent or a developer writes the code, screens are built from ready components in Pachca's design system, Pachca hosts it and keeps the data | `packages/app-sdk`, `packages/app-react`, `packages/create-app`, examples in `packages/app-tests/apps` |
 | [n8n](#n8n) | Automations without code | `integrations/n8n` |
@@ -75,6 +75,7 @@ Skills are know-how for Pachca tasks that take several steps: retelling a whole 
 | `pachca-bots` | A bot or integration: webhooks, events, tokens, buttons, forms, link unfurling |
 | `pachca-ai-agent` | An AI agent that lives in Pachca and answers in threads |
 | `pachca-apps` | An app inside Pachca: building it from a ready example, uploading a copy, opening it to colleagues, changing it, sorting out a refusal |
+| `pachca-apps-design` | The screens of an app: which component to take, the sidebar and the phone, Pachca's design system or the team's own style |
 | `pachca-oauth` | A bot or service acting on behalf of each employee |
 | `pachca-api` | Scripts, SDKs and CI: pagination, limits, errors, files |
 

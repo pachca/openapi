@@ -22,7 +22,7 @@ Every screen is made of the components of `@pachca/app-react/ui`. The blocks bel
 | Who has approved a record and who is next                               | `Steps` in the `Card` of the record. Requests with approval as a whole: `docs-requests`                                                                                                                                                                                                    |
 | Settings for administrators: a switch, employees found in Pachca        | `src/screens/Settings.tsx` and `server/settings.ts` of `docs-screens`                                                                                                                                                                                                                      |
 
-Other shapes are ready apps: one employee asks and another approves in `docs-requests`, a month by days in `docs-vacations`, notes with likes in `docs-ideas`, a vote with shares in `docs-poll`. The blocks call the rest of `server/items.ts` (`list`, `get`, `add`, `discard`, `remove`, `fileUrl`, each record with `ownerName` and `canEdit`). It needs `schema.ts`, `server/people.ts`, `server/notify.ts`, `server/lib/access.ts` (their functions declare the bot rights `users:read` and `messages:create`), the router needs `src/useMe.ts`. These files and every file the table names come with `--from screens`, or from the same release by `npm pack` as in step 3 of the skill, in `package/dist/examples/screens/<path>`.
+Other shapes are ready apps: one employee asks and another approves in `docs-requests`, a month by days in `docs-vacations`, notes with likes in `docs-ideas`, a vote with shares in `docs-poll`. The blocks call the rest of `server/items.ts` (`list`, `get`, `add`, `discard`, `remove`, `fileUrl`, each record with `ownerName` and `canEdit`). It needs `schema.ts`, `server/people.ts`, `server/notify.ts`, `server/lib/access.ts` (their functions declare the bot rights `users:read` and `messages:create`), the router needs `src/useMe.ts`. These files and every file the table names come with `--from screens`, or from the same release by `npm pack` as in step 3 of `pachca-apps`, in `package/dist/examples/screens/<path>`.
 
 <!-- prettier-ignore-start -->
 ## Router
@@ -98,13 +98,13 @@ export const day = (date: string): string => new Date(`${date}T12:00`).toLocaleD
 
 ## List
 
-`src/screens/List.tsx`. A row opens its record through `render` with a router `Link`. `LoadMore` asks for 50 more at the end of the list, `shown` keeps the part on the screen while the next one loads, and another status starts from the first part. The query `page` of `server/items.ts` reads one row more than `limit`: that row says the list goes on.
+`src/screens/List.tsx`. A row opens its record through `render` with a router `Link`. `hasMore` and `onLoadMore` of `List` ask for 50 more when its end comes into view: nothing follows the list on the screen, so it goes on by itself with a skeleton row last. With blocks or buttons below, `more="button"` puts a «Показать ещё» row instead; numbered pages are `Pagination`. While the next part loads, `useQuery` with the new `limit` gives `undefined`: the list keeps the rows it shows with a skeleton row last, so the scroll stays put, and another status starts from skeleton rows. The query `page` of `server/items.ts` reads one row more than `limit`: that row says the list goes on.
 
 ```tsx
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
-import { Avatar, Button, Empty, Filter, List, ListItem, LoadMore, Tag, Toolbar } from "@pachca/app-react/ui";
+import { Avatar, Button, Empty, List, ListItem, Badge, Toggle, Toolbar } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { money, STATUSES, TONES } from "../../shared/items";
 import { NewItem } from "./NewItem";
@@ -112,29 +112,31 @@ import { NewItem } from "./NewItem";
 export function ListScreen() {
   const [args, setArgs] = useState({ status: "all", limit: 50 });
   const page = useQuery(api.items.page, args);
-  const [shown, setShown] = useState(page);
-  if (page !== shown && (page || args.limit === 50)) setShown(page); // пока грузится продолжение, на экране прежняя часть
   const [adding, setAdding] = useState(false);
 
   return (
     <>
       <Toolbar actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Запись</Button>}>
-        <Filter label="Статус" value={args.status} onChange={(status) => setArgs({ status, limit: 50 })} options={{ all: "Все", ...STATUSES }} />
+        <Toggle hideLabel label="Статус" value={args.status} onChange={(status) => setArgs({ status, limit: 50 })} options={{ all: "Все", ...STATUSES }} />
       </Toolbar>
-      <List label="Записи" empty={<Empty icon="list" title="Здесь пока пусто" description="Добавьте запись, её увидят все сотрудники" />}>
-        {shown?.items.map((x) => (
+      <List
+        label="Записи"
+        empty={<Empty icon="list" title="Здесь пока пусто" description="Добавьте запись, её увидят все сотрудники" />}
+        hasMore={page?.more}
+        onLoadMore={() => setArgs({ ...args, limit: args.limit + 50 })}
+      >
+        {page?.items.map((x) => (
           <ListItem
             key={x._id}
             render={<Link to="/items/$id" params={{ id: String(x._id) }} />}
             start={<Avatar name={x.ownerName} />}
             title={x.title}
-            tag={<Tag tone={TONES[x.status]}>{STATUSES[x.status]}</Tag>}
+            badge={<Badge tone={TONES[x.status]}>{STATUSES[x.status]}</Badge>}
             description={x.ownerName}
             meta={money(x.sum)}
           />
         ))}
       </List>
-      <LoadMore hasMore={shown?.more ?? false} onLoad={() => setArgs({ ...args, limit: args.limit + 50 })} />
       {adding && <NewItem onClose={() => setAdding(false)} />}
     </>
   );
@@ -142,7 +144,7 @@ export function ListScreen() {
 ```
 
 ```tsx
-/** Начало списка, от новых к старым: экран растит `limit` по «Показать ещё». Лишняя строка говорит, что список не кончился. */
+/** Начало списка, от новых к старым: экран растит `limit`, когда список долистали до конца. Лишняя строка говорит, что список не кончился. */
 export const page = query({
   docs: "Начало списка записей в статусе или всех, новые сверху, и признак, что есть ещё",
   callers: { ui: true },
@@ -198,13 +200,13 @@ export function NewItem({ onClose }: { onClose: () => void }) {
 
 ## Record
 
-`src/screens/Card.tsx`, the address `/items/$id`. A narrow `Page` inside the shared one. The way back is a `ghost` button. One rare action is an `IconButton` in `actions` of the card, several go into a `Menu` with `trigger={<IconButton icon="ellipsis" label="Действия" />}`. An empty value in `Facts` shows as «—». The file address lives a few minutes, so it is asked for at the click.
+`src/screens/Card.tsx`, the address `/items/$id`. A narrow `Page` inside the shared one. The way back is `back` of the card: a grey arrow left of its title, as on a bot's page in Pachca. One rare action is an `IconButton` in `actions` of the card, several go into a `Menu` with `trigger={<IconButton icon="ellipsis" label="Действия" />}`. An empty value in `Facts` shows as «—». The file address lives a few minutes, so it is asked for at the click. A link or a deletion at the bottom of a card of settings goes into its `footer`: full-width `ghost` rows under a line, red with `danger`.
 
 ```tsx
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import type { Id } from "@pachca/app-sdk";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Card, confirm, Empty, Facts, IconButton, Loading, Page, Person, Tag, toast } from "@pachca/app-react/ui";
+import { Button, Card, confirm, Empty, Facts, IconButton, Loading, Page, Person, Badge, toast } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { day, money, STATUSES, TONES } from "../../shared/items";
 
@@ -228,11 +230,10 @@ export function CardScreen() {
 
   return (
     <Page width="narrow">
-      <Button variant="ghost" icon="arrow-left" render={<Link to="/items" />}>К списку</Button>
-      <Card title={item.title} actions={item.canEdit && <IconButton icon="trash-2" label="Удалить" tone="danger" onClick={drop} />}>
+      <Card title={item.title} back={<Link to="/items" />} actions={item.canEdit && <IconButton icon="trash" label="Удалить" tone="danger" onClick={drop} />}>
         <Facts
           items={[
-            { label: "Статус", value: <Tag tone={TONES[item.status]}>{STATUSES[item.status]}</Tag> },
+            { label: "Статус", value: <Badge tone={TONES[item.status]}>{STATUSES[item.status]}</Badge> },
             { label: "Сумма", value: money(item.sum) },
             { label: "Срок", value: item.dueOn && day(item.dueOn) },
             { label: "Кто завёл", value: <Person name={item.ownerName} /> },
@@ -247,52 +248,42 @@ export function CardScreen() {
 
 ## Table
 
-`src/screens/Table.tsx`. It scrolls sideways by itself. In the sidebar and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideInPanel: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer.
+`src/screens/Table.tsx`. It scrolls sideways by itself, and as the last block of the screen it takes the height left and scrolls inside with its header in place. It goes on by itself like the list. In the sidebar and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideInPanel: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer.
 
 ```tsx
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
-import { Empty, LoadMore, Person, Table, Tag } from "@pachca/app-react/ui";
+import { Empty, Person, Table, Badge } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { day, money, STATUSES, TONES } from "../../shared/items";
 
 export function TableScreen() {
   const [limit, setLimit] = useState(50);
   const page = useQuery(api.items.page, { status: "all", limit });
-  const [shown, setShown] = useState(page);
-  if (page && page !== shown) setShown(page); // пока грузится продолжение, на экране прежняя часть
 
   return (
-    <>
-      <Table
-        label="Записи"
-        rows={shown?.items}
-        rowKey={(x) => x._id}
-        rowLink={(x) => <Link to="/items/$id" params={{ id: String(x._id) }} />}
-        empty={<Empty icon="table-2" title="Записей пока нет" description="Добавьте первую на вкладке «Список»" />}
-        columns={[
-          { title: "Название", cell: (x) => x.title },
-          { title: "Статус", cell: (x) => <Tag tone={TONES[x.status]}>{STATUSES[x.status]}</Tag> },
-          { title: "Кто завёл", cell: (x) => <Person name={x.ownerName} />, hideInPanel: true },
-          { title: "Срок", cell: (x) => x.dueOn && day(x.dueOn), hideInPanel: true },
-          { title: "Сумма", cell: (x) => money(x.sum), align: "right", hideInPanel: true },
-        ]}
-      />
-      <LoadMore hasMore={shown?.more ?? false} onLoad={() => setLimit(limit + 50)} />
-    </>
+    <Table
+      label="Записи"
+      rows={page?.items}
+      rowKey={(x) => x._id}
+      rowLink={(x) => <Link to="/items/$id" params={{ id: String(x._id) }} />}
+      hasMore={page?.more}
+      onLoadMore={() => setLimit(limit + 50)}
+      empty={<Empty icon="table-2" title="Записей пока нет" description="Добавьте первую на вкладке «Список»" />}
+      columns={[
+        { title: "Название", cell: (x) => x.title },
+        { title: "Статус", cell: (x) => <Badge tone={TONES[x.status]}>{STATUSES[x.status]}</Badge> },
+        { title: "Кто завёл", cell: (x) => <Person name={x.ownerName} />, hideInPanel: true },
+        { title: "Срок", cell: (x) => x.dueOn && day(x.dueOn), hideInPanel: true },
+        { title: "Сумма", cell: (x) => money(x.sum), align: "right", hideInPanel: true },
+      ]}
+    />
   );
 }
 ```
 <!-- prettier-ignore-end -->
 
-## All components by purpose
+## Other components
 
-- Screen: `Page`, `Toolbar`, `Card`, `Stack`, `Row`, `Grid`, `Heading`, `Text`, `Divider`, `Accordion` and `Collapsible` (parts that open by a click), `Markdown` (a text as Pachca shows it, HTML in it stays text) in `ExpandableText` (a long text cut to «Подробнее»). Sections and filters: `NavTabs`, `NavTab`, `Tabs`, `Filter`, `FilterMulti`, `SearchInput`
-- Records: `List`, `ListItem`, `LoadMore`, `Table`, `Board`, `BoardCard`, `Facts`, `SettingsRow`, `Stat`, `Progress`, `Steps`
-- Charts and calendars: `BarChart`, `LineChart`, `DonutChart`, `Sparkline` (a small line in a table row, in `Stat` it is `trend`), `CalendarWeek`, `CalendarMonth`, `Timeline`, `weekStart` (the Monday for the query of a week)
-- Values: `Tag`, `Badge`, `Dot`, `Person`, `PersonCard` (an employee's card on hovering or tapping `Person` or `Avatar`), `Avatar`, `AvatarGroup`, `EmojiIcon`, `Icon`, `Kbd`. Actions: `Button`, `IconButton`, `CopyButton`, `Menu`, `Popover`, `Tooltip`
-- Form: `useForm`, `Form`, `FormDialog`, `Field` (around a control of your own), `Input`, `Textarea`, `NumberInput`, `Slider`, `RangeSlider`, `DateInput` (dates from `today` and `addDays`), `DateRangeInput`, `TimeInput`, `FileInput`, `Checkbox`, `Switch`, `CopyField` (a value to copy: an address, a key). Choice: `Select`, `Combobox`, `MultiSelect`, `RadioGroup`, `SegmentedControl`, `PeopleSelect`, `PeopleMultiSelect`
-- Answer: `Dialog`, `Sheet` (a panel on the right with the details of a record), `confirm`, `toast`, `Banner`, `Empty`, `Loading`, `Skeleton`, `Spinner`, `ErrorScreen`, `errorText`
-
-Their main props and the rules of a dashboard and of the calendars: «Вид и тема» in `AGENTS.md` of the app folder, all props: `node_modules/@pachca/app-react/dist/ui/<Name>.d.ts`. `check` names a prop that does not exist. A short example of each: `src/examples/*.tsx` of the app `docs-components` in the same repository. A chart draws its legend, tooltip, loading and the table for a screen reader itself: no chart library and no table of your own for it. Something no component covers (notes on a board, a seat map): your own markup with your own classes in `src/styles.css`, colours by `--pachca-*`.
+Which component takes which job: «Which component» of the skill. Their main props: «Вид и тема» in `AGENTS.md` of the app folder, all props: `node_modules/@pachca/app-react/dist/ui/<Name>.d.ts`. `check` names a prop that does not exist.

@@ -23,7 +23,7 @@
 - The shots first (`npx pachca-app preview --shots` until exit 0, the PNGs of changed screens), then the copy, then the person looks, then the working app after their yes, small edits included: there is one live version, and an error is corrected by the next one. An app without `preview.ts` gets one first, with samples of the queries its screens call (the template's `AGENTS.md`, «Проверка и отладка»). Add `.preview/` to `.gitignore` if it is missing.
 - An upload stops the windows colleagues have open: a bar offers **Перезагрузить**, nothing is saved from there any more, and unsaved input can only be copied before pressing it. Gather edits into one upload and offer a quiet hour.
 - After the upload: commit with `.pachca-app.json`, one line on what changed, a post to colleagues only if they must act or will be surprised.
-- «Сделай в нашем стиле», «верни как в Пачке»: `src/styles.css` and the logo change, the screens stay: [look.md](look.md). No line `@import "@pachca/app-react/ui.css"` there: first «An app made before the components» below.
+- «Сделай в нашем стиле», «верни как в Пачке», «сделай удобным на телефоне»: the screens and the look → `pachca-apps-design`. The way to colleagues stays the one above: shots, the copy, the working app after a yes.
 - «Верни как было»: the previous code goes up as the next version, «Вернуть прежний код» at <https://dev.pachca.com/guides/apps/versions.md>. The records stay as they are. No history: say it and repair forward.
 
 ## A new field, and records that already exist
@@ -58,20 +58,12 @@ Every label with its action: <https://dev.pachca.com/guides/apps/use.md>, causes
 - The log has jobs, events, network and what the browser blocked. An error of a function called from the screen is only on that screen: ask for its text and code. Codes: <https://dev.pachca.com/guides/apps/errors.md>.
 - Name the cause with its proof (a place in the code, a log record, the output of a command), or say there is none yet.
 - Separate a wrong screen from wrong data before changing anything.
-- The screen looks broken: find what is drawn past the components (own markup, a rule on a tag in `src/styles.css`, a missing first line there) and build it from the components of a block of [screens.md](screens.md).
+- The screen looks broken: find what is drawn past the components (own markup, a rule on a tag in `src/styles.css`, a missing first line there) and rebuild it from the components → `pachca-apps-design`.
 - The bot is silent: it must be in the chat (the author adds it), the current version must have a `pachcaEvent` function for the event, and where both bots sit the copy's may be the one that answers.
 
 ## An app made before the components
 
-Its `src/styles.css` has no line `@import "@pachca/app-react/ui.css"`: its own rules draw the screens, on tags (`main`, `button`) or on its own classes, and `src/errors.ts` turns a refusal into text. Such an app keeps working as it is, after an update of the SDK too.
-
-Ask once: «Оставить вид как есть или собрать экраны в дизайн-системе Пачки? Приложение будет выглядеть её частью». Keep: a new screen copies the markup of the old ones. Move: the steps below, each ends with `check`, and the copy goes up after the last one.
-
-1. Update both packages in the folder: `npm install @pachca/app-sdk@latest @pachca/app-react@latest`. Result: `check` passes.
-2. Put `@import "@pachca/app-react/ui.css";` as the first line of `src/styles.css` and delete its rules on tags (`body`, `main`, `nav`, `a`, `ul`, `li`, `button`, `input`): such a rule repaints the components too. Result: `check` passes, the old screens still work.
-3. In `src/router.tsx` replace `<main>` with `Page`, its links with `NavTabs` and `NavTab`, its error screen with `ErrorScreen` in `defaultErrorComponent` of `createRouter`, as in the router of [screens.md](screens.md): each section has its own address and `/` redirects to the first.
-4. Move the screens one at a time to the blocks of [screens.md](screens.md), the main one first. A window with `<dialog>` moves whole, with its fields: a choice list inside the old window cannot be clicked.
-5. Delete what no screen uses any more: the old rules of `src/styles.css`, `src/errors.ts` (`errorText` comes from `@pachca/app-react/ui`), `src/ui` if it is there. Result: `check` and `build` pass.
+Its `src/styles.css` has no line `@import "@pachca/app-react/ui.css";`: its own rules draw the screens. Such an app keeps working as it is, after an update of the SDK too. An app on the components that updates the SDK past December 2026 renames a few of them (a status `Tag` is a `Badge` now): the list is in «After an update of the SDK» of `pachca-apps-design` (`references/look.md`). Whether to keep its look or move it to Pachca's design system, and the steps of the move → `pachca-apps-design`. Each step ends with `check`, and the copy goes up after the last one.
 
 ## Someone else's version
 

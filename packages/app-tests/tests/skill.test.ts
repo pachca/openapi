@@ -5,11 +5,16 @@ import { TEMPLATE_DIR } from '@pachca/app-sdk/build';
 import { expect, test } from 'vitest';
 import { app } from './apps.js';
 
-// Скилл pachca-apps даёт агенту готовые экраны. Они взяты из docs-screens, который проходит check и build, и не должны с ним разойтись.
-const skill = fileURLToPath(new URL('../../../plugins/pachca/skills/pachca-apps', import.meta.url));
+// Скиллы pachca-apps и pachca-apps-design дают агенту готовые экраны. Они взяты из docs-screens, который проходит check и build, и не должны с ним разойтись.
+const skills = fileURLToPath(new URL('../../../plugins/pachca/skills', import.meta.url));
 const ui = fileURLToPath(new URL('../../app-react/src/ui', import.meta.url));
-const files = ['SKILL.md', ...readdirSync(join(skill, 'references')).map((f) => join('references', f))];
-const text = (file: string) => readFileSync(join(skill, file), 'utf8');
+const files = ['pachca-apps', 'pachca-apps-design'].flatMap((name) => [
+  join(name, 'SKILL.md'),
+  ...readdirSync(join(skills, name, 'references')).map((f) => join(name, 'references', f)),
+]);
+const text = (file: string) => readFileSync(join(skills, file), 'utf8');
+const SCREENS = 'pachca-apps-design/references/screens.md';
+const LOOK = 'pachca-apps-design/references/look.md';
 const flat = (code: string) => code.split('\n').map((line) => line.trim()).join('\n').trim();
 const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -17,7 +22,7 @@ const sources = (dir: string): string[] =>
   );
 
 const code = sources(app('docs-screens')).map((f) => flat(readFileSync(f, 'utf8')));
-const blocks = [...text('references/screens.md').matchAll(/```tsx\n([\s\S]*?)```/g)].map((m) => flat(m[1]!));
+const blocks = [...text(SCREENS).matchAll(/```tsx\n([\s\S]*?)```/g)].map((m) => flat(m[1]!));
 /** Текст без блоков кода: в нём имена стоят в `…`. */
 const prose = (file: string) => text(file).replace(/```[\s\S]*?```/g, '');
 
@@ -42,30 +47,35 @@ test('компоненты, которые называет скилл, есть
   }
 });
 
-test('список компонентов в screens.md полный', () => {
+test('скилл pachca-apps-design называет все компоненты', () => {
   const values = [...readFileSync(join(ui, 'index.ts'), 'utf8').matchAll(/export \{([^}]*)\}/g)].flatMap((m) =>
     m[1]!.split(',').map((name) => name.trim()).filter((name) => !name.startsWith('type '))
   );
   expect(values.length).toBeGreaterThan(60);
-  for (const name of values) expect(prose('references/screens.md'), name).toContain(`\`${name}\``);
+  for (const name of values) expect(prose('pachca-apps-design/SKILL.md'), name).toContain(`\`${name}\``);
 });
 
 test('переменные своего стиля есть в стилях компонентов', () => {
   const css = readdirSync(join(ui, 'css')).map((f) => readFileSync(join(ui, 'css', f), 'utf8')).join('\n');
+  // Место кнопок Пачки в углу ставит не CSS, а internal/hostControls.ts из параметра controls.
+  const host = readFileSync(join(ui, 'internal/hostControls.ts'), 'utf8');
+  const controls = [...(host.match(/const NAMES = \[([^\]]*)\]/)?.[1] ?? '').matchAll(/"([a-z]+)"/g)].map((m) => `--pachca-controls-${m[1]}`);
+  expect(controls).toHaveLength(4);
   const named = files.flatMap((file) => [...text(file).matchAll(/--pachca-[a-z-]*[a-z]/g)].map((m) => m[0]));
   expect(named).toContain('--pachca-radius-button');
-  for (const name of named) expect(css.includes(`${name}:`), name).toBe(true);
+  expect(named).toContain('--pachca-controls-width');
+  for (const name of named) expect(css.includes(`${name}:`) || controls.includes(name), name).toBe(true);
 });
 
 test('строка подключения стилей в look.md та же, что в заготовке', () => {
   const first = readFileSync(join(TEMPLATE_DIR, 'src/styles.css'), 'utf8').split('\n')[0]!;
   expect(first).toBe('@import "@pachca/app-react/ui.css";');
-  expect(text('references/look.md')).toContain(first);
-  expect(text('references/existing-app.md')).toContain(first);
+  expect(text(LOOK)).toContain(first);
+  expect(text('pachca-apps/references/existing-app.md')).toContain(first);
 });
 
 test('screens.md и look.md не называют классов вёрстки без компонентов', () => {
-  for (const file of ['references/screens.md', 'references/look.md']) {
+  for (const file of [SCREENS, LOOK]) {
     expect(text(file), file).not.toMatch(/className=|src\/ui\/|\.(bar|btn|chip|panel)\b/);
   }
 });

@@ -82,23 +82,27 @@ npx pachca-app preview --shots --space-color 155,0.15,0.56
 Отчёт печатается в stdout и сохраняется в `.preview/report.txt`, а с полями для программ в `.preview/report.json`. Строка `✖` — это проблема, `!` — замечание.
 
 ```text
-◆ preview --shots: Отпуска и dayoff, режим production, Chrome Headless Shell 147, 5 снимков × 4 вида
+◆ preview --shots: Отпуска и dayoff, режим production, Chrome Headless Shell 147, 6 снимков × 4 вида
   Функции не выполнялись: ответы из preview.ts.
 .preview/calendar.panel.png
-  ! обрезано: «Константин Александрович Преобр…»
+  ! по ширине прокручивается div.pui-timeline-scroll
+  ! обрезано: «2 неде…»
 .preview/calendar.panel-dark.png
-  ! обрезано: «Константин Александрович Преобр…»
+  ! по ширине прокручивается div.pui-timeline-scroll
+  ! обрезано: «2 неде…»
 .preview/calendar.phone.png
+  ! по ширине прокручивается div.pui-timeline-scroll
 .preview/calendar.window.png
-  ! обрезано: «Константин Алек…»
+  ! по ширине прокручивается div.pui-timeline-scroll
+  ! обрезано: «Константин Алекса…»
 .preview/new.panel.png
 …
-Снимков 20 в .preview, проблем нет. Код 0
+Снимков 24 в .preview, проблем нет. Код 0
 ```
 
-<ImageCard src="/images/apps/preview-phone.webp" alt="Снимок calendar.phone «Отпусков отдела»: декабрь 2026, кнопка с плюсом, строки четырёх сотрудников, длинное имя обрезано многоточием, ниже жёлтая плашка о том, сколько сотрудников в отпуске сразу" caption="calendar.phone.png на телефоне шириной 390 пикселей" maxWidth={390} />
+<ImageCard src="/images/apps/preview-phone.webp" alt="Снимок calendar.phone «Отпусков и dayoff»: кнопка с плюсом, поиск по имени, отбор по видам и тегам, две недели декабря 2026 по дням, у каждого из пяти сотрудников аватар и цветная полоса отсутствия с комментарием" caption="calendar.phone.png на телефоне шириной 390 пикселей" maxWidth={390} />
 
-<ImageCard src="/images/apps/preview-panel-dark.webp" alt="Снимок calendar.panel-dark «Отпусков отдела»: тот же календарь в тёмной теме и в сайдбаре, в правом верхнем углу кнопки Пачки «⋯» и «✕»" caption="calendar.panel-dark.png в сайдбаре и тёмной теме" maxWidth={350} />
+<ImageCard src="/images/apps/preview-panel-dark.webp" alt="Снимок calendar.panel-dark «Отпусков и dayoff»: тот же календарь в тёмной теме и в сайдбаре, в правом верхнем углу кнопки Пачки «⋯» и «✕»" caption="calendar.panel-dark.png в сайдбаре и тёмной теме" maxWidth={350} />
 
 | Строка | Что значит | Что сделать |
 | --- | --- | --- |
@@ -123,7 +127,7 @@ npx pachca-app preview --shots --space-color 155,0.15,0.56
 
 ## Файл с примерами
 
-Файл `preview.ts` лежит в корне папки, рядом с `schema.ts`. В нём записано, что ответила бы каждая функция и какие экраны снимать. Так он выглядит в «Отпусках отдела»:
+Файл `preview.ts` лежит в корне папки, рядом с `schema.ts`. В нём записано, что ответила бы каждая функция и какие экраны снимать. Так он выглядит в «Отпусках и dayoff»:
 
 <AppSource app="docs-vacations" file="preview.ts" />
 
@@ -161,9 +165,9 @@ npx pachca-app preview --shots --space-color 155,0.15,0.56
 | `actor` | Другой сотрудник, например с ролью `user` |
 | `click` | Подписи кнопок, ссылок, вкладок или пунктов меню. Команда нажимает их по очереди, на телефоне касанием |
 
-Без `shots` снимается один экран, `/`, под именем `index`. Шаг только нажимает, а ввести текст в поле он не может. Снимок `new` из файла выше нажимает «Отпуск» и снимает открытую форму:
+Без `shots` снимается один экран, `/`, под именем `index`. Шаг только нажимает, а ввести текст в поле он не может. Снимок `new` из файла выше нажимает «Добавить» и снимает открытую форму:
 
-<ImageCard src="/images/apps/preview-click.webp" alt="Снимок new.panel «Отпусков отдела»: окно «Новый отпуск» во весь сайдбар с полями «Начало» и «Конец» и кнопками «Отменить» и «Добавить»" caption="new.panel.png после нажатия на «Отпуск»" maxWidth={350} />
+<ImageCard src="/images/apps/preview-click.webp" alt="Снимок new.panel «Отпусков и dayoff»: окно «Новое отсутствие» во весь сайдбар со списком «Что это», полями «Начало» и «Конец», комментарием и кнопками «Отменить» и «Добавить»" caption="new.panel.png после нажатия на «Добавить»" maxWidth={350} />
 
 ### Справочник
 

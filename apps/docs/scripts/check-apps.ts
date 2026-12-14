@@ -248,12 +248,20 @@ const uiNames = [
   .filter((n) => n && !n.startsWith('type '))
   .map((n) => n.split(/\s+as\s+/).pop()!);
 const componentsPage = fs.readFileSync(path.join(PAGES, 'components.mdx'), 'utf-8');
-const listed = new Set(
-  componentsPage
-    .split('\n')
-    .filter((l) => l.startsWith('| `'))
-    .flatMap((l) => [...l.split('|')[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]))
-);
+const written = componentsPage
+  .split('\n')
+  .filter((l) => l.startsWith('| `'))
+  .flatMap((l) => [...l.split('|')[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]));
+// A function is written with brackets (`toast()`) and a component without: that is how a reader who
+// does not write code tells what is put on the screen from what is called.
+for (const name of written) {
+  const called = name.endsWith('()');
+  if (/^[a-z]/.test(name) && !called)
+    errors.push(`components.mdx: \`${name}\` это функция, в таблице пишите \`${name}()\``);
+  if (/^[A-Z]/.test(name) && called)
+    errors.push(`components.mdx: \`${name}\` это компонент, в таблице пишите без скобок`);
+}
+const listed = new Set(written.map((name) => name.replace(/\(\)$/, '')));
 for (const name of uiNames) {
   if (!listed.has(name)) errors.push(`components.mdx: в таблице компонентов нет \`${name}\``);
 }

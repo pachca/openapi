@@ -1,56 +1,57 @@
 # Screens from components
 
-Every screen is made of the components of `@pachca/app-react/ui`. The blocks below are whole files of the ready app `docs-screens`, and the part of its server that pages a list. `check` and `build` pass on that app. Copy a block, put in your fields and texts, keep the components. The components adapt by themselves to the app shown full screen, in the 350-pixel sidebar next to the chat or in the Pachca mobile app, where they take touch. Both themes, the keyboard, loading, a busy button and a refusal are inside them, and the snapshots of `npx pachca-app preview --shots` confirm it. Every block keeps these rules, keep them in your screens too:
+Every screen is made of the components of `@pachca/app-react/ui`. A screen starts from a block: a whole part of a screen, one file that `check` and `build` pass on. The components adapt by themselves to the app shown full screen, in the 350-pixel sidebar next to the chat or in the Pachca mobile app, where they take touch. Both themes, the keyboard, loading, a busy button and a refusal are inside them, and the snapshots of `npx pachca-app preview --shots` confirm it. Every block keeps these rules, keep them in your screens too:
 
 1. Data from `useQuery` goes in as it is, `undefined` too: `List`, `Table`, `Board`, the charts and the calendars draw the loading themselves. A screen of one record returns `<Loading />` while it is `undefined`. No records: `Empty` that says what to do first. A failed query: `ErrorScreen` of the router.
 2. A handler returns the promise of the call: `onClick={() => remove({ id })}`. The button shows it is busy, a refusal comes as a toast, in a form as a line above the button. No `try`, `catch` or busy flag of your own.
 3. One `Button variant="primary"` per screen, in `actions` of `Toolbar`. On a screen of `Calendar` it goes into `actions` of the calendar; search and filters that the screen needs stay in a `Toolbar` above it, on its left.
-4. A window is open while it is drawn: `{adding && <NewItem onClose={() => setAdding(false)} />}`. Deleting asks `confirm` first.
+4. A window is open while it is drawn: `{adding && <NewRequest onClose={() => setAdding(false)} />}`. Deleting asks `confirm` first.
 
 ## Which block
 
-| The screen shows                                                        | Take                                                                                                                                                                                                                                                                                       |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Several sections with tabs, a screen of one record at its own address   | [Router](#router)                                                                                                                                                                                                                                                                          |
-| Records one under another, each with a status, a filter above them      | [List](#list)                                                                                                                                                                                                                                                                              |
-| A form to add a record, with a file                                     | [Form in a window](#form-in-a-window)                                                                                                                                                                                                                                                      |
-| One record in full: its fields, its file, deletion                      | [Record](#record)                                                                                                                                                                                                                                                                          |
-| Many fields to compare: a register, a price list                        | [Table](#table)                                                                                                                                                                                                                                                                            |
-| Records move through steps, a card changes its column                   | `src/screens/Board.tsx` of `docs-screens`: `Board` of `BoardCard`                                                                                                                                                                                                                          |
-| How many and how much: a dashboard                                      | `Grid` of `Stat` with `trend` (`src/screens/Numbers.tsx` of `docs-screens`), below it a `Card` per chart: `BarChart`, `LineChart`, `DonutChart` (it counts the newest 500 records on the screen. Past that, a record keeps `month` with an index and a query returns the sums of a period) |
-| Time: bookings by the hour, events by days, who is away or on duty when | `Calendar`: `view="week"` for bookings, a month for events by days (releases, deadlines, meetings), `rows` for who is when: vacations, duty, trips, a row per employee                                                                                                                     |
-| Who has approved a record and who is next                               | `Steps` in the `Card` or the `Sheet` of the record. Requests with approval as a whole: `docs-requests`                                                                                                                                                                                     |
-| Settings for administrators: a switch, employees found in Pachca        | `src/screens/Settings.tsx` and `server/settings.ts` of `docs-screens`. A settings section with a screen per record, each row saved on its own: `src/screens/Settings.tsx` and `TypeSettings.tsx` of `docs-requests`                                                                        |
+The blocks are in the app folder, in `node_modules/@pachca/app-react/dist/blocks`: the table names the file, `README.md` there says what each one is. Read the file of the block before you write the screen: its comment says how the part behaves (what stays on top, what happens in the sidebar and on a phone), its code is the layout. Copy it into `src/screens`, give it your name and put the answer of your query in place of the sample rows at its top. A folder whose package has no `dist/blocks` was made before them: the same code with shots is at <https://dev.pachca.com/guides/apps/blocks.md>.
 
-Other shapes are ready apps: one employee asks and another approves in `docs-requests`, a month by days in `docs-vacations`, a shared canvas with stickers and votes in `docs-whiteboard`, a vote with shares in `docs-poll`. The blocks call the rest of `server/items.ts` (`list`, `get`, `add`, `discard`, `remove`, `fileUrl`, each record with `ownerName` and `canEdit`). It needs `schema.ts`, `server/people.ts`, `server/notify.ts`, `server/lib/access.ts` (their functions declare the bot rights `users:read` and `messages:create`), the router needs `src/useMe.ts`. These files and every file the table names come with `--from screens`, or from the same release by `npm pack` as in step 3 of `pachca-apps`, in `package/dist/examples/screens/<path>`.
+| The screen shows                                                        | Block                | With your data                                                                                                                                |
+| ----------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sections of the app in tabs, the buttons of the header                  | `Shell.tsx`          | The routes and the screen of one record at its own address: [Router](#router)                                                                 |
+| More than five sections or sections in groups: settings, a reference    | `SideMenu.tsx`       | One state or one route per section                                                                                                            |
+| Records one under another, a search and a filter above them             | `FilteredList.tsx`   | Read in parts and searched on the server: [List](#list)                                                                                       |
+| Several filters, a sort and the view in one row above a list or a table | `FilterBar.tsx`      | The first option of a filter is «Все» or the default order                                                                                    |
+| Many fields to compare, sort and select: a register, a price list       | `TableScreen.tsx`    | [Table](#table); with a search and columns hidden in the sidebar: `src/screens/All.tsx` of `docs-requests`                                    |
+| Records move through steps, a card changes its column                   | `StageBoard.tsx`     | `onMove` returns the promise of the mutation: `src/screens/Board.tsx` of `docs-purchases`                                                     |
+| One record in full at its own address: its fields, its file, deletion   | `RecordScreen.tsx`   | [Record](#record)                                                                                                                             |
+| A record opened over a list, a board, a table or a calendar             | `RecordSheet.tsx`    | Its buttons by «The panel of a record» of the skill: `src/screens/Details.tsx` of `docs-purchases`, `src/RequestSheet.tsx` of `docs-requests` |
+| A form to add or change a record                                        | `FormWindow.tsx`     | With a file: [Form in a window](#form-in-a-window)                                                                                            |
+| Who has approved a record and who is next                               | `Approval.tsx`       | Requests with approval as a whole: `docs-requests`                                                                                            |
+| How many and how much over a period: a dashboard                        | `Dashboard.tsx`      | The query returns the sums, not the records: a record keeps `month` with an index and the query reads a period by it                          |
+| Which chart answers which question                                      | `ChartKinds.tsx`     | A chart takes rows and functions that read a label and a number from a row                                                                    |
+| Bookings by the hour: rooms, cars, equipment                            | `Booking.tsx`        | `Calendar` with `view="week"`; a month without `rows` for events by days (releases, deadlines, meetings)                                      |
+| Who is away or on duty when: vacations, duty, trips                     | `Timeline.tsx`       | `rows` of `Calendar`, a row per employee: `src/screens/Calendar.tsx` of `docs-vacations`                                                      |
+| Settings for administrators                                             | `SettingsScreen.tsx` | Each setting saved on its own: `src/screens/Settings.tsx` and `TypeSettings.tsx` of `docs-requests`                                           |
+| A feed of messages with a reply field                                   | `ChatScreen.tsx`     | Earlier messages by `onReachTop`                                                                                                              |
+| Loading, nothing yet, an error, no rights                               | `States.tsx`         | Rule 1 above                                                                                                                                  |
+
+Whole apps are the ready ones: one employee asks and another approves in `docs-requests`, cards move through columns in `docs-purchases`, a month by days in `docs-vacations`, a shared canvas with stickers and votes in `docs-whiteboard`, a vote with shares in `docs-poll`. A file the table names comes with `--from` and the name of the app without `docs-`, or from the same release by `npm pack` as in step 3 of `pachca-apps`, in `package/dist/examples/<name>/<path>`.
+
+A block shows how a part of a screen is laid out, on sample rows. The sections below show how data gets into it: the router, statuses, a list read in parts, a form with a file, a record, a table that goes on. They call the functions of a sample app (`api.requests.page`, `add`, `upload`): write yours the same way, `page` is below.
 
 <!-- prettier-ignore-start -->
 ## Router
 
-`src/router.tsx`. One `Page` for all screens with a `NavTab` per section. A new screen is four edits here: its import, a `createRoute`, its name in `addChildren`, a `NavTab` if it is a section. Each section has its own address and `/` redirects to the first one: the list is `/items`, the screen of one record `/items/$id` under it, so the tab of the section stays chosen on the record. A tab at `/` is chosen on `/` alone. `defaultErrorComponent` and `defaultNotFoundComponent` serve every screen and keep the tabs. A ready app with one screen (`docs-purchases`, `docs-vacations`) has its `Page` in the screen file: when it gets a second screen, take this router and turn every `<Page>…</Page>` of that file into `<>…</>`.
+`src/router.tsx` of the template, the one a new folder starts with. One `Page` for all screens with a `NavTab` per section. A new screen is four edits here: its import, a `createRoute`, its name in `addChildren`, a `NavTab` if it is a section. Each section has its own address and `/` redirects to the first one: the list is `/notes`, the screen of one record `/notes/$id` under it, so the tab of the section stays chosen on the record. A tab at `/` is chosen on `/` alone. `defaultErrorComponent` and `defaultNotFoundComponent` serve every screen and keep the tabs. A tab for a role is `{me?.isAdmin && <NavTab …>}` over a query of your own that says who the employee is, as in `src/router.tsx` of `docs-requests`: the tab only hides the section, every function checks the right itself. A ready app with one screen (`docs-purchases`, `docs-vacations`) has its `Page` in the screen file: when it gets a second screen, take this router and turn every `<Page>…</Page>` of that file into `<>…</>`.
 
 ```tsx
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from "@tanstack/react-router";
 import { Button, Empty, ErrorScreen, NavTab, NavTabs, Page } from "@pachca/app-react/ui";
-import { BoardScreen } from "./screens/Board";
-import { CardScreen } from "./screens/Card";
-import { ListScreen } from "./screens/List";
-import { NumbersScreen } from "./screens/Numbers";
-import { SettingsScreen } from "./screens/Settings";
-import { TableScreen } from "./screens/Table";
-import { useMe } from "./useMe";
+import { NotesScreen } from "./screens/Notes";
+import { NoteScreen } from "./screens/Note";
 
 function Layout() {
-  const me = useMe();
   return (
     <Page
       tabs={
         <NavTabs>
-          <NavTab render={<Link to="/items" />}>Список</NavTab>
-          <NavTab render={<Link to="/board" />}>Доска</NavTab>
-          <NavTab render={<Link to="/table" />}>Таблица</NavTab>
-          <NavTab render={<Link to="/numbers" />}>Сводка</NavTab>
-          {me?.isAdmin && <NavTab render={<Link to="/settings" />}>Настройки</NavTab>}
+          <NavTab render={<Link to="/notes" />}>Заметки</NavTab>
         </NavTabs>
       }
     >
@@ -61,222 +62,218 @@ function Layout() {
 
 const root = createRootRoute({ component: Layout });
 
-const home = createRoute({ getParentRoute: () => root, path: "/", beforeLoad: () => { throw redirect({ to: "/items" }); } });
-const list = createRoute({ getParentRoute: () => root, path: "/items", component: ListScreen });
-const board = createRoute({ getParentRoute: () => root, path: "/board", component: BoardScreen });
-const table = createRoute({ getParentRoute: () => root, path: "/table", component: TableScreen });
-const numbers = createRoute({ getParentRoute: () => root, path: "/numbers", component: NumbersScreen });
-const settings = createRoute({ getParentRoute: () => root, path: "/settings", component: SettingsScreen });
-const card = createRoute({ getParentRoute: () => root, path: "/items/$id", component: CardScreen });
+// У раздела свой адрес, заметка лежит под ним: так вкладка остаётся выбранной и на экране заметки
+const home = createRoute({
+  getParentRoute: () => root,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/notes" });
+  },
+});
+const notes = createRoute({ getParentRoute: () => root, path: "/notes", component: NotesScreen });
+const note = createRoute({ getParentRoute: () => root, path: "/notes/$id", component: NoteScreen });
 
+// Ошибка и неизвестный адрес встают на место экрана, вкладки остаются
 export const router = createRouter({
-  routeTree: root.addChildren([home, list, board, table, numbers, settings, card]),
+  routeTree: root.addChildren([home, notes, note]),
   defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} onRetry={reset} />,
-  defaultNotFoundComponent: () => <Empty title="Такой страницы нет" action={<Button render={<Link to="/items" />}>К списку</Button>} />,
+  defaultNotFoundComponent: () => <Empty title="Такой страницы нет" action={<Button render={<Link to="/notes" />}>К заметкам</Button>} />,
 });
 
-declare module "@tanstack/react-router" { interface Register { router: typeof router } }
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}
 ```
 
 ## Statuses
 
-`shared/items.ts`: the key lives in the base, the name and the colour live here, screens and functions read them, and `money` and `day` write a sum and a date the Russian way. Keep both types: without `Record<…>` `check` refuses `TONES[x.status]`.
+The key lives in the base. Its name lives in `shared/`, where screens and functions read it (`STATUSES: Record<string, string>`), its colour next to the screens: grey is neutral, blue goes, yellow waits, green is done, red is a refusal. Keep the type `Record<…>`: without it `check` refuses `TONES[x.status]`. A sum and a date are written the Russian way: `sum.toLocaleString("ru-RU")`, `toLocaleDateString("ru-RU", { day: "numeric", month: "long" })`.
 
 ```tsx
-/** Статусы по порядку: ключ лежит в базе, название видно на экране. */
-export const STATUSES: Record<string, string> = { new: "Новая", doing: "В работе", done: "Готово" };
-
-/** Цвет статуса: серый, синий идёт, жёлтый ждёт, зелёный готово, красный отказ. */
-export const TONES: Record<string, "gray" | "blue" | "yellow" | "green" | "red"> = { new: "yellow", doing: "blue", done: "green" };
-
-/** 48000 → «48 000 ₽» */
-export const money = (sum: number): string => `${sum.toLocaleString("ru-RU")} ₽`;
-
-/** 2026-12-10 → «10 декабря» */
-export const day = (date: string): string => new Date(`${date}T12:00`).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+/** Цвета статусов заявки и состояния шагов согласования. */
+export const TONES: Record<string, BadgeProps["tone"]> = { pending: "yellow", approved: "green", rejected: "red", canceled: "gray" };
 ```
 
 ## List
 
-`src/screens/List.tsx`. A row opens its record through `render` with a router `Link`. `hasMore` and `onLoadMore` of `List` ask for 50 more when its end comes into view: nothing follows the list on the screen, so it goes on by itself with a skeleton row last. With blocks or buttons below, `more="button"` puts a «Показать ещё» row instead; numbered pages are `Pagination`. While the next part loads, `useQuery` with the new `limit` gives `undefined`: the list keeps the rows it shows with a skeleton row last, so the scroll stays put, and another status starts from skeleton rows. The query `page` of `server/items.ts` reads one row more than `limit`: that row says the list goes on.
+The bar above a list or a table: the search and the filters on its left, the one main button in `actions`.
 
 ```tsx
-import { useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { useQuery } from "@pachca/app-react";
-import { Avatar, Button, Empty, List, ListItem, Badge, Toggle, Toolbar } from "@pachca/app-react/ui";
-import { api } from "../../_generated/api";
-import { money, STATUSES, TONES } from "../../shared/items";
-import { NewItem } from "./NewItem";
+export function ToolbarExample() {
+  const [query, setQuery] = useState("");
+  const [state, setState] = useState<"open" | "done">("open");
+  return (
+    <Toolbar
+      actions={
+        <Button variant="primary" icon="plus">
+          Заявка
+        </Button>
+      }
+    >
+      <SearchInput value={query} onChange={setQuery} placeholder="Поиск заявок…" />
+      <Toggle
+        hideLabel
+        label="Состояние"
+        value={state}
+        onChange={setState}
+        options={{ open: "Открытые", done: "Готовые" }}
+      />
+    </Toolbar>
+  );
+}
+```
 
-export function ListScreen() {
-  const [args, setArgs] = useState({ status: "all", limit: 50 });
-  const page = useQuery(api.items.page, args);
-  const [adding, setAdding] = useState(false);
+`hasMore` and `onLoadMore` of `List` read it in parts. Here a button follows the list, so `more="button"` puts a «Показать ещё» row. When nothing follows the list, drop `more`: it asks for the next part by itself as its end comes into view, with a skeleton row last. Numbered pages are `Pagination`. While the next part loads, `useQuery` with the new `limit` gives `undefined`: the list keeps the rows it shows, so the scroll stays put, and a changed filter starts from skeleton rows. A row opens its record through `render` with a router `Link`, as in `src/screens/Notes.tsx` of the template. The screen itself is a fragment: the `Toolbar`, the `List`, the window of the form.
 
+```tsx
+export function ListMoreExample() {
+  const [limit, setLimit] = useState(20);
+  const page = useQuery(api.requests.page, { limit });
+
+  // Под списком кнопка, поэтому продолжение строкой «Показать ещё», а не само при прокрутке
   return (
     <>
-      <Toolbar actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Запись</Button>}>
-        <Toggle hideLabel label="Статус" value={args.status} onChange={(status) => setArgs({ status, limit: 50 })} options={{ all: "Все", ...STATUSES }} />
-      </Toolbar>
-      <List
-        label="Записи"
-        empty={<Empty icon="list" title="Здесь пока пусто" description="Добавьте запись, её увидят все сотрудники" />}
-        hasMore={page?.more}
-        onLoadMore={() => setArgs({ ...args, limit: args.limit + 50 })}
-      >
-        {page?.items.map((x) => (
-          <ListItem
-            key={x._id}
-            render={<Link to="/items/$id" params={{ id: String(x._id) }} />}
-            start={<Avatar name={x.ownerName} />}
-            title={x.title}
-            badge={<Badge tone={TONES[x.status]}>{STATUSES[x.status]}</Badge>}
-            description={x.ownerName}
-            meta={money(x.sum)}
-          />
+      <List label="Заявки" empty="Заявок пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)} more="button">
+        {page?.requests.map((request) => (
+          <ListItem key={request._id} title={request.title} />
         ))}
       </List>
-      {adding && <NewItem onClose={() => setAdding(false)} />}
+      <Button onClick={() => toast("Заявки выгружены")}>Выгрузить</Button>
     </>
   );
 }
 ```
 
+The query reads one row more than `limit`: that row says the list goes on.
+
 ```tsx
-/** Начало списка, от новых к старым: экран растит `limit`, когда список долистали до конца. Лишняя строка говорит, что список не кончился. */
 export const page = query({
-  docs: "Начало списка записей в статусе или всех, новые сверху, и признак, что есть ещё",
-  callers: { ui: true },
-  db: { read: ["items", "people"] },
-  args: { status: v.string(), limit: v.number() },
+  docs: "Начало списка заявок, новые сверху, до 200, и признак, что есть ещё",
+  callers: { ui: true, api: true },
+  db: { read: ["requests"] },
+  args: { limit: v.number() },
+  returns: v.object({ requests: v.array(doc(schema, "requests")), more: v.boolean() }),
   handler: async (ctx, args) => {
-    const me = employee(ctx.actor);
-    const limit = Math.min(Math.max(Math.trunc(args.limit), 1), MAX);
-    const all = ctx.db.query("items");
-    const chosen = args.status === "all" ? all : all.withIndex("by_status", (q) => q.eq("status", args.status));
-    const rows = await chosen.order("desc").take(limit + 1);
-    return { items: await named(ctx, me, rows.slice(0, limit)), more: rows.length > limit && limit < MAX };
+    employee(ctx.actor);
+    const limit = Math.min(Math.max(Math.trunc(args.limit), 1), 200);
+    const rows = await ctx.db
+      .query("requests")
+      .order("desc")
+      .take(limit + 1);
+    return { requests: rows.slice(0, limit), more: rows.length > limit && limit < 200 };
   },
 });
 ```
 
 ## Form in a window
 
-`src/screens/NewItem.tsx`. `FormDialog` draws the button, shows a refusal above it and closes itself after success. The file goes up before the mutation through the app's upload function `api.items.upload` (a mutation with `files: "write"` that checks the file and returns `ctx.files.generateUploadUrl`; there is no built-in one), the table keeps it as `file: v.optional(v.file())`. When the mutation refuses, the file is already uploaded: `discard` deletes it if this employee uploaded it and no record refers to it (the index `by_file`).
+`FormDialog` draws the buttons, shows a refusal above them and closes itself after success: `onSubmit` returns the promise of the mutation. The window is open while it is drawn.
 
 ```tsx
-import { useMutation } from "@pachca/app-react";
-import { DateInput, FileInput, FormDialog, Input, NumberInput, Row, toast, useForm } from "@pachca/app-react/ui";
-import { api } from "../../_generated/api";
-
-export function NewItem({ onClose }: { onClose: () => void }) {
-  const add = useMutation(api.items.add);
-  const discard = useMutation(api.items.discard);
-  const form = useForm({ title: "", sum: null as number | null, dueOn: "", files: [] as File[] });
-
-  const submit = async () => {
-    const { title, sum, dueOn, files } = form.values;
-    const file = files[0] && (await pachca.files.upload(api.items.upload, files[0]));
-    await add({ title, sum: sum ?? 0, dueOn: dueOn || undefined, file }).catch(async (e) => {
-      if (file) await discard({ file }).catch(() => {}); // запись не добавлена, файл больше не нужен
-      throw e;
-    });
-    toast("Запись добавлена", { tone: "success" });
-  };
-
+export function FormDialogExample() {
+  const [adding, setAdding] = useState(false);
   return (
-    <FormDialog title="Новая запись" submit="Добавить" onSubmit={submit} onClose={onClose}>
-      <Input label="Название" required maxLength={120} {...form.field("title")} />
-      <Row align="start">
-        <NumberInput label="Сумма" unit="₽" required min={0} {...form.field("sum")} />
-        <DateInput label="Срок" {...form.field("dueOn")} />
-      </Row>
-      <FileInput label="Файл" maxSize={10 * 1024 * 1024} {...form.field("files")} />
+    <>
+      <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
+        Заявка
+      </Button>
+      {adding && <NewRequest onClose={() => setAdding(false)} />}
+    </>
+  );
+}
+
+// useForm внутри окна, поэтому каждое открытие начинается с пустой формы
+function NewRequest({ onClose }: { onClose: () => void }) {
+  const add = useMutation(api.requests.add);
+  const form = useForm({ title: "", days: null as number | null });
+  return (
+    <FormDialog
+      title="Новая заявка"
+      submit="Создать"
+      onSubmit={() => add({ title: form.values.title, days: form.values.days ?? undefined })}
+      onClose={onClose}
+    >
+      <Input label="Название" required {...form.field("title")} />
+      <NumberInput label="Когда нужно" unit="дней" min={1} {...form.field("days")} />
     </FormDialog>
+  );
+}
+```
+
+A file goes up before the mutation through the app's upload function (a function with `files: "write"` that checks the employee and returns `ctx.files.generateUploadUrl`; there is no built-in one), the mutation gets its id and the table keeps it as `v.file()`. When the mutation refuses, the file is already uploaded: a mutation of your own deletes it if this employee uploaded it and no record refers to it. That mutation, the progress of an upload and a field that saves each file as it is picked: <https://dev.pachca.com/guides/apps/files.md>.
+
+```tsx
+export function FileInputExample() {
+  const add = useMutation(api.requests.add);
+  const form = useForm({ title: "", files: [] as File[] });
+
+  // Файлы загружаются до мутации, в базу она пишет их идентификаторы
+  const submit = async () => {
+    const files = await Promise.all(form.values.files.map((file) => pachca.files.upload(api.requests.upload, file)));
+    await add({ title: form.values.title, files });
+    form.reset();
+  };
+  return (
+    <Card>
+      <Form submit="Отправить" onSubmit={submit}>
+        <Input label="Договор" required placeholder="Аренда зала" {...form.field("title")} />
+        <FileInput
+          label="Файлы"
+          required
+          multiple
+          accept=".pdf,.docx"
+          maxSize={10 * 1024 * 1024}
+          {...form.field("files")}
+        />
+      </Form>
+    </Card>
   );
 }
 ```
 
 ## Record
 
-`src/screens/Card.tsx`, the address `/items/$id`. A narrow `Page` inside the shared one. The way back is `back` of the card: a grey arrow left of its title, as on a bot's page in Pachca. One rare action is an `IconButton` in `actions` of the card, several go into a `Menu` with `trigger={<IconButton icon="ellipsis" label="Действия" />}`. An empty value in `Facts` shows as «—». The file address lives a few minutes, so it is asked for at the click. A link or a deletion at the bottom of a card of settings goes into its `footer`: full-width `ghost` rows under a line, red with `danger`.
+A screen of one record at its own address is `src/screens/Note.tsx` of the template: a narrow `Page` inside the shared one, `<Loading />` while the query is `undefined`, an `Empty` with the way back when the record is gone, deleting that asks `confirm` and then goes to the list. The way back is `back` of the card: a grey arrow left of its title, as on a bot's page in Pachca. One rare action is an `IconButton` in `actions` of the card, several go into a `Menu` with `trigger={<IconButton icon="ellipsis" label="Действия" />}`. A link or a deletion at the bottom of a card of settings goes into its `footer`: full-width `ghost` rows under a line, red with `danger`. The fields are `Facts`: an empty value shows as «—». The address of a file lives a few minutes, so it is asked for at the click: `pachca.download(await pachca.query(api.<module>.fileUrl, { id }))`.
 
 ```tsx
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import type { Id } from "@pachca/app-sdk";
-import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Card, confirm, Empty, Facts, IconButton, Loading, Page, Person, Badge, toast } from "@pachca/app-react/ui";
-import { api } from "../../_generated/api";
-import { day, money, STATUSES, TONES } from "../../shared/items";
-
-export function CardScreen() {
-  const id = Number(useParams({ from: "/items/$id" }).id) as Id<"items">;
-  const item = useQuery(api.items.get, { id });
-  const remove = useMutation(api.items.remove);
-  const navigate = useNavigate();
-
-  if (item === undefined) return <Loading />;
-  if (item === null) return <Empty title="Записи нет" action={<Button render={<Link to="/items" />}>К списку</Button>} />;
-
-  const openFile = async () => pachca.download(await pachca.query(api.items.fileUrl, { id }));
-  const drop = async () => {
-    const yes = await confirm({ title: "Удаление записи", text: "Она пропадёт у всех. Действие нельзя отменить.", confirm: "Удалить", danger: true });
-    if (!yes) return;
-    await remove({ id });
-    await navigate({ to: "/items" });
-    toast("Запись удалена", { tone: "success" });
-  };
-
+export function FactsExample() {
   return (
-    <Page width="narrow">
-      <Card title={item.title} back={<Link to="/items" />} actions={item.canEdit && <IconButton icon="trash" label="Удалить" tone="danger" onClick={drop} />}>
-        <Facts
-          items={[
-            { label: "Статус", value: <Badge tone={TONES[item.status]}>{STATUSES[item.status]}</Badge> },
-            { label: "Сумма", value: money(item.sum) },
-            { label: "Срок", value: item.dueOn && day(item.dueOn) },
-            { label: "Кто завёл", value: <Person name={item.ownerName} /> },
-            { label: "Файл", value: item.file && <Button variant="link" onClick={openFile}>{item.fileName}</Button> },
-          ]}
-        />
-      </Card>
-    </Page>
+    <Card title="Ноутбуки для отдела продаж">
+      <Facts
+        items={[
+          { label: "Состояние", value: <Badge tone="yellow">Ждёт согласования</Badge> },
+          { label: "Автор", value: <Person name="Анна Орлова" /> },
+          { label: "Сумма", value: "1 248 000 ₽" },
+          { label: "Договор", value: "" },
+        ]}
+      />
+    </Card>
   );
 }
 ```
 
 ## Table
 
-`src/screens/Table.tsx`. It scrolls sideways by itself, and as the last block of the screen it takes the height left and scrolls inside with its header in place. It goes on by itself like the list. In the sidebar and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideInPanel: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer.
+It scrolls sideways by itself, and as the last block of the screen it takes the height left and scrolls inside with its header in place. It goes on by itself like the list. A row opens its record through `rowLink` with a router `Link`, or through `onRowClick`. In the sidebar and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideInPanel: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer. A table as a whole screen, with a search and a filter above it and its columns hidden in the sidebar: `src/screens/All.tsx` of `docs-requests`.
 
 ```tsx
-import { useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { useQuery } from "@pachca/app-react";
-import { Empty, Person, Table, Badge } from "@pachca/app-react/ui";
-import { api } from "../../_generated/api";
-import { day, money, STATUSES, TONES } from "../../shared/items";
+export function TableMoreExample() {
+  const [limit, setLimit] = useState(30);
+  const page = useQuery(api.requests.page, { limit });
 
-export function TableScreen() {
-  const [limit, setLimit] = useState(50);
-  const page = useQuery(api.items.page, { status: "all", limit });
-
+  // Таблица последним блоком экрана: следующая часть грузится сама, когда конец показался при прокрутке
   return (
     <Table
-      label="Записи"
-      rows={page?.items}
-      rowKey={(x) => x._id}
-      rowLink={(x) => <Link to="/items/$id" params={{ id: String(x._id) }} />}
+      label="Заявки"
+      rows={page?.requests}
+      rowKey={(request) => request._id}
       hasMore={page?.more}
-      onLoadMore={() => setLimit(limit + 50)}
-      empty={<Empty icon="table-2" title="Записей пока нет" description="Добавьте первую на вкладке «Список»" />}
+      onLoadMore={() => setLimit(limit + 30)}
       columns={[
-        { title: "Название", cell: (x) => x.title },
-        { title: "Статус", cell: (x) => <Badge tone={TONES[x.status]}>{STATUSES[x.status]}</Badge> },
-        { title: "Кто завёл", cell: (x) => <Person name={x.ownerName} />, hideInPanel: true },
-        { title: "Срок", cell: (x) => x.dueOn && day(x.dueOn), hideInPanel: true },
-        { title: "Сумма", cell: (x) => money(x.sum), align: "right", hideInPanel: true },
+        { title: "Заявка", cell: (request) => request.title },
+        { title: "Дней", cell: (request) => request.days, align: "right", width: 96 },
       ]}
     />
   );

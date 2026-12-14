@@ -844,17 +844,35 @@ test("Command: Enter и нажатие вызывают команду посл�
   expect(toasts().join(" ")).toContain("Не получилось");
 });
 
-test("Command: строка крестика, значки 20, подсказка клавиш внизу", async () => {
+test("Command: поиск и кнопки закрытия в верхней строке, значки 20, подсказка клавиш внизу", async () => {
   const closed = vi.fn();
   await render(<Command label="Команды" items={COMMANDS} onClose={closed} />);
   await pause(30);
   const palette = one('[role="dialog"]');
-  expect([...palette.children].map((child) => child.className)).toEqual(["pui-command-close", "pui-command-search", "pui-command-list", "pui-command-hints"]);
+  expect([...palette.children].map((child) => child.className)).toEqual(["pui-command-top", "pui-command-list", "pui-command-hints"]);
+  // Стрелка слева от поиска, крестик справа: какая из двух видна во весь экран, решают стили. Обе вне строки поиска, её Enter выбирает команду
+  expect([...one(".pui-command-top").children].map((child) => child.getAttribute("aria-label") ?? child.className)).toEqual(["Назад", "pui-command-search", "Закрыть"]);
+  expect(one(".pui-command-back").querySelector("svg")!.getAttribute("width")).toBe("20");
   expect(one(".pui-command-item svg").getAttribute("width")).toBe("20");
   expect(one('.pui-command-hints[role="note"]').textContent).toBe("↑↓Выбрать↵ОткрытьEscЗакрыть");
-  await click(one(".pui-command-close > button"));
-  expect(one(".pui-command-close > button").getAttribute("aria-label")).toBe("Закрыть");
+  await click(one(".pui-command-close"));
   expect(closed).toHaveBeenCalledTimes(1);
+});
+
+test("Command: стрелка «Назад» закрывает палитру, Enter на ней команду не выбирает", async () => {
+  const closed = vi.fn();
+  const picked = vi.fn();
+  await render(<Command label="Команды" items={[{ id: "a", label: "Новая заявка", onSelect: picked }]} onClose={closed} />);
+  await pause(30);
+  const back = one<HTMLButtonElement>(".pui-command-back");
+  back.focus();
+  await act(async () => {
+    back.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
+  expect(picked).not.toHaveBeenCalled();
+  await click(back);
+  expect(closed).toHaveBeenCalledTimes(1);
+  expect(picked).not.toHaveBeenCalled();
 });
 
 test("Command: мышь над строкой выбирает её, палец, который ведёт по списку, выбор не трогает", async () => {

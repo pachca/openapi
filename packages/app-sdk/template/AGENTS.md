@@ -5,11 +5,12 @@
 экранов в `@pachca/app-react/ui`. Здесь «сотрудник» это тот, кто пользуется приложением, а «человек» тот, с кем вы его пишете.
 
 Файл длинный, одно чтение его обрезает: прочитайте его целиком частями по 100 строк (`sed -n 1,100p AGENTS.md`, затем `101,200p` и
-дальше). Экраны описаны в «Фронт» и «Вид и тема», свойства компонентов в `node_modules/@pachca/app-react/dist/ui/<Имя>.d.ts`.
+дальше). Экраны описаны в «Фронт» и «Вид и тема», свойства компонентов в `node_modules/@pachca/app-react/dist/ui/<Имя>.d.ts`,
+готовые части экрана в `node_modules/@pachca/app-react/dist/blocks/<Имя>.tsx`.
 
 Документация: https://dev.pachca.com/guides/apps/llms.txt, каждая страница есть в Markdown по адресу с `.md`. Чего приложение не умеет
-и чем это заменить: https://dev.pachca.com/guides/apps/capabilities.md. Готовые приложения, с которых проще начать (типовые экраны
-от списка до настроек, канбан, календарь, опрос, доска со стикерами, заявки с согласованием): https://dev.pachca.com/guides/apps/examples.md,
+и чем это заменить: https://dev.pachca.com/guides/apps/capabilities.md. Готовые приложения, с которых проще начать (канбан, календарь,
+опрос, доска со стикерами, заявки с согласованием): https://dev.pachca.com/guides/apps/examples.md,
 новую папку из них создаёт `npm create @pachca/app@latest <папка> -- --from <имя>` (имена даёт
 `npm create @pachca/app@latest -- --list`).
 Путь от просьбы до приложения у коллег (что спросить, с какого готового приложения начать, согласие на права, копия, доступ)
@@ -419,6 +420,22 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 экран, в сайдбаре рядом с чатом или в мобильном приложении Пачки для iOS и Android, и адаптированы для работы на тач-интерфейсах.
 Обе темы, клавиатура, загрузка и ошибки в них уже есть.
 В скобках главные свойства, все с пояснениями в `node_modules/@pachca/app-react/dist/ui/<Имя>.d.ts`, значки в `icons.d.ts` там же.
+
+Экран начинайте с блока. Блок это целая часть экрана одним файлом в `node_modules/@pachca/app-react/dist/blocks/<Имя>.tsx`, список с
+пояснениями в `README.md` там же, те же блоки с картинками на https://dev.pachca.com/guides/apps/blocks.md. До первого экрана
+прочитайте файл нужного блока: комментарий говорит, как эта часть ведёт себя (что остаётся наверху, что меняется в сайдбаре и на
+телефоне), код показывает раскладку. Блок собирается как есть: скопируйте его в `src/screens`, дайте своё имя и поставьте ответ
+своей функции на место примеров вверху файла.
+
+    Shell           каркас: разделы вкладками и кнопки в шапке     RecordSheet     запись в панели поверх списка
+    SideMenu        разделы в боковом меню                         FormWindow      окно с формой
+    FilteredList    список с поиском и отбором                     Approval        кто согласовал и кто следующий
+    FilterBar       строка фильтров над списком или таблицей       Dashboard       экран статистики
+    TableScreen     таблица во весь экран                          ChartKinds      какой график под какой вопрос
+    StageBoard      доска по этапам                                Booking         бронь по часам
+    RecordScreen    запись на своём экране                         Timeline        кто когда: отпуска, дежурства
+    SettingsScreen  настройки                                      ChatScreen      переписка
+    States          загрузка, пусто, ошибка, нет прав
 
     Экран     Page(title, back, search, tabs, actions, width: full | narrow), Toolbar(actions), Card(title, description, actions, back,
               footer, onClick), Heading(level, actions, below, description, media), Text(tone, size, lines), Stack,

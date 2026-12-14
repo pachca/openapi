@@ -10,12 +10,12 @@ Every screen of a Pachca app is made of the components of `@pachca/app-react/ui`
 | What you need to know                                      | Where it is                                                                                            |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | Props of a component, all its values                       | «Вид и тема» in `AGENTS.md` and `node_modules/@pachca/app-react/dist/ui/<Name>.d.ts` of the app folder |
-| Whole screens to copy: router, list, form, record, table   | [screens.md](references/screens.md)                                                                    |
+| Whole parts of a screen to start from, how data gets in    | [screens.md](references/screens.md): which block, then its file in `dist/blocks` of the same package   |
 | The person's own style, a logo, own markup, an old app     | [look.md](references/look.md)                                                                          |
 | The frame: themes, the sidebar, the phone, Pachca's corner | <https://dev.pachca.com/guides/apps/interface.md>                                                      |
 | Shots and their report                                     | <https://dev.pachca.com/guides/apps/preview.md>                                                        |
 
-Both match the SDK installed in the folder; <https://dev.pachca.com/guides/apps/components.md> lists every component in one table, and <https://dev.pachca.com/guides/apps/blocks.md> shows whole parts of a screen built from them.
+The props and the blocks match the SDK installed in the folder; <https://dev.pachca.com/guides/apps/components.md> lists every component in one table, and <https://dev.pachca.com/guides/apps/blocks.md> shows the same blocks with shots and their code.
 
 Speak to the person of what colleagues see and do: «список заявок с фильтром по статусу», «окно с формой», not of components.
 
@@ -180,10 +180,10 @@ Nothing fits (notes on a board, a seat map): own markup next to the components, 
 3. Four states: loading (the `undefined` of `useQuery` goes into `List`, `Table`, `Board`, a chart or a calendar as it is, a screen of one record returns `<Loading />`, which centres itself in the free height), empty (`Empty` with the first action), error (`ErrorScreen` of the router, the tabs stay), data. Where a role decides, a fifth: `Empty` with `icon="lock"`.
 4. A screen of one record: back is `back={<Link to="/items" />}` of its `Card`, one rare action is an `IconButton` in `actions` of the card, several go into a `Menu`, a link or deleting at its bottom into `footer`. A long record screen with no section tabs above it takes its head from `<Page title="Опрос" back={<Link to="/" />}>` instead: the arrow stands in the head, rows do not scroll under Pachca's «⋯ ✕» buttons, and its `Card` then has neither a title nor `back`.
 5. A handler returns the promise of the call: `onClick={() => remove({ id })}`. The button shows it is busy, a refusal comes as a toast, in a form as a line above the button. No `try`/`catch` and no busy flag of your own.
-6. A window is open while it is drawn: `{adding && <NewItem onClose={() => setAdding(false)} />}`. Deleting asks `confirm` first.
+6. A window is open while it is drawn: `{adding && <NewRequest onClose={() => setAdding(false)} />}`. Deleting asks `confirm` first.
 7. The gaps come with `Page`, `Card`, `Stack` and `Row`: no margins of your own.
 
-The blocks of [screens.md](references/screens.md) keep all of this: copy one, put in your fields and texts.
+The blocks keep all of this. Before you write a screen, find its block in [screens.md](references/screens.md) and read its file: copy it, put in your fields and texts.
 
 ## The width of a screen
 
@@ -290,8 +290,8 @@ Read the screens by code, then by snapshots:
 
 ## Read more
 
-- [references/screens.md](references/screens.md): whole files of `docs-screens`: the router, statuses, a list read in parts, a form in a window, a record, a table
+- [references/screens.md](references/screens.md): which block of the package a screen starts from (shell, side menu, list, filter row, table, board, record, panel, form, dashboard, charts, calendars, settings, chat, states) and how data gets in: the router, statuses, a list read in parts, a form with a file, a record, a table
 - [references/look.md](references/look.md): Pachca's design system or the person's own style, a logo, fonts and pictures, own markup and Pachca's corner, an app made before the components, back to Pachca's look
-- <https://dev.pachca.com/guides/apps/components.md>: every component in one table with what it is for; <https://dev.pachca.com/guides/apps/blocks.md>: whole parts of a screen built from them, with shots
+- <https://dev.pachca.com/guides/apps/components.md>: every component in one table with what it is for; <https://dev.pachca.com/guides/apps/blocks.md>: the blocks with shots and code
 - <https://dev.pachca.com/guides/apps/interface.md>: the theme, the workspace colour, sizes, «Экран на телефоне», own style; <https://dev.pachca.com/guides/apps/preview.md>: shots and the report
 - The app itself, from a request to colleagues → `pachca-apps`

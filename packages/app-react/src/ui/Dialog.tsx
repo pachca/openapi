@@ -11,7 +11,7 @@ import { isTouch } from "./internal/touch.js";
 export interface DialogProps extends Base<HTMLDivElement> {
   /** Заголовок: существительное или действие, «Новая заявка», «Изменить роль» */
   title: ReactNode;
-  /** Закрыть: Esc, крестик или нажатие мимо окна (на телефоне окно с формой касанием мимо не закрывается). Уберите окно из разметки */
+  /** Закрыть: Esc, крестик или нажатие мимо окна (на телефоне окно с формой касанием мимо не закрывается). В узком окне на компьютере вместо крестика стрелка «Назад» слева от заголовка. Уберите окно из разметки */
   onClose: () => unknown;
   /** Содержимое. Длинное прокручивается внутри окна */
   children?: ReactNode;
@@ -61,8 +61,11 @@ export function Dialog({ title, onClose, children, actions, size = "md", classNa
         >
           <DialogScope handle={handle}>
             <div className="pui-dialog-header">
+              {/* Во весь экран рядом с кнопками Пачки «⋯ ✕» окно закрывает стрелка слева: второго крестика под крестиком Пачки нет.
+                  Какая из двух кнопок видна, решают стили: окно меняет вид, когда сайдбар тянут шире */}
+              <IconButton icon="chevron-left" label="Назад" className="pui-dialog-back" onClick={handle.close} />
               <BaseDialog.Title className="pui-dialog-title">{title}</BaseDialog.Title>
-              <IconButton icon="x" label="Закрыть" onClick={handle.close} />
+              <IconButton icon="x" label="Закрыть" className="pui-dialog-close" onClick={handle.close} />
             </div>
             <div ref={body} className="pui-dialog-body">
               {children}

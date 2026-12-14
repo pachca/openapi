@@ -1,6 +1,7 @@
 import { Fragment, type ComponentType } from "react";
-import { useLocation, useNavigate } from "@tanstack/react-router";
-import { Heading, Page, Tabs } from "@pachca/app-react/ui";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Button, Card, Grid, Heading, Page, Row, Tabs } from "@pachca/app-react/ui";
+import { BLOCKS } from "./blocks";
 import * as actions from "./examples/actions";
 import * as calendars from "./examples/calendars";
 import * as charts from "./examples/charts";
@@ -27,6 +28,7 @@ const GROUPS: Record<string, Record<string, ComponentType>> = {
   icons,
 };
 const TABS = [
+  { value: "blocks", label: "Блоки" },
   { value: "layout", label: "Экран" },
   { value: "actions", label: "Действия" },
   { value: "views", label: "Разделы и отбор" },
@@ -39,13 +41,39 @@ const TABS = [
   { value: "icons", label: "Значки" },
 ];
 
-/** Группа в адресе после решётки: `#forms`. Один пример: `#forms/SelectExample`. */
+/** Блоки экрана: каждый открывается один по своему адресу, `#blocks/TableScreen`, потому что занимает экран целиком. */
+function BlocksIndex() {
+  return (
+    <Card title="Блоки экрана" description="Целые части экрана из компонентов. Каждый блок это файл в src/blocks, его берут за основу своего экрана.">
+      <Grid min={220}>
+        {Object.entries(BLOCKS).map(([name, { title }]) => (
+          <Row key={name}>
+            <Button variant="link" render={<Link to="/requests" hash={`blocks/${name}`} />}>
+              {title}
+            </Button>
+          </Row>
+        ))}
+      </Grid>
+    </Card>
+  );
+}
+
+/** Группа в адресе после решётки: `#forms`. Один пример: `#forms/SelectExample`. Один блок: `#blocks/TableScreen`. */
 export function App() {
   const navigate = useNavigate();
   const [group = "", name = ""] = useLocation().hash.split("/");
   const examples = GROUPS[group] ?? layout;
+  const Block = group === "blocks" ? BLOCKS[name] : undefined;
   const One = GROUPS[group]?.[name];
 
+  // Каркас рисует свою шапку сам, остальные блоки встают в общий экран, как в приложении
+  if (Block?.screen) return <Block.block />;
+  if (Block)
+    return (
+      <Page>
+        <Block.block />
+      </Page>
+    );
   if (One === layout.PageExample) return <One />;
   if (One)
     return (
@@ -64,12 +92,16 @@ export function App() {
         />
       }
     >
-      {Object.entries(examples).map(([title, Example]) => (
-        <Fragment key={title}>
-          <Heading level={3}>{title.replace("Example", "")}</Heading>
-          <Example />
-        </Fragment>
-      ))}
+      {group === "blocks" ? (
+        <BlocksIndex />
+      ) : (
+        Object.entries(examples).map(([title, Example]) => (
+          <Fragment key={title}>
+            <Heading level={3}>{title.replace("Example", "")}</Heading>
+            <Example />
+          </Fragment>
+        ))
+      )}
     </Page>
   );
 }

@@ -582,6 +582,35 @@ test("Dialog: autoFocus автора сильнее, фокус всё равн�
   assert.equal(focused().id, "open");
 });
 
+test("Dialog: в шапке стрелка «Назад», заголовок и крестик, обе кнопки закрывают окно и возвращают фокус", async () => {
+  await render(
+    <WithDialog>
+      <input id="first" />
+    </WithDialog>
+  );
+  await open("#open");
+  // Какая из двух кнопок видна, решают стили: стрелка во весь экран рядом с кнопками Пачки, крестик в остальных случаях
+  assert.deepEqual(
+    [...$(".pui-dialog-header").children].map((el) => [el.tagName, el.className.split(" ").find((name) => name.startsWith("pui-dialog-")), el.getAttribute("aria-label")]),
+    [
+      ["BUTTON", "pui-dialog-back", "Назад"],
+      ["H2", "pui-dialog-title", null],
+      ["BUTTON", "pui-dialog-close", "Закрыть"],
+    ]
+  );
+  // Фокус в поле, а не на первой кнопке шапки
+  assert.equal(focused().id, "first");
+  await press($(".pui-dialog-back"));
+  await wait(50);
+  assert.deepEqual(titles(), []);
+  assert.equal(focused().id, "open");
+  await open("#open");
+  await press($(".pui-dialog-close"));
+  await wait(50);
+  assert.deepEqual(titles(), []);
+  assert.equal(focused().id, "open");
+});
+
 test("Dialog: нажатие мимо просит закрыть, но окно открыто, пока его рисуют", async () => {
   let closed = 0;
   await render(

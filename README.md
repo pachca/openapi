@@ -190,7 +190,7 @@ npx pachca-app ship             # проверка, сборка и загруз
 
 | Пакет | Что внутри |
 |-------|------------|
-| [`@pachca/create-app`](packages/create-app) | Заготовка и шесть готовых примеров для `--from` |
+| [`@pachca/create-app`](packages/create-app) | Заготовка и пять готовых примеров для `--from` |
 | [`@pachca/app-sdk`](packages/app-sdk) | Строители функций, схема данных, клиент API Пачки для функций, команда `pachca-app` |
 | [`@pachca/app-react`](packages/app-react) | Хуки для экранов и компоненты `@pachca/app-react/ui` |
 

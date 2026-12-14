@@ -339,7 +339,7 @@ describe.concurrent('из готового приложения', () => {
 describe('снимки готовых приложений', () => {
   test.for(LIST)('$name: preview --shots в 350 и на телефоне без ошибок', async ({ name }, ctx) => {
     const made = tmp(`create-from-${name}`);
-    // Асинхронно, как в preview.test.ts: снимки шести примеров подряд через spawnSync держали процесс тестов больше минуты
+    // Асинхронно, как в preview.test.ts: снимки всех примеров подряд через spawnSync держали процесс тестов больше минуты
     const r = await new Promise<{ status: number | null; stdout: string; stderr: string }>((done) => {
       execFile(process.execPath, [sdkBin, 'preview', '--shots', '--view', 'panel,phone'], { cwd: made, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' }, timeout: 110_000, maxBuffer: 1 << 24 }, (error, stdout, stderr) =>
         done({ status: error ? (typeof error.code === 'number' ? error.code : null) : 0, stdout, stderr }),

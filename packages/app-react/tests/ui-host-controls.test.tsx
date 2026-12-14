@@ -84,10 +84,15 @@ test("стили: шапка экрана, шапка панели, окно и 
   expect(css).toContain(":root[data-pachca-controls] {");
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-page:not\(\.pui-page-inside\) > \.pui-page-head \{ padding-right: var\(--pui-controls-end\); \}/);
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-sheet-header \{ padding-right: max\(12px, var\(--pui-controls-end\)\); \}/);
-  // Низкое широкое окно начинается ниже кнопок, во весь экран (уже 720) шапка окна и строка крестика палитры тоже: свой крестик не рядом с крестиком Пачки
+  // Низкое широкое окно начинается ниже кнопок. Во весь экран (уже 720) шапка окна и поиск палитры стоят в строке кнопок Пачки и кончаются левее них,
+  // закрывает стрелка «Назад» слева: своего крестика под крестиком Пачки нет
   expect(css).toMatch(/@media \(min-width: 720px\) and \(max-height: 560px\) \{\s*:root\[data-pachca-controls\] \.pui-dialog \{ top: max\(16px, env\(safe-area-inset-top\), var\(--pui-controls-bottom\)\);/);
-  expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*:root\[data-pachca-controls\] \.pui-dialog-header \{ padding-top: max\(20px, var\(--pui-controls-bottom\)\); \}/);
-  expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-command-close \{ padding-top: max\(10px, var\(--pui-controls-bottom\)\); \}/);
+  expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*:root\[data-pachca-controls\] \.pui-dialog-header \{ justify-content: flex-start; padding: max\(10px, calc\(var\(--pachca-controls-top, 0px\) \+ var\(--pachca-controls-height, 0px\) \/ 2 - 13px\)\) max\(20px, var\(--pui-controls-end\)\) 17px 20px; \}\s*:root\[data-pachca-controls\] \.pui-dialog-back \{ display: inline-flex; margin-top: -1px; \}\s*:root\[data-pachca-controls\] \.pui-dialog-close \{ display: none; \}/);
+  expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-command-top \{ padding: max\(10px, var\(--pachca-controls-top, 0px\)\) var\(--pui-controls-end\) 0 16px; \}\s*:root\[data-pachca-controls\] \.pui-command-back \{ display: inline-flex; \}\s*:root\[data-pachca-controls\] \.pui-command-close \{ display: none; \}/);
+  // Без кнопок Пачки, как на телефоне, стрелки нет: у окна крестик справа от заголовка, у палитры во весь экран справа от поиска
+  expect(css).toMatch(/\n  \.pui-dialog-back \{ display: none; \}/);
+  expect(css).toMatch(/\n  \.pui-command-back, \.pui-command-close \{ display: none; \}/);
+  expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-command \{[^}]*\}\s*\.pui-command-top \{ padding-right: 16px; \}\s*\.pui-command-close \{ display: inline-flex; \}/);
   // Панель снизу в низком окне не заходит крестиком под кнопки, строка дней Timeline на экране без шапки прилипает ниже них
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-drawer \{ max-height: min\(85dvh, 640px, calc\(100dvh - var\(--pui-controls-bottom\)\)\); \}/);
 });

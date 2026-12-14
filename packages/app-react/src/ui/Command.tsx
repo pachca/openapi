@@ -42,7 +42,7 @@ export interface CommandProps extends Base<HTMLDivElement> {
   label: string;
   /** Команды по порядку: сразу или группами с подписью */
   items: readonly (CommandItem | CommandGroup)[];
-  /** Закрыть: Esc, нажатие мимо окна, выбор команды или крестик, когда окно во весь экран (уже 720 пикселей). Уберите окно из разметки */
+  /** Закрыть: Esc, нажатие мимо окна, выбор команды или кнопка рядом с поиском, когда окно во весь экран (уже 720 пикселей): на телефоне крестик справа, в узком окне на компьютере стрелка «Назад» слева. Уберите окно из разметки */
   onClose: () => unknown;
   /** Текст в пустой строке поиска. @default "Что сделать?" */
   placeholder?: string;
@@ -105,31 +105,34 @@ export function Command({ label, items, onClose, placeholder = "Что сдел�
           finalFocus={() => returnTarget(opener) ?? true}
         >
           <DialogScope handle={handle}>
-            <div className="pui-command-close">
-              <IconButton icon="x" label="Закрыть" onClick={handle.close} />
-            </div>
-            {/* Роль поля списка и выбранная строка на самом input: фокус у него, и диктор читает строку, на которую перешли стрелкой */}
-            <div className="pui-command-search" onKeyDown={onKeyDown}>
-              <SearchAria
-                value={{
-                  role: "combobox",
-                  "aria-expanded": true,
-                  "aria-haspopup": "listbox",
-                  "aria-autocomplete": "list",
-                  "aria-controls": `${base}-list`,
-                  "aria-activedescendant": active ? `${base}-${active.id}` : undefined,
-                }}
-              >
-                <SearchInput
-                  label={label}
-                  placeholder={placeholder}
-                  value={query}
-                  onChange={(next) => {
-                    setQuery(next);
-                    setAt(0);
+            {/* Во весь экран поиск и кнопка закрытия в одной строке: на телефоне крестик справа, рядом с кнопками Пачки «⋯ ✕»
+                стрелка слева. Какая видна, решают стили. Кнопки вне строки поиска: её Enter выбирает команду */}
+            <div className="pui-command-top">
+              <IconButton icon="chevron-left" label="Назад" className="pui-command-back" onClick={handle.close} />
+              {/* Роль поля списка и выбранная строка на самом input: фокус у него, и диктор читает строку, на которую перешли стрелкой */}
+              <div className="pui-command-search" onKeyDown={onKeyDown}>
+                <SearchAria
+                  value={{
+                    role: "combobox",
+                    "aria-expanded": true,
+                    "aria-haspopup": "listbox",
+                    "aria-autocomplete": "list",
+                    "aria-controls": `${base}-list`,
+                    "aria-activedescendant": active ? `${base}-${active.id}` : undefined,
                   }}
-                />
-              </SearchAria>
+                >
+                  <SearchInput
+                    label={label}
+                    placeholder={placeholder}
+                    value={query}
+                    onChange={(next) => {
+                      setQuery(next);
+                      setAt(0);
+                    }}
+                  />
+                </SearchAria>
+              </div>
+              <IconButton icon="x" label="Закрыть" className="pui-command-close" onClick={handle.close} />
             </div>
             <div ref={list} id={`${base}-list`} role="listbox" aria-label={label} className="pui-command-list">
               {groups.map((group, index) => (

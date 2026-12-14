@@ -177,19 +177,24 @@ export function SheetExample() {
           start={<EmojiIcon emoji="🖥️" />}
           headerActions={<CopyButton value="https://example.com/requests/142" label="Скопировать ссылку" />}
           onClose={close}
-          actions={
-            <>
-              <Button onClick={close}>Отклонить</Button>
-              <Button variant="primary" onClick={close}>
-                Согласовать
-              </Button>
-            </>
-          }
         >
-          <Stack gap={4}>
-            <Heading>Монитор 27 дюймов</Heading>
-            <Text>Нужен к понедельнику: на старом мигает половина экрана.</Text>
-          </Stack>
+          {/* Кнопки записи стоят под её названием: внизу справа они бывают только у окна */}
+          <Heading
+            below
+            actions={
+              <>
+                <Button variant="primary" icon="check" onClick={close}>
+                  Согласовать
+                </Button>
+                <Button icon="x" onClick={close}>
+                  Отклонить
+                </Button>
+              </>
+            }
+          >
+            Монитор 27 дюймов
+          </Heading>
+          <Text>Нужен к понедельнику: на старом мигает половина экрана.</Text>
           <Facts
             items={[
               { label: "Состояние", value: <Badge tone="yellow">Ждёт согласования</Badge> },

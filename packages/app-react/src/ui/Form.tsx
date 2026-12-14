@@ -18,13 +18,13 @@ export interface FormProps extends Base<HTMLFormElement> {
   onSubmit: () => unknown;
   /** Текст кнопки отправки: «Создать», «Сохранить» */
   submit: string;
-  /** Кнопки рядом с кнопкой отправки: «Отменить». В окне они слева от неё, на экране справа */
+  /** Кнопки рядом с кнопкой отправки: «Отменить». В окне они слева от неё, на экране и в панели `Sheet` справа */
   actions?: ReactNode;
   /** Красная кнопка: отправка что-то удаляет */
   danger?: boolean;
   /** Не давать отправить: `disabled={!form.changed}` */
   disabled?: boolean;
-  /** Форма внутри окна, которая его не закрывает: комментарий под карточкой. Кнопка остаётся под полями */
+  /** Форма внутри окна или панели, которая их не закрывает: комментарий под карточкой, правка записи в `Sheet`. Кнопка остаётся под полями */
   inline?: boolean;
   /** Кнопка отправки в шапке экрана, справа от заголовка `Page`: экран создания или правки с длинной формой, где кнопка под полями осталась бы за прокруткой. В узкой шапке от неё остаётся синяя галочка. Отказ отправки пишется под полями и сам прокручивается в поле зрения. Нужен `Page` с `title`, в окне не действует */
   head?: boolean;
@@ -42,7 +42,8 @@ const typed = (el: Element): el is HTMLInputElement =>
   el instanceof HTMLInputElement && /^(text|email|url|tel|password)$/.test(el.type) && !el.readOnly && el.getAttribute("inputmode") !== "none" && !el.hasAttribute("role");
 
 /**
- * Форма: сама рисует кнопку отправки, проверяет поля, показывает отказ, а в `Dialog` закрывает его после успеха.
+ * Форма: сама рисует кнопку отправки, проверяет поля, показывает отказ, а в `Dialog` и `Sheet` закрывает их после успеха.
+ * В окне кнопки стоят внизу справа, на экране и в панели `Sheet` под полями слева.
  * На телефоне клавиша ввода в строке переходит к следующему полю, а в последней отправляет форму, как на компьютере.
  */
 export function Form({ children, onSubmit, submit, actions, danger, disabled, inline, head, className, style, id, ref }: FormProps) {
@@ -50,6 +51,8 @@ export function Form({ children, onSubmit, submit, actions, danger, disabled, in
   const formId = id ?? own;
   const around = useDialog();
   const dialog = inline ? null : around;
+  // Внизу справа кнопки стоят только у окна: в панели они под полями слева, как на экране
+  const windowed = Boolean(dialog) && !dialog?.flow;
   const [form, attach] = useOwnRef(ref);
   const { busy, problems, alert, recheck, submit: sendNow, onSubmit: send } = useFormSubmit(form, onSubmit, () => dialog?.close());
 
@@ -102,12 +105,12 @@ export function Form({ children, onSubmit, submit, actions, danger, disabled, in
     </Button>
   );
   const footer = (
-    <div className={cx("pui-form-footer", dialog && "pui-form-footer-dialog")}>
+    <div className={cx("pui-form-footer", windowed && "pui-form-footer-dialog")}>
       {line}
       <div className="pui-form-actions">
-        {dialog && actions}
+        {windowed && actions}
         {button}
-        {!dialog && actions}
+        {!windowed && actions}
       </div>
     </div>
   );

@@ -168,7 +168,8 @@
   /* Поиск под вкладками в 10 от краёв и вкладок, строки под ним вплотную */
   .pui-sheet-body > .pui-tabs-search { flex: none; margin: -10px -10px 0; }
   .pui-sheet-body > :is(.pui-tabs, .pui-tabs-search) + .pui-list-plain { margin-top: -10px; }
-  .pui-sheet-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; }
+  /* Низ панели: строка-ссылка или удаление от левого края. Справа внизу кнопки стоят только у окна */
+  .pui-sheet-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px; padding: 12px 20px; }
   .pui-sheet-footer:empty { display: none; }
   /* Содержимое растворяется только у нижнего края, пока есть что прокручивать: сверху его отделяет черта шапки */
   @supports (animation-timeline: scroll()) {

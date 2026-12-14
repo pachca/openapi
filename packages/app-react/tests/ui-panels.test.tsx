@@ -461,7 +461,7 @@ test("RangeSlider: недоступный, перепутанные концы �
 
 // ───────────────────────────── Sheet
 
-function WithSheet({ onClose, stays, children, actions }: { onClose?: () => unknown; stays?: boolean; children?: ReactNode; actions?: ReactNode }) {
+function WithSheet({ onClose, stays, children, footer }: { onClose?: () => unknown; stays?: boolean; children?: ReactNode; footer?: ReactNode }) {
   const [shown, show] = useState(false);
   return (
     <>
@@ -472,7 +472,7 @@ function WithSheet({ onClose, stays, children, actions }: { onClose?: () => unkn
         <Sheet
           title="Ноутбук для дизайнера"
           description="№ 1042"
-          actions={actions}
+          footer={footer}
           headerActions={<button aria-label="Изменить">✎</button>}
           onClose={() => {
             onClose?.();
@@ -537,11 +537,11 @@ test("Sheet: Esc и нажатие на фон просят закрыть, па
   expect(closed).toHaveBeenCalledTimes(2);
 });
 
-test("Sheet: кнопки внизу, «Назад» в шапке, ширина, класс и ref", async () => {
+test("Sheet: строка внизу, «Назад» в шапке, ширина, класс и ref", async () => {
   const back = vi.fn();
   const ref = { current: null as HTMLDivElement | null };
   await render(
-    <Sheet title="Изменить" onClose={() => {}} onBack={back} size="lg" className="mine" ref={ref} start={<span className="face" />} actions={<Button variant="primary">Сохранить</Button>}>
+    <Sheet title="Изменить" onClose={() => {}} onBack={back} size="lg" className="mine" ref={ref} start={<span className="face" />} footer={<Button variant="ghost" icon="trash" danger>Удалить заявку</Button>}>
       текст
     </Sheet>
   );
@@ -549,7 +549,8 @@ test("Sheet: кнопки внизу, «Назад» в шапке, ширина
   const sheet = one('[role="dialog"]');
   expect(ref.current).toBe(sheet);
   expect(sheet.className).toBe("pui-sheet pui-sheet-lg mine");
-  expect(one(".pui-sheet-footer").textContent).toBe("Сохранить");
+  expect(one(".pui-sheet-footer").textContent).toBe("Удалить заявку");
+  expect(one(".pui-sheet-footer > button").className).toContain("pui-wide");
   expect(one(".pui-sheet-header > :first-child").getAttribute("aria-label")).toBe("Назад");
   expect(all(".pui-sheet-header button").map((b) => b.getAttribute("aria-label"))).not.toContain("Скрыть панель");
   expect(one(".pui-sheet-start > .face")).toBeTruthy();
@@ -557,7 +558,7 @@ test("Sheet: кнопки внизу, «Назад» в шапке, ширина
   expect(back).toHaveBeenCalledTimes(1);
 });
 
-test("Sheet: форма внутри ставит кнопку в низ панели и закрывает панель после успеха", async () => {
+test("Sheet: форма внутри держит кнопку под полями слева и закрывает панель после успеха", async () => {
   const closed = vi.fn();
   const sent = deferred();
   const submit = vi.fn(() => sent.promise);
@@ -569,7 +570,10 @@ test("Sheet: форма внутри ставит кнопку в низ пан�
     </WithSheet>
   );
   await openSheet();
-  expect(one(".pui-sheet-footer").textContent).toBe("Сохранить изменения");
+  // Внизу справа кнопки стоят только у окна: в панели кнопка формы остаётся под полями, как на экране
+  expect(one(".pui-sheet-footer").childElementCount).toBe(0);
+  expect(one(".pui-sheet-body .pui-form > .pui-form-footer").textContent).toBe("Сохранить изменения");
+  expect(one(".pui-sheet-body .pui-form-footer").className).toBe("pui-form-footer");
   await click(button("Сохранить изменения"));
   expect(submit).toHaveBeenCalledTimes(1);
   expect(closed).not.toHaveBeenCalled();
@@ -582,7 +586,7 @@ test("Sheet: форма внутри ставит кнопку в низ пан�
 test("confirm поверх панели: Esc закрывает только вопрос, панель под ним притемнена", async () => {
   const closed = vi.fn();
   const answers: boolean[] = [];
-  await render(<WithSheet onClose={closed} actions={<Button id="ask" onClick={async () => void answers.push(await confirm({ title: "Удалить заявку?", confirm: "Удалить" }))}>Удалить</Button>} />);
+  await render(<WithSheet onClose={closed} footer={<Button id="ask" onClick={async () => void answers.push(await confirm({ title: "Удалить заявку?", confirm: "Удалить" }))}>Удалить</Button>} />);
   await openSheet();
   await click(one("#ask"));
   await pause(60);
@@ -617,6 +621,8 @@ test("css панелей: узкое окно, уменьшенное движе
   expect(css).toMatch(/\.pui-sheet-actions \{[^}]*gap: 12px; \}/);
   expect(css).toMatch(/\.pui-sheet-body \{[^}]*padding: 20px;/);
   expect(css).not.toMatch(/\.pui-sheet-footer \{[^}]*border-top/);
+  // Низ панели не ряд кнопок окна: строка стоит от левого края
+  expect(css).toMatch(/\.pui-sheet-footer \{[^}]*justify-content: flex-start;/);
   expect(css).not.toMatch(/\.pui-drawer-footer \{[^}]*border-top/);
   expect(css).toMatch(/\.pui-sheet-body \{ -webkit-mask-image: linear-gradient\(to bottom, #000 calc\(100% - var\(--pui-fade-bottom\)\), transparent\);/);
   // Окно тоже растворяется только снизу: верхний край ни одно окно не растворяет

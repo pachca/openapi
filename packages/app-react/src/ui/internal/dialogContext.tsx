@@ -6,6 +6,8 @@ interface DialogHandle {
   close: () => void;
   /** Место для кнопок под прокруткой окна: `Form` рисует их туда порталом и связывает с собой атрибутом `form`. Без места рисует под полями */
   footer: HTMLElement | null;
+  /** Панель `Sheet`: кнопка формы стоит под полями слева, как на экране. Внизу справа кнопки бывают только у окна */
+  flow?: boolean;
 }
 
 const DialogContext = createContext<DialogHandle | null>(null);

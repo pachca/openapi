@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { IconButton } from "./IconButton.js";
 import type { Base } from "./internal/base.js";
@@ -18,10 +18,10 @@ export interface SheetProps extends Base<HTMLDivElement> {
   children?: ReactNode;
   /** Слева от заголовка: `Avatar` или `EmojiIcon` размера 36 */
   start?: ReactNode;
-  /** Кнопки-значки справа в шапке: изменить, ещё */
+  /** Кнопки-значки справа в шапке: одно редкое действие `IconButton`, несколько в `Menu` со значком `ellipsis`. Главные кнопки записи стоят под её названием: `<Heading below actions>` */
   headerActions?: ReactNode;
-  /** Кнопки внизу справа, последней главная */
-  actions?: ReactNode;
+  /** Строка внизу панели, как `footer` у `Card`: ссылка или удаление, `<Button variant="ghost" icon="trash" danger>` во всю ширину. Кнопок записи и формы здесь нет: внизу справа они стоят только у окна `Dialog` */
+  footer?: ReactNode;
   /** Стрелка «Назад» слева в шапке на месте значка «Скрыть панель» */
   onBack?: () => unknown;
   /** Ширина: `md` 400, `lg` 560, `xl` 720. В окне уже 720 пикселей панель во всю ширину. @default "md" */
@@ -29,8 +29,10 @@ export interface SheetProps extends Base<HTMLDivElement> {
 }
 
 /** Панель справа поверх экрана с подробностями записи: по нажатию на карточку доски, строку таблицы или событие календаря. Открыта, пока отрисована. Когда приложение открыто в сайдбаре или в мобильном приложении Пачки, панель занимает всю ширину. */
-export function Sheet({ title, description, onClose, children, start, headerActions, actions, onBack, size = "md", className, style, id, ref }: SheetProps) {
-  const { opener, layer, setFooter, handle, setPopup, setBackdrop, onOpenChange } = useOverlay(onClose, ref, "slide");
+export function Sheet({ title, description, onClose, children, start, headerActions, footer, onBack, size = "md", className, style, id, ref }: SheetProps) {
+  const { opener, layer, handle, setPopup, setBackdrop, onOpenChange } = useOverlay(onClose, ref, "slide");
+  // Форма в панели держит кнопку под полями слева: места для кнопок внизу, как у окна, панель ей не даёт
+  const scope = useMemo(() => ({ close: handle.close, footer: null, flow: true }), [handle]);
 
   return (
     <BaseDialog.Root open onOpenChange={onOpenChange}>
@@ -46,7 +48,7 @@ export function Sheet({ title, description, onClose, children, start, headerActi
           initialFocus={() => layer.popup}
           finalFocus={() => returnTarget(opener) ?? true}
         >
-          <DialogScope handle={handle}>
+          <DialogScope handle={scope}>
             <div className="pui-sheet-header">
               {/* Не крестик: крестик в углу у Пачки, он закрывает всё приложение. Со стрелкой «Назад» только она */}
               {onBack ? (
@@ -64,9 +66,7 @@ export function Sheet({ title, description, onClose, children, start, headerActi
               </div>
             </div>
             <div className="pui-sheet-body">{children}</div>
-            <div ref={setFooter} className="pui-sheet-footer">
-              {actions}
-            </div>
+            <div className="pui-sheet-footer">{footer}</div>
           </DialogScope>
         </BaseDialog.Popup>
       </BaseDialog.Portal>

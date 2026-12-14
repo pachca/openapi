@@ -6,14 +6,13 @@ import {
   Banner,
   Button,
   Card,
-  Combobox,
   errorText,
   Form,
   Heading,
   Input,
   Loading,
   Markdown,
-  OptionsInput,
+  AnswersInput,
   Page,
   PeopleMultiSelect,
   Poll,
@@ -24,10 +23,11 @@ import {
   Switch,
   Text,
   Textarea,
-  Toggle,
+  Segments,
   useForm,
   type IconName,
-  type OptionsInputItem,
+  type AnswersInputItem,
+  Select,
 } from "@pachca/app-react/ui";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import type { Id } from "@pachca/app-sdk/server";
@@ -48,7 +48,7 @@ const PRESETS = [
   { label: "Оценка 1–5", options: ["1", "2", "3", "4", "5"] },
   { label: "Дни недели", options: ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница"] },
 ];
-const ready = (options: { label: string; correct?: boolean }[]): OptionsInputItem[] => options.map((option, i) => ({ id: `ready-${i}`, ...option }));
+const ready = (options: { label: string; correct?: boolean }[]): AnswersInputItem[] => options.map((option, i) => ({ id: `ready-${i}`, ...option }));
 
 /** Картинка варианта до загрузки: файл показываем прямо с диска. */
 function useLocalImages() {
@@ -81,7 +81,7 @@ export function NewPollScreen() {
     question: "",
     description: "",
     explanation: "",
-    options: [] as OptionsInputItem[],
+    options: [] as AnswersInputItem[],
     multiple: false,
     anonymous: false,
     addOptions: false,
@@ -225,7 +225,7 @@ export function NewPollScreen() {
       </Stack>
       <Poll
         key={`${v.multiple}-${v.revote}-${v.quiz}`}
-        label="Предпросмотр опроса"
+        ariaLabel="Предпросмотр опроса"
         results={false}
         options={options}
         confirm={!v.revote || v.quiz}
@@ -257,14 +257,14 @@ export function NewPollScreen() {
           <Card>
             <Input label="Вопрос" placeholder="Где празднуем конец года?" required maxLength={LIMITS.question} {...form.field("question")} />
             <Textarea label="Описание" placeholder="Необязательно: что важно знать перед ответом" rows={2} maxLength={LIMITS.description} {...form.field("description")} />
-            <OptionsInput
+            <AnswersInput
               label="Варианты ответа"
               required
               images
               maxImageSize={LIMITS.image}
               maxLength={LIMITS.option}
               max={LIMITS.options}
-              mark={v.quiz ? (v.multiple ? "many" : "one") : undefined}
+              correct={v.quiz ? (v.multiple ? "many" : "one") : undefined}
               hint={
                 v.quiz
                   ? "Отметьте слева правильный ответ"
@@ -313,7 +313,7 @@ export function NewPollScreen() {
           </Card>
 
           <Card title="Кто отвечает и до когда">
-            <Toggle
+            <Segments
               label="Участники"
               {...form.field("audience")}
               options={[
@@ -324,7 +324,8 @@ export function NewPollScreen() {
             />
             {v.audience === "chat" && chats.failed && <Banner tone="yellow">Чаты не загрузились: {chats.failed}. Выберите участников сами.</Banner>}
             {v.audience === "chat" && (
-              <Combobox
+              <Select
+          searchable
                 label="Чат"
                 required
                 placeholder="Выберите чат"

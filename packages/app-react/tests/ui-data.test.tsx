@@ -22,7 +22,7 @@ import { Badge } from "../src/ui/Badge.tsx";
 import { Tooltip } from "../src/ui/Tooltip.tsx";
 import { IconButton } from "../src/ui/IconButton.tsx";
 import { Poll } from "../src/ui/Poll.tsx";
-import { OptionsInput, type OptionsInputItem } from "../src/ui/OptionsInput.tsx";
+import { AnswersInput, type AnswersInputItem } from "../src/ui/AnswersInput.tsx";
 import { BarList } from "../src/ui/BarList.tsx";
 import { Progress } from "../src/ui/Progress.tsx";
 import { Split } from "../src/ui/Split.tsx";
@@ -377,7 +377,7 @@ test("Tag в таблице: строкой через 12, тот же тег с
   const rows = [{ id: 1, name: "Анна", tags: ["Финансы", "Москва"] }];
   const el = await render(
     <Table
-      label="Теги"
+      ariaLabel="Теги"
       rows={rows}
       rowKey={(row) => row.id}
       columns={[
@@ -429,7 +429,7 @@ test("Banner: ошибка объявляется сразу, крестик з�
 test("Empty, Loading, Skeleton", async () => {
   const el = await render(
     <>
-      <Empty title="Заявок пока нет" description="Создайте первую" icon="plus" action={<button>Создать</button>} />
+      <Empty title="Заявок пока нет" description="Создайте первую" icon="plus" actions={<button>Создать</button>} />
       <Loading>Считаем</Loading>
       <Skeleton lines={4} avatar />
     </>
@@ -503,13 +503,13 @@ const ROWS: Row[] = [
 const COLUMNS = [
   { title: "Заявка", cell: (row: Row) => row.title },
   { title: "Сумма", cell: (row: Row) => row.sum, align: "right" as const, width: 120 },
-  { title: "Срок", cell: () => "", hideInPanel: true },
+  { title: "Срок", cell: () => "", hideWhenNarrow: true },
 ];
 const cells = (el: ParentNode) => all("tbody tr", el).map((row) => all("td", row).map(text));
 
 test("Table: загрузка, пусто, строки, прочерк вместо пустого", async () => {
   const table = (rows: Row[] | undefined, empty?: ReactNode) => (
-    <Table label="Заявки" rows={rows} columns={COLUMNS} rowKey={(row) => row.id} empty={empty} />
+    <Table ariaLabel="Заявки" rows={rows} columns={COLUMNS} rowKey={(row) => row.id} empty={empty} />
   );
   const el = await render(table(undefined));
   expect($("table", el).getAttribute("aria-label")).toBe("Заявки");
@@ -536,11 +536,11 @@ test("Table: строка открывается из любой ячейки и
   const inner = vi.fn();
   const el = await render(
     <Table
-      label="Заявки"
+      ariaLabel="Заявки"
       rows={ROWS}
       columns={[...COLUMNS, { title: "Действия", hideTitle: true, cell: () => <button onClick={inner}>Удалить</button> }]}
       rowKey={(row) => row.id}
-      onRowClick={(row) => onRowClick(row.title)}
+      onOpen={(row) => onRowClick(row.title)}
     />
   );
   await press(all("td", el)[1]!);
@@ -558,18 +558,18 @@ test("Table: строка открывается из любой ячейки и
 test("Table: кнопка строки в первом столбце, который виден и в панели", async () => {
   const el = await render(
     <Table
-      label="Заявки"
+      ariaLabel="Заявки"
       rows={ROWS}
-      columns={[{ title: "Номер", cell: (row) => row.id, hideInPanel: true }, ...COLUMNS]}
+      columns={[{ title: "Номер", cell: (row) => row.id, hideWhenNarrow: true }, ...COLUMNS]}
       rowKey={(row) => row.id}
-      onRowClick={() => {}}
+      onOpen={() => {}}
     />
   );
   expect(all("tbody button", el).map(text)).toEqual(["Ноутбуки", "Кофе"]);
 });
 
-test("Table: в узком месте прячутся только столбцы с hideInPanel, остальные остаются", async () => {
-  const el = await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} />);
+test("Table: в узком месте прячутся только столбцы с hideWhenNarrow, остальные остаются", async () => {
+  const el = await render(<Table ariaLabel="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} />);
   const hidden = (cell: HTMLElement) => cell.classList.contains("pui-hide-in-panel");
   expect(all("th", el).map(hidden)).toEqual([false, false, true]);
   for (const row of all("tbody tr", el)) expect(all("td", row).map(hidden)).toEqual([false, false, true]);
@@ -580,7 +580,7 @@ test("Table: в узком месте прячутся только столбц
 test("Table: пока промис идёт, второй раз не открыть, отказ уведомлением", async () => {
   const opening = deferred();
   const onRowClick = vi.fn(() => opening.promise);
-  const el = await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} onRowClick={onRowClick} />);
+  const el = await render(<Table ariaLabel="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} onOpen={onRowClick} />);
   await press(all("tbody button", el)[0]!);
   await press(all("tbody button", el)[0]!);
   expect(onRowClick).toHaveBeenCalledTimes(1);
@@ -594,7 +594,7 @@ test("Table: ссылка роутера получает ровно одно н
   const followed = vi.fn();
   const el = await render(
     <Table
-      label="Заявки"
+      ariaLabel="Заявки"
       rows={ROWS}
       columns={COLUMNS}
       rowKey={(row) => row.id}
@@ -623,7 +623,7 @@ test("Table: ссылка роутера получает ровно одно н
 test("Table: обычная ссылка, которая сама ничего не отменяет, тоже нажимается один раз", async () => {
   const followed = vi.fn();
   const el = await render(
-    <Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} rowLink={(row) => <a href="#x" onClick={() => followed(row.id)} />} />
+    <Table ariaLabel="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} rowLink={(row) => <a href="#x" onClick={() => followed(row.id)} />} />
   );
   await press(all("tbody a", el)[0]!);
   await press(all("td", el)[1]!);
@@ -654,7 +654,7 @@ interface DeskProps {
 
 const Desk = ({ inner, ...props }: DeskProps) => (
   <Board
-    label="Заявки"
+    ariaLabel="Заявки"
     items={"items" in props ? props.items : ITEMS}
     columns={STATUSES}
     columnOf={(item) => item.status}
@@ -881,7 +881,7 @@ test("Table: sortBy делает заголовок кнопкой, aria-sort и
     { title: "Действия", hideTitle: true, cell: () => "", sortBy: "none" },
   ];
   const table = (sort?: { by: string; direction: "asc" | "desc" }) => (
-    <Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} sort={sort} onSortChange={onSortChange} />
+    <Table ariaLabel="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} sort={sort} onSortChange={onSortChange} />
   );
   const el = await render(table());
   const ths = all("th", el);
@@ -905,12 +905,12 @@ test("Table: промис сортировки занимает заголово
   const wait = deferred();
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const columns = [{ title: "Заявка", cell: (row: Row) => row.title, sortBy: "title" }];
-  const el = await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} onSortChange={() => wait.promise} />);
+  const el = await render(<Table ariaLabel="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} onSortChange={() => wait.promise} />);
   await press($("th button", el));
   expect($("th button", el).getAttribute("aria-busy")).toBe("true");
   await wait.resolve();
   expect($("th button", el).getAttribute("aria-busy")).toBeNull();
-  await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} />);
+  await render(<Table ariaLabel="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} />);
   expect(el.querySelector("th button")).toBeNull();
   expect(el.querySelector("th")!.hasAttribute("aria-sort")).toBe(false);
   expect(warn.mock.calls.flat().join(" ")).toContain("sortBy");
@@ -921,14 +921,14 @@ test("Table: флажки выбора в первой ячейке, флажо�
   const onRowClick = vi.fn();
   const table = (selected: number[], rows: readonly Row[] | undefined | "loading" = ROWS) => (
     <Table
-      label="Заявки"
+      ariaLabel="Заявки"
       rows={rows === "loading" ? undefined : rows}
       columns={COLUMNS}
       rowKey={(row) => row.id}
       selected={selected}
       onSelectedChange={onSelectedChange}
       selectLabel={(row) => `Выбрать ${row.title}`}
-      onRowClick={onRowClick}
+      onOpen={onRowClick}
     />
   );
   const el = await render(table([]));
@@ -987,13 +987,13 @@ test("Table: флажки выбора в первой ячейке, флажо�
   expect(head().disabled).toBe(true);
 });
 
-test("Table: с выбором строк флажки всегда в первом столбце, и hideInPanel его не прячет; без выбора прячет; без кнопки строки содержимое после флажка", async () => {
+test("Table: с выбором строк флажки всегда в первом столбце, и hideWhenNarrow его не прячет; без выбора прячет; без кнопки строки содержимое после флажка", async () => {
   const columns = [
-    { title: "Заявка", cell: (row: Row) => row.title, width: 200, hideInPanel: true },
-    { title: "Номер", cell: (row: Row) => String(row.id), hideInPanel: true },
+    { title: "Заявка", cell: (row: Row) => row.title, width: 200, hideWhenNarrow: true },
+    { title: "Номер", cell: (row: Row) => String(row.id), hideWhenNarrow: true },
     { title: "Сумма", cell: (row: Row) => String(row.id) },
   ];
-  const el = await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} selected={[]} onSelectedChange={() => {}} onRowClick={() => {}} />);
+  const el = await render(<Table ariaLabel="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} selected={[]} onSelectedChange={() => {}} onOpen={() => {}} />);
   const ths = all("th", el);
   expect(ths[0]!.querySelector("input")).not.toBeNull();
   expect(ths.map((th) => th.classList.contains("pui-hide-in-panel"))).toEqual([false, true, false]);
@@ -1001,27 +1001,27 @@ test("Table: с выбором строк флажки всегда в перв�
   expect(ths[0]!.classList.contains("pui-table-first")).toBe(true);
   // Кнопка строки там же, где флажки: в первом столбце
   expect(all("tbody tr:first-child td", el)[0]!.querySelector(".pui-table-open")).not.toBeNull();
-  await render(<Table label="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} />);
+  await render(<Table ariaLabel="Заявки" rows={ROWS} columns={columns} rowKey={(row) => row.id} />);
   expect(all("th", el).map((th) => th.classList.contains("pui-hide-in-panel"))).toEqual([true, true, false]);
-  await render(<Table label="Заявки" rows={ROWS} columns={columns.slice(0, 2)} rowKey={(row) => row.id} selected={[]} onSelectedChange={() => {}} />);
+  await render(<Table ariaLabel="Заявки" rows={ROWS} columns={columns.slice(0, 2)} rowKey={(row) => row.id} selected={[]} onSelectedChange={() => {}} />);
   expect(text($("tbody tr:first-child .pui-table-lead > .pui-table-lead-text", el))).toBe("Ноутбуки");
 });
 
 test("Table: свой заголовок отмеченных строк", async () => {
   const el = await render(
-    <Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} selected={[1, 2]} onSelectedChange={() => {}} selectedTitle={(count) => `Заявок: ${count}`} />
+    <Table ariaLabel="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} selected={[1, 2]} onSelectedChange={() => {}} selectedTitle={(count) => `Заявок: ${count}`} />
   );
   expect(text($("th .pui-table-picked", el))).toBe("Заявок: 2");
 });
 
 test("Table: selected без onSelectedChange предупреждает и флажков нет; maxHeight ограничивает высоту", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  const el = await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} selected={[1]} maxHeight={240} />);
+  const el = await render(<Table ariaLabel="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} selected={[1]} maxHeight={240} />);
   expect(el.querySelector("input[type=checkbox]")).toBeNull();
   expect(warn.mock.calls.flat().join(" ")).toContain("selected");
   expect($(".pui-table", el).style.maxHeight).toBe("240px");
   expect($(".pui-table", el).style.getPropertyValue("--pui-table-rows")).toBe("2");
-  await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} maxHeight="50vh" style={{ margin: 1 }} />);
+  await render(<Table ariaLabel="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} maxHeight="50vh" style={{ margin: 1 }} />);
   expect($(".pui-table", el).style.maxHeight).toBe("50vh");
   expect($(".pui-table", el).style.margin).toBe("1px");
   expect($(".pui-table", el).style.getPropertyValue("--pui-table-rows")).toBe("2");
@@ -1030,7 +1030,7 @@ test("Table: selected без onSelectedChange предупреждает и фл
 test("Table экраном: высота по строкам, заготовке и пустому, правило занимает оставшуюся высоту колонки", async () => {
   vi.stubGlobal("IntersectionObserver", undefined);
   const rows = (value: Row[] | undefined, more = false) => (
-    <Table label="Заявки" rows={value} columns={COLUMNS} rowKey={(row) => row.id} hasMore={more} onLoadMore={() => {}} />
+    <Table ariaLabel="Заявки" rows={value} columns={COLUMNS} rowKey={(row) => row.id} hasMore={more} onLoadMore={() => {}} />
   );
   const el = await render(rows(undefined));
   const height = () => $(".pui-table", el).style.getPropertyValue("--pui-table-rows");
@@ -1067,7 +1067,7 @@ test("Table: hasMore ставит последней строку-заготов
   vi.stubGlobal("IntersectionObserver", SeenObserver);
   const load = deferred();
   const onLoadMore = vi.fn(() => load.promise);
-  const el = await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} hasMore onLoadMore={onLoadMore} />);
+  const el = await render(<Table ariaLabel="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} hasMore onLoadMore={onLoadMore} />);
   await wait(10);
   const more = $("tbody > tr:last-child", el);
   expect(more.matches(".pui-table-more[aria-hidden=true]")).toBe(true);
@@ -1091,7 +1091,7 @@ test("Table: пока useQuery с новым limit отдаёт undefined, пр�
     const rows = loaded === limit ? [...ROWS, ...ROWS.map((row) => ({ ...row, id: row.id + 10 }))].slice(0, limit) : undefined;
     return (
       <Table
-        label="Заявки"
+        ariaLabel="Заявки"
         rows={rows}
         columns={COLUMNS}
         rowKey={(row) => row.id}
@@ -1129,11 +1129,11 @@ test("Table: more=\"button\" строкой «Показать ещё», она 
   const onLoadMore = vi.fn(() => load.promise);
   const el = await render(
     <Table
-      label="Заявки"
+      ariaLabel="Заявки"
       rows={ROWS}
       columns={COLUMNS}
       rowKey={(row) => row.id}
-      onRowClick={onRowClick}
+      onOpen={onRowClick}
       selected={[]}
       onSelectedChange={() => {}}
       hasMore
@@ -1170,7 +1170,7 @@ test("Table: selectedActions справа в шапке первого стол�
   const columns = [{ ...COLUMNS[0]!, sortBy: "title" }, ...COLUMNS.slice(1)];
   const table = (selected: number[]) => (
     <Table
-      label="Заявки"
+      ariaLabel="Заявки"
       rows={ROWS}
       columns={columns}
       rowKey={(row) => row.id}
@@ -1209,17 +1209,17 @@ test("Table: rowActions ставит в первую ячейку значки �
   const edit = vi.fn();
   const el = await render(
     <Table
-      label="Заявки"
+      ariaLabel="Заявки"
       rows={ROWS.slice(0, 1)}
       columns={COLUMNS}
       rowKey={(row) => row.id}
-      onRowClick={open}
+      onOpen={open}
       rowActions={() => [
         { label: "Изменить", icon: "edit", onSelect: edit },
         { label: "Скопировать ссылку", icon: "link" },
         { label: "В архив", icon: "archive" },
         "divider",
-        { label: "Удалить", icon: "trash", tone: "red" },
+        { label: "Удалить", icon: "trash", danger: true },
       ]}
     />
   );
@@ -1231,7 +1231,7 @@ test("Table: rowActions ставит в первую ячейку значки �
 });
 
 test("Table: ширину столбца тянут за край заголовка: пишется в col, раскладка фиксированная, уже 55 не становится, остаток забирает последний", async () => {
-  const el = await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} />);
+  const el = await render(<Table ariaLabel="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} />);
   const heads = [...el.querySelectorAll("th")];
   heads.forEach((head) => Object.defineProperty(head, "offsetWidth", { configurable: true, value: 200 }));
   Object.defineProperty(el.querySelector(".pui-table-scroll")!, "clientWidth", { configurable: true, value: 200 * heads.length });
@@ -1271,7 +1271,7 @@ test("Table: после смены ширины столбца остаток з
     }
   );
   try {
-    const el = await render(<Table label="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} />);
+    const el = await render(<Table ariaLabel="Заявки" rows={ROWS} columns={COLUMNS} rowKey={(row) => row.id} />);
     const heads = [...el.querySelectorAll("th")];
     // Последний столбец спрятан: таблица узкая
     heads.forEach((head, index) => Object.defineProperty(head, "offsetWidth", { configurable: true, value: index === heads.length - 1 ? 0 : 200 }));
@@ -1299,7 +1299,7 @@ test("Poll: доли от total, свой вариант отмечен и по�
     { value: 1, label: "Склад", votes: 3, voters: [{ name: "Мария Белова" }] },
     { value: 2, label: "Отчёты", votes: 1 },
   ];
-  await render(<Poll label="Что первым" options={options} value={1} total={4} onChange={chosen} />);
+  await render(<Poll ariaLabel="Что первым" options={options} value={1} total={4} onChange={chosen} />);
   const buttons = [...document.querySelectorAll<HTMLButtonElement>(".pui-poll-option")];
   expect(buttons.map((b) => b.querySelector(".pui-poll-percent")!.textContent)).toEqual(["75%", "25%"]);
   expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
@@ -1307,7 +1307,7 @@ test("Poll: доли от total, свой вариант отмечен и по�
   await act(async () => buttons[0]!.click());
   await act(async () => buttons[1]!.click());
   expect(chosen.mock.calls).toEqual([[2]]);
-  await render(<Poll label="Что первым" options={options} disabled onChange={chosen} />);
+  await render(<Poll ariaLabel="Что первым" options={options} disabled onChange={chosen} />);
   expect([...document.querySelectorAll<HTMLButtonElement>(".pui-poll-option")].every((b) => b.disabled)).toBe(true);
 });
 
@@ -1324,7 +1324,7 @@ test("Poll с несколькими ответами: отмеченное ух
     { value: 1, label: "Лофт", votes: 2, voters: [{ name: "Мария Белова" }] },
     { value: 2, label: "База", votes: 1 },
   ];
-  await render(<Poll multiple label="Где" results={false} options={options} value={[]} onChange={chosen} />);
+  await render(<Poll multiple ariaLabel="Где" results={false} options={options} value={[]} onChange={chosen} />);
   expect(all(".pui-poll-percent, .pui-poll-bar, .pui-poll-voters, .pui-poll-count")).toEqual([]);
   // Кнопка на месте сразу, но без отмеченного не нажимается: экран не прыгает после первого нажатия
   expect($<HTMLButtonElement>(".pui-button").disabled).toBe(true);
@@ -1334,7 +1334,7 @@ test("Poll с несколькими ответами: отмеченное ух
   expect(chosen).not.toHaveBeenCalled();
   await act(async () => byText(".pui-button", "Проголосовать").click());
   expect(chosen.mock.calls).toEqual([[[1, 2]]]);
-  await render(<Poll multiple label="Где" options={options} value={[1, 2]} onChange={chosen} />);
+  await render(<Poll multiple ariaLabel="Где" options={options} value={[1, 2]} onChange={chosen} />);
   expect(all(".pui-button")).toEqual([]);
   await act(async () => base!.click());
   expect(text($(".pui-button"))).toBe("Изменить голос");
@@ -1346,7 +1346,7 @@ test("Poll с confirm: один ответ отмечают и отправля�
     { value: "a", label: "Да", votes: 2 },
     { value: "b", label: "Нет", votes: 0 },
   ];
-  await render(<Poll confirm label="Идём" results={false} options={options} onChange={chosen} />);
+  await render(<Poll confirm ariaLabel="Идём" results={false} options={options} onChange={chosen} />);
   const send = () => $<HTMLButtonElement>(".pui-button");
   expect(send().disabled).toBe(true);
   await act(async () => all(".pui-poll-option")[1]!.click());
@@ -1354,7 +1354,7 @@ test("Poll с confirm: один ответ отмечают и отправля�
   expect(all(".pui-poll-option").map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
   await act(async () => send().click());
   expect(chosen.mock.calls).toEqual([["b"]]);
-  await render(<Poll label="Идём" disabled options={options} onChange={chosen} />);
+  await render(<Poll ariaLabel="Идём" disabled options={options} onChange={chosen} />);
   expect(all(".pui-poll-mark")).toEqual([]);
   // Аватаров нет: справа число голосов словами, у варианта без голосов его нет
   expect(all(".pui-poll-count").map(text)).toEqual(["2 голоса"]);
@@ -1366,7 +1366,7 @@ test("Poll: лидеры и верный ответ отмечены, свой �
     { value: 1, label: "2017", votes: 1, correct: false },
     { value: 2, label: "", image: "/a.png", votes: 3, correct: true },
   ];
-  await render(<Poll label="Год" leaders options={options} value={1} onChange={() => {}} onAdd={add} />);
+  await render(<Poll ariaLabel="Год" leaders options={options} value={1} onChange={() => {}} onAdd={add} />);
   expect($(".pui-poll-options").className).not.toContain("pui-poll-tiles");
   expect(all(".pui-poll-option").map((b) => [b.dataset.leader, b.dataset.right, b.dataset.wrong])).toEqual([
     [undefined, undefined, "true"],
@@ -1388,26 +1388,26 @@ test("Poll: лидеры и верный ответ отмечены, свой �
     { value: 1, label: "Лофт", image: "/a.png", votes: 2 },
     { value: 2, label: "", image: "/b.png", votes: 1 },
   ];
-  await render(<Poll label="Где" leaders disabled options={places} onChange={() => {}} />);
+  await render(<Poll ariaLabel="Где" leaders disabled options={places} onChange={() => {}} />);
   expect($(".pui-poll-options").className).toContain("pui-poll-tiles");
   // Опрос идёт: отметка плитки лежит на картинке, а не в строке с названием
-  await render(<Poll label="Где" multiple results={false} value={[1]} options={places} onChange={() => {}} />);
+  await render(<Poll ariaLabel="Где" multiple results={false} value={[1]} options={places} onChange={() => {}} />);
   expect(all(".pui-poll-card > .pui-poll-mark-over")).toHaveLength(2);
   expect(all(".pui-poll-card .pui-poll-line .pui-poll-mark")).toEqual([]);
-  await render(<Poll label="Где" leaders disabled options={places} onChange={() => {}} />);
+  await render(<Poll ariaLabel="Где" leaders disabled options={places} onChange={() => {}} />);
   expect(all(".pui-poll-image").map((img) => (img as HTMLImageElement).alt)).toEqual(["Лофт", "Вариант 2"]);
   expect(all(".pui-poll-zoom")[1]!.getAttribute("aria-label")).toBe("Открыть картинку: Вариант 2");
   expect(all(".pui-poll-trophy")).toHaveLength(1);
-  await render(<Poll label="Где" layout="rows" disabled options={places} onChange={() => {}} />);
+  await render(<Poll ariaLabel="Где" layout="rows" disabled options={places} onChange={() => {}} />);
   expect(all(".pui-poll-thumb")).toHaveLength(2);
 });
 
-test("OptionsInput: две пустые строки из [], Enter ведёт в пустую строку ниже или добавляет новую, стрелки на значке переставляют", async () => {
-  let last: readonly OptionsInputItem[] = [];
+test("AnswersInput: две пустые строки из [], Enter ведёт в пустую строку ниже или добавляет новую, стрелки на значке переставляют", async () => {
+  let last: readonly AnswersInputItem[] = [];
   function Own() {
-    const [value, setValue] = useState<OptionsInputItem[]>([]);
+    const [value, setValue] = useState<AnswersInputItem[]>([]);
     last = value;
-    return <OptionsInput label="Варианты" required max={3} value={value} onChange={setValue} />;
+    return <AnswersInput label="Варианты" required max={3} value={value} onChange={setValue} />;
   }
   await render(<Own />);
   const inputs = () => all(".pui-options-row input.pui-control-input") as HTMLInputElement[];
@@ -1433,12 +1433,12 @@ test("OptionsInput: две пустые строки из [], Enter ведёт �
   expect(last.map((o) => o.label)).toEqual(["Суши", "Пицца"]);
 });
 
-test("OptionsInput: список из буфера встаёт по варианту на строку, без маркеров и повторов, лишнее не помещается", async () => {
-  let last: readonly OptionsInputItem[] = [];
+test("AnswersInput: список из буфера встаёт по варианту на строку, без маркеров и повторов, лишнее не помещается", async () => {
+  let last: readonly AnswersInputItem[] = [];
   function Own() {
-    const [value, setValue] = useState<OptionsInputItem[]>([]);
+    const [value, setValue] = useState<AnswersInputItem[]>([]);
     last = value;
-    return <OptionsInput label="Варианты" required max={5} maxLength={10} value={value} onChange={setValue} />;
+    return <AnswersInput label="Варианты" required max={5} maxLength={10} value={value} onChange={setValue} />;
   }
   await render(<Own />);
   const inputs = () => all(".pui-options-row input.pui-control-input") as HTMLInputElement[];
@@ -1464,13 +1464,13 @@ test("OptionsInput: список из буфера встаёт по вариа�
   expect(all(".pui-field-error")).toEqual([]);
 });
 
-test("OptionsInput с mark: форма не уйдёт, пока правильный ответ не отмечен", async () => {
+test("AnswersInput с mark: форма не уйдёт, пока правильный ответ не отмечен", async () => {
   function Own() {
-    const [value, setValue] = useState<OptionsInputItem[]>([
+    const [value, setValue] = useState<AnswersInputItem[]>([
       { id: "a", label: "2017" },
       { id: "b", label: "2019" },
     ]);
-    return <OptionsInput label="Варианты" required mark="one" value={value} onChange={setValue} />;
+    return <AnswersInput label="Варианты" required correct="one" value={value} onChange={setValue} />;
   }
   await render(<Own />);
   const inputs = () => all(".pui-options-row input.pui-control-input") as HTMLInputElement[];
@@ -1481,24 +1481,24 @@ test("OptionsInput с mark: форма не уйдёт, пока правиль�
 
 test("Badge со значком, плашка Avatar в цвете, Progress делениями, BarList и Split", async () => {
   await render(
-    <Split narrow="hidden" aside={<Avatar name="Срок" icon="bell" tone="yellow" shape="square" decorative />} below={<Badge>Ниже</Badge>}>
+    <Split narrow="hidden" aside={<Avatar name="Срок" icon="bell" tone="yellow" shape="square" decorative />} footer={<Badge>Ниже</Badge>}>
       <Badge icon="clock" tone="yellow">
         5 часов
       </Badge>
-      <Progress segments value={2} max={5} label="Ответили" />
-      <Progress segments value={30} max={100} label="Просмотрели" />
+      <Progress segments value={2} max={5} ariaLabel="Ответили" />
+      <Progress segments value={30} max={100} ariaLabel="Просмотрели" />
       <BarList
-        label="Итоги"
+        ariaLabel="Итоги"
         total={4}
         max={2}
-        more={(count) => `и ещё ${count}`}
+        moreLabel={(count) => `и ещё ${count}`}
         items={[
           { label: "Склад", value: 3, icon: "check", tone: "blue" },
           { label: "Отчёты", value: 1 },
           { label: "Обучение", value: 0 },
         ]}
       />
-      <BarList label="Варианты" multiple items={[{ label: "Лофт" }, { label: "База", value: 2 }, { label: "Боулинг", value: 1 }]} />
+      <BarList ariaLabel="Варианты" items={[{ label: "Лофт" }, { label: "База", value: 2 }, { label: "Боулинг", value: 1 }]} />
     </Split>,
   );
   expect($(".pui-split-main .pui-badge > .pui-icon")).toBeTruthy();
@@ -1516,10 +1516,69 @@ test("Badge со значком, плашка Avatar в цвете, Progress д�
   ]);
   expect(text($(".pui-bar-list-more", results))).toBe("и ещё 1");
   expect(all(".pui-bar-list-row", results)[0]!.className).toContain("pui-bar-list-blue");
-  // Без total справа сами значения, полосы от наибольшего. Строка без значения стоит квадратом: ответов несколько
-  expect(all(".pui-bar-list-row", plain).map((row) => [row.querySelector(".pui-bar-list-dot-many") !== null, row.querySelector(".pui-bar-list-value")?.textContent, row.querySelector<HTMLElement>(".pui-bar-list-fill")?.style.width])).toEqual([
-    [true, undefined, undefined],
+  // Без total справа сами значения, полосы от наибольшего. В строке без значения одно название: кружка и квадрата, похожих на флажок, у неё нет
+  expect(all(".pui-bar-list-row", plain).map((row) => [row.querySelector("[class*=pui-bar-list-dot]") !== null, row.querySelector(".pui-bar-list-value")?.textContent, row.querySelector<HTMLElement>(".pui-bar-list-fill")?.style.width])).toEqual([
+    [false, undefined, undefined],
     [false, "2", "100%"],
     [false, "1", "50%"],
   ]);
+});
+
+test("Progress с label: подпись над полосой, значение справа, полоса названа подписью", async () => {
+  await render(<Progress label="Заполнено" value={12} max={20} className="own" />);
+  expect($(".pui-progress-field").classList.contains("own")).toBe(true);
+  expect(text($(".pui-progress-head"))).toBe("Заполнено12 из 20");
+  const bar = $('[role="progressbar"]');
+  expect(text(document.getElementById(bar.getAttribute("aria-labelledby")!)!)).toBe("Заполнено");
+  expect([bar.getAttribute("aria-valuetext"), bar.hasAttribute("aria-label"), bar.classList.contains("own")]).toEqual(["12 из 20", false, false]);
+  // При max 100 значение в процентах, свой текст даёт format
+  await render(<Progress label="Готово" value={59.6} />);
+  expect(all(".pui-progress-value").map(text)).toContain("60%");
+  await render(<Progress label="Бюджет" value={3} max={4} format={(value, max) => `${value} из ${max} млн ₽`} />);
+  expect(all(".pui-progress-value").map(text)).toContain("3 из 4 млн ₽");
+  expect(all('[role="progressbar"]').map((one) => one.getAttribute("aria-valuetext"))).toContain("3 из 4 млн ₽");
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-progress-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }");
+  expect(css).toContain(".pui-row > :is(.pui-progress, .pui-progress-field) { flex: 1 1 60px; width: auto; min-width: 0; }");
+});
+
+test("Progress без label: одна полоса с ariaLabel, без обоих предупреждение в консоли", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await render(<Progress ariaLabel="Готово" value={1} max={4} className="own" />);
+  expect(document.querySelector(".pui-progress-field")).toBeNull();
+  const bar = $('[role="progressbar"]');
+  expect([bar.getAttribute("aria-label"), bar.hasAttribute("aria-valuetext"), bar.classList.contains("own")]).toEqual(["Готово", false, true]);
+  expect(warn).not.toHaveBeenCalled();
+  await render(<Progress value={1} max={4} />);
+  expect(warn.mock.calls.flat().join(" ")).toContain("Progress: без label и ariaLabel");
+});
+
+test("Фиолетовый есть у всех, кто берёт цвет по смыслу: Badge, Dot, Tag, Banner и строка BarList", async () => {
+  await render(
+    <>
+      <Badge tone="purple">Черновик</Badge>
+      <Dot tone="purple" label="Отпуск" />
+      <Tag tone="purple">Дизайн</Tag>
+      <Banner tone="purple">Опрос закрыт</Banner>
+      <BarList ariaLabel="Отделы" items={[{ label: "Дизайн", value: 3, tone: "purple" }]} />
+    </>,
+  );
+  expect($(".pui-badge").className).toContain("pui-badge-purple");
+  expect(all(".pui-dot").map((dot) => dot.classList.contains("pui-dot-purple"))).toEqual([true, true]);
+  expect($(".pui-banner").className).toContain("pui-banner-purple");
+  expect($(".pui-banner .pui-banner-icon")).toBeTruthy();
+  expect($(".pui-bar-list-row").className).toContain("pui-bar-list-purple");
+  const data = readFileSync("src/ui/css/60-data.css", "utf8");
+  for (const rule of [".pui-badge-purple { background: var(--pui-purple-banner); color: var(--pui-purple); }", ".pui-dot-purple { --pui-own: var(--pui-purple); }", ".pui-banner-purple { background: var(--pui-purple-banner); --pui-banner-icon: var(--pui-purple); }"]) expect(data).toContain(rule);
+  expect(readFileSync("src/ui/css/74-charts.css", "utf8")).toContain(".pui-bar-list-purple { --pui-bar-list-tone: var(--pui-purple); }");
+});
+
+test("Split narrow=\"above\": в узком окне боковая колонка встаёт первой", async () => {
+  await render(
+    <Split narrow="above" aside={<Badge>Сводка</Badge>}>
+      <Badge>Описание</Badge>
+    </Split>,
+  );
+  expect($(".pui-split-aside").className).toBe("pui-split-aside pui-split-aside-above");
+  expect(readFileSync("src/ui/css/20-layout.css", "utf8")).toMatch(/@container pui \(max-width: [\d.]+px\) \{[^@]*\.pui-split-aside-above \{ order: -1; \}/);
 });

@@ -2,15 +2,15 @@ import type { ReactNode } from "react";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
 
-export interface MarkerProps extends Base<HTMLDivElement> {
+export interface MessageDividerProps extends Base<HTMLDivElement> {
   /** Подпись: «Сегодня», «Новые сообщения» */
   children: ReactNode;
-  /** `neutral` плашка с датой по центру, как «Сегодня» в Пачке: в `MessageScroller` она прилипает к верху ленты, пока листают её день. `primary` подпись цвета приложения с линиями по бокам на границе непрочитанных, как «Новые комментарии» в тредах Пачки: «Новые сообщения». @default "neutral" */
+  /** `neutral` плашка с датой по центру, как «Сегодня» в Пачке: в `MessageList` она прилипает к верху ленты, пока листают её день. `primary` подпись цвета приложения с линиями по бокам на границе непрочитанных, как «Новые комментарии» в тредах Пачки: «Новые сообщения». @default "neutral" */
   tone?: "neutral" | "primary";
 }
 
 /** Разделитель в ленте: плашка с датой или линия с подписью на границе непрочитанных. Дату диктор читает в потоке, как текст, а границу непрочитанных объявляет разделителем с её подписью. */
-export function Marker({ children, tone = "neutral", className, style, id, ref }: MarkerProps) {
+export function MessageDivider({ children, tone = "neutral", className, style, id, ref }: MessageDividerProps) {
   const primary = tone === "primary";
   return (
     <div

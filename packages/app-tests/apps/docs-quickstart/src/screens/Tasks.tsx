@@ -20,7 +20,7 @@ export function TasksScreen() {
           <Input label="Новое дело" hideLabel placeholder="Новое дело" required maxLength={200} {...form.field("text")} />
         </Form>
       </Card>
-      <List label="Дела" empty={<Empty title="Дел пока нет" description="Напишите первое в поле выше" />}>
+      <List ariaLabel="Дела" empty={<Empty title="Дел пока нет" description="Напишите первое в поле выше" />}>
         {tasks?.map((task) => (
           <ListItem
             key={task._id}

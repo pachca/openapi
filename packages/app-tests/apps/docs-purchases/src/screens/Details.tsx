@@ -71,8 +71,8 @@ export function Details({ request, me, onAuthor, onClose }: Props) {
                   )}
                   {canChange && (
                     <Menu
-                      trigger={<IconButton icon="ellipsis" size="lg" label="Действия с заявкой" />}
-                      items={[...(request.chat ? [{ label: "Редактировать", icon: "edit" as const, onSelect: edit }] : []), { label: "Удалить", icon: "trash", tone: "red", onSelect: ask }]}
+                      trigger={<IconButton icon="ellipsis" size={36} label="Действия с заявкой" />}
+                      items={[...(request.chat ? [{ label: "Редактировать", icon: "edit" as const, onSelect: edit }] : []), { label: "Удалить", icon: "trash", danger: true, onSelect: ask }]}
                     />
                   )}
                 </>

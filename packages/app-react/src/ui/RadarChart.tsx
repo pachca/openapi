@@ -7,7 +7,7 @@ import { warnOnce } from "./internal/warn.js";
 
 export interface RadarChartProps<T> extends Base<HTMLElement> {
   /** Что на графике: подпись для экранного диктора и таблицы */
-  label: string;
+  ariaLabel: string;
   /** Строки данных: каждая это одна ось. Пока `undefined`, рисуется заготовка */
   data: readonly T[] | undefined;
   /** Название оси: показатель, навык, отдел */
@@ -28,7 +28,7 @@ const LEAST = 3;
 const round = (value: number) => Math.round(value * 10) / 10;
 
 /** Радар: сравнить несколько показателей одного объекта или нескольких объектов на общих осях. */
-export function RadarChart<T>({ label, data, category, series, area = true, format = "number", height = 280, empty = "Нет данных", className, style, id, ref }: RadarChartProps<T>) {
+export function RadarChart<T>({ ariaLabel: label, data, category, series, area = true, format = "number", height = 280, empty = "Нет данных", className, style, id, ref }: RadarChartProps<T>) {
   const plot = useRef<HTMLDivElement>(null);
   const width = useWidth(plot, 360);
   const rows = data ?? [];

@@ -2,14 +2,16 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
 import {
+  addDays,
   Avatar,
   AvatarGroup,
-  Counter,
+  Badge,
   Board,
   BoardCard,
   Button,
   Card,
   confirm,
+  Counter,
   Dot,
   EmojiIcon,
   Empty,
@@ -23,6 +25,7 @@ import {
   Pagination,
   Person,
   PersonCard,
+  Poll,
   Progress,
   Row,
   Select,
@@ -32,19 +35,17 @@ import {
   Steps,
   Switch,
   Table,
-  Badge,
+  Tag,
   Text,
   toast,
   today,
-  addDays,
-  Tag,
 } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 
 export function ListExample() {
   const [people, setPeople] = useState(["Анна Орлова", "Марат Галеев", "Дарья Титова"]);
   return (
-    <List label="Кто дежурит" empty={<Empty icon="users" title="Дежурных пока нет" />}>
+    <List ariaLabel="Кто дежурит" empty={<Empty icon="users" title="Дежурных пока нет" />}>
       {people.map((name) => (
         <ListItem
           key={name}
@@ -65,7 +66,7 @@ export function ListExample() {
 
 export function ListItemExample() {
   return (
-    <List label="Заявки">
+    <List ariaLabel="Заявки">
       <ListItem
         title="Монитор 27 дюймов"
         badge={<Badge tone="yellow">Ждёт</Badge>}
@@ -92,7 +93,7 @@ export function PaginationExample() {
   const [page, setPage] = useState(1);
   return (
     <>
-      <List label="Заявки">
+      <List ariaLabel="Заявки">
         {titles.slice((page - 1) * pageSize, page * pageSize).map((title) => (
           <ListItem key={title} title={title} />
         ))}
@@ -109,7 +110,7 @@ export function ListMoreExample() {
   // Под списком кнопка, поэтому продолжение строкой «Показать ещё», а не само при прокрутке
   return (
     <>
-      <List label="Заявки" empty="Заявок пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)} more="button">
+      <List ariaLabel="Заявки" empty="Заявок пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)} more="button">
         {page?.requests.map((request) => (
           <ListItem key={request._id} title={request.title} />
         ))}
@@ -146,14 +147,14 @@ export function TableExample() {
   ];
   return (
     <Table
-      label="Счета"
+      ariaLabel="Счета"
       rows={rows}
       rowKey={(row) => row.id}
-      onRowClick={(row) => toast(row.title)}
+      onOpen={(row) => toast(row.title)}
       columns={[
         { title: "Счёт", cell: (row) => row.title },
         { title: "Оплата", cell: (row) => (row.paid ? <Badge tone="green">Оплачен</Badge> : <Badge>Ждёт</Badge>) },
-        { title: "Ответственный", cell: (row) => <Person name={row.owner} />, hideInPanel: true },
+        { title: "Ответственный", cell: (row) => <Person name={row.owner} />, hideWhenNarrow: true },
         { title: "Сумма", cell: (row) => `${row.sum.toLocaleString("ru-RU")} ₽`, align: "right" },
       ]}
     />
@@ -169,7 +170,7 @@ export function TableSelectExample() {
   const [selected, setSelected] = useState<(string | number)[]>([1, 3]);
   return (
     <Table
-      label="Счета"
+      ariaLabel="Счета"
       rows={rows}
       rowKey={(row) => row.id}
       selected={selected}
@@ -183,7 +184,7 @@ export function TableSelectExample() {
       }
       columns={[
         { title: "Счёт", cell: (row) => row.title },
-        { title: "Ответственный", cell: (row) => <Person name={row.owner} />, hideInPanel: true },
+        { title: "Ответственный", cell: (row) => <Person name={row.owner} />, hideWhenNarrow: true },
         { title: "Сумма", cell: (row) => `${row.sum.toLocaleString("ru-RU")} ₽`, align: "right" },
       ]}
     />
@@ -197,7 +198,7 @@ export function TableMoreExample() {
   // Таблица последним блоком экрана: следующая часть грузится сама, когда конец показался при прокрутке
   return (
     <Table
-      label="Заявки"
+      ariaLabel="Заявки"
       rows={page?.requests}
       rowKey={(request) => request._id}
       hasMore={page?.more}
@@ -218,7 +219,7 @@ export function BoardExample() {
   ]);
   return (
     <Board
-      label="Заявки"
+      ariaLabel="Заявки"
       items={cards}
       columns={[
         { id: "new", title: "Новые", tone: "yellow" },
@@ -241,7 +242,7 @@ export function BoardCardExample() {
   ];
   return (
     <Board
-      label="Закупки"
+      ariaLabel="Закупки"
       items={cards}
       columns={[
         { id: "new", title: "Новые", tone: "yellow" },
@@ -355,7 +356,7 @@ export function StatExample() {
         hint="осталось 1 240 000 ₽"
         progress={{ value: 62, max: 100 }}
       />
-      <Stat label="Среднее время ответа" value="3 ч 20 мин" note="цель 4 ч" />
+      <Stat label="Среднее время ответа" value="3 ч 20 мин" aside="цель 4 ч" />
     </Grid>
   );
 }
@@ -363,13 +364,7 @@ export function StatExample() {
 export function ProgressExample() {
   return (
     <Card title="Онбординг">
-      <Stack gap={8}>
-        <Row justify="between">
-          <Text>Пройдено шагов</Text>
-          <Text tone="muted">12 из 20</Text>
-        </Row>
-        <Progress label="Пройдено шагов" value={12} max={20} />
-      </Stack>
+      <Progress label="Пройдено шагов" value={12} max={20} />
     </Card>
   );
 }
@@ -403,7 +398,7 @@ export function TagExample() {
         <Tag>Без_цвета</Tag>
       </Row>
       <Table
-        label="Теги сотрудников"
+        ariaLabel="Теги сотрудников"
         rows={staff}
         rowKey={(person) => person.id}
         columns={[
@@ -496,7 +491,7 @@ export function PersonExample() {
 
 export function EmojiIconExample() {
   return (
-    <List label="Виды заявок">
+    <List ariaLabel="Виды заявок">
       <ListItem title="Отпуск" description="От недели, с согласованием" start={<EmojiIcon emoji="🌴" />} />
       <ListItem title="Удалённая работа" description="Согласие не нужно" start={<EmojiIcon emoji="🏠" />} />
     </List>
@@ -507,7 +502,7 @@ export function StepsExample() {
   return (
     <Card title="Ноутбуки для отдела продаж">
       <Steps
-        label="Согласование заявки"
+        ariaLabel="Согласование заявки"
         items={[
           {
             title: "Руководитель",
@@ -557,8 +552,27 @@ export function PersonCardExample() {
           Назначить ответственной
         </Button>
       }
-    >
-      <Person name="Анна Орлова" description="Согласует заявки на технику" />
-    </PersonCard>
+      trigger={<Person name="Анна Орлова" description="Согласует заявки на технику" />}
+    />
+  );
+}
+
+export function PollExample() {
+  const [mine, setMine] = useState<"stock" | "reports" | "access">("stock");
+  const votes = { stock: 5, reports: 3, access: 1 };
+  const voters = ["Анна Орлова", "Марат Галеев", "Дарья Титова", "Игорь Смирнов", "Ольга Сергеева"];
+  const option = (value: keyof typeof votes, label: string) => ({
+    value,
+    label,
+    votes: votes[value] + (mine === value ? 1 : 0),
+    voters: voters.slice(0, votes[value]).map((name) => ({ name })),
+  });
+  return (
+    <Poll
+      ariaLabel="Что делаем первым"
+      value={mine}
+      onChange={setMine}
+      options={[option("stock", "Учёт на складе"), option("reports", "Отчёты по отделам за месяц и за квартал"), option("access", "Заявки на доступ")]}
+    />
   );
 }

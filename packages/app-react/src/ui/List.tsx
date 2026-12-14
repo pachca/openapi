@@ -9,7 +9,7 @@ export interface ListProps extends Base<HTMLUListElement> {
   /** Что сказать, когда строк нет. Без него пустой список не рисуется */
   empty?: ReactNode;
   /** Название списка для экранного диктора */
-  label?: string;
+  ariaLabel?: string;
   /** Есть ли записи после показанных. Вместе с `onLoadMore` в конце встаёт продолжение */
   hasMore?: boolean;
   /** Попросить следующую часть, обычно `setLimit(limit + 50)`. Пока новые строки не пришли, последней стоит строка-заготовка, а прежние остаются на месте, даже если `useQuery` с новым `limit` на это время отдал `undefined`: прокрутка не уезжает. Отказ промиса показывает строку с ошибкой и кнопкой «Повторить» */
@@ -30,7 +30,7 @@ const skeleton = (key: number, ref?: (node: HTMLElement | null) => void, more?: 
 );
 
 /** Список записей одной карточкой. Внутри `Card` строки ложатся без своей карточки. Длинный показывает частями: `hasMore` и `onLoadMore`. */
-export function List({ children, empty, label, hasMore, onLoadMore, more = "scroll", plain = false, className, ...rest }: ListProps) {
+export function List({ children, empty, ariaLabel: label, hasMore, onLoadMore, more = "scroll", plain = false, className, ...rest }: ListProps) {
   const given = Children.toArray(children).length;
   const next = useMore({ hasMore, onLoadMore, more, count: given, loading: children === undefined });
   // Последние показанные строки: пока грузится продолжение, а строк на время нет (`useQuery` с новым `limit`), стоят они

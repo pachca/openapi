@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from "@tanstack/react-router";
-import { Button, Empty, ErrorScreen, NavTab, NavTabs, Page } from "@pachca/app-react/ui";
+import { Button, Empty, ErrorScreen, NavTabs, Page } from "@pachca/app-react/ui";
 import { NotesScreen } from "./screens/Notes";
 import { NoteScreen } from "./screens/Note";
 
@@ -7,9 +7,7 @@ function Layout() {
   return (
     <Page
       tabs={
-        <NavTabs>
-          <NavTab render={<Link to="/notes" />}>Заметки</NavTab>
-        </NavTabs>
+        <NavTabs items={[{ label: "Заметки", render: <Link to="/notes" /> }]} />
       }
     >
       <Outlet />
@@ -34,7 +32,7 @@ const note = createRoute({ getParentRoute: () => root, path: "/notes/$id", compo
 export const router = createRouter({
   routeTree: root.addChildren([home, notes, note]),
   defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} onRetry={reset} />,
-  defaultNotFoundComponent: () => <Empty title="Такой страницы нет" action={<Button render={<Link to="/notes" />}>К заметкам</Button>} />,
+  defaultNotFoundComponent: () => <Empty title="Такой страницы нет" actions={<Button render={<Link to="/notes" />}>К заметкам</Button>} />,
 });
 
 declare module "@tanstack/react-router" {

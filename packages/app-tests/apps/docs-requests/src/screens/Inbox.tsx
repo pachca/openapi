@@ -27,7 +27,7 @@ export function InboxScreen() {
   return (
     <>
       <Tabs
-        label="Какие заявки показать"
+        ariaLabel="Какие заявки показать"
         value={tab}
         onChange={setTab}
         items={[
@@ -45,7 +45,7 @@ export function InboxScreen() {
         )
       ) : tab === "waiting" ? (
         // Список живой: заявка, которую решили кнопкой под сообщением бота, пропадёт и с открытого экрана
-        <List label="Заявки, которые ждут решения">
+        <List ariaLabel="Заявки, которые ждут решения">
           {rows.map((r) => (
             <ListItem
               key={r.id}
@@ -75,7 +75,7 @@ export function InboxScreen() {
           ))}
         </List>
       ) : (
-        <List label="Заявки, по которым вы решили">
+        <List ariaLabel="Заявки, по которым вы решили">
           {rows.map((r) => (
             <ListItem
               key={r.id}

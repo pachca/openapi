@@ -1,42 +1,24 @@
 import { useMemo, useState } from "react";
 import { Combobox as Parts } from "@base-ui/react/combobox";
-import { Icon } from "./Icon.js";
-import { Spinner } from "./Spinner.js";
-import type { Base } from "./internal/base.js";
-import { useBusy } from "./internal/busy.js";
-import { Chevron, Guard, plain, toItems, type ChoiceItem } from "./internal/choice.js";
-import { cx } from "./internal/cx.js";
-import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
-import { popupPadding } from "./internal/hostControls.js";
-import type { Options } from "./internal/options.js";
-import { Rows, SearchField, typeToSearch, useSearch } from "./internal/search.js";
-
-export interface ComboboxProps<V extends string = string> extends FieldBase, Base<HTMLButtonElement> {
-  /** Выбранное значение, `""` пока ничего не выбрано */
-  value: V | "";
-  /** Выбрали другое значение. Вернули промис: поле само покажет, что сохраняет, и сообщит об отказе */
-  onChange: (value: V) => unknown;
-  /** Варианты словарём `{ open: "Открыта" }` или массивом `{ value, label }`. `undefined` пока они загружаются. Ключи-числа (id записей) словарь ставит первыми по возрастанию, поэтому варианты из записей передавайте массивом */
-  options: Options<V> | undefined;
-  /** Текст, пока ничего не выбрано. @default "Выберите значение" */
-  placeholder?: string;
-  /** Имя поля, его передаёт `form.field` */
-  name?: string;
-  /** `filter` для строки фильтров над списком: текст со стрелкой без обводки и подписи (её читает диктор), в списке первой строкой «Все» сбрасывает выбор. Пока выбора нет, стоит `placeholder`, приглушённый. @default "field" */
-  variant?: "field" | "filter";
-  /** Подпись строки, которая сбрасывает выбор, только для `variant="filter"`. Выбор сбросили: `onChange("")`. `false` убирает строку. @default "Все" */
-  allLabel?: string | false;
-}
+import { Icon } from "../Icon.js";
+import { Spinner } from "../Spinner.js";
+import { useBusy } from "./busy.js";
+import { Chevron, Guard, plain, toItems, type ChoiceItem } from "./choice.js";
+import { cx } from "./cx.js";
+import { FieldFrame, useField } from "./field.js";
+import { popupPadding } from "./hostControls.js";
+import type { SelectProps } from "../Select.js";
+import { Rows, SearchField, typeToSearch, useSearch } from "./search.js";
 
 // Значение строки «Все»: у вариантов такого нет
 const ALL = "\u0000all";
 
-/** Выбор одного из многих вариантов: список с поиском, регистр и «ё» не важны. */
-export function Combobox<V extends string>({
+/** `Select` с `searchable`: список с поиском, регистр и «ё» не важны. @internal */
+export function SearchSelect<V extends string>({
   value,
   onChange,
   options,
-  placeholder = "Выберите значение",
+  placeholder,
   name,
   variant = "field",
   allLabel = "Все",
@@ -50,7 +32,7 @@ export function Combobox<V extends string>({
   style,
   id,
   ref,
-}: ComboboxProps<V>) {
+}: SelectProps<V>) {
   const ids = useField({ hint, error, required }, id);
   const [busy, run] = useBusy();
   const filter = variant === "filter";
@@ -62,6 +44,8 @@ export function Combobox<V extends string>({
     return [all, ...own];
   }, [options, hasAll, allLabel]);
   const chosen = items?.find((item) => item.value === value);
+  // Пока выбора нет, в поле фильтра стоит подпись строки «Все»: повторять её в placeholder не нужно
+  const empty = placeholder ?? (hasAll ? (allLabel as string) : "Выберите значение");
   const search = useSearch(items, hasAll && value === "" ? ALL : value, true);
   // Фильтр не подсвечивает строку, пока по списку не повели мышью или клавишами: выбранная при открытии не закрашена
   const [moved, setMoved] = useState(false);
@@ -100,7 +84,7 @@ export function Combobox<V extends string>({
           >
             <span className="pui-choice-value" data-empty={!chosen || undefined}>
               {chosen?.start !== undefined && <span className="pui-choice-start">{chosen.start}</span>}
-              <span className="pui-choice-title">{chosen ? chosen.label : items || !value ? placeholder : null}</span>
+              <span className="pui-choice-title">{chosen ? chosen.label : items || !value ? empty : null}</span>
             </span>
             {busy ? <Spinner size={16} className="pui-choice-spinner" /> : <Chevron />}
           </Parts.Trigger>

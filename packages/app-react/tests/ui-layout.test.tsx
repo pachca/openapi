@@ -96,11 +96,11 @@ test("Page: без вкладок и кнопок верхней строки н
   expect(css).not.toContain("1120px");
 });
 
-test("Button: compactIcon добавляет скрытый значок для узкой шапки, с icon не нужен", async () => {
+test("Button: narrowIcon добавляет скрытый значок для узкой шапки, с icon не нужен", async () => {
   await show(
     <>
-      <Button compactIcon="plus">Добавить</Button>
-      <Button icon="settings" compactIcon="plus">Настройки</Button>
+      <Button narrowIcon="plus">Добавить</Button>
+      <Button icon="settings" narrowIcon="plus">Настройки</Button>
       <Button>Закрыть</Button>
     </>
   );
@@ -394,7 +394,7 @@ test("раскладка принимает класс, стиль и ref, св�
       </List>
       <Facts ref={keep("facts")} items={[]} />
       <Stat ref={keep("stat")} label="Всего" value={1} />
-      <Progress ref={keep("progress")} label="Готово" value={1} />
+      <Progress ref={keep("progress")} ariaLabel="Готово" value={1} />
       <LoadMore ref={keep("more")} hasMore onLoadMore={() => {}} />
     </Page>
   );
@@ -520,7 +520,7 @@ test("Card: footer под телом под чертой, кнопки внут�
 
 test("ListItem: без обработчика это не кнопка", async () => {
   await show(
-    <List label="Заявки">
+    <List ariaLabel="Заявки">
       <ListItem title="Кресло" description="Иван" meta="02.12.2026" />
     </List>
   );
@@ -786,7 +786,7 @@ test("Counter: больше max показано как «max+»", async () => {
 
 test("Progress: значение в пределах от нуля до max", async () => {
   const at = async (value: number, max?: number) => {
-    await show(<Progress label="Готово" value={value} {...(max !== undefined && { max })} />);
+    await show(<Progress ariaLabel="Готово" value={value} {...(max !== undefined && { max })} />);
     return `${$(".pui-progress-fill").style.width} ${$('[role="progressbar"]').getAttribute("aria-valuenow")}`;
   };
   expect(await at(42)).toBe("42% 42");
@@ -848,7 +848,7 @@ test("List: hasMore и onLoadMore ставят последней строку-�
   FakeObserver.visible = true;
   const load = vi.fn();
   const list = (count: number, hasMore = true) => (
-    <List label="Заявки" hasMore={hasMore} onLoadMore={load}>
+    <List ariaLabel="Заявки" hasMore={hasMore} onLoadMore={load}>
       {rows(count)}
     </List>
   );
@@ -892,7 +892,7 @@ test("List: пока useQuery с новым limit отдаёт undefined, пре
     filter = () => setArgs({ status: "done", limit: 2 });
     const items = page?.key === `${args.status}:${args.limit}` ? rows(page.count) : undefined;
     return (
-      <List label="Заявки" hasMore={items ? true : undefined} onLoadMore={() => (load(), setArgs({ ...args, limit: args.limit + 2 }))}>
+      <List ariaLabel="Заявки" hasMore={items ? true : undefined} onLoadMore={() => (load(), setArgs({ ...args, limit: args.limit + 2 }))}>
         {items}
       </List>
     );
@@ -935,7 +935,7 @@ test("List more=\"button\": после ответа без новых строк
     const [loaded, setLoaded] = useState(2);
     answer = () => setLoaded(limit);
     return (
-      <List label="Заявки" hasMore={loaded === limit || undefined} onLoadMore={() => setLimit(limit + 2)} more="button">
+      <List ariaLabel="Заявки" hasMore={loaded === limit || undefined} onLoadMore={() => setLimit(limit + 2)} more="button">
         {loaded === limit ? rows(2) : undefined}
       </List>
     );
@@ -955,7 +955,7 @@ test("List: ответ без новых строк больше не проси
   FakeObserver.visible = true;
   const load = vi.fn(() => Promise.resolve());
   await show(
-    <List label="Заявки" hasMore onLoadMore={load}>
+    <List ariaLabel="Заявки" hasMore onLoadMore={load}>
       {rows(2)}
     </List>
   );
@@ -973,7 +973,7 @@ test("List: после другого отбора с тем же числом �
   FakeObserver.visible = true;
   const load = vi.fn();
   const list = (count: number, hasMore: boolean) => (
-    <List label="Заявки" hasMore={hasMore} onLoadMore={load}>
+    <List ariaLabel="Заявки" hasMore={hasMore} onLoadMore={load}>
       {rows(count)}
     </List>
   );
@@ -998,7 +998,7 @@ test("List: more=\"button\" сам не просит, строка «Показ�
   const wait = deferred();
   const load = vi.fn(() => wait.promise);
   await show(
-    <List label="Заявки" hasMore onLoadMore={load} more="button">
+    <List ariaLabel="Заявки" hasMore onLoadMore={load} more="button">
       {rows(2)}
     </List>
   );
@@ -1033,7 +1033,7 @@ test("List: отказ строкой с «Повторить» без увед�
   let error: unknown = new FunctionError(500, "function_error", "boom at line 3");
   const load = vi.fn(() => Promise.reject(error));
   const list = () => (
-    <List label="Заявки" hasMore onLoadMore={load}>
+    <List ariaLabel="Заявки" hasMore onLoadMore={load}>
       {rows(2)}
     </List>
   );
@@ -1070,7 +1070,7 @@ test("List: строка отказа выше заготовки и ушла к
     });
     const load = vi.fn(() => Promise.reject(new Error("Сервер не ответил")));
     await show(
-      <List label="Заявки" hasMore onLoadMore={load}>
+      <List ariaLabel="Заявки" hasMore onLoadMore={load}>
         {rows(2)}
       </List>
     );
@@ -1092,11 +1092,11 @@ test("List: строка отказа выше заготовки и ушла к
 test("List: пока строк нет или список пуст, продолжения нет", async () => {
   vi.stubGlobal("IntersectionObserver", FakeObserver);
   const load = vi.fn();
-  await show(<List label="Заявки" hasMore onLoadMore={load} />);
+  await show(<List ariaLabel="Заявки" hasMore onLoadMore={load} />);
   expect(el.querySelectorAll(".pui-list-skeleton")).toHaveLength(3);
   expect(el.querySelector(".pui-list-more")).toBeNull();
   await show(
-    <List label="Заявки" hasMore onLoadMore={load} empty="Пусто">
+    <List ariaLabel="Заявки" hasMore onLoadMore={load} empty="Пусто">
       {[]}
     </List>
   );
@@ -1283,11 +1283,11 @@ test("Tabs с поиском и фильтром внутри: поиск пос
   await show(
     <>
       <Tabs
-        label="Разделы"
+        ariaLabel="Разделы"
         value="members"
         onChange={() => {}}
         items={[{ value: "members", label: "Участники" }]}
-        search={<SearchInput value="" onChange={() => {}} filter={{ label: "Кого показать", value: "all", onChange: () => {}, options: [{ value: "all", label: "Все" }, { value: "bots", label: "Боты" }] }} />}
+        search={<SearchInput value="" onChange={() => {}} filter={{ ariaLabel: "Кого показать", value: "all", onChange: () => {}, options: [{ value: "all", label: "Все" }, { value: "bots", label: "Боты" }] }} />}
       />
       <List plain>
         <li>строка</li>

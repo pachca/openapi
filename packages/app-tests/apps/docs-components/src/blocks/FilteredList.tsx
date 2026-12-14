@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Avatar, Badge, Button, Empty, List, ListItem, SearchInput, toast, Toggle, Toolbar, type Tone } from "@pachca/app-react/ui";
+import { Avatar, Badge, Button, Empty, List, ListItem, SearchInput, toast, Segments, Toolbar, type Tone } from "@pachca/app-react/ui";
 
 const STATUSES: Record<string, string> = { new: "Новая", doing: "В работе", done: "Готово" };
 const TONES: Record<string, Tone> = { new: "yellow", doing: "blue", done: "green" };
@@ -36,8 +36,8 @@ export function FilteredList() {
           </Button>
         }
       >
-        <SearchInput label="Поиск заявок" placeholder="Поиск заявок" value={query} onChange={setQuery} />
-        <Toggle
+        <SearchInput ariaLabel="Поиск заявок" placeholder="Поиск заявок" value={query} onChange={setQuery} />
+        <Segments
           hideLabel
           label="Статус"
           value={status}
@@ -49,7 +49,7 @@ export function FilteredList() {
         />
       </Toolbar>
       <List
-        label="Заявки"
+        ariaLabel="Заявки"
         empty={query || status !== "all" ? <Empty icon="search" title="Ничего не найдено" description="Измените запрос или отбор" /> : <Empty icon="list" title="Заявок пока нет" description="Добавьте первую, её увидят все сотрудники" />}
         hasMore={shown.length > limit}
         onLoadMore={() => setLimit(limit + PART)}

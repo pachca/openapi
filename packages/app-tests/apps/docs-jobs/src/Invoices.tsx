@@ -7,7 +7,7 @@ import { api } from "../_generated/api";
 export function Invoices() {
   const invoices = useQuery(api.invoices.list);
   return (
-    <List label="Счета" empty="Счетов нет">
+    <List ariaLabel="Счета" empty="Счетов нет">
       {invoices?.map((i) => (
         <ListItem key={i._id} title={i.company} end={<Pay invoice={i._id} />} />
       ))}

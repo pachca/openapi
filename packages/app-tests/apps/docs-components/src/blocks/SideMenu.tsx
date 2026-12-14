@@ -27,7 +27,7 @@ function General() {
 function People() {
   return (
     <Table
-      label="Сотрудники"
+      ariaLabel="Сотрудники"
       rows={PEOPLE}
       rowKey={(row) => row.id}
       columns={[
@@ -47,26 +47,26 @@ export function SideMenu() {
   const [section, setSection] = useState("general");
   return (
     <Sidebar
-      label="Настройки"
+      ariaLabel="Настройки"
       value={section}
       onChange={setSection}
       header={<Text strong>Настройки</Text>}
       items={[
-        { id: "general", label: "Общие", icon: "settings" },
-        { id: "notifications", label: "Уведомления", icon: "bell" },
+        { value: "general", label: "Общие", icon: "settings" },
+        { value: "notifications", label: "Уведомления", icon: "bell" },
         {
           title: "Доступ",
           items: [
-            { id: "people", label: "Сотрудники", icon: "users", count: PEOPLE.length },
-            { id: "roles", label: "Роли и права", icon: "key-round" },
+            { value: "people", label: "Сотрудники", icon: "users", count: PEOPLE.length },
+            { value: "roles", label: "Роли и права", icon: "key-round" },
           ],
         },
         {
           title: "Справочники",
           collapsible: true,
           items: [
-            { id: "categories", label: "Категории", icon: "tag" },
-            { id: "vendors", label: "Поставщики", icon: "building-2" },
+            { value: "categories", label: "Категории", icon: "tag" },
+            { value: "vendors", label: "Поставщики", icon: "building-2" },
           ],
         },
       ]}

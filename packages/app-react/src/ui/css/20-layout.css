@@ -92,7 +92,7 @@
   .pui-page-inside > .pui-page-body { display: block; overflow: visible; background: none; }
   .pui-page-inside > .pui-page-body > .pui-page-column { max-width: none; padding: 0; }
   .pui-page-inside > .pui-page-body > .pui-page-narrow { max-width: 800px; }
-  /* Вложенный экран с лентой на весь экран (MessageScroller height="fill") передаёт высоту внешнего дальше, а не стоит блоком по содержимому */
+  /* Вложенный экран с лентой на весь экран (MessageList height="fill") передаёт высоту внешнего дальше, а не стоит блоком по содержимому */
   .pui-page-inside:has(> .pui-page-body > .pui-page-column > .pui-scroller-fill) { display: flex; flex: 1 0 auto; }
   .pui-page-inside:has(> .pui-page-body > .pui-page-column > .pui-scroller-fill) > .pui-page-body { display: flex; flex: 1 0 auto; }
   /* Заголовок и строка фильтров ближе к тому, к чему относятся */
@@ -126,7 +126,7 @@
     .pui-page-head:not(.pui-page-head-rows):has(> :is(.pui-page-tabs, .pui-page-search)):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact) > .pui-button-label { gap: 0; }
     .pui-page-head:not(.pui-page-head-rows):has(> :is(.pui-page-tabs, .pui-page-search)):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) .pui-button-compact > .pui-button-label > .pui-compact-icon { display: block; }
   }
-  /* Шапка в две строки (до 700 пикселей): кнопка с `compactIcon` становится значком там же, где поиск уходит третьей строкой. Кнопки без него, в том числе со значком `icon`, остаются с подписью */
+  /* Шапка в две строки (до 700 пикселей): кнопка с `narrowIcon` становится значком там же, где поиск уходит третьей строкой. Кнопки без него, в том числе со значком `icon`, остаются с подписью */
   @container pui (max-width: 700px) {
     .pui-page-bar .pui-button-compact { width: auto; padding: 0 10px; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); font-size: 0; }
     @media (hover: hover) {
@@ -204,12 +204,12 @@
   .pui-row > :is(.pui-text, .pui-heading) { min-width: 0; }
   .pui-row > :is(.pui-stack, .pui-field) { flex: 1 1 160px; min-width: 0; }
   /* Полоса в строке занимает свободное место: рядом с ней подпись «6 из 9» */
-  .pui-row > .pui-progress { flex: 1 1 60px; width: auto; min-width: 0; }
+  .pui-row > :is(.pui-progress, .pui-progress-field) { flex: 1 1 60px; width: auto; min-width: 0; }
   /* Поле, где текст и в начале, и в конце («https://» … «.pachca.com»), или с кнопкой внутри, в строке не уже 240:
      на телефоне шириной 430 два таких поля в ряд оставляли самому значению пару букв, теперь второе уходит строкой ниже */
   .pui-row > .pui-field:has(.pui-control-has-start.pui-control-has-end:not(.pui-date, .pui-time), .pui-control-end > .pui-button) { flex-basis: 240px; }
   .pui-row > .pui-field ~ .pui-button { align-self: flex-end; }
-  /* Месяц DatePicker не сжимается рядом с текстом: ему нужна своя ширина, иначе сетка дней вылезает из рамки */
+  /* Месяц `DateInput inline` не сжимается рядом с текстом: ему нужна своя ширина, иначе сетка дней вылезает из рамки */
   .pui-row > .pui-field:has(> .pui-calendar-inline) { flex: 0 0 auto; max-width: 100%; }
   .pui-row > .pui-wide { flex: 1 1 0; width: auto; }
   /* Две колонки: главная и боковая 320. Вместе они шириной с узкую колонку Page и панель, в узком окне боковая встаёт под главную */
@@ -224,6 +224,8 @@
     .pui-split { grid-template-columns: minmax(0, 1fr); max-width: 800px; }
     .pui-split-stick { position: static; }
     .pui-split-aside-hidden { display: none; }
+    /* Сводка записи первой: до суммы и срока не надо листать описание и комментарии */
+    .pui-split-aside-above { order: -1; }
   }
   .pui-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--pui-grid-min, 200px), 100%), 1fr)); gap: 20px; min-width: 0; }
   /* Три карточки и больше не растягиваются на пустые дорожки (auto-fill), а карточка витрины не растягивается и одна. Показатели Stat растягиваются */
@@ -236,8 +238,10 @@
   /* Заголовок, текст, линия */
   .pui-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; }
   .pui-heading-text { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
-  /* Текст в Пачке не крупнее 18: 24 бывают только цифры показателя (Stat). Уровни 1 и 2 поэтому одного размера и различаются тегом */
+  /* Текст в Пачке не крупнее 18: 24 бывают только цифры показателя (Stat). Уровни 1 и 2 поэтому одного размера и различаются весом:
+     у первого 600, как у главного заголовка страницы в Пачке, у второго 500 */
   .pui-heading-1 .pui-heading-text, .pui-heading-2 .pui-heading-text { font-size: 18px; line-height: 26px; }
+  .pui-heading-1 .pui-heading-text { font-weight: 600; }
   .pui-heading-3 .pui-heading-text { font-size: 14px; line-height: 20px; }
   .pui-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
   /* Кнопки под заголовком: значки цветом ссылки, кнопка «…» круглая с обводкой, высотой с соседнюю */
@@ -570,6 +574,10 @@
   .pui-card .pui-stat { padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .pui-card .pui-stat-info { top: -2px; right: -2px; }
   .pui-progress { width: 100%; height: 4px; overflow: hidden; border-radius: 999px; background: var(--pui-primary-track); }
+  /* С подписью: она слева, значение справа в той же строке, как у Slider (72-panels.css, .pui-slider-value) */
+  .pui-progress-field { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
+  .pui-progress-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .pui-progress-value { flex: none; color: var(--pui-foreground); font-size: 13px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pui-progress-fill { height: 100%; border-radius: inherit; background: var(--pachca-primary); transition: width 0.3s var(--pui-ease); }
   /* Деления: по одному на участника или шаг, закрашены пройденные */
   .pui-progress-segments { display: flex; gap: 3px; height: 6px; overflow: visible; border-radius: 0; background: none; }

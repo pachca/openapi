@@ -21,13 +21,13 @@ export interface TabsProps<V extends string = string> extends Base<HTMLDivElemen
   /** Вкладки по порядку */
   items: readonly TabItem<V>[];
   /** Что переключают вкладки, для экранного диктора: «Заявки» */
-  label: string;
+  ariaLabel: string;
   /** Поиск под вкладками, `<SearchInput />`, отбор в нём задаёт `filter`. В панели `Sheet` вкладки остаются вверху, а поиск уезжает вместе со списком */
   search?: ReactNode;
 }
 
 /** Вкладки внутри экрана: что показать из нескольких списков. Для разделов приложения с адресами есть `NavTabs`. */
-export function Tabs<V extends string>({ value, onChange, items, label, search, className, style, id, ref }: TabsProps<V>) {
+export function Tabs<V extends string>({ value, onChange, items, ariaLabel: label, search, className, style, id, ref }: TabsProps<V>) {
   const list = useRef<HTMLDivElement>(null);
   const bar = useIndicator(list);
   const reachable = items.some((item) => item.value === value) ? value : items[0]?.value;

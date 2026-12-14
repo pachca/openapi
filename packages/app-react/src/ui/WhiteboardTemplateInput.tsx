@@ -4,7 +4,7 @@ import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
 import type { WhiteboardTemplate } from "./internal/wbModel.js";
 import { WhiteboardPreview } from "./WhiteboardPreview.js";
 
-export interface WhiteboardTemplatesProps extends Omit<FieldBase, "error" | "required">, Base<HTMLDivElement> {
+export interface WhiteboardTemplateInputProps extends Omit<FieldBase, "error" | "required">, Base<HTMLDivElement> {
   /** Шаблоны, те же, что получает доска */
   templates: readonly WhiteboardTemplate[];
   /** Название выбранного шаблона. `null`: пустая доска */
@@ -19,7 +19,7 @@ export interface WhiteboardTemplatesProps extends Omit<FieldBase, "error" | "req
  * Выбор шаблона новой доски в форме: карточки с миниатюрой, первая из них пустая доска. Элементы выбранного шаблона
  * для новой доски даёт `copyWhiteboardItems(template.items)`.
  */
-export function WhiteboardTemplates({ templates, value, onChange, blank = "Пустая доска", className, style, id, ref, ...field }: WhiteboardTemplatesProps) {
+export function WhiteboardTemplateInput({ templates, value, onChange, blank = "Пустая доска", className, style, id, ref, ...field }: WhiteboardTemplateInputProps) {
   const ids = useField(field, id);
   const group = useId();
   const cards: readonly (WhiteboardTemplate | null)[] = [null, ...templates];

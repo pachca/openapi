@@ -24,7 +24,7 @@ import {
   Stat,
   Text,
   toast,
-  Toggle,
+  Segments,
 } from "@pachca/app-react/ui";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import type { Id } from "@pachca/app-sdk/server";
@@ -109,7 +109,7 @@ function Votes({ poll, names }: { poll: Data; names: string[] }) {
   if (items.length === 0) return null;
   const shown = items.some((item) => item.value === view) ? view : items[0]!.value;
   return (
-    <Card title="Голоса" actions={items.length > 1 && <Toggle label="Как показать голоса" hideLabel value={shown} onChange={setView} options={items} />}>
+    <Card title="Голоса" actions={items.length > 1 && <Segments label="Как показать голоса" hideLabel value={shown} onChange={setView} options={items} />}>
       {shown === "answers" && (
         <Grid min={200} gap={24}>
           {poll.options.map((o, i) => (
@@ -141,14 +141,14 @@ function Votes({ poll, names }: { poll: Data; names: string[] }) {
                   {votes(sum)}
                 </Text>
               </Stack>
-              <BarList label={tag === NONE ? "Как голосовали сотрудники без тегов" : `Как голосовали с тегом «${tag}»`} items={rows} total={sum} />
+              <BarList ariaLabel={tag === NONE ? "Как голосовали сотрудники без тегов" : `Как голосовали с тегом «${tag}»`} items={rows} total={sum} />
             </Stack>
           ))}
         </Grid>
       )}
       {shown === "days" && (
         <LineChart
-          label="Сколько человек ответило к концу дня"
+          ariaLabel="Сколько человек ответило к концу дня"
           data={poll.turnout}
           category={(row) => `${row.day.slice(8)}.${row.day.slice(5, 7)}`}
           series={[{ label: "Ответили", value: (row) => row.voters }]}
@@ -223,7 +223,7 @@ export function PollScreen() {
     ...(poll.canManage && poll.closed && !poll.quiz ? [{ label: "Открыть заново", icon: "history" as const, onSelect: () => setTiming(true) }] : []),
     ...(poll.canManage ? [{ label: "Создать такой же", icon: "copy" as const, onSelect: () => navigate({ to: "/new", search: { from: Number(id) } }) }] : []),
     ...(poll.canManage && !poll.closed ? [{ label: "Завершить сейчас", icon: "circle-check-big" as const, onSelect: () => manage("close") }] : []),
-    ...(poll.canManage ? [{ label: "Удалить", icon: "trash" as const, tone: "red" as const, onSelect: () => manage("remove") }] : []),
+    ...(poll.canManage ? [{ label: "Удалить", icon: "trash" as const, danger: true, onSelect: () => manage("remove") }] : []),
   ];
 
   const turnout = (
@@ -327,7 +327,7 @@ export function PollScreen() {
           <Verdict poll={poll} names={names} />
           <Poll
             key={String(poll.id)}
-            label={poll.question}
+            ariaLabel={poll.question}
             total={poll.voters}
             results={poll.showResults}
             leaders={poll.closed && !poll.quiz}

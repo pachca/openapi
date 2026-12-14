@@ -68,9 +68,7 @@ function Layout() {
       tabs={
         <>
           <img src={theme === "dark" ? logoDark : logo} alt="" height={24} style={{ marginLeft: 10 }} />
-          <NavTabs>
-            <NavTab render={<Link to="/contracts" />}>Договоры</NavTab>
-          </NavTabs>
+          <NavTabs items={[{ label: "Договоры", render: <Link to="/contracts" /> }]} />
         </>
       }
     >
@@ -82,7 +80,7 @@ function Layout() {
 
 <!-- prettier-ignore-end -->
 
-Keep the other lines of your `Layout` and every `NavTab`. An app with one screen has its `Page` in the file of the screen, `src/screens/<Screen>.tsx`: the imports there start with `"../`, and the logo goes in as `tabs={<div><img … /></div>}` (a lone `img` in `tabs` is stretched). A wrong path fails `build`, `check` does not see it. The icon of the app in the menu stays an emoji or the avatar of its bot.
+Keep the other lines of your `Layout` and every item of `NavTabs`. An app with one screen has its `Page` in the file of the screen, `src/screens/<Screen>.tsx`: the imports there start with `"../`, and the logo goes in as `tabs={<div><img … /></div>}` (a lone `img` in `tabs` is stretched). A wrong path fails `build`, `check` does not see it. The icon of the app in the menu stays an emoji or the avatar of its bot.
 
 Result: `npx pachca-app build` passes, and `npx pachca-app preview --shots --view all` shows the logo, the main button, a chosen tab and a form in both themes, in the sidebar and on the phone: look at the PNGs first. Then the person looks at the same in the copy.
 
@@ -109,7 +107,7 @@ Ask once: «Оставить вид как есть или собрать экр
 
 1. Update both packages in the folder: `npm install @pachca/app-sdk@latest @pachca/app-react@latest`. Result: `check` passes.
 2. Put `@import "@pachca/app-react/ui.css";` as the first line of `src/styles.css` and delete its rules on tags (`body`, `main`, `nav`, `a`, `ul`, `li`, `button`, `input`): such a rule repaints the components too. Result: `check` passes, the old screens still work.
-3. In `src/router.tsx` replace `<main>` with `Page`, its links with `NavTabs` and `NavTab`, its error screen with `ErrorScreen` in `defaultErrorComponent` of `createRouter`, as in the router of [screens.md](screens.md): each section has its own address and `/` redirects to the first. Drop the `errorComponent` of `createRootRoute`: a route's own one wins over the shared one.
+3. In `src/router.tsx` replace `<main>` with `Page`, its links with `NavTabs` and its `items`, its error screen with `ErrorScreen` in `defaultErrorComponent` of `createRouter`, as in the router of [screens.md](screens.md): each section has its own address and `/` redirects to the first. Drop the `errorComponent` of `createRootRoute`: a route's own one wins over the shared one.
 4. Move the screens one at a time to the blocks of [screens.md](screens.md), the main one first. A window with `<dialog>` moves whole, with its fields: a choice list inside the old window cannot be clicked.
 5. Delete what no screen uses any more: the old rules of `src/styles.css`, `src/errors.ts` (`errorText` comes from `@pachca/app-react/ui`), `src/ui` if it is there. Result: `check` and `build` pass.
 
@@ -117,28 +115,40 @@ Ask once: «Оставить вид как есть или собрать экр
 
 Components were renamed in the release of December 2026. After `npm install @pachca/app-sdk@latest @pachca/app-react@latest` an app made earlier needs these changes. `check` names only some of them: an old `<Tag tone>` still compiles and draws a coloured dot instead of a status pill, an old back button and `LoadMore` under a list still work but look unlike Pachca.
 
-| Before                                                  | Now                                                                                                                                                           |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A status pill `<Tag tone="green">Готово</Tag>`          | `<Badge tone="green">Готово</Badge>`                                                                                                                          |
-| `tag={…}` of `ListItem`, `BoardCard` and `Person`       | `badge={…}`, with a `Badge` in it                                                                                                                             |
-| A text `status` of a `PersonCard` person                | `status: { emoji, title, until }`: the emoji, its title and when it ends                                                                                      |
-| A number on an icon `<Badge value={3} />`               | `<Counter value={3} />`                                                                                                                                       |
-| A pill filled with an own colour `<Tag color="#…">`     | The same `Tag` with `color` draws a dot of it next to the name: keep it for a category from the data, a status is a `Badge` with `tone`                       |
-| `<Page width="wide">`                                   | No `width`: `full` is the default. A record and settings keep `narrow`                                                                                        |
-| Icons `trash-2`, `pencil`, `reply`                      | `trash`, `edit`, `corner-up-left`: the icons of Pachca's message menu; `corner-up-right` and `pin-off` are new                                                |
-| The SegmentedControl component                          | `<Toggle>`: the same `value`, `onChange`, `options`                                                                                                           |
-| The Filter and FilterMulti components                   | `<Toggle hideLabel>`, for several `<Toggle multiple>`: at least one stays chosen                                                                              |
-| `<Button variant="danger">`                             | `<Button danger>`, filled red; a deleting row at the bottom of a panel or card `<Button variant="ghost" icon="trash" danger>`                                 |
-| A `ghost` button with `arrow-left` above a record       | `back={<Link to="/items" />}` of the record's `Card`                                                                                                          |
-| A `Dialog` that shows a record                          | `<Sheet title="Заявка">` with the name of the record inside, a `Dialog` for a form                                                                            |
-| `actions={…}` of a `Sheet`: buttons at its bottom right | Buttons under the name: `<Heading below actions={…}>`, a rare action in `headerActions`. The property is now `footer` and holds only the deleting or link row |
-| `LoadMore` under a `List` or a `Table`                  | `hasMore` and `onLoadMore` of the `List` or `Table`, `more="button"` when blocks follow; `LoadMore` stays after a grid of cards                               |
-| `<LoadMore onLoad={…}>` after a grid of cards           | `<LoadMore onLoadMore={…}>`: the same name as on `List` and `Table`                                                                                           |
-| `onFiles={(files) => …}` of a `FileInput`               | `onFile={(file, upload) => pachca.files.upload(api.<module>.upload, file, upload)}`: called for each file, its ✕ cancels that upload                          |
-| The CalendarMonth component                             | `<Calendar>`: `month="2026-12"` becomes `date="2026-12-01"`, `onMonthChange` becomes `onDateChange` and gets a day, `onDayClick` gets `{ date }`              |
-| The CalendarWeek component                              | `<Calendar view="week">`: the same properties                                                                                                                 |
-| The Timeline component                                  | `<Calendar rows={rows}>`: `month` becomes `date`, `onMonthChange` becomes `onDateChange`; `row` of `onDayClick` is typed as possibly `undefined`              |
-| The types of its rows and events                        | the row and event types of `Calendar`; `calendarRange(date, view)` gives the days to load                                                                     |
+| Before                                                  | Now                                                                                                                                                                                                            |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A status pill `<Tag tone="green">Готово</Tag>`          | `<Badge tone="green">Готово</Badge>`                                                                                                                                                                           |
+| `tag={…}` of `ListItem`, `BoardCard` and `Person`       | `badge={…}`, with a `Badge` in it                                                                                                                                                                              |
+| A text `status` of a `PersonCard` person                | `status: { emoji, title, until }`: the emoji, its title and when it ends                                                                                                                                       |
+| A number on an icon `<Badge value={3} />`               | `<Counter value={3} />`                                                                                                                                                                                        |
+| A pill filled with an own colour `<Tag color="#…">`     | The same `Tag` with `color` draws a dot of it next to the name: keep it for a category from the data, a status is a `Badge` with `tone`                                                                        |
+| `<Page width="wide">`                                   | No `width`: `full` is the default. A record and settings keep `narrow`                                                                                                                                         |
+| Icons `trash-2`, `pencil`, `reply`                      | `trash`, `edit`, `corner-up-left`: the icons of Pachca's message menu; `corner-up-right` and `pin-off` are new                                                                                                 |
+| The SegmentedControl component                          | `<Segments>`: the same `value`, `onChange`, `options`                                                                                                                                                          |
+| The Filter and FilterMulti components                   | `<Segments hideLabel>`, for several `<Segments multiple>`: at least one stays chosen                                                                                                                           |
+| `<Button variant="danger">`                             | `<Button danger>`, filled red; a deleting row at the bottom of a panel or card `<Button variant="ghost" icon="trash" danger>`                                                                                  |
+| A `ghost` button with `arrow-left` above a record       | `back={<Link to="/items" />}` of the record's `Card`                                                                                                                                                           |
+| A `Dialog` that shows a record                          | `<Sheet title="Заявка">` with the name of the record inside, a `Dialog` for a form                                                                                                                             |
+| `actions={…}` of a `Sheet`: buttons at its bottom right | Buttons under the name: `<Heading below actions={…}>`, a rare action in `headerActions`. The property is now `footer` and holds only the deleting or link row                                                  |
+| `LoadMore` under a `List` or a `Table`                  | `hasMore` and `onLoadMore` of the `List` or `Table`, `more="button"` when blocks follow; `LoadMore` stays after a grid of cards                                                                                |
+| `<LoadMore onLoad={…}>` after a grid of cards           | `<LoadMore onLoadMore={…}>`: the same name as on `List` and `Table`                                                                                                                                            |
+| `onFiles={(files) => …}` of a `FileInput`               | `onFile={(file, upload) => pachca.files.upload(api.<module>.upload, file, upload)}`: called for each file, its ✕ cancels that upload                                                                           |
+| The CalendarMonth component                             | `<Calendar>`: `month="2026-12"` becomes `date="2026-12-01"`, `onMonthChange` becomes `onDateChange` and gets a day, `onDayClick` gets `{ date }`                                                               |
+| The CalendarWeek component                              | `<Calendar view="week">`: the same properties                                                                                                                                                                  |
+| The Timeline component                                  | `<Calendar rows={rows}>`: `month` becomes `date`, `onMonthChange` becomes `onDateChange`; `row` of `onDayClick` is typed as possibly `undefined`                                                               |
+| The Combobox component                                  | `<Select searchable>`: the same other properties                                                                                                                                                               |
+| The NavTab component, one per section in `NavTabs`      | `<NavTabs items={[{ label: "Name", render: …, count }]} />`: its text goes to `label`; a section under a condition is `cond && { … }` in the list                                                              |
+| A `Person` or an `Avatar` inside `PersonCard`           | `trigger={<Person … />}` of the `PersonCard`                                                                                                                                                                   |
+| `from={…} to={…}` of a `DateRangeInput`                 | `value={{ from, to }}`: it joins a form like other fields, `{...form.field("period")}`                                                                                                                         |
+| `label` that names a block for a screen reader          | `ariaLabel`: on `Table`, `Board`, `List`, `Tabs`, `NavTabs`, `Steps`, `Progress`, `SearchInput`, `Calendar` and the charts. `label` stays where it is seen; on `Progress` it now draws a caption and the value |
+| `onRowClick` of a `Table`, `onEventClick` of a calendar | `onOpen`: one name wherever a press opens a record                                                                                                                                                             |
+| `hideInPanel` of a `Table` column                       | `hideWhenNarrow`                                                                                                                                                                                               |
+| `<IconButton tone="danger">`, a menu item `tone: "red"` | `<IconButton danger>`, `danger: true`: one word for a dangerous action                                                                                                                                         |
+| `<IconButton size="sm">`                                | `size={24}`: the size is a number, 24, 28 or 36 next to a `Button`                                                                                                                                             |
+| `action={…}` of an `Empty`                              | `actions={…}`                                                                                                                                                                                                  |
+| `avatar` of a `PeopleSelect` option                     | `src`, as on `Avatar` and `Person`                                                                                                                                                                             |
+| `status` of a `Steps` item, `values` of a `BarChart`    | `stateLabel`, `showValues`                                                                                                                                                                                     |
+| The types of its rows and events                        | the row and event types of `Calendar`; `calendarRange(date, view)` gives the days to load                                                                                                                      |
 
 Search the folder for each before `check`: `grep -rn -e "<Tag " -e "tag=" -e "<Badge value" -e 'width="wide"' -e 'variant="danger"' -e "trash-2" -e '"pencil"' -e '"reply"' -e "arrow-left" -e "<Sheet" -e "SegmentedControl" -e "Filter" -e "<LoadMore" -e "onLoad=" -e "onFiles=" -e "status:" -e "CalendarMonth" -e "CalendarWeek" -e "Timeline" src`.
 

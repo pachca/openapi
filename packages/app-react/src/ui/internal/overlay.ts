@@ -25,7 +25,9 @@ export function useOverlay(onClose: () => unknown, ref: Ref<HTMLDivElement> | un
       // Окно во весь экран (уже 720 px) уезжает вправо за 250 мс, как появилось
       const full = motion === "fade" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 719.98px)").matches;
       // Просмотр картинок гаснет на месте в окне любой ширины
-      if (layer.popup) leaveGhost(layer.popup, layer.backdrop, full ? "slide" : motion === "image" ? "fade" : motion, full ? 250 : undefined);
+      // Нижняя панель в широком окне стоит как окно и гаснет на месте, вниз уезжает только в узком
+      const wide = motion === "rise" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 720px)").matches;
+      if (layer.popup) leaveGhost(layer.popup, layer.backdrop, full ? "slide" : motion === "image" || wide ? "fade" : motion, full ? 250 : undefined);
     };
   }, [layer, motion]);
 

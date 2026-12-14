@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BarChart, Card, DonutChart, Grid, LineChart, Select, Sparkline, Stat, Table, toast, Toggle, Toolbar } from "@pachca/app-react/ui";
+import { BarChart, Card, DonutChart, Grid, LineChart, Select, Sparkline, Stat, Table, toast, Segments, Toolbar } from "@pachca/app-react/ui";
 
 // В приложении функция считает суммы за период на сервере и отдаёт готовые ряды, а не все записи
 const MONTHS = [
@@ -34,7 +34,7 @@ export function Dashboard() {
   const [team, setTeam] = useState("all");
   return (
     <>
-      <Toolbar actions={<Toggle hideLabel label="Период" value={period} onChange={setPeriod} options={{ month: "Месяц", quarter: "Квартал", half: "Полгода" }} />}>
+      <Toolbar actions={<Segments hideLabel label="Период" value={period} onChange={setPeriod} options={{ month: "Месяц", quarter: "Квартал", half: "Полгода" }} />}>
         <Select variant="filter" label="Отдел" value={team} onChange={setTeam} options={{ all: "Все отделы", sales: "Продажи", dev: "Разработка" }} />
       </Toolbar>
 
@@ -49,12 +49,12 @@ export function Dashboard() {
           onClick={() => toast("Открыли список заявок")}
         />
         <Stat label="Бюджет декабря" value="62%" hint="осталось 1 240 000 ₽" progress={{ value: 62, max: 100 }} />
-        <Stat label="Среднее время ответа" value="3,3 ч" note="цель 4 ч" trend={[260, 250, 245, 230, 215, 200]} trendTone="green" change={{ value: -12.5, label: "к ноябрю", better: "down" }} />
+        <Stat label="Среднее время ответа" value="3,3 ч" aside="цель 4 ч" trend={[260, 250, 245, 230, 215, 200]} trendTone="green" change={{ value: -12.5, label: "к ноябрю", better: "down" }} />
       </Grid>
 
       <Card title="Расходы по месяцам" description="По статьям, ₽">
         <BarChart
-          label="Расходы по месяцам"
+          ariaLabel="Расходы по месяцам"
           data={MONTHS}
           category={(row) => row.month}
           stacked
@@ -70,7 +70,7 @@ export function Dashboard() {
       <Grid min={320}>
         <Card title="Заявки по неделям">
           <LineChart
-            label="Заявки по неделям"
+            ariaLabel="Заявки по неделям"
             data={WEEKS}
             category={(row) => row.week}
             series={[
@@ -80,18 +80,18 @@ export function Dashboard() {
           />
         </Card>
         <Card title="Расходы по отделам">
-          <DonutChart label="Расходы по отделам" data={TEAMS} category={(row) => row.team} value={(row) => row.sum} format="currency" />
+          <DonutChart ariaLabel="Расходы по отделам" data={TEAMS} category={(row) => row.team} value={(row) => row.sum} format="currency" />
         </Card>
       </Grid>
 
       <Card title="Время ответа по отделам" padding="none">
         <Table
-          label="Время ответа по отделам"
+          ariaLabel="Время ответа по отделам"
           rows={TEAMS}
           rowKey={(row) => row.team}
           columns={[
             { title: "Отдел", cell: (row) => row.team },
-            { title: "За 6 недель", cell: (row) => <Sparkline label={`Время ответа, ${row.team}`} values={row.hours} tone={last(row.hours) > (row.hours[0] ?? 0) ? "red" : "green"} width={96} height={24} />, hideInPanel: true },
+            { title: "За 6 недель", cell: (row) => <Sparkline ariaLabel={`Время ответа, ${row.team}`} values={row.hours} tone={last(row.hours) > (row.hours[0] ?? 0) ? "red" : "green"} width={96} height={24} />, hideWhenNarrow: true },
             { title: "Сейчас", cell: (row) => `${last(row.hours).toLocaleString("ru-RU")} ч`, align: "right" },
           ]}
         />

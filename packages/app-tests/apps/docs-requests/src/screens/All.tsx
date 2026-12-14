@@ -22,14 +22,14 @@ export function AllScreen() {
   return (
     <>
       <Toolbar>
-        <SearchInput value={search} onChange={setSearch} label="Поиск заявок" placeholder="Заявка или автор…" />
+        <SearchInput value={search} onChange={setSearch} ariaLabel="Поиск заявок" placeholder="Заявка или автор…" />
         <Select variant="filter" label="Статус" value={status} onChange={setStatus} options={{ all: "Все статусы", ...STATUSES }} />
       </Toolbar>
       <Table
-        label="Все заявки"
+        ariaLabel="Все заявки"
         rows={found}
         rowKey={(r) => r.id}
-        onRowClick={(r) => navigate({ to: "/all/$id", params: { id: String(r.id) } })}
+        onOpen={(r) => navigate({ to: "/all/$id", params: { id: String(r.id) } })}
         empty={
           text || status !== "all" ? (
             <Empty icon="search" title="Ничего не нашлось" description="Проверьте поиск или выберите все статусы" />
@@ -48,9 +48,9 @@ export function AllScreen() {
             ),
           },
           { title: "Статус", cell: (r) => <Badge tone={TONES[r.status]}>{STATUSES[r.status]}</Badge> },
-          { title: "Автор", hideInPanel: true, cell: (r) => <Person name={r.authorName} size={20} /> },
-          { title: "У кого", hideInPanel: true, cell: (r) => (r.status === "pending" ? namesLine(r.waits) : "") },
-          { title: "Подана", hideInPanel: true, align: "right", cell: (r) => day(r.created) },
+          { title: "Автор", hideWhenNarrow: true, cell: (r) => <Person name={r.authorName} size={20} /> },
+          { title: "У кого", hideWhenNarrow: true, cell: (r) => (r.status === "pending" ? namesLine(r.waits) : "") },
+          { title: "Подана", hideWhenNarrow: true, align: "right", cell: (r) => day(r.created) },
         ]}
       />
       <Outlet />

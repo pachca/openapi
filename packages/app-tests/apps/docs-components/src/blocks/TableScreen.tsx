@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, Combobox, Empty, IconButton, Menu, Person, Table, Text, toast, Toggle, Toolbar, type TableSort } from "@pachca/app-react/ui";
+import { Badge, Empty, IconButton, Menu, Person, Table, Text, toast, Segments, Toolbar, type TableSort, Select } from "@pachca/app-react/ui";
 
 const OWNERS = ["Анна Орлова", "Игорь Смирнов", "Марат Галеев", "Дарья Титова"];
 const THINGS = ["Ноутбуки для продаж", "Аренда зала", "Продление лицензий", "Кофе в офис", "Мониторы", "Печать буклетов"];
@@ -51,7 +51,7 @@ export function TableScreen() {
     <>
       <Toolbar
         actions={
-          <Toggle
+          <Segments
             hideLabel
             label="Оплата"
             value={status}
@@ -64,20 +64,20 @@ export function TableScreen() {
         }
       >
         <Text strong>Счетов: {rows.length}</Text>
-        <Combobox variant="filter" label="Отдел" placeholder="Все отделы" allLabel="Все отделы" value={team} onChange={filter(setTeam)} options={choices(TEAMS)} />
-        <Combobox variant="filter" label="Ответственный" placeholder="Все ответственные" allLabel="Все ответственные" value={owner} onChange={filter(setOwner)} options={choices(OWNERS)} />
+        <Select searchable variant="filter" label="Отдел" placeholder="Все отделы" allLabel="Все отделы" value={team} onChange={filter(setTeam)} options={choices(TEAMS)} />
+        <Select searchable variant="filter" label="Ответственный" placeholder="Все ответственные" allLabel="Все ответственные" value={owner} onChange={filter(setOwner)} options={choices(OWNERS)} />
       </Toolbar>
       <Table
-        label="Счета"
+        ariaLabel="Счета"
         rows={rows.slice(0, limit)}
         rowKey={(row) => row.id}
         empty={<Empty icon="search" title="Ничего не найдено" description="Измените отбор" />}
-        onRowClick={(row) => toast(`Открыли: ${row.title}`)}
+        onOpen={(row) => toast(`Открыли: ${row.title}`)}
         rowActions={(row) => [
           { label: "Изменить", icon: "edit", onSelect: () => toast(`Изменить: ${row.title}`) },
           { label: "Скопировать ссылку", icon: "link", onSelect: () => toast("Ссылка скопирована", { tone: "success" }) },
           "divider",
-          { label: "Удалить", icon: "trash", tone: "red", onSelect: () => remove([row.id]) },
+          { label: "Удалить", icon: "trash", danger: true, onSelect: () => remove([row.id]) },
         ]}
         selected={selected}
         onSelectedChange={setSelected}
@@ -96,8 +96,8 @@ export function TableScreen() {
         columns={[
           { title: "Счёт", cell: (row) => row.title, sortBy: "title", width: 260 },
           { title: "Оплата", cell: (row) => (row.paid ? <Badge tone="green">Оплачен</Badge> : <Badge tone="yellow">Ждёт</Badge>), width: 120 },
-          { title: "Ответственный", cell: (row) => <Person name={row.owner} />, hideInPanel: true, width: 200 },
-          { title: "Отдел", cell: (row) => row.team, hideInPanel: true, width: 140 },
+          { title: "Ответственный", cell: (row) => <Person name={row.owner} />, hideWhenNarrow: true, width: 200 },
+          { title: "Отдел", cell: (row) => row.team, hideWhenNarrow: true, width: 140 },
           { title: "Срок", cell: (row) => row.due, width: 110 },
           { title: "Сумма", cell: (row) => `${row.sum.toLocaleString("ru-RU")} ₽`, align: "right", sortBy: "sum", width: 130 },
         ]}

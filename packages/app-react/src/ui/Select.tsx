@@ -4,11 +4,12 @@ import { Icon } from "./Icon.js";
 import { Spinner } from "./Spinner.js";
 import type { Base } from "./internal/base.js";
 import { useBusy } from "./internal/busy.js";
-import { Chevron, ChoiceText, Guard, emptyText, toItems } from "./internal/choice.js";
+import { Chevron, ChoiceText, Guard, emptyText, toItems, type ChoiceItem } from "./internal/choice.js";
 import { cx } from "./internal/cx.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
 import { popupPadding } from "./internal/hostControls.js";
 import type { Options } from "./internal/options.js";
+import { SearchSelect } from "./internal/SearchSelect.js";
 
 export interface SelectProps<V extends string = string> extends FieldBase, Base<HTMLButtonElement> {
   /** Выбранное значение, `""` пока ничего не выбрано */
@@ -27,16 +28,31 @@ export interface SelectProps<V extends string = string> extends FieldBase, Base<
    * вариант виден обычным цветом. @default "field"
    */
   variant?: "field" | "filter";
+  /** Поиск в списке, регистр и «ё» не важны: когда вариантов больше двадцати (города, чаты, отделы) */
+  searchable?: boolean;
+  /**
+   * Подпись строки, которая сбрасывает выбор, только для `variant="filter"`: «Все отделы». Выбор сбросили: `onChange("")`. Пока выбора нет,
+   * она же стоит в поле, если не задан `placeholder`. С поиском строка есть всегда («Все»), `false` её убирает; без поиска появляется, когда подпись задана
+   */
+  allLabel?: string | false;
 }
 
-/** Выбор одного из нескольких вариантов в выпадающем списке. Когда вариантов больше двадцати, берите `Combobox`: в нём есть поиск. */
-export function Select<V extends string>({
+// Значение строки «Все»: у вариантов такого нет
+const ALL = "\u0000all";
+
+/** Выбор одного из нескольких вариантов в выпадающем списке. Когда вариантов больше двадцати, добавьте `searchable`: в списке появится поиск. */
+export function Select<V extends string>(props: SelectProps<V>) {
+  return props.searchable ? <SearchSelect {...props} /> : <PlainSelect {...props} />;
+}
+
+function PlainSelect<V extends string>({
   value,
   onChange,
   options,
-  placeholder = "Выберите значение",
+  placeholder,
   name,
   variant = "field",
+  allLabel,
   label,
   hideLabel,
   hint,
@@ -50,9 +66,15 @@ export function Select<V extends string>({
 }: SelectProps<V>) {
   const ids = useField({ hint, error, required }, id);
   const [busy, run] = useBusy();
-  const items = useMemo(() => toItems(options), [options]);
-  const chosen = items?.find((item) => item.value === value);
   const filter = variant === "filter";
+  // Строка «Все» первой в списке фильтра: выбор сбрасывает, отдаёт пустое значение
+  const all = filter && typeof allLabel === "string" ? allLabel : undefined;
+  const items = useMemo(() => {
+    const own = toItems(options);
+    return own && all !== undefined ? [{ value: ALL, label: all, muted: true } as ChoiceItem, ...own] : own;
+  }, [options, all]);
+  const chosen = value === "" ? undefined : items?.find((item) => item.value === value);
+  const empty = placeholder ?? all ?? "Выберите значение";
   // Фильтр по умолчанию (первый вариант или ничего) приглушён, другой выбор виден обычным цветом
   const quiet = filter && (value === "" || value === items?.[0]?.value);
   // Список с пояснениями шире поля: встаёт под его правым краем
@@ -62,9 +84,10 @@ export function Select<V extends string>({
     <FieldFrame ids={ids} label={label} hideLabel={hideLabel || filter} hint={filter ? undefined : hint} error={filter ? undefined : error} required={required} className={cx(filter && "pui-field-filter", quiet && "pui-field-filter-quiet", className)} style={style}>
       <div className="pui-choice">
         <Parts.Root
-          value={chosen ? chosen.value : null}
+          value={chosen ? chosen.value : all !== undefined && value === "" ? ALL : null}
           onValueChange={(next) => {
-            if (next !== null && next !== value) void run(() => onChange(next as V));
+            const picked = next === ALL ? "" : next;
+            if (picked !== null && picked !== value) void run(() => onChange(picked as V));
           }}
           modal={false}
           disabled={disabled}
@@ -79,7 +102,7 @@ export function Select<V extends string>({
           >
             <span className="pui-choice-value" data-empty={!chosen || undefined}>
               {chosen?.start !== undefined && <span className="pui-choice-start">{chosen.start}</span>}
-              <span className="pui-choice-title">{chosen ? chosen.label : !value ? placeholder : items ? "Нет в списке" : null}</span>
+              <span className="pui-choice-title">{chosen ? chosen.label : !value ? empty : items ? "Нет в списке" : null}</span>
             </span>
             {busy ? <Spinner size={16} className="pui-choice-spinner" /> : <Chevron />}
           </Parts.Trigger>

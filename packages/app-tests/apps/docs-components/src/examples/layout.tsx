@@ -6,33 +6,36 @@ import {
   CodeBlock,
   Divider,
   ExpandableText,
+  Facts,
   Grid,
   Heading,
   List,
   ListItem,
   Markdown,
-  NavTab,
   NavTabs,
   Page,
   Person,
   Row,
   SearchInput,
+  Segments,
+  Split,
   Stack,
   Text,
   toast,
   Toolbar,
-  Toggle,
 } from "@pachca/app-react/ui";
 
 export function PageExample() {
   return (
     <Page
       tabs={
-        <NavTabs>
-          <NavTab render={<Link to="/requests" />}>Заявки</NavTab>
-          <NavTab render={<Link to="/archive" />}>Архив</NavTab>
-          <NavTab render={<Link to="/settings" />}>Настройки</NavTab>
-        </NavTabs>
+        <NavTabs
+          items={[
+            { label: "Заявки", render: <Link to="/requests" /> },
+            { label: "Архив", render: <Link to="/archive" /> },
+            { label: "Настройки", render: <Link to="/settings" /> },
+          ]}
+        />
       }
       actions={
         <Button variant="primary" icon="plus">
@@ -40,7 +43,7 @@ export function PageExample() {
         </Button>
       }
     >
-      <List label="Заявки">
+      <List ariaLabel="Заявки">
         <ListItem title="Монитор 27 дюймов" description="Дарья Титова" meta="до 10 декабря" />
         <ListItem title="Доступ к аналитике" description="Марат Галеев" meta="до 4 декабря" />
         <ListItem title="Пропуск в новый офис" description="Анна Орлова" meta="до 15 декабря" />
@@ -61,7 +64,7 @@ export function ToolbarExample() {
       }
     >
       <SearchInput value={query} onChange={setQuery} placeholder="Поиск заявок…" />
-      <Toggle
+      <Segments
         hideLabel
         label="Состояние"
         value={state}
@@ -189,5 +192,35 @@ export function ExpandableTextExample() {
 }
 
 export function CodeBlockExample() {
-  return <CodeBlock language="json" label="Пример ответа" code={'{\n  "id": 142,\n  "status": "approved"\n}'} />;
+  return <CodeBlock language="json" ariaLabel="Пример ответа" code={'{\n  "id": 142,\n  "status": "approved"\n}'} />;
+}
+
+export function SplitExample() {
+  return (
+    <Split
+      aside={
+        <Card title="Сводка">
+          <Facts
+            items={[
+              { label: "Сумма", value: "74 900 ₽" },
+              { label: "Срок", value: "20 декабря" },
+              { label: "Автор", value: "Игорь Смирнов" },
+            ]}
+          />
+        </Card>
+      }
+      footer={
+        <Card title="Под обеими колонками">
+          <Text tone="muted">Сюда ставят широкую таблицу или графики</Text>
+        </Card>
+      }
+    >
+      <Card title="Кофемашина на 3-й этаж" description="Главная колонка">
+        <Text>Старая течёт, чинить дороже новой. Нужна до конца месяца.</Text>
+      </Card>
+      <Card title="Комментарии">
+        <Text tone="muted">Комментариев пока нет</Text>
+      </Card>
+    </Split>
+  );
 }

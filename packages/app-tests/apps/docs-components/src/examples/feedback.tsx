@@ -101,7 +101,7 @@ export function EmptyExample() {
       icon="clipboard-list"
       title="Заявок пока нет"
       description="Здесь появятся заявки отдела: на технику, доступы и пропуска"
-      action={
+      actions={
         <Button variant="primary" icon="plus">
           Заявка
         </Button>
@@ -241,7 +241,7 @@ export function CommandExample() {
       <Button onClick={() => setOpen(true)}>Открыть команды</Button>
       {open && (
         <Command
-          label="Команды"
+          ariaLabel="Команды"
           onClose={() => setOpen(false)}
           items={[
             { id: "new", label: "Новая заявка", icon: "plus", keys: ["⌘", "N"], keywords: ["создать"], onSelect: () => toast("Новая заявка") },

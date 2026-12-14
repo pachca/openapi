@@ -9,7 +9,6 @@ import { Dialog } from "../src/ui/Dialog.tsx";
 import { IconButton } from "../src/ui/IconButton.tsx";
 import { Kbd } from "../src/ui/Kbd.tsx";
 import { Menu } from "../src/ui/Menu.tsx";
-import { NavTab } from "../src/ui/NavTab.tsx";
 import { NavTabs } from "../src/ui/NavTabs.tsx";
 import { Page } from "../src/ui/Page.tsx";
 import { Popover } from "../src/ui/Popover.tsx";
@@ -97,7 +96,7 @@ const open = async (trigger: string) => {
 test("IconButton: подпись это имя кнопки, промис занимает кнопку и второй раз не вызывает", async () => {
   const job = later();
   let calls = 0;
-  await render(<IconButton icon="trash" label="Удалить" tone="danger" onClick={() => (calls++, job.promise)} />);
+  await render(<IconButton icon="trash" label="Удалить" danger onClick={() => (calls++, job.promise)} />);
   const button = $("button");
   assert.equal(button.getAttribute("aria-label"), "Удалить");
   assert.equal(button.getAttribute("type"), "button");
@@ -125,9 +124,9 @@ test("IconButton: ссылка роутера вместо кнопки", async 
 test("IconButton: размеры 24, 28 и 36 и цвета: серый, цвета текста, основной, красный", async () => {
   await render(
     <>
-      <IconButton icon="x" label="Убрать адрес" size="lg" />
+      <IconButton icon="x" label="Убрать адрес" size={36} />
       <IconButton icon="panel-left" label="Разделы" tone="default" />
-      <IconButton icon="star" label="В избранное" tone="primary" size="sm" />
+      <IconButton icon="star" label="В избранное" tone="primary" size={24} />
       <IconButton icon="settings" label="Настройки" />
     </>
   );
@@ -260,7 +259,7 @@ test("Menu: пустые пункты и лишние черты пропада�
   await render(
     <Menu
       trigger={dots}
-      items={["divider", false, { label: "Изменить", icon: "edit", onSelect: () => edited++ }, "divider", null, "divider", { label: "Удалить", tone: "red" }, undefined, "divider"]}
+      items={["divider", false, { label: "Изменить", icon: "edit", onSelect: () => edited++ }, "divider", null, "divider", { label: "Удалить", danger: true }, undefined, "divider"]}
     />
   );
   await open("button");
@@ -285,7 +284,7 @@ test("Menu: подпись группы над пунктами до черты,
         "divider",
         { group: "Пусто" },
         "divider",
-        { label: "Удалить", tone: "red" },
+        { label: "Удалить", danger: true },
         { group: "В конце" },
       ]}
     />
@@ -315,11 +314,9 @@ test("Menu в шапке Page: открытое меню не перестраи
   await render(
     <Page
       tabs={
-        <NavTabs label="Разделы">
-          <NavTab render={<a href="#a" />}>Заявки</NavTab>
-        </NavTabs>
+        <NavTabs ariaLabel="Разделы" items={[{ label: "Заявки", render: <a href="#a" /> }]} />
       }
-      actions={<Menu trigger={<Button compactIcon="ellipsis">Ещё</Button>} items={[{ label: "Настройки" }]} />}
+      actions={<Menu trigger={<Button narrowIcon="ellipsis">Ещё</Button>} items={[{ label: "Настройки" }]} />}
     />
   );
   await open(".pui-page-actions button");
@@ -856,7 +853,7 @@ test("Tabs: значение внутрь и наружу, выбранную в
     const [tab, setTab] = useState<"mine" | "all">("mine");
     return (
       <Tabs
-        label="Заявки"
+        ariaLabel="Заявки"
         value={tab}
         onChange={(...args) => (seen.push(args), setTab(args[0]))}
         items={[
@@ -882,7 +879,7 @@ test("Tabs: значение внутрь и наружу, выбранную в
 test("Tabs: стрелки, Home и End водят фокус и ничего не выбирают", async () => {
   let calls = 0;
   const items = ["a", "b", "c"].map((value) => ({ value, label: value }));
-  await render(<Tabs label="Список" value="a" onChange={() => calls++} items={items} />);
+  await render(<Tabs ariaLabel="Список" value="a" onChange={() => calls++} items={items} />);
   const tabs = all('[role="tab"]');
   await act(async () => tabs[0]!.focus());
   const go = async (name: string) => (await key(name), tabs.indexOf(focused()));
@@ -895,7 +892,7 @@ test("Tabs: стрелки, Home и End водят фокус и ничего н
 });
 
 test("Tabs: отказ обработчика уведомлением, значение не из списка не ломает клавиатуру", async () => {
-  await render(<Tabs label="Список" value={"нет" as string} onChange={() => Promise.reject(new Error("нет"))} items={[{ value: "a", label: "А" }, { value: "b", label: "Б" }]} />);
+  await render(<Tabs ariaLabel="Список" value={"нет" as string} onChange={() => Promise.reject(new Error("нет"))} items={[{ value: "a", label: "А" }, { value: "b", label: "Б" }]} />);
   assert.deepEqual(all('[role="tab"]').map((t) => t.tabIndex), [0, -1]);
   await press(all('[role="tab"]')[1]!);
   await wait(10);
@@ -904,12 +901,7 @@ test("Tabs: отказ обработчика уведомлением, знач
 
 test("NavTabs: ссылки роутера со своим aria-current, число рядом", async () => {
   await render(
-    <NavTabs>
-      <NavTab render={<a href="#mine" aria-current="page" className="own" />}>Мои</NavTab>
-      <NavTab render={<a href="#all" />} count={12}>
-        Все
-      </NavTab>
-    </NavTabs>
+    <NavTabs items={[{ label: "Мои", render: <a href="#mine" aria-current="page" className="own" /> }, { label: "Все", render: <a href="#all" />, count: 12 }]} />
   );
   assert.equal($("nav").getAttribute("aria-label"), "Разделы");
   const [mine, every] = all("a");
@@ -935,14 +927,14 @@ test("NavTabs: раздел или число появились позже, т�
     return Math.max(200, width(this));
   });
   const sections = (count?: number, settings = true) => (
-    <NavTabs>
-      <NavTab render={<a href="#mine" />}>Заявки</NavTab>
-      <NavTab render={<a href="#inbox" />} count={count}>
-        Входящие
-      </NavTab>
-      <NavTab render={<a href="#now" aria-current="page" />}>Отчёты</NavTab>
-      {settings && <NavTab render={<a href="#settings" />}>Настройки</NavTab>}
-    </NavTabs>
+    <NavTabs
+      items={[
+        { label: "Заявки", render: <a href="#mine" /> },
+        { label: "Входящие", render: <a href="#inbox" />, count: count },
+        { label: "Отчёты", render: <a href="#now" aria-current="page" /> },
+        settings && { label: "Настройки", render: <a href="#settings" /> },
+      ]}
+    />
   );
   await render(sections(undefined, false));
   const row = $(".pui-tabs-list");
@@ -957,16 +949,14 @@ test("NavTabs: раздел или число появились позже, т�
   // Сотрудник прокрутил сам: новое число справа его не возвращает
   row.scrollLeft = 0;
   await render(
-    <NavTabs>
-      <NavTab render={<a href="#mine" />}>Заявки</NavTab>
-      <NavTab render={<a href="#inbox" />} count={25}>
-        Входящие
-      </NavTab>
-      <NavTab render={<a href="#now" aria-current="page" />}>Отчёты</NavTab>
-      <NavTab render={<a href="#settings" />} count={3}>
-        Настройки
-      </NavTab>
-    </NavTabs>
+    <NavTabs
+      items={[
+        { label: "Заявки", render: <a href="#mine" /> },
+        { label: "Входящие", render: <a href="#inbox" />, count: 25 },
+        { label: "Отчёты", render: <a href="#now" aria-current="page" /> },
+        { label: "Настройки", render: <a href="#settings" />, count: 3 },
+      ]}
+    />
   );
   await wait(0);
   assert.equal(row.scrollLeft, 0);
@@ -992,13 +982,7 @@ test("NavTabs: свой шрифт догрузился, черта встаёт
     }
   );
   const sections = (current: number) => (
-    <NavTabs>
-      {["Заявки", "Входящие", "Отчёты"].map((name, i) => (
-        <NavTab key={name} render={<a href={`#${i}`} aria-current={i === current ? "page" : undefined} />}>
-          {name}
-        </NavTab>
-      ))}
-    </NavTabs>
+    <NavTabs items={["Заявки", "Входящие", "Отчёты"].map((name, i) => ({ label: name, render: <a href={`#${i}`} aria-current={i === current ? "page" : undefined} /> }))} />
   );
   await render(sections(1));
   assert.equal($(".pui-tabs-bar").style.width, "60px");
@@ -1029,4 +1013,22 @@ test("Button и IconButton с href это ссылка, недоступная �
   );
   assert.deepEqual([...document.querySelectorAll("a.pui-button, a.pui-icon-button")].map((a) => a.getAttribute("href")), ["https://app.pachca.com/chats/1", "https://app.pachca.com/chats/2"]);
   assert.equal(document.querySelectorAll("button.pui-button:disabled").length, 1);
+});
+
+test("NavTabs: пустые места в списке пропускаются, раздел по условию не оставляет вкладки", async () => {
+  const admin = false as boolean;
+  await render(<NavTabs ariaLabel="Отделы" items={[{ label: "Мои", render: <a href="#mine" /> }, admin && { label: "Настройки", render: <a href="#settings" /> }, null, undefined, { label: "Все", render: <a href="#all" /> }]} />);
+  assert.equal($("nav").getAttribute("aria-label"), "Отделы");
+  assert.deepEqual(all("a").map(text), ["Мои", "Все"]);
+  assert.deepEqual(all(".pui-tabs-list > *").map((one) => one.className), ["pui-tab", "pui-tab", "pui-tabs-bar"]);
+});
+
+test("IconButton danger: красный значок при любом tone", async () => {
+  await render(
+    <>
+      <IconButton icon="trash" label="Удалить" danger />
+      <IconButton icon="trash" label="Удалить всё" danger tone="primary" size={36} />
+    </>,
+  );
+  assert.deepEqual(all("button").map((one) => one.className), ["pui-icon-button pui-icon-button-md pui-icon-button-danger", "pui-icon-button pui-icon-button-lg pui-icon-button-danger"]);
 });

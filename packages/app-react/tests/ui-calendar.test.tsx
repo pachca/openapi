@@ -147,7 +147,7 @@ function Month({ start = "2026-12", onMonth, ...rest }: Partial<MonthProps<Ev>> 
   const [month, setMonth] = useState(start);
   return (
     <CalendarMonth
-      label="Отпуска"
+      ariaLabel="Отпуска"
       month={month}
       events={[]}
       {...rest}
@@ -218,7 +218,7 @@ test("CalendarMonth: нажатие на день и на пустое мест�
   const onDayClick = vi.fn();
   const onEventClick = vi.fn();
   const events: Ev[] = [{ id: 1, title: "Планёрка", start: "2026-12-14T09:30", end: "2026-12-14T10:00" }];
-  await render(<Month events={events} onDayClick={onDayClick} onEventClick={onEventClick} />);
+  await render(<Month events={events} onDayClick={onDayClick} onOpen={onEventClick} />);
   const meeting = byLabel("Планёрка, 14 декабря, 09:30–10:00");
   expect(meeting.tabIndex).toBe(-1);
   await press($(".pui-month-day[data-date='2026-12-14']"));
@@ -240,7 +240,7 @@ test("CalendarMonth: пять событий в дне дают «ещё 3», о
     title: `Встреча ${index + 1}`,
     start: `2026-12-14T${String(9 + index).padStart(2, "0")}:00`,
   }));
-  await render(<Month events={events} onEventClick={onEventClick} />);
+  await render(<Month events={events} onOpen={onEventClick} />);
   const cell = $(".pui-month-day[data-date='2026-12-14']").parentElement!;
   expect(all(".pui-month-event", cell)).toHaveLength(2);
   const more = $(".pui-month-more", cell);
@@ -311,7 +311,7 @@ test("CalendarMonth: загрузка, отказ обработчика, мно
   expect(all(".pui-month-none")).toHaveLength(0);
 
   const events: Ev[] = Array.from({ length: 30 }, (_, index) => ({ id: index, title: `Звонок ${index}`, start: "2026-12-16T10:00" }));
-  await render(<Month events={events} onEventClick={() => Promise.reject(new Error("нет"))} />);
+  await render(<Month events={events} onOpen={() => Promise.reject(new Error("нет"))} />);
   expect($(".pui-month-root").getAttribute("aria-busy")).toBe(null);
   expect(text($(".pui-month-more"))).toBe("ещё 28");
   await press(all("button.pui-month-event")[0]!);
@@ -330,7 +330,7 @@ function Week({ start = "2026-12-02", onDate, ...rest }: Partial<WeekProps<Ev>> 
   const [date, setDate] = useState(start);
   return (
     <CalendarWeek
-      label="Переговорка"
+      ariaLabel="Переговорка"
       date={date}
       events={[]}
       {...rest}
@@ -392,7 +392,7 @@ test("CalendarWeek: пересечения рядом, короткое собы
     { id: 4, title: "Релиз", start: "2026-12-01T22:00", end: "2026-12-02T01:30" },
   ];
   const onEventClick = vi.fn();
-  await render(<Week events={events} onEventClick={onEventClick} />);
+  await render(<Week events={events} onOpen={onEventClick} />);
   const meeting = byLabel("Планёрка, 2 декабря, 09:30–10:00");
   const interview = byLabel("Собеседование, 2 декабря, 09:30–11:00");
   expect(meeting.style.width).toBe("calc((100% - 6px) / 2 - 2px)");
@@ -503,7 +503,7 @@ function Line({ start = "2026-12-01", onMonth, ...rest }: Partial<LineProps<Cale
   const [date, setDate] = useState(start);
   return (
     <Timeline
-      label="Отпуска отдела"
+      ariaLabel="Отпуска отдела"
       date={date}
       rows={ROWS}
       events={[]}
@@ -525,7 +525,7 @@ test("Timeline: полоса по дням, обрезка краем месяц
     { id: "e", row: 3, start: "2026-12-28", end: "2027-01-05" },
   ];
   const onEventClick = vi.fn();
-  await render(<Line events={events} onEventClick={onEventClick} />);
+  await render(<Line events={events} onOpen={onEventClick} />);
   const anna = byLabel("Анна Иванова: 3–11 декабря");
   expect(anna.style.gridColumn).toBe("3 / 12");
   expect(text($(".pui-timeline-text", anna))).toBe("3–11 декабря");
@@ -561,7 +561,7 @@ test("Timeline: две недели и неделя, дни с понедель�
   const onMonth = vi.fn();
   const onViewChange = vi.fn();
   const events: CalendarEvent[] = [{ id: "a", row: 1, start: "2026-12-05", end: "2026-12-09", title: "Отпуск", icon: "tree-palm" }];
-  await render(<Line start="2026-12-10" view="2weeks" rowsLabel="Сотрудник" events={events} onEventClick={() => {}} onViewChange={onViewChange} onMonth={onMonth} />);
+  await render(<Line start="2026-12-10" view="2weeks" rowsLabel="Сотрудник" events={events} onOpen={() => {}} onViewChange={onViewChange} onMonth={onMonth} />);
   // Название столбца читает только скринридер, на экране угол пустой
   expect(text($(".pui-timeline-corner > .pui-hidden"))).toBe("Сотрудник");
   // Имена и дни это столбцы `Table`: закреплённый столбец и тень у него оттуда
@@ -584,7 +584,7 @@ test("Timeline: text пишут на полосе вместо title, а title �
     { id: "a", row: 1, start: "2026-12-08", end: "2026-12-09", title: "Отпуск", icon: "tree-palm", text: "Буду в горах" },
     { id: "b", row: 2, start: "2026-12-10", title: "Дей-офф", icon: "sun", text: "" },
   ];
-  await render(<Line start="2026-12-10" view="2weeks" events={events} onEventClick={() => {}} />);
+  await render(<Line start="2026-12-10" view="2weeks" events={events} onOpen={() => {}} />);
   const written = byLabel("Игорь Леонов: Отпуск, 8–9 декабря. Буду в горах");
   expect(text(written)).toBe("Буду в горах");
   expect(written.title).toBe("Игорь Леонов: Отпуск, 8–9 декабря. Буду в горах");
@@ -667,7 +667,7 @@ const CHAIN: StepItem[] = [
 ];
 
 test("Steps: слова состояний, текущий шаг, даты, отказ красным", async () => {
-  await render(<Steps label="Согласование заявки" items={CHAIN} />);
+  await render(<Steps ariaLabel="Согласование заявки" items={CHAIN} />);
   const list = $("ol.pui-steps-list");
   expect(list.getAttribute("aria-label")).toBe("Согласование заявки");
   expect(all(".pui-steps-status").map(text)).toEqual(["Согласовано", "Отклонено", "На согласовании", "Ожидает", "Пропущено"]);
@@ -682,27 +682,29 @@ test("Steps: слова состояний, текущий шаг, даты, о�
   expect(all(".pui-steps-marker").map(text)).toEqual(["", "", "", "4", ""]);
   expect(all(".pui-steps-rail").every((el) => el.getAttribute("aria-hidden") === "true")).toBe(true);
   const meta = $(".pui-steps-meta");
-  expect(text(meta).replace(text($(".pui-avatar", meta)), "")).toBe("Анна Иванова · 1 декабря в 10:15");
+  expect(text(meta).replace(text($(".pui-avatar", meta)), "")).toBe("Анна Иванова 1 декабря в 10:15");
+  // Точку между именем и датой рисуют стили у даты: когда дата переносится на новую строку, точки в конце строки с именем нет
+  expect($(".pui-steps-date", meta).className).toBe("pui-steps-date pui-steps-date-next");
   expect($(".pui-avatar", meta).getAttribute("aria-hidden")).toBe("true");
   expect($(".pui-steps").dataset.many).toBeUndefined();
 
-  await render(<Steps label="Закупка" kind="process" items={CHAIN.map((item) => ({ ...item, note: undefined }))} />);
+  await render(<Steps ariaLabel="Закупка" kind="process" items={CHAIN.map((item) => ({ ...item, note: undefined }))} />);
   expect(all(".pui-steps-status").map(text)).toEqual(["Готово", "Остановлено", "В работе", "Ожидает", "Пропущено"]);
   expect(all(".pui-steps-note")).toHaveLength(0);
-  await render(<Steps label="Закупка" items={[{ title: "Склад", state: "current", status: "Собирают" }]} />);
+  await render(<Steps ariaLabel="Закупка" items={[{ title: "Склад", state: "current", stateLabel: "Собирают" }]} />);
   expect(text($(".pui-steps-status"))).toBe("Собирают");
 });
 
 test("Steps: больше шести шагов всегда столбиком, пустая цепочка не рисуется", async () => {
   const seven = Array.from({ length: 7 }, (_, index): StepItem => ({ title: `Шаг ${index + 1}`, state: index < 3 ? "done" : "waiting" }));
-  await render(<Steps label="Онбординг" items={seven} />);
+  await render(<Steps ariaLabel="Онбординг" items={seven} />);
   expect($(".pui-steps").dataset.many).toBe("true");
   expect($(".pui-steps").dataset.count).toBe("7");
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  const host = await render(<Steps label="Пусто" items={[]} />);
+  const host = await render(<Steps ariaLabel="Пусто" items={[]} />);
   expect(host.innerHTML).toBe("");
   expect(warn.mock.calls[0]?.[0]).toContain("Steps: items пуст");
-  await render(<Steps label="Сломано" items={[{ title: "Шаг", state: "done", date: "вчера" }]} />);
+  await render(<Steps ariaLabel="Сломано" items={[{ title: "Шаг", state: "done", date: "вчера" }]} />);
   expect(all(".pui-steps-date")).toHaveLength(0);
   expect(warn.mock.calls.at(-1)?.[0]).toContain("Steps: date шага «Шаг»");
   const css = readFileSync("src/ui/css/76-calendars.css", "utf8");
@@ -754,14 +756,14 @@ test("Сегодня чёрным кружком: одна полоса дней
 });
 
 test("Неделя по часам и строки по дням: одна полоса дней, выходные помечены одинаково", async () => {
-  await render(<CalendarWeek label="Переговорка" date="2026-12-07" onDateChange={() => {}} events={[]} />);
+  await render(<CalendarWeek ariaLabel="Переговорка" date="2026-12-07" onDateChange={() => {}} events={[]} />);
   const days = all(".pui-week-days .pui-sched-days > span");
   expect(days.map(text)).toEqual(["Пн 7", "Вт 8", "Ср 9", "Чт 10", "Пт 11", "Сб 12", "Вс 13"]);
   expect(days.map((day) => day.dataset.weekend ?? "")).toEqual(["", "", "", "", "", "true", "true"]);
 });
 
 test("Значок и надпись вместо названия видны на событии недели", async () => {
-  await render(<CalendarWeek label="Переговорка" date="2026-12-07" onDateChange={() => {}} events={[{ id: 1, title: "Отпуск", text: "В горах", icon: "plus", start: "2026-12-07" }]} />);
+  await render(<CalendarWeek ariaLabel="Переговорка" date="2026-12-07" onDateChange={() => {}} events={[{ id: 1, title: "Отпуск", text: "В горах", icon: "plus", start: "2026-12-07" }]} />);
   const words = $(".pui-week-bar .pui-sched-words");
   expect(text(words)).toBe("В горах");
   expect(words.querySelector("svg")).not.toBeNull();
@@ -770,7 +772,7 @@ test("Значок и надпись вместо названия видны н
 function Events({ view = "2weeks", rows = true, onDate = () => {}, onRow }: { view?: CalendarView; rows?: boolean; onDate?: (date: string) => void; onRow?: (row: { id: number; name: string }) => void }) {
   return (
     <Calendar
-      label="Отпуска"
+      ariaLabel="Отпуска"
       date="2026-12-02"
       view={view}
       onViewChange={() => {}}
@@ -822,7 +824,7 @@ test("EventCalendar без строк: месяц и неделя по часа�
 test("«Сегодня» открывает неделю и прокручивает её к текущему времени", async () => {
   function Jumping() {
     const [date, setDate] = useState("2026-11-18");
-    return <Calendar label="Календарь" view="week" date={date} onDateChange={setDate} events={[]} />;
+    return <Calendar ariaLabel="Календарь" view="week" date={date} onDateChange={setDate} events={[]} />;
   }
   await render(<Jumping />);
   const body = $(".pui-week-body");

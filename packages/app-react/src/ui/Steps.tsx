@@ -33,13 +33,13 @@ export interface StepItem {
   date?: string;
   /** Комментарий: причина отказа, замечание. Длинный обрезан до четырёх строк и весь виден в подсказке под указателем, на телефоне виден целиком */
   note?: ReactNode;
-  /** Своё слово состояния вместо обычного */
-  status?: string;
+  /** Своё слово состояния вместо обычного: «На складе» вместо «Сейчас» */
+  stateLabel?: string;
 }
 
 export interface StepsProps extends Base<HTMLDivElement> {
   /** Название цепочки для экранного диктора: «Согласование заявки» */
-  label: string;
+  ariaLabel: string;
   /** Шаги по порядку */
   items: readonly StepItem[];
   /** Слова состояний: согласование или процесс. @default "approval" */
@@ -49,7 +49,7 @@ export interface StepsProps extends Base<HTMLDivElement> {
 /** Сотрудник шага: `Person`, имя 500 как везде; с `card` наведение на имя открывает карточку сотрудника */
 function StepWho({ person }: { person: StepPerson }) {
   const who = <Person className="pui-steps-person" name={person.name} src={person.src} />;
-  return person.card ? <PersonCard person={{ name: person.name, src: person.src, ...person.card }}>{who}</PersonCard> : who;
+  return person.card ? <PersonCard person={{ name: person.name, src: person.src, ...person.card }} trigger={who} /> : who;
 }
 
 /** Статус шага значком: цвет по состоянию */
@@ -71,7 +71,7 @@ function marker(state: StepState, number: number) {
 }
 
 /** Цепочка согласования или этапы процесса: кто, когда и с каким итогом. В узком месте столбиком, в широком в строку. */
-export function Steps({ label, items, kind = "approval", className, style, id, ref }: StepsProps) {
+export function Steps({ ariaLabel: label, items, kind = "approval", className, style, id, ref }: StepsProps) {
   if (items.length === 0) {
     warnOnce("Steps: items пуст, цепочка не показана");
     return null;
@@ -92,22 +92,16 @@ export function Steps({ label, items, kind = "approval", className, style, id, r
               </span>
               <div className="pui-steps-body">
                 <p className="pui-steps-head">
-                  <span className="pui-steps-title">{item.title}</span> <Badge tone={TONES[state]} className="pui-steps-status">{item.status ?? words[state]}</Badge>
+                  <span className="pui-steps-title">{item.title}</span> <Badge tone={TONES[state]} className="pui-steps-status">{item.stateLabel ?? words[state]}</Badge>
                 </p>
                 {(item.person || date) && (
                   <p className="pui-steps-meta">
                     {item.person && (
                       <StepWho person={item.person} />
                     )}
-                    {item.person && date && (
-                      <>
-                        {" "}
-                        <span className="pui-steps-dot" aria-hidden="true">
-                          ·
-                        </span>{" "}
-                      </>
-                    )}
-                    {date && <span className="pui-steps-date">{date}</span>}
+                    {/* Точку между именем и датой рисуют стили: у даты на новой строке её нет */}
+                    {item.person && date && " "}
+                    {date && <span className={cx("pui-steps-date", item.person && "pui-steps-date-next")}>{date}</span>}
                   </p>
                 )}
                 {item.note != null && item.note !== "" && (

@@ -5,7 +5,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Breadcrumb } from "../src/ui/Breadcrumb.tsx";
 import { Pagination, pagesOf } from "../src/ui/Pagination.tsx";
-import { DatePicker } from "../src/ui/DatePicker.tsx";
+import { DateInput } from "../src/ui/DateInput.tsx";
 import { Sidebar } from "../src/ui/Sidebar.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -73,7 +73,7 @@ test("Pagination: меньше двух страниц ничего не рис�
   // Строка видна только в узком месте, где номеров нет: диктор её читает
   expect($(".pui-pagination-status").hasAttribute("aria-hidden")).toBe(false);
   expect($('button[aria-label="Страница 4"]').getAttribute("aria-current")).toBeNull();
-  await show(<Pagination page={12} pages={12} label="Заявки, страницы" onPageChange={() => {}} />);
+  await show(<Pagination page={12} pages={12} ariaLabel="Заявки, страницы" onPageChange={() => {}} />);
   expect($("nav").getAttribute("aria-label")).toBe("Заявки, страницы");
   expect($<HTMLButtonElement>('button[aria-label="Следующая страница"]').disabled).toBe(true);
   await show(<Pagination page={99} pages={12} onPageChange={() => {}} />);
@@ -133,7 +133,7 @@ test("Breadcrumb: ссылки на верхние уровни, текущая 
 });
 
 test("Breadcrumb: у двух уровней многоточия нет, пусто ничего не рисует, уровень без ссылки это текст, класс и id", async () => {
-  await show(<Breadcrumb items={[{ label: "Проекты", render: <a href="/p" /> }, { label: "Офис" }]} id="path" className="mine" label="Где вы" />);
+  await show(<Breadcrumb items={[{ label: "Проекты", render: <a href="/p" /> }, { label: "Офис" }]} id="path" className="mine" ariaLabel="Где вы" />);
   expect(el.querySelector(".pui-breadcrumb-more")).toBeNull();
   expect($("nav").id).toBe("path");
   expect($("nav").classList.contains("mine")).toBe(true);
@@ -146,8 +146,8 @@ test("Breadcrumb: у двух уровней многоточия нет, пус
 });
 
 const ITEMS = [
-  { id: "general", label: "Общие", icon: "settings" as const },
-  { title: "Доступ", items: [{ id: "people", label: "Сотрудники", icon: "user" as const, count: 12 }, { id: "roles", label: "Роли", icon: "key-round" as const, disabled: true }] },
+  { value: "general", label: "Общие", icon: "settings" as const },
+  { title: "Доступ", items: [{ value: "people", label: "Сотрудники", icon: "user" as const, count: 12 }, { value: "roles", label: "Роли", icon: "key-round" as const, disabled: true }] },
 ];
 
 test("Sidebar: пункты и группы, выбранный по value, нажатие отдаёт id, недоступный не нажимается, число и содержимое", async () => {
@@ -171,7 +171,7 @@ test("Sidebar: пункты и группы, выбранный по value, на
   expect(onChange).toHaveBeenLastCalledWith("people");
   await click(all(".pui-sidebar-item")[2]!);
   expect(onChange).toHaveBeenCalledTimes(1);
-  await show(<Sidebar items={ITEMS} value="people" onChange={onChange} label="Настройки" />);
+  await show(<Sidebar items={ITEMS} value="people" onChange={onChange} ariaLabel="Настройки" />);
   expect(all(".pui-sidebar-item").map((item) => item.getAttribute("aria-current"))).toEqual([null, "page", null]);
   expect($("nav").getAttribute("aria-label")).toBe("Настройки");
   // Название раздела на кнопке узкого меню: своим элементом с многоточием, стрелка рядом в той же строке
@@ -186,8 +186,8 @@ test("Sidebar: пункты ссылками роутера, aria-current ста
   await show(
     <Sidebar
       items={[
-        { id: "a", label: "Общие", icon: "settings", render: <a href="/general" aria-current="page" /> },
-        { id: "b", label: "Сотрудники", icon: "user", count: 120, render: <a href="/people" /> },
+        { value: "a", label: "Общие", icon: "settings", render: <a href="/general" aria-current="page" /> },
+        { value: "b", label: "Сотрудники", icon: "user", count: 120, render: <a href="/people" /> },
       ]}
       collapsed
       onCollapsedChange={onCollapsedChange}
@@ -208,13 +208,13 @@ test("Sidebar: пункты ссылками роутера, aria-current ста
   const collapse = $('button[aria-label="Развернуть меню"]');
   await click(collapse);
   expect(onCollapsedChange).toHaveBeenLastCalledWith(false);
-  await show(<Sidebar items={[{ id: "a", label: "Общие", icon: "settings" }]} onCollapsedChange={onCollapsedChange} />);
+  await show(<Sidebar items={[{ value: "a", label: "Общие", icon: "settings" }]} onCollapsedChange={onCollapsedChange} />);
   expect($(".pui-sidebar-layout").hasAttribute("data-collapsed")).toBe(false);
   expect(all(".pui-sidebar-item")[0]!.getAttribute("aria-label")).toBeNull();
   await click($('button[aria-label="Свернуть меню"]'));
   expect(onCollapsedChange).toHaveBeenLastCalledWith(true);
   // Без onCollapsedChange кнопки сворачивания нет, даже при collapsed
-  await show(<Sidebar items={[{ id: "a", label: "Общие" }]} collapsed />);
+  await show(<Sidebar items={[{ value: "a", label: "Общие" }]} collapsed />);
   expect(el.querySelector(".pui-sidebar-collapse")).toBeNull();
   expect($(".pui-sidebar-layout").hasAttribute("data-collapsed")).toBe(false);
 });
@@ -229,11 +229,11 @@ test("Sidebar: пункты без группы подряд в одной гр�
       id="menu"
       className="mine"
       items={[
-        { id: "a", label: "Входящие", count: 120 },
-        { id: "b", label: "Задачи", count: 99 },
-        { title: "Справочники", items: [{ id: "c", label: "Отделы", count: "50+" }] },
-        { id: "d", label: "Архив" },
-        { id: "e", label: "Корзина" },
+        { value: "a", label: "Входящие", count: 120 },
+        { value: "b", label: "Задачи", count: 99 },
+        { title: "Справочники", items: [{ value: "c", label: "Отделы", count: "50+" }] },
+        { value: "d", label: "Архив" },
+        { value: "e", label: "Корзина" },
       ]}
     />
   );
@@ -274,10 +274,10 @@ test("Sidebar: сворачиваемая группа: стрелка, сумм
       value={value}
       onChange={() => {}}
       items={[
-        { id: "general", label: "Общие" },
-        { title: "Доступ", collapsible: true, items: [{ id: "people", label: "Сотрудники", count: 24 }, { id: "roles", label: "Роли", count: 5 }, { id: "keys", label: "Ключи", count: "новое" }] },
-        { title: "Оплата", collapsible: true, defaultOpen: false, items: [{ id: "plan", label: "Тариф", count: 2 }, { id: "bills", label: "Счета" }] },
-        { title: "Справочники", items: [{ id: "deps", label: "Отделы" }] },
+        { value: "general", label: "Общие" },
+        { title: "Доступ", collapsible: true, items: [{ value: "people", label: "Сотрудники", count: 24 }, { value: "roles", label: "Роли", count: 5 }, { value: "keys", label: "Ключи", count: "новое" }] },
+        { title: "Оплата", collapsible: true, defaultOpen: false, items: [{ value: "plan", label: "Тариф", count: 2 }, { value: "bills", label: "Счета" }] },
+        { title: "Справочники", items: [{ value: "deps", label: "Отделы" }] },
       ]}
     />
   );
@@ -333,9 +333,9 @@ test("Sidebar: наведение на строку заметно на серо
   expect(css).toContain(":is(.pui-card, .pui-dialog, .pui-sheet-body) .pui-sidebar { --pui-sidebar-hover: var(--pui-card-accent); }");
 });
 
-test("DatePicker: открыт сразу на месяце выбранного дня, нажатие дня отдаёт дату, min и max закрывают дни, подпись и недоступность", async () => {
+test("DateInput inline: открыт сразу на месяце выбранного дня, нажатие дня отдаёт дату, min и max закрывают дни, подпись и недоступность", async () => {
   const onChange = vi.fn();
-  await show(<DatePicker label="Дата приёма" value="2026-12-09" onChange={onChange} min="2026-12-03" max="2026-12-20" />);
+  await show(<DateInput inline label="Дата приёма" value="2026-12-09" onChange={onChange} min="2026-12-03" max="2026-12-20" />);
   expect($('[role="group"]').getAttribute("aria-labelledby")).not.toBeNull();
   expect($(".pui-calendar-title").textContent).toContain("Декабрь");
   expect($('[aria-selected="true"]').textContent).toBe("9");
@@ -346,16 +346,16 @@ test("DatePicker: открыт сразу на месяце выбранного
   expect(onChange).toHaveBeenLastCalledWith("2026-12-15");
   await click(day(21));
   expect(onChange).toHaveBeenCalledTimes(1);
-  await show(<DatePicker label="Дата" value="" onChange={onChange} disabled />);
+  await show(<DateInput inline label="Дата" value="" onChange={onChange} disabled />);
   expect($(".pui-calendar-inline").hasAttribute("inert")).toBe(true);
   expect(el.querySelector('[aria-selected="true"]')).toBeNull();
 });
 
-test("DatePicker: yearArrows={false} убирает стрелки года, Shift+PageDown листает год", async () => {
+test("DateInput inline: yearArrows={false} убирает стрелки года, Shift+PageDown листает год", async () => {
   const arrows = () => all(".pui-calendar-arrow").map((button) => button.getAttribute("aria-label"));
-  await show(<DatePicker label="Бронь" value="2026-12-09" onChange={() => {}} />);
+  await show(<DateInput inline label="Бронь" value="2026-12-09" onChange={() => {}} />);
   expect(arrows()).toEqual(["Предыдущий год", "Предыдущий месяц", "Следующий месяц", "Следующий год"]);
-  await show(<DatePicker label="Бронь" value="2026-12-09" onChange={() => {}} yearArrows={false} />);
+  await show(<DateInput inline label="Бронь" value="2026-12-09" onChange={() => {}} yearArrows={false} />);
   expect(arrows()).toEqual(["Предыдущий месяц", "Следующий месяц"]);
   const day = $('[aria-selected="true"] > button');
   await act(async () => void day.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", shiftKey: true, bubbles: true })));

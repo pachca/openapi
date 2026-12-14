@@ -19,7 +19,7 @@ export function VacationFields({ form }: { form: ReturnType<typeof useForm<Retur
   return (
     <>
       <Select label="Что это" required options={kinds} {...form.field("kind")} />
-      <DateRangeInput label="Первый и последний день" required min="2000-01-01" max="2099-12-31" from={form.values.from} to={form.values.to} onChange={form.set} />
+      <DateRangeInput label="Первый и последний день" required min="2000-01-01" max="2099-12-31" value={{ from: form.values.from, to: form.values.to }} onChange={form.set} />
       <Textarea label="Комментарий" rows={2} maxLength={500} hint="Увидят в статусе и когда напишут вам, пока вас нет" {...form.field("comment")} />
     </>
   );

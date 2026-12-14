@@ -12,12 +12,12 @@ export interface DateRange {
 }
 
 export interface DateRangeInputProps extends FieldBase, Base<HTMLDivElement> {
-  /** Первый день `YYYY-MM-DD` или пустая строка */
-  from: string;
-  /** Последний день `YYYY-MM-DD` или пустая строка */
-  to: string;
+  /** Обе даты: `{ from, to }`, каждая `YYYY-MM-DD` или пустая строка. Как у остальных полей, подключается к форме одной строкой: `{...form.field("period")}` */
+  value: DateRange;
   /** Обе даты сразу. Последний день никогда не раньше первого */
   onChange: (value: DateRange) => unknown;
+  /** Имя поля, его передаёт `form.field` */
+  name?: string;
   /** Самая ранняя дата, `YYYY-MM-DD` */
   min?: string;
   /** Самая поздняя дата, `YYYY-MM-DD` */
@@ -30,9 +30,10 @@ export interface DateRangeInputProps extends FieldBase, Base<HTMLDivElement> {
 }
 
 /** Две даты рядом, первый и последний день: отпуск, период отчёта. */
-export function DateRangeInput({ from, to, onChange, min: rawMin, max: rawMax, yearArrows, className, style, id, ref, ...field }: DateRangeInputProps) {
-  checkValue("DateRangeInput", "from", from);
-  checkValue("DateRangeInput", "to", to);
+export function DateRangeInput({ value, onChange, name, min: rawMin, max: rawMax, yearArrows, className, style, id, ref, ...field }: DateRangeInputProps) {
+  const { from, to } = value;
+  checkValue("DateRangeInput", "value.from", from);
+  checkValue("DateRangeInput", "value.to", to);
   const min = limitOf("DateRangeInput", "min", rawMin);
   const max = limitOf("DateRangeInput", "max", rawMax);
   const [problems, setProblems] = useState<{ from?: string | undefined; to?: string | undefined }>({});
@@ -55,6 +56,7 @@ export function DateRangeInput({ from, to, onChange, min: rawMin, max: rawMax, y
           max={max}
           onProblem={(problem) => setProblems((now) => (now.from === problem ? now : { ...now, from: problem }))}
           placeholder="Начало"
+          name={name}
         />
         <DateControl
           {...common}

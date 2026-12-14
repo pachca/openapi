@@ -10,7 +10,7 @@ export function TaskList({ project }: { project: Id<"projects"> }) {
 
   // Дальше на экране ничего нет: следующая часть грузится сама, когда конец показался при прокрутке
   return (
-    <List label="Задачи" empty="Задач пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)}>
+    <List ariaLabel="Задачи" empty="Задач пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)}>
       {page?.tasks.map((task) => (
         <ListItem key={task._id} title={task.text} />
       ))}

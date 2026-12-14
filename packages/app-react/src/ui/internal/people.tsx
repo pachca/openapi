@@ -9,7 +9,7 @@ export interface PersonOption {
   /** Имя и фамилия: по ним ищут, из них буквы аватара */
   name: string;
   /** Адрес фото, отдаёт его ваше приложение */
-  avatar?: string | null;
+  src?: string | null;
   /** Вторая строка: должность или отдел. По ней тоже ищут */
   description?: string | null;
   /** Видно, но не выбрать */
@@ -26,7 +26,7 @@ export const spokenPresence = (presence: PersonOption["presence"]): string | und
 
 /** Сотрудники строками списка: фото слева, поиск и по имени, и по должности. @internal */
 export const toPeople = (people: readonly PersonOption[] | undefined): readonly ChoiceItem[] | undefined =>
-  people?.map(({ id, name, avatar, description, disabled, presence }) => ({
+  people?.map(({ id, name, src: avatar, description, disabled, presence }) => ({
     value: id,
     label: name,
     description: description ?? undefined,

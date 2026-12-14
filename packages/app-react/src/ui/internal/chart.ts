@@ -5,7 +5,7 @@ import { formatGrouped } from "./numbers.js";
 import { warnOnce } from "./warn.js";
 
 /** Цвет ряда или части графика: пять тонов библиотеки, фиолетовый и бирюзовый. */
-export type ChartTone = Tone | "purple" | "cyan";
+export type ChartTone = Tone | "cyan";
 
 /** Как печатать числа: `number` с разрядами, `currency` в рублях, `percent` (42 это «42%») или своя функция. */
 export type ChartFormat = "number" | "currency" | "percent" | ((value: number) => string);

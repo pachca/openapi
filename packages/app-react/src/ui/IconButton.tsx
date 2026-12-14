@@ -12,10 +12,12 @@ export interface IconButtonProps extends Omit<ComponentProps<"button">, "onClick
   icon: IconName;
   /** Что делает кнопка: подсказка под указателем и имя для экранного диктора */
   label: string;
-  /** Цвет значка: `muted` серый для действий в строке, `default` цвета текста для меню и очистки поиска, `primary` основной для отмеченного, `danger` красный для удаления. @default "muted" */
-  tone?: "muted" | "default" | "primary" | "danger";
-  /** `sm` 24 пикселя для плотных строк, `md` 28, `lg` 36: рядом с полем или кнопкой обычной высоты. @default "md" */
-  size?: "sm" | "md" | "lg";
+  /** Цвет значка: `muted` серый для действий в строке, `default` цвета текста для меню и очистки поиска, `primary` основной для отмеченного. @default "muted" */
+  tone?: "muted" | "default" | "primary";
+  /** Опасное действие, например удаление: значок красный, как у `<Button danger>` */
+  danger?: boolean;
+  /** Сторона кнопки в пикселях: 24 для плотных строк, 28, 36 рядом с полем или кнопкой обычной высоты, как `<Button>`. @default 28 */
+  size?: 24 | 28 | 36;
   /** Показать, что действие идёт. Если `onClick` вернул промис, кнопка показывает это сама */
   busy?: boolean;
   /** Видна, но не нажимается */
@@ -28,12 +30,15 @@ export interface IconButtonProps extends Omit<ComponentProps<"button">, "onClick
   render?: ReactElement;
 }
 
+const SIZES = { 24: "sm", 28: "md", 36: "lg" } as const;
+
 /** Кнопка из одного значка: действие в строке, закрыть, ещё. Подпись видна подсказкой под указателем, от касания подсказка не открывается. */
 export function IconButton({
   icon,
   label,
   tone = "muted",
-  size = "md",
+  danger = false,
+  size = 28,
   busy = false,
   disabled,
   onClick,
@@ -53,7 +58,7 @@ export function IconButton({
   const [tip, hint] = useTip(inTooltip ? null : label, false);
   const props = {
     ...rest,
-    className: cx("pui-icon-button", `pui-icon-button-${size}`, tone !== "muted" && `pui-icon-button-${tone}`, className),
+    className: cx("pui-icon-button", `pui-icon-button-${SIZES[size]}`, danger ? "pui-icon-button-danger" : tone !== "muted" && `pui-icon-button-${tone}`, className),
     "aria-label": label,
     "aria-busy": waiting || undefined,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {

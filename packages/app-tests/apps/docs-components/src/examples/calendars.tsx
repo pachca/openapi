@@ -23,11 +23,11 @@ export function CalendarMonthExample() {
   ];
   return (
     <Calendar
-      label="Релизы и сроки"
+      ariaLabel="Релизы и сроки"
       date={date}
       onDateChange={setDate}
       events={events}
-      onEventClick={(event) => toast(event.title ?? "Событие")}
+      onOpen={(event) => toast(event.title ?? "Событие")}
     />
   );
 }
@@ -47,7 +47,7 @@ export function CalendarWeekExample() {
   ];
   return (
     <Calendar
-      label="Переговорка «Большая»"
+      ariaLabel="Переговорка «Большая»"
       view="week"
       date={date}
       onDateChange={setDate}
@@ -79,7 +79,7 @@ export function TimelineExample() {
   ];
   return (
     <Calendar
-      label="Отпуска отдела"
+      ariaLabel="Отпуска отдела"
       date={date}
       onDateChange={setDate}
       view={view}

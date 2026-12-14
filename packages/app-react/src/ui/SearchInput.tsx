@@ -12,7 +12,7 @@ import { Chevron } from "./internal/choice.js";
 
 export interface SearchFilter<V extends string = string> {
   /** Что отбирают, для экранного диктора: «Кого показать» */
-  label: string;
+  ariaLabel: string;
   /** Что выбрано */
   value: V;
   /** Получает выбранное */
@@ -27,7 +27,7 @@ export interface SearchInputProps<V extends string = string> extends Base<HTMLIn
   /** Новый текст после каждой буквы, пустая строка после крестика или Esc */
   onChange: (value: string) => unknown;
   /** Что ищут, для экранного диктора: «Поиск заявок». @default "Поиск" */
-  label?: string;
+  ariaLabel?: string;
   /** Текст в пустой строке. @default "Поиск…" */
   placeholder?: string;
   /** Показать, что ответ ещё грузится */
@@ -43,7 +43,7 @@ export interface SearchInputProps<V extends string = string> extends Base<HTMLIn
 }
 
 /** Строка поиска над списком: лупа, крестик, Esc очищает. Подпись не видна, её заменяет лупа. Ширину задаёт место: в шапке `Page` и в `Toolbar` широкого экрана до 360 пикселей, в узком месте и в колонке во всю ширину. */
-export function SearchInput<V extends string = string>({ value, onChange, label = "Поиск", placeholder = "Поиск…", busy, disabled, autoFocus, name, filter, className, style, id, ref }: SearchInputProps<V>) {
+export function SearchInput<V extends string = string>({ value, onChange, ariaLabel: label = "Поиск", placeholder = "Поиск…", busy, disabled, autoFocus, name, filter, className, style, id, ref }: SearchInputProps<V>) {
   const [own, attach] = useOwnRef(ref);
   const aria = useContext(SearchAria);
   const chosen = filter?.options.find((option) => option.value === filter.value)?.label;
@@ -69,7 +69,7 @@ export function SearchInput<V extends string = string>({ value, onChange, label 
           align="start"
           sideOffset={5}
           trigger={
-            <button type="button" className="pui-search-filter" aria-label={`${filter.label}: ${chosen ?? ""}`} disabled={disabled}>
+            <button type="button" className="pui-search-filter" aria-label={`${filter.ariaLabel}: ${chosen ?? ""}`} disabled={disabled}>
               <span className="pui-search-filter-text">{chosen}</span>
               <Chevron />
             </button>

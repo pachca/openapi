@@ -15,7 +15,7 @@ const tasks = createRoute({ getParentRoute: () => root, path: "/", component: Ta
 export const router = createRouter({
   routeTree: root.addChildren([tasks]),
   defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} onRetry={reset} />,
-  defaultNotFoundComponent: () => <Empty title="Такой страницы нет" action={<Button render={<Link to="/" />}>На главную</Button>} />,
+  defaultNotFoundComponent: () => <Empty title="Такой страницы нет" actions={<Button render={<Link to="/" />}>На главную</Button>} />,
 });
 
 declare module "@tanstack/react-router" {

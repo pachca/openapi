@@ -12,7 +12,7 @@ export function RequestScreen() {
   const request = useQuery(api.requests.get, valid ? { id } : "skip");
 
   if (valid && request === undefined) return <Loading />;
-  if (!request) return <Empty title="Заявки нет" action={<Button render={<Link to="/requests" />}>К заявкам</Button>} />;
+  if (!request) return <Empty title="Заявки нет" actions={<Button render={<Link to="/requests" />}>К заявкам</Button>} />;
 
   return (
     <Card title={request.title} back={<Link to="/requests" />} actions={<Badge tone={request.done ? "green" : "blue"}>{request.done ? "Куплено" : "В работе"}</Badge>}>

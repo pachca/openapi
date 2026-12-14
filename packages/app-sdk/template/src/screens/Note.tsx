@@ -15,7 +15,7 @@ export function NoteScreen() {
   const navigate = useNavigate();
 
   if (note === undefined) return <Loading />;
-  if (note === null) return <Empty title="Заметки нет" action={<Button render={<Link to="/notes" />}>К заметкам</Button>} />;
+  if (note === null) return <Empty title="Заметки нет" actions={<Button render={<Link to="/notes" />}>К заметкам</Button>} />;
 
   const onRemove = async () => {
     if (!(await confirm({ title: "Удаление заметки", text: "Действие нельзя отменить.", confirm: "Удалить", danger: true }))) return;
@@ -26,7 +26,7 @@ export function NoteScreen() {
   // Вложенный Page только сужает колонку экрана, вкладки остаются у общего
   return (
     <Page width="narrow">
-      <Card title="Заметка" description={day.format(note._creationTime)} back={<Link to="/notes" />} actions={<IconButton icon="trash" label="Удалить" tone="danger" onClick={onRemove} />}>
+      <Card title="Заметка" description={day.format(note._creationTime)} back={<Link to="/notes" />} actions={<IconButton icon="trash" label="Удалить" danger onClick={onRemove} />}>
         <Text>{note.text}</Text>
         <Row>
           <Button variant="primary" busy={send.isRunning} onClick={() => send.start({ text: note.text })}>

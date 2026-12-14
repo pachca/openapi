@@ -4,7 +4,7 @@ import { StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Whiteboard, type WhiteboardProps } from "../src/ui/Whiteboard.tsx";
 import { WhiteboardPreview } from "../src/ui/WhiteboardPreview.tsx";
-import { WhiteboardTemplates } from "../src/ui/WhiteboardTemplates.tsx";
+import { WhiteboardTemplateInput } from "../src/ui/WhiteboardTemplateInput.tsx";
 import {
   applyWhiteboardChanges,
   arrangeByVotes,
@@ -89,11 +89,11 @@ const at = (list: readonly WhiteboardItem[], id: string) => {
 };
 
 /** Приложение в миниатюре: хранит элементы и применяет к ним то, что прислала доска. */
-function Host({ start, onChange, ...rest }: { start: WhiteboardItem[]; onChange?: (changes: WhiteboardChange[]) => void } & Omit<WhiteboardProps, "label" | "items" | "onChange">) {
+function Host({ start, onChange, ...rest }: { start: WhiteboardItem[]; onChange?: (changes: WhiteboardChange[]) => void } & Omit<WhiteboardProps, "ariaLabel" | "items" | "onChange">) {
   const [list, setList] = useState(start);
   return (
     <Whiteboard
-      label="Летний выезд"
+      ariaLabel="Летний выезд"
       items={list}
       me={{ name: "Мария Белова" }}
       onChange={(changes) => {
@@ -171,7 +171,7 @@ test("applyWhiteboardChanges, inverse и reflected: изменения прим�
 });
 
 test("Whiteboard: автор на стикере, счётчик от двух штампов, сводка области; без onChange доска только для просмотра", async () => {
-  await render(<Whiteboard label="Летний выезд" items={items} />);
+  await render(<Whiteboard ariaLabel="Летний выезд" items={items} />);
   expect(board().getAttribute("role")).toBe("application");
   expect(board().getAttribute("aria-label")).toBe("Летний выезд");
   expect(text($('[data-wb-id="note02"] .pui-wb-label'))).toBe("Алтай");
@@ -192,7 +192,7 @@ test("Whiteboard: автор на стикере, счётчик от двух �
   expect($(".pui-wb-world").style.transform).toBe("translate(80px, 60px) scale(1)");
 
   // Пока список не пришёл, доска занята и пустой себя не называет
-  await render(<Whiteboard label="Летний выезд" items={undefined} />);
+  await render(<Whiteboard ariaLabel="Летний выезд" items={undefined} />);
   expect(board().getAttribute("aria-busy")).toBe("true");
   expect(all(".pui-wb-blank, .pui-wb-locked")).toHaveLength(0);
 });
@@ -326,7 +326,7 @@ test("Whiteboard: отказ приложения показан уведомл�
   host.pachca = { FunctionError };
   onTestFinished(() => void delete host.pachca);
   const onChange = vi.fn(() => Promise.reject(new FunctionError(403, "locked", "Доска закрыта для правок")));
-  await render(<Whiteboard label="Летний выезд" items={[]} me={{ name: "Мария Белова" }} onChange={onChange} />);
+  await render(<Whiteboard ariaLabel="Летний выезд" items={[]} me={{ name: "Мария Белова" }} onChange={onChange} />);
   await key("KeyE");
   await tap(100, 100);
   expect(onChange).toHaveBeenCalledWith([{ type: "add", item: expect.objectContaining({ type: "stamp", x: 84, y: 84, emoji: "👍", author: { name: "Мария Белова" } }) }]);
@@ -339,7 +339,7 @@ test("Whiteboard: отказ приложения показан уведомл�
 });
 
 test("WhiteboardPreview: доска целиком без текста, с подписью это картинка", async () => {
-  await render(<WhiteboardPreview items={items} label="Летний выезд" />);
+  await render(<WhiteboardPreview items={items} ariaLabel="Летний выезд" />);
   const svg = $(".pui-wb-preview");
   expect(svg.getAttribute("role")).toBe("img");
   expect(svg.getAttribute("aria-label")).toBe("Летний выезд");
@@ -574,7 +574,7 @@ test("Whiteboard: несколько выбранных выравниваютс
   expect(all(".pui-kbd", row).map(text)).toEqual(["Ctrl", "стрелка"]);
 });
 
-test("WhiteboardTemplates: выбор шаблона новой доски карточками, первая из них пустая доска", async () => {
+test("WhiteboardTemplateInput: выбор шаблона новой доски карточками, первая из них пустая доска", async () => {
   const templates: WhiteboardTemplate[] = [
     { name: "Ретроспектива", description: "Что было хорошо и что улучшить", items: [note("a", 0, 0, "Хорошо"), note("b", 300, 0, "Улучшить")] },
     { name: "Канбан", items: [zone] },
@@ -583,7 +583,7 @@ test("WhiteboardTemplates: выбор шаблона новой доски ка�
   function Field() {
     const [value, setValue] = useState<string | null>(null);
     return (
-      <WhiteboardTemplates
+      <WhiteboardTemplateInput
         label="Шаблон"
         hint="Его можно положить и позже"
         templates={templates}

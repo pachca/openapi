@@ -16,7 +16,7 @@ export function Contacts() {
         <Input label="Имя контакта" hideLabel placeholder="Имя контакта" required {...form.field("text")} />
       </Form>
       {found && (
-        <List label="Контакты" empty={<Empty title="Никого не нашли" />}>
+        <List ariaLabel="Контакты" empty={<Empty title="Никого не нашли" />}>
           {found.map((c) => (
             <ListItem
               key={c.id}

@@ -19,7 +19,7 @@ export interface ButtonProps extends Omit<ComponentProps<"button">, "onClick" | 
   /** Значок перед текстом */
   icon?: IconName;
   /** Значок для узкой шапки `Page`: в широкой кнопка только с текстом, в узкой от неё остаётся этот значок (подпись для диктора сохраняется). Вне шапки не виден. Вместе с `icon` не нужен */
-  compactIcon?: IconName;
+  narrowIcon?: IconName;
   /** Показать, что действие идёт. Если `onClick` вернул промис, кнопка показывает это сама */
   busy?: boolean;
   /** Во всю ширину */
@@ -43,7 +43,7 @@ export function Button({
   danger = false,
   size: asked = "md",
   icon,
-  compactIcon,
+  narrowIcon,
   busy = false,
   wide = false,
   type = "button",
@@ -66,7 +66,7 @@ export function Button({
   const size = look === "ghost" && !grouped && !inline ? "md" : asked;
   const props = {
     ...rest,
-    className: cx("pui-button", `pui-button-${look}`, red && "pui-button-danger", `pui-button-${size}`, icon && "pui-button-with-icon", !icon && compactIcon && "pui-button-compact", (wide || look === "ghost") && "pui-wide", className),
+    className: cx("pui-button", `pui-button-${look}`, red && "pui-button-danger", `pui-button-${size}`, icon && "pui-button-with-icon", !icon && narrowIcon && "pui-button-compact", (wide || look === "ghost") && "pui-wide", className),
     "aria-busy": waiting || undefined,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
       if (waiting) return event.preventDefault();
@@ -76,7 +76,7 @@ export function Button({
       <>
         <span className="pui-button-label">
           {icon && <Icon name={icon} size={size === "sm" ? 16 : 20} />}
-          {!icon && compactIcon && <Icon name={compactIcon} size={size === "sm" ? 16 : 20} className="pui-compact-icon" />}
+          {!icon && narrowIcon && <Icon name={narrowIcon} size={size === "sm" ? 16 : 20} className="pui-compact-icon" />}
           <span className="pui-button-text">{children}</span>
         </span>
         {waiting && <Spinner size={18} className="pui-button-spinner" />}

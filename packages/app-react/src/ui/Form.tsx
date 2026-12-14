@@ -95,7 +95,7 @@ export function Form({ children, onSubmit, submit, actions, danger, disabled, in
       danger={danger}
       busy={busy}
       disabled={disabled}
-      compactIcon={slot ? "check" : undefined}
+      narrowIcon={slot ? "check" : undefined}
       onClick={(event) => {
         event.preventDefault();
         if (form.current) sendNow(form.current);

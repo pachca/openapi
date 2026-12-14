@@ -7,22 +7,22 @@ import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
 
-export interface OptionsInputItem {
+export interface AnswersInputItem {
   /** Ключ строки, по нему поле различает их при перестановке. Свой или от поля */
   id: string;
   /** Текст варианта, у варианта из одной картинки пустой */
   label: string;
   /** Картинка варианта: выбранный файл или адрес уже загруженной */
   image?: File | string;
-  /** Правильный ответ, отмечают с `mark` */
+  /** Правильный ответ, отмечают со свойством `correct` у поля */
   correct?: boolean;
 }
 
-export interface OptionsInputProps extends FieldBase, Base<HTMLDivElement> {
+export interface AnswersInputProps extends FieldBase, Base<HTMLDivElement> {
   /** Варианты по порядку. Пустые строки до `min` поле показывает само: начинать можно с `[]` */
-  value: readonly OptionsInputItem[];
+  value: readonly AnswersInputItem[];
   /** Варианты поменялись: набрали, добавили, убрали или переставили */
-  onChange: (value: OptionsInputItem[]) => unknown;
+  onChange: (value: AnswersInputItem[]) => unknown;
   /** Меньше заполненных с `required` форма не отправит, столько строк видно сразу. @default 2 */
   min?: number;
   /** Больше вариантов не добавить. @default 10 */
@@ -36,12 +36,12 @@ export interface OptionsInputProps extends FieldBase, Base<HTMLDivElement> {
   /** Больший файл картинки поле не возьмёт, в байтах */
   maxImageSize?: number;
   /** Отмечать правильные ответы: `one` один, `many` несколько. С `required` форма не уйдёт, пока не отмечен ни один */
-  mark?: "one" | "many";
+  correct?: "one" | "many";
   /** Имя поля, его передаёт `form.field` */
   name?: string;
 }
 
-const filled = (option: OptionsInputItem) => option.label.trim() !== "" || option.image !== undefined;
+const filled = (option: AnswersInputItem) => option.label.trim() !== "" || option.image !== undefined;
 
 /** Адрес картинки для показа: у файла временный, пока строка на экране. */
 function useImageSrc(image: File | string | undefined): string | undefined {
@@ -70,7 +70,7 @@ function Thumb({ image, label, disabled, onPick, onRemove }: { image: File | str
       }
       items={[
         { label: "Заменить картинку", icon: "image", onSelect: onPick },
-        { label: "Убрать картинку", icon: "trash", tone: "red", onSelect: onRemove },
+        { label: "Убрать картинку", icon: "trash", danger: true, onSelect: onRemove },
       ]}
     />
   );
@@ -84,7 +84,7 @@ const LIST_MARK = /^\s*(?:[-–—•*·]|\d{1,2}[.)])\s+/;
  * Enter добавляет строку следом, перетаскивают за значок слева (мышью и пальцем) или стрелками с клавиатуры на нём.
  * Список из буфера обмена встаёт по варианту на строку: маркеры и номера строк убираются, повторы пропускаются.
  */
-export function OptionsInput({
+export function AnswersInput({
   value,
   onChange,
   min = 2,
@@ -93,17 +93,17 @@ export function OptionsInput({
   placeholder = "Вариант",
   images = false,
   maxImageSize,
-  mark,
+  correct: mark,
   name,
   className,
   style,
   id,
   ref,
   ...field
-}: OptionsInputProps) {
+}: AnswersInputProps) {
   const base = useId();
   const next = useRef(0);
-  const blanks = useRef<OptionsInputItem[]>([]);
+  const blanks = useRef<AnswersInputItem[]>([]);
   while (blanks.current.length < min) blanks.current.push({ id: `${base}blank${blanks.current.length}`, label: "" });
   // Пустые строки до min дописывает поле: пока в них ничего не ввели, в значении их нет
   const rows = [...value, ...blanks.current.filter((blank) => !value.some((option) => option.id === blank.id))].slice(0, Math.max(min, value.length));
@@ -144,11 +144,11 @@ export function OptionsInput({
     });
   });
 
-  const emit = (options: OptionsInputItem[]) => {
+  const emit = (options: AnswersInputItem[]) => {
     setRefused(undefined);
     void runReported(() => onChange(options));
   };
-  const change = (key: string, patch: Partial<OptionsInputItem>) => emit(rows.map((option) => (option.id === key ? { ...option, ...patch } : option)));
+  const change = (key: string, patch: Partial<AnswersInputItem>) => emit(rows.map((option) => (option.id === key ? { ...option, ...patch } : option)));
   const add = (after: number) => {
     if (rows.length >= max) return;
     const fresh = { id: `${base}${next.current++}`, label: "" };
@@ -190,7 +190,7 @@ export function OptionsInput({
     if (lines.length < 2) return;
     event.preventDefault();
     const options = [...rows];
-    const blank = (option: OptionsInputItem | undefined) => !!option && option.label === "" && option.image === undefined;
+    const blank = (option: AnswersInputItem | undefined) => !!option && option.label === "" && option.image === undefined;
     const known = new Set(options.map((option) => option.label.trim().toLowerCase()).filter(Boolean));
     let at = options[index]!.label === "" ? index : index + 1;
     let placed = 0;

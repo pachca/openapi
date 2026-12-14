@@ -26,7 +26,7 @@ export interface TableColumn<T> {
   /** Ширина: число пикселей или значение CSS. Первый столбец без неё занимает всё свободное место */
   width?: number | string;
   /** Не показывать в узкой таблице, например когда приложение открыто в сайдбаре или в мобильном приложении Пачки. У первого столбца таблицы с выбором строк не действует: в нём флажки. @default false */
-  hideInPanel?: boolean;
+  hideWhenNarrow?: boolean;
   /** Спрятать заголовок с экрана, например у столбца с кнопками. @default false */
   hideTitle?: boolean;
   /** Имя, по которому столбец сортируют: `"sum"`. Заголовок становится кнопкой, когда у таблицы есть `onSortChange`. Сами строки по нему упорядочивает экран или функция сервера */
@@ -45,7 +45,7 @@ type Key = string | number;
 
 export interface TableProps<T> extends Base<HTMLDivElement> {
   /** Название таблицы для экранного диктора: «Заявки» */
-  label: string;
+  ariaLabel: string;
   /** Строки. Пока `undefined`, таблица рисует заготовки строк */
   rows: readonly T[] | undefined;
   /** Столбцы. Первый главный: он жирнее и остаётся на месте при прокрутке вбок */
@@ -53,7 +53,7 @@ export interface TableProps<T> extends Base<HTMLDivElement> {
   /** Чем строки отличаются: `(row) => row._id` */
   rowKey: (row: T) => string | number;
   /** Нажатие на строку. Первая ячейка становится кнопкой, поэтому своих кнопок и полей в ней не бывает */
-  onRowClick?: (row: T) => unknown;
+  onOpen?: (row: T) => unknown;
   /** Ссылка роутера, которую открывает строка: `(row) => <Link to="/items/$id" params={{ id: row._id }} />` */
   rowLink?: (row: T) => ReactElement;
   /** Действия над строкой, функция от строки: пункты те же, что у `Menu`. Мышью над строкой в первом столбце всплывают значки первых двух действий (со значком, не `red` и без `checked`) и «…» со всеми пунктами, как в разделе «Участники» Пачки. На телефоне всегда видна только «…» */
@@ -119,13 +119,13 @@ function applyWidths(table: HTMLTableElement, { widths, lastSet }: Sizes, room: 
   table.style.width = "1px";
 }
 
-/** Таблица: строки и столбцы данными. Ширину столбца меняют мышью за правый край заголовка. Широкая прокручивается внутри себя, в узком месте прячет столбцы с `hideInPanel`. Длинную показывает частями: `hasMore` и `onLoadMore`. */
+/** Таблица: строки и столбцы данными. Ширину столбца меняют мышью за правый край заголовка. Широкая прокручивается внутри себя, в узком месте прячет столбцы с `hideWhenNarrow`. Длинную показывает частями: `hasMore` и `onLoadMore`. */
 export function Table<T>({
-  label,
+  ariaLabel: label,
   rows: given,
   columns,
   rowKey,
-  onRowClick,
+  onOpen: onRowClick,
   rowLink,
   rowActions,
   empty = "Пока ничего нет",
@@ -193,7 +193,7 @@ export function Table<T>({
   const toggleAll = (all: boolean) => onSelectedChange?.(all ? [...chosen, ...keys.filter((key) => !chosen.has(key))] : [...chosen].filter((key) => !keys.includes(key)));
   const toggle = (key: Key, on: boolean) => onSelectedChange?.(on ? [...chosen, key] : [...chosen].filter((one) => one !== key));
   // Флажки всегда в первом столбце, поэтому с выбором строк он не прячется и в узкой таблице
-  const hidden = (column: TableColumn<T>, index: number) => Boolean(column.hideInPanel) && !(selectable && index === 0);
+  const hidden = (column: TableColumn<T>, index: number) => Boolean(column.hideWhenNarrow) && !(selectable && index === 0);
   // Первый столбец, который виден всегда: в нём кнопка или ссылка строки и флажок выбора
   const main = Math.max(0, columns.findIndex((column, index) => !hidden(column, index)));
   // Пока отмечены строки, заголовок первого столбца говорит сколько, цветом текста
@@ -209,7 +209,7 @@ export function Table<T>({
   // Кнопки для отмеченных справа в шапке первого столбца
   const pickedActions =
     pickedTitle !== undefined && selectedActions !== undefined && selectedActions !== null ? (
-      <ButtonGroup label="Действия с отмеченными строками" className="pui-table-picked-actions">
+      <ButtonGroup ariaLabel="Действия с отмеченными строками" className="pui-table-picked-actions">
         {selectedActions}
       </ButtonGroup>
     ) : undefined;
@@ -436,7 +436,7 @@ export function Table<T>({
 }
 
 const isQuick = (item: ReturnType<typeof tidy>[number]): item is MenuAction =>
-  typeof item === "object" && "label" in item && item.icon !== undefined && item.tone !== "red" && item.checked === undefined;
+  typeof item === "object" && "label" in item && item.icon !== undefined && !item.danger && item.checked === undefined;
 
 /** Кнопки над строкой: первые действия значками и «…» со всеми. На телефоне остаётся «…». */
 function RowActions({ items }: { items: readonly MenuItem[] }) {

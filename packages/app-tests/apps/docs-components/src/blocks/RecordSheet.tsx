@@ -23,7 +23,7 @@ function Details({ request, onClose }: { request: Request; onClose: () => void }
           trigger={<IconButton icon="ellipsis" label="Действия с заявкой" />}
           items={[
             { label: "Редактировать", icon: "edit", onSelect: () => toast("Открыли форму") },
-            { label: "Удалить", icon: "trash", tone: "red", onSelect: remove },
+            { label: "Удалить", icon: "trash", danger: true, onSelect: remove },
           ]}
         />
       }
@@ -73,7 +73,7 @@ export function RecordSheet() {
   const [open, setOpen] = useState<Request>();
   return (
     <>
-      <List label="Заявки">
+      <List ariaLabel="Заявки">
         {REQUESTS.map((request) => (
           <ListItem key={request.id} title={request.title} description={request.author} meta={`${request.sum.toLocaleString("ru-RU")} ₽`} onClick={() => setOpen(request)} />
         ))}

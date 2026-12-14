@@ -32,7 +32,7 @@ export interface SwitchProps extends Base<HTMLInputElement> {
 export function Switch({ ref, icon, ...rest }: SwitchProps) {
   if (icon) {
     const { checked, onChange, label, disabled, name, className, style, id } = rest;
-    return <IconButton ref={ref as Ref<HTMLButtonElement>} name={name} icon={icon} label={label} size="lg" disabled={disabled} className={cx("pui-switch-icon", className)} style={style} id={id} aria-pressed={checked} onClick={() => onChange(!checked)} />;
+    return <IconButton ref={ref as Ref<HTMLButtonElement>} name={name} icon={icon} label={label} size={36} disabled={disabled} className={cx("pui-switch-icon", className)} style={style} id={id} aria-pressed={checked} onClick={() => onChange(!checked)} />;
   }
   return <CheckFrame {...rest} inputRef={ref} kind="switch" />;
 }

@@ -36,7 +36,7 @@ export interface StatProps extends Base<HTMLDivElement> {
   /** Значение. Число получает разряды: 12 500. Пустое (`null`, `""`, `false`) показано как «—» */
   value: ReactNode;
   /** Серая подпись на строке значения, справа от него: «0,2% вызовов» */
-  note?: ReactNode;
+  aside?: ReactNode;
   /** Пояснение под значением: «на 12% больше, чем в ноябре» */
   hint?: ReactNode;
   /** Полоса выполнения под значением */
@@ -95,7 +95,7 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Показатель: название, крупное значение с подписью, линия изменений, пояснение, полоса и строка «к прошлому периоду». Несколько ставьте в `Grid`. */
-export function Stat({ label, value, note, hint, progress, trend, trendTone = "blue", change, info, onClick, render, className, ...rest }: StatProps) {
+export function Stat({ label, value, aside: note, hint, progress, trend, trendTone = "blue", change, info, onClick, render, className, ...rest }: StatProps) {
   const [busy, run] = useBusy();
   const opens = !!(onClick || render);
   const shown = <div className="pui-stat-value">{isEmpty(value) ? "—" : typeof value === "number" ? value.toLocaleString("ru-RU") : value}</div>;
@@ -118,9 +118,9 @@ export function Stat({ label, value, note, hint, progress, trend, trendTone = "b
           <span className="pui-stat-note">{note}</span>
         </div>
       )}
-      {trend && <Sparkline label={label} values={trend} tone={trendTone} fromZero />}
+      {trend && <Sparkline ariaLabel={label} values={trend} tone={trendTone} fromZero />}
       {hint && <div className="pui-stat-hint">{hint}</div>}
-      {progress && <Progress value={progress.value} max={progress.max} segments={progress.segments} label={label} />}
+      {progress && <Progress value={progress.value} max={progress.max} segments={progress.segments} ariaLabel={label} />}
       {change && <Change {...change} />}
       {!isEmpty(info) && <Info label={label}>{info}</Info>}
     </div>

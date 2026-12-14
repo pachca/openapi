@@ -38,11 +38,11 @@ A block shows how a part of a screen is laid out, on sample rows. The sections b
 <!-- prettier-ignore-start -->
 ## Router
 
-`src/router.tsx` of the template, the one a new folder starts with. One `Page` for all screens with a `NavTab` per section. A new screen is four edits here: its import, a `createRoute`, its name in `addChildren`, a `NavTab` if it is a section. Each section has its own address and `/` redirects to the first one: the list is `/notes`, the screen of one record `/notes/$id` under it, so the tab of the section stays chosen on the record. A tab at `/` is chosen on `/` alone. `defaultErrorComponent` and `defaultNotFoundComponent` serve every screen and keep the tabs. A tab for a role is `{me?.isAdmin && <NavTab …>}` over a query of your own that says who the employee is, as in `src/router.tsx` of `docs-requests`: the tab only hides the section, every function checks the right itself. A ready app with one screen (`docs-purchases`, `docs-vacations`) has its `Page` in the screen file: when it gets a second screen, take this router and turn every `<Page>…</Page>` of that file into `<>…</>`.
+`src/router.tsx` of the template, the one a new folder starts with. One `Page` for all screens with an item of `NavTabs` per section. A new screen is four edits here: its import, a `createRoute`, its name in `addChildren`, an item of `NavTabs` if it is a section. Each section has its own address and `/` redirects to the first one: the list is `/notes`, the screen of one record `/notes/$id` under it, so the tab of the section stays chosen on the record. A tab at `/` is chosen on `/` alone. `defaultErrorComponent` and `defaultNotFoundComponent` serve every screen and keep the tabs. A tab for a role is an item under a condition, `me?.isAdmin && { label: "Настройки", render: … }`, over a query of your own that says who the employee is, as in `src/router.tsx` of `docs-requests`: the tab only hides the section, every function checks the right itself. A ready app with one screen (`docs-purchases`, `docs-vacations`) has its `Page` in the screen file: when it gets a second screen, take this router and turn every `<Page>…</Page>` of that file into `<>…</>`.
 
 ```tsx
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from "@tanstack/react-router";
-import { Button, Empty, ErrorScreen, NavTab, NavTabs, Page } from "@pachca/app-react/ui";
+import { Button, Empty, ErrorScreen, NavTabs, Page } from "@pachca/app-react/ui";
 import { NotesScreen } from "./screens/Notes";
 import { NoteScreen } from "./screens/Note";
 
@@ -50,9 +50,7 @@ function Layout() {
   return (
     <Page
       tabs={
-        <NavTabs>
-          <NavTab render={<Link to="/notes" />}>Заметки</NavTab>
-        </NavTabs>
+        <NavTabs items={[{ label: "Заметки", render: <Link to="/notes" /> }]} />
       }
     >
       <Outlet />
@@ -77,7 +75,7 @@ const note = createRoute({ getParentRoute: () => root, path: "/notes/$id", compo
 export const router = createRouter({
   routeTree: root.addChildren([home, notes, note]),
   defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} onRetry={reset} />,
-  defaultNotFoundComponent: () => <Empty title="Такой страницы нет" action={<Button render={<Link to="/notes" />}>К заметкам</Button>} />,
+  defaultNotFoundComponent: () => <Empty title="Такой страницы нет" actions={<Button render={<Link to="/notes" />}>К заметкам</Button>} />,
 });
 
 declare module "@tanstack/react-router" {
@@ -113,7 +111,7 @@ export function ToolbarExample() {
       }
     >
       <SearchInput value={query} onChange={setQuery} placeholder="Поиск заявок…" />
-      <Toggle
+      <Segments
         hideLabel
         label="Состояние"
         value={state}
@@ -135,7 +133,7 @@ export function ListMoreExample() {
   // Под списком кнопка, поэтому продолжение строкой «Показать ещё», а не само при прокрутке
   return (
     <>
-      <List label="Заявки" empty="Заявок пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)} more="button">
+      <List ariaLabel="Заявки" empty="Заявок пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)} more="button">
         {page?.requests.map((request) => (
           <ListItem key={request._id} title={request.title} />
         ))}
@@ -256,7 +254,7 @@ export function FactsExample() {
 
 ## Table
 
-It scrolls sideways by itself, and as the last block of the screen it takes the height left and scrolls inside with its header in place. It goes on by itself like the list. A row opens its record through `rowLink` with a router `Link`, or through `onRowClick`. In the sidebar and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideInPanel: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer. A table as a whole screen, with a search and a filter above it and its columns hidden in the sidebar: `src/screens/All.tsx` of `docs-requests`.
+It scrolls sideways by itself, and as the last block of the screen it takes the height left and scrolls inside with its header in place. It goes on by itself like the list. A row opens its record through `rowLink` with a router `Link`, or through `onOpen`. In the sidebar and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideWhenNarrow: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer. A table as a whole screen, with a search and a filter above it and its columns hidden in the sidebar: `src/screens/All.tsx` of `docs-requests`.
 
 ```tsx
 export function TableMoreExample() {
@@ -266,7 +264,7 @@ export function TableMoreExample() {
   // Таблица последним блоком экрана: следующая часть грузится сама, когда конец показался при прокрутке
   return (
     <Table
-      label="Заявки"
+      ariaLabel="Заявки"
       rows={page?.requests}
       rowKey={(request) => request._id}
       hasMore={page?.more}

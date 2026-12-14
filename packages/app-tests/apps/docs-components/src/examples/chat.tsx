@@ -6,19 +6,19 @@ import {
   Lightbox,
   List,
   ListItem,
-  Marker,
+  MessageDivider,
   Message,
-  MessageScroller,
+  MessageList,
   Questionnaire,
   Row,
   Stack,
   toast,
-  Trace,
+  ActivityLog,
 } from "@pachca/app-react/ui";
 
 export function MessageExample() {
   return (
-    <MessageScroller label="Переписка" height={400}>
+    <MessageList ariaLabel="Переписка" height={400}>
       <Message name="Дарья Титова" presence="online" time="10:42">Монитор заказали, привезут в четверг</Message>
       <Message time="10:43">
         Счёт и договор во вложениях
@@ -26,10 +26,10 @@ export function MessageExample() {
         <Attachment name="Договор поставки.docx" size="2,4 МБ" onOpen={() => toast("Открыли файл")} />
       </Message>
       <Message name="Ассистент" bot icon="bot" time="10:44">Заявку № 142 отметил как оплаченную</Message>
-      <Message name="Игорь Смирнов" time="10:45" status="failed" onRetry={() => toast("Отправили ещё раз")} onDelete={() => toast("Удалили")}>
+      <Message name="Игорь Смирнов" time="10:45" state="failed" onRetry={() => toast("Отправили ещё раз")} onDelete={() => toast("Удалили")}>
         Это не ушло: нажмите на треугольник
       </Message>
-    </MessageScroller>
+    </MessageList>
   );
 }
 
@@ -37,16 +37,16 @@ export function BubbleExample() {
   return (
     <Stack gap={8}>
       <Bubble>Чужое сообщение</Bubble>
-      <Bubble tone="own">Своё сообщение</Bubble>
+      <Bubble variant="own">Своё сообщение</Bubble>
     </Stack>
   );
 }
 
-export function MarkerExample() {
+export function MessageDividerExample() {
   return (
     <Stack gap={12}>
-      <Marker>Сегодня</Marker>
-      <Marker tone="primary">Новые сообщения</Marker>
+      <MessageDivider>Сегодня</MessageDivider>
+      <MessageDivider tone="primary">Новые сообщения</MessageDivider>
     </Stack>
   );
 }
@@ -60,20 +60,20 @@ export function AttachmentExample() {
   );
 }
 
-export function MessageScrollerExample() {
+export function MessageListExample() {
   const [count, setCount] = useState(5);
   return (
-    <MessageScroller label="Переписка с ассистентом" height={260} onReachTop={() => setCount(count + 5)}>
-      <Marker>Вчера</Marker>
+    <MessageList ariaLabel="Переписка с ассистентом" height={260} onReachTop={() => setCount(count + 5)}>
+      <MessageDivider>Вчера</MessageDivider>
       {Array.from({ length: count }, (_, index) => (
         <Message key={index} name={index % 2 ? "Игорь Смирнов" : "Дарья Титова"} time={`17:${10 + index}`}>
           Заявка № {140 + index}
         </Message>
       ))}
-      <Marker>Сегодня</Marker>
+      <MessageDivider>Сегодня</MessageDivider>
       <Message name="Дарья Титова" time="10:42">Все заявки за вчера согласованы</Message>
       <Message time="10:43">Счета передала в бухгалтерию</Message>
-    </MessageScroller>
+    </MessageList>
   );
 }
 
@@ -82,7 +82,7 @@ export function GalleryExample() {
     <Message name="Дарья Титова" time="10:42">
       Фото нового офиса
       <Gallery
-        label="Фото нового офиса"
+        ariaLabel="Фото нового офиса"
         images={[
           { src: "/office.jpg", alt: "Рабочие места", width: 640, height: 360 },
           { src: "/plan.jpg", alt: "План этажа", width: 360, height: 540 },
@@ -112,12 +112,12 @@ export function LightboxExample() {
   );
 }
 
-export function TraceExample() {
+export function ActivityLogExample() {
   return (
-    <Trace
-      steps={[
-        { title: "Искал заявки за неделю", detail: "найдено 14", state: "done" },
-        { title: "Считаю итоги по отделам", state: "running" },
+    <ActivityLog
+      items={[
+        { title: "Искал заявки за неделю", note: "найдено 14", state: "done" },
+        { title: "Считаю итоги по отделам", state: "current" },
       ]}
     />
   );

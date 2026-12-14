@@ -37,7 +37,7 @@ export function Results({ items, onClose }: Props) {
             <Stack key={group.id} gap={8}>
               <Heading level={3}>{group.title}</Heading>
               <BarList
-                label={`${group.title}: стикеры по числу голосов`}
+                ariaLabel={`${group.title}: стикеры по числу голосов`}
                 max={8}
                 items={group.rows.map((row) => {
                   const won = best > 0 && row.votes === best;

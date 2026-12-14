@@ -39,7 +39,7 @@ export interface CommandGroup {
 
 export interface CommandProps extends Base<HTMLDivElement> {
   /** Имя палитры для экранного диктора: «Команды» */
-  label: string;
+  ariaLabel: string;
   /** Команды по порядку: сразу или группами с подписью */
   items: readonly (CommandItem | CommandGroup)[];
   /** Закрыть: Esc, нажатие мимо окна, выбор команды или кнопка рядом с поиском, когда окно во весь экран (уже 720 пикселей): на телефоне крестик справа, в узком окне на компьютере стрелка «Назад» слева. Уберите окно из разметки */
@@ -54,7 +54,7 @@ const isGroup = (entry: CommandItem | CommandGroup): entry is CommandGroup => "i
 const fold = (text: string) => text.toLowerCase().replaceAll("ё", "е");
 
 /** Окно с поиском по командам, как «быстрый переход» в редакторах: сотрудник набирает слово, стрелки выбирают, Enter вызывает, внизу подсказка клавиш. В окне уже 720 пикселей оно во весь экран с крестиком. Открыто, пока отрисовано. Сочетание, которое его открывает, оставьте приложению (`keydown` на экране). На телефоне сочетаний нет: рядом поставьте кнопку, которая открывает окно, сочетание только дополняет её. */
-export function Command({ label, items, onClose, placeholder = "Что сделать?", empty = "Ничего не найдено", className, style, id, ref }: CommandProps) {
+export function Command({ ariaLabel: label, items, onClose, placeholder = "Что сделать?", empty = "Ничего не найдено", className, style, id, ref }: CommandProps) {
   const { opener, layer, handle, setPopup, setBackdrop, onOpenChange } = useOverlay(onClose, ref, "fade");
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
@@ -122,7 +122,7 @@ export function Command({ label, items, onClose, placeholder = "Что сдел�
                   }}
                 >
                   <SearchInput
-                    label={label}
+                    ariaLabel={label}
                     placeholder={placeholder}
                     value={query}
                     onChange={(next) => {

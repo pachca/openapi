@@ -8,7 +8,7 @@ import { warnOnce } from "./internal/warn.js";
 
 export interface DonutChartProps<T> extends Base<HTMLElement> {
   /** Что на графике: подпись для экранного диктора и таблицы */
-  label: string;
+  ariaLabel: string;
   /** Части целого. Пока `undefined`, рисуется заготовка */
   data: readonly T[] | undefined;
   /** Название части */
@@ -21,8 +21,6 @@ export interface DonutChartProps<T> extends Base<HTMLElement> {
   format?: ChartFormat;
   /** Подпись под суммой в центре. @default "Всего" */
   centerLabel?: string;
-  /** Сплошной круг без отверстия и суммы в центре: то же, что `PieChart`. @default false */
-  pie?: boolean;
   /** Нажатие на часть. На телефоне первое касание показывает значение, второе нажимает */
   onClick?: (row: T) => unknown;
   /** Что показать без данных. @default "Нет данных" */
@@ -42,9 +40,14 @@ const RADIUS = 42;
 const PIE_RADIUS = 21; // обводка в 42 закрашивает круг до самого центра
 const LONG = 9; // длиннее в центре не помещается, тогда коротко: «1,2 млн ₽»
 
-/** Кольцо: из чего складывается целое, с суммой в центре и легендой с долями. */
-export function DonutChart<T>({
-  label,
+/** Кольцо: из чего складывается целое, с суммой в центре и легендой с долями. Сплошной круг без суммы рисует `PieChart`. */
+export function DonutChart<T>(props: DonutChartProps<T>) {
+  return <Ring {...props} />;
+}
+
+/** Общий рисунок кольца `DonutChart` и круга `PieChart`. @internal */
+export function Ring<T>({
+  ariaLabel: label,
   data,
   category,
   value,
@@ -58,7 +61,7 @@ export function DonutChart<T>({
   style,
   id,
   ref,
-}: DonutChartProps<T>) {
+}: DonutChartProps<T> & { pie?: boolean }) {
   const ring = useRef<HTMLDivElement>(null);
   const size = useWidth(ring, 160);
   const parts: Slice<T>[] = [];

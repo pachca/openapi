@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Board, BoardCard, Button, Empty, Loading, Page, Badge, SearchInput, Toggle, Toolbar, type BoardColumn } from "@pachca/app-react/ui";
+import { Avatar, Board, BoardCard, Button, Empty, Loading, Page, Badge, SearchInput, Segments, Toolbar, type BoardColumn } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { CATEGORIES, COLUMNS, FIRST_COLUMN } from "../../shared/board";
@@ -35,12 +35,12 @@ export function BoardScreen() {
 
   return (
     <Page
-      search={<SearchInput value={search} onChange={setSearch} label="Поиск заявок" placeholder="Поиск заявок…" />}
+      search={<SearchInput value={search} onChange={setSearch} ariaLabel="Поиск заявок" placeholder="Поиск заявок…" />}
       actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Заявка</Button>}
     >
       <Toolbar>
         {authors.length > 0 && (
-          <Toggle
+          <Segments
             variant="chips"
             // Один ряд, что прокручивается вбок: на телефоне авторы не занимают пять строк над доской
             wrap={false}
@@ -56,7 +56,7 @@ export function BoardScreen() {
         )}
       </Toolbar>
       <Board
-        label="Заявки на закупку"
+        ariaLabel="Заявки на закупку"
         items={found}
         columns={columns}
         columnOf={(r) => r.status}

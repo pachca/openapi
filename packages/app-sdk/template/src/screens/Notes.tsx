@@ -23,7 +23,7 @@ export function NotesScreen() {
           <Input label="Новая заметка" hideLabel placeholder="Новая заметка" required maxLength={200} {...form.field("text")} />
         </Form>
       </Card>
-      <List label="Заметки" empty={<Empty title="Заметок пока нет" description="Напишите первую в поле выше" />}>
+      <List ariaLabel="Заметки" empty={<Empty title="Заметок пока нет" description="Напишите первую в поле выше" />}>
         {notes?.map((note) => (
           <ListItem key={note._id} title={note.text} render={<Link to="/notes/$id" params={{ id: String(note._id) }} />} />
         ))}

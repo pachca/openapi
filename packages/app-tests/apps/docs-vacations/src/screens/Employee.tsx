@@ -69,11 +69,11 @@ export function Employee({ person, entries, own, onOpen, onClose }: Props) {
         {person.name}
       </Heading>
       <Heading level={3}>Сейчас и впереди</Heading>
-      <List label="Сейчас и впереди" plain empty="Отсутствий не записано">
+      <List ariaLabel="Сейчас и впереди" plain empty="Отсутствий не записано">
         {current?.map(row)}
       </List>
       <Heading level={3}>Завершённые</Heading>
-      <List label="Завершённые" plain empty="Прошедших пока нет">
+      <List ariaLabel="Завершённые" plain empty="Прошедших пока нет">
         {past?.map(row)}
       </List>
       {entries && <Facts items={[{ label: `За ${now.slice(0, 4)} год`, value: spent.size > 1 ? `${daysName(total)}: ${parts}` : daysName(total) }]} />}

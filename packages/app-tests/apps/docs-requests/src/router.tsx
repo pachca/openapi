@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect, useNavigate, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Empty, ErrorScreen, NavTab, NavTabs, Page } from "@pachca/app-react/ui";
+import { Button, Empty, ErrorScreen, NavTabs, Page } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../_generated/api";
 import { NewRequest, NewRequestContext, type Draft } from "./NewRequest";
@@ -25,18 +25,18 @@ function Layout() {
     <NewRequestContext value={(next = {}) => setDraft(next)}>
       <Page
         tabs={
-          <NavTabs>
-            <NavTab render={<Link to="/requests" />}>Мои заявки</NavTab>
-            <NavTab render={<Link to="/inbox" />} count={inbox?.length || undefined}>
-              На согласование
-            </NavTab>
-            {/* Вкладки зависят от роли только для удобства: право проверяет каждая функция */}
-            {me?.isAdmin && <NavTab render={<Link to="/all" />}>Все заявки</NavTab>}
-            {me?.isAdmin && <NavTab render={<Link to="/settings" />}>Настройки</NavTab>}
-          </NavTabs>
+          <NavTabs
+            items={[
+              { label: "Мои заявки", render: <Link to="/requests" /> },
+              { label: "На согласование", render: <Link to="/inbox" />, count: inbox?.length || undefined },
+              // Вкладки зависят от роли только для удобства: право проверяет каждая функция
+              me?.isAdmin && { label: "Все заявки", render: <Link to="/all" /> },
+              me?.isAdmin && { label: "Настройки", render: <Link to="/settings" /> },
+            ]}
+          />
         }
         actions={
-          <Button variant="primary" compactIcon="plus" onClick={() => setDraft({})}>
+          <Button variant="primary" narrowIcon="plus" onClick={() => setDraft({})}>
             Новая заявка
           </Button>
         }
@@ -76,7 +76,7 @@ const type = createRoute({ getParentRoute: () => root, path: "/settings/types/$i
 export const router = createRouter({
   routeTree: root.addChildren([home, requests.addChildren([request]), inbox.addChildren([asked]), all.addChildren([any]), settings, type]),
   defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} onRetry={reset} />,
-  defaultNotFoundComponent: () => <Empty title="Такой страницы нет" action={<Button render={<Link to="/requests" />}>К заявкам</Button>} />,
+  defaultNotFoundComponent: () => <Empty title="Такой страницы нет" actions={<Button render={<Link to="/requests" />}>К заявкам</Button>} />,
 });
 
 declare module "@tanstack/react-router" {

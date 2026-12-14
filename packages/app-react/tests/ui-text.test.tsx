@@ -696,9 +696,7 @@ test("PersonCard: открывается нажатием, показывает 
   fixNow();
   const seen: boolean[] = [];
   await render(
-    <PersonCard person={anna} onOpenChange={(open) => void seen.push(open)}>
-      <Person name="Анна Смирнова" />
-    </PersonCard>
+    <PersonCard person={anna} onOpenChange={(open) => void seen.push(open)} trigger={<Person name="Анна Смирнова" />} />
   );
   const trigger = $(".pui-pcard-trigger");
   assert.equal(trigger.tagName, "SPAN");
@@ -750,9 +748,7 @@ test("PersonCard: открывается нажатием, показывает 
 
 test("PersonCard: фокус с клавиатуры открывает через 450 мс, фокус остаётся на имени", async () => {
   await render(
-    <PersonCard person={anna}>
-      <span>Анна</span>
-    </PersonCard>
+    <PersonCard person={anna} trigger={<span>Анна</span>} />
   );
   const trigger = $(".pui-pcard-trigger");
   assert.equal(trigger.tagName, "SPAN");
@@ -779,9 +775,7 @@ test("PersonCard: фокус с клавиатуры открывает чере
 test("PersonCard: фокус мышью не открывает, уход фокуса закрывает открытую с клавиатуры", async () => {
   await render(
     <>
-      <PersonCard person={anna}>
-        <span>Анна</span>
-      </PersonCard>
+      <PersonCard person={anna} trigger={<span>Анна</span>} />
       <button type="button" id="next">
         Дальше
       </button>
@@ -805,9 +799,7 @@ test("PersonCard: фокус мышью не открывает, уход фок
 test("PersonCard: кнопка внизу делает своё и закрывает карточку", async () => {
   let wrote = 0;
   await render(
-    <PersonCard person={anna} actions={<Button onClick={() => void (wrote += 1)}>Написать</Button>}>
-      <Avatar name="Анна Смирнова" />
-    </PersonCard>
+    <PersonCard person={anna} actions={<Button onClick={() => void (wrote += 1)}>Написать</Button>} trigger={<Avatar name="Анна Смирнова" />} />
   );
   // Имя покажет сама карточка: у аватара внутри своей подсказки нет
   const avatar = $(".pui-pcard-trigger .pui-avatar");
@@ -826,9 +818,7 @@ test("PersonCard: кнопка внизу делает своё и закрыв�
 test("PersonCard: пока сотрудника нет, заготовка и кнопки, `null` не найден без кнопок, пустые поля не рисуются", async () => {
   let wrote = 0;
   await render(
-    <PersonCard person={undefined} actions={<Button onClick={() => void (wrote += 1)}>Написать</Button>}>
-      <span>Анна</span>
-    </PersonCard>
+    <PersonCard person={undefined} actions={<Button onClick={() => void (wrote += 1)}>Написать</Button>} trigger={<span>Анна</span>} />
   );
   await press($(".pui-pcard-trigger"));
   await wait(60);
@@ -841,18 +831,14 @@ test("PersonCard: пока сотрудника нет, заготовка и к
   assert.equal(wrote, 1);
   assert.equal(card(), null);
   await render(
-    <PersonCard person={null} actions={<Button>Написать</Button>}>
-      <span>Анна</span>
-    </PersonCard>
+    <PersonCard person={null} actions={<Button>Написать</Button>} trigger={<span>Анна</span>} />
   );
   await press($(".pui-pcard-trigger"));
   await wait(60);
   assert.equal(text($(".pui-pcard-missing")), "Сотрудник не найден");
   assert.equal(all(".pui-pcard button").length, 0);
   await render(
-    <PersonCard person={{ name: "Борис" }}>
-      <span>Анна</span>
-    </PersonCard>
+    <PersonCard person={{ name: "Борис" }} trigger={<span>Анна</span>} />
   );
   await wait(20);
   const popup = card()!;
@@ -864,11 +850,14 @@ test("PersonCard: пока сотрудника нет, заготовка и к
 
 test("PersonCard: своя кнопка становится триггером сама, без обёртки", async () => {
   await render(
-    <PersonCard person={anna}>
-      <button type="button" className="own">
-        Анна
-      </button>
-    </PersonCard>
+    <PersonCard
+      person={anna}
+      trigger={
+        <button type="button" className="own">
+          Анна
+        </button>
+      }
+    />
   );
   const trigger = $("button.own");
   assert(trigger.classList.contains("pui-pcard-trigger"));
@@ -896,9 +885,7 @@ test("PersonCard: теги в одну строку, лишние в «+N» с �
     return this.matches(".pui-pcard-tags") ? 300 : 0;
   });
   await render(
-    <PersonCard person={{ name: "Анна", tags }}>
-      <span>Анна</span>
-    </PersonCard>
+    <PersonCard person={{ name: "Анна", tags }} trigger={<span>Анна</span>} />
   );
   await press($(".pui-pcard-trigger"));
   await wait(60);
@@ -981,9 +968,7 @@ test("PersonCard: lastSeen без времени или в чужом форма
 
 test("PersonCard: в карточке видно, когда был в сети, если не в сети", async () => {
   await render(
-    <PersonCard person={{ name: "Вера", presence: "offline", lastSeen: new Date(Date.now() - 5 * 60_000).toISOString() }}>
-      <span>Вера</span>
-    </PersonCard>
+    <PersonCard person={{ name: "Вера", presence: "offline", lastSeen: new Date(Date.now() - 5 * 60_000).toISOString() }} trigger={<span>Вера</span>} />
   );
   await press($(".pui-pcard-trigger"));
   await wait(60);

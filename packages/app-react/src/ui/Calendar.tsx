@@ -38,7 +38,7 @@ export function calendarRange(date: string, view: CalendarView = "month"): { fro
 
 export interface CalendarProps<E extends CalendarEvent, R extends CalendarRow = CalendarRow> extends Base<HTMLDivElement> {
   /** Название для экранного диктора: «Отпуска отдела» */
-  label: string;
+  ariaLabel: string;
   /** День `YYYY-MM-DD`: показаны его неделя, две недели или месяц */
   date: string;
   /** Листают стрелками или нажали «Сегодня»: загрузите события дней `calendarRange(date, view)` */
@@ -58,7 +58,7 @@ export interface CalendarProps<E extends CalendarEvent, R extends CalendarRow = 
   /** Название столбца с именами для чтения с экрана: «Сотрудник», «Переговорка». На экране угол над именами пустой */
   rowsLabel?: string;
   /** Нажатие на событие */
-  onEventClick?: (event: E) => unknown;
+  onOpen?: (event: E) => unknown;
   /** Нажатие на свободный день: в строках по дням с `row`, в месяце без него */
   onDayClick?: (cell: { date: string; row?: R }) => unknown;
   /** Нажатие на свободное время в неделе по часам */
@@ -78,7 +78,7 @@ export interface CalendarProps<E extends CalendarEvent, R extends CalendarRow = 
 /** Календарь событий одной карточкой: панель с месяцем, «‹ Сегодня ›» и видом, под ней сетка. Отбор ставят над ним строкой `Toolbar`. Без строк это неделя
  *  по часам и месяц, со строками люди или ресурсы по дням. */
 export function Calendar<E extends CalendarEvent, R extends CalendarRow = CalendarRow>({
-  label,
+  ariaLabel: label,
   date,
   onDateChange,
   view = "month",
@@ -88,7 +88,7 @@ export function Calendar<E extends CalendarEvent, R extends CalendarRow = Calend
   rows,
   rowsLabel,
   onRowClick,
-  onEventClick,
+  onOpen: onEventClick,
   onDayClick,
   onSlotClick,
   hours,

@@ -26,8 +26,7 @@ export { CopyButton, type CopyButtonProps } from "./CopyButton.js";
 
 // Что показать
 export { Tabs, type TabsProps, type TabItem } from "./Tabs.js";
-export { NavTabs, type NavTabsProps } from "./NavTabs.js";
-export { NavTab, type NavTabProps } from "./NavTab.js";
+export { NavTabs, type NavTabsItem, type NavTabsProps } from "./NavTabs.js";
 export { Accordion, type AccordionProps, type AccordionItem } from "./Accordion.js";
 export { Collapsible, type CollapsibleProps } from "./Collapsible.js";
 
@@ -48,7 +47,6 @@ export { DateRangeInput, type DateRangeInputProps, type DateRange } from "./Date
 export { TimeInput, type TimeInputProps } from "./TimeInput.js";
 export { today, addDays } from "./internal/dates.js";
 export { Select, type SelectProps } from "./Select.js";
-export { Combobox, type ComboboxProps } from "./Combobox.js";
 export { MultiSelect, type MultiSelectProps } from "./MultiSelect.js";
 export { type Option, type Options } from "./internal/options.js";
 export { PeopleSelect, type PeopleSelectProps } from "./PeopleSelect.js";
@@ -63,17 +61,16 @@ export { FileInput, type FileInputProps, type FileUpload } from "./FileInput.js"
 export { List, type ListProps } from "./List.js";
 export { ListItem, type ListItemProps } from "./ListItem.js";
 export { LoadMore, type LoadMoreProps } from "./LoadMore.js";
-export { DatePicker, type DatePickerProps } from "./DatePicker.js";
 export { Drawer, type DrawerProps } from "./Drawer.js";
 export { Command, type CommandProps, type CommandItem, type CommandGroup } from "./Command.js";
 export { Message, type MessageProps } from "./Message.js";
 export { Bubble, type BubbleProps } from "./Bubble.js";
-export { Marker, type MarkerProps } from "./Marker.js";
+export { MessageDivider, type MessageDividerProps } from "./MessageDivider.js";
 export { Attachment, type AttachmentProps } from "./Attachment.js";
 export { Gallery, type GalleryProps, type GalleryImage } from "./Gallery.js";
 export { Lightbox, type LightboxProps, type LightboxFile, type LightboxKind } from "./Lightbox.js";
-export { MessageScroller, type MessageScrollerProps } from "./MessageScroller.js";
-export { Trace, type TraceProps, type TraceStep } from "./Trace.js";
+export { MessageList, type MessageListProps } from "./MessageList.js";
+export { ActivityLog, type ActivityLogProps, type ActivityLogItem } from "./ActivityLog.js";
 export { Questionnaire, type QuestionnaireProps, type Question } from "./Questionnaire.js";
 export { ContextMenu, type ContextMenuProps } from "./ContextMenu.js";
 export { HoverCard, type HoverCardProps } from "./HoverCard.js";
@@ -81,7 +78,7 @@ export { OtpInput, type OtpInputProps } from "./OtpInput.js";
 export { Carousel, type CarouselProps } from "./Carousel.js";
 export { CodeBlock, type CodeBlockProps } from "./CodeBlock.js";
 export { Sidebar, type SidebarProps, type SidebarItem, type SidebarGroup } from "./Sidebar.js";
-export { Toggle, type ToggleOption, type ToggleProps } from "./Toggle.js";
+export { Segments, type SegmentsOption, type SegmentsProps } from "./Segments.js";
 export { ButtonGroup, type ButtonGroupProps } from "./ButtonGroup.js";
 export { Breadcrumb, type BreadcrumbProps, type BreadcrumbItem } from "./Breadcrumb.js";
 export { Pagination, type PaginationProps } from "./Pagination.js";
@@ -89,7 +86,7 @@ export { Table, type TableProps, type TableColumn, type TableSort } from "./Tabl
 export { Board, type BoardProps, type BoardColumn } from "./Board.js";
 export { BoardCard, type BoardCardProps } from "./BoardCard.js";
 export { Whiteboard, type WhiteboardProps } from "./Whiteboard.js";
-export { WhiteboardTemplates, type WhiteboardTemplatesProps } from "./WhiteboardTemplates.js";
+export { WhiteboardTemplateInput, type WhiteboardTemplateInputProps } from "./WhiteboardTemplateInput.js";
 export { WhiteboardPreview, type WhiteboardPreviewProps } from "./WhiteboardPreview.js";
 export { applyWhiteboardChanges, copyWhiteboardItems, whiteboardVotes, type WhiteboardChange, type WhiteboardItem, type WhiteboardPerson, type WhiteboardShape, type WhiteboardTemplate, type WhiteboardTone, type WhiteboardVotes } from "./internal/wbModel.js";
 export { Card, type CardProps } from "./Card.js";
@@ -98,7 +95,7 @@ export { Facts, type FactsProps, type Fact } from "./Facts.js";
 export { Stat, type StatProps, type StatProgress, type StatChange } from "./Stat.js";
 export { Progress, type ProgressProps } from "./Progress.js";
 export { Poll, type PollProps, type PollOption } from "./Poll.js";
-export { OptionsInput, type OptionsInputProps, type OptionsInputItem } from "./OptionsInput.js";
+export { AnswersInput, type AnswersInputProps, type AnswersInputItem } from "./AnswersInput.js";
 export { BarList, type BarListProps, type BarListItem } from "./BarList.js";
 export { Split, type SplitProps } from "./Split.js";
 export { Steps, type StepsProps, type StepItem, type StepState, type StepPerson } from "./Steps.js";

@@ -20,10 +20,10 @@ export function RequestsScreen() {
           icon="clipboard-list"
           title="Заявок пока нет"
           description="Выберите, что согласовать: отпуск, закупку, доступ. Кому отправить заявку, приложение знает само"
-          action={<Button onClick={() => start()}>Подать заявку</Button>}
+          actions={<Button onClick={() => start()}>Подать заявку</Button>}
         />
       ) : (
-        <List label="Мои заявки">
+        <List ariaLabel="Мои заявки">
           {requests.map((r) => (
             <ListItem
               key={r.id}

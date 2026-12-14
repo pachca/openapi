@@ -56,15 +56,15 @@ test("из @pachca/app-react/ui видно всё, что обещано, и н�
     [
       ["Page", "Toolbar", "Stack", "Row", "Grid", "Split", "Heading", "Text", "Divider", "Markdown", "ExpandableText"],
       ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Kbd", "CopyButton", "ButtonGroup"],
-      ["Tabs", "NavTabs", "NavTab", "Accordion", "Collapsible", "Breadcrumb", "Sidebar", "DatePicker"],
-      ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "OptionsInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
-      ["Select", "Combobox", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "Toggle", "FileInput"],
+      ["Tabs", "NavTabs", "Accordion", "Collapsible", "Breadcrumb", "Sidebar"],
+      ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "AnswersInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
+      ["Select", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "Segments", "FileInput"],
       ["List", "ListItem", "LoadMore", "Pagination", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "BarList", "Steps", "Poll"],
-      ["Whiteboard", "WhiteboardPreview", "WhiteboardTemplates", "whiteboardVotes", "applyWhiteboardChanges", "copyWhiteboardItems"],
+      ["Whiteboard", "WhiteboardPreview", "WhiteboardTemplateInput", "whiteboardVotes", "applyWhiteboardChanges", "copyWhiteboardItems"],
       ["Badge", "Counter", "Tag", "Dot", "Avatar", "AvatarGroup", "Person", "PersonCard", "EmojiIcon"],
       ["BarChart", "LineChart", "DonutChart", "PieChart", "RadialChart", "RadarChart", "Sparkline"],
       ["Calendar", "calendarRange", "weekStart"],
-      ["Dialog", "Sheet", "Drawer", "Command", "ContextMenu", "HoverCard", "OtpInput", "Carousel", "CodeBlock", "Message", "Bubble", "Marker", "Attachment", "Gallery", "Lightbox", "MessageScroller", "Trace", "Questionnaire", "confirm", "toast", "Banner", "Empty", "Loading", "Spinner", "Skeleton", "ErrorScreen", "errorText", "Icon"],
+      ["Dialog", "Sheet", "Drawer", "Command", "ContextMenu", "HoverCard", "OtpInput", "Carousel", "CodeBlock", "Message", "Bubble", "MessageDivider", "Attachment", "Gallery", "Lightbox", "MessageList", "ActivityLog", "Questionnaire", "confirm", "toast", "Banner", "Empty", "Loading", "Spinner", "Skeleton", "ErrorScreen", "errorText", "Icon"],
     ]
       .flat()
       .sort()
@@ -161,7 +161,7 @@ function App() {
     <Page actions={<Button onClick={() => setAdding(true)}>Заявка</Button>}>
       <Banner>Две заявки</Banner>
       <Table
-        label="Заявки"
+        ariaLabel="Заявки"
         rows={rows}
         rowKey={(row) => row.id}
         columns={[
@@ -169,12 +169,12 @@ function App() {
           {
             title: "Действия",
             hideTitle: true,
-            cell: (row) => <Menu trigger={<IconButton icon="ellipsis" label={`Действия: ${row.title}`} />} items={[{ label: "Удалить", tone: "red", onSelect: () => remove(row) }]} />,
+            cell: (row) => <Menu trigger={<IconButton icon="ellipsis" label={`Действия: ${row.title}`} />} items={[{ label: "Удалить", danger: true, onSelect: () => remove(row) }]} />,
           },
         ]}
       />
       <Board
-        label="Доска"
+        ariaLabel="Доска"
         items={rows}
         columns={[
           { id: "new", title: "Новые" },

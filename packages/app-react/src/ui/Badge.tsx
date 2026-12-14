@@ -15,7 +15,7 @@ export interface BadgeProps extends Base<HTMLSpanElement> {
   icon?: IconName;
 }
 
-/** Бейдж: статус или роль. Категорию с цветом рисует `Tag`. Не нажимается, для выбора берите `Toggle`. */
+/** Бейдж: статус или роль. Категорию с цветом рисует `Tag`. Не нажимается, для выбора берите `Segments`. */
 export function Badge({ children, tone = "gray", size = "sm", icon, className, style, id, ref }: BadgeProps) {
   return (
     <span ref={ref} id={id} className={cx("pui-badge", `pui-badge-${tone}`, size === "md" && "pui-badge-md", className)} style={style}>

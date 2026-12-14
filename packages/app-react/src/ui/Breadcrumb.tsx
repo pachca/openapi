@@ -15,11 +15,11 @@ export interface BreadcrumbProps extends Base<HTMLElement> {
   /** Путь от корня до текущей страницы, последним текущая */
   items: readonly BreadcrumbItem[];
   /** Имя навигации для экранного диктора. @default "Путь" */
-  label?: string;
+  ariaLabel?: string;
 }
 
 /** Где сотрудник сейчас и как вернуться на уровень выше: «Проекты / Офис / Заявка». В узком месте остаются два последних уровня, остальные прячутся за многоточием. Для одного шага назад к списку берите `back` у `Card`. */
-export function Breadcrumb({ items, label = "Путь", className, style, id, ref }: BreadcrumbProps) {
+export function Breadcrumb({ items, ariaLabel: label = "Путь", className, style, id, ref }: BreadcrumbProps) {
   if (items.length === 0) return null;
   return (
     <nav ref={ref} id={id} className={cx("pui-breadcrumb", className)} style={style} aria-label={label}>

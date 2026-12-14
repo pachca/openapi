@@ -1,5 +1,5 @@
 import { useMutation } from "@pachca/app-react";
-import { copyWhiteboardItems, FormDialog, Input, toast, useForm, WhiteboardTemplates } from "@pachca/app-react/ui";
+import { copyWhiteboardItems, FormDialog, Input, toast, useForm, WhiteboardTemplateInput } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk/server";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -42,7 +42,7 @@ export function BoardForm({ board, onClose }: Props) {
       }}
     >
       <Input label="Название" required autoFocus maxLength={LIMITS.title} placeholder="Идеи для летнего выезда" {...form.field("title")} />
-      {!board && <WhiteboardTemplates label="С чего начать" templates={TEMPLATES} value={template} onChange={setTemplate} />}
+      {!board && <WhiteboardTemplateInput label="С чего начать" templates={TEMPLATES} value={template} onChange={setTemplate} />}
     </FormDialog>
   );
 }

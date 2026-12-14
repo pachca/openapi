@@ -20,7 +20,7 @@ export interface DrawerProps extends Base<HTMLDivElement> {
   actions?: ReactNode;
 }
 
-/** Панель, которая выезжает снизу: выбор из короткого списка, быстрое действие, фильтры на телефоне. Для подробностей записи берите `Sheet`, для вопроса, который требует ответа, `Dialog`. Открыта, пока отрисована. */
+/** Панель для короткого дела: выбор из короткого списка, быстрое действие, фильтры. В окне уже 720 пикселей и на телефоне выезжает снизу, кнопки во всю ширину; в широком окне стоит карточкой по середине, как окно. Для подробностей записи берите `Sheet`, для вопроса, который требует ответа, `Dialog`. Открыта, пока отрисована. */
 export function Drawer({ title, description, onClose, children, actions, className, style, id, ref }: DrawerProps) {
   const { opener, layer, setFooter, handle, setPopup, setBackdrop, onOpenChange } = useOverlay(onClose, ref, "rise");
   return (

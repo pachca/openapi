@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { addDays, Button, Calendar, toast, today, Toggle, weekStart, type CalendarEvent } from "@pachca/app-react/ui";
+import { addDays, Button, Calendar, toast, today, Segments, weekStart, type CalendarEvent } from "@pachca/app-react/ui";
 
 const ROOMS = { big: "Большая", small: "Малая" };
 // Брони от понедельника этой недели: в приложении их отдаёт функция по комнате и неделе, weekStart(date) даёт её понедельник
@@ -22,16 +22,16 @@ export function Booking() {
   const [date, setDate] = useState(today());
   return (
     <>
-      <Toggle hideLabel label="Переговорка" value={room} onChange={setRoom} options={ROOMS} />
+      <Segments hideLabel label="Переговорка" value={room} onChange={setRoom} options={ROOMS} />
       <Calendar
-        label={`Переговорка «${ROOMS[room]}»`}
+        ariaLabel={`Переговорка «${ROOMS[room]}»`}
         view="week"
         date={date}
         onDateChange={setDate}
         events={room === "big" ? BOOKINGS : []}
         hours={[9, 19]}
         height={420}
-        onEventClick={(event) => toast(event.title ?? "Бронь")}
+        onOpen={(event) => toast(event.title ?? "Бронь")}
         onSlotClick={(slot) => toast(`Забронировать с ${slot.time}`)}
         actions={
           <Button variant="primary" icon="plus" onClick={() => toast("Новая бронь")}>

@@ -4,6 +4,7 @@ import { Button, Card, Grid, Heading, Page, Row, Tabs } from "@pachca/app-react/
 import { BLOCKS } from "./blocks";
 import * as actions from "./examples/actions";
 import * as calendars from "./examples/calendars";
+import * as canvas from "./examples/canvas";
 import * as charts from "./examples/charts";
 import * as chat from "./examples/chat";
 import * as data from "./examples/data";
@@ -23,6 +24,7 @@ const GROUPS: Record<string, Record<string, ComponentType>> = {
   data,
   charts,
   calendars,
+  canvas,
   feedback: { ...feedback, ErrorScreenExample },
   chat,
   icons,
@@ -36,6 +38,7 @@ const TABS = [
   { value: "data", label: "Данные" },
   { value: "charts", label: "Графики" },
   { value: "calendars", label: "Календари" },
+  { value: "canvas", label: "Доска" },
   { value: "feedback", label: "Ответ экрана" },
   { value: "chat", label: "Переписка" },
   { value: "icons", label: "Значки" },
@@ -85,7 +88,7 @@ export function App() {
     <Page
       tabs={
         <Tabs
-          label="Группы"
+          ariaLabel="Группы"
           value={group || "layout"}
           onChange={(hash) => navigate({ to: "/requests", hash })}
           items={TABS}

@@ -188,8 +188,8 @@
   .pui-wb-template > .pui-wb-preview { margin-bottom: 8px; }
   .pui-wb-template-name { padding: 0 4px; font-size: 14px; line-height: 20px; font-weight: 500; }
   .pui-wb-template-text { padding: 0 4px; color: var(--pui-muted); font-size: 13px; line-height: 18px; }
-  /* Выбор шаблона в форме: карточки мельче, выбранная обведена */
-  .pui-wb-templates-pick { grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: 8px; }
+  /* Выбор шаблона в форме: карточки мельче, выбранная обведена. От 120 в ширину: в карточке в сайдбаре 350 (поле 270) шаблоны стоят по два, а не столбцом на весь экран */
+  .pui-wb-templates-pick { grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr)); gap: 8px; }
   .pui-wb-template:has(> input:checked) { border-color: var(--pui-focus); box-shadow: 0 0 0 1px var(--pui-focus); }
   .pui-wb-template[data-disabled] { color: var(--pui-foreground-disabled); cursor: default; }
   .pui-field:has(> .pui-wb-templates) > .pui-field-label { margin-bottom: 8px; }

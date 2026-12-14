@@ -21,7 +21,7 @@ import { cx } from "./internal/cx.js";
 
 export interface LineChartProps<T> extends Base<HTMLElement> {
   /** Что на графике: подпись для экранного диктора и таблицы */
-  label: string;
+  ariaLabel: string;
   /** Строки данных по порядку оси X. Пока `undefined`, рисуется заготовка */
   data: readonly T[] | undefined;
   /** Подпись точки по оси X: дата `YYYY-MM-DD`, месяц `YYYY-MM`, неделя */
@@ -107,7 +107,7 @@ function runsOf(line: readonly (number | null)[]): number[][] {
 
 /** Линии: как величина менялась со временем, одна или несколько, с заливкой или без. */
 export function LineChart<T>({
-  label,
+  ariaLabel: label,
   data,
   category,
   series,

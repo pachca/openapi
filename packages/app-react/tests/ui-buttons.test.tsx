@@ -10,7 +10,7 @@ import { IconButton } from "../src/ui/IconButton.tsx";
 import { Popover } from "../src/ui/Popover.tsx";
 import { Avatar } from "../src/ui/Avatar.tsx";
 import { Switch } from "../src/ui/Switch.tsx";
-import { Toggle } from "../src/ui/Toggle.tsx";
+import { Segments } from "../src/ui/Segments.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -183,7 +183,7 @@ test("Switch со значком: промис занимает кнопку, о
 function Days({ onChange }: { onChange?: (value: string[]) => void }) {
   const [days, setDays] = useState<string[]>(["mon"]);
   return (
-    <Toggle
+    <Segments
       multiple
       label="Дни"
       value={days}
@@ -196,7 +196,7 @@ function Days({ onChange }: { onChange?: (value: string[]) => void }) {
   );
 }
 
-test("Toggle multiple: несколько отмеченных в порядке вариантов, последний не снимается", async () => {
+test("Segments multiple: несколько отмеченных в порядке вариантов, последний не снимается", async () => {
   const onChange = vi.fn();
   await show(<Days onChange={onChange} />);
   expect($('[role="group"]').getAttribute("aria-labelledby")).not.toBeNull();
@@ -215,27 +215,27 @@ test("Toggle multiple: несколько отмеченных в порядке
   expect($(".pui-segments").hasAttribute("data-multiple")).toBe(true);
 });
 
-test("Toggle: значок или аватар слева, число справа, iconOnly оставляет имя для диктора, недоступный вариант", async () => {
+test("Segments: значок или аватар слева, число справа, iconOnly оставляет имя для диктора, недоступный вариант", async () => {
   const options = [
     { value: "a", label: "Все", start: <Icon name="star" />, count: 12 },
     { value: "b", label: "Мои", start: <Avatar name="Анна" size={20} />, count: 0, disabled: true },
   ];
-  await show(<Toggle label="Задачи" value="a" onChange={() => {}} options={options} />);
+  await show(<Segments label="Задачи" value="a" onChange={() => {}} options={options} />);
   expect($('[role="radiogroup"]').classList.contains("pui-segments")).toBe(true);
   expect(all(".pui-segment-count").map((count) => count.textContent)).toEqual(["12", "0"]);
   expect(all(".pui-segment-label > :first-child")).toHaveLength(2);
   expect(el.querySelector(".pui-segment-label .pui-avatar")).not.toBeNull();
   expect(all("input").map((input) => (input as HTMLInputElement).disabled)).toEqual([false, true]);
-  await show(<Toggle label="Задачи" value="a" onChange={() => {}} options={options} iconOnly />);
+  await show(<Segments label="Задачи" value="a" onChange={() => {}} options={options} iconOnly />);
   expect($(".pui-segments").classList.contains("pui-segments-icons")).toBe(true);
   expect(all(".pui-segment-count")).toHaveLength(0);
   expect(all("input").map((input) => input.getAttribute("aria-label"))).toEqual(["Все", "Мои"]);
 });
 
-test("Toggle multiple: промис занимает изменённый вариант", async () => {
+test("Segments multiple: промис занимает изменённый вариант", async () => {
   let finish!: () => void;
   const wait = new Promise<void>((done) => (finish = done));
-  await show(<Toggle multiple label="Дни" value={["a"] as string[]} onChange={() => wait} options={{ a: "А", b: "Б" }} />);
+  await show(<Segments multiple label="Дни" value={["a"] as string[]} onChange={() => wait} options={{ a: "А", b: "Б" }} />);
   await click(all("input")[1]!);
   expect($(".pui-segments").getAttribute("aria-busy")).toBe("true");
   expect(all(".pui-segment").map((segment) => segment.hasAttribute("data-busy"))).toEqual([false, true]);
@@ -246,7 +246,7 @@ test("Toggle multiple: промис занимает изменённый вар
 test("ButtonGroup: группа с именем, кнопки внутри остаются кнопками, вертикально, класс и id", async () => {
   const onClick = vi.fn();
   await show(
-    <ButtonGroup label="Действия над заявкой" id="g" className="mine">
+    <ButtonGroup ariaLabel="Действия над заявкой" id="g" className="mine">
       <Button onClick={() => onClick("a")}>Принять</Button>
       <Button onClick={() => onClick("b")}>Отклонить</Button>
     </ButtonGroup>
@@ -295,7 +295,7 @@ test("Строка без фона одного размера, маленько
   await show(
     <>
       <Button variant="ghost" size="sm" icon="download">Скачать</Button>
-      <ButtonGroup label="Действия">
+      <ButtonGroup ariaLabel="Действия">
         <Button variant="ghost" size="sm">Ещё</Button>
       </ButtonGroup>
     </>

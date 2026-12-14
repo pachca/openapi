@@ -9,8 +9,8 @@ import { withRender } from "./internal/slot.js";
 import { useTip } from "./internal/tip.js";
 
 export interface SidebarItem {
-  /** Чем пункт отличается от других. С `value` и `onChange` это то, что выбирают */
-  id: string;
+  /** Ключ пункта, чем он отличается от других. Его получает `onChange`, выбранный пункт задаёт `value` у `Sidebar` */
+  value: string;
   /** Название пункта */
   label: string;
   /** Значок слева. Нужен каждому пункту, если боковое меню сворачивают в значки */
@@ -39,13 +39,13 @@ export interface SidebarGroup {
 
 export interface SidebarProps extends Base<HTMLDivElement> {
   /** Имя навигации для экранного диктора. @default "Разделы" */
-  label?: string;
+  ariaLabel?: string;
   /** Пункты по порядку: сразу или группами с подписью */
   items: readonly (SidebarItem | SidebarGroup)[];
   /** Выбранный пункт, когда пункты кнопки, а не ссылки */
   value?: string;
   /** Выбрали пункт. Значение, а не событие. Промис не нужен: выбор мгновенный */
-  onChange?: (id: string) => unknown;
+  onChange?: (value: string) => unknown;
   /** Строка над пунктами: название или логотип пространства слева, справа кнопка сворачивания. В свёрнутом меню остаётся первый элемент `header` (логотип или `Avatar`, у `Avatar` здесь мягкая тень), под ним кнопка, остальное скрыто */
   header?: ReactNode;
   /** Под пунктами: учётная запись, подсказка, `Button` */
@@ -76,7 +76,7 @@ function groupsOf(items: readonly (SidebarItem | SidebarGroup)[]): SidebarGroup[
 const countText = (count: number | string) => (typeof count === "number" && count > 99 ? "99+" : count);
 
 /** Боковое меню разделов рядом с содержимым: настройки, администрирование, справочники с разделами. Вкладки `NavTabs` годятся для двух-пяти разделов, меню для длинного списка с группами. В узком месте, например в сайдбаре Пачки или на телефоне, меню прячется под кнопку с названием текущего раздела. */
-export function Sidebar({ label = "Разделы", items, value, onChange, header, footer, collapsed = false, onCollapsedChange, children, className, style, id, ref }: SidebarProps) {
+export function Sidebar({ ariaLabel: label = "Разделы", items, value, onChange, header, footer, collapsed = false, onCollapsedChange, children, className, style, id, ref }: SidebarProps) {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState<string>();
   const nav = useRef<HTMLElement>(null);
@@ -127,7 +127,7 @@ export function Sidebar({ label = "Разделы", items, value, onChange, head
             <div className="pui-sidebar-groups">
               {groupsOf(items).map((group, index) => {
                 const entries = group.items.map((item) => (
-                  <Entry key={item.id} item={item} active={value === item.id} shut={shut} onPick={() => onChange?.(item.id)} />
+                  <Entry key={item.value} item={item} active={value === item.value} shut={shut} onPick={() => onChange?.(item.value)} />
                 ));
                 return group.collapsible && group.title ? (
                   <FoldingGroup key={index} title={group.title} items={group.items} defaultOpen={group.defaultOpen}>

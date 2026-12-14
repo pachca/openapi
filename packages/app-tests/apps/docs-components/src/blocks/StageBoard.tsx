@@ -19,7 +19,7 @@ export function StageBoard() {
   const [cards, setCards] = useState(REQUESTS);
   return (
     <Board
-      label="Заявки"
+      ariaLabel="Заявки"
       items={cards}
       columns={[
         { id: "new", title: "Новые", tone: "yellow" },

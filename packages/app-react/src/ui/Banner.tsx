@@ -8,7 +8,7 @@ import { cx } from "./internal/cx.js";
 export interface BannerProps extends Base<HTMLDivElement> {
   /** Текст, с `title` он вторая строка */
   children?: ReactNode;
-  /** `blue` пояснение, `yellow` предупреждение, `red` ошибка, `green` получилось, `gray` просто заметка. @default "blue" */
+  /** `blue` пояснение, `yellow` предупреждение, `red` ошибка, `green` получилось, `purple` новое или особое, `gray` просто заметка. @default "blue" */
   tone?: Tone;
   /** Первая строка, главное */
   title?: ReactNode;
@@ -20,7 +20,7 @@ export interface BannerProps extends Base<HTMLDivElement> {
   onClose?: () => unknown;
 }
 
-const ICONS = { blue: "info", gray: "info", yellow: "triangle-alert", red: "triangle-alert", green: "circle-check-big" } as const;
+const ICONS = { blue: "info", gray: "info", yellow: "triangle-alert", red: "triangle-alert", green: "circle-check-big", purple: "info" } as const;
 
 /** Сообщение внутри страницы, карточки или окна. О результате действия сообщает `toast`. */
 export function Banner({ children, tone = "blue", title, icon, actions, onClose, className, style, id, ref }: BannerProps) {
@@ -34,7 +34,7 @@ export function Banner({ children, tone = "blue", title, icon, actions, onClose,
         </div>
       </div>
       {actions && <div className="pui-banner-actions">{actions}</div>}
-      {onClose && <IconButton icon="x" label="Закрыть" size="sm" className="pui-banner-close" onClick={() => onClose()} />}
+      {onClose && <IconButton icon="x" label="Закрыть" size={24} className="pui-banner-close" onClick={() => onClose()} />}
     </div>
   );
 }

@@ -22,7 +22,7 @@ export interface BoardColumn {
 
 export interface BoardProps<T> extends Base<HTMLDivElement> {
   /** Название доски для экранного диктора: «Заявки» */
-  label: string;
+  ariaLabel: string;
   /** Карточки всех колонок. Пока `undefined`, доска рисует заготовки */
   items: readonly T[] | undefined;
   /** Колонки слева направо */
@@ -54,7 +54,7 @@ interface Move {
 const SETTLE_MS = 3000;
 
 /** Доска по колонкам: карточки перетаскивают мышью или перемещают из меню карточки, на телефоне только из меню. Отказ возвращает карточку сам. */
-export function Board<T>({ label, items, columns, columnOf, itemKey, card, onOpen, onMove, canMove, empty, className, style, id, ref }: BoardProps<T>) {
+export function Board<T>({ ariaLabel: label, items, columns, columnOf, itemKey, card, onOpen, onMove, canMove, empty, className, style, id, ref }: BoardProps<T>) {
   const prefix = useId();
   const scroll = useRef<HTMLDivElement>(null);
   const showsEmpty = items?.length === 0 && !!empty;
@@ -238,7 +238,7 @@ export function Board<T>({ label, items, columns, columnOf, itemKey, card, onOpe
         {canMoveCard && (
           <div className="pui-board-menu">
             <Menu
-              trigger={<IconButton icon="ellipsis" label="Переместить" size="sm" disabled={waiting} />}
+              trigger={<IconButton icon="ellipsis" label="Переместить" size={24} disabled={waiting} />}
               // Пункт это название этапа и стрелка в его сторону: что это перемещение, говорит кнопка меню
               items={columns.flatMap((one, at) =>
                 one.id === column

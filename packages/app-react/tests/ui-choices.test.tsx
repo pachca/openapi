@@ -4,13 +4,12 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Checkbox } from "../src/ui/Checkbox.tsx";
-import { Combobox } from "../src/ui/Combobox.tsx";
 import { Form } from "../src/ui/Form.tsx";
 import { MultiSelect } from "../src/ui/MultiSelect.tsx";
 import { PeopleMultiSelect } from "../src/ui/PeopleMultiSelect.tsx";
 import { PeopleSelect } from "../src/ui/PeopleSelect.tsx";
 import { RadioGroup } from "../src/ui/RadioGroup.tsx";
-import { Toggle } from "../src/ui/Toggle.tsx";
+import { Segments } from "../src/ui/Segments.tsx";
 import { Icon } from "../src/ui/Icon.tsx";
 import { Select } from "../src/ui/Select.tsx";
 import { Switch } from "../src/ui/Switch.tsx";
@@ -208,21 +207,22 @@ test("варианты словарём с ключами-числами: пор
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const rooms = [{ id: 12, name: "Байкал" }, { id: 7, name: "Ладога" }];
   const options: Record<string, string> = { all: "Все", ...Object.fromEntries(rooms.map((room) => [room.id, room.name])) };
-  const el = await render(<Toggle<string> label="Комната" value="all" onChange={() => {}} options={options} />);
+  const el = await render(<Segments<string> label="Комната" value="all" onChange={() => {}} options={options} />);
   expect([...el.querySelectorAll(".pui-segment")].map((chip) => chip.textContent)).toEqual(["Ладога", "Байкал", "Все"]);
   expect(warn.mock.calls).toEqual([
     ["@pachca/app-react/ui: варианты словарём с ключами-числами («7») идут по возрастанию ключей, а не в порядке записи. Передайте их массивом { value, label }[]"],
   ]);
   warn.mockClear();
-  await render(<Toggle label="Комната" value="all" onChange={() => {}} options={[{ value: "all", label: "Все" }, ...rooms.map((room) => ({ value: String(room.id), label: room.name }))]} />);
-  await render(<Toggle label="Период" value={"week" as "week" | "month"} onChange={() => {}} options={{ week: "Неделя", month: "Месяц" }} />);
+  await render(<Segments label="Комната" value="all" onChange={() => {}} options={[{ value: "all", label: "Все" }, ...rooms.map((room) => ({ value: String(room.id), label: room.name }))]} />);
+  await render(<Segments label="Период" value={"week" as "week" | "month"} onChange={() => {}} options={{ week: "Неделя", month: "Месяц" }} />);
   expect(warn).not.toHaveBeenCalled();
 });
 
-test("Combobox: поиск без регистра и «ё», слова в любом порядке, Enter выбирает первое найденное", async () => {
+test("Select searchable: поиск без регистра и «ё», слова в любом порядке, Enter выбирает первое найденное", async () => {
   const onChange = vi.fn();
   const el = await render(
-    <Combobox
+    <Select
+          searchable
       label="Чат"
       value=""
       options={[
@@ -247,9 +247,9 @@ test("Combobox: поиск без регистра и «ё», слова в лю
   expect(onChange.mock.calls).toEqual([["b"]]);
 });
 
-test("Combobox: буква на закрытом поле начинает поиск и ничего не выбирает", async () => {
+test("Select searchable: буква на закрытом поле начинает поиск и ничего не выбирает", async () => {
   const onChange = vi.fn();
-  const el = await render(<Combobox label="Город" value="" options={MANY} onChange={onChange} />);
+  const el = await render(<Select searchable label="Город" value="" options={MANY} onChange={onChange} />);
   button(el).focus();
   await key("1");
   await key("2", button(el));
@@ -259,12 +259,12 @@ test("Combobox: буква на закрытом поле начинает по�
   expect(onChange).not.toHaveBeenCalled();
 });
 
-test("Combobox: длинный список рисуется частями, выбранная строка нарисована всегда", async () => {
-  const el = await render(<Combobox label="Город" value="" options={MANY} onChange={() => {}} />);
+test("Select searchable: длинный список рисуется частями, выбранная строка нарисована всегда", async () => {
+  const el = await render(<Select searchable label="Город" value="" options={MANY} onChange={() => {}} />);
   await press(button(el));
   await wait(500);
   expect(options().length).toBe(50);
-  const far = await render(<Combobox label="Город" value="c300" options={MANY} onChange={() => {}} />);
+  const far = await render(<Select searchable label="Город" value="c300" options={MANY} onChange={() => {}} />);
   await key("Escape");
   await wait(300);
   await press(button(far));
@@ -488,12 +488,12 @@ test("Checkbox и Switch: пока промис идёт, второй раз н
   }
 });
 
-test("Toggle: с текстом или только значками, имя значка остаётся для диктора", async () => {
+test("Segments: с текстом или только значками, имя значка остаётся для диктора", async () => {
   const onChange = vi.fn();
   const el = await render(
     <>
-      <Toggle label="Режим" value={"week" as "day" | "week"} onChange={onChange} options={{ day: "День", week: "Неделя" }} />
-      <Toggle
+      <Segments label="Режим" value={"week" as "day" | "week"} onChange={onChange} options={{ day: "День", week: "Неделя" }} />
+      <Segments
         iconOnly
         label="Вид"
         value={"grid" as "grid" | "table"}
@@ -530,8 +530,8 @@ test("Toggle: с текстом или только значками, имя з�
   expect(css).not.toMatch(/:is\(\.pui-card[^)]*\)[^{]*pui-segment/);
 });
 
-test("RadioGroup и Toggle: один выбран, значение наружу, занят выбираемый вариант", async () => {
-  for (const Control of [RadioGroup, Toggle] as (typeof RadioGroup)[]) {
+test("RadioGroup и Segments: один выбран, значение наружу, занят выбираемый вариант", async () => {
+  for (const Control of [RadioGroup, Segments] as (typeof RadioGroup)[]) {
     const saving = later();
     const onChange = vi.fn(() => saving.promise);
     const el = await render(<Control label="Состояние" value="open" options={STATUS} onChange={onChange} />);
@@ -615,12 +615,12 @@ test("ref и id указывают на сам элемент управлени
   const el = await render(
     <>
       <Select ref={keep("select")} id="select" label="1" value={NONE} options={STATUS} onChange={() => {}} />
-      <Combobox ref={keep("combobox")} id="combobox" label="2" value={NONE} options={STATUS} onChange={() => {}} />
+      <Select searchable ref={keep("combobox")} id="combobox" label="2" value={NONE} options={STATUS} onChange={() => {}} />
       <MultiSelect ref={keep("multi")} id="multi" label="3" value={[]} options={STATUS} onChange={() => {}} />
       <PeopleSelect ref={keep("person")} id="person" label="4" value="" options={PEOPLE} onChange={() => {}} />
       <Checkbox ref={keep("check")} id="check" label="5" checked onChange={() => {}} />
       <RadioGroup ref={keep("radio")} id="radio" label="6" value={NONE} options={STATUS} onChange={() => {}} />
-      <Toggle ref={keep("toggle")} id="toggle" label="7" value={NONE} options={STATUS} onChange={() => {}} />
+      <Segments ref={keep("toggle")} id="toggle" label="7" value={NONE} options={STATUS} onChange={() => {}} />
     </>
   );
   for (const name of ["select", "combobox", "multi", "person", "check", "radio", "toggle"]) {
@@ -643,12 +643,12 @@ export function Types() {
       <Select label="" value={text} onChange={setText} options={list} />
       <Select label="" value={text} onChange={setText} options={{ a: "А", b: "Б" }} />
       <Select label="" value={text} onChange={setText} options={[{ value: "a", label: "А" }]} />
-      <Combobox label="" value={status} onChange={(next) => setStatus(next)} options={[{ value: "open", label: "" }]} />
+      <Select searchable label="" value={status} onChange={(next) => setStatus(next)} options={[{ value: "open", label: "" }]} />
       <MultiSelect label="" value={many} onChange={setMany} options={STATUS} />
       <RadioGroup label="" value={status} onChange={setStatus} options={STATUS} />
-      <Toggle label="" value={status} onChange={setStatus} options={[{ value: "open", label: "" } as const]} />
-      <Toggle label="" value={status} onChange={setStatus} options={[{ value: "open", label: "", count: 3 }]} />
-      <Toggle multiple label="" value={many} onChange={setMany} options={STATUS} />
+      <Segments label="" value={status} onChange={setStatus} options={[{ value: "open", label: "" } as const]} />
+      <Segments label="" value={status} onChange={setStatus} options={[{ value: "open", label: "", count: 3 }]} />
+      <Segments multiple label="" value={many} onChange={setMany} options={STATUS} />
       {/* @ts-expect-error подписи нет */}
       <Select value={status} onChange={setStatus} options={STATUS} />
       {/* @ts-expect-error значения нет среди вариантов */}
@@ -657,14 +657,14 @@ export function Types() {
   );
 }
 
-test("variant=\"filter\": текст со стрелкой без подписи на экране, MultiSelect пишет «Первое +1», Combobox и PeopleSelect получают строку «Все»", async () => {
+test("variant=\"filter\": текст со стрелкой без подписи на экране, MultiSelect пишет «Первое +1», Select searchable и PeopleSelect получают строку «Все»", async () => {
   const picked: string[][] = [];
   const el = await render(
     <>
       <Select variant="filter" label="Сортировка" value="open" onChange={() => {}} options={STATUS} />
       <MultiSelect variant="filter" label="Статус" placeholder="Состояние" value={[]} onChange={() => {}} options={STATUS} />
       <MultiSelect variant="filter" label="Этап" placeholder="Этап" value={["open", "done"]} onChange={(next) => void picked.push(next)} options={STATUS} />
-      <Combobox variant="filter" label="Город" placeholder="Город" value={NONE} onChange={() => {}} options={STATUS} hint="Не показывается" />
+      <Select searchable variant="filter" label="Город" placeholder="Город" value={NONE} onChange={() => {}} options={STATUS} hint="Не показывается" />
       <PeopleSelect variant="filter" label="Автор" placeholder="Автор" value="" onChange={() => {}} options={PEOPLE} />
     </>
   );
@@ -711,7 +711,7 @@ test("списки: Select с пояснениями под правым кра�
       <Select label="Вид" value="" onChange={() => {}} options={[{ value: "a", label: "Отпуск", description: "От недели" }]} />
       <Select variant="filter" label="Сортировка" value="open" onChange={() => {}} options={STATUS} />
       <MultiSelect variant="filter" label="Статус" value={["open"]} onChange={() => {}} options={STATUS} />
-      <Combobox variant="filter" label="Город" value={NONE} onChange={() => {}} options={STATUS} />
+      <Select searchable variant="filter" label="Город" value={NONE} onChange={() => {}} options={STATUS} />
       <MultiSelect label="Теги" value={["open"]} onChange={() => {}} options={STATUS} />
       <PeopleMultiSelect label="Кто" value={["1"]} onChange={() => {}} options={PEOPLE} />
     </>
@@ -738,23 +738,23 @@ test("списки: Select с пояснениями под правым кра�
   expect(readFileSync("src/ui/css/50-choices.css", "utf8")).toMatch(/\.pui-choice-popup-hug \{[^}]*max-height: min\(var\(--available-height\), 176px\); \}/);
 });
 
-test("CSS: подпись варианта Toggle по центру, а не по базовой линии: значок и аватар стоят на одной высоте", () => {
+test("CSS: подпись варианта Segments по центру, а не по базовой линии: значок и аватар стоят на одной высоте", () => {
   expect(readFileSync("src/ui/css/50-choices.css", "utf8")).toMatch(/\n  \.pui-segment \{[^}]*display: flex; align-items: center; justify-content: center;/);
 });
 
-test("Toggle: по умолчанию переносится по строкам, wrap={false} держит один ряд", async () => {
+test("Segments: по умолчанию переносится по строкам, wrap={false} держит один ряд", async () => {
   const options = { week: "Неделя", month: "Месяц" };
-  const wrapped = await render(<Toggle label="Период" value="week" onChange={() => {}} options={options} />);
+  const wrapped = await render(<Segments label="Период" value="week" onChange={() => {}} options={options} />);
   expect(wrapped.querySelector(".pui-segments")!.classList.contains("pui-segments-wrap")).toBe(true);
-  const row = await render(<Toggle label="Период" value="week" onChange={() => {}} options={options} wrap={false} />);
+  const row = await render(<Segments label="Период" value="week" onChange={() => {}} options={options} wrap={false} />);
   expect(row.querySelector(".pui-segments")!.classList.contains("pui-segments-wrap")).toBe(false);
-  const icons = await render(<Toggle label="Вид" iconOnly value="week" onChange={() => {}} options={options} />);
+  const icons = await render(<Segments label="Вид" iconOnly value="week" onChange={() => {}} options={options} />);
   expect(icons.querySelector(".pui-segments")!.classList.contains("pui-segments-wrap")).toBe(false);
 });
 
-test("Toggle variant=chips: кнопки-пилюли, выбранная залита основным цветом, как выбранный чат в меню Пачки; несколько вариантов всегда чипами с галочкой у выбранных", async () => {
+test("Segments variant=chips: кнопки-пилюли, выбранная залита основным цветом, как выбранный чат в меню Пачки; несколько вариантов всегда чипами, без галочки", async () => {
   const options = { week: "Неделя", month: "Месяц" };
-  const el = await render(<Toggle label="Период" variant="chips" value="week" onChange={() => {}} options={options} />);
+  const el = await render(<Segments label="Период" variant="chips" value="week" onChange={() => {}} options={options} />);
   expect(el.querySelector(".pui-segments")!.classList.contains("pui-segments-chips")).toBe(true);
   const css = readFileSync("src/ui/css/50-choices.css", "utf8");
   // Невыбранный чип выглядит как кнопка с обводкой и как реакция: обводка, фон кнопки, тень в светлой теме; скругление берёт у сегмента
@@ -763,26 +763,61 @@ test("Toggle variant=chips: кнопки-пилюли, выбранная зал
   // При выборе обводка, фон и тень меняются вместе: обводка не перекрашивается раньше заливки
   expect(css).toMatch(/\n  \.pui-segment \{[^}]*transition: color 0\.15s var\(--pui-ease\), background-color 0\.15s var\(--pui-ease\), border-color 0\.15s var\(--pui-ease\), box-shadow 0\.15s var\(--pui-ease\);/);
   // Аватар стоит в скруглении чипа, чип из одного значка остаётся квадратным
-  expect(css).toContain(".pui-segments-chips .pui-segment:has(> .pui-segment-label > :is(.pui-avatar:first-child, .pui-segment-check:first-child + .pui-avatar)) { padding-left: 5px; }");
+  expect(css).toContain(".pui-segments-chips .pui-segment:has(> .pui-segment-label > .pui-avatar:first-child) { padding-left: 5px; }");
   expect(css).toContain(".pui-segments-chips.pui-segments-icons .pui-segment { width: 32px; height: 32px; padding: 0; border-radius: var(--pui-radius-s); }");
   // Выбранный под указателем не меняется; с multiple нажатие снимает выбор, и он темнеет
   expect(css).toContain(".pui-segments-chips[data-multiple] .pui-segment-place:hover > .pui-segment-input:checked:not(:disabled) + .pui-segment { background: var(--pui-primary-accent); }");
   // Фокус на выбранном виден: светлая обводка внутри заливки
   expect(css).toContain(".pui-segments-chips .pui-segment-input:checked:focus-visible + .pui-segment { outline-color: var(--pachca-primary-fg); outline-offset: -4px; }");
   // Сегменты в ряд значат «один из»: с multiple вид чипов встаёт сам, один вариант остаётся сегментами
-  const several = await render(<Toggle multiple label="Дни" value={["week"]} onChange={() => {}} options={options} />);
+  const several = await render(<Segments multiple label="Дни" value={["week"]} onChange={() => {}} options={options} />);
   expect(several.querySelector(".pui-segments")!.classList.contains("pui-segments-chips")).toBe(true);
-  const one = await render(<Toggle label="Период" value="week" onChange={() => {}} options={options} />);
+  const one = await render(<Segments label="Период" value="week" onChange={() => {}} options={options} />);
   expect(one.querySelector(".pui-segments")!.classList.contains("pui-segments-chips")).toBe(false);
-  // Галочка у выбранного отличает выбор нескольких от выбора одного: место под неё есть в каждом чипе с multiple и только там
-  expect(several.querySelectorAll(".pui-segment-label > .pui-segment-check:first-child > .pui-icon")).toHaveLength(2);
-  expect(several.querySelector(".pui-segment-check")!.getAttribute("aria-hidden")).toBe("true");
-  expect(el.querySelector(".pui-segment-check")).toBeNull();
-  expect(one.querySelector(".pui-segment-check")).toBeNull();
-  const icons = await render(<Toggle multiple iconOnly label="Дни" value={["week"]} onChange={() => {}} options={options} />);
-  expect(icons.querySelector(".pui-segment-check")).toBeNull();
-  // Место раскрывается вместе с заливкой: ширина, отступ и прозрачность меняются за то же время, что фон и обводка чипа
-  expect(css).toContain(".pui-segment-check { display: flex; justify-content: center; width: 0; margin-inline-end: -6px; overflow: hidden; opacity: 0; transition: width 0.15s var(--pui-ease), margin 0.15s var(--pui-ease), opacity 0.15s var(--pui-ease); }");
-  expect(css).toContain(".pui-segment-input:checked + .pui-segment .pui-segment-check { width: 14px; margin-inline-end: 0; opacity: 1; }");
-  expect(css).toContain(".pui-segment-input:checked + .pui-segment .pui-segment-check:has(+ .pui-avatar) { margin-inline-start: 5px; }");
+  // Галочки у выбранного нет: чип при выборе ширину не меняет и соседние не сдвигает
+  expect(several.querySelector(".pui-segment-check")).toBeNull();
+  expect(css).not.toContain("pui-segment-check");
+});
+
+test("Select variant=\"filter\" с allLabel: первой строкой «Все…», она сбрасывает выбор в пустую строку", async () => {
+  const onChange = vi.fn();
+  function App() {
+    const [value, setValue] = useState<keyof typeof STATUS | "">("");
+    return (
+      <Select
+        variant="filter"
+        label="Состояние"
+        allLabel="Все состояния"
+        value={value}
+        options={STATUS}
+        onChange={(next) => {
+          onChange(next);
+          setValue(next);
+        }}
+      />
+    );
+  }
+  const el = await render(<App />);
+  expect(button(el).textContent).toBe("Все состояния");
+  expect(el.querySelector(".pui-field-filter")!.classList.contains("pui-field-filter-quiet")).toBe(true);
+  await press(button(el));
+  await wait(500);
+  expect(titles()).toEqual(["Все состояния", "Открыта", "В работе", "Закрыта"]);
+  await press(option("В работе"));
+  expect(button(el).textContent).toBe("В работе");
+  expect(el.querySelector(".pui-field-filter")!.classList.contains("pui-field-filter-quiet")).toBe(false);
+  await press(button(el));
+  await wait(500);
+  await press(option("Все состояния"));
+  expect(onChange.mock.calls).toEqual([["work"], [""]]);
+  expect(button(el).textContent).toBe("Все состояния");
+  expect(errors).toEqual([]);
+});
+
+test("Select: в обычном поле строки «Все…» нет, allLabel действует только в фильтре", async () => {
+  const el = await render(<Select label="Состояние" allLabel="Все состояния" value={NONE} onChange={() => {}} options={STATUS} />);
+  expect(button(el).textContent).toBe("Выберите значение");
+  await press(button(el));
+  await wait(500);
+  expect(titles()).toEqual(["Открыта", "В работе", "Закрыта"]);
 });

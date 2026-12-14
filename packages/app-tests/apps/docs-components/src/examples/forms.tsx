@@ -2,11 +2,11 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
 import {
   addDays,
+  AnswersInput,
+  type AnswersInputItem,
   Button,
-  DatePicker,
   Card,
   Checkbox,
-  Combobox,
   CopyField,
   DateInput,
   DateRangeInput,
@@ -14,6 +14,7 @@ import {
   FileInput,
   Form,
   FormDialog,
+  Grid,
   Icon,
   IconButton,
   Input,
@@ -27,13 +28,13 @@ import {
   RangeSlider,
   Row,
   SearchInput,
+  Segments,
   Select,
   Slider,
   Stack,
   Switch,
   Textarea,
   TimeInput,
-  Toggle,
   toast,
   today,
   useForm,
@@ -179,7 +180,7 @@ export function NumberInputExample() {
 export function SearchInputExample() {
   const [query, setQuery] = useState("монитор");
   return (
-    <SearchInput label="Поиск заявок" placeholder="Название или автор…" value={query} onChange={setQuery} />
+    <SearchInput ariaLabel="Поиск заявок" placeholder="Название или автор…" value={query} onChange={setQuery} />
   );
 }
 
@@ -194,8 +195,7 @@ export function DateRangeInputExample() {
     <DateRangeInput
       label="Отпуск"
       hint="Руководитель получит заявку сразу"
-      from={range.from}
-      to={range.to}
+      value={range}
       onChange={setRange}
     />
   );
@@ -225,10 +225,11 @@ export function SelectExample() {
   );
 }
 
-export function ComboboxExample() {
+export function SelectSearchableExample() {
   const [city, setCity] = useState("");
   return (
-    <Combobox
+    <Select
+          searchable
       label="Город"
       placeholder="Выберите город"
       value={city}
@@ -333,12 +334,12 @@ export function RadioGroupExample() {
   );
 }
 
-export function ToggleExample() {
+export function SegmentsExample() {
   const [period, setPeriod] = useState<"week" | "month" | "quarter">("month");
   const [days, setDays] = useState<string[]>(["mon", "wed"]);
   return (
     <Stack>
-      <Toggle
+      <Segments
         label="Период отчёта"
         value={period}
         onChange={setPeriod}
@@ -348,7 +349,7 @@ export function ToggleExample() {
           { value: "quarter", label: "Квартал", count: 40 },
         ]}
       />
-      <Toggle multiple label="Дни дежурства" value={days} onChange={setDays} options={{ mon: "Пн", tue: "Вт", wed: "Ср", thu: "Чт", fri: "Пт" }} />
+      <Segments multiple label="Дни дежурства" value={days} onChange={setDays} options={{ mon: "Пн", tue: "Вт", wed: "Ср", thu: "Чт", fri: "Пт" }} />
     </Stack>
   );
 }
@@ -444,8 +445,25 @@ export function OtpInputExample() {
   return <OtpInput label="Код из СМС" hint="Шесть цифр, код можно вставить целиком" value={code} onChange={setCode} onComplete={(done) => check({ code: done })} />;
 }
 
-export function CalendarExample() {
+export function DateInputInlineExample() {
   const [date, setDate] = useState(addDays(today(), 2));
   // Близкие даты: стрелки года не нужны, Shift+PageDown всё равно листает год
-  return <DatePicker label="Дата приёма" value={date} onChange={setDate} min={today()} max={addDays(today(), 60)} yearArrows={false} />;
+  return <DateInput inline label="Дата приёма" value={date} onChange={setDate} min={today()} max={addDays(today(), 60)} yearArrows={false} />;
+}
+
+export function AnswersInputExample() {
+  const form = useForm({
+    options: [] as AnswersInputItem[],
+    quiz: [
+      { id: "mon", label: "В понедельник", correct: true },
+      { id: "fri", label: "В пятницу" },
+      { id: "sat", label: "В субботу" },
+    ] as AnswersInputItem[],
+  });
+  return (
+    <Grid min={300}>
+      <AnswersInput label="Варианты ответа" required images max={6} hint="Картинку можно приложить к тексту или оставить вместо него" {...form.field("options")} />
+      <AnswersInput label="Варианты викторины" correct="one" hint="Отметьте слева правильный ответ" {...form.field("quiz")} />
+    </Grid>
+  );
 }

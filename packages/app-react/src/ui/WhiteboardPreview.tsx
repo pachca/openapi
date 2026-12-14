@@ -7,14 +7,14 @@ export interface WhiteboardPreviewProps extends Base<SVGSVGElement> {
   /** Элементы доски, те же, что у `Whiteboard` */
   items: readonly WhiteboardItem[];
   /** Что на картинке, для программ чтения с экрана. Без подписи миниатюра считается украшением */
-  label?: string;
+  ariaLabel?: string;
 }
 
 /**
  * Миниатюра доски: вся доска целиком в рамке 16:10, без текста стикеров. Для карточки доски в списке и для выбора шаблона.
  * Нажать на неё нельзя: положите её в `Card` или `ListItem` с переходом.
  */
-export function WhiteboardPreview({ items, label, className, style, id, ref }: WhiteboardPreviewProps) {
+export function WhiteboardPreview({ items, ariaLabel: label, className, style, id, ref }: WhiteboardPreviewProps) {
   const byId = new Map(items.map((item) => [item.id, item]));
   const box = unionOf(items, byId) ?? { x: 0, y: 0, w: 480, h: 300 };
   const pad = Math.max(box.w, box.h) * 0.06 + 12;

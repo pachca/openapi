@@ -54,8 +54,8 @@ export function IconButtonExample() {
       />
       <IconButton icon="settings" label="Настройки" render={<Link to="/settings" />} />
       <IconButton icon="panel-left" label="Разделы" tone="default" onClick={() => toast("Открыли разделы")} />
-      <IconButton icon="x" label="Убрать адрес" size="lg" onClick={() => toast("Адрес убран")} />
-      <IconButton icon="trash" label="Удалить" tone="danger" onClick={() => toast("Заявка удалена")} />
+      <IconButton icon="x" label="Убрать адрес" size={36} onClick={() => toast("Адрес убран")} />
+      <IconButton icon="trash" label="Удалить" danger onClick={() => toast("Заявка удалена")} />
     </Row>
   );
 }
@@ -70,7 +70,7 @@ export function MenuExample() {
         { label: "Без уведомлений", icon: "bell-off", checked: muted, onSelect: () => setMuted(!muted) },
         { label: "Открыть архив", icon: "archive", render: <Link to="/archive" /> },
         "divider",
-        { label: "Удалить", icon: "trash", tone: "red", onSelect: () => toast("Заявка удалена") },
+        { label: "Удалить", icon: "trash", danger: true, onSelect: () => toast("Заявка удалена") },
       ]}
     />
   );
@@ -136,7 +136,7 @@ export function CopyButtonExample() {
 
 export function ButtonGroupExample() {
   return (
-    <ButtonGroup label="Решение по заявке">
+    <ButtonGroup ariaLabel="Решение по заявке">
       <Button onClick={() => toast("Заявка принята")}>Принять</Button>
       <Button onClick={() => toast("Отправили на доработку")}>На доработку</Button>
       <Button onClick={() => toast("Заявка отклонена")}>Отклонить</Button>
@@ -151,7 +151,7 @@ export function ContextMenuExample() {
         { label: "Открыть", icon: "eye", onSelect: () => toast("Открыли заявку") },
         { label: "Изменить", icon: "edit", onSelect: () => toast("Изменили заявку") },
         "divider",
-        { label: "Удалить", icon: "trash", tone: "red", onSelect: () => toast("Заявку удалили") },
+        { label: "Удалить", icon: "trash", danger: true, onSelect: () => toast("Заявку удалили") },
       ]}
     >
       <Card title="Монитор 27 дюймов" description="Нажмите правой кнопкой, на телефоне долгим нажатием" />

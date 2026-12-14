@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Attachment, CodeBlock, Form, Gallery, Markdown, Marker, Message, MessageScroller, Row, Textarea, toast } from "@pachca/app-react/ui";
+import { Attachment, CodeBlock, Form, Gallery, Markdown, MessageDivider, Message, MessageList, Row, Textarea, toast } from "@pachca/app-react/ui";
 
 type Sent = { id: number; text: string; time: string };
 const now = () => new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
@@ -15,8 +15,8 @@ export function ChatScreen() {
   const [sent, setSent] = useState<Sent[]>([]);
   return (
     <>
-      <MessageScroller label="Переписка отдела закупок" height="fill">
-        <Marker>Вчера</Marker>
+      <MessageList ariaLabel="Переписка отдела закупок" height="fill">
+        <MessageDivider>Вчера</MessageDivider>
         <Message name="Дарья Титова" time="17:02">
           <Markdown text={"Заявки за неделю:\n- монитор 27 дюймов\n- кресло для переговорной"} />
         </Message>
@@ -30,12 +30,12 @@ export function ChatScreen() {
           Собрал выгрузку для бухгалтерии:
           <CodeBlock code={"SELECT title, amount\nFROM requests\nWHERE status = 'approved'\nORDER BY amount DESC;"} />
         </Message>
-        <Marker tone="primary">Новые сообщения</Marker>
-        <Marker>Сегодня</Marker>
+        <MessageDivider tone="primary">Новые сообщения</MessageDivider>
+        <MessageDivider>Сегодня</MessageDivider>
         <Message name="Игорь Смирнов" time="10:40">
           Фото нового офиса
           <Gallery
-            label="Фото нового офиса"
+            ariaLabel="Фото нового офиса"
             images={[
               { src: "/office.jpg", alt: "Рабочие места", width: 640, height: 360 },
               { src: "/plan.jpg", alt: "План этажа", width: 360, height: 540 },
@@ -49,7 +49,7 @@ export function ChatScreen() {
             {message.text}
           </Message>
         ))}
-      </MessageScroller>
+      </MessageList>
       <Form
         submit="Отправить"
         disabled={!text.trim()}

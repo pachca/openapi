@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from "@tanstack/react-router";
-import { Button, Empty, ErrorScreen, NavTab, NavTabs, Page } from "@pachca/app-react/ui";
+import { Button, Empty, ErrorScreen, NavTabs, Page } from "@pachca/app-react/ui";
 import { ConnectionBar } from "./ConnectionBar";
 import { AskScreen } from "./screens/Ask";
 import { ListScreen } from "./screens/List";
@@ -12,10 +12,7 @@ const root = createRootRoute({
   component: () => (
     <Page
       tabs={
-        <NavTabs>
-          <NavTab render={<Link to="/requests" />}>Заявки</NavTab>
-          <NavTab render={<Link to="/search" />}>Каталог</NavTab>
-        </NavTabs>
+        <NavTabs items={[{ label: "Заявки", render: <Link to="/requests" /> }, { label: "Каталог", render: <Link to="/search" /> }]} />
       }
       actions={
         <Button variant="primary" icon="plus" render={<Link to="/requests/new" />}>
@@ -51,7 +48,7 @@ const split = createRoute({ getParentRoute: () => root, path: "/split", componen
 export const router = createRouter({
   routeTree: root.addChildren([home, list, request, add, search, ask, split]),
   defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} onRetry={reset} />,
-  defaultNotFoundComponent: () => <Empty title="Такого экрана нет" action={<Button render={<Link to="/requests" />}>К заявкам</Button>} />,
+  defaultNotFoundComponent: () => <Empty title="Такого экрана нет" actions={<Button render={<Link to="/requests" />}>К заявкам</Button>} />,
 });
 
 declare module "@tanstack/react-router" {

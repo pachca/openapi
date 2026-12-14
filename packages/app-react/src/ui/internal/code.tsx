@@ -136,7 +136,7 @@ export function CodeFrame({ code, language, label, className, style, id, ref }: 
       <div className="pui-md-pre-head">
         <span className="pui-md-lang">{lang}</span>
         <span className="pui-md-pre-actions">
-          <IconButton icon={wrapped ? "move-horizontal" : "wrap-text"} label={wrapped ? "Не переносить строки" : "Переносить строки"} size="sm" className="pui-md-wrap" onClick={toggle} />
+          <IconButton icon={wrapped ? "move-horizontal" : "wrap-text"} label={wrapped ? "Не переносить строки" : "Переносить строки"} size={24} className="pui-md-wrap" onClick={toggle} />
           <CopyButton value={code} size="sm" label="Скопировать код" copiedLabel="Сниппет кода скопирован" />
         </span>
       </div>

@@ -54,7 +54,7 @@ export interface PersonCardProps extends Base<HTMLDivElement> {
   /** Сотрудник. Пока `undefined`, карточка рисует заготовку, `null` значит «Сотрудник не найден» */
   person: PersonCardPerson | null | undefined;
   /** На что навести: `Person`, `Avatar` или имя */
-  children: ReactElement;
+  trigger: ReactElement;
   /** Кнопки внизу обычного размера: «Написать», «Профиль». Видны и пока сотрудник грузится, как в Пачке; у ненайденного их нет. Нажатие закрывает карточку */
   actions?: ReactNode;
   /** Карточку открыли или закрыли: удобно загрузить сотрудника только при открытии */
@@ -124,7 +124,7 @@ function PersonTags({ tags }: { tags: readonly (string | PersonCardTag)[] }) {
 }
 
 /** Карточка сотрудника при наведении или нажатии на его имя или аватар: должность, статус, контакты и кнопки, как в Пачке. */
-export function PersonCard({ person, children, actions, onOpenChange, className, style, id, ref }: PersonCardProps) {
+export function PersonCard({ person, trigger: children, actions, onOpenChange, className, style, id, ref }: PersonCardProps) {
   const [open, setOpen] = useState(false);
   const current = useRef(false);
   const by = useRef<"hover" | "focus" | "press">("press");

@@ -139,7 +139,7 @@ test("подписи оси прореживаются по ширине: в у�
 });
 
 test("BarChart: подпись для диктора, таблица со значениями, легенда для двух рядов", async () => {
-  await show(<BarChart label="Выручка по месяцам" data={MONTHS} category={(m) => m.month} series={money} format="currency" />);
+  await show(<BarChart ariaLabel="Выручка по месяцам" data={MONTHS} category={(m) => m.month} series={money} format="currency" />);
   const figure = $("figure");
   expect(figure.getAttribute("aria-label")).toBe("Выручка по месяцам");
   const plot = $(".pui-chart-plot");
@@ -168,7 +168,7 @@ test("BarChart: один ряд без легенды, высота задаёт
     { day: "2026-12-01", count: 12 },
     { day: "2026-12-02", count: -3 },
   ];
-  await show(<BarChart label="Заявки" data={data} category={(d) => d.day} series={[{ label: "Заявки", value: (d) => d.count }]} height={180} />);
+  await show(<BarChart ariaLabel="Заявки" data={data} category={(d) => d.day} series={[{ label: "Заявки", value: (d) => d.count }]} height={180} />);
   expect(el.querySelector(".pui-chart-legend")).toBeNull();
   expect($<HTMLElement>("figure").style.getPropertyValue("--pui-chart-height")).toBe("180px");
   expect(el.querySelector(".pui-bar-cap")).toBeNull();
@@ -177,19 +177,19 @@ test("BarChart: один ряд без легенды, высота задаёт
     ["1 декабря 2026", "12"],
     ["2 декабря 2026", "-3"],
   ]);
-  await show(<BarChart label="Заявки" data={data} category={(d) => d.day} values series={[{ label: "Заявки", value: (d) => d.count }]} />);
+  await show(<BarChart ariaLabel="Заявки" data={data} category={(d) => d.day} showValues series={[{ label: "Заявки", value: (d) => d.count }]} />);
   expect(all(".pui-bar-cap").map((cap) => cap.textContent)).toEqual(["12", "-3"]);
-  await show(<BarChart label="Заявки" data={MONTHS} category={(m) => m.month} values series={money} />);
+  await show(<BarChart ariaLabel="Заявки" data={MONTHS} category={(m) => m.month} showValues series={money} />);
   expect(el.querySelector(".pui-bar-cap")).toBeNull();
 });
 
 test("BarChart: цвета рядов по порядку, седьмой серый с предупреждением, свой цвет сильнее", async () => {
   const series = Array.from({ length: 7 }, (_, i) => ({ label: `Ряд ${i + 1}`, value: () => i + 1 }));
-  await show(<BarChart label="Ряды" data={[{}]} category={() => "Итог"} series={series} />);
+  await show(<BarChart ariaLabel="Ряды" data={[{}]} category={() => "Итог"} series={series} />);
   const tones = all(".pui-chart-legend .pui-chart-key").map((key) => [...key.classList].find((name) => /^pui-chart-(?!key)/.test(name)));
   expect(tones).toEqual(["pui-chart-blue", "pui-chart-green", "pui-chart-yellow", "pui-chart-purple", "pui-chart-red", "pui-chart-cyan", "pui-chart-gray"]);
   expect(warns.mock.calls.join(" ")).toContain("больше 6 рядов");
-  await show(<BarChart label="Ряды" data={[{}]} category={() => "Итог"} series={[{ label: "А", value: () => 1, tone: "red" }, { label: "Б", value: () => 2 }]} />);
+  await show(<BarChart ariaLabel="Ряды" data={[{}]} category={() => "Итог"} series={[{ label: "А", value: () => 1, tone: "red" }, { label: "Б", value: () => 2 }]} />);
   expect(all(".pui-chart-legend .pui-chart-key").map((key) => key.className)).toEqual([
     "pui-chart-key pui-chart-key-bar pui-chart-red",
     "pui-chart-key pui-chart-key-bar pui-chart-green",
@@ -197,26 +197,26 @@ test("BarChart: цвета рядов по порядку, седьмой сер
 });
 
 test("BarChart: пока данных нет, заготовка, пустые данные и одни пропуски показывают «Нет данных»", async () => {
-  await show(<BarChart label="Заявки" data={undefined as Month[] | undefined} category={(m) => m.month} series={money} />);
+  await show(<BarChart ariaLabel="Заявки" data={undefined as Month[] | undefined} category={(m) => m.month} series={money} />);
   expect($("figure").getAttribute("aria-busy")).toBe("true");
   expect(all(".pui-chart-wait-bar")).toHaveLength(5);
   expect(el.textContent).toContain("Загрузка");
   expect(el.querySelector("table")).toBeNull();
   expect($(".pui-chart-plot").hasAttribute("tabindex")).toBe(false);
-  await show(<BarChart label="Заявки" data={[] as Month[]} category={(m) => m.month} series={money} />);
+  await show(<BarChart ariaLabel="Заявки" data={[] as Month[]} category={(m) => m.month} series={money} />);
   expect($(".pui-chart-empty").textContent).toBe("Нет данных");
   expect(el.querySelector(".pui-chart-legend")).toBeNull();
   expect($("figure").hasAttribute("aria-busy")).toBe(false);
-  await show(<BarChart label="Заявки" data={[{ month: "2026-12", income: Number.NaN, spend: null }]} category={(m) => m.month} series={money} empty="Заявок не было" />);
+  await show(<BarChart ariaLabel="Заявки" data={[{ month: "2026-12", income: Number.NaN, spend: null }]} category={(m) => m.month} series={money} empty="Заявок не было" />);
   expect($(".pui-chart-empty").textContent).toBe("Заявок не было");
-  await show(<BarChart label="Заявки" orientation="horizontal" data={undefined as Month[] | undefined} category={(m) => m.month} series={money} />);
+  await show(<BarChart ariaLabel="Заявки" orientation="horizontal" data={undefined as Month[] | undefined} category={(m) => m.month} series={money} />);
   expect(all(".pui-bar-wait")).toHaveLength(5);
-  await show(<BarChart label="Заявки" orientation="horizontal" data={[] as Month[]} category={(m) => m.month} series={money} />);
+  await show(<BarChart ariaLabel="Заявки" orientation="horizontal" data={[] as Month[]} category={(m) => m.month} series={money} />);
   expect($(".pui-chart-empty").textContent).toBe("Нет данных");
 });
 
 test("BarChart: стрелки выбирают столбец, подсказка и строка для диктора, Escape и прокрутка прячут", async () => {
-  await show(<BarChart label="Выручка" data={MONTHS} category={(m) => m.month} series={money} format="currency" />);
+  await show(<BarChart ariaLabel="Выручка" data={MONTHS} category={(m) => m.month} series={money} format="currency" />);
   const plot = $(".pui-chart-plot");
   await press(plot, "ArrowRight");
   expect(all(".pui-bar-band")[0]!.hasAttribute("data-active")).toBe(true);
@@ -245,7 +245,7 @@ test("BarChart: стрелки выбирают столбец, подсказк
 });
 
 test("BarChart: мышь над столбцом показывает подсказку без строки для диктора, уход прячет, касание оставляет", async () => {
-  await show(<BarChart label="Выручка" data={MONTHS} category={(m) => m.month} series={money} />);
+  await show(<BarChart ariaLabel="Выручка" data={MONTHS} category={(m) => m.month} series={money} />);
   await pointer(all(".pui-bar-band")[2]!, "pointermove");
   expect(tip()!.querySelector(".pui-chart-tip-title")!.textContent).toBe("Декабрь 2026");
   expect(live()).toBe("");
@@ -258,7 +258,7 @@ test("BarChart: мышь над столбцом показывает подск
 });
 
 test("BarChart: стопкой, в подсказке каждый ряд и «Всего», зазор у частей кроме нижней", async () => {
-  await show(<BarChart label="Заявки" data={MONTHS} category={(m) => m.month} series={money} stacked />);
+  await show(<BarChart ariaLabel="Заявки" data={MONTHS} category={(m) => m.month} series={money} stacked />);
   expect(all("thead th").map((th) => th.textContent)).toEqual(["Выручка", "Расходы", "Всего"]);
   expect(cells()[0]).toEqual(["Октябрь 2026", `12${NB}500`, `4${NB}990`, `17${NB}490`]);
   const band = all(".pui-bar-band")[0]!;
@@ -275,7 +275,7 @@ test("BarChart: стопкой, в подсказке каждый ряд и «�
 
 test("BarChart: Enter и нажатие на столбец отдают строку данных, отказ становится уведомлением", async () => {
   const onClick = vi.fn((row: Month) => (row.month === "2026-12" ? Promise.reject(new Error("Нет доступа к отчёту")) : undefined));
-  await show(<BarChart label="Выручка" data={MONTHS} category={(m) => m.month} series={money} onClick={onClick} />);
+  await show(<BarChart ariaLabel="Выручка" data={MONTHS} category={(m) => m.month} series={money} onClick={onClick} />);
   expect($("figure").classList.contains("pui-chart-clickable")).toBe(true);
   const plot = $(".pui-chart-plot");
   await press(plot, "Enter");
@@ -296,7 +296,7 @@ test("BarChart лёжа: подпись, столбец и число, стре�
     { team: "Служба поддержки клиентов", change: 12.5 },
     { team: "Закупки", change: -4.2 },
   ];
-  await show(<BarChart label="Изменение" orientation="horizontal" data={data} category={(d) => d.team} format="percent" series={[{ label: "Изменение", value: (d) => d.change }]} />);
+  await show(<BarChart ariaLabel="Изменение" orientation="horizontal" data={data} category={(d) => d.team} format="percent" series={[{ label: "Изменение", value: (d) => d.change }]} />);
   expect($("figure").classList.contains("pui-bar-solo")).toBe(true);
   expect(all(".pui-bar-text").map((text) => text.getAttribute("title"))).toEqual(["Служба поддержки клиентов", "Закупки"]);
   expect(all(".pui-bar-value").map((value) => value.textContent)).toEqual(["12,5%", "-4,2%"]);
@@ -318,12 +318,12 @@ test("BarChart лёжа: подпись, столбец и число, стре�
 });
 
 test("BarChart лёжа: несколько рядов по строке на ряд с числом у каждого, стопкой одно число суммы", async () => {
-  await show(<BarChart label="План и факт" orientation="horizontal" data={MONTHS} category={(m) => m.month} series={money} />);
+  await show(<BarChart ariaLabel="План и факт" orientation="horizontal" data={MONTHS} category={(m) => m.month} series={money} />);
   expect($("figure").classList.contains("pui-bar-solo")).toBe(false);
   expect(all(".pui-bar-row")[0]!.querySelectorAll(".pui-bar-line")).toHaveLength(2);
   expect(el.querySelector(".pui-bar-head")).toBeNull();
   expect(all(".pui-bar-value").map((value) => value.textContent)).toEqual([`12${NB}500`, `4${NB}990`, `18${NB}000`, `9${NB}000`, `7${NB}000`]);
-  await show(<BarChart label="Стопкой" orientation="horizontal" stacked data={MONTHS} category={(m) => m.month} series={money} />);
+  await show(<BarChart ariaLabel="Стопкой" orientation="horizontal" stacked data={MONTHS} category={(m) => m.month} series={money} />);
   expect(all(".pui-bar-row")[0]!.querySelectorAll(".pui-bar-line")).toHaveLength(1);
   expect(all(".pui-bar-value").map((value) => value.textContent)).toEqual([`17${NB}490`, `18${NB}000`, `16${NB}000`]);
   expect(all(".pui-bar-head").map((value) => value.textContent)).toEqual([`17${NB}490`, `18${NB}000`, `16${NB}000`]);
@@ -331,7 +331,7 @@ test("BarChart лёжа: несколько рядов по строке на р
 
 test("BarChart: сто столбцов в узком месте рисуются, подписей под осью меньше", async () => {
   const data = Array.from({ length: 100 }, (_, i) => ({ name: `Неделя ${i + 1}`, value: i }));
-  await show(<BarChart label="Недели" data={data} category={(d) => d.name} series={[{ label: "Заявки", value: (d) => d.value }]} />);
+  await show(<BarChart ariaLabel="Недели" data={data} category={(d) => d.name} series={[{ label: "Заявки", value: (d) => d.value }]} />);
   expect(all(".pui-bar-band")).toHaveLength(100);
   expect($(".pui-bar-bands").classList.contains("pui-bar-dense")).toBe(true);
   const ticks = all(".pui-chart-xtick").map((tick) => tick.textContent);
@@ -354,7 +354,7 @@ test("LineChart: пропуск рвёт линию, точка на конце 
     { label: "Открыто", value: (d: Day) => d.a },
     { label: "Закрыто", value: (d: Day) => d.b },
   ];
-  await show(<LineChart label="Заявки" data={data} category={(d) => d.day} series={series} />);
+  await show(<LineChart ariaLabel="Заявки" data={data} category={(d) => d.day} series={series} />);
   const paths = all(".pui-line-path");
   expect(paths).toHaveLength(2);
   expect(paths[0]!.getAttribute("d")!.match(/M/g)).toHaveLength(2);
@@ -364,7 +364,7 @@ test("LineChart: пропуск рвёт линию, точка на конце 
   expect(all(".pui-chart-legend .pui-chart-key-line")).toHaveLength(2);
   expect(all(".pui-chart-xtick")[0]!.textContent).toBe("1 дек");
   expect(cells()[2]).toEqual(["3 декабря 2026", "—", "4"]);
-  await show(<LineChart label="Заявки" data={data} category={(d) => d.day} series={series} area />);
+  await show(<LineChart ariaLabel="Заявки" data={data} category={(d) => d.day} series={series} area />);
   expect(all(".pui-line-fill")).toHaveLength(2);
   expect(all(".pui-line-fill")[0]!.getAttribute("d")!.match(/Z/g)).toHaveLength(2);
   const plot = $(".pui-chart-plot");
@@ -379,19 +379,19 @@ test("LineChart: пропуск рвёт линию, точка на конце 
 
 test("LineChart: год по дням, одна точка, заготовка и пусто", async () => {
   const year = Array.from({ length: 365 }, (_, i) => ({ day: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), v: i % 50 }));
-  await show(<LineChart label="Год" data={year} category={(d) => d.day} series={[{ label: "Сотрудники", value: (d) => d.v }]} />);
+  await show(<LineChart ariaLabel="Год" data={year} category={(d) => d.day} series={[{ label: "Сотрудники", value: (d) => d.v }]} />);
   const ticks = all(".pui-chart-xtick").map((tick) => tick.textContent);
   expect(ticks.length).toBeLessThan(15);
   expect(ticks[0]).toBe("1 янв");
   expect(ticks[ticks.length - 1]).toBe("31 дек");
   expect(cells()).toHaveLength(365);
   expect(all(".pui-line-dot")).toHaveLength(1);
-  await show(<LineChart label="Одна" data={[{ day: "2026-12-02", v: 3 }]} category={(d) => d.day} series={[{ label: "Сотрудники", value: (d) => d.v }]} />);
+  await show(<LineChart ariaLabel="Одна" data={[{ day: "2026-12-02", v: 3 }]} category={(d) => d.day} series={[{ label: "Сотрудники", value: (d) => d.v }]} />);
   expect(all(".pui-line-dot")).toHaveLength(1);
   expect($<HTMLElement>(".pui-line-dot").style.left).toBe("50%");
-  await show(<LineChart label="Год" data={undefined as { day: string; v: number }[] | undefined} category={(d) => d.day} series={[{ label: "Сотрудники", value: (d) => d.v }]} />);
+  await show(<LineChart ariaLabel="Год" data={undefined as { day: string; v: number }[] | undefined} category={(d) => d.day} series={[{ label: "Сотрудники", value: (d) => d.v }]} />);
   expect(all(".pui-chart-wait-bar")).toHaveLength(5);
-  await show(<LineChart label="Год" data={[]} category={(d: { day: string }) => d.day} series={[{ label: "Сотрудники", value: () => 1 }]} />);
+  await show(<LineChart ariaLabel="Год" data={[]} category={(d: { day: string }) => d.day} series={[{ label: "Сотрудники", value: () => 1 }]} />);
   expect($(".pui-chart-empty").textContent).toBe("Нет данных");
 });
 
@@ -407,7 +407,7 @@ const PARTS: Part[] = [
 ];
 
 test("DonutChart: больше шести частей складываются в «Другое», доли вместе 100%, сумма в центре", async () => {
-  await show(<DonutChart label="Расходы" data={PARTS} category={(p) => p.name} value={(p) => p.sum} format="currency" />);
+  await show(<DonutChart ariaLabel="Расходы" data={PARTS} category={(p) => p.name} value={(p) => p.sum} format="currency" />);
   const names = all(".pui-donut-name").map((name) => name.textContent);
   expect(names).toEqual(["Зарплаты", "Аренда офиса", "Сервисы", "Реклама", "Командировки", "Другое"]);
   expect(all(".pui-donut-value")[5]!.textContent).toBe(`76${NB}400${NB}₽`);
@@ -425,7 +425,7 @@ test("DonutChart: больше шести частей складываются 
 
 test("DonutChart: выбор части стрелками и мышью, в центре её значение и доля, Enter отдаёт строку, «Другое» не нажимается", async () => {
   const onClick = vi.fn();
-  await show(<DonutChart label="Расходы" data={PARTS.slice(0, 3)} category={(p) => p.name} value={(p) => p.sum} centerLabel="За год" onClick={onClick} />);
+  await show(<DonutChart ariaLabel="Расходы" data={PARTS.slice(0, 3)} category={(p) => p.name} value={(p) => p.sum} centerLabel="За год" onClick={onClick} />);
   expect($(".pui-donut-center span").textContent).toBe("За год");
   const body = $(".pui-donut-body");
   expect(body.getAttribute("role")).toBe("group");
@@ -442,7 +442,7 @@ test("DonutChart: выбор части стрелками и мышью, в ц�
   expect(all(".pui-donut-legend li")[2]!.hasAttribute("data-active")).toBe(true);
   await click(all(".pui-donut-legend li")[0]!);
   expect(onClick).toHaveBeenLastCalledWith(PARTS[0]);
-  await show(<DonutChart label="Расходы" data={PARTS} category={(p) => p.name} value={(p) => p.sum} onClick={onClick} />);
+  await show(<DonutChart ariaLabel="Расходы" data={PARTS} category={(p) => p.name} value={(p) => p.sum} onClick={onClick} />);
   onClick.mockClear();
   await press($(".pui-donut-body"), "End");
   await press($(".pui-donut-body"), "Enter");
@@ -450,22 +450,22 @@ test("DonutChart: выбор части стрелками и мышью, в ц�
 });
 
 test("DonutChart: отрицательные пропущены с предупреждением, нули и пусто, заготовка", async () => {
-  await show(<DonutChart label="Части" data={[{ n: "А", v: 3 }, { n: "Б", v: -2 }, { n: "В", v: 0 }]} category={(p) => p.n} value={(p) => p.v} />);
+  await show(<DonutChart ariaLabel="Части" data={[{ n: "А", v: 3 }, { n: "Б", v: -2 }, { n: "В", v: 0 }]} category={(p) => p.n} value={(p) => p.v} />);
   expect(all(".pui-donut-name").map((name) => name.textContent)).toEqual(["А"]);
   expect(all(".pui-donut-share").map((share) => share.textContent)).toEqual(["100%"]);
   expect(warns.mock.calls.join(" ")).toContain("отрицательные");
   // Одна часть без зазора: кольцо целиком
   expect(Number($(".pui-donut-seg").getAttribute("stroke-dasharray")!.split(" ")[0])).toBeCloseTo(2 * Math.PI * 42, 3);
-  await show(<DonutChart label="Части" data={[{ n: "А", v: 0 }]} category={(p) => p.n} value={(p) => p.v} />);
+  await show(<DonutChart ariaLabel="Части" data={[{ n: "А", v: 0 }]} category={(p) => p.n} value={(p) => p.v} />);
   expect($(".pui-donut-empty").textContent).toBe("Нет данных");
   expect(el.querySelector(".pui-donut-body")!.hasAttribute("tabindex")).toBe(false);
-  await show(<DonutChart label="Части" data={undefined as Part[] | undefined} category={(p) => p.name} value={(p) => p.sum} />);
+  await show(<DonutChart ariaLabel="Части" data={undefined as Part[] | undefined} category={(p) => p.name} value={(p) => p.sum} />);
   expect(el.querySelector(".pui-donut-wait")).not.toBeNull();
   expect($("figure").getAttribute("aria-busy")).toBe("true");
 });
 
 test("Sparkline: подпись для диктора с последним, наименьшим и наибольшим, меньше двух чисел ничего", async () => {
-  await show(<Sparkline label="Выручка" values={[120, 180, null, 175]} format="currency" width={96} />);
+  await show(<Sparkline ariaLabel="Выручка" values={[120, 180, null, 175]} format="currency" width={96} />);
   const spark = $(".pui-spark");
   expect(spark.getAttribute("role")).toBe("img");
   expect(spark.getAttribute("aria-label")).toBe(`Выручка: последнее значение 175${NB}₽, наименьшее 120${NB}₽, наибольшее 180${NB}₽`);
@@ -476,21 +476,21 @@ test("Sparkline: подпись для диктора с последним, н�
   // Одиночная точка после пропуска линии не даёт, но конец отмечен
   expect($(".pui-spark-line").getAttribute("d")!.match(/M/g)).toHaveLength(1);
   expect($<HTMLElement>(".pui-spark-dot").style.left).toBe("100%");
-  await show(<Sparkline label="Выручка" values={[5, 5, 5]} tone="green" area={false} height={20} />);
+  await show(<Sparkline ariaLabel="Выручка" values={[5, 5, 5]} tone="green" area={false} height={20} />);
   expect(el.querySelector(".pui-spark-fill")).toBeNull();
   expect($<HTMLElement>(".pui-spark-dot").style.top).toBe("50%");
   // От нуля: ровный ряд идёт поверху, нули понизу, отрицательное опускает низ шкалы
-  await show(<Sparkline label="Выручка" values={[5, 5, 10]} fromZero />);
+  await show(<Sparkline ariaLabel="Выручка" values={[5, 5, 10]} fromZero />);
   expect($(".pui-spark-line").getAttribute("d")).toBe("M0,500L500,500L1000,0");
-  await show(<Sparkline label="Выручка" values={[7, 7]} fromZero />);
+  await show(<Sparkline ariaLabel="Выручка" values={[7, 7]} fromZero />);
   expect($<HTMLElement>(".pui-spark-dot").style.top).toBe("0%");
-  await show(<Sparkline label="Выручка" values={[0, 0]} fromZero />);
+  await show(<Sparkline ariaLabel="Выручка" values={[0, 0]} fromZero />);
   expect($<HTMLElement>(".pui-spark-dot").style.top).toBe("100%");
-  await show(<Sparkline label="Выручка" values={[-5, 5]} fromZero />);
+  await show(<Sparkline ariaLabel="Выручка" values={[-5, 5]} fromZero />);
   expect($(".pui-spark-line").getAttribute("d")).toBe("M0,1000L1000,0");
-  await show(<Sparkline label="Выручка" values={[5, null]} />);
+  await show(<Sparkline ariaLabel="Выручка" values={[5, null]} />);
   expect(el.innerHTML).toBe("");
-  await show(<Sparkline label="Выручка" values={[]} />);
+  await show(<Sparkline ariaLabel="Выручка" values={[]} />);
   expect(el.innerHTML).toBe("");
 });
 
@@ -516,7 +516,7 @@ test("Stat: с trend линия во всю ширину под числом, б
 
 test("Stat: note на строке значения, change последней строкой со стрелкой, знаком и цветом", async () => {
   const line = () => $(".pui-stat-change").textContent;
-  await show(<Stat label="Ошибки" value={56} note="0,2% вызовов" change={{ value: 12 }} />);
+  await show(<Stat label="Ошибки" value={56} aside="0,2% вызовов" change={{ value: 12 }} />);
   const figure = $(".pui-stat-figure");
   expect([...figure.children].map((child) => [child.className, child.textContent])).toEqual([
     ["pui-stat-value", "56"],
@@ -542,7 +542,7 @@ test("Stat: note на строке значения, change последней �
   await show(<Stat label="Ошибки" value={0} change={{ value: 0, better: "down" }} />);
   expect([$(".pui-stat-change").className, line()]).toEqual(["pui-stat-change", "0% к прошлому периоду"]);
   // Пустая подпись строку значения не меняет
-  await show(<Stat label="Ошибки" value={56} note="" />);
+  await show(<Stat label="Ошибки" value={56} aside="" />);
   expect(el.querySelector(".pui-stat-figure")).toBeNull();
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).toContain(".pui-stat-change-good { color: var(--pachca-green); }");
@@ -592,10 +592,10 @@ test("графики принимают класс, стиль, id и ref", asyn
   const keep = (name: string) => (node: Element | null) => void (refs[name] = node);
   await show(
     <>
-      <BarChart ref={keep("bar")} id="bar" className="mine" style={{ marginTop: 3 }} label="А" data={MONTHS} category={(m) => m.month} series={money} />
-      <LineChart ref={keep("line")} className="mine" label="Б" data={MONTHS} category={(m) => m.month} series={money} />
-      <DonutChart ref={keep("donut")} className="mine" label="В" data={PARTS} category={(p) => p.name} value={(p) => p.sum} />
-      <Sparkline ref={keep("spark")} className="mine" label="Г" values={[1, 2]} />
+      <BarChart ref={keep("bar")} id="bar" className="mine" style={{ marginTop: 3 }} ariaLabel="А" data={MONTHS} category={(m) => m.month} series={money} />
+      <LineChart ref={keep("line")} className="mine" ariaLabel="Б" data={MONTHS} category={(m) => m.month} series={money} />
+      <DonutChart ref={keep("donut")} className="mine" ariaLabel="В" data={PARTS} category={(p) => p.name} value={(p) => p.sum} />
+      <Sparkline ref={keep("spark")} className="mine" ariaLabel="Г" values={[1, 2]} />
     </>
   );
   for (const name of ["bar", "line", "donut", "spark"]) {

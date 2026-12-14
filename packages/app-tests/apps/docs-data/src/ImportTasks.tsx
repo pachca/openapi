@@ -33,7 +33,7 @@ export function ImportTasks({ project }: { project: Id<"projects"> }) {
   return (
     <Stack>
       <FileInput label="Файл с задачами" hint="Текст и срок через табуляцию" accept=".tsv,.txt" error={problem} onFile={read} />
-      {rows.length > 0 && <Progress label="Загружено" value={done} max={rows.length} />}
+      {rows.length > 0 && <Progress ariaLabel="Загружено" value={done} max={rows.length} />}
       <Button variant="primary" disabled={done >= rows.length} onClick={run}>
         Загрузить
       </Button>

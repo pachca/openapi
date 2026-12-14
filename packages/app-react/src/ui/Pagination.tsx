@@ -7,7 +7,7 @@ import { cx } from "./internal/cx.js";
 
 export interface PaginationProps extends Base<HTMLElement> {
   /** Имя навигации для экранного диктора. @default "Страницы" */
-  label?: string;
+  ariaLabel?: string;
   /** Текущая страница, счёт с единицы */
   page: number;
   /** Сколько всего страниц. Одна и меньше: ничего не рисуется */
@@ -39,7 +39,7 @@ export function pagesOf(page: number, pages: number): (number | "gap")[] {
 
 /** Страницы длинного списка по номерам: назад, вперёд и номера между ними. В узком месте остаются «назад», «3 из 12» и «вперёд». Другие способы показать длинный список частями: `hasMore` и `onLoadMore` у `List` и `Table` (сами при прокрутке или строкой «Показать ещё»), `LoadMore` после сетки карточек. */
 export function Pagination({
-  label = "Страницы",
+  ariaLabel: label = "Страницы",
   page,
   pages,
   onPageChange,

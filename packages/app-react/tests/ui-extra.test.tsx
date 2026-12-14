@@ -46,7 +46,7 @@ const all = <E extends HTMLElement = HTMLElement>(selector: string, scope: Paren
 const click = (target: HTMLElement) => act(async () => void target.click());
 
 test("CodeBlock: язык по имени или как есть, «Текст» без языка, код как есть, назван и прокручивается с клавиатуры, копирование", async () => {
-  await show(<CodeBlock code={'{\n  "a": 1\n}'} language="json" label="Пример ответа" />);
+  await show(<CodeBlock code={'{\n  "a": 1\n}'} language="json" ariaLabel="Пример ответа" />);
   expect($(".pui-md-lang").textContent).toBe("JSON");
   expect($("pre").textContent).toBe('{\n  "a": 1\n}');
   expect($("pre").getAttribute("aria-label")).toBe("Пример ответа");
@@ -196,7 +196,7 @@ test("OtpInput: ошибка красит ячейки, недоступное �
 
 test("Carousel: область с именем, слайды по номеру, без стрелок и точек, как витрина в Пачке, стрелки клавиатуры листают", async () => {
   await show(
-    <Carousel label="Новости" slideWidth={200}>
+    <Carousel ariaLabel="Новости" slideWidth={200}>
       <p>Раз</p>
       <p>Два</p>
       <p>Три</p>
@@ -222,7 +222,7 @@ test("Carousel: область с именем, слайды по номеру, 
   await act(async () => void track.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
   expect(scrollTo).toHaveBeenCalledTimes(2);
   await show(
-    <Carousel label="Один">
+    <Carousel ariaLabel="Один">
       <p>Раз</p>
     </Carousel>
   );
@@ -233,7 +233,7 @@ test("Carousel: область с именем, слайды по номеру, 
 test("ContextMenu: строка списка сама принимает правую кнопку, li остаётся прямым потомком ul, под открытым меню строка отмечена", async () => {
   const onSelect = vi.fn();
   await show(
-    <List label="Заявки">
+    <List ariaLabel="Заявки">
       <ContextMenu items={[{ label: "Изменить", onSelect }]}>
         <ListItem title="Первая" className="own" />
       </ContextMenu>
@@ -256,7 +256,7 @@ test("ContextMenu: строка списка сама принимает пра�
 test("ContextMenu: правая кнопка по области открывает меню с теми же пунктами, что у Menu, выбор вызывает действие", async () => {
   const onSelect = vi.fn();
   await show(
-    <ContextMenu items={[{ label: "Изменить", onSelect }, "divider", { label: "Удалить", tone: "red" }]}>
+    <ContextMenu items={[{ label: "Изменить", onSelect }, "divider", { label: "Удалить", danger: true }]}>
       <div id="area">Строка списка</div>
     </ContextMenu>
   );

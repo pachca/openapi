@@ -439,38 +439,38 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 
     Экран     Page(title, back, search, tabs, actions, width: full | narrow), Toolbar(actions), Card(title, description, actions, back,
               footer, onClick), Heading(level, actions, below, description, media), Text(tone, size, lines), Stack,
-              Row(justify, align), Grid(min), Divider, Split(aside, below, narrow: below | hidden) две колонки экрана записи:
+              Row(justify, align), Grid(min), Divider, Split(aside, footer, narrow: below | above | hidden) две колонки экрана записи:
               главная и боковая 320 справа (сводка, участники, предпросмотр формы), в Page во всю ширину; в узком окне боковая
-              встаёт под главную или прячется
-    Разделы   NavTabs с <NavTab render={<Link to="/notes" />} count> по адресам, Tabs(label, value, onChange, items, search) внутри экрана,
+              встаёт под главную, над ней или прячется
+    Разделы   NavTabs(items: { label, render: <Link to="/notes" />, count }[]) по адресам, Tabs(ariaLabel, value, onChange, items, search) внутри экрана,
               раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta),
-              Breadcrumb(items: { label, render }[]) путь к записи, Sidebar(label, items: { id, label, icon, count, render }[] или группы
+              Breadcrumb(items: { label, render }[]) путь к записи, Sidebar(ariaLabel, items: { value, label, icon, count, render }[] или группы
               { title, items, collapsible, defaultOpen }, value, onChange, header, footer, collapsed, onCollapsedChange) боковое меню
               разделов с содержимым в children,
-              Carousel(label, slideWidth) лента карточек, листается полосой прокрутки и пальцем
-    Отбор     Toggle(value, onChange, options, multiple) над списком, SearchInput(value, onChange, filter). В Toolbar слева
-              поиск и фильтры Select variant="filter", а Toggle одним блоком рядом с ними ставьте справа, в actions. Число записей
-              это <Text> первым слева. Чипы (Toggle variant="chips") кладите прямо в Toolbar: они переносятся на ряды, а кнопки
+              Carousel(ariaLabel, slideWidth) лента карточек, листается полосой прокрутки и пальцем
+    Отбор     Segments(value, onChange, options, multiple) над списком, SearchInput(value, onChange, filter). В Toolbar слева
+              поиск и фильтры Select variant="filter", а Segments одним блоком рядом с ними ставьте справа, в actions. Число записей
+              это <Text> первым слева. Чипы (Segments variant="chips") кладите прямо в Toolbar: они переносятся на ряды, а кнопки
               справа остаются в первой строке
-    Список    List(label, empty, hasMore, onLoadMore, more: scroll | button, plain) с <ListItem title badge description meta start end
+    Список    List(ariaLabel, empty, hasMore, onLoadMore, more: scroll | button, plain) с <ListItem title badge description meta start end
               onClick render />, Pagination(page, pages, onPageChange), LoadMore(hasMore, onLoadMore, more) после сетки карточек
-    Таблица   Table(label, rows, rowKey, columns: { title, header, cell, align, hideInPanel, sortBy }[], onRowClick | rowLink, rowActions,
+    Таблица   Table(ariaLabel, rows, rowKey, columns: { title, header, cell, align, hideWhenNarrow, sortBy }[], onOpen | rowLink, rowActions,
               empty, sort, onSortChange, selected, onSelectedChange, selectedTitle, selectedActions, maxHeight, hasMore, onLoadMore, more)
               флажки выбора в первом столбце, кнопки для отмеченных в его шапке; rowActions(row) это пункты как у Menu, под
               указателем они всплывают в первом столбце, на телефоне там «…»
-    Доска     Board(label, items, itemKey, columns: { id, title, tone }[], columnOf, card, onOpen, onMove), в card
+    Доска     Board(ariaLabel, items, itemKey, columns: { id, title, tone }[], columnOf, card, onOpen, onMove), в card
               <BoardCard title badge meta end note />
-    Опрос     Poll(label, options: { value, label, image?, note?, votes, voters, correct? }[], value, onChange, total, disabled,
+    Опрос     Poll(ariaLabel, options: { value, label, image?, note?, votes, voters, correct? }[], value, onChange, total, disabled,
               multiple, confirm, results, leaders, onAdd, layout: rows | tiles): доля заливает строку, справа кто выбрал
               и процент; с multiple или confirm (голос потом не изменить) варианты отмечают и шлют кнопкой; картинка стоит
               справа в строке, а когда она у каждого варианта, они плиткой; results={false} прячет доли до голоса, leaders
-              отмечает победителя кубком. OptionsInput(label, value: { id, label, image?, correct? }[], onChange, min, max,
-              images, mark: one | many) список вариантов в форме одной рамкой: добавить, убрать, переставить; список
-              из буфера обмена встаёт по варианту на строку; с mark и required форма не уйдёт, пока не отмечен
+              отмечает победителя кубком. AnswersInput(label, value: { id, label, image?, correct? }[], onChange, min, max,
+              images, correct: one | many) список вариантов в форме одной рамкой: добавить, убрать, переставить; список
+              из буфера обмена встаёт по варианту на строку; с correct и required форма не уйдёт, пока не отмечен
               правильный ответ.
-              BarList(label, items: { label, value?, icon?, tone? }[], total, max, more, multiple) рейтинг полосками: итоги
-              опроса на карточке в списке, отделы в сводке; строка без value стоит кружком, итоги ещё скрыты
-    Холст     Whiteboard(label, items: WhiteboardItem[] | undefined, onChange(changes), me, readOnly, stamps, templates, people,
+              BarList(ariaLabel, items: { label, value?, icon?, tone? }[], total, max, moreLabel) рейтинг полосками: итоги
+              опроса на карточке в списке, отделы в сводке; у строки без value только название, итоги ещё скрыты
+    Холст     Whiteboard(ariaLabel, items: WhiteboardItem[] | undefined, onChange(changes), me, readOnly, stamps, templates, people,
               onUpload) общая доска для штурма, ретро и схем: стикеры с автором, надписи, фигуры, прямые и ломаные стрелки,
               таблицы, картинки, рисунок от руки, области, штампы-эмодзи; инструменты, связи кнопкой «+», выравнивание,
               буфер обмена, отмена и масштаб у неё свои. items это строки таблицы { id, type, x, y, … },
@@ -479,82 +479,87 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               с onUpload(file): верните ключ файла из pachca.files.upload, доска положит его в image; адрес показа src
               подставляйте в элемент при чтении (ctx.files.url), в onChange он не приходит. Штамп на стикере это голос:
               whiteboardVotes(items, section?) считает их, applyWhiteboardChanges(items, changes) даёт список для
-              withOptimisticUpdate. Одна в Page занимает весь экран. WhiteboardPreview(items, label) миниатюра в карточке
-              списка досок. WhiteboardTemplates(templates, value, onChange) поле формы новой доски с выбором шаблона,
+              withOptimisticUpdate. Одна в Page занимает весь экран. WhiteboardPreview(items, ariaLabel) миниатюра в карточке
+              списка досок. WhiteboardTemplateInput(templates, value, onChange) поле формы новой доски с выбором шаблона,
               copyWhiteboardItems(items) его элементы с новыми ключами. Целиком: пример whiteboard
     Запись    Facts(items: { label, value, icon?, copy?, hideLabel? }[]): icon только короткому значению (сумма, срок, статус),
               длинному тексту, сотруднику, картинке и меткам без значка. SettingsRow(title, description, start?, below?) строка
               настроек: Switch, Select, Button и Person встают справа, Textarea, CopyField, RadioGroup, несколько Checkbox, Form
               и List сами под текстом, below опускает вниз и Input; start это Avatar 48 у шапки с названием,
-              Stat(label, value, note, hint, progress, trend, change, info, onClick, render): note серая подпись рядом с числом,
+              Stat(label, value, aside, hint, progress, trend, change, info, onClick, render): aside серая подпись рядом с числом,
               trend линия под ним во всю ширину, change={{ value, label, better }} строка «↗ +12% к прошлому периоду»
               (better "up" или "down" красит её зелёным и красным, без него серая, value null «Мало данных для сравнения»),
               info пояснение за значком «i» в углу, onClick и render открывают плашку целиком,
-              Progress(label, value, max, segments) с segments полоса из делений
-              по одному на участника или шаг («6 из 9»), у Stat это progress={{ value, max, segments }}, Steps(label, items: { title, state, person, date, note }[], kind) шаги
-    Графики   BarChart(label, data, category, series: { label, value, tone }[], stacked, orientation, values, tone(строка),
-              format, onClick), LineChart(label, data, category, series, area, stacked, curve: linear | step | smooth, dots),
-              DonutChart(label, data, category, value) и PieChart с теми же свойствами, RadialChart(label, data, category, value, max, shape: full | half)
-              кольца-показатели, RadarChart(label, data, category, series, area) от трёх осей, Sparkline(label, values, fromZero) в строке
+              Progress(label | ariaLabel, value, max, format, segments): с label над полосой подпись и справа значение («12 из 20»), без
+              подписи на экране имя даёт ariaLabel; с segments полоса из делений
+              по одному на участника или шаг («6 из 9»), у Stat это progress={{ value, max, segments }}, Steps(ariaLabel, items: { title, state, stateLabel, person, date, note }[], kind) шаги
+    Графики   BarChart(ariaLabel, data, category, series: { label, value, tone }[], stacked, orientation, showValues, tone(строка),
+              format, onClick), LineChart(ariaLabel, data, category, series, area, stacked, curve: linear | step | smooth, dots),
+              DonutChart(ariaLabel, data, category, value) и PieChart с теми же свойствами, RadialChart(ariaLabel, data, category, value, max, shape: full | half)
+              кольца-показатели, RadarChart(ariaLabel, data, category, series, area) от трёх осей, Sparkline(ariaLabel, values, fromZero) в строке
               таблицы, с fromZero шкала от нуля, как у линии Stat. format: number | currency | percent
-    Календарь Calendar(label, date, onDateChange, view: month | week | 2weeks, onViewChange, views, events, rows, rowsLabel,
-              onRowClick, onEventClick, onDayClick, onSlotClick, hours, step, height, actions) один на все случаи: без rows
+    Календарь Calendar(ariaLabel, date, onDateChange, view: month | week | 2weeks, onViewChange, views, events, rows, rowsLabel,
+              onRowClick, onOpen, onDayClick, onSlotClick, hours, step, height, actions) один на все случаи: без rows
               месяц или неделя по часам, с rows строки по дням. calendarRange(date, view) даёт дни для запроса,
               weekStart(дата) понедельник для недели
-    Значения  Badge(tone: gray | blue | green | yellow | red | purple, size: sm | md, icon) плашка статуса или роли, md рядом
+    Значения  Badge(tone: gray | blue | green | yellow | red | purple, size: sm | md, icon) плашка статуса или роли (тот же набор tone
+              у Tag, Dot, Banner, колонки Board и строки BarList), md рядом
               с крупным заголовком, icon перед текстом (clock у срока), Tag(tone, color, emoji?) тег Пачки: кружок и название, Counter(value), Dot(tone, children) кружок, с подписью «В сети»,
               Person(name, src, description, presence, status, onClick?), Avatar(name, src, size, presence, icon, tone) точка «в сети» на аватаре,
               с icon и tone это плашка со значком в цвете (start у SettingsRow: shape="square"),
-              AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, actions) вокруг Person или Avatar:
+              AvatarGroup(people), EmojiIcon(emoji), Icon(name), Kbd, PersonCard(person, trigger, actions), в trigger Person или Avatar:
               карточка сотрудника при наведении или нажатии
     Текст     Markdown(text, size: md | sm, me, onMention) как сообщение в Пачке: пустая строка остаётся пустой, код в цвете
               и копируется нажатием, HTML в тексте остаётся текстом, ExpandableText(lines, onMore) режет длинное до «Подробнее»,
-              CopyField(value, mono) значение с кнопкой «Скопировать», CodeBlock(code, language, label) код в цвете, язык без
+              CopyField(value, mono) значение с кнопкой «Скопировать», CodeBlock(code, language, ariaLabel) код в цвете, язык без
               language угадает сам
-    Переписка Message(name, avatar, icon, bot, presence, time, status: sending | failed, onRetry, onDelete) плоская строка,
-              сообщения вплотную в MessageScroller(label, height: число | fill, onReachTop) лента, едет за новым, fill на весь
-              экран-переписку, Marker(tone) дата прямо в ленте прилипает к верху, primary граница «Новые сообщения», Gallery(label,
+    Переписка Message(name, src, icon, bot, presence, time, state: sending | failed, onRetry, onDelete) плоская строка,
+              сообщения вплотную в MessageList(ariaLabel, height: число | fill, onReachTop) лента, едет за новым, fill на весь
+              экран-переписку, MessageDivider(tone) дата прямо в ленте прилипает к верху, primary граница «Новые сообщения», Gallery(ariaLabel,
               images: { src, alt, width, height }[], onDownload) картинки сообщения, по нажатию открываются крупно с листанием и
               увеличением, onOpen своё действие взамен, Lightbox(files: { src, name, kind }[], defaultIndex, onClose, onDownload)
               файлы крупно: картинки, видео, звук, HTML без скриптов, Markdown, текст и код, вид по расширению name, прочее
               (и PDF) только скачать, открыт, пока отрисован, Attachment(name, size, thumbnail, onOpen, onRemove) значок
-              и цвет по типу файла, несколько в Row, Bubble(tone) пузырь для ответов ассистента, Trace(steps: { title, detail,
-              state: running | done | failed }[]) ход работы ассистента, Questionnaire(questions, answers, onAnswersChange, onSubmit)
-    Действия  Button(variant: primary | secondary | ghost | link, danger, size: sm, icon, compactIcon, busy, onClick | render),
-              IconButton(icon, label, tone, size: sm | lg), Menu(trigger, items: { label, icon, description, onSelect }[] и подписи
+              и цвет по типу файла, несколько в Row, Bubble(variant: own | other | plain) пузырь для ответов ассистента, ActivityLog(items: { title, note,
+              state: current | done | failed }[]) ход работы ассистента, Questionnaire(questions, answers, onAnswersChange, onSubmit)
+    Действия  Button(variant: primary | secondary | ghost | link, danger, size: sm, icon, narrowIcon, busy, onClick | render),
+              IconButton(icon, label, tone, danger, size: 24 | 28 | 36), Menu(trigger, items: { label, icon, description, danger, onSelect }[] и подписи
               групп { group }), Popover(trigger), Tooltip(content), CopyButton(value, label, copiedLabel, variant: icon | button, wide),
-              ButtonGroup(label) кнопки одним блоком,
-              ContextMenu(items) по правой кнопке и HoverCard(trigger) по наведению только дополняют кнопку: на телефоне их нет
+              ButtonGroup(ariaLabel) кнопки одним блоком,
+              ContextMenu(items) по правой кнопке и HoverCard(trigger) по наведению только дополняют кнопку: на телефоне их нет.
+              Tooltip и ContextMenu оборачивают элемент, а всё, что открывает окно с содержимым (Menu, Popover, HoverCard,
+              PersonCard), берёт его в trigger. Опасное действие везде одно слово danger: Button, IconButton, пункт меню, confirm
     Форма     form = useForm({ title: "", days: null as number | null }), Form(submit, onSubmit, actions, head) на экране,
               FormDialog(title, submit, onSubmit, onClose) в окне, в полях {...form.field("title")}, во флажках {...form.check("ok")}.
               Длинная форма на весь экран (создание, правка): Form с head в Page с title и back. Кнопка отправки встаёт в шапку
               справа, «Отменить» не нужна: назад ведёт стрелка
     Поля      Input(type, placeholder, maxLength), Textarea, NumberInput(min, max, unit), DateInput "2026-12-02" (today(),
-              addDays(дата, дни), yearArrows), DateRangeInput(from, to, yearArrows), TimeInput "10:30", FileInput(value, multiple,
+              addDays(дата, дни), yearArrows, inline: месяц сразу на экране), DateRangeInput(value: { from, to }, yearArrows), TimeInput "10:30", FileInput(value, multiple,
               maxSize, onFile), Checkbox и Switch(checked, icon кнопкой из значка),
               Slider(value, onChange, onCommit, min, max, step, format, marks),
-              RangeSlider(value: { from, to }, minGap), DatePicker(value, onChange, min, max, yearArrows) открытый месяц,
+              RangeSlider(value: { from, to }, minGap),
               OtpInput(length, onComplete) код из СМС: отказ onComplete под полем, принятый зелёный, Field вокруг своего поля.
               У каждого label (обязателен), hint, required, hideLabel
-    Выбор     Select, Combobox с поиском, MultiSelect, RadioGroup, Toggle: options это { open: "Открыта" } или
-              { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, avatar, description, presence }[]. В строке фильтров над
-              списком Select, MultiSelect, Combobox и PeopleSelect с variant="filter": текст со стрелкой без обводки; поиск в таком списке MultiSelect включает searchable.
-              Toggle(value, onChange, multiple, wrap, variant: segments | chips): переключатель вида («Карточки», «Таблица») или
+    Выбор     Select (searchable: поиск в списке, когда вариантов больше двадцати), MultiSelect, RadioGroup, Segments: options это { open: "Открыта" } или
+              { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, src, description, presence }[]. В строке фильтров над
+              списком Select, MultiSelect и PeopleSelect с variant="filter": текст со стрелкой без обводки, allLabel="Все отделы" у Select ставит
+              первой строку, которая сбрасывает выбор; поиск в таком списке включает searchable.
+              Segments(value, onChange, multiple, wrap, variant: segments | chips): переключатель вида («Карточки», «Таблица») или
               периода от двух вариантов, с multiple несколько (дни недели), хотя бы один выбран всегда; у варианта start (значок
               или Avatar size 20) и count, с iconOnly только значки (label подсказка); сегментами в ряд (segments) до шести
-              коротких вариантов, больше variant="chips", несколько сразу (multiple) всегда чипами с галочкой у выбранных;
+              коротких вариантов, больше variant="chips", несколько сразу (multiple) всегда чипами;
               «включено или выключено» это Switch
     Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, headerActions, footer) панель справа,
-              Drawer(title, onClose, actions) панель снизу для короткого выбора, Command(label, items: { id, label, icon, keys,
+              Drawer(title, onClose, actions) панель снизу для короткого выбора (в широком окне карточка по центру), Command(ariaLabel, items: { id, label, icon, keys,
               keywords, onSelect }[] или группы { title, items }, onClose) окно поиска команд, рядом видимая кнопка, которая его открывает,
               await confirm({ title, text, confirm, danger }), toast(text, { tone: success | error | info | help, description }),
-              Banner(tone, title, icon, actions), Empty(title, description, icon, action), Loading, Skeleton, Spinner, ErrorScreen(error,
+              Banner(tone, title, icon, actions), Empty(title, description, icon, actions), Loading, Skeleton, Spinner, ErrorScreen(error,
               onRetry), errorText(ошибка)
 
 - Шапка `Page`: без `title` вкладки слева, справа от них `search` и `actions`, одна строка; с `title` две строки, сверху заголовок, поиск и
   кнопки, ниже вкладки. Вкладки и кнопки в одной строке, вкладки при тесноте прокручиваются. В узком окне поиск уходит строкой под
   вкладки на всю ширину, а без `title` и вкладок остаётся в одной строке с кнопками: такой шапке дайте
-  `<SearchInput placeholder="Поиск заявок…" />`, больше нигде не написано, что ищут. Значками там становятся кнопки с `compactIcon`,
+  `<SearchInput placeholder="Поиск заявок…" />`, больше нигде не написано, что ищут. Значками там становятся кнопки с `narrowIcon`,
   а в шапке без `title` (не шире 700 пикселей) любые кнопки, если значок есть у каждой. В сайдбаре рядом с заголовком помещаются две
   кнопки-значка, остальное в `Menu`.
 - Общий `Page` с `NavTabs` один, в корне роутера. Списки, таблицы, доски и витрины во всю ширину. Экран одной
@@ -612,7 +617,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   Сверху вниз в панели:
   1. `title` говорит, что это («Заявка», «Отпуск»), `description` номер или дата.
   2. Название записи без подписи: `<Heading below actions={…}>`. Под ним одна главная кнопка (чат записи или «Редактировать»,
-     у решения две: «Согласовать» и «Отклонить») и `Menu` из `IconButton size="lg"` с остальным. У сотрудника, чата, товара над названием картинка, и всё встаёт по центру:
+     у решения две: «Согласовать» и «Отклонить») и `Menu` из `IconButton size={36}` с остальным. У сотрудника, чата, товара над названием картинка, и всё встаёт по центру:
      `<Heading media={<Avatar name src size={112} />} description="…">`, квадратная с `shape="square"`.
   3. Описание, если есть, потом `Facts`, группы полей делит `Divider`.
   4. Участники и другие списки под `Tabs`: вкладки прямо в `Sheet` при прокрутке остаются вверху. Поиск под ними это

@@ -261,8 +261,8 @@ export function Lightbox({ files, defaultIndex = 0, onClose, onDownload, classNa
             {file.name}
           </BaseDialog.Title>
           <IconButton icon="x" label="Закрыть" className="pui-lightbox-button pui-lightbox-close" onClick={handle.close} />
-          {index > 0 && <IconButton icon="chevron-left" label="Назад по файлам" size="lg" className="pui-lightbox-button pui-lightbox-prev" onClick={() => go(-1)} />}
-          {index < files.length - 1 && <IconButton icon="chevron-right" label="Дальше по файлам" size="lg" className="pui-lightbox-button pui-lightbox-next" onClick={() => go(1)} />}
+          {index > 0 && <IconButton icon="chevron-left" label="Назад по файлам" size={36} className="pui-lightbox-button pui-lightbox-prev" onClick={() => go(-1)} />}
+          {index < files.length - 1 && <IconButton icon="chevron-right" label="Дальше по файлам" size={36} className="pui-lightbox-button pui-lightbox-next" onClick={() => go(1)} />}
           {/* У плашки «без превью» кнопка скачивания своя */}
           {kind !== "other" && (kind === "image" || download) && (
             <div className="pui-lightbox-tools">

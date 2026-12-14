@@ -15,18 +15,18 @@ export function States() {
       <Grid min={300}>
         <Stack>
           <Heading level={3}>Загрузка</Heading>
-          <List label="Заявки">{undefined}</List>
+          <List ariaLabel="Заявки">{undefined}</List>
         </Stack>
         <Stack>
           <Heading level={3}>Пусто</Heading>
           <List
-            label="Заявки"
+            ariaLabel="Заявки"
             empty={
               <Empty
                 icon="clipboard-list"
                 title="Заявок пока нет"
                 description="Здесь появятся заявки отдела"
-                action={
+                actions={
                   <Button variant="primary" icon="plus" onClick={() => toast("Открыли форму заявки")}>
                     Заявка
                   </Button>

@@ -7,7 +7,7 @@ import { warnOnce } from "./internal/warn.js";
 
 export interface RadialChartProps<T> extends Base<HTMLElement> {
   /** Что на графике: подпись для экранного диктора и таблицы */
-  label: string;
+  ariaLabel: string;
   /** Показатели: каждому своё кольцо. Пока `undefined`, рисуется заготовка */
   data: readonly T[] | undefined;
   /** Название показателя */
@@ -33,7 +33,7 @@ const LONG = 6;
 const THICK = 8; // толщина дуги из 100: 16 пикселей у полукруга, 13 у полного кольца
 
 /** Кольца-показатели: сколько набрано из целого, у каждого показателя своё кольцо. Одно кольцо это прогресс, полукруг это спидометр. */
-export function RadialChart<T>({ label, data, category, value, max = 100, tone, shape = "full", format = "number", empty = "Нет данных", className, style, id, ref }: RadialChartProps<T>) {
+export function RadialChart<T>({ ariaLabel: label, data, category, value, max = 100, tone, shape = "full", format = "number", empty = "Нет данных", className, style, id, ref }: RadialChartProps<T>) {
   const half = shape === "half";
   const rows: { name: string; value: number; tone: ChartTone | undefined }[] = [];
   for (const row of data ?? []) {

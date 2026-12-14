@@ -16,8 +16,8 @@ export function ListScreen() {
 
   return (
     <List
-      label="Заявки"
-      empty={<Empty title="Заявок нет" action={<Button render={<Link to="/requests/new" />}>Создать</Button>} />}
+      ariaLabel="Заявки"
+      empty={<Empty title="Заявок нет" actions={<Button render={<Link to="/requests/new" />}>Создать</Button>} />}
     >
       {shown?.map((r) => (
         <ListItem

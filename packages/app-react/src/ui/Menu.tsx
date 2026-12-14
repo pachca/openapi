@@ -17,8 +17,8 @@ export interface MenuAction {
   icon?: IconName;
   /** Вторая строка под названием */
   description?: string;
-  /** `red` для удаления, такое действие ставьте последним */
-  tone?: "red";
+  /** Опасное действие, например удаление: пункт красный. Такое действие ставьте последним */
+  danger?: boolean;
   /** Виден, но не нажимается */
   disabled?: boolean;
   /** Галочка справа: пункт это настройка, включённая или нет */
@@ -136,8 +136,8 @@ export function MenuList({ items, onSelect }: { items: readonly Shown[]; onSelec
 }
 
 function Item({ item, onSelect }: { item: MenuAction; onSelect: () => void }) {
-  const { label, icon, description, tone, disabled, checked, end, render } = item;
-  const className = cx("pui-menu-item", tone === "red" && "pui-menu-item-red", description && "pui-menu-item-tall");
+  const { label, icon, description, danger, disabled, checked, end, render } = item;
+  const className = cx("pui-menu-item", danger && "pui-menu-item-red", description && "pui-menu-item-tall");
   const content = (
     <>
       {icon && <Icon name={icon} />}

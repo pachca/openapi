@@ -125,6 +125,7 @@
   .pui-dot-green { --pui-own: var(--pui-green); }
   .pui-dot-yellow { --pui-own: var(--pui-yellow); }
   .pui-dot-red { --pui-own: var(--pui-destructive); }
+  .pui-dot-purple { --pui-own: var(--pui-purple); }
   /* С подписью кружок 12 через 6 от текста, как «В сети» в профиле */
   .pui-dot-text { width: auto; height: auto; justify-content: flex-start; gap: 6px; min-width: 0; max-width: 100%; }
   .pui-dot-text::before { flex: none; width: 12px; height: 12px; }
@@ -138,6 +139,7 @@
   .pui-banner-yellow { background: var(--pui-yellow-banner); --pui-banner-icon: var(--pui-yellow); }
   .pui-banner-red { background: var(--pui-destructive-banner); --pui-banner-icon: var(--pui-destructive); }
   .pui-banner-green { background: var(--pui-green-banner); --pui-banner-icon: var(--pui-green); }
+  .pui-banner-purple { background: var(--pui-purple-banner); --pui-banner-icon: var(--pui-purple); }
   .pui-banner-gray { background: var(--pui-accent-elevated); --pui-banner-icon: var(--pui-muted-icon); }
   .pui-banner-body { display: flex; flex: 1 1 220px; gap: 8px; min-width: 0; }
   .pui-banner-icon { color: var(--pui-banner-icon); }
@@ -300,6 +302,9 @@
     .pui-table td.pui-table-grow { white-space: normal; overflow-wrap: anywhere; }
     .pui-table td.pui-table-grow .pui-table-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
     .pui-table td.pui-table-grow:not(.pui-table-main) { padding-block: 11px; }
+    /* Закреплённый первый столбец с заданной шириной здесь не шире 58% таблицы: название в нём встаёт в две строки, а не обрывается после десяти букв */
+    .pui-table td.pui-table-first[style] { white-space: normal; overflow-wrap: anywhere; }
+    .pui-table td.pui-table-first[style] .pui-table-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     .pui-banner { padding: 8px 12px; }
     .pui-banner-body { flex-basis: 100%; }
     .pui-banner-actions { padding-left: 28px; }

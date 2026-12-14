@@ -70,7 +70,7 @@ function TypedForm({ type, draft, onClose }: { type: Type; draft: Draft; onClose
       onClose={onClose}
       onSubmit={() => submit({ type: type.id, text: text || undefined, ...(type.dates && { startsOn: from, endsOn: to }), ...(type.sum && sum !== null && { sum }) })}
     >
-      {type.dates && <DateRangeInput label="Даты" required from={from} to={to} onChange={(range) => form.set(range)} />}
+      {type.dates && <DateRangeInput label="Даты" required value={{ from: from, to: to }} onChange={(range) => form.set(range)} />}
       {type.sum && <NumberInput label="Сумма" required min={1} max={LIMITS.sum} unit="₽" {...form.field("sum")} />}
       <Textarea label={onlyText ? "Что нужно" : "Комментарий"} required={onlyText} maxLength={LIMITS.text} {...form.field("text")} />
       <Text tone="muted" size="sm">
@@ -132,7 +132,7 @@ export function NewRequest({ draft, onClose }: { draft: Draft; onClose: () => vo
       {types.length === 0 ? (
         <Empty icon="clipboard-list" title="Подавать пока нечего" description="Типы заявок добавляет администратор пространства в разделе «Настройки»" />
       ) : (
-        <List label="Что нужно согласовать" plain>
+        <List ariaLabel="Что нужно согласовать" plain>
           {types.map((t) => (
             <ListItem
               key={t.id}

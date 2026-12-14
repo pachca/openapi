@@ -39,12 +39,12 @@ export function ScheduleHead({ titleId, title, range, steps, onToday, actions }:
       <div className="pui-sched-tools">
         {/* У недели по часам два набора: стрелки листают недели, в узком месте дни. Лишний прячет CSS */}
         {steps.map((step) => (
-          <ButtonGroup key={step.prev} label="Период" className={cx("pui-sched-nav", step.className)}>
-            <IconButton icon="chevron-left" label={step.prev} size="lg" onClick={step.onPrev} />
+          <ButtonGroup key={step.prev} ariaLabel="Период" className={cx("pui-sched-nav", step.className)}>
+            <IconButton icon="chevron-left" label={step.prev} size={36} onClick={step.onPrev} />
             <Button className="pui-sched-today" onClick={onToday}>
               Сегодня
             </Button>
-            <IconButton icon="chevron-right" label={step.next} size="lg" onClick={step.onNext} />
+            <IconButton icon="chevron-right" label={step.next} size={36} onClick={step.onNext} />
           </ButtonGroup>
         ))}
         {actions && <div className="pui-sched-actions">{actions}</div>}

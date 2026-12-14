@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Badge, Button, Card, EmojiIcon, Empty, FormDialog, Icon, Input, List, ListItem, Loading, Page, SettingsRow, Switch, Text, Toggle, useForm } from "@pachca/app-react/ui";
+import { Badge, Button, Card, EmojiIcon, Empty, FormDialog, Icon, Input, List, ListItem, Loading, Page, SettingsRow, Switch, Text, Segments, useForm } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { EMOJIS, LIMITS, routeLine } from "../../shared/requests";
 
@@ -24,7 +24,7 @@ function NewType({ onClose }: { onClose: () => void }) {
       }}
     >
       <Input label="Название" required autoFocus maxLength={LIMITS.title} placeholder="Командировка" {...form.field("title")} />
-      <Toggle variant="chips" label="Значок" options={emojiOptions} {...form.field("emoji")} />
+      <Segments variant="chips" label="Значок" options={emojiOptions} {...form.field("emoji")} />
     </FormDialog>
   );
 }
@@ -59,11 +59,11 @@ export function SettingsScreen() {
             icon="clipboard-list"
             title="Типов пока нет"
             description="Начните с готовых: отпуск, отгул, удалённая работа, командировка, закупка и доступ. Останется назначить согласующих"
-            action={<Button onClick={() => seed({})}>Добавить готовые типы</Button>}
+            actions={<Button onClick={() => seed({})}>Добавить готовые типы</Button>}
           />
         )}
         {types.length > 0 && (
-          <List label="Типы заявок" plain>
+          <List ariaLabel="Типы заявок" plain>
             {types.map((t) => (
               <ListItem
                 key={t.id}

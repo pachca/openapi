@@ -231,11 +231,10 @@
   .pui-bar-list-green { --pui-bar-list-tone: var(--pachca-green); }
   .pui-bar-list-yellow { --pui-bar-list-tone: var(--pui-foreground-yellow); }
   .pui-bar-list-red { --pui-bar-list-tone: var(--pui-destructive); }
+  .pui-bar-list-purple { --pui-bar-list-tone: var(--pui-purple); }
   .pui-bar-list-row[class*="pui-bar-list-"]:not(.pui-bar-list-gray) .pui-bar-list-fill { background: var(--pui-bar-list-tone, var(--pui-muted-icon)); }
   .pui-bar-list-row:not(.pui-bar-list-gray) .pui-bar-list-label > .pui-icon { color: var(--pui-bar-list-tone, var(--pui-muted)); }
   .pui-bar-list-row:not(.pui-bar-list-gray) .pui-bar-list-value { color: var(--pui-foreground); font-weight: 500; }
-  .pui-bar-list-dot { flex: none; width: 12px; height: 12px; border: 1px solid var(--pui-muted-icon); border-radius: 50%; }
-  .pui-bar-list-dot-many { border-radius: 4px; }
   .pui-bar-list-more { font-size: 13px; line-height: 16px; color: var(--pui-muted); }
   @media (prefers-reduced-motion: reduce) {
     .pui-bar-list-fill, .pui-progress-tick { transition: none; }

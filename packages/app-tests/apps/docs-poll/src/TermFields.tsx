@@ -1,4 +1,4 @@
-import { addDays, Avatar, DateInput, Row, SettingsRow, Switch, TimeInput, Toggle, today, type FormCheck, type FormField } from "@pachca/app-react/ui";
+import { addDays, Avatar, DateInput, Row, SettingsRow, Switch, TimeInput, Segments, today, type FormCheck, type FormField } from "@pachca/app-react/ui";
 import { remindAt } from "../shared/dates";
 import { moment } from "./time";
 
@@ -45,7 +45,7 @@ export function TermFields({ term, date, time, remind }: Props) {
   const remindsAt = remindsAtOf(closesAt);
   return (
     <>
-      <Toggle
+      <Segments
         label="Срок"
         {...term}
         // У готового срока конец не виден из названия: «3 дня» считаются от этой минуты

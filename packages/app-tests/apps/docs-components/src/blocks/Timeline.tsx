@@ -20,7 +20,7 @@ export function Timeline() {
   const [view, setView] = useState<CalendarView>("month");
   return (
     <Calendar
-      label="Отпуска отдела"
+      ariaLabel="Отпуска отдела"
       date={date}
       onDateChange={setDate}
       view={view}
@@ -30,7 +30,7 @@ export function Timeline() {
       rows={PEOPLE}
       events={VACATIONS}
       onDayClick={({ date: chosen }) => toast(`Отпуск с ${chosen}`)}
-      onEventClick={() => toast("Открыли отпуск")}
+      onOpen={() => toast("Открыли отпуск")}
       actions={
         <Button variant="primary" icon="plus" onClick={() => toast("Новый отпуск")}>
           Отпуск

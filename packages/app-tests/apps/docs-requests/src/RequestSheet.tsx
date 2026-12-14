@@ -150,7 +150,7 @@ export function RequestSheet({ id, onClose }: { id: Id<"requests">; onClose: () 
           main && (
             <>
               {main}
-              {more && <Menu trigger={<IconButton icon="ellipsis" size="lg" label="Действия с заявкой" />} items={[replace]} />}
+              {more && <Menu trigger={<IconButton icon="ellipsis" size={36} label="Действия с заявкой" />} items={[replace]} />}
             </>
           )
         }
@@ -190,11 +190,11 @@ export function RequestSheet({ id, onClose }: { id: Id<"requests">; onClose: () 
         Согласование
       </Heading>
       <Steps
-        label="Ход согласования"
+        ariaLabel="Ход согласования"
         items={request.steps.map((s) => ({
           title: s.title ?? "Согласующий",
           state: STEP_STATES[s.state] ?? "waiting",
-          status: STEP_WORDS[s.state],
+          stateLabel: STEP_WORDS[s.state],
           person: { name: s.name },
           date: s.decidedAt ? moment(s.decidedAt) : undefined,
           note: s.comment ?? (s.undelivered ? "Бот не смог написать" : undefined),

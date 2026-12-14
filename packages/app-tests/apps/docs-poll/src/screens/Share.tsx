@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAction } from "@pachca/app-react";
-import { Banner, Combobox, CopyField, FormDialog, toast } from "@pachca/app-react/ui";
+import { Banner, CopyField, FormDialog, toast, Select } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import type { Id } from "@pachca/app-sdk/server";
 import { useChats } from "../useChats";
@@ -34,7 +34,8 @@ export function Share({ id, link, closed, chat: preset, created, onClose }: Prop
     >
       {created && <Banner tone="green">Участники увидят его в приложении. Чтобы ответили быстрее, отправьте опрос в чат.</Banner>}
       {failed && <Banner tone="yellow">Чаты не загрузились: {failed}. Скопируйте ссылку и отправьте её сами.</Banner>}
-      <Combobox
+      <Select
+          searchable
         label="Чат"
         required
         placeholder="Выберите чат"

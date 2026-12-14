@@ -164,7 +164,7 @@ export function FileView({ file, kind, onExpired, onDownload }: { file: Lightbox
       {kind === "markdown" ? (
         <Markdown text={remote.value} />
       ) : (
-        <CodeBlock code={extension === "json" ? pretty(remote.value) : remote.value} language={!extension || extension === "txt" || extension === "log" ? "text" : extension} label={file.name} />
+        <CodeBlock code={extension === "json" ? pretty(remote.value) : remote.value} language={!extension || extension === "txt" || extension === "log" ? "text" : extension} ariaLabel={file.name} />
       )}
     </div>
   );

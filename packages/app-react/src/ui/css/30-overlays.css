@@ -138,6 +138,10 @@
   /* Узкое окно и телефон, до 720: окно во весь экран и выезжает справа. Шире lg, xl и confirm */
   @media (max-width: 719.98px) {
     .pui-dialog-backdrop { animation-duration: 0.25s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+    /* Во весь экран кнопки стоят у нижнего края во всю ширину, главная первой, как у нижней панели Drawer. Ряд справа под содержимым остаётся окну в широком виде */
+    .pui-dialog-body { flex: 1 1 auto; }
+    .pui-dialog-footer, .pui-form-footer-dialog > .pui-form-actions { flex-flow: column-reverse nowrap; align-items: stretch; }
+    .pui-dialog-footer > *, .pui-form-footer-dialog > .pui-form-actions > * { width: 100%; }
     .pui-dialog { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); border-radius: 0; box-shadow: var(--pui-sheet-shadow); animation: pui-sheet-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
   }
   /* Место нажатия кнопки внизу содержимого выходит за неё до 12 px: запас снизу, чтобы окно из-за него не прокручивалось */

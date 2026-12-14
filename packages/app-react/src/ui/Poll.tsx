@@ -28,7 +28,7 @@ export interface PollOption<Value extends string | number = string> {
 
 interface PollCommon<Value extends string | number> extends Base<HTMLDivElement> {
   /** Вопрос для диктора. На экране его пишут заголовком рядом */
-  label: string;
+  ariaLabel: string;
   /** Варианты ответа по порядку */
   options: readonly PollOption<Value>[];
   /** Сколько человек ответило: от этого числа считаются доли. Без него доли от суммы голосов */
@@ -120,7 +120,7 @@ function AddOption({ onAdd, maxLength, many }: { onAdd: (label: string) => unkno
  * а когда она есть у каждого, варианты встают плиткой.
  */
 export function Poll<Value extends string | number = string>(props: PollProps<Value>) {
-  const { label, options, total, disabled, results = true, leaders, onAdd, maxLength, layout, confirm, className, style, id, ref } = props;
+  const { ariaLabel: label, options, total, disabled, results = true, leaders, onAdd, maxLength, layout, confirm, className, style, id, ref } = props;
   const [busy, run] = useBusy();
   const [chosen, setChosen] = useState<Value>();
   const [open, setOpen] = useState<number>();
@@ -216,7 +216,7 @@ export function Poll<Value extends string | number = string>(props: PollProps<Va
               </button>
               {option.image !== undefined &&
                 (tiles ? (
-                  <IconButton className="pui-poll-zoom" icon="maximize-2" size="sm" label={`Открыть картинку: ${name}`} onClick={() => setOpen(images.indexOf(option))} />
+                  <IconButton className="pui-poll-zoom" icon="maximize-2" size={24} label={`Открыть картинку: ${name}`} onClick={() => setOpen(images.indexOf(option))} />
                 ) : (
                   <button type="button" className="pui-poll-thumb" aria-label={`Открыть картинку: ${name}`} onClick={() => setOpen(images.indexOf(option))}>
                     <img src={option.image} alt="" />

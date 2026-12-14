@@ -75,23 +75,23 @@ test("BarChart: tone красит столбцы по строке, и в под
   ];
   const series = [{ label: "Изменение", value: (row: Row) => row.delta }];
   const tone = (row: Row) => (row.delta < 0 ? ("red" as const) : ("green" as const));
-  await show(<BarChart label="Изменение" data={rows} category={(row) => row.name} series={series} tone={tone} />);
+  await show(<BarChart ariaLabel="Изменение" data={rows} category={(row) => row.name} series={series} tone={tone} />);
   expect(all(".pui-bar-bar").map((bar) => bar.classList.contains("pui-chart-green") || bar.classList.contains("pui-chart-red"))).toEqual([true, true]);
   expect(all(".pui-bar-bar").map((bar) => bar.classList.contains("pui-chart-red"))).toEqual([false, true]);
   expect(all(".pui-bar-bar")[1]!.classList.contains("pui-bar-negative")).toBe(true);
   await press($(".pui-chart-plot"), "ArrowRight");
   await press($(".pui-chart-plot"), "ArrowRight");
   expect(tip()!.querySelector(".pui-chart-key")!.classList.contains("pui-chart-red")).toBe(true);
-  await show(<BarChart label="Изменение" data={rows} category={(row) => row.name} series={series} tone={tone} orientation="horizontal" />);
+  await show(<BarChart ariaLabel="Изменение" data={rows} category={(row) => row.name} series={series} tone={tone} orientation="horizontal" />);
   expect(all(".pui-bar-hbar").map((bar) => bar.classList.contains("pui-chart-red"))).toEqual([false, true]);
   expect(warns).not.toHaveBeenCalled();
-  await show(<BarChart label="Заявки" data={DAYS} category={(d) => d.day} series={two} tone={() => "red"} />);
+  await show(<BarChart ariaLabel="Заявки" data={DAYS} category={(d) => d.day} series={two} tone={() => "red"} />);
   expect(warns.mock.calls.flat().join(" ")).toContain("tone работает только с одним рядом");
   expect(all(".pui-bar-bar").some((bar) => bar.classList.contains("pui-chart-red"))).toBe(false);
 });
 
 test("LineChart: curve ступенями и плавно, точки на каждом значении", async () => {
-  const draw = (extra: object) => show(<LineChart label="Заявки" data={DAYS} category={(d) => d.day} series={two} {...extra} />);
+  const draw = (extra: object) => show(<LineChart ariaLabel="Заявки" data={DAYS} category={(d) => d.day} series={two} {...extra} />);
   await draw({});
   const linear = $(".pui-line-path").getAttribute("d")!;
   expect(linear).toMatch(/^M[\d.]+,[\d.]+(L[\d.]+,[\d.]+){3}$/);
@@ -117,7 +117,7 @@ test("LineChart: curve ступенями и плавно, точки на ка�
 });
 
 test("LineChart: stacked кладёт ряды друг на друга, в подсказке «Всего», заливка между рядами", async () => {
-  await show(<LineChart label="Заявки" data={DAYS} category={(d) => d.day} series={two} stacked />);
+  await show(<LineChart ariaLabel="Заявки" data={DAYS} category={(d) => d.day} series={two} stacked />);
   expect(all(".pui-line-fill")).toHaveLength(2);
   expect($(".pui-line-stacked")).toBeTruthy();
   // Нижний ряд заливается до нуля, верхний до верха нижнего: путь возвращается назад
@@ -130,7 +130,7 @@ test("LineChart: stacked кладёт ряды друг на друга, в по
   // Верх второго ряда на уровне суммы: выше верха первого
   const tops = all(".pui-line-path").map((path) => Number(path.getAttribute("d")!.match(/^M[\d.]+,([\d.]+)/)![1]));
   expect(tops[1]!).toBeLessThan(tops[0]!);
-  await show(<LineChart label="Заявки" data={DAYS} category={(d) => d.day} series={[two[0]!]} stacked />);
+  await show(<LineChart ariaLabel="Заявки" data={DAYS} category={(d) => d.day} series={[two[0]!]} stacked />);
   expect(all(".pui-line-fill")).toHaveLength(1);
   expect(el.querySelector(".pui-line-stacked")).toBeNull();
 });
@@ -141,7 +141,7 @@ test("PieChart: сплошной круг, доли вместе 100%, без с
     { name: "Склад", sum: 300 },
     { name: "Офис", sum: 100 },
   ];
-  await show(<PieChart label="Расходы" data={parts} category={(p) => p.name} value={(p) => p.sum} format="currency" />);
+  await show(<PieChart ariaLabel="Расходы" data={parts} category={(p) => p.name} value={(p) => p.sum} format="currency" />);
   expect($(".pui-donut-pie")).toBeTruthy();
   expect(all(".pui-donut-seg").map((seg) => seg.getAttribute("r"))).toEqual(["21", "21", "21"]);
   expect(all(".pui-donut-name").map((name) => name.textContent)).toEqual(["Продажи", "Склад", "Офис"]);
@@ -153,7 +153,7 @@ test("PieChart: сплошной круг, доли вместе 100%, без с
   expect(el.querySelector(".pui-donut-center b")).toBeNull();
   expect(all(".pui-donut-legend > li")[0]!.hasAttribute("data-active")).toBe(true);
   expect(live()).toBe(`Продажи: 600${NB}₽, 60%`);
-  await show(<PieChart label="Расходы" data={[]} category={(p: { name: string }) => p.name} value={() => 1} />);
+  await show(<PieChart ariaLabel="Расходы" data={[]} category={(p: { name: string }) => p.name} value={() => 1} />);
   expect(el.querySelector(".pui-donut-pie")).toBeNull();
   expect($(".pui-donut-none").getAttribute("r")).toBe("42");
 });
@@ -165,7 +165,7 @@ test("RadialChart: одно кольцо это прогресс, несколь
     { name: "Отзывы", done: 40 },
     { name: "Сроки", done: 130 },
   ];
-  const props = { label: "Цели", category: (g: Goal) => g.name, value: (g: Goal) => g.done, format: "percent" as const };
+  const props = { ariaLabel: "Цели", category: (g: Goal) => g.name, value: (g: Goal) => g.done, format: "percent" as const };
   await show(<RadialChart {...props} data={[goals[0]!]} />);
   expect($(".pui-donut-center b").textContent).toBe("72%");
   expect($(".pui-donut-center span").textContent).toBe("Продажи");
@@ -206,7 +206,7 @@ test("RadialChart: одно кольцо это прогресс, несколь
 
 test("RadialChart: шесть колец не рисуются, предупреждение", async () => {
   const many = Array.from({ length: 6 }, (_, index) => ({ name: `Цель ${index}`, done: 10 * (index + 1) }));
-  await show(<RadialChart label="Цели" data={many} category={(g) => g.name} value={(g) => g.done} />);
+  await show(<RadialChart ariaLabel="Цели" data={many} category={(g) => g.name} value={(g) => g.done} />);
   expect(all(".pui-radial-ring")).toHaveLength(5);
   expect(warns.mock.calls.flat().join(" ")).toContain("больше 5 колец");
 });
@@ -224,11 +224,11 @@ test("RadarChart: в узкой карточке боковые подписи �
   try {
     // Карточка в сайдбаре 350: на график 266 px
     Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 266 });
-    await show(<RadarChart label="Оценки" data={skills} category={(s) => s.name} series={[{ label: "Оценка", value: (s: Skill) => s.value }]} />);
+    await show(<RadarChart ariaLabel="Оценки" data={skills} category={(s) => s.name} series={[{ label: "Оценка", value: (s: Skill) => s.value }]} />);
     expect(sides()).toEqual(["71px", "71px"]);
     // Широкая карточка как раньше: 84 на подпись
     Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 600 });
-    await show(<RadarChart key="wide" label="Оценки" data={skills} category={(s) => s.name} series={[{ label: "Оценка", value: (s: Skill) => s.value }]} />);
+    await show(<RadarChart key="wide" ariaLabel="Оценки" data={skills} category={(s) => s.name} series={[{ label: "Оценка", value: (s: Skill) => s.value }]} />);
     expect(sides()).toEqual(["76px", "76px"]);
   } finally {
     Object.defineProperty(HTMLElement.prototype, "clientWidth", width);
@@ -247,7 +247,7 @@ test("RadarChart: оси, многоугольники рядов, подпис�
     { label: "Сейчас", value: (s: Skill) => s.now },
     { label: "Цель", value: (s: Skill) => s.goal },
   ];
-  await show(<RadarChart label="Навыки" data={skills} category={(s) => s.name} series={series} />);
+  await show(<RadarChart ariaLabel="Навыки" data={skills} category={(s) => s.name} series={series} />);
   expect(all(".pui-radar-axis")).toHaveLength(4);
   expect(all(".pui-radar-shape")).toHaveLength(2);
   expect(all(".pui-radar-filled")).toHaveLength(2);
@@ -265,14 +265,14 @@ test("RadarChart: оси, многоугольники рядов, подпис�
   expect(tip()!.textContent).toContain("Сервис");
   await press(plot, "Escape");
   expect(tip()).toBeNull();
-  await show(<RadarChart label="Навыки" data={skills} category={(s) => s.name} series={[series[0]!]} area={false} />);
+  await show(<RadarChart ariaLabel="Навыки" data={skills} category={(s) => s.name} series={[series[0]!]} area={false} />);
   expect(all(".pui-radar-filled")).toHaveLength(0);
   expect(el.querySelector(".pui-chart-legend")).toBeNull();
-  await show(<RadarChart label="Навыки" data={undefined} category={(s: Skill) => s.name} series={series} />);
+  await show(<RadarChart ariaLabel="Навыки" data={undefined} category={(s: Skill) => s.name} series={series} />);
   expect($(".pui-radar-wait")).toBeTruthy();
-  await show(<RadarChart label="Навыки" data={[]} category={(s: Skill) => s.name} series={series} />);
+  await show(<RadarChart ariaLabel="Навыки" data={[]} category={(s: Skill) => s.name} series={series} />);
   expect($(".pui-chart-empty").textContent).toBe("Нет данных");
-  await show(<RadarChart label="Навыки" data={skills.slice(0, 2)} category={(s) => s.name} series={series} />);
+  await show(<RadarChart ariaLabel="Навыки" data={skills.slice(0, 2)} category={(s) => s.name} series={series} />);
   expect(warns.mock.calls.flat().join(" ")).toContain("осей меньше трёх");
 });
 
@@ -282,9 +282,9 @@ test("новые графики принимают класс, стиль, id и
   const keep = (node: HTMLElement | null) => void refs.push(node);
   await show(
     <>
-      <PieChart label="Круг" data={rows} category={(r) => r.n} value={(r) => r.v} id="pie" className="mine" ref={keep} />
-      <RadialChart label="Кольца" data={rows} category={(r) => r.n} value={(r) => r.v} id="radial" className="mine" ref={keep} />
-      <RadarChart label="Радар" data={rows} category={(r) => r.n} series={[{ label: "Ряд", value: (r) => r.v }]} id="radar" className="mine" style={{ margin: 1 }} ref={keep} />
+      <PieChart ariaLabel="Круг" data={rows} category={(r) => r.n} value={(r) => r.v} id="pie" className="mine" ref={keep} />
+      <RadialChart ariaLabel="Кольца" data={rows} category={(r) => r.n} value={(r) => r.v} id="radial" className="mine" ref={keep} />
+      <RadarChart ariaLabel="Радар" data={rows} category={(r) => r.n} series={[{ label: "Ряд", value: (r) => r.v }]} id="radar" className="mine" style={{ margin: 1 }} ref={keep} />
     </>
   );
   expect(all("figure.mine").map((figure) => figure.id)).toEqual(["pie", "radial", "radar"]);

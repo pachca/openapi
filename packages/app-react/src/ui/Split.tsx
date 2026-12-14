@@ -9,16 +9,16 @@ export interface SplitProps extends Base<HTMLDivElement> {
   /** Боковая колонка справа: сводка, участники, предпросмотр. При прокрутке остаётся на виду, пока рядом идёт главная колонка */
   aside: ReactNode;
   /** Под обеими колонками во всю их ширину: широкая таблица или графики */
-  below?: ReactNode;
-  /** Что делать с боковой колонкой в узком окне и на телефоне: `below` ставит её под главную, `hidden` прячет (предпросмотр, без которого экран работает). @default "below" */
-  narrow?: "below" | "hidden";
+  footer?: ReactNode;
+  /** Что делать с боковой колонкой в узком окне и на телефоне: `below` ставит её под главную, `above` над ней (сводка записи: сумма, срок, автор), `hidden` прячет (предпросмотр, без которого экран работает). @default "below" */
+  narrow?: "below" | "above" | "hidden";
 }
 
 /**
  * Две колонки экрана записи: главная и боковая справа. Ставьте в `<Page>` во всю ширину (без `width="narrow"`): вместе
  * колонки не шире 1140 пикселей и стоят по центру. В окне уже 860 пикселей колонка одна.
  */
-export function Split({ children, aside, below, narrow = "below", className, ...rest }: SplitProps) {
+export function Split({ children, aside, footer, narrow = "below", className, ...rest }: SplitProps) {
   const stick = useRef<HTMLDivElement>(null);
   // Боковая колонка выше окна прилипает нижним краем: иначе её низ не увидеть, пока не кончится главная.
   // Высоту окна прокрутки и свою колонка отдаёт в CSS, там из них считается top
@@ -43,12 +43,12 @@ export function Split({ children, aside, below, narrow = "below", className, ...
   return (
     <div {...rest} className={cx("pui-split", className)}>
       <div className="pui-split-main">{children}</div>
-      <aside className={cx("pui-split-aside", narrow === "hidden" && "pui-split-aside-hidden")}>
+      <aside className={cx("pui-split-aside", narrow === "hidden" && "pui-split-aside-hidden", narrow === "above" && "pui-split-aside-above")}>
         <div ref={stick} className="pui-split-stick">
           {aside}
         </div>
       </aside>
-      {below && <div className="pui-split-below">{below}</div>}
+      {footer && <div className="pui-split-below">{footer}</div>}
     </div>
   );
 }

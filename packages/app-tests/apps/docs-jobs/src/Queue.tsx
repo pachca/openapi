@@ -9,7 +9,7 @@ export function Queue() {
   return (
     <>
       <Heading>Ждут</Heading>
-      <List label="Ждут" empty="Очередь пуста">
+      <List ariaLabel="Ждут" empty="Очередь пуста">
         {waiting?.map((j) => (
           <ListItem
             key={j._id}
@@ -20,7 +20,7 @@ export function Queue() {
         ))}
       </List>
       <Heading>Не выполнились</Heading>
-      <List label="Не выполнились" empty="Ошибок нет">
+      <List ariaLabel="Не выполнились" empty="Ошибок нет">
         {failed?.map((j) => (
           <ListItem key={j._id} title={j.fn} description={`${j.errorCode}: ${j.error}`} />
         ))}

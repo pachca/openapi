@@ -59,7 +59,7 @@ import { WhiteboardPreview } from "./WhiteboardPreview.js";
 
 export interface WhiteboardProps extends Base<HTMLDivElement> {
   /** Название доски для программ чтения с экрана */
-  label: string;
+  ariaLabel: string;
   /** Элементы доски. `undefined`: ещё загружаются */
   items: readonly WhiteboardItem[] | undefined;
   /**
@@ -209,7 +209,7 @@ const keysOf = (mod: string): readonly (readonly [title: string, rows: readonly 
  * приближается мышью, тачпадом и пальцами. Каждое действие уходит в `onChange` одним списком изменений, когда сотрудник
  * отпустил элемент. Одна на экране занимает его целиком, без полей.
  */
-export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamps = STAMPS, templates, people, onUpload, className, style, id, ref }: WhiteboardProps) {
+export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: locked, stamps = STAMPS, templates, people, onUpload, className, style, id, ref }: WhiteboardProps) {
   const [root, attach] = useOwnRef<HTMLDivElement>(ref);
   const readOnly = !!locked || !onChange;
   const base = items ?? EMPTY;
@@ -1342,7 +1342,7 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
                     { label: axis === "col" ? "Вставить столбец слева" : "Вставить строку выше", icon: axis === "col" ? "arrow-left" : "arrow-up", disabled: full, onSelect: () => editTable(table, before, at) },
                     { label: axis === "col" ? "Вставить столбец справа" : "Вставить строку ниже", icon: axis === "col" ? "arrow-right" : "arrow-down", disabled: full, onSelect: () => editTable(table, after, at) },
                     "divider",
-                    { label: `Удалить ${name}`, icon: "trash", tone: "red", disabled: last, onSelect: () => editTable(table, remove, at) },
+                    { label: `Удалить ${name}`, icon: "trash", danger: true, disabled: last, onSelect: () => editTable(table, remove, at) },
                   ]}
                 />
               );
@@ -1447,7 +1447,7 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
             <IconButton icon="copy" label="Дублировать" onClick={duplicate} />
             <IconButton icon="bring-to-front" label="На передний план" onClick={() => restack(true)} />
             <IconButton icon="send-to-back" label="На задний план" onClick={() => restack(false)} />
-            <IconButton icon="trash" tone="danger" label="Удалить" onClick={removeSelected} />
+            <IconButton icon="trash" danger label="Удалить" onClick={removeSelected} />
           </div>
         </div>
       )}
@@ -1519,13 +1519,13 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
           }}
         >
           {TOOLS.map((entry) => (
-            <IconButton key={entry.tool} className={cx("pui-wb-tool", `pui-wb-tool-button-${entry.tool}`)} size="lg" tone="default" icon={entry.icon} label={`${entry.label} (${entry.code.slice(3)})`} aria-pressed={tool === entry.tool} aria-keyshortcuts={entry.code.slice(3)} onClick={() => pick(entry.tool)} />
+            <IconButton key={entry.tool} className={cx("pui-wb-tool", `pui-wb-tool-button-${entry.tool}`)} size={36} tone="default" icon={entry.icon} label={`${entry.label} (${entry.code.slice(3)})`} aria-pressed={tool === entry.tool} aria-keyshortcuts={entry.code.slice(3)} onClick={() => pick(entry.tool)} />
           ))}
           <span className="pui-wb-sep" />
           {compact ? (
-            <IconButton className="pui-wb-tool" size="lg" tone="default" icon="ellipsis" label="Ещё" aria-expanded={more} aria-pressed={tool === "table"} onClick={() => setMore((open) => !open)} />
+            <IconButton className="pui-wb-tool" size={36} tone="default" icon="ellipsis" label="Ещё" aria-expanded={more} aria-pressed={tool === "table"} onClick={() => setMore((open) => !open)} />
           ) : (
-            extras.map((extra) => <IconButton key={extra.key} className="pui-wb-tool" size="lg" tone="default" icon={extra.icon} label={extra.label} aria-pressed={extra.pressed} onClick={extra.run} />)
+            extras.map((extra) => <IconButton key={extra.key} className="pui-wb-tool" size={36} tone="default" icon={extra.icon} label={extra.label} aria-pressed={extra.pressed} onClick={extra.run} />)
           )}
         </div>
       )}

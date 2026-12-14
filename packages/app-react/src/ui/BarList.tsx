@@ -7,7 +7,7 @@ import { cx } from "./internal/cx.js";
 export interface BarListItem {
   /** Что измеряется: вариант опроса, отдел, причина отказа */
   label: string;
-  /** Значение. Без него строка стоит кружком без полосы и числа: итоги ещё скрыты */
+  /** Значение. Без него в строке одно название без полосы и числа: итоги ещё скрыты */
   value?: number;
   /** Значок перед названием: `check` у своего варианта, `trophy` у победителя */
   icon?: IconName;
@@ -17,24 +17,22 @@ export interface BarListItem {
 
 export interface BarListProps extends Base<HTMLUListElement> {
   /** Что в списке: для экранного диктора, на экране не видно */
-  label: string;
+  ariaLabel: string;
   /** Строки сверху вниз в том порядке, в каком их дали */
   items: readonly BarListItem[];
   /** От какого числа считать доли: с ним справа проценты и полоса от него. Без него справа сами значения, а полосы от наибольшего */
   total?: number;
-  /** Сколько строк показать. Остальные одной строкой, её текст даёт `more` */
+  /** Сколько строк показать. Остальные одной строкой, её текст даёт `moreLabel` */
   max?: number;
   /** Подпись спрятанных строк по их числу: `(count) => "ещё " + count`. Без неё «ещё 2» */
-  more?: (count: number) => ReactNode;
-  /** У строк без значения квадрат вместо кружка: в опросе можно выбрать несколько */
-  multiple?: boolean;
+  moreLabel?: (count: number) => ReactNode;
 }
 
 /**
  * Рейтинг полосками: в строке название, число или доля и тонкая полоса под ними. Для итогов опроса на карточке, отделов
  * в сводке, причин в отчёте. Не нажимается: голосуют в `Poll`, а сравнивают ряды в `BarChart`.
  */
-export function BarList({ label, items, total, max, more, multiple, className, style, id, ref }: BarListProps) {
+export function BarList({ ariaLabel: label, items, total, max, moreLabel, className, style, id, ref }: BarListProps) {
   const shown = max === undefined ? items : items.slice(0, max);
   const rest = items.length - shown.length;
   const top = total ?? Math.max(0, ...items.map((item) => item.value ?? 0));
@@ -46,7 +44,6 @@ export function BarList({ label, items, total, max, more, multiple, className, s
           <li key={i} className={cx("pui-bar-list-row", `pui-bar-list-${item.tone ?? "gray"}`)}>
             <span className="pui-bar-list-head">
               <span className="pui-bar-list-label">
-                {item.value === undefined && !item.icon && <span className={cx("pui-bar-list-dot", multiple && "pui-bar-list-dot-many")} />}
                 {item.icon && <Icon name={item.icon} size={14} />}
                 <span className="pui-bar-list-name">{item.label}</span>
               </span>
@@ -62,7 +59,7 @@ export function BarList({ label, items, total, max, more, multiple, className, s
           </li>
         );
       })}
-      {rest > 0 && <li className="pui-bar-list-more">{more ? more(rest) : `ещё ${rest}`}</li>}
+      {rest > 0 && <li className="pui-bar-list-more">{moreLabel ? moreLabel(rest) : `ещё ${rest}`}</li>}
     </ul>
   );
 }

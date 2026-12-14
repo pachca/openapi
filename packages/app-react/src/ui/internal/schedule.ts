@@ -21,10 +21,10 @@ export interface ScheduleEvent {
   /** Конец: для дней последний день включительно, для времени момент окончания. Без него день или 30 минут */
   end?: string;
   /** Цвет. @default "blue" */
-  tone?: Tone | "purple";
+  tone?: Tone;
 }
 
-export type ScheduleTone = Tone | "purple";
+export type ScheduleTone = Tone;
 
 const TONES: readonly string[] = ["gray", "blue", "green", "yellow", "red", "purple"];
 /** CSS-класс цвета события по `tone`: без цвета или с неизвестным цветом берётся `fallback`. @internal */

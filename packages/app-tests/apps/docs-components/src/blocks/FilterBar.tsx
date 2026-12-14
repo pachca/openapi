@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Icon, MultiSelect, PeopleSelect, Select, Switch, Text, Toggle, Toolbar } from "@pachca/app-react/ui";
+import { Icon, MultiSelect, PeopleSelect, Select, Switch, Text, Segments, Toolbar } from "@pachca/app-react/ui";
 
 const PEOPLE = [
   { id: "1", name: "Анна Орлова" },
@@ -24,7 +24,7 @@ export function FilterBar() {
   return (
     <Toolbar
       actions={
-        <Toggle
+        <Segments
           iconOnly
           hideLabel
           label="Вид"

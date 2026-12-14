@@ -48,7 +48,7 @@ export function BoardsScreen() {
   const shown = tab === "all" ? (boards ?? []) : (boards?.filter((board) => board.mine) ?? []);
 
   const create = (
-    <Button variant="primary" compactIcon="plus" onClick={() => setCreating(true)}>
+    <Button variant="primary" narrowIcon="plus" onClick={() => setCreating(true)}>
       Новая доска
     </Button>
   );
@@ -58,7 +58,7 @@ export function BoardsScreen() {
       title="Доски"
       tabs={
         <Tabs
-          label="Какие доски показать"
+          ariaLabel="Какие доски показать"
           value={tab}
           onChange={setTab}
           items={[
@@ -76,7 +76,7 @@ export function BoardsScreen() {
           icon="sticky-note"
           title={tab === "all" ? "Досок пока нет" : "Вы ещё не создавали досок"}
           description="На доске собирают идеи на стикерах, голосуют штампами, рисуют схемы и проводят ретроспективы"
-          action={create}
+          actions={create}
         />
       ) : (
         <Grid min={280}>

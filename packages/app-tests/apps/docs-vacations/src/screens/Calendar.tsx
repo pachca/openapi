@@ -56,9 +56,9 @@ export function CalendarScreen() {
   return (
     <Page
       title="Отпуска и dayoff"
-      search={<SearchInput value={search} onChange={setSearch} label="Поиск сотрудника" placeholder="Имя сотрудника…" />}
+      search={<SearchInput value={search} onChange={setSearch} ariaLabel="Поиск сотрудника" placeholder="Имя сотрудника…" />}
       actions={
-        <Button variant="primary" compactIcon="plus" onClick={() => setAdding(true)}>
+        <Button variant="primary" narrowIcon="plus" onClick={() => setAdding(true)}>
           Добавить
         </Button>
       }
@@ -77,7 +77,7 @@ export function CalendarScreen() {
         />
       </Toolbar>
       <Calendar
-        label="Отпуска и dayoff"
+        ariaLabel="Отпуска и dayoff"
         date={date}
         onDateChange={setDate}
         view={view}
@@ -86,7 +86,7 @@ export function CalendarScreen() {
         rows={people}
         onRowClick={(row) => setPerson({ ...row, tags: sorted.find((x) => x.owner === row.id)?.ownerTags ?? [] })}
         events={bars}
-        onEventClick={(bar) => setOpenId(bar.id)}
+        onOpen={(bar) => setOpenId(bar.id)}
         empty={plain(search) ? "В эти дни отсутствий с таким именем нет" : kinds.length || tags.length ? "По этому отбору никого нет" : "В эти дни все на месте"}
       />
 

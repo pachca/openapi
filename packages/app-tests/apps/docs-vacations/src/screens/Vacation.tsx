@@ -66,7 +66,7 @@ export function Vacation({ vacation, own, onSaved, onClose, onBack, onPerson }: 
                   <Button icon="edit" onClick={edit}>
                     Редактировать
                   </Button>
-                  <Menu trigger={<IconButton icon="ellipsis" size="lg" label="Действия с записью" />} items={[{ label: "Удалить", icon: "trash", tone: "red", onSelect: drop }]} />
+                  <Menu trigger={<IconButton icon="ellipsis" size={36} label="Действия с записью" />} items={[{ label: "Удалить", icon: "trash", danger: true, onSelect: drop }]} />
                 </>
               ) : (
                 // Откроется профиль сотрудника в Пачке, из него пишут в личные сообщения

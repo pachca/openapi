@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Card, Empty, Input, Loading, Page, PeopleMultiSelect, RadioGroup, SettingsRow, Switch, Toggle, confirm } from "@pachca/app-react/ui";
+import { Button, Card, Empty, Input, Loading, Page, PeopleMultiSelect, RadioGroup, SettingsRow, Switch, Segments, confirm } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { LIMITS, MODES, MODE_HINTS } from "../../shared/requests";
 import { emojiOptions } from "./Settings";
@@ -33,7 +33,7 @@ export function TypeSettingsScreen() {
   if (me?.isAdmin === false) return <Empty icon="lock" title="Настройки меняет администратор пространства" />;
   if (types === undefined) return <Loading />;
   const type = types.find((t) => String(t.id) === id);
-  if (!type) return <Empty icon="clipboard-list" title="Такого типа заявки нет" action={<Button render={<Link to="/settings" />}>К настройкам</Button>} />;
+  if (!type) return <Empty icon="clipboard-list" title="Такого типа заявки нет" actions={<Button render={<Link to="/settings" />}>К настройкам</Button>} />;
 
   const ask = async () => {
     const yes = await confirm({ title: "Удаление типа", text: `Тип «${type.title}» пропадёт у сотрудников. Уже поданные заявки останутся и дойдут до решения.`, confirm: "Удалить", danger: true });
@@ -48,7 +48,7 @@ export function TypeSettingsScreen() {
         {/* key: после сохранения строка берёт новое значение за исходное, и кнопка снова неактивна */}
         <TextRow key={`title:${type.title}`} title="Название" value={type.title} maxLength={LIMITS.title} required onSave={(title) => update({ id: type.id, title })} />
         <SettingsRow title="Значок">
-          <Toggle variant="chips" label="Значок" value={type.emoji} onChange={(emoji) => update({ id: type.id, emoji })} options={emojiOptions} />
+          <Segments variant="chips" label="Значок" value={type.emoji} onChange={(emoji) => update({ id: type.id, emoji })} options={emojiOptions} />
         </SettingsRow>
         <TextRow
           key={`hint:${type.hint ?? ""}`}

@@ -5,7 +5,7 @@ import { cx } from "./internal/cx.js";
 
 export interface SparklineProps extends Base<HTMLSpanElement> {
   /** Что за величина: для экранного диктора */
-  label: string;
+  ariaLabel: string;
   /** Значения по порядку. `null` пропускает точку */
   values: readonly (number | null)[];
   /** Цвет линии. @default "blue" */
@@ -25,7 +25,7 @@ export interface SparklineProps extends Base<HTMLSpanElement> {
 const unit = (part: number) => Math.round(part * 10000) / 10;
 
 /** Маленькая линия без осей: как менялась величина. Ставьте рядом с числом или в `Stat` через `trend`. */
-export function Sparkline({ label, values, tone = "blue", area = true, fromZero, width, height = 32, format = "number", className, style, id, ref }: SparklineProps) {
+export function Sparkline({ ariaLabel: label, values, tone = "blue", area = true, fromZero, width, height = 32, format = "number", className, style, id, ref }: SparklineProps) {
   const points = values.map((value) => numberOf(value));
   const numbers = points.filter((value): value is number => value !== null);
   if (numbers.length < 2) return null;

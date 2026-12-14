@@ -31,11 +31,10 @@ function PollCard({ poll, now }: { poll: Item; now: number }) {
       render={<Link to="/polls/$id" params={{ id: String(poll.id) }} />}
     >
       <BarList
-        label="Варианты ответа"
-        multiple={poll.multiple}
+        ariaLabel="Варианты ответа"
         total={poll.showResults ? Math.max(poll.voters, 1) : undefined}
         max={4}
-        more={(count) => `и ещё ${count}`}
+        moreLabel={(count) => `и ещё ${count}`}
         items={poll.options.map((o, i) => {
           const leads = best > 0 && o.votes === best;
           return {
@@ -47,7 +46,7 @@ function PollCard({ poll, now }: { poll: Item; now: number }) {
         })}
       />
       <Stack gap={8}>
-        <Progress segments value={poll.voters} max={Math.max(poll.audience, 1)} label="Сколько участников ответило" />
+        <Progress segments value={poll.voters} max={Math.max(poll.audience, 1)} ariaLabel="Сколько участников ответило" />
         <Row justify="between" gap={8}>
           <Row gap={8} wrap={false}>
             {poll.faces.length > 0 && <AvatarGroup people={poll.faces} max={3} size={20} />}
@@ -87,7 +86,7 @@ export function PollsScreen() {
   const shown = tab === "open" ? open : (polls?.filter((p) => (tab === "mine" ? p.mine : p.closed)) ?? []);
 
   const create = (
-    <Button variant="primary" compactIcon="plus" render={<Link to="/new" />}>
+    <Button variant="primary" narrowIcon="plus" render={<Link to="/new" />}>
       Новый опрос
     </Button>
   );
@@ -97,7 +96,7 @@ export function PollsScreen() {
       title="Опросы"
       tabs={
         <Tabs
-          label="Какие опросы показать"
+          ariaLabel="Какие опросы показать"
           value={tab}
           onChange={setTab}
           items={[
@@ -112,7 +111,7 @@ export function PollsScreen() {
       {polls === undefined ? (
         <Loading />
       ) : shown.length === 0 ? (
-        <Empty icon="chart-column" title={EMPTY[tab].title} description={EMPTY[tab].description} action={tab === "closed" ? undefined : create} />
+        <Empty icon="chart-column" title={EMPTY[tab].title} description={EMPTY[tab].description} actions={tab === "closed" ? undefined : create} />
       ) : tab !== "open" ? (
         <Cards polls={shown} now={now} />
       ) : (

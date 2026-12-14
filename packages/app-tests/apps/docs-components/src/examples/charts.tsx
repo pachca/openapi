@@ -1,4 +1,4 @@
-import { addDays, BarChart, Card, DonutChart, LineChart, PieChart, RadarChart, RadialChart, Sparkline, Table } from "@pachca/app-react/ui";
+import { addDays, BarChart, BarList, Card, DonutChart, Grid, LineChart, PieChart, RadarChart, RadialChart, Sparkline, Table } from "@pachca/app-react/ui";
 
 export function BarChartExample() {
   const months = [
@@ -12,7 +12,7 @@ export function BarChartExample() {
   return (
     <Card title="Расходы по месяцам" description="Второе полугодие 2026">
       <BarChart
-        label="Расходы по месяцам"
+        ariaLabel="Расходы по месяцам"
         data={months}
         category={(row) => row.month}
         stacked
@@ -38,7 +38,7 @@ export function LineChartExample() {
   return (
     <Card title="Заявки по неделям">
       <LineChart
-        label="Заявки по неделям"
+        ariaLabel="Заявки по неделям"
         data={weeks}
         category={(row) => row.week}
         series={[
@@ -61,7 +61,7 @@ export function DonutChartExample() {
   return (
     <Card title="Расходы по отделам" description="Декабрь 2026">
       <DonutChart
-        label="Расходы по отделам"
+        ariaLabel="Расходы по отделам"
         data={teams}
         category={(row) => row.team}
         value={(row) => row.sum}
@@ -82,7 +82,7 @@ export function PieChartExample() {
   return (
     <Card title="Расходы по отделам" description="Декабрь 2026">
       <PieChart
-        label="Расходы по отделам"
+        ariaLabel="Расходы по отделам"
         data={teams}
         category={(row) => row.team}
         value={(row) => row.sum}
@@ -101,7 +101,7 @@ export function RadialChartExample() {
   return (
     <Card title="Цели квартала">
       <RadialChart
-        label="Цели квартала"
+        ariaLabel="Цели квартала"
         data={goals}
         category={(row) => row.name}
         value={(row) => row.done}
@@ -123,7 +123,7 @@ export function RadarChartExample() {
   return (
     <Card title="Сравнение команд">
       <RadarChart
-        label="Сравнение команд"
+        ariaLabel="Сравнение команд"
         data={skills}
         category={(row) => row.name}
         series={[
@@ -144,7 +144,7 @@ export function SparklineExample() {
   const last = (hours: number[]) => hours[hours.length - 1]!;
   return (
     <Table
-      label="Время ответа"
+      ariaLabel="Время ответа"
       rows={teams}
       rowKey={(row) => row.team}
       columns={[
@@ -153,17 +153,46 @@ export function SparklineExample() {
           title: "За 6 недель",
           cell: (row) => (
             <Sparkline
-              label={`Время ответа, ${row.team}`}
+              ariaLabel={`Время ответа, ${row.team}`}
               values={row.hours}
               tone={last(row.hours) > row.hours[0]! ? "red" : "green"}
               width={96}
               height={24}
             />
           ),
-          hideInPanel: true,
+          hideWhenNarrow: true,
         },
         { title: "Сейчас", cell: (row) => `${last(row.hours).toLocaleString("ru-RU")} ч`, align: "right" },
       ]}
     />
+  );
+}
+
+export function BarListExample() {
+  return (
+    <Grid min={260}>
+      <BarList
+        ariaLabel="Заявки по отделам"
+        items={[
+          { label: "Продажи", value: 28 },
+          { label: "Разработка", value: 19 },
+          { label: "Маркетинг", value: 12 },
+          { label: "Офис", value: 5 },
+        ]}
+      />
+      {/* Доли от total: значок у лидера и у своего варианта, лишние строки свёрнуты в «и ещё» */}
+      <BarList
+        ariaLabel="Где празднуем конец года"
+        total={24}
+        max={3}
+        moreLabel={(count) => `и ещё ${count}`}
+        items={[
+          { label: "Грузинская кухня", value: 11, icon: "trophy", tone: "green" },
+          { label: "Итальянская кухня", value: 7, icon: "check", tone: "blue" },
+          { label: "Азиатская кухня", value: 4 },
+          { label: "Бургеры", value: 2 },
+        ]}
+      />
+    </Grid>
   );
 }

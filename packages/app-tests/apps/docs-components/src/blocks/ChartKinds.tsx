@@ -41,7 +41,7 @@ export function ChartKinds() {
     <Grid min={320}>
       <Card title="Сколько по периодам или группам" description="BarChart, с stacked столбец делится на части">
         <BarChart
-          label="Расходы по месяцам"
+          ariaLabel="Расходы по месяцам"
           data={MONTHS}
           category={(row) => row.month}
           stacked
@@ -54,7 +54,7 @@ export function ChartKinds() {
       </Card>
       <Card title="Кто выше, когда подписи длинные" description="BarChart с orientation horizontal, цвет столбца по строке через tone">
         <BarChart
-          label="Выполнение плана"
+          ariaLabel="Выполнение плана"
           data={TEAMS}
           category={(row) => row.team}
           orientation="horizontal"
@@ -65,7 +65,7 @@ export function ChartKinds() {
       </Card>
       <Card title="Как менялось со временем" description="LineChart, несколько рядов сравнивают на одних осях">
         <LineChart
-          label="Заявки по неделям"
+          ariaLabel="Заявки по неделям"
           data={WEEKS}
           category={(row) => row.week}
           series={[
@@ -75,20 +75,20 @@ export function ChartKinds() {
         />
       </Card>
       <Card title="Объём во времени" description="LineChart с area и dots: заливка под линией и точки">
-        <LineChart label="Создано заявок" data={WEEKS} category={(row) => row.week} area dots series={[{ label: "Создано", value: (row) => row.created }]} />
+        <LineChart ariaLabel="Создано заявок" data={WEEKS} category={(row) => row.week} area dots series={[{ label: "Создано", value: (row) => row.created }]} />
       </Card>
       <Card title="Из чего состоит целое" description="DonutChart: сумма в центре, мелкие доли сам складывает в «Другое»">
-        <DonutChart label="Расходы по отделам" data={TEAMS} category={(row) => row.team} value={(row) => row.sum} format="currency" />
+        <DonutChart ariaLabel="Расходы по отделам" data={TEAMS} category={(row) => row.team} value={(row) => row.sum} format="currency" />
       </Card>
       <Card title="Доли без суммы" description="PieChart: те же доли сплошным кругом">
-        <PieChart label="Расходы по отделам" data={TEAMS} category={(row) => row.team} value={(row) => row.sum} format="currency" />
+        <PieChart ariaLabel="Расходы по отделам" data={TEAMS} category={(row) => row.team} value={(row) => row.sum} format="currency" />
       </Card>
       <Card title="Сколько сделано от цели" description="RadialChart: кольцо на показатель, shape half рисует полукруг">
-        <RadialChart label="Цели квартала" data={GOALS} category={(row) => row.name} value={(row) => row.done} format="percent" />
+        <RadialChart ariaLabel="Цели квартала" data={GOALS} category={(row) => row.name} value={(row) => row.done} format="percent" />
       </Card>
       <Card title="Несколько показателей на общих осях" description="RadarChart: один объект или сравнение двух">
         <RadarChart
-          label="Сравнение команд"
+          ariaLabel="Сравнение команд"
           data={SKILLS}
           category={(row) => row.name}
           series={[

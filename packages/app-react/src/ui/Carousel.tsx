@@ -4,7 +4,7 @@ import { cx } from "./internal/cx.js";
 
 export interface CarouselProps extends Base<HTMLDivElement> {
   /** Имя ленты для экранного диктора: «Скриншоты», «Новости» */
-  label: string;
+  ariaLabel: string;
   /** Слайды: `Card`, картинки, `Stat`. Каждый элемент это один слайд */
   children: ReactNode;
   /** Ширина слайда в пикселях: сколько их поместится, решает ширина экрана. Слайд не шире 85 % ленты, на узком экране из-за края выглядывает следующий. @default 360 */
@@ -12,7 +12,7 @@ export interface CarouselProps extends Base<HTMLDivElement> {
 }
 
 /** Лента слайдов: под слайдами тонкая полоса прокрутки, мышью листают ею или колесом с Shift, на телефоне пальцем, с клавиатуры стрелками. Стрелок и точек нет, как в Пачке. Для таблицы и длинного списка берите их самих, лента годится для нескольких карточек одного размера: новости, скриншоты, тарифы. */
-export function Carousel({ label, children, slideWidth = 360, className, style, id, ref }: CarouselProps) {
+export function Carousel({ ariaLabel: label, children, slideWidth = 360, className, style, id, ref }: CarouselProps) {
   const slides = Children.toArray(children);
 
   const go = (element: HTMLDivElement, index: number) => {

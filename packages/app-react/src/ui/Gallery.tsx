@@ -26,7 +26,7 @@ export interface GalleryProps extends Base<HTMLDivElement> {
   /** Кнопка «Скачать» в просмотре крупно, как `onDownload` у `Lightbox`. С `onOpen` не нужна */
   onDownload?: (index: number) => unknown;
   /** Имя группы для экранного диктора, когда картинок несколько. @default "Картинки" */
-  label?: string;
+  ariaLabel?: string;
 }
 
 // Размеры одной картинки: без размеров 197 на 146, сторона не больше 378
@@ -105,7 +105,7 @@ function Tile({ image, one, onOpen }: TileProps) {
 }
 
 /** Картинки в сообщении, как в Пачке. Одна стоит своим размером: не шире 378 и не выше 380. Несколько встают сеткой: в узком месте (уже 384 пикселей) по две квадратами, шире строками по 136, а от 672 по 232, и ширина каждой по её форме. Пока картинка грузится, на её месте подложка с кружком. По нажатию открывается крупно, листается и увеличивается. Кладите в `Message` после текста, файлы рядом в `Row` из `Attachment`. Видео сюда не кладите. */
-export function Gallery({ images, onOpen, onDownload, label = "Картинки", className, style, id, ref }: GalleryProps) {
+export function Gallery({ images, onOpen, onDownload, ariaLabel: label = "Картинки", className, style, id, ref }: GalleryProps) {
   const [opened, setOpened] = useState<number | null>(null);
   if (images.length === 0) return null;
   const many = images.length > 1;

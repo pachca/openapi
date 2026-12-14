@@ -5,7 +5,6 @@ import {
   Button,
   Calendar,
   Card,
-  Combobox,
   DateRangeInput,
   IconButton,
   Input,
@@ -21,7 +20,7 @@ import {
   Switch,
   Table,
   Tabs,
-  Toggle,
+  Segments,
   confirm,
   toast,
   useForm,
@@ -55,7 +54,7 @@ const STATUS: Record<Status, string> = { new: "Новая", done: "Готово"
 const TONES: Record<Status, Tone> = { new: "blue", done: "green" };
 const list: Option<Status>[] = [{ value: "new", label: "Новая" }];
 const options: Options<Status> = list;
-const people: PersonOption[] = [{ id: "1", name: "Анна Орлова", avatar: null }];
+const people: PersonOption[] = [{ id: "1", name: "Анна Орлова", src: null }];
 const icon: IconName = "plus";
 
 export function Types() {
@@ -85,12 +84,12 @@ export function Types() {
       <Input value="" onChange={() => {}} />
       {/* @ts-expect-error без подписи кнопки из значка не бывает */}
       <IconButton icon={icon} />
-      <IconButton icon="x" label="Убрать адрес" size="lg" tone="default" />
+      <IconButton icon="x" label="Убрать адрес" size={36} tone="default" />
       <Button variant="ghost" icon="trash" danger>Удалить бота</Button>
       {/* @ts-expect-error красной кнопку делает danger, а не variant */}
       <Button variant="danger">Удалить</Button>
       {/* @ts-expect-error у переключателя красного вида нет */}
-      <Toggle danger multiple label="Дни" value={["a"]} onChange={() => {}} options={{ a: "А", b: "Б" }} />
+      <Segments danger multiple label="Дни" value={["a"]} onChange={() => {}} options={{ a: "А", b: "Б" }} />
       <Card title="Заявка" back={<a href="/requests" />} footer={<Button variant="ghost" icon="book-open">Документация</Button>} />
       <NumberInput label="Дни" {...form.field("days")} />
       {/* @ts-expect-error поле числа не для строки */}
@@ -98,21 +97,21 @@ export function Types() {
       <Select label="Состояние" options={STATUS} {...form.field("status")} />
       <Select label="Состояние" options={options} value={status} onChange={setStatus} />
       <Select label="Состояние" options={list} value={status} onChange={(next) => is<Eq<typeof next, Status>>(true)} />
-      <Combobox label="Состояние" options={STATUS} value={status} onChange={setStatus} />
+      <Select searchable label="Состояние" options={STATUS} value={status} onChange={setStatus} />
       <MultiSelect label="Состояния" options={STATUS} {...form.field("tags")} />
       <RadioGroup label="Состояние" options={STATUS} value={status} onChange={setStatus} />
-      <Toggle label="Состояние" options={{ ...STATUS }} value={status} onChange={setStatus} />
-      <Toggle multiple label="Состояния" options={[{ value: "new", label: "Новые", count: 2 }]} value={picked} onChange={setPicked} />
-      <Tabs label="Заявки" items={[{ value: "new", label: "Новые", count: 2 }]} value={tab} onChange={setTab} />
+      <Segments label="Состояние" options={{ ...STATUS }} value={status} onChange={setStatus} />
+      <Segments multiple label="Состояния" options={[{ value: "new", label: "Новые", count: 2 }]} value={picked} onChange={setPicked} />
+      <Tabs ariaLabel="Заявки" items={[{ value: "new", label: "Новые", count: 2 }]} value={tab} onChange={setTab} />
       <Switch label="Срочно" {...form.check("urgent")} />
-      <DateRangeInput label="Отпуск" from={form.values.from} to={form.values.to} onChange={form.set} />
-      <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[{ group: "Сортировка" }, { label: "Сначала новые", checked: true }, "divider", picked.length > 0 && { label: "Удалить", tone: "red", onSelect: () => confirm({ title: "Удаление", confirm: "Удалить" }) }, "divider"]} />
-      <Table label="Заявки" rows={items} rowKey={(row) => row._id} onRowClick={(row) => is<Eq<typeof row, Item>>(true)} columns={[{ title: "Название", cell: (row) => row.title }]} />
-      <List label="Заявки" hasMore onLoadMore={() => {}} more="button" />
+      <DateRangeInput label="Отпуск" value={{ from: form.values.from, to: form.values.to }} onChange={form.set} />
+      <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[{ group: "Сортировка" }, { label: "Сначала новые", checked: true }, "divider", picked.length > 0 && { label: "Удалить", danger: true, onSelect: () => confirm({ title: "Удаление", confirm: "Удалить" }) }, "divider"]} />
+      <Table ariaLabel="Заявки" rows={items} rowKey={(row) => row._id} onOpen={(row) => is<Eq<typeof row, Item>>(true)} columns={[{ title: "Название", cell: (row) => row.title }]} />
+      <List ariaLabel="Заявки" hasMore onLoadMore={() => {}} more="button" />
       {/* @ts-expect-error продолжение открывается прокруткой или кнопкой */}
-      <List label="Заявки" hasMore onLoadMore={() => {}} more="pages" />
+      <List ariaLabel="Заявки" hasMore onLoadMore={() => {}} more="pages" />
       <Table
-        label="Заявки"
+        ariaLabel="Заявки"
         rows={items}
         rowKey={(row) => row._id}
         columns={[{ title: "Название", cell: (row) => row.title }]}
@@ -126,7 +125,7 @@ export function Types() {
       {/* @ts-expect-error без обработчика продолжения не бывает */}
       <LoadMore hasMore />
       <Board
-        label="Заявки"
+        ariaLabel="Заявки"
         items={items}
         columns={[{ id: "new", title: STATUS.new, tone: TONES.new }]}
         columnOf={(item) => item.status}
@@ -134,12 +133,12 @@ export function Types() {
         card={(item) => item.title}
         onMove={async (item, column) => is<Eq<[typeof item, typeof column], [Item, string]>>(true)}
       />
-      <BarChart label="Заявки" data={items} category={(row) => row.title} series={[{ label: "Заявки", value: (row) => row.title.length }]} onClick={(row) => is<Eq<typeof row, Item>>(true)} />
+      <BarChart ariaLabel="Заявки" data={items} category={(row) => row.title} series={[{ label: "Заявки", value: (row) => row.title.length }]} onClick={(row) => is<Eq<typeof row, Item>>(true)} />
       {/* @ts-expect-error у графика есть подпись для диктора */}
       <BarChart data={items} category={(row) => row.title} series={[]} />
-      <Calendar label="Бронь" date="2026-12-01" onDateChange={() => {}} events={bookings} onEventClick={(event) => is<Eq<typeof event, Booking>>(true)} />
+      <Calendar ariaLabel="Бронь" date="2026-12-01" onDateChange={() => {}} events={bookings} onOpen={(event) => is<Eq<typeof event, Booking>>(true)} />
       <Calendar
-        label="Отпуска"
+        ariaLabel="Отпуска"
         date="2026-12-01"
         onDateChange={() => {}}
         rows={[{ id: 1, name: "Анна Орлова", team: "Продажи" }] satisfies Worker[]}

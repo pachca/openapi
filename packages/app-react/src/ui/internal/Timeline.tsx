@@ -38,7 +38,7 @@ export interface TimelineEvent {
   /** Значок перед надписью */
   icon?: IconName;
   /** Цвет. По умолчанию свой у каждой строки */
-  tone?: Tone | "purple";
+  tone?: Tone;
 }
 
 /** Сколько дней на шкале: месяц, две недели или одна. */

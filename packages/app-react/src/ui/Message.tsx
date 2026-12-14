@@ -17,7 +17,7 @@ export interface MessageProps extends Base<HTMLDivElement> {
   /** Имя автора. Не передавайте у подряд идущих сообщений одного автора: останется место под аватар */
   name?: string;
   /** Картинка автора. Без неё буквы имени */
-  avatar?: string | null;
+  src?: string | null;
   /** Значок вместо букв: `bot` для ассистента */
   icon?: IconName;
   /** Автор бот: после имени серая метка «Бот», как в Пачке. Значок робота вместо букв даёт `icon="bot"` */
@@ -27,7 +27,7 @@ export interface MessageProps extends Base<HTMLDivElement> {
   /** Время: «10:42». Рядом с именем, а у сообщения без имени слева, на месте аватара: видно при наведении, на телефоне всегда */
   time?: string;
   /** Отправка, как в Пачке: `sending` через 4 секунды показывает часы после времени, `failed` красный треугольник, нажатие открывает справа меню «Повторить отправку», «Скопировать текст» (если в сообщении есть текст) и «Удалить сообщение» */
-  status?: "sending" | "failed";
+  state?: "sending" | "failed";
   /** Пункт «Повторить отправку» в меню неотправленного сообщения. Может вернуть промис, отказ покажет уведомление */
   onRetry?: () => unknown;
   /** Пункт «Удалить сообщение» в том же меню: убрать неотправленное из ленты. Может вернуть промис, отказ покажет уведомление */
@@ -65,7 +65,7 @@ const textOf = (body: HTMLElement | null): string => (body ? (body.innerText ?? 
  * Состояние отправки: часы не сразу, а через 4 секунды; неотправленное открывает меню справа
  * от треугольника (side="right" sideOffset 5, ширина 236): повторить, скопировать текст, если он есть, удалить.
  */
-function Status({ status, onRetry, onDelete, body }: Pick<MessageProps, "status" | "onRetry" | "onDelete"> & { body: RefObject<HTMLDivElement | null> }) {
+function Status({ status, onRetry, onDelete, body }: Pick<MessageProps, "onRetry" | "onDelete"> & { status: MessageProps["state"]; body: RefObject<HTMLDivElement | null> }) {
   const [late, setLate] = useState(false);
   useEffect(() => {
     if (status !== "sending") return;
@@ -133,8 +133,8 @@ function Status({ status, onRetry, onDelete, body }: Pick<MessageProps, "status"
   );
 }
 
-/** Сообщение в ленте, как в Пачке: строка во всю ширину, слева аватар, справа имя со временем и текст. Свои и чужие выглядят одинаково. Подряд идущие сообщения одного автора ставьте одно под другим без `name`: время у них слева, на месте аватара. Несколько сообщений кладите в `MessageScroller` или `Card` вплотную, без промежутков: строку выделяет наведение. Пузырь вокруг текста для ответов ассистента даёт `Bubble`. */
-export function Message({ children, name, avatar, icon, bot, presence, time, status, onRetry, onDelete, className, style, id, ref }: MessageProps) {
+/** Сообщение в ленте, как в Пачке: строка во всю ширину, слева аватар, справа имя со временем и текст. Свои и чужие выглядят одинаково. Подряд идущие сообщения одного автора ставьте одно под другим без `name`: время у них слева, на месте аватара. Несколько сообщений кладите в `MessageList` или `Card` вплотную, без промежутков: строку выделяет наведение. Пузырь вокруг текста для ответов ассистента даёт `Bubble`. */
+export function Message({ children, name, src: avatar, icon, bot, presence, time, state: status, onRetry, onDelete, className, style, id, ref }: MessageProps) {
   const pictured = Boolean(name || icon);
   const body = useRef<HTMLDivElement>(null);
   const state = status && <Status key={status} status={status} onRetry={onRetry} onDelete={onDelete} body={body} />;

@@ -52,7 +52,7 @@ export function BoardScreen() {
       actions={
         board && (
           <>
-            <Button compactIcon="send" onClick={() => setSharing(true)}>
+            <Button narrowIcon="send" onClick={() => setSharing(true)}>
               Отправить в чат
             </Button>
             <Menu
@@ -63,7 +63,7 @@ export function BoardScreen() {
                   ? [
                       { label: "Переименовать", icon: "edit" as const, onSelect: () => setRenaming(true) },
                       board.locked ? { label: "Открыть для правок", icon: "lock-open" as const, onSelect: () => lock(false) } : { label: "Закрыть для правок", icon: "lock" as const, onSelect: () => lock(true) },
-                      { label: "Удалить", icon: "trash" as const, tone: "red" as const, onSelect: erase },
+                      { label: "Удалить", icon: "trash" as const, danger: true, onSelect: erase },
                     ]
                   : []),
               ]}
@@ -73,7 +73,7 @@ export function BoardScreen() {
       }
     >
       <Whiteboard
-        label={board?.title ?? "Доска"}
+        ariaLabel={board?.title ?? "Доска"}
         items={board ? (items as WhiteboardItem[] | undefined) : undefined}
         onChange={board && !board.locked ? change : undefined}
         me={board ? { name: board.me } : undefined}

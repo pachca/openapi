@@ -324,7 +324,7 @@ const ITEMS: Item[] = [
 ];
 const desk = (onMove = () => {}) => (
   <Board
-    label="Заявки"
+    ariaLabel="Заявки"
     items={ITEMS}
     columns={[
       { id: "new", title: "Новые" },
@@ -361,7 +361,7 @@ test("CalendarMonth: с onDayClick в узком месте маленький �
   vi.setSystemTime(new Date(2026, 11, 2, 12));
   try {
     const onDayClick = vi.fn();
-    await render(<CalendarMonth label="Дежурства" month="2026-12" onMonthChange={() => {}} events={[{ id: 1, title: "Релиз", start: "2026-12-03" }]} onDayClick={onDayClick} />);
+    await render(<CalendarMonth ariaLabel="Дежурства" month="2026-12" onMonthChange={() => {}} events={[{ id: 1, title: "Релиз", start: "2026-12-03" }]} onDayClick={onDayClick} />);
     const mini = $(".pui-month-agenda > .pui-month-mini");
     expect(mini.getAttribute("role")).toBe("grid");
     const days = all(".pui-month-mini-day", mini);
@@ -381,14 +381,14 @@ test("CalendarMonth: с onDayClick в узком месте маленький �
 });
 
 test("CalendarMonth: без onDayClick маленького месяца нет, ячейки не нажимаются", async () => {
-  await render(<CalendarMonth label="Дежурства" month="2026-12" onMonthChange={() => {}} events={[]} />);
+  await render(<CalendarMonth ariaLabel="Дежурства" month="2026-12" onMonthChange={() => {}} events={[]} />);
   expect(all(".pui-month-mini")).toHaveLength(0);
   expect(all(".pui-month-clickable")).toHaveLength(0);
 });
 
 test("CalendarWeek: пальцем первое касание показывает время, повторное по нему бронирует", async () => {
   const onSlotClick = vi.fn();
-  await render(<CalendarWeek label="Переговорка" date="2026-12-02" onDateChange={() => {}} events={[]} onSlotClick={onSlotClick} />);
+  await render(<CalendarWeek ariaLabel="Переговорка" date="2026-12-02" onDateChange={() => {}} events={[]} onSlotClick={onSlotClick} />);
   const column = $(".pui-week-col[data-day='2026-12-02']");
   stubRect(column, { top: 0, width: 300, height: 1152 });
   // 13:00 это 624 пикселя от начала дня
@@ -408,7 +408,7 @@ test("CalendarWeek: пальцем первое касание показыва�
 
 test("CalendarWeek: мышью бронь первым нажатием, без onSlotClick колонка нажатий не ловит", async () => {
   const onSlotClick = vi.fn();
-  await render(<CalendarWeek label="Переговорка" date="2026-12-02" onDateChange={() => {}} events={[]} onSlotClick={onSlotClick} />);
+  await render(<CalendarWeek ariaLabel="Переговорка" date="2026-12-02" onDateChange={() => {}} events={[]} onSlotClick={onSlotClick} />);
   const column = $(".pui-week-col[data-day='2026-12-02']");
   stubRect(column, { top: 0, width: 300, height: 1152 });
   await tap(column, "mouse", { clientY: 630 });
@@ -416,7 +416,7 @@ test("CalendarWeek: мышью бронь первым нажатием, без 
   // React вешает onclick на узел с обработчиком: без него браузер телефона не мигает всей колонкой
   await act(async () => root!.unmount());
   root = undefined;
-  await render(<CalendarWeek label="Переговорка" date="2026-12-02" onDateChange={() => {}} events={[]} />);
+  await render(<CalendarWeek ariaLabel="Переговорка" date="2026-12-02" onDateChange={() => {}} events={[]} />);
   expect((all(".pui-week-col")[2] as HTMLElement & { onclick: unknown }).onclick).toBeNull();
 });
 
@@ -428,7 +428,7 @@ test("CalendarWeek: под пальцем час 64 пикселя, событи
     { id: 3, title: "Кофе", start: "2026-12-02T12:00", end: "2026-12-02T12:15" },
   ];
   const onSlotClick = vi.fn();
-  await render(<CalendarWeek label="Переговорка" date="2026-12-02" onDateChange={() => {}} events={events} onEventClick={() => {}} onSlotClick={onSlotClick} />);
+  await render(<CalendarWeek ariaLabel="Переговорка" date="2026-12-02" onDateChange={() => {}} events={events} onOpen={() => {}} onSlotClick={onSlotClick} />);
   expect($(".pui-week").style.getPropertyValue("--pui-week-hour")).toBe("64px");
   const [meeting, review, coffee] = all(".pui-week-col[data-day='2026-12-02'] .pui-week-event");
   expect(meeting!.style.top).toBe("641px");
@@ -449,7 +449,7 @@ test("CalendarWeek: под пальцем час 64 пикселя, событи
   expect(onSlotClick).toHaveBeenLastCalledWith({ date: "2026-12-02", time: "13:00" });
   // Мышью час 48
   touch = false;
-  await render(<CalendarWeek key="mouse" label="Переговорка" date="2026-12-02" onDateChange={() => {}} events={events} onEventClick={() => {}} />);
+  await render(<CalendarWeek key="mouse" ariaLabel="Переговорка" date="2026-12-02" onDateChange={() => {}} events={events} onOpen={() => {}} />);
   expect($(".pui-week").style.getPropertyValue("--pui-week-hour")).toBe("48px");
   expect($(".pui-week-event").style.top).toBe("481px");
 });
@@ -464,7 +464,7 @@ test("CalendarWeek и CalendarMonth: событие без onEventClick под �
       { id: 1, title: long, start: "2026-12-02T10:00", end: "2026-12-02T10:30" },
       { id: 2, title: "Ремонт", start: "2026-12-04", tone: "gray" as const },
     ];
-    await render(<CalendarWeek label="Переговорка" date="2026-12-02" onDateChange={() => {}} events={events} />);
+    await render(<CalendarWeek ariaLabel="Переговорка" date="2026-12-02" onDateChange={() => {}} events={events} />);
     const event = $(".pui-week-event");
     expect(event.tagName).toBe("BUTTON");
     expect(event.getAttribute("aria-label")).toBe(`${long}, 2 декабря, 10:00–10:30`);
@@ -479,7 +479,7 @@ test("CalendarWeek и CalendarMonth: событие без onEventClick под �
     expect(text(all(".pui-sched-peek-title").at(-1)!)).toBe("Ремонт");
     expect(text(all(".pui-sched-peek-meta").at(-1)!)).toBe("Пятница, 4 декабря, весь день");
     // Месяц: та же панель у события сетки
-    await render(<CalendarMonth key="month" label="Отпуска" month="2026-12" onMonthChange={() => {}} events={[{ id: 3, title: long, start: "2026-12-09" }]} />);
+    await render(<CalendarMonth key="month" ariaLabel="Отпуска" month="2026-12" onMonthChange={() => {}} events={[{ id: 3, title: long, start: "2026-12-09" }]} />);
     const chip = $(".pui-month-event");
     expect(chip.tagName).toBe("BUTTON");
     await tap(chip, "touch");
@@ -488,11 +488,11 @@ test("CalendarWeek и CalendarMonth: событие без onEventClick под �
     expect(text(all(".pui-sched-peek-meta").at(-1)!)).toBe("Среда, 9 декабря, весь день");
     // Мышью событие не кнопка: название целиком и время в подсказке
     touch = false;
-    await render(<CalendarWeek key="mouse" label="Переговорка" date="2026-12-02" onDateChange={() => {}} events={events} />);
+    await render(<CalendarWeek key="mouse" ariaLabel="Переговорка" date="2026-12-02" onDateChange={() => {}} events={events} />);
     expect($(".pui-week-event").tagName).toBe("DIV");
     expect($(".pui-week-event").title).toBe(`${long}, 2 декабря, 10:00–10:30`);
     expect($(".pui-week-bar").title).toBe("Ремонт, 4 декабря, весь день");
-    await render(<CalendarMonth key="month-mouse" label="Отпуска" month="2026-12" onMonthChange={() => {}} events={[{ id: 3, title: long, start: "2026-12-09" }]} />);
+    await render(<CalendarMonth key="month-mouse" ariaLabel="Отпуска" month="2026-12" onMonthChange={() => {}} events={[{ id: 3, title: long, start: "2026-12-09" }]} />);
     expect($(".pui-month-event").tagName).toBe("DIV");
     expect($(".pui-month-event").title).toBe(`${long}, 9 декабря, весь день`);
   } finally {
@@ -505,7 +505,7 @@ const TRIP: CalendarEvent[] = [{ id: 7, row: "anna", start: "2026-12-14", end: "
 
 test("Timeline: пальцем первое касание отмечает день над шкалой, повторное выбирает", async () => {
   const onDayClick = vi.fn();
-  await render(<Timeline label="Отпуска" date="2026-12-01" onDateChange={() => {}} rows={ROWS} events={[]} onDayClick={onDayClick} />);
+  await render(<Timeline ariaLabel="Отпуска" date="2026-12-01" onDateChange={() => {}} rows={ROWS} events={[]} onDayClick={onDayClick} />);
   const track = $(".pui-timeline-track");
   stubRect(track, { left: 0, width: 310, height: 36 });
   // День шириной 10 пикселей: 5 декабря с 40 по 50
@@ -524,7 +524,7 @@ test("Timeline: пальцем первое касание отмечает де
 });
 
 test("Timeline: полоса без onEventClick от касания показывает надпись и период под строкой", async () => {
-  await render(<Timeline label="Отпуска" date="2026-12-01" onDateChange={() => {}} rows={ROWS} events={TRIP} />);
+  await render(<Timeline ariaLabel="Отпуска" date="2026-12-01" onDateChange={() => {}} rows={ROWS} events={TRIP} />);
   const bar = $(".pui-timeline-bar");
   await tap(bar, "mouse");
   expect(all(".pui-timeline-said")).toHaveLength(0);
@@ -542,14 +542,14 @@ test("Timeline: касание рядом с узкой полосой попа�
     touch = true;
     const duty: CalendarEvent[] = [{ id: 9, row: "anna", start: "2026-12-05", title: "Дежурство" }];
     const onEventClick = vi.fn();
-    const shown = async (props: { onEventClick?: (event: CalendarEvent) => void; onDayClick?: () => void }, key: string) => {
-      await render(<Timeline key={key} label="Дежурства" date="2026-12-01" onDateChange={() => {}} rows={ROWS} events={duty} {...props} />);
+    const shown = async (props: { onOpen?: (event: CalendarEvent) => void; onDayClick?: () => void }, key: string) => {
+      await render(<Timeline key={key} ariaLabel="Дежурства" date="2026-12-01" onDateChange={() => {}} rows={ROWS} events={duty} {...props} />);
       const track = $(".pui-timeline-track");
       stubRect(track, { left: 0, width: 310, height: 32 });
       stubRect($(".pui-timeline-bar", track), { left: 40, width: 10, height: 32 });
       return track;
     };
-    let track = await shown({ onEventClick }, "click");
+    let track = await shown({ onOpen: onEventClick }, "click");
     // Полоса 10 пикселей ловит касание в 18 от своей середины: 58 это 13 от неё
     await tap(track, "touch", { clientX: 58, clientY: 16 });
     expect(onEventClick).toHaveBeenCalledTimes(1);
@@ -560,7 +560,7 @@ test("Timeline: касание рядом с узкой полосой попа�
     await tap(track, "mouse", { clientX: 58, clientY: 16 });
     expect(onEventClick).toHaveBeenCalledTimes(1);
     // С onDayClick касание свободного дня рядом отмечает день, а не полосу
-    track = await shown({ onEventClick, onDayClick: () => {} }, "days");
+    track = await shown({ onOpen: onEventClick, onDayClick: () => {} }, "days");
     await tap(track, "touch", { clientX: 58, clientY: 16 });
     expect($(".pui-sched-days > [data-hover]").textContent).toBe("6");
     expect(onEventClick).toHaveBeenCalledTimes(1);
@@ -583,7 +583,7 @@ const MONTHS: Month[] = [
 
 test("BarChart: пальцем первое касание показывает значение, второе по тому же столбцу нажимает", async () => {
   const onClick = vi.fn();
-  await render(<BarChart label="Выручка" data={MONTHS} category={(m) => m.month} series={[{ label: "Выручка", value: (m) => m.sum }]} onClick={onClick} />);
+  await render(<BarChart ariaLabel="Выручка" data={MONTHS} category={(m) => m.month} series={[{ label: "Выручка", value: (m) => m.sum }]} onClick={onClick} />);
   const [first, second] = all(".pui-bar-band");
   await tap(first!, "touch");
   expect(onClick).not.toHaveBeenCalled();
@@ -599,8 +599,8 @@ test("BarChart: пальцем первое касание показывает 
 test("BarChart и DonutChart: без onClick поле графика нажатий не ловит", async () => {
   await render(
     <>
-      <BarChart label="Выручка" data={MONTHS} category={(m) => m.month} series={[{ label: "Выручка", value: (m) => m.sum }]} />
-      <DonutChart label="Доли" data={MONTHS} category={(m) => m.month} value={(m) => m.sum} />
+      <BarChart ariaLabel="Выручка" data={MONTHS} category={(m) => m.month} series={[{ label: "Выручка", value: (m) => m.sum }]} />
+      <DonutChart ariaLabel="Доли" data={MONTHS} category={(m) => m.month} value={(m) => m.sum} />
     </>
   );
   expect(($(".pui-chart-plot") as HTMLElement & { onclick: unknown }).onclick).toBeNull();
@@ -609,7 +609,7 @@ test("BarChart и DonutChart: без onClick поле графика нажат�
 
 test("DonutChart: пальцем первое касание показывает часть, второе нажимает", async () => {
   const onClick = vi.fn();
-  await render(<DonutChart label="Доли" data={MONTHS} category={(m) => m.month} value={(m) => m.sum} onClick={onClick} />);
+  await render(<DonutChart ariaLabel="Доли" data={MONTHS} category={(m) => m.month} value={(m) => m.sum} onClick={onClick} />);
   const row = all(".pui-donut-legend > li")[1]!;
   await tap(row, "touch");
   expect(onClick).not.toHaveBeenCalled();

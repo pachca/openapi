@@ -10,9 +10,9 @@ import { useOverlay } from "./internal/overlay.js";
 export interface SheetProps extends Base<HTMLDivElement> {
   /** Заголовок: что это за запись, одно-два слова: «Заявка», «Отпуск», «Бронь». В `children` первым идёт название записи без подписи `<Heading>`, описание, если есть, под ним, потом `Facts`: в шапке одна строка, длинное в неё не помещается */
   title: ReactNode;
-  /** Короткая строка под заголовком: номер или дата */
+  /** Короткая строка под заголовком: номер или дата. Во весь экран длинная переносится на вторую строку */
   description?: ReactNode;
-  /** Закрыть: Esc, значок «Скрыть панель» слева от заголовка (его нет, когда есть `onBack`) или нажатие мимо панели (на телефоне панель с формой касанием мимо не закрывается). Уберите панель из разметки */
+  /** Закрыть: Esc, значок «Скрыть панель» слева от заголовка (во весь экран на его месте стрелка «Назад»; его нет, когда есть `onBack`) или нажатие мимо панели (на телефоне панель с формой касанием мимо не закрывается). Уберите панель из разметки */
   onClose: () => unknown;
   /** Содержимое. Длинное прокручивается внутри панели */
   children?: ReactNode;
@@ -54,7 +54,11 @@ export function Sheet({ title, description, onClose, children, start, headerActi
               {onBack ? (
                 <IconButton icon="chevron-left" label="Назад" className="pui-sheet-back" onClick={() => onBack()} />
               ) : (
-                <IconButton icon="panel-right-close" label="Скрыть панель" className="pui-sheet-hide" onClick={handle.close} />
+                <>
+                  <IconButton icon="panel-right-close" label="Скрыть панель" className="pui-sheet-hide" onClick={handle.close} />
+                  {/* Во весь экран панели справа уже нет: её закрывает стрелка «Назад». Какая из двух кнопок видна, решают стили */}
+                  <IconButton icon="chevron-left" label="Назад" className="pui-sheet-return" onClick={handle.close} />
+                </>
               )}
               {start && <span className="pui-sheet-start">{start}</span>}
               <div className="pui-sheet-heading">

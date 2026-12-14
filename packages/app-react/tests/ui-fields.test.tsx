@@ -173,7 +173,7 @@ test("SearchInput: крестик и Esc очищают, Esc с пустой с�
   await render(
     <div onKeyDown={(event) => outer(event.key)}>
       <Held start="анна" seen={seen}>
-        {(value, set) => <SearchInput label="Поиск заявок" value={value} onChange={set} />}
+        {(value, set) => <SearchInput ariaLabel="Поиск заявок" value={value} onChange={set} />}
       </Held>
     </div>
   );
@@ -658,7 +658,7 @@ test("DateInput и DateRangeInput: yearArrows={false} оставляет в ка
   await key(document.activeElement!, "PageDown", { shiftKey: true });
   expect(document.activeElement?.getAttribute("aria-label")?.split(",")[0]).toBe("2 декабря 2027");
   await key(document.activeElement!, "Escape");
-  await render(<DateRangeInput label="Период" from="2026-12-07" to="2026-12-11" onChange={() => {}} yearArrows={false} />);
+  await render(<DateRangeInput label="Период" value={{ from: "2026-12-07", to: "2026-12-11" }} onChange={() => {}} yearArrows={false} />);
   for (const part of ["Период, начало", "Период, конец"]) {
     const input = one<HTMLInputElement>(`[aria-label="${part}"]`);
     await focus(input);
@@ -674,7 +674,7 @@ test("DateRangeInput: обе даты сразу, последний день н
   const seen = vi.fn();
   await render(
     <Held<DateRange> start={{ from: "2026-12-07", to: "2026-12-11" }} seen={seen}>
-      {(range, set) => <DateRangeInput label="Отпуск" {...range} onChange={set} />}
+      {(range, set) => <DateRangeInput label="Отпуск" value={range} onChange={set} />}
     </Held>
   );
   const from = one<HTMLInputElement>('[aria-label="Отпуск, начало"]');

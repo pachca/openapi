@@ -46,7 +46,7 @@
   .pui-sched-nav { flex: none; }
   .pui-sched-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .pui-sched-spinner { position: absolute; inset: 0; z-index: 3; margin: auto; }
-  /* Панель события без onEventClick под пальцем: как строка списка по дням */
+  /* Панель события без onOpen под пальцем: как строка списка по дням */
   .pui-sched-peek { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
   .pui-sched-peek-mark { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--pui-sched-solid); }
   .pui-sched-peek-text { display: flex; flex-direction: column; min-width: 0; }
@@ -323,7 +323,10 @@
   .pui-steps-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   .pui-steps-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 500; overflow-wrap: anywhere; }
   .pui-steps-skipped .pui-steps-title { color: var(--pui-muted); }
-  .pui-steps-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
+  /* Имя и дата в строку через точку «·». Точка стоит в зазоре перед датой и обрезается краем строки, когда дата переносится на новую: в конце строки с именем она не висит */
+  .pui-steps-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 4px -4px 0; padding-inline: 4px; overflow-x: clip; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
+  .pui-steps-date-next { position: relative; }
+  .pui-steps-date-next::before { content: "·"; position: absolute; left: -10px; width: 4px; text-align: center; }
   .pui-steps-person { gap: 6px; color: var(--pui-foreground); }
   .pui-steps-note { position: relative; margin-top: 6px; padding: 6px 10px 6px 12px; overflow: hidden; border-radius: var(--pui-radius-s); background: var(--pui-accent); overflow-wrap: anywhere; }
   /* Обрезается текст внутри: у самой заметки отступ, и пятая строка выглядывала бы в нём */
@@ -341,7 +344,7 @@
     .pui-steps:not([data-many]) .pui-steps-line { position: static; flex: 1; width: auto; height: 2px; margin: 0 -4px 0 8px; }
     .pui-steps:not([data-many]) .pui-steps-body { margin-top: 8px; padding-top: 0; }
     .pui-steps:not([data-many]) .pui-steps-meta { flex-direction: column; align-items: flex-start; }
-    .pui-steps:not([data-many]) .pui-steps-dot { display: none; }
+    .pui-steps:not([data-many]) .pui-steps-date-next::before { content: none; }
   }
   /* Календарь одной карточкой: панель, под чертой сетка без своих рамок и теней */
   .pui-events { container: pui / inline-size; display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 0; overflow: clip; border-radius: var(--pui-radius-m); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }

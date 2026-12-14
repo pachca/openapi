@@ -503,7 +503,14 @@ test("Sheet: в портале с ролью окна, заголовок и с�
   expect(focused()).toBe(sheet);
   expect(one(".pui-sheet-body").textContent).toBe("подробности");
   expect(all(".pui-sheet-actions button").map((b) => b.getAttribute("aria-label"))).toEqual(["Изменить"]);
-  expect(all(".pui-sheet-header > button").map((b) => b.getAttribute("aria-label"))).toEqual(["Скрыть панель"]);
+  // Две кнопки закрытия: значок «Скрыть панель» и стрелка «Назад» для панели во весь экран, какая видна, решают стили
+  expect(all(".pui-sheet-header > button").map((b) => [b.getAttribute("aria-label"), b.className.split(" ").find((name) => name.startsWith("pui-sheet-"))])).toEqual([
+    ["Скрыть панель", "pui-sheet-hide"],
+    ["Назад", "pui-sheet-return"],
+  ]);
+  const panelCss = readFileSync("src/ui/css/72-panels.css", "utf8");
+  expect(panelCss).toContain("  .pui-sheet-return { display: none; }");
+  expect(panelCss).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-sheet-hide \{ display: none; \}\s*\.pui-sheet-return \{ display: inline-flex; \}/);
   expect(one(".pui-sheet-footer").childElementCount).toBe(0);
   await click(button("Скрыть панель"));
   await pause(60);
@@ -643,7 +650,7 @@ test("css окон: во весь экран уже 720 и выезжает сп
   const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
   const tokens = readFileSync("src/ui/css/00-tokens.css", "utf8");
   // Окно уже 720 px во весь экран без скругления, выезжает справа за 250 мс, тень 0 20 40 .2, фон тоже 250 мс
-  expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-dialog-backdrop \{ animation-duration: 0\.25s; animation-timing-function: cubic-bezier\(0\.2, 0, 0, 1\); \}\s*\.pui-dialog \{ inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0;[^}]*border-radius: 0; box-shadow: var\(--pui-sheet-shadow\); animation: pui-sheet-in 0\.25s cubic-bezier\(0\.2, 0, 0, 1\); \}/);
+  expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-dialog-backdrop \{ animation-duration: 0\.25s; animation-timing-function: cubic-bezier\(0\.2, 0, 0, 1\); \}[^@]*\.pui-dialog \{ inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0;[^}]*border-radius: 0; box-shadow: var\(--pui-sheet-shadow\); animation: pui-sheet-in 0\.25s cubic-bezier\(0\.2, 0, 0, 1\); \}/);
   // Правило во весь экран ниже ширин lg, xl и confirm, а уменьшенное движение ниже него
   const full = css.indexOf("@media (max-width: 719.98px) {");
   expect(full).toBeGreaterThan(css.indexOf(".pui-confirm { width: 400px; }"));
@@ -757,7 +764,7 @@ const COMMANDS: CommandProps["items"] = [
 ];
 
 test("Command: окно с названием, фокус в поиске, группы и подписи, выбранная первая, сочетание только подсказкой", async () => {
-  await render(<Command label="Команды" items={COMMANDS} onClose={() => {}} />);
+  await render(<Command ariaLabel="Команды" items={COMMANDS} onClose={() => {}} />);
   await pause(30);
   const palette = one('[role="dialog"]');
   expect(palette.getAttribute("aria-label")).toBe("Команды");
@@ -780,7 +787,7 @@ test("Command: окно с названием, фокус в поиске, гр�
 });
 
 test("Command: поиск по названию и словам, ё как е, пусто показывает текст, стрелки обходят и пропускают недоступные", async () => {
-  await render(<Command label="Команды" items={COMMANDS} onClose={() => {}} empty="Нет такого" />);
+  await render(<Command ariaLabel="Команды" items={COMMANDS} onClose={() => {}} empty="Нет такого" />);
   await pause(30);
   const input = one<HTMLInputElement>("input");
   await typeInto(input, "создать");
@@ -808,7 +815,7 @@ test("Command: поиск по названию и словам, ё как е, �
 
 test("Command: повтор клавиши в сочетании рисуется дважды без предупреждения о ключах", async () => {
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-  await render(<Command label="Команды" items={[{ id: "go", label: "К доске", keys: ["G", "G"], onSelect: () => {} }]} onClose={() => {}} />);
+  await render(<Command ariaLabel="Команды" items={[{ id: "go", label: "К доске", keys: ["G", "G"], onSelect: () => {} }]} onClose={() => {}} />);
   await pause(30);
   expect(all(".pui-command-keys > .pui-kbd").map((kbd) => kbd.textContent)).toEqual(["G", "G"]);
   expect(errors.mock.calls.flat().join(" ")).not.toContain("same key");
@@ -825,7 +832,7 @@ test("Command: Enter и нажатие вызывают команду посл�
   ];
   function Host() {
     const [shown, show] = useState(true);
-    return shown ? <Command label="Команды" items={items} onClose={() => show(false)} /> : <span id="closed" />;
+    return shown ? <Command ariaLabel="Команды" items={items} onClose={() => show(false)} /> : <span id="closed" />;
   }
   await render(<Host />);
   await pause(30);
@@ -846,7 +853,7 @@ test("Command: Enter и нажатие вызывают команду посл�
 
 test("Command: поиск и кнопки закрытия в верхней строке, значки 20, подсказка клавиш внизу", async () => {
   const closed = vi.fn();
-  await render(<Command label="Команды" items={COMMANDS} onClose={closed} />);
+  await render(<Command ariaLabel="Команды" items={COMMANDS} onClose={closed} />);
   await pause(30);
   const palette = one('[role="dialog"]');
   expect([...palette.children].map((child) => child.className)).toEqual(["pui-command-top", "pui-command-list", "pui-command-hints"]);
@@ -862,7 +869,7 @@ test("Command: поиск и кнопки закрытия в верхней с�
 test("Command: стрелка «Назад» закрывает палитру, Enter на ней команду не выбирает", async () => {
   const closed = vi.fn();
   const picked = vi.fn();
-  await render(<Command label="Команды" items={[{ id: "a", label: "Новая заявка", onSelect: picked }]} onClose={closed} />);
+  await render(<Command ariaLabel="Команды" items={[{ id: "a", label: "Новая заявка", onSelect: picked }]} onClose={closed} />);
   await pause(30);
   const back = one<HTMLButtonElement>(".pui-command-back");
   back.focus();
@@ -876,7 +883,7 @@ test("Command: стрелка «Назад» закрывает палитру, 
 });
 
 test("Command: мышь над строкой выбирает её, палец, который ведёт по списку, выбор не трогает", async () => {
-  await render(<Command label="Команды" items={COMMANDS} onClose={() => {}} />);
+  await render(<Command ariaLabel="Команды" items={COMMANDS} onClose={() => {}} />);
   await pause(30);
   const selected = () => all('[role="option"]').findIndex((item) => item.getAttribute("aria-selected") === "true");
   const move = (item: Element, pointerType: string) => act(async () => void item.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType })));
@@ -888,7 +895,7 @@ test("Command: мышь над строкой выбирает её, палец,
 
 test("Command: Esc закрывает окно, пока строка пуста", async () => {
   const closed = vi.fn();
-  await render(<Command label="Команды" items={COMMANDS} onClose={closed} />);
+  await render(<Command ariaLabel="Команды" items={COMMANDS} onClose={closed} />);
   await pause(30);
   await key(one("input"), "Escape");
   await pause(30);
@@ -902,4 +909,14 @@ test("Accordion и Collapsible открываются сразу, меняетс
   // Свёрнуто шеврон вправо, как в пути, раскрыто приплюснутый вниз: виден один из двух
   expect(css).toContain(":is(.pui-accordion-item, .pui-collapsible)[open] > summary > .pui-chevron-closed, :is(.pui-accordion-item, .pui-collapsible):not([open]) > summary > .pui-chevron-open { display: none; }");
   expect(css).not.toContain("rotate:");
+});
+
+test("окна по ширине: кнопки Dialog во весь экран внизу во всю ширину, Drawer от 720 карточкой у верха, описание Sheet в две строки", () => {
+  const overlays = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  expect(overlays).toContain(".pui-dialog-footer, .pui-form-footer-dialog > .pui-form-actions { flex-flow: column-reverse nowrap; align-items: stretch; }");
+  expect(overlays).toContain(".pui-dialog-footer > *, .pui-form-footer-dialog > .pui-form-actions > * { width: 100%; }");
+  const panels = readFileSync("src/ui/css/72-panels.css", "utf8");
+  expect(panels).toMatch(/@media \(min-width: 720px\) \{\s*\.pui-drawer \{ inset: 64px 0 auto; max-height: calc\(100dvh - 128px\); border-radius: var\(--pui-radius-s\); box-shadow: var\(--pui-shadow-md\);/);
+  expect(panels).toMatch(/@media \(max-width: 719\.98px\) \{\s*:root\[data-pachca-controls\] \.pui-drawer \{ max-height: min\(85dvh, 640px, calc\(100dvh - var\(--pui-controls-bottom\)\)\); \}/);
+  expect(panels).toContain(".pui-sheet-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; white-space: normal; }");
 });

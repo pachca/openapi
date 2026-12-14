@@ -111,6 +111,13 @@ describe('check', () => {
     const p = await reference('check-host-case', (d) => patch(d, 'server/items.ts', 'fetch: [api],', 'fetch: [api, "Mail.example.com"],'));
     expect(p).toContain('хост "Mail.example.com" пишите строчными без пробелов: "mail.example.com"');
   });
+  test('функция без args', async () => {
+    const p = await reference('check-no-args', (d) =>
+      writeFileSync(join(d, 'server/more.ts'), 'import { query } from "../_generated/server";\nexport const one = query({ docs: "Один", callers: { ui: true }, handler: () => 1 });\n')
+    );
+    expect(p).toContain('more.one: нет args: опишите аргументы через v, а функции без аргументов напишите args: {}');
+    expect(p).not.toContain('Cannot convert');
+  });
   test('хост подключения заглавными', async () => {
     const p = await reference('check-conn-host-case', (d) => patch(d, 'server/items.ts', 'connection({ host: "api.example.com"', 'connection({ host: "API.example.com"'));
     // Тип подключения уже не пускает заглавные; сборка без типов (skipCheck) отклоняет то же

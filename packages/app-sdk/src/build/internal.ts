@@ -162,6 +162,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
       if (n === undefined) problems.push(`${name}: audiences: ${typeof a === 'string' ? `"${a}"` : 'значение'} не аудитория: перечисляйте экспорты audience({ name, docs }) из server/`);
       return n ?? String(a);
     });
+    if (!fromPlatform && !def.args) problems.push(`${name}: нет args: опишите аргументы через v, а функции без аргументов напишите args: {}`);
     functions[name] = {
       kind: def.kind,
       ...pick(def, ['docs', 'callers'] as const),
@@ -170,7 +171,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
       ...(fetch ? { fetch } : {}),
       ...pick(def, ['calls', 'event'] as const),
       ...(webhook ? { webhook } : {}),
-      ...(fromPlatform ? {} : { args: objectSchema(def.args) }),
+      ...(fromPlatform ? {} : { args: objectSchema(def.args ?? {}) }),
       ...(def.returns ? { returns: def.returns.schema } : {}),
     };
   }

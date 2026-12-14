@@ -71,7 +71,7 @@ export interface CalendarProps<E extends CalendarEvent, R extends CalendarRow = 
   height?: number;
   /** Кнопки в панели справа */
   actions?: ReactNode;
-  /** Что показать, когда строк нет. @default "Пока ничего нет" */
+  /** Что показать, когда пуст список `rows`. У месяца и недели без `rows` его нет: там остаётся сетка. @default "Пока ничего нет" */
   empty?: ReactNode;
 }
 

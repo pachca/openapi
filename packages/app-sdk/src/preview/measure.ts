@@ -128,7 +128,7 @@ async function probePage(quietMs: number, motionMs: number): Promise<Probe> {
  * чьё доступное имя равно подписи: aria-label, иначе текст aria-labelledby, иначе innerText без лишних пробелов
  * (он разделяет блоки карточки пробелом, textContent склеил бы их).
  * Из нескольких подходящих берётся тот, что не закрыт другим слоем. Элемент прокручивается в середину, ответ это его центр.
- * Нет такого: до 15 имён того, что на экране есть.
+ * Нет такого: до 15 имён того, что на экране есть, первыми те, где есть слова подписи.
  */
 function findTarget(label: string): Target {
   const ROLES = ['button', 'link', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'checkbox', 'radio'];
@@ -188,9 +188,13 @@ function findTarget(label: string): Target {
     if (!roleOf(el) || !visible(el)) continue;
     const name = nameOf(el);
     if (name === label) found.push(el);
-    else if (name && names.length < 15 && !names.includes(name)) names.push(name);
+    else if (name && !names.includes(name)) names.push(name);
   }
-  if (!found.length) return { candidates: names };
+  if (!found.length) {
+    const words = label.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const close = (name: string) => words.filter((w) => name.toLowerCase().includes(w)).length;
+    return { candidates: names.map((name, i) => ({ name, i, n: close(name) })).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 15).map((x) => x.name) };
+  }
   const el = found.find(onTop) ?? found[0]!;
   el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
   return centre(el);
@@ -264,7 +268,8 @@ function measurePage(scrollerSelectors: string[]): Measured {
     const isPage = pages.has(el);
     ctxs.set(el, { hidden, contained: pc.contained || (!isPage && ox !== 'visible'), page: isPage ? el : pc.page, pass });
     if (!visible) continue;
-    if (!isPage && (ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1) {
+    // Вкладки при тесноте прокручиваются сами и держат выбранную на виду: замечать нечего
+    if (!isPage && !el.classList.contains('pui-tabs-list') && (ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1) {
       const d = describe(el);
       if (scrollers.length < 3 && !scrollers.includes(d)) scrollers.push(d);
     }

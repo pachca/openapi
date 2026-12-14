@@ -52,7 +52,7 @@ const PAGES: Record<string, string> = {
   // Меню base-ui до кадра, в котором начнётся его появление: прозрачное, с data-starting-style, перехода ещё нет
   '/starting': `${HEAD}${CSS}<style>[role=menu]{opacity:1;transition:opacity .15s}[role=menu][data-starting-style]{opacity:0}</style></head><body><div role="menu" data-starting-style>Пункт</div></body></html>`,
   '/clip': `${HEAD}${CSS}<style>body{overflow-x:hidden}.banner{width:500px}</style></head><body><div class="banner">Длинный баннер на всю ширину</div><svg width="40" height="40"><rect x="0" y="0" width="900" height="10"/></svg></body></html>`,
-  '/notes': `${HEAD}${CSS}<style>.board{overflow-x:auto;display:flex}.col{min-width:300px}.name{width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tall{height:2000px}</style></head><body><div class="board"><div class="col">a</div><div class="col">b</div><div class="col">c</div><div class="col">d</div></div><div class="name">Константин Александрович Преображенский</div><div class="tall"></div></body></html>`,
+  '/notes': `${HEAD}${CSS}<style>.board{overflow-x:auto;display:flex}.col{min-width:300px}.name{width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tall{height:2000px}</style></head><body><div class="pui-tabs-list board"><div class="col">a</div><div class="col">b</div><div class="col">c</div><div class="col">d</div></div><div class="board"><div class="col">a</div><div class="col">b</div><div class="col">c</div><div class="col">d</div></div><div class="name">Константин Александрович Преображенский</div><div class="tall"></div></body></html>`,
   '/boom': `${HEAD}${CSS}</head><body><p>Сбой</p><script src="/assets/boom.js"></script></body></html>`,
   '/lost': `${HEAD}${CSS}</head><body><img src="/assets/lost.png" alt="" width="10" height="10"></body></html>`,
   '/card': `${HEAD}${CSS}</head><body><button><div>Техника</div><div>Ноутбук для дизайнера</div><div>189 990 ₽</div></button></body></html>`,
@@ -78,6 +78,7 @@ const requests: string[] = [];
 const SHOTS: PlannedShot[] = [
   { name: 'index', path: '/', click: ['Новая заявка'], fromFile: true },
   { name: 'nope', path: '/', click: ['Нет такой'], fromFile: true },
+  { name: 'near', path: '/', click: ['Все, 14 декабря'], fromFile: true },
   { name: 'wide', path: '/wide', click: [], fromFile: false },
   { name: 'clip', path: '/clip', click: [], fromFile: false },
   { name: 'notes', path: '/notes', click: [], fromFile: false },
@@ -176,6 +177,8 @@ describe('снимки в настоящем браузере', () => {
     const v = view('nope', 'panel');
     expect(v.problems).toContainEqual({ kind: 'click', step: 1, label: 'Нет такой', candidates: ['Новая заявка', 'Все заявки'] });
     expect(v.png).toBeDefined();
+    // Первыми имена, где есть слова подписи
+    expect(view('near', 'panel').problems).toContainEqual({ kind: 'click', step: 1, label: 'Все, 14 декабря', candidates: ['Все заявки', 'Новая заявка'] });
   });
 
   test('шире экрана внутри .pui-page-body в 350 и 390, не в 1100', ({ skip }) => {
@@ -230,9 +233,9 @@ describe('снимки в настоящем браузере', () => {
   test('отчёт: текст и JSON', ({ skip }) => {
     if (!result) return skip();
     const files = previewFiles(result, { sdk: '0.0.0', mode: 'production', title: 'Заявки', hasPreview: true });
-    expect(files.images.size).toBe(24);
+    expect(files.images.size).toBe(SHOTS.length * 3);
     expect(files.report.problems).toBe(files.report.shots.reduce((n, s) => n + s.views.reduce((m, v) => m + v.problems.length, 0), 0));
-    expect(files.text).toMatch(/^◆ preview --shots: Заявки, режим production, .+ \d+, 8 снимков × 3 вида\n/);
+    expect(files.text).toMatch(/^◆ preview --shots: Заявки, режим production, .+ \d+, 9 снимков × 3 вида\n/);
     expect(files.text).toMatch(/Код 3\n$/);
   });
 
@@ -288,7 +291,7 @@ describe('снимки в настоящем браузере', () => {
 
   test('--tall: окно растёт на скрытое ниже, не выше 4000', async ({ skip }) => {
     if (!shooter) return skip();
-    const r = await shoot({ origin, shooter, shots: [SHOTS[4]!], views: ['panel'], tall: true });
+    const r = await shoot({ origin, shooter, shots: [SHOTS.find((s) => s.name === 'notes')!], views: ['panel'], tall: true });
     const v = r.shots[0]!.views[0]!;
     expect(v.height).toBeGreaterThan(2000);
     expect(v.scrollBelow).toBe(0);

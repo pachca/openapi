@@ -47,15 +47,15 @@ Take in silence, name only what may surprise.
 
 ```text
 Сделаю приложение «Дежурства»: сверху «Сегодня дежурит …», ниже календарь на месяц,
-у каждого дежурного своя строка, в ней закрашены его дни. Коллеги открывают его
+в каждом дне имя дежурного, ваши дни выделены цветом. Коллеги открывают его
 в Пачке на компьютере и на телефоне. За основу возьму готовый календарь отпусков:
 он уже выглядит как Пачка и работает во весь экран, в сайдбаре рядом с чатом
 и в мобильном приложении Пачки.
 
 Три вопроса. Напишите «давай», и сделаю как в скобках.
-1. Дежурят по дням или по неделям? (по рабочим дням, один сотрудник)
+1. Дежурят по дням или по неделям, и нужны ли выходные? (по рабочим дням, один сотрудник)
 2. Кто меняет график? (владелец и администраторы, остальные смотрят)
-3. Писать утром в канал, кто дежурит? (да, по будням в 9:00 по Москве, канал назовёте командой боту)
+3. Писать утром в канал, кто дежурит? (да, по будням в 9:00 по Москве, канал выберете в настройках)
 
 Вид: в дизайн-системе Пачки (рекомендую, приложение будет выглядеть её частью)
 или в вашем стиле? Если в вашем, пришлите цвета, шрифт, логотип или картинку.
@@ -73,15 +73,16 @@ The replies: «давай» → build by the defaults. A partial answer → take
 
 What the plan turns into:
 
-1. `--from vacations` without `server/statuses.ts`: it would mark the one on duty as away. With it go its jobs and `calls` in `server/vacations.ts`, the fields `job` and `statusSet`, and `status` of the kinds. One kind is left in `shared/kinds.ts`, «Дежурство», so the filter of kinds goes too. `add` and `update` take `owner` as an argument, start with `admin(ctx.actor)`, and `checkPeriod` looks for an overlap by the index `by_month`, with anyone's record. `remove` is for administrators too. The calendar opens with `view` `"month"`, «Сегодня дежурит» is a `Stat` above it.
+1. `--from vacations` without `server/statuses.ts`: it would mark the one on duty as away. With it go its jobs and `calls` in `server/vacations.ts`, the fields `job` and `statusSet`, and `status` of the kinds. One kind is left in `shared/kinds.ts`, «Дежурство», so the filter of kinds goes too. `add` and `update` take `owner` as an argument, start with `admin(ctx.actor)`, and `checkPeriod` looks for an overlap by the index `by_month`, with anyone's record. `remove` is for administrators too. The calendar loses `rows`, `tags` and the filters and shows a month (`views={["month"]}`), the `title` of an event is the name of the one on duty: in rows one person a day leaves a single bar a week, and on a phone only an avatar. «Сегодня дежурит» is a `Stat` above it.
 2. From `requests`, taken by `npm pack` as in step 3 of the skill and never over your own files: the function `admin` into your `server/lib/access.ts`, `shared/dates.ts` under the name `shared/clock.ts`, `server/digest.ts` with the import from `../shared/clock` and `HOUR_OF_DIGEST = 9`, the samples of `digest` into your `preview.ts`.
 3. Whom to assign: the employee list of `requests`. Its `list`, `refresh`, `sync` and `save` from `server/people.ts` and the table `syncs` replace `hello` and `save` of your `server/people.ts`, and `people` gets the fields `title` and `gone`: the table then holds the whole workspace, not only those who have opened the app, and `membersOf` reads it as before. The screen calls `refresh` where it called `hello`, and the form picks the person on duty with a `PeopleSelect` over `list`.
-4. Tables `digests` as in `docs-requests` and `settings: defineTable({ chat: v.number() })`: the channel lives apart, because the switch recreates the row of `digests`. The handler of `message.new` saves `event.chat_id` from a command written in the channel, not in a thread.
+4. Tables `digests` as in `docs-requests` and `settings: defineTable({ chat: v.number() })`: the channel lives apart, because the switch recreates the row of `digests`. An administrator chooses the channel on the settings screen in a `Select` of the chats the bot is in: an action with `admin(ctx.actor)` returns `ctx.pachca.bot.chats.listChats`, a mutation saves the choice. A command in a chat would let any of its members move the messages.
 5. `post` reads the channel and today's duty (the rows of this month by `by_month`) and writes one message, `waiting` goes away. A `Switch` in a `SettingsRow` of the settings screen calls `toggle`. The settings screen needs the router of `pachca-apps-design`: the calendar gets a tab, the settings another.
-6. Rights, each declared by the function that uses it: `pachca: { bot: ["users:read"] }` in the actions that read names, `pachca: { bot: ["messages:create"] }` in `post`, and a handler `pachcaEvent("message.new", …)` with the mutation that saves the chat in its `calls`.
+6. Rights, each declared by the function that uses it: `pachca: { bot: ["users:read"] }` in the actions that read names, `pachca: { bot: ["messages:create"] }` in `post`, `pachca: { bot: ["chats:read"] }` in the action that lists the chats.
 
 ## More tasks, what changes
 
+- «Чтобы могли меняться сменами»: a table `swaps` (`day`, `from`, `to`, optional `theirDay`, `state`, indexes `["to", "state"]` and `["from", "state"]`) and a section «Обмены» with a `Card` per offer: «Принять» and «Отклонить» in its `actions`, «Отозвать» on one's own. The mutation of an offer checks that the day is the caller's and not past. The one that accepts reads both days again and changes them together; if the schedule has changed meanwhile, it closes the offer and says so. The bot writes to the other side each time. Ask whether an administrator must approve: by default the colleague's consent is enough.
 - «Заявки на отпуск, руководитель согласует кнопкой»: `docs-requests`. Ask who approves which kind of request and in what order. Offer the calendar of `docs-vacations` as the second screen.
 - «Реестр договоров»: the template, its list becomes a table and its record panel the card of a contract, files up to 10 MB. Ask who sees the files: by default the owner, administrators and the one responsible. The reminder before the end comes from the daily chain of `server/digest.ts` in `docs-requests` and a table of its own, `reminders: defineTable({ item: v.id("items"), on: v.string() }).index("by_on", ["on"])`: the mutation that sets the date writes the row, `remove` deletes it with the contract (with `v.id` deleting the contract is never refused with `ref_in_use`). An index query takes only equalities but returns rows sorted by its fields: the morning query reads `withIndex("by_on").order("asc").take(100)` and stops at the first `on` later than `today()` of `shared/dates.ts`, so a date that fell on a weekend comes on Monday. The bot writes about these contracts, then a mutation deletes their rows. A job per contract will not do: one set more than a year ahead is refused together with the record.
 - «Сводка по заявкам для руководителя»: `docs-requests` with one more screen and its tab: the key figures on top, a chart per question below (which chart → `pachca-apps-design`). A record keeps its `month` with an index, the query reads the period by it and returns the sums, not the records. Ask who sees the money: by default the owner and administrators, the query refuses the others and the tab is hidden from them.
@@ -104,9 +105,8 @@ Then `npx pachca-app preview --shots` until exit 0, and the PNGs of every change
 ```text
 Копия готова: <ссылка>. Открыть её можете только вы, данные в ней отдельные.
 
-1. В настройках добавьте себя в список дежурных. Нажмите «Дежурство», выберите себя
-   и завтрашний день: вы появитесь в календаре.
-2. Выберите тот же день ещё раз: приложение откажет и объяснит почему.
+1. Нажмите «Назначить», выберите себя и завтрашний день: ваше имя появится в календаре.
+2. Назначьте на тот же день коллегу: приложение откажет и объяснит почему.
 3. Переключите месяц стрелкой: записи на месте.
 4. На компьютере откройте приложение в сайдбаре рядом с чатом
    («Открыть в боковой панели» в меню «⋯» справа вверху) и в тёмной теме Пачки.

@@ -566,7 +566,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 
 В вебе и на компьютере фрейм приложения устройств не получает: снимает Пачка и передаёт кадры и звук, а `sdk.js` подменяет
 `getUserMedia`, `enumerateDevices` и `permissions.query`. Трек обычный (`label` «Пачка: камера»), устройство одно на вид, с
-одним `deviceId`: камеру и микрофон выбирает сотрудник в окне Пачки, выбрать их по `deviceId` нельзя. Работают `<video>` и
+одним `deviceId`: камеру и микрофон выбирает сотрудник в окне Пачки, выбрать их по `deviceId` нельзя (`deviceId: {exact}` с чужим id даёт `OverconstrainedError`). Работают `<video>` и
 canvas, `MediaRecorder`, `ImageCapture.grabFrame`, MediaPipe, сканеры штрихкодов, `width`, `height`, `frameRate`, `facingMode`
 и обработка звука в `getUserMedia` и `applyConstraints` (`ideal` и `max` выполняются как получится). Не работают `zoom`, `torch`,
 `focusMode`, `pan`, `tilt` (с `exact` бросают `OverconstrainedError`, без него не учитываются), `ImageCapture.takePhoto`

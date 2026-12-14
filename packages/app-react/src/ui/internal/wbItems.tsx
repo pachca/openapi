@@ -1,7 +1,9 @@
 import { memo, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useFileSrc } from "../../files.js";
 import { Avatar } from "../Avatar.js";
+import { Icon } from "../Icon.js";
 import { cx } from "./cx.js";
-import { WB_NOTE, WB_STAMP, WB_TEXT_SIZES, parsePoints, pathOf, type WhiteboardItem, type WhiteboardShape } from "./wbModel.js";
+import { WB_NOTE, WB_STAMP, WB_TEXT_SIZES, lineAngle, linePoints, parsePoints, pathOf, tableCells, type LineEnds, type WhiteboardItem, type WhiteboardShape } from "./wbModel.js";
 
 /** Текст стикера и фигуры сжимается, пока помещается: от 18 до 10. Высоту поля ввода даёт его текст. */
 function fitText(box: HTMLElement | null): void {
@@ -23,13 +25,18 @@ interface EditorProps {
   placeholder?: string;
   /** Одна строка: Enter заканчивает правку */
   single?: boolean;
+  /** Ячейка таблицы: Tab ведёт в соседнюю ячейку, Enter в ячейку ниже */
+  cell?: boolean;
   onInput?: () => void;
-  /** `next`: сотрудник нажал Ctrl+Enter и ждёт следующий такой же элемент */
-  onDone: (text: string, next: boolean) => void;
+  /** `next`: сотрудник нажал Ctrl+Enter и ждёт следующий такой же элемент. `move`: куда он ушёл из ячейки таблицы */
+  onDone: (text: string, next: boolean, move?: CellMove) => void;
 }
 
+/** Куда сотрудник ушёл из ячейки: Tab вправо, Shift+Tab влево, Enter вниз. */
+export type CellMove = "right" | "left" | "down";
+
 /** Поле правки на месте текста элемента. Щелчок мимо, Escape и Ctrl+Enter сохраняют. */
-function Editor({ value, label, placeholder, single, onInput, onDone }: EditorProps) {
+function Editor({ value, label, placeholder, single, cell, onInput, onDone }: EditorProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const finished = useRef(false);
   useLayoutEffect(() => {
@@ -37,12 +44,21 @@ function Editor({ value, label, placeholder, single, onInput, onDone }: EditorPr
     if (!element) return;
     element.focus({ preventScroll: true });
     element.setSelectionRange(element.value.length, element.value.length);
-    onInput?.();
+    input();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const finish = (next: boolean) => {
+  // Поле ячейки высотой в свой текст: ячейка ставит его по середине, как и готовую запись
+  const input = () => {
+    const element = field.current;
+    if (cell && element) {
+      element.style.height = "auto";
+      element.style.height = `${element.scrollHeight}px`;
+    }
+    onInput?.();
+  };
+  const finish = (next: boolean, move?: CellMove) => {
     if (finished.current) return;
     finished.current = true;
-    onDone(field.current?.value ?? value, next);
+    onDone(field.current?.value ?? value, next, move);
   };
   return (
     <textarea
@@ -53,12 +69,17 @@ function Editor({ value, label, placeholder, single, onInput, onDone }: EditorPr
       rows={1}
       maxLength={600}
       defaultValue={value}
-      onInput={onInput}
+      onInput={input}
       onBlur={() => finish(false)}
       onPointerDown={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
         event.stopPropagation();
+        if (cell && (event.key === "Tab" || (event.key === "Enter" && !event.metaKey && !event.ctrlKey))) {
+          event.preventDefault();
+          finish(false, event.key === "Enter" ? "down" : event.shiftKey ? "left" : "right");
+          return;
+        }
         if (event.key === "Escape" || (single && event.key === "Enter") || (event.key === "Enter" && (event.metaKey || event.ctrlKey))) {
           event.preventDefault();
           finish(event.key === "Enter" && !single);
@@ -85,10 +106,19 @@ export function ShapeOutline({ shape }: { shape: WhiteboardShape }) {
   );
 }
 
+/** Ход линии значком: прямая или ломаная под прямым углом. */
+export function RouteOutline({ route }: { route: "straight" | "elbow" }) {
+  return (
+    <svg className="pui-wb-route-outline" viewBox="0 0 20 16" aria-hidden="true">
+      <path d={route === "elbow" ? "M3 13H10V3H17" : "M3 13L17 3"} />
+    </svg>
+  );
+}
+
 export interface WbItemProps {
   item: WhiteboardItem;
   /** Концы линии с учётом привязки: считает доска */
-  ends?: { x1: number; y1: number; x2: number; y2: number };
+  ends?: LineEnds;
   selected?: boolean;
   editing?: boolean;
   /** Штампов на стикере: с двух видно числом */
@@ -99,7 +129,37 @@ export interface WbItemProps {
   handles?: boolean;
   /** Ластик прошёл по рисунку: он бледнеет, пока палец не отпустили */
   fading?: boolean;
+  /** Ячейка таблицы, в которой стоит сотрудник: строка и столбец с нуля */
+  cell?: readonly [row: number, col: number] | undefined;
+  /** Адрес картинки: из элемента или тот, что доска держит у себя, пока приложение не вернуло свой */
+  picture?: string | undefined;
   onEdit?: (id: string, text: string, next: boolean) => void;
+  onCell?: (id: string, row: number, col: number, text: string, move?: CellMove) => void;
+}
+
+/** Картинка элемента. Адрес файла приложения держит `useFileSrc`: новый адрес того же файла её не перекачивает. */
+function Picture({ src }: { src: string | undefined }) {
+  const file = useFileSrc(src);
+  if (!file.src) {
+    return (
+      <span className="pui-wb-image-none">
+        <Icon name="image" size={24} />
+      </span>
+    );
+  }
+  return (
+    <img
+      className="pui-wb-image-picture"
+      src={file.src}
+      alt=""
+      draggable={false}
+      onError={(event) => {
+        // Свежего адреса нет: картинка действительно не загрузилась, остаётся серая плитка под ней
+        if (!file.onError(event)) event.currentTarget.hidden = true;
+      }}
+      onLoad={(event) => void (event.currentTarget.hidden = false)}
+    />
+  );
 }
 
 const CORNERS = ["nw", "ne", "sw", "se"] as const;
@@ -121,7 +181,7 @@ function head(x: number, y: number, angle: number): string {
 }
 
 /** Элемент доски в её координатах. Попадание указателя доска узнаёт по `data-wb-id`. */
-export const WbItem = memo(function WbItem({ item, ends, selected, editing, votes = 0, summary, handles, fading, onEdit }: WbItemProps) {
+export const WbItem = memo(function WbItem({ item, ends, selected, editing, votes = 0, summary, handles, fading, cell, picture, onEdit, onCell }: WbItemProps) {
   const body = useRef<HTMLDivElement>(null);
   const { id, type, x, y } = item;
   const tone = item.tone ?? (type === "note" ? "yellow" : "gray");
@@ -133,14 +193,16 @@ export const WbItem = memo(function WbItem({ item, ends, selected, editing, vote
   const done = (text: string, next: boolean) => onEdit?.(id, text, next);
 
   if (type === "line") {
-    const { x1, y1, x2, y2 } = ends ?? { x1: x, y1: y, x2: item.x2 ?? x, y2: item.y2 ?? y };
-    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const at = ends ?? { x1: x, y1: y, x2: item.x2 ?? x, y2: item.y2 ?? y };
+    const { x1, y1, x2, y2 } = at;
+    const points = linePoints(at);
+    const path = `M${points.map(([px, py]) => `${px} ${py}`).join("L")}`;
     const arrow = item.arrow ?? "end";
-    const d = `M${x1} ${y1}L${x2} ${y2}${arrow !== "none" ? head(x2, y2, angle) : ""}${arrow === "both" ? head(x1, y1, angle + Math.PI) : ""}`;
+    const d = `${path}${arrow !== "none" ? head(x2, y2, lineAngle(points, true)) : ""}${arrow === "both" ? head(x1, y1, lineAngle(points, false)) : ""}`;
     return (
       <>
         <svg className={cx("pui-wb-item pui-wb-line", `pui-wb-${tone}`)} {...common} aria-label={item.text ? `Линия: ${item.text}` : "Линия"}>
-          <path className="pui-wb-hit" d={`M${x1} ${y1}L${x2} ${y2}`} />
+          <path className="pui-wb-hit" d={path} />
           <path className="pui-wb-stroke" d={d} />
         </svg>
         {/* Подпись сидит на середине линии и едет вместе с ней: «да» и «нет» у условия в схеме */}
@@ -199,6 +261,34 @@ export const WbItem = memo(function WbItem({ item, ends, selected, editing, vote
     );
   }
   const style: CSSProperties = { left: x, top: y, width: item.w ?? WB_NOTE, height: item.h ?? WB_NOTE };
+  if (type === "table") {
+    const cells = tableCells(item.text);
+    return (
+      <div className={cx("pui-wb-item pui-wb-table", `pui-wb-${tone}`)} {...common} style={style} role="table" aria-label="Таблица">
+        <div className="pui-wb-table-grid" style={{ gridTemplateColumns: `repeat(${cells[0]!.length}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${cells.length}, minmax(0, 1fr))` }}>
+          {cells.map((row, r) =>
+            row.map((value, c) => {
+              const active = cell?.[0] === r && cell[1] === c;
+              return (
+                <div key={`${r}:${c}`} className="pui-wb-cell" role="cell" data-wb-cell={`${r},${c}`} data-head={r === 0 || undefined} data-active={(active && selected) || undefined}>
+                  {editing && active ? <Editor value={value} label={`Ячейка: строка ${r + 1}, столбец ${c + 1}`} cell onDone={(text, _next, move) => onCell?.(id, r, c, text, move)} /> : <span className="pui-wb-cell-text">{value}</span>}
+                </div>
+              );
+            })
+          )}
+        </div>
+        {handles && <Handles sides={CORNERS} />}
+      </div>
+    );
+  }
+  if (type === "image") {
+    return (
+      <div className="pui-wb-item pui-wb-image" {...common} style={style} role="img" aria-label={`Картинка${item.author ? `, ${item.author.name}` : ""}`}>
+        <Picture src={picture} />
+        {handles && <Handles sides={CORNERS} />}
+      </div>
+    );
+  }
   if (type === "shape") {
     return (
       <div className={cx("pui-wb-item pui-wb-shape", `pui-wb-shape-${item.shape ?? "rect"}`, `pui-wb-${tone}`)} {...common} style={style}>

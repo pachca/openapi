@@ -29,16 +29,16 @@ export interface WhiteboardItem {
   /** Ключ элемента. Новому его придумывает доска: с ним элемент приходит в `onChange` и с ним же должен вернуться в `items` */
   id: string;
   /** `note` стикер, `text` надпись, `shape` фигура с текстом, `section` область с заголовком, `line` линия или стрелка, `draw` рисунок от руки, `stamp` штамп-эмодзи */
-  type: "note" | "text" | "shape" | "section" | "line" | "draw" | "stamp";
+  type: "note" | "text" | "shape" | "section" | "line" | "draw" | "stamp" | "table" | "image";
   /** Левый верхний угол, у линии её начало */
   x: number;
   y: number;
-  /** Ширина и высота: стикер, фигура, область, рисунок. У надписи только ширина, высоту даёт текст */
+  /** Ширина и высота: стикер, фигура, область, рисунок, таблица, картинка. У надписи только ширина, высоту даёт текст */
   w?: number;
   h?: number;
   /** Порядок: больший выше. Области всегда под остальным, штампы поверх */
   z?: number;
-  /** Текст стикера, надписи и фигуры, заголовок области */
+  /** Текст стикера, надписи и фигуры, заголовок области. У таблицы её ячейки: строки через перевод строки, ячейки через табуляцию */
   text?: string;
   /** @default "yellow" у стикера, "gray" у остального */
   tone?: WhiteboardTone;
@@ -54,14 +54,30 @@ export interface WhiteboardItem {
   to?: string;
   /** Наконечники линии. @default "end" */
   arrow?: "none" | "end" | "both";
+  /** Ход линии: прямая или ломаная под прямым углом, как в блок-схеме. @default "straight" */
+  route?: "straight" | "elbow";
   /** Точки рисунка от его угла: `"0,4 12,9.5 30,2"` */
   points?: string;
   /** Толщина рисунка: 3 у ручки, 14 у маркера. @default 3 */
   width?: number;
   /** Эмодзи штампа */
   emoji?: string;
+  /** Картинка: ключ файла, который вернул `onUpload`. Его хранит приложение */
+  image?: string;
+  /** Адрес картинки для показа. Его подставляет приложение, когда отдаёт элементы. В `onChange` доска его не присылает */
+  src?: string;
   /** Кто положил элемент. Имя видно на стикере, аватар на штампе */
   author?: WhiteboardPerson;
+}
+
+/** Готовая раскладка доски: ею начинают новую доску или кладут её на готовую. */
+export interface WhiteboardTemplate {
+  /** Название: «Мозговой штурм», «Ретроспектива» */
+  name: string;
+  /** Одна строка о том, для чего шаблон */
+  description?: string;
+  /** Элементы шаблона. Ключи и место любые: доска кладёт копии с новыми ключами в середину экрана */
+  items: readonly WhiteboardItem[];
 }
 
 /** Что сотрудник сделал одним действием. Одно перетаскивание группы это несколько `set` в одном вызове `onChange`. */
@@ -156,7 +172,7 @@ function textHeight(item: WhiteboardItem): number {
 }
 
 /** Точка на рамке элемента по дороге от его середины к точке `(x, y)`: отсюда выходит привязанная линия. */
-function edgePoint(rect: Rect, x: number, y: number, gap = 6): [number, number] {
+function edgePoint(rect: Rect, x: number, y: number, gap = LINE_GAP): [number, number] {
   const [cx, cy] = middle(rect);
   const dx = x - cx;
   const dy = y - cy;
@@ -168,17 +184,72 @@ function edgePoint(rect: Rect, x: number, y: number, gap = 6): [number, number] 
   return [round(cx + dx * out), round(cy + dy * out)];
 }
 
-/** Концы линии. Привязанный конец стоит на рамке своего элемента и смотрит на другой конец. */
-export function lineEnds(item: WhiteboardItem, byId: ReadonlyMap<string, WhiteboardItem>): { x1: number; y1: number; x2: number; y2: number } {
+export interface LineEnds {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  /** Ломаная: первый отрезок идёт по горизонтали `h` или по вертикали `v` */
+  turn?: "h" | "v";
+}
+
+/** Зазор между рамкой элемента и концом привязанной линии. */
+const LINE_GAP = 6;
+
+/**
+ * Концы линии. Привязанный конец прямой стоит на рамке своего элемента и смотрит на другой конец.
+ * У ломаной он выходит из середины стороны: из той, с которой между элементами есть просвет.
+ */
+export function lineEnds(item: WhiteboardItem, byId: ReadonlyMap<string, WhiteboardItem>): LineEnds {
   const from = item.from ? byId.get(item.from) : undefined;
   const to = item.to ? byId.get(item.to) : undefined;
   const a = from && from.type !== "line" ? boundsOf(from, byId) : undefined;
   const b = to && to.type !== "line" ? boundsOf(to, byId) : undefined;
   const start: [number, number] = a ? middle(a) : [item.x, item.y];
   const end: [number, number] = b ? middle(b) : [item.x2 ?? item.x, item.y2 ?? item.y];
+  if (item.route === "elbow") {
+    // Свободный конец это точка: прямоугольник без размера
+    const ra = a ?? { x: start[0], y: start[1], w: 0, h: 0 };
+    const rb = b ?? { x: end[0], y: end[1], w: 0, h: 0 };
+    const gapX = Math.max(rb.x - (ra.x + ra.w), ra.x - (rb.x + rb.w));
+    const gapY = Math.max(rb.y - (ra.y + ra.h), ra.y - (rb.y + rb.h));
+    const turn = gapX >= gapY ? "h" : "v";
+    const side = (rect: Rect | undefined, own: [number, number], other: [number, number]): [number, number] => {
+      if (!rect) return own;
+      if (turn === "h") return [other[0] >= own[0] ? rect.x + rect.w + LINE_GAP : rect.x - LINE_GAP, own[1]];
+      return [own[0], other[1] >= own[1] ? rect.y + rect.h + LINE_GAP : rect.y - LINE_GAP];
+    };
+    const [x1, y1] = side(a, start, end);
+    const [x2, y2] = side(b, end, start);
+    return { x1: round(x1), y1: round(y1), x2: round(x2), y2: round(y2), turn };
+  }
   const [x1, y1] = a ? edgePoint(a, end[0], end[1]) : start;
   const [x2, y2] = b ? edgePoint(b, start[0], start[1]) : end;
   return { x1, y1, x2, y2 };
+}
+
+/** Точки линии по её концам: две у прямой, четыре у ломаной, поворот посередине. */
+export function linePoints({ x1, y1, x2, y2, turn }: LineEnds): [number, number][] {
+  if (turn === "h") {
+    const mid = round((x1 + x2) / 2);
+    return [[x1, y1], [mid, y1], [mid, y2], [x2, y2]];
+  }
+  if (turn === "v") {
+    const mid = round((y1 + y2) / 2);
+    return [[x1, y1], [x1, mid], [x2, mid], [x2, y2]];
+  }
+  return [[x1, y1], [x2, y2]];
+}
+
+/** Куда смотрит конец линии: угол последнего отрезка ненулевой длины, с конца или с начала. */
+export function lineAngle(points: readonly (readonly [number, number])[], atEnd: boolean): number {
+  const list = atEnd ? points : [...points].reverse();
+  for (let i = list.length - 1; i > 0; i--) {
+    const [x, y] = list[i]!;
+    const [px, py] = list[i - 1]!;
+    if (x !== px || y !== py) return Math.atan2(y - py, x - px);
+  }
+  return 0;
 }
 
 /** Прямоугольник, который занимает элемент. */
@@ -214,7 +285,7 @@ const layerOf = (item: WhiteboardItem): number => (item.type === "section" ? LAY
 /** Порядок отрисовки: области, потом всё по `z`, сверху штампы. */
 export const byOrder = (a: WhiteboardItem, b: WhiteboardItem): number => layerOf(a) - layerOf(b) || (a.z ?? 0) - (b.z ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-const holdsStamps = (item: WhiteboardItem): boolean => item.type === "note" || item.type === "shape" || item.type === "text";
+const holdsStamps = (item: WhiteboardItem): boolean => item.type === "note" || item.type === "shape" || item.type === "text" || item.type === "table" || item.type === "image";
 
 /**
  * Что едет вместе с выбранным: всё, что лежит в выбранной области, и штампы на выбранных стикерах.
@@ -357,7 +428,7 @@ export function inverse(changes: readonly WhiteboardChange[], byId: ReadonlyMap<
       if (!item) continue;
       const patch: Record<string, unknown> = {};
       // Поля раньше не было: возвращаем значение по умолчанию. `undefined` до сервера не доедет, и поле осталось бы новым
-      const defaults: Record<string, unknown> = { text: "", from: "", to: "", z: 0, tone: item.type === "note" ? "yellow" : "gray", shape: "rect", size: "m", arrow: "end", w: item.type === "text" ? 240 : WB_NOTE, h: WB_NOTE, x2: item.x, y2: item.y, width: 3, emoji: "👍", points: "" };
+      const defaults: Record<string, unknown> = { text: "", from: "", to: "", z: 0, tone: item.type === "note" ? "yellow" : "gray", shape: "rect", size: "m", arrow: "end", route: "straight", w: item.type === "text" ? 240 : WB_NOTE, h: WB_NOTE, x2: item.x, y2: item.y, width: 3, emoji: "👍", points: "" };
       for (const key of Object.keys(change.patch)) patch[key] = item[key] ?? defaults[key];
       back.unshift({ type: "set", id: change.id, patch });
     }
@@ -376,4 +447,150 @@ export function cloned(items: readonly WhiteboardItem[], dx: number, dy: number,
     ...(item.type === "line" ? { from: (item.from && ids.get(item.from)) || "", to: (item.to && ids.get(item.to)) || "" } : {}),
     ...(author ? { author } : {}),
   }));
+}
+
+/**
+ * Копии элементов с новыми ключами: шаблон для новой доски или копия доски целиком. Привязки линий внутри набора
+ * сохраняются, место остаётся прежним. Сам список не меняется, возвращается новый.
+ */
+export function copyWhiteboardItems(items: readonly WhiteboardItem[]): WhiteboardItem[] {
+  return cloned(items, 0, 0, 1);
+}
+
+export type WhiteboardArrange = "left" | "center" | "right" | "top" | "middle" | "bottom" | "spread-x" | "spread-y" | "grid";
+
+/**
+ * Выровнять выбранное: по краю, по середине, через равные промежутки или сеткой. Двигаются выбранные элементы, кроме линий:
+ * привязанная линия идёт за своими элементами сама. Штампы едут со своим стикером, содержимое области с областью.
+ */
+export function arranged(ids: ReadonlySet<string>, items: readonly WhiteboardItem[], how: WhiteboardArrange): WhiteboardChange[] {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const owned = new Set<string>();
+  const units: { rect: Rect; ids: string[] }[] = [];
+  // Сначала области, потом остальное, штампы последними: то, что уже едет с областью или стикером, отдельно не считается
+  for (const item of items.filter((one) => ids.has(one.id) && one.type !== "line").sort((a, b) => layerOf(a) - layerOf(b))) {
+    if (owned.has(item.id)) continue;
+    const group = [...carried(new Set([item.id]), items)].filter((id) => !owned.has(id));
+    for (const id of group) owned.add(id);
+    units.push({ rect: boundsOf(item), ids: group });
+  }
+  if (units.length < 2) return [];
+  const left = Math.min(...units.map((unit) => unit.rect.x));
+  const top = Math.min(...units.map((unit) => unit.rect.y));
+  const right = Math.max(...units.map((unit) => unit.rect.x + unit.rect.w));
+  const bottom = Math.max(...units.map((unit) => unit.rect.y + unit.rect.h));
+  const place = new Map<(typeof units)[number], [number, number]>();
+  if (how === "spread-x" || how === "spread-y") {
+    const [at, size] = how === "spread-x" ? (["x", "w"] as const) : (["y", "h"] as const);
+    const sorted = [...units].sort((a, b) => a.rect[at] + a.rect[size] / 2 - (b.rect[at] + b.rect[size] / 2));
+    const span = how === "spread-x" ? right - left : bottom - top;
+    const gap = (span - sorted.reduce((sum, unit) => sum + unit.rect[size], 0)) / (sorted.length - 1);
+    let next = how === "spread-x" ? left : top;
+    for (const unit of sorted) {
+      place.set(unit, how === "spread-x" ? [next, unit.rect.y] : [unit.rect.x, next]);
+      next += unit.rect[size] + gap;
+    }
+  } else if (how === "grid") {
+    const [w, h] = [Math.max(...units.map((unit) => unit.rect.w)), Math.max(...units.map((unit) => unit.rect.h))];
+    // Порядок чтения: строками сверху вниз, в строке слева направо
+    const sorted = [...units].sort((a, b) => Math.round((a.rect.y - top) / (h + GAP)) - Math.round((b.rect.y - top) / (h + GAP)) || a.rect.x - b.rect.x);
+    const columns = Math.ceil(Math.sqrt(sorted.length));
+    sorted.forEach((unit, i) => place.set(unit, [left + (i % columns) * (w + GAP), top + Math.floor(i / columns) * (h + GAP)]));
+  } else {
+    for (const unit of units) {
+      const { x, y, w, h } = unit.rect;
+      place.set(unit, how === "left" ? [left, y] : how === "center" ? [(left + right - w) / 2, y] : how === "right" ? [right - w, y] : how === "top" ? [x, top] : how === "middle" ? [x, (top + bottom - h) / 2] : [x, bottom - h]);
+    }
+  }
+  const changes: WhiteboardChange[] = [];
+  for (const unit of units) {
+    const [x, y] = place.get(unit)!;
+    const [dx, dy] = [round(x - unit.rect.x), round(y - unit.rect.y)];
+    if (dx === 0 && dy === 0) continue;
+    for (const id of unit.ids) changes.push({ type: "set", id, patch: shifted(byId.get(id)!, dx, dy) });
+  }
+  return changes;
+}
+
+/** Направляющая при переносе: вертикальная линия на `at` по оси x или горизонтальная по оси y, от `from` до `to` вдоль неё. */
+export interface WhiteboardGuide {
+  axis: "x" | "y";
+  at: number;
+  from: number;
+  to: number;
+}
+
+/**
+ * Прилипание при переносе: край или середина переносимого встаёт на край или середину соседа, если до него не дальше `reach`.
+ * Возвращает поправку к сдвигу и направляющие, которые показывают, к чему прилипло.
+ */
+export function snapped(box: Rect, targets: readonly Rect[], reach: number): { dx: number; dy: number; guides: WhiteboardGuide[] } {
+  const marks = (start: number, size: number) => [start, start + size / 2, start + size];
+  const nearest = (at: "x" | "y", size: "w" | "h") => {
+    let best: { delta: number; line: number; rects: Rect[] } | undefined;
+    for (const target of targets) {
+      for (const theirs of marks(target[at], target[size])) {
+        for (const mine of marks(box[at], box[size])) {
+          const delta = theirs - mine;
+          if (Math.abs(delta) > reach) continue;
+          if (!best || Math.abs(delta) < Math.abs(best.delta) - 0.01) best = { delta, line: theirs, rects: [target] };
+          else if (Math.abs(delta - best.delta) < 0.01 && Math.abs(theirs - best.line) < 0.01 && !best.rects.includes(target)) best.rects.push(target);
+        }
+      }
+    }
+    return best;
+  };
+  const [x, y] = [nearest("x", "w"), nearest("y", "h")];
+  const [dx, dy] = [x?.delta ?? 0, y?.delta ?? 0];
+  const guides: WhiteboardGuide[] = [];
+  // Линия тянется вдоль всех, кто на ней стоит: и переносимого, и соседей
+  if (x) guides.push({ axis: "x", at: x.line, from: Math.min(box.y + dy, ...x.rects.map((rect) => rect.y)), to: Math.max(box.y + dy + box.h, ...x.rects.map((rect) => rect.y + rect.h)) });
+  if (y) guides.push({ axis: "y", at: y.line, from: Math.min(box.x + dx, ...y.rects.map((rect) => rect.x)), to: Math.max(box.x + dx + box.w, ...y.rects.map((rect) => rect.x + rect.w)) });
+  return { dx, dy, guides };
+}
+
+/** Новая таблица: три столбца и три строки. Больше `maxRows` строк и `maxCols` столбцов доска добавить не даёт. */
+export const WB_TABLE = { cols: 3, rows: 3, col: 140, row: 40, maxCols: 10, maxRows: 30 } as const;
+
+/** Ячейки таблицы из её текста: строки одной длины, не меньше одной ячейки. */
+export function tableCells(text: string | undefined): string[][] {
+  const rows = (text ?? "").split("\n").map((row) => row.split("\t"));
+  const cols = Math.max(1, ...rows.map((row) => row.length));
+  return rows.map((row) => [...row, ...Array<string>(cols - row.length).fill("")]);
+}
+
+/** Текст таблицы из её ячеек. Табуляция и перевод строки внутри ячейки становятся пробелом: ими разделены сами ячейки. */
+export const tableText = (cells: readonly (readonly string[])[]): string => cells.map((row) => row.map((cell) => cell.replace(/[\t\n\r]+/g, " ")).join("\t")).join("\n");
+
+export type WhiteboardTableEdit = "row-above" | "row-below" | "row-remove" | "col-left" | "col-right" | "col-remove";
+
+/**
+ * Вставить или убрать строку или столбец. `at` это ячейка, рядом с которой меняем: строка встаёт над ней или под ней,
+ * столбец слева или справа от неё, убирается её строка или столбец. Без `at` меняется край таблицы: строка встаёт
+ * последней, столбец крайним справа. Размер таблицы растёт и сжимается на столько же, сколько занимает строка или
+ * столбец. Когда менять нечего, возвращает `undefined`.
+ */
+export function tableChange(item: WhiteboardItem, edit: WhiteboardTableEdit, at?: readonly [row: number, col: number]): Partial<WhiteboardItem> | undefined {
+  const cells = tableCells(item.text);
+  const [rows, cols] = [cells.length, cells[0]!.length];
+  const { w, h } = boundsOf(item);
+  const [row, col] = [Math.min(at?.[0] ?? rows - 1, rows - 1), Math.min(at?.[1] ?? cols - 1, cols - 1)];
+  if (edit === "row-above" || edit === "row-below") {
+    if (rows >= WB_TABLE.maxRows) return undefined;
+    cells.splice(edit === "row-below" ? row + 1 : row, 0, Array<string>(cols).fill(""));
+    return { text: tableText(cells), h: round(h + h / rows) };
+  }
+  if (edit === "row-remove") {
+    if (rows <= 1) return undefined;
+    cells.splice(row, 1);
+    return { text: tableText(cells), h: round(h - h / rows) };
+  }
+  if (edit === "col-left" || edit === "col-right") {
+    if (cols >= WB_TABLE.maxCols) return undefined;
+    for (const line of cells) line.splice(edit === "col-right" ? col + 1 : col, 0, "");
+    return { text: tableText(cells), w: round(w + w / cols) };
+  }
+  if (cols <= 1) return undefined;
+  for (const line of cells) line.splice(col, 1);
+  return { text: tableText(cells), w: round(w - w / cols) };
 }

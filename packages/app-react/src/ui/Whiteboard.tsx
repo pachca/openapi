@@ -1,19 +1,21 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { Base } from "./internal/base.js";
 import { isPromise } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { plural } from "./internal/plural.js";
 import { useOwnRef } from "./internal/refs.js";
 import { reportError } from "./internal/toasts.js";
-import { ShapeOutline, WbItem } from "./internal/wbItems.js";
+import { RouteOutline, ShapeOutline, WbItem, type CellMove } from "./internal/wbItems.js";
 import {
   WB_NOTE,
   WB_SHAPES,
   WB_STAMP,
+  WB_TABLE,
   WB_TONES,
   WB_TONE_LABELS,
   applyWhiteboardChanges,
   arrangeByVotes,
+  arranged,
   boundsOf,
   byOrder,
   carried,
@@ -28,13 +30,21 @@ import {
   round,
   shifted,
   simplify,
+  snapped,
+  tableCells,
+  tableChange,
+  tableText,
   unionOf,
   whiteboardVotes,
   type Rect,
+  type WhiteboardArrange,
   type WhiteboardChange,
+  type WhiteboardGuide,
   type WhiteboardItem,
   type WhiteboardPerson,
   type WhiteboardShape,
+  type WhiteboardTableEdit,
+  type WhiteboardTemplate,
   type WhiteboardTone,
 } from "./internal/wbModel.js";
 import { AvatarGroup } from "./AvatarGroup.js";
@@ -43,16 +53,9 @@ import { Dialog } from "./Dialog.js";
 import { Icon } from "./Icon.js";
 import { IconButton } from "./IconButton.js";
 import type { IconName } from "./icons.js";
+import { Kbd } from "./Kbd.js";
+import { PlacedMenu } from "./Menu.js";
 import { WhiteboardPreview } from "./WhiteboardPreview.js";
-
-export interface WhiteboardTemplate {
-  /** Название: «Мозговой штурм», «Ретроспектива» */
-  name: string;
-  /** Одна строка о том, для чего шаблон */
-  description?: string;
-  /** Элементы шаблона. Ключи и место любые: доска кладёт копии с новыми ключами в середину экрана */
-  items: readonly WhiteboardItem[];
-}
 
 export interface WhiteboardProps extends Base<HTMLDivElement> {
   /** Название доски для программ чтения с экрана */
@@ -68,15 +71,20 @@ export interface WhiteboardProps extends Base<HTMLDivElement> {
   me?: WhiteboardPerson;
   /** Только смотреть: двигать и приближать можно, менять нельзя */
   readOnly?: boolean;
-  /** Эмодзи штампов. Штамп на стикере считается голосом. @default 👍 ❤️ 🔥 ⭐ 🎉 🤔 ❓ ✅ */
+  /** Эмодзи штампов. Штамп на стикере считается голосом. По умолчанию 24 штампа: от 👍 и ❤️ до ⚠️ и 🎯 */
   stamps?: readonly string[];
   /** Готовые раскладки: кнопка «Шаблоны» в панели инструментов и на пустой доске */
   templates?: readonly WhiteboardTemplate[];
   /** Участники доски: лица в углу рядом с масштабом. На узком экране их не видно */
   people?: readonly WhiteboardPerson[];
+  /**
+   * Загрузить картинку: получает файл и возвращает его ключ, который доска кладёт в поле `image` нового элемента.
+   * С обработчиком на доске есть кнопка «Картинка», а картинку можно перетащить на доску и вставить из буфера обмена
+   */
+  onUpload?: (file: File) => Promise<string>;
 }
 
-type Tool = "select" | "hand" | "note" | "text" | "shape" | "line" | "draw" | "section" | "stamp";
+type Tool = "select" | "hand" | "note" | "text" | "shape" | "line" | "draw" | "section" | "stamp" | "table";
 interface View {
   x: number;
   y: number;
@@ -91,7 +99,7 @@ interface Pending {
 type Gesture =
   | { kind: "pan"; x: number; y: number; view: View; moved: boolean; tap: boolean }
   | { kind: "pinch"; distance: number; cx: number; cy: number; view: View }
-  | { kind: "move"; x: number; y: number; start: [number, number]; hit: string; moved: boolean; origin: Map<string, WhiteboardItem> | null }
+  | { kind: "move"; x: number; y: number; start: [number, number]; hit: string; moved: boolean; origin: Map<string, WhiteboardItem> | null; copies: WhiteboardItem[] | null; box: Rect | undefined; targets: Rect[]; cell: readonly [number, number] | null; alone: boolean; edit: boolean }
   | { kind: "marquee"; start: [number, number]; keep: ReadonlySet<string>; moved: boolean }
   | { kind: "resize"; id: string; side: string; start: [number, number]; origin: Rect; type: WhiteboardItem["type"] }
   | { kind: "end"; id: string; which: "from" | "to" }
@@ -111,7 +119,7 @@ const TOOLS: readonly { tool: Tool; icon: IconName; label: string; code: string 
   { tool: "section", icon: "frame", label: "Область", code: "KeyF" },
   { tool: "stamp", icon: "stamp", label: "Штамп", code: "KeyE" },
 ];
-const STAMPS = ["👍", "❤️", "🔥", "⭐", "🎉", "🤔", "❓", "✅"] as const;
+const STAMPS = ["👍", "👎", "❤️", "🔥", "⭐", "🎉", "✅", "❌", "❓", "❗", "🤔", "👀", "💡", "🚀", "🙌", "👏", "😂", "😢", "😡", "💯", "⚠️", "🐞", "⏳", "🎯"] as const;
 const ZOOMS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 4];
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 4;
@@ -121,15 +129,87 @@ const EMPTY: readonly WhiteboardItem[] = [];
 const DOCK = 64;
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 const hasText = (item: WhiteboardItem): boolean => item.type === "note" || item.type === "text" || item.type === "shape" || item.type === "section" || item.type === "line";
-const bindable = (item: WhiteboardItem | undefined): boolean => !!item && (item.type === "note" || item.type === "shape" || item.type === "text");
+const bindable = (item: WhiteboardItem | undefined): boolean => !!item && (item.type === "note" || item.type === "shape" || item.type === "text" || item.type === "table" || item.type === "image");
 const ARROWS = { none: { icon: "minus", label: "Без наконечников" }, end: { icon: "arrow-right", label: "Стрелка" }, both: { icon: "move-horizontal", label: "Стрелка в обе стороны" } } as const;
+const ROUTES = { straight: "Прямая линия", elbow: "Ломаная линия" } as const;
+const NO_GUIDES: readonly WhiteboardGuide[] = [];
+/** Стикеры, фигуры, надписи, таблицы, картинки и области прилипают друг к другу при переносе. Штамп и рисунок ставят точно туда, куда несут */
+const solid = (item: WhiteboardItem): boolean => item.type !== "line" && item.type !== "draw" && item.type !== "stamp";
+/** Конец линии с Shift: угол кратен 45°, длина та же. */
+const straightened = (x: number, y: number, tx: number, ty: number): [number, number] => {
+  const step = Math.PI / 4;
+  const angle = Math.round(Math.atan2(ty - y, tx - x) / step) * step;
+  const length = Math.hypot(tx - x, ty - y);
+  return [round(x + Math.cos(angle) * length), round(y + Math.sin(angle) * length)];
+};
+const ALIGNS: readonly { how: WhiteboardArrange; icon: IconName; label: string }[] = [
+  { how: "left", icon: "align-start-vertical", label: "По левому краю" },
+  { how: "center", icon: "align-center-vertical", label: "По центру" },
+  { how: "right", icon: "align-end-vertical", label: "По правому краю" },
+  { how: "top", icon: "align-start-horizontal", label: "По верхнему краю" },
+  { how: "middle", icon: "align-center-horizontal", label: "По середине" },
+  { how: "bottom", icon: "align-end-horizontal", label: "По нижнему краю" },
+];
+const SPREADS: readonly { how: WhiteboardArrange; icon: IconName; label: string }[] = [
+  { how: "spread-x", icon: "align-horizontal-distribute-center", label: "Равные промежутки по горизонтали" },
+  { how: "spread-y", icon: "align-vertical-distribute-center", label: "Равные промежутки по вертикали" },
+  { how: "grid", icon: "layout-grid", label: "Разложить сеткой" },
+];
+const PICTURES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+/** Большая сторона новой картинки на доске. Сам файл не уменьшается */
+const PICTURE = 480;
+/** Ключ картинки сам может быть адресом: тогда доска показывает её и без `src` */
+const addressOf = (image: string | undefined): string | undefined => (image && /^(https?:|blob:|data:image\/|\/)/.test(image) ? image : undefined);
+const cellOf = (target: Element): readonly [number, number] | null => {
+  const at = target.closest<HTMLElement>("[data-wb-cell]")?.dataset.wbCell?.split(",").map(Number);
+  return at?.length === 2 ? [at[0]!, at[1]!] : null;
+};
+/** Размер картинки узнаём до загрузки: по нему она встаёт на доску. */
+const sizeOf = (url: string): Promise<{ w: number; h: number }> =>
+  new Promise((resolve, reject) => {
+    const probe = new Image();
+    probe.onload = () => resolve({ w: probe.naturalWidth || 320, h: probe.naturalHeight || 240 });
+    probe.onerror = () => reject(new Error("Файл не открылся как картинка"));
+    probe.src = url;
+  });
+type Side = "n" | "e" | "s" | "w";
+const SIDES: Record<Side, { to: readonly [number, number]; label: string; code: string }> = {
+  n: { to: [0, -1], label: "сверху", code: "ArrowUp" },
+  e: { to: [1, 0], label: "справа", code: "ArrowRight" },
+  s: { to: [0, 1], label: "снизу", code: "ArrowDown" },
+  w: { to: [-1, 0], label: "слева", code: "ArrowLeft" },
+};
+/** Сочетания клавиш в окне подсказки. `mod` это Ctrl, на компьютерах Apple клавиша ⌘ */
+const keysOf = (mod: string): readonly (readonly [title: string, rows: readonly (readonly [what: string, ...keys: string[]])[]])[] => [
+  ["Инструменты", [["Выбор", "V"], ["Рука", "H"], ["Стикер", "N"], ["Надпись", "T"], ["Фигура", "R"], ["Овал", "O"], ["Стрелка", "L"], ["Рисование", "P"], ["Область", "F"], ["Штамп", "E"]]],
+  ["Доска", [["Двигать доску", "Пробел", "перенос"], ["Приблизить и отдалить", mod, "колесо"], ["Показать всё", "Shift", "1"], ["Масштаб 100%", mod, "0"], ["Отменить", mod, "Z"], ["Вернуть", mod, "Shift", "Z"]]],
+  [
+    "Элементы",
+    [
+      ["Новый стикер", "двойной щелчок"],
+      ["Изменить текст", "Enter"],
+      ["Следующий стикер рядом", mod, "Enter"],
+      ["Связанный элемент рядом", mod, "стрелка"],
+      ["Копия при переносе", "Alt", "перенос"],
+      ["Дублировать", mod, "D"],
+      ["Копировать и вставить", mod, "C", "V"],
+      ["Текст или картинка из буфера обмена", mod, "V"],
+      ["Выбрать всё", mod, "A"],
+      ["Сдвинуть на 1, с Shift на 10", "стрелки"],
+      ["Выше и ниже остальных", "]", "["],
+      ["Удалить", "Delete"],
+    ],
+  ],
+  ["Таблица", [["Следующая ячейка", "Tab"], ["Предыдущая ячейка", "Shift", "Tab"], ["Ячейка ниже", "Enter"], ["Закончить", "Esc"]]],
+  ["Пока несёте или рисуете", [["Ровно по оси, квадрат, угол кратен 45°", "Shift"], ["Не прилипать к соседям", mod]]],
+];
 
 /**
- * Доска без краёв: стикеры, надписи, фигуры, стрелки, рисунки от руки, области и штампы. Двигается и приближается мышью,
- * тачпадом и пальцами. Каждое действие уходит в `onChange` одним списком изменений, когда сотрудник отпустил элемент.
- * Одна на экране занимает его целиком, без полей.
+ * Доска без краёв: стикеры, надписи, фигуры, стрелки, таблицы, картинки, рисунки от руки, области и штампы. Двигается и
+ * приближается мышью, тачпадом и пальцами. Каждое действие уходит в `onChange` одним списком изменений, когда сотрудник
+ * отпустил элемент. Одна на экране занимает его целиком, без полей.
  */
-export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamps = STAMPS, templates, people, className, style, id, ref }: WhiteboardProps) {
+export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamps = STAMPS, templates, people, onUpload, className, style, id, ref }: WhiteboardProps) {
   const [root, attach] = useOwnRef<HTMLDivElement>(ref);
   const readOnly = !!locked || !onChange;
   const base = items ?? EMPTY;
@@ -143,9 +223,26 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
   const [stroke, setStroke] = useState<[number, number][] | null>(null);
   const [erasing, setErasing] = useState<ReadonlySet<string>>(NONE);
   const [panning, setPanning] = useState(false);
-  const [palette, setPalette] = useState(false);
+  const [panel, setPanel] = useState<"color" | "align" | null>(null);
+  /** Ячейка таблицы, в которой стоит сотрудник: рядом с ней добавляют строки и столбцы, её открывает Enter */
+  const [cell, setCell] = useState<{ id: string; row: number; col: number } | null>(null);
+  const [more, setMore] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barWidth, setBarWidth] = useState(0);
+  // После каждого кадра: кнопок в панели выбранного становится больше и меньше вместе с выбором
+  useLayoutEffect(() => {
+    const now = barRef.current?.offsetWidth ?? 0;
+    if (now !== barWidth) setBarWidth(now);
+  });
+  /** Картинки, которые ещё загружаются: видны только здесь, на доску встают после загрузки */
+  const [uploads, setUploads] = useState<readonly { id: string; rect: Rect; url: string }[]>([]);
+  /** Свои только что загруженные картинки по ключу файла: показываются сразу, не дожидаясь адреса от приложения */
+  const pictures = useRef(new Map<string, string>());
+  const picker = useRef<HTMLInputElement>(null);
   const [picking, setPicking] = useState(false);
-  const [choice, setChoice] = useState({ note: "yellow" as WhiteboardTone, shape: "rect" as WhiteboardShape, draw: "pen" as "pen" | "marker" | "eraser", ink: "gray" as WhiteboardTone, stamp: stamps[0] ?? "👍", arrow: "end" as "none" | "end" });
+  const [help, setHelp] = useState(false);
+  const [guides, setGuides] = useState<readonly WhiteboardGuide[]>(NO_GUIDES);
+  const [choice, setChoice] = useState({ note: "yellow" as WhiteboardTone, shape: "rect" as WhiteboardShape, draw: "pen" as "pen" | "marker" | "eraser", ink: "gray" as WhiteboardTone, stamp: stamps[0] ?? "👍", arrow: "end" as "none" | "end", route: "straight" as "straight" | "elbow" });
   const [, bump] = useReducer((n: number) => n + 1, 0);
 
   const settled = useMemo(() => (pending.length ? applyWhiteboardChanges(base, pending.flatMap((entry) => entry.changes)) : (base as WhiteboardItem[])), [base, pending]);
@@ -176,6 +273,8 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
     return map;
   }, [shown, tally, byId]);
   const selected = useMemo(() => shown.filter((item) => selection.has(item.id)), [shown, selection]);
+  /** Выбран один стикер или фигура: от него можно протянуть связь к новому такому же */
+  const linkable = selected.length === 1 && (selected[0]!.type === "note" || selected[0]!.type === "shape") ? selected[0]! : undefined;
 
   // Вид: сдвиг и масштаб. Обработчики жестов читают его из ссылки, чтобы не ждать отрисовки
   const viewRef = useRef(view);
@@ -285,7 +384,8 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
       drop();
     };
     try {
-      const result = onChange?.(changes);
+      // Адрес картинки приложение подставляет само, когда отдаёт элементы: обратно он не уходит
+      const result = onChange?.(changes.map((change) => (change.type === "add" && change.item.src !== undefined ? { type: "add", item: (({ src: _src, ...item }) => item)(change.item) } : change)));
       if (isPromise(result)) Promise.resolve(result).then(settle, refuse);
       else settle();
     } catch (error) {
@@ -318,14 +418,26 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
   const focus = () => root.current?.focus({ preventScroll: true });
   const pick = (next: Tool) => {
     setTool(next);
-    setPalette(false);
+    setPanel(null);
+    setMore(false);
     if (next !== "select") setSelection(NONE);
     focus();
   };
 
-  /** Положить стикер, надпись или штамп серединой в точку. */
-  const place = (kind: "note" | "text" | "stamp", x: number, y: number, tone = choice.note) => {
+  /** Положить стикер, надпись, штамп или таблицу серединой в точку. */
+  const place = (kind: "note" | "text" | "stamp" | "table", x: number, y: number, tone = choice.note) => {
     const id = newId();
+    if (kind === "table") {
+      const [w, h] = [WB_TABLE.cols * WB_TABLE.col, WB_TABLE.rows * WB_TABLE.row];
+      const text = tableText(Array.from({ length: WB_TABLE.rows }, () => Array<string>(WB_TABLE.cols).fill("")));
+      commit([{ type: "add", item: { id, type: "table", x: round(x - w / 2), y: round(y - h / 2), w, h, z: topZ(), text, author: me } }]);
+      setSelection(new Set([id]));
+      // Таблицу сразу заполняют: открыта первая ячейка
+      setCell({ id, row: 0, col: 0 });
+      setEditing(id);
+      setTool("select");
+      return;
+    }
     if (kind === "stamp") {
       commit([{ type: "add", item: { id, type: "stamp", x: round(x - WB_STAMP / 2), y: round(y - WB_STAMP / 2), z: topZ(), emoji: choice.stamp, author: me } }]);
       return;
@@ -355,9 +467,57 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
       place("note", rect.x + rect.w + 16 + WB_NOTE / 2, rect.y + WB_NOTE / 2, item.tone ?? "yellow");
     } else focus();
   };
-  const finishRef = useRef(finishEdit);
-  finishRef.current = finishEdit;
-  const onEdit = useCallback((id: string, text: string, next: boolean) => finishRef.current(id, text, next), []);
+  const editCell = (table: WhiteboardItem) => {
+    setCell((now) => (now?.id === table.id ? now : { id: table.id, row: 0, col: 0 }));
+    setEditing(table.id);
+  };
+  /** Ячейка дописана: текст и, если Tab ушёл за последнюю ячейку, новая строка сохраняются одним изменением. */
+  const finishCell = (id: string, row: number, col: number, value: string, move?: CellMove) => {
+    const item = settledById.get(id);
+    const stop = () => {
+      setEditing((current) => (current === id ? null : current));
+      focus();
+    };
+    if (!item) return stop();
+    const cells = tableCells(item.text);
+    const [rows, cols] = [cells.length, cells[0]!.length];
+    const patch: Partial<WhiteboardItem> = {};
+    const text = value.trim();
+    if (cells[row]?.[col] !== undefined && cells[row][col] !== text) {
+      cells[row][col] = text;
+      patch.text = tableText(cells);
+    }
+    let next: [number, number] | undefined;
+    if (move === "right") next = col + 1 < cols ? [row, col + 1] : [row + 1, 0];
+    else if (move === "left") next = col > 0 ? [row, col - 1] : row > 0 ? [row - 1, cols - 1] : undefined;
+    else if (move === "down") next = row + 1 < rows ? [row + 1, col] : undefined;
+    // Tab из последней ячейки добавляет строку: таблицу заполняют подряд, не отрываясь от клавиатуры
+    if (next && next[0] >= rows) {
+      if (rows >= WB_TABLE.maxRows) next = undefined;
+      else {
+        cells.push(Array<string>(cols).fill(""));
+        const { h } = boundsOf(item);
+        Object.assign(patch, { text: tableText(cells), h: round(h + h / rows) });
+      }
+    }
+    if (Object.keys(patch).length) commit([{ type: "set", id, patch }]);
+    if (next) setCell({ id, row: next[0], col: next[1] });
+    else stop();
+  };
+  /** Строка или столбец у ячейки `at`; без неё у края таблицы. */
+  const editTable = (table: WhiteboardItem, edit: WhiteboardTableEdit, at?: readonly [number, number]) => {
+    const patch = tableChange(table, edit, at);
+    if (!patch) return;
+    commit([{ type: "set", id: table.id, patch }]);
+    // Отметка остаётся на своей ячейке: вставили строку выше или столбец левее, и она сдвигается вместе с ней
+    const cells = tableCells(patch.text);
+    if (at) setCell({ id: table.id, row: Math.min(at[0] + (edit === "row-above" ? 1 : 0), cells.length - 1), col: Math.min(at[1] + (edit === "col-left" ? 1 : 0), cells[0]!.length - 1) });
+    focus();
+  };
+  const finishRef = useRef({ finishEdit, finishCell });
+  finishRef.current = { finishEdit, finishCell };
+  const onEdit = useCallback((id: string, text: string, next: boolean) => finishRef.current.finishEdit(id, text, next), []);
+  const onCell = useCallback((id: string, row: number, col: number, text: string, move?: CellMove) => finishRef.current.finishCell(id, row, col, text, move), []);
 
   /** Линии, привязанные к удаляемым элементам, остаются на месте: привязка снимается, конец запоминает, где стоял. */
   const removal = (ids: ReadonlySet<string>): WhiteboardChange[] => {
@@ -396,12 +556,117 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
     return copies;
   };
   const duplicate = () => paste(copyable(), 24, 24);
+  /** Что наша копия положила в буфер обмена системы. `null`: браузер события копирования не прислал, и в буфере осталось прежнее */
+  const clipText = useRef<string | null>(null);
+  const pasteTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pasteOwn = () => {
+    const box = unionOf(clip.current);
+    const [cx, cy] = center();
+    if (box) paste(clip.current, round(cx - (box.x + box.w / 2)), round(cy - (box.y + box.h / 2)));
+  };
+  /** Текст из другой программы: строки с табуляцией встают таблицей, остальное стикером. */
+  const pasteText = (value: string) => {
+    const id = newId();
+    const [x, y] = center();
+    const z = topZ();
+    if (value.includes("\t")) {
+      const cells = tableCells(value.trim().replace(/\r/g, ""))
+        .slice(0, WB_TABLE.maxRows)
+        .map((row) => row.slice(0, WB_TABLE.maxCols).map((text) => text.trim().slice(0, 200)));
+      const [w, h] = [cells[0]!.length * WB_TABLE.col, cells.length * WB_TABLE.row];
+      commit([{ type: "add", item: { id, type: "table", x: round(x - w / 2), y: round(y - h / 2), w, h, z, text: tableText(cells), author: me } }]);
+    } else commit([{ type: "add", item: { id, type: "note", x: round(x - WB_NOTE / 2), y: round(y - WB_NOTE / 2), w: WB_NOTE, h: WB_NOTE, z, text: value.trim().slice(0, 600), tone: choice.note, author: me } }]);
+    setSelection(new Set([id]));
+  };
+  // Картинка загружается дольше одного показа: к её концу нужны свежие commit и порядок, а не те, что были в начале
+  const latest = useRef({ commit, topZ });
+  latest.current = { commit, topZ };
+  /** Картинки встают в точку доски: сначала видна своя копия, после загрузки элемент уходит приложению. */
+  const addPictures = async (files: readonly File[], at: readonly [number, number] = center()) => {
+    if (!onUpload || readOnly) return;
+    for (const [index, file] of files.slice(0, 10).entries()) {
+      const id = newId();
+      const url = URL.createObjectURL(file);
+      try {
+        const size = await sizeOf(url);
+        const scale = Math.min(1, PICTURE / Math.max(size.w, size.h));
+        const [w, h] = [Math.max(40, round(size.w * scale)), Math.max(40, round(size.h * scale))];
+        const rect = { x: round(at[0] - w / 2 + index * 24), y: round(at[1] - h / 2 + index * 24), w, h };
+        setUploads((list) => [...list, { id, rect, url }]);
+        try {
+          const image = await onUpload(file);
+          pictures.current.set(image, url);
+          latest.current.commit([{ type: "add", item: { id, type: "image", ...rect, z: latest.current.topZ(), image, author: me } }]);
+          setSelection(new Set([id]));
+        } finally {
+          setUploads((list) => list.filter((entry) => entry.id !== id));
+        }
+      } catch (error) {
+        URL.revokeObjectURL(url);
+        reportError(error);
+      }
+    }
+  };
+  useEffect(() => {
+    const kept = pictures.current;
+    return () => {
+      for (const url of kept.values()) URL.revokeObjectURL(url);
+      clearTimeout(pasteTimer.current);
+    };
+  }, []);
+  const onCopy = (event: ReactClipboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget || clip.current.length === 0) return;
+    const text = clip.current
+      .map((item) => item.text)
+      .filter(Boolean)
+      .join("\n");
+    // Пустую строку буфер не примет. Пробел вытесняет из него прежнее, иначе оно вставилось бы вместо скопированного
+    clipText.current = text || " ";
+    event.clipboardData.setData("text/plain", clipText.current);
+    event.preventDefault();
+  };
+  const onPaste = (event: ReactClipboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget || readOnly) return;
+    clearTimeout(pasteTimer.current);
+    event.preventDefault();
+    // Буфер системы нашу копию не получил: в нём может лежать старое, и вставляется своё
+    const fresh = clip.current.length === 0 || clipText.current !== null;
+    const files = [...event.clipboardData.files].filter((file) => PICTURES.includes(file.type));
+    const text = event.clipboardData.getData("text/plain");
+    if (fresh && files.length > 0 && onUpload) void addPictures(files);
+    else if (fresh && text.trim() && text !== clipText.current) pasteText(text);
+    else pasteOwn();
+  };
   const patchSelected = (patch: Partial<WhiteboardItem>, only: (item: WhiteboardItem) => boolean = () => true) => commit(selected.filter(only).map((item) => ({ type: "set" as const, id: item.id, patch })));
   const restack = (front: boolean) => {
     const others = shown.filter((item) => !selection.has(item.id));
     const edge = others.reduce((value, item) => (front ? Math.max(value, item.z ?? 0) : Math.min(value, item.z ?? 0)), 0);
     const sorted = [...selected].sort(byOrder);
     commit(sorted.map((item, i) => ({ type: "set" as const, id: item.id, patch: { z: front ? edge + 1 + i : edge - sorted.length + i } })));
+  };
+  /** Такой же стикер или фигура рядом, уже связанные линией: ветка карты мыслей, следующий шаг схемы. */
+  const connect = (side: Side) => {
+    if (!linkable || readOnly) return;
+    const rect = boundsOf(linkable);
+    const [ux, uy] = SIDES[side].to;
+    let place = { ...rect, x: rect.x + ux * (rect.w + 80), y: rect.y + uy * (rect.h + 80) };
+    // Место занято: сдвигаемся поперёк, чтобы ветки вставали рядом, а не друг на друга
+    const busy = shown.filter((other) => other.id !== linkable.id && (other.type === "note" || other.type === "shape")).map((other) => boundsOf(other));
+    for (let step = 0; step < 40 && busy.some((other) => intersects(other, place)); step++) place = { ...place, x: place.x + (ux ? 0 : rect.w + 24), y: place.y + (ux ? rect.h + 24 : 0) };
+    // Линия такая же, как уже идущие от элемента: у карты мыслей без наконечников, у схемы ломаная
+    const like = shown.find((line) => line.type === "line" && (line.from === linkable.id || line.to === linkable.id));
+    const [arrow, route] = like ? [like.arrow ?? "end", like.route ?? "straight"] : [choice.arrow, choice.route];
+    const id = newId();
+    const z = topZ();
+    const tone = linkable.tone ?? (linkable.type === "note" ? "yellow" : "gray");
+    const next: WhiteboardItem = { id, type: linkable.type, x: round(place.x), y: round(place.y), w: rect.w, h: rect.h, z, text: "", tone, ...(linkable.type === "shape" ? { shape: linkable.shape ?? "rect" } : {}), author: me };
+    const line: WhiteboardItem = { id: newId(), type: "line", x: round(rect.x + rect.w / 2), y: round(rect.y + rect.h / 2), x2: round(place.x + rect.w / 2), y2: round(place.y + rect.h / 2), z: z + 1, from: linkable.id, to: id, arrow, ...(route === "elbow" ? { route } : {}), author: me };
+    commit([
+      { type: "add", item: next },
+      { type: "add", item: line },
+    ]);
+    setSelection(new Set([id]));
+    setEditing(id);
   };
   const insertTemplate = (template: WhiteboardTemplate) => {
     setPicking(false);
@@ -428,6 +693,7 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
     setStroke(null);
     setErasing(NONE);
     setPanning(false);
+    setGuides(NO_GUIDES);
   };
   /** Элемент под указателем, кроме `skip`: к нему привязывается конец линии. */
   const under = (clientX: number, clientY: number, skip: string): string => {
@@ -443,6 +709,7 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
     const target = event.target as Element;
     if (target.closest(".pui-wb-ui, .pui-wb-editor")) return;
     focus();
+    setMore(false);
     event.currentTarget.removeAttribute("data-ring");
     if (event.pointerType === "touch") {
       pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -489,15 +756,15 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
           return;
         }
         if (!selection.has(hit)) setSelection(new Set([hit]));
-        setPalette(false);
-        gesture.current = { kind: "move", ...point, start: [wx, wy], hit, moved: false, origin: null };
+        setPanel(null);
+        gesture.current = { kind: "move", ...point, start: [wx, wy], hit, moved: false, origin: null, copies: null, box: undefined, targets: [], cell: item.type === "table" ? cellOf(target) : null, alone: selection.size === 1 && selection.has(hit), edit: editing === hit };
         return;
       }
       if (event.pointerType === "touch") return pan(true);
       gesture.current = { kind: "marquee", start: [wx, wy], keep: event.shiftKey ? selection : NONE, moved: false };
       return;
     }
-    if (tool === "note" || tool === "text" || tool === "stamp") gesture.current = { kind: "place", ...point };
+    if (tool === "note" || tool === "text" || tool === "stamp" || tool === "table") gesture.current = { kind: "place", ...point };
     else if (tool === "draw") {
       if (choice.draw === "eraser") gesture.current = { kind: "erase", ids: new Set() };
       else {
@@ -533,10 +800,33 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
       case "move": {
         if (!current.moved && Math.hypot(event.clientX - current.x, event.clientY - current.y) < 4) return;
         current.moved = true;
-        // Что едет вместе, решается в начале переноса: штампы со стикером, содержимое с областью
-        current.origin ??= new Map([...carried(selection.has(current.hit) ? selection : new Set([current.hit]), settled)].map((key) => [key, settledById.get(key)!] as const).filter(([, item]) => item));
-        const [dx, dy] = [wx - current.start[0], wy - current.start[1]];
-        setDraft([...current.origin].map(([key, item]) => ({ type: "set", id: key, patch: shifted(item, dx, dy) })));
+        if (!current.origin) {
+          // Что едет вместе, решается в начале переноса: штампы со стикером, содержимое с областью
+          const picked = selection.has(current.hit) ? selection : new Set([current.hit]);
+          const ids = carried(picked, settled);
+          if (event.altKey) {
+            // С Alt оригинал остаётся на месте, едет копия. Голоса со стикера в копию не переходят
+            current.copies = cloned(settled.filter((item) => ids.has(item.id) && (item.type !== "stamp" || picked.has(item.id))), 0, 0, topZ(), me);
+            current.origin = new Map(current.copies.map((item) => [item.id, item]));
+          } else current.origin = new Map([...ids].map((key) => [key, settledById.get(key)!] as const).filter(([, item]) => item));
+          current.box = unionOf([...current.origin.values()].filter(solid));
+          current.targets = current.box ? settled.filter((item) => solid(item) && (current.copies || !ids.has(item.id))).map((item) => boundsOf(item)) : [];
+        }
+        let [dx, dy] = [wx - current.start[0], wy - current.start[1]];
+        // С Shift перенос идёт ровно по горизонтали или вертикали
+        const along = event.shiftKey ? (Math.abs(dx) >= Math.abs(dy) ? "x" : "y") : undefined;
+        if (along === "x") dy = 0;
+        if (along === "y") dx = 0;
+        let lines = NO_GUIDES;
+        // Край или середина встают на край или середину соседа. С Ctrl элемент идёт свободно
+        if (current.box && !event.ctrlKey && !event.metaKey) {
+          const snap = snapped({ ...current.box, x: current.box.x + dx, y: current.box.y + dy }, current.targets, 6 / viewRef.current.k);
+          if (along !== "y") dx += snap.dx;
+          if (along !== "x") dy += snap.dy;
+          lines = snap.guides.filter((guide) => !along || guide.axis === along);
+        }
+        setGuides(lines.length ? lines : NO_GUIDES);
+        setDraft(current.copies ? current.copies.map((item) => ({ type: "add", item: { ...item, ...shifted(item, dx, dy) } })) : [...current.origin].map(([key, item]) => ({ type: "set", id: key, patch: shifted(item, dx, dy) })));
         return;
       }
       case "marquee": {
@@ -556,7 +846,8 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
       }
       case "resize": {
         const [dx, dy] = [wx - current.start[0], wy - current.start[1]];
-        const [minW, minH] = current.type === "section" ? [160, 120] : [80, 60];
+        const cells = current.type === "table" ? tableCells(byId.get(current.id)?.text) : undefined;
+        const [minW, minH] = current.type === "section" ? [160, 120] : cells ? [cells[0]!.length * 48, cells.length * 28] : current.type === "image" ? [40, 40] : [80, 60];
         let { x, y, w, h } = current.origin;
         if (current.side.includes("e")) w = Math.max(minW, current.origin.w + dx);
         if (current.side.includes("w")) {
@@ -568,12 +859,23 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
           h = Math.max(minH, current.origin.h - dy);
           y = current.origin.y + current.origin.h - h;
         }
+        if (current.type === "image") {
+          // Картинка держит пропорции: размер задаёт сторона, которую потянули дальше
+          const scale = Math.max(w / current.origin.w, h / current.origin.h);
+          [w, h] = [current.origin.w * scale, current.origin.h * scale];
+          if (current.side.includes("w")) x = current.origin.x + current.origin.w - w;
+          if (current.side.includes("n")) y = current.origin.y + current.origin.h - h;
+        }
         setDraft([{ type: "set", id: current.id, patch: current.type === "text" ? { x: round(x), w: round(w) } : { x: round(x), y: round(y), w: round(w), h: round(h) } }]);
         return;
       }
       case "end": {
         const bound = under(event.clientX, event.clientY, current.id);
-        setDraft([{ type: "set", id: current.id, patch: current.which === "from" ? { x: round(wx), y: round(wy), from: bound } : { x2: round(wx), y2: round(wy), to: bound } }]);
+        let [ex, ey] = [round(wx), round(wy)];
+        // С Shift свободный конец встаёт под углом, кратным 45°, к другому концу
+        const at = ends.get(current.id);
+        if (event.shiftKey && !bound && at) [ex, ey] = current.which === "from" ? straightened(at.x2, at.y2, wx, wy) : straightened(at.x1, at.y1, wx, wy);
+        setDraft([{ type: "set", id: current.id, patch: current.which === "from" ? { x: ex, y: ey, from: bound } : { x2: ex, y2: ey, to: bound } }]);
         return;
       }
       case "create": {
@@ -581,10 +883,17 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
         current.moved = true;
         const [sx, sy] = current.start;
         const z = topZ();
+        // С Shift линия идёт под углом, кратным 45°, а фигура и область выходят с равными сторонами
+        let [ex, ey] = [wx, wy];
+        if (event.shiftKey && current.type === "line") [ex, ey] = straightened(sx, sy, wx, wy);
+        else if (event.shiftKey) {
+          const size = Math.max(Math.abs(wx - sx), Math.abs(wy - sy));
+          [ex, ey] = [sx + (wx < sx ? -size : size), sy + (wy < sy ? -size : size)];
+        }
         const item: WhiteboardItem =
           current.type === "line"
-            ? { id: current.id, type: "line", x: round(sx), y: round(sy), x2: round(wx), y2: round(wy), z, from: current.from, to: under(event.clientX, event.clientY, current.from), arrow: choice.arrow, author: me }
-            : { id: current.id, type: current.type, x: round(Math.min(sx, wx)), y: round(Math.min(sy, wy)), w: round(Math.abs(wx - sx)), h: round(Math.abs(wy - sy)), z, text: "", ...(current.type === "shape" ? { shape: choice.shape } : {}), author: me };
+            ? { id: current.id, type: "line", x: round(sx), y: round(sy), x2: round(ex), y2: round(ey), z, from: current.from, to: under(event.clientX, event.clientY, current.from), arrow: choice.arrow, ...(choice.route === "elbow" ? { route: choice.route } : {}), author: me }
+            : { id: current.id, type: current.type, x: round(Math.min(sx, ex)), y: round(Math.min(sy, ey)), w: round(Math.abs(ex - sx)), h: round(Math.abs(ey - sy)), z, text: "", ...(current.type === "shape" ? { shape: choice.shape } : {}), author: me };
         setDraft([{ type: "add", item }]);
         return;
       }
@@ -628,9 +937,18 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
         if (current.tap && !current.moved) setSelection(NONE);
         return;
       case "move":
+        setGuides(NO_GUIDES);
         if (!current.moved) {
           if (selection.size > 1) setSelection(new Set([current.hit]));
-        } else if (draft) commit(draft);
+          // Щелчок по ячейке отмечает её: у её строки и столбца встают ручки. Если таблицу правили, правка переходит в эту ячейку
+          if (current.cell) {
+            setCell({ id: current.hit, row: current.cell[0], col: current.cell[1] });
+            if (current.edit && current.alone) setEditing(current.hit);
+          }
+        } else if (draft) {
+          commit(draft);
+          if (current.copies) setSelection(new Set(current.copies.map((item) => item.id)));
+        }
         setDraft(null);
         return;
       case "marquee":
@@ -643,7 +961,7 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
         setDraft(null);
         return;
       case "place":
-        if (Math.hypot(event.clientX - current.x, event.clientY - current.y) < 10) place(tool as "note" | "text" | "stamp", wx, wy);
+        if (Math.hypot(event.clientX - current.x, event.clientY - current.y) < 10) place(tool as "note" | "text" | "stamp" | "table", wx, wy);
         return;
       case "create": {
         setDraft(null);
@@ -690,7 +1008,12 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
     const hit = target.closest<HTMLElement>("[data-wb-id]")?.dataset.wbId;
     const item = hit ? byId.get(hit) : undefined;
     if (item) {
-      if (hasText(item)) {
+      if (item.type === "table") {
+        const at = cellOf(target);
+        setSelection(new Set([item.id]));
+        setCell({ id: item.id, row: at?.[0] ?? 0, col: at?.[1] ?? 0 });
+        setEditing(item.id);
+      } else if (hasText(item)) {
         setSelection(new Set([item.id]));
         setEditing(item.id);
       }
@@ -708,34 +1031,53 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
       return stop();
     }
     if (event.metaKey || event.ctrlKey) {
+      const side = (Object.keys(SIDES) as Side[]).find((one) => SIDES[one].code === code);
+      if (side) {
+        if (!linkable || readOnly) return;
+        connect(side);
+        return stop();
+      }
       if (code === "Digit0") zoomAt(1, root.current!.clientWidth / 2, root.current!.clientHeight / 2);
       else if (code === "Equal") zoomStep(1);
       else if (code === "Minus") zoomStep(-1);
       else if (code === "KeyA") setSelection(new Set(shown.map((item) => item.id)));
-      else if (code === "KeyC") clip.current = copyable();
-      else if (readOnly) return;
+      else if (code === "KeyC") {
+        // Без stop(): следом браузер шлёт своё событие копирования, и текст скопированного попадает в буфер системы
+        clip.current = copyable();
+        clipText.current = null;
+        return;
+      } else if (readOnly) return;
       else if (code === "KeyZ") (event.shiftKey ? redo : undo)();
       else if (code === "KeyY") redo();
       else if (code === "KeyD") duplicate();
       else if (code === "KeyX") {
         clip.current = copyable();
+        clipText.current = null;
         removeSelected();
+        return;
       } else if (code === "KeyV") {
-        const box = unionOf(clip.current);
-        const [cx, cy] = center();
-        if (box) paste(clip.current, round(cx - (box.x + box.w / 2)), round(cy - (box.y + box.h / 2)));
+        // Вставку решает событие браузера: в буфере может быть картинка или текст из другой программы.
+        // Если событие не пришло, вставляется своё
+        clearTimeout(pasteTimer.current);
+        pasteTimer.current = setTimeout(pasteOwn, 80);
+        return;
       } else return;
       return stop();
     }
     if (event.altKey) return;
+    if (event.shiftKey && code === "Slash") {
+      setHelp(true);
+      return stop();
+    }
     if (event.shiftKey && code === "Digit1") {
       fitTo(unionOf(shown, byId));
       return stop();
     }
     if (code === "Escape") {
-      if (tool !== "select") setTool("select");
+      if (more) setMore(false);
+      else if (tool !== "select") setTool("select");
       else setSelection(NONE);
-      setPalette(false);
+      setPanel(null);
       return;
     }
     if (readOnly) return;
@@ -752,6 +1094,7 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
     }
     if (code === "Enter") {
       if (tool === "note" || tool === "text" || tool === "stamp") place(tool, ...center());
+      else if (selected.length === 1 && selected[0]!.type === "table") editCell(selected[0]!);
       else if (selected.length === 1 && hasText(selected[0]!)) setEditing(selected[0]!.id);
       else return;
       return stop();
@@ -780,16 +1123,46 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
   const quiet = !!draft || !!marquee || !!editing || panning;
   const box = !quiet && tool === "select" && selected.length > 0 ? unionOf(selected, byId) : undefined;
   const width = root.current?.clientWidth ?? 0;
-  const tones = selected.some((item) => item.type !== "stamp");
+  const tones = selected.some((item) => item.type !== "stamp" && item.type !== "image");
+  const table = single?.type === "table" ? single : undefined;
+  const cellAt = useMemo(() => (cell ? ([cell.row, cell.col] as const) : undefined), [cell]);
+  // Узкой доске кнопки «Таблица», «Картинка» и «Шаблоны» в один ряд с инструментами не помещаются: они уходят под «Ещё»
+  const compact = (root.current?.clientWidth ?? 0) > 0 && (root.current?.clientWidth ?? 0) < 512;
+  const extras: readonly { key: string; icon: IconName; label: string; pressed?: boolean; run: () => void }[] = [
+    { key: "table", icon: "table", label: "Таблица", pressed: tool === "table", run: () => pick(tool === "table" ? "select" : "table") },
+    ...(onUpload ? [{ key: "image", icon: "image" as const, label: "Картинка", run: () => picker.current?.click() }] : []),
+    ...(templates && templates.length > 0 ? [{ key: "templates", icon: "layout-template" as const, label: "Шаблоны", run: () => setPicking(true) }] : []),
+  ];
   const lines = selected.length > 0 && selected.every((item) => item.type === "line");
   const texts = selected.length > 0 && selected.every((item) => item.type === "text");
   const shapes = selected.length > 0 && selected.every((item) => item.type === "shape");
-  const count = (tones ? 1 : 0) + (lines ? 1 : 0) + (texts ? 3 : 0) + (single && hasText(single) ? 1 : 0) + (single?.type === "section" ? 1 : 0) + 4;
-  const half = (count * 32 + 12) / 2;
+  // Выравнивать есть что, когда выбрано хотя бы два элемента, не считая линий: они идут за своими элементами
+  const loose = selected.filter((item) => item.type !== "line").length;
+  const count = (tones ? 1 : 0) + (lines ? 2 : 0) + (texts ? 3 : 0) + (single && hasText(single) ? 1 : 0) + (single?.type === "section" ? 1 : 0) + (table ? 1 : 0) + (loose > 1 ? 1 : 0) + 4;
+  // Ширина панели известна после первого кадра: до него расчёт по числу кнопок, у пальца кнопки крупнее
+  const half = (barWidth || Math.max(count * 32 + 12, panel === "align" ? 228 : 0)) / 2;
+  // Над стикером и фигурой стоит кнопка «+» новой связи, над областью её заголовок: панель встаёт выше них
+  // У таблицы над отмеченным столбцом стоит его ручка, а под таблицей полоса новой строки
+  const marked = table && cell?.id === table.id ? cell : undefined;
+  const lift = single?.type === "section" ? 36 : linkable ? 44 : marked ? 36 : 12;
+  const drop = linkable ? 44 : table ? 36 : 12;
+  // Место таблицы на экране и число её строк и столбцов: по ним стоят полосы «+» и ручки
+  const sheet = useMemo(() => {
+    if (!table || readOnly || quiet || tool !== "select") return undefined;
+    const rect = boundsOf(table);
+    const cells = tableCells(table.text);
+    return { x: rect.x * view.k + view.x, y: rect.y * view.k + view.y, w: rect.w * view.k, h: rect.h * view.k, rows: cells.length, cols: cells[0]!.length };
+  }, [table, readOnly, quiet, tool, view]);
+  const [boxTop, boxBottom] = box ? [box.y * view.k + view.y, (box.y + box.h) * view.k + view.y] : [0, 0];
+  const floor = (root.current?.clientHeight ?? 0) - DOCK - 8;
+  // Панель стоит над выбранным и растёт вверх. Нет места сверху: встаёт под ним и растёт вниз. Не видно и низа: прижата к панели инструментов
+  const above = boxTop - lift - 40 >= 52;
+  const below = !above && boxBottom + drop + 40 <= floor;
   const bar: CSSProperties | undefined = box && {
     left: clamp(box.x * view.k + view.x + (box.w * view.k) / 2, half + 8, Math.max(half + 8, width - half - 8)),
-    top: box.y * view.k + view.y - (single?.type === "section" ? 76 : 52) < 52 ? Math.min(box.y * view.k + view.y + box.h * view.k + 12, (root.current?.clientHeight ?? 0) - DOCK - 48) : box.y * view.k + view.y - (single?.type === "section" ? 76 : 52),
+    top: above ? boxTop - lift : below ? boxBottom + drop : floor,
   };
+  const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘" : "Ctrl";
   const swatches = (value: WhiteboardTone | undefined, onPick: (tone: WhiteboardTone) => void, ink = false) => (
     <div className="pui-wb-swatches" role="radiogroup" aria-label="Цвет">
       {WB_TONES.map((tone) => (
@@ -820,6 +1193,20 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
       onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
+      onCopy={onCopy}
+      onCut={onCopy}
+      onPaste={onPaste}
+      onDragOver={(event) => {
+        // Без этого браузер откроет брошенный файл вместо доски
+        if (onUpload && !readOnly && event.dataTransfer.types.includes("Files")) event.preventDefault();
+      }}
+      onDrop={(event) => {
+        if (!onUpload || readOnly) return;
+        const files = [...event.dataTransfer.files].filter((file) => PICTURES.includes(file.type));
+        if (files.length === 0) return;
+        event.preventDefault();
+        void addPictures(files, toWorld(event.clientX, event.clientY));
+      }}
       onBlur={(event) => {
         space.current = false;
         if (event.target === event.currentTarget) event.currentTarget.removeAttribute("data-ring");
@@ -837,8 +1224,16 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
             votes={votes.get(item.id)}
             summary={summaries.get(item.id)}
             fading={erasing.has(item.id)}
+            cell={cell?.id === item.id ? cellAt : undefined}
+            picture={item.type === "image" ? (pictures.current.get(item.image ?? "") ?? item.src ?? addressOf(item.image)) : undefined}
             onEdit={onEdit}
+            onCell={onCell}
           />
+        ))}
+        {uploads.map((entry) => (
+          <div key={entry.id} className="pui-wb-item pui-wb-image" data-loading="" style={{ left: entry.rect.x, top: entry.rect.y, width: entry.rect.w, height: entry.rect.h }} role="img" aria-label="Картинка загружается">
+            <img className="pui-wb-image-picture" src={entry.url} alt="" draggable={false} />
+          </div>
         ))}
         {single?.type === "line" &&
           !readOnly &&
@@ -853,6 +1248,25 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
           </svg>
         )}
         {marquee && <div className="pui-wb-marquee" style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h }} />}
+        {guides.map((guide) => (
+          <div key={`${guide.axis}${guide.at}`} className={`pui-wb-guide pui-wb-guide-${guide.axis}`} style={guide.axis === "x" ? { left: guide.at, top: guide.from, height: guide.to - guide.from } : { left: guide.from, top: guide.at, width: guide.to - guide.from }} />
+        ))}
+        {linkable &&
+          !readOnly &&
+          !quiet &&
+          tool === "select" &&
+          (Object.keys(SIDES) as Side[]).map((side) => {
+            const rect = boundsOf(linkable);
+            const [ux, uy] = SIDES[side].to;
+            // Кнопка стоит у середины стороны и не растёт вместе с доской, поэтому отступ делится на масштаб
+            const out = 24 / view.k;
+            const text = `Добавить ${linkable.type === "note" ? "стикер" : "фигуру"} ${SIDES[side].label} и связать`;
+            return (
+              <button key={side} type="button" className="pui-wb-ui pui-wb-plus" style={{ left: rect.x + rect.w / 2 + ux * (rect.w / 2 + out), top: rect.y + rect.h / 2 + uy * (rect.h / 2 + out) }} aria-label={text} title={text} onClick={() => connect(side)}>
+                <Icon name="plus" size={14} />
+              </button>
+            );
+          })}
       </div>
 
       {blank && (
@@ -881,11 +1295,77 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
           {Math.round(view.k * 100)}%
         </button>
         <IconButton className="pui-wb-zoom-step" icon="plus" label="Приблизить" disabled={view.k >= MAX_ZOOM} onClick={() => zoomStep(1)} />
+        {!readOnly && <span className="pui-wb-sep pui-wb-zoom-step" />}
+        {!readOnly && <IconButton className="pui-wb-zoom-step" icon="keyboard" label="Сочетания клавиш" onClick={() => setHelp(true)} />}
       </div>
 
+      {sheet && table && (
+        <>
+          {sheet.rows < WB_TABLE.maxRows && (
+            <button type="button" className="pui-wb-ui pui-wb-grow" data-side="bottom" style={{ left: sheet.x, top: sheet.y + sheet.h + 6, width: sheet.w }} aria-label="Добавить строку" title="Добавить строку" onClick={() => editTable(table, "row-below")}>
+              <Icon name="plus" size={12} />
+            </button>
+          )}
+          {sheet.cols < WB_TABLE.maxCols && (
+            <button type="button" className="pui-wb-ui pui-wb-grow" data-side="right" style={{ left: sheet.x + sheet.w + 6, top: sheet.y, height: sheet.h }} aria-label="Добавить столбец" title="Добавить столбец" onClick={() => editTable(table, "col-right")}>
+              <Icon name="plus" size={12} />
+            </button>
+          )}
+          {marked &&
+            (["col", "row"] as const).map((axis) => {
+              const at = [marked.row, marked.col] as const;
+              const [before, after, remove] = axis === "col" ? (["col-left", "col-right", "col-remove"] as const) : (["row-above", "row-below", "row-remove"] as const);
+              const [name, full, last] = axis === "col" ? ["столбец", sheet.cols >= WB_TABLE.maxCols, sheet.cols <= 1] : ["строку", sheet.rows >= WB_TABLE.maxRows, sheet.rows <= 1];
+              return (
+                <PlacedMenu
+                  key={axis}
+                  // Меню открывается вне доски, но его события всплывают к ней: с этим классом доска их не трогает
+                  className="pui-wb-ui"
+                  sideOffset={4}
+                  align="start"
+                  trigger={
+                    <button
+                      type="button"
+                      className="pui-wb-ui pui-wb-grip"
+                      data-axis={axis}
+                      style={axis === "col" ? { left: sheet.x + ((marked.col + 0.5) * sheet.w) / sheet.cols, top: sheet.y - 8 } : { left: sheet.x - 8, top: sheet.y + ((marked.row + 0.5) * sheet.h) / sheet.rows }}
+                      aria-label={axis === "col" ? `Столбец ${marked.col + 1}` : `Строка ${marked.row + 1}`}
+                      onKeyDown={(event) => {
+                        // Фокус на ручке, и доска клавишу не услышит: Esc возвращает фокус доске
+                        if (event.key === "Escape") focus();
+                      }}
+                    >
+                      <Icon name={axis === "col" ? "ellipsis" : "ellipsis-vertical"} size={14} />
+                    </button>
+                  }
+                  items={[
+                    { label: axis === "col" ? "Вставить столбец слева" : "Вставить строку выше", icon: axis === "col" ? "arrow-left" : "arrow-up", disabled: full, onSelect: () => editTable(table, before, at) },
+                    { label: axis === "col" ? "Вставить столбец справа" : "Вставить строку ниже", icon: axis === "col" ? "arrow-right" : "arrow-down", disabled: full, onSelect: () => editTable(table, after, at) },
+                    "divider",
+                    { label: `Удалить ${name}`, icon: "trash", tone: "red", disabled: last, onSelect: () => editTable(table, remove, at) },
+                  ]}
+                />
+              );
+            })}
+        </>
+      )}
+
       {bar && !readOnly && (
-        <div className="pui-wb-ui pui-wb-bar" style={bar} role="toolbar" aria-label="Выбранное">
-          {palette && tones && (
+        <div
+          ref={barRef}
+          className="pui-wb-ui pui-wb-bar"
+          style={bar}
+          data-below={below || undefined}
+          role="toolbar"
+          aria-label="Выбранное"
+          onKeyDown={(event) => {
+            // Фокус на кнопке панели, и доска клавишу не услышит: Esc закрывает ряд и возвращает фокус доске
+            if (event.key !== "Escape") return;
+            setPanel(null);
+            focus();
+          }}
+        >
+          {panel === "color" && tones && (
             <div className="pui-wb-bar-row">
               {swatches(
                 selected.every((item) => item.tone === selected[0]!.tone) ? (selected[0]!.tone ?? (selected[0]!.type === "note" ? "yellow" : "gray")) : undefined,
@@ -897,7 +1377,7 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
               )}
             </div>
           )}
-          {shapes && palette && (
+          {shapes && panel === "color" && (
             <div className="pui-wb-bar-row">
               {WB_SHAPES.map(({ shape, label: name }) => (
                 <button key={shape} type="button" className="pui-wb-option" aria-pressed={selected.every((item) => (item.shape ?? "rect") === shape)} aria-label={name} title={name} onClick={() => patchSelected({ shape })}>
@@ -906,8 +1386,32 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
               ))}
             </div>
           )}
+          {panel === "align" &&
+            loose > 1 &&
+            [ALIGNS, SPREADS].map((row, at) => (
+              <div key={at} className="pui-wb-bar-row">
+                {row.map(({ how, icon, label: name }) => (
+                  <button
+                    key={how}
+                    type="button"
+                    className="pui-wb-option"
+                    aria-label={name}
+                    title={name}
+                    // Равные промежутки бывают между тремя и больше
+                    disabled={how.startsWith("spread") && loose < 3}
+                    onClick={() => {
+                      commit(arranged(selection, shown, how));
+                      focus();
+                    }}
+                  >
+                    <Icon name={icon} size={18} />
+                  </button>
+                ))}
+              </div>
+            ))}
           <div className="pui-wb-bar-row">
-            {tones && <IconButton icon="palette" label="Цвет" aria-expanded={palette} onClick={() => setPalette((open) => !open)} />}
+            {tones && <IconButton icon="palette" label="Цвет" aria-expanded={panel === "color"} onClick={() => setPanel((open) => (open === "color" ? null : "color"))} />}
+            {loose > 1 && <IconButton icon="align-start-vertical" label="Выровнять" aria-expanded={panel === "align"} onClick={() => setPanel((open) => (open === "align" ? null : "align"))} />}
             {texts &&
               (["s", "m", "l"] as const).map((size) => (
                 <button key={size} type="button" className="pui-wb-option pui-wb-size" aria-pressed={selected.every((item) => (item.size ?? "m") === size)} aria-label={{ s: "Мелкий текст", m: "Обычный текст", l: "Крупный текст" }[size]} onClick={() => patchSelected({ size })}>
@@ -918,9 +1422,18 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
               (() => {
                 const order = ["end", "both", "none"] as const;
                 const now = selected[0]!.arrow ?? "end";
-                return <IconButton icon={ARROWS[now].icon} label={ARROWS[now].label} onClick={() => patchSelected({ arrow: order[(order.indexOf(now) + 1) % order.length] })} />;
+                const route = selected[0]!.route ?? "straight";
+                return (
+                  <>
+                    <IconButton icon={ARROWS[now].icon} label={ARROWS[now].label} onClick={() => patchSelected({ arrow: order[(order.indexOf(now) + 1) % order.length] })} />
+                    <button type="button" className="pui-wb-option" aria-label={ROUTES[route]} title={ROUTES[route]} onClick={() => patchSelected({ route: route === "elbow" ? "straight" : "elbow" })}>
+                      <RouteOutline route={route} />
+                    </button>
+                  </>
+                );
               })()}
             {single && hasText(single) && <IconButton icon="edit" label="Изменить текст" onClick={() => setEditing(single.id)} />}
+            {table && <IconButton icon="edit" label="Изменить ячейку" onClick={() => editCell(table)} />}
             {single?.type === "section" && (
               <IconButton
                 icon="arrow-down-wide-narrow"
@@ -939,8 +1452,8 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
         </div>
       )}
 
-      {!readOnly && (tool === "note" || tool === "shape" || tool === "line" || tool === "draw" || tool === "stamp") && (
-        <div className="pui-wb-ui pui-wb-options" role="toolbar" aria-label="Настройки инструмента">
+      {!readOnly && !(compact && more) && (tool === "note" || tool === "shape" || tool === "line" || tool === "draw" || tool === "stamp") && (
+        <div className={cx("pui-wb-ui pui-wb-options", tool === "stamp" && "pui-wb-options-grid")} role="toolbar" aria-label="Настройки инструмента">
           {tool === "note" && swatches(choice.note, (note) => setChoice((current) => ({ ...current, note })))}
           {tool === "shape" &&
             WB_SHAPES.map(({ shape, label: name }) => (
@@ -952,6 +1465,13 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
             (["end", "none"] as const).map((arrow) => (
               <button key={arrow} type="button" className="pui-wb-option" aria-pressed={choice.arrow === arrow} aria-label={arrow === "end" ? "Стрелка" : "Линия"} title={arrow === "end" ? "Стрелка" : "Линия"} onClick={() => setChoice((current) => ({ ...current, arrow }))}>
                 <Icon name={arrow === "end" ? "move-up-right" : "minus"} size={18} />
+              </button>
+            ))}
+          {tool === "line" && <span className="pui-wb-sep" />}
+          {tool === "line" &&
+            (["straight", "elbow"] as const).map((route) => (
+              <button key={route} type="button" className="pui-wb-option" aria-pressed={choice.route === route} aria-label={ROUTES[route]} title={ROUTES[route]} onClick={() => setChoice((current) => ({ ...current, route }))}>
+                <RouteOutline route={route} />
               </button>
             ))}
           {tool === "draw" && (
@@ -987,17 +1507,95 @@ export function Whiteboard({ label, items, onChange, me, readOnly: locked, stamp
         </div>
       )}
       {!readOnly && (
-        <div className="pui-wb-ui pui-wb-toolbar" role="toolbar" aria-label="Инструменты">
+        <div
+          className="pui-wb-ui pui-wb-toolbar"
+          role="toolbar"
+          aria-label="Инструменты"
+          onKeyDown={(event) => {
+            // Фокус на кнопке «Ещё», и доска клавишу не услышит: Esc закрывает её ряд и возвращает фокус доске
+            if (event.key !== "Escape" || !more) return;
+            setMore(false);
+            focus();
+          }}
+        >
           {TOOLS.map((entry) => (
             <IconButton key={entry.tool} className={cx("pui-wb-tool", `pui-wb-tool-button-${entry.tool}`)} size="lg" tone="default" icon={entry.icon} label={`${entry.label} (${entry.code.slice(3)})`} aria-pressed={tool === entry.tool} aria-keyshortcuts={entry.code.slice(3)} onClick={() => pick(entry.tool)} />
           ))}
-          {templates && templates.length > 0 && (
-            <>
-              <span className="pui-wb-sep" />
-              <IconButton className="pui-wb-tool" size="lg" tone="default" icon="layout-template" label="Шаблоны" onClick={() => setPicking(true)} />
-            </>
+          <span className="pui-wb-sep" />
+          {compact ? (
+            <IconButton className="pui-wb-tool" size="lg" tone="default" icon="ellipsis" label="Ещё" aria-expanded={more} aria-pressed={tool === "table"} onClick={() => setMore((open) => !open)} />
+          ) : (
+            extras.map((extra) => <IconButton key={extra.key} className="pui-wb-tool" size="lg" tone="default" icon={extra.icon} label={extra.label} aria-pressed={extra.pressed} onClick={extra.run} />)
           )}
         </div>
+      )}
+
+      {!readOnly && compact && more && (
+        <div
+          className="pui-wb-ui pui-wb-options"
+          role="toolbar"
+          aria-label="Ещё"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            setMore(false);
+            focus();
+          }}
+        >
+          {extras.map((extra) => (
+            <button
+              key={extra.key}
+              type="button"
+              className="pui-wb-option pui-wb-option-text"
+              aria-pressed={extra.pressed}
+              onClick={() => {
+                setMore(false);
+                extra.run();
+              }}
+            >
+              <Icon name={extra.icon} size={18} />
+              {extra.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {onUpload && !readOnly && (
+        <input
+          ref={picker}
+          className="pui-wb-ui"
+          type="file"
+          accept={PICTURES.join(",")}
+          multiple
+          hidden
+          tabIndex={-1}
+          aria-label="Картинка с устройства"
+          onChange={(event) => {
+            const files = [...(event.currentTarget.files ?? [])];
+            event.currentTarget.value = "";
+            void addPictures(files);
+          }}
+        />
+      )}
+
+      {help && (
+        <Dialog className="pui-wb-ui" title="Сочетания клавиш" size="lg" onClose={() => setHelp(false)}>
+          <div className="pui-wb-keys">
+            {keysOf(mod).map(([title, rows]) => (
+              <section key={title} className="pui-wb-keys-group">
+                <h3 className="pui-wb-keys-title">{title}</h3>
+                {rows.map(([what, ...keys]) => (
+                  <div key={what} className="pui-wb-keys-row">
+                    <span>{what}</span>
+                    <span className="pui-wb-keys-combo">
+                      {keys.map((key) => (
+                        <Kbd key={key}>{key}</Kbd>
+                      ))}
+                    </span>
+                  </div>
+                ))}
+              </section>
+            ))}
+          </div>
+        </Dialog>
       )}
 
       {picking && templates && (

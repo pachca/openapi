@@ -453,13 +453,18 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               правильный ответ.
               BarList(label, items: { label, value?, icon?, tone? }[], total, max, more, multiple) рейтинг полосками: итоги
               опроса на карточке в списке, отделы в сводке; строка без value стоит кружком, итоги ещё скрыты
-    Холст     Whiteboard(label, items: WhiteboardItem[] | undefined, onChange(changes), me, readOnly, stamps, templates, people)
-              общая доска для штурма, ретро и схем: стикеры с автором, надписи, фигуры, стрелки, рисунок от руки, области,
-              штампы-эмодзи; инструменты, отмена и масштаб у неё свои. items это строки таблицы { id, type, x, y, … },
+    Холст     Whiteboard(label, items: WhiteboardItem[] | undefined, onChange(changes), me, readOnly, stamps, templates, people,
+              onUpload) общая доска для штурма, ретро и схем: стикеры с автором, надписи, фигуры, прямые и ломаные стрелки,
+              таблицы, картинки, рисунок от руки, области, штампы-эмодзи; инструменты, связи кнопкой «+», выравнивание,
+              буфер обмена, отмена и масштаб у неё свои. items это строки таблицы { id, type, x, y, … },
               onChange приходит раз на действие с add | set | remove: одна мутация на вызов, ключ элемента придумывает
-              доска. Штамп на стикере это голос: whiteboardVotes(items, section?) считает их,
-              applyWhiteboardChanges(items, changes) даёт список для withOptimisticUpdate. Одна в Page занимает весь
-              экран. WhiteboardPreview(items, label) миниатюра в карточке списка досок. Целиком: пример whiteboard
+              доска. Ячейки таблицы лежат в её text: строки через перевод строки, ячейки через табуляцию. Картинки есть
+              с onUpload(file): верните ключ файла из pachca.files.upload, доска положит его в image; адрес показа src
+              подставляйте в элемент при чтении (ctx.files.url), в onChange он не приходит. Штамп на стикере это голос:
+              whiteboardVotes(items, section?) считает их, applyWhiteboardChanges(items, changes) даёт список для
+              withOptimisticUpdate. Одна в Page занимает весь экран. WhiteboardPreview(items, label) миниатюра в карточке
+              списка досок. WhiteboardTemplates(templates, value, onChange) поле формы новой доски с выбором шаблона,
+              copyWhiteboardItems(items) его элементы с новыми ключами. Целиком: пример whiteboard
     Запись    Facts(items: { label, value, icon?, copy?, hideLabel? }[]): icon только короткому значению (сумма, срок, статус),
               длинному тексту, сотруднику, картинке и меткам без значка. SettingsRow(title, description, start?, below?) строка
               настроек: Switch, Select, Button и Person встают справа, Textarea, CopyField, RadioGroup, несколько Checkbox, Form

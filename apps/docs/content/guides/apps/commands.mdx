@@ -142,7 +142,7 @@ server/orders.ts(8,5): error TS2304: Cannot find name 'localStorage'.
 | Без терминала | Не спрашивает ничего. Печатает, что сделать, и выходит с кодом `4` или `5` |
 | Коды | Все из [таблицы кодов](#kody-vyhoda) |
 
-Вывод по строкам разобран в разделе [Что печатает команда](/guides/apps/versions#chto-pechataet-komanda), список прав и ответ на вопрос в разделе [Согласие на права](/guides/apps/versions#soglasie-na-prava).
+Вывод по строкам разобран в разделе [Что печатает команда](/guides/apps/versions#chto-pechataet-komanda), список прав и ответ на вопрос в разделе [Как ответить на вопрос о правах](/guides/apps/permissions#kak-otvetit-na-vopros-o-pravah).
 
 <Info>
 «Без терминала» значит, что stdin или stderr не терминал. Так бывает в CI, при запуске агентом и при перенаправлении `2>&1` в файл или в другую команду.
@@ -169,20 +169,9 @@ server/orders.ts(8,5): error TS2304: Cannot find name 'localStorage'.
 
 <AppRef id="command:logs" />
 
-Печатает записи от старых к новым. С `-f` дописывает новые, пока не остановите. Что означает каждый вид записи, на странице [Отладка](/guides/apps/debugging#zhurnal).
-
-```text
-  ◆ pachca-app logs · k3x9q2m7a1bz
-
-  10:31:07 ✖ фронт     CSP img-src заблокировал https://cdn.example.com/logo.png  документ /
-  10:31:10 ✔ сеть      GET https://api.example.com/orders/1042  200
-```
+Печатает записи от старых к новым. С `-f` дописывает новые, пока не остановите. Примеры вывода и что означает каждый вид записи, на странице [Отладка](/guides/apps/debugging#zhurnal).
 
 Записи идут в stdout, заголовок и пояснения в stderr. Ничего не спрашивает. Завершается с кодом `0`, `1`, `2` (число не от 1 до 200) или `8`.
-
-```bash
-npx pachca-app logs -n 200 | grep функция
-```
 
 ## Секреты
 
@@ -293,7 +282,7 @@ npm create @pachca/app@latest -- --list
 
 1. Пишет `package.json` с `@pachca/app-sdk` и `@pachca/app-react` одной версии, React и роутером.
 2. Ставит зависимости тем менеджером пакетов, которым вы его запустили. Подойдут npm, pnpm, yarn и bun.
-3. Кладёт код. Без `--from` это простые заметки, что в них, сказано в разделе [Сделать приложение своим](/guides/apps/quickstart#sdelat-prilozhenie-svoim). С `--from` это код готового приложения той же версии, а к нему `AGENTS.md`, `.gitignore` и `tsconfig.json`. Название из `--name` встаёт в `<title>` страницы.
+3. Кладёт код. Без `--from` это простые заметки, как убрать из них лишнее, сказано в разделе [Сделать приложение своим](/guides/apps/quickstart#sdelat-prilozhenie-svoim). С `--from` это код готового приложения той же версии, а к нему `AGENTS.md`, `.gitignore` и `tsconfig.json`. Название из `--name` встаёт в `<title>` страницы.
 4. Печатает в stderr следующие шаги: `check`, `preview`, `ship --mode staging` и `ship`. Если CLI Пачки нет, он старый или без входа, подскажет, что сделать.
 
 Приложения в Пачке после этого ещё нет. Его создаст первый `ship`. Вопросов команда не задаёт, только сам npm в терминале при первом запуске спросит, можно ли скачать `@pachca/create-app`. Завершается с кодом `0`, `1` (папка не пустая или это файл, зависимости не поставились) или `2` (нет папки, их несколько, неизвестный флаг или неизвестное имя в `--from`).
@@ -325,6 +314,10 @@ npm create @pachca/app@latest -- --list
 | Задать клиент коннектора | `connector set` | [Задание OAuth-клиента коннектора](PUT /apps/{id}/connectors/{name}) | нет |
 | Удалить клиент коннектора | `connector rm` | [Удаление OAuth-клиента коннектора](DELETE /apps/{id}/connectors/{name}) | нет |
 | Удалить приложение | `delete` | [Удаление приложения](DELETE /apps/{id}) | `pachca_delete_app` |
+| Узнать, какие функции можно вызвать | нет, `pachca app-functions list` и `search` | [Список функций приложения](GET /app_functions/{app_id}), [Поиск функций приложения](GET /app_functions/{app_id}/search) | `pachca_list_app_functions`, `pachca_search_app_functions` |
+| Вызвать функцию, открытую внешнему API | нет, `pachca app-functions read` и `call` | [Вызов функции чтения](GET /app_functions/{app_id}/{fn}), [Вызов функции](POST /app_functions/{app_id}/{fn}) | `pachca_read_app_function`, `pachca_call_app_function` |
+
+Управляют приложением владелец и администраторы. Список, поиск и функции приложений доступны каждому, кому приложение открыто. Для чтения токену нужно право `apps:read`, для создания, настроек и удаления `apps:write`, для функций `app_functions:read` и `app_functions:use`.
 
 Приложение, созданное методом API или через MCP, ещё пустое. Первую версию в него можно загрузить из любой папки командой `npx pachca-app ship --app <id>`.
 

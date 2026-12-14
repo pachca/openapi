@@ -20,7 +20,7 @@ import { Timeline } from "./Timeline";
 export const BLOCKS: Record<string, { title: string; block: ComponentType; screen?: true }> = {
   Shell: { title: "Каркас с разделами", block: Shell, screen: true },
   SideMenu: { title: "Разделы в боковом меню", block: SideMenu },
-  FilteredList: { title: "Список с фильтром", block: FilteredList },
+  FilteredList: { title: "Список с фильтром", block: FilteredList, screen: true },
   FilterBar: { title: "Строка фильтров", block: FilterBar },
   TableScreen: { title: "Таблица экраном", block: TableScreen },
   StageBoard: { title: "Доска по этапам", block: StageBoard },

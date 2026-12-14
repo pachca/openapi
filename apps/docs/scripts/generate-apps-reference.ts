@@ -67,7 +67,6 @@ interface Texts {
   errorsInternal: string[];
   exports: Record<string, { public: string[]; internal: Record<string, string> }>;
   signatures: Record<string, { code: string; of?: string }>;
-  template: Record<string, string>;
 }
 
 const read = (file: string) => fs.readFileSync(file, 'utf-8');
@@ -996,7 +995,7 @@ const dedented = (text: string): string => {
   return lines.map((l) => l.slice(indent)).join('\n');
 };
 
-// ---- template and code of the pages -----------------------------------------
+// ---- code of the pages ------------------------------------------------------
 
 function walk(dir: string, base = dir): string[] {
   return fs
@@ -1009,15 +1008,6 @@ function walk(dir: string, base = dir): string[] {
         : [path.relative(base, path.join(dir, e.name))]
     )
     .sort();
-}
-
-function template() {
-  const files = walk(path.join(SDK, 'template'));
-  same('template', files, Object.keys(texts.template), 'packages/app-sdk/template');
-  blocks.template = table(
-    ['Файл', 'Что в нём'],
-    Object.entries(texts.template).map(([f, t]) => [code(f === 'gitignore' ? '.gitignore' : f), t])
-  );
 }
 
 /** Folder of an app a page takes code from: an example, or the template. */
@@ -1129,7 +1119,6 @@ async function run() {
   errors();
   signatures();
   components();
-  template();
   const report = () => {
     console.error('✗ the apps reference does not match the code:');
     for (const p of problems) console.error(`  - ${p}`);

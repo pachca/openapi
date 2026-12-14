@@ -214,6 +214,7 @@ export const APPS_SECTIONS: SidebarSection[] = [
       { title: 'Обзор', path: '/guides/apps/overview' },
       { title: 'Первое приложение', path: '/guides/apps/quickstart' },
       { title: 'Примеры и приёмы', path: '/guides/apps/examples' },
+      { title: 'Заявки и согласование', path: '/guides/apps/approvals' },
       { title: 'Работа с агентом', path: '/guides/apps/agents' },
       { title: 'Возможности и ограничения', path: '/guides/apps/capabilities' },
       { title: 'Как устроено', path: '/guides/apps/concepts' },
@@ -222,15 +223,19 @@ export const APPS_SECTIONS: SidebarSection[] = [
   {
     title: 'Разработка',
     items: [
+      { title: 'Папка приложения', path: '/guides/apps/project' },
       { title: 'Данные', path: '/guides/apps/data' },
       { title: 'Изменение схемы', path: '/guides/apps/migrations' },
       { title: 'Сотрудник и доступ к данным', path: '/guides/apps/users' },
       { title: 'Интерфейс', path: '/guides/apps/interface' },
       { title: 'Компоненты', path: '/guides/apps/components' },
       { title: 'Блоки экрана', path: '/guides/apps/blocks' },
+      { title: 'Вид и стиль', path: '/guides/apps/styles' },
+      { title: 'Размеры и телефон', path: '/guides/apps/sizes' },
       { title: 'Файлы', path: '/guides/apps/files' },
       { title: 'Задания и расписание', path: '/guides/apps/jobs' },
       { title: 'Внешние сервисы', path: '/guides/apps/services' },
+      { title: 'Вебхуки', path: '/guides/apps/webhooks' },
       { title: 'API Пачки', path: '/guides/apps/pachca-api' },
       { title: 'Бот и события', path: '/guides/apps/bot' },
     ],
@@ -248,7 +253,6 @@ export const APPS_SECTIONS: SidebarSection[] = [
   {
     title: 'SDK и CLI',
     items: [
-      { title: 'Папка приложения', path: '/guides/apps/project' },
       { title: 'Команды', path: '/guides/apps/commands' },
       { title: 'Объявления функций', path: '/guides/apps/declarations' },
       { title: 'Функции и схема', path: '/guides/apps/functions' },

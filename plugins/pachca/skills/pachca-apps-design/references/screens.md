@@ -4,7 +4,7 @@ Every screen is made of the components of `@pachca/app-react/ui`. A screen start
 
 1. Data from `useQuery` goes in as it is, `undefined` too: `List`, `Table`, `Board`, the charts and the calendars draw the loading themselves. The panel of a record shows `<Loading />` inside while it is `undefined`. No records: `Empty` that says what to do first. A failed query: `ErrorScreen` of the router.
 2. A handler returns the promise of the call: `onClick={() => remove({ id })}`. The button shows it is busy, a refusal comes as a toast, in a form as a line above the button. No `try`, `catch` or busy flag of your own.
-3. One `Button variant="primary"` per screen, in `actions` of the header or of `Toolbar`. On a screen of `Calendar` it goes into `actions` of the calendar; the filters that the screen needs stay in a `Toolbar` above it, on its left, and the search stands in the header.
+3. One `Button variant="primary"` per screen, in `actions` of the header (`Page`), not in the row of filters. On a screen of `Calendar` it goes into `actions` of the calendar; the filters that the screen needs stay in a `Toolbar` above it, on its left, and the search stands in the header.
 4. A window is open while it is drawn: `{adding && <NewRequest onClose={() => setAdding(false)} />}`. Deleting asks `confirm` first.
 
 ## Which block
@@ -102,7 +102,7 @@ export const TONES: Record<string, BadgeProps["tone"]> = { pending: "yellow", ap
 
 ## List
 
-The bar above a list or a table: `count` and the filters on its left, the one main button in `actions`. The search is not in it: the search of a section stands in the app's header, `<SearchInput head value={query} onChange={setQuery} />` on the screen of the section, and never as a bare row on the grey background.
+The bar above a list or a table: `count` and the filters on its left, a `Segments` on its right, in `actions`, also when it is the only filter. The main button and the search are not in it: they stand in the app's header, `search` and `actions` of `Page`. Under shared section tabs the screen puts its search there with `<SearchInput head value={query} onChange={setQuery} />`. Never a search as a bare row on the grey background.
 
 ```tsx
 export function ToolbarExample() {
@@ -111,20 +111,16 @@ export function ToolbarExample() {
     <Toolbar
       count="Заявок: 24"
       actions={
-        <Button variant="primary" icon="plus">
-          Заявка
-        </Button>
+        // Поиск и главная кнопка стоят не здесь, а в шапке экрана: `search` и `actions` у `Page`
+        <Segments
+          hideLabel
+          label="Состояние"
+          value={state}
+          onChange={setState}
+          options={{ open: "Открытые", done: "Готовые" }}
+        />
       }
-    >
-      {/* Поиск в эту строку не ставят: он стоит в шапке экрана, `search` у `Page` или `head` у `SearchInput` */}
-      <Segments
-        hideLabel
-        label="Состояние"
-        value={state}
-        onChange={setState}
-        options={{ open: "Открытые", done: "Готовые" }}
-      />
-    </Toolbar>
+    />
   );
 }
 ```

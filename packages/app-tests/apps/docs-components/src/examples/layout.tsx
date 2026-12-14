@@ -57,20 +57,16 @@ export function ToolbarExample() {
     <Toolbar
       count="Заявок: 24"
       actions={
-        <Button variant="primary" icon="plus">
-          Заявка
-        </Button>
+        // Поиск и главная кнопка стоят не здесь, а в шапке экрана: `search` и `actions` у `Page`
+        <Segments
+          hideLabel
+          label="Состояние"
+          value={state}
+          onChange={setState}
+          options={{ open: "Открытые", done: "Готовые" }}
+        />
       }
-    >
-      {/* Поиск в эту строку не ставят: он стоит в шапке экрана, `search` у `Page` или `head` у `SearchInput` */}
-      <Segments
-        hideLabel
-        label="Состояние"
-        value={state}
-        onChange={setState}
-        options={{ open: "Открытые", done: "Готовые" }}
-      />
-    </Toolbar>
+    />
   );
 }
 

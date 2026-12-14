@@ -801,21 +801,3 @@ signatures:
         | ((args: Plain<аргументы>, ctx: PreviewCtx) => Plain<результат> | Pending | Failure)
       // у мутации и действия функция может вернуть и Promise<Plain<результат>>
     of: '489dbdca'
-
-template:
-  AGENTS.md: Правила для агента. Часть между метками обновляет SDK
-  index.html: Единственная страница экрана
-  schema.ts: Таблицы и индексы
-  preview.ts: 'Примеры ответов функций и снимки для `npx pachca-app preview`'
-  tsconfig.json: Настройки TypeScript для редактора
-  gitignore: Что не попадает в git
-  server/notes.ts: 'Функции заметок: запросы и мутации'
-  server/bot.ts: Событие Пачки и ответ бота
-  server/hooks.ts: Вебхук внешнего сервиса
-  server/tsconfig.json: Настройки TypeScript сервера для редактора
-  src/main.tsx: Точка входа экрана
-  src/router.tsx: Разделы, переходы и экран ошибки
-  src/styles.css: Подключает стили компонентов. Здесь же свои цвета, шрифт и стили экранов
-  src/NoteForm.tsx: Окно новой заметки
-  src/NoteSheet.tsx: 'Заметка в панели справа: текст, правка и удаление'
-  src/screens/Notes.tsx: Список заметок

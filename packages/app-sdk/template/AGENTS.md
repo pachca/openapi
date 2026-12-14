@@ -343,7 +343,7 @@
 - Имён и фото сотрудников в `ctx.actor` нет, а `query` в API Пачки не ходит. Таблица `people` (`userId`, `name`, `photo`, индекс `by_user`):
   действие `hello` при открытии экрана берёт имя и `imageUrl` через `ctx.pachca.bot.users.getUser` (`pachca: { bot: ["users:read"] }`) и пишет его `internalMutation`,
   запросы добавляют к записи имя и фото, экран отдаёт фото в `src` у `Avatar`, `Person`, `PeopleSelect`. Фото приходят с хоста
-  `489609.selcdn.ru`: впишите его в `browser.ts`, иначе у всех останутся инициалы. Код: «Имена и фото сотрудников» на https://dev.pachca.com/guides/apps/examples.md.
+  `489609.selcdn.ru`: впишите его в `browser.ts`, иначе у всех останутся инициалы. Код: «Имена в списках» на https://dev.pachca.com/guides/apps/users.md.
 - Время в функциях и `toISOString()` в UTC, пояса команды у платформы нет. На фронте «сегодня» даёт `today()` из `@pachca/app-react/ui`,
   в функциях дату и час напоминания считайте со сдвигом пояса, как `shared/dates.ts` в примерах requests и poll (`--from`):
   `new Date().toISOString().slice(0, 10)` с 00:00 до 03:00 по Москве даёт вчера.
@@ -451,8 +451,9 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     Отбор     Segments(value, onChange, options, multiple) в Toolbar над списком, SearchInput(value, onChange, filter, head). Поиск раздела
               стоит в шапке: search у Page, а на экране раздела <SearchInput head />, он рисуется в шапке приложения между
               вкладками и кнопками. На сером фоне экрана и в Toolbar поиск не ставят, внутри Card можно. В Toolbar слева
-              число записей count="24 заявки" и фильтры Select в содержимом, а Segments одним блоком рядом с ними
-              ставьте справа, в actions. Один Segments над списком или календарём тоже кладите в Toolbar, а не прямо в экран:
+              число записей count="24 заявки" и фильтры Select в содержимом, а Segments одним блоком
+              ставьте справа, в actions, и когда кроме него фильтров нет. Главную кнопку сюда не ставьте, её место в
+              шапке, в actions у Page. Segments без числа записей и фильтров над списком или календарём тоже кладите в Toolbar, а не прямо в экран:
               строка фильтров везде одной высоты и остаётся наверху при прокрутке. Чипы (Segments variant="chips") кладите прямо в Toolbar: они переносятся на ряды,
               а кнопки справа остаются в первой строке
     Список    List(ariaLabel, empty, hasMore, onLoadMore, more: scroll | button, plain) с <ListItem title done badge description meta start end
@@ -592,7 +593,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   сужает колонку. Второй ряд вкладок под вкладками шапки не ставят: списки внутри раздела («Ждут решения», «Решённые») переключают
   кнопки `<Toolbar><Segments hideLabel label="Какие заявки показать" /></Toolbar>` первой строкой экрана. На компьютере Пачка не рисует над приложением шапку, только кнопки «⋯ ✕» в углу, название приложения в шапке есть
   лишь в мобильном приложении. `title` у `Page` и `Card` называет раздел или запись, а не приложение. Кнопка `primary` на экране
-  одна, у календаря она в его `actions`.
+  одна и стоит в шапке, в `actions` у `Page`, а не в строке фильтров. У календаря она в его `actions`.
 - У раздела свой адрес, `/` переводит на первый (`beforeLoad: () => { throw redirect({ to: "/notes" }) }`). Запись всегда открывает панель
   `Sheet` поверх списка, как в «Заметках», отдельного экрана у неё нет. Если на запись ведёт ссылка из чата, панель получает адрес внутри
   раздела: маршрут `$id` с `getParentRoute: () => requests`, а экран списка рисует `<Outlet />`. По ссылке откроются список и панель. Вкладка на `/` выбрана только на `/`.
@@ -626,7 +627,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   `FormDialog`, `confirm` и `Command` там во весь экран, `toast` внизу справа смахивают пальцем. Проверка: до
   загрузки `npx pachca-app preview --shots --view phone` (390 пикселей с касанием), после `ship` автор присылает себе в личный чат
   Пачки ссылку из строки `web` и нажимает её на телефоне. Подробнее: «Экран на телефоне» на
-  https://dev.pachca.com/guides/apps/interface.md.
+  https://dev.pachca.com/guides/apps/sizes.md.
 - Сводка: сверху `Grid` из `Stat` с `trend`, ниже `Card` на каждый график. `BarChart` сравнивает месяцы и отделы (`stacked` делит
   столбик на части, `orientation="horizontal"` для длинных подписей), `LineChart` показывает ход по дням (`stacked` кладёт ряды друг на друга, `curve="step"` для
   лимитов), `DonutChart` и `PieChart` доли целого (мелкие сложит в «Другое» сам), `RadialChart` прогресс к цели, `RadarChart`

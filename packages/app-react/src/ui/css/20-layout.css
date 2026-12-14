@@ -186,6 +186,10 @@
   @container pui (max-width: 511.98px) {
     .pui-toolbar:has(> .pui-toolbar-actions > .pui-field:only-child) { flex-wrap: wrap; }
   }
+  /* Слева одно число записей, справа один переключатель: число по середине переключателя, а когда рядом они не помещаются,
+     переключатель встаёт под числом с левого края, а не поверх него */
+  .pui-toolbar:has(> .pui-toolbar-start > .pui-text:only-child):has(> .pui-toolbar-actions > .pui-field:only-child) { display: flex; flex-wrap: wrap; align-items: center; row-gap: 0; }
+  .pui-toolbar:has(> .pui-toolbar-start > .pui-text:only-child) > .pui-toolbar-actions:has(> .pui-field:only-child) { align-self: auto; margin-left: 0; }
   /* Чипы в строке фильтров переносятся в своём месте, а кнопки остаются справа в первой строке, а не падают под чипы */
   .pui-toolbar:has(> .pui-toolbar-start > .pui-field > .pui-segments-chips) { flex-wrap: nowrap; align-items: flex-start; }
   .pui-toolbar:has(> .pui-toolbar-start > .pui-field > .pui-segments-chips) > .pui-toolbar-start { flex: 1 1 0; min-width: 120px; }

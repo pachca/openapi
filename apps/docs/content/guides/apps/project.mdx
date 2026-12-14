@@ -77,11 +77,25 @@ related:
 
 | Пакет | Зачем | Правило |
 | --- | --- | --- |
-| `@pachca/app-sdk` | Типы и строители функций, сборка, команды `pachca-app` | `npm create` пишет точную версию. С этим пакетом ставятся TypeScript, Vite и остальные инструменты сборки |
-| `@pachca/app-react` | Хуки и [компоненты](/guides/apps/components) экрана | Та же версия, что у `@pachca/app-sdk`, иначе `check` не пройдёт |
+| `@pachca/app-sdk` | Язык схемы и аргументов `v`, строители функций, типы, сборка и команда `pachca-app` | `npm create` пишет точную версию. С этим пакетом ставятся TypeScript, Vite и остальные инструменты сборки |
+| `@pachca/app-react` | Хуки экрана `useQuery`, `useMutation`, `useAction`, `useJob`, `usePachca` и [компоненты](/guides/apps/components) в дизайн-системе Пачки | Та же версия, что у `@pachca/app-sdk`, иначе `check` не пройдёт |
 | `react`, `react-dom` | Экран | React 19 или новее |
 | `@tanstack/react-router` | Экраны и ссылки между ними | Можно заменить другим роутером |
 | `vite`, `@types/react`, `@types/react-dom` | Типы для редактора и проверки | Только для разработки |
+
+Ещё два пакета в папку не входят. `@pachca/create-app` запускает команда `npm create @pachca/app`, дальше он не нужен. `@pachca/cli` ставится на машину один раз, через его вход `pachca-app` загружает версии, читает журнал и задаёт ключи.
+
+<Info>
+  Пакет [@pachca/sdk](/guides/sdk/overview) к приложениям не относится. Это клиент API для кода на вашем сервере. Внутри приложения API Пачки вызывают через `ctx.pachca`, ставить ничего не нужно. Секция `pachca apps` в [CLI](/guides/cli/overview) и методы вроде [Список приложений](GET /apps) управляют готовыми приложениями, а собирает и загружает их `pachca-app`.
+</Info>
+
+Сайт описывает текущую версию SDK. Файл `AGENTS.md` в папке относится к той, что установлена. Команды `check` и `build` обновляют в нём часть от SDK, а ваши заметки не трогают.
+
+<CardRow>
+  <Card compact title="@pachca/app-sdk" href="https://www.npmjs.com/package/@pachca/app-sdk">npm</Card>
+  <Card compact title="@pachca/app-react" href="https://www.npmjs.com/package/@pachca/app-react">npm</Card>
+  <Card compact icon="Code" title="packages/app-sdk" href="https://github.com/pachca/openapi/tree/main/packages/app-sdk">GitHub</Card>
+</CardRow>
 
 React не обязателен. Экран без библиотек вызывает функции через [window.pachca](/guides/apps/client), пакеты `react`, `react-dom`, `@pachca/app-react` и роутер тогда не нужны. Как обновлять SDK, сказано в разделе [Обновление SDK](/guides/apps/versions#obnovlenie-sdk).
 
@@ -209,7 +223,7 @@ VITE_CRM_HOST=test.api.example.com
 | Псевдонимы путей вроде `@/lib` | Не действуют, пишите относительный импорт |
 | Вход экрана | `index.html` в корне, в нём `<script type="module" src="/src/main.tsx">`. Код внутри страницы сборка не пропустит |
 | Стили | CSS и CSS-модули |
-| PostCSS и Tailwind | Поле `postcss` в `package.json` или файл `postcss.config.*`, шаги в разделе [Стили и Tailwind](/guides/apps/interface#stili-i-tailwind) |
+| PostCSS и Tailwind | Поле `postcss` в `package.json` или файл `postcss.config.*`, шаги в разделе [Tailwind](/guides/apps/styles#tailwind) |
 | Строгость TypeScript | Включён `strict`, для экрана есть типы браузера, для сервера их нет |
 
 Что именно проверяют `check`, `build` и `ship` и чем они отличаются, сказано в разделе [Что ловит каждый шаг](/guides/apps/debugging#chto-lovit-kazhdyy-shag).

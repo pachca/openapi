@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Avatar, Badge, Button, Empty, List, ListItem, SearchInput, toast, Segments, Toolbar, type Tone } from "@pachca/app-react/ui";
+import { Avatar, Badge, Button, Empty, List, ListItem, Page, SearchInput, toast, Segments, Toolbar, type Tone } from "@pachca/app-react/ui";
 
 const STATUSES: Record<string, string> = { new: "Новая", doing: "В работе", done: "Готово" };
 const TONES: Record<string, Tone> = { new: "yellow", doing: "blue", done: "green" };
@@ -17,10 +17,11 @@ const REQUESTS = Array.from({ length: 24 }, (_, i) => ({
 const PART = 8;
 
 /**
- * Список с фильтром: поиск раздела стоит в шапке экрана (`head` у `SearchInput`), под шапкой строка с числом записей и
- * отбором слева и главной кнопкой справа, ниже записи. `Toolbar` первым на экране остаётся наверху, пока список
- * прокручивается. Список стоит последним, поэтому продолжение грузит сам, когда его конец показался. В узком окне поиск
- * занимает строку под вкладками шапки.
+ * Список с фильтром: в шапке экрана поиск и главная кнопка, под шапкой строка с числом записей слева и отбором справа,
+ * ниже записи. `Toolbar` первым на экране остаётся наверху, пока список прокручивается. Список стоит последним, поэтому
+ * продолжение грузит сам, когда его конец показался. В узком окне кнопка в шапке становится значком. Если у приложения
+ * есть разделы, их общий `Page` уже стоит в корне: кнопка уходит в его `actions`, а здесь вместо `Page` остаётся
+ * `<SearchInput head />`, он встаёт в ту же шапку.
  */
 export function FilteredList() {
   const [query, setQuery] = useState("");
@@ -29,28 +30,29 @@ export function FilteredList() {
   const shown = REQUESTS.filter((request) => (status === "all" || request.status === status) && request.title.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
-    <>
-      {/* На сером фоне экрана поиск не ставят: он рисуется в шапке, между вкладками и кнопками */}
-      <SearchInput head ariaLabel="Поиск заявок" value={query} onChange={setQuery} />
+    <Page
+      search={<SearchInput ariaLabel="Поиск заявок" value={query} onChange={setQuery} />}
+      actions={
+        <Button variant="primary" icon="plus" onClick={() => toast("Открыли форму заявки")}>
+          Заявка
+        </Button>
+      }
+    >
       <Toolbar
         count={`Заявок: ${shown.length}`}
         actions={
-          <Button variant="primary" icon="plus" onClick={() => toast("Открыли форму заявки")}>
-            Заявка
-          </Button>
+          <Segments
+            hideLabel
+            label="Статус"
+            value={status}
+            onChange={(next) => {
+              setStatus(next);
+              setLimit(PART);
+            }}
+            options={{ all: "Все", ...STATUSES }}
+          />
         }
-      >
-        <Segments
-          hideLabel
-          label="Статус"
-          value={status}
-          onChange={(next) => {
-            setStatus(next);
-            setLimit(PART);
-          }}
-          options={{ all: "Все", ...STATUSES }}
-        />
-      </Toolbar>
+      />
       <List
         ariaLabel="Заявки"
         empty={query || status !== "all" ? <Empty icon="search" title="Ничего не найдено" description="Измените запрос или отбор" /> : <Empty icon="list" title="Заявок пока нет" description="Добавьте первую, её увидят все сотрудники" />}
@@ -69,6 +71,6 @@ export function FilteredList() {
           />
         ))}
       </List>
-    </>
+    </Page>
   );
 }

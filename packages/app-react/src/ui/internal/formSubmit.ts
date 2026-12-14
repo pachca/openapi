@@ -10,6 +10,9 @@ interface FormSubmit {
   problems: ReadonlyMap<string, string>;
   /** Строка над кнопками: отказ отправки или ошибка элемента без подписи */
   alert: string | undefined;
+  /** Отправить форму: проверить поля и вызвать обработчик автора */
+  submit: (form: HTMLFormElement) => void;
+  /** Событие `submit` самой формы. Браузер шлёт его не всегда, поэтому кнопка и клавиша ввода зовут `submit` сами */
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   /** Поля поменялись: убрать ошибки, которые больше не верны */
   recheck: () => void;
@@ -62,23 +65,28 @@ export function useFormSubmit(form: RefObject<HTMLFormElement | null>, onSubmit:
   };
   useEffect(recheck);
 
+  const submit = (target: HTMLFormElement) => {
+    if (busy) return;
+    const { fields, loose, first } = checkForm(target);
+    setProblems(fields);
+    setAlert(loose);
+    if (first) return reveal(first);
+    void run(onSubmit).then((ok) => {
+      if (ok && mounted.current) onDone();
+    });
+  };
+
   return {
     busy,
     problems,
     alert,
     recheck,
+    submit,
     onSubmit: (event) => {
       if (event.target !== event.currentTarget) return; // форма окна, открытого внутри этой формы
       event.preventDefault();
       event.stopPropagation();
-      if (busy) return;
-      const { fields, loose, first } = checkForm(event.currentTarget);
-      setProblems(fields);
-      setAlert(loose);
-      if (first) return reveal(first);
-      void run(onSubmit).then((ok) => {
-        if (ok && mounted.current) onDone();
-      });
+      submit(event.currentTarget);
     },
   };
 }

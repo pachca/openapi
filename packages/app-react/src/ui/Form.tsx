@@ -51,7 +51,7 @@ export function Form({ children, onSubmit, submit, actions, danger, disabled, in
   const around = useDialog();
   const dialog = inline ? null : around;
   const [form, attach] = useOwnRef(ref);
-  const { busy, problems, alert, recheck, onSubmit: send } = useFormSubmit(form, onSubmit, () => dialog?.close());
+  const { busy, problems, alert, recheck, submit: sendNow, onSubmit: send } = useFormSubmit(form, onSubmit, () => dialog?.close());
 
   // Кнопка в шапке экрана: форма просит у `Page` место и рисует кнопку туда порталом, с формой её связывает атрибут `form`
   const page = usePageHead();
@@ -81,8 +81,23 @@ export function Form({ children, onSubmit, submit, actions, danger, disabled, in
       {alert}
     </p>
   );
+  // Кнопка отправляет форму сама и отменяет родную отправку. Рамка, в которой приложение открыто, может запрещать формы
+  // (песочница без allow-forms): тогда браузер молча не шлёт событие `submit`, и кнопка ничего бы не делала.
+  // Клавиша ввода в строке приходит сюда же: браузер нажимает ею главную кнопку формы
   const button = (
-    <Button type="submit" form={formId} variant="primary" danger={danger} busy={busy} disabled={disabled} compactIcon={slot ? "check" : undefined}>
+    <Button
+      type="submit"
+      form={formId}
+      variant="primary"
+      danger={danger}
+      busy={busy}
+      disabled={disabled}
+      compactIcon={slot ? "check" : undefined}
+      onClick={(event) => {
+        event.preventDefault();
+        if (form.current) sendNow(form.current);
+      }}
+    >
       {submit}
     </Button>
   );
@@ -122,7 +137,7 @@ export function Form({ children, onSubmit, submit, actions, danger, disabled, in
         if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || !(event.target instanceof HTMLTextAreaElement)) return;
         if (event.target.form !== event.currentTarget || disabled) return;
         event.preventDefault();
-        event.currentTarget.requestSubmit();
+        sendNow(event.currentTarget);
       }}
     >
       <FormErrors value={problems}>{children}</FormErrors>

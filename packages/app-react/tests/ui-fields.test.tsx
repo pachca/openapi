@@ -1061,6 +1061,33 @@ test("Form: занята, пока идёт отправка, второй ра�
   expect(submit.getAttribute("aria-busy")).toBeNull();
 });
 
+test("Form: кнопка отправляет сама, без события submit: в рамке, где формы запрещены, браузер его не шлёт", async () => {
+  const send = vi.fn();
+  const close = vi.fn();
+  // Песочница без allow-forms: браузер молча не отправляет форму. Здесь её изображает перехват события до React
+  const blocked = vi.fn((event: Event) => event.stopImmediatePropagation());
+  document.addEventListener("submit", blocked, true);
+  cleanups.push(() => document.removeEventListener("submit", blocked, true));
+  await render(
+    <FormDialog title="Новая доска" submit="Создать" onSubmit={send} onClose={close}>
+      <Input label="Название" required value="Проба" onChange={() => {}} />
+      <Textarea label="Описание" value="" onChange={() => {}} />
+    </FormDialog>
+  );
+  const press = new MouseEvent("click", { bubbles: true, cancelable: true });
+  await act(async () => void button("Создать").dispatchEvent(press));
+  // Родная отправка отменена: обработчик вызван один раз и там, где событие submit дошло бы
+  expect(press.defaultPrevented).toBe(true);
+  expect(blocked).not.toHaveBeenCalled();
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(close).toHaveBeenCalledTimes(1);
+
+  // Ctrl+Enter в многострочном поле отправляет так же, без requestSubmit
+  await act(async () => void one<HTMLTextAreaElement>("textarea").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true })));
+  expect(blocked).not.toHaveBeenCalled();
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
 test("Form: отказ строкой над кнопками, введённое остаётся, новая отправка её убирает", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   (globalThis as { pachca?: unknown }).pachca = { FunctionError };

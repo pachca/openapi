@@ -746,25 +746,21 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 
 Камера, микрофон и геолокация страницы объявляются в `device.ts` в корне папки
 (`export default defineDevice({ camera: true, geolocation: true })` из `@pachca/app-sdk`). Без файла они закрыты. Автор подтверждает
-их при загрузке версии. Окна согласия на устройства при запуске нет: когда приложение впервые просит устройство, Пачка сама
-спрашивает сотрудника, с превью камеры, выбором камеры и микрофона и галочкой «Запомнить выбор». Код обычный:
-`navigator.mediaDevices.getUserMedia` и `navigator.geolocation`, геолокация везде идёт через Пачку и работает как в браузере.
+их при загрузке версии. На экране согласия сотрудника их нет: когда приложение впервые просит устройство, Пачка открывает своё
+окно, где сотрудник выбирает камеру и микрофон, разрешает или запрещает и может запомнить выбор. Просите устройство по нажатию
+кнопки. Код обычный, `navigator.mediaDevices.getUserMedia` и `navigator.geolocation`.
 
-В вебе и на компьютере фрейм приложения устройств не получает: снимает Пачка и передаёт кадры и звук, а `sdk.js` подменяет
-`getUserMedia`, `enumerateDevices` и `permissions.query`. Трек обычный (`label` «Пачка: камера»), устройство одно на вид, с
-одним `deviceId`: камеру и микрофон выбирает сотрудник в окне Пачки, выбрать их по `deviceId` нельзя (`deviceId: {exact}` с чужим id даёт `OverconstrainedError`). Работают `<video>` и
-canvas, `MediaRecorder`, `ImageCapture.grabFrame`, MediaPipe, сканеры штрихкодов, `width`, `height`, `frameRate`, `facingMode`
-и обработка звука в `getUserMedia` и `applyConstraints` (`ideal` и `max` выполняются как получится). Не работают `zoom`, `torch`,
-`focusMode`, `pan`, `tilt` (с `exact` бросают `OverconstrainedError`, без него не учитываются), `ImageCapture.takePhoto`
-(`NotSupportedError`) и `getDisplayMedia` (`NotAllowedError`), `getCapabilities` знает только размер, частоту кадров и
-`facingMode`. На телефоне `getUserMedia` родной под контролем Пачки, там зум и вспышка есть: не делайте их обязательными.
-
-`getUserMedia` бросает `NotAllowedError`, если устройство не объявлено в `device.ts`, сотрудник запретил или отключил его или
-приложение не на экране, `NotFoundError`, если камеры или микрофона нет, `NotReadableError`, если камеру держит другая
-программа. Геолокация в тех же случаях отвечает `PERMISSION_DENIED`. Сотрудник может отключить устройство в любой момент, а
-когда приложение уходит с экрана, Пачка останавливает устройства сама. Приложение при этом не перезапускается: трек получает
-`ended`. Слушайте `ended` и покажите экран с кнопкой, которая снова вызовет `getUserMedia`. Оставляйте и другой путь, без устройства.
-Одному снимку хватает `FileInput`, ему `device.ts` не нужен.
+- Работают `<video>` и canvas, `MediaRecorder`, `ImageCapture.grabFrame`, сканеры штрихкодов без wasm, `width`, `height`,
+  `frameRate`, `facingMode` и обработка звука в `getUserMedia` и `applyConstraints` (`ideal` и `max` как получится).
+- Не работают выбор по `deviceId` (устройство одно на вид, чужой id в `exact` даёт `OverconstrainedError`), `zoom`, `torch`,
+  `focusMode`, `pan`, `tilt` (с `exact` та же ошибка, без него не учитываются), `takePhoto` (`NotSupportedError`) и
+  `getDisplayMedia` (`NotAllowedError`).
+- `getUserMedia` бросает `NotAllowedError` (нет в `device.ts`, сотрудник запретил или отключил), `NotFoundError` (устройства нет),
+  `NotReadableError` (камеру держит другая программа). Геолокация без доступа отвечает `PERMISSION_DENIED`.
+- Сотрудник может отключить устройство в любой момент: приложение не перезапускается, трек получает `ended`. Слушайте `ended` и
+  покажите кнопку, которая снова вызовет `getUserMedia`. Ненужный поток остановите сами (`track.stop()`).
+- В Пачке для iOS и Android устройства пока могут не открыться, поэтому оставляйте путь без них. Одному снимку хватает
+  `FileInput`, ему `device.ts` не нужен.
 
 Воркеры из своего файла и из `blob:` работают, сервис-воркеры нет. WebRTC (`RTCPeerConnection`) бросает `NotAllowedError`, живые
 данные между сотрудниками идут через подписки (`useQuery`). WebAssembly не компилируется: берите библиотеки без wasm. Нельзя inline-скрипты и `onclick=` (стили inline можно), `eval`, вложенные фреймы (кроме документа HTML без скриптов в `Lightbox`),

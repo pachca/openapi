@@ -284,6 +284,7 @@ hideTableOfContents: true
 Как устроены приложения и как их делать, сказано в разделе [Приложения](/guides/apps/overview).
 
 - [Список приложений](GET /apps)
+- [Поиск приложений](GET /apps/search)
 - [Новое приложение](POST /apps)
 - [Информация о приложении](GET /apps/{id})
 - [Редактирование приложения](PUT /apps/{id})
@@ -293,6 +294,15 @@ hideTableOfContents: true
 - [Удаление секрета приложения](DELETE /apps/{id}/secrets/{name})
 
 <ModelSchema name="PachcaApp" />
+
+## Функция приложения
+
+- [Список функций приложения](GET /app_functions/{app_id})
+- [Поиск функций приложения](GET /app_functions/{app_id}/search)
+- [Вызов функции чтения](GET /app_functions/{app_id}/{fn})
+- [Вызов функции](POST /app_functions/{app_id}/{fn})
+
+<ModelSchema name="AppFunction" />
 
 ## Версия приложения
 
@@ -311,3 +321,25 @@ hideTableOfContents: true
 - [Журнал приложения](GET /apps/{id}/logs)
 
 <ModelSchema name="AppLogEntry" />
+
+## Аудитория по умолчанию
+
+- [Аудитория по умолчанию](GET /apps/{id}/access)
+- [Изменение аудитории по умолчанию](PUT /apps/{id}/access)
+
+<ModelSchema name="AppAccess" />
+
+## Аудитория приложения
+
+- [Список аудиторий приложения](GET /apps/{id}/audiences)
+- [Изменение состава аудитории](PUT /apps/{id}/audiences/{name})
+
+<ModelSchema name="AppAudience" />
+
+## Коннектор приложения
+
+- [Список коннекторов приложения](GET /apps/{id}/connectors)
+- [Задание OAuth-клиента коннектора](PUT /apps/{id}/connectors/{name})
+- [Удаление OAuth-клиента коннектора](DELETE /apps/{id}/connectors/{name})
+
+<ModelSchema name="AppConnector" />

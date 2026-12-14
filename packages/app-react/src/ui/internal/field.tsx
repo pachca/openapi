@@ -27,7 +27,7 @@ export interface FieldIds {
   control: { id: string; "aria-describedby": string | undefined; "aria-invalid": true | undefined; "aria-required": true | undefined };
 }
 
-/** Идентификаторы, которыми подпись, подсказка и ошибка связаны с полем. */
+/** Идентификаторы, которыми подпись, подсказка и ошибка связаны с полем. @internal */
 export function useField(field: Pick<FieldBase, "hint" | "error" | "required">, own?: string): FieldIds {
   const generated = useId();
   const id = own ?? generated;
@@ -56,7 +56,7 @@ interface FrameProps extends FieldBase {
   children: ReactNode;
 }
 
-/** Подпись над полем, само поле, подсказка или ошибка под ним. */
+/** Подпись над полем, само поле, подсказка или ошибка под ним. @internal */
 export function FieldFrame({ ids, label, hideLabel, hint, error: own, required, group, className, style, children }: FrameProps) {
   const error = own || ids.error;
   const text = (

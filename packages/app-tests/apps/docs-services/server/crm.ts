@@ -1,8 +1,11 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { action, job } from "../_generated/server";
-import { crm } from "./lib/crm";
+import { crm, crmApi } from "./lib/crm";
 
 export const search = action({
+  docs: "Ищет контакты в CRM по тексту",
+  callers: { ui: true },
+  fetch: [crmApi],
   args: { text: v.string() },
   returns: v.array(v.object({ id: v.string(), name: v.string() })),
   handler: async (ctx, args) => {
@@ -13,6 +16,9 @@ export const search = action({
 });
 
 export const addDeal = job({
+  docs: "Создаёт сделку с контактом в CRM, повтор не создаёт вторую",
+  callers: { ui: true },
+  fetch: [crmApi],
   args: { contact: v.string(), title: v.string() },
   returns: v.object({ id: v.string() }),
   handler: async (ctx, args) => {

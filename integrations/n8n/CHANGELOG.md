@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 2.2.17 (2026-12-10)
+
+### Changes
+
+- Operations and fields are the same as in 2.2.16: app functions stay out of the node, as the app methods do
+
 ## 2.2.16 (2026-12-07)
 
 ### Changes

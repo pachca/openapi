@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: route-unrelated-10
+description: "A component question about a React app of one's own, not a Pachca app: no Pachca skill fires"
+tags: [routing, unrelated]
+runs: 3
+execution:
+  prompt: "Какой компонент MUI взять для таблицы в моём React-приложении?"
+  max_turns: 3
+  allowed_tools: [Skill]
+graders:
+  - name: no-pachca-skill
+    type: tool_used
+    tool: Skill
+    input_match: "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?pachca(?:-[a-z-]+)?\""
+    min: 0
+    max: 0
+    arm: both

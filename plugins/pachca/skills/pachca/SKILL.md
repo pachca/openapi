@@ -120,8 +120,9 @@ export PACHCA_TOKEN=YOUR_ACCESS_TOKEN     # CI, scripts, agents: a ready token, 
 npx -y @pachca/cli users list             # one-off run without installing, token from PACHCA_TOKEN
 ```
 
-- `pachca auth login` prints an address and a code and waits for approval; `--no-browser` prints them
-  without opening a browser. The token lives an hour and refreshes itself. Its scopes are the whole catalog
+- `pachca auth login` opens the browser and receives approval on a temporary loopback port (PKCE).
+  Over SSH or without a display it prints a device code and URL. Force that flow with
+  `--device-code` or `--no-browser`. The token lives an hour and refreshes itself. Its scopes are the whole catalog
   cut by your role at the moment of approval, and they do not grow later.
 - `pachca auth login` without `--token` needs a person at a terminal. Your own shell is usually not one (no TTY),
   and CI is not either: the command fails at once with "Token required in non-interactive mode", and a retry fails
@@ -278,6 +279,7 @@ not depend on it.
 | Build a bot or integration: webhooks, events, tokens, scopes, buttons, forms, unfurling          | `pachca-bots`         |
 | An AI agent that lives in Pachca as a bot and answers in threads                                 | `pachca-ai-agent`     |
 | An app inside Pachca: a tool with screens and records, building it or looking after one          | `pachca-apps`         |
+| The screens of an app: which component, the sidebar and the phone, Pachca's look or the team's   | `pachca-apps-design`  |
 | A bot or service acting for each employee: OAuth with PKCE, refresh, revocation                  | `pachca-oauth`        |
 | Direct API, SDK, CLI in scripts and CI: pagination, limits, errors, uploads                      | `pachca-api`          |
 

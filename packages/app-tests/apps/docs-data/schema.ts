@@ -22,6 +22,9 @@ export default defineSchema({
   // Приём «Счётчик»
   counters: defineTable({ key: v.string(), value: v.number() }).index("by_key", ["key"]),
 
+  // Приём «Обратный отсчёт»
+  rounds: defineTable({ endsAt: v.number(), answers: v.number(), done: v.boolean() }),
+
   // Приём «Справочник сотрудников»
   employees: defineTable({
     user: v.string(),

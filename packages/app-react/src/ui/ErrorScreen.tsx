@@ -15,9 +15,7 @@ export interface ErrorScreenProps extends Base<HTMLDivElement> {
 export function ErrorScreen({ error, onRetry, className, style, id, ref }: ErrorScreenProps) {
   return (
     <div ref={ref} id={id} style={style} className={cx("pui-error-screen", className)} role="alert">
-      <span className="pui-error-screen-icon">
-        <Icon name="triangle-alert" size={28} />
-      </span>
+      <Icon name="meh" size={28} className="pui-error-screen-icon" />
       <div className="pui-error-screen-text">
         <h2>Что-то пошло не так</h2>
         <p>{ownText(error) ?? "Откройте приложение заново или попробуйте позже"}</p>

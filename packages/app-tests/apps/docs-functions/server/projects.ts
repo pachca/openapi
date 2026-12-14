@@ -2,6 +2,9 @@ import { AppError, v } from "@pachca/app-sdk/server";
 import { mutation } from "../_generated/server";
 
 export const add = mutation({
+  docs: "Добавляет проект",
+  callers: { ui: true, api: true },
+  db: { write: ["projects"] },
   args: { title: v.string(), hours: v.optional(v.number()) },
   returns: v.id("projects"),
   handler: async (ctx, args) => {

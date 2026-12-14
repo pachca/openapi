@@ -77,13 +77,9 @@ function toError(method: string, path: string, stderr: string): Error {
         : `Нет входа в CLI Пачки или он истёк: ${LOGIN}`;
     return new CliError(`${method} ${path}: ${text}. ${fix}\n${SETUP}`);
   }
-  // not_authorized у списка и создания это отказ по роли, у одного приложения по его доступу
-  if (status === 403 && code === 'not_authorized' && path === '/apps') {
+  // not_authorized это отказ по роли: приложениями управляют только владелец и администраторы, у автора особых прав нет
+  if (status === 403 && code === 'not_authorized' && (path === '/apps' || path.startsWith('/apps/'))) {
     return new ApiError(`${method} ${path}: ${text}. ${BY_ROLE}`, status, code, e.payload, false, text);
-  }
-  if (status === 403 && code === 'not_authorized' && path.startsWith('/apps/')) {
-    const who = text.includes('только его автор') ? text : `${text}. Приватным приложением управляет только его автор`;
-    return new ApiError(`${method} ${path}: ${who}, открытым ещё владелец и администраторы пространства`, status, code, e.payload, false, text);
   }
   const lost = e.type === 'PACHCA_TIMEOUT_ERROR' || e.type === 'PACHCA_NETWORK_ERROR' || status === 502 || status === 504;
   return new ApiError(`${method} ${path}: ${status ? `${status} ` : ''}${text}`, status, code, e.payload, lost, text);

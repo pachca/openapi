@@ -3,8 +3,8 @@
 // Copies the ready apps of examples.json from packages/app-tests/apps into
 // dist/examples/<name>, which `npm create @pachca/app -- --from <name>` takes
 // whole, and writes dist/examples/index.json: the name, the <title> of its
-// index.html and the description of its manifest.ts, for `--list`. The titles
-// and descriptions live only in the apps, so the list never repeats them.
+// index.html and the description from examples.json, for `--list`. The titles
+// live only in the apps, so the list never repeats them.
 //
 // Every edit to one of these apps changes what @pachca/create-app ships: the
 // apps product in scripts/lib/products.mjs and the inputs of
@@ -25,7 +25,7 @@ const out = path.join(pkg, 'dist', 'examples');
 const SKIP = new Set(['_generated', 'dist', '.preview', 'node_modules']);
 /** Files the new app gets from create and the template, never from the example. */
 const REFUSED = new Set(['package.json', 'AGENTS.md', '.gitignore']);
-const REQUIRED = ['index.html', 'manifest.ts', 'schema.ts', 'preview.ts'];
+const REQUIRED = ['index.html', 'schema.ts', 'preview.ts'];
 
 const list = JSON.parse(readFileSync(path.join(pkg, 'examples.json'), 'utf8'));
 const problems = [];
@@ -55,7 +55,7 @@ const decodeHtml = (s) =>
 const seen = new Set();
 const index = [];
 const copies = [];
-for (const { name, dir } of list) {
+for (const { name, dir, description } of list) {
   if (typeof name !== 'string' || !/^[a-z][a-z0-9-]*$/.test(name)) {
     fail(`examples.json: name ${JSON.stringify(name)} is not [a-z][a-z0-9-]*`);
     continue;
@@ -73,12 +73,9 @@ for (const { name, dir } of list) {
   const title = existsSync(path.join(src, 'index.html'))
     ? readFileSync(path.join(src, 'index.html'), 'utf8').match(/<title>([^<]*)<\/title>/i)?.[1]?.trim()
     : undefined;
-  const raw = existsSync(path.join(src, 'manifest.ts'))
-    ? readFileSync(path.join(src, 'manifest.ts'), 'utf8').match(/description:\s*"((?:[^"\\]|\\.)*)"/)?.[1]
-    : undefined;
   if (!title) fail(`${at}/index.html: no <title>, --list shows it`);
-  if (raw === undefined) fail(`${at}/manifest.ts: no description: "…", --list shows it`);
-  index.push({ name, title: title && decodeHtml(title), description: raw === undefined ? undefined : JSON.parse(`"${raw}"`) });
+  if (typeof description !== 'string' || !description.trim()) fail(`examples.json: ${name}: no description, --list shows it`);
+  index.push({ name, title: title && decodeHtml(title), description });
   copies.push({ src, dst: path.join(out, name), all });
 }
 

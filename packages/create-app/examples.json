@@ -1,8 +1,7 @@
 [
-  { "name": "purchases", "dir": "docs-purchases" },
-  { "name": "vacations", "dir": "docs-vacations" },
-  { "name": "poll", "dir": "docs-poll" },
-  { "name": "ideas", "dir": "docs-ideas" },
-  { "name": "requests", "dir": "docs-requests" },
-  { "name": "screens", "dir": "docs-screens" }
+  { "name": "purchases", "dir": "docs-purchases", "description": "Канбан-доска заявок на закупку" },
+  { "name": "vacations", "dir": "docs-vacations", "description": "Календарь отпусков: кто и когда отсутствует" },
+  { "name": "poll", "dir": "docs-poll", "description": "Опросы: картинки, анонимность, срок, статистика и напоминания" },
+  { "name": "whiteboard", "dir": "docs-whiteboard", "description": "Доска: стикеры, голоса штампами, схемы и шаблоны" },
+  { "name": "requests", "dir": "docs-requests", "description": "Типовые заявки с согласующими из настроек: отпуск, закупка, доступ и свои" }
 ]

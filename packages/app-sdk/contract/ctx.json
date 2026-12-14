@@ -11,5 +11,5 @@
   "files.writer": ["delete", "generateUploadUrl", "metadata", "url"],
   "scheduler": ["cancel", "runAfter", "runAt"],
   "app": ["id", "url"],
-  "actor": ["id", "role"]
+  "actor": ["audiences", "id", "role", "via"]
 }

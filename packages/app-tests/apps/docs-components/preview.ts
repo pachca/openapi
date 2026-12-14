@@ -1,0 +1,44 @@
+import { definePreview, fail } from "@pachca/app-sdk/preview";
+import { api } from "./_generated/api";
+
+/** Ответы для `npx pachca-app preview`: с ними открываются примеры, которым нужен ответ функции (список с продолжением, настройки, подтверждение). */
+const TITLES = ["Монитор 27 дюймов", "Доступ к аналитике", "Пропуск в новый офис", "Кресло в переговорную", "Лицензия на редактор", "Кофемашина на 3-й этаж"];
+
+let next = 61;
+const requests: { _id: number; _creationTime: number; title: string; reason?: string; days?: number; owner: string }[] = Array.from({ length: 60 }, (_, i) => ({
+  _id: 60 - i,
+  _creationTime: Date.now() - i * 3_600_000,
+  title: `${TITLES[i % TITLES.length]}, заявка ${60 - i}`,
+  owner: "1",
+}));
+let digest = true;
+
+export default definePreview(api, {
+  data: {
+    requests: {
+      last: () => requests[0] ?? null,
+      page: ({ limit }) => {
+        const size = Math.min(Math.max(Math.trunc(limit), 1), 200);
+        return { requests: requests.slice(0, size), more: requests.length > size && size < 200 };
+      },
+      add: ({ title, reason, days }, { actor }) => {
+        requests.unshift({ _id: next, _creationTime: Date.now(), title, ...(reason && { reason }), ...(days !== undefined && { days }), owner: actor.id });
+        return next++;
+      },
+      remove: ({ id }) => {
+        const index = requests.findIndex((one) => one._id === id);
+        if (index < 0) return fail("not_found", "Заявка не найдена", 404);
+        requests.splice(index, 1);
+      },
+    },
+    settings: {
+      get: () => ({ digest }),
+      setDigest: ({ on }) => {
+        digest = on;
+      },
+    },
+    codes: {
+      check: ({ code }) => (code === "246810" ? undefined : fail("wrong_code", "Неверный код, проверьте СМС")),
+    },
+  },
+});

@@ -476,7 +476,7 @@ function getFieldDescription(fieldName: string, fallback: string | undefined, en
     ?? fallback;
 }
 
-const SKIPPED_TAGS = new Set(['Apps']);
+const SKIPPED_TAGS = new Set(['Apps', 'App functions']);
 
 // TAG → RESOURCE MAPPING
 // ============================================================================

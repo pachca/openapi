@@ -1,19 +1,37 @@
+import { useContext, useEffect, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
 import type { Base } from "./internal/base.js";
 import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { isTouch } from "./internal/touch.js";
+import { usePageAround } from "./internal/pageHead.js";
 import { useOwnRef } from "./internal/refs.js";
+import { warnOnce } from "./internal/warn.js";
+import { SearchAria } from "./internal/searchAria.js";
 import { Icon } from "./Icon.js";
 import { Spinner } from "./Spinner.js";
+import { PlacedMenu } from "./Menu.js";
+import { Chevron } from "./internal/choice.js";
 
-export interface SearchInputProps extends Base<HTMLInputElement> {
+export interface SearchFilter<V extends string = string> {
+  /** Что отбирают, для экранного диктора: «Кого показать» */
+  ariaLabel: string;
+  /** Что выбрано */
+  value: V;
+  /** Получает выбранное */
+  onChange: (value: V) => unknown;
+  /** Варианты по порядку, первым обычно «Все» */
+  options: readonly { value: V; label: string }[];
+}
+
+export interface SearchInputProps<V extends string = string> extends Base<HTMLInputElement> {
   /** Что ищут */
   value: string;
   /** Новый текст после каждой буквы, пустая строка после крестика или Esc */
   onChange: (value: string) => unknown;
   /** Что ищут, для экранного диктора: «Поиск заявок». @default "Поиск" */
-  label?: string;
-  /** Текст в пустой строке. @default "Поиск…" */
+  ariaLabel?: string;
+  /** Текст в пустой строке. Обычно не задают: «Поиск…» понятнее перечисления полей, а что именно ищут, диктору говорит `ariaLabel`. @default "Поиск…" */
   placeholder?: string;
   /** Показать, что ответ ещё грузится */
   busy?: boolean;
@@ -23,16 +41,34 @@ export interface SearchInputProps extends Base<HTMLInputElement> {
   autoFocus?: boolean;
   /** Имя поля, его передаёт `form.field` */
   name?: string;
+  /** Отбор внутри поиска: выбранное написано на кнопке перед текстом, как «Все» в поиске участников Пачки */
+  filter?: SearchFilter<V>;
+  /** Поставить поиск в шапку экрана: между вкладками и кнопками `Page`, в узком окне строкой под вкладками. Для поиска одного раздела, когда шапка с вкладками общая на все разделы: состояние поиска остаётся в экране раздела. Там, где поиск написан в коде, он не рисуется */
+  head?: boolean;
 }
 
-/** Строка поиска над списком: лупа, крестик, Esc очищает. Подпись не видна, её заменяет лупа. */
-export function SearchInput({ value, onChange, label = "Поиск", placeholder = "Поиск…", busy, disabled, autoFocus, name, className, style, id, ref }: SearchInputProps) {
+// Белые места, где поиск стоит на подложке: карточка, список, таблица, окно, панель, шапка экрана
+const SURFACES = ".pui-card, .pui-list, .pui-table, .pui-accordion, .pui-sidebar-panel, .pui-command, .pui-dialog, .pui-drawer, .pui-sheet, .pui-popup, .pui-page-head";
+
+/** Строка поиска: лупа, крестик, Esc очищает. Подпись не видна, её заменяет лупа. Стоит в шапке экрана (`search` у `Page` или `head` у самого поиска, как поиск в шапке «Участники» и «Боты» в Пачке) или внутри карточки, списка, окна. На сером фоне экрана, в строке фильтров `Toolbar` над списком, поиск не ставят: поле без подложки сливается с фоном. Ширину задаёт место: в шапке до 360 пикселей, в узком окне и в карточке во всю ширину. */
+export function SearchInput<V extends string = string>({ value, onChange, ariaLabel: label = "Поиск", placeholder = "Поиск…", busy, disabled, autoFocus, name, filter, head, className, style, id, ref }: SearchInputProps<V>) {
   const [own, attach] = useOwnRef(ref);
+  const aria = useContext(SearchAria);
+  // `head`: поиск раздела рисуется в шапке внешнего экрана, место в ней держится, пока поиск на экране
+  const around = usePageAround();
+  const take = head ? around?.take : undefined;
+  useLayoutEffect(() => take?.("search"), [take]);
+  useEffect(() => {
+    const field = own.current;
+    if (head || !field?.closest(".pui-page-body") || field.closest(SURFACES)) return;
+    warnOnce("SearchInput: поиск стоит на фоне экрана без подложки. Поставьте его в шапку: `search` у `Page` или `head` у самого `SearchInput`, либо внутрь `Card`");
+  }, [head, own]);
+  const chosen = filter?.options.find((option) => option.value === filter.value)?.label;
   const clear = () => {
     runReported(() => onChange(""));
     own.current?.focus();
   };
-  return (
+  const field = (
     <div
       className={cx("pui-search", className)}
       style={style}
@@ -44,7 +80,20 @@ export function SearchInput({ value, onChange, label = "Поиск", placeholder
         own.current?.focus();
       }}
     >
-      {busy ? <Spinner size={18} className="pui-search-spinner" /> : <Icon name="search" className="pui-search-icon" />}
+      {busy ? <Spinner size={16} className="pui-search-spinner" /> : <Icon name="search" className="pui-search-icon" />}
+      {filter && (
+        <PlacedMenu
+          align="start"
+          sideOffset={5}
+          trigger={
+            <button type="button" className="pui-search-filter" aria-label={`${filter.ariaLabel}: ${chosen ?? ""}`} disabled={disabled}>
+              <span className="pui-search-filter-text">{chosen}</span>
+              <Chevron />
+            </button>
+          }
+          items={filter.options.map((option) => ({ label: option.label, checked: option.value === filter.value, onSelect: () => filter.onChange(option.value) }))}
+        />
+      )}
       <input
         ref={attach}
         id={id}
@@ -64,6 +113,7 @@ export function SearchInput({ value, onChange, label = "Поиск", placeholder
         value={value}
         disabled={disabled}
         autoFocus={autoFocus}
+        {...aria}
         onChange={(event) => runReported(() => onChange(event.target.value))}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
@@ -78,10 +128,13 @@ export function SearchInput({ value, onChange, label = "Поиск", placeholder
         }}
       />
       {value && !disabled && (
-        <button type="button" className="pui-search-clear" tabIndex={-1} aria-label="Очистить" onMouseDown={(event) => event.preventDefault()} onClick={clear}>
+        <button type="button" className="pui-search-clear" tabIndex={-1} aria-label="Очистить поиск" onMouseDown={(event) => event.preventDefault()} onClick={clear}>
           <Icon name="x" />
         </button>
       )}
     </div>
   );
+  // Вне `Page` шапки нет: поиск остаётся там, где написан
+  if (!head || !around) return field;
+  return around.search ? createPortal(field, around.search) : null;
 }

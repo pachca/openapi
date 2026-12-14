@@ -109,9 +109,9 @@ describe('код заготовки', () => {
     await build(made, { skipCheck: true, log: () => {} });
   });
 
-  test('база включается таблицами, в манифесте её не просят', () => {
-    expect(readFileSync(join(made, 'manifest.ts'), 'utf8')).not.toContain('db:');
-    expect(json(made, 'manifest.json').db).toBe(true);
+  test('база включается таблицами схемы', () => {
+    expect(existsSync(join(made, 'manifest.ts'))).toBe(false);
+    expect(json(made, 'app.json').db).toBe(true);
   });
 
   test('список заметок: без сотрудника отказ, выборка с пределом и только своя', async () => {
@@ -190,7 +190,7 @@ test('AGENTS.md называет только те команды и флаги,
   const help = spawnSync(process.execPath, [join(sdk, 'dist', 'cli', 'bin.js'), '--help'], { encoding: 'utf8' }).stderr;
   const lines = readFileSync(join(dir, 'AGENTS.md'), 'utf8').split('\n').filter((l) => l.includes('npx pachca-app '));
   const used = lines.flatMap((l) => [...l.matchAll(/npx pachca-app ([a-z]+)([^`#]*)/g)].flatMap(([, command, rest]) => [command!, ...rest!.match(/--[a-z-]+/g) ?? []]));
-  expect(used).toContain('--visibility');
+  expect(used).toContain('--listed');
   expect([...new Set(used)].filter((w) => !new RegExp(`(^|[^a-z-])${w}([^a-z-]|$)`, 'm').test(help))).toEqual([]);
 });
 
@@ -230,13 +230,13 @@ test('bin: в непустую папку отказ с подсказкой', (
   expect(r.stderr).toContain('npm create @pachca/app@latest');
 });
 
-test('bin: следующие шаги ведут сначала в копию', () => {
+test('bin: следующие шаги ведут сразу к загрузке приложения', () => {
   const made = tmp('create-steps');
   rmSync(made, { recursive: true, force: true });
   const r = runBin([made]);
   expect(r.status).toBe(0);
   const steps = [...r.stderr.matchAll(/npx pachca-app (\S+(?: --mode staging)?)/g)].map((m) => m[1]);
-  expect(steps).toEqual(['check', 'preview', 'ship --mode staging', 'ship']);
+  expect(steps).toEqual(['check', 'preview', 'ship']);
   expect(r.stderr).not.toContain('из примера');
   expect(r.stderr).not.toContain('описание примера');
 });
@@ -339,7 +339,7 @@ describe.concurrent('из готового приложения', () => {
 describe('снимки готовых приложений', () => {
   test.for(LIST)('$name: preview --shots в 350 и на телефоне без ошибок', async ({ name }, ctx) => {
     const made = tmp(`create-from-${name}`);
-    // Асинхронно, как в preview.test.ts: снимки шести примеров подряд через spawnSync держали процесс тестов больше минуты
+    // Асинхронно, как в preview.test.ts: снимки всех примеров подряд через spawnSync держали процесс тестов больше минуты
     const r = await new Promise<{ status: number | null; stdout: string; stderr: string }>((done) => {
       execFile(process.execPath, [sdkBin, 'preview', '--shots', '--view', 'panel,phone'], { cwd: made, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' }, timeout: 110_000, maxBuffer: 1 << 24 }, (error, stdout, stderr) =>
         done({ status: error ? (typeof error.code === 'number' ? error.code : null) : 0, stdout, stderr }),
@@ -368,15 +368,15 @@ test('scaffold с примером: без index.html в корне назван
     writeFileSync(join(example, f), text);
   };
   put('public/index.html', '<!doctype html><title>Пример</title><p>бот</p>');
-  put('manifest.ts', 'export default {};\n');
+  put('browser.ts', 'export default {};\n');
   put('schema.ts', 'export default {};\n');
   for (const f of ['.env', '.env.local', '_generated/api.ts', 'dist/app.js', '.preview/a.png', 'node_modules/x/index.js', 'package.json', 'AGENTS.md']) put(f, 'не из примера');
   scaffold(made, { name: 'Бот <команды> $& $1', example: { dir: example, name: 'bot' } });
-  expect(files(made)).toEqual(['.gitignore', 'AGENTS.md', 'manifest.ts', 'public/index.html', 'schema.ts', 'server/tsconfig.json', 'tsconfig.json']);
+  expect(files(made)).toEqual(['.gitignore', 'AGENTS.md', 'browser.ts', 'public/index.html', 'schema.ts', 'server/tsconfig.json', 'tsconfig.json']);
   expect(readFileSync(join(made, 'public/index.html'), 'utf8')).toBe('<!doctype html><title>Бот &#60;команды&#62; $&#38; $1</title><p>бот</p>');
   expect(readFileSync(join(made, 'tsconfig.json'), 'utf8')).toBe(readFileSync(join(TEMPLATE_DIR, 'tsconfig.json'), 'utf8'));
   expect(readFileSync(join(made, 'AGENTS.md'), 'utf8')).not.toContain('не из примера');
-  expect(() => scaffold(made, { name: 'x', example: { dir: example, name: 'bot' } })).toThrow(/уже есть .*manifest\.ts/);
+  expect(() => scaffold(made, { name: 'x', example: { dir: example, name: 'bot' } })).toThrow(/уже есть .*browser\.ts/);
 });
 
 test('--from docs-vacations: имя папки примера тоже подходит, название из примера', async () => {
@@ -426,14 +426,15 @@ test('bin: --from неизвестного примера, код 2 и папк�
   expect(existsSync(made)).toBe(false);
 });
 
-test('bin: --from, следующие шаги с просмотром и напоминанием об описании', () => {
+test('bin: --from, следующие шаги с просмотром', () => {
   const made = tmp('create-from-bin');
   rmSync(made, { recursive: true, force: true });
   const r = runBin([made, '--from', 'vacations', '--name', 'Дежурства']);
   expect(r.status, r.stderr).toBe(0);
   const title = examples().find((e) => e.name === 'vacations')!.title;
   expect(r.stderr).toContain(`, из примера «${title}»`);
-  expect([...r.stderr.matchAll(/npx pachca-app (\S+(?: --mode staging)?)/g)].map((m) => m[1])).toEqual(['check', 'preview', 'ship --mode staging', 'ship']);
-  expect(r.stderr).toContain('\n\nДо первой загрузки впишите своё описание в manifest.ts: сейчас там описание примера.\nКак устроено приложение');
+  expect([...r.stderr.matchAll(/npx pachca-app (\S+(?: --mode staging)?)/g)].map((m) => m[1])).toEqual(['check', 'preview', 'ship']);
+  expect(r.stderr).toContain('\n\nКак устроено приложение');
+  expect(r.stderr).not.toContain('manifest.ts');
   expect(readFileSync(join(made, 'index.html'), 'utf8')).toContain('<title>Дежурства</title>');
 });

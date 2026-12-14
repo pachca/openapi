@@ -1,167 +1,213 @@
-import { AppError, v, type Id, type MutationCtx, type QueryCtx } from "@pachca/app-sdk/server";
-import { internal } from "../_generated/api";
-import { internalMutation, internalQuery, mutation, query } from "../_generated/server";
+import { AppError, v, type Doc, type Id } from "@pachca/app-sdk/server";
+import { internalQuery, mutation, query, type Ctx } from "../_generated/server";
 import type schema from "../schema";
-import { addDays, at, isDate, today } from "../shared/dates";
-import { KINDS } from "../shared/kinds";
-import { admin, employee } from "./lib/access";
+import { daysIn, isDate } from "../shared/dates";
+import { CUSTOM_EMOJI, LIMITS, MODES } from "../shared/requests";
+import { admin, employee, isAdmin } from "./lib/access";
+import { finish, start, stepsOf } from "./lib/route";
+import { isMember, membersOf } from "./people";
+import { routeOf } from "./types";
+
+type Request = Doc<typeof schema, "requests">;
+type Reader = Ctx<{ db: { read: ["approvals", "people"] } }>;
+
+/** Заявка для списка: кого она ждёт и сколько согласующих уже ответили. */
+async function rowOf(ctx: Reader, request: Request) {
+  const steps = (await stepsOf(ctx, request._id)).filter((s) => s.state !== "replaced");
+  const waiting = steps.filter((s) => s.state === "waiting");
+  const members = await membersOf(ctx, [request.author, ...waiting.map((s) => s.userId)]);
+  return {
+    id: request._id,
+    title: request.title,
+    emoji: request.emoji,
+    text: request.text,
+    startsOn: request.startsOn,
+    endsOn: request.endsOn,
+    sum: request.sum,
+    status: request.status,
+    created: request._creationTime,
+    closedAt: request.closedAt,
+    author: request.author,
+    authorName: members.get(request.author)!.name,
+    authorPhoto: members.get(request.author)!.src,
+    waits: waiting.map((s) => members.get(s.userId)!.name),
+    done: steps.filter((s) => s.state === "approved").length,
+    total: steps.length,
+    // Бот не смог написать согласующему: автор видит это в списке и отправляет ещё раз
+    undelivered: waiting.some((s) => s.undelivered),
+  };
+}
 
 export const mine = query({
+  docs: "Заявки сотрудника, новые сверху, до 100",
+  callers: { ui: true },
+  db: { read: ["requests", "approvals", "people"] },
   args: {},
   handler: async (ctx) => {
     const { id } = employee(ctx.actor);
-    return ctx.db
-      .query("requests")
-      .withIndex("by_author", (q) => q.eq("author", id))
-      .order("desc")
-      .take(100);
+    const requests = await ctx.db.query("requests").withIndex("by_author", (q) => q.eq("author", id)).order("desc").take(100);
+    return Promise.all(requests.map((request) => rowOf(ctx, request)));
   },
 });
 
-/** Убрали из согласующих, значит, присланные раньше заявки он тоже не видит и не решает. */
-const isApprover = async (ctx: Pick<QueryCtx<typeof schema>, "db">, userId: string): Promise<boolean> =>
-  (await ctx.db.query("approvers").withIndex("by_user", (q) => q.eq("userId", userId)).first()) !== null;
-
-export const inbox = query({
+/** Раздел администратора: все заявки пространства, чтобы увидеть, что и у кого застряло. */
+export const all = query({
+  docs: "Все заявки, новые сверху, до 200. Видит администратор",
+  callers: { ui: true },
+  db: { read: ["requests", "approvals", "people"] },
   args: {},
   handler: async (ctx) => {
-    const { id } = employee(ctx.actor);
-    if (!(await isApprover(ctx, id))) return [];
-    return ctx.db
-      .query("requests")
-      .withIndex("by_approver", (q) => q.eq("approver", id).eq("status", "new"))
-      .take(100);
+    admin(ctx.actor);
+    const requests = await ctx.db.query("requests").order("desc").take(200);
+    return Promise.all(requests.map((request) => rowOf(ctx, request)));
   },
 });
 
+/** Заявку видят автор, её согласующие и администратор. Что из действий доступно, решает сервер: экран только показывает кнопки. */
+export const get = query({
+  docs: "Заявка целиком: поля, ход согласования и что с ней можно сделать",
+  callers: { ui: true },
+  db: { read: ["requests", "approvals", "people", "types"] },
+  args: { id: v.id("requests") },
+  handler: async (ctx, { id }) => {
+    const me = employee(ctx.actor);
+    const request = await ctx.db.get("requests", id);
+    const steps = request ? await stepsOf(ctx, id) : [];
+    if (!request || (request.author !== me.id && !isAdmin(me) && !steps.some((s) => s.userId === me.id))) {
+      throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
+    }
+    const members = await membersOf(ctx, [request.author, ...steps.map((s) => s.userId)]);
+    const pending = request.status === "pending";
+    const type = request.type ? await ctx.db.get("types", request.type) : null;
+    return {
+      ...(await rowOf(ctx, request)),
+      mode: request.mode,
+      // «Подать заново» открывает ту же форму, если тип ещё есть; у своей заявки типа нет
+      type: type && !type.hidden ? type._id : undefined,
+      custom: !request.type,
+      steps: steps.map((s) => ({
+        id: s._id,
+        userId: s.userId,
+        name: members.get(s.userId)!.name,
+        photo: members.get(s.userId)!.src,
+        title: members.get(s.userId)!.title,
+        state: s.state,
+        comment: s.comment,
+        decidedAt: s.decidedAt,
+        undelivered: s.state === "waiting" && !!s.undelivered,
+      })),
+      isAuthor: request.author === me.id,
+      canDecide: pending && steps.some((s) => s.userId === me.id && s.state === "waiting"),
+      canReplace: pending && isAdmin(me),
+    };
+  },
+});
+
+const textOf = (text: string | undefined): string | undefined => {
+  if ((text ?? "").trim().length > LIMITS.text) throw new AppError(`Текст до ${LIMITS.text} символов`, { code: "bad_text" });
+  return text?.trim() || undefined;
+};
+
+/** Своя заявка включена, пока администратор её не выключил: строки настроек до первого изменения нет. */
+export const customAllowed = async (ctx: Ctx<{ db: { read: ["settings"] } }>): Promise<boolean> =>
+  (await ctx.db.query("settings").first())?.custom ?? true;
+
+/**
+ * Типовую заявку сотрудник только заполняет: согласующих и порядок сервер берёт из настроек типа.
+ * В своей заявке он называет их сам. Маршрут записан в заявке, поэтому правка типа уже поданных не трогает.
+ */
 export const create = mutation({
-  args: { kind: v.string(), startsOn: v.string(), endsOn: v.string(), approver: v.string(), comment: v.optional(v.string()) },
+  docs: "Подаёт заявку: типовую по id типа или свою с названием и согласующими. Бот пишет тем, чьё решение нужно первым",
+  callers: { ui: true, api: true },
+  db: { read: ["types", "approvers", "people", "settings"], write: ["requests", "approvals"] },
+  calls: ["notify.ask", "notify.close", "notify.result"],
+  args: {
+    type: v.optional(v.id("types")),
+    title: v.optional(v.string()),
+    text: v.optional(v.string()),
+    startsOn: v.optional(v.string()),
+    endsOn: v.optional(v.string()),
+    sum: v.optional(v.number()),
+    approvers: v.optional(v.array(v.string())),
+    mode: v.optional(v.string()),
+  },
+  returns: v.id("requests"),
   handler: async (ctx, args): Promise<Id<"requests">> => {
     const { id: author } = employee(ctx.actor);
-    if (!Object.hasOwn(KINDS, args.kind)) throw new AppError("Выберите тип заявки", { code: "bad_kind" });
-    if (!isDate(args.startsOn) || !isDate(args.endsOn)) throw new AppError("Укажите даты", { code: "bad_dates" });
-    if (args.startsOn < today()) throw new AppError("Дата начала уже прошла", { code: "bad_dates" });
-    if (args.endsOn < args.startsOn) throw new AppError("Дата окончания раньше даты начала", { code: "bad_dates" });
-    if (args.startsOn > addDays(today(), 365)) throw new AppError("Заявку подают не раньше чем за год", { code: "bad_dates" });
-    if ((args.comment ?? "").length > 500) throw new AppError("Комментарий до 500 символов", { code: "bad_comment" });
-    if (args.approver === author) throw new AppError("Себе заявку отправить нельзя", { code: "bad_approver" });
-    if (!(await isApprover(ctx, args.approver))) throw new AppError("Выберите согласующего из списка", { code: "bad_approver" });
+    const text = textOf(args.text);
+    let fields: Pick<Request, "type" | "title" | "emoji" | "startsOn" | "endsOn" | "sum" | "mode">;
+    let route: string[];
 
-    const id = await ctx.db.insert("requests", {
-      author,
-      approver: args.approver,
-      kind: args.kind,
-      startsOn: args.startsOn,
-      endsOn: args.endsOn,
-      comment: args.comment?.trim() || undefined,
-      status: "new",
-    });
-    await ctx.scheduler.runAfter(0, internal.notify.ask, { id });
+    if (args.type !== undefined) {
+      const type = await ctx.db.get("types", args.type);
+      if (!type || type.hidden) throw new AppError("Такой заявки больше нет, выберите другую", { code: "bad_type" });
+      route = (await routeOf(ctx, type._id)).map((r) => r.userId).filter((userId) => userId !== author);
+      if (route.length === 0) throw new AppError("Эту заявку согласуете только вы. Подайте свою и выберите согласующего", { code: "no_approver" });
+      if (type.dates) {
+        if (!args.startsOn || !args.endsOn || !isDate(args.startsOn) || !isDate(args.endsOn)) throw new AppError("Укажите даты", { code: "bad_dates" });
+        if (args.endsOn < args.startsOn) throw new AppError("Дата окончания раньше даты начала", { code: "bad_dates" });
+        if (daysIn(args.startsOn, args.endsOn) > LIMITS.days) throw new AppError("Период не длиннее года", { code: "bad_dates" });
+      }
+      if (type.sum && (!Number.isInteger(args.sum) || args.sum! < 1 || args.sum! > LIMITS.sum)) {
+        throw new AppError("Сумма в рублях, без копеек", { code: "bad_sum" });
+      }
+      if (!type.dates && !type.sum && !text) throw new AppError("Напишите, что нужно", { code: "bad_text" });
+      fields = {
+        type: type._id,
+        title: type.title,
+        emoji: type.emoji,
+        startsOn: type.dates ? args.startsOn : undefined,
+        endsOn: type.dates ? args.endsOn : undefined,
+        sum: type.sum ? args.sum : undefined,
+        mode: type.mode,
+      };
+    } else {
+      if (!(await customAllowed(ctx))) throw new AppError("Подать можно только типовую заявку", { code: "bad_type" });
+      const title = (args.title ?? "").trim();
+      if (!title || title.length > LIMITS.title) throw new AppError(`Название от 1 до ${LIMITS.title} символов`, { code: "bad_title" });
+      route = args.approvers ?? [];
+      if (route.length === 0) throw new AppError("Выберите, кто согласует", { code: "bad_approver" });
+      if (route.length > LIMITS.approvers) throw new AppError(`Согласующих не больше ${LIMITS.approvers}`, { code: "bad_approver" });
+      if (new Set(route).size !== route.length) throw new AppError("Сотрудник согласует один раз", { code: "bad_approver" });
+      if (route.includes(author)) throw new AppError("Свою заявку согласовать нельзя", { code: "bad_approver" });
+      for (const userId of route) {
+        if (!(await isMember(ctx, userId))) throw new AppError("Согласующим может быть только сотрудник", { code: "bad_approver" });
+      }
+      const mode = args.mode ?? "chain";
+      if (!Object.hasOwn(MODES, mode)) throw new AppError("Выберите порядок согласования", { code: "bad_mode" });
+      fields = { title, emoji: CUSTOM_EMOJI, mode };
+    }
+
+    const id = await ctx.db.insert("requests", { author, ...fields, text, status: "pending" });
+    await start(ctx, id, route, fields.mode);
     return id;
   },
 });
 
-type Outcome = "done" | "foreign" | "closed";
-
-/** Решение по заявке. Один путь для кнопки под сообщением и для окна приложения. */
-async function settle(ctx: MutationCtx<typeof schema>, id: Id<"requests">, userId: string, approve: boolean): Promise<Outcome> {
-  const request = await ctx.db.get("requests", id);
-  if (!request || request.approver !== userId || !(await isApprover(ctx, userId))) return "foreign";
-  if (request.status !== "new") return "closed";
-  const eve = at(addDays(request.startsOn, -1), 9);
-  if (approve && eve > Date.now()) {
-    const reminder = await ctx.scheduler.runAt(eve, internal.notify.remind, { id });
-    await ctx.db.patch("requests", id, { status: "approved", reminder });
-  } else {
-    await ctx.db.patch("requests", id, { status: approve ? "approved" : "rejected" });
-  }
-  await ctx.scheduler.runAfter(0, internal.notify.changed, { id });
-  return "done";
-}
-
-export const decide = mutation({
-  args: { id: v.id("requests"), approve: v.boolean() },
-  handler: async (ctx, args): Promise<void> => {
-    const { id: userId } = employee(ctx.actor);
-    const outcome = await settle(ctx, args.id, userId, args.approve);
-    if (outcome === "foreign") throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
-    if (outcome === "closed") throw new AppError("По заявке уже есть решение", { code: "closed", status: 409 });
-  },
-});
-
-export const decideByButton = internalMutation({
-  args: { id: v.id("requests"), userId: v.string(), approve: v.boolean() },
-  handler: (ctx, args): Promise<Outcome> => settle(ctx, args.id, args.userId, args.approve),
-});
-
 export const cancel = mutation({
+  docs: "Отзывает свою заявку, пока по ней нет решения. Бот убирает кнопки у согласующих",
+  callers: { ui: true },
+  db: { write: ["requests", "approvals"] },
+  calls: ["notify.ask", "notify.close", "notify.result"],
   args: { id: v.id("requests") },
-  handler: async (ctx, args): Promise<void> => {
-    const { id: userId } = employee(ctx.actor);
-    const request = await ctx.db.get("requests", args.id);
-    if (!request || request.author !== userId) throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
-    if (request.status !== "new" && request.status !== "approved") return;
-    if (request.reminder) await ctx.scheduler.cancel(request.reminder);
-    await ctx.db.patch("requests", args.id, { status: "canceled", reminder: null });
-    await ctx.scheduler.runAfter(0, internal.notify.changed, { id: args.id });
-  },
-});
-
-/** Заявки, которые ждут решения. Администратор видит все: по ним он меняет согласующего. */
-export const waiting = query({
-  args: {},
-  handler: async (ctx) => {
-    admin(ctx.actor);
-    return ctx.db.query("requests").withIndex("by_status", (q) => q.eq("status", "new")).take(200);
-  },
-});
-
-/** Согласующего убрали или он в отпуске: заявку решит другой, бот напишет ему заново. */
-export const reassign = mutation({
-  args: { id: v.id("requests"), approver: v.string() },
-  handler: async (ctx, args): Promise<void> => {
-    admin(ctx.actor);
-    const request = await ctx.db.get("requests", args.id);
-    if (!request) throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
-    if (request.status !== "new") throw new AppError("Заявка решения не ждёт", { code: "closed", status: 409 });
-    if (request.approver === args.approver) return;
-    if (request.author === args.approver) throw new AppError("Себе заявку не согласуют", { code: "bad_approver" });
-    if (!(await isApprover(ctx, args.approver))) throw new AppError("Выберите согласующего из списка", { code: "bad_approver" });
-    await ctx.db.patch("requests", args.id, { approver: args.approver, messageId: null, undelivered: null });
-    await ctx.scheduler.runAfter(0, internal.notify.ask, { id: args.id });
-  },
-});
-
-/** Бот не смог написать согласующему: заявитель отправляет заявку ещё раз. */
-export const resend = mutation({
-  args: { id: v.id("requests") },
-  handler: async (ctx, args): Promise<void> => {
-    const { id: userId } = employee(ctx.actor);
-    const request = await ctx.db.get("requests", args.id);
-    if (!request || request.author !== userId) throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
-    if (request.status !== "new" || !request.undelivered) return;
-    await ctx.db.patch("requests", args.id, { undelivered: null });
-    await ctx.scheduler.runAfter(0, internal.notify.ask, { id: args.id });
+  handler: async (ctx, { id }): Promise<void> => {
+    const me = employee(ctx.actor);
+    const request = await ctx.db.get("requests", id);
+    if (!request || request.author !== me.id) throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
+    if (request.status !== "pending") throw new AppError("По заявке уже есть решение", { code: "closed", status: 409 });
+    await finish(ctx, id, "canceled", await stepsOf(ctx, id));
   },
 });
 
 export const byId = internalQuery({
+  docs: "Заявка с ходом согласования и именами: её читают сообщения бота",
+  db: { read: ["requests", "approvals", "people"] },
   args: { id: v.id("requests") },
-  handler: (ctx, args) => ctx.db.get("requests", args.id),
-});
-
-export const sent = internalMutation({
-  args: { id: v.id("requests"), approver: v.string(), messageId: v.number(), authorName: v.string() },
-  handler: async (ctx, args) => {
-    const request = await ctx.db.get("requests", args.id);
-    if (request?.approver !== args.approver) return; // пока бот писал, согласующего сменили
-    await ctx.db.patch("requests", args.id, { messageId: args.messageId, authorName: args.authorName, undelivered: null });
-  },
-});
-
-export const markUndelivered = internalMutation({
-  args: { id: v.id("requests") },
-  handler: async (ctx, args) => {
-    await ctx.db.patch("requests", args.id, { undelivered: true });
+  handler: async (ctx, { id }) => {
+    const request = await ctx.db.get("requests", id);
+    if (!request) return null;
+    const steps = await stepsOf(ctx, id);
+    const members = await membersOf(ctx, [request.author, ...steps.map((s) => s.userId)]);
+    return { ...request, authorName: members.get(request.author)!.name, steps: steps.map((s) => ({ ...s, name: members.get(s.userId)!.name })) };
   },
 });

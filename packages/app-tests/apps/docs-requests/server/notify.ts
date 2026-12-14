@@ -1,39 +1,41 @@
-import { PachcaError, v, type Doc } from "@pachca/app-sdk/server";
+import { PachcaError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import type schema from "../schema";
-import { daysIn, period } from "../shared/dates";
-import { KINDS, STATUSES } from "../shared/kinds";
-import { fullName } from "./lib/people";
+import { facts, STATUSES } from "../shared/requests";
 
-const summary = (r: Doc<typeof schema, "requests">): string =>
-  `${KINDS[r.kind]}, ${period(r.startsOn, r.endsOn)}, дней: ${daysIn(r.startsOn, r.endsOn)}${r.comment ? `\n${r.comment}` : ""}`;
+type Card = { title: string; emoji: string; text?: string; startsOn?: string; endsOn?: string; sum?: number };
+
+/** Заявка в сообщении бота: значок с названием, главное одной строкой, текст сотрудника цитатой. */
+const card = (r: Card): string =>
+  [`**${r.emoji} ${r.title}**`, facts(r), r.text?.split("\n").map((line) => `> ${line}`).join("\n")].filter(Boolean).join("\n");
 
 const RETRY_MS = 60_000;
 
-/** Новая заявка: личное сообщение согласующему с кнопками. */
+/** Заявка дошла до согласующего: личное сообщение с кнопками. */
 export const ask = internalAction({
-  args: { id: v.id("requests"), attempt: v.optional(v.number()) },
+  docs: "Пишет согласующему о заявке с кнопками; если Пачка просит подождать, повторяет позже",
+  pachca: { bot: ["messages:create"] },
+  calls: ["approvals.byId", "requests.byId", "notify.ask", "approvals.markUndelivered", "approvals.sent"],
+  args: { id: v.id("approvals"), attempt: v.optional(v.number()) },
   handler: async (ctx, { id, attempt = 1 }): Promise<void> => {
-    const request = await ctx.runQuery(internal.requests.byId, { id });
-    if (!request || request.status !== "new" || request.messageId) return;
+    const step = await ctx.runQuery(internal.approvals.byId, { id });
+    if (!step || step.state !== "waiting" || step.messageId) return;
+    const request = await ctx.runQuery(internal.requests.byId, { id: step.request });
+    if (!request || request.status !== "pending") return;
     let messageId: number;
-    let authorName: string;
     try {
-      const { data: author } = await ctx.pachca.bot.users.getUser({ path: { id: Number(request.author) } });
-      authorName = fullName(author);
       const { data: message } = await ctx.pachca.bot.messages.createMessage({
         body: {
           message: {
             entityType: "user",
-            entityId: Number(request.approver),
-            content: `${authorName} просит согласовать заявку\n${summary(request)}`,
+            entityId: Number(step.userId),
+            content: `${request.authorName} просит согласовать заявку\n${card(request)}`,
             buttons: [
               [
-                { text: "Согласовать", data: `approve:${id}` },
-                { text: "Отклонить", data: `reject:${id}` },
+                { text: "Согласовать", data: `approve:${request._id}` },
+                { text: "Отклонить", data: `reject:${request._id}` },
               ],
-              [{ text: "Открыть заявки", url: ctx.app.url }],
+              [{ text: "Открыть заявку", url: `${ctx.app.url}/inbox/${request._id}` }],
             ],
           },
         },
@@ -44,50 +46,75 @@ export const ask = internalAction({
         await ctx.scheduler.runAfter(RETRY_MS, internal.notify.ask, { id, attempt: attempt + 1 });
         return;
       }
-      await ctx.runMutation(internal.requests.markUndelivered, { id });
+      await ctx.runMutation(internal.approvals.markUndelivered, { id });
       throw e; // причина останется в журнале
     }
-    await ctx.runMutation(internal.requests.sent, { id, approver: request.approver, messageId, authorName });
+    await ctx.runMutation(internal.approvals.sent, { id, messageId });
   },
 });
 
-/** Решение или отзыв: сообщение согласующему остаётся без кнопок, заявитель узнаёт решение. */
-export const changed = internalAction({
-  args: { id: v.id("requests") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const request = await ctx.runQuery(internal.requests.byId, { id });
+/** Решение принято, заявку отозвали или согласующего заменили: кнопки под его сообщением больше не нужны. */
+export const close = internalAction({
+  docs: "Убирает кнопки из сообщения согласующему и дописывает, чем закончилось",
+  pachca: { bot: ["messages:update"] },
+  calls: ["approvals.byId", "requests.byId", "notify.close", "approvals.closed"],
+  args: { id: v.id("approvals"), attempt: v.optional(v.number()) },
+  handler: async (ctx, { id, attempt = 1 }): Promise<void> => {
+    const step = await ctx.runQuery(internal.approvals.byId, { id });
+    if (!step?.messageId || step.state === "waiting") return;
+    const request = await ctx.runQuery(internal.requests.byId, { id: step.request });
     if (!request) return;
-    const status = STATUSES[request.status];
-    if (request.messageId) {
-      try {
-        await ctx.pachca.bot.messages.updateMessage({
-          path: { id: request.messageId },
-          body: { message: { content: `${request.authorName ?? "Заявка"}: ${summary(request)}\n**${status}**`, buttons: [] } },
-        });
-      } catch (e) {
-        if (!(e instanceof PachcaError)) throw e; // сообщение удалили: заявитель всё равно узнает решение
+    const verdict =
+      step.state === "approved"
+        ? "Вы согласовали"
+        : step.state === "rejected"
+          ? "Вы отклонили"
+          : step.state === "replaced"
+            ? "Заявку передали другому согласующему"
+            : request.status === "canceled"
+              ? "Автор отозвал заявку"
+              : `Решение уже принято: ${STATUSES[request.status]!.toLowerCase()}`;
+    try {
+      await ctx.pachca.bot.messages.updateMessage({
+        path: { id: step.messageId },
+        body: { message: { content: `Заявка от ${request.authorName}\n${card(request)}\n**${verdict}**`, buttons: [] } },
+      });
+    } catch (e) {
+      if (!(e instanceof PachcaError)) throw e;
+      if (e.status === 429 && attempt < 3) {
+        await ctx.scheduler.runAfter(RETRY_MS, internal.notify.close, { id, attempt: attempt + 1 });
+        return;
       }
+      // сообщение удалили: править нечего
     }
-    if (request.status === "canceled") return;
-    await ctx.pachca.bot.messages.createMessage({
-      body: { message: { entityType: "user", entityId: Number(request.author), content: `${summary(request)}\n**${status}**` } },
-    });
+    await ctx.runMutation(internal.approvals.closed, { id });
   },
 });
 
-/** Накануне первого дня: напоминание заявителю и согласующему. */
-export const remind = internalAction({
+/** Итог автору. Об отказе пишет, кто отклонил и почему. */
+export const result = internalAction({
+  docs: "Сообщает автору, чем закончилось согласование",
+  pachca: { bot: ["messages:create"] },
+  calls: ["requests.byId"],
   args: { id: v.id("requests") },
   handler: async (ctx, { id }): Promise<void> => {
     const request = await ctx.runQuery(internal.requests.byId, { id });
-    if (!request || request.status !== "approved") return;
-    const content = `Завтра начинается: ${summary(request)}\n${request.authorName ?? ""}`;
-    for (const userId of [request.author, request.approver]) {
-      try {
-        await ctx.pachca.bot.messages.createMessage({ body: { message: { entityType: "user", entityId: Number(userId), content } } });
-      } catch (e) {
-        if (!(e instanceof PachcaError)) throw e; // одному написать не удалось, второй напоминание получит
-      }
-    }
+    if (!request || (request.status !== "approved" && request.status !== "rejected")) return;
+    const refusal = request.steps.find((s) => s.state === "rejected");
+    const lines = [
+      request.status === "approved" ? "Вашу заявку согласовали" : "Вашу заявку отклонили",
+      card(request),
+      refusal && `${refusal.name}: ${refusal.comment ?? "без комментария"}`,
+    ];
+    await ctx.pachca.bot.messages.createMessage({
+      body: {
+        message: {
+          entityType: "user",
+          entityId: Number(request.author),
+          content: lines.filter(Boolean).join("\n"),
+          buttons: [[{ text: "Открыть заявку", url: `${ctx.app.url}/requests/${id}` }]],
+        },
+      },
+    });
   },
 });

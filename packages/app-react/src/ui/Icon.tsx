@@ -3,7 +3,7 @@ import { cx } from "./internal/cx.js";
 import { ICONS, type IconName } from "./icons.js";
 
 export interface IconProps extends Base<SVGSVGElement> {
-  /** Имя значка из набора: `plus`, `trash-2`, `calendar`. Других имён нет, весь набор ниже */
+  /** Имя значка из набора: `plus`, `trash`, `calendar`. Других имён нет, весь набор в `icons.d.ts` рядом */
   name: IconName;
   /** Сторона в пикселях. @default 20 */
   size?: 12 | 14 | 16 | 18 | 20 | 24 | 28;

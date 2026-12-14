@@ -68,7 +68,10 @@ const RU_TO_EN: Record<string, string> = {
 	'Бот задач': 'Tasks bot',
 	'Заметки': 'Notes',
 	'Заметки команды': 'Team notes',
+	'Менеджеры заказов': 'Order managers',
+	'Менеджеры, которые ведут заказы': 'Managers who handle orders',
 	'Таблица notes создана': 'Table notes created',
+	'Таблица exports создана': 'Table exports created',
 	'Бот релизов': 'Release bot',
 	'Заказ от {{ client }} на сумму {{ amount }} ₽': 'Order from {{ client }} for {{ amount }} ₽',
 	'{"client": "ООО Ромашка", "amount": 15000}': '{"client": "Acme Corp", "amount": 15000}',
@@ -88,6 +91,9 @@ const RU_TO_EN: Record<string, string> = {
 
 	// Example values — models
 	'Разработка': 'Development',
+	'отпуска': 'vacations',
+	'Созвон с клиентом': 'Call with the client',
+	'задачи': 'tasks',
 	'футболки': 't-shirts',
 	'Олег': 'Oleg',
 	'задач': 'task',

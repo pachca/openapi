@@ -1,134 +1,230 @@
-import { AppError, PachcaError, v } from "@pachca/app-sdk/server";
-import { internal } from "../_generated/api";
-import { internalAction, internalMutation, mutation, query } from "../_generated/server";
-import { addDays, isDate, today, until } from "../shared/dates";
-import { employee, isAdmin } from "./lib/access";
-import { namesOf } from "./people";
+import { AppError, v, type Doc, type Id } from "@pachca/app-sdk/server";
+import { mutation, query, type Ctx } from "../_generated/server";
+import type schema from "../schema";
+import { OFFSET_HOURS } from "../shared/dates";
+import { LIMITS } from "../shared/limits";
+import { employee, manages } from "./lib/access";
+import { audienceOf, invited, isOpen, membersOf, pollOf } from "./lib/polls";
 
-/** На сколько сотрудников рассчитан опрос. */
-const MAX_PEOPLE = 2000;
+type Reader = Ctx<{ db: { read: ["votes"] } }>;
 
-/** Последний опрос с ответами. Участники — все сотрудники, которые открывали приложение. */
-export const current = query({
+const votesOf = (ctx: Reader, poll: Id<"polls">) => ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll)).take(LIMITS.people * 3);
+
+/** Порядок вариантов «вразнобой»: у каждого сотрудника свой, но при каждом открытии один и тот же. */
+function scattered(seed: string): number {
+  let hash = 2166136261;
+  for (const char of seed) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return hash >>> 0;
+}
+
+const dayOf = (ms: number) => new Date(ms + OFFSET_HOURS * 3_600_000).toISOString().slice(0, 10);
+
+/** Все опросы, которые сотруднику видно: свои, на всю команду и те, куда его позвали. Каждый с вариантами для карточки. */
+export const list = query({
+  docs: "Список опросов: варианты, сколько уже ответили и ответили ли вы",
+  callers: { ui: true },
+  db: { read: ["polls", "options", "votes", "invites", "people"] },
   args: {},
   handler: async (ctx) => {
     const me = employee(ctx.actor);
-    const poll = await ctx.db.query("polls").order("desc").first();
-    if (!poll) return null;
-    const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", poll._id)).take(10);
-    const votes = await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll._id)).take(MAX_PEOPLE);
-    const people = await ctx.db.query("people").take(MAX_PEOPLE);
-    const voted = new Set(votes.map((vote) => vote.userId));
-    const answers = options.map((option) => ({ option, users: votes.filter((vote) => vote.option === option._id).map((vote) => vote.userId) }));
-    const names = await namesOf(ctx, answers.flatMap(({ users }) => users.slice(0, 3)));
-    return {
-      id: poll._id,
-      question: poll.question,
-      closesOn: poll.closesOn,
-      remindedOn: poll.remindedOn ?? null,
-      canRemind: poll.author === me.id || isAdmin(me),
-      total: votes.length,
-      waiting: people.filter((p) => !voted.has(p.userId)).length,
-      options: answers.map(({ option, users }) => ({
+    const polls = await ctx.db.query("polls").order("desc").take(100);
+    const team = (await ctx.db.query("people").take(LIMITS.people)).length;
+    const rows = [];
+    for (const poll of polls) {
+      const mine = poll.author === me.id;
+      const canVote = await invited(ctx, poll, me.id);
+      if (!canVote && !manages(me, poll.author)) continue;
+      const myVotes = await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll._id).eq("userId", me.id)).take(LIMITS.options);
+      const closed = !isOpen(poll);
+      // То же правило, что на экране опроса: до своего голоса и в анонимном опросе чужих голосов не видно
+      const showResults = closed || (!poll.anonymous && !poll.afterClose && (myVotes.length > 0 || !canVote));
+      const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", poll._id)).take(LIMITS.options);
+      // Лица первых ответивших. У анонимного опроса их нет: по ним видно, кто только что проголосовал
+      const first = poll.anonymous ? [] : await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll._id)).take(12);
+      const faces = [...new Set(first.map((vote) => vote.userId))].slice(0, 3);
+      const members = await membersOf(ctx, [poll.author, ...faces]);
+      rows.push({
+        id: poll._id,
+        question: poll.question,
+        author: members.get(poll.author)!.name,
+        mine,
+        closed,
+        closesAt: poll.closesAt,
+        closedAt: poll.closedAt,
+        created: poll._creationTime,
+        voters: poll.voters,
+        audience: poll.everyone ? team : (await audienceOf(ctx, poll)).length,
+        voted: myVotes.length > 0,
+        canVote,
+        multiple: poll.multiple,
+        anonymous: poll.anonymous,
+        quiz: poll.quiz,
+        showResults,
+        options: options.map((option) => ({
+          label: option.label,
+          votes: showResults ? option.votes : undefined,
+          mine: myVotes.some((vote) => vote.option === option._id),
+          // Правильный ответ викторины открыт тому, кто ответил, и всем после завершения
+          right: poll.quiz && showResults && (myVotes.length > 0 || closed) ? !!option.correct : undefined,
+        })),
+        faces: faces.map((userId) => ({ name: members.get(userId)!.name, src: members.get(userId)!.src })),
+      });
+    }
+    return rows;
+  },
+});
+
+/** Один опрос целиком. Чего сотруднику знать нельзя, того в ответе нет: у анонимного нет ни одного имени. */
+export const get = query({
+  docs: "Опрос с вариантами, итогами и участием, насколько их можно видеть сотруднику",
+  callers: { ui: true },
+  db: { read: ["polls", "options", "votes", "invites", "people"] },
+  files: "read",
+  args: { id: v.id("polls") },
+  handler: async (ctx, { id }) => {
+    const me = employee(ctx.actor);
+    const poll = await pollOf(ctx, id);
+    const canVote = await invited(ctx, poll, me.id);
+    const canManage = manages(me, poll.author);
+    if (!canVote && !canManage) throw new AppError("Этот опрос не для вас: участников выбирает его автор", { code: "forbidden", status: 403 });
+
+    const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.options);
+    const votes = await votesOf(ctx, id);
+    const mine = votes.filter((vote) => vote.userId === me.id).map((vote) => vote.option);
+    const closed = !isOpen(poll);
+    const showResults = closed || (!poll.anonymous && !poll.afterClose && (mine.length > 0 || !canVote));
+    const named = showResults && !poll.anonymous;
+    const audience = await audienceOf(ctx, poll);
+    const voters = [...new Set(votes.map((vote) => vote.userId))];
+    const members = await membersOf(ctx, [poll.author, ...audience, ...voters, ...options.flatMap((o) => (o.addedBy ? [o.addedBy] : []))]);
+    const person = (userId: string) => ({ id: userId, name: members.get(userId)!.name, src: members.get(userId)!.src, tags: members.get(userId)!.tags ?? [] });
+    if (poll.shuffle) options.sort((a, b) => scattered(`${me.id}:${a._id}`) - scattered(`${me.id}:${b._id}`));
+    const rightIds = options.filter((o) => o.correct).map((o) => o._id);
+    const reveal = poll.quiz && showResults && (mine.length > 0 || closed || !canVote);
+
+    const answers = [];
+    for (const option of options) {
+      const users = votes.filter((vote) => vote.option === option._id).map((vote) => vote.userId);
+      answers.push({
         id: option._id,
         label: option.label,
-        votes: users.length,
-        voters: users.slice(0, 3).map((user) => names.get(user) ?? ""),
-        mine: users.includes(me.id),
-      })),
+        image: option.image ? await ctx.files.url(option.image) : undefined,
+        votes: showResults ? users.length : undefined,
+        voters: named ? users.map(person) : undefined,
+        correct: reveal ? !!option.correct : undefined,
+        addedBy: option.addedBy && !poll.anonymous ? members.get(option.addedBy)!.name : undefined,
+      });
+    }
+
+    // Сколько человек ответило первыми по дням, накопительно
+    const days = new Map<string, number>();
+    if (showResults) {
+      for (const userId of voters) {
+        const day = dayOf(Math.min(...votes.filter((vote) => vote.userId === userId).map((vote) => vote._creationTime)));
+        days.set(day, (days.get(day) ?? 0) + 1);
+      }
+    }
+    let total = 0;
+    const turnout = [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, count]) => ({ day, voters: (total += count) }));
+
+    const sameSet = (chosen: Id<"options">[]) => chosen.length === rightIds.length && rightIds.every((right) => chosen.includes(right));
+    const answeredRight = reveal ? voters.filter((userId) => sameSet(votes.filter((vote) => vote.userId === userId).map((vote) => vote.option))).length : undefined;
+
+    return {
+      id,
+      question: poll.question,
+      description: poll.description,
+      // Пояснение открывается вместе с правильным ответом
+      explanation: reveal ? poll.explanation : undefined,
+      author: person(poll.author),
+      created: poll._creationTime,
+      link: `${ctx.app.url}/polls/${id}`,
+      everyone: poll.everyone,
+      chat: poll.chatId ? { id: poll.chatId, name: poll.chatName ?? "Чат" } : undefined,
+      multiple: poll.multiple,
+      anonymous: poll.anonymous,
+      addOptions: poll.addOptions,
+      revote: poll.revote,
+      quiz: poll.quiz,
+      afterClose: poll.afterClose,
+      remindsAt: poll.remindsAt,
+      closed,
+      closesAt: poll.closesAt,
+      closedAt: poll.closedAt,
+      canVote,
+      canManage,
+      reminders: poll.reminders,
+      remindedAt: poll.remindedAt,
+      mine,
+      showResults,
+      voters: voters.length,
+      audience: audience.length,
+      options: answers,
+      turnout,
+      answeredRight,
+      // У анонимного опроса список молчащих выдал бы, кто проголосовал только что, а по нему и за что
+      waiting: canManage && !poll.anonymous ? audience.filter((userId) => !voters.includes(userId)).map(person) : undefined,
+      waitingCount: audience.filter((userId) => !voters.includes(userId)).length,
     };
   },
 });
 
-/** Один голос на сотрудника. До конца опроса его можно поменять. */
+/** Голос сотрудника. Повторный заменяет прежний, если опрос это разрешает. */
 export const vote = mutation({
-  args: { option: v.id("options") },
-  handler: async (ctx, args): Promise<void> => {
-    const { id: userId } = employee(ctx.actor);
-    const option = await ctx.db.get("options", args.option);
-    const poll = option && (await ctx.db.get("polls", option.poll));
-    if (!option || !poll) throw new AppError("Опрос не найден", { code: "not_found", status: 404 });
-    if (poll.closesOn < today()) throw new AppError("Опрос уже закончился", { code: "closed", status: 409 });
-    const known = await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll._id).eq("userId", userId)).first();
-    if (known) await ctx.db.patch("votes", known._id, { option: args.option });
-    else await ctx.db.insert("votes", { poll: poll._id, option: args.option, userId });
-  },
-});
-
-/** Новый вопрос становится текущим опросом. Прежние ответы остаются в базе. */
-export const create = mutation({
-  args: { question: v.string(), options: v.array(v.string()), closesOn: v.string() },
+  docs: "Голос сотрудника за один или несколько вариантов",
+  callers: { ui: true },
+  db: { read: ["invites"], write: ["votes", "polls", "options"] },
+  args: { id: v.id("polls"), options: v.array(v.id("options")) },
   handler: async (ctx, args): Promise<void> => {
     const me = employee(ctx.actor);
-    if (!isAdmin(me)) throw new AppError("Вопрос задаёт администратор пространства", { code: "forbidden", status: 403 });
-    const question = args.question.trim();
-    const labels = [...new Set(args.options.map((label) => label.trim()).filter(Boolean))];
-    if (!question || question.length > 200) throw new AppError("Вопрос до 200 символов", { code: "bad_question" });
-    if (labels.length < 2 || labels.length > 10) throw new AppError("Нужно от двух до десяти разных вариантов", { code: "bad_options" });
-    if (labels.some((label) => label.length > 100)) throw new AppError("Вариант до 100 символов", { code: "bad_options" });
-    if (!isDate(args.closesOn) || args.closesOn < today()) throw new AppError("День окончания уже прошёл", { code: "bad_date" });
-    if (args.closesOn > addDays(today(), 365)) throw new AppError("Опрос идёт не дольше года", { code: "bad_date" });
-    const poll = await ctx.db.insert("polls", { question, closesOn: args.closesOn, author: me.id });
-    for (const label of labels) await ctx.db.insert("options", { poll, label });
+    const poll = await pollOf(ctx, args.id);
+    if (!isOpen(poll)) throw new AppError("Опрос уже завершён", { code: "closed", status: 409 });
+    if (!(await invited(ctx, poll, me.id))) throw new AppError("Этот опрос не для вас", { code: "forbidden", status: 403 });
+
+    const chosen = [...new Set(args.options)];
+    if (chosen.length === 0 || (!poll.multiple && chosen.length > 1)) throw new AppError("Выберите вариант ответа", { code: "bad_vote" });
+    for (const id of chosen) {
+      const option = await ctx.db.get("options", id);
+      if (option?.poll !== poll._id) throw new AppError("Такого варианта больше нет", { code: "not_found", status: 404 });
+    }
+
+    const before = await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll._id).eq("userId", me.id)).take(LIMITS.options);
+    if (before.length > 0 && !poll.revote) throw new AppError("В этом опросе голос не меняют", { code: "voted", status: 409 });
+    // Оставшиеся варианты не переписываем: по ним считается, когда сотрудник ответил впервые
+    const count = async (id: Id<"options">, step: number) => {
+      const option = await ctx.db.get("options", id);
+      if (option) await ctx.db.patch("options", id, { votes: Math.max(0, option.votes + step) });
+    };
+    for (const vote of before) {
+      if (chosen.includes(vote.option)) continue;
+      await ctx.db.delete("votes", vote._id);
+      await count(vote.option, -1);
+    }
+    for (const option of chosen) {
+      if (before.some((vote) => vote.option === option)) continue;
+      await ctx.db.insert("votes", { poll: poll._id, option, userId: me.id });
+      await count(option, 1);
+    }
+    if (before.length === 0) await ctx.db.patch("polls", poll._id, { voters: poll.voters + 1 });
   },
 });
 
-/** Напоминание тем, кто открывал опрос и не ответил. Не чаще раза в день. */
-export const remind = mutation({
-  args: { id: v.id("polls") },
-  handler: async (ctx, { id }): Promise<void> => {
+/** Свой вариант участника. */
+export const addOption = mutation({
+  docs: "Добавляет вариант ответа от участника, если опрос это разрешает",
+  callers: { ui: true },
+  db: { read: ["invites", "polls"], write: ["options"] },
+  args: { id: v.id("polls"), label: v.string() },
+  handler: async (ctx, args): Promise<void> => {
     const me = employee(ctx.actor);
-    const poll = await ctx.db.get("polls", id);
-    if (!poll) throw new AppError("Опрос не найден", { code: "not_found", status: 404 });
-    if (poll.author !== me.id && !isAdmin(me)) throw new AppError("Напоминает автор опроса", { code: "forbidden", status: 403 });
-    if (poll.closesOn < today()) throw new AppError("Опрос уже закончился", { code: "closed", status: 409 });
-    if (poll.remindedOn === today()) throw new AppError("Сегодня уже напоминали", { code: "reminded", status: 409 });
-    const votes = await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", id)).take(MAX_PEOPLE);
-    const voted = new Set(votes.map((vote) => vote.userId));
-    const people = await ctx.db.query("people").take(MAX_PEOPLE);
-    await ctx.db.patch("polls", id, { remindedOn: today() });
-    const content = `Ждём ваш ответ: ${poll.question}\nОпрос открыт ${until(poll.closesOn, today())}`;
-    const waiting = people.map((p) => p.userId).filter((userId) => !voted.has(userId));
-    for (let i = 0; i < waiting.length; i += PORTION) {
-      await ctx.scheduler.runAfter(0, internal.polls.ping, { userIds: waiting.slice(i, i + PORTION), content });
-    }
-  },
-});
-
-const PORTION = 20;
-const PAUSE_MS = 60_000;
-
-/** Порция напоминаний. Одному написать не удалось, остальным сообщения придут. */
-export const ping = internalAction({
-  args: { userIds: v.array(v.string()), content: v.string(), attempt: v.optional(v.number()) },
-  handler: async (ctx, { userIds, content, attempt = 1 }): Promise<void> => {
-    for (const [i, userId] of userIds.entries()) {
-      try {
-        const { data: user } = await ctx.pachca.bot.users.getUser({ path: { id: Number(userId) } });
-        if (user.suspended || user.role === "guest" || user.role === "multi_guest") {
-          await ctx.runMutation(internal.polls.forget, { userId });
-          continue;
-        }
-        await ctx.pachca.bot.messages.createMessage({
-          body: { message: { entityType: "user", entityId: user.id, content, buttons: [[{ text: "Ответить", url: ctx.app.url }]] } },
-        });
-      } catch (e) {
-        if (!(e instanceof PachcaError)) throw e;
-        if (e.status === 404) await ctx.runMutation(internal.polls.forget, { userId });
-        if (e.status !== 429) continue;
-        // Слишком часто: остаток порции отправим позже, не больше пяти попыток
-        if (attempt < 5) await ctx.scheduler.runAfter(PAUSE_MS * attempt, internal.polls.ping, { userIds: userIds.slice(i), content, attempt: attempt + 1 });
-        return;
-      }
-    }
-  },
-});
-
-/** Сотрудника удалили, приостановили или сделали гостем: ответа от него больше не ждём. */
-export const forget = internalMutation({
-  args: { userId: v.string() },
-  handler: async (ctx, { userId }): Promise<void> => {
-    const person = await ctx.db.query("people").withIndex("by_user", (q) => q.eq("userId", userId)).first();
-    if (person) await ctx.db.delete("people", person._id);
+    const poll: Doc<typeof schema, "polls"> = await pollOf(ctx, args.id);
+    if (!isOpen(poll)) throw new AppError("Опрос уже завершён", { code: "closed", status: 409 });
+    if (!poll.addOptions || !(await invited(ctx, poll, me.id))) throw new AppError("Свои варианты здесь не добавляют", { code: "forbidden", status: 403 });
+    const label = args.label.trim();
+    if (!label || label.length > LIMITS.option) throw new AppError(`Вариант до ${LIMITS.option} символов`, { code: "bad_option" });
+    const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", poll._id)).take(LIMITS.options);
+    if (options.length >= LIMITS.options) throw new AppError(`Вариантов уже ${LIMITS.options}, больше нельзя`, { code: "full", status: 409 });
+    if (options.some((o) => o.label.toLowerCase() === label.toLowerCase())) throw new AppError("Такой вариант уже есть", { code: "taken", status: 409 });
+    await ctx.db.insert("options", { poll: poll._id, order: Math.max(...options.map((o) => o.order)) + 1, label, addedBy: me.id, votes: 0 });
   },
 });

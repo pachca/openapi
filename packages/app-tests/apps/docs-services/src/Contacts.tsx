@@ -16,13 +16,13 @@ export function Contacts() {
         <Input label="Имя контакта" hideLabel placeholder="Имя контакта" required {...form.field("text")} />
       </Form>
       {found && (
-        <List label="Контакты" empty={<Empty title="Никого не нашли" />}>
+        <List ariaLabel="Контакты" empty={<Empty title="Никого не нашли" />}>
           {found.map((c) => (
             <ListItem
               key={c.id}
               title={c.name}
               end={
-                <Button size="sm" busy={deal.isRunning} onClick={() => deal.start({ contact: c.id, title: "Новая сделка" })}>
+                <Button busy={deal.isRunning} onClick={() => deal.start({ contact: c.id, title: "Новая сделка" })}>
                   Создать сделку
                 </Button>
               }

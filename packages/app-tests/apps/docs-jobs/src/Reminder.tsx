@@ -25,7 +25,7 @@ export function Reminder() {
           </Row>
         </Form>
       </Card>
-      <List label="Напоминания" empty="Напоминаний нет">
+      <List ariaLabel="Напоминания" empty="Напоминаний нет">
         {reminders?.map((r) => (
           <ListItem key={r._id} title={r.text} meta={new Date(r.at).toLocaleString("ru")} />
         ))}

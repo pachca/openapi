@@ -92,7 +92,7 @@ export const TOOL_PREFIX = 'pachca_';
  * build fails when a name of the set does not match this pattern whole.
  */
 export const TOOL_NAME_IN_PROSE =
-  /\b(?:get|list|search|read|send|reply|create|update|save|delete|remove|add|pin|unpin|open|answer|archive|unarchive|leave|export|download|request|react|recreate|reissue|rotate|self|mark|set|submit|handle)_[a-z_]+\b/g;
+  /\b(?:get|list|search|read|call|send|reply|create|update|save|delete|remove|add|pin|unpin|open|answer|archive|unarchive|leave|export|download|request|react|recreate|reissue|rotate|self|mark|set|submit|handle)_[a-z_]+\b/g;
 
 export type ToolKind = 'read' | 'write';
 
@@ -849,6 +849,9 @@ export const REFUSALS: Record<string, string> = {
     'about the id: `message_deleted`, the message was deleted; `export_file_not_found`, the archive is not ' +
     'ready yet. Otherwise find the id with a search or list tool rather than guessing a neighbouring ' +
     'number.',
+  '405':
+    'The app function changes data, and read_app_function only reads: call it with call_app_function, ' +
+    'after the person agrees if it changes something of theirs.',
   '409':
     'Conflicts with what is already there: the code, key and payload say what, and the method’s ' +
     'description says what to do next — the existing object to edit instead, the values to leave out. Do ' +
@@ -866,6 +869,10 @@ export const REFUSALS: Record<string, string> = {
     'Rate limited: wait as long as the refusal says before repeating. Sending faster will not get the ' +
     'message through, and every call made while the daily cap on one sender’s messages to one chat ' +
     'holds lengthens its block, up to a day.',
+  '500':
+    'The app function itself failed (`function_error`) or answered outside its own schema ' +
+    '(`invalid_result`). The same call will most likely fail again: tell the person, the app author sees ' +
+    'the details in the app log. The action may have gone through: check with a read before repeating.',
   '502':
     'The service behind the method did not answer: try once more, then tell the person. Nothing was changed, ' +
     'unless the description of the method says what could have been.',

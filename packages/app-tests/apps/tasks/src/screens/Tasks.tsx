@@ -20,7 +20,7 @@ export function TasksScreen() {
     setError("");
     try {
       const file = picker.current?.files?.[0];
-      const image = file ? await pachca.files.upload(file, { createSession: api.tasks.uploadUrl, onProgress: setProgress }) : undefined;
+      const image = file ? await pachca.files.upload(api.tasks.uploadUrl, file, { onProgress: setProgress }) : undefined;
       await add({ text, image });
       setText("");
       if (picker.current) picker.current.value = "";

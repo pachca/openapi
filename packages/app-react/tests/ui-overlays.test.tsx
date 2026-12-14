@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import { StrictMode, act, useState, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -8,13 +9,16 @@ import { Dialog } from "../src/ui/Dialog.tsx";
 import { IconButton } from "../src/ui/IconButton.tsx";
 import { Kbd } from "../src/ui/Kbd.tsx";
 import { Menu } from "../src/ui/Menu.tsx";
-import { NavTab } from "../src/ui/NavTab.tsx";
+import { MessageInput } from "../src/ui/MessageInput.tsx";
 import { NavTabs } from "../src/ui/NavTabs.tsx";
+import { Page } from "../src/ui/Page.tsx";
 import { Popover } from "../src/ui/Popover.tsx";
 import { Tabs } from "../src/ui/Tabs.tsx";
 import { Tooltip } from "../src/ui/Tooltip.tsx";
 import { confirm } from "../src/ui/confirm.tsx";
-import { useDialog } from "../src/ui/internal/dialogContext.ts";
+import { useDialog } from "../src/ui/internal/dialogContext.tsx";
+import { applyHostControls } from "../src/ui/internal/hostControls.ts";
+import { ICONS } from "../src/ui/icons.ts";
 import { toast } from "../src/ui/toast.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -93,7 +97,7 @@ const open = async (trigger: string) => {
 test("IconButton: подпись это имя кнопки, промис занимает кнопку и второй раз не вызывает", async () => {
   const job = later();
   let calls = 0;
-  await render(<IconButton icon="trash-2" label="Удалить" tone="danger" onClick={() => (calls++, job.promise)} />);
+  await render(<IconButton icon="trash" label="Удалить" danger onClick={() => (calls++, job.promise)} />);
   const button = $("button");
   assert.equal(button.getAttribute("aria-label"), "Удалить");
   assert.equal(button.getAttribute("type"), "button");
@@ -116,6 +120,29 @@ test("IconButton: ссылка роутера вместо кнопки", async 
   assert.equal(all("svg", link).length, 1);
   await press(link);
   assert.equal(clicked, 1);
+});
+
+test("IconButton: размеры 24, 28 и 36 и цвета: серый, цвета текста, основной, красный", async () => {
+  await render(
+    <>
+      <IconButton icon="x" label="Убрать адрес" size={36} />
+      <IconButton icon="panel-left" label="Разделы" tone="default" />
+      <IconButton icon="star" label="В избранное" tone="primary" size={24} />
+      <IconButton icon="settings" label="Настройки" />
+    </>
+  );
+  const [lg, plain, primary, muted] = all("button");
+  assert.equal(lg!.className, "pui-icon-button pui-icon-button-lg");
+  assert.equal(plain!.className, "pui-icon-button pui-icon-button-md pui-icon-button-default");
+  assert.equal(primary!.className, "pui-icon-button pui-icon-button-sm pui-icon-button-primary");
+  assert.equal(muted!.className, "pui-icon-button pui-icon-button-md");
+  const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  assert.ok(css.includes(".pui-icon-button-lg { padding: 8px; }"));
+  assert.ok(css.includes(".pui-icon-button-default { color: var(--pui-foreground); }"));
+  assert.ok(css.includes(".pui-icon-button-danger:hover { background: var(--pui-destructive-banner); }"));
+  // Поиск в списке рисуется как поиск в шапке: тот же .pui-search с лупой и крестиком
+  const choices = readFileSync("src/ui/css/50-choices.css", "utf8");
+  assert.ok(choices.includes(".pui-choice-search { flex: none; width: auto; margin: 8px; }"));
 });
 
 test("IconButton: подсказка под указателем через 300 мс, на касание её нет, нажатие её убирает", async () => {
@@ -191,6 +218,39 @@ test("Tooltip может стоять вокруг кнопки меню и вн
   assert.equal(all('[role="menuitem"]').length, 1);
 });
 
+test("Tooltip не встаёт под кнопки Пачки «⋯ ✕»: у правого края уходит под кнопку, левее и без кнопок над ней", async () => {
+  const html = document.documentElement;
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(80);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(28);
+  const side = async (left: number) => {
+    await wait(250);
+    await render(<IconButton key={left} icon="ellipsis" label="Действия" />);
+    const button = $("button");
+    button.getBoundingClientRect = () => new DOMRect(left, 70, 28, 28);
+    await point(button, "pointerover");
+    await wait(350);
+    const shown = $(".pui-tip").dataset.side;
+    await point(button, "pointerout");
+    await wait(200);
+    return shown;
+  };
+  const clear = () => {
+    html.removeAttribute("data-pachca-controls");
+    for (const name of ["top", "right", "width", "height"]) html.style.removeProperty(`--pachca-controls-${name}`);
+    history.replaceState(null, "", "/");
+  };
+  try {
+    history.replaceState(null, "", "/?controls=12,20,84,36");
+    applyHostControls(document);
+    assert.equal(await side(window.innerWidth - 60), "bottom", "над кнопкой подсказка зашла бы под угол");
+    assert.equal(await side(100), "top", "слева от угла места сверху хватает");
+    clear();
+    assert.equal(await side(window.innerWidth - 60), "top", "без кнопок Пачки угол свободен");
+  } finally {
+    clear();
+  }
+});
+
 // ───────────────────────────── Menu
 
 const dots = <IconButton icon="ellipsis" label="Действия" />;
@@ -200,7 +260,7 @@ test("Menu: пустые пункты и лишние черты пропада�
   await render(
     <Menu
       trigger={dots}
-      items={["divider", false, { label: "Изменить", icon: "pencil", onSelect: () => edited++ }, "divider", null, "divider", { label: "Удалить", tone: "red" }, undefined, "divider"]}
+      items={["divider", false, { label: "Изменить", icon: "edit", onSelect: () => edited++ }, "divider", null, "divider", { label: "Удалить", danger: true }, undefined, "divider"]}
     />
   );
   await open("button");
@@ -211,6 +271,63 @@ test("Menu: пустые пункты и лишние черты пропада�
   await wait(200);
   assert.equal(edited, 1);
   assert.equal(all('[role="menu"]').length, 0);
+});
+
+test("Menu: подпись группы над пунктами до черты, пустые подписи пропадают, стрелки её пропускают", async () => {
+  const chosen: string[] = [];
+  await render(
+    <Menu
+      trigger={<Button>Вид</Button>}
+      items={[
+        { group: "Сортировка" },
+        { label: "Сначала новые", checked: true, onSelect: () => chosen.push("новые") },
+        { label: "Сначала старые", checked: false, onSelect: () => chosen.push("старые") },
+        "divider",
+        { group: "Пусто" },
+        "divider",
+        { label: "Удалить", danger: true },
+        { group: "В конце" },
+      ]}
+    />
+  );
+  const button = $("button");
+  await act(async () => button.focus());
+  await key("ArrowDown");
+  await wait(60);
+  const menu = $('[role="menu"]');
+  const groups = all('[role="group"]', menu);
+  assert.equal(groups.length, 1);
+  const label = document.getElementById(groups[0]!.getAttribute("aria-labelledby")!)!;
+  assert.ok(label.classList.contains("pui-menu-group-label"));
+  assert.equal(text(label), "Сортировка");
+  assert.deepEqual(all('[role="menuitemcheckbox"]', groups[0]!).map(text), ["Сначала новые", "Сначала старые"]);
+  assert.deepEqual(all(".pui-menu-group-label", menu).map(text), ["Сортировка"], "подписи без пунктов под ними не видны");
+  assert.equal(all(".pui-menu-divider", menu).length, 1);
+  assert.equal(text(focused()), "Сначала новые", "стрелка сразу на пункт, подпись не цель");
+  await key("Enter");
+  await wait(200);
+  assert.deepEqual(chosen, ["новые"]);
+  const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  assert.match(css, /\.pui-menu-group-label \{ padding: 8px 10px; overflow: hidden; color: var\(--pui-muted\); font-size: 14px; line-height: 20px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap;/);
+});
+
+test("Menu в шапке Page: открытое меню не перестраивает шапку, стражи фокуса base-ui кнопками не считаются", async () => {
+  await render(
+    <Page
+      tabs={
+        <NavTabs ariaLabel="Разделы" items={[{ label: "Заявки", render: <a href="#a" /> }]} />
+      }
+      actions={<Menu trigger={<Button narrowIcon="ellipsis">Ещё</Button>} items={[{ label: "Настройки" }]} />}
+    />
+  );
+  await open(".pui-page-actions button");
+  assert.equal(all('[role="menu"]').length, 1);
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const lists = [...css.matchAll(/\.pui-page-actions > (:not\([^)]*\))/g)].map((m) => m[1]!);
+  assert.ok(lists.length >= 9);
+  const extra = all(".pui-page-actions > *").filter((el) => el.tagName !== "BUTTON");
+  assert.ok(extra.length > 0, "base-ui ставит стражей рядом с кнопкой открытого меню");
+  for (const list of new Set(lists)) for (const el of extra) assert.equal(el.matches(list), false, `${el.outerHTML.slice(0, 80)} считается кнопкой шапки`);
 });
 
 test("Menu: отключённый пункт не срабатывает, отмеченный читается отмеченным, ссылка остаётся ссылкой", async () => {
@@ -392,7 +509,7 @@ test("Dialog: без полей фокус на главной кнопке, б�
       actions={
         <>
           <Button>Отменить</Button>
-          <Button variant="danger">Удалить</Button>
+          <Button variant="primary" danger>Удалить</Button>
         </>
       }
     >
@@ -416,7 +533,8 @@ test("Dialog: рядом с кнопкой удаления фокус на гл
     <WithDialog
       actions={
         <>
-          <Button variant="danger">Удалить</Button>
+          <Button danger>Отклонить</Button>
+          <Button variant="primary" danger>Удалить</Button>
           <Button variant="primary">Согласовать</Button>
         </>
       }
@@ -430,7 +548,7 @@ test("Dialog: рядом с кнопкой удаления фокус на гл
 
 test("Dialog: повтор Enter, который держат с открытия окна, не нажимает кнопку и не отправляет форму", async () => {
   await render(
-    <WithDialog actions={<Button variant="danger">Удалить</Button>}>
+    <WithDialog actions={<Button variant="primary" danger>Удалить</Button>}>
       <input id="name" />
       <textarea id="text" />
     </WithDialog>
@@ -457,6 +575,35 @@ test("Dialog: autoFocus автора сильнее, фокус всё равн�
   await open("#open");
   assert.equal(focused().id, "second");
   await press($('[aria-label="Закрыть"]'));
+  await wait(50);
+  assert.deepEqual(titles(), []);
+  assert.equal(focused().id, "open");
+});
+
+test("Dialog: в шапке стрелка «Назад», заголовок и крестик, обе кнопки закрывают окно и возвращают фокус", async () => {
+  await render(
+    <WithDialog>
+      <input id="first" />
+    </WithDialog>
+  );
+  await open("#open");
+  // Какая из двух кнопок видна, решают стили: стрелка во весь экран рядом с кнопками Пачки, крестик в остальных случаях
+  assert.deepEqual(
+    [...$(".pui-dialog-header").children].map((el) => [el.tagName, el.className.split(" ").find((name) => name.startsWith("pui-dialog-")), el.getAttribute("aria-label")]),
+    [
+      ["BUTTON", "pui-dialog-back", "Назад"],
+      ["H2", "pui-dialog-title", null],
+      ["BUTTON", "pui-dialog-close", "Закрыть"],
+    ]
+  );
+  // Фокус в поле, а не на первой кнопке шапки
+  assert.equal(focused().id, "first");
+  await press($(".pui-dialog-back"));
+  await wait(50);
+  assert.deepEqual(titles(), []);
+  assert.equal(focused().id, "open");
+  await open("#open");
+  await press($(".pui-dialog-close"));
   await wait(50);
   assert.deepEqual(titles(), []);
   assert.equal(focused().id, "open");
@@ -559,6 +706,7 @@ test("confirm: фокус на действии, Enter соглашается, �
   assert.deepEqual(titles(), ["Удаление"]);
   assert.equal(text(document.getElementById($('[role="dialog"]').getAttribute("aria-describedby")!)), "Действие нельзя отменить.");
   assert.equal(text(focused()), "Удалить");
+  assert(focused().classList.contains("pui-button-primary"));
   assert(focused().classList.contains("pui-button-danger"));
   await press(focused());
   await wait(30);
@@ -650,6 +798,28 @@ test("toast: роль по тону, область объявляется ди�
   assert.equal($(".pui-toasts").closest('[aria-hidden="true"]'), null);
 });
 
+test("toast: пояснение под текстом обычным начертанием до трёх строк", async () => {
+  await act(async () => toast("Ошибка удаления", { tone: "error", description: "Сотрудник уже удалён" }));
+  assert.equal($(".pui-toast-text > p:first-child").textContent, "Ошибка удаления");
+  assert.equal($(".pui-toast-description").textContent, "Сотрудник уже удалён");
+  const css = readFileSync("src/ui/css/30-overlays.css", "utf8");
+  assert.match(css, /\.pui-toast-text > \.pui-toast-description \{ max-height: 60px; font-weight: 400; -webkit-line-clamp: 3; line-clamp: 3; \}/);
+});
+
+test("toast: значок по тону как в Пачке: info и help, без тона без значка", async () => {
+  await act(async () => toast("Запись включена", { tone: "info" }));
+  const info = $(".pui-toast-info");
+  assert.equal(info.getAttribute("role"), "status");
+  assert.equal($("svg path", info).getAttribute("d"), ICONS.info);
+  await act(async () => toast("Нужна помощь?", { tone: "help", description: "Напишите в чат поддержки" }));
+  const help = $(".pui-toast-help");
+  assert.equal(help.getAttribute("role"), "status");
+  assert.equal($("svg path", help).getAttribute("d"), ICONS["circle-question-mark"]);
+  await act(async () => toast("Сохранено"));
+  const plain = all(".pui-toast:not([data-leaving])").find((el) => text($("p", el)) === "Сохранено")!;
+  assert.equal(plain.querySelector(".pui-toast-text")!.previousElementSibling, null, "перед текстом ничего");
+});
+
 test("toast: действие закрывает его, отказ действия показывает следующее", async () => {
   await act(async () => toast("Заявка удалена", { action: { label: "Вернуть", onClick: () => Promise.reject(new Error("нет")) } }));
   await press(byText(".pui-toast button", "Вернуть"));
@@ -684,7 +854,7 @@ test("Tabs: значение внутрь и наружу, выбранную в
     const [tab, setTab] = useState<"mine" | "all">("mine");
     return (
       <Tabs
-        label="Заявки"
+        ariaLabel="Заявки"
         value={tab}
         onChange={(...args) => (seen.push(args), setTab(args[0]))}
         items={[
@@ -710,7 +880,7 @@ test("Tabs: значение внутрь и наружу, выбранную в
 test("Tabs: стрелки, Home и End водят фокус и ничего не выбирают", async () => {
   let calls = 0;
   const items = ["a", "b", "c"].map((value) => ({ value, label: value }));
-  await render(<Tabs label="Список" value="a" onChange={() => calls++} items={items} />);
+  await render(<Tabs ariaLabel="Список" value="a" onChange={() => calls++} items={items} />);
   const tabs = all('[role="tab"]');
   await act(async () => tabs[0]!.focus());
   const go = async (name: string) => (await key(name), tabs.indexOf(focused()));
@@ -723,7 +893,7 @@ test("Tabs: стрелки, Home и End водят фокус и ничего н
 });
 
 test("Tabs: отказ обработчика уведомлением, значение не из списка не ломает клавиатуру", async () => {
-  await render(<Tabs label="Список" value={"нет" as string} onChange={() => Promise.reject(new Error("нет"))} items={[{ value: "a", label: "А" }, { value: "b", label: "Б" }]} />);
+  await render(<Tabs ariaLabel="Список" value={"нет" as string} onChange={() => Promise.reject(new Error("нет"))} items={[{ value: "a", label: "А" }, { value: "b", label: "Б" }]} />);
   assert.deepEqual(all('[role="tab"]').map((t) => t.tabIndex), [0, -1]);
   await press(all('[role="tab"]')[1]!);
   await wait(10);
@@ -732,12 +902,7 @@ test("Tabs: отказ обработчика уведомлением, знач
 
 test("NavTabs: ссылки роутера со своим aria-current, число рядом", async () => {
   await render(
-    <NavTabs>
-      <NavTab render={<a href="#mine" aria-current="page" className="own" />}>Мои</NavTab>
-      <NavTab render={<a href="#all" />} count={12}>
-        Все
-      </NavTab>
-    </NavTabs>
+    <NavTabs items={[{ label: "Мои", render: <a href="#mine" aria-current="page" className="own" /> }, { label: "Все", render: <a href="#all" />, count: 12 }]} />
   );
   assert.equal($("nav").getAttribute("aria-label"), "Разделы");
   const [mine, every] = all("a");
@@ -763,14 +928,14 @@ test("NavTabs: раздел или число появились позже, т�
     return Math.max(200, width(this));
   });
   const sections = (count?: number, settings = true) => (
-    <NavTabs>
-      <NavTab render={<a href="#mine" />}>Заявки</NavTab>
-      <NavTab render={<a href="#inbox" />} count={count}>
-        Входящие
-      </NavTab>
-      <NavTab render={<a href="#now" aria-current="page" />}>Отчёты</NavTab>
-      {settings && <NavTab render={<a href="#settings" />}>Настройки</NavTab>}
-    </NavTabs>
+    <NavTabs
+      items={[
+        { label: "Заявки", render: <a href="#mine" /> },
+        { label: "Входящие", render: <a href="#inbox" />, count: count },
+        { label: "Отчёты", render: <a href="#now" aria-current="page" /> },
+        settings && { label: "Настройки", render: <a href="#settings" /> },
+      ]}
+    />
   );
   await render(sections(undefined, false));
   const row = $(".pui-tabs-list");
@@ -781,20 +946,18 @@ test("NavTabs: раздел или число появились позже, т�
   assert(row.hasAttribute("data-after"));
   await render(sections(25));
   await wait(0);
-  assert.equal(row.scrollLeft, 30);
+  assert.equal(row.scrollLeft, 44); // вкладка целиком и 24 растворённого края
   // Сотрудник прокрутил сам: новое число справа его не возвращает
   row.scrollLeft = 0;
   await render(
-    <NavTabs>
-      <NavTab render={<a href="#mine" />}>Заявки</NavTab>
-      <NavTab render={<a href="#inbox" />} count={25}>
-        Входящие
-      </NavTab>
-      <NavTab render={<a href="#now" aria-current="page" />}>Отчёты</NavTab>
-      <NavTab render={<a href="#settings" />} count={3}>
-        Настройки
-      </NavTab>
-    </NavTabs>
+    <NavTabs
+      items={[
+        { label: "Заявки", render: <a href="#mine" /> },
+        { label: "Входящие", render: <a href="#inbox" />, count: 25 },
+        { label: "Отчёты", render: <a href="#now" aria-current="page" /> },
+        { label: "Настройки", render: <a href="#settings" />, count: 3 },
+      ]}
+    />
   );
   await wait(0);
   assert.equal(row.scrollLeft, 0);
@@ -820,13 +983,7 @@ test("NavTabs: свой шрифт догрузился, черта встаёт
     }
   );
   const sections = (current: number) => (
-    <NavTabs>
-      {["Заявки", "Входящие", "Отчёты"].map((name, i) => (
-        <NavTab key={name} render={<a href={`#${i}`} aria-current={i === current ? "page" : undefined} />}>
-          {name}
-        </NavTab>
-      ))}
-    </NavTabs>
+    <NavTabs items={["Заявки", "Входящие", "Отчёты"].map((name, i) => ({ label: name, render: <a href={`#${i}`} aria-current={i === current ? "page" : undefined} /> }))} />
   );
   await render(sections(1));
   assert.equal($(".pui-tabs-bar").style.width, "60px");
@@ -843,4 +1000,72 @@ test("NavTabs: свой шрифт догрузился, черта встаёт
 test("Kbd это элемент kbd", async () => {
   await render(<Kbd className="own">Esc</Kbd>);
   assert.equal(text($("kbd.pui-kbd.own")), "Esc");
+});
+
+test("Button и IconButton с href это ссылка, недоступная остаётся кнопкой", async () => {
+  await render(
+    <>
+      <Button href="https://app.pachca.com/chats/1">Написать</Button>
+      <IconButton icon="message-circle" label="Личка" href="https://app.pachca.com/chats/2" />
+      <Button href="https://app.pachca.com/chats/3" disabled>
+        Позже
+      </Button>
+    </>,
+  );
+  assert.deepEqual([...document.querySelectorAll("a.pui-button, a.pui-icon-button")].map((a) => a.getAttribute("href")), ["https://app.pachca.com/chats/1", "https://app.pachca.com/chats/2"]);
+  assert.equal(document.querySelectorAll("button.pui-button:disabled").length, 1);
+});
+
+test("NavTabs: пустые места в списке пропускаются, раздел по условию не оставляет вкладки", async () => {
+  const admin = false as boolean;
+  await render(<NavTabs ariaLabel="Отделы" items={[{ label: "Мои", render: <a href="#mine" /> }, admin && { label: "Настройки", render: <a href="#settings" /> }, null, undefined, { label: "Все", render: <a href="#all" /> }]} />);
+  assert.equal($("nav").getAttribute("aria-label"), "Отделы");
+  assert.deepEqual(all("a").map(text), ["Мои", "Все"]);
+  assert.deepEqual(all(".pui-tabs-list > *").map((one) => one.className), ["pui-tab", "pui-tab", "pui-tabs-bar"]);
+});
+
+test("IconButton danger: красный значок при любом tone", async () => {
+  await render(
+    <>
+      <IconButton icon="trash" label="Удалить" danger />
+      <IconButton icon="trash" label="Удалить всё" danger tone="primary" size={36} />
+    </>,
+  );
+  assert.deepEqual(all("button").map((one) => one.className), ["pui-icon-button pui-icon-button-md pui-icon-button-danger", "pui-icon-button pui-icon-button-lg pui-icon-button-danger"]);
+});
+
+test("MessageInput: пока промис не завершился, кнопка крутится и второй раз не отправить; отказ оставляет текст и показывает уведомление", async () => {
+  let finish: (error?: Error) => void = () => {};
+  const onSend = vi.fn(() => new Promise<void>((resolve, reject) => (finish = (error) => (error ? reject(error) : resolve()))));
+  await render(<MessageInput onSend={onSend} />);
+  const area = $("textarea") as HTMLTextAreaElement;
+  assert.equal(area.getAttribute("aria-label"), "Сообщение");
+  const write = (value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const enter = () => act(async () => void area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+  await write("Счёт оплачен");
+  await enter();
+  const button = $(".pui-message-input-send") as HTMLButtonElement;
+  assert.equal(button.getAttribute("aria-busy"), "true");
+  assert.equal(button.disabled, true);
+  // Сначала значок улетает (кнопка остаётся синей), потом на его месте крутится ожидание
+  assert.equal(button.getAttribute("data-flying"), "");
+  assert(button.querySelector(".pui-message-input-plane"));
+  await act(async () => void (await new Promise((done) => setTimeout(done, 340))));
+  assert.equal(button.getAttribute("data-flying"), null);
+  assert(button.querySelector(".pui-spinner"));
+  await enter();
+  assert.equal(onSend.mock.calls.length, 1);
+  assert.equal(area.value, "Счёт оплачен");
+  await act(async () => finish(new Error("нет")));
+  assert.equal(area.value, "Счёт оплачен");
+  assert.equal(button.getAttribute("aria-busy"), null);
+  assert.deepEqual(toasts(), ["Не получилось. Повторите"]);
+  await enter();
+  await act(async () => finish());
+  assert.equal(onSend.mock.calls.length, 2);
+  assert.equal(area.value, "");
 });

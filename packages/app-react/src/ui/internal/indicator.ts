@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 import { useEdges } from "./edges.js";
 
 const INSET = 10; // черта уже вкладки на её отступы
+const EDGE = 24; // растворённый край ряда: выбранная вкладка встаёт целиком перед ним
 
 /** Черта под выбранной вкладкой: едет от прежней к новой. Выбранную находит по `aria-selected` или `aria-current`. Ряд, который не поместился, растворяется у края. */
 export function useIndicator(list: RefObject<HTMLElement | null>): RefObject<HTMLSpanElement | null> {
@@ -31,8 +32,9 @@ export function useIndicator(list: RefObject<HTMLElement | null>): RefObject<HTM
       const now = [left, width, row.clientWidth].join();
       if (now === place) return;
       place = now;
-      if (left < row.scrollLeft) row.scrollLeft = left - INSET;
-      else if (left + width > row.scrollLeft + row.clientWidth) row.scrollLeft = left + width - row.clientWidth + INSET;
+      const end = left + width + EDGE - row.clientWidth;
+      if (left - EDGE < row.scrollLeft) row.scrollLeft = Math.max(0, left - EDGE);
+      else if (end > row.scrollLeft) row.scrollLeft = Math.min(row.scrollWidth - row.clientWidth, end);
     };
     const size = new ResizeObserver(update);
     size.observe(row);

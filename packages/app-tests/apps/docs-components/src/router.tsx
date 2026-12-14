@@ -1,5 +1,6 @@
-import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, redirect, useLocation } from "@tanstack/react-router";
 import { App } from "./App";
+import { StageBoard } from "./blocks/StageBoard";
 import { ErrorScreenExample } from "./examples/feedback";
 
 const root = createRootRoute({ component: App });
@@ -12,7 +13,12 @@ const home = createRoute({
     throw redirect({ to: "/requests", hash: location.hash });
   },
 });
-const requests = createRoute({ getParentRoute: () => root, path: "/requests" });
+// Экран раздела нужен только каркасу из блоков: он показывает его на месте <Outlet />
+const requests = createRoute({
+  getParentRoute: () => root,
+  path: "/requests",
+  component: () => (useLocation().hash === "blocks/Shell" ? <StageBoard /> : null),
+});
 const archive = createRoute({ getParentRoute: () => root, path: "/archive" });
 const settings = createRoute({ getParentRoute: () => root, path: "/settings" });
 

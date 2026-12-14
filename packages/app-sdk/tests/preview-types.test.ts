@@ -11,15 +11,15 @@ const schema = defineSchema({
 const { query, mutation, action, job, internalQuery } = createFunctions<typeof schema>();
 
 const notes = {
-  list: query({ args: { owner: v.optional(v.string()) }, handler: async (ctx) => ctx.db.query("notes").collect() }),
-  get: query({ args: { id: v.id("notes") }, handler: async (ctx, { id }) => ctx.db.get("notes", id) }),
-  add: mutation({ args: { text: v.string() }, handler: async (ctx, { text }) => ctx.db.insert("notes", { owner: "1", text }) }),
-  send: job({ args: { text: v.string() }, returns: v.object({ words: v.number() }), handler: async () => ({ words: 1 }) }),
-  hidden: internalQuery({ args: {}, handler: async () => 1 }),
+  list: query({ docs: "Заметки", callers: { ui: true }, db: { read: ["notes"] }, args: { owner: v.optional(v.string()) }, handler: async (ctx) => ctx.db.query("notes").collect() }),
+  get: query({ docs: "Заметка", callers: { ui: true }, db: { read: ["notes"] }, args: { id: v.id("notes") }, handler: async (ctx, { id }) => ctx.db.get("notes", id) }),
+  add: mutation({ docs: "Добавить", callers: { ui: true }, db: { write: ["notes"] }, args: { text: v.string() }, handler: async (ctx, { text }) => ctx.db.insert("notes", { owner: "1", text }) }),
+  send: job({ docs: "Отправить", callers: { ui: true }, args: { text: v.string() }, returns: v.object({ words: v.number() }), handler: async () => ({ words: 1 }) }),
+  hidden: internalQuery({ docs: "Скрытая", args: {}, handler: async () => 1 }),
 };
 const search = {
-  find: action({ args: { q: v.string() }, handler: async (): Promise<string[]> => [] }),
-  ping: mutation({ args: {}, handler: async (): Promise<void> => {} }),
+  find: action({ docs: "Поиск", callers: { ui: true }, args: { q: v.string() }, handler: async (): Promise<string[]> => [] }),
+  ping: mutation({ docs: "Пинг", callers: { ui: true }, args: {}, handler: async (): Promise<void> => {} }),
 };
 const api = anyApi as unknown as ApiFromModules<{ notes: typeof notes; search: typeof search }> & { _jobs: JobsApi };
 
@@ -45,12 +45,17 @@ const ok = definePreview(api, {
       send: ({ text }) => ({ words: text.split(" ").length }),
     },
   },
+  time: "10:30",
   shots: [
-    { path: "/", name: "notes" },
+    { path: "/", name: "notes", time: "21:40" },
     { path: "/notes/1", actor: { id: "2", role: "user" }, data: { notes: { list: [] } }, click: ["Добавить"] },
   ],
 });
 const id = (owner: string) => (owner ? 3 : 4);
+
+// Поле результата, где бывает undefined, в примере можно не писать
+const optional = { m: { list: query({ docs: "Люди", callers: { ui: true }, args: {}, handler: async () => [{ name: "Анна", src: undefined as string | undefined }] }) } };
+definePreview(anyApi as unknown as ApiFromModules<typeof optional> & { _jobs: JobsApi }, { data: { m: { list: [{ name: "Анна" }] } } });
 
 // pending и fail годятся для любого вида, модуль только с мутациями можно не писать
 definePreview(api, { data: { notes: { list: pending, get: fail("nope", "Нет", 404), add: pending, send: fail("mail", "Почта") } } });

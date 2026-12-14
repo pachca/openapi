@@ -9,7 +9,7 @@ export interface PeopleMultiSelectProps extends FieldBase, Base<HTMLInputElement
   value: readonly string[];
   /** Добавили или убрали сотрудника. Вернули промис: поле само покажет, что сохраняет, и сообщит об отказе */
   onChange: (ids: string[]) => unknown;
-  /** Сотрудники: `{ id, name, avatar, description }`. `undefined` пока они загружаются */
+  /** Сотрудники: `{ id, name, src, description }`. `undefined` пока они загружаются */
   options: readonly PersonOption[] | undefined;
   /** Текст, пока никто не выбран. @default "Выберите сотрудников" */
   placeholder?: string;

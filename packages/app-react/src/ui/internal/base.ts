@@ -8,4 +8,5 @@ export interface Base<E extends Element = HTMLElement> {
   ref?: Ref<E>;
 }
 
-export type Tone = "gray" | "blue" | "green" | "yellow" | "red";
+/** Цвета по смыслу: один набор у `Badge`, `Tag`, `Dot`, `Banner`, колонки `Board`, строки `BarList` и аватара без картинки. */
+export type Tone = "gray" | "blue" | "green" | "yellow" | "red" | "purple";

@@ -3,6 +3,9 @@ import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
 
 export const accepted = internalAction({
+  docs: "Пишет автору, что его идею приняли",
+  pachca: { bot: ["messages:create"] },
+  calls: ["ideas.byId"],
   args: { id: v.id("ideas") },
   handler: async (ctx, args): Promise<void> => {
     const idea = await ctx.runQuery(internal.ideas.byId, { id: args.id });

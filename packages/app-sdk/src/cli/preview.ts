@@ -122,7 +122,7 @@ async function buildSite(io: Io, mode: string): Promise<PreviewSite> {
     io,
     'сборка',
     (log) => previewBuild(io.cwd, checked.functions ?? {}, { mode, log: (m) => (warnings.push(m), log(m)) }),
-    (s) => (s.hasPreview ? 'экраны и примеры preview.ts' : 'экраны, preview.ts нет'),
+    (s) => (s.hasPreview ? 'экраны и примеры preview.ts' : s.stub ? 'страница из public/' : 'экраны, preview.ts нет'),
   );
   for (const w of warnings) warn(w);
   return site;
@@ -140,7 +140,7 @@ export function eventLine(e: PreviewEvent): { problem: boolean; text: string } {
     case 'refused':
       return { problem: true, text: e.code === 'unknown_function' ? `нет функции ${e.name}` : `${e.name} вызвана не тем методом` };
     case 'csp':
-      return { problem: true, text: `закрыто CSP (${e.directive}): ${e.blocked}. Хосты фронта перечисляет manifest.browser` };
+      return { problem: true, text: `закрыто CSP (${e.directive}): ${e.blocked}. Хосты фронта перечисляет browser.ts` };
     case 'error':
       return { problem: true, text: `ошибка на странице: ${e.message}` };
     case 'unanswered':
@@ -205,7 +205,7 @@ async function serveSite(io: Io, site: PreviewSite, port: number | undefined, sp
   // Через /_pachca/shot/?to= адрес стирает снимок, выбранный раньше на стенде: приложение целиком с общими ответами
   io.err(`    Приложение целиком: ${o}/_pachca/shot/?to=/&theme=light · ${o}/_pachca/shot/?to=/&theme=dark\n`);
   if (names.length) io.err(`    Снимки из preview.ts: ${o}/_pachca/shot/<имя> (${names.join(', ')})\n`);
-  if (!site.hasPreview) io.err(`  ${c.cyan('!')} preview.ts нет: экраны без примеров ответов, пример в AGENTS.md («Проверка и отладка»)\n`);
+  if (!site.hasPreview && !site.stub) io.err(`  ${c.cyan('!')} preview.ts нет: экраны без примеров ответов, пример в AGENTS.md («Проверка и отладка»)\n`);
   io.err('    Функции не выполняются: ответы из preview.ts. В Пачку ничего не уходит. После правок остановите и запустите снова.\n');
   io.out(`${stand}\n`);
   openBrowser(io, stand);
@@ -235,7 +235,7 @@ async function shootSite(
         }),
       shotsDetail,
     );
-    const text = { title: site.title, hasPreview: site.hasPreview };
+    const text = { title: site.title, hasPreview: site.hasPreview || site.stub === true };
     const plain = previewFiles(result, { sdk: SDK_VERSION, mode: o.mode, ...text });
     // Снимки с --space-color и без него различаются по report.json и report.txt
     const files = space ? inSpace(plain, space.color, text) : plain;
@@ -259,7 +259,7 @@ export async function preview(io: Io, o: PreviewOptions): Promise<number> {
   if (o.shots)
     return exclusive(io.cwd, async () => {
       // Отчёт прошлого запуска не переживает проверку, сборку или снимки, которые не прошли. Только в папке приложения
-      if (existsSync(join(io.cwd, 'manifest.ts'))) await rm(join(io.cwd, PREVIEW_DIR), { recursive: true, force: true, maxRetries: 3 });
+      if (existsSync(join(io.cwd, 'schema.ts'))) await rm(join(io.cwd, PREVIEW_DIR), { recursive: true, force: true, maxRetries: 3 });
       return shootSite(io, await buildSite(io, o.mode), o, views, space);
     });
   const site = await exclusive(io.cwd, () => buildSite(io, o.mode));

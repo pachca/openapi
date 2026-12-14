@@ -1,8 +1,12 @@
 import { AppError, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { internalAction, internalMutation, internalQuery, mutation, query } from "../_generated/server";
+import { exampleApi } from "./lib/api";
 
 export const list = query({
+  docs: "Последние 100 счетов, новые сверху. Видит администратор, остальным пустой список",
+  callers: { ui: true },
+  db: { read: ["invoices"] },
   args: {},
   handler: async (ctx) => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") return [];
@@ -11,6 +15,10 @@ export const list = query({
 });
 
 export const pay = mutation({
+  docs: "Ставит оплату счёта в очередь и возвращает номер задания. Оплачивает администратор",
+  callers: { ui: true },
+  db: { read: ["invoices"] },
+  calls: ["invoices.charge"],
   args: { invoice: v.id("invoices") },
   handler: async (ctx, args): Promise<Id<"_scheduled">> => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
@@ -24,6 +32,9 @@ export const pay = mutation({
 });
 
 export const charge = internalAction({
+  docs: "Оплачивает счёт в платёжном сервисе ровно один раз и отмечает его оплаченным",
+  fetch: [exampleApi],
+  calls: ["invoices.find", "invoices.markPaid"],
   args: { invoice: v.id("invoices") },
   handler: async (ctx, args): Promise<void> => {
     const invoice = await ctx.runQuery(internal.invoices.find, { id: args.invoice });
@@ -43,11 +54,15 @@ export const charge = internalAction({
 });
 
 export const find = internalQuery({
+  docs: "Счёт по номеру",
+  db: { read: ["invoices"] },
   args: { id: v.id("invoices") },
   handler: (ctx, args) => ctx.db.get("invoices", args.id),
 });
 
 export const markPaid = internalMutation({
+  docs: "Отмечает счёт оплаченным",
+  db: { write: ["invoices"] },
   args: { id: v.id("invoices") },
   handler: async (ctx, args) => {
     await ctx.db.patch("invoices", args.id, { paid: true });

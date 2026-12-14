@@ -2,3 +2,31 @@
 # prints them: the method and path, then the text of the change. A removal
 # that is planned ahead goes the other way: `deprecated: true` with `x-sunset`,
 # and the operation may go once the date has passed.
+
+# 10.12, pachca/openapi#366: доступ к приложению только по default, флаг listed вместо visibility, поля
+# управления только у тех, кто может менять приложение, и app в теле загрузки версии
+GET /apps the response property `data/items/bot_id` became optional for the status `200`
+GET /apps the response property `data/items/created_at` became optional for the status `200`
+GET /apps the response property `data/items/created_by_id` became optional for the status `200`
+GET /apps the response property `data/items/hash` became optional for the status `200`
+GET /apps the response property `data/items/version` became optional for the status `200`
+GET /apps removed the required property `data/items/visibility` from the response with the `200` status
+POST /apps the response property `data/bot_id` became optional for the status `201`
+POST /apps the response property `data/created_at` became optional for the status `201`
+POST /apps the response property `data/created_by_id` became optional for the status `201`
+POST /apps the response property `data/hash` became optional for the status `201`
+POST /apps the response property `data/version` became optional for the status `201`
+POST /apps removed the required property `data/visibility` from the response with the `201` status
+GET /apps/{id} the response property `data/bot_id` became optional for the status `200`
+GET /apps/{id} the response property `data/created_at` became optional for the status `200`
+GET /apps/{id} the response property `data/created_by_id` became optional for the status `200`
+GET /apps/{id} the response property `data/hash` became optional for the status `200`
+GET /apps/{id} the response property `data/version` became optional for the status `200`
+GET /apps/{id} removed the required property `data/visibility` from the response with the `200` status
+PUT /apps/{id} the response property `data/bot_id` became optional for the status `200`
+PUT /apps/{id} the response property `data/created_at` became optional for the status `200`
+PUT /apps/{id} the response property `data/created_by_id` became optional for the status `200`
+PUT /apps/{id} the response property `data/hash` became optional for the status `200`
+PUT /apps/{id} the response property `data/version` became optional for the status `200`
+PUT /apps/{id} removed the required property `data/visibility` from the response with the `200` status
+POST /apps/{id}/versions added the new required request property `app`

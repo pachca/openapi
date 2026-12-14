@@ -161,7 +161,7 @@ the turn that receives it, find the employee and ask, without calling
 | Chats archived     | No                              | No                                                                             |
 | Tokens             | Stop working, revive on restore | Dead for good                                                                  |
 | Bots they created  | Keep running, tokens work       | Keep running, tokens work                                                      |
-| Apps they created  | Run, a private one waits        | Run, a private one is opened and managed by nobody, the owner included         |
+| Apps they created  | Run, managed by admins          | Run, managed by admins                                                         |
 
 Order of work:
 
@@ -203,12 +203,12 @@ Order of work:
    `pachca_update_user` with `suspended: true` (reversible: its tokens answer `403` `access_denied`, its incoming webhook answers `403`, and its outgoing webhook creates no events, not even in the event history; missed events never arrive after the bot is restored) or
    `pachca_delete_user` (final: like `pachca_delete_bot`, it revokes all of the
    bot's tokens). Before deleting, ask and offer the suspension.
-6. Pachca apps they created: an app cannot be handed over, and a private one is
-   managed by its author only. Before suspending, deleting, demoting or making a
-   guest find their apps by `created_by_id` in `pachca_list_apps`. While the
-   employee is still here, ask them to change the access of the needed ones to
-   `link` or `public` and to add their bots to the chats they will need
-   (→ `pachca-apps`).
+6. Pachca apps they created: authorship gives no rights, the owner and
+   administrators manage every app. Before suspending, deleting, demoting or
+   making a guest find their apps by `created_by_id` in `pachca_list_apps`.
+   While the employee is still here, ask them to add the apps' bots to the chats
+   they will need, and check that the default audience of the needed apps is not
+   only them (→ `pachca-apps`).
 7. Suspend or delete (`pachca_update_user` with `suspended`, or
    `pachca_delete_user`). The Owner can be neither suspended nor deleted
    (`403`): to offboard the Owner, they first hand over ownership in the web

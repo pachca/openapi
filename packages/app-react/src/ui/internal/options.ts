@@ -13,6 +13,8 @@ export interface Option<V extends string = string> {
   disabled?: boolean;
   /** Значок, эмодзи или кружок перед текстом */
   start?: ReactNode;
+  /** Цвет тега: крупный кружок перед текстом, а выбранный вариант в `MultiSelect` стоит в поле тегом Пачки. Вместе с `start` берётся `start` */
+  color?: string;
 }
 
 /**
@@ -21,7 +23,7 @@ export interface Option<V extends string = string> {
  */
 export type Options<V extends string = string> = readonly Option<V>[] | Readonly<Record<V, string>>;
 
-/** Варианты всегда массивом. */
+/** Варианты всегда массивом. @internal */
 export function toOptions<V extends string>(options: Options<V>): readonly Option<V>[] {
   if (Array.isArray(options)) return options as readonly Option<V>[];
   const keys = Object.keys(options);

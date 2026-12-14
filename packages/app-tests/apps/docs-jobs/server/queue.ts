@@ -8,6 +8,9 @@ function checkAdmin(actor: Actor | null) {
 }
 
 export const list = query({
+  docs: "Задания планировщика в нужном состоянии, до 50. Видит администратор",
+  callers: { ui: true },
+  db: { read: ["_scheduled"] },
   args: { state: v.string() },
   handler: async (ctx, args) => {
     checkAdmin(ctx.actor);
@@ -21,6 +24,10 @@ export const list = query({
 });
 
 export const cancel = mutation({
+  docs: "Отменяет задание планировщика, которое ещё не началось. Отменяет администратор",
+  callers: { ui: true },
+  // Отменяет задания только этих функций: задание другой функции платформа не отменит
+  calls: ["digest.tick", "digest.post", "invoices.charge", "reminders.deliver"],
   args: { id: v.id("_scheduled") },
   handler: (ctx, args) => {
     checkAdmin(ctx.actor);

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Combobox as Parts } from "@base-ui/react/combobox";
 import { Icon } from "../Icon.js";
 import { ChoiceText, Tick, emptyText, matches, type ChoiceItem } from "./choice.js";
@@ -98,7 +98,7 @@ export function Rows({ items, label, picked, onScroll }: RowsProps) {
       <Parts.Empty className="pui-choice-empty">{emptyText(items)}</Parts.Empty>
       <Parts.List className="pui-choice-list" aria-label={label} onScroll={onScroll}>
         {(item: ChoiceItem) => (
-          <Parts.Item key={item.value} value={item.value} disabled={item.disabled} className={cx("pui-choice-row", set && "pui-choice-row-many")}>
+          <Parts.Item key={item.value} value={item.value} disabled={item.disabled} className={cx("pui-choice-row", set && "pui-choice-row-many")} data-muted={item.muted || undefined}>
             {set && <Tick checked={set.has(item.value)} />}
             <ChoiceText item={item} />
             {!set && (
@@ -113,28 +113,37 @@ export function Rows({ items, label, picked, onScroll }: RowsProps) {
   );
 }
 
+/** Буква на кнопке списка открывает его и начинает поиск, а не выбирает первое похожее. Пока фокус не в строке поиска, буквы копятся здесь. */
+export function typeToSearch(search: Pick<Search, "open" | "query" | "setOpen" | "setQuery">) {
+  return (event: KeyboardEvent & { preventBaseUIHandler: () => void }) => {
+    if (event.key.length !== 1 || (event.key === " " && !search.open) || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventBaseUIHandler();
+    event.preventDefault();
+    if (!search.open) search.setOpen(true);
+    search.setQuery(search.query + event.key);
+  };
+}
+
 /** Строка поиска над списком. */
 export function SearchField({ query, onClear }: { query: string; onClear: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="pui-choice-search">
-      <svg className="pui-icon" width="20" height="20" viewBox="-2.667 -2.667 29.333 29.333" fill="none" stroke="currentColor" strokeWidth="2.347" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="m21 21-4.34-4.34M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0" />
-      </svg>
-      <Parts.Input ref={input} className="pui-choice-search-input" placeholder="Поиск…" aria-label="Поиск" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+    <div className="pui-search pui-choice-search">
+      <Icon name="search" className="pui-search-icon" />
+      <Parts.Input ref={input} className="pui-search-input pui-choice-search-input" placeholder="Поиск…" aria-label="Поиск" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
       {query !== "" && (
         <button
           type="button"
-          className="pui-icon-button"
+          className="pui-search-clear"
+          tabIndex={-1}
           aria-label="Очистить"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             onClear();
             input.current?.focus();
           }}
         >
-          <svg className="pui-icon" width="20" height="20" viewBox="-8 -8 40 40" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
+          <Icon name="x" />
         </button>
       )}
     </div>

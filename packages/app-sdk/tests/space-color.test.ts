@@ -46,7 +46,7 @@ test("цвет пространства: входы в своих предела
 });
 
 test("цвет пространства: стандартные числа дают цвет, а не null", () => {
-  // Стандартная схема значит «клиент ничего не передал»: веб красит эти же числа в схеме пространства иначе
+  // Стандартная схема значит «клиент ничего не передал»: Пачка красит эти же числа в схеме пространства иначе
   assert.deepEqual(spaceColorInputs(DEFAULT_SPACE_COLOR), { l: 0.5482, c: 0.250096923828125, h: 271 });
   assert.equal(spaceColorInputs(undefined), null);
   assert.equal(spaceColorInputs({ hue: Number.NaN, chroma: 0.2 }), null);
@@ -55,7 +55,7 @@ test("цвет пространства: стандартные числа да�
   assert.equal(spaceColorInputs({ hue: 10, chroma: 0.2, lightness: undefined })?.l, 0.5482);
 });
 
-test("цвет пространства: насыщенность в sRGB как у веба, числа без округления", () => {
+test("цвет пространства: насыщенность в sRGB как в самой Пачке, числа без округления", () => {
   assert.equal(gamutMapChroma(0.5, 0.05, 200), 0.05);
   assert.ok(gamutMapChroma(0.9, 0.3, 264) < 0.1);
   const color = { hue: 264.05213377, chroma: 0.1733912, lightness: 0.45231187 };

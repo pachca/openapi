@@ -11,5 +11,5 @@ export async function exportTitles(titles: string[]) {
   const cell = (text: string) => `"${text.replace(/^[=+\-@]/, "'$&").replaceAll('"', '""')}"`;
   // \uFEFF в начале: так Excel прочитает кириллицу
   const csv = new Blob(["\uFEFF" + ["Название", ...titles].map(cell).join("\r\n")], { type: "text/csv" });
-  return pachca.download(csv, { filename: "Документы.csv" });
+  return pachca.download(api.documents.createExport, csv, { filename: "Документы.csv" });
 }

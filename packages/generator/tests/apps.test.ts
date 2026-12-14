@@ -26,13 +26,12 @@ const tiny = (props: Record<string, { type: string }>, roles?: string[]): AppsSp
 });
 
 describe('apps: клиент API для встроенных приложений', () => {
-  it('строка таблицы: метод, путь, скоуп, роли пользователя, двоичный ответ', () => {
+  it('строка таблицы: метод, путь, скоуп, только бот, двоичный ответ', () => {
     expect(ops['messages.createMessage']).toMatchObject({ method: 'POST', path: '/messages', scope: 'messages:create' });
-    expect(ops['chats.listChats']).toMatchObject({ method: 'GET', scope: 'chats:read', roles: ['owner', 'admin', 'user', 'multi_guest'] });
+    expect(ops['chats.listChats']).toStrictEqual({ method: 'GET', path: '/chats', scope: 'chats:read' });
     expect(ops['files.downloadFile']?.binary).toBe(true);
     expect(ops['chats.updateChatAvatar']?.multipart).toStrictEqual(['image']);
     expect(ops['messages.unfurl']).toMatchObject({ botOnly: true });
-    expect(ops['messages.unfurl']?.roles).toBeUndefined();
   });
 
   it('только скоупы для приложений, без методов загрузки в хранилище и без перебора страниц', () => {
@@ -48,8 +47,10 @@ describe('apps: клиент API для встроенных приложени�
     expect(source).toMatch(/entityId: number;/);
   });
 
-  it('роли метода берутся из x-requirements.roles, иначе из x-scope-roles', () => {
-    expect(generateApps(tiny({})).ops['x.create']).toStrictEqual({ method: 'POST', path: '/x', scope: 'x:write', roles: ['owner', 'admin'] });
+  it('роли метода из x-requirements.roles, иначе из x-scope-roles: в описании, в таблице только «только бот»', () => {
+    const app = generateApps(tiny({}));
+    expect(app.ops['x.create']).toStrictEqual({ method: 'POST', path: '/x', scope: 'x:write' });
+    expect(app.source).toContain('роли owner, admin');
     expect(generateApps(tiny({}, ['bot'])).ops['x.create']).toStrictEqual({ method: 'POST', path: '/x', scope: 'x:write', botOnly: true });
   });
 

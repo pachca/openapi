@@ -89,8 +89,7 @@ describe('исходники версии', () => {
     rmSync(join(dir, 'public/.env'));
     patch(dir, 'schema.ts', 'import { defineSchema', '// @ts-ignore\nimport { DONE } from "./lib/fields.mjs";\nimport { BY } from "./lib/tables";\nimport { defineSchema');
     patch(dir, 'schema.ts', '.index("by_owner"', '.index(`${BY}_${DONE}` as "by_done", ["done"]).index("by_owner"');
-    patch(dir, 'manifest.ts', 'export default', 'import { about } from "./lib/about";\n\nexport default');
-    patch(dir, 'manifest.ts', '"Список задач на SDK"', 'about');
+    writeFileSync(join(dir, 'browser.ts'), 'import { defineBrowser } from "@pachca/app-sdk";\nimport { about } from "./lib/about";\n\nexport default defineBrowser({ hosts: about ? ["cdn.example.com"] : [] });\n');
     patch(dir, 'server/tasks.ts', 'import { AppError', 'import type { Row } from "./lib/types";\nimport { unused } from "./lib/unused";\nimport rates from "./lib/rates.json";\nexport const usd = rates.usd;\nexport const row: Row = { id: 1 };\nvoid unused;\nimport { AppError');
     patch(dir, 'index.html', '<title>', '<link rel="icon" href="/src/img/icon.svg" />\n    <style>@import "./src/css/page.css";</style>\n    <title>');
     patch(dir, 'index.html', '<div id="root">', '<img src="./src/img/html.svg" alt="" />\n    <div id="root">');
@@ -137,7 +136,7 @@ chart();`
   });
 
   test('лишнего нет: только код приложения, добавленные файлы и файлы проекта', () => {
-    const known = new Set([...Object.keys(own), 'manifest.ts', 'schema.ts', 'index.html', 'server/tasks.ts']);
+    const known = new Set([...Object.keys(own), 'browser.ts', 'schema.ts', 'index.html', 'server/tasks.ts']);
     expect(Object.keys(files).filter((f) => !known.has(f) && !f.startsWith('src/')).sort()).toEqual([]);
     expect(json(dir, 'sources.json')).toEqual(Object.keys(files).sort());
   });
@@ -163,10 +162,10 @@ chart();`
 test('исходники: папка по символической ссылке', async () => {
   const real = copy('tasks', 'sources-real');
   const link = tmp('sources-link');
-  rmSync(link, { force: true });
+  rmSync(link, { force: true, recursive: true });
   symlinkSync(real, link);
   await build(link, { skipCheck: true, log: () => {} });
-  expect(Object.keys(sources(link))).toEqual(expect.arrayContaining(['manifest.ts', 'server/tasks.ts', 'src/main.tsx', 'src/screens/Tasks.tsx', 'src/styles.css']));
+  expect(Object.keys(sources(link))).toEqual(expect.arrayContaining(['schema.ts', 'server/tasks.ts', 'src/main.tsx', 'src/screens/Tasks.tsx', 'src/styles.css']));
 });
 
 test('исходники: плагин PostCSS называет зависимостями всю папку, в исходники идут только стили и то, что назвал стиль', async () => {

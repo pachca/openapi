@@ -9,6 +9,8 @@ import { isFile, walk } from '../build/files.js';
 import { BuildError, bundleError, buildFront, envDefine, nodeBundle, refuseStatic } from '../build/internal.js';
 import { CliError, EXIT } from '../cli/io.js';
 import { pathSlug, type Kind, type Kinds } from './bridge.js';
+import { shiftClock } from './clock.js';
+import { SHOT_COOKIE } from './server.js';
 import { SHOT_NAME } from './shots.js';
 
 /** Снимок из preview.ts после проверки: имя уникально, адрес свой. */
@@ -16,6 +18,8 @@ export interface PreviewShot {
   readonly name: string;
   readonly path: string;
   readonly click: readonly string[];
+  /** Который час на снимке, `10:30`. */
+  readonly time?: string;
 }
 
 export interface PreviewSite {
@@ -25,13 +29,17 @@ export interface PreviewSite {
   readonly title: string;
   /** В папке есть preview.ts. */
   readonly hasPreview: boolean;
+  /** Приложение без экрана: показывается готовая страница из public/, примеры ответов ей не нужны. */
+  readonly stub?: boolean;
   readonly shots: readonly PreviewShot[];
   /** Функции, которые зовёт клиент, и их вид. */
   readonly kinds: Kinds;
   /** Сколько функций у приложения (все виды). */
   readonly functions: number;
-  /** Хосты manifest.browser в нижнем регистре: их разрешает CSP, как в Пачке. */
+  /** Хосты browser.ts в нижнем регистре: их разрешает CSP, как в Пачке. */
   readonly browserHosts: readonly string[];
+  /** Камера и микрофон из device.ts: их открывают Permissions-Policy и allow фрейма. */
+  readonly devices: readonly string[];
   /** `/_pachca/sdk.js`: подменный window.pachca с примерами. */
   readonly sdk: string;
   /** `/_pachca/stand.js`. */
@@ -83,6 +91,16 @@ const decode = (text: string) =>
     code ? String.fromCharCode(Number(code)) : ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" } as Record<string, string>)[name] ?? m
   );
 
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const BAD_TIME = 'time это время "10:30"';
+
+/** Время всех экранов из preview.ts. */
+function readTime(value: unknown): string | undefined {
+  const time = (value as { time?: unknown }).time;
+  if (time !== undefined && (typeof time !== 'string' || !TIME.test(time))) throw new BuildError(`preview.ts: ${BAD_TIME}`);
+  return time;
+}
+
 /** Снимки из preview.ts: проверка имён, адресов и шагов. */
 function readShots(value: unknown): PreviewShot[] {
   const bad = (text: string) => new BuildError(`preview.ts: ${text}`);
@@ -95,7 +113,7 @@ function readShots(value: unknown): PreviewShot[] {
   return list.map((raw: unknown, i) => {
     const where = `снимок ${i + 1}`;
     if (typeof raw !== 'object' || raw === null) throw bad(`${where}: нужен объект { path: "/…" }`);
-    const s = raw as { path?: unknown; name?: unknown; click?: unknown };
+    const s = raw as { path?: unknown; name?: unknown; click?: unknown; time?: unknown };
     if (typeof s.path !== 'string') throw bad(`${where}: нет path, адреса экрана с /`);
     const why = pathError(s.path);
     if (why) throw bad(`${where}: ${why}`);
@@ -106,7 +124,8 @@ function readShots(value: unknown): PreviewShot[] {
     seen.add(name);
     if (s.click !== undefined && (!Array.isArray(s.click) || s.click.some((c) => typeof c !== 'string' || !c.trim())))
       throw bad(`${where}: click это список подписей кнопок, ["Добавить"]`);
-    return { name, path: s.path, click: [...((s.click as string[] | undefined) ?? [])] };
+    if (s.time !== undefined && (typeof s.time !== 'string' || !TIME.test(s.time))) throw bad(`${where}: ${BAD_TIME}`);
+    return { name, path: s.path, click: [...((s.click as string[] | undefined) ?? [])], ...(s.time === undefined ? {} : { time: s.time }) };
   });
 }
 
@@ -132,18 +151,28 @@ export async function previewBuild(dir: string, functions: Readonly<Record<strin
   refuseStatic(dir, staticDir);
 
   const define = await envDefine(dir, mode);
-  const manifest = await nodeBundle(dir, join(dir, 'manifest.ts'), join(out, 'manifest.mjs'), define);
-  const browserHosts = ((manifest.default as { browser?: readonly string[] } | undefined)?.browser ?? []).map((h) => h.trim().toLowerCase());
+  const browserFile = existsSync(join(dir, 'browser.ts')) ? await nodeBundle(dir, join(dir, 'browser.ts'), join(out, 'browser.mjs'), define) : {};
+  const browserHosts = ((browserFile.default as { hosts?: readonly string[] } | undefined)?.hosts ?? []).map((h) => h.trim().toLowerCase());
+  const deviceFile = existsSync(join(dir, 'device.ts')) ? await nodeBundle(dir, join(dir, 'device.ts'), join(out, 'device.mjs'), define) : {};
+  const deviceNames = (deviceFile.default as { names?: unknown } | undefined)?.names;
+  if (existsSync(join(dir, 'device.ts')) && !Array.isArray(deviceNames)) {
+    throw new BuildError('device.ts: нужен export default defineDevice({ camera: true })');
+  }
+  const devices = (Array.isArray(deviceNames) ? deviceNames : []).map(String);
 
   const previewFile = join(dir, 'preview.ts');
   const hasPreview = existsSync(previewFile);
   let shots: PreviewShot[] = [];
+  const times: Record<string, string> = {};
   if (hasPreview) {
     const mod = await nodeBundle(dir, previewFile, join(out, 'preview.mjs'), define, [], [refuseServer(dir)]).catch((e: unknown) => {
       const text = e instanceof Error ? e.message : String(e);
       throw new BuildError(text.startsWith('preview.ts') ? text : `preview.ts: ${text}`);
     });
     shots = readShots(mod.default);
+    const common = readTime(mod.default);
+    if (common) times[''] = common;
+    for (const s of shots) if (s.time) times[s.name] = s.time;
   }
 
   const kinds: Record<string, Kind> = {};
@@ -160,6 +189,7 @@ export async function previewBuild(dir: string, functions: Readonly<Record<strin
     const text = bundleError(e);
     throw new BuildError(text.startsWith('preview.ts') ? text : `preview.ts: ${text}`);
   });
+  const clock = Object.keys(times).length ? `(${shiftClock.toString()})(${JSON.stringify(times)}, ${JSON.stringify(SHOT_COOKIE)});\n` : '';
   const stand = await esbuild({ ...browser, entryPoints: [sibling('stand')] }).catch((e: unknown) => {
     throw new BuildError(bundleError(e));
   });
@@ -173,8 +203,8 @@ export async function previewBuild(dir: string, functions: Readonly<Record<strin
   }
   const title = /<title[^>]*>([^<]*)<\/title>/i.exec(files.get('index.html')?.toString('utf8') ?? '')?.[1]?.trim();
   return {
-    dir, mode, title: title ? decode(title) : basename(dir), hasPreview, shots, kinds, functions: Object.keys(functions).length, browserHosts,
-    sdk: sdk.outputFiles[0]!.text, stand: stand.outputFiles[0]!.text, files, maps,
+    dir, mode, title: title ? decode(title) : basename(dir), hasPreview, stub: !existsSync(join(dir, 'index.html')), shots, kinds, functions: Object.keys(functions).length, browserHosts, devices,
+    sdk: clock + sdk.outputFiles[0]!.text, stand: stand.outputFiles[0]!.text, files, maps,
   };
 }
 

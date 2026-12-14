@@ -3,5 +3,5 @@
     "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "strict": true, "noEmit": true,
     "skipLibCheck": true, "lib": ["ES2022", "WebWorker"], "allowImportingTsExtensions": true, "types": ["vite/client"]
   },
-  "include": ["**/*.ts", "../schema.ts", "../manifest.ts", "../_generated/server.ts", "../_generated/entry.ts"]
+  "include": ["**/*.ts", "../schema.ts", "../_generated/server.ts", "../_generated/entry.ts"]
 }

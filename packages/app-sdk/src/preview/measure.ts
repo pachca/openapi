@@ -9,6 +9,11 @@ export const PAGE_SCROLLERS = ['.pui-page-body'] as const;
 export const QUIET_MS = 150;
 /** Дольше экран не ждём: снимок всё равно делается, в отчёте `unsettled`. */
 export const SETTLE_MS = 5000;
+/**
+ * Загрузка на экране, а DOM молчит столько, ответов в пути нет и пример ничего не держит: она так и останется
+ * (запрос со `"skip"`, пример вида загрузки, `List` без строк). Такой экран готов как есть, дальше ждать незачем.
+ */
+export const LOADING_QUIET_MS = 1000;
 
 export interface Probe {
   ready: boolean;
@@ -18,9 +23,12 @@ export interface Probe {
   loading: boolean;
   idle: boolean;
   quiet: boolean;
+  /** Сколько миллисекунд DOM уже не менялся. */
+  quietFor?: number;
   fonts: boolean;
   images: boolean;
-  /** Короткие анимации CSS доиграли: появление спиннера, открытие окна. Бесконечные (вращение) не ждём. */
+  /** Короткие анимации CSS доиграли: появление спиннера, открытие окна. Бесконечные (вращение) не ждём. Меню или список base-ui
+   * с `data-starting-style` или `data-ending-style` ещё открывается или закрывается, даже если его переход не начался. */
   motion: boolean;
 }
 
@@ -48,7 +56,9 @@ export interface Measured {
   /** `(pointer: coarse)` и `(hover: none)` одновременно. */
   touch: boolean;
   problems: (Offender | Covered)[];
-  /** Внутренние прокрутки по ширине (доска, сегменты, таблица): заметки. */
+  /** Экран без шапки сдвинут вниз под кнопки Пачки: первым стоит блок, который не умеет от них отступить. */
+  shifted?: { px: number; element: string };
+  /** Внутренние прокрутки по ширине (доска, переключатель, таблица): заметки. */
   scrollers: string[];
   /** Текст, обрезанный многоточием, как его видно. */
   ellipsis: string[];
@@ -98,9 +108,12 @@ async function probePage(quietMs: number, motionMs: number): Promise<Probe> {
     loading: !!document.querySelector('.pui-loading, [aria-busy="true"]') && !(hook && typeof hook.held === 'function' && hook.held() > 0),
     idle,
     quiet: now - last >= quietMs,
+    quietFor: Math.max(0, Math.round(now - last)),
     fonts: !document.fonts || document.fonts.status === 'loaded',
     images: Array.from(document.images).every((img) => img.complete || (img.loading === 'lazy' && !inView(img))),
-    motion: !(typeof document.getAnimations === 'function' ? document.getAnimations() : []).some((a) => {
+    // Всплывающее base-ui стоит прозрачным с data-starting-style до кадра, в котором начнётся появление: на занятой машине
+    // этот кадр бывает только по снимку, и меню выходит на нём полупрозрачным
+    motion: !document.querySelector('[data-starting-style],[data-ending-style]') && !(typeof document.getAnimations === 'function' ? document.getAnimations() : []).some((a) => {
       // Анимация, которая ещё не стартовала (вкладка не рисовала кадр), держит экран в начальном виде, например прозрачным
       if ((a.playState !== 'running' && !a.pending) || !a.effect) return false;
       const t = a.effect.getComputedTiming();
@@ -115,10 +128,10 @@ async function probePage(quietMs: number, motionMs: number): Promise<Probe> {
  * чьё доступное имя равно подписи: aria-label, иначе текст aria-labelledby, иначе innerText без лишних пробелов
  * (он разделяет блоки карточки пробелом, textContent склеил бы их).
  * Из нескольких подходящих берётся тот, что не закрыт другим слоем. Элемент прокручивается в середину, ответ это его центр.
- * Нет такого: до 15 имён того, что на экране есть.
+ * Нет такого: до 15 имён того, что на экране есть, первыми те, где есть слова подписи.
  */
 function findTarget(label: string): Target {
-  const ROLES = ['button', 'link', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'checkbox', 'radio'];
+  const ROLES = ['button', 'link', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'checkbox', 'radio', 'switch', 'combobox', 'textbox', 'searchbox'];
   const norm = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
   const roleOf = (el: Element): string | null => {
     const explicit = norm(el.getAttribute('role')).split(' ')[0];
@@ -131,7 +144,9 @@ function findTarget(label: string): Target {
       const type = (el.getAttribute('type') ?? 'text').toLowerCase();
       if (type === 'button' || type === 'submit' || type === 'reset' || type === 'image') return 'button';
       if (type === 'checkbox' || type === 'radio') return type;
+      return type === 'hidden' || type === 'file' ? null : 'textbox';
     }
+    if (tag === 'textarea' || tag === 'select') return 'textbox';
     return null;
   };
   const nameOf = (el: Element): string => {
@@ -142,6 +157,11 @@ function findTarget(label: string): Target {
       const text = norm(ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' '));
       if (text) return text;
     }
+    // Поле и список открывают по подписи: значение внутри меняется, а подпись та же, что видит сотрудник
+    if (el.localName === 'textarea' || el.localName === 'select' || (roleOf(el) === 'combobox' && el.localName === 'button')) {
+      const label = norm(Array.from((el as HTMLButtonElement).labels ?? []).map((l) => l.textContent).join(' '));
+      if (label) return label;
+    }
     if (el instanceof HTMLInputElement) {
       if (el.type === 'image') return norm(el.alt);
       if (el.type === 'button' || el.type === 'submit' || el.type === 'reset') return norm(el.value);
@@ -149,12 +169,22 @@ function findTarget(label: string): Target {
     }
     return norm((el as HTMLElement).innerText ?? el.textContent);
   };
+  // Вкладку и вариант со счётчиком называют и без числа: оно меняется вместе с примерами
+  const labelOf = (el: Element): string | null => {
+    const count = el.querySelector('.pui-tab-count');
+    if (!count) return null;
+    const copy = el.cloneNode(true) as Element;
+    copy.querySelectorAll('.pui-tab-count').forEach((n) => n.remove());
+    return norm(copy.textContent);
+  };
   const visible = (el: Element): boolean => {
     if (el.closest('[inert],[aria-hidden="true"]')) return false;
     const r = el.getBoundingClientRect();
     if (r.width <= 0 || r.height <= 0) return false;
     if (getComputedStyle(el).visibility !== 'visible') return false;
-    for (let n: Element | null = el; n; n = n.parentElement) if (getComputedStyle(n).opacity === '0') return false;
+    // Свою прозрачную радиокнопку или флажок кладут поверх подписи: нажимается он, а виден по подписи
+    const hidden = el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox');
+    for (let n: Element | null = hidden ? el.parentElement : el; n; n = n.parentElement) if (getComputedStyle(n).opacity === '0') return false;
     return true;
   };
   const centre = (el: Element) => {
@@ -172,10 +202,14 @@ function findTarget(label: string): Target {
   for (const el of Array.from(document.querySelectorAll('*'))) {
     if (!roleOf(el) || !visible(el)) continue;
     const name = nameOf(el);
-    if (name === label) found.push(el);
-    else if (name && names.length < 15 && !names.includes(name)) names.push(name);
+    if (name === label || labelOf(el) === label) found.push(el);
+    else if (name && !names.includes(name)) names.push(name);
   }
-  if (!found.length) return { candidates: names };
+  if (!found.length) {
+    const words = label.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const close = (name: string) => words.filter((w) => name.toLowerCase().includes(w)).length;
+    return { candidates: names.map((name, i) => ({ name, i, n: close(name) })).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 15).map((x) => x.name) };
+  }
   const el = found.find(onTop) ?? found[0]!;
   el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
   return centre(el);
@@ -249,7 +283,8 @@ function measurePage(scrollerSelectors: string[]): Measured {
     const isPage = pages.has(el);
     ctxs.set(el, { hidden, contained: pc.contained || (!isPage && ox !== 'visible'), page: isPage ? el : pc.page, pass });
     if (!visible) continue;
-    if (!isPage && (ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1) {
+    // Вкладки при тесноте прокручиваются сами и держат выбранную на виду: замечать нечего
+    if (!isPage && !el.matches('.pui-tabs-list, .pui-segments') && (ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1) {
       const d = describe(el);
       if (scrollers.length < 3 && !scrollers.includes(d)) scrollers.push(d);
     }
@@ -286,7 +321,8 @@ function measurePage(scrollerSelectors: string[]): Measured {
   const zone = { top: px('top'), right: W - px('right'), width: px('width'), height: px('height') };
   if ([zone.top, zone.right, zone.width, zone.height].every(Number.isFinite) && zone.width > 0 && zone.height > 0) {
     const z = { left: zone.right - zone.width, right: zone.right, top: zone.top, bottom: zone.top + zone.height };
-    const ACTIVE = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[role="button"],[role="link"],[role="tab"],[role="checkbox"],[role="switch"],[tabindex]:not([tabindex="-1"])';
+    // Пункты открытого меню и списка (tabindex -1) тоже: всплывающее под углом не нажать
+    const ACTIVE = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[role="button"],[role="link"],[role="tab"],[role="checkbox"],[role="switch"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="option"],[tabindex]:not([tabindex="-1"])';
     for (const el of Array.from(document.querySelectorAll(ACTIVE))) {
       if (covered.length >= 3) break;
       if (el.closest('[data-pachca-preview-controls],[inert],[aria-hidden="true"]') || el.parentElement?.closest(ACTIVE)) continue;
@@ -304,6 +340,42 @@ function measurePage(scrollerSelectors: string[]): Measured {
       const text = (el.getAttribute('aria-label') ?? '').trim() || textOf(el);
       covered.push(text ? { kind: 'covered', element: describe(el), text } : { kind: 'covered', element: describe(el) });
     }
+    // И текст: заголовок или подпись под кнопками не прочитать
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node && covered.length < 3; node = texts.nextNode()) {
+      const el = node.parentElement;
+      if (!el || !node.textContent?.trim() || SKIP.includes(el.localName)) continue;
+      if (el.closest('[data-pachca-preview-controls],[inert],[aria-hidden="true"]') || el.closest(ACTIVE)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility !== 'visible' || cs.opacity === '0') continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const r of Array.from(range.getClientRects())) {
+        const left = Math.max(r.left, z.left);
+        const right = Math.min(r.right, z.right);
+        const top = Math.max(r.top, z.top);
+        const bottom = Math.min(r.bottom, z.bottom);
+        if (right - left < 2 || bottom - top < 2) continue;
+        const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+        if (!hit || !(el === hit || el.contains(hit))) continue;
+        covered.push({ kind: 'covered', element: describe(el), text: textOf(el) });
+        break;
+      }
+    }
+  }
+
+  // Экран без шапки, который начинается ниже кнопок Пачки: пустая полоса сверху. Пустое состояние и загрузка стоят по центру, их не называем
+  let shifted: Measured['shifted'];
+  let column = document.querySelector('.pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column');
+  if (column && Number.isFinite(zone.height) && zone.height > 0 && !column.closest('.pui-page')?.querySelector(':scope > .pui-page-head')) {
+    const style = getComputedStyle(column);
+    const gap = Math.round(parseFloat(style.paddingTop) - parseFloat(style.paddingLeft));
+    let first = column.firstElementChild;
+    while (first?.matches('.pui-page-inside')) {
+      column = first.querySelector(':scope > .pui-page-body > .pui-page-column');
+      first = column?.firstElementChild ?? null;
+    }
+    if (gap > 0 && first && !first.matches('.pui-empty, .pui-loading')) shifted = { px: gap, element: describe(first) };
   }
 
   let below = se.scrollHeight - se.clientHeight;
@@ -311,10 +383,14 @@ function measurePage(scrollerSelectors: string[]): Measured {
     const c = ctxs.get(p);
     if (c && !c.hidden) below = Math.max(below, p.scrollHeight - p.clientHeight);
   }
+  // Открытая панель или окно прокручивается само: экран под ним уже не считается
+  const layers = Array.from(document.querySelectorAll('.pui-sheet-body, .pui-dialog-body')).filter((el) => ctxs.get(el)?.hidden === false);
+  if (layers.length) below = Math.max(...layers.map((el) => el.scrollHeight - el.clientHeight));
   return {
     width: W,
     touch: matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches,
     problems: [...top(over), ...top(clipped), ...covered],
+    shifted,
     scrollers,
     ellipsis,
     // Пиксель на округлении дробных высот не прокрутка, как и у ширины выше

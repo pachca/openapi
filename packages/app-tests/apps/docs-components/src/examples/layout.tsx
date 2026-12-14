@@ -3,20 +3,21 @@ import { Link } from "@tanstack/react-router";
 import {
   Button,
   Card,
+  CodeBlock,
   Divider,
   ExpandableText,
-  Filter,
+  Facts,
   Grid,
   Heading,
   List,
   ListItem,
   Markdown,
-  NavTab,
   NavTabs,
   Page,
   Person,
   Row,
-  SearchInput,
+  Segments,
+  Split,
   Stack,
   Text,
   toast,
@@ -27,11 +28,13 @@ export function PageExample() {
   return (
     <Page
       tabs={
-        <NavTabs>
-          <NavTab render={<Link to="/requests" />}>Заявки</NavTab>
-          <NavTab render={<Link to="/archive" />}>Архив</NavTab>
-          <NavTab render={<Link to="/settings" />}>Настройки</NavTab>
-        </NavTabs>
+        <NavTabs
+          items={[
+            { label: "Заявки", render: <Link to="/requests" /> },
+            { label: "Архив", render: <Link to="/archive" /> },
+            { label: "Настройки", render: <Link to="/settings" /> },
+          ]}
+        />
       }
       actions={
         <Button variant="primary" icon="plus">
@@ -39,7 +42,7 @@ export function PageExample() {
         </Button>
       }
     >
-      <List label="Заявки">
+      <List ariaLabel="Заявки">
         <ListItem title="Монитор 27 дюймов" description="Дарья Титова" meta="до 10 декабря" />
         <ListItem title="Доступ к аналитике" description="Марат Галеев" meta="до 4 декабря" />
         <ListItem title="Пропуск в новый офис" description="Анна Орлова" meta="до 15 декабря" />
@@ -49,24 +52,21 @@ export function PageExample() {
 }
 
 export function ToolbarExample() {
-  const [query, setQuery] = useState("");
   const [state, setState] = useState<"open" | "done">("open");
   return (
     <Toolbar
+      count="Заявок: 24"
       actions={
-        <Button variant="primary" icon="plus">
-          Заявка
-        </Button>
+        // Поиск и главная кнопка стоят не здесь, а в шапке экрана: `search` и `actions` у `Page`
+        <Segments
+          hideLabel
+          label="Состояние"
+          value={state}
+          onChange={setState}
+          options={{ open: "Открытые", done: "Готовые" }}
+        />
       }
-    >
-      <SearchInput value={query} onChange={setQuery} placeholder="Поиск заявок…" />
-      <Filter
-        label="Состояние"
-        value={state}
-        onChange={setState}
-        options={{ open: "Открытые", done: "Готовые" }}
-      />
-    </Toolbar>
+    />
   );
 }
 
@@ -110,7 +110,7 @@ export function HeadingExample() {
       <Heading level={1}>Отпуск в декабре</Heading>
       <Heading
         actions={
-          <Button size="sm" icon="plus">
+          <Button icon="plus">
             Дни
           </Button>
         }
@@ -156,13 +156,13 @@ export function DividerExample() {
 export function MarkdownExample() {
   const text = [
     "Монитор нужен **к понедельнику**: на старом мигает половина экрана.",
-    "",
     "- 27 дюймов, матовый экран",
     "- подставка с регулировкой высоты",
     "",
     "> Подойдёт и монитор со склада, если он исправен.",
     "",
-    "Модель: https://example.com/monitor-27, вопросы к @galeev",
+    "",
+    "Модель: https://example.com/monitor-27, артикул `MN-27-4K`, вопросы к @galeev",
   ].join("\n");
   return (
     <Card title="Монитор 27 дюймов">
@@ -183,5 +183,39 @@ export function ExpandableTextExample() {
         <Text>{text}</Text>
       </ExpandableText>
     </Card>
+  );
+}
+
+export function CodeBlockExample() {
+  return <CodeBlock language="json" ariaLabel="Пример ответа" code={'{\n  "id": 142,\n  "status": "approved"\n}'} />;
+}
+
+export function SplitExample() {
+  return (
+    <Split
+      aside={
+        <Card title="Как увидят сотрудники">
+          <Facts
+            items={[
+              { label: "Вопрос", value: "Где проводим встречу отдела?" },
+              { label: "Варианты", value: "Офис, Кафе, Онлайн" },
+              { label: "Ответить до", value: "20 декабря" },
+            ]}
+          />
+        </Card>
+      }
+      footer={
+        <Card title="Под обеими колонками">
+          <Text tone="muted">Сюда ставят широкую таблицу или графики</Text>
+        </Card>
+      }
+    >
+      <Card title="Вопрос" description="Главная колонка: поля формы">
+        <Text>Где проводим встречу отдела?</Text>
+      </Card>
+      <Card title="Варианты ответа">
+        <Text>Офис, Кафе, Онлайн</Text>
+      </Card>
+    </Split>
   );
 }

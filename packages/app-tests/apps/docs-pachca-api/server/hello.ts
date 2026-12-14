@@ -2,6 +2,9 @@ import { AppError } from "@pachca/app-sdk/server";
 import { action } from "../_generated/server";
 
 export const hello = action({
+  docs: "Бот здоровается с сотрудником в личных сообщениях и возвращает номер сообщения",
+  callers: { ui: true },
+  pachca: { bot: ["users:read", "messages:create"] },
   args: {},
   handler: async (ctx): Promise<{ messageId: number }> => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });

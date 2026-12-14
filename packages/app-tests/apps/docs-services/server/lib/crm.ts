@@ -1,9 +1,13 @@
-import { AppError, type ActionCtx } from "@pachca/app-sdk/server";
+import { AppError, connection } from "@pachca/app-sdk/server";
+import type { Ctx } from "../../_generated/server";
+
+/** CRM: ключ CRM_KEY платформа добавит в каждый запрос заголовком `Authorization: Bearer <ключ>`. */
+export const crmApi = connection({ host: "crm.example.com", secret: "CRM_KEY", header: "Authorization", prefix: "Bearer " });
 
 /** Запрос к CRM: любой отказ становится понятным текстом для человека. */
 export async function crm(
-  ctx: Pick<ActionCtx, "fetch">,
-  path: string,
+  ctx: Ctx<{ fetch: [typeof crmApi] }>,
+  path: `/${string}`,
   body?: unknown,
   headers: Record<string, string> = {},
 ): Promise<unknown> {

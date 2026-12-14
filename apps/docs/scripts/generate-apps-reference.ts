@@ -1,7 +1,7 @@
 /**
  * Reference of the «Приложения» pages from the code they describe.
  *
- * Reads packages/app-sdk (commands, flags, exit codes, manifest fields, `v`,
+ * Reads packages/app-sdk (commands, flags, exit codes, declaration fields, `v`,
  * function builders, `ctx`, events, error codes, API methods and scopes, the
  * views of `pachca-app preview --shots`),
  * packages/app-react (hooks and the components of src/ui), the template of a new
@@ -39,8 +39,7 @@ interface Texts {
   flags: Record<string, string>;
   flagValues: Record<string, string>;
   exitCodes: Record<string, { text: string; todo: string }>;
-  manifest: Record<string, string>;
-  manifestInternal: Record<string, string>;
+  declarations: Record<string, string>;
   v: Record<string, { ts: string; args?: string; table: boolean; text: string }>;
   builders: Record<string, { who: string; text: string }>;
   ctx: Record<string, string>;
@@ -68,7 +67,6 @@ interface Texts {
   errorsInternal: string[];
   exports: Record<string, { public: string[]; internal: Record<string, string> }>;
   signatures: Record<string, { code: string; of?: string }>;
-  template: Record<string, string>;
 }
 
 const read = (file: string) => fs.readFileSync(file, 'utf-8');
@@ -113,11 +111,13 @@ const main = sourceFile(path.join(SDK, 'src/cli/main.ts'));
 const io = sourceFile(path.join(SDK, 'src/cli/io.ts'));
 const setup = sourceFile(path.join(SDK, 'src/cli/setup.ts'));
 const server = sourceFile(path.join(SDK, 'src/server.ts'));
+const rights = sourceFile(path.join(SDK, 'src/rights.ts'));
 const client = sourceFile(path.join(SDK, 'src/index.ts'));
 const events = sourceFile(path.join(SDK, 'src/events.ts'));
 const jobs = sourceFile(path.join(SDK, 'src/jobs.ts'));
 const pachca = sourceFile(path.join(SDK, 'src/pachca.ts'));
 const hooks = sourceFile(path.join(PACKAGES, 'app-react/src/index.ts'));
+const fileHooks = sourceFile(path.join(PACKAGES, 'app-react/src/files.tsx'));
 const preview = sourceFile(path.join(SDK, 'src/preview/index.ts'));
 
 function missing(what: string, file: ts.SourceFile): never {
@@ -206,8 +206,7 @@ function printed(file: ts.SourceFile, name: string): string | null {
         s.name,
         s.typeParameters,
         s.heritageClauses,
-        // Fields an author does not write (manifestInternal) are not shown.
-        s.members.filter((m) => name !== 'ManifestInput' || !(keyName(m) in texts.manifestInternal))
+        s.members
       );
     }
     if (ts.isTypeAliasDeclaration(s) && s.name.text === name) node = s;
@@ -393,22 +392,17 @@ function previewViews() {
 
 // ---- manifest, schema, functions -------------------------------------------
 
-function manifest() {
-  const fields = interfaceOf(server, 'ManifestInput').members.filter(ts.isPropertySignature);
+function declarations() {
+  const fields = interfaceOf(rights, 'Declarations').members.filter(ts.isPropertySignature);
   same(
-    'manifest',
-    fields.map(keyName).filter((n) => !(n in texts.manifestInternal)),
-    Object.keys(texts.manifest),
-    'ManifestInput of packages/app-sdk/src/server.ts'
+    'declarations',
+    fields.map(keyName),
+    Object.keys(texts.declarations),
+    'Declarations of packages/app-sdk/src/rights.ts'
   );
-  for (const n of Object.keys(texts.manifestInternal)) {
-    if (!fields.some((f) => keyName(f) === n)) {
-      problems.push(`${TEXTS}: remove manifestInternal.${n} (not in ManifestInput)`);
-    }
-  }
-  blocks.manifest = table(
+  blocks.declarations = table(
     ['Поле', 'Что задаёт'],
-    Object.entries(texts.manifest).map(([n, t]) => [code(n), t])
+    Object.entries(texts.declarations).map(([n, t]) => [code(n), t])
   );
 }
 
@@ -437,7 +431,7 @@ function functions() {
   for (const p of (ret as ts.ObjectLiteralExpression).properties) {
     const type = p.getText(server);
     const ctx =
-      /Builder<(\w+)Ctx</.exec(type)?.[1] ??
+      /Builder<[^>]*?\b(\w+)Caps\b/.exec(type)?.[1] ??
       (/(WebhookBuilder|PachcaEventBuilder)</.test(type) ? 'Background' : undefined);
     if (!ctx) missing(`ctx type of ${keyName(p)}`, server);
     kinds[keyName(p)] = ctx!;
@@ -658,7 +652,7 @@ function signatures() {
       path.relative(path.resolve(DOCS, '../..'), file.fileName)
     );
   }
-  const files = [client, hooks, server, pachca, events, jobs, preview];
+  const files = [client, hooks, fileHooks, server, rights, pachca, events, jobs, preview];
   for (const name of new Set(Object.values(texts.exports).flatMap((e) => e.public))) {
     const source = files.map((f) => printed(f, name)).find((p) => p !== null);
     const short = texts.signatures[name];
@@ -813,7 +807,7 @@ function partsOf(node: ts.InterfaceDeclaration, file: ts.SourceFile, where: stri
     }
   };
   visit(node.members.filter(ts.isPropertySignature).map((m) => typeText(m.type, file)));
-  // A type the data must fit: `Timeline<E extends TimelineEvent, R extends TimelineRow>`
+  // A type the data must fit: `Calendar<E extends CalendarEvent, R extends CalendarRow>`
   visit(
     (node.typeParameters ?? []).flatMap((p) => (p.constraint ? [p.constraint.getText(file)] : []))
   );
@@ -868,8 +862,13 @@ function fieldBaseLine(
   return `${line}, кроме ${omitted.map(code).join(', ')}.`;
 }
 
-/** A block per public component or function of src/ui: what it is for and its properties. */
+/**
+ * The JSDoc of every public component and function of src/ui, checked as the reference of a component
+ * would print it. The pages show no reference of the components: the properties live in the `.d.ts` of the
+ * package, and `check-apps` checks that the table of the page «Компоненты» names every component.
+ */
 function components() {
+  const ui: Record<string, string> = {};
   const repo = path.resolve(DOCS, '../..');
   const index = sourceFile(path.join(UI, 'index.ts'));
   const field = sourceFile(path.join(UI, 'internal/field.tsx'));
@@ -934,10 +933,10 @@ function components() {
         parts.push(`Что возвращает, ${code(returned)}:`, propsTable(result, file, where, 'Поле'));
       }
       if (title === 'Icon') parts.push(`Имена значков: ${iconNames().map(code).join(', ')}.`);
-      blocks[`ui:${title}`] = parts.join('\n\n');
+      ui[`ui:${title}`] = parts.join('\n\n');
     }
   }
-  blocks['ui:fields'] = propsTable(fieldBase, field, path.relative(repo, field.fileName));
+  ui['ui:fields'] = propsTable(fieldBase, field, path.relative(repo, field.fileName));
   // Shared types of the fields, the charts and the calendars: a block each.
   const published = new Set(
     index.statements.flatMap((s) =>
@@ -965,7 +964,7 @@ function components() {
         : `Поля ${code(d.name.text)}:`;
       if (alias) heads.add(alias.name.text);
       first ||= `ui:${d.name.text}`;
-      blocks[`ui:${d.name.text}`] = [head, propsTable(d, shared, where, 'Поле')].join('\n\n');
+      ui[`ui:${d.name.text}`] = [head, propsTable(d, shared, where, 'Поле')].join('\n\n');
     }
     // The other public types of the file go under its first block: `ChartTone`, `ChartFormat`.
     for (const a of shared.statements) {
@@ -982,7 +981,7 @@ function components() {
         problems.push(`${where}: JSDoc of ${a.name.text} has < or { outside backticks`);
       }
       const value = a.type.getText(shared).replace(/\s+/g, ' ');
-      blocks[first] +=
+      ui[first] +=
         `\n\n${[`${code(a.name.text)} это ${code(value)}.`, ...(text ? [text] : [])].join(' ')}`;
     }
   }
@@ -996,7 +995,7 @@ const dedented = (text: string): string => {
   return lines.map((l) => l.slice(indent)).join('\n');
 };
 
-// ---- template and code of the pages -----------------------------------------
+// ---- code of the pages ------------------------------------------------------
 
 function walk(dir: string, base = dir): string[] {
   return fs
@@ -1009,15 +1008,6 @@ function walk(dir: string, base = dir): string[] {
         : [path.relative(base, path.join(dir, e.name))]
     )
     .sort();
-}
-
-function template() {
-  const files = walk(path.join(SDK, 'template'));
-  same('template', files, Object.keys(texts.template), 'packages/app-sdk/template');
-  blocks.template = table(
-    ['Файл', 'Что в нём'],
-    Object.entries(texts.template).map(([f, t]) => [code(f === 'gitignore' ? '.gitignore' : f), t])
-  );
 }
 
 /** Folder of an app a page takes code from: an example, or the template. */
@@ -1121,7 +1111,7 @@ function versions() {
 async function run() {
   commands();
   previewViews();
-  manifest();
+  declarations();
   validators();
   functions();
   eventsAndStates();
@@ -1129,7 +1119,6 @@ async function run() {
   errors();
   signatures();
   components();
-  template();
   const report = () => {
     console.error('✗ the apps reference does not match the code:');
     for (const p of problems) console.error(`  - ${p}`);

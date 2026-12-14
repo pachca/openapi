@@ -182,12 +182,12 @@ Markdown.
 - Оба тега раскрываются в Markdown там, где страница читается
   (`lib/apps-reference.ts`), поэтому в трёх местах их не регистрируют, а поиск и
   `.md` получают тот же текст, что сайт.
-- Шесть примеров из `packages/create-app/examples.json` автор получает целиком:
+- Пять примеров из `packages/create-app/examples.json` автор получает целиком:
   `npm create @pachca/app@latest <папка> -- --from <имя>`. Сборка
   `@pachca/create-app` копирует их в пакет
   (`packages/create-app/scripts/copy-examples.mjs`), поэтому правка такого
   примера меняет сборку `apps`, и следующий релизный PR объявляет `apps`. У
-  каждого из шести есть `preview.ts` с примерами ответов для
+  каждого из пяти есть `preview.ts` с примерами ответов для
   `npx pachca-app preview`: поменялась функция, поправьте и его.
 
 Компоненты `@pachca/app-react/ui` описаны на страницах «Компоненты», «Формы и
@@ -213,6 +213,19 @@ JSDoc функции (длинный пример в обратных кавыч
   если есть что показать, картинку в `apps/docs/public/images/apps/ui/`.
 
 Имя компонента в заголовке пишется простым текстом, без обратных кавычек.
+
+Целая часть экрана из компонентов это блок: один файл
+`packages/app-tests/apps/docs-components/src/blocks/<Имя>.tsx` с одной
+экспортной функцией того же имени и комментарием `/** … */` прямо над ней (что
+это за часть и как она себя ведёт), и строка в `BLOCKS` файла `index.ts` там
+же. Блок стоит сам по себе: из приложения он берёт только `_generated/api`.
+У блока три читателя, и все берут один файл: страница «Блоки экрана»
+(`<AppSource app="docs-components" file="src/blocks/Имя.tsx" />` и картинка
+`block-*.webp`), пакет `@pachca/app-react` (его сборка кладёт блоки и их список
+в `dist/blocks`, `packages/app-react/scripts/copy-blocks.mjs`) и таблица
+«Which block» в `plugins/pachca/skills/pachca-apps-design/references/screens.md`.
+Новый блок получает раздел на странице, строку в этой таблице и в списке блоков
+`packages/app-sdk/template/AGENTS.md`.
 
 Новая команда, флаг, поле манифеста, хук или код ошибки без строки в
 `apps-reference.yaml` роняет сборку документации с подсказкой, какую строку

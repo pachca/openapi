@@ -44,11 +44,18 @@ window.__pachcaPreview.events.push({ kind: 'missing', name: 'requests.list', arg
 
 const PAGES: Record<string, string> = {
   '/': `${HEAD}${CSS}</head><body><main><h1>Заявки</h1><button id="open">Новая заявка</button> <a href="/other">Все заявки</a></main><script src="/app.js"></script></body></html>`,
+  '/fields': `${HEAD}${CSS}</head><body><label for="kind">Вид</label><button id="kind" role="combobox" aria-expanded="false" onclick="this.setAttribute('aria-expanded', 'true')">Все виды</button><input type="search" aria-label="Поиск техники"><button>Готово</button></body></html>`,
+  // Панель прокручивается сама, у вкладки счётчик
+  '/sheet': `${HEAD}${CSS}<style>.pui-sheet-body{position:fixed;inset:0;overflow:auto}.long{height:1500px}</style></head><body><div class="pui-sheet-body"><button role="tab" onclick="this.setAttribute('aria-selected','true')"><span>Переписка</span><span class="pui-tab-count">12</span></button><div class="long"></div></div></body></html>`,
   '/wide': `${HEAD}${CSS}<style>.pui-page-body{overflow:auto;height:100vh}.pui-page-column{min-width:480px}</style></head><body><div class="pui-page-body"><div class="pui-page-column">Константин Александрович Преображенский-Оболенский</div></div></body></html>`,
-  // Место кнопок Пачки «⋯ ✕» задано прямо на <html>, как его ставит Пачка: кнопка в углу под ними, ссылка ниже свободна
-  '/corner': `${HEAD.replace('<html lang="ru">', '<html lang="ru" style="--pachca-controls-top:14px;--pachca-controls-right:16px;--pachca-controls-width:80px;--pachca-controls-height:32px">')}${CSS}</head><body><button style="position:fixed;top:12px;right:24px">Ещё</button><a href="/x" style="position:fixed;top:60px;right:24px">Ниже</a></body></html>`,
+  // Место кнопок Пачки «⋯ ✕» задано прямо на <html>, как его ставит Пачка: кнопка и пункт меню в углу под ними, ссылка ниже свободна
+  '/corner': `${HEAD.replace('<html lang="ru">', '<html lang="ru" style="--pachca-controls-top:14px;--pachca-controls-right:16px;--pachca-controls-width:80px;--pachca-controls-height:32px">')}${CSS}</head><body><button style="position:fixed;top:12px;right:24px">Ещё</button><a href="/x" style="position:fixed;top:60px;right:24px">Ниже</a><div role="menuitem" tabindex="-1" style="position:fixed;top:20px;right:70px">Пункт</div><p style="position:fixed;top:30px;right:20px;margin:0">Итого</p></body></html>`,
+  // Экран без шапки, который не умеет отступить: колонка начинается ниже кнопок, предпросмотр говорит об этом заметкой
+  '/shifted': `${HEAD.replace('<html lang="ru">', '<html lang="ru" style="--pachca-controls-top:14px;--pachca-controls-right:16px;--pachca-controls-width:80px;--pachca-controls-height:32px">')}${CSS}</head><body><div class="pui-page"><div class="pui-page-body"><div class="pui-page-column" style="padding:54px 20px 20px"><div class="board">Доска</div></div></div></div></body></html>`,
+  // Меню base-ui до кадра, в котором начнётся его появление: прозрачное, с data-starting-style, перехода ещё нет
+  '/starting': `${HEAD}${CSS}<style>[role=menu]{opacity:1;transition:opacity .15s}[role=menu][data-starting-style]{opacity:0}</style></head><body><div role="menu" data-starting-style>Пункт</div></body></html>`,
   '/clip': `${HEAD}${CSS}<style>body{overflow-x:hidden}.banner{width:500px}</style></head><body><div class="banner">Длинный баннер на всю ширину</div><svg width="40" height="40"><rect x="0" y="0" width="900" height="10"/></svg></body></html>`,
-  '/notes': `${HEAD}${CSS}<style>.board{overflow-x:auto;display:flex}.col{min-width:300px}.name{width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tall{height:2000px}</style></head><body><div class="board"><div class="col">a</div><div class="col">b</div><div class="col">c</div><div class="col">d</div></div><div class="name">Константин Александрович Преображенский</div><div class="tall"></div></body></html>`,
+  '/notes': `${HEAD}${CSS}<style>.board{overflow-x:auto;display:flex}.col{min-width:300px}.name{width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tall{height:2000px}</style></head><body><div class="pui-tabs-list board"><div class="col">a</div><div class="col">b</div><div class="col">c</div><div class="col">d</div></div><div class="board"><div class="col">a</div><div class="col">b</div><div class="col">c</div><div class="col">d</div></div><div class="name">Константин Александрович Преображенский</div><div class="tall"></div></body></html>`,
   '/boom': `${HEAD}${CSS}</head><body><p>Сбой</p><script src="/assets/boom.js"></script></body></html>`,
   '/lost': `${HEAD}${CSS}</head><body><img src="/assets/lost.png" alt="" width="10" height="10"></body></html>`,
   '/card': `${HEAD}${CSS}</head><body><button><div>Техника</div><div>Ноутбук для дизайнера</div><div>189 990 ₽</div></button></body></html>`,
@@ -74,11 +81,13 @@ const requests: string[] = [];
 const SHOTS: PlannedShot[] = [
   { name: 'index', path: '/', click: ['Новая заявка'], fromFile: true },
   { name: 'nope', path: '/', click: ['Нет такой'], fromFile: true },
+  { name: 'near', path: '/', click: ['Все, 14 декабря'], fromFile: true },
   { name: 'wide', path: '/wide', click: [], fromFile: false },
   { name: 'clip', path: '/clip', click: [], fromFile: false },
   { name: 'notes', path: '/notes', click: [], fromFile: false },
   { name: 'boom', path: '/boom', click: [], fromFile: false },
   { name: 'corner', path: '/corner', click: [], fromFile: false },
+  { name: 'shifted', path: '/shifted', click: [], fromFile: false },
 ];
 
 beforeAll(async () => {
@@ -171,6 +180,8 @@ describe('снимки в настоящем браузере', () => {
     const v = view('nope', 'panel');
     expect(v.problems).toContainEqual({ kind: 'click', step: 1, label: 'Нет такой', candidates: ['Новая заявка', 'Все заявки'] });
     expect(v.png).toBeDefined();
+    // Первыми имена, где есть слова подписи
+    expect(view('near', 'panel').problems).toContainEqual({ kind: 'click', step: 1, label: 'Все, 14 декабря', candidates: ['Все заявки', 'Новая заявка'] });
   });
 
   test('шире экрана внутри .pui-page-body в 350 и 390, не в 1100', ({ skip }) => {
@@ -186,10 +197,22 @@ describe('снимки в настоящем браузере', () => {
     expect(view('clip', 'window').problems).toEqual([]);
   });
 
-  test('кнопка под кнопками Пачки «⋯ ✕» названа, ниже угла нет', ({ skip }) => {
+  test('кнопка и пункт открытого меню под кнопками Пачки «⋯ ✕» названы, ниже угла нет', ({ skip }) => {
     if (!result) return skip();
-    expect(view('corner', 'panel').problems).toEqual([{ kind: 'covered', element: 'button', text: 'Ещё' }]);
-    expect(view('corner', 'window').problems).toEqual([{ kind: 'covered', element: 'button', text: 'Ещё' }]);
+    const covered = [
+      { kind: 'covered', element: 'button', text: 'Ещё' },
+      { kind: 'covered', element: 'div', text: 'Пункт' },
+      { kind: 'covered', element: 'p', text: 'Итого' },
+    ];
+    expect(view('corner', 'panel').problems).toEqual(covered);
+    expect(view('corner', 'window').problems).toEqual(covered);
+  });
+
+  test('экран, начатый ниже кнопок Пачки, назван в заметках', ({ skip }) => {
+    if (!result) return skip();
+    const v = view('shifted', 'panel');
+    expect(v.problems).toEqual([]);
+    expect(v.notes).toEqual([expect.stringContaining('экран начинается на 34 px ниже, под кнопками Пачки «⋯ ✕»: первым стоит div.board.')]);
   });
 
   test('заметки: внутренняя прокрутка, многоточие, ниже в прокрутке', ({ skip }) => {
@@ -213,9 +236,9 @@ describe('снимки в настоящем браузере', () => {
   test('отчёт: текст и JSON', ({ skip }) => {
     if (!result) return skip();
     const files = previewFiles(result, { sdk: '0.0.0', mode: 'production', title: 'Заявки', hasPreview: true });
-    expect(files.images.size).toBe(21);
+    expect(files.images.size).toBe(SHOTS.length * 3);
     expect(files.report.problems).toBe(files.report.shots.reduce((n, s) => n + s.views.reduce((m, v) => m + v.problems.length, 0), 0));
-    expect(files.text).toMatch(/^◆ preview --shots: Заявки, режим production, .+ \d+, 7 снимков × 3 вида\n/);
+    expect(files.text).toMatch(/^◆ preview --shots: Заявки, режим production, .+ \d+, 9 снимков × 3 вида\n/);
     expect(files.text).toMatch(/Код 3\n$/);
   });
 
@@ -229,6 +252,21 @@ describe('снимки в настоящем браузере', () => {
     if (!shooter) return skip();
     const r = await shoot({ origin, shooter, shots: [{ name: 'card', path: '/card', click: ['Нет такой'], fromFile: false }], views: ['panel'] });
     expect(r.shots[0]!.views[0]!.problems).toContainEqual({ kind: 'click', step: 1, label: 'Нет такой', candidates: ['Техника Ноутбук для дизайнера 189 990 ₽'] });
+  }, 60_000);
+
+  test('список и поле: шаг находит их по подписи, а не по значению внутри', async ({ skip }) => {
+    if (!shooter) return skip();
+    const r = await shoot({ origin, shooter, shots: [{ name: 'fields', path: '/fields', click: ['Вид', 'Поиск техники', 'Нет такой'], fromFile: false }], views: ['panel'] });
+    expect(r.shots[0]!.views[0]!.problems.filter((p) => p.kind === 'click')).toEqual([{ kind: 'click', step: 3, label: 'Нет такой', candidates: ['Вид', 'Поиск техники', 'Готово'] }]);
+  }, 60_000);
+
+  test('панель: вкладку находят без счётчика, содержимое ниже видимого названо и помещается с tall', async ({ skip }) => {
+    if (!shooter) return skip();
+    const o = { origin, shooter, shots: [{ name: 'sheet', path: '/sheet', click: ['Переписка'], fromFile: false }], views: ['panel' as const] };
+    const v = (await shoot(o)).shots[0]!.views[0]!;
+    expect(v.problems.filter((p) => p.kind === 'click')).toEqual([]);
+    expect(v.scrollBelow).toBeGreaterThan(700);
+    expect((await shoot({ ...o, tall: true })).shots[0]!.views[0]!.scrollBelow).toBe(0);
   }, 60_000);
 
   test('экран начат, когда его рисует приложение, а не разбор HTML: <div id="root"> из разметки не считается', async ({ skip }) => {
@@ -251,9 +289,27 @@ describe('снимки в настоящем браузере', () => {
     }
   }, 30_000);
 
+  test('меню base-ui с data-starting-style ещё не открылось: экран не готов к снимку, пока атрибут не снят', async ({ skip }) => {
+    if (!shooter) return skip();
+    const page = await shooter.open({ width: 350, height: 720, scale: 1, touch: false, theme: 'light' });
+    try {
+      await page.navigate(`${origin}/starting`);
+      expect((await page.evaluate<Probe>(probeExpression())).motion).toBe(false);
+      await page.evaluate<void>('document.querySelector("[role=menu]").removeAttribute("data-starting-style")');
+      let probe = await page.evaluate<Probe>(probeExpression());
+      for (const until = Date.now() + 3000; !probe.motion && Date.now() < until; ) {
+        await new Promise((r) => setTimeout(r, 50));
+        probe = await page.evaluate<Probe>(probeExpression());
+      }
+      expect(probe.motion).toBe(true);
+    } finally {
+      await page.close();
+    }
+  }, 30_000);
+
   test('--tall: окно растёт на скрытое ниже, не выше 4000', async ({ skip }) => {
     if (!shooter) return skip();
-    const r = await shoot({ origin, shooter, shots: [SHOTS[4]!], views: ['panel'], tall: true });
+    const r = await shoot({ origin, shooter, shots: [SHOTS.find((s) => s.name === 'notes')!], views: ['panel'], tall: true });
     const v = r.shots[0]!.views[0]!;
     expect(v.height).toBeGreaterThan(2000);
     expect(v.scrollBelow).toBe(0);

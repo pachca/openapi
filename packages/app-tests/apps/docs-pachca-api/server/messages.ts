@@ -4,6 +4,9 @@ import { action, internalAction } from "../_generated/server";
 
 /** Последние сообщения чата от имени сотрудника: чужой чат он через приложение не прочитает. */
 export const recent = action({
+  docs: "Последние 20 сообщений чата от имени сотрудника",
+  callers: { ui: true },
+  pachca: { user: ["messages:read"] },
   args: { chatId: v.number() },
   handler: async (ctx, args) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
@@ -23,6 +26,9 @@ const PAUSE_MS = 60_000;
 
 /** Личное сообщение, которое никто не ждёт на экране: при 429 задание ставит себя ещё раз. */
 export const deliver = internalAction({
+  docs: "Бот присылает сотруднику личное сообщение. Если Пачка просит подождать, повторяет до трёх раз",
+  pachca: { bot: ["messages:create"] },
+  calls: ["messages.deliver"],
   args: { userId: v.string(), text: v.string(), attempt: v.optional(v.number()) },
   handler: async (ctx, { userId, text, attempt = 1 }): Promise<void> => {
     try {

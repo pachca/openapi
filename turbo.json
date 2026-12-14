@@ -1,5 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "concurrency": "50%",
   "tasks": {
     "generate": {
       "dependsOn": [
@@ -312,6 +313,19 @@
       ],
       "cache": true
     },
+    "@pachca/app-react#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../app-tests/apps/docs-components/src/blocks/**"
+      ],
+      "outputs": [
+        "dist/**"
+      ],
+      "cache": true
+    },
     "@pachca/create-app#build": {
       "dependsOn": [
         "^build"
@@ -321,9 +335,8 @@
         "../app-tests/apps/docs-purchases/**",
         "../app-tests/apps/docs-vacations/**",
         "../app-tests/apps/docs-poll/**",
-        "../app-tests/apps/docs-ideas/**",
+        "../app-tests/apps/docs-whiteboard/**",
         "../app-tests/apps/docs-requests/**",
-        "../app-tests/apps/docs-screens/**",
         "!../app-tests/apps/*/_generated/**",
         "!../app-tests/apps/*/dist/**",
         "!../app-tests/apps/*/.preview/**"

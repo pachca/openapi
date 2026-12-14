@@ -4,6 +4,9 @@ import { pachcaEvent } from "../_generated/server";
 import { ideaForm } from "./lib/form";
 
 export const onClick = pachcaEvent("button.click", {
+  docs: "Открывает форму идеи по кнопке и засчитывает голос за идею",
+  pachca: { bot: ["messages:create", "messages:update", "views:write"] },
+  calls: ["ideas.vote"],
   handler: async (ctx, event): Promise<void> => {
     const [action, value] = event.data.split(":");
 

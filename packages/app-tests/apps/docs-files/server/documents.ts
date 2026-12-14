@@ -16,9 +16,13 @@ function checkUpload(actor: Actor | null, contentType?: string): Actor {
 }
 
 export const list = query({
+  docs: "Документы сотрудника, новые сверху, с размером и превью картинок",
+  callers: { ui: true },
+  db: { read: ["documents"] },
+  files: "read",
   args: {},
   handler: async (ctx) => {
-    const { actor } = ctx;
+    const actor = ctx.actor;
     if (!actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
     const documents = await ctx.db
       .query("documents")
@@ -36,6 +40,10 @@ export const list = query({
 });
 
 export const add = mutation({
+  docs: "Сохраняет загруженный файл как документ сотрудника",
+  callers: { ui: true },
+  db: { write: ["documents"] },
+  files: "read",
   args: { title: v.string(), file: v.file() },
   handler: async (ctx, { title, file }) => {
     const meta = await ctx.files.metadata(file);
@@ -45,6 +53,10 @@ export const add = mutation({
 });
 
 export const replace = mutation({
+  docs: "Заменяет файл своего документа, прежний удаляет",
+  callers: { ui: true },
+  db: { write: ["documents"] },
+  files: "write",
   args: { id: v.id("documents"), file: v.file() },
   handler: async (ctx, { id, file }) => {
     const document = await ctx.db.get("documents", id);
@@ -59,6 +71,10 @@ export const replace = mutation({
 });
 
 export const remove = mutation({
+  docs: "Удаляет свой документ вместе с файлом",
+  callers: { ui: true },
+  db: { write: ["documents"] },
+  files: "write",
   args: { id: v.id("documents") },
   handler: async (ctx, { id }) => {
     const document = await ctx.db.get("documents", id);
@@ -71,6 +87,10 @@ export const remove = mutation({
 });
 
 export const downloadUrl = query({
+  docs: "Адрес скачивания своего документа",
+  callers: { ui: true },
+  db: { read: ["documents"] },
+  files: "read",
   args: { id: v.id("documents") },
   handler: async (ctx, { id }) => {
     const document = await ctx.db.get("documents", id);
@@ -82,6 +102,9 @@ export const downloadUrl = query({
 });
 
 export const createUpload = action({
+  docs: "Адрес загрузки файла после проверки типа и роли",
+  callers: { ui: true },
+  files: "write",
   args: { filename: v.string(), size: v.number(), contentType: v.string() },
   handler: async (ctx, file) => {
     checkUpload(ctx.actor, file.contentType);
@@ -89,7 +112,19 @@ export const createUpload = action({
   },
 });
 
+export const createExport = action({
+  docs: "Временный файл для скачивания выгрузки с экрана",
+  callers: { ui: true },
+  files: "write",
+  args: { filename: v.string(), size: v.number(), contentType: v.string() },
+  handler: async (ctx, file) => ctx.files.generateUploadUrl({ ...file, temporary: true }),
+});
+
 export const discard = mutation({
+  docs: "Удаляет свой загруженный файл, если он не стал документом",
+  callers: { ui: true },
+  db: { read: ["documents"] },
+  files: "write",
   args: { file: v.file() },
   handler: async (ctx, { file }) => {
     const meta = await ctx.files.metadata(file);

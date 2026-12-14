@@ -1,8 +1,9 @@
 // Внутренние шаги сборки, общие для `check`, `build` и `preview`. Из `@pachca/app-sdk/build` не экспортируются.
 import { build as esbuild, type Plugin } from 'esbuild';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { BuiltAudience, BuiltConnection, BuiltConnector, BuiltFunction, BuiltWebhook } from '../app.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { walk } from './files.js';
 import { frontGraph } from './sources.js';
@@ -13,8 +14,28 @@ export class BuildError extends Error {
 }
 
 type Described = { schema: JsonSchema; optional: boolean };
-type Def = { kind: string; args: FieldsDef; returns?: Described; body?: Described; verify?: unknown; event?: string };
-export type FunctionInfo = { kind: string; args?: JsonSchema; returns?: JsonSchema; body?: JsonSchema; verify?: true; event?: string };
+type Conn = BuiltConnection & { kind: 'connection'; host: string };
+type Cnr = { kind: 'connector'; name?: unknown; hosts?: readonly unknown[]; scopes?: readonly unknown[] };
+type Aud = { kind: 'audience'; name?: unknown; docs?: unknown };
+type Def = Omit<BuiltFunction, 'fetch' | 'webhook' | 'returns' | 'audiences'> & {
+  args: FieldsDef; returns?: Described; audiences?: readonly unknown[]; body?: Described; verify?: unknown; reply?: { status?: unknown; type?: unknown; body?: unknown }; fetch?: readonly (string | Conn | Cnr)[];
+  signature?: BuiltWebhook['signature']; allow?: readonly string[]; id?: BuiltWebhook['id'];
+};
+/** Функция в `app.json`: объявления и схемы аргументов, результата и тела вебхука. */
+export type FunctionInfo = BuiltFunction & { args?: JsonSchema; returns?: JsonSchema };
+
+/** Что сборка узнала из модулей: функции, подключения и коннекторы из их `fetch`, аудитории и те подключения и коннекторы, которые не взяла ни одна функция. */
+export interface Introspected {
+  functions: Record<string, FunctionInfo>;
+  connections: Record<string, BuiltConnection>;
+  /** Коннекторы по имени. */
+  connectors: Record<string, BuiltConnector>;
+  /** Аудитории по имени экспорта. */
+  audiences: Record<string, BuiltAudience>;
+  unused: string[];
+  unusedConnectors: string[];
+  problems: string[];
+}
 
 export const bundleError = (e: unknown) =>
   ((e as { errors?: { text: string; location?: { file: string; line: number } | null }[] }).errors ?? [])
@@ -39,7 +60,7 @@ export async function nodeBundle(
   return import(`${pathToFileURL(outfile).href}?t=${Date.now()}`);
 }
 
-/** Файлы, которые читает модуль, без его запуска: граф `preview.ts` для исходников версии. */
+/** Файлы, из которых собирается модуль `entry`, без его запуска. */
 export async function bundleInputs(dir: string, entry: string, define: Record<string, string>): Promise<string[]> {
   const { metafile } = await esbuild({
     entryPoints: [entry], bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
@@ -56,26 +77,118 @@ export async function envDefine(dir: string, mode: string): Promise<Record<strin
   return { 'import.meta.env': JSON.stringify(env) };
 }
 
-export async function introspect(dir: string, tmp: string, define: Record<string, string>): Promise<Record<string, FunctionInfo>> {
+const pick = <T extends object, K extends keyof T>(o: T, keys: readonly K[]) =>
+  Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]])) as Pick<T, K>;
+const CONNECTION_FIELDS = ['secret', 'header', 'prefix', 'query', 'path', 'proxy', 'headers'] as const;
+
+/** Ответ вебхука в app.json: тело всегда строка, объект становится JSON с типом json. */
+function builtReply(fn: string, r: { status?: unknown; type?: unknown; body?: unknown }): NonNullable<BuiltWebhook['reply']> {
+  const object = r.body !== undefined && typeof r.body !== 'string';
+  if (object && r.type !== undefined && r.type !== 'json') throw new BuildError(`${fn}: reply: объект в body уходит как JSON, уберите type или задайте "json"`);
+  return {
+    ...(r.status !== undefined ? { status: r.status as number } : {}),
+    ...(object ? { type: 'json' } : r.type !== undefined ? { type: r.type as string } : {}),
+    ...(r.body !== undefined ? { body: object ? JSON.stringify(r.body) : (r.body as string) } : {}),
+  };
+}
+
+export async function introspect(dir: string, tmp: string, define: Record<string, string>): Promise<Introspected> {
   const entry = await nodeBundle(dir, join(dir, '_generated/entry.ts'), join(tmp, 'entry.mjs'), define);
   const functions: Record<string, FunctionInfo> = {};
+  const connections: Record<string, BuiltConnection> = {};
+  const connectors: Record<string, BuiltConnector> = {};
+  const problems: string[] = [];
+  const used = new Set<object>();
+  // Аудитория это экспорт `audience(...)` модуля server/: имя экспорта, один объект на имя
+  const audiences: Record<string, BuiltAudience> = {};
+  const audienceName = new Map<object, string>();
+  for (const [qualified, a] of (entry.audiences ?? []) as [string, Aud][]) {
+    const name = qualified.slice(qualified.indexOf('.') + 1);
+    const known = audienceName.get(a);
+    if (known !== undefined && known !== name) problems.push(`${qualified}: аудитория уже экспортирована как ${known}: у аудитории одно имя`);
+    else if (known === undefined && name in audiences) problems.push(`${qualified}: аудитория ${name} уже объявлена в другом модуле: имя аудитории одно на приложение`);
+    if (known === undefined) {
+      audienceName.set(a, name);
+      audiences[name] ??= { name: typeof a.name === 'string' ? a.name : '', docs: typeof a.docs === 'string' ? a.docs : '' };
+    }
+  }
+  // Хост как есть: типы и обёртка сравнивают адрес ctx.fetch с ним без приведения, поэтому другой регистр или пробелы это ошибка
+  const hostOf = (fn: string, raw: unknown) => {
+    const host = String(raw ?? '');
+    if (host !== host.trim().toLowerCase()) problems.push(`${fn}: хост "${host}" пишите строчными без пробелов: "${host.trim().toLowerCase()}"`);
+    return host;
+  };
+  /** Хосты строкой в fetch по функциям: строка с хостом подключения прятала бы, что функция получает его ключ. */
+  const plain: [string, string][] = [];
+  const take = (fn: string, c: Conn) => {
+    used.add(c);
+    const host = hostOf(`${fn}: подключение`, c.host);
+    const conn = pick(c, CONNECTION_FIELDS);
+    const prev = connections[host];
+    if (prev && JSON.stringify(prev) !== JSON.stringify(conn)) problems.push(`${fn}: подключение ${host} объявлено дважды по-разному: одно подключение на хост`);
+    connections[host] = conn;
+    return host;
+  };
+  const takeConnector = (fn: string, c: Cnr) => {
+    used.add(c);
+    const name = String(c.name ?? '');
+    const hosts = (c.hosts ?? []).map((h) => hostOf(`${fn}: коннектор ${name}`, h));
+    const scopes = (c.scopes ?? []).map((sc) => String(sc ?? '').trim());
+    const built: BuiltConnector = { hosts, ...(scopes.length ? { scopes } : {}) };
+    const prev = connectors[name];
+    if (prev && JSON.stringify(prev) !== JSON.stringify(built)) problems.push(`${fn}: коннектор ${name} объявлен дважды по-разному: одно имя на приложение`);
+    connectors[name] = built;
+    return hosts;
+  };
   for (const [name, def] of Object.entries(entry.functions as Record<string, Def>)) {
     if (!/^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$/.test(name)) throw new BuildError(`${name}: имя функции это латиница, цифры и _, с буквы`);
     const fromPlatform = def.kind === 'webhook' || def.kind === 'pachcaEvent';
+    const fetch = def.fetch?.flatMap((f) => {
+      if (typeof f !== 'string') return f.kind === 'connector' ? takeConnector(name, f) : [take(name, f)];
+      plain.push([name, f]);
+      return [hostOf(`${name}: fetch`, f)];
+    });
+    const webhook: BuiltWebhook | undefined =
+      def.kind === 'webhook'
+        ? {
+            ...pick(def, ['signature', 'allow', 'id'] as const),
+            ...(def.body ? { body: def.body.schema } : {}),
+            ...(typeof def.verify === 'function' ? { verify: true } : {}),
+            ...(def.reply ? { reply: builtReply(name, def.reply) } : {}),
+          }
+        : undefined;
+    const aud = def.audiences?.map((a) => {
+      const n = typeof a === 'object' && a !== null ? audienceName.get(a) : undefined;
+      if (n === undefined) problems.push(`${name}: audiences: ${typeof a === 'string' ? `"${a}"` : 'значение'} не аудитория: перечисляйте экспорты audience({ name, docs }) из server/`);
+      return n ?? String(a);
+    });
+    if (!fromPlatform && !def.args) problems.push(`${name}: нет args: опишите аргументы через v, а функции без аргументов напишите args: {}`);
     functions[name] = {
       kind: def.kind,
-      ...(fromPlatform ? {} : { args: objectSchema(def.args) }),
-      ...(def.kind === 'webhook' && def.body ? { body: def.body.schema } : {}),
-      ...(def.kind === 'webhook' && typeof def.verify === 'function' ? { verify: true as const } : {}),
-      ...(def.kind === 'pachcaEvent' && def.event ? { event: def.event } : {}),
+      ...pick(def, ['docs', 'callers'] as const),
+      ...(aud ? { audiences: aud } : {}),
+      ...pick(def, ['db', 'files', 'pachca'] as const),
+      ...(fetch ? { fetch } : {}),
+      ...pick(def, ['calls', 'event'] as const),
+      ...(webhook ? { webhook } : {}),
+      ...(fromPlatform ? {} : { args: objectSchema(def.args ?? {}) }),
       ...(def.returns ? { returns: def.returns.schema } : {}),
     };
   }
-  return functions;
+  const connectorHosts = new Set(Object.values(connectors).flatMap((c) => c.hosts));
+  for (const [fn, host] of plain) {
+    if (Object.hasOwn(connections, host)) problems.push(`${fn}: fetch: "${host}" это хост подключения: укажите само подключение (fetch: [имя]), тогда ключ подключения виден в объявлении`);
+    else if (connectorHosts.has(host)) problems.push(`${fn}: fetch: "${host}" это хост коннектора: укажите сам коннектор (fetch: [имя]), тогда токен коннектора виден в объявлении`);
+  }
+  const unusedOf = (list: unknown) =>
+    Object.entries((list ?? {}) as Record<string, object>)
+      .filter(([, c]) => !used.has(c))
+      .map(([n]) => n);
+  return { functions, connections, connectors, audiences, unused: unusedOf(entry.connections), unusedConnectors: unusedOf(entry.connectors), problems };
 }
 
 export interface FrontOptions {
-  /** `hidden`: карты исходников рядом с файлами, без ссылки на них в коде (стек ошибки в просмотре). */
+  /** Карты исходников фронта. `hidden`: рядом с файлами, без ссылки на них в коде. */
   sourcemap?: boolean | 'hidden';
 }
 
@@ -99,6 +212,17 @@ export async function buildFront(dir: string, outDir: string, mode: string, log:
     },
   });
   return graph.files();
+}
+
+const VIEWPORT = '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />';
+
+// Экран приложения не масштабируется: поля набраны 14 пикселями, и iOS иначе увеличивала бы экран при вводе
+export function fixViewport(staticDir: string): void {
+  const file = join(staticDir, 'index.html');
+  const html = readFileSync(file, 'utf8');
+  const meta = /<meta\s[^>]*name=["']viewport["'][^>]*>/i;
+  const next = meta.test(html) ? html.replace(meta, VIEWPORT) : /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${VIEWPORT}</head>`) : html;
+  if (next !== html) writeFileSync(file, next);
 }
 
 export const INLINE = 'inline-скрипт заблокирует CSP платформы, перенесите код в';

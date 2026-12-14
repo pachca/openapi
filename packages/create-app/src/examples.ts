@@ -10,7 +10,7 @@ export interface Example {
   name: string;
   /** `<title>` его `index.html`. */
   title: string;
-  /** `description` его `manifest.ts`. */
+  /** Описание примера из `examples.json`. */
   description: string;
 }
 

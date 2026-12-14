@@ -14,6 +14,9 @@ export function isDate(date: string): boolean {
 /** Сегодняшняя дата в поясе команды. */
 export const today = (): string => new Date(Date.now() + OFFSET_HOURS * HOUR).toISOString().slice(0, 10);
 
+/** Час по времени команды, `ГГГГ-ММ-ДДTЧЧ`: по нему список сотрудников сверяют с Пачкой раз в час */
+export const hour = (): string => new Date(Date.now() + OFFSET_HOURS * HOUR).toISOString().slice(0, 13);
+
 export const addDays = (date: string, days: number): string => new Date(midnight(date) + days * DAY).toISOString().slice(0, 10);
 
 export const isWeekend = (date: string): boolean => new Date(midnight(date)).getUTCDay() % 6 === 0;

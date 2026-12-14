@@ -70,6 +70,15 @@ describe('ship', () => {
     consent = r.stderr.match(/npx pachca-app ship --approve-consent-screen (h[0-9a-f]+)/)?.[1] ?? '';
     expect(consent).not.toBe('');
     expect(r.stderr).toContain(`--approve-consent-screen ${consent} --name Задачи\n`);
+    // до загрузки видно, кто и что запускает, и что будет с базой
+    expect(r.stderr).toContain('! Точки входа   кто и что запускает:\n');
+    expect(r.stderr).toContain('    + tasks.add мутация · запускает экран, API · пишет tasks\n');
+    expect(r.stderr).toContain('    + tasks.list запрос · запускает экран · читает tasks · файлы чтение\n');
+    expect(r.stderr).toContain('    + tasks.crm вебхук · запускает вебхук\n');
+    expect(r.stderr).not.toContain('tasks.addFromHook');
+    expect(r.stderr).toContain('! База          после загрузки:\n    · Таблица tasks создана\n');
+    expect(r.stderr).not.toContain('Таблица _scheduled');
+    expect(r.stderr.indexOf('Таблица tasks создана')).toBeLessThan(r.stderr.indexOf('Ничего не загружено'));
     expect(creates()).toHaveLength(1);
     expect(creates()[0]!.body!.id).toMatch(/^[0-9a-z]{12}$/);
     const [app] = [...api.apps.values()];
@@ -93,10 +102,10 @@ describe('ship', () => {
     expect(r.stderr).toContain('Таблица tasks создана');
     expect(r.stderr).not.toContain('_scheduled');
     expect(stateOf(dir).production).toEqual({ id: app!.id, version: 1 });
-    const body = uploads().at(-1)!.body as { manifest: { sdk: string; protocol: number }; source: Record<string, string>; base_version: number; approve: string };
+    const body = uploads().at(-1)!.body as { app: { sdk: string; protocol: number }; source: Record<string, string>; base_version: number; approve: string };
     expect(body).toMatchObject({ base_version: 0, approve: consent });
-    expect(body.manifest.sdk).toBe('0.0.0');
-    expect(typeof body.manifest.protocol).toBe('number');
+    expect(body.app.sdk).toBe('0.0.0');
+    expect(typeof body.app.protocol).toBe('number');
     expect(Object.keys(body.source)).toContain('schema.ts');
     expect(Object.keys(body.source).some((f) => /^(dist|_generated|node_modules)\//.test(f) || f.startsWith('.pachca-app'))).toBe(false);
   });
@@ -113,17 +122,46 @@ describe('ship', () => {
   test('права поменялись, а список прежний или новый: команда согласия повторяет флаги запуска', async () => {
     const [app] = [...api.apps.values()];
     const approved = app!.consented;
-    app!.consented = 'другой манифест';
+    app!.consented = 'другие права';
     const r = await run(['ship', '--profile', 'admin', '--app', app!.id, '--name', 'Мои задачи', '--force']);
     expect(r.code).toBe(4);
     expect(r.stderr).toContain('Права         изменились, приложение сможет:');
     expect(r.stderr).toContain(`npx pachca-app ship --approve-consent-screen ${consent} --name 'Мои задачи' --app ${app!.id} --force --profile admin\n`);
-    api.refusal = { status: 409, code: 'consent_required', message: 'Манифест изменился', payload: { hash: 'h1', items: [{ kind: 'net', text: 'Не ходит во внешнюю сеть', scope: '', new: false }] } };
+    api.refusal = { status: 409, code: 'consent_required', message: 'Права изменились', payload: { hash: 'h1', items: [{ kind: 'net', text: 'Не ходит во внешнюю сеть', scope: '', new: false }] } };
     try {
-      expect((await run(['ship'])).stderr).toContain('Права         прежние, изменилось другое в манифесте, приложение сможет:');
+      const old = (await run(['ship'])).stderr;
+      expect(old).toContain('Права         прежние, изменилось другое, приложение сможет:');
+      // CLI Пачки без точек входа и базы в отказе: показываются только права
+      expect(old).not.toContain('Точки входа');
+      expect(old).not.toContain('База');
     } finally {
       api.refusal = undefined;
       app!.consented = approved;
+    }
+  });
+
+  test('точки входа изменились: дифф от текущей версии и изменения базы до подтверждения, ничего не загружено', async () => {
+    const [app] = [...api.apps.values()];
+    const { consented, entries, version } = app!;
+    app!.consented = 'другие права';
+    app!.entries = [
+      ...entries!.filter((e) => e.fn !== 'tasks.whoami').map((e) => (e.fn === 'tasks.list' ? { ...e, rights: { ...e.rights, files: [], fetch: ['old.example.com'] } } : e)),
+      { fn: 'tasks.old', kind: 'query', rights: { callers: ['ui'] } },
+    ];
+    api.migrations = ['Поле tasks.due добавлено'];
+    try {
+      const r = await run(['ship']);
+      expect(r.code).toBe(4);
+      expect(r.stderr).toContain('! Точки входа   изменились:\n');
+      expect(r.stderr).toContain('    ~ tasks.list · добавлено файлы чтение · убрано сеть old.example.com\n');
+      expect(r.stderr).toContain('    + tasks.whoami действие · запускает экран\n');
+      expect(r.stderr).toContain('    − tasks.old убрана\n');
+      expect(r.stderr).not.toContain('tasks.add ');
+      expect(r.stderr).toContain('! База          после загрузки:\n    · Поле tasks.due добавлено\n');
+      expect(app!.version).toBe(version);
+    } finally {
+      Object.assign(app!, { consented, entries });
+      api.migrations = undefined;
     }
   });
 
@@ -173,7 +211,7 @@ describe('ship', () => {
     const coded = ['version_conflict', 'consent_required', 'sdk_outdated'];
     const fix: Record<string, string> = {
       protocol_unsupported: 'затем npx pachca-app ship --force',
-      manifest_invalid: 'Исправьте manifest.ts',
+      manifest_invalid: 'Исправьте объявления функций',
       artifact_invalid: 'npx pachca-app check',
       migration_blocked: 'https://dev.pachca.com/guides/apps/migrations',
       quota_exceeded: 'Квоту пространства',
@@ -207,7 +245,7 @@ describe('ship', () => {
       const scope = await run(['ship', '--force']);
       expect(scope.code).toBe(6);
       expect(scope.stderr).toContain('· Скоуп webhooks:write не выдаётся приложениям');
-      expect(scope.stderr).toContain('manifest.ts');
+      expect(scope.stderr).toContain('объявления функций');
       expect(stateOf(dir).production!.version).toBe(2);
     } finally {
       api.refusal = undefined;
@@ -326,7 +364,7 @@ describe('создание приложения', () => {
     await ship('--mode', 'other');
     const pending = stateOf(folder).other!;
     const before = api.apps.size;
-    for (const [status, code, message] of [[403, 'not_authorized', 'Приватным приложением управляет только его автор'], [404, 'not_found', 'Не найдено']] as const) {
+    for (const [status, code, message] of [[403, 'not_authorized', 'Нет доступа к приложению'], [404, 'not_found', 'Не найдено']] as const) {
       api.hidden = { status, code, message };
       const r = await ship('--mode', 'other');
       expect(r.code).toBe(1);
@@ -467,10 +505,10 @@ describe('повреждённый .pachca-app.json', () => {
   });
 
   test('pull туда, где лежит файл: обычный отказ', async () => {
-    writeFileSync(join(folder, 'manifest.ts'), '');
-    const r = await run(['pull', 'manifest.ts', '--app', stateOf(dir).production!.id], { cwd: folder });
+    writeFileSync(join(folder, 'schema.ts'), '');
+    const r = await run(['pull', 'schema.ts', '--app', stateOf(dir).production!.id], { cwd: folder });
     expect(r.code).toBe(1);
-    expect(r.stderr).toContain('manifest.ts это файл, скачайте в новую папку');
+    expect(r.stderr).toContain('schema.ts это файл, скачайте в новую папку');
     expect(r.stderr).not.toContain('ENOTDIR');
   });
 });
@@ -532,14 +570,14 @@ describe('команды приложения папки', () => {
 
   test('logs: записи журнала от старых к новым', async () => {
     api.logs.push(
-      { time: '2026-11-27T10:00:02Z', kind: 'fetch', text: 'GET https://api.example.com/b', allowed: false, reason: 'хоста нет в manifest.fetch' },
+      { time: '2026-11-27T10:00:02Z', kind: 'fetch', text: 'GET https://api.example.com/b', allowed: false, reason: 'хоста нет в fetch функции' },
       { time: '2026-11-27T10:00:01Z', kind: 'platform', text: 'загружена версия 2', allowed: true },
       { time: '2026-11-27T10:00:00Z', kind: 'function', text: 'tasks.add', allowed: false, reason: '500' },
     );
     const r = await run(['logs', '-n', '10']);
     expect(r.code).toBe(0);
     expect(r.stdout.indexOf('tasks.add')).toBeLessThan(r.stdout.indexOf('api.example.com/b'));
-    expect(r.stdout).toContain('хоста нет в manifest.fetch');
+    expect(r.stdout).toContain('хоста нет в fetch функции');
     expect(r.stdout).toContain('! платформа загружена версия 2\n');
     expect(r.stdout.split('\n').filter(Boolean)).toHaveLength(3);
     expect(r.stderr).toContain('pachca-app logs');
@@ -556,7 +594,7 @@ describe('команды приложения папки', () => {
     expect((await run(['secret', 'set', 'EMPTY_KEY'], { input: '' })).code).not.toBe(0);
     expect((await run(['secret', 'rm', 'PEM_KEY'])).code).toBe(0);
     expect((await run(['secret', 'set', 'OLD_KEY'], { input: 'x\n' })).code).toBe(0);
-    expect((await run(['secret', 'list'])).stdout).toBe('CRM_KEY\nOLD_KEY\tне объявлен в манифесте текущей версии\n');
+    expect((await run(['secret', 'list'])).stdout).toBe('CRM_KEY\nOLD_KEY\tне объявлен в текущей версии\n');
     expect((await run(['secret', 'rm', 'OLD_KEY'])).code).toBe(0);
     expect((await run(['secret', 'rm', 'CRM_KEY'])).code).toBe(0);
     expect((await run(['secret', 'set', 'crm'])).code).toBe(2);
@@ -583,11 +621,15 @@ describe('команды приложения папки', () => {
     expect((await run(['secret', 'set', 'CRM_KEY'], { cwd: empty })).stderr).toContain('ещё не загружалась');
   });
 
-  test('edit: доступ без новой версии', async () => {
-    const r = await run(['edit', '--visibility', 'link', '--icon', '✅']);
+  test('edit: показ в списке без новой версии', async () => {
+    const r = await run(['edit', '--listed', '--icon', '✅']);
     expect(r.code).toBe(0);
-    expect(r.stderr).toContain('доступ link');
-    expect((await run(['edit', '--visibility', 'all'])).code).toBe(2);
+    expect(r.stderr).toContain(', в списке приложений');
+    const off = await run(['edit', '--no-listed']);
+    expect(off.code).toBe(0);
+    expect(off.stderr).toContain('не в списке приложений');
+    expect((await run(['edit', '--listed', '--no-listed'])).code).toBe(2);
+    expect((await run(['edit', '--listed=yes'])).code).toBe(2);
   });
 
   test('delete без терминала ничего не удаляет и просит человека', async () => {

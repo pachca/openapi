@@ -79,6 +79,8 @@ export function BoardScreen() {
         me={board ? { name: board.me } : undefined}
         templates={TEMPLATES}
         people={people}
+        // Файл уходит в хранилище приложения, на доску встаёт его ключ. Адрес для показа выдаёт items.list
+        onUpload={(file) => pachca.files.upload(api.items.upload, file)}
       />
       {board && sharing && <Share id={id} link={board.link} onClose={() => setSharing(false)} />}
       {board && renaming && <BoardForm board={board} onClose={() => setRenaming(false)} />}

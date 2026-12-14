@@ -49,6 +49,8 @@
     .pui-page-head.pui-page-head-search { flex-wrap: wrap; }
     .pui-page-head > .pui-page-search { flex: 1 1 100%; order: 1; margin: 0; padding: 11px 20px 12px; border-top: 1px solid var(--pui-border); }
     .pui-page-head > .pui-page-search:only-child { border-top: 0; }
+    /* Кнопок нет (например, их даёт роль): вкладки занимают верхнюю строку целиком, иначе поиск встал бы рядом с ними под кнопки Пачки */
+    .pui-page-head.pui-page-head-search:not(.pui-page-head-rows, :has(> .pui-page-actions)) > .pui-page-tabs { flex-basis: 100%; }
     .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) { flex-wrap: wrap; }
     .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-tabs { flex-basis: 0; }
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-search { flex: 1 1 100%; min-width: 0; }
@@ -115,7 +117,7 @@
     /* Значки стоят в ряд и не сжимаются: сжимаются и прокручиваются вкладки, иначе два значка встают друг под другом */
     .pui-page-head:not(.pui-page-head-rows, .pui-page-head-search):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-actions { flex: none; flex-wrap: nowrap; }
     /* С поиском шапка переносится (поиск своей строкой), а вкладки сжимаются и прокручиваются: значки остаются рядом с ними в верхней строке */
-    .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-tabs { flex-basis: 0; }
+    .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-actions):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-tabs { flex-basis: 0; }
     .pui-page-head:not(.pui-page-head-rows):has(> :is(.pui-page-tabs, .pui-page-search)):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact) { width: auto; padding: 0 10px; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); font-size: 0; }
     @media (hover: hover) {
       .pui-page-head:not(.pui-page-head-rows):has(> :is(.pui-page-tabs, .pui-page-search)):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact):hover { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
@@ -173,14 +175,20 @@
     .pui-toolbar-start > .pui-text:first-child { flex: 1 1 100%; line-height: 36px; }
   }
   .pui-toolbar-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; margin-left: auto; }
+  .pui-toolbar-actions > .pui-field { min-width: 0; max-width: 100%; }
   /* Один переключатель справа держится в первой строке, фильтры переносятся в оставшемся месте, как в разделе «Участники» */
   .pui-toolbar:has(> .pui-toolbar-actions > .pui-field:only-child) { flex-wrap: nowrap; align-items: flex-start; }
-  /* Там же уже 700: число записей своей строкой с переключателем справа, фильтры под ними во всю ширину */
+  /* Там же уже 700: число записей своей строкой с переключателем справа, фильтры под ними во всю ширину. Переключатель, которому
+     рядом с числом тесно, встаёт под ним с левого края, а не поверх. Строки делит пустой элемент во всю ширину */
   @container pui (max-width: 699.98px) {
-    .pui-toolbar:has(> .pui-toolbar-start > .pui-text:first-child):has(> .pui-toolbar-actions > .pui-field:only-child) { display: grid; grid-template-columns: minmax(0, 1fr); }
-    .pui-toolbar:has(> .pui-toolbar-start > .pui-text:first-child):has(> .pui-toolbar-actions > .pui-field:only-child) > * { grid-area: 1 / 1; }
-    .pui-toolbar:has(> .pui-toolbar-start > .pui-text:first-child) > .pui-toolbar-actions:has(> .pui-field:only-child) { align-self: start; justify-self: end; }
-    .pui-toolbar:has(> .pui-toolbar-actions > .pui-field:only-child) > .pui-toolbar-start > .pui-text:first-child { flex: 1 1 100%; line-height: 36px; }
+    .pui-toolbar:has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > .pui-field:only-child) { flex-wrap: wrap; align-items: center; gap: 0 12px; }
+    .pui-toolbar:has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > .pui-field:only-child)::before { content: ""; order: 2; flex: 0 0 100%; height: 8px; }
+    .pui-toolbar:has(> .pui-toolbar-start > .pui-field-filter):has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > .pui-field:only-child) { column-gap: 20px; }
+    .pui-toolbar:has(> .pui-toolbar-start > .pui-field-filter):has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > .pui-field:only-child)::before { height: 0; }
+    .pui-toolbar:has(> .pui-toolbar-actions > .pui-field:only-child) > .pui-toolbar-start:has(> .pui-text:first-child:not(:only-child)) { display: contents; }
+    .pui-toolbar:has(> .pui-toolbar-actions > .pui-field:only-child) > .pui-toolbar-start > .pui-text:first-child:not(:only-child) { flex: 1 1 auto; line-height: 36px; }
+    .pui-toolbar:has(> .pui-toolbar-actions > .pui-field:only-child) > .pui-toolbar-start > .pui-text:first-child ~ * { order: 3; }
+    .pui-toolbar:has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)) > .pui-toolbar-actions:has(> .pui-field:only-child) { order: 1; align-self: auto; margin-left: 0; }
   }
   /* Совсем узко без числа записей переключателю места рядом нет: он переходит строкой ниже */
   @container pui (max-width: 511.98px) {

@@ -44,6 +44,7 @@ window.__pachcaPreview.events.push({ kind: 'missing', name: 'requests.list', arg
 
 const PAGES: Record<string, string> = {
   '/': `${HEAD}${CSS}</head><body><main><h1>Заявки</h1><button id="open">Новая заявка</button> <a href="/other">Все заявки</a></main><script src="/app.js"></script></body></html>`,
+  '/fields': `${HEAD}${CSS}</head><body><label for="kind">Вид</label><button id="kind" role="combobox" aria-expanded="false" onclick="this.setAttribute('aria-expanded', 'true')">Все виды</button><input type="search" aria-label="Поиск техники"><button>Готово</button></body></html>`,
   '/wide': `${HEAD}${CSS}<style>.pui-page-body{overflow:auto;height:100vh}.pui-page-column{min-width:480px}</style></head><body><div class="pui-page-body"><div class="pui-page-column">Константин Александрович Преображенский-Оболенский</div></div></body></html>`,
   // Место кнопок Пачки «⋯ ✕» задано прямо на <html>, как его ставит Пачка: кнопка и пункт меню в углу под ними, ссылка ниже свободна
   '/corner': `${HEAD.replace('<html lang="ru">', '<html lang="ru" style="--pachca-controls-top:14px;--pachca-controls-right:16px;--pachca-controls-width:80px;--pachca-controls-height:32px">')}${CSS}</head><body><button style="position:fixed;top:12px;right:24px">Ещё</button><a href="/x" style="position:fixed;top:60px;right:24px">Ниже</a><div role="menuitem" tabindex="-1" style="position:fixed;top:20px;right:70px">Пункт</div><p style="position:fixed;top:30px;right:20px;margin:0">Итого</p></body></html>`,
@@ -249,6 +250,12 @@ describe('снимки в настоящем браузере', () => {
     if (!shooter) return skip();
     const r = await shoot({ origin, shooter, shots: [{ name: 'card', path: '/card', click: ['Нет такой'], fromFile: false }], views: ['panel'] });
     expect(r.shots[0]!.views[0]!.problems).toContainEqual({ kind: 'click', step: 1, label: 'Нет такой', candidates: ['Техника Ноутбук для дизайнера 189 990 ₽'] });
+  }, 60_000);
+
+  test('список и поле: шаг находит их по подписи, а не по значению внутри', async ({ skip }) => {
+    if (!shooter) return skip();
+    const r = await shoot({ origin, shooter, shots: [{ name: 'fields', path: '/fields', click: ['Вид', 'Поиск техники', 'Нет такой'], fromFile: false }], views: ['panel'] });
+    expect(r.shots[0]!.views[0]!.problems.filter((p) => p.kind === 'click')).toEqual([{ kind: 'click', step: 3, label: 'Нет такой', candidates: ['Вид', 'Поиск техники', 'Готово'] }]);
   }, 60_000);
 
   test('экран начат, когда его рисует приложение, а не разбор HTML: <div id="root"> из разметки не считается', async ({ skip }) => {

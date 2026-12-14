@@ -31,14 +31,14 @@ interface ToggleBase<V extends string> extends FieldBase, Base<HTMLDivElement> {
   name?: string;
   /** Показывать только `start` (значок) каждого варианта. `label` остаётся именем для диктора и подсказкой под указателем, от касания подсказка не открывается */
   iconOnly?: boolean;
-  /** Переносить на новую строку, когда не помещается. `false` держит варианты в один ряд, он прокручивается вбок. Значки (`iconOnly`) всегда в один ряд. Чипы в `Toolbar` в узком окне (сайдбар, телефон) идут одним рядом и без `false`: строка фильтров закреплена наверху и не должна занимать пол-экрана. @default true */
+  /** Переносить чипы на новую строку, когда не помещаются. `false` держит их в один ряд, он прокручивается вбок. Сегменты на общей подложке и значки (`iconOnly`) всегда в один ряд: не помещаются, ряд прокручивается. Чипы в `Toolbar` в узком окне (сайдбар, телефон) идут одним рядом и без `false`: строка фильтров закреплена наверху и не должна занимать пол-экрана. @default true */
   wrap?: boolean;
 }
 
 interface ToggleSingle<V extends string> extends ToggleBase<V> {
   /** Можно выбрать несколько. Последний выбранный не снимается. Несколько вариантов всегда стоят отдельными кнопками (`chips`): сегменты в ряд значат «один из». У выбранного слева галочка: по ней видно, что выбрать можно несколько, а не один */
   multiple?: false;
-  /** `segments` варианты в ряд на общей серой подложке, выбранный белой плашкой с тенью, для двух–шести: вид, период, срок. Ряд с текстом скруглён, как кнопки, ряд из одних значков (`iconOnly`) с малыми углами. `chips` отдельные скруглённые кнопки с обводкой, когда вариантов больше: отбор по сотрудникам, по разделам. Выбранный чип залит основным цветом, как выбранный чат в меню Пачки. Чип не шире 240px, длинное название обрезано. @default "segments" */
+  /** `segments` варианты в один ряд на общей серой подложке, выбранный белой плашкой с тенью, для двух–шести: вид, период, срок. На строки ряд не делится: в тесном месте он прокручивается вбок и сам показывает выбранный вариант. Ряд с текстом скруглён, как кнопки, ряд из одних значков (`iconOnly`) с малыми углами. `chips` отдельные скруглённые кнопки с обводкой, когда вариантов больше: отбор по сотрудникам, по разделам. Выбранный чип залит основным цветом, как выбранный чат в меню Пачки. Чип не шире 240px, длинное название обрезано. @default "segments" */
   variant?: "segments" | "chips";
   /** Выбранное значение */
   value: V | "";
@@ -85,7 +85,7 @@ export function Segments<V extends string>(props: SegmentsProps<V>): ReactNode {
   };
   return (
     <FieldFrame {...field} ids={ids} group className={className} style={style}>
-      <div {...ids.control} ref={attach} role={multiple ? "group" : "radiogroup"} aria-labelledby={ids.labelId} aria-busy={pending !== undefined || undefined} className={cx("pui-segments", wrap && !iconOnly && "pui-segments-wrap", iconOnly && "pui-segments-icons", chips && "pui-segments-chips")} data-multiple={multiple || undefined} data-disabled={field.disabled || undefined}>
+      <div {...ids.control} ref={attach} role={multiple ? "group" : "radiogroup"} aria-labelledby={ids.labelId} aria-busy={pending !== undefined || undefined} className={cx("pui-segments", wrap && chips && !iconOnly && "pui-segments-wrap", iconOnly && "pui-segments-icons", chips && "pui-segments-chips")} data-multiple={multiple || undefined} data-disabled={field.disabled || undefined}>
         {all.map((option) => (
           <Segment
             full={chips && !iconOnly}

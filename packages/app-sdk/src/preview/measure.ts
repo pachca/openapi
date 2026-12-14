@@ -131,7 +131,7 @@ async function probePage(quietMs: number, motionMs: number): Promise<Probe> {
  * Нет такого: до 15 имён того, что на экране есть, первыми те, где есть слова подписи.
  */
 function findTarget(label: string): Target {
-  const ROLES = ['button', 'link', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'checkbox', 'radio'];
+  const ROLES = ['button', 'link', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'checkbox', 'radio', 'switch', 'combobox', 'textbox', 'searchbox'];
   const norm = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
   const roleOf = (el: Element): string | null => {
     const explicit = norm(el.getAttribute('role')).split(' ')[0];
@@ -144,7 +144,9 @@ function findTarget(label: string): Target {
       const type = (el.getAttribute('type') ?? 'text').toLowerCase();
       if (type === 'button' || type === 'submit' || type === 'reset' || type === 'image') return 'button';
       if (type === 'checkbox' || type === 'radio') return type;
+      return type === 'hidden' || type === 'file' ? null : 'textbox';
     }
+    if (tag === 'textarea' || tag === 'select') return 'textbox';
     return null;
   };
   const nameOf = (el: Element): string => {
@@ -154,6 +156,11 @@ function findTarget(label: string): Target {
     if (ids.length) {
       const text = norm(ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' '));
       if (text) return text;
+    }
+    // Поле и список открывают по подписи: значение внутри меняется, а подпись та же, что видит сотрудник
+    if (el.localName === 'textarea' || el.localName === 'select' || (roleOf(el) === 'combobox' && el.localName === 'button')) {
+      const label = norm(Array.from((el as HTMLButtonElement).labels ?? []).map((l) => l.textContent).join(' '));
+      if (label) return label;
     }
     if (el instanceof HTMLInputElement) {
       if (el.type === 'image') return norm(el.alt);
@@ -269,7 +276,7 @@ function measurePage(scrollerSelectors: string[]): Measured {
     ctxs.set(el, { hidden, contained: pc.contained || (!isPage && ox !== 'visible'), page: isPage ? el : pc.page, pass });
     if (!visible) continue;
     // Вкладки при тесноте прокручиваются сами и держат выбранную на виду: замечать нечего
-    if (!isPage && !el.classList.contains('pui-tabs-list') && (ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1) {
+    if (!isPage && !el.matches('.pui-tabs-list, .pui-segments') && (ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1) {
       const d = describe(el);
       if (scrollers.length < 3 && !scrollers.includes(d)) scrollers.push(d);
     }

@@ -17,7 +17,7 @@ export interface AttachmentProps extends Base<HTMLElement> {
   icon?: IconName;
   /** Цвет плитки со значком. По умолчанию по расширению, как у файлов в Пачке: PDF красный, Word синий, Excel зелёный, PowerPoint оранжевый, картинка фиолетовая, видео синее, звук жёлтый, архив коричневый, неизвестный тип серый */
   color?: string;
-  /** Адрес уменьшенной картинки (`ctx.files.url`): у картинки и видео она заполняет плитку вместо значка, у видео поверх неё значок воспроизведения, как у файлов в Пачке. Не загрузилась: значок типа */
+  /** Адрес уменьшенной картинки (`ctx.files.url`): заполняет плитку вместо значка, какое бы название ни было у файла, у видео поверх неё значок воспроизведения, как у файлов в Пачке. Не загрузилась: значок типа */
   thumbnail?: string;
   /** Нажали на вложение: открыть, скачать. Вернули промис: оно занято */
   onOpen?: () => unknown;
@@ -75,12 +75,12 @@ function kindOf(name: string): { color: string; icon: IconName | Glyph } {
 export function Attachment({ name, size, icon, color, thumbnail, onOpen, render, onRemove, className, style, id, ref }: AttachmentProps) {
   const kind = kindOf(name);
   const glyph = icon ? undefined : GLYPHS[kind.icon as Glyph];
-  // Картинка в плитке у картинки и видео: проявляется после загрузки, сломанная возвращает значок
+  // Миниатюра в плитке: проявляется после загрузки, сломанная возвращает значок
   // Адрес файла приложения держит useFileSrc: новый адрес той же миниатюры её не перекачивает
   const file = useFileSrc(thumbnail);
   const [thumb, setThumb] = useState<{ src: string; state: "loading" | "loaded" | "failed" }>();
   const thumbState = thumb?.src === file.src ? thumb?.state : "loading";
-  const pictured = thumbnail !== undefined && thumbState !== "failed" && (kind.icon === "image" || kind.icon === "video");
+  const pictured = thumbnail !== undefined && thumbState !== "failed";
   const nameRef = useRef<HTMLSpanElement>(null);
   // Подсказка с полным названием, только когда оно обрезано (offsetWidth < scrollWidth)
   const [cut, setCut] = useState(false);

@@ -193,8 +193,20 @@ test("Page: шапка без заголовка с поиском в узком
   expect(css).not.toContain("row-reverse");
   // Кнопки-значки в верхней строке рядом со сжатыми вкладками, как в шапке без поиска
   expect(css).toContain(
-    ".pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-tabs { flex-basis: 0; }"
+    ".pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-actions):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-tabs { flex-basis: 0; }"
   );
+});
+
+test("Page: вкладки и поиск без кнопок в узком окне: вкладки занимают верхнюю строку, поиск под ними, а не под кнопками Пачки", async () => {
+  await show(<Page tabs={<span>Моя техника</span>} search={<SearchInput value="" onChange={() => {}} />} actions={false} />);
+  expect($(".pui-page-head").matches(".pui-page-head-search:not(.pui-page-head-rows, :has(> .pui-page-actions))")).toBe(true);
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-page-head.pui-page-head-search:not(.pui-page-head-rows, :has(> .pui-page-actions)) > .pui-page-tabs { flex-basis: 100%; }");
+});
+
+test("Toolbar: длинный переключатель уже 700 встаёт под числом записей, а не поверх него", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-toolbar-start:has(> .pui-text:first-child:not(:only-child)) { display: contents; }");
 });
 
 test("Page: шапка из поиска и кнопок, без заголовка и вкладок, в узком окне не переносится", async () => {

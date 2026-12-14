@@ -742,11 +742,13 @@ test("CSS: подпись варианта Segments по центру, а не �
   expect(readFileSync("src/ui/css/50-choices.css", "utf8")).toMatch(/\n  \.pui-segment \{[^}]*display: flex; align-items: center; justify-content: center;/);
 });
 
-test("Segments: по умолчанию переносится по строкам, wrap={false} держит один ряд", async () => {
+test("Segments: ряд на общей подложке и значки всегда в одну строку, чипы переносятся, wrap={false} держит и их в один ряд", async () => {
   const options = { week: "Неделя", month: "Месяц" };
-  const wrapped = await render(<Segments label="Период" value="week" onChange={() => {}} options={options} />);
+  const segments = await render(<Segments label="Период" value="week" onChange={() => {}} options={options} />);
+  expect(segments.querySelector(".pui-segments")!.classList.contains("pui-segments-wrap")).toBe(false);
+  const wrapped = await render(<Segments label="Период" variant="chips" value="week" onChange={() => {}} options={options} />);
   expect(wrapped.querySelector(".pui-segments")!.classList.contains("pui-segments-wrap")).toBe(true);
-  const row = await render(<Segments label="Период" value="week" onChange={() => {}} options={options} wrap={false} />);
+  const row = await render(<Segments label="Период" variant="chips" value="week" onChange={() => {}} options={options} wrap={false} />);
   expect(row.querySelector(".pui-segments")!.classList.contains("pui-segments-wrap")).toBe(false);
   const icons = await render(<Segments label="Вид" iconOnly value="week" onChange={() => {}} options={options} />);
   expect(icons.querySelector(".pui-segments")!.classList.contains("pui-segments-wrap")).toBe(false);

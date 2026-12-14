@@ -791,7 +791,7 @@ signatures:
     code: |-
       // T, где Id<"таблица"> и JobId это number, а FileId это string
       type Plain<T>
-    of: '4d1f9fa6'
+    of: '04db1d89'
   AnswerOf:
     code: |-
       type AnswerOf<Ref> =

@@ -187,7 +187,7 @@
   :is(.pui-segments, .pui-tabs-list)[data-before] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }
   :is(.pui-segments, .pui-tabs-list)[data-before][data-after] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
   .pui-segment-place { position: relative; display: flex; flex: none; min-width: max-content; cursor: pointer; }
-  /* Переносится по строкам, длинный вариант переносит и свою подпись */
+  /* Чипы переносятся по строкам. Ряд на общей подложке строк не делит: ему тесно, он прокручивается вбок */
   .pui-segments.pui-segments-wrap { flex-wrap: wrap; row-gap: 2px; overflow: visible; }
   .pui-segments-wrap > .pui-segment-place { min-width: 0; max-width: 100%; }
   .pui-segments-wrap .pui-segment { min-width: 0; white-space: normal; overflow-wrap: anywhere; }

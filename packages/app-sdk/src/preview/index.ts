@@ -21,12 +21,14 @@ export interface Failure {
   readonly status: number;
 }
 
-/** Номер записи числом, uuid файла строкой: без меток Id, FileId и JobId. */
+type Flat<T> = { [K in keyof T]: T[K] };
+
+/** Номер записи числом, uuid файла строкой: без меток Id, FileId и JobId. Поле, где бывает `undefined`, в примере можно не писать. */
 export type Plain<T> =
   T extends number & { readonly __table: string } ? number
   : T extends string & { readonly __file: true } ? string
   : T extends readonly (infer U)[] ? Plain<U>[]
-  : T extends object ? { [K in keyof T]: Plain<T[K]> }
+  : T extends object ? Flat<{ [K in keyof T as undefined extends T[K] ? never : K]: Plain<T[K]> } & { [K in keyof T as undefined extends T[K] ? K : never]?: Plain<T[K]> }>
   : T;
 
 /** Что видит ответ: «текущий сотрудник» просмотра. На клиенте Пачки сотрудника нет, его знают только функции (ctx.actor). */
@@ -57,7 +59,7 @@ export interface Shot<Api> {
   readonly actor?: Actor;
   /** Ответы поверх общих, только для этого снимка. */
   readonly data?: PreviewData<Api>;
-  /** По очереди: кнопка, ссылка, вкладка или пункт меню с такой подписью. */
+  /** По очереди: кнопка, ссылка, вкладка, пункт меню, поле или список с такой подписью. */
   readonly click?: readonly string[];
 }
 

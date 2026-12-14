@@ -40,7 +40,14 @@ export const post = internalAction({
     for (const { userId, count } of await ctx.runQuery(internal.digest.waiting, {})) {
       try {
         await ctx.pachca.bot.messages.createMessage({
-          body: { message: { entityType: "user", entityId: Number(userId), content: `Заявок ждёт решения: ${count}\n${ctx.app.url}` } },
+          body: {
+            message: {
+              entityType: "user",
+              entityId: Number(userId),
+              content: `Заявок ждёт вашего решения: ${count}`,
+              buttons: [[{ text: "Открыть заявки", url: `${ctx.app.url}/inbox` }]],
+            },
+          },
         });
       } catch (e) {
         if (!(e instanceof PachcaError)) throw e; // одному написать не удалось, остальные сводку получат
@@ -80,15 +87,13 @@ export const status = query({
 
 export const waiting = internalQuery({
   docs: "Сколько заявок ждёт решения у каждого согласующего",
-  db: { read: ["approvers", "requests"] },
+  db: { read: ["approvals"] },
   args: {},
   handler: async (ctx) => {
-    const approvers = await ctx.db.query("approvers").withIndex("by_user").take(200);
-    const counts: { userId: string; count: number }[] = [];
-    for (const { userId } of approvers) {
-      const rows = await ctx.db.query("requests").withIndex("by_approver", (q) => q.eq("approver", userId).eq("status", "new")).take(100);
-      if (rows.length > 0) counts.push({ userId, count: rows.length });
+    const counts = new Map<string, number>();
+    for (const step of await ctx.db.query("approvals").withIndex("by_state", (q) => q.eq("state", "waiting")).take(1000)) {
+      counts.set(step.userId, (counts.get(step.userId) ?? 0) + 1);
     }
-    return counts;
+    return [...counts].map(([userId, count]) => ({ userId, count }));
   },
 });

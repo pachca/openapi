@@ -1,57 +1,53 @@
-import { Link } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, EmojiIcon, Empty, List, ListItem, Badge, Text } from "@pachca/app-react/ui";
+import { Outlet, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@pachca/app-react";
+import { Badge, Button, EmojiIcon, Empty, List, ListItem, Loading, Text } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
-import { daysIn, period } from "../../shared/dates";
-import { KINDS, STATUSES } from "../../shared/kinds";
-import { ICONS, TONES } from "../looks";
+import { STATUSES, facts } from "../../shared/requests";
+import { TONES, day, namesLine } from "../looks";
+import { useNewRequest } from "../NewRequest";
 
 export function RequestsScreen() {
   const requests = useQuery(api.requests.mine);
-  const approvers = useQuery(api.approvers.list);
-  const cancel = useMutation(api.requests.cancel);
-  const resend = useMutation(api.requests.resend);
-
-  if (requests?.length === 0) {
-    return <Empty icon="clipboard-list" title="Заявок пока нет" action={<Button render={<Link to="/requests/new" />}>Подать первую</Button>} />;
-  }
-
-  const nameOf = (userId: string) => approvers?.find((a) => a.userId === userId)?.name ?? "сотрудник не из списка";
+  const start = useNewRequest();
+  const navigate = useNavigate();
 
   return (
-    <List label="Мои заявки">
-      {requests?.map((r) => {
-        const undelivered = r.status === "new" && r.undelivered;
-        return (
-          <ListItem
-            key={r._id}
-            start={<EmojiIcon emoji={ICONS[r.kind]} />}
-            title={KINDS[r.kind]}
-            badge={<Badge tone={TONES[r.status]}>{STATUSES[r.status]}</Badge>}
-            description={`${period(r.startsOn, r.endsOn)}, дней: ${daysIn(r.startsOn, r.endsOn)}`}
-            meta={
-              <>
-                Согласует {nameOf(r.approver)}
-                {undelivered && <Text tone="red" size="sm">Бот не смог написать согласующему</Text>}
-              </>
-            }
-            end={
-              (r.status === "new" || r.status === "approved") && (
-                <>
-                  {undelivered && (
-                    <Button size="sm" onClick={() => resend({ id: r._id })}>
-                      Отправить ещё раз
-                    </Button>
-                  )}
-                  <Button size="sm" onClick={() => cancel({ id: r._id })}>
-                    Отозвать
-                  </Button>
-                </>
-              )
-            }
-          />
-        );
-      })}
-    </List>
+    <>
+      {requests === undefined ? (
+        <Loading />
+      ) : requests.length === 0 ? (
+        <Empty
+          icon="clipboard-list"
+          title="Заявок пока нет"
+          description="Выберите, что согласовать: отпуск, закупку, доступ. Кому отправить заявку, приложение знает само"
+          action={<Button onClick={() => start()}>Подать заявку</Button>}
+        />
+      ) : (
+        <List label="Мои заявки">
+          {requests.map((r) => (
+            <ListItem
+              key={r.id}
+              start={<EmojiIcon emoji={r.emoji} size={36} />}
+              title={r.title}
+              badge={<Badge tone={TONES[r.status]}>{STATUSES[r.status]}</Badge>}
+              description={[facts(r), r.text].filter(Boolean).join(" · ")}
+              meta={
+                r.status !== "pending" ? (
+                  day(r.closedAt ?? r.created)
+                ) : r.undelivered ? (
+                  <Text tone="red" size="sm">
+                    Бот не смог написать согласующему
+                  </Text>
+                ) : (
+                  `Ждёт: ${namesLine(r.waits)}`
+                )
+              }
+              onClick={() => navigate({ to: "/requests/$id", params: { id: String(r.id) } })}
+            />
+          ))}
+        </List>
+      )}
+      <Outlet />
+    </>
   );
 }

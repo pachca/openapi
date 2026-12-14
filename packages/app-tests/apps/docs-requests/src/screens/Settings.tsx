@@ -1,83 +1,100 @@
 import { useState } from "react";
-import { useAction, useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Button, Card, Form, Input, List, ListItem, Loading, PeopleSelect, Row, SettingsRow, Switch, Text } from "@pachca/app-react/ui";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery } from "@pachca/app-react";
+import { Badge, Button, Card, EmojiIcon, Empty, FormDialog, Icon, Input, List, ListItem, Loading, Page, SettingsRow, Switch, Text, Toggle, useForm } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
-import { period } from "../../shared/dates";
-import { KINDS } from "../../shared/kinds";
+import { EMOJIS, LIMITS, routeLine } from "../../shared/requests";
 
-type Found = { userId: string; name: string; title: string };
+/** Значок выбирают из готовых: ряд чипов вместо поля, в которое эмодзи пришлось бы вставлять. */
+export const emojiOptions = EMOJIS.map((emoji) => ({ value: emoji, label: emoji }));
 
+function NewType({ onClose }: { onClose: () => void }) {
+  const create = useMutation(api.types.create);
+  const navigate = useNavigate();
+  const form = useForm({ title: "", emoji: EMOJIS[0]! });
+  return (
+    <FormDialog
+      title="Новый тип заявки"
+      submit="Создать"
+      onClose={onClose}
+      onSubmit={async () => {
+        const id = await create(form.values);
+        // Согласующих и поля назначают на экране типа: до этого сотрудники его не видят
+        await navigate({ to: "/settings/types/$id", params: { id: String(id) } });
+      }}
+    >
+      <Input label="Название" required autoFocus maxLength={LIMITS.title} placeholder="Командировка" {...form.field("title")} />
+      <Toggle variant="chips" label="Значок" options={emojiOptions} {...form.field("emoji")} />
+    </FormDialog>
+  );
+}
+
+/** Настройки приложения: строка `SettingsRow` на каждую настройку, изменение сохраняется сразу. */
 export function SettingsScreen() {
-  const approvers = useQuery(api.approvers.list);
-  const digest = useQuery(api.digest.status);
-  const waiting = useQuery(api.requests.waiting);
-  const search = useAction(api.approvers.search);
-  const add = useAction(api.approvers.add);
-  const remove = useMutation(api.approvers.remove);
-  const reassign = useMutation(api.requests.reassign);
+  const me = useQuery(api.people.me);
+  const types = useQuery(api.types.list, me?.isAdmin ? { manage: true } : "skip");
+  const settings = useQuery(api.settings.get);
+  const digest = useQuery(api.digest.status, me?.isAdmin ? {} : "skip");
+  const seed = useMutation(api.types.seed);
+  const setCustom = useMutation(api.settings.setCustom);
   const toggle = useMutation(api.digest.toggle);
-  const [text, setText] = useState("");
-  const [found, setFound] = useState<Found[]>([]);
+  const [adding, setAdding] = useState(false);
 
-  if (approvers === undefined || digest === undefined || waiting === undefined) return <Loading />;
+  if (me?.isAdmin === false) return <Empty icon="lock" title="Настройки меняет администратор пространства" />;
+  if (types === undefined || settings === undefined || digest === undefined) return <Loading />;
 
   return (
-    <>
-      <Card title="Кто согласует">
-        <List label="Согласующие">
-          {approvers.map((a) => (
-            <ListItem
-              key={a._id}
-              start={<Avatar name={a.name} decorative />}
-              title={a.name}
-              end={
-                <Button size="sm" onClick={() => remove({ id: a._id })}>
-                  Убрать
-                </Button>
-              }
-            />
-          ))}
-        </List>
-        <Form inline submit="Найти" onSubmit={async () => setFound(await search({ text }))}>
-          <Input label="Найти сотрудника" hideLabel required placeholder="Имя, фамилия или отдел" value={text} onChange={setText} />
-        </Form>
-        <List label="Найденные сотрудники">
-          {found.map((u) => (
-            <ListItem
-              key={u.userId}
-              start={<Avatar name={u.name} decorative />}
-              title={u.name}
-              description={u.title}
-              end={
-                <Button variant="primary" size="sm" onClick={() => add({ userId: u.userId })}>
-                  Добавить
-                </Button>
-              }
-            />
-          ))}
-        </List>
+    <Page width="narrow">
+      <Card
+        title="Типовые заявки"
+        description="Сотрудник выбирает тип и заполняет пару полей. Кому отправить заявку, приложение знает само"
+        actions={
+          <Button size="sm" icon="plus" onClick={() => setAdding(true)}>
+            Тип
+          </Button>
+        }
+      >
+        {types.length === 0 && (
+          <Empty
+            icon="clipboard-list"
+            title="Типов пока нет"
+            description="Начните с готовых: отпуск, отгул, удалённая работа, командировка, закупка и доступ. Останется назначить согласующих"
+            action={<Button onClick={() => seed({})}>Добавить готовые типы</Button>}
+          />
+        )}
+        {types.length > 0 && (
+          <List label="Типы заявок" plain>
+            {types.map((t) => (
+              <ListItem
+                key={t.id}
+                start={<EmojiIcon emoji={t.emoji} size={36} />}
+                title={t.title}
+                badge={t.hidden && <Badge>Скрыт</Badge>}
+                description={
+                  t.approvers.length === 0 ? (
+                    <Text as="span" tone="red">
+                      Нет согласующих: сотрудники тип не видят
+                    </Text>
+                  ) : (
+                    routeLine(t.mode, t.approvers.map((a) => a.name))
+                  )
+                }
+                end={<Icon name="chevron-right" />}
+                render={<Link to="/settings/types/$id" params={{ id: String(t.id) }} />}
+              />
+            ))}
+          </List>
+        )}
       </Card>
-      <Card title="Ждут решения">
-        {waiting.length === 0 && <Text tone="muted">Заявок нет</Text>}
-        {waiting.map((r) => (
-          <SettingsRow key={r._id} title={r.authorName ?? "Сотрудник"} description={`${KINDS[r.kind]}, ${period(r.startsOn, r.endsOn)}`}>
-            <PeopleSelect
-              label="Кто согласует"
-              required
-              placeholder="Выберите согласующего"
-              style={{ width: 240 }}
-              value={approvers.some((a) => a.userId === r.approver) ? r.approver : ""}
-              options={approvers.filter((a) => a.userId !== r.author).map((a) => ({ id: a.userId, name: a.name }))}
-              onChange={(approver) => reassign({ id: r._id, approver })}
-            />
-          </SettingsRow>
-        ))}
-      </Card>
-      <Card>
+      <Card title="Общие">
+        <SettingsRow title="Свои заявки" description="Сотрудник может подать заявку без типа: сам пишет, что согласовать, и выбирает согласующих">
+          <Switch label="Свои заявки" checked={settings.custom} onChange={(on) => setCustom({ on })} />
+        </SettingsRow>
         <SettingsRow title="Утренняя сводка" description="По будням в 10:00 бот напоминает согласующим о заявках без решения">
           <Switch label="Утренняя сводка" checked={digest.on} onChange={(on) => toggle({ on })} />
         </SettingsRow>
       </Card>
-    </>
+      {adding && <NewType onClose={() => setAdding(false)} />}
+    </Page>
   );
 }

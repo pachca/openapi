@@ -11,7 +11,7 @@ export function employee(actor: Actor | null): Actor {
 
 export const isAdmin = (actor: Actor | null): boolean => actor?.role === "owner" || actor?.role === "admin";
 
-/** Владелец или администратор пространства: согласующих и сводку настраивает он. */
+/** Владелец или администратор пространства: типы заявок, согласующих и сводку настраивает он. */
 export function admin(actor: Actor | null): Actor {
   const who = employee(actor);
   if (!isAdmin(who)) throw new AppError("Настройки меняет администратор пространства", { code: "forbidden", status: 403 });

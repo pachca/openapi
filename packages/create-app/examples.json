@@ -3,6 +3,6 @@
   { "name": "vacations", "dir": "docs-vacations", "description": "Календарь отпусков: кто и когда отсутствует" },
   { "name": "poll", "dir": "docs-poll", "description": "Опросы: картинки, анонимность, срок, статистика и напоминания" },
   { "name": "whiteboard", "dir": "docs-whiteboard", "description": "Доска: стикеры, голоса штампами, схемы и шаблоны" },
-  { "name": "requests", "dir": "docs-requests", "description": "Заявки на отпуск, отгул и удалённую работу с согласованием в Пачке" },
+  { "name": "requests", "dir": "docs-requests", "description": "Типовые заявки с согласующими из настроек: отпуск, закупка, доступ и свои" },
   { "name": "screens", "dir": "docs-screens", "description": "Типовые экраны: список, форма, доска, таблица, сводка, карточка, настройки" }
 ]

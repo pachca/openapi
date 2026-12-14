@@ -398,14 +398,18 @@ function styleWarnings(dir: string): string[] {
  * поэтому хост, заметив вложенное окно, перезапускает приложение без камеры, микрофона и места.
  */
 export function deviceWarnings(dir: string): string[] {
-  const src = join(dir, 'src');
-  if (!existsSync(join(dir, 'device.ts')) || !existsSync(src)) return [];
-  const found = walk(src)
-    .filter((f) => /\.(tsx?|jsx?)$/.test(f))
-    .filter((f) => /createElement\(\s*["'`]iframe|<iframe\b|\bsrcdoc\b|window\.open\s*\(/i.test(readFileSync(join(src, f), 'utf8')));
+  if (!existsSync(join(dir, 'device.ts'))) return [];
+  const under = (sub: string, ext: RegExp) =>
+    existsSync(join(dir, sub)) ? walk(join(dir, sub)).filter((f) => ext.test(f)).map((f) => `${sub}/${f}`) : [];
+  const files = [
+    ...under('src', /\.[cm]?[jt]sx?$/),
+    ...(isFile(join(dir, 'index.html')) ? ['index.html'] : []),
+    ...under('public', /\.html?$/),
+  ];
+  const found = files.filter((f) => /createElement\(\s*["'`]iframe|<iframe\b|\bsrcdoc\b/i.test(readFileSync(join(dir, f), 'utf8')));
   if (!found.length) return [];
   return [
-    `src/${found[0]}${found.length > 1 ? ` и ещё ${found.length - 1}` : ''}: вложенное окно (iframe, srcdoc, window.open) в приложении с device.ts. Пачка перезапустит такое приложение без камеры, микрофона и геолокации: уберите вложенные окна`,
+    `${found[0]}${found.length > 1 ? ` и ещё ${found.length - 1}` : ''}: вложенный фрейм (iframe, srcdoc) в приложении с device.ts. Пачка перезапустит такое приложение без камеры, микрофона и геолокации: уберите вложенные фреймы`,
   ];
 }
 

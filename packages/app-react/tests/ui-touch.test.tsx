@@ -794,3 +794,9 @@ test("CSS: календари под пальцем: строки месяца 2
   expect(rules.some((rule) => rule.selector.startsWith(".pui-month-clickable:hover:not(") && rule.around.includes("@media (hover: hover)"))).toBe(true);
   expect(rules.some((rule) => rule.selector.includes("button.pui-month-day:active") && rule.around.includes("@media (hover: none)"))).toBe(true);
 });
+
+test("CSS: комментарии доски под пальцем: у метки место нажатия 44, кнопки шапки ветки стоят с шагом 44", () => {
+  const coarse = rulesOf(readFileSync(`${CSS_DIR}/80-whiteboard.css`, "utf8")).filter((rule) => rule.around.includes("@media (pointer: coarse)"));
+  expect(coarse.find((rule) => rule.selector === ".pui-wb-pin::after")?.body).toBe('position: absolute; inset: -4px; content: "";');
+  expect(coarse.find((rule) => rule.selector === ".pui-wb-thread-head")?.body).toBe("gap: 16px;");
+});

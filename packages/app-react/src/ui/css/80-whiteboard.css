@@ -250,6 +250,8 @@
     /* Место нажатия метки комментария 44 */
     .pui-wb-pin::after { position: absolute; inset: -4px; content: ""; }
     .pui-wb-pin[data-resolved]::after { inset: -8px; }
+    /* Кнопки шапки ветки по 28: под пальцем у каждой место 44, поэтому и шаг между ними 44, а не 30 */
+    .pui-wb-thread-head { gap: 16px; }
     .pui-wb-grow[data-side="bottom"] { height: 24px; }
     .pui-wb-grow[data-side="right"] { width: 24px; }
     .pui-wb-grip[data-axis="col"] { width: 36px; height: 22px; }

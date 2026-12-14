@@ -7,7 +7,7 @@ One message, readable in half a minute, in this order:
 1. What they get: the name, the main screen, who sees and who changes.
 2. Which ready app it starts from and what changes in it.
 3. At most three questions, each with its default in the same line.
-4. The look: Pachca's design system (recommended) or their own style.
+4. The look: Pachca's design system (recommended) or their own style. For a game or another app whose point is its own picture there is no question: the line says it gets its own interface.
 5. What happens next: a copy only they can open, then the working app after their yes.
 6. What is needed from them.
 

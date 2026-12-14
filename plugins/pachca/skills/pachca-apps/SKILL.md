@@ -62,7 +62,7 @@ Take them in order, one at a time. Each ends with a result you can check. Missin
 
 **2. Answer once and agree.** One short message in the person's language: what they get (name, main screen, who sees and who changes), which ready app it starts from, at most three questions with a default in each, the look, what happens next. «Давай» must be a full answer. Questions, defaults and a worked answer: [first-version.md](references/first-version.md). Nobody can answer (an unattended run): take the defaults, stop before step 7 and list them.
 
-The look is one line of that message: Pachca's design system, recommended, or their own style; no answer means Pachca's design system, and what each answer changes is in `pachca-apps-design`.
+The look is one line of that message: Pachca's design system, recommended, or their own style; no answer means Pachca's design system, and what each answer changes is in `pachca-apps-design`. That is for a work tool. A game or another app whose point is its own picture gets its own interface without the question: say so in that line.
 
 **3. Make the folder from the nearest ready app.** Node.js 22.12 or newer (20.19 or newer in branch 20) is enough, no sign-in yet. Choose by the shape of the main screen, not by the topic. A ready app already has its screens made of the components of Pachca's design system, the checks of rights and `preview.ts` with samples for step 6.
 

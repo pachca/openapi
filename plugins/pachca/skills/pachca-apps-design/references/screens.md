@@ -4,7 +4,7 @@ Every screen is made of the components of `@pachca/app-react/ui`. A screen start
 
 1. Data from `useQuery` goes in as it is, `undefined` too: `List`, `Table`, `Board`, the charts and the calendars draw the loading themselves. A screen of one record returns `<Loading />` while it is `undefined`. No records: `Empty` that says what to do first. A failed query: `ErrorScreen` of the router.
 2. A handler returns the promise of the call: `onClick={() => remove({ id })}`. The button shows it is busy, a refusal comes as a toast, in a form as a line above the button. No `try`, `catch` or busy flag of your own.
-3. One `Button variant="primary"` per screen, in `actions` of `Toolbar`. On a screen of `Calendar` it goes into `actions` of the calendar; search and filters that the screen needs stay in a `Toolbar` above it, on its left.
+3. One `Button variant="primary"` per screen, in `actions` of the header or of `Toolbar`. On a screen of `Calendar` it goes into `actions` of the calendar; the filters that the screen needs stay in a `Toolbar` above it, on its left, and the search stands in the header.
 4. A window is open while it is drawn: `{adding && <NewRequest onClose={() => setAdding(false)} />}`. Deleting asks `confirm` first.
 
 ## Which block

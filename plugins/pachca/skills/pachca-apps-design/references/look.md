@@ -7,7 +7,9 @@ The look is one line of the first answer, the line in step 2 of `pachca-apps`. G
 - **Pachca's design system, recommended.** The app looks like a part of Pachca, and the apps of one workspace look alike. There is nothing to do: the components look so already and take the workspace colour by themselves, the same as Pachca around the app.
 - **Their own style.** The team has its colour and font, or the person simply wants it. The same components take five values, a font file and a logo. The screens do not change, and the own colour replaces the workspace colour.
 
-No answer means Pachca's design system. Write the answer into «Заметки этого приложения» of `AGENTS.md`.
+- **An interface of its own.** The app is not a work tool: a game, a drawing or music toy, a quiz show, a greeting, a full-screen picture. Do not ask and do not wrap it in Pachca's header and cards: say in that line that the app gets its own look, and build it so: [An interface of its own](#an-interface-of-its-own).
+
+No answer means Pachca's design system for a work tool. Write the answer into «Заметки этого приложения» of `AGENTS.md`.
 
 `npx pachca-app preview --shots` shoots the screens in Pachca's standard colours, and with `--space-color 155,0.15,0.56` in a workspace colour. The three numbers are the hue («Оттенок» in the workspace settings), the saturation and the lightness.
 
@@ -87,6 +89,15 @@ Result: `npx pachca-app build` passes, and `npx pachca-app preview --shots --vie
 ## Own markup
 
 Something no component covers (a seat map, a floor plan): your own classes in `src/styles.css` below `:root`, colours by `--pachca-fg`, `--pachca-muted`, `--pachca-line`, `--pachca-card`, `--pachca-primary-text`, `--pachca-primary-soft`, `--pachca-green`, `--pachca-yellow`, `--pachca-red`. They follow both themes and the own style, the neutral and primary ones also the workspace colour. A colour written as a hex stays the same in the dark theme: write it as a `light-dark()` pair. Never a rule on a tag (`button`, `a`, `input`, `main`): it repaints the components too. Charts and calendars are components (`BarChart`, `Calendar` and the rest): their first colour is the main colour, so they take the own style too. In the workspace colour it stays Pachca's blue when that colour is grey or close to one of their other colours. A canvas reads the theme from `usePachca().theme` and a ready colour from `getComputedStyle(el).color` of an element styled `color: var(--pachca-primary)`, read at each draw: `usePachca` reports theme changes only (`getPropertyValue` returns a formula, not a colour). A second component library brings its own look into the app: take the components of Pachca.
+
+## An interface of its own
+
+Pachca's design system and the header of `Page` are defaults for a work tool. A game, a toy or a full-screen picture is designed as what it is: its own layout, colours, type and motion, the whole window as its field. The person who asked for a game would be surprised by tabs and cards of Pachca around it.
+
+- No root `Page` and no header: the screen is own markup with own classes, as in [Own markup](#own-markup). The line `@import "@pachca/app-react/ui.css"` stays, the components are still there.
+- Take a component where the part is ordinary work and nobody looks at it as a design: `Dialog` for settings and rules, `confirm`, `toast`, a `Table` of results, a form of a new room. They take the five values of [Own style](#own-style), so set them to the colours and the font of the game.
+- The rest holds for any app: it works from 350 pixels and on a phone, by touch as well as by the mouse, nothing that can be pressed goes under [Pachca's corner](#pachcas-corner), both themes or one stated in `src/styles.css`, the screens are checked with `npx pachca-app preview --shots`.
+- The person asks for Pachca's look after all (a table of records around the game, a settings screen): that part is a usual screen from the components.
 
 ## Pachca's corner
 

@@ -176,7 +176,7 @@ Nothing fits (notes on a board, a seat map): own markup next to the components, 
 
 ## A screen from components
 
-1. One `Page` with `NavTabs` in the root of the router. Each section has its address, `/` redirects to the first one, a record lives under its section (`/items/$id`). The app has one header: no second row of tabs and no second head under it. On a computer Pachca draws no header over the app, only «⋯ ✕» in the corner; only the mobile apps show the app's name above it. No heading with the app's name: a `title` names a section or a record.
+1. Every app has a header, the top row of its root `Page`: the section tabs, a `title` with its back arrow, the search and the buttons all have their place there, it stays put while the screen scrolls and shares its row with Pachca's «⋯ ✕». An app of one screen has it too: a `title` or the search, and the buttons. The header is a default like Pachca's look itself: leave it out when the app is not a work tool (a game, a full-screen canvas: [The look](#the-look)) or the person wants a screen without one. A work screen without a header starts with a row (`Toolbar`, `Heading`, `Tabs`, the head of a calendar), and that row stands next to «⋯ ✕» instead. With sections it is one `Page` with `NavTabs` in the root of the router. Each section has its address, `/` redirects to the first one, a record lives under its section (`/items/$id`). The app has one header: no second row of tabs and no second head under it. On a computer Pachca draws no header over the app, only «⋯ ✕» in the corner; only the mobile apps show the app's name above it. No heading with the app's name: a `title` names a section or a record.
 2. One `Button variant="primary"` per screen, in `actions` of the header or of a `Toolbar` with the count and filters on its left; the search of the section stands in the header (`<SearchInput head />`). On a screen of `Calendar` the button goes into `actions` of the calendar; filters that the screen needs stay in a `Toolbar` above it. Buttons in a `SettingsRow` and in `actions` of a `Card` are of the regular size, `size="sm"` is for a row of a list or a table. Several text settings of one record are one `Form` in a `Card` with one «Сохранить», not a button next to each field.
 3. Four states: loading (the `undefined` of `useQuery` goes into `List`, `Table`, `Board`, a chart or a calendar as it is, a screen of one record returns `<Loading />`, which centres itself in the free height), empty (`Empty` with the first action), error (`ErrorScreen` of the router, the tabs stay), data. Where a role decides, a fifth: `Empty` with `icon="lock"`.
 4. A screen of one record takes the app's header: `<Page width="narrow" title="Заявка" back={<Link to="/items" />} actions={…}>` inside the root `Page` puts the back arrow, the record's title and its buttons in place of the tabs, and the tabs return when the employee leaves. A `Card` has no back arrow. One rare action is an `IconButton` in `actions`, several go into a `Menu`, a link or deleting goes into the `footer` of the record's `Card`.
@@ -252,11 +252,11 @@ Check it: `npx pachca-app preview --shots --view panel,phone` until exit 0, then
 
 ## The look
 
-Pachca's design system is the default, and the one to recommend: the app looks like a part of Pachca, the apps of a workspace look alike, the components take the workspace colour by themselves, as Pachca around the app does, and there is nothing to do. The person may want their own style: the same components take five values, a font file and a logo, and the screens stay as they are.
+Pachca's design system is the default, and the one to recommend: the app looks like a part of Pachca, the apps of a workspace look alike, the components take the workspace colour by themselves, as Pachca around the app does, and there is nothing to do. The person may want their own style: the same components take five values, a font file and a logo, and the screens stay as they are. All of this is a default for a work tool (requests, a register, a board, a calendar, a dashboard, settings), not a rule for every app. Read the task first: a game, a drawing or music toy, a quiz show, a greeting, anything whose point is its own picture gets an interface of its own from the first version, without the question and without Pachca's header, cards and tabs around it. The person expects a game to look like a game: [look.md](references/look.md#an-interface-of-its-own).
 
 - The question is one line of the first answer (step 2 of `pachca-apps`). No answer means Pachca's design system. Write the answer into «Заметки этого приложения» of `AGENTS.md`.
 - The workspace colour: the components and the `--pachca-*` colours follow it before the first frame and on the fly. Never set `--pachca-primary` without a request: the components would part from the colour of Pachca around them. Own markup takes the main colour by its variable, not by `#…`. `npx pachca-app preview --shots --space-color 155,0.15,0.56` shoots the screens in a workspace colour (the hue, the saturation and the lightness of the workspace settings).
-- Their own style, a logo, one theme only, a font and pictures, own markup and the way back: [look.md](references/look.md).
+- Their own style, an interface of its own, a logo, one theme only, a font and pictures, own markup and the way back: [look.md](references/look.md).
 
 ## Check the look
 
@@ -282,7 +282,7 @@ Read the screens by code, then by snapshots:
 
 ## Pitfalls
 
-- A nested `Page` with its own `tabs` or `actions` draws a second header under the first. The tabs live in the root `Page`, a screen of its own width is only `<Page width="narrow">`.
+- A nested `Page` with `tabs` or `actions` and no `title` draws a second header under the first; with a `title` it takes the app's header, which is what a record's screen does. The tabs live in the root `Page`, a screen of its own width is only `<Page width="narrow">`.
 - A `<dialog>` of your own with fields from the components inside: their popups cannot be clicked there. Take `Dialog` or `FormDialog`.
 - A colour as a single hex stays the same in the dark theme: write it as `light-dark(light, dark)`.
 - A rule on a tag repaints the components too: give own markup its own classes.
@@ -293,7 +293,7 @@ Read the screens by code, then by snapshots:
 
 - [references/screens.md](references/screens.md): which block of the package a screen starts from (shell, side menu, list, filter row, table, board, record, panel, form, dashboard, charts, calendars, settings, chat, states) and how data gets in: the router, statuses, a list read in parts, a form with a file, a record, a table
 - [references/record.md](references/record.md): a record edited in the `Sheet` it was opened in (view, the form, one save button, unsaved changes) and comments under a record with `MessageInput`
-- [references/look.md](references/look.md): Pachca's design system or the person's own style, a logo, fonts and pictures, own markup and Pachca's corner, an app made before the components, back to Pachca's look
+- [references/look.md](references/look.md): Pachca's design system, the person's own style or an interface of its own (a game, a full-screen canvas), a logo, fonts and pictures, own markup and Pachca's corner, an app made before the components, back to Pachca's look
 - <https://dev.pachca.com/guides/apps/components.md>: every component in one table with what it is for; <https://dev.pachca.com/guides/apps/blocks.md>: the blocks with shots and code
 - <https://dev.pachca.com/guides/apps/interface.md>: the theme, the workspace colour, sizes, «Экран на телефоне», own style; <https://dev.pachca.com/guides/apps/preview.md>: shots and the report
 - The app itself, from a request to colleagues → `pachca-apps`

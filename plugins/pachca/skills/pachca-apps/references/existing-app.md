@@ -53,6 +53,16 @@ Ask for one thing: a screenshot of what is written instead of the app, the link 
 
 Every label with its action: <https://dev.pachca.com/guides/apps/use.md>, causes for the author: <https://dev.pachca.com/guides/apps/debugging.md>.
 
+## Who may do what
+
+The default audience decides who opens the app. Inside it every function is open to all of them, unless the code gives it an audience of its own or checks the role.
+
+- «Открой ещё отделу», «убери Анну»: the default audience. Read the rules with `pachca_get_app_access`, change them and send the whole list back with `pachca_update_app_access`. Whoever leaves it loses the app, their records stay. Rules by `tags`, `chats` and `roles` follow the workspace by themselves: a new member of the department's chat gets the app without you.
+- «Пусть согласовывают только бухгалтеры»: the audience of a function, if the code declares one: `pachca_list_app_audiences`, then `pachca_update_app_audience`, no upload. Every member's open app asks for a restart. No such audience in the code: it is a change of the code and of the list of rights, the way above.
+- «Сделай Анну администратором приложения»: an app has no administrators of its own. Uploads, secrets, the log and access belong to the owner and administrators of the workspace (→ `pachca-admin` for a role there); roles inside the app are its code and its audiences.
+- A refusal with the code `not_in_audience`: the employee is in none of the function's audiences, or nobody has filled it after the upload.
+- What each change gives and takes away, and whose open app restarts: «Что даёт и отнимает доступ» at <https://dev.pachca.com/guides/apps/access.md>.
+
 ## A wrong screen or wrong data
 
 - Ask once: a screenshot, what they did before, what they expected, where the app was shown: full screen or in the sidebar of Pachca on a computer, or in the Pachca mobile app. The address tells the copy from the working app.

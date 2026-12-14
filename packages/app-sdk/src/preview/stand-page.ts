@@ -13,7 +13,7 @@ const FRAMES = [
   { view: VIEWS.window, caption: 'Основное окно' },
 ] as const;
 
-export function standPage(site: Pick<PreviewSite, 'title' | 'shots' | 'hasPreview' | 'devices'>): string {
+export function standPage(site: Pick<PreviewSite, 'title' | 'shots' | 'hasPreview' | 'stub' | 'devices'>): string {
   const allow = deviceAllow(site.devices);
   const allowAttr = allow ? ` allow="${allow}"` : '';
   // Стенд берёт у снимка ответы и сотрудника, а шаги click нажимают руками: подсказка в списке
@@ -28,7 +28,7 @@ export function standPage(site: Pick<PreviewSite, 'title' | 'shots' | 'hasPrevie
       `<figure><figcaption>${f.caption} · ${f.view.width}</figcaption>` +
       `<iframe${allowAttr} data-frame${f.view.touch ? '' : ` data-controls="${controlsParam(DESKTOP_CONTROLS)}"`} title="${f.caption}" width="${f.view.width}" height="${f.view.height}"></iframe></figure>`
   ).join('\n    ');
-  const noPreview = site.hasPreview
+  const noPreview = site.hasPreview || site.stub
     ? ''
     : '\n  <p class="note warn">preview.ts нет: экраны без примеров ответов, пример в AGENTS.md («Проверка и отладка»).</p>';
   return `<!doctype html>

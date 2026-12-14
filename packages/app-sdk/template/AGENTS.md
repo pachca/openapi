@@ -417,7 +417,8 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 
 - Ошибка `useQuery` бросается при рендере, её показывает `defaultErrorComponent` роутера. `start` у `useJob` не бросает: отказ запуска и
   падение задания приходят в `error`. Текст отказа для сотрудника, если он нужен коду, даёт `errorText` из `@pachca/app-react/ui`.
-- Экраны меняет только роутер (`<Link to="/tasks/$id">`, `useNavigate`, параметры поиска `validateSearch`). `<a href="/tasks/2">`
+- Экраны меняет только роутер (`<Link to="/tasks/$id">`, `useNavigate`, параметры поиска `validateSearch`, поля в нём
+  необязательные: `(s): { month?: string } => …`, иначе `check` потребует `search` у каждой ссылки и `redirect`). `<a href="/tasks/2">`
   без роутера или `location.href` на свой адрес Пачка отменит, документ во фрейме один.
 - Ссылки наружу только тегом `<a href="https://…">`: адрес Пачки (`https://app.pachca.com/chats/<id>`) открывается в Пачке,
   остальные она покажет с адресом и откроет в браузере. Ссылка кнопкой:

@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Дежурства</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 20px;
+        /* Текст не заходит под кнопки Пачки «⋯ ✕» в углу */
+        padding-right: calc(var(--pachca-controls-right, 0px) + var(--pachca-controls-width, 0px));
+        font: 15px/22px system-ui, sans-serif;
+      }
+    </style>
   </head>
   <body>
     <p>Это приложение работает в чате: бот напоминает о дежурстве в 10 утра.</p>

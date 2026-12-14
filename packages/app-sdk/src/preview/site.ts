@@ -29,6 +29,8 @@ export interface PreviewSite {
   readonly title: string;
   /** В папке есть preview.ts. */
   readonly hasPreview: boolean;
+  /** Приложение без экрана: показывается готовая страница из public/, примеры ответов ей не нужны. */
+  readonly stub?: boolean;
   readonly shots: readonly PreviewShot[];
   /** Функции, которые зовёт клиент, и их вид. */
   readonly kinds: Kinds;
@@ -201,7 +203,7 @@ export async function previewBuild(dir: string, functions: Readonly<Record<strin
   }
   const title = /<title[^>]*>([^<]*)<\/title>/i.exec(files.get('index.html')?.toString('utf8') ?? '')?.[1]?.trim();
   return {
-    dir, mode, title: title ? decode(title) : basename(dir), hasPreview, shots, kinds, functions: Object.keys(functions).length, browserHosts, devices,
+    dir, mode, title: title ? decode(title) : basename(dir), hasPreview, stub: !existsSync(join(dir, 'index.html')), shots, kinds, functions: Object.keys(functions).length, browserHosts, devices,
     sdk: clock + sdk.outputFiles[0]!.text, stand: stand.outputFiles[0]!.text, files, maps,
   };
 }

@@ -182,12 +182,12 @@ Markdown.
 - Оба тега раскрываются в Markdown там, где страница читается
   (`lib/apps-reference.ts`), поэтому в трёх местах их не регистрируют, а поиск и
   `.md` получают тот же текст, что сайт.
-- Шесть примеров из `packages/create-app/examples.json` автор получает целиком:
+- Пять примеров из `packages/create-app/examples.json` автор получает целиком:
   `npm create @pachca/app@latest <папка> -- --from <имя>`. Сборка
   `@pachca/create-app` копирует их в пакет
   (`packages/create-app/scripts/copy-examples.mjs`), поэтому правка такого
   примера меняет сборку `apps`, и следующий релизный PR объявляет `apps`. У
-  каждого из шести есть `preview.ts` с примерами ответов для
+  каждого из пяти есть `preview.ts` с примерами ответов для
   `npx pachca-app preview`: поменялась функция, поправьте и его.
 
 Компоненты `@pachca/app-react/ui` описаны на страницах «Компоненты», «Формы и

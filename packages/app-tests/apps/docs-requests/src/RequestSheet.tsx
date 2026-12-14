@@ -109,44 +109,54 @@ export function RequestSheet({ id, onClose }: { id: Id<"requests">; onClose: () 
     start({ type: request.type, custom: request.custom, title: request.title, text: request.text, startsOn: request.startsOn, endsOn: request.endsOn, sum: request.sum });
   };
 
+  // Кнопки стоят под названием заявки: первой то, ради чего её открыл тот, кто смотрит, остальное в меню рядом
+  const approve = async () => {
+    await decide({ request: id, approve: true });
+    toast("Заявка согласована", { tone: "success" });
+  };
+  const replace = { label: "Заменить согласующего", icon: "user-plus" as const, onSelect: () => setReplacing(true) };
+  // Тип могли удалить или скрыть: тогда прежнюю заявку заново не подать, только новую
+  const reusable = request.isAuthor && !pending && request.status !== "approved" && (request.type !== undefined || request.custom);
+  const main = request.canDecide ? (
+    <>
+      <Button variant="primary" icon="check" onClick={approve}>
+        Согласовать
+      </Button>
+      <Button icon="x" onClick={() => setRejecting(true)}>
+        Отклонить
+      </Button>
+    </>
+  ) : request.isAuthor && pending ? (
+    <Button icon="undo-2" onClick={revoke}>
+      Отозвать заявку
+    </Button>
+  ) : reusable ? (
+    <Button icon="refresh-cw" onClick={again}>
+      Подать заново
+    </Button>
+  ) : request.canReplace ? (
+    <Button icon={replace.icon} onClick={replace.onSelect}>
+      {replace.label}
+    </Button>
+  ) : null;
+  // Администратору, который сам решает или сам подал заявку, замена согласующего уходит в меню
+  const more = request.canReplace && (request.canDecide || request.isAuthor);
+
   return (
-    <Sheet
-      title="Заявка"
-      start={<EmojiIcon emoji={request.emoji} size={36} />}
-      onClose={onClose}
-      headerActions={
-        request.canReplace && (
-          <Menu
-            trigger={<IconButton icon="ellipsis" label="Действия с заявкой" />}
-            items={[{ label: "Заменить согласующего", icon: "user-plus", onSelect: () => setReplacing(true) }]}
-          />
-        )
-      }
-      actions={
-        <>
-          {request.isAuthor && pending && <Button onClick={revoke}>Отозвать</Button>}
-          {/* Тип могли удалить или скрыть: тогда прежнюю заявку заново не подать, только новую */}
-          {request.isAuthor && !pending && request.status !== "approved" && (request.type !== undefined || request.custom) && (
-            <Button icon="refresh-cw" onClick={again}>
-              Подать заново
-            </Button>
-          )}
-          {request.canDecide && <Button onClick={() => setRejecting(true)}>Отклонить</Button>}
-          {request.canDecide && (
-            <Button
-              variant="primary"
-              onClick={async () => {
-                await decide({ request: id, approve: true });
-                toast("Заявка согласована", { tone: "success" });
-              }}
-            >
-              Согласовать
-            </Button>
-          )}
-        </>
-      }
-    >
-      <Heading>{request.title}</Heading>
+    <Sheet title="Заявка" start={<EmojiIcon emoji={request.emoji} size={36} />} onClose={onClose}>
+      <Heading
+        below={Boolean(main)}
+        actions={
+          main && (
+            <>
+              {main}
+              {more && <Menu trigger={<IconButton icon="ellipsis" size="lg" label="Действия с заявкой" />} items={[replace]} />}
+            </>
+          )
+        }
+      >
+        {request.title}
+      </Heading>
       <Facts
         items={[
           { label: "Статус", hideLabel: true, value: <Badge tone={TONES[request.status]} size="md">{STATUSES[request.status]}</Badge> },

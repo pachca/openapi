@@ -59,6 +59,8 @@ export interface Shot<Api> {
   readonly actor?: Actor;
   /** Ответы поверх общих, только для этого снимка. */
   readonly data?: PreviewData<Api>;
+  /** Который час на этом снимке, "10:30": для экранов, где важно «сейчас». */
+  readonly time?: string;
   /** По очереди: кнопка, ссылка, вкладка, пункт меню, поле или список с такой подписью. */
   readonly click?: readonly string[];
 }
@@ -67,6 +69,8 @@ export interface Preview<Api> {
   /** По умолчанию { id: "1", role: "admin", audiences: [], via: null }. */
   readonly actor?: Actor;
   readonly data: PreviewData<Api>;
+  /** Который час на всех экранах, "10:30". Без поля часы компьютера. */
+  readonly time?: string;
   readonly shots?: readonly Shot<Api>[];
 }
 

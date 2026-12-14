@@ -263,7 +263,7 @@ export function FactsExample() {
 
 ## Table
 
-It scrolls sideways by itself, and as the last block of the screen it takes the height left and scrolls inside with its header in place. It goes on by itself like the list. A row opens its record through `rowLink` with a router `Link`, or through `onOpen`. In the sidebar and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideWhenNarrow: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer. A table as a whole screen, with a search and a filter above it and its columns hidden in the sidebar: `src/screens/All.tsx` of `docs-requests`.
+It scrolls sideways by itself, and as the last block of the screen it takes the height left and scrolls inside with its header in place. It goes on by itself like the list. A row opens its record through `rowLink` with a router `Link`, or through `onOpen`. In the sidebar and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideWhenNarrow: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer. What matters as much as the status (a deadline, who is responsible) goes into the cells left: a `Stack` with the `Badge` and a small line under it («ещё 16 ч»), the person under the title. Give the title `lines={2}`. A table as a whole screen, with a search and a filter above it and its columns hidden in the sidebar: `src/screens/All.tsx` of `docs-requests`.
 
 ```tsx
 export function TableMoreExample() {

@@ -946,7 +946,7 @@ test("NavTabs: раздел или число появились позже, т�
   assert(row.hasAttribute("data-after"));
   await render(sections(25));
   await wait(0);
-  assert.equal(row.scrollLeft, 30);
+  assert.equal(row.scrollLeft, 44); // вкладка целиком и 24 растворённого края
   // Сотрудник прокрутил сам: новое число справа его не возвращает
   row.scrollLeft = 0;
   await render(

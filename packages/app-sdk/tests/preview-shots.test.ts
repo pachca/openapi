@@ -288,9 +288,9 @@ describe('снимки', () => {
   test('экран не успокоился: снимок как есть и unsettled, сбой перехода: проблема без PNG', async () => {
     const s = fakeShooter({ a: { probe: { quiet: false } }, b: { fail: 'страница не открылась: net::ERR_CONNECTION_REFUSED' }, c: { probe: { motion: false } } });
     const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('a'), shot('b'), shot('c')], views: ['panel'], settleMs: 60 });
-    expect(r.shots[0]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60 }]);
+    expect(r.shots[0]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60, why: 'экран перерисовывается снова и снова' }]);
     // короткая анимация не доиграла: тоже ждём
-    expect(r.shots[2]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60 }]);
+    expect(r.shots[2]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60, why: 'анимация ещё идёт' }]);
     expect(r.shots[0]!.views[0]!.png).toBe(PNG);
     expect(r.shots[1]!.views[0]!.problems).toEqual([{ kind: 'console', message: 'снимок не получился: страница не открылась: net::ERR_CONNECTION_REFUSED' }]);
     expect(r.shots[1]!.views[0]!.png).toBeUndefined();
@@ -299,7 +299,7 @@ describe('снимки', () => {
   test('загрузка на экране: ждём, пока DOM молчит меньше секунды, а загрузка, что держится при молчащем DOM, и есть снимок', async () => {
     const s = fakeShooter({ fresh: { probe: { loading: true, quietFor: 200 } }, lasting: { probe: { loading: true, quietFor: 1200 } } });
     const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('fresh'), shot('lasting')], views: ['panel'], settleMs: 60 });
-    expect(r.shots[0]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60 }]);
+    expect(r.shots[0]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60, why: 'на экране загрузка' }]);
     expect(r.shots[1]!.views[0]!.problems).toEqual([]);
   });
 });
@@ -328,7 +328,7 @@ describe('отчёт', () => {
     expect(line({ kind: 'csp', directive: 'img-src', blocked: 'https://example.com/x.png' })).toBe(
       'https://example.com/x.png закрыт и в Пачке (img-src): хосты экранов перечисляют в browser.ts',
     );
-    expect(line({ kind: 'unsettled', ms: 5000 })).toBe('экран не успокоился за 5 с: снимок сделан как есть');
+    expect(line({ kind: 'unsettled', ms: 5000, why: 'картинка ещё загружается' })).toBe('экран не успокоился за 5 с, картинка ещё загружается: снимок сделан как есть');
   });
 
   test('текст и JSON: заголовок, файл за файлом, вызовы без примеров, итог с кодом, PNG отдельно', async () => {

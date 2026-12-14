@@ -19,7 +19,7 @@ export interface ToolbarProps extends Base<HTMLDivElement> {
  * прокручивается. Поиск в строку на фоне экрана не ставят: он стоит в шапке (`search` у `Page` или `head` у `SearchInput`) либо в `Card`.
  *
  * ```tsx
- * <Toolbar count="24 заявки" actions={<Button variant="primary" icon="plus">Заявка</Button>}>
+ * <Toolbar count="24 заявки" actions={<Segments hideLabel label="Вид" value={view} onChange={setView} options={{ list: "Список", board: "Доска" }} />}>
  *   <Select label="Отдел" allLabel="Все отделы" value={team} onChange={setTeam} options={TEAMS} />
  * </Toolbar>
  * ```

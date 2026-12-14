@@ -45,8 +45,9 @@ const ok = definePreview(api, {
       send: ({ text }) => ({ words: text.split(" ").length }),
     },
   },
+  time: "10:30",
   shots: [
-    { path: "/", name: "notes" },
+    { path: "/", name: "notes", time: "21:40" },
     { path: "/notes/1", actor: { id: "2", role: "user" }, data: { notes: { list: [] } }, click: ["Добавить"] },
   ],
 });

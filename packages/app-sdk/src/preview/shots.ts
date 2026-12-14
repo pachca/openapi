@@ -280,7 +280,21 @@ function shotUrl(origin: string, shot: PlannedShot, theme: string, desktop: bool
     : `${base}/_pachca/shot/?to=${encodeURIComponent(shot.path)}&${query}`;
 }
 
-async function settle(page: ShooterPage, capMs: number): Promise<number | undefined> {
+/** Чего ждёт экран, словами для отчёта. Пусто: экран готов. */
+function waiting(probe: Probe | undefined, loaded: boolean, inflight: number): string | undefined {
+  if (!probe) return 'страница не отвечает';
+  if (!probe.ready || probe.started === false) return 'приложение ещё не нарисовало экран';
+  if (!probe.idle) return 'ответ функции ещё в пути';
+  if (inflight > 0) return 'файл или запрос ещё загружается';
+  if (!probe.images) return 'картинка ещё загружается';
+  if (!probe.fonts) return 'шрифт ещё загружается';
+  if (!loaded) return 'на экране загрузка';
+  if (probe.motion === false) return 'анимация ещё идёт';
+  if (!probe.quiet) return 'экран перерисовывается снова и снова';
+  return undefined;
+}
+
+async function settle(page: ShooterPage, capMs: number): Promise<string | undefined> {
   const started = Date.now();
   for (;;) {
     if (page.events().some((e) => e.kind === 'crash')) return undefined;
@@ -292,9 +306,10 @@ async function settle(page: ShooterPage, capMs: number): Promise<number | undefi
     }
     // Загрузка, которая держится секунду при молчащем DOM и без ответов в пути, так и останется: экран готов как есть
     const loaded = probe?.loading !== true || (probe.quietFor ?? 0) >= LOADING_QUIET_MS;
-    if (probe && probe.ready && probe.started !== false && loaded && probe.idle && probe.quiet && probe.fonts && probe.images && probe.motion !== false && page.inflight() === 0) return undefined;
+    const why = waiting(probe, loaded, page.inflight());
+    if (!why) return undefined;
     const spent = Date.now() - started;
-    if (spent >= capMs) return spent;
+    if (spent >= capMs) return why;
     await new Promise((r) => setTimeout(r, Math.min(50, capMs - spent)));
   }
 }
@@ -328,9 +343,9 @@ async function shootView(
   }
   const steps: Problem[] = [];
   const layout: Problem[] = [];
-  let unsettled = 0;
+  let unsettled: string | undefined;
   const wait = async () => {
-    if ((await settle(page, cap)) !== undefined) unsettled = cap;
+    unsettled = (await settle(page, cap)) ?? unsettled;
   };
   try {
     try {
@@ -374,7 +389,7 @@ async function shootView(
         if (JSON.stringify(after) === JSON.stringify(m) && !moving) break;
         m = after;
         if (Date.now() - started >= cap) {
-          unsettled = cap;
+          unsettled = moving ? 'анимация ещё идёт' : 'вёрстка меняется от кадра к кадру';
           break;
         }
         await wait();
@@ -405,7 +420,7 @@ async function shootView(
       ...(fromBridge.some((p) => p.kind === 'csp') ? [] : fromPage.csp),
       ...steps,
       ...layout,
-      ...(unsettled ? [{ kind: 'unsettled' as const, ms: unsettled }] : []),
+      ...(unsettled ? [{ kind: 'unsettled' as const, ms: cap, why: unsettled }] : []),
     );
     for (const r of reads) if (r.note && !view.notes.includes(r.note)) view.notes.push(r.note);
     return { view, unanswered: reads.map((r) => r.unanswered) };

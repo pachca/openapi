@@ -169,6 +169,14 @@ function findTarget(label: string): Target {
     }
     return norm((el as HTMLElement).innerText ?? el.textContent);
   };
+  // Вкладку и вариант со счётчиком называют и без числа: оно меняется вместе с примерами
+  const labelOf = (el: Element): string | null => {
+    const count = el.querySelector('.pui-tab-count');
+    if (!count) return null;
+    const copy = el.cloneNode(true) as Element;
+    copy.querySelectorAll('.pui-tab-count').forEach((n) => n.remove());
+    return norm(copy.textContent);
+  };
   const visible = (el: Element): boolean => {
     if (el.closest('[inert],[aria-hidden="true"]')) return false;
     const r = el.getBoundingClientRect();
@@ -194,7 +202,7 @@ function findTarget(label: string): Target {
   for (const el of Array.from(document.querySelectorAll('*'))) {
     if (!roleOf(el) || !visible(el)) continue;
     const name = nameOf(el);
-    if (name === label) found.push(el);
+    if (name === label || labelOf(el) === label) found.push(el);
     else if (name && !names.includes(name)) names.push(name);
   }
   if (!found.length) {
@@ -375,6 +383,9 @@ function measurePage(scrollerSelectors: string[]): Measured {
     const c = ctxs.get(p);
     if (c && !c.hidden) below = Math.max(below, p.scrollHeight - p.clientHeight);
   }
+  // Открытая панель или окно прокручивается само: экран под ним уже не считается
+  const layers = Array.from(document.querySelectorAll('.pui-sheet-body, .pui-dialog-body')).filter((el) => ctxs.get(el)?.hidden === false);
+  if (layers.length) below = Math.max(...layers.map((el) => el.scrollHeight - el.clientHeight));
   return {
     width: W,
     touch: matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches,

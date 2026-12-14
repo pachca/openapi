@@ -1,4 +1,4 @@
-import { build, check, TEMPLATE_DIR } from '@pachca/app-sdk/build';
+import { build, check } from '@pachca/app-sdk/build';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,11 +23,6 @@ describe.concurrent('примеры документации', () => {
     expect(withPeople.length).toBeGreaterThan(1);
     const source = common(withPeople[0]!, file);
     for (const name of withPeople) expect(common(name, file), name).toBe(source);
-  });
-
-  // Страница «Папка приложения» говорит, что эти файлы остаются как есть
-  test.each(['src/main.tsx', 'src/styles.css'])('docs-quickstart: %s из заготовки', (file) => {
-    expect(readFileSync(join(app('docs-quickstart'), file), 'utf8')).toBe(readFileSync(join(TEMPLATE_DIR, file), 'utf8'));
   });
 });
 

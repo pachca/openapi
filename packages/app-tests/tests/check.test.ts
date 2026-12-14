@@ -282,7 +282,7 @@ export const inline = action({ docs: "x", callers: { ui: true }, args: {}, handl
   });
 
   test('компоненты без ui.css: предупреждение, версию платформа примет', async () => {
-    const dir = copy('docs-quickstart', 'check-components');
+    const dir = copy('docs-components', 'check-components');
     const text = 'компоненты подключены без стилей: добавьте первой строкой в src/styles.css @import "@pachca/app-react/ui.css";';
     expect(await checked(dir)).toEqual({ ok: true, problems: [], warnings: [] });
     patch(dir, 'src/styles.css', '@import "@pachca/app-react/ui.css";\n', '');

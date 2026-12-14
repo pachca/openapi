@@ -263,7 +263,7 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   const missing = missingFile(dir);
   if (missing) return { ok: false, problems: [missing] };
   const problems = generate(dir);
-  const warnings = [...publicWarnings(dir), ...styleWarnings(dir), ...deviceWarnings(dir)];
+  const warnings = [...publicWarnings(dir), ...styleWarnings(dir)];
   const define = await envDefine(dir, options.mode ?? 'production');
   const tmp = join(dir, '_generated', '.check');
   let functions: Record<string, FunctionInfo> | undefined;
@@ -391,26 +391,6 @@ function styleWarnings(dir: string): string[] {
   const used = texts.some((t) => /from\s*["']@pachca\/app-react\/ui["']/.test(t));
   const styled = texts.some((t) => t.includes('@pachca/app-react/ui.css'));
   return used && !styled ? ['компоненты подключены без стилей: добавьте первой строкой в src/styles.css @import "@pachca/app-react/ui.css";'] : [];
-}
-
-/**
- * Приложение с устройствами (device.ts) и вложенными окнами: окно iframe получает свой getUserMedia мимо обёртки sdk.js,
- * поэтому хост, заметив вложенное окно, перезапускает приложение без камеры, микрофона и места.
- */
-export function deviceWarnings(dir: string): string[] {
-  if (!existsSync(join(dir, 'device.ts'))) return [];
-  const under = (sub: string, ext: RegExp) =>
-    existsSync(join(dir, sub)) ? walk(join(dir, sub)).filter((f) => ext.test(f)).map((f) => `${sub}/${f}`) : [];
-  const files = [
-    ...under('src', /\.[cm]?[jt]sx?$/),
-    ...(isFile(join(dir, 'index.html')) ? ['index.html'] : []),
-    ...under('public', /\.html?$/),
-  ];
-  const found = files.filter((f) => /createElement\(\s*["'`]iframe|<iframe\b|\bsrcdoc\b/i.test(readFileSync(join(dir, f), 'utf8')));
-  if (!found.length) return [];
-  return [
-    `${found[0]}${found.length > 1 ? ` и ещё ${found.length - 1}` : ''}: вложенный фрейм (iframe, srcdoc) в приложении с device.ts. Пачка перезапустит такое приложение без камеры, микрофона и геолокации: уберите вложенные фреймы`,
-  ];
 }
 
 /** Ключ требования `returns` в типах строителя (`KnownResult` в server.ts): ошибка tsc про него непонятна без пояснения. */

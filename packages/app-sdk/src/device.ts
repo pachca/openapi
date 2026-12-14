@@ -10,7 +10,9 @@ export interface Device {
 /**
  * Камера, микрофон и геолокация страницы. Пишется в `device.ts` в корне приложения:
  * `export default defineDevice({ camera: true, geolocation: true })`.
- * Человек видит это на экране согласия, хост открывает устройства только такому приложению.
+ * Необъявленное устройство приложение не получает. Объявленное Пачка спрашивает у сотрудника, когда приложение впервые
+ * его просит. В вебе и на компьютере снимает сама Пачка, а `sdk.js` подменяет `getUserMedia`: расширенные ограничения
+ * (`zoom`, `torch`) с `exact` бросают `OverconstrainedError`. Отключённое устройство завершает трек событием `ended`.
  * Звонок по WebRTC этим не открывается: `RTCPeerConnection` по-прежнему бросает `NotAllowedError`.
  */
 export function defineDevice(d: { camera?: boolean; geolocation?: boolean; microphone?: boolean }): Device {

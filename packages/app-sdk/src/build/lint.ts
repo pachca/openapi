@@ -19,12 +19,16 @@ const FILE_SCOPES: Readonly<Record<string, string>> = { uploadFile: 'uploads:wri
 
 /** Что функция использует из `ctx`, как видно из кода её обработчика. */
 export interface Usage {
-  /** `ctx` передан хелперу: использование видно не целиком, предупреждений о лишнем нет. */
+  /** `ctx` передан туда, чей тип `Ctx<…>` из кода не прочитать: использование видно не целиком, предупреждений о лишнем нет. */
   escaped: boolean;
+  /** Хелперы, которым передан `ctx`: использованными считаются права из их типа `Ctx<…>`. */
+  helpers: { name: string; index: number; from?: string }[];
   read: Set<string>;
   write: Set<string>;
   scopes: { bot: Set<string>; user: Set<string> };
   calls: Set<string>;
+  /** Отменяет задания: `cancel` берёт номер, а не ссылку, поэтому нужную функцию в `calls` из кода не узнать. */
+  cancels: boolean;
   /** Хосты адресов `ctx.fetch`; `null`, если хотя бы один адрес не виден из кода. */
   hosts: Set<string> | null;
   files: 'none' | 'read' | 'write';
@@ -103,8 +107,53 @@ function urlHost(raw: Node | undefined): string | null {
 }
 
 const newUsage = (): Usage => ({
-  escaped: false, read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, calls: new Set(), hosts: new Set(), files: 'none',
+  escaped: false, helpers: [], read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, calls: new Set(), cancels: false, hosts: new Set(), files: 'none',
 });
+
+/** Права хелпера из типа его параметра `Ctx<{ … }>`. `hosts: null`: есть подключение, его хост по типу не узнать. */
+interface HelperRights {
+  read: string[];
+  write: string[];
+  bot: string[];
+  user: string[];
+  calls: string[];
+  hosts: string[] | null;
+  files: Usage['files'];
+}
+
+/** Объект-тип литералами (`{ db: { read: ["notes"] } }`): поля по именам. */
+const typeFields = (t: Node | undefined): Map<string, Node> =>
+  new Map(
+    (t?.type === 'TSTypeLiteral' ? (t.members as Node[]) : []).flatMap((m) => {
+      const key = m.type === 'TSPropertySignature' ? keyName(m) : undefined;
+      return key && m.typeAnnotation ? [[key, m.typeAnnotation.typeAnnotation as Node]] : [];
+    })
+  );
+
+/** Строки кортежа типов (`["notes", "tags"]`) или `null`, если в нём есть не литералы. */
+function typeStrings(t: Node | undefined): string[] | null {
+  if (!t) return [];
+  if (t.type !== 'TSTupleType') return null;
+  const out = (t.elementTypes as Node[]).map((e) => (e.type === 'TSLiteralType' && typeof e.literal.value === 'string' ? (e.literal.value as string) : null));
+  return out.every((x) => x !== null) ? (out as string[]) : null;
+}
+
+/** Права из типа `Ctx<{ … }>` или его имени в этом же файле; `null`: тип другой или не литералами. */
+function ctxRights(t: Node | undefined, aliases: ReadonlyMap<string, Node>): HelperRights | null {
+  if (t?.type !== 'TSTypeReference' || t.typeName.type !== 'Identifier') return null;
+  if (t.typeName.name !== 'Ctx') {
+    const own = aliases.get(t.typeName.name);
+    return own && own !== t ? ctxRights(own, new Map([...aliases].filter(([k]) => k !== t.typeName.name))) : null;
+  }
+  const arg = (t.typeArguments ?? t.typeParameters)?.params?.[0] as Node | undefined;
+  if (arg?.type !== 'TSTypeLiteral') return null;
+  const fields = typeFields(arg);
+  const [db, pachca] = [typeFields(fields.get('db')), typeFields(fields.get('pachca'))];
+  const [read, write, bot, user, calls] = [db.get('read'), db.get('write'), pachca.get('bot'), pachca.get('user'), fields.get('calls')].map(typeStrings);
+  if (!read || !write || !bot || !user || !calls) return null;
+  const files = fields.get('files');
+  return { read, write, bot, user, calls, hosts: typeStrings(fields.get('fetch')), files: !files ? 'none' : files.type === 'TSLiteralType' && files.literal.value === 'read' ? 'read' : 'write' };
+}
 
 /** Подключение или аудитория из импорта: проверяется по файлу, откуда импорт, когда прочитаны все файлы. */
 interface Imported {
@@ -122,6 +171,8 @@ interface FileLint {
   /** Подключения с коннекторами и аудитории, объявленные в файле (`const x = connection(…)`). */
   declared: { connection: Set<string>; audience: Set<string> };
   imported: Imported[];
+  /** Функции файла: права каждого параметра `Ctx<…>` (`null`, если это не он). */
+  helpers: Map<string, (HelperRights | null)[]>;
 }
 
 const GENERATED_SERVER = /(^|\/)_generated\/server(\.\w+)?$/;
@@ -273,6 +324,17 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     }
   });
 
+  const aliases = new Map<string, Node>();
+  const helpers: FileLint['helpers'] = new Map();
+  walk(program, (n) => {
+    if (n.type === 'TSTypeAliasDeclaration') aliases.set(n.id.name, n.typeAnnotation);
+  });
+  walk(program, (n) => {
+    const fn = n.type === 'FunctionDeclaration' ? n : n.type === 'VariableDeclarator' ? bare(n.init) : null;
+    if (!fn || n.id?.type !== 'Identifier' || !['FunctionDeclaration', 'ArrowFunctionExpression', 'FunctionExpression'].includes(fn.type)) return;
+    helpers.set(n.id.name, (fn.params as Node[]).map((p) => ctxRights(p.typeAnnotation?.typeAnnotation, aliases)));
+  });
+
   for (const { param, body, usage: u } of roots) {
     const name = param.name as string;
     walk(body, (n, parent) => {
@@ -280,7 +342,12 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       if (parent.type === 'MemberExpression' && parent.property === n && !parent.computed) return;
       if ((parent.type === 'Property' && parent.key === n && !parent.shorthand) || parent.type === 'TSTypeReference') return;
       if (parent.type === 'CallExpression' && parent.arguments.includes(n)) {
-        u.escaped = true;
+        const callee = bare(parent.callee);
+        if (callee?.type !== 'Identifier') u.escaped = true;
+        else {
+          const imp = importedVars.get(callee.name);
+          u.helpers.push({ name: imp?.imported ?? callee.name, index: parent.arguments.indexOf(n), from: imp?.from });
+        }
         return;
       }
       if (parent.type !== 'MemberExpression' || parent.object !== n) {
@@ -308,7 +375,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       record(path.slice(1), call, u, (msg) => problems.push(`${at(call ?? top)}: ${msg}`));
     });
   }
-  return { problems, usage, declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars }, imported };
+  return { problems, usage, declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars }, imported, helpers };
 }
 
 /** Родитель узла внутри `root` (линтер не хранит родителей, а дерево у функции небольшое). */
@@ -347,6 +414,8 @@ function record(path: string[], call: Node | null, u: Usage, problem: (m: string
     const names = refNames(arg(1));
     if (!names) return problem(`ссылка в ctx.scheduler.${a} только как есть: ctx.scheduler.${a}(…, internal.модуль.функция, …)`);
     for (const n of names) u.calls.add(n);
+  } else if (head === 'scheduler' && a === 'cancel') {
+    u.cancels = true;
   } else if (head === 'fetch' && call) {
     const host = urlHost(arg(0) as Node);
     if (host === null) u.hosts = null;
@@ -366,15 +435,41 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
   const usage = new Map<string, Usage>();
   const declared = new Map<string, FileLint['declared']>();
   const imported: Imported[] = [];
+  const helpers = new Map<string, FileLint['helpers']>();
+  const fileOf = new Map<Usage, string>();
   for (const rel of inputs) {
     if (!/\.(c|m)?tsx?$/.test(rel) || /(^|\/)node_modules\/|^_generated\//.test(rel) || rel.startsWith('..') || rel.startsWith('/')) continue;
     const code = readFileSync(join(dir, rel), 'utf8');
     const { program } = parse(rel, code, { lang: rel.endsWith('x') ? ('tsx' as 'ts') : 'ts' });
     const r = lintFile(rel, program, code);
     problems.push(...r.problems);
-    for (const [k, v] of r.usage) usage.set(k, v);
-    declared.set(rel.replace(/\.(c|m)?tsx?$/, ''), r.declared);
+    const file = rel.replace(/\.(c|m)?tsx?$/, '');
+    for (const [k, v] of r.usage) {
+      usage.set(k, v);
+      fileOf.set(v, file);
+    }
+    declared.set(file, r.declared);
+    helpers.set(file, r.helpers);
     imported.push(...r.imported);
+  }
+  // Права хелперов: из их типа Ctx<…>, когда прочитаны все файлы. Тип не прочитать: использование функции видно не целиком
+  for (const u of usage.values()) {
+    for (const h of u.helpers) {
+      const file = h.from === undefined ? helpers.get(fileOf.get(u)!) : (helpers.get(h.from) ?? helpers.get(`${h.from}/index`));
+      const rights = file?.get(h.name)?.[h.index];
+      if (!rights) {
+        u.escaped = true;
+        continue;
+      }
+      for (const t of rights.read) u.read.add(t);
+      for (const t of rights.write) u.write.add(t);
+      for (const s of rights.bot) u.scopes.bot.add(s);
+      for (const s of rights.user) u.scopes.user.add(s);
+      for (const c of rights.calls) u.calls.add(c);
+      if (rights.hosts === null) u.hosts = null;
+      else for (const x of rights.hosts) u.hosts?.add(x);
+      if (rights.files === 'write' || u.files === 'none') u.files = rights.files;
+    }
   }
   // Импортированное имя в fetch и audiences должно быть connection() или audience() того файла, откуда импорт
   for (const i of imported) {
@@ -408,7 +503,7 @@ export function usageWarnings(
     for (const t of f.db?.write ?? []) if (!u.write.has(t) && u.read.has(t)) out.push(`${fn}: ${t} только читается: перенесите в db.read`);
     unused('pachca.bot', f.pachca?.bot, u.scopes.bot);
     unused('pachca.user', f.pachca?.user?.filter((s) => s !== 'profile:read' || u.scopes.user.size === 0), u.scopes.user);
-    unused('calls', f.calls, u.calls);
+    if (!u.cancels) unused('calls', f.calls, u.calls);
     if (u.hosts) {
       // Коннектор берут целиком: один из его хостов достаточно, чтобы запись `fetch: [sentry]` была нужна
       const byConnector = new Map<string, string[]>();

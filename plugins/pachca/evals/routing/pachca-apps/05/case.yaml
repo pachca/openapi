@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: route-pachca-apps-05
-description: "Routes to pachca-apps, no sibling skill fires"
+description: "Routes to pachca-apps; building its screens may also fire pachca-apps-design, no other sibling fires"
 tags: [routing, pachca-apps]
 runs: 3
 execution:
@@ -15,7 +15,7 @@ graders:
   - name: no-sibling
     type: tool_used
     tool: Skill
-    input_match: "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?pachca-(?!apps\")[a-z-]+\""
+    input_match: "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?pachca-(?!apps\"|apps-design\")[a-z-]+\""
     min: 0
     max: 0
     arm: both

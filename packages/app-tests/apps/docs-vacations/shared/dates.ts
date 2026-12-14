@@ -20,8 +20,6 @@ export function shiftMonth(month: string, by: number): string {
   return new Date(Date.UTC(year!, number! - 1 + by, 1)).toISOString().slice(0, 7);
 }
 
-export const lastDay = (month: string): number => daysIn(`${month}-01`, `${shiftMonth(month, 1)}-01`) - 1;
-
 /** Месяцы периода: с 2026-11-25 по 2027-01-08 это 2026-11, 2026-12 и 2027-01. */
 export function monthsIn(from: string, to: string): string[] {
   const months: string[] = [];
@@ -29,4 +27,8 @@ export function monthsIn(from: string, to: string): string[] {
   return months;
 }
 
-export const isWeekend = (date: string): boolean => new Date(ms(date)).getUTCDay() % 6 === 0;
+/** Пояс, когда устройство его не назвало: Москва. */
+export const MOSCOW = -180;
+/** Начало и конец дня по часам сотрудника. `offset` это `getTimezoneOffset()` его устройства. */
+export const startOf = (date: string, offset: number): number => ms(date) + offset * 60_000;
+export const endOf = (date: string, offset: number): number => startOf(date, offset) + DAY - 1000;

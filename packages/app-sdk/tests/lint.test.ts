@@ -166,6 +166,12 @@ describe('предупреждает о лишнем в объявлении', (
     const w = await warn('declare function h(c: unknown): Promise<void>;\nexport const f = mutation({ docs: "x", db: { write: ["notes"] }, args: {}, handler: async (ctx) => h(ctx) });', { kind: 'mutation', db: { write: ['notes'] } });
     expect(w).toEqual([]);
   });
+  test('ctx у хелпера с типом Ctx: использованы права из типа, остальное лишнее', async () => {
+    const other = { 'server/people.ts': 'import type { Ctx } from "../_generated/server";\ntype Db = Ctx<{ db: { read: ["people"] } }>;\nexport async function isMember(ctx: Db, id: string) { return (await ctx.db.query("people").first()) !== null; }\n' };
+    const code = 'import { isMember } from "./people";\nconst note = (ctx: Ctx<{ db: { write: ["notes"] }; calls: ["m.q"] }>) => ctx.db.insert("notes", {});\nexport const f = mutation({ docs: "x", db: { write: ["notes", "people"] }, calls: ["m.q", "m.m"], args: {}, handler: async (ctx) => { await isMember(ctx, "1"); await note(ctx); } });';
+    const w = usageWarnings((await lint(code, HEAD, other)).usage, { 'm.f': { kind: 'mutation', db: { write: ['notes', 'people'] }, calls: ['m.q', 'm.m'] } });
+    expect(w).toEqual(['m.f: people только читается: перенесите в db.read', 'm.f: calls m.m объявлено, но не используется: уберите из объявления']);
+  });
   test('db.read объявлена и не используется', async () => {
     const w = await warn('export const f = query({ docs: "x", db: { read: ["notes", "other"] }, args: {}, handler: async (ctx) => ctx.db.query("notes").collect() });', { kind: 'query', db: { read: ['notes', 'other'] } });
     expect(w).toEqual(['m.f: db.read other объявлено, но не используется: уберите из объявления']);

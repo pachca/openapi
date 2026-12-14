@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
 import {
+  addDays,
+  AnswersInput,
+  type AnswersInputItem,
   Button,
   Card,
   Checkbox,
-  Combobox,
   CopyField,
   DateInput,
   DateRangeInput,
@@ -12,19 +14,21 @@ import {
   FileInput,
   Form,
   FormDialog,
+  Grid,
   Icon,
   IconButton,
   Input,
   Loading,
   MultiSelect,
   NumberInput,
+  OtpInput,
   PeopleMultiSelect,
   PeopleSelect,
   RadioGroup,
   RangeSlider,
   Row,
   SearchInput,
-  SegmentedControl,
+  Segments,
   Select,
   Slider,
   Stack,
@@ -32,6 +36,7 @@ import {
   Textarea,
   TimeInput,
   toast,
+  today,
   useForm,
 } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
@@ -175,7 +180,7 @@ export function NumberInputExample() {
 export function SearchInputExample() {
   const [query, setQuery] = useState("монитор");
   return (
-    <SearchInput label="Поиск заявок" placeholder="Название или автор…" value={query} onChange={setQuery} />
+    <SearchInput ariaLabel="Поиск заявок" value={query} onChange={setQuery} />
   );
 }
 
@@ -190,8 +195,7 @@ export function DateRangeInputExample() {
     <DateRangeInput
       label="Отпуск"
       hint="Руководитель получит заявку сразу"
-      from={range.from}
-      to={range.to}
+      value={range}
       onChange={setRange}
     />
   );
@@ -221,10 +225,11 @@ export function SelectExample() {
   );
 }
 
-export function ComboboxExample() {
+export function SelectSearchableExample() {
   const [city, setCity] = useState("");
   return (
-    <Combobox
+    <Select
+          searchable
       label="Город"
       placeholder="Выберите город"
       value={city}
@@ -262,9 +267,9 @@ export function MultiSelectExample() {
 export function PeopleSelectExample() {
   const [owner, setOwner] = useState("");
   const people = [
-    { id: "1", name: "Анна Орлова", description: "Бухгалтер" },
-    { id: "2", name: "Марат Галеев", description: "Системный администратор" },
-    { id: "3", name: "Дарья Титова", description: "Дизайнер" },
+    { id: "1", name: "Анна Орлова", description: "Бухгалтер", presence: "online" as const },
+    { id: "2", name: "Марат Галеев", description: "Системный администратор", presence: "online" as const },
+    { id: "3", name: "Дарья Титова", description: "Дизайнер", presence: "away" as const },
     { id: "4", name: "Игорь Смирнов", description: "Руководитель отдела продаж" },
   ];
   return <PeopleSelect label="Ответственный" required options={people} value={owner} onChange={setOwner} />;
@@ -329,15 +334,23 @@ export function RadioGroupExample() {
   );
 }
 
-export function SegmentedControlExample() {
+export function SegmentsExample() {
   const [period, setPeriod] = useState<"week" | "month" | "quarter">("month");
+  const [days, setDays] = useState<string[]>(["mon", "wed"]);
   return (
-    <SegmentedControl
-      label="Период отчёта"
-      value={period}
-      onChange={setPeriod}
-      options={{ week: "Неделя", month: "Месяц", quarter: "Квартал" }}
-    />
+    <Stack>
+      <Segments
+        label="Период отчёта"
+        value={period}
+        onChange={setPeriod}
+        options={[
+          { value: "week", label: "Неделя", count: 3 },
+          { value: "month", label: "Месяц", count: 12 },
+          { value: "quarter", label: "Квартал", count: 40 },
+        ]}
+      />
+      <Segments multiple label="Дни дежурства" value={days} onChange={setDays} options={{ mon: "Пн", tue: "Вт", wed: "Ср", thu: "Чт", fri: "Пт" }} />
+    </Stack>
   );
 }
 
@@ -422,5 +435,35 @@ export function CopyFieldExample() {
       />
       <CopyField label="Номер счёта" mono value="INV-2026-00142" />
     </Stack>
+  );
+}
+
+export function OtpInputExample() {
+  const [code, setCode] = useState("");
+  const check = useMutation(api.codes.check);
+  // Отказ мутации поле покажет под ячейками и сотрёт код, принятый код станет зелёным
+  return <OtpInput label="Код из СМС" hint="Шесть цифр, код можно вставить целиком" value={code} onChange={setCode} onComplete={(done) => check({ code: done })} />;
+}
+
+export function DateInputInlineExample() {
+  const [date, setDate] = useState(addDays(today(), 2));
+  // Близкие даты: стрелки года не нужны, Shift+PageDown всё равно листает год
+  return <DateInput inline label="Дата приёма" value={date} onChange={setDate} min={today()} max={addDays(today(), 60)} yearArrows={false} />;
+}
+
+export function AnswersInputExample() {
+  const form = useForm({
+    options: [] as AnswersInputItem[],
+    quiz: [
+      { id: "mon", label: "В понедельник", correct: true },
+      { id: "fri", label: "В пятницу" },
+      { id: "sat", label: "В субботу" },
+    ] as AnswersInputItem[],
+  });
+  return (
+    <Grid min={300}>
+      <AnswersInput label="Варианты ответа" required images max={6} hint="Картинку можно приложить к тексту или оставить вместо него" {...form.field("options")} />
+      <AnswersInput label="Варианты викторины" correct="one" hint="Отметьте слева правильный ответ" {...form.field("quiz")} />
+    </Grid>
   );
 }

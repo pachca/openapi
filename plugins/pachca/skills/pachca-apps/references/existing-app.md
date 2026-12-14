@@ -19,11 +19,11 @@
 
 ## A change: «добавь фильтр», «поменяй тексты»
 
-- Repeat the change in one line and say whether a question will come. The list of rights is built from the declarations of all functions, the connections and `browser.ts`: any change of them other than order brings it to the one who uploads. Any change of `pachca: { user }`, a smaller set too, asks every employee at the next opening, and only removing all of it asks nobody. Screens, the schema and code that keeps the declarations ask nobody. A changed `host` of a connection drops its key: the person enters it again.
-- The shots first (`npx pachca-app preview --shots` until exit 0, the PNGs of changed screens), then the copy, then the person looks, then the working app after their yes, small edits included: there is one live version, and an error is corrected by the next one. An app without `preview.ts` gets one first, with samples of the queries its screens call (the template's `AGENTS.md`, «Проверка и отладка»). Add `.preview/` to `.gitignore` if it is missing.
+- Repeat the change in one line and say whether a question will come. The list of rights is built from the declarations of all functions, the connections, the connectors, `browser.ts` and `device.ts`: any change of them other than `docs` and order brings it to the one who uploads. A right added to `pachca: { user }` asks every employee at the next opening, a smaller set asks nobody. A device in `device.ts` is asked for later, by Pachca's own window when the screen first uses it. Screens, the schema and code that keeps the declarations ask nobody. A changed `host` of a connection drops its key: the person enters it again.
+- The shots first (`npx pachca-app preview --shots` until exit 0, the PNGs of changed screens), then `npx pachca-app ship` into the app itself: the request was the yes, say in the line above that it goes live at once. There is one live version, and an error is corrected by the next one. A copy first only in the cases of «The copy» in the skill: records deleted or rewritten, other messages of the bot or data for an outside service, a rebuilt main screen, or the person asks. An app without `preview.ts` gets one first, with samples of the queries its screens call (the template's `AGENTS.md`, «Проверка и отладка»). Add `.preview/` to `.gitignore` if it is missing.
 - An upload stops the windows colleagues have open: a bar offers **Перезагрузить**, nothing is saved from there any more, and unsaved input can only be copied before pressing it. Gather edits into one upload and offer a quiet hour.
 - After the upload: commit with `.pachca-app.json`, one line on what changed, a post to colleagues only if they must act or will be surprised.
-- «Сделай в нашем стиле», «верни как в Пачке»: `src/styles.css` and the logo change, the screens stay: [look.md](look.md). No line `@import "@pachca/app-react/ui.css"` there: first «An app made before the components» below.
+- «Сделай в нашем стиле», «верни как в Пачке», «сделай удобным на телефоне»: the screens and the look → `pachca-apps-design`. The way to colleagues stays the one above. A whole new look is worth a copy: the person compares the two.
 - «Верни как было»: the previous code goes up as the next version, «Вернуть прежний код» at <https://dev.pachca.com/guides/apps/versions.md>. The records stay as they are. No history: say it and repair forward.
 
 ## A new field, and records that already exist
@@ -48,9 +48,20 @@ Ask for one thing: a screenshot of what is written instead of the app, the link 
 | No **Приложения** in the menu                                                                 | The section is not enabled in that workspace. On a computer the window may be narrow: the link works there. On a phone look in the section **Приложения** of the Pachca app                                                                                                                                |
 | A refusal in the app's own words                                                              | The role check in its code: see whether it is intended. The ready apps refuse guests                                                                                                                                                                                                                       |
 | «Не удалось открыть приложение» each time after **Разрешить**                                 | The app has `pachca.user`, and their role cannot give these rights: a guest none of them, a multi-guest depending on the rights. Trying again does not help                                                                                                                                                |
+| The camera, the microphone or the location does not work                                      | The employee refused: a refusal with **Запомнить выбор** comes back without a window. On a phone devices may not open yet. The screen needs another way: a file, an address typed in. <https://dev.pachca.com/guides/apps/declarations.md>, «Устройства»                                                   |
 | The same once, or without a consent question                                                  | A lost connection or a failure: **Попробовать снова**                                                                                                                                                                                                                                                      |
 
 Every label with its action: <https://dev.pachca.com/guides/apps/use.md>, causes for the author: <https://dev.pachca.com/guides/apps/debugging.md>.
+
+## Who may do what
+
+The default audience decides who opens the app. Inside it every function is open to all of them, unless the code gives it an audience of its own or checks the role.
+
+- «Открой ещё отделу», «убери Анну»: the default audience. Read the rules with `pachca_get_app_access`, change them and send the whole list back with `pachca_update_app_access`. Whoever leaves it loses the app, their records stay. Rules by `tags`, `chats` and `roles` follow the workspace by themselves: a new member of the department's chat gets the app without you.
+- «Пусть согласовывают только бухгалтеры»: the audience of a function, if the code declares one: `pachca_list_app_audiences`, then `pachca_update_app_audience`, no upload. Every member's open app asks for a restart. No such audience in the code: it is a change of the code and of the list of rights, the way above.
+- «Сделай Анну администратором приложения»: an app has no administrators of its own. Uploads, secrets, the log and access belong to the owner and administrators of the workspace (→ `pachca-admin` for a role there); roles inside the app are its code and its audiences.
+- A refusal with the code `not_in_audience`: the employee is in none of the function's audiences, or nobody has filled it after the upload.
+- What each change gives and takes away, and whose open app restarts: «Что даёт и отнимает доступ» at <https://dev.pachca.com/guides/apps/access.md>.
 
 ## A wrong screen or wrong data
 
@@ -58,20 +69,8 @@ Every label with its action: <https://dev.pachca.com/guides/apps/use.md>, causes
 - The log has jobs, events, network and what the browser blocked. An error of a function called from the screen is only on that screen: ask for its text and code. Codes: <https://dev.pachca.com/guides/apps/errors.md>.
 - Name the cause with its proof (a place in the code, a log record, the output of a command), or say there is none yet.
 - Separate a wrong screen from wrong data before changing anything.
-- The screen looks broken: find what is drawn past the components (own markup, a rule on a tag in `src/styles.css`, a missing first line there) and build it from the components of a block of [screens.md](screens.md).
+- The screen looks broken: find what is drawn past the components (own markup, a rule on a tag in `src/styles.css`, a missing first line there) and rebuild it from the components → `pachca-apps-design`.
 - The bot is silent: it must be in the chat (the author adds it), the current version must have a `pachcaEvent` function for the event, and where both bots sit the copy's may be the one that answers.
-
-## An app made before the components
-
-Its `src/styles.css` has no line `@import "@pachca/app-react/ui.css"`: its own rules draw the screens, on tags (`main`, `button`) or on its own classes, and `src/errors.ts` turns a refusal into text. Such an app keeps working as it is, after an update of the SDK too.
-
-Ask once: «Оставить вид как есть или собрать экраны в дизайн-системе Пачки? Приложение будет выглядеть её частью». Keep: a new screen copies the markup of the old ones. Move: the steps below, each ends with `check`, and the copy goes up after the last one.
-
-1. Update both packages in the folder: `npm install @pachca/app-sdk@latest @pachca/app-react@latest`. Result: `check` passes.
-2. Put `@import "@pachca/app-react/ui.css";` as the first line of `src/styles.css` and delete its rules on tags (`body`, `main`, `nav`, `a`, `ul`, `li`, `button`, `input`): such a rule repaints the components too. Result: `check` passes, the old screens still work.
-3. In `src/router.tsx` replace `<main>` with `Page`, its links with `NavTabs` and `NavTab`, its error screen with `ErrorScreen` in `defaultErrorComponent` of `createRouter`, as in the router of [screens.md](screens.md): each section has its own address and `/` redirects to the first.
-4. Move the screens one at a time to the blocks of [screens.md](screens.md), the main one first. A window with `<dialog>` moves whole, with its fields: a choice list inside the old window cannot be clicked.
-5. Delete what no screen uses any more: the old rules of `src/styles.css`, `src/errors.ts` (`errorText` comes from `@pachca/app-react/ui`), `src/ui` if it is there. Result: `check` and `build` pass.
 
 ## Someone else's version
 
@@ -82,7 +81,7 @@ Ask once: «Оставить вид как есть или собрать экр
 ## The working app broke, or someone saw what is not theirs
 
 - Save the evidence first: `npx pachca-app logs -n 200` (or `pachca_list_app_logs`). The log keeps the last 200 records and is empty after the platform restarts.
-- Choose with the person: a repair through the copy, or the previous code from git as a new version.
+- Choose with the person: a repair as the next version, or the previous code from git as a new version.
 - A leak: offer to remove everyone from the default audience while it is repaired: save the rules from `pachca_get_app_access`, then `pachca_update_app_access` with `rules: []` (`pachca apps update-access <id> --rules '[]'`). The screen shuts for everyone removed, their access is reset, the data, the bot and the schedule stay, and administrators still manage the app and add people back. `--no-listed` only hides it from «Обзор» and closes nothing. Other brakes: revoking consents, removing the bot from a chat.
 
 ## What apps the workspace has

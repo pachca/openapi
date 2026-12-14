@@ -1,4 +1,4 @@
-import { Link, useSearch } from "@tanstack/react-router";
+import { Link, Outlet, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
 import { Button, Checkbox, Empty, List, ListItem } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
@@ -15,18 +15,22 @@ export function ListScreen() {
   const shown = status === "done" ? requests?.filter((r) => r.done) : requests;
 
   return (
-    <List
-      label="Заявки"
-      empty={<Empty title="Заявок нет" action={<Button render={<Link to="/requests/new" />}>Создать</Button>} />}
-    >
-      {shown?.map((r) => (
-        <ListItem
-          key={r._id}
-          title={r.title}
-          start={<Checkbox label="Куплено" hideLabel checked={r.done} onChange={(done) => setDone({ id: r._id, done })} />}
-          end={<Button size="sm" render={<Link to="/requests/$id" params={{ id: String(r._id) }} />}>Открыть</Button>}
-        />
-      ))}
-    </List>
+    <>
+      <List
+        ariaLabel="Заявки"
+        empty={<Empty title="Заявок нет" actions={<Button render={<Link to="/requests/new" />}>Создать</Button>} />}
+      >
+        {shown?.map((r) => (
+          <ListItem
+            key={r._id}
+            title={r.title}
+            done={r.done}
+            start={<Checkbox label="Куплено" hideLabel checked={r.done} onChange={(done) => setDone({ id: r._id, done })} />}
+            render={<Link to="/requests/$id" params={{ id: String(r._id) }} />}
+          />
+        ))}
+      </List>
+      <Outlet /> {/* панель заявки, открытой по своему адресу */}
+    </>
   );
 }

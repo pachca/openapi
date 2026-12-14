@@ -2,15 +2,15 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Accordion,
+  Breadcrumb,
   Card,
+  Carousel,
   Collapsible,
-  Filter,
-  FilterMulti,
   Input,
   List,
   ListItem,
-  NavTab,
   NavTabs,
+  Sidebar,
   Stack,
   Switch,
   Tabs,
@@ -25,7 +25,7 @@ export function TabsExample() {
   return (
     <Stack>
       <Tabs
-        label="Заявки"
+        ariaLabel="Заявки"
         value={tab}
         onChange={setTab}
         items={[
@@ -34,7 +34,7 @@ export function TabsExample() {
           { value: "done", label: "Готовые", count: "50+" },
         ]}
       />
-      <List label="Заявки">
+      <List ariaLabel="Заявки">
         <ListItem title={titles[tab]} description="Отдел продаж" />
       </List>
     </Stack>
@@ -43,53 +43,31 @@ export function TabsExample() {
 
 export function NavTabsExample() {
   return (
-    <NavTabs>
-      <NavTab render={<Link to="/requests" />}>Заявки</NavTab>
-      <NavTab render={<Link to="/archive" />}>Архив</NavTab>
-      <NavTab render={<Link to="/settings" />}>Настройки</NavTab>
-    </NavTabs>
-  );
-}
-
-export function NavTabExample() {
-  return (
-    <NavTabs label="Разделы заявок">
-      <NavTab render={<Link to="/requests" />} count={4}>
-        Мои заявки
-      </NavTab>
-      <NavTab render={<Link to="/archive" />} count="50+">
-        Завершённые
-      </NavTab>
-    </NavTabs>
-  );
-}
-
-export function FilterExample() {
-  const [state, setState] = useState<"all" | "new" | "work" | "done">("all");
-  return (
-    <Filter
-      label="Состояние"
-      value={state}
-      onChange={setState}
-      options={[
-        { value: "all", label: "Все", count: 23 },
-        { value: "new", label: "Новые", count: 4 },
-        { value: "work", label: "В работе", count: 7 },
-        { value: "done", label: "Готовые", count: 12 },
+    <NavTabs
+      items={[
+        { label: "Заявки", render: <Link to="/requests" /> },
+        { label: "Архив", render: <Link to="/archive" /> },
+        { label: "Настройки", render: <Link to="/settings" /> },
       ]}
     />
   );
 }
 
-export function FilterMultiExample() {
-  const [days, setDays] = useState(["mon", "wed", "fri"]);
+export function BreadcrumbExample() {
   return (
-    <FilterMulti
-      label="Дни недели"
-      value={days}
-      onChange={setDays}
-      options={{ mon: "Пн", tue: "Вт", wed: "Ср", thu: "Чт", fri: "Пт", sat: "Сб", sun: "Вс" }}
+    <Breadcrumb
+      items={[
+        { label: "Заявки", render: <Link to="/requests" /> },
+        { label: "Архив", render: <Link to="/archive" /> },
+        { label: "Заявка на мебель" },
+      ]}
     />
+  );
+}
+
+export function NavTabExample() {
+  return (
+    <NavTabs ariaLabel="Разделы заявок" items={[{ label: "Мои заявки", render: <Link to="/requests" />, count: 4 }, { label: "Завершённые", render: <Link to="/archive" />, count: "50+" }]} />
   );
 }
 
@@ -137,5 +115,46 @@ export function CollapsibleExample() {
         </Collapsible>
       </Stack>
     </Card>
+  );
+}
+
+export function SidebarExample() {
+  const names: Record<string, string> = { general: "Общие", people: "Сотрудники", roles: "Роли и права" };
+  const [section, setSection] = useState("general");
+  const [collapsed, setCollapsed] = useState(false);
+  return (
+    <Sidebar
+      ariaLabel="Настройки"
+      value={section}
+      onChange={setSection}
+      collapsed={collapsed}
+      onCollapsedChange={setCollapsed}
+      header={<Text>Офис в Казани</Text>}
+      items={[
+        { value: "general", label: "Общие", icon: "settings" },
+        {
+          title: "Доступ",
+          collapsible: true,
+          items: [
+            { value: "people", label: "Сотрудники", icon: "user", count: 24 },
+            { value: "roles", label: "Роли и права", icon: "key-round" },
+          ],
+        },
+      ]}
+    >
+      <Text>Экран раздела «{names[section]}»</Text>
+    </Sidebar>
+  );
+}
+
+export function CarouselExample() {
+  return (
+    <Carousel ariaLabel="Тарифы">
+      {["Старт", "Команда", "Бизнес"].map((name, index) => (
+        <Card key={name} title={name} description={`${index * 500} ₽ в месяц`}>
+          <Text>До {(index + 1) * 25} сотрудников</Text>
+        </Card>
+      ))}
+    </Carousel>
   );
 }

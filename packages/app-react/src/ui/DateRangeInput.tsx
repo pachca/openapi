@@ -12,22 +12,28 @@ export interface DateRange {
 }
 
 export interface DateRangeInputProps extends FieldBase, Base<HTMLDivElement> {
-  /** Первый день `YYYY-MM-DD` или пустая строка */
-  from: string;
-  /** Последний день `YYYY-MM-DD` или пустая строка */
-  to: string;
+  /** Обе даты: `{ from, to }`, каждая `YYYY-MM-DD` или пустая строка. Как у остальных полей, подключается к форме одной строкой: `{...form.field("period")}` */
+  value: DateRange;
   /** Обе даты сразу. Последний день никогда не раньше первого */
   onChange: (value: DateRange) => unknown;
+  /** Имя поля, его передаёт `form.field` */
+  name?: string;
   /** Самая ранняя дата, `YYYY-MM-DD` */
   min?: string;
   /** Самая поздняя дата, `YYYY-MM-DD` */
   max?: string;
+  /**
+   * Стрелки на год назад и вперёд по краям месяца, для дальних дат вроде даты рождения. Для близких дат (бронь, отложенная
+   * отправка, срок статуса) передайте `false`: останутся стрелки месяца, Shift+PageUp и Shift+PageDown листают год. @default true
+   */
+  yearArrows?: boolean;
 }
 
 /** Две даты рядом, первый и последний день: отпуск, период отчёта. */
-export function DateRangeInput({ from, to, onChange, min: rawMin, max: rawMax, className, style, id, ref, ...field }: DateRangeInputProps) {
-  checkValue("DateRangeInput", "from", from);
-  checkValue("DateRangeInput", "to", to);
+export function DateRangeInput({ value, onChange, name, min: rawMin, max: rawMax, yearArrows, className, style, id, ref, ...field }: DateRangeInputProps) {
+  const { from, to } = value;
+  checkValue("DateRangeInput", "value.from", from);
+  checkValue("DateRangeInput", "value.to", to);
   const min = limitOf("DateRangeInput", "min", rawMin);
   const max = limitOf("DateRangeInput", "max", rawMax);
   const [problems, setProblems] = useState<{ from?: string | undefined; to?: string | undefined }>({});
@@ -35,7 +41,7 @@ export function DateRangeInput({ from, to, onChange, min: rawMin, max: rawMax, c
   const ids = useField(shown, id);
   const range = isDate(from) && isDate(to) ? { from, to } : undefined;
   const { id: controlId, ...described } = ids.control;
-  const common = { range, required: field.required, disabled: field.disabled };
+  const common = { range, years: yearArrows, required: field.required, disabled: field.disabled };
   return (
     <FieldFrame {...shown} ids={ids} group className={className} style={style}>
       <div ref={ref} className="pui-date-range" role="group" aria-labelledby={ids.labelId}>
@@ -50,6 +56,7 @@ export function DateRangeInput({ from, to, onChange, min: rawMin, max: rawMax, c
           max={max}
           onProblem={(problem) => setProblems((now) => (now.from === problem ? now : { ...now, from: problem }))}
           placeholder="Начало"
+          name={name}
         />
         <DateControl
           {...common}

@@ -217,6 +217,8 @@ export const PACKAGES = [
     // examples of packages/create-app/examples.json ship inside create-app, so
     // an edit to one of those app-tests folders is an `apps` build change.
     // What `pachca-app check`, `build` and `preview` leave in them is not.
+    // The screen blocks of docs-components ship inside app-react (dist/blocks),
+    // copied by its build, so an edit to one of them is an `apps` change too.
     product: 'apps',
     label: 'apps',
     dirs: [
@@ -224,6 +226,7 @@ export const PACKAGES = [
       'packages/app-react',
       'packages/create-app',
       ...EXAMPLES.map((e) => `packages/app-tests/apps/${e.dir}`),
+      'packages/app-tests/apps/docs-components/src/blocks',
       ':(exclude)packages/app-sdk/tests',
       ':(exclude)packages/app-sdk/vitest.config.ts',
       ':(exclude)packages/app-react/tests',

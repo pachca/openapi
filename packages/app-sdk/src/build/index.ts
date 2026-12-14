@@ -8,7 +8,7 @@ import { PROTOCOL } from '../protocol.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { compilerOptions, isFile, tscBin, walk } from './files.js';
 import {
-  BuildError, bundleError, bundleInputs, buildFront, envDefine, INLINE, introspect, nodeBundle, refuseStatic, type FunctionInfo, type Introspected,
+  BuildError, bundleError, bundleInputs, buildFront, envDefine, fixViewport, INLINE, introspect, nodeBundle, refuseStatic, type FunctionInfo, type Introspected,
 } from './internal.js';
 import { builtSources } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
@@ -107,10 +107,10 @@ const all = Object.entries(modules).flatMap(([m, mod]) => Object.entries(mod).ma
 
 export const functions = Object.fromEntries(all.filter((e): e is readonly [string, Def] => isFunction(e[1])).map(([n, v]) => [n, withDeclarations(n, v)]));
 
-/** Подключения, объявленные в модулях: сборка предупреждает о тех, что не взяла ни одна функция. */
+/** Подключения, объявленные в модулях server/. */
 export const connections = Object.fromEntries(all.filter(([, v]) => isConnection(v)));
 
-/** Коннекторы, объявленные в модулях: сборка предупреждает о тех, что не взяла ни одна функция. */
+/** Коннекторы, объявленные в модулях server/. */
 export const connectors = Object.fromEntries(all.filter(([, v]) => isConnector(v)));
 
 /** Аудитории, экспортированные модулями: имя аудитории это имя экспорта. */
@@ -124,7 +124,7 @@ export interface CheckOptions {
   mode?: string;
   /** Предупреждения: то, что платформа примет, но работать не будет. Результат проверки они не меняют. */
   log?: (message: string) => void;
-  /** Вернуть функции приложения и их вид (`CheckResult.functions`): `preview` берёт их без второй сборки сервера. */
+  /** Вернуть функции приложения и их объявления в `CheckResult.functions`. */
   functions?: boolean;
 }
 
@@ -364,6 +364,7 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
         'нужен index.html: в Пачке приложение открывается только с него. Фронт это index.html в корне приложения (собирает Vite), ' +
           'а если интерфейс не нужен, положите в public/index.html страницу-заглушку с пояснением, что делает приложение'
       );
+    fixViewport(join(dist, 'static'));
     refuseStatic(dir, join(dist, 'static'));
     // Примеры ответов для preview уходят с исходниками версии вместе с тем, что они берут из shared/
     if (existsSync(join(dir, 'preview.ts'))) inputs.push(...(await bundleInputs(dir, join(dir, 'preview.ts'), define)));

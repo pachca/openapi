@@ -18,7 +18,7 @@ related:
 | --- | --- |
 | `../_generated/server` | Строители функций с типами вашей схемы и прав, например `query`, `mutation` и `action` |
 | `../_generated/api` | Ссылки на функции `api` и `internal` |
-| `@pachca/app-sdk/server` | `v`, `defineSchema`, `defineTable`, `connection`, `AppError`, `PachcaError` и типы |
+| `@pachca/app-sdk/server` | `v`, `defineSchema`, `defineTable`, `doc`, `connection`, `connector`, `audience`, `AppError`, `PachcaError` и типы |
 | `@pachca/app-sdk/pachca` | Типы объектов API Пачки, например `User`, `Message` и `Chat` |
 
 Папку `_generated` пишут `npx pachca-app check` и `build`. Руками её не правят.
@@ -45,7 +45,7 @@ related:
 
 <AppRef id="builders" />
 
-Вид задаёт, кто вызывает функцию и что ей доступно. Функции без `internal` в имени, кроме `webhook` и `pachcaEvent`, может вызвать любой, кто открыл приложение, с любыми аргументами. Право проверяет сама функция, как это делать, рассказано на странице [Сотрудник и доступ к данным](/guides/apps/users).
+Вид задаёт, кто вызывает функцию и что ей доступно. Функции без `internal` в имени, кроме `webhook` и `pachcaEvent`, вызывает каждый, кому они открыты в [`callers`](/guides/apps/declarations#pole-callers) и [`audiences`](/guides/apps/declarations#pole-audiences), с любыми аргументами. Без `audiences` это все, кому открыто приложение. Право на конкретную запись проверяет сама функция, как это делать, рассказано на странице [Сотрудник и доступ к данным](/guides/apps/users).
 
 ### query
 
@@ -95,46 +95,7 @@ related:
 
 ### webhook
 
-Принимает запрос внешнего сервиса. Проверку запроса (`signature`, `allow`, `id`) объявляет сама функция, а адрес `/_hooks/<имя экспорта>` и правила проверки описаны в разделе [Вебхуки](/guides/apps/declarations#vebhuki). `args` и `returns` у вебхука нет, вместо них:
-
-<AppSource app="docs-functions" file="server/deals.ts" symbol="deals" />
-
-| Поле | Что это |
-| --- | --- |
-| `body` | Описание тела на языке `v`, необязательно. Платформа разбирает JSON и проверяет его, лишние поля допускаются. Не подошло, сервис получит 400, а обработчик не запустится. Без `body` тело приходит строкой |
-| `verify` | Ответ на проверку адреса при подключении сервиса, необязательно. Синхронная функция без `ctx`, 2 секунды. Вернула `{ status, body }`, сервис получит этот ответ сразу. Вернула `undefined`, запрос обычный |
-| `reply` | Ответ сервису на принятый запрос и его повтор, необязательно: `status` (200, 201, 202 или 204), `type` (`text`, `json` или `xml`) и `body` до 1 КБ. Без `type` строка уходит текстом, объект как JSON. Без `reply` сервис получит 200 и `{"ok":true}` |
-| `handler` | Обработчик `(ctx, req)`. Выполняется в очереди приложения, без сотрудника и без повторов при ошибке |
-
-Экрану и другим функциям вебхук недоступен. В `api` и `internal` его нет.
-
-### WebhookRequest
-
-Что приходит в обработчик. `req.body` имеет тип из `body`, без него это строка.
-
-<AppRef id="sig:WebhookRequest" />
-
-Имена заголовков в нижнем регистре, `cookie` и `authorization` платформа не передаёт. Тело до 32 КБ.
-
-### WebhookVerifyRequest
-
-Что приходит в `verify`. Тело здесь всегда строка.
-
-<AppRef id="sig:WebhookVerifyRequest" />
-
-### WebhookVerifyReply
-
-Что `verify` возвращает, чтобы ответить сервису. Строка уходит текстом, объект как JSON, `status` без указания 200.
-
-<AppRef id="sig:WebhookVerifyReply" />
-
-### WebhookReply
-
-Ответ на принятый запрос. Он статичный: обработчик выполняется позже, и его результат сервис не получает. Отказы (подпись, адрес, тело, частота) платформа отвечает сама, таблица в разделе [Ответы вебхуку](/guides/apps/errors#otvety-vebhuku).
-
-<AppRef id="sig:WebhookReply" />
-
-Задавайте `reply`, когда сервис ждёт определённый ответ: текст `OK`, JSON вроде `{"code":0}` или XML. Большинству сервисов хватает ответа по умолчанию.
+Принимает запрос внешнего сервиса на адрес `/_hooks/<имя экспорта>`. `args` и `returns` у вебхука нет, вместо них проверка запроса (`signature`, `allow`), номер события `id`, тело `body`, а также `verify` и `reply` для ответа сервису. Обработчик `(ctx, req)` выполняется в очереди, без сотрудника. В `api` и `internal` вебхука нет. Пример, поля и типы на странице [Вебхуки](/guides/apps/webhooks).
 
 ### pachcaEvent
 
@@ -224,7 +185,7 @@ related:
 
 <AppRef id="sig:Scheduler" />
 
-- `ref` — это ссылка на мутацию, действие или `job`, публичную или внутреннюю, из [`calls`](/guides/apps/declarations#pole-calls) функции. `cancel` работает и без `calls`.
+- `ref` — это ссылка на мутацию, действие или `job`, публичную или внутреннюю, из [`calls`](/guides/apps/declarations#pole-calls) функции. `cancel` отменяет только задание функции из своих `calls`, без `calls` вызов не компилируется.
 - Время в миллисекундах. Не число даст `bad_time`, не та функция `bad_ref`, аргументы проверяются сразу.
 - Из мутации постановка входит в её транзакцию, поэтому откат отменяет и задание.
 - `cancel` возвращает `true`, если задание ещё не началось и теперь отменено.
@@ -270,7 +231,7 @@ related:
 
 ### ctx.pachca
 
-API Пачки от двух сторон. `ctx.pachca.bot` работает от бота приложения, а `ctx.pachca.user` от имени сотрудника. Вторая сторона есть только в `action`, вызванном с экрана. Методы, права и ответы на странице [API Пачки](/guides/apps/pachca-api).
+API Пачки от двух сторон. `ctx.pachca.bot` работает от бота приложения, а `ctx.pachca.user` от имени сотрудника. Вторая сторона есть только в `action`, который сотрудник вызвал с экрана или через внешний API. Методы, права и ответы на странице [API Пачки](/guides/apps/pachca-api).
 
 ### ctx.runQuery и ctx.runMutation
 
@@ -302,7 +263,7 @@ API Пачки от двух сторон. `ctx.pachca.bot` работает о�
 
 <AppSource app="docs-functions" file="server/tasks.ts" symbol="get" imports="no" title="server/tasks.ts, вызов общей функции" />
 
-`Ctx` принимает `db`, `files`, `pachca`, `fetch` и `calls`. `calls` в `Ctx` даёт только `ctx.scheduler`, без `runQuery` и `runMutation`. Подробнее в разделе [Общий код и тип Ctx](/guides/apps/declarations#obschiy-kod-i-tip-ctx).
+`Ctx` принимает `db`, `files`, `pachca`, `fetch` и `calls`. `calls` в `Ctx` даёт только `ctx.scheduler`, без `runQuery` и `runMutation`: так хелпер годится и для мутации. Если общему коду нужен `runQuery`, вызывайте его в самой функции и передавайте хелперу результат.
 
 ## Схема
 
@@ -335,6 +296,14 @@ API Пачки от двух сторон. `ctx.pachca.bot` работает о�
 ### connection
 
 Объявляет ключ внешнего сервиса: хост, имя секрета и место ключа в запросе. Функция получает его через `fetch: [подключение]`. Правила на странице [Объявления функций](/guides/apps/declarations#podklyucheniya).
+
+### connector
+
+Объявляет вход сотрудника во внешний сервис по OAuth: имя, хосты и права у сервиса. Функция получает его через `fetch: [коннектор]` и ходит в сервис от имени сотрудника, который её вызвал. Правила в разделе [Коннекторы](/guides/apps/declarations#konnektory).
+
+### audience
+
+Объявляет аудиторию, то есть группу сотрудников, которой открыта функция: название и пояснение для администратора. Функция называет её в `audiences`, а состав задают без новой версии. Правила в разделе [Поле audiences](/guides/apps/declarations#pole-audiences).
 
 ## Ошибки функций
 

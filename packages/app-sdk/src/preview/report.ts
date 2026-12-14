@@ -20,7 +20,7 @@ export type Problem =
   | { kind: 'refused'; name: string; code: 'unknown_function' | 'method_not_allowed' }
   | { kind: 'click'; step: number; label: string; candidates: string[] }
   | { kind: 'csp'; directive: string; blocked: string }
-  | { kind: 'unsettled'; ms: number };
+  | { kind: 'unsettled'; ms: number; why: string };
 
 export interface ViewReport {
   view: View;
@@ -108,7 +108,7 @@ export function problemLine(p: Problem, width: number): string {
     case 'csp':
       return `${p.blocked} закрыт и в Пачке (${p.directive}): хосты экранов перечисляют в browser.ts`;
     case 'unsettled':
-      return `экран не успокоился за ${Math.round(p.ms / 100) / 10} с: снимок сделан как есть`;
+      return `экран не успокоился за ${Math.round(p.ms / 100) / 10} с, ${p.why}: снимок сделан как есть`;
   }
 }
 

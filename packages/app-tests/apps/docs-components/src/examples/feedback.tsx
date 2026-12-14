@@ -5,9 +5,11 @@ import {
   Banner,
   Button,
   Card,
+  Command,
   confirm,
   CopyButton,
   Dialog,
+  Drawer,
   EmojiIcon,
   Empty,
   ErrorScreen,
@@ -15,15 +17,22 @@ import {
   Facts,
   Loading,
   Person,
+  RadioGroup,
   Row,
   Sheet,
   Skeleton,
   Spinner,
   Stack,
   Stat,
-  Tag,
+  Badge,
   Text,
   toast,
+  Form,
+  Input,
+  NumberInput,
+  Select,
+  Textarea,
+  useForm,
 } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 
@@ -32,16 +41,10 @@ export function DialogExample() {
   const close = () => setOpen(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>Открыть заявку</Button>
+      <Button onClick={() => setOpen(true)}>Как считаются дни</Button>
       {open && (
-        <Dialog title="Монитор 27 дюймов" onClose={close} actions={<Button onClick={close}>Закрыть</Button>}>
-          <Facts
-            items={[
-              { label: "Автор", value: <Person name="Дарья Титова" /> },
-              { label: "Срок", value: "10 декабря" },
-              { label: "Сумма", value: "32 900 ₽" },
-            ]}
-          />
+        <Dialog title="Как считаются дни отпуска" onClose={close} actions={<Button variant="primary" onClick={close}>Понятно</Button>}>
+          <Text>Считаются все дни с первого по последний, выходные тоже. Праздники из отпуска вычитаются.</Text>
         </Dialog>
       )}
     </>
@@ -60,7 +63,7 @@ export function ConfirmExample() {
     toast("Заявка удалена", { tone: "success" });
   };
   return (
-    <Button icon="trash-2" onClick={drop}>
+    <Button icon="trash" onClick={drop}>
       Удалить заявку
     </Button>
   );
@@ -75,6 +78,7 @@ export function ToastExample() {
       <Button onClick={() => toast("Заявка удалена", { action: { label: "Вернуть", onClick: restore } })}>
         Удалить
       </Button>
+      <Button onClick={() => toast("Напоминание включено", { tone: "info", description: "Пришлём сообщение за день до срока" })}>Напомнить</Button>
     </Row>
   );
 }
@@ -87,7 +91,7 @@ export function BannerExample() {
       <Banner
         tone="yellow"
         title="Две заявки ждут вашего согласия"
-        actions={<Button size="sm">Открыть</Button>}
+        actions={<Button>Открыть</Button>}
       >
         Срок первой истекает сегодня в 18:00
       </Banner>
@@ -102,7 +106,7 @@ export function EmptyExample() {
       icon="clipboard-list"
       title="Заявок пока нет"
       description="Здесь появятся заявки отдела: на технику, доступы и пропуска"
-      action={
+      actions={
         <Button variant="primary" icon="plus">
           Заявка
         </Button>
@@ -173,29 +177,154 @@ export function SheetExample() {
       <Button onClick={() => setOpen(true)}>Подробнее о заявке</Button>
       {open && (
         <Sheet
-          title="Монитор 27 дюймов"
+          title="Заявка"
           description="№ 142 · Отдел продаж"
           start={<EmojiIcon emoji="🖥️" />}
           headerActions={<CopyButton value="https://example.com/requests/142" label="Скопировать ссылку" />}
-          onClose={close}
+          heading="Монитор 27 дюймов"
           actions={
             <>
-              <Button onClick={close}>Отклонить</Button>
-              <Button variant="primary" onClick={close}>
+              <Button variant="primary" icon="check" onClick={close}>
                 Согласовать
+              </Button>
+              <Button icon="x" onClick={close}>
+                Отклонить
               </Button>
             </>
           }
+          onClose={close}
         >
+          <Text>Нужен к понедельнику: на старом мигает половина экрана.</Text>
           <Facts
             items={[
-              { label: "Состояние", value: <Tag tone="yellow">Ждёт согласования</Tag> },
+              { label: "Состояние", value: <Badge tone="yellow">Ждёт согласования</Badge> },
               { label: "Автор", value: <Person name="Дарья Титова" /> },
               { label: "Срок", value: "10 декабря" },
               { label: "Сумма", value: "32 900 ₽" },
             ]}
           />
         </Sheet>
+      )}
+    </>
+  );
+}
+
+const CATEGORIES = { tech: "Техника", furniture: "Мебель", office: "Канцелярия" };
+
+/**
+ * Правка записи в панели: панель показывает запись, кнопка «Редактировать» под названием меняет её содержимое на форму.
+ * В шапке стрелка «Назад» и заголовок «Редактирование заявки», кнопка сохранения одна, под полями слева, и неактивна,
+ * пока ничего не поменяли. Несохранённое не пропадает молча: с `unsaved` панель сначала спрашивает.
+ */
+export function SheetEditExample() {
+  const [request, setRequest] = useState({ title: "Ноутбук для дизайнера", sum: 189990 as number | null, category: "tech", comment: "Договорились о рассрочке на три месяца, ждём счёт от поставщика" });
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const form = useForm(request);
+  const close = () => {
+    setEditing(false);
+    setOpen(false);
+  };
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Открыть заявку</Button>
+      {open && (
+        <Sheet
+          title={editing ? "Редактирование заявки" : "Заявка"}
+          description={editing ? undefined : "Подана 8 декабря"}
+          onBack={editing ? () => setEditing(false) : undefined}
+          unsaved={editing && form.changed}
+          heading={!editing && request.title}
+          actions={
+            !editing && (
+              <Button
+                icon="edit"
+                onClick={() => {
+                  form.reset(request); // правка начинается с того, что в заявке сейчас
+                  setEditing(true);
+                }}
+              >
+                Редактировать
+              </Button>
+            )
+          }
+          onClose={close}
+        >
+          {editing ? (
+            // После сохранения форма сама возвращает к записи: у панели есть onBack
+            <Form
+              submit="Сохранить изменения"
+              disabled={!form.changed}
+              onSubmit={() => {
+                setRequest(form.values);
+                toast("Заявка сохранена", { tone: "success" });
+              }}
+            >
+              <Input label="Что купить" required maxLength={120} {...form.field("title")} />
+              <NumberInput label="Сумма" unit="₽" required min={1} {...form.field("sum")} />
+              <Select label="Категория" required options={CATEGORIES} {...form.field("category")} />
+              <Textarea label="Комментарий" maxLength={500} {...form.field("comment")} />
+            </Form>
+          ) : (
+            <Facts
+              items={[
+                { label: "Сумма", value: `${(request.sum ?? 0).toLocaleString("ru-RU")} ₽` },
+                { label: "Категория", value: CATEGORIES[request.category as keyof typeof CATEGORIES] },
+                ...(request.comment ? [{ label: "Комментарий", value: request.comment }] : []),
+              ]}
+            />
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+export function DrawerExample() {
+  const [open, setOpen] = useState(false);
+  const [room, setRoom] = useState("");
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Выбрать переговорку</Button>
+      {open && (
+        <Drawer
+          title="Выберите переговорку"
+          description="Свободны сейчас"
+          onClose={() => setOpen(false)}
+          actions={
+            <>
+              <Button onClick={() => setOpen(false)}>Отмена</Button>
+              <Button variant="primary" onClick={() => setOpen(false)}>Забронировать</Button>
+            </>
+          }
+        >
+          <RadioGroup label="Комната" hideLabel value={room} onChange={setRoom} options={{ oka: "Ока, 6 мест", volga: "Волга, 10 мест" }} />
+        </Drawer>
+      )}
+    </>
+  );
+}
+
+export function CommandExample() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Открыть команды</Button>
+      {open && (
+        <Command
+          ariaLabel="Команды"
+          onClose={() => setOpen(false)}
+          items={[
+            { id: "new", label: "Новая заявка", icon: "plus", keys: ["⌘", "N"], keywords: ["создать"], onSelect: () => toast("Новая заявка") },
+            {
+              title: "Переход",
+              items: [
+                { id: "board", label: "Доска заявок", icon: "list", onSelect: () => toast("Доска") },
+                { id: "calendar", label: "Календарь отпусков", icon: "calendar", onSelect: () => toast("Календарь") },
+              ],
+            },
+          ]}
+        />
       )}
     </>
   );

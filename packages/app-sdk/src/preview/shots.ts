@@ -5,6 +5,7 @@ import { openShooter, PLAYWRIGHT_VERSION } from './browser.js';
 import type { Frame, PageEvent, Shooter, ShooterPage } from './cdp.js';
 import {
   EVENTS_EXPRESSION,
+  LOADING_QUIET_MS,
   measureExpression,
   probeExpression,
   QUIET_MS,
@@ -29,7 +30,7 @@ import {
   type ViewReport,
 } from './report.js';
 import { TALL_CAP, VIEWS, type View } from './views.js';
-import { controlsParam, WEB_CONTROLS } from './host-controls.js';
+import { controlsParam, DESKTOP_CONTROLS } from './host-controls.js';
 
 /** Имя снимка: файл `.preview/<имя>.<вид>.png` и адрес `/_pachca/shot/<имя>`. */
 export const SHOT_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
@@ -270,16 +271,30 @@ async function framesCheck(shooter: Shooter): Promise<void> {
   }
 }
 
-/** Сайдбар и окно это веб Пачки: кнопки «⋯ ✕» поверх угла. В мобильном приложении их нет. */
-function shotUrl(origin: string, shot: PlannedShot, theme: string, web: boolean): string {
+/** Сайдбар и окно это Пачка на компьютере: кнопки «⋯ ✕» поверх угла. В мобильном приложении их нет. */
+function shotUrl(origin: string, shot: PlannedShot, theme: string, desktop: boolean): string {
   const base = origin.replace(/\/+$/, '');
-  const query = `theme=${theme}${web ? `&controls=${controlsParam(WEB_CONTROLS)}` : ''}`;
+  const query = `theme=${theme}${desktop ? `&controls=${controlsParam(DESKTOP_CONTROLS)}` : ''}`;
   return shot.fromFile
     ? `${base}/_pachca/shot/${encodeURIComponent(shot.source ?? shot.name)}?${query}`
     : `${base}/_pachca/shot/?to=${encodeURIComponent(shot.path)}&${query}`;
 }
 
-async function settle(page: ShooterPage, capMs: number): Promise<number | undefined> {
+/** Чего ждёт экран, словами для отчёта. Пусто: экран готов. */
+function waiting(probe: Probe | undefined, loaded: boolean, inflight: number): string | undefined {
+  if (!probe) return 'страница не отвечает';
+  if (!probe.ready || probe.started === false) return 'приложение ещё не нарисовало экран';
+  if (!probe.idle) return 'ответ функции ещё в пути';
+  if (inflight > 0) return 'файл или запрос ещё загружается';
+  if (!probe.images) return 'картинка ещё загружается';
+  if (!probe.fonts) return 'шрифт ещё загружается';
+  if (!loaded) return 'на экране загрузка';
+  if (probe.motion === false) return 'анимация ещё идёт';
+  if (!probe.quiet) return 'экран перерисовывается без остановки (таймеру хватает раза в секунду, движение отдайте CSS)';
+  return undefined;
+}
+
+async function settle(page: ShooterPage, capMs: number): Promise<string | undefined> {
   const started = Date.now();
   for (;;) {
     if (page.events().some((e) => e.kind === 'crash')) return undefined;
@@ -289,9 +304,12 @@ async function settle(page: ShooterPage, capMs: number): Promise<number | undefi
     } catch {
       probe = undefined;
     }
-    if (probe && probe.ready && probe.started !== false && probe.loading !== true && probe.idle && probe.quiet && probe.fonts && probe.images && probe.motion !== false && page.inflight() === 0) return undefined;
+    // Загрузка, которая держится секунду при молчащем DOM и без ответов в пути, так и останется: экран готов как есть
+    const loaded = probe?.loading !== true || (probe.quietFor ?? 0) >= LOADING_QUIET_MS;
+    const why = waiting(probe, loaded, page.inflight());
+    if (!why) return undefined;
     const spent = Date.now() - started;
-    if (spent >= capMs) return spent;
+    if (spent >= capMs) return why;
     await new Promise((r) => setTimeout(r, Math.min(50, capMs - spent)));
   }
 }
@@ -325,9 +343,9 @@ async function shootView(
   }
   const steps: Problem[] = [];
   const layout: Problem[] = [];
-  let unsettled = 0;
+  let unsettled: string | undefined;
   const wait = async () => {
-    if ((await settle(page, cap)) !== undefined) unsettled = cap;
+    unsettled = (await settle(page, cap)) ?? unsettled;
   };
   try {
     try {
@@ -366,10 +384,12 @@ async function shootView(
       for (const started = Date.now(); ; ) {
         view.png = await page.screenshot();
         const after = await page.evaluate<Measured>(measureExpression());
-        if (JSON.stringify(after) === JSON.stringify(m)) break;
+        // Кадр снимка мог запустить появление меню, которое до него ждало кадра: тогда на снимке оно полупрозрачное
+        const moving = await page.evaluate<Probe>(probeExpression(QUIET_MS), 2000).then((p) => p.motion === false, () => false);
+        if (JSON.stringify(after) === JSON.stringify(m) && !moving) break;
         m = after;
         if (Date.now() - started >= cap) {
-          unsettled = cap;
+          unsettled = moving ? 'анимация ещё идёт' : 'вёрстка меняется от кадра к кадру';
           break;
         }
         await wait();
@@ -380,6 +400,10 @@ async function shootView(
       for (const s of m.scrollers) view.notes.push(`по ширине прокручивается ${s}`);
       for (const t of m.ellipsis) view.notes.push(`обрезано: «${t}»`);
       if (m.below > 0) view.notes.push(`ниже в прокрутке ещё ${m.below} px`);
+      if (m.shifted)
+        view.notes.push(
+          `экран начинается на ${m.shifted.px} px ниже, под кнопками Пачки «⋯ ✕»: первым стоит ${m.shifted.element}. Начните его строкой (Toolbar, Heading, вкладки, шапка карточки или календаря) или пометьте свою первую строку data-pachca-row, она останется наверху и отступит от кнопок`,
+        );
     } catch (e) {
       if (e instanceof CliError) throw e;
       // Упавшая вкладка уже названа ошибкой страницы
@@ -396,7 +420,7 @@ async function shootView(
       ...(fromBridge.some((p) => p.kind === 'csp') ? [] : fromPage.csp),
       ...steps,
       ...layout,
-      ...(unsettled ? [{ kind: 'unsettled' as const, ms: unsettled }] : []),
+      ...(unsettled ? [{ kind: 'unsettled' as const, ms: cap, why: unsettled }] : []),
     );
     for (const r of reads) if (r.note && !view.notes.includes(r.note)) view.notes.push(r.note);
     return { view, unanswered: reads.map((r) => r.unanswered) };

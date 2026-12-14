@@ -64,6 +64,7 @@ describe('apps/tasks', () => {
     expect(readdirSync(join(dir, 'dist/static')).sort()).toEqual(['assets', 'index.html']);
     const js = readdirSync(join(dir, 'dist/static/assets')).find((f) => f.endsWith('.js'));
     expect(readFileSync(join(dir, 'dist/static/index.html'), 'utf8')).toContain(`src="/assets/${js}"`);
+    expect(readFileSync(join(dir, 'dist/static/index.html'), 'utf8')).toContain('<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />');
   });
 
   test('артефакт: всё из dist, статика в base64', () => {

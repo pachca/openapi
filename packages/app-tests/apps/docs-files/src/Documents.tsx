@@ -17,7 +17,7 @@ export function Documents() {
   return (
     <Page width="narrow" actions={<Button icon="download" onClick={() => exportTitles(documents?.map((d) => d.title) ?? [])}>Список в CSV</Button>}>
       <UploadForm />
-      <List label="Документы" empty="Документов пока нет">
+      <List ariaLabel="Документы" empty="Документов пока нет">
         {documents?.map((d) => (
           <ListItem
             key={d._id}
@@ -26,7 +26,7 @@ export function Documents() {
             end={
               <Row gap={4}>
                 <IconButton icon="download" label="Скачать" onClick={() => download(d._id)} />
-                <IconButton icon="trash-2" label="Удалить" tone="danger" onClick={() => drop(d._id, d.title)} />
+                <IconButton icon="trash" label="Удалить" danger onClick={() => drop(d._id, d.title)} />
               </Row>
             }
           />

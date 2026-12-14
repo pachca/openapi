@@ -7,7 +7,7 @@ import { api } from "../_generated/api";
 export function Invoices() {
   const invoices = useQuery(api.invoices.list);
   return (
-    <List label="Счета" empty="Счетов нет">
+    <List ariaLabel="Счета" empty="Счетов нет">
       {invoices?.map((i) => (
         <ListItem key={i._id} title={i.company} end={<Pay invoice={i._id} />} />
       ))}
@@ -24,7 +24,7 @@ export function Pay({ invoice }: { invoice: Id<"invoices"> }) {
     <Row>
       {status.state === "success" && <Text tone="muted">Оплачено</Text>}
       {status.error && <Text tone="red">{status.error.message}</Text>}
-      <Button size="sm" busy={status.isRunning} onClick={async () => setJob(await pay({ invoice }))}>
+      <Button busy={status.isRunning} onClick={async () => setJob(await pay({ invoice }))}>
         Оплатить
       </Button>
     </Row>

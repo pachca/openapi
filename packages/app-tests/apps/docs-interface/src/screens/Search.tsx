@@ -18,7 +18,7 @@ export function SearchScreen() {
         </Form>
       </Card>
       {items && (
-        <List label="Товары" empty={<Empty title="Ничего не нашлось" />}>
+        <List ariaLabel="Товары" empty={<Empty title="Ничего не нашлось" />}>
           {items.map((item) => (
             <ListItem key={item.id} title={item.name} />
           ))}

@@ -3,7 +3,7 @@
   .pui-choice { position: relative; min-width: 0; }
   .pui-guard { position: absolute; inset: auto 0 0; width: 100%; height: 1px; margin: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 
-  /* Поле выбора: Select и Combobox */
+  /* Поле выбора: Select, с поиском и без */
   .pui-choice-button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 36px; margin: 0; padding: 0 14px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: light-dark(var(--pui-background), transparent); box-shadow: var(--pui-shadow-sm); color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 400; text-align: left; transition: border-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
   @media (hover: hover) {
     .pui-choice-button:hover { border-color: var(--pui-border-accent); }
@@ -13,36 +13,80 @@
   .pui-choice-button:disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); }
   .pui-choice-value { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 20px; }
   .pui-choice-value[data-empty] { color: var(--pui-muted); }
-  .pui-choice-chevron { color: var(--pui-muted); }
+  /* Выбранное в поле жирнее подсказки, стрелка цвета значков */
+  .pui-choice-value:not([data-empty]) { font-weight: 500; }
+  .pui-choice-chevron { color: var(--pui-muted-icon); }
+  /* У стрелки 6 пустых пикселей сбоку: без сдвига она стоит от края поля дальше, чем единица измерения у соседнего поля */
+  :is(.pui-choice-button, .pui-picker-single) > .pui-choice-chevron { margin-right: -6px; }
+  .pui-field-filter .pui-choice-button > .pui-choice-chevron { margin-right: 0; }
   .pui-choice-spinner { margin: 2px; }
   .pui-choice-title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-choice-start { display: flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; }
+  /* Фильтр в строке над списком (variant="filter"): текст со стрелкой без рамки и фона */
+  .pui-field-filter { flex: none; width: auto; max-width: 100%; }
+  .pui-field-filter .pui-choice { width: auto; max-width: 100%; }
+  /* Цвет у самой кнопки, текст и стрелка через 4 пикселя берут его (у стрелки своего цвета нет).
+     Пока выбран первый вариант или ничего, текст приглушён и темнеет при наведении и открытии, другой выбранный обычного цвета */
+  .pui-field-filter .pui-choice-button { width: auto; max-width: min(100%, 256px); gap: 4px; padding: 0; border-width: 0; border-radius: var(--pui-radius-xs); background: none; box-shadow: none; color: var(--pui-foreground); font-weight: 500; }
+  .pui-field-filter .pui-choice-value { flex: none; max-width: 100%; }
+  .pui-field-filter :is(.pui-choice-value, .pui-choice-value[data-empty], .pui-choice-chevron) { color: inherit; }
+  /* Фильтр с поиском (Select searchable и PeopleSelect): аватар и имя тоже через 4 пикселя */
+  .pui-field-filter-search .pui-choice-value { gap: 4px; }
+  .pui-field-filter .pui-choice-button:focus-visible { outline: 2px solid var(--pui-border-elevated); outline-offset: 2px; }
+  .pui-field-filter-quiet .pui-choice-button, .pui-field-filter .pui-choice-button:where(:has(> .pui-choice-value[data-empty])) { color: var(--pui-muted); }
+  @media (hover: hover) {
+    .pui-field-filter .pui-choice-button:hover { color: var(--pui-foreground); }
+  }
+  .pui-field-filter .pui-choice-button[data-popup-open] { color: var(--pui-foreground); }
+  .pui-field-filter .pui-choice-button:disabled { color: var(--pui-foreground-disabled); }
 
   /* Список под полем */
   .pui-choice-popup { width: max(var(--anchor-width), 200px); max-height: min(var(--available-height), 250px); padding: 4px; outline: none; }
   .pui-choice-popup-described { width: max(var(--anchor-width), 320px); max-height: min(var(--available-height), 280px); }
+  /* Список фильтра Select по самому длинному варианту: подпись не обрезается. Высотой до 176 */
+  .pui-choice-popup-hug { width: max-content; min-width: max(var(--anchor-width), 200px); max-width: var(--available-width); max-height: min(var(--available-height), 176px); }
   .pui-choice-popup-search, .pui-choice-popup-field { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-  .pui-choice-popup-field { width: var(--anchor-width); max-height: min(var(--available-height), 240px); }
+  .pui-choice-popup-field { width: var(--anchor-width); }
+  .pui-choice-popup-people { max-height: min(var(--available-height), 240px); }
+  /* Фильтр с флажками ниже */
+  .pui-choice-popup.pui-choice-popup-many { max-height: min(var(--available-height), 210px); }
   .pui-choice-list { outline: none; }
   :is(.pui-choice-popup-search, .pui-choice-popup-field) > .pui-choice-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; scroll-padding-block: 4px; scrollbar-width: thin; scrollbar-color: var(--pui-border) transparent; }
-  .pui-choice-popup-field > .pui-choice-list { padding: 8px; scroll-padding-block: 8px; }
+  .pui-choice-popup-people > .pui-choice-list { padding: 8px; scroll-padding-block: 8px; }
   .pui-choice-list[data-empty] { padding: 0; }
+  /* Список фильтра с поиском (Select searchable и PeopleSelect с variant="filter"): 288 пикселей, подсветка только под курсором */
+  .pui-choice-popup.pui-choice-popup-filter { width: min(288px, calc(100vw - 16px)); max-height: min(var(--available-height), 240px); }
+  .pui-choice-row[data-muted] .pui-choice-title { color: var(--pui-muted); }
+  .pui-choice-row[data-muted] .pui-choice-start { color: var(--pui-muted-icon); }
   .pui-choice-row { display: flex; align-items: flex-start; gap: 12px; padding: 8px 10px; border-radius: var(--pui-radius-s); outline: none; font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; -webkit-user-select: none; user-select: none; }
-  .pui-choice-row[data-highlighted], .pui-choice-row[data-selected]:not(.pui-choice-row-many) { background: var(--pui-card-accent); }
+  /* Строка с пояснением: значок и галочка по середине, в списке сотрудников у верхнего края */
+  .pui-choice-popup:not(.pui-choice-popup-field) .pui-choice-row { align-items: center; }
+  /* Выбранная закрашена в списках с поиском и с флажками, кроме сотрудников. В Select её отмечает только галочка */
+  .pui-choice-row[data-highlighted], :is(.pui-choice-popup-search, .pui-choice-popup-field) .pui-choice-row[data-selected]:not(.pui-choice-row-many), .pui-choice-popup:not(.pui-choice-popup-people) .pui-choice-row-many[data-selected] { background: var(--pui-card-accent); }
+  /* В фильтре с поиском подсвечена только строка под курсором, и только когда по списку повели */
+  .pui-choice-popup-filter .pui-choice-row[data-selected]:not([data-highlighted]) { background: none; }
+  .pui-choice-popup-filter:not([data-moved]) .pui-choice-row[data-highlighted] { background: none; }
   .pui-choice-row[data-disabled] { opacity: 0.5; cursor: default; }
   .pui-choice-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
   .pui-choice-more { color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 400; overflow-wrap: anywhere; }
-  .pui-choice-popup-field .pui-choice-more { margin-top: 2px; font-size: 13px; line-height: 16px; }
+  .pui-choice-row .pui-choice-more { font-size: 13px; line-height: 16px; }
+  .pui-choice-popup-field .pui-choice-more { margin-top: 2px; }
   .pui-choice-check { display: flex; flex: none; color: var(--pui-foreground-primary); }
-  .pui-choice-empty:not(:empty) { padding: 8px 12px; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
-  .pui-choice-search { position: relative; z-index: 1; display: flex; flex: none; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; background: var(--pui-card); box-shadow: var(--pui-shadow-md); color: var(--pui-muted); }
-  .pui-choice-search > .pui-icon-button { margin-right: -6px; }
-  .pui-choice-search-input { flex: 1; min-width: 0; height: 36px; margin: 0; padding: 0; border: 0; outline: none; background: none; color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; }
+  .pui-choice-empty:not(:empty) { padding: 8px 14px; color: var(--pui-muted); font-size: 14px; line-height: 20px; }
+  /* В Select текст внутри отступа списка: от края те же 8 и 14 пикселей */
+  .pui-choice-popup:not(.pui-choice-popup-search, .pui-choice-popup-field) .pui-choice-empty:not(:empty) { padding: 4px 10px; }
+  /* Поиск в списке (Select searchable, поле и фильтр одинаково) как поиск в шапке: та же заливка, лупа и крестик из SearchInput (.pui-search),
+     здесь только отступ от края списка */
+  .pui-choice-search { flex: none; width: auto; margin: 8px; }
+  .pui-choice-popup-search > .pui-choice-list:not([data-empty]) { padding: 0 8px 8px; scroll-padding-block: 8px; }
+  .pui-choice-popup-search .pui-choice-empty:not(:empty) { padding: 8px 12px; font-size: 13px; line-height: 16px; }
 
   /* Поле с поиском внутри: MultiSelect, PeopleSelect, PeopleMultiSelect */
   .pui-picker { position: relative; display: flex; align-items: center; min-height: 36px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: light-dark(var(--pui-background), transparent); box-shadow: var(--pui-shadow-sm); color: var(--pui-foreground); font-size: 14px; line-height: 20px; cursor: text; transition: border-color 0.15s var(--pui-ease); }
   @media (hover: hover) {
     .pui-picker:hover { border-color: var(--pui-border-accent); }
+    /* Поле сотрудников при наведении темнее */
+    .pui-picker-people:hover { border-color: var(--pui-border-elevated); }
   }
   .pui-picker:focus-within, .pui-picker[data-popup-open] { border-color: var(--pui-border-elevated); }
   .pui-picker.pui-invalid { border-color: var(--pui-destructive); }
@@ -53,23 +97,23 @@
   .pui-picker-single { gap: 8px; padding: 0 14px; }
   .pui-picker-single > .pui-icon-button { margin-right: -2px; color: var(--pui-muted-icon); }
   .pui-picker[data-disabled] .pui-picker-input[data-chosen]::placeholder { color: inherit; }
-  .pui-picker-chips { display: flex; flex: 1; flex-wrap: wrap; align-items: center; min-width: 0; max-height: 176px; padding: 3px 14px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--pui-border) transparent; }
+  .pui-picker-chips { display: flex; flex: 1; flex-wrap: wrap; align-items: center; min-width: 0; max-height: 198px; padding: 3px 14px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--pui-border) transparent; }
   .pui-picker-chips > .pui-picker-input { margin: 4px 0; }
-  .pui-picked { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 20px; margin: 4px 0; padding-right: 8px; font-size: 13px; line-height: 20px; font-weight: 500; cursor: default; }
+  .pui-picked { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 20px; margin: 4px 0; padding-right: 8px; line-height: 20px; font-weight: 500; cursor: default; }
+  /* Теги: кружок, название и крестик с теми же промежутками, что у сотрудников (6 и крестик на -4), фишки через 8 */
+  .pui-picked[data-tag] { margin: 4px 8px 4px 0; padding-right: 0; }
   .pui-picked:focus-visible { outline-offset: 0; border-radius: var(--pui-radius-xs); }
   .pui-picked-remove { display: flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; margin-left: -4px; padding: 0; border: 0; border-radius: var(--pui-radius-xs); background: none; color: var(--pui-muted); transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); }
   @media (hover: hover) {
     .pui-picked-remove:hover { background: var(--pui-button-accent); color: var(--pui-foreground); }
   }
-  .pui-picker-people > .pui-picker-chips { gap: 8px; padding: 5px 14px; }
-  .pui-picker-people .pui-picker-input { min-width: 100px; margin: 2px 0; }
-  .pui-picker-people .pui-picked { height: 24px; margin: 0; padding: 0; font-size: 14px; }
-  .pui-picker-people .pui-picked-remove { width: 24px; height: 24px; color: var(--pui-muted-icon); }
-  @media (hover: hover) {
-    .pui-picker-people .pui-picked-remove:hover { background: color-mix(in oklab, currentcolor 12%, transparent); color: var(--pui-muted-icon); }
-  }
+  /* Сотрудники: фишки 20 пикселей через 8, поле до 176 пикселей с обводкой */
+  .pui-picker-people > .pui-picker-chips { gap: 0 8px; max-height: 174px; }
+  .pui-picker-people .pui-picked { padding: 0; }
   /* Пока в поле не пишут, место для ввода не занимает отдельную строку */
   .pui-picker:not(:focus-within) .pui-picked ~ .pui-picker-input { min-width: 1px; }
+  /* Без фокуса поле не занимает и зазора: иначе пара сотрудников во всю ширину оставляет под собой пустую строку */
+  .pui-picker-people:not(:focus-within) .pui-picked ~ .pui-picker-input { margin-inline-start: -8px; }
   .pui-picker[data-disabled] .pui-choice-start { opacity: 0.5; }
   .pui-picker-busy { position: absolute; right: 10px; bottom: 9px; }
 
@@ -82,8 +126,7 @@
   .pui-tick[data-checked] > .pui-tick-marks > .pui-tick-check, .pui-tick:checked:not(:indeterminate) ~ .pui-tick-marks > .pui-tick-check, .pui-tick:indeterminate ~ .pui-tick-marks > .pui-tick-minus { opacity: 1; }
   .pui-tick[aria-invalid="true"] { border-color: var(--pui-destructive); }
   .pui-tick:disabled { border-color: var(--pui-border); background: var(--pui-background-search); box-shadow: none; cursor: default; }
-  .pui-tick:disabled:checked, .pui-tick:disabled:indeterminate { border-color: transparent; }
-  .pui-tick:disabled ~ .pui-tick-marks { color: var(--pui-muted-icon); }
+  .pui-tick:disabled ~ .pui-tick-marks { color: var(--pui-foreground); }
   .pui-tick-place { display: flex; flex: none; align-items: center; height: 20px; }
 
   /* Переключатель: рядом с подписью меньше, один в строке настроек больше */
@@ -91,9 +134,8 @@
   .pui-switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--pui-background); transition: translate 0.2s var(--pui-ease); }
   .pui-switch:checked { background: var(--pachca-primary); }
   .pui-switch:checked::before { translate: 8px; }
-  .pui-switch:disabled { background: var(--pui-background-search); box-shadow: inset 0 0 0 1px var(--pui-border); cursor: default; }
-  /* Недоступный как флажок: светлая дорожка в рамке, бегунок серый, положение бегунка говорит, включён ли */
-  .pui-switch:disabled::before { background: var(--pui-muted-icon); }
+  /* Недоступный: светлая дорожка, бегунок белый */
+  .pui-switch:disabled { background: var(--pui-background-search); cursor: default; }
   :is(.pui-check-alone, .pui-settings-control > .pui-check-switch:only-child) > .pui-check-place > .pui-switch { width: 28px; height: 17px; }
   :is(.pui-check-alone, .pui-settings-control > .pui-check-switch:only-child) > .pui-check-place > .pui-switch::before { width: 13px; height: 13px; }
   :is(.pui-check-alone, .pui-settings-control > .pui-check-switch:only-child) > .pui-check-place > .pui-switch:checked::before { translate: 11px; }
@@ -101,6 +143,7 @@
   .pui-check { position: relative; display: flex; min-width: 0; }
   .pui-check-place { position: relative; display: flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; }
   .pui-check-place > input:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 2px; }
+  .pui-check-place > .pui-tick:focus-visible { outline-color: color-mix(in oklab, var(--pui-focus) 40%, transparent); }
   .pui-check-place[data-busy] > :is(input, .pui-tick-marks) { opacity: 0; transition: opacity 0.15s 0.15s; }
   .pui-check-spinner { position: absolute; inset: 0; margin: auto; }
   .pui-check-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
@@ -117,6 +160,10 @@
 
   /* Варианты столбиком */
   .pui-radios { display: flex; flex-direction: column; gap: 16px; }
+  /* От подписи до первого варианта 16, как шаг между вариантами: общий отступ поля 8 ставил подпись ближе, чем соседние варианты
+     друг к другу.
+     Флажки вопроса Questionnaire лежат в Field (внутри .pui-own-group) с тем же шагом и получают тот же отступ */
+  .pui-field:has(> .pui-radios, > .pui-own-group > .pui-radios:only-child) > .pui-field-label { margin-bottom: 8px; }
   .pui-radio-row { position: relative; display: flex; gap: 8px; min-width: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; cursor: pointer; }
   .pui-radio { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 20px; height: 20px; margin: 0; border-radius: 50%; background: var(--pui-background); box-shadow: inset 0 0 0 1px currentcolor; color: var(--pui-border); cursor: pointer; }
   .pui-radio::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: currentcolor; opacity: 0; scale: 0; transition: scale 0.3s cubic-bezier(0.31, 0.57, 0.37, 1.61), opacity 0.3s; }
@@ -131,81 +178,179 @@
   .pui-radio:disabled::before { background: var(--pui-muted-icon); }
 
   /* Варианты в одну строку */
-  .pui-segments { position: relative; display: flex; padding: 2px; overflow-x: auto; border-radius: var(--pui-radius-s); background: var(--pui-button-disabled); scrollbar-width: none; }
-  .pui-segments::-webkit-scrollbar, .pui-filter::-webkit-scrollbar { display: none; }
-  :is(.pui-segments, .pui-filter, .pui-tabs-list)[data-after] { -webkit-mask-image: linear-gradient(to left, transparent, #000 24px); mask-image: linear-gradient(to left, transparent, #000 24px); }
-  :is(.pui-segments, .pui-filter, .pui-tabs-list)[data-before] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }
-  :is(.pui-segments, .pui-filter, .pui-tabs-list)[data-before][data-after] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
-  .pui-segment-place { position: relative; display: flex; flex: 1 0 0; min-width: max-content; cursor: pointer; }
+  /* Переключатель из коротких вариантов. Варианты лежат на общей серой подложке, как поле поиска, высотой с кнопку (36): выбранный это белая плашка с тенью,
+     в тёмной теме светлее подложки, остальные текстом, под указателем темнеет только текст. Ряд с текстом скруглён, как кнопки; ряд из одних значков (iconOnly) с малыми углами.
+     Радиус ограничен числом, а не 999px: ряд, что перенёсся на вторую строку, остаётся прямоугольником со скруглёнными углами. 22 и 19 это половина высоты под пальцем */
+  .pui-segments { position: relative; display: flex; gap: 2px; width: fit-content; max-width: 100%; padding: 3px; overflow-x: auto; overscroll-behavior-x: contain; border: 0; border-radius: min(var(--pachca-radius-button), 22px); background: var(--pui-accent-elevated); scrollbar-width: none; }
+  .pui-segments::-webkit-scrollbar { display: none; }
+  :is(.pui-segments, .pui-tabs-list)[data-after] { -webkit-mask-image: linear-gradient(to left, transparent, #000 24px); mask-image: linear-gradient(to left, transparent, #000 24px); }
+  :is(.pui-segments, .pui-tabs-list)[data-before] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }
+  :is(.pui-segments, .pui-tabs-list)[data-before][data-after] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+  .pui-segment-place { position: relative; display: flex; flex: none; min-width: max-content; cursor: pointer; }
+  /* Чипы переносятся по строкам. Ряд на общей подложке строк не делит: ему тесно, он прокручивается вбок */
+  .pui-segments.pui-segments-wrap { flex-wrap: wrap; row-gap: 2px; overflow: visible; }
+  .pui-segments-wrap > .pui-segment-place { min-width: 0; max-width: 100%; }
+  .pui-segments-wrap .pui-segment { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .pui-segment-input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-  .pui-segment { position: relative; flex: 1; padding: 5px 10px; border-radius: var(--pui-radius-xs); font-size: 14px; line-height: 20px; font-weight: 500; text-align: center; white-space: nowrap; transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
+  .pui-segment { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 30px; padding: 4px 10px; border-radius: min(var(--pachca-radius-button), 19px); color: var(--pui-muted); font-size: 14px; line-height: 20px; font-weight: 500; text-align: center; white-space: nowrap; transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease), border-color 0.15s var(--pui-ease), box-shadow 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
   @media (hover: hover) {
-    .pui-segment-place:hover > .pui-segment { color: var(--pui-muted); }
+    .pui-segments:not(.pui-segments-chips) .pui-segment-place:hover > .pui-segment-input:not(:checked, :disabled) + .pui-segment { color: var(--pui-foreground); }
   }
-  .pui-segment-input:checked + .pui-segment { background: var(--pui-card); color: var(--pui-foreground); }
+  /* Выбранный: фон кнопки с обводкой и тень без рамки, в тёмной теме плашка светлее подложки */
+  .pui-segment-input:checked + .pui-segment { background: light-dark(var(--pui-button), var(--pui-button-accent)); color: var(--pui-foreground); box-shadow: light-dark(var(--pui-shadow-md), none); }
   .pui-segment-input:focus-visible + .pui-segment { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
   .pui-segment-input:disabled { cursor: default; }
+  /* Ряд значков короткий и вбок не прокручивается: ничего не обрезает ни тень выбранного, ни места нажатия */
+  /* Только значки: квадратные плашки с малыми углами, круг под значком читался бы как отдельная кнопка */
+  .pui-segments.pui-segments-icons { border-radius: var(--pui-radius-s); overflow: visible; }
+  .pui-segments-icons .pui-segment { width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: var(--pui-radius-xs); }
   .pui-segment-input:disabled + .pui-segment { color: var(--pui-foreground-disabled); }
   .pui-segments[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--pui-destructive); }
   .pui-segment-label { display: inline-flex; align-items: center; gap: 6px; transition: opacity 0.15s; }
   [data-busy] > .pui-segment-label { opacity: 0; transition-delay: 0.15s; }
 
-  /* Фильтр */
-  .pui-filter { position: relative; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; scrollbar-width: none; }
-  .pui-chip-place { position: relative; display: flex; flex: none; max-width: 100%; cursor: pointer; }
-  .pui-chip { position: relative; display: inline-flex; flex: none; max-width: 100%; overflow: hidden; align-items: center; justify-content: center; height: 32px; margin: 0; padding: 0 10px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: light-dark(var(--pui-background), transparent); color: var(--pui-foreground); font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; transition: color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease), border-color 0.15s var(--pui-ease); -webkit-user-select: none; user-select: none; }
+  .pui-segment-count { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
+  /* variant="chips": отдельные кнопки-пилюли высотой 32, как реакция под сообщением: обводка, фон и тень кнопки с обводкой, выбранная залита основным цветом, как выбранный чат в меню Пачки.
+     Обводка выбранной прозрачная и меняется вместе с фоном и тенью (transition у .pui-segment): при выборе она не перекрашивается раньше заливки */
+  .pui-segments.pui-segments-chips { gap: 6px; padding: 0; border-radius: 0; background: transparent; }
+  .pui-segments-chips .pui-segment { min-height: 32px; border: 1px solid var(--pui-border); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); }
+  /* Аватар стоит в скруглении: от края чипа до него столько же, сколько сверху и снизу */
+  .pui-segments-chips .pui-segment:has(> .pui-segment-label > :is(.pui-avatar:first-child, .pui-segment-check:first-child + .pui-avatar)) { padding-left: 5px; }
+  /* Несколько сразу (multiple): у выбранного слева галочка 14, как значок в чипе Пачки. По ней видно, что выбрать можно несколько, а не один.
+     Место под галочку раскрывается вместе с заливкой: ширина, отступ и прозрачность меняются за те же 0,15 с. Перед аватаром галочка отступает от края, как текст */
+  .pui-segment-check { display: flex; justify-content: center; width: 0; margin-inline-end: -6px; overflow: hidden; opacity: 0; transition: width 0.15s var(--pui-ease), margin 0.15s var(--pui-ease), opacity 0.15s var(--pui-ease); }
+  .pui-segment-input:checked + .pui-segment .pui-segment-check { width: 14px; margin-inline-end: 0; opacity: 1; }
+  .pui-segment-input:checked + .pui-segment .pui-segment-check:has(+ .pui-avatar) { margin-inline-start: 5px; }
+  /* Только значки: квадратная кнопка с малыми углами, как у сегментов */
+  .pui-segments-chips.pui-segments-icons .pui-segment { width: 32px; height: 32px; padding: 0; border-radius: var(--pui-radius-s); }
   @media (hover: hover) {
-    .pui-chip:hover, .pui-chip-place:hover > .pui-chip { border-color: var(--pui-button-accent); background: var(--pui-card-accent); }
+    .pui-segments-chips .pui-segment-place:hover > .pui-segment-input:not(:checked, :disabled) + .pui-segment { border-color: light-dark(var(--pui-border), transparent); background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
+    /* Выбранный под указателем не меняется, как выбранный чат. Там, где нажатие снимает выбор (multiple), темнеет, как своя реакция */
+    .pui-segments-chips[data-multiple] .pui-segment-place:hover > .pui-segment-input:checked:not(:disabled) + .pui-segment { background: var(--pui-primary-accent); }
   }
-  @media (hover: none) {
-    .pui-chip:active, .pui-chip-place:active > .pui-chip { border-color: var(--pui-button-accent); background: var(--pui-card-accent); }
-  }
-  .pui-segment-input:checked + .pui-chip, .pui-chip[aria-pressed="true"] { border-color: var(--pui-primary-soft); background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
-  .pui-segment-input:focus-visible + .pui-chip, .pui-chip:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
-  .pui-segment-input:disabled + .pui-chip, .pui-chip:disabled { border-color: transparent; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); }
-  /* Выбранное в недоступном фильтре остаётся видно, как в недоступном SegmentedControl */
-  .pui-segment-input:disabled:checked + .pui-chip, .pui-chip:disabled[aria-pressed="true"] { background: var(--pui-primary-soft); color: var(--pui-foreground-disabled); }
-  .pui-chip-count { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
-  .pui-segment-input:checked + .pui-chip .pui-chip-count, .pui-chip[aria-pressed="true"] .pui-chip-count, .pui-chip:disabled .pui-chip-count, .pui-segment-input:disabled + .pui-chip .pui-chip-count { color: inherit; }
-  @container pui (max-width: 479.98px) {
-    .pui-filter { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
-    .pui-chip-place, .pui-chip { max-width: none; }
-    /* Ничего не обрезается: место нажатия фильтра выходит за обводку */
-    @media (pointer: coarse) {
-      .pui-chip { overflow: visible; }
-    }
-  }
+  /* Чип не шире 240px: длинное название обрезается, аватар и число остаются целыми */
+  .pui-segments-chips .pui-segment-place { min-width: 0; max-width: min(240px, 100%); }
+  .pui-segments-chips .pui-segment-label { min-width: 0; }
+  /* Чип не уже своей высоты: с одним эмодзи или буквой это круг, а не сжатый овал */
+  .pui-segments-chips .pui-segment { min-width: 32px; }
+  .pui-segments-chips .pui-segment-label > * { flex: none; }
+  .pui-segments-chips .pui-segment-label > .pui-segment-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-segments-chips .pui-segment-input:checked + .pui-segment { border-color: transparent; background: var(--pachca-primary); color: var(--pachca-primary-fg); box-shadow: none; }
+  /* Обводка фокуса основного цвета на такой же заливке не видна: у выбранного она светлая и внутри */
+  .pui-segments-chips .pui-segment-input:checked:focus-visible + .pui-segment { outline-color: var(--pachca-primary-fg); outline-offset: -4px; }
+  .pui-segments-chips .pui-segment-input:checked + .pui-segment .pui-segment-count { color: inherit; opacity: 0.65; }
+  .pui-segments-chips .pui-segment-input:disabled + .pui-segment { border-color: transparent; box-shadow: none; background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); }
+  .pui-segments-chips .pui-segment-input:disabled:checked + .pui-segment { border-color: transparent; background: var(--pui-foreground-disabled); color: var(--pui-card); }
+  .pui-segments-chips[aria-invalid="true"] { box-shadow: none; outline: 1px solid var(--pui-destructive); outline-offset: 2px; }
 
   /* Касание: отклик, пока палец на месте */
   @media (hover: none) {
     .pui-picked-remove:active { background: var(--pui-button-accent); color: var(--pui-foreground); }
-    .pui-picker-people .pui-picked-remove:active { background: color-mix(in oklab, currentcolor 12%, transparent); color: var(--pui-muted-icon); }
     .pui-choice-row:active:not([data-disabled]) { background: var(--pui-card-accent); }
   }
-  /* Палец. Текст в поле не меньше 16 px, иначе iOS увеличивает страницу при фокусе. Места нажатия от 44 px, сами элементы того же размера */
+  /* Палец. Места нажатия от 44 px, сами элементы того же размера */
   @media (pointer: coarse) {
-    .pui-picker-input, .pui-choice-search-input, .pui-choice-button { font-size: 16px; }
+    .pui-field-filter .pui-choice-button { position: relative; }
+    /* Фильтр виден в 36, а место нажатия 44, как у кнопок (10-base.css) */
+    .pui-field-filter .pui-choice-button::after { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2); }
     .pui-choice-row { min-height: 44px; }
     .pui-choice-row:not(:has(.pui-choice-more)) { padding-block: 12px; }
     .pui-picked-remove { position: relative; }
     .pui-picked-remove::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 36px; height: 28px; translate: -50% -50%; }
-    /* Не выше отступов строки с фишками: иначе она прокручивается под пальцем */
-    .pui-picker-people .pui-picked-remove::after { height: 34px; }
     .pui-check-place > input::after { content: ""; position: absolute; top: 50%; left: 50%; width: 44px; height: 32px; translate: -50% -50%; }
     :is(.pui-check-alone, .pui-settings-control > .pui-check-switch:only-child) > .pui-check-place > input::after { inset: auto; top: 50%; left: 50%; width: 44px; height: 44px; translate: -50% -50%; }
     .pui-check-label { padding-block: 6px; margin-block: -6px; -webkit-user-select: none; user-select: none; }
     .pui-radios { gap: 24px; }
     .pui-radio-row { -webkit-user-select: none; user-select: none; }
     .pui-radio-row::after { content: ""; position: absolute; inset: -12px 0; }
-    /* Вариант в одну строку 44 px: поле варианта занимает и отступ дорожки, но не выходит за неё */
-    .pui-segment { padding-block: 10px; }
+    /* Место нажатия 44 px: блок с рамкой 44 целиком */
+    .pui-segment { min-height: 38px; }
+    /* Места нажатия соседних строк не наезжают друг на друга */
+    .pui-segments.pui-segments-wrap { row-gap: 4px; }
     .pui-segment-place > .pui-segment-input { top: -2px; bottom: -2px; height: auto; }
-    .pui-filter { padding-block: 6px; margin-block: -6px; }
-    /* Только по высоте: шире фишки место нажатия растянуло бы прокрутку фильтра, и последняя фишка казалась бы обрезанной */
-    :is(.pui-chip-place, button.pui-chip)::after { content: ""; position: absolute; inset: -6px 0; }
+    .pui-segments-icons .pui-segment-place > .pui-segment-input { top: -7px; bottom: -7px; }
+    .pui-segments.pui-segments-chips { row-gap: 6px; padding-block: 3px; margin-block: -3px; }
+    .pui-segments-chips .pui-segment { min-width: 38px; min-height: 38px; }
+    .pui-segments-chips .pui-segment:has(> .pui-segment-label > :is(.pui-avatar:first-child, .pui-segment-check:first-child + .pui-avatar)) { padding-left: 8px; }
+    .pui-segment-input:checked + .pui-segment .pui-segment-check:has(+ .pui-avatar) { margin-inline-start: 2px; }
+    .pui-segments-chips .pui-segment-place > .pui-segment-input { top: -3px; bottom: -3px; }
+    .pui-segments-chips.pui-segments-icons .pui-segment-place > .pui-segment-input { top: -6px; bottom: -6px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pui-choice-button, .pui-picker, .pui-picked-remove, .pui-tick, .pui-switch, .pui-switch::before, .pui-radio::before, .pui-segment, .pui-segment-label, .pui-chip, .pui-check-label { transition: none; }
+    .pui-choice-button, .pui-picker, .pui-picked-remove, .pui-tick, .pui-switch, .pui-switch::before, .pui-radio::before, .pui-segment, .pui-segment-label, .pui-segment-check, .pui-check-label { transition: none; }
+  }
+
+  /* Опрос: вариант строкой во всю ширину, доля голосов заливает её слева. Картинка справа в строке, а когда она есть у каждого варианта, они плиткой */
+  .pui-poll { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .pui-poll-options { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .pui-poll-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr)); align-items: stretch; }
+  .pui-poll-item { position: relative; display: flex; min-width: 0; }
+  .pui-poll-option { position: relative; display: flex; flex-direction: column; overflow: hidden; width: 100%; min-width: 0; padding: 0; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background: var(--pui-card); color: var(--pui-foreground); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; text-align: left; cursor: pointer; transition: border-color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); }
+  .pui-poll-option:disabled { cursor: default; }
+  /* Свой вариант отмечен галочкой и цветом полосы, без цветной рамки. Зелёная рамка только у верного ответа, который выбрал
+     не я: значка у него нет, а без голосов нет и полосы */
+  .pui-poll-option[data-right]:not([aria-pressed="true"]) { border-color: var(--pachca-green); }
+  .pui-poll-line { position: relative; isolation: isolate; display: flex; flex: 1; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 9px 14px; }
+  .pui-poll-item[data-thumb] .pui-poll-line { padding-right: 58px; }
+  .pui-poll-bar { position: absolute; inset: 0 auto 0 0; z-index: -1; background: var(--pui-accent-elevated); transition: width 0.4s var(--pui-ease); }
+  .pui-poll-option[data-voted] .pui-poll-bar { background: var(--pui-primary-track); }
+  .pui-poll-option[data-leader] .pui-poll-bar { background: var(--pui-yellow-banner); }
+  .pui-poll-option[data-right] .pui-poll-bar { background: var(--pui-green-banner); }
+  .pui-poll-option[data-wrong] .pui-poll-bar { background: var(--pui-destructive-banner); }
+  .pui-poll-mark { display: flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid var(--pui-muted-icon); border-radius: 50%; background: var(--pui-card); color: var(--pachca-primary-fg); transition: border-color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); }
+  .pui-poll-mark-many { border-radius: 6px; }
+  .pui-poll-mark-none { border-color: transparent; background: none; }
+  .pui-poll-option[aria-pressed="true"] .pui-poll-mark { border-color: var(--pachca-primary); background: var(--pachca-primary); }
+  .pui-poll-option[data-right][aria-pressed="true"] .pui-poll-mark { border-color: var(--pachca-green); background: var(--pachca-green); }
+  .pui-poll-option[data-wrong] .pui-poll-mark { border-color: var(--pachca-red); background: var(--pachca-red); }
+  .pui-poll-option[aria-busy="true"] .pui-poll-mark { border-color: transparent; background: none; color: var(--pui-muted); }
+  .pui-poll-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  .pui-poll-label { min-width: 0; overflow-wrap: anywhere; }
+  /* Вариант из одной картинки: вместо названия его номер, серым */
+  .pui-poll-label-none { color: var(--pui-muted); font-weight: 400; }
+  .pui-poll-option[data-leader] .pui-poll-label, .pui-poll-option[data-leader] .pui-poll-percent { font-weight: 600; }
+  .pui-poll-verdict > .pui-icon { display: inline-block; margin-left: 6px; vertical-align: -3px; }
+  .pui-poll-trophy { color: var(--pui-foreground-yellow); }
+  .pui-poll-note { color: var(--pui-muted); font-size: 12px; line-height: 16px; font-weight: 400; overflow-wrap: anywhere; }
+  .pui-poll-count { flex: none; color: var(--pui-muted); font-size: 13px; font-weight: 400; white-space: nowrap; }
+  .pui-poll-percent { flex: none; min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+  /* Картинка варианта в строке: квадрат 40 у правого края, открывается крупно */
+  .pui-poll-thumb { position: absolute; top: 50%; right: 4px; width: 40px; height: 40px; padding: 0; overflow: hidden; translate: 0 -50%; border: 0; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); cursor: zoom-in; }
+  .pui-poll-thumb > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* Плитка: картинка сверху, отметка на её левом углу, под картинкой название и доля друг под другом: в узкой плитке
+     названию нужна вся ширина, рядом с кружком и процентом оно ломалось по буквам */
+  .pui-poll-image { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--pui-accent); }
+  .pui-poll-card > .pui-poll-line { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 40px; padding: 8px 10px; }
+  .pui-poll-card .pui-poll-text { flex: none; width: 100%; }
+  .pui-poll-card .pui-poll-label { overflow-wrap: break-word; }
+  .pui-poll-card .pui-poll-percent { min-width: 0; text-align: left; color: var(--pui-muted); font-size: 13px; line-height: 18px; font-weight: 400; }
+  .pui-poll-card[data-voted] .pui-poll-percent, .pui-poll-card[data-leader] .pui-poll-percent { color: var(--pui-foreground); font-weight: 600; }
+  .pui-poll-mark-over { position: absolute; top: 8px; left: 8px; z-index: 1; box-shadow: var(--pui-shadow-sm); }
+  .pui-poll-mark-over.pui-poll-mark-none { display: none; }
+  .pui-poll-option[aria-busy="true"] .pui-poll-mark-over { border-color: var(--pui-border); background: var(--pui-card); }
+  .pui-poll-item > .pui-poll-zoom { position: absolute; top: 6px; right: 6px; background: var(--pui-card); box-shadow: var(--pui-shadow-sm); }
+  /* Свой вариант: строка того же роста пунктиром, плюс на месте кружка */
+  .pui-poll-add { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 6px 0 14px; border: 1px dashed var(--pui-border-accent); border-radius: var(--pui-radius-m); transition: border-color 0.15s var(--pui-ease); }
+  .pui-poll-add:focus-within { border-style: solid; border-color: var(--pui-foreground-primary); }
+  .pui-poll-plus { display: flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; color: var(--pui-muted); }
+  .pui-poll-add-input { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; outline: 0; background: none; color: var(--pui-foreground); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; }
+  .pui-poll-add-input::placeholder { color: var(--pui-muted); font-weight: 400; }
+  .pui-poll-add > .pui-button { flex: none; margin-right: 8px; }
+  @media (hover: hover) {
+    /* Наведение как у строки списка в карточке. В тёмной теме оттенок прозрачный и ложится и на заливку: доля остаётся видна */
+    .pui-poll-option:hover:enabled { border-color: var(--pui-border-elevated); background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }
+    .pui-poll-option:hover:enabled .pui-poll-bar { background-image: linear-gradient(light-dark(transparent, var(--pui-card-accent)), light-dark(transparent, var(--pui-card-accent))); }
+    .pui-poll-add:hover:not(:focus-within) { border-color: var(--pui-border-elevated); }
+  }
+  @media (pointer: coarse) {
+    .pui-poll-line { min-height: 50px; }
+  }
+  @container pui (max-width: 511.98px) {
+    .pui-poll-line > .pui-poll-voters, .pui-poll-line > .pui-poll-count { display: none; }
+    .pui-poll-line { gap: 10px; padding-inline: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pui-poll-bar, .pui-poll-option, .pui-poll-mark { transition: none; }
   }
 }

@@ -398,6 +398,8 @@ actions:
 
         You cannot leave if an employee is held in the chat by a linked tag: the method responds `403` until the tag is taken off the employee or off the chat. For a guest and a multi-guest the method also responds `403`, whatever their role in the chat. You cannot leave a direct message: the method responds `400` with the `personal_chat` code. For a thread the method responds `403`: you leave a thread with the [Remove chat member](DELETE /chats/{id}/members/{user_id}) method and your own ID, under the same rules as removing and with the `chat_members:write` scope. You can leave an archived chat, though.
 
+        The chat's bots get the `chat_member_remove` event, and the audit log gets the `user_chat_leave` event, where `initiator_id` is the one who left.
+
         You can come back to a public chat on your own, and to a private one only if one of the members adds you back. Another employee is taken out by [Remove chat member](DELETE /chats/{id}/members/{user_id}).
   - target: $.paths['/chats/{id}/leave'].delete.parameters[?(@.name=='id')]
     update:
@@ -1021,6 +1023,8 @@ actions:
         An expiry that an employee names in words — "until three", "until the end of the day" — is exactly `expires_at`, not a part of the caption. It is counted in the employee's time zone, and the zone arrives in [Own profile](GET /profile).
 
         The emoji and the caption are required only when there is no status yet. The emoji must be exactly one, with no text around it, and the caption no longer than 50 characters.
+
+        Away mode can be set without an emoji and a caption: pass `is_away: true` without them. If they are already set and only the mode is needed, pass both fields as empty strings together with `is_away: true`. In the response `emoji` and `title` are then empty strings too. You cannot turn such a mode off with `is_away: false`, the method responds `400` with the `blank` code: delete the status instead.
   - target: $.paths['/profile/status'].delete
     update:
       description: |-
@@ -1431,6 +1435,8 @@ actions:
         An expiry named in words is `expires_at`, not a part of the caption, and it is counted in the time zone of the employee the status is set for.
 
         The emoji and the caption are required only when there is no status yet. The emoji must be exactly one, with no text around it, and the caption no longer than 50 characters.
+
+        Away mode can be set without an emoji and a caption: pass `is_away: true` without them. If they are already set and only the mode is needed, pass both fields as empty strings together with `is_away: true`. In the response `emoji` and `title` are then empty strings too. You cannot turn such a mode off with `is_away: false`, the method responds `400` with the `blank` code: delete the status instead.
 
         Your own status is set by the [New own status](PUT /profile/status) method — it is available to all roles and to bots.
   - target: $.paths['/users/{user_id}/status'].put.parameters[?(@.name=='user_id')]
@@ -2160,7 +2166,7 @@ actions:
         chat_renamed: Chat renamed
         chat_permission_changed: Chat access permissions changed
         user_chat_join: User joined the chat
-        user_chat_leave: "Member removed from the chat or made a guest. Leaving on one's own is not logged, and dropping out with a tag is logged as `user_removed_from_tag` or `tag_removed_from_chat`."
+        user_chat_leave: "Member left the chat on their own, was removed from it or made a guest. Dropping out with a tag is logged as `user_removed_from_tag` or `tag_removed_from_chat`."
         tag_added_to_chat: Tag added to chat
         tag_removed_from_chat: Tag removed from chat
         message_updated: Message edited
@@ -2429,7 +2435,7 @@ actions:
         button_click: Button clicked
         message_link_shared: A link was shared in a message (for unfurl)
         chat_member_add: Member added to chat
-        chat_member_remove: Member removed from chat
+        chat_member_remove: Member removed from the chat or left on their own
         company_member_invite: Employee invited to the company
         company_member_confirm: Employee confirmed the invitation
         company_member_suspend: Employee suspended
@@ -4165,10 +4171,10 @@ actions:
       description: Status update request
   - target: $.components.schemas.StatusUpdateRequest.properties.status.properties.emoji
     update:
-      description: "Status emoji character. Required if there is no status yet. An emoji in text form (without U+FE0F or with U+FE0E) is saved and returned with U+FE0F. An empty value responds `400` with the `blank` code, several emoji with the `invalid` code, text instead of an emoji or next to it with the `wrong_emoji` code."
+      description: "Status emoji character. Required if there is no status yet, except for away mode. An emoji in text form (without U+FE0F or with U+FE0E) is saved and returned with U+FE0F. An empty value is allowed only together with an empty `title` and away mode, otherwise the response is `400` with the `blank` code, several emoji are rejected with the `invalid` code, text instead of an emoji or next to it with the `wrong_emoji` code."
   - target: $.components.schemas.StatusUpdateRequest.properties.status.properties.title
     update:
-      description: Status text. Required if there is no status yet.
+      description: "Status text. Required if there is no status yet, except for away mode. An empty value is allowed on the same terms as for `emoji`."
   - target: $.components.schemas.StatusUpdateRequest.properties.status.properties.expires_at
     update:
       description: "Status expiration date and time (ISO-8601). An offset such as `+03:00` is taken into account, and a time without an offset is read as UTC. `null` removes the expiry: the status will not be cleared on its own."
@@ -4724,6 +4730,7 @@ actions:
         restricted_bot_tag_denied: Only a bot that any employee can add to a chat can be added to a tag
         bot_changed_concurrently: "The bot's settings changed during the request: retry it"
         timeout: "Search did not finish in time: narrow the query and retry"
+        voice_messages_disabled: "Voice messages are forbidden in the workspace: a file with `file_type: voice` cannot be sent"
         daily_invites_limit: "The free workspace has used up its daily limit of invitation emails: the remainder and the reset time come in `payload`"
         webhook_url_invalid: The webhook address has to be a URL with the `http` or `https` protocol and a host name
         webhook_url_unresolved: The IP address of the domain in the webhook address could not be determined
@@ -6354,7 +6361,7 @@ actions:
       description: "Description for a person"
   - target: $.components.schemas.AppPermissionItem.properties.scope
     update:
-      description: "Scope, host or event. A frontend host, a webhook and a key have the `browser:`, `webhook:` or `secret:` prefix."
+      description: "Scope, host or event. A frontend host, a webhook and a key have the `browser:`, `webhook:` or `secret:` prefix, a device, a connector and a proxy have `device:`, `connector:` or `proxy:`."
   - target: $.components.schemas.AppPermissionItem.properties.new
     update:
       description: "Appeared or changed in this version. The first version has no marks."
@@ -6386,7 +6393,7 @@ actions:
         query: "Query: reads the database"
         mutation: "Mutation: changes the database"
         action: "Action: network, Pachca, files and calls of other functions"
-        job: "Scheduled job"
+        job: "Job: an external call that runs at most once"
         webhook: "Webhook: takes requests from an external service"
         pachcaEvent: "Pachca event handler"
   - target: $.components.schemas.AppEntryRights
@@ -6523,7 +6530,7 @@ actions:
         bot: "A scope of the app's bot"
         user: "A scope on behalf of the user"
         event: "A Pachca event the bot is subscribed to"
-        net: "Network: a request host, a frontend host, a webhook, an external service key or pages open without sign-in"
+        net: "Network and devices: a request host, a frontend host, a webhook, an external service key, a connector, a proxy, the camera, the microphone or geolocation"
         warn: "A warning, for example about a dangerous combination of scopes"
   - target: $.components.schemas.AppLogKind
     update:
@@ -6536,6 +6543,8 @@ actions:
         csp: "The app frontend broke the browser restrictions"
         event: "A Pachca event for the app: accepted or not, the reason is in `reason`"
         platform: "A version upload or its refusal (the refusal code is in `reason`), a platform warning about the version"
+        api: "A call of a function through the external API"
+        access: "Access reset after an audience or role change: the number of employees and closed connections"
   - target: $.paths['/apps/{id}/access'].get
     update:
       description: |-

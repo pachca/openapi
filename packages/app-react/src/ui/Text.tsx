@@ -5,9 +5,9 @@ import { cx } from "./internal/cx.js";
 export interface TextProps extends Base {
   /** Текст. Переводы строк внутри строки сохраняются */
   children?: ReactNode;
-  /** Цвет: `muted` для пояснений, `red` для ошибки или просрочки, `green` для успеха. @default "default" */
-  tone?: "default" | "muted" | "red" | "green";
-  /** Размер: `sm` 13, `md` 14, `lg` 16. @default "md" */
+  /** Цвет: `muted` для пояснений, `primary` цветом ссылок для отметки вроде роли «админ», `red` для ошибки или просрочки, `green` для успеха. @default "default" */
+  tone?: "default" | "muted" | "primary" | "red" | "green";
+  /** Размер: `sm` 13, `md` 14, `lg` 16. Главный текст записи в панели `Sheet` это её `heading`. @default "md" */
   size?: "sm" | "md" | "lg";
   /** Выделить насыщенностью */
   strong?: boolean;

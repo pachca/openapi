@@ -45,12 +45,17 @@ const ok = definePreview(api, {
       send: ({ text }) => ({ words: text.split(" ").length }),
     },
   },
+  time: "10:30",
   shots: [
-    { path: "/", name: "notes" },
+    { path: "/", name: "notes", time: "21:40" },
     { path: "/notes/1", actor: { id: "2", role: "user" }, data: { notes: { list: [] } }, click: ["Добавить"] },
   ],
 });
 const id = (owner: string) => (owner ? 3 : 4);
+
+// Поле результата, где бывает undefined, в примере можно не писать
+const optional = { m: { list: query({ docs: "Люди", callers: { ui: true }, args: {}, handler: async () => [{ name: "Анна", src: undefined as string | undefined }] }) } };
+definePreview(anyApi as unknown as ApiFromModules<typeof optional> & { _jobs: JobsApi }, { data: { m: { list: [{ name: "Анна" }] } } });
 
 // pending и fail годятся для любого вида, модуль только с мутациями можно не писать
 definePreview(api, { data: { notes: { list: pending, get: fail("nope", "Нет", 404), add: pending, send: fail("mail", "Почта") } } });

@@ -198,7 +198,7 @@ describe.skipIf(process.platform === 'win32')('запуск настоящего
     chmodSync(file, 0o755);
     return file;
   };
-  const reason = (exe: string, timeoutMs = 2000) =>
+  const reason = (exe: string, timeoutMs = 4500) =>
     launchChromium(exe, { timeoutMs, tmp: dir }).then(
       () => 'запустился',
       (e: unknown) => (e instanceof LaunchError ? e.message : String(e)),

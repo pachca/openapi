@@ -12,11 +12,11 @@ export interface EmptyProps extends Base<HTMLDivElement> {
   /** Значок над заголовком */
   icon?: IconName;
   /** `Button` с первым шагом, можно несколько */
-  action?: ReactNode;
+  actions?: ReactNode;
 }
 
 /** Пустое состояние списка или экрана: что здесь будет и с чего начать. */
-export function Empty({ title, description, icon, action, className, style, id, ref }: EmptyProps) {
+export function Empty({ title, description, icon, actions, className, style, id, ref }: EmptyProps) {
   return (
     <div ref={ref} id={id} style={style} className={cx("pui-empty", className)}>
       {icon && (
@@ -28,7 +28,7 @@ export function Empty({ title, description, icon, action, className, style, id, 
         <p className="pui-empty-title">{title}</p>
         {description && <div className="pui-empty-description">{description}</div>}
       </div>
-      {action && <div className="pui-empty-actions">{action}</div>}
+      {actions && <div className="pui-empty-actions">{actions}</div>}
     </div>
   );
 }

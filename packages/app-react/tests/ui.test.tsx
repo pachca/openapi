@@ -54,16 +54,17 @@ const Link = ({ to, onClick, ...rest }: ComponentProps<"a"> & { to: string }) =>
 test("из @pachca/app-react/ui видно всё, что обещано, и ничего лишнего", () => {
   expect(Object.keys(ui).sort()).toEqual(
     [
-      ["Page", "Toolbar", "Stack", "Row", "Grid", "Heading", "Text", "Divider", "Markdown", "ExpandableText"],
-      ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Kbd", "CopyButton"],
-      ["Tabs", "NavTabs", "NavTab", "Filter", "FilterMulti", "Accordion", "Collapsible"],
-      ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
-      ["Select", "Combobox", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "SegmentedControl", "FileInput"],
-      ["List", "ListItem", "LoadMore", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "Steps"],
-      ["Tag", "Badge", "Dot", "Avatar", "AvatarGroup", "Person", "PersonCard", "EmojiIcon"],
-      ["BarChart", "LineChart", "DonutChart", "Sparkline"],
-      ["CalendarMonth", "CalendarWeek", "Timeline", "weekStart"],
-      ["Dialog", "Sheet", "confirm", "toast", "Banner", "Empty", "Loading", "Spinner", "Skeleton", "ErrorScreen", "errorText", "Icon"],
+      ["Page", "Toolbar", "Stack", "Row", "Grid", "Split", "Heading", "Text", "Divider", "Markdown", "ExpandableText"],
+      ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Kbd", "CopyButton", "ButtonGroup"],
+      ["Tabs", "NavTabs", "Accordion", "Collapsible", "Breadcrumb", "Sidebar"],
+      ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "AnswersInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
+      ["Select", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "Segments", "FileInput"],
+      ["List", "ListItem", "LoadMore", "Pagination", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "BarList", "Steps", "Poll"],
+      ["Whiteboard", "WhiteboardPreview", "WhiteboardTemplateInput", "whiteboardVotes", "applyWhiteboardChanges", "copyWhiteboardItems"],
+      ["Badge", "Counter", "Tag", "Dot", "Avatar", "AvatarGroup", "Person", "PersonCard", "EmojiIcon"],
+      ["BarChart", "LineChart", "DonutChart", "PieChart", "RadialChart", "RadarChart", "Sparkline"],
+      ["Calendar", "calendarRange", "weekStart"],
+      ["Dialog", "Sheet", "Drawer", "Command", "ContextMenu", "HoverCard", "OtpInput", "Carousel", "CodeBlock", "Message", "Bubble", "MessageDivider", "MessageInput", "Attachment", "Gallery", "Lightbox", "MessageList", "ActivityLog", "Questionnaire", "confirm", "toast", "Banner", "Empty", "Loading", "Spinner", "Skeleton", "ErrorScreen", "errorText", "Icon"],
     ]
       .flat()
       .sort()
@@ -160,7 +161,7 @@ function App() {
     <Page actions={<Button onClick={() => setAdding(true)}>Заявка</Button>}>
       <Banner>Две заявки</Banner>
       <Table
-        label="Заявки"
+        ariaLabel="Заявки"
         rows={rows}
         rowKey={(row) => row.id}
         columns={[
@@ -168,12 +169,12 @@ function App() {
           {
             title: "Действия",
             hideTitle: true,
-            cell: (row) => <Menu trigger={<IconButton icon="ellipsis" label={`Действия: ${row.title}`} />} items={[{ label: "Удалить", tone: "red", onSelect: () => remove(row) }]} />,
+            cell: (row) => <Menu trigger={<IconButton icon="ellipsis" label={`Действия: ${row.title}`} />} items={[{ label: "Удалить", danger: true, onSelect: () => remove(row) }]} />,
           },
         ]}
       />
       <Board
-        label="Доска"
+        ariaLabel="Доска"
         items={rows}
         columns={[
           { id: "new", title: "Новые" },

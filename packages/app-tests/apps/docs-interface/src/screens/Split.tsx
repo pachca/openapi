@@ -11,7 +11,7 @@ export function SplitScreen() {
 
   return (
     <Grid min={280}>
-      <List label="Заявки">
+      <List ariaLabel="Заявки">
         {requests?.map((r) => (
           <ListItem key={r._id} title={r.title} onClick={() => setSelected(r._id)} />
         ))}

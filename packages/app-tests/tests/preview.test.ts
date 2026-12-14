@@ -44,7 +44,7 @@ describe('preview: экраны в браузере', () => {
 
       const stand = await fetch(url);
       expect(stand.status).toBe(200);
-      expect(await stand.text()).toContain('<title>Отпуска отдела · просмотр</title>');
+      expect(await stand.text()).toContain('<title>Отпуска и dayoff · просмотр</title>');
 
       const page = await fetch(`${origin}/`);
       expect(page.headers.get('content-security-policy')).toContain("script-src 'self'");
@@ -71,7 +71,7 @@ describe('preview: экраны в браузере', () => {
 describe('preview.ts сверяется с функциями', () => {
   test('переименованная функция: check и preview --shots с кодом 3 называют preview.ts, отчёта прошлого запуска нет', async () => {
     const dir = copy('docs-vacations', 'preview-drift');
-    patch(dir, 'preview.ts', 'inMonth: ({ month }) =>', 'inMonthOld: ({ month }) =>');
+    patch(dir, 'preview.ts', 'inRange: (range) =>', 'inRangeOld: (range) =>');
     // отчёт прошлого чистого запуска: после отказа проверки его быть не должно
     mkdirSync(join(dir, '.preview'), { recursive: true });
     writeFileSync(join(dir, '.preview', 'report.txt'), 'Снимков 1 в .preview, проблем нет. Код 0\n');
@@ -149,12 +149,12 @@ describe('preview --shots', () => {
     return { r, rep, problems: (view: string) => rep.shots[0]!.views.find((v) => v.view === view)!.problems };
   };
 
-  test('docs-vacations в 350 и на телефоне: 10 снимков, проблем нет, на телефоне касание', (ctx) => {
+  test('docs-vacations в 350 и на телефоне: 12 снимков, проблем нет, на телефоне касание', (ctx) => {
     if (!browser) return ctx.skip();
     expect(first.code, shown(first)).toBe(0);
     const rep = report(dir);
     expect(rep.problems).toBe(0);
-    expect(rep.shots.map((s) => s.name)).toEqual(['calendar', 'new', 'empty', 'loading', 'error']);
+    expect(rep.shots.map((s) => s.name)).toEqual(['calendar', 'new', 'person', 'empty', 'loading', 'error']);
     const pngs = readdirSync(join(dir, '.preview')).filter((f) => f.endsWith('.png'));
     expect(pngs.sort()).toEqual(rep.shots.flatMap((s) => [`${s.name}.panel.png`, `${s.name}.phone.png`]).sort());
     for (const shot of rep.shots)
@@ -163,7 +163,7 @@ describe('preview --shots', () => {
         expect(v.touch, v.file).toBe(v.view === 'phone');
       }
     expect(first.stdout).toBe(readFileSync(join(dir, '.preview', 'report.txt'), 'utf8'));
-    expect(first.stdout).toContain('Снимков 10 в .preview, проблем нет. Код 0');
+    expect(first.stdout).toContain('Снимков 12 в .preview, проблем нет. Код 0');
   });
 
   test('второй запуск: тот же отчёт, кроме браузера', async (ctx) => {
@@ -185,7 +185,7 @@ describe('preview --shots', () => {
   test('экран падает: ошибка на странице с местом в src/', async (ctx) => {
     if (!browser) return ctx.skip();
     const { problems } = await broken('throw', (d) =>
-      patch(d, 'src/screens/Calendar.tsx', 'export function Calendar() {', 'export function Calendar() {\n  if (globalThis.location) throw new Error("сломано для проверки");'),
+      patch(d, 'src/screens/Calendar.tsx', 'export function CalendarScreen() {', 'export function CalendarScreen() {\n  if (globalThis.location) throw new Error("сломано для проверки");'),
     );
     const console = problems('panel').filter((p) => p.kind === 'console');
     expect(console.length).toBeGreaterThan(0);
@@ -195,7 +195,7 @@ describe('preview --shots', () => {
   test('шаг без кнопки: click с тем, что есть на экране', async (ctx) => {
     if (!browser) return ctx.skip();
     const { problems } = await broken('click', (d) => patch(d, 'preview.ts', '{ path: "/", name: "calendar" }', '{ path: "/", name: "calendar", click: ["Нет такой"] }'));
-    expect(problems('panel')).toContainEqual(expect.objectContaining({ kind: 'click', step: 1, label: 'Нет такой', candidates: expect.arrayContaining(['Отпуск']) }));
+    expect(problems('panel')).toContainEqual(expect.objectContaining({ kind: 'click', step: 1, label: 'Нет такой', candidates: expect.arrayContaining(['Добавить']) }));
   });
 
   test('картинка с хоста не из manifest.browser: csp, как в Пачке', async (ctx) => {

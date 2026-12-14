@@ -24,10 +24,10 @@ export function Tracker() {
       ) : (
         <>
           <Button onClick={async () => setFound(await issues({}))}>Мои задачи</Button>
-          <Button variant="ghost" onClick={tracker.disconnect}>Выйти из трекера</Button>
+          <Button onClick={tracker.disconnect}>Выйти из трекера</Button>
         </>
       )}
-      {found && <List label="Задачи">{found.map((i) => <ListItem key={i.id} title={i.title} />)}</List>}
+      {found && <List ariaLabel="Задачи">{found.map((i) => <ListItem key={i.id} title={i.title} />)}</List>}
     </Card>
   );
 }

@@ -129,7 +129,7 @@ describe('выбор снимков', () => {
     expect(planned).toEqual([shot('notes', '/notes', [], false), { ...shot('notes-2', '/notes'), source: 'notes' }]);
     const s = fakeShooter({});
     const r = await shoot({ origin: ORIGIN, shooter: s, shots: planned, views: ['panel'] });
-    expect([...s.log.urls].sort()).toEqual([`${ORIGIN}/_pachca/shot/?to=%2Fnotes&theme=light&controls=10,20,84,36`, `${ORIGIN}/_pachca/shot/notes?theme=light&controls=10,20,84,36`]);
+    expect([...s.log.urls].sort()).toEqual([`${ORIGIN}/_pachca/shot/?to=%2Fnotes&theme=light&controls=12,20,84,36`, `${ORIGIN}/_pachca/shot/notes?theme=light&controls=12,20,84,36`]);
     expect(r.shots.map((x) => x.views[0]!.file)).toEqual(['.preview/notes.panel.png', '.preview/notes-2.panel.png']);
   });
 
@@ -174,10 +174,10 @@ describe('снимки', () => {
     expect(s.log.closed).toBe(12);
     expect(s.log.maxBusy).toBeLessThanOrEqual(3);
     expect(s.log.shooterClosed).toBe(false);
-    expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/a?theme=dark&controls=10,20,84,36`);
+    expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/a?theme=dark&controls=12,20,84,36`);
     // Мобильное приложение без кнопок Пачки поверх угла, сайдбар и окно с ними
     expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/?to=%2Fx%2Fy&theme=light`);
-    expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/?to=%2Fx%2Fy&theme=light&controls=10,20,84,36`);
+    expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/?to=%2Fx%2Fy&theme=light&controls=12,20,84,36`);
     expect(s.log.opened.filter((o) => o.touch)).toEqual([{ width: 390, height: 844, scale: 2, touch: true, theme: 'light' }, { width: 390, height: 844, scale: 2, touch: true, theme: 'light' }, { width: 390, height: 844, scale: 2, touch: true, theme: 'light' }]);
     const v = r.shots[0]!.views[0]!;
     expect(v).toEqual({ view: 'panel', file: '.preview/a.panel.png', width: 350, height: 720, scale: 2, touch: false, theme: 'light', scrollBelow: 0, problems: [], notes: [], png: PNG });
@@ -187,7 +187,7 @@ describe('снимки', () => {
   test('шаги: найденная кнопка нажимается, ненайденная останавливает шаги, снимок всё равно сделан', async () => {
     const s = fakeShooter({ new: { targets: { 'Отпуск': { x: 10, y: 20 } } } });
     const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('new', '/', ['Отпуск', 'Нет такой', 'Сохранить'])], views: ['panel'], settleMs: 300 });
-    expect(s.log.clicks).toEqual([{ url: `${ORIGIN}/_pachca/shot/new?theme=light&controls=10,20,84,36`, x: 10, y: 20 }]);
+    expect(s.log.clicks).toEqual([{ url: `${ORIGIN}/_pachca/shot/new?theme=light&controls=12,20,84,36`, x: 10, y: 20 }]);
     const v = r.shots[0]!.views[0]!;
     expect(v.problems).toEqual([{ kind: 'click', step: 2, label: 'Нет такой', candidates: ['Назад'] }]);
     expect(v.png).toBe(PNG);
@@ -288,12 +288,19 @@ describe('снимки', () => {
   test('экран не успокоился: снимок как есть и unsettled, сбой перехода: проблема без PNG', async () => {
     const s = fakeShooter({ a: { probe: { quiet: false } }, b: { fail: 'страница не открылась: net::ERR_CONNECTION_REFUSED' }, c: { probe: { motion: false } } });
     const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('a'), shot('b'), shot('c')], views: ['panel'], settleMs: 60 });
-    expect(r.shots[0]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60 }]);
+    expect(r.shots[0]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60, why: 'экран перерисовывается без остановки (таймеру хватает раза в секунду, движение отдайте CSS)' }]);
     // короткая анимация не доиграла: тоже ждём
-    expect(r.shots[2]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60 }]);
+    expect(r.shots[2]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60, why: 'анимация ещё идёт' }]);
     expect(r.shots[0]!.views[0]!.png).toBe(PNG);
     expect(r.shots[1]!.views[0]!.problems).toEqual([{ kind: 'console', message: 'снимок не получился: страница не открылась: net::ERR_CONNECTION_REFUSED' }]);
     expect(r.shots[1]!.views[0]!.png).toBeUndefined();
+  });
+
+  test('загрузка на экране: ждём, пока DOM молчит меньше секунды, а загрузка, что держится при молчащем DOM, и есть снимок', async () => {
+    const s = fakeShooter({ fresh: { probe: { loading: true, quietFor: 200 } }, lasting: { probe: { loading: true, quietFor: 1200 } } });
+    const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('fresh'), shot('lasting')], views: ['panel'], settleMs: 60 });
+    expect(r.shots[0]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60, why: 'на экране загрузка' }]);
+    expect(r.shots[1]!.views[0]!.problems).toEqual([]);
   });
 });
 
@@ -321,7 +328,7 @@ describe('отчёт', () => {
     expect(line({ kind: 'csp', directive: 'img-src', blocked: 'https://example.com/x.png' })).toBe(
       'https://example.com/x.png закрыт и в Пачке (img-src): хосты экранов перечисляют в browser.ts',
     );
-    expect(line({ kind: 'unsettled', ms: 5000 })).toBe('экран не успокоился за 5 с: снимок сделан как есть');
+    expect(line({ kind: 'unsettled', ms: 5000, why: 'картинка ещё загружается' })).toBe('экран не успокоился за 5 с, картинка ещё загружается: снимок сделан как есть');
   });
 
   test('текст и JSON: заголовок, файл за файлом, вызовы без примеров, итог с кодом, PNG отдельно', async () => {

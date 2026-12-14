@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Button } from "../Button.js";
+import { ButtonGroup } from "../ButtonGroup.js";
 import { IconButton } from "../IconButton.js";
 import { cx } from "./cx.js";
 
@@ -14,35 +15,40 @@ export interface ScheduleStep {
 
 interface ScheduleHeadProps {
   titleId: string;
-  /** Заголовок: месяц, неделя, день. Два вида с классами, если узкий вид пишет другое */
+  /** Заголовок: месяц и год */
   title: ReactNode;
+  /** Вторая строка под заголовком: какие дни видны. Два вида с классами, если узкий вид пишет другое */
+  range?: ReactNode;
   steps: readonly ScheduleStep[];
-  /** Кнопка «Сегодня», когда сегодняшний день не виден */
-  today?: { onClick: () => void; className?: string | undefined } | undefined;
+  /** «Сегодня» между стрелками */
+  onToday: () => void;
   actions?: ReactNode;
 }
 
-/** Строка над календарём: стрелки, заголовок, «Сегодня» и кнопки приложения справа. */
-export function ScheduleHead({ titleId, title, steps, today, actions }: ScheduleHeadProps) {
+/** Панель над календарём, строка как в настройках: слева месяц и видимые дни, справа «‹ Сегодня ›» и кнопки.
+ *  Всё управление прижато к правому краю и не сдвигается, когда подписи меняют длину. */
+export function ScheduleHead({ titleId, title, range, steps, onToday, actions }: ScheduleHeadProps) {
   return (
     <div className="pui-sched-head">
-      <div className="pui-sched-nav">
-        {steps.map((step) => (
-          <IconButton key={step.prev} icon="chevron-left" label={step.prev} className={step.className} onClick={step.onPrev} />
-        ))}
+      <span className="pui-sched-name">
         <span id={titleId} className="pui-sched-title" aria-live="polite">
           {title}
         </span>
+        {range && <span className="pui-sched-range">{range}</span>}
+      </span>
+      <div className="pui-sched-tools">
+        {/* У недели по часам два набора: стрелки листают недели, в узком месте дни. Лишний прячет CSS */}
         {steps.map((step) => (
-          <IconButton key={step.next} icon="chevron-right" label={step.next} className={step.className} onClick={step.onNext} />
+          <ButtonGroup key={step.prev} ariaLabel="Период" className={cx("pui-sched-nav", step.className)}>
+            <IconButton icon="chevron-left" label={step.prev} size={36} onClick={step.onPrev} />
+            <Button className="pui-sched-today" onClick={onToday}>
+              Сегодня
+            </Button>
+            <IconButton icon="chevron-right" label={step.next} size={36} onClick={step.onNext} />
+          </ButtonGroup>
         ))}
+        {actions && <div className="pui-sched-actions">{actions}</div>}
       </div>
-      {today && (
-        <Button size="sm" className={cx("pui-sched-today", today.className)} onClick={today.onClick}>
-          Сегодня
-        </Button>
-      )}
-      {actions && <div className="pui-sched-actions">{actions}</div>}
     </div>
   );
 }

@@ -1,36 +1,26 @@
-import { Link } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@pachca/app-react";
-import { Card, Empty, Form, Input, List, ListItem, Page, Text, useForm } from "@pachca/app-react/ui";
+import { useState } from "react";
+import { useQuery } from "@pachca/app-react";
+import { Empty, List, ListItem, Text } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
+import { NoteSheet } from "../NoteSheet";
+
+const day = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" });
 
 export function NotesScreen() {
-  const notes = useQuery(api.notes.list);
-  const add = useMutation(api.notes.add).withOptimisticUpdate((store, { text }) => {
-    const list = store.getQuery(api.notes.list, {});
-    if (list) store.setQuery(api.notes.list, {}, [{ _id: -Date.now(), _creationTime: Date.now(), text, owner: "" } as (typeof list)[number], ...list]);
-  });
-  const form = useForm({ text: "" });
-
-  const submit = async () => {
-    await add(form.values);
-    form.reset();
-  };
-
+  const notes = useQuery(api.notes.list); // undefined, пока грузится: список сам показывает загрузку
+  const [openId, setOpenId] = useState<number>();
+  const open = notes?.find((note) => note._id === openId);
   return (
-    <Page width="narrow">
-      <Card>
-        <Form submit="Добавить" onSubmit={submit}>
-          <Input label="Новая заметка" hideLabel placeholder="Новая заметка" required maxLength={200} {...form.field("text")} />
-        </Form>
-      </Card>
-      <List label="Заметки" empty={<Empty title="Заметок пока нет" description="Напишите первую в поле выше" />}>
+    <>
+      <List ariaLabel="Заметки" empty={<Empty icon="file-text" title="Заметок пока нет" description="Добавьте первую кнопкой вверху. Её увидите только вы" />}>
         {notes?.map((note) => (
-          <ListItem key={note._id} title={note.text} render={<Link to="/notes/$id" params={{ id: String(note._id) }} />} />
+          <ListItem key={note._id} title={note.text} meta={day.format(note._creationTime)} onClick={() => setOpenId(note._id)} />
         ))}
       </List>
       <Text tone="muted" size="sm">
         Из чата с ботом приложения заметку добавляет сообщение «/note» с текстом. <a href="https://dev.pachca.com/guides/apps/bot">Как добавить бота</a>
       </Text>
-    </Page>
+      {open && <NoteSheet note={open} onClose={() => setOpenId(undefined)} />}
+    </>
   );
 }

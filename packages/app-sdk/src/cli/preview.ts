@@ -122,7 +122,7 @@ async function buildSite(io: Io, mode: string): Promise<PreviewSite> {
     io,
     'сборка',
     (log) => previewBuild(io.cwd, checked.functions ?? {}, { mode, log: (m) => (warnings.push(m), log(m)) }),
-    (s) => (s.hasPreview ? 'экраны и примеры preview.ts' : 'экраны, preview.ts нет'),
+    (s) => (s.hasPreview ? 'экраны и примеры preview.ts' : s.stub ? 'страница из public/' : 'экраны, preview.ts нет'),
   );
   for (const w of warnings) warn(w);
   return site;
@@ -205,7 +205,7 @@ async function serveSite(io: Io, site: PreviewSite, port: number | undefined, sp
   // Через /_pachca/shot/?to= адрес стирает снимок, выбранный раньше на стенде: приложение целиком с общими ответами
   io.err(`    Приложение целиком: ${o}/_pachca/shot/?to=/&theme=light · ${o}/_pachca/shot/?to=/&theme=dark\n`);
   if (names.length) io.err(`    Снимки из preview.ts: ${o}/_pachca/shot/<имя> (${names.join(', ')})\n`);
-  if (!site.hasPreview) io.err(`  ${c.cyan('!')} preview.ts нет: экраны без примеров ответов, пример в AGENTS.md («Проверка и отладка»)\n`);
+  if (!site.hasPreview && !site.stub) io.err(`  ${c.cyan('!')} preview.ts нет: экраны без примеров ответов, пример в AGENTS.md («Проверка и отладка»)\n`);
   io.err('    Функции не выполняются: ответы из preview.ts. В Пачку ничего не уходит. После правок остановите и запустите снова.\n');
   io.out(`${stand}\n`);
   openBrowser(io, stand);
@@ -235,7 +235,7 @@ async function shootSite(
         }),
       shotsDetail,
     );
-    const text = { title: site.title, hasPreview: site.hasPreview };
+    const text = { title: site.title, hasPreview: site.hasPreview || site.stub === true };
     const plain = previewFiles(result, { sdk: SDK_VERSION, mode: o.mode, ...text });
     // Снимки с --space-color и без него различаются по report.json и report.txt
     const files = space ? inSpace(plain, space.color, text) : plain;

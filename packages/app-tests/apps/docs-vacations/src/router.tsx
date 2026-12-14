@@ -1,8 +1,8 @@
 import { createRootRoute, createRouter } from "@tanstack/react-router";
 import { ErrorScreen } from "@pachca/app-react/ui";
-import { Calendar } from "./screens/Calendar";
+import { CalendarScreen } from "./screens/Calendar";
 
-const root = createRootRoute({ component: Calendar });
+const root = createRootRoute({ component: CalendarScreen });
 
 export const router = createRouter({
   routeTree: root,

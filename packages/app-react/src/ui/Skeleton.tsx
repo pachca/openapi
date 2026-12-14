@@ -8,7 +8,7 @@ export interface SkeletonProps extends Base<HTMLDivElement> {
   avatar?: boolean;
 }
 
-/** Серые полоски на месте текста, который загружается. Появляются не сразу, чтобы быстрый ответ не мигал. */
+/** Серые полоски на месте текста, который загружается. Видны сразу и пульсируют, как в Пачке. */
 export function Skeleton({ lines = 3, avatar = false, className, style, id, ref }: SkeletonProps) {
   return (
     <div ref={ref} id={id} style={style} className={cx("pui-skeleton", className)} role="img" aria-label="Загрузка">

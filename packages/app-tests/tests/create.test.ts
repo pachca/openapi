@@ -230,13 +230,13 @@ test('bin: в непустую папку отказ с подсказкой', (
   expect(r.stderr).toContain('npm create @pachca/app@latest');
 });
 
-test('bin: следующие шаги ведут сначала в копию', () => {
+test('bin: следующие шаги ведут сразу к загрузке приложения', () => {
   const made = tmp('create-steps');
   rmSync(made, { recursive: true, force: true });
   const r = runBin([made]);
   expect(r.status).toBe(0);
   const steps = [...r.stderr.matchAll(/npx pachca-app (\S+(?: --mode staging)?)/g)].map((m) => m[1]);
-  expect(steps).toEqual(['check', 'preview', 'ship --mode staging', 'ship']);
+  expect(steps).toEqual(['check', 'preview', 'ship']);
   expect(r.stderr).not.toContain('из примера');
   expect(r.stderr).not.toContain('описание примера');
 });
@@ -339,7 +339,7 @@ describe.concurrent('из готового приложения', () => {
 describe('снимки готовых приложений', () => {
   test.for(LIST)('$name: preview --shots в 350 и на телефоне без ошибок', async ({ name }, ctx) => {
     const made = tmp(`create-from-${name}`);
-    // Асинхронно, как в preview.test.ts: снимки шести примеров подряд через spawnSync держали процесс тестов больше минуты
+    // Асинхронно, как в preview.test.ts: снимки всех примеров подряд через spawnSync держали процесс тестов больше минуты
     const r = await new Promise<{ status: number | null; stdout: string; stderr: string }>((done) => {
       execFile(process.execPath, [sdkBin, 'preview', '--shots', '--view', 'panel,phone'], { cwd: made, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' }, timeout: 110_000, maxBuffer: 1 << 24 }, (error, stdout, stderr) =>
         done({ status: error ? (typeof error.code === 'number' ? error.code : null) : 0, stdout, stderr }),
@@ -433,7 +433,7 @@ test('bin: --from, следующие шаги с просмотром', () => {
   expect(r.status, r.stderr).toBe(0);
   const title = examples().find((e) => e.name === 'vacations')!.title;
   expect(r.stderr).toContain(`, из примера «${title}»`);
-  expect([...r.stderr.matchAll(/npx pachca-app (\S+(?: --mode staging)?)/g)].map((m) => m[1])).toEqual(['check', 'preview', 'ship --mode staging', 'ship']);
+  expect([...r.stderr.matchAll(/npx pachca-app (\S+(?: --mode staging)?)/g)].map((m) => m[1])).toEqual(['check', 'preview', 'ship']);
   expect(r.stderr).toContain('\n\nКак устроено приложение');
   expect(r.stderr).not.toContain('manifest.ts');
   expect(readFileSync(join(made, 'index.html'), 'utf8')).toContain('<title>Дежурства</title>');

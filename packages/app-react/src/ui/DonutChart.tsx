@@ -8,7 +8,7 @@ import { warnOnce } from "./internal/warn.js";
 
 export interface DonutChartProps<T> extends Base<HTMLElement> {
   /** Что на графике: подпись для экранного диктора и таблицы */
-  label: string;
+  ariaLabel: string;
   /** Части целого. Пока `undefined`, рисуется заготовка */
   data: readonly T[] | undefined;
   /** Название части */
@@ -37,25 +37,31 @@ interface Slice<T> {
 
 const MOST = 6; // больше частей не различить: мелкие складываются в «Другое»
 const RADIUS = 42;
-const ROUND = 2 * Math.PI * RADIUS;
+const PIE_RADIUS = 21; // обводка в 42 закрашивает круг до самого центра
 const LONG = 9; // длиннее в центре не помещается, тогда коротко: «1,2 млн ₽»
 
-/** Кольцо: из чего складывается целое, с суммой в центре и легендой с долями. */
-export function DonutChart<T>({
-  label,
+/** Кольцо: из чего складывается целое, с суммой в центре и легендой с долями. Сплошной круг без суммы рисует `PieChart`. */
+export function DonutChart<T>(props: DonutChartProps<T>) {
+  return <Ring {...props} />;
+}
+
+/** Общий рисунок кольца `DonutChart` и круга `PieChart`. @internal */
+export function Ring<T>({
+  ariaLabel: label,
   data,
   category,
   value,
   tone,
   format = "number",
   centerLabel = "Всего",
+  pie = false,
   onClick,
   empty = "Нет данных",
   className,
   style,
   id,
   ref,
-}: DonutChartProps<T>) {
+}: DonutChartProps<T> & { pie?: boolean }) {
   const ring = useRef<HTMLDivElement>(null);
   const size = useWidth(ring, 160);
   const parts: Slice<T>[] = [];
@@ -65,6 +71,9 @@ export function DonutChart<T>({
     if (amount !== null && amount > 0) parts.push({ name: category(row), value: amount, row, tone: tone?.(row) });
   }
   const state = data === undefined ? "wait" : parts.length ? "ready" : "empty";
+  const solid = pie && state === "ready";
+  const radius = solid ? PIE_RADIUS : RADIUS;
+  const round = 2 * Math.PI * radius;
 
   let slices = parts;
   if (parts.length > MOST) {
@@ -87,11 +96,11 @@ export function DonutChart<T>({
     const text = full.length > LONG ? formatTick(amount, format, true) : full;
     return <b className={cx(text.length > 7 && "pui-donut-long")}>{text}</b>;
   };
-  // Зазор 2 px между частями в долях окружности при нынешнем размере кольца
-  const gap = slices.length > 1 ? 200 / size : 0;
+  // Зазор 2 px между частями в долях окружности при нынешнем размере кольца; у круга он у края вдвое шире, чем на средней линии
+  const gap = slices.length > 1 ? (solid ? 100 : 200) / size : 0;
   let start = 0;
   const arcs = slices.map((slice) => {
-    const length = (slice.value / total) * ROUND;
+    const length = (slice.value / total) * round;
     const arc = { dash: Math.max(0.001, length - gap), offset: -(start + gap / 2) };
     start += length;
     return arc;
@@ -136,7 +145,7 @@ export function DonutChart<T>({
       ref={ref}
       id={id}
       style={style}
-      className={cx("pui-chart", "pui-donut", clickable && "pui-chart-clickable", className)}
+      className={cx("pui-chart", "pui-donut", solid && "pui-donut-pie", clickable && "pui-chart-clickable", className)}
       aria-label={label}
       aria-busy={state === "wait" || undefined}
     >
@@ -155,8 +164,8 @@ export function DonutChart<T>({
                     className={cx("pui-donut-seg", `pui-chart-${tones[index]}`, slice.row === undefined && "pui-donut-other")}
                     cx="50"
                     cy="50"
-                    r={RADIUS}
-                    strokeDasharray={`${arcs[index]!.dash} ${ROUND}`}
+                    r={radius}
+                    strokeDasharray={`${arcs[index]!.dash} ${round}`}
                     strokeDashoffset={arcs[index]!.offset}
                   />
                 ))}
@@ -164,13 +173,13 @@ export function DonutChart<T>({
             )}
           </svg>
           <div className="pui-donut-center">
-            {state === "ready" && shown === null && (
+            {state === "ready" && !pie && shown === null && (
               <>
                 {center(total)}
                 <span>{centerLabel}</span>
               </>
             )}
-            {state === "ready" && shown !== null && (
+            {state === "ready" && !pie && shown !== null && (
               <>
                 {center(slices[shown]!.value)}
                 <span>{formatShare(shares[shown]!)}</span>

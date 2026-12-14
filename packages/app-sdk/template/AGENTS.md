@@ -9,7 +9,7 @@
 
 Документация: https://dev.pachca.com/guides/apps/llms.txt, каждая страница есть в Markdown по адресу с `.md`. Чего приложение не умеет
 и чем это заменить: https://dev.pachca.com/guides/apps/capabilities.md. Готовые приложения, с которых проще начать (типовые экраны
-от списка до настроек, канбан, календарь, опрос, доска идей, заявки с согласованием): https://dev.pachca.com/guides/apps/examples.md,
+от списка до настроек, канбан, календарь, опрос, доска со стикерами, заявки с согласованием): https://dev.pachca.com/guides/apps/examples.md,
 новую папку из них создаёт `npm create @pachca/app@latest <папка> -- --from <имя>` (имена даёт
 `npm create @pachca/app@latest -- --list`).
 Путь от просьбы до приложения у коллег (что спросить, с какого готового приложения начать, согласие на права, копия, доступ)
@@ -455,6 +455,13 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               опроса на карточке в списке, отделы в сводке; строка без value стоит кружком, итоги ещё скрыты
     Стикеры   <Note tone footer onRemove removeLabel> с текстом внутри, в Grid(min={220}). Reaction(emoji, count, pressed, label,
               disabled, onClick) реакция как под сообщением: лайк, голос за идею
+    Холст     Whiteboard(label, items: WhiteboardItem[] | undefined, onChange(changes), me, readOnly, stamps, templates, people)
+              общая доска для штурма, ретро и схем: стикеры с автором, надписи, фигуры, стрелки, рисунок от руки, области,
+              штампы-эмодзи; инструменты, отмена и масштаб у неё свои. items это строки таблицы { id, type, x, y, … },
+              onChange приходит раз на действие с add | set | remove: одна мутация на вызов, ключ элемента придумывает
+              доска. Штамп на стикере это голос: whiteboardVotes(items, section?) считает их,
+              applyWhiteboardChanges(items, changes) даёт список для withOptimisticUpdate. Одна в Page занимает весь
+              экран. WhiteboardPreview(items, label) миниатюра в карточке списка досок. Целиком: пример whiteboard
     Запись    Facts(items: { label, value, icon?, copy?, hideLabel? }[]): icon только короткому значению (сумма, срок, статус),
               длинному тексту, сотруднику, картинке и меткам без значка. SettingsRow(title, description, start?, below?) строка
               настроек: Switch, Select, Button и Person встают справа, Textarea, CopyField, RadioGroup, несколько Checkbox, Form

@@ -35,7 +35,7 @@ export function Share({ id, link, closed, chat: preset, created, onClose }: Prop
       {created && <Banner tone="green">Участники увидят его в приложении. Чтобы ответили быстрее, отправьте опрос в чат.</Banner>}
       {failed && <Banner tone="yellow">Чаты не загрузились: {failed}. Скопируйте ссылку и отправьте её сами.</Banner>}
       <Select
-          searchable
+        searchable
         label="Чат"
         required
         placeholder="Выберите чат"

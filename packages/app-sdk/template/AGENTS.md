@@ -255,7 +255,7 @@
   `{ data, meta }` (курсор в `meta.paginate.nextPage`), пустой это `undefined`.
   ```ts
   const { data: message } = await ctx.pachca.bot.messages.createMessage({ body: { message: { entityId: chatId, content: "Готово" } } });
-  const { data } = await ctx.pachca.user.chats.listChats({ query: { limit: 50 } });
+  const { data } = await ctx.pachca.user.chats.listChats({ query: { personal: false, limit: 50 } }); // без личных чатов: у них пустое название
   ```
   Метод без скоупа в `pachca.<сторона>` функции не компилируется, ошибка скажет, что добавить. Обход типов не поможет: вызов
   откажет до запроса кодом `scope_missing`, права токена проверяет Пачка. Методов только для бота (`roles: bot`) у `user` нет. Метод,

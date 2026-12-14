@@ -3,7 +3,7 @@ import { api } from "../_generated/api";
 import { action } from "../_generated/server";
 import { employee } from "./lib/access";
 
-/** Чаты сотрудника, самые свежие сверху. Читаются от его имени после согласия. */
+/** Беседы и каналы сотрудника, самые свежие сверху. Читаются от его имени после согласия. Личных чатов нет: у них пустое название. */
 export const chats = action({
   docs: "Показывает ваши чаты, чтобы выбрать, куда отправить доску",
   callers: { ui: true },
@@ -11,7 +11,7 @@ export const chats = action({
   args: {},
   handler: async (ctx) => {
     employee(ctx.actor);
-    const { data } = await ctx.pachca.user.chats.listChats({ query: { sort: "last_message_at", order: "desc", limit: 50 } });
+    const { data } = await ctx.pachca.user.chats.listChats({ query: { personal: false, sort: "last_message_at", order: "desc", limit: 50 } });
     return data.map((chat) => ({ value: String(chat.id), label: chat.name }));
   },
 });

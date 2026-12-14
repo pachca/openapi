@@ -288,9 +288,9 @@
   .pui-poll-item { position: relative; display: flex; min-width: 0; }
   .pui-poll-option { position: relative; display: flex; flex-direction: column; overflow: hidden; width: 100%; min-width: 0; padding: 0; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background: var(--pui-card); color: var(--pui-foreground); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; text-align: left; cursor: pointer; transition: border-color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); }
   .pui-poll-option:disabled { cursor: default; }
-  /* Выбранный: рамка в два пикселя. Второй пиксель рисует ::after поверх заливки и картинки, тень под ними пропадала бы */
-  .pui-poll-option[aria-pressed="true"] { border-color: var(--pui-foreground-primary); }
-  .pui-poll-option[aria-pressed="true"]:not([data-right], [data-wrong])::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--pui-foreground-primary); border-radius: calc(var(--pui-radius-m) - 1px); pointer-events: none; }
+  /* Свой вариант отмечен галочкой и цветом полосы, без цветной рамки. Зелёная рамка только у верного ответа, который выбрал
+     не я: значка у него нет, а без голосов нет и полосы */
+  .pui-poll-option[data-right]:not([aria-pressed="true"]) { border-color: var(--pachca-green); }
   .pui-poll-line { position: relative; isolation: isolate; display: flex; flex: 1; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 9px 14px; }
   .pui-poll-item[data-thumb] .pui-poll-line { padding-right: 58px; }
   .pui-poll-bar { position: absolute; inset: 0 auto 0 0; z-index: -1; background: var(--pui-accent-elevated); transition: width 0.4s var(--pui-ease); }
@@ -298,8 +298,6 @@
   .pui-poll-option[data-leader] .pui-poll-bar { background: var(--pui-yellow-banner); }
   .pui-poll-option[data-right] .pui-poll-bar { background: var(--pui-green-banner); }
   .pui-poll-option[data-wrong] .pui-poll-bar { background: var(--pui-destructive-banner); }
-  .pui-poll-option[data-right] { border-color: var(--pachca-green); }
-  .pui-poll-option[data-wrong] { border-color: var(--pachca-red); }
   .pui-poll-mark { display: flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid var(--pui-muted-icon); border-radius: 50%; background: var(--pui-card); color: var(--pachca-primary-fg); transition: border-color 0.15s var(--pui-ease), background-color 0.15s var(--pui-ease); }
   .pui-poll-mark-many { border-radius: 6px; }
   .pui-poll-mark-none { border-color: transparent; background: none; }
@@ -343,7 +341,6 @@
     /* Наведение как у строки списка в карточке. В тёмной теме оттенок прозрачный и ложится и на заливку: доля остаётся видна */
     .pui-poll-option:hover:enabled { border-color: var(--pui-border-elevated); background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }
     .pui-poll-option:hover:enabled .pui-poll-bar { background-image: linear-gradient(light-dark(transparent, var(--pui-card-accent)), light-dark(transparent, var(--pui-card-accent))); }
-    .pui-poll-option[aria-pressed="true"]:hover:enabled { border-color: var(--pui-foreground-primary); }
     .pui-poll-add:hover:not(:focus-within) { border-color: var(--pui-border-elevated); }
   }
   @media (pointer: coarse) {

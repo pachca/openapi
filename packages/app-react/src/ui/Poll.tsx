@@ -54,7 +54,7 @@ export type PollProps<Value extends string | number = string> = PollCommon<Value
     | {
         /** Несколько ответов: варианты отмечают и отправляют кнопкой «Проголосовать» */
         multiple?: false;
-        /** Мой вариант: отмечен галочкой и рамкой. С `multiple` список */
+        /** Мой вариант: отмечен галочкой и цветом полосы. С `multiple` список */
         value?: NoInfer<Value>;
         /** Выбрать вариант, с `multiple` отправить выбранные. Может вернуть промис: пока он не завершится, крутится кружок */
         onChange: (value: NoInfer<Value>) => unknown;

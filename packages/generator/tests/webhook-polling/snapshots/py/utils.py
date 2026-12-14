@@ -318,6 +318,8 @@ class RetryTransport(httpx.AsyncBaseTransport):
                 if seconds is not None and seconds > _MAX_RETRY_AFTER:
                     return response
                 delay = seconds if seconds is not None else 2 ** attempt
+                # A response that is not handed back keeps its pool connection until it is closed.
+                await response.aclose()
                 await asyncio.sleep(_add_jitter(delay))
                 continue
             if (
@@ -327,6 +329,7 @@ class RetryTransport(httpx.AsyncBaseTransport):
                 and not await _is_query_timeout(response)
             ):
                 delay = attempt + 1
+                await response.aclose()
                 await asyncio.sleep(_add_jitter(delay))
                 continue
             return response

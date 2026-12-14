@@ -1,6 +1,7 @@
 """Retries: a 504 with the error code timeout is a search the server stopped
 because the query is too heavy, so RetryTransport hands it back at once, while a
-504 from a proxy is retried.
+504 from a proxy is retried. A response that is not handed back is closed before
+the pause: otherwise it keeps its pool connection and the client runs out of them.
 
 Runs with no dependencies: httpx is stubbed, RetryTransport wraps a transport
 that answers every request with the same canned response, and the pauses are
@@ -40,20 +41,28 @@ class CannedResponse:
         self.status_code = status_code
         self.headers: dict[str, str] = {}
         self._body = body
+        self.closed = False
 
     async def aread(self) -> bytes:
         return self._body
+
+    async def aclose(self) -> None:
+        self.closed = True
 
 
 class RepeatingTransport:
     def __init__(self, status_code: int, body: bytes) -> None:
         self._status_code = status_code
         self._body = body
-        self.requests = 0
+        self.responses: list[CannedResponse] = []
 
     async def handle_async_request(self, request: CannedRequest) -> CannedResponse:
-        self.requests += 1
-        return CannedResponse(self._status_code, self._body)
+        self.responses.append(CannedResponse(self._status_code, self._body))
+        return self.responses[-1]
+
+    @property
+    def requests(self) -> int:
+        return len(self.responses)
 
 
 def check(condition: bool, message: str) -> None:
@@ -67,6 +76,7 @@ async def send(method: str, status_code: int, body: bytes) -> tuple[int, int, in
     pauses: list[float] = []
 
     async def record(delay: float) -> None:
+        check(inner.responses[-1].closed, f"the response to a retried {status_code} is closed before the pause")
         pauses.append(delay)
 
     inner = RepeatingTransport(status_code, body)
@@ -76,6 +86,7 @@ async def send(method: str, status_code: int, body: bytes) -> tuple[int, int, in
         response = await RetryTransport(inner).handle_async_request(CannedRequest(method))
     finally:
         asyncio.sleep = real_sleep
+    check(not response.closed, f"the {status_code} handed back stays open for the caller")
     return inner.requests, len(pauses), response.status_code
 
 
@@ -94,6 +105,9 @@ async def main() -> None:
     # The code decides only for a 504: a 503 that names it is still retried.
     requests, _, _ = await send("GET", 503, SEARCH_TIMEOUT)
     check(requests == 4, f"a 503 is retried whatever its body, got {requests} requests")
+    for status_code in (429, 500, 502, 503):
+        requests, pauses, _ = await send("GET", status_code, OTHER_CODE)
+        check(requests == 4 and pauses == 3, f"a {status_code} is retried, got {requests} requests")
     print("retries ok")
 
 

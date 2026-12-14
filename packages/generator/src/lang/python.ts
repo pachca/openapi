@@ -1623,6 +1623,8 @@ function generateUtils(ir: IR): string {
   lines.push('                if seconds is not None and seconds > _MAX_RETRY_AFTER:');
   lines.push('                    return response');
   lines.push('                delay = seconds if seconds is not None else 2 ** attempt');
+  lines.push('                # A response that is not handed back keeps its pool connection until it is closed.');
+  lines.push('                await response.aclose()');
   lines.push('                await asyncio.sleep(_add_jitter(delay))');
   lines.push('                continue');
   lines.push('            if (');
@@ -1632,6 +1634,7 @@ function generateUtils(ir: IR): string {
   lines.push('                and not await _is_query_timeout(response)');
   lines.push('            ):');
   lines.push('                delay = attempt + 1');
+  lines.push('                await response.aclose()');
   lines.push('                await asyncio.sleep(_add_jitter(delay))');
   lines.push('                continue');
   lines.push('            return response');

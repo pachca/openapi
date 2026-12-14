@@ -1,7 +1,7 @@
 import { defineSchema, defineTable, v } from "@pachca/app-sdk/server";
 
 export default defineSchema({
-  people: defineTable({ userId: v.string(), name: v.string() }).index("by_user", ["userId"]),
+  people: defineTable({ userId: v.string(), name: v.string(), photo: v.optional(v.string()) }).index("by_user", ["userId"]),
   // Теги сотрудников в Пачке, по ним отбирают на шкале. Строка на тег: списки в таблицах не хранят
   tags: defineTable({ userId: v.string(), tag: v.string() }).index("by_user", ["userId"]),
   vacations: defineTable({

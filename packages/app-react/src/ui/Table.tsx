@@ -13,6 +13,7 @@ import { plural } from "./internal/plural.js";
 import { pressedItself } from "./internal/press.js";
 import { withRender } from "./internal/slot.js";
 import { warnOnce } from "./internal/warn.js";
+import { PlaceContext } from "./internal/place.js";
 
 export interface TableColumn<T> {
   /** Заголовок столбца */
@@ -396,6 +397,7 @@ export function Table<T>({
                     const acts = index === main && rowActions !== undefined;
                     return (
                       <td key={index} className={cx(names, clickable && index === main && "pui-table-main") || undefined} style={width}>
+                        <PlaceContext value="row">
                         {index === main && (selectable || acts)
                           ? lead(
                               selectable && <Checkbox hideLabel label={selectLabel?.(row) ?? "Выбрать строку"} checked={chosen.has(key)} onChange={(on) => toggle(key, on)} />,
@@ -403,6 +405,7 @@ export function Table<T>({
                               acts && <RowActions items={rowActions(row)} />
                             )
                           : inner}
+                        </PlaceContext>
                       </td>
                     );
                   })}

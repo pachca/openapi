@@ -24,7 +24,7 @@ export function Pay({ invoice }: { invoice: Id<"invoices"> }) {
     <Row>
       {status.state === "success" && <Text tone="muted">Оплачено</Text>}
       {status.error && <Text tone="red">{status.error.message}</Text>}
-      <Button size="sm" busy={status.isRunning} onClick={async () => setJob(await pay({ invoice }))}>
+      <Button busy={status.isRunning} onClick={async () => setJob(await pay({ invoice }))}>
         Оплатить
       </Button>
     </Row>

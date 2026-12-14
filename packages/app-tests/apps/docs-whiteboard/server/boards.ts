@@ -5,7 +5,7 @@ import { LIMITS } from "../shared/limits";
 import { employee, manages } from "./lib/access";
 import { boardOf } from "./lib/boards";
 import { fieldsOf, itemFields, keyOf, rowOf, type Fields } from "./lib/fields";
-import { namesOf } from "./people";
+import { membersOf } from "./people";
 
 function titleOf(value: string): string {
   const title = value.trim();
@@ -25,17 +25,17 @@ export const list = query({
   handler: async (ctx) => {
     const me = employee(ctx.actor);
     const boards = await ctx.db.query("boards").withIndex("by_touched").order("desc").take(60);
-    const names = await namesOf(ctx, boards.flatMap((board) => [board.author, ...facesOf(board.faces)]));
+    const members = await membersOf(ctx, boards.flatMap((board) => [board.author, ...facesOf(board.faces)]));
     return boards.map((board) => ({
       id: board._id,
       title: board.title,
-      author: names.get(board.author) ?? "",
+      author: members.get(board.author)!.name,
       mine: board.author === me.id,
       locked: !!board.locked,
       touched: board.touchedAt,
       count: board.count,
       thumb: JSON.parse(board.thumb) as (Fields & { id: string })[],
-      faces: facesOf(board.faces).map((userId) => ({ name: names.get(userId) ?? "" })),
+      faces: facesOf(board.faces).map((userId) => members.get(userId)!),
     }));
   },
 });
@@ -48,13 +48,13 @@ export const get = query({
   handler: async (ctx, { id }) => {
     const me = employee(ctx.actor);
     const board = await boardOf(ctx, id);
-    const names = await namesOf(ctx, [board.author, me.id]);
+    const members = await membersOf(ctx, [board.author, me.id]);
     return {
       id,
       title: board.title,
-      author: names.get(board.author) ?? "",
-      // Имя того, кто смотрит: оно встаёт на его новые стикеры, пока сервер не вернул их с автором
-      me: names.get(me.id) ?? "",
+      author: members.get(board.author)!.name,
+      // Имя и фото того, кто смотрит: они встают на его новые стикеры, пока сервер не вернул их с автором
+      me: members.get(me.id)!,
       canManage: manages(me, board.author),
       locked: !!board.locked,
       // Адрес доски: его отправляют в чат и копируют

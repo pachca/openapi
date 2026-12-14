@@ -28,14 +28,14 @@ export function BoardScreen() {
 
   if (me === undefined) return <Page><Loading /></Page>;
   const open = requests?.find((r) => r._id === openId); // удалённой заявки в списке нет, её панель закроется сама
-  const authors = [...new Map((requests ?? []).map((r) => [r.author, r.authorName]))];
+  const authors = [...new Map((requests ?? []).map((r) => [r.author, { name: r.authorName, src: r.authorPhoto }]))];
   const picked = authors.some(([id]) => id === author) ? author : "all"; // последнюю заявку автора убрали: показываем всех
   const text = search.trim().toLowerCase();
   const found = requests?.filter((r) => (picked === "all" || r.author === picked) && r.title.toLowerCase().includes(text));
 
   return (
     <Page
-      search={<SearchInput value={search} onChange={setSearch} ariaLabel="Поиск заявок" placeholder="Поиск заявок…" />}
+      search={<SearchInput value={search} onChange={setSearch} ariaLabel="Поиск заявок" />}
       actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Заявка</Button>}
     >
       <Toolbar>
@@ -48,7 +48,7 @@ export function BoardScreen() {
             onChange={setAuthor}
             options={[
               { value: "all", label: "Все" },
-              ...authors.map(([id, name]) => ({ value: id, label: name, start: <Avatar name={name} size={20} />, count: requests!.filter((r) => r.author === id).length })),
+              ...authors.map(([id, { name, src }]) => ({ value: id, label: name, start: <Avatar name={name} src={src} size={20} />, count: requests!.filter((r) => r.author === id).length })),
             ]}
           />
         )}
@@ -68,7 +68,7 @@ export function BoardScreen() {
             title={r.title}
             note={r.comment}
             meta={rubles(r.sum)}
-            end={<Avatar name={r.authorName} size={20} />}
+            end={<Avatar name={r.authorName} src={r.authorPhoto} size={20} />}
           />
         )}
         empty={
@@ -79,6 +79,7 @@ export function BoardScreen() {
               icon="shopping-cart"
               title="Заявок пока нет"
               description={`Добавьте первую, и она появится в колонке «${COLUMNS[FIRST_COLUMN]}»`}
+              actions={<Button onClick={() => setAdding(true)}>Новая заявка</Button>}
             />
           )
         }

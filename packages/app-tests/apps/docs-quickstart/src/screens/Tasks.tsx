@@ -25,6 +25,7 @@ export function TasksScreen() {
           <ListItem
             key={task._id}
             title={task.text}
+            done={task.done}
             start={<Checkbox label={task.text} hideLabel checked={task.done} onChange={() => toggle({ id: task._id })} />}
           />
         ))}

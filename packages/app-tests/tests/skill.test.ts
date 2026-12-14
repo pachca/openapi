@@ -74,7 +74,6 @@ test('строка подключения стилей в look.md та же, ч�
   const first = readFileSync(join(TEMPLATE_DIR, 'src/styles.css'), 'utf8').split('\n')[0]!;
   expect(first).toBe('@import "@pachca/app-react/ui.css";');
   expect(text(LOOK)).toContain(first);
-  expect(text('pachca-apps/references/existing-app.md')).toContain(first);
 });
 
 test('screens.md и look.md не называют классов вёрстки без компонентов', () => {

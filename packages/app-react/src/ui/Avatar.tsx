@@ -4,6 +4,7 @@ import { Icon } from "./Icon.js";
 import type { IconName } from "./icons.js";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
+import { usePlace } from "./internal/place.js";
 import { presenceOf, presenceText } from "./internal/presence.js";
 import { TipContext, useTip } from "./internal/tip.js";
 
@@ -12,7 +13,7 @@ export interface AvatarProps extends Base<HTMLSpanElement> {
   name: string;
   /** Адрес картинки, например из `ctx.files.url`: новый адрес того же файла не перекачивает картинку. Без неё и когда она не загрузилась, видны буквы */
   src?: string | null;
-  /** Сторона в пикселях: 20 в строке текста, 36 в списке, 60 в карточке сотрудника, 88 в форме профиля, 112 в профиле чата, 240 в профиле сотрудника. @default 36 */
+  /** Сторона в пикселях: 20 в строке текста, 36 в списке, 60 в карточке сотрудника, 88 в форме профиля, 112 в профиле чата, 240 в профиле сотрудника. @default 112 в `media` у `Sheet` и `Heading`, иначе 36 */
   size?: 20 | 28 | 36 | 48 | 60 | 88 | 112 | 240;
   /** `circle` для сотрудников, чатов и ботов, `square` для приложений. @default "circle" */
   shape?: "circle" | "square";
@@ -43,7 +44,9 @@ function lettersOf(name: string, count: number): string {
 }
 
 /** Картинка сотрудника, чата, бота или приложения. Без картинки рисует буквы на цветном фоне. Имя видно в подсказке под указателем, на телефоне подсказки нет: аватар сотрудника без имени рядом оберните в `PersonCard`, она открывается и касанием. */
-export function Avatar({ name, src, size = 36, shape = "circle", icon, tone, presence, decorative = false, className, style, id, ref }: AvatarProps) {
+export function Avatar({ name, src, size: askedSize, shape = "circle", icon, tone, presence, decorative = false, className, style, id, ref }: AvatarProps) {
+  const place = usePlace();
+  const size = askedSize ?? (place === "media" ? 112 : 36);
   const [shown, setShown] = useState<string>();
   const [failed, setFailed] = useState<string>();
   // Адрес файла приложения держит useFileSrc: истёкший он обновит сам, а не покажет буквы

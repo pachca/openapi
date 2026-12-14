@@ -330,7 +330,7 @@ export async function pull(io: Io, a: Api, into: string, app: string, asked?: st
   );
 }
 
-const KIND_LABEL: Record<string, string> = { function: 'функция', fetch: 'сеть', pachca: 'Пачка', webhook: 'вебхук', csp: 'фронт', event: 'событие', platform: 'платформа' };
+const KIND_LABEL: Record<string, string> = { function: 'функция', fetch: 'сеть', pachca: 'Пачка', webhook: 'вебхук', csp: 'фронт', event: 'событие', platform: 'платформа', api: 'API', access: 'доступ' };
 
 export async function logs(io: Io, a: Api, t: Target, opts: { n: number; follow: boolean }): Promise<void> {
   const c = colors(io);

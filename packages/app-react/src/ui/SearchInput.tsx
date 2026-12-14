@@ -31,7 +31,7 @@ export interface SearchInputProps<V extends string = string> extends Base<HTMLIn
   onChange: (value: string) => unknown;
   /** Что ищут, для экранного диктора: «Поиск заявок». @default "Поиск" */
   ariaLabel?: string;
-  /** Текст в пустой строке. @default "Поиск…" */
+  /** Текст в пустой строке. Обычно не задают: «Поиск…» понятнее перечисления полей, а что именно ищут, диктору говорит `ariaLabel`. @default "Поиск…" */
   placeholder?: string;
   /** Показать, что ответ ещё грузится */
   busy?: boolean;

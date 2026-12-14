@@ -23,7 +23,7 @@ export interface OptimisticStore {
   setQuery<A, R>(ref: FunctionRef<"query", A, R>, args: A, value: R): void;
 }
 
-/** `outdated`: загружена новая версия приложения, этот документ больше не соединяется. Пачка предлагает сотруднику открыть новую. */
+/** `outdated`: загружена новая версия приложения или сотруднику изменили доступ, этот документ больше не соединяется. Пачка предлагает перезапустить приложение. */
 export type ConnectionStatus = "live" | "reconnecting" | "outdated";
 
 /**

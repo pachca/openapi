@@ -22,10 +22,9 @@ export function AllScreen() {
   return (
     <>
       {/* Поиск раздела стоит в шапке приложения, между вкладками и кнопкой: на сером фоне экрана его не ставят */}
-      <SearchInput head value={search} onChange={setSearch} ariaLabel="Поиск заявок" placeholder="Заявка или автор…" />
-      <Toolbar>
-        <Text strong>{found ? `Заявок: ${found.length}` : "Заявки"}</Text>
-        <Select variant="filter" label="Статус" value={status} onChange={setStatus} options={{ all: "Все статусы", ...STATUSES }} />
+      <SearchInput head value={search} onChange={setSearch} ariaLabel="Поиск заявок" />
+      <Toolbar count={found ? `Заявок: ${found.length}` : "Заявки"}>
+        <Select label="Статус" value={status} onChange={setStatus} options={{ all: "Все статусы", ...STATUSES }} />
       </Toolbar>
       <Table
         ariaLabel="Все заявки"
@@ -50,7 +49,7 @@ export function AllScreen() {
             ),
           },
           { title: "Статус", cell: (r) => <Badge tone={TONES[r.status]}>{STATUSES[r.status]}</Badge> },
-          { title: "Автор", hideWhenNarrow: true, cell: (r) => <Person name={r.authorName} size={20} /> },
+          { title: "Автор", hideWhenNarrow: true, cell: (r) => <Person name={r.authorName} src={r.authorPhoto} size={20} /> },
           { title: "У кого", hideWhenNarrow: true, cell: (r) => (r.status === "pending" ? namesLine(r.waits) : "") },
           { title: "Подана", hideWhenNarrow: true, align: "right", cell: (r) => day(r.created) },
         ]}

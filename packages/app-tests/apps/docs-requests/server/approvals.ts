@@ -24,6 +24,7 @@ async function rowOf(ctx: Ctx<{ db: { read: ["requests", "people"] } }>, step: S
     sum: request.sum,
     status: request.status,
     authorName: members.get(request.author)!.name,
+    authorPhoto: members.get(request.author)!.src,
     state: step.state,
     askedAt: step.askedAt ?? request._creationTime,
     decidedAt: step.decidedAt,

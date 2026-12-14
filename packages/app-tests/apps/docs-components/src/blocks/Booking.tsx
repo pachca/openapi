@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { addDays, Button, Calendar, toast, today, Segments, weekStart, type CalendarEvent } from "@pachca/app-react/ui";
+import { addDays, Button, Calendar, toast, today, Segments, Toolbar, weekStart, type CalendarEvent } from "@pachca/app-react/ui";
 
 const ROOMS = { big: "Большая", small: "Малая" };
 // Брони от понедельника этой недели: в приложении их отдаёт функция по комнате и неделе, weekStart(date) даёт её понедельник
@@ -13,7 +13,7 @@ const BOOKINGS: CalendarEvent[] = [
 ];
 
 /**
- * Бронь по часам: комнату выбирают переключателем над календарём, неделя показана по часам. Свободный час открывает форму
+ * Бронь по часам: комнату выбирают переключателем в строке фильтров над календарём, неделя показана по часам. Свободный час открывает форму
  * брони с уже подставленным временем, занятый показывает бронь в панели. Главная кнопка экрана стоит в `actions`
  * календаря. В узком окне календарь показывает один день.
  */
@@ -22,7 +22,9 @@ export function Booking() {
   const [date, setDate] = useState(today());
   return (
     <>
-      <Segments hideLabel label="Переговорка" value={room} onChange={setRoom} options={ROOMS} />
+      <Toolbar>
+        <Segments hideLabel label="Переговорка" value={room} onChange={setRoom} options={ROOMS} />
+      </Toolbar>
       <Calendar
         ariaLabel={`Переговорка «${ROOMS[room]}»`}
         view="week"

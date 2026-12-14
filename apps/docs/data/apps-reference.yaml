@@ -7,7 +7,7 @@
 commands:
   check:
     usage: npx pachca-app check [--mode <режим>]
-    text: Проверяет типы, объявления функций, подключения и `browser.ts`, импорты, связь обращений к `ctx` с объявлениями. Ничего не загружает
+    text: Проверяет типы, объявления функций, подключения, `browser.ts` и `device.ts`, импорты, связь обращений к `ctx` с объявлениями. Ничего не загружает
     flags: [mode]
   build:
     usage: npx pachca-app build [--mode <режим>]
@@ -53,7 +53,7 @@ commands:
     flags: [authorize-url, token-url, client-id, mode, app, profile]
   edit:
     usage: npx pachca-app edit [--name <название>] [--icon <эмодзи>] [--listed | --no-listed]
-    text: Меняет название, иконку и показ в списке приложений без новой версии. Кто открывает приложение, задают в его настройках в Пачке
+    text: Меняет название, иконку и показ в списке приложений без новой версии. Кто открывает приложение, задают командой `pachca apps update-access`
     flags: [name, icon, listed, no-listed, mode, app, profile]
     flagText: { name: Новое название }
   delete:
@@ -208,7 +208,7 @@ builders:
 
 ctx:
   app: 'Приложение: `id` и `url`'
-  actor: 'Сотрудник: `id`, `role` и `audiences`'
+  actor: 'Сотрудник: `id`, `role`, `audiences` и `via`'
   db: База приложения
   files: Файлы приложения
   scheduler: Задания по расписанию
@@ -238,6 +238,8 @@ logKinds:
   event: События Пачки
   csp: Что браузер не дал сделать интерфейсу
   platform: 'Загрузки версий, отказы в загрузке и предупреждения'
+  api: Вызовы функций через внешний API
+  access: 'Смена доступа сотрудников, после которой открытое приложение просит перезапуск'
 
 # Codes of contract/errors.json by group, plus the codes only the platform
 # knows (source: platform): the API audit checks those by hand.
@@ -416,13 +418,24 @@ errors:
       job_failed: { when: Непредвиденная ошибка задания, todo: Посмотреть журнал, contract: failed }
       no_function:
         {
-          when: Функции больше нет в текущей версии,
+          when: 'В текущей версии нет функции задания или той, через которую его поставили',
           todo: Вернуть функцию и поставить задание заново,
+          source: platform,
+        }
+      access_changed:
+        {
+          when: 'Сотрудник, который поставил задание, потерял доступ к приложению или к функции',
+          todo: 'Запустить заново от имени сотрудника, у которого доступ есть',
           source: platform,
         }
       timeout:
         { when: Задание не успело, todo: Разбить работу на несколько заданий, source: platform }
-      unavailable: { when: Приложение было недоступно, todo: Запустить заново, source: platform }
+      unavailable:
+        {
+          when: 'Приложение было недоступно или сутки не удавалось проверить доступ сотрудника',
+          todo: Запустить заново,
+          source: platform,
+        }
       result_too_large:
         {
           when: Результат слишком большой,
@@ -494,7 +507,7 @@ errors:
       manifest_invalid:
         {
           status: 422,
-          when: 'Объявления функций, подключения или `browser.ts`',
+          when: 'Объявления функций, подключения, коннекторы, `browser.ts` или `device.ts`',
           todo: 'Исправить объявления и проверить `npx pachca-app check`',
         }
       artifact_invalid:
@@ -796,12 +809,13 @@ template:
   preview.ts: 'Примеры ответов функций и снимки для `npx pachca-app preview`'
   tsconfig.json: Настройки TypeScript для редактора
   gitignore: Что не попадает в git
-  server/notes.ts: 'Функции: запросы, мутации, задание'
+  server/notes.ts: 'Функции заметок: запросы и мутации'
   server/bot.ts: Событие Пачки и ответ бота
   server/hooks.ts: Вебхук внешнего сервиса
   server/tsconfig.json: Настройки TypeScript сервера для редактора
   src/main.tsx: Точка входа экрана
   src/router.tsx: Разделы, переходы и экран ошибки
   src/styles.css: Подключает стили компонентов. Здесь же свои цвета, шрифт и стили экранов
-  src/screens/Notes.tsx: Список заметок и форма новой
-  src/screens/Note.tsx: 'Одна заметка: отправка и удаление'
+  src/NoteForm.tsx: Окно новой заметки
+  src/NoteSheet.tsx: 'Заметка в панели справа: текст, правка и удаление'
+  src/screens/Notes.tsx: Список заметок

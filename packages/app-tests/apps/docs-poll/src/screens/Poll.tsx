@@ -10,7 +10,7 @@ import {
   Facts,
   Grid,
   Heading,
-  IconButton,
+
   LineChart,
   Loading,
   Markdown,
@@ -123,7 +123,7 @@ function Votes({ poll, names }: { poll: Data; names: string[] }) {
                 </Text>
               </Stack>
               {o.voters?.map((p) => (
-                <Person key={p.id} name={p.name} />
+                <Person key={p.id} name={p.name} src={p.src} />
               ))}
             </Stack>
           ))}
@@ -237,7 +237,7 @@ export function PollScreen() {
       {!poll.closed && poll.waiting && poll.waiting.length > 0 && (
         <Stack gap={8}>
           {poll.waiting.slice(0, 5).map((p) => (
-            <Person key={p.id} name={p.name} />
+            <Person key={p.id} name={p.name} src={p.src} />
           ))}
           {poll.waiting.length > 5 && (
             <Text tone="muted" size="sm">
@@ -302,8 +302,8 @@ export function PollScreen() {
         <Card>
           {/* Автор и меню опроса одной строкой, как у записи в ленте: «⋯» в шапке встало бы вплотную к кнопкам Пачки «⋯ ✕» */}
           <Row justify="between" align="start" wrap={false}>
-            <Person name={poll.author.name} description={moment(poll.created)} />
-            {extra.length > 0 && <Menu trigger={<IconButton icon="ellipsis" label="Что ещё сделать с опросом" />} items={extra} />}
+            <Person name={poll.author.name} src={poll.author.src} description={moment(poll.created)} />
+            {extra.length > 0 && <Menu label="Что ещё сделать с опросом" items={extra} />}
           </Row>
           <Stack gap={8}>
             <Heading level={1}>{poll.question}</Heading>

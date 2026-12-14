@@ -1,6 +1,7 @@
 import { Children, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
+import { usePlace } from "./internal/place.js";
 import { MoreButton, MoreError, useMore, type MoreMode } from "./internal/more.js";
 
 export interface ListProps extends Base<HTMLUListElement> {
@@ -16,7 +17,7 @@ export interface ListProps extends Base<HTMLUListElement> {
   onLoadMore?: () => unknown;
   /** Как открыть продолжение: `scroll` грузит само, когда конец показался при прокрутке, для списка последним блоком экрана; `button` ставит в конец строку «Показать ещё», когда ниже на экране есть блоки или кнопки. Номера страниц даёт `Pagination`. @default "scroll" */
   more?: MoreMode;
-  /** Без карточки и черт: строки скруглёнными плашками, как пункты меню. В панели `Sheet` так участники и найденное под вкладками или записи под заголовком части */
+  /** Без карточки и черт: строки скруглёнными плашками, как пункты меню. В панели `Sheet` так участники и найденное под вкладками или записи под заголовком части. @default true прямо в `Sheet`, иначе false */
   plain?: boolean;
 }
 
@@ -30,7 +31,9 @@ const skeleton = (key: number, ref?: (node: HTMLElement | null) => void, more?: 
 );
 
 /** Список записей одной карточкой. Внутри `Card` строки ложатся без своей карточки. Длинный показывает частями: `hasMore` и `onLoadMore`. */
-export function List({ children, empty, ariaLabel: label, hasMore, onLoadMore, more = "scroll", plain = false, className, ...rest }: ListProps) {
+export function List({ children, empty, ariaLabel: label, hasMore, onLoadMore, more = "scroll", plain: askedPlain, className, ...rest }: ListProps) {
+  const place = usePlace();
+  const plain = askedPlain ?? place === "sheet";
   const given = Children.toArray(children).length;
   const next = useMore({ hasMore, onLoadMore, more, count: given, loading: children === undefined });
   // Последние показанные строки: пока грузится продолжение, а строк на время нет (`useQuery` с новым `limit`), стоят они

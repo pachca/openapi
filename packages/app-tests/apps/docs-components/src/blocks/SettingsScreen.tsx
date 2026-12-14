@@ -3,10 +3,19 @@ import { Avatar, Button, Card, Checkbox, confirm, CopyField, Page, PeopleMultiSe
 
 const PEOPLE = ["Анна Орлова", "Марат Галеев", "Дарья Титова", "Игорь Смирнов"].map((name, i) => ({ id: String(i + 1), name }));
 
+/** Новое значение настройки и уведомление: иначе непонятно, что нажимать «Сохранить» не нужно. В приложении вместо `set` мутация, её ждут. */
+const saved =
+  <T,>(set: (value: T) => void) =>
+  (value: T) => {
+    set(value);
+    toast("Изменения сохранены", { tone: "success" });
+  };
+
 /**
  * Настройки: карточки со строками `SettingsRow`, колонка до 800 пикселей. Выключатель, список и кнопка стоят справа от
  * названия, а поле текста, адрес для копирования и флажки сами встают под ним. Настройка с выключателем или списком
- * действует сразу, без кнопки «Сохранить»: она нужна только тексту. Ссылка и сброс стоят строками внизу карточки.
+ * действует сразу, и об этом говорит уведомление «Изменения сохранены». Кнопка «Сохранить» нужна только тексту.
+ * Ссылка и сброс стоят строками внизу карточки.
  */
 export function SettingsScreen() {
   const [notify, setNotify] = useState(true);
@@ -29,13 +38,13 @@ export function SettingsScreen() {
           <Button onClick={() => toast("Открыли форму")}>Редактировать</Button>
         </SettingsRow>
         <SettingsRow title="Новая заявка" description="Сообщение согласующим, как только она появилась">
-          <Switch label="Новая заявка" checked={notify} onChange={setNotify} />
+          <Switch label="Новая заявка" checked={notify} onChange={saved(setNotify)} />
         </SettingsRow>
         <SettingsRow title="Сводка за день">
-          <Select label="Время сводки" value={hour} onChange={setHour} options={{ "10": "В 10:00", "18": "В 18:00" }} />
+          <Select label="Время сводки" value={hour} onChange={saved(setHour)} options={{ "10": "В 10:00", "18": "В 18:00" }} />
         </SettingsRow>
         <SettingsRow title="Согласующие" description="Достаточно согласия одного">
-          <PeopleMultiSelect label="Согласующие" options={PEOPLE} value={approvers} onChange={setApprovers} />
+          <PeopleMultiSelect label="Согласующие" options={PEOPLE} value={approvers} onChange={saved(setApprovers)} />
         </SettingsRow>
       </Card>
 
@@ -43,10 +52,10 @@ export function SettingsScreen() {
         title="Доступ и текст"
         footer={
           <>
-            <Button variant="ghost" icon="book-open" href="https://dev.pachca.com/guides/apps">
+            <Button icon="book-open" href="https://dev.pachca.com/guides/apps">
               Перейти в документацию
             </Button>
-            <Button variant="ghost" icon="trash" danger onClick={reset}>
+            <Button icon="trash" danger onClick={reset}>
               Сбросить настройки
             </Button>
           </>
@@ -56,12 +65,12 @@ export function SettingsScreen() {
           <CopyField label="Ссылка на форму" value="https://app.pachca.com/apps/requests/new" />
         </SettingsRow>
         <SettingsRow title="Кто меняет настройки" description="Остальные видят только заявки">
-          <Checkbox label="Администраторы пространства" checked={admins} onChange={setAdmins} />
-          <Checkbox label="Авторы заявок" checked={authors} onChange={setAuthors} />
+          <Checkbox label="Администраторы пространства" checked={admins} onChange={saved(setAdmins)} />
+          <Checkbox label="Авторы заявок" checked={authors} onChange={saved(setAuthors)} />
         </SettingsRow>
         <SettingsRow title="Текст сообщения" description="Пустой текст значит сообщение по умолчанию">
           <Textarea label="Текст сообщения" placeholder="Новая заявка от {автор}" rows={3} value={template} onChange={setTemplate} />
-          <Button disabled={!template} onClick={() => toast("Сохранено", { tone: "success" })}>
+          <Button disabled={!template} onClick={() => toast("Изменения сохранены", { tone: "success" })}>
             Сохранить
           </Button>
         </SettingsRow>

@@ -32,12 +32,13 @@ export async function waitingFor(ctx: Ctx<{ db: { read: ["votes", "people", "inv
 
 export interface Member {
   name: string;
+  src?: string;
   tags?: string[];
 }
 
-/** Имя и теги по id сотрудников. В записях лежит только id, поэтому переименование видно везде сразу. */
+/** Имя, фото и теги по id сотрудников. В записях лежит только id, поэтому переименование видно везде сразу. */
 export async function membersOf(ctx: Ctx<{ db: { read: ["people"] } }>, userIds: string[]): Promise<Map<string, Member>> {
   const all = await ctx.db.query("people").take(LIMITS.people);
-  const known = new Map(all.map((p) => [p.userId, { name: p.name, tags: p.tags ? p.tags.split("\n") : undefined }]));
+  const known = new Map(all.map((p) => [p.userId, { name: p.name, src: p.photo, tags: p.tags ? p.tags.split("\n") : undefined }]));
   return new Map(userIds.map((id) => [id, known.get(id) ?? { name: "Сотрудник" }]));
 }

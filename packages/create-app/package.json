@@ -1,7 +1,7 @@
 {
   "name": "@pachca/create-app",
   "version": "0.0.0",
-  "description": "Новое приложение Пачки из заготовки или готового примера: npm create @pachca/app",
+  "description": "Новое приложение Пачки: простые заметки или готовый пример: npm create @pachca/app",
   "license": "MIT",
   "type": "module",
   "bin": {

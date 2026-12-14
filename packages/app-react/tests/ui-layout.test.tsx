@@ -212,7 +212,7 @@ test("Facts: без значка значение отступает от под
 
 test("Первая на экране строка Toolbar стоит в 12 от шапки", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
-  expect(css).toContain(".pui-page-column > .pui-toolbar:first-child { margin-top: calc(12px - var(--pui-gutter)); }");
+  expect(css).toContain(".pui-page-column > :is(.pui-toolbar, .pui-field:has(> .pui-segments)):first-child { margin-top: calc(12px - var(--pui-gutter)); }");
 });
 
 test("Календарь экраном: наименьшая высота не оставляет пустого места под короткой шкалой", () => {
@@ -415,6 +415,28 @@ test("Heading: уровень это тег, id у самого заголовк
   );
   expect($("h3").id).toBe("open");
   expect($("h3").textContent).toBe("Открытые");
+});
+
+test("Heading: пояснение за значком «i» стоит рядом с названием, а не в нём", async () => {
+  await show(
+    <Heading level={3} info="По очереди">
+      Согласование
+    </Heading>
+  );
+  expect($("h3").textContent).toBe("Согласование");
+  const info = $<HTMLButtonElement>(".pui-heading-line > button.pui-info");
+  expect(info.getAttribute("aria-label")).toBe("Пояснение «Согласование»");
+  expect(document.querySelector(".pui-info-tip")).toBeNull();
+  await act(async () => info.click());
+  expect(document.querySelector(".pui-info-tip")?.textContent).toBe("По очереди");
+  // Строка это тёмная подсказка, разметка с абзацами светлая панель
+  await show(<Heading key="panel" info={<p>Что это</p>}>Вызовы</Heading>);
+  expect($(".pui-info").className).toContain("pui-info-more");
+  await act(async () => $<HTMLButtonElement>(".pui-info").click());
+  expect(document.querySelector(".pui-popup.pui-info-panel")?.textContent).toBe("Что это");
+  // `условие && текст` без пояснения не рисует пустой значок
+  await show(<Heading info={false}>Согласование</Heading>);
+  expect(el.querySelector(".pui-info")).toBeNull();
 });
 
 test("Text: абзац или span, ограничение строк", async () => {

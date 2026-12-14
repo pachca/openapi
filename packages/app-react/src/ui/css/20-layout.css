@@ -97,9 +97,10 @@
   .pui-page-inside:has(> .pui-page-body > .pui-page-column > .pui-scroller-fill) > .pui-page-body { display: flex; flex: 1 0 auto; }
   /* Заголовок и строка фильтров ближе к тому, к чему относятся */
   /* Строка с фильтрами календаря и шкалы это та же строка фильтров: первой на экране стоит так же близко к шапке, как Toolbar */
-  .pui-page-column > .pui-toolbar:first-child { margin-top: calc(12px - var(--pui-gutter)); }
-  .pui-page-column > :is(.pui-heading, .pui-toolbar) { margin-bottom: calc(12px - var(--pui-gutter)); }
-  .pui-page-inside > .pui-page-body > .pui-page-column > .pui-toolbar:first-child { margin-top: 0; }
+  /* Переключатель, который поставили первым без Toolbar, стоит на тех же отступах: строка над списком везде 60 высотой */
+  .pui-page-column > :is(.pui-toolbar, .pui-field:has(> .pui-segments)):first-child { margin-top: calc(12px - var(--pui-gutter)); }
+  .pui-page-column > :is(.pui-heading, .pui-toolbar, .pui-field:has(> .pui-segments):first-child) { margin-bottom: calc(12px - var(--pui-gutter)); }
+  .pui-page-inside > .pui-page-body > .pui-page-column > :is(.pui-toolbar, .pui-field:has(> .pui-segments)):first-child { margin-top: 0; }
   /* Первая строка фильтров экрана остаётся наверху, пока список прокручивается. Так же у вложенного узкого экрана без шапки, который стоит первым.
      На месте строка там же, где была: текст в 12 от верха и 12 до следующего блока. Серый фон до краёв колонки, строки уходят под него.
      Выше липких заголовков таблицы и шкалы (до 5): их липкий верх сдвигает высота строки, её пишет Toolbar */
@@ -244,7 +245,11 @@
 
   /* Заголовок, текст, линия */
   .pui-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; }
-  .pui-heading-text { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+  .pui-heading-text { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; font-weight: 500; }
+  /* Значок пояснения стоит сразу за названием, строку он не раздвигает */
+  .pui-heading-line { flex: 1 1 160px; display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .pui-heading-line > .pui-heading-text { flex: 0 1 auto; }
+  .pui-heading-info { margin-block: -2px; }
   /* Текст в Пачке не крупнее 18: 24 бывают только цифры показателя (Stat). Уровни 1 и 2 поэтому одного размера и различаются весом:
      у первого 600, как у главного заголовка страницы в Пачке, у второго 500 */
   .pui-heading-1 .pui-heading-text, .pui-heading-2 .pui-heading-text { font-size: 18px; line-height: 26px; }
@@ -258,7 +263,7 @@
   /* Теги вместо подписи: в строку с переносом и цветом текста, чтобы не путать с подписью */
   .pui-heading-description:has(> .pui-tag) { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--pui-foreground); }
   .pui-heading-media .pui-heading-description:has(> .pui-tag) { justify-content: center; margin-top: 4px; }
-  .pui-heading-below > :is(.pui-heading-text, .pui-heading-main) { flex: none; max-width: 100%; }
+  .pui-heading-below > :is(.pui-heading-text, .pui-heading-line, .pui-heading-main) { flex: none; max-width: 100%; }
   /* С картинкой всё по центру, как в профиле чата в Пачке */
   .pui-heading-media { align-items: center; text-align: center; }
   .pui-heading-media > .pui-heading-actions { justify-content: center; }
@@ -352,6 +357,8 @@
   .pui-card-open:focus-visible::after, .pui-card-open[aria-current]::before { border-radius: var(--pui-card-radius); }
   /* Всё, что нажимается само, лежит выше этой области */
   :where(.pui-list-item-opens, .pui-card-opens, .pui-stat-opens) :where(a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [role="switch"], [role="radio"], [tabindex]):where(:not(.pui-open)) { position: relative; z-index: 1; }
+  /* Галочка и занятость флажка стоят рядом с ним, а не внутри: поднимаются вместе, иначе отмеченный флажок закрыл бы свою галочку */
+  :where(.pui-list-item-opens, .pui-card-opens, .pui-stat-opens) :is(.pui-tick-marks, .pui-check-spinner) { z-index: 1; }
 
   /* Строка настроек */
   .pui-settings-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 20px; }
@@ -415,6 +422,7 @@
   .pui-list-item-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 500; }
   .pui-list-item-open { display: block; min-width: 0; line-height: inherit; }
   .pui-list-item-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-list-item-name[data-done] { color: var(--pui-muted); text-decoration: line-through; }
   /* Описание одной строкой с многоточием */
   .pui-list-item-description { display: block; overflow: hidden; font-size: 13px; line-height: 16px; color: var(--pui-muted); text-overflow: ellipsis; white-space: nowrap; }
   .pui-list-item-meta { flex: none; max-width: 100%; font-size: 13px; line-height: 16px; color: var(--pui-muted); }
@@ -548,10 +556,18 @@
   .pui-stat-change-bad { color: var(--pachca-red); }
   /* Значок с пояснением в углу: глиф 14 на 2 глубже поля плашки */
   .pui-stat:has(> .pui-stat-info) > .pui-stat-label { padding-right: 24px; }
-  .pui-stat-info { position: absolute; top: 16px; right: 16px; display: inline-flex; padding: 2px; border: 0; border-radius: 50%; background: none; color: var(--pui-muted); cursor: pointer; transition: color 0.15s var(--pui-ease); }
-  .pui-stat-info[data-popup-open] { color: var(--pachca-primary); }
-  .pui-stat-info:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 1px; }
-  .pui-stat-tip { width: 320px; padding: 12px; font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+  .pui-info { position: relative; flex: none; display: inline-flex; padding: 2px; border: 0; border-radius: 50%; background: none; color: var(--pui-muted); }
+  /* Подсказка открывается наведением, нажимать не обязательно: курсор обычный. Сильнее общего правила для кнопок */
+  button.pui-info:not(.pui-info-more) { cursor: default; }
+  .pui-info-more { transition: color 0.15s var(--pui-ease); }
+  .pui-info-more[data-popup-open] { color: var(--pachca-primary); }
+  .pui-info:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 1px; }
+  .pui-stat-info { position: absolute; top: 16px; right: 16px; }
+  /* Несколько абзацев: светлая панель. Строка текста: подсказка */
+  .pui-info-panel { width: 320px; padding: 12px; font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+  .pui-info-tip { position: relative; box-sizing: border-box; width: max-content; max-width: min(300px, var(--available-width, 300px)); padding: 6px 8px; border-radius: var(--pui-radius-s); background: var(--pui-tooltip); box-shadow: var(--pui-shadow-sm); color: var(--pui-tooltip-foreground); font-size: 12px; line-height: 16px; font-weight: 500; text-wrap: balance; overflow-wrap: break-word; transform-origin: var(--transform-origin); transition: scale 0.15s var(--pui-ease), opacity 0.15s var(--pui-ease); }
+  .pui-info-tip[data-starting-style], .pui-info-tip[data-ending-style] { opacity: 0; scale: 0.95; }
+  .pui-info-tip:focus-visible { outline: none; }
   /* Показатель, который открывается целиком */
   .pui-stat-opens { isolation: isolate; transition: background-color 0.15s var(--pui-ease); }
   .pui-stat-open { max-width: 100%; cursor: pointer; }
@@ -562,13 +578,13 @@
   /* Подсветка слоем поверх фона плашки: в тёмной теме цвет наведения полупрозрачный */
   @media (hover: hover) {
     :where(.pui-stat-opens):hover { background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }
-    .pui-stat-info:hover { color: var(--pachca-primary); }
+    .pui-info-more:hover { color: var(--pachca-primary); }
   }
   @media (hover: none) {
     :where(.pui-stat-opens):has(.pui-open:active) { background-image: linear-gradient(var(--pui-card-accent), var(--pui-card-accent)); }
   }
   @media (pointer: coarse) {
-    .pui-stat-info::after { content: ""; position: absolute; inset: -13px; }
+    .pui-info::after { content: ""; position: absolute; inset: -13px; }
   }
   .pui-card .pui-stat { padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .pui-card .pui-stat-info { top: -2px; right: -2px; }
@@ -720,7 +736,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pui-progress-fill, .pui-list-item, .pui-card-opens, .pui-stat-opens, .pui-stat-info, .pui-sidebar-caret { transition: none; }
+    .pui-progress-fill, .pui-list-item, .pui-card-opens, .pui-stat-opens, .pui-info-more, .pui-info-tip, .pui-sidebar-caret { transition: none; }
   }
 
   /* Шапка экрана у верхнего края: кнопки и вкладки не заходят под кнопки Пачки «⋯ ✕» */

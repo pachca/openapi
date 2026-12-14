@@ -186,6 +186,8 @@
   .pui-sheet-body > .pui-list.pui-list-plain :is(.pui-list-item, .pui-list-empty) { padding: 8px 10px; }
   /* Заголовок группы в панели выглядит как подпись поля, как «Теги» в профиле Пачки. Дата в окне «ещё» у месяца набрана так же */
   .pui-sheet-body > .pui-heading-3 .pui-heading-text, .pui-month-peek .pui-popover-title { color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 400; }
+  /* Пояснение под ним отстоит, как значение поля от своей подписи */
+  .pui-sheet-body > .pui-heading-3 .pui-heading-description { margin-top: 6px; }
   /* Подпись вплотную к своему списку */
   .pui-month-peek { gap: 8px; }
   /* Заголовок части и её список это одно целое */

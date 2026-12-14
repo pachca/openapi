@@ -32,7 +32,7 @@ export function CalendarScreen() {
   const vacations = useQuery(api.vacations.inRange, range);
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<Id<"vacations">>();
-  const [person, setPerson] = useState<{ id: string; name: string; tags: string[] }>();
+  const [person, setPerson] = useState<{ id: string; name: string; src?: string; tags: string[] }>();
   const entries = useQuery(api.vacations.ofPerson, person ? { owner: person.id } : "skip");
 
   if (me === undefined) return <Loading />;
@@ -42,7 +42,7 @@ export function CalendarScreen() {
   const kinded = tagged.filter((x) => !kinds.length || kinds.includes((x.kind ?? "vacation") as Kind));
   const shown = kinded.filter((x) => plain(x.ownerName).includes(plain(search)));
   // Строка на сотрудника, которого не будет хотя бы день из видимых, по порядку первых отсутствий
-  const people = [...new Map(shown.map((x) => [x.owner, { id: x.owner, name: x.ownerName }])).values()];
+  const people = [...new Map(shown.map((x) => [x.owner, { id: x.owner, name: x.ownerName, src: x.ownerPhoto }])).values()];
   const bars =
     vacations &&
     shown.map((x) => {
@@ -50,13 +50,13 @@ export function CalendarScreen() {
       return { id: x._id, row: x.owner, start: x.from, end: x.to, tone, icon, title: name, text: x.comment ?? "" };
     });
   // Запись из карточки сотрудника бывает вне видимых дней
-  const fromCard = person && entries?.map((x) => ({ ...x, ownerName: person.name })).find((x) => x._id === openId);
+  const fromCard = person && entries?.map((x) => ({ ...x, ownerName: person.name, ownerPhoto: person.src })).find((x) => x._id === openId);
   const open = sorted.find((x) => x._id === openId) ?? fromCard;
 
   return (
     <Page
       title="Отпуска и dayoff"
-      search={<SearchInput value={search} onChange={setSearch} ariaLabel="Поиск сотрудника" placeholder="Имя сотрудника…" />}
+      search={<SearchInput value={search} onChange={setSearch} ariaLabel="Поиск сотрудника" />}
       actions={
         <Button variant="primary" narrowIcon="plus" onClick={() => setAdding(true)}>
           Добавить
@@ -64,10 +64,9 @@ export function CalendarScreen() {
       }
     >
       <Toolbar>
-        <MultiSelect label="Виды отсутствия" variant="filter" placeholder="Все виды" options={kindOptions} value={kinds} onChange={setKinds} />
+        <MultiSelect label="Виды отсутствия" placeholder="Все виды" options={kindOptions} value={kinds} onChange={setKinds} />
         <MultiSelect
           label="Теги"
-          variant="filter"
           searchable
           placeholder="Все теги"
           // Кружок тега как у `Tag`: цвета тегов сотрудника в API нет
@@ -109,7 +108,7 @@ export function CalendarScreen() {
           {...(person && { onBack: () => setOpenId(undefined) })}
           // Имя в записи открывает карточку сотрудника
           onPerson={() => {
-            setPerson(person ?? { id: open.owner, name: open.ownerName, tags: sorted.find((x) => x.owner === open.owner)?.ownerTags ?? [] });
+            setPerson(person ?? { id: open.owner, name: open.ownerName, src: open.ownerPhoto, tags: sorted.find((x) => x.owner === open.owner)?.ownerTags ?? [] });
             setOpenId(undefined);
           }}
           onClose={() => {

@@ -1,4 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export interface Io {
   cwd: string;
@@ -42,19 +45,31 @@ export function nodeIo(): Io {
     },
     exec: (command, args, options = {}) =>
       new Promise((done) => {
+        // Ошибки команда пишет в файл: выходя сразу после записи, в канал она успевает отдать только первые килобайты,
+        // и длинный отказ (список прав большого приложения) пришёл бы обрезанным
+        const dir = mkdtempSync(join(tmpdir(), 'pachca-app-'));
+        const file = join(dir, 'stderr');
+        const fd = openSync(file, 'w', 0o600);
         const child = spawn(command, args, {
           env: options.env ? { ...process.env, ...options.env } : process.env,
-          stdio: ['pipe', 'pipe', 'pipe'],
+          stdio: ['pipe', 'pipe', fd],
           shell: process.platform === 'win32',
         });
         let stdout = '';
-        let stderr = '';
-        child.stdout.setEncoding('utf8').on('data', (c: string) => (stdout += c));
-        child.stderr.setEncoding('utf8').on('data', (c: string) => (stderr += c));
-        child.on('error', (e: NodeJS.ErrnoException) => done({ status: null, stdout, stderr, missing: e.code === 'ENOENT' }));
-        child.on('close', (status) => done({ status, stdout, stderr, missing: false }));
-        child.stdin.on('error', () => {});
-        child.stdin.end(options.input ?? '');
+        let finished = false;
+        const finish = (status: number | null, missing: boolean) => {
+          if (finished) return; // без команды приходят и error, и close
+          finished = true;
+          closeSync(fd);
+          const stderr = readFileSync(file, 'utf8');
+          rmSync(dir, { recursive: true, force: true });
+          done({ status, stdout, stderr, missing });
+        };
+        child.stdout!.setEncoding('utf8').on('data', (c: string) => (stdout += c));
+        child.on('error', (e: NodeJS.ErrnoException) => finish(null, e.code === 'ENOENT'));
+        child.on('close', (status) => finish(status, false));
+        child.stdin!.on('error', () => {});
+        child.stdin!.end(options.input ?? '');
       }),
     fetch: (...a) => fetch(...a),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),

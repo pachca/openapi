@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, IconButton, Menu, Page, Whiteboard, applyWhiteboardChanges, confirm, toast, type WhiteboardChange, type WhiteboardCommentChange, type WhiteboardItem } from "@pachca/app-react/ui";
+import { Button, Menu, Page, Whiteboard, applyWhiteboardChanges, confirm, toast, type WhiteboardChange, type WhiteboardCommentChange, type WhiteboardItem } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk/server";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { api } from "../../_generated/api";
@@ -31,7 +31,7 @@ export function BoardScreen() {
   const [results, setResults] = useState(false);
 
   // Участники: все, чьи элементы лежат на доске
-  const people = useMemo(() => [...new Set((items ?? []).map((item) => item.author.name).filter(Boolean))].map((name) => ({ name })), [items]);
+  const people = useMemo(() => [...new Map((items ?? []).map((item) => [item.author.name, item.author])).values()], [items]);
 
   // Большое действие, шаблон или перенос половины доски, уходит порциями по сотне изменений: столько мутация успевает применить
   const change = async (changes: WhiteboardChange[]) => {
@@ -59,7 +59,7 @@ export function BoardScreen() {
               Отправить в чат
             </Button>
             <Menu
-              trigger={<IconButton icon="ellipsis" label="Что ещё сделать с доской" />}
+              label="Что ещё сделать с доской"
               items={[
                 { label: "Итоги голосования", icon: "chart-column", onSelect: () => setResults(true) },
                 ...(board.canManage
@@ -79,7 +79,7 @@ export function BoardScreen() {
         ariaLabel={board?.title ?? "Доска"}
         items={board ? (items as WhiteboardItem[] | undefined) : undefined}
         onChange={board && !board.locked ? change : undefined}
-        me={board ? { name: board.me } : undefined}
+        me={board?.me}
         templates={TEMPLATES}
         people={people}
         // Файл уходит в хранилище приложения, на доску встаёт его ключ. Адрес для показа выдаёт items.list

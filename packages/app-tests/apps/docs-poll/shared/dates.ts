@@ -6,6 +6,9 @@ const DAY = 24 * HOUR;
 /** Какой сегодня день у команды, ГГГГ-ММ-ДД. */
 export const today = (): string => new Date(Date.now() + OFFSET_HOURS * HOUR).toISOString().slice(0, 10);
 
+/** Час по времени команды, `ГГГГ-ММ-ДДTЧЧ`: по нему список сотрудников сверяют с Пачкой раз в час */
+export const hour = (): string => new Date(Date.now() + OFFSET_HOURS * HOUR).toISOString().slice(0, 13);
+
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 
 /** Момент по часам команды: «14 декабря, 18:00». */

@@ -4,6 +4,7 @@ import type { IconName } from "./icons.js";
 import { IconButton } from "./IconButton.js";
 import type { Base, Tone } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
+import { PlaceContext } from "./internal/place.js";
 
 export interface BannerProps extends Base<HTMLDivElement> {
   /** Текст, с `title` он вторая строка */
@@ -14,7 +15,7 @@ export interface BannerProps extends Base<HTMLDivElement> {
   title?: ReactNode;
   /** Значок слева вместо значка тона. `false` убирает его: итог или подпись, которая ни о чём не предупреждает */
   icon?: IconName | false;
-  /** Кнопки справа, в узком окне под текстом: `Button` с `size="sm"` */
+  /** Кнопки справа, в узком окне под текстом. `Button` здесь сама маленькая */
   actions?: ReactNode;
   /** Показать крестик. Может вернуть промис */
   onClose?: () => unknown;
@@ -33,7 +34,7 @@ export function Banner({ children, tone = "blue", title, icon, actions, onClose,
           {children && <div className={title ? undefined : "pui-banner-title"}>{children}</div>}
         </div>
       </div>
-      {actions && <div className="pui-banner-actions">{actions}</div>}
+      {actions && <div className="pui-banner-actions"><PlaceContext value="banner">{actions}</PlaceContext></div>}
       {onClose && <IconButton icon="x" label="Закрыть" size={24} className="pui-banner-close" onClick={() => onClose()} />}
     </div>
   );

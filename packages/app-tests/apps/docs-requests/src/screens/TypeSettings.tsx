@@ -4,15 +4,16 @@ import { Button, Card, Empty, Form, Input, Loading, Page, PeopleMultiSelect, Rad
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { LIMITS, MODES, MODE_HINTS } from "../../shared/requests";
+import { saved } from "../saved";
 import { emojiOptions } from "./Settings";
 
-/** Текст сохраняет одна кнопка на все поля: по букве настройку не шлют. Переключатели и списки ниже сохраняются сразу. */
+/** Текст сохраняет одна кнопка на все поля: по букве настройку не шлют. Переключатели и списки ниже сохраняются сразу, и об этом говорит уведомление. */
 function Naming({ type }: { type: { id: Id<"types">; title: string; emoji: string; hint?: string | null } }) {
   const update = useMutation(api.types.update);
   const form = useForm({ title: type.title, emoji: type.emoji, hint: type.hint ?? "" });
   return (
     <Card title="Название и пояснение" description="Так тип видит сотрудник, когда подаёт заявку">
-      <Form submit="Сохранить" disabled={!form.changed} onSubmit={() => update({ id: type.id, ...form.values })}>
+      <Form submit="Сохранить" disabled={!form.changed} onSubmit={() => saved(update({ id: type.id, ...form.values }))}>
         <Input label="Название" required maxLength={LIMITS.title} {...form.field("title")} />
         <Segments variant="chips" label="Значок" options={emojiOptions} {...form.field("emoji")} />
         <Input label="Пояснение" hint="Строка под названием в списке типов: когда подавать и что указать" maxLength={LIMITS.hint} placeholder="Ежегодный и за свой счёт" {...form.field("hint")} />
@@ -51,10 +52,10 @@ export function TypeSettingsScreen() {
       <Naming key={`${type.title}|${type.emoji}|${type.hint ?? ""}`} type={type} />
       <Card title="Что спросить в заявке" description="Комментарий сотрудник может написать всегда. Без дат и суммы он обязателен">
         <SettingsRow title="Даты" description="С какого по какой день: отпуск, командировка, удалённая работа">
-          <Switch label="Даты" checked={type.dates} onChange={(dates) => update({ id: type.id, dates })} />
+          <Switch label="Даты" checked={type.dates} onChange={(dates) => saved(update({ id: type.id, dates }))} />
         </SettingsRow>
         <SettingsRow title="Сумма" description="Сколько нужно денег, в рублях: закупка, компенсация, бюджет поездки">
-          <Switch label="Сумма" checked={type.sum} onChange={(sum) => update({ id: type.id, sum })} />
+          <Switch label="Сумма" checked={type.sum} onChange={(sum) => saved(update({ id: type.id, sum }))} />
         </SettingsRow>
       </Card>
       <Card title="Кто согласует" description="Поданные заявки идут по маршруту, который был на день подачи">
@@ -64,7 +65,7 @@ export function TypeSettingsScreen() {
             placeholder="Выберите сотрудников"
             value={type.approvers.map((a) => a.id)}
             options={people}
-            onChange={(userIds) => setApprovers({ id: type.id, userIds })}
+            onChange={(userIds) => saved(setApprovers({ id: type.id, userIds }))}
           />
         </SettingsRow>
         {type.approvers.length > 1 && (
@@ -72,7 +73,7 @@ export function TypeSettingsScreen() {
             <RadioGroup
               label="Порядок"
               value={type.mode}
-              onChange={(mode) => update({ id: type.id, mode })}
+              onChange={(mode) => saved(update({ id: type.id, mode }))}
               options={Object.entries(MODES).map(([value, label]) => ({ value, label, description: MODE_HINTS[value] }))}
             />
           </SettingsRow>
@@ -80,13 +81,13 @@ export function TypeSettingsScreen() {
       </Card>
       <Card
         footer={
-          <Button variant="ghost" icon="trash" danger onClick={ask}>
+          <Button icon="trash" danger onClick={ask}>
             Удалить тип
           </Button>
         }
       >
         <SettingsRow title="Показывать сотрудникам" description="Скрытый тип нельзя выбрать в новой заявке. Поданные заявки остаются">
-          <Switch label="Показывать сотрудникам" checked={!type.hidden} onChange={(shown) => update({ id: type.id, hidden: !shown })} />
+          <Switch label="Показывать сотрудникам" checked={!type.hidden} onChange={(shown) => saved(update({ id: type.id, hidden: !shown }))} />
         </SettingsRow>
       </Card>
     </Page>

@@ -101,7 +101,7 @@ export function MessageInputExample() {
         <MessageInput
           compact
           placeholder="Комментарий к задаче"
-          start={<Avatar name="Анна Орлова" size={36} decorative />}
+          start={<Avatar name="Анна Орлова" decorative />}
           actions={
             <>
               <IconButton icon="paperclip" label="Прикрепить файл" onClick={() => toast("Открыли выбор файла")} />

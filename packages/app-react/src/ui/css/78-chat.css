@@ -249,10 +249,17 @@
     .pui-otp[data-shake] { animation: none; }
   }
   .pui-carousel { display: flex; flex-direction: column; min-width: 0; }
-  /* Лента: слайд 360, не шире 85 %, под слайдами тонкая полоса прокрутки через 8 */
-  .pui-carousel-track { display: flex; gap: 16px; padding-bottom: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-color: var(--pui-border) transparent; scrollbar-width: thin; }
+  /* Лента: слайд 360, не шире 85 %. Есть куда листать: под слайдами 20 для полосы прокрутки, как у доски.
+     Лента на пиксель шире места с каждой стороны: при дробной ширине прокрутка не доезжает до конца на доли пикселя и срезала рамку последней карточки */
+  .pui-carousel-track { display: flex; gap: 16px; margin-inline: -1px; padding-inline: 1px; scroll-padding-inline: 1px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-color: var(--pui-border) transparent; scrollbar-width: thin; }
+  .pui-carousel-track:has(+ .pui-carousel-dots) { padding-bottom: 20px; }
   .pui-carousel-track:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 2px; border-radius: var(--pui-radius-m); }
   .pui-carousel-slide { flex: 0 0 min(var(--pui-slide), 85%); min-width: 0; scroll-snap-align: start; }
+  /* Точка 6 с шагом 12, место нажатия мышью вокруг неё 12×22 */
+  .pui-carousel-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding-top: 8px; }
+  .pui-carousel-dot { position: relative; width: 6px; height: 6px; border-radius: 50%; background: var(--pui-border-elevated); cursor: pointer; transition: background-color 0.15s var(--pui-ease); }
+  .pui-carousel-dot::before { content: ""; position: absolute; inset: -8px -3px; }
+  .pui-carousel-dot[data-current] { background: var(--pachca-primary); }
 
   /* Картинка крупно: тёмная пелена и тёмные кнопки в обеих темах, картинка не больше 80% окна */
   .pui-lightbox { position: fixed; inset: 0; z-index: 1000; container: pui / size; color-scheme: dark; color: #fff; outline: none; animation: pui-fade-in 0.2s var(--pui-ease-out); }

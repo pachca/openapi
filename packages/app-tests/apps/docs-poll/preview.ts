@@ -137,7 +137,9 @@ const polls: Sample[] = [
 ];
 
 const isAdmin = (actor: Actor) => actor.role === "owner" || actor.role === "admin";
-const person = (id: string) => people.find((p) => p.id === id) ?? { id, name: "Сотрудник", tags: [] };
+/** Фото есть не у всех: у остальных на его месте инициалы. */
+const photoOf = (id: string) => (["3", "5", "8"].includes(id) ? file(`${id}.png`).url : undefined);
+const person = (id: string) => ({ ...(people.find((p) => p.id === id) ?? { id, name: "Сотрудник", tags: [] }), src: photoOf(id) });
 const audienceOf = (poll: Sample) => poll.invited ?? people.map((p) => p.id);
 const votersOf = (poll: Sample) => [...new Set(poll.options.flatMap((o) => o.voters))];
 const closedOf = (poll: Sample) => !!poll.closedAt || (poll.closesAt !== undefined && poll.closesAt < Date.now());
@@ -176,7 +178,7 @@ function row(poll: Sample, actor: Actor) {
       mine: o.voters.includes(actor.id),
       right: poll.quiz && showResults && (voters.includes(actor.id) || closedOf(poll)) ? !!o.correct : undefined,
     })),
-    faces: poll.anonymous ? [] : voters.slice(0, 3).map((id) => ({ name: person(id).name })),
+    faces: poll.anonymous ? [] : voters.slice(0, 3).map((id) => ({ name: person(id).name, src: photoOf(id) })),
   };
 }
 
@@ -248,7 +250,7 @@ export default definePreview(api, {
       hello: () => {}, // в Пачке берёт имя из Пачки, здесь имена уже в примерах
     },
     team: {
-      list: () => people.map((p) => ({ id: p.id, name: p.name, description: p.tags.join(", ") || undefined })),
+      list: () => people.map((p) => ({ id: p.id, name: p.name, src: photoOf(p.id), description: p.tags.join(", ") || undefined })),
       refresh: () => {},
     },
     polls: {

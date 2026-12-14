@@ -560,10 +560,10 @@ test("Stat: info ставит значок с пояснением, onClick и r
   expect(open.textContent).toBe("Ошибки");
   const info = $<HTMLButtonElement>(".pui-stat > button.pui-stat-info");
   expect(info.getAttribute("aria-label")).toBe("Пояснение «Ошибки»");
-  expect(document.querySelector(".pui-stat-tip")).toBeNull();
+  expect(document.querySelector(".pui-info-tip")).toBeNull();
   await click(info);
   expect(opened).not.toHaveBeenCalled();
-  const panel = document.querySelector<HTMLElement>(".pui-popup.pui-stat-tip");
+  const panel = document.querySelector<HTMLElement>(".pui-info-tip");
   assert.ok(panel);
   expect(panel.textContent).toBe("Вызовы, которые закончились отказом");
   expect(panel.getAttribute("aria-labelledby")).toBe(info.id);
@@ -579,11 +579,12 @@ test("Stat: info ставит значок с пояснением, onClick и r
   expect($(".pui-stat-label").innerHTML).toBe("Ошибки");
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   // Наведение только там, где оно есть, палец получает место нажатия 44 вокруг значка 18
-  expect(css).toMatch(/@media \(hover: hover\) \{\n    :where\(\.pui-stat-opens\):hover \{ background-image: linear-gradient\(var\(--pui-card-accent\), var\(--pui-card-accent\)\); \}\n    \.pui-stat-info:hover \{ color: var\(--pachca-primary\); \}/);
+  expect(css).toMatch(/@media \(hover: hover\) \{\n    :where\(\.pui-stat-opens\):hover \{ background-image: linear-gradient\(var\(--pui-card-accent\), var\(--pui-card-accent\)\); \}\n    \.pui-info-more:hover \{ color: var\(--pachca-primary\); \}/);
   // Область нажатия названия лежит поверх линии, значок пояснения поверх неё
+  expect(css).toContain("button.pui-info:not(.pui-info-more) { cursor: default; }");
   expect(css).toContain(".pui-stat-open::after { z-index: 1; }");
   expect(css).toContain(".pui-stat-opens > .pui-stat-info { z-index: 2; }");
-  expect(css).toMatch(/@media \(pointer: coarse\) \{\n    \.pui-stat-info::after \{ content: ""; position: absolute; inset: -13px; \}/);
+  expect(css).toMatch(/@media \(pointer: coarse\) \{\n    \.pui-info::after \{ content: ""; position: absolute; inset: -13px; \}/);
   expect(css).toContain(".pui-stat:has(> .pui-stat-info) > .pui-stat-label { padding-right: 24px; }");
 });
 

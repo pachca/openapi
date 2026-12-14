@@ -9,7 +9,6 @@ import {
   Facts,
   FormDialog,
   Heading,
-  IconButton,
   Loading,
   Menu,
   PeopleSelect,
@@ -143,20 +142,20 @@ export function RequestSheet({ id, onClose }: { id: Id<"requests">; onClose: () 
   const more = request.canReplace && (request.canDecide || request.isAuthor);
 
   return (
-    <Sheet title="Заявка" start={<EmojiIcon emoji={request.emoji} size={36} />} onClose={onClose}>
-      <Heading
-        below={Boolean(main)}
-        actions={
-          main && (
-            <>
-              {main}
-              {more && <Menu trigger={<IconButton icon="ellipsis" size={36} label="Действия с заявкой" />} items={[replace]} />}
-            </>
-          )
-        }
-      >
-        {request.title}
-      </Heading>
+    <Sheet
+      title="Заявка"
+      start={<EmojiIcon emoji={request.emoji} />}
+      heading={request.title}
+      actions={
+        main && (
+          <>
+            {main}
+            {more && <Menu label="Действия с заявкой" items={[replace]} />}
+          </>
+        )
+      }
+      onClose={onClose}
+    >
       <Facts
         items={[
           { label: "Статус", hideLabel: true, value: <Badge tone={TONES[request.status]} size="md">{STATUSES[request.status]}</Badge> },
@@ -167,7 +166,7 @@ export function RequestSheet({ id, onClose }: { id: Id<"requests">; onClose: () 
       <Divider />
       <Facts
         items={[
-          { label: "Автор", value: <Person name={request.authorName} /> },
+          { label: "Автор", value: <Person name={request.authorName} src={request.authorPhoto} /> },
           { label: "Подана", value: day(request.created) },
           ...(request.text ? [{ label: request.startsOn || request.sum !== undefined ? "Комментарий" : "Что нужно", value: request.text }] : []),
         ]}
@@ -178,7 +177,7 @@ export function RequestSheet({ id, onClose }: { id: Id<"requests">; onClose: () 
           tone="yellow"
           title="Бот не смог написать согласующему"
           actions={
-            <Button size="sm" onClick={() => resend({ request: id })}>
+            <Button onClick={() => resend({ request: id })}>
               Отправить ещё раз
             </Button>
           }
@@ -186,7 +185,7 @@ export function RequestSheet({ id, onClose }: { id: Id<"requests">; onClose: () 
           Заявка всё равно ждёт в разделе «На согласование»
         </Banner>
       )}
-      <Heading level={3} description={request.steps.length > 1 ? `${MODES[request.mode]}: ${MODE_HINTS[request.mode]!.toLowerCase()}` : undefined}>
+      <Heading info={request.steps.length > 1 ? `${MODES[request.mode]}. ${MODE_HINTS[request.mode]}` : "Решает один согласующий: после его ответа заявка сразу согласована или отклонена"}>
         Согласование
       </Heading>
       <Steps
@@ -195,7 +194,7 @@ export function RequestSheet({ id, onClose }: { id: Id<"requests">; onClose: () 
           title: s.title ?? "Согласующий",
           state: STEP_STATES[s.state] ?? "waiting",
           stateLabel: STEP_WORDS[s.state],
-          person: { name: s.name },
+          person: { name: s.name, src: s.photo },
           date: s.decidedAt ? moment(s.decidedAt) : undefined,
           note: s.comment ?? (s.undelivered ? "Бот не смог написать" : undefined),
         }))}

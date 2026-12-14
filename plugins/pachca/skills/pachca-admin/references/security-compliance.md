@@ -58,10 +58,10 @@ Traps when reading records:
   the Administrator's own `actor_id` as `user_updated`, with `company_role` or
   `group_tags` in `changed_attrs` but without the values.
 - To find who removed someone from a chat, query `user_chat_leave` with the
-  chat as `entity_id` and read `initiator_id`. It is written when someone
-  removes a member or makes them a guest, and for each guest that archiving
-  removes. Leaving on one's own and deleting the employee leave no
-  `user_chat_leave`.
+  chat as `entity_id` and read `initiator_id`. It is written when a
+  member is removed or made a guest, for each guest that archiving removes,
+  and when a member leaves on their own: then
+  `initiator_id` is the actor. Deleting the employee writes none.
   A departure by tag shows only as `user_removed_from_tag` or
   `tag_removed_from_chat`.
 - A tag created from a new name in `list_tags` writes `tag_created` too.

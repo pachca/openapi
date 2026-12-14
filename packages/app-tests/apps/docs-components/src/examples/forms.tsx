@@ -180,7 +180,7 @@ export function NumberInputExample() {
 export function SearchInputExample() {
   const [query, setQuery] = useState("монитор");
   return (
-    <SearchInput ariaLabel="Поиск заявок" placeholder="Название или автор…" value={query} onChange={setQuery} />
+    <SearchInput ariaLabel="Поиск заявок" value={query} onChange={setQuery} />
   );
 }
 

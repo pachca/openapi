@@ -213,10 +213,10 @@ export const APPS_SECTIONS: SidebarSection[] = [
     items: [
       { title: 'Обзор', path: '/guides/apps/overview' },
       { title: 'Первое приложение', path: '/guides/apps/quickstart' },
-      { title: 'Как устроено', path: '/guides/apps/concepts' },
-      { title: 'Возможности и ограничения', path: '/guides/apps/capabilities' },
-      { title: 'Работа с агентом', path: '/guides/apps/agents' },
       { title: 'Примеры и приёмы', path: '/guides/apps/examples' },
+      { title: 'Работа с агентом', path: '/guides/apps/agents' },
+      { title: 'Возможности и ограничения', path: '/guides/apps/capabilities' },
+      { title: 'Как устроено', path: '/guides/apps/concepts' },
     ],
   },
   {

@@ -5,7 +5,7 @@ import { LIMITS } from "../shared/limits";
 import { employee } from "./lib/access";
 import { boardOf } from "./lib/boards";
 import { clean, fieldsOf, itemFields, keyOf, patchFields, rowOf } from "./lib/fields";
-import { namesOf } from "./people";
+import { membersOf } from "./people";
 
 /** Миниатюра доски обновляется не чаще раза в полминуты, сколько бы действий за это время ни пришло. */
 const SNAPSHOT_DELAY = 30_000;
@@ -24,9 +24,9 @@ export const list = query({
     employee(ctx.actor);
     const board = await boardOf(ctx, args.board);
     const items = await ctx.db.query("items").withIndex("by_key", (q) => q.eq("board", board._id)).take(LIMITS.items);
-    const names = await namesOf(ctx, items.map((item) => item.author));
+    const members = await membersOf(ctx, items.map((item) => item.author));
     // Адрес картинки живёт минуты, поэтому в записи лежит ключ файла, а адрес выдаётся при каждом чтении
-    return Promise.all(items.map(async (item) => ({ ...fieldsOf(item), id: item.key, author: { name: names.get(item.author) ?? "" }, ...(item.image ? { src: await ctx.files.url(item.image) } : {}) })));
+    return Promise.all(items.map(async (item) => ({ ...fieldsOf(item), id: item.key, author: members.get(item.author)!, ...(item.image ? { src: await ctx.files.url(item.image) } : {}) })));
   },
 });
 

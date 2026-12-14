@@ -2,7 +2,7 @@ import { defineSchema, defineTable, v } from "@pachca/app-sdk/server";
 import { itemFields } from "./server/lib/fields";
 
 export default defineSchema({
-  people: defineTable({ userId: v.string(), name: v.string() }).index("by_user", ["userId"]),
+  people: defineTable({ userId: v.string(), name: v.string(), photo: v.optional(v.string()) }).index("by_user", ["userId"]),
   boards: defineTable({
     title: v.string(),
     author: v.string(),

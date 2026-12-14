@@ -79,15 +79,6 @@ test('AGENTS.md называет все компоненты, а в скобка
   }
 });
 
-// Переход на компоненты в AGENTS.md ставит экран ошибки так же, как роутер заготовки: свой errorComponent корня важнее общего.
-test('AGENTS.md: экран ошибки при переходе на компоненты как в роутере заготовки', () => {
-  const router = readFileSync(join(TEMPLATE_DIR, 'src', 'router.tsx'), 'utf8');
-  const line = router.match(/defaultErrorComponent: .*\/>/)?.[0];
-  expect(line).toBeDefined();
-  expect(router).not.toMatch(/\berrorComponent\b/);
-  expect(sdkText()).toContain(`\`${line}\``);
-});
-
 test('AGENTS.md: адрес вебхука как на странице объявлений', () => {
   const page = readFileSync(fileURLToPath(new URL('../../../apps/docs/content/guides/apps/declarations.mdx', import.meta.url)), 'utf8');
   const address = /https:\/\/pachca-app-<id>\.[a-z.-]+\/_hooks\/<имя>/;
@@ -96,11 +87,11 @@ test('AGENTS.md: адрес вебхука как на странице объя
   expect(sdkText().match(address)?.[0]).toBe(site);
 });
 
-test('собирается: заметки, задание, вебхук и событие Пачки', async () => {
+test('собирается: заметки, вебхук и событие Пачки', async () => {
   await build(dir, { skipCheck: true, log: () => {} });
   const app = json(dir, 'app.json');
   const fns = app.functions;
-  expect(fns['notes.send'].kind).toBe('job');
+  expect(fns['notes.update'].kind).toBe('mutation');
   expect(fns['hooks.incoming']).toMatchObject({ kind: 'webhook', webhook: { body: { required: ['owner', 'text'] } } });
   expect(fns['hooks.incoming'].webhook).toMatchObject({ signature: { header: 'X-Signature', secret: 'INCOMING_SECRET' } });
   expect(fns['bot.onMessage']).toMatchObject({ kind: 'pachcaEvent', event: 'message.new', pachca: { bot: ['messages:create'] }, calls: ['hooks.addFromHook'] });

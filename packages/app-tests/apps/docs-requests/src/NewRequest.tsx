@@ -136,7 +136,7 @@ export function NewRequest({ draft, onClose }: { draft: Draft; onClose: () => vo
           {types.map((t) => (
             <ListItem
               key={t.id}
-              start={<EmojiIcon emoji={t.emoji} size={36} />}
+              start={<EmojiIcon emoji={t.emoji} />}
               title={t.title}
               description={t.hint ?? routeLine(t.mode, t.approvers.map((a) => a.name))}
               end={<Icon name="chevron-right" />}
@@ -145,7 +145,7 @@ export function NewRequest({ draft, onClose }: { draft: Draft; onClose: () => vo
           ))}
           {settings.custom && (
             <ListItem
-              start={<EmojiIcon emoji={CUSTOM_EMOJI} size={36} />}
+              start={<EmojiIcon emoji={CUSTOM_EMOJI} />}
               title="Своя заявка"
               description="Согласующих выбираете сами"
               end={<Icon name="chevron-right" />}

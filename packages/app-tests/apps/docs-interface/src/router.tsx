@@ -1,10 +1,10 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from "@tanstack/react-router";
 import { Button, Empty, ErrorScreen, NavTabs, Page } from "@pachca/app-react/ui";
 import { ConnectionBar } from "./ConnectionBar";
+import { RequestSheet } from "./RequestSheet";
 import { AskScreen } from "./screens/Ask";
 import { ListScreen } from "./screens/List";
 import { NewScreen } from "./screens/New";
-import { RequestScreen } from "./screens/Request";
 import { SearchScreen } from "./screens/Search";
 import { SplitScreen } from "./screens/Split";
 
@@ -39,14 +39,15 @@ const list = createRoute({
   validateSearch: (search): { status?: "done" } => (search.status === "done" ? { status: "done" } : {}),
   component: ListScreen,
 });
-const request = createRoute({ getParentRoute: () => root, path: "/requests/$id", component: RequestScreen });
+// Заявка внутри списка: панель открывается поверх него
+const request = createRoute({ getParentRoute: () => list, path: "$id", component: RequestSheet });
 const add = createRoute({ getParentRoute: () => root, path: "/requests/new", component: NewScreen });
 const search = createRoute({ getParentRoute: () => root, path: "/search", component: SearchScreen });
 const ask = createRoute({ getParentRoute: () => root, path: "/ask", component: AskScreen });
 const split = createRoute({ getParentRoute: () => root, path: "/split", component: SplitScreen });
 
 export const router = createRouter({
-  routeTree: root.addChildren([home, list, request, add, search, ask, split]),
+  routeTree: root.addChildren([home, list.addChildren([request]), add, search, ask, split]),
   defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} onRetry={reset} />,
   defaultNotFoundComponent: () => <Empty title="Такого экрана нет" actions={<Button render={<Link to="/requests" />}>К заявкам</Button>} />,
 });

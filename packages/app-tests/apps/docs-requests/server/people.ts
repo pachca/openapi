@@ -1,20 +1,20 @@
-import { v } from "@pachca/app-sdk/server";
+import { PachcaError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { internalAction, internalMutation, mutation, query, type Ctx } from "../_generated/server";
-import { today } from "../shared/dates";
+import { hour } from "../shared/dates";
 import { LIMITS } from "../shared/requests";
 import { employee, isAdmin } from "./lib/access";
 
 type Db = Ctx<{ db: { read: ["people"] } }>;
 
-export type Member = { name: string; title?: string };
+export type Member = { name: string; src?: string; title?: string };
 
-/** Имя и должность по id сотрудников. В заявках лежит только id, поэтому новое имя видно везде сразу. */
+/** Имя, фото и должность по id сотрудников. В заявках лежит только id, поэтому новое имя видно везде сразу. */
 export async function membersOf(ctx: Db, userIds: string[]): Promise<Map<string, Member>> {
   const found = await Promise.all(
     [...new Set(userIds)].map(async (userId) => {
       const person = await ctx.db.query("people").withIndex("by_user", (q) => q.eq("userId", userId)).first();
-      return [userId, { name: person?.name ?? "Сотрудник", title: person?.title }] as const;
+      return [userId, { name: person?.name ?? "Сотрудник", src: person?.photo, title: person?.title }] as const;
     })
   );
   return new Map(found);
@@ -46,14 +46,14 @@ export const list = query({
     const people = await ctx.db.query("people").take(LIMITS.people);
     return people
       .filter((p) => !p.gone)
-      .map((p) => ({ id: p.userId, name: p.name, description: p.title }))
+      .map((p) => ({ id: p.userId, name: p.name, src: p.photo, description: p.title }))
       .sort((a, b) => a.name.localeCompare(b.name, "ru"));
   },
 });
 
-/** Экран вызывает при открытии: первый вызов за день запускает обновление списка команды из Пачки. */
+/** Экран вызывает при открытии: первый вызов за час запускает обновление списка команды из Пачки. */
 export const refresh = mutation({
-  docs: "Раз в день запускает обновление списка сотрудников",
+  docs: "Раз в час запускает обновление списка сотрудников",
   callers: { ui: true },
   db: { write: ["syncs"] },
   calls: ["people.sync"],
@@ -61,9 +61,9 @@ export const refresh = mutation({
   handler: async (ctx): Promise<void> => {
     employee(ctx.actor);
     const sync = await ctx.db.query("syncs").first();
-    if (sync?.on === today()) return;
-    if (sync) await ctx.db.patch("syncs", sync._id, { on: today() });
-    else await ctx.db.insert("syncs", { on: today() });
+    if (sync?.on === hour()) return;
+    if (sync) await ctx.db.patch("syncs", sync._id, { on: hour() });
+    else await ctx.db.insert("syncs", { on: hour() });
     await ctx.scheduler.runAfter(0, internal.people.sync, {});
   },
 });
@@ -73,14 +73,23 @@ export const sync = internalAction({
   docs: "Переписывает сотрудников пространства в список приложения",
   pachca: { bot: ["users:read"] },
   calls: ["people.save", "people.sync"],
-  args: { cursor: v.optional(v.string()) },
-  handler: async (ctx, { cursor }): Promise<void> => {
-    const { data, meta } = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
+  args: { cursor: v.optional(v.string()), attempt: v.optional(v.number()) },
+  handler: async (ctx, { cursor, attempt = 1 }): Promise<void> => {
+    let page;
+    try {
+      page = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
+    } catch (e) {
+      // Пачка не ответила: ту же страницу спросим через минуту, иначе список останется неполным до следующей сверки
+      if (e instanceof PachcaError && attempt < 5) await ctx.scheduler.runAfter(60_000, internal.people.sync, { cursor, attempt: attempt + 1 });
+      throw e;
+    }
+    const { data, meta } = page;
     if (data.length === 0) return;
     await ctx.runMutation(internal.people.save, {
       users: data.map((user) => ({
         userId: String(user.id),
         name: [user.firstName, user.lastName].filter(Boolean).join(" ") || user.nickname,
+        photo: user.imageUrl ?? "",
         title: user.title ?? "",
         active: !user.bot && !user.suspended && user.role !== "guest" && user.role !== "multi_guest",
       })),
@@ -93,14 +102,14 @@ export const sync = internalAction({
 export const save = internalMutation({
   docs: "Добавляет и обновляет сотрудников по странице из Пачки, ушедших помечает",
   db: { write: ["people"] },
-  args: { users: v.array(v.object({ userId: v.string(), name: v.string(), title: v.string(), active: v.boolean() })) },
+  args: { users: v.array(v.object({ userId: v.string(), name: v.string(), photo: v.string(), title: v.string(), active: v.boolean() })) },
   handler: async (ctx, { users }): Promise<void> => {
-    for (const { userId, name, title, active } of users) {
+    for (const { userId, name, photo, title, active } of users) {
       const known = await ctx.db.query("people").withIndex("by_user", (q) => q.eq("userId", userId)).first();
       if (!known) {
-        if (active) await ctx.db.insert("people", { userId, name, title: title || undefined });
-      } else if (known.name !== name || (known.title ?? "") !== title || !!known.gone === active) {
-        await ctx.db.patch("people", known._id, { name, title: title || null, gone: active ? null : true });
+        if (active) await ctx.db.insert("people", { userId, name, photo: photo || undefined, title: title || undefined });
+      } else if (known.name !== name || (known.photo ?? "") !== photo || (known.title ?? "") !== title || !!known.gone === active) {
+        await ctx.db.patch("people", known._id, { name, photo: photo || null, title: title || null, gone: active ? null : true });
       }
     }
   },

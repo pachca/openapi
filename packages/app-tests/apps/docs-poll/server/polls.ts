@@ -67,7 +67,7 @@ export const list = query({
           // Правильный ответ викторины открыт тому, кто ответил, и всем после завершения
           right: poll.quiz && showResults && (myVotes.length > 0 || closed) ? !!option.correct : undefined,
         })),
-        faces: faces.map((userId) => ({ name: members.get(userId)!.name })),
+        faces: faces.map((userId) => ({ name: members.get(userId)!.name, src: members.get(userId)!.src })),
       });
     }
     return rows;
@@ -97,7 +97,7 @@ export const get = query({
     const audience = await audienceOf(ctx, poll);
     const voters = [...new Set(votes.map((vote) => vote.userId))];
     const members = await membersOf(ctx, [poll.author, ...audience, ...voters, ...options.flatMap((o) => (o.addedBy ? [o.addedBy] : []))]);
-    const person = (userId: string) => ({ id: userId, name: members.get(userId)!.name, tags: members.get(userId)!.tags ?? [] });
+    const person = (userId: string) => ({ id: userId, name: members.get(userId)!.name, src: members.get(userId)!.src, tags: members.get(userId)!.tags ?? [] });
     if (poll.shuffle) options.sort((a, b) => scattered(`${me.id}:${a._id}`) - scattered(`${me.id}:${b._id}`));
     const rightIds = options.filter((o) => o.correct).map((o) => o._id);
     const reveal = poll.quiz && showResults && (mine.length > 0 || closed || !canVote);

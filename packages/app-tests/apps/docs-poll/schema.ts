@@ -1,8 +1,8 @@
 import { defineSchema, defineTable, v } from "@pachca/app-sdk/server";
 
 export default defineSchema({
-  people: defineTable({ userId: v.string(), name: v.string(), tags: v.optional(v.string()) }).index("by_user", ["userId"]), // теги сотрудника в Пачке, по одному в строке: по ним видно, как голосовали группы
-  syncs: defineTable({ on: v.string() }), // день, когда список сотрудников сверяли с Пачкой
+  people: defineTable({ userId: v.string(), name: v.string(), photo: v.optional(v.string()), tags: v.optional(v.string()) }).index("by_user", ["userId"]), // теги сотрудника в Пачке, по одному в строке: по ним видно, как голосовали группы
+  syncs: defineTable({ on: v.string() }), // час, когда список сотрудников сверяли с Пачкой
   polls: defineTable({
     question: v.string(),
     description: v.optional(v.string()),

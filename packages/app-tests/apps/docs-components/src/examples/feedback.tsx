@@ -27,7 +27,6 @@ import {
   Badge,
   Text,
   toast,
-  Heading,
   Form,
   Input,
   NumberInput,
@@ -92,7 +91,7 @@ export function BannerExample() {
       <Banner
         tone="yellow"
         title="Две заявки ждут вашего согласия"
-        actions={<Button size="sm">Открыть</Button>}
+        actions={<Button>Открыть</Button>}
       >
         Срок первой истекает сегодня в 18:00
       </Banner>
@@ -182,24 +181,19 @@ export function SheetExample() {
           description="№ 142 · Отдел продаж"
           start={<EmojiIcon emoji="🖥️" />}
           headerActions={<CopyButton value="https://example.com/requests/142" label="Скопировать ссылку" />}
+          heading="Монитор 27 дюймов"
+          actions={
+            <>
+              <Button variant="primary" icon="check" onClick={close}>
+                Согласовать
+              </Button>
+              <Button icon="x" onClick={close}>
+                Отклонить
+              </Button>
+            </>
+          }
           onClose={close}
         >
-          {/* Кнопки записи стоят под её названием: внизу справа они бывают только у окна */}
-          <Heading
-            below
-            actions={
-              <>
-                <Button variant="primary" icon="check" onClick={close}>
-                  Согласовать
-                </Button>
-                <Button icon="x" onClick={close}>
-                  Отклонить
-                </Button>
-              </>
-            }
-          >
-            Монитор 27 дюймов
-          </Heading>
           <Text>Нужен к понедельнику: на старом мигает половина экрана.</Text>
           <Facts
             items={[
@@ -220,16 +214,14 @@ const CATEGORIES = { tech: "Техника", furniture: "Мебель", office: 
 /**
  * Правка записи в панели: панель показывает запись, кнопка «Редактировать» под названием меняет её содержимое на форму.
  * В шапке стрелка «Назад» и заголовок «Редактирование заявки», кнопка сохранения одна, под полями слева, и неактивна,
- * пока ничего не поменяли. Несохранённое не пропадает молча: стрелка и крестик сначала спрашивают.
+ * пока ничего не поменяли. Несохранённое не пропадает молча: с `unsaved` панель сначала спрашивает.
  */
 export function SheetEditExample() {
   const [request, setRequest] = useState({ title: "Ноутбук для дизайнера", sum: 189990 as number | null, category: "tech", comment: "Договорились о рассрочке на три месяца, ждём счёт от поставщика" });
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const form = useForm(request);
-  const mayLeave = async () => !editing || !form.changed || (await confirm({ title: "Несохранённые изменения", text: "Изменения в заявке пропадут.", confirm: "Не сохранять", danger: true }));
-  const close = async () => {
-    if (!(await mayLeave())) return;
+  const close = () => {
     setEditing(false);
     setOpen(false);
   };
@@ -237,16 +229,34 @@ export function SheetEditExample() {
     <>
       <Button onClick={() => setOpen(true)}>Открыть заявку</Button>
       {open && (
-        <Sheet title={editing ? "Редактирование заявки" : "Заявка"} description={editing ? undefined : "Подана 8 декабря"} onBack={editing ? async () => (await mayLeave()) && setEditing(false) : undefined} onClose={close}>
+        <Sheet
+          title={editing ? "Редактирование заявки" : "Заявка"}
+          description={editing ? undefined : "Подана 8 декабря"}
+          onBack={editing ? () => setEditing(false) : undefined}
+          unsaved={editing && form.changed}
+          heading={!editing && request.title}
+          actions={
+            !editing && (
+              <Button
+                icon="edit"
+                onClick={() => {
+                  form.reset(request); // правка начинается с того, что в заявке сейчас
+                  setEditing(true);
+                }}
+              >
+                Редактировать
+              </Button>
+            )
+          }
+          onClose={close}
+        >
           {editing ? (
-            // inline: после сохранения панель остаётся открытой и возвращается к записи
+            // После сохранения форма сама возвращает к записи: у панели есть onBack
             <Form
-              inline
               submit="Сохранить изменения"
               disabled={!form.changed}
               onSubmit={() => {
                 setRequest(form.values);
-                setEditing(false);
                 toast("Заявка сохранена", { tone: "success" });
               }}
             >
@@ -256,31 +266,13 @@ export function SheetEditExample() {
               <Textarea label="Комментарий" maxLength={500} {...form.field("comment")} />
             </Form>
           ) : (
-            <>
-              <Heading
-                below
-                actions={
-                  <Button
-                    icon="edit"
-                    onClick={() => {
-                      form.reset(request); // правка начинается с того, что в заявке сейчас
-                      setEditing(true);
-                    }}
-                  >
-                    Редактировать
-                  </Button>
-                }
-              >
-                {request.title}
-              </Heading>
-              <Facts
-                items={[
-                  { label: "Сумма", value: `${(request.sum ?? 0).toLocaleString("ru-RU")} ₽` },
-                  { label: "Категория", value: CATEGORIES[request.category as keyof typeof CATEGORIES] },
-                  ...(request.comment ? [{ label: "Комментарий", value: request.comment }] : []),
-                ]}
-              />
-            </>
+            <Facts
+              items={[
+                { label: "Сумма", value: `${(request.sum ?? 0).toLocaleString("ru-RU")} ₽` },
+                { label: "Категория", value: CATEGORIES[request.category as keyof typeof CATEGORIES] },
+                ...(request.comment ? [{ label: "Комментарий", value: request.comment }] : []),
+              ]}
+            />
           )}
         </Sheet>
       )}

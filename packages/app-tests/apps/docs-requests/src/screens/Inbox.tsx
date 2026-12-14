@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Outlet, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Badge, Button, Empty, List, ListItem, Loading, Segments, toast } from "@pachca/app-react/ui";
+import { Avatar, Badge, Button, Empty, List, ListItem, Loading, Segments, Toolbar, toast } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { facts } from "../../shared/requests";
@@ -27,16 +27,18 @@ export function InboxScreen() {
   return (
     <>
       {/* Вкладки у приложения одни, в шапке: списки внутри раздела переключают кнопки */}
-      <Segments
-        hideLabel
-        label="Какие заявки показать"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "waiting", label: "Ждут решения", count: waiting?.length || undefined },
-          { value: "done", label: "Решённые" },
-        ]}
-      />
+      <Toolbar>
+        <Segments
+          hideLabel
+          label="Какие заявки показать"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "waiting", label: "Ждут решения", count: waiting?.length || undefined },
+            { value: "done", label: "Решённые" },
+          ]}
+        />
+      </Toolbar>
       {rows === undefined ? (
         <Loading />
       ) : rows.length === 0 ? (
@@ -51,7 +53,7 @@ export function InboxScreen() {
           {rows.map((r) => (
             <ListItem
               key={r.id}
-              start={<Avatar name={r.authorName} size={36} decorative />}
+              start={<Avatar name={r.authorName} src={r.authorPhoto} decorative />}
               title={r.authorName}
               description={about(r)}
               meta={`Ждёт ${waitsFor(r.askedAt)}`}
@@ -60,7 +62,6 @@ export function InboxScreen() {
                 <>
                   <Button
                     variant="primary"
-                    size="sm"
                     onClick={async () => {
                       await decide({ request: r.id, approve: true });
                       toast("Заявка согласована", { tone: "success" });
@@ -68,7 +69,7 @@ export function InboxScreen() {
                   >
                     Согласовать
                   </Button>
-                  <Button size="sm" onClick={() => setRejecting(r.id)}>
+                  <Button onClick={() => setRejecting(r.id)}>
                     Отклонить
                   </Button>
                 </>
@@ -81,7 +82,7 @@ export function InboxScreen() {
           {rows.map((r) => (
             <ListItem
               key={r.id}
-              start={<Avatar name={r.authorName} size={36} decorative />}
+              start={<Avatar name={r.authorName} src={r.authorPhoto} decorative />}
               title={r.authorName}
               badge={<Badge tone={r.state === "approved" ? "green" : "red"}>{r.state === "approved" ? "Вы согласовали" : "Вы отклонили"}</Badge>}
               description={about(r)}

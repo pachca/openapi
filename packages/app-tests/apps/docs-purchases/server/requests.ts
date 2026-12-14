@@ -2,7 +2,7 @@ import { AppError, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { CATEGORIES, COLUMNS, FIRST_COLUMN, LAST_COLUMN } from "../shared/board";
 import { employee, isAdmin } from "./lib/access";
-import { namesOf } from "./people";
+import { membersOf } from "./people";
 
 /** Доска целиком: из последней колонки сто свежих карточек, из остальных до тысячи. */
 export const board = query({
@@ -19,8 +19,8 @@ export const board = query({
       })
     );
     const requests = columns.flat();
-    const names = await namesOf(ctx, requests.map((r) => r.author));
-    return requests.map((r) => ({ ...r, authorName: names.get(r.author) ?? "" }));
+    const members = await membersOf(ctx, requests.map((r) => r.author));
+    return requests.map((r) => ({ ...r, authorName: members.get(r.author)!.name, authorPhoto: members.get(r.author)!.src }));
   },
 });
 

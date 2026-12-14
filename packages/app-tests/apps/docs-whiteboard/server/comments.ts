@@ -4,7 +4,7 @@ import { LIMITS } from "../shared/limits";
 import { employee, manages } from "./lib/access";
 import { boardOf } from "./lib/boards";
 import { keyOf, pointOf } from "./lib/fields";
-import { namesOf } from "./people";
+import { membersOf } from "./people";
 
 /** Ветки комментариев доски вместе с сообщениями. Запрос живой: ответ коллеги появляется сам. */
 export const list = query({
@@ -18,14 +18,14 @@ export const list = query({
     const threads = await ctx.db.query("threads").withIndex("by_key", (q) => q.eq("board", board._id)).take(LIMITS.threads);
     // Индекс по ветке: сообщения одной ветки идут подряд в том порядке, в каком их написали
     const comments = await ctx.db.query("comments").withIndex("by_thread", (q) => q.eq("board", board._id)).take(LIMITS.comments);
-    const names = await namesOf(ctx, comments.map((comment) => comment.author));
+    const members = await membersOf(ctx, comments.map((comment) => comment.author));
     return threads
       .map((thread) => ({
         id: thread.key,
         x: thread.x,
         y: thread.y,
         resolved: !!thread.resolved,
-        messages: comments.filter((comment) => comment.thread === thread.key).map((comment) => ({ id: String(comment._id), text: comment.text, author: { name: names.get(comment.author) ?? "" }, at: comment._creationTime })),
+        messages: comments.filter((comment) => comment.thread === thread.key).map((comment) => ({ id: String(comment._id), text: comment.text, author: members.get(comment.author)!, at: comment._creationTime })),
       }))
       .filter((thread) => thread.messages.length > 0);
   },

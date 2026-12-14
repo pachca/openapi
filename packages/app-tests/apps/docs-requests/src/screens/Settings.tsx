@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@pachca/app-react";
 import { Badge, Button, Card, EmojiIcon, Empty, FormDialog, Icon, Input, List, ListItem, Loading, Page, SettingsRow, Switch, Text, Segments, useForm } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { EMOJIS, LIMITS, routeLine } from "../../shared/requests";
+import { saved } from "../saved";
 
 /** Значок выбирают из готовых: ряд чипов вместо поля, в которое эмодзи пришлось бы вставлять. */
 export const emojiOptions = EMOJIS.map((emoji) => ({ value: emoji, label: emoji }));
@@ -29,7 +30,7 @@ function NewType({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Настройки приложения: строка `SettingsRow` на каждую настройку, изменение сохраняется сразу. */
+/** Настройки приложения: строка `SettingsRow` на каждую настройку, изменение сохраняется сразу, и об этом говорит уведомление. */
 export function SettingsScreen() {
   const me = useQuery(api.people.me);
   const types = useQuery(api.types.list, me?.isAdmin ? { manage: true } : "skip");
@@ -67,7 +68,7 @@ export function SettingsScreen() {
             {types.map((t) => (
               <ListItem
                 key={t.id}
-                start={<EmojiIcon emoji={t.emoji} size={36} />}
+                start={<EmojiIcon emoji={t.emoji} />}
                 title={t.title}
                 badge={t.hidden && <Badge>Скрыт</Badge>}
                 description={
@@ -88,10 +89,10 @@ export function SettingsScreen() {
       </Card>
       <Card title="Общие">
         <SettingsRow title="Свои заявки" description="Сотрудник может подать заявку без типа: сам пишет, что согласовать, и выбирает согласующих">
-          <Switch label="Свои заявки" checked={settings.custom} onChange={(on) => setCustom({ on })} />
+          <Switch label="Свои заявки" checked={settings.custom} onChange={(on) => saved(setCustom({ on }))} />
         </SettingsRow>
         <SettingsRow title="Утренняя сводка" description="По будням в 10:00 бот напоминает согласующим о заявках без решения">
-          <Switch label="Утренняя сводка" checked={digest.on} onChange={(on) => toggle({ on })} />
+          <Switch label="Утренняя сводка" checked={digest.on} onChange={(on) => saved(toggle({ on }))} />
         </SettingsRow>
       </Card>
       {adding && <NewType onClose={() => setAdding(false)} />}

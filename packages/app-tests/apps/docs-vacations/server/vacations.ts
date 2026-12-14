@@ -4,17 +4,17 @@ import { mutation, query, type Ctx } from "../_generated/server";
 import { daysIn, endOf, isDate, monthsIn, MOSCOW, overlap, startOf } from "../shared/dates";
 import { isKind } from "../shared/kinds";
 import { employee } from "./lib/access";
-import { namesOf } from "./people";
+import { membersOf } from "./people";
 import { tagsOf } from "./tags";
 import schema from "../schema";
 
 /** Отпуска, которые задевают месяц. Их видят все сотрудники. */
 export const inRange = query({
-  docs: "Отпуска, дей-оффы и больничные всех сотрудников, которые задевают дни с `from` по `to`, с именами",
+  docs: "Отпуска, дей-оффы и больничные всех сотрудников, которые задевают дни с `from` по `to`, с именами и фото",
   callers: { ui: true, api: true },
   db: { read: ["months", "vacations", "people", "tags"] },
   args: { from: v.string(), to: v.string() },
-  returns: v.array(v.object({ ...doc(schema, "vacations").fields, ownerName: v.string(), ownerTags: v.array(v.string()) })),
+  returns: v.array(v.object({ ...doc(schema, "vacations").fields, ownerName: v.string(), ownerPhoto: v.optional(v.string()), ownerTags: v.array(v.string()) })),
   handler: async (ctx, { from, to }) => {
     employee(ctx.actor);
     if (!isDate(from) || !isDate(to) || from > to || daysIn(from, to) > 42) throw new AppError("Такого периода нет", { code: "bad_period" });
@@ -24,8 +24,8 @@ export const inRange = query({
     const found = await Promise.all(ids.map((id) => ctx.db.get("vacations", id)));
     const vacations = found.filter((x) => x !== null).filter((x) => overlap(x, { from, to }));
     const owners = vacations.map((x) => x.owner);
-    const [names, tags] = await Promise.all([namesOf(ctx, owners), tagsOf(ctx, owners)]);
-    return vacations.map((x) => ({ ...x, ownerName: names.get(x.owner) ?? "", ownerTags: tags.get(x.owner) ?? [] }));
+    const [members, tags] = await Promise.all([membersOf(ctx, owners), tagsOf(ctx, owners)]);
+    return vacations.map((x) => ({ ...x, ownerName: members.get(x.owner)!.name, ownerPhoto: members.get(x.owner)!.src, ownerTags: tags.get(x.owner) ?? [] }));
   },
 });
 

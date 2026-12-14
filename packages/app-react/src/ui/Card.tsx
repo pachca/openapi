@@ -4,6 +4,7 @@ import type { Base } from "./internal/base.js";
 import { useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { Open } from "./internal/open.js";
+import { PlaceContext } from "./internal/place.js";
 import { warnOnce } from "./internal/warn.js";
 
 export interface CardProps extends Base {
@@ -15,7 +16,7 @@ export interface CardProps extends Base {
   description?: ReactNode;
   /** Кнопки справа в шапке */
   actions?: ReactNode;
-  /** Строки-действия внизу карточки под чертой, например «Перейти в базу знаний» и «Удалить бота»: `<Button variant="ghost" icon="book-open">`, красная с `danger`. Каждая кнопка во всю ширину, подпись слева */
+  /** Строки-действия внизу карточки под чертой, например «Перейти в базу знаний» и «Удалить бота»: `<Button icon="book-open">`, красная с `danger`. Каждая кнопка во всю ширину, подпись слева */
   footer?: ReactNode;
   /** `none` убирает отступы вокруг содержимого: для таблицы или картинки во всю ширину. @default "md" */
   padding?: "md" | "none";
@@ -61,11 +62,11 @@ export function Card({ children, title, description, actions, footer, padding = 
         <div className="pui-card-head">
           {heading}
           {busy && <Spinner />}
-          {actions && <div className="pui-card-actions">{actions}</div>}
+          {actions && <div className="pui-card-actions"><PlaceContext value={null}>{actions}</PlaceContext></div>}
         </div>
       )}
-      {filled && <div className="pui-card-body">{children}</div>}
-      {footer && <div className="pui-card-footer">{footer}</div>}
+      {filled && <div className="pui-card-body"><PlaceContext value={null}>{children}</PlaceContext></div>}
+      {footer && <div className="pui-card-footer"><PlaceContext value="footer">{footer}</PlaceContext></div>}
     </Tag>
   );
 }

@@ -194,7 +194,7 @@ test("OtpInput: ошибка красит ячейки, недоступное �
   expect($<HTMLInputElement>(".pui-otp-cell").type).toBe("password");
 });
 
-test("Carousel: область с именем, слайды по номеру, без стрелок и точек, как витрина в Пачке, стрелки клавиатуры листают", async () => {
+test("Carousel: область с именем, слайды по номеру, стрелки клавиатуры листают, точек нет, пока листать нечего", async () => {
   await show(
     <Carousel ariaLabel="Новости" slideWidth={200}>
       <p>Раз</p>
@@ -228,6 +228,36 @@ test("Carousel: область с именем, слайды по номеру, 
   );
   // Слайд 360
   expect($(".pui-carousel-track").style.getPropertyValue("--pui-slide")).toBe("360px");
+});
+
+test("Carousel: точек столько, сколько остановок у ленты, последняя активна в конце, нажатие листает", async () => {
+  const size = (name: string, get: (this: HTMLElement) => number) => vi.spyOn(HTMLElement.prototype, name as "offsetLeft", "get").mockImplementation(get);
+  // Четыре слайда по 360 через 16 в ленте 944: до левого края доезжают первые два, дальше конец ленты
+  size("offsetLeft", function () {
+    return this.className === "pui-carousel-slide" ? [...this.parentElement!.children].indexOf(this) * 376 + 1 : 0;
+  });
+  vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(1490);
+  size("clientWidth", () => 946);
+  await show(
+    <Carousel ariaLabel="Тарифы">
+      <p>1</p>
+      <p>2</p>
+      <p>3</p>
+      <p>4</p>
+    </Carousel>
+  );
+  const current = () => all(".pui-carousel-dot").map((dot) => dot.hasAttribute("data-current"));
+  expect(current()).toEqual([true, false, false]);
+  const track = $(".pui-carousel-track");
+  const scrollTo = vi.fn();
+  track.scrollTo = scrollTo as never;
+  // Прокрутка не доехала до конца на полпикселя
+  track.scrollLeft = 543.5;
+  await act(async () => void track.dispatchEvent(new Event("scroll")));
+  expect(current()).toEqual([false, false, true]);
+  await act(async () => all(".pui-carousel-dot")[1]!.click());
+  expect(scrollTo).toHaveBeenLastCalledWith({ left: 376, behavior: "smooth" });
+  vi.restoreAllMocks();
 });
 
 test("ContextMenu: строка списка сама принимает правую кнопку, li остаётся прямым потомком ul, под открытым меню строка отмечена", async () => {

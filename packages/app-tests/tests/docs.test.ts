@@ -15,15 +15,17 @@ describe.concurrent('примеры документации', () => {
     await build(dir, { skipCheck: true, log: () => {} });
   });
 
-  // Имена сотрудников у примеров общие. Пример берут целиком, поэтому копии лежат в каждом.
+  // Имена сотрудников у примеров общие. Пример берут целиком, поэтому копии лежат в каждом. У опроса свой membersOf, с тегами: он в server/lib/polls.ts.
+  const common = (name: string, file: string) =>
+    readFileSync(join(app(name), file), 'utf8').replace(/export type Member = [\s\S]*?\nexport async function membersOf[\s\S]*?\n\}\n\n/, '');
   const withPeople = names.filter((name) => existsSync(join(app(name), 'src/useMe.ts')));
   test.each(['src/useMe.ts', 'server/people.ts'])('общий файл %s', (file) => {
     expect(withPeople.length).toBeGreaterThan(1);
-    const source = readFileSync(join(app(withPeople[0]!), file), 'utf8');
-    for (const name of withPeople) expect(readFileSync(join(app(name), file), 'utf8'), name).toBe(source);
+    const source = common(withPeople[0]!, file);
+    for (const name of withPeople) expect(common(name, file), name).toBe(source);
   });
 
-  // Страница «Первое приложение» говорит, что эти файлы заготовки остаются как есть
+  // Страница «Папка приложения» говорит, что эти файлы остаются как есть
   test.each(['src/main.tsx', 'src/styles.css'])('docs-quickstart: %s из заготовки', (file) => {
     expect(readFileSync(join(app('docs-quickstart'), file), 'utf8')).toBe(readFileSync(join(TEMPLATE_DIR, file), 'utf8'));
   });

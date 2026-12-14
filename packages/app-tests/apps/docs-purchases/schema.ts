@@ -1,7 +1,7 @@
 import { defineSchema, defineTable, v } from "@pachca/app-sdk/server";
 
 export default defineSchema({
-  people: defineTable({ userId: v.string(), name: v.string() }).index("by_user", ["userId"]),
+  people: defineTable({ userId: v.string(), name: v.string(), photo: v.optional(v.string()) }).index("by_user", ["userId"]),
   requests: defineTable({
     title: v.string(),
     sum: v.number(), // рубли

@@ -35,7 +35,7 @@ export function Dashboard() {
   return (
     <>
       <Toolbar actions={<Segments hideLabel label="Период" value={period} onChange={setPeriod} options={{ month: "Месяц", quarter: "Квартал", half: "Полгода" }} />}>
-        <Select variant="filter" label="Отдел" value={team} onChange={setTeam} options={{ all: "Все отделы", sales: "Продажи", dev: "Разработка" }} />
+        <Select label="Отдел" value={team} onChange={setTeam} options={{ all: "Все отделы", sales: "Продажи", dev: "Разработка" }} />
       </Toolbar>
 
       {/* Показатель отвечает на один вопрос: число, с чем его сравнить и куда оно движется */}

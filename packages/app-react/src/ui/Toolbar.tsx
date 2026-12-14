@@ -1,22 +1,33 @@
 import { useLayoutEffect, type ReactNode } from "react";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
+import { PlaceContext } from "./internal/place.js";
 import { useOwnRef } from "./internal/refs.js";
+import { Text } from "./Text.js";
 
 export interface ToolbarProps extends Base<HTMLDivElement> {
-  /** Слева строка фильтров: число записей (`Text`), `Select` с `variant="filter"`, `Segments` чипами (кладите прямо сюда, без обёрток: чипы переносятся на ряды в своём месте, а `actions` остаются справа в первой строке). Число записей ставьте первым через `Text`: оно набрано насыщеннее */
+  /** Сколько записей показано, первым слева и насыщеннее: `"46 участников"`, с учётом фильтров. В узком окне занимает свою строку */
+  count?: ReactNode;
+  /** Фильтры слева, после `count`: `Select`, `MultiSelect` и `PeopleSelect` здесь сами становятся фильтрами, текстом со стрелкой без обводки. `Segments` чипами кладите прямо сюда, без обёрток: чипы переносятся на ряды в своём месте, а `actions` остаются справа в первой строке */
   children?: ReactNode;
-  /** Справа: `Segments` в рамке, когда слева есть фильтры или поиск, и кнопки, главная последней. В узком окне переходят на новую строку. Один переключатель остаётся в первой строке: фильтры переносятся рядом с ним, а уже 700 он стоит в строке числа записей (`Text` первым слева) */
+  /** Справа: `Segments` в рамке, когда слева есть фильтры или поиск, и кнопки, главная последней. В узком окне переходят на новую строку. Один переключатель остаётся в первой строке: фильтры переносятся рядом с ним, а уже 700 он стоит в строке с `count` */
   actions?: ReactNode;
 }
 
 /**
  * Строка над списком или таблицей: число записей и фильтры слева, переключатель в рамке и кнопки справа. Первая на экране остаётся наверху, пока список
  * прокручивается. Поиск в строку на фоне экрана не ставят: он стоит в шапке (`search` у `Page` или `head` у `SearchInput`) либо в `Card`.
+ *
+ * ```tsx
+ * <Toolbar count="24 заявки" actions={<Button variant="primary" icon="plus">Заявка</Button>}>
+ *   <Select label="Отдел" allLabel="Все отделы" value={team} onChange={setTeam} options={TEAMS} />
+ * </Toolbar>
+ * ```
  */
-export function Toolbar({ children, actions, className, ref, ...rest }: ToolbarProps) {
+export function Toolbar({ count, children, actions, className, ref, ...rest }: ToolbarProps) {
   const [own, attach] = useOwnRef(ref);
-  const shown = !!children || !!actions;
+  const counted = count !== undefined && count !== null && count !== false && count !== "";
+  const shown = counted || !!children || !!actions;
   // Липкая строка сообщает экрану свою высоту: липкие заголовки ниже (меню Sidebar) прилипают под ней, а не за ней,
   // а фокус и прокрутка к блоку не прячут его под строкой. Пишет в прокрутку внешнего экрана, и когда строка стоит во вложенном.
   // Липкая ли она, решает CSS по месту (первая в колонке): блок, вставленный выше или убранный, это меняет, поэтому проверка
@@ -49,7 +60,12 @@ export function Toolbar({ children, actions, className, ref, ...rest }: ToolbarP
   if (!shown) return null; // ни фильтров, ни кнопок по роли: пустая строка оставила бы отступ
   return (
     <div {...rest} ref={attach} className={cx("pui-toolbar", className)}>
-      {children && <div className="pui-toolbar-start">{children}</div>}
+      {(counted || children) && (
+        <div className="pui-toolbar-start">
+          {counted && <Text>{count}</Text>}
+          <PlaceContext value="filters">{children}</PlaceContext>
+        </div>
+      )}
       {actions && <div className="pui-toolbar-actions">{actions}</div>}
     </div>
   );

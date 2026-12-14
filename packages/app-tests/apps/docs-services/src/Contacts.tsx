@@ -22,7 +22,7 @@ export function Contacts() {
               key={c.id}
               title={c.name}
               end={
-                <Button size="sm" busy={deal.isRunning} onClick={() => deal.start({ contact: c.id, title: "Новая сделка" })}>
+                <Button busy={deal.isRunning} onClick={() => deal.start({ contact: c.id, title: "Новая сделка" })}>
                   Создать сделку
                 </Button>
               }

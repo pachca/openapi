@@ -1,5 +1,4 @@
-import { useCallback, useId, type ReactElement, type ReactNode } from "react";
-import { Popover as BasePopover } from "@base-ui/react/popover";
+import type { ReactElement, ReactNode } from "react";
 import { Icon } from "./Icon.js";
 import { Progress } from "./Progress.js";
 import { Sparkline } from "./Sparkline.js";
@@ -8,8 +7,7 @@ import { useBusy } from "./internal/busy.js";
 import type { ChartTone } from "./internal/chart.js";
 import { cx } from "./internal/cx.js";
 import { isEmpty } from "./internal/empty.js";
-import { popupPadding } from "./internal/hostControls.js";
-import { setOpener } from "./internal/layers.js";
+import { Info } from "./internal/info.js";
 import { Open } from "./internal/open.js";
 
 export interface StatProgress {
@@ -47,7 +45,7 @@ export interface StatProps extends Base<HTMLDivElement> {
   trendTone?: ChartTone;
   /** Изменение к прошлому периоду последней строкой: «↗ +12% к прошлому периоду». Знак и стрелку ставит компонент */
   change?: StatChange;
-  /** Пояснение за значком «i» в углу: что это за показатель и как его читать. Открывается наведением, нажатием и с клавиатуры */
+  /** Пояснение за значком «i» в углу: что это за показатель и как его читать. Открывается наведением, нажатием и с клавиатуры. Строка текста показана подсказкой, несколько абзацев разметкой светлой панелью */
   info?: ReactNode;
   /** Нажатие на показатель: открыть, где он расписан. Нажимается вся плашка */
   onClick?: () => unknown;
@@ -71,26 +69,6 @@ function Change({ value, label = "к прошлому периоду", better }:
         {good !== undefined && <span className="pui-hidden">{good ? ", это лучше" : ", это хуже"}</span>}
       </span>
     </div>
-  );
-}
-
-// Значок с пояснением в углу: панель открывается наведением через 150 мс, нажатием и с клавиатуры
-function Info({ label, children }: { label: string; children: ReactNode }) {
-  const id = useId();
-  const setPopup = useCallback((node: HTMLDivElement | null) => void (node && setOpener(node, document.getElementById(id))), [id]);
-  return (
-    <BasePopover.Root>
-      <BasePopover.Trigger id={id} openOnHover delay={150} className="pui-stat-info" aria-label={`Пояснение «${label}»`}>
-        <Icon name="info" size={14} />
-      </BasePopover.Trigger>
-      <BasePopover.Portal className="pui-portal">
-        <BasePopover.Positioner className="pui-positioner" positionMethod="fixed" sideOffset={6} collisionPadding={popupPadding()}>
-          <BasePopover.Popup ref={setPopup} className="pui-popup pui-stat-tip" data-pui-layer="" initialFocus={false} aria-labelledby={id}>
-            {children}
-          </BasePopover.Popup>
-        </BasePopover.Positioner>
-      </BasePopover.Portal>
-    </BasePopover.Root>
   );
 }
 
@@ -122,7 +100,7 @@ export function Stat({ label, value, aside: note, hint, progress, trend, trendTo
       {hint && <div className="pui-stat-hint">{hint}</div>}
       {progress && <Progress value={progress.value} max={progress.max} segments={progress.segments} ariaLabel={label} />}
       {change && <Change {...change} />}
-      {!isEmpty(info) && <Info label={label}>{info}</Info>}
+      {!isEmpty(info) && <Info label={label} className="pui-stat-info">{info}</Info>}
     </div>
   );
 }

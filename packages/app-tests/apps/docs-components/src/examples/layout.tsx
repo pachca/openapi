@@ -55,6 +55,7 @@ export function ToolbarExample() {
   const [state, setState] = useState<"open" | "done">("open");
   return (
     <Toolbar
+      count="Заявок: 24"
       actions={
         <Button variant="primary" icon="plus">
           Заявка
@@ -62,7 +63,6 @@ export function ToolbarExample() {
       }
     >
       {/* Поиск в эту строку не ставят: он стоит в шапке экрана, `search` у `Page` или `head` у `SearchInput` */}
-      <Text strong>Заявок: 24</Text>
       <Segments
         hideLabel
         label="Состояние"
@@ -198,12 +198,12 @@ export function SplitExample() {
   return (
     <Split
       aside={
-        <Card title="Сводка">
+        <Card title="Как увидят сотрудники">
           <Facts
             items={[
-              { label: "Сумма", value: "74 900 ₽" },
-              { label: "Срок", value: "20 декабря" },
-              { label: "Автор", value: "Игорь Смирнов" },
+              { label: "Вопрос", value: "Где проводим встречу отдела?" },
+              { label: "Варианты", value: "Офис, Кафе, Онлайн" },
+              { label: "Ответить до", value: "20 декабря" },
             ]}
           />
         </Card>
@@ -214,11 +214,11 @@ export function SplitExample() {
         </Card>
       }
     >
-      <Card title="Кофемашина на 3-й этаж" description="Главная колонка">
-        <Text>Старая течёт, чинить дороже новой. Нужна до конца месяца.</Text>
+      <Card title="Вопрос" description="Главная колонка: поля формы">
+        <Text>Где проводим встречу отдела?</Text>
       </Card>
-      <Card title="Комментарии">
-        <Text tone="muted">Комментариев пока нет</Text>
+      <Card title="Варианты ответа">
+        <Text>Офис, Кафе, Онлайн</Text>
       </Card>
     </Split>
   );

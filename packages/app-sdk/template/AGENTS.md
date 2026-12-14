@@ -43,8 +43,7 @@
 (владелец или администратор пространства). Нет входа: команда так и скажет, попросите человека войти, токены сами не ищите и не
 создавайте. Лучше отдельный профиль CLI с токеном только на `apps:read` и `apps:write` (`pachca auth login --profile apps --token -`,
 затем `--profile apps` у команд), а не вход человека со всеми правами. Не читайте и не правьте `_generated/` и `dist/`: это
-результат `check` и `build`. `.preview/` читайте: там снимки и отчёт `preview --shots`. В папке, созданной до `preview`, допишите
-строку `.preview/` в `.gitignore`.
+результат `check` и `build`. `.preview/` читайте: там снимки и отчёт `preview --shots`.
 
 Пакеты `@pachca/app-sdk` и `@pachca/app-react` обновляют вместе, иначе `check` не проходит. Оба обновляет команда
 `npm install @pachca/app-sdk@latest @pachca/app-react@latest`, а в папке с `bun.lock`, `pnpm-lock.yaml` или `yarn.lock` то же делает
@@ -66,8 +65,8 @@
 - `version_conflict`: приложение загрузили из другой папки, поверх не загружайте. Скачайте текущую версию в новую папку
   (`npx pachca-app pull ../<имя>-new --app <id>`, для копии ещё `--mode staging`), перенесите туда свои изменения, `check` и
   загрузите оттуда. `--force` затирает чужие изменения: только если человек сам об этом попросил.
-- Список прав складывается из объявлений всех функций, подключений, коннекторов и `browser.ts`. Первая загрузка и любая их правка, кроме
-  порядка, ждут согласия, правка кода без изменения объявлений нет. Без терминала `ship` ничего не загружает (код
+- Список прав складывается из объявлений всех функций, подключений, коннекторов, `browser.ts` и `device.ts`. Первая загрузка и
+  любая их правка, кроме описаний (`docs`) и порядка, ждут согласия, правка кода без изменения объявлений нет. Без терминала `ship` ничего не загружает (код
   выхода 4), а печатает список прав, точки входа (что изменилось относительно текущей версии), изменения базы и команду с
   `--approve-consent-screen <хэш>`. Покажите весь этот вывод человеку и после его согласия
   запустите команду как напечатана, ничего не меняя в папке: хэш подтверждает ровно этот список прав. Согласие на копию не переносите
@@ -95,7 +94,7 @@
 
   | Код | Что не так | Что делать |
   |---|---|---|
-  | `manifest_invalid` | объявления функций, подключения, коннекторы или `browser.ts` | исправьте их, `check`, загрузите снова |
+  | `manifest_invalid` | объявления функций, подключения, коннекторы, `browser.ts` или `device.ts` | исправьте их, `check`, загрузите снова |
   | `artifact_invalid` | сборка: функции, схема, статика, исходники | исправьте код, `check`, загрузите снова |
   | `migration_blocked` | данные не подходят под новую схему | код не трогайте: сначала версия с необязательным полем, мутация приводит данные, затем схема |
   | `protocol_unsupported` | платформа не выполняет протокол сборки | обновите оба пакета, а если платформа ещё не знает протокол, ждите её обновления |
@@ -126,10 +125,11 @@
     preview.ts      примеры ответов функций для npx pachca-app preview (definePreview): имена придуманы, данные из shared/,
                     не из server/, проверяется вместе с кодом
     browser.ts      хосты, с которых фронт грузит данные в браузере (defineBrowser), необязателен
+    device.ts       камера, микрофон и геолокация на экране (defineDevice), необязателен
 
-Приложению без интерфейса (бот, вебхуки, задания) вместо фронта хватает `public/index.html` с заглушкой. Примеры заготовки,
-которые приложению не нужны, удалите до первой загрузки рабочего приложения, иначе их права останутся в списке: вебхук это
-`incoming` и `addFromHook` в `server/hooks.ts`, ответы бота это `server/bot.ts`, заметки это `server/notes.ts`, оба экрана с их адресами, таблица `notes` и примеры `notes` в `preview.ts` (`server/bot.ts` и
+Приложению без интерфейса (бот, вебхуки, задания) вместо фронта хватает `public/index.html` с заглушкой. `npm create` без `--from`
+кладёт в папку простые заметки. Что из них приложению не нужно, удалите до первой загрузки рабочего приложения, иначе их права останутся в списке: вебхук это
+`incoming` и `addFromHook` в `server/hooks.ts`, ответы бота это `server/bot.ts`, заметки это `server/notes.ts`, `src/NoteForm.tsx`, `src/NoteSheet.tsx`, экран `src/screens/Notes.tsx` с его адресом, таблица `notes` и примеры `notes` в `preview.ts` (`server/bot.ts` и
 `server/hooks.ts` тоже пишут в заметки).
 Конфиги сборки задаёт SDK: свой `vite.config` не читается (PostCSS настраивают полем `postcss` в `package.json` или файлом
 `postcss.config.*`), типы `check` проверяет своими конфигами, `tsconfig.json` и `server/tsconfig.json` нужны только редактору. Код
@@ -137,7 +137,7 @@
 их нет.
 
 `ship` загружает с версией её исходники, `pull` возвращает их в новую папку: файлы, из которых собраны сервер и фронт, с их типами,
-`.d.ts` с глобальными типами, настройку PostCSS, `public/`, `package.json`, lock-файл, `schema.ts`, `browser.ts`, `preview.ts`, `index.html`,
+`.d.ts` с глобальными типами, настройку PostCSS, `public/`, `package.json`, lock-файл, `schema.ts`, `browser.ts`, `device.ts`, `preview.ts`, `index.html`,
 `.gitignore`, `AGENTS.md`, `README.md` (конфиги TypeScript `pull` кладёт из SDK). Остальное (`.env*`, скрипты, заметки, код, который
 никто не импортирует) не загружается.
 
@@ -149,7 +149,7 @@
 
 - Один язык `v` для схемы, аргументов и результатов функций: `v.string()`, `v.number()`, `v.boolean()`, `v.id("таблица")`
   (ссылка на документ, тип `Id<"таблица">`), `v.file()` (файл, см. «Файлы»), `v.optional(...)`. Для аргументов и результатов
-  есть ещё `v.object({...})` и `v.array(тип)` (в таблицах их нет: поля таблиц скалярные). Вариантов (union) пока нет.
+  есть ещё `v.object({...})` и `v.array(тип)` (в таблицах их нет: поля таблиц скалярные). Варианты, тоже только там, даёт `v.union(v.string(), v.null())`.
   `v` строит описание, из него выводятся типы, а данные проверяет платформа: кода проверки в сборке нет.
 - Необязательное поле очищает только `null`: `ctx.db.patch("notes", id, { note: null })`. `undefined` и пропущенное поле оставляют
   прежнее значение.
@@ -340,9 +340,10 @@
   `via`: через что вызвана функция внешнего API, `null` с экрана) или `null` (задания, вебхуки, события): проверяйте его перед использованием, иначе код примет работу платформы за действие сотрудника.
   Данные сотрудника храните с `owner: ctx.actor.id` и проверяйте владельца в `query` и `mutation`, иначе один сотрудник увидит и
   изменит чужое.
-- Имён сотрудников в `ctx.actor` нет, а `query` в API Пачки не ходит. Таблица `people` (`userId`, `name`, индекс `by_user`): действие
-  `hello` при открытии экрана берёт имя через `ctx.pachca.bot.users.getUser` (`pachca: { bot: ["users:read"] }`) и пишет его `internalMutation`,
-  запросы добавляют имя к записи. Код: «Имена сотрудников» на https://dev.pachca.com/guides/apps/examples.md.
+- Имён и фото сотрудников в `ctx.actor` нет, а `query` в API Пачки не ходит. Таблица `people` (`userId`, `name`, `photo`, индекс `by_user`):
+  действие `hello` при открытии экрана берёт имя и `imageUrl` через `ctx.pachca.bot.users.getUser` (`pachca: { bot: ["users:read"] }`) и пишет его `internalMutation`,
+  запросы добавляют к записи имя и фото, экран отдаёт фото в `src` у `Avatar`, `Person`, `PeopleSelect`. Фото приходят с хоста
+  `489609.selcdn.ru`: впишите его в `browser.ts`, иначе у всех останутся инициалы. Код: «Имена и фото сотрудников» на https://dev.pachca.com/guides/apps/examples.md.
 - Время в функциях и `toISOString()` в UTC, пояса команды у платформы нет. На фронте «сегодня» даёт `today()` из `@pachca/app-react/ui`,
   в функциях дату и час напоминания считайте со сдвигом пояса, как `shared/dates.ts` в примерах requests и poll (`--from`):
   `new Date().toISOString().slice(0, 10)` с 00:00 до 03:00 по Москве даёт вчера.
@@ -378,7 +379,7 @@
 
 ## Фронт (`src/`)
 
-Одностраничное приложение на React, Vite и TanStack Router, как в заготовке. Данные только через хуки `@pachca/app-react` (мост
+Одностраничное приложение на React, Vite и TanStack Router, как в новой папке. Данные только через хуки `@pachca/app-react` (мост
 под ними подставляет платформа), экраны из компонентов, см. «Вид и тема»:
 
 ```tsx
@@ -433,29 +434,29 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     FilterBar       строка фильтров над списком или таблицей       Dashboard       экран статистики
     TableScreen     таблица во весь экран                          ChartKinds      какой график под какой вопрос
     StageBoard      доска по этапам                                Booking         бронь по часам
-    RecordScreen    запись на своём экране                         Timeline        кто когда: отпуска, дежурства
-    SettingsScreen  настройки                                      ChatScreen      переписка
-    States          загрузка, пусто, ошибка, нет прав
+    SettingsScreen  настройки                                      Timeline        кто когда: отпуска, дежурства
+    States          загрузка, пусто, ошибка, нет прав              ChatScreen      переписка
 
-    Экран     Page(title, back, search, tabs, actions, width: full | narrow), Toolbar(actions), Card(title, description, actions,
-              footer, onClick), Heading(level, actions, below, description, media), Text(tone, size, lines), Stack,
-              Row(justify, align), Grid(min), Divider, Split(aside, footer, narrow: below | above | hidden) две колонки экрана записи:
-              главная и боковая 320 справа (сводка, участники, предпросмотр формы), в Page во всю ширину; в узком окне боковая
+    Экран     Page(title, back, search, tabs, actions, width: full | narrow), Toolbar(count, actions), Card(title, description, actions,
+              footer, onClick), Heading(level, actions, description, info, media), Text(tone, size, lines), Stack,
+              Row(justify, align), Grid(min), Divider, Split(aside, footer, narrow: below | above | hidden) две колонки экрана:
+              главная и боковая 320 справа (длинная форма с предпросмотром, опрос с участниками), в Page во всю ширину; в узком окне боковая
               встаёт под главную, над ней или прячется
     Разделы   NavTabs(items: { label, render: <Link to="/notes" />, count }[]) по адресам, Tabs(ariaLabel, value, onChange, items, search) в панели Sheet и на экране без вкладок разделов (под NavTabs второй ряд вкладок не ставят: там Segments),
               раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta),
               Breadcrumb(items: { label, render }[]) путь к записи, Sidebar(ariaLabel, items: { value, label, icon, count, render }[] или группы
               { title, items, collapsible, defaultOpen }, value, onChange, header, footer, collapsed, onCollapsedChange) боковое меню
               разделов с содержимым в children,
-              Carousel(ariaLabel, slideWidth) лента карточек, листается полосой прокрутки и пальцем
-    Отбор     Segments(value, onChange, options, multiple) над списком, SearchInput(value, onChange, filter, head). Поиск раздела
+              Carousel(ariaLabel, slideWidth) лента карточек, листается полосой прокрутки, точками под ней и пальцем
+    Отбор     Segments(value, onChange, options, multiple) в Toolbar над списком, SearchInput(value, onChange, filter, head). Поиск раздела
               стоит в шапке: search у Page, а на экране раздела <SearchInput head />, он рисуется в шапке приложения между
               вкладками и кнопками. На сером фоне экрана и в Toolbar поиск не ставят, внутри Card можно. В Toolbar слева
-              число записей (<Text> первым) и фильтры Select variant="filter", а Segments одним блоком рядом с ними
-              ставьте справа, в actions. Чипы (Segments variant="chips") кладите прямо в Toolbar: они переносятся на ряды,
+              число записей count="24 заявки" и фильтры Select в содержимом, а Segments одним блоком рядом с ними
+              ставьте справа, в actions. Один Segments над списком или календарём тоже кладите в Toolbar, а не прямо в экран:
+              строка фильтров везде одной высоты и остаётся наверху при прокрутке. Чипы (Segments variant="chips") кладите прямо в Toolbar: они переносятся на ряды,
               а кнопки справа остаются в первой строке
-    Список    List(ariaLabel, empty, hasMore, onLoadMore, more: scroll | button, plain) с <ListItem title badge description meta start end
-              onClick render />, Pagination(page, pages, onPageChange), LoadMore(hasMore, onLoadMore, more) после сетки карточек
+    Список    List(ariaLabel, empty, hasMore, onLoadMore, more: scroll | button, plain) с <ListItem title done badge description meta start end
+              onClick render /> (done зачёркивает сделанное, рядом с Checkbox в start), Pagination(page, pages, onPageChange), LoadMore(hasMore, onLoadMore, more) после сетки карточек
     Таблица   Table(ariaLabel, rows, rowKey, columns: { title, header, cell, align, hideWhenNarrow, sortBy }[], onOpen | rowLink, rowActions,
               empty, sort, onSortChange, selected, onSelectedChange, selectedTitle, selectedActions, maxHeight, hasMore, onLoadMore, more)
               флажки выбора в первом столбце, кнопки для отмеченных в его шапке; rowActions(row) это пункты как у Menu, под
@@ -492,8 +493,10 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               длинному тексту, сотруднику, картинке и меткам без значка. SettingsRow(title, description, start?, below?) строка
               настроек: Switch, Select, Button и Person встают справа, Textarea, CopyField, RadioGroup, несколько Checkbox, Form
               и List сами под текстом, below опускает вниз и Input; start это Avatar 48 у шапки с названием; кнопки в
-              строке настроек и в actions у Card обычного размера, без size="sm"; несколько текстовых настроек одной
-              записи (название, пояснение) это одна Form в Card с одной кнопкой «Сохранить», а не кнопка у каждого поля,
+              строке настроек и в actions у Card обычного размера; несколько текстовых настроек одной
+              записи (название, пояснение) это одна Form в Card с одной кнопкой «Сохранить», а не кнопка у каждого поля.
+              Switch, Select и RadioGroup сохраняют сразу, и после каждой правки экран говорит toast("Изменения сохранены",
+              { tone: "success" }): без него ищут, где «Сохранить»,
               Stat(label, value, aside, hint, progress, trend, change, info, onClick, render): aside серая подпись рядом с числом,
               trend линия под ним во всю ширину, change={{ value, label, better }} строка «↗ +12% к прошлому периоду»
               (better "up" или "down" красит её зелёным и красным, без него серая, value null «Мало данных для сравнения»),
@@ -535,7 +538,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               и цвет по типу файла, несколько в Row, Bubble(variant: own | other | plain) пузырь для ответов ассистента, ActivityLog(items: { title, note,
               state: current | done | failed }[]) ход работы ассистента, Questionnaire(questions, answers, onAnswersChange, onSubmit)
     Действия  Button(variant: primary | secondary | ghost | link, danger, size: sm, icon, narrowIcon, busy, onClick | render),
-              IconButton(icon, label, tone, danger, size: 24 | 28 | 36), Menu(trigger, items: { label, icon, description, danger, onSelect }[] и подписи
+              IconButton(icon, label, tone, danger, size: 24 | 28 | 36), Menu(items, label, trigger?): без trigger это серый значок «…» с подписью label; items: { label, icon, description, danger, onSelect }[] и подписи
               групп { group }), Popover(trigger), Tooltip(content), CopyButton(value, label, copiedLabel, variant: icon | button, wide),
               ButtonGroup(ariaLabel) кнопки одним блоком,
               ContextMenu(items) по правой кнопке и HoverCard(trigger) по наведению только дополняют кнопку: на телефоне их нет.
@@ -554,7 +557,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               У каждого label (обязателен), hint, required, hideLabel
     Выбор     Select (searchable: поиск в списке, когда вариантов больше двадцати), MultiSelect, RadioGroup, Segments: options это { open: "Открыта" } или
               { value, label }[], PeopleSelect и PeopleMultiSelect: { id, name, src, description, presence }[]. В строке фильтров над
-              списком Select, MultiSelect и PeopleSelect с variant="filter": текст со стрелкой без обводки, allLabel="Все отделы" у Select ставит
+              списком (в Toolbar) Select, MultiSelect и PeopleSelect сами становятся фильтром, текстом со стрелкой без обводки, allLabel="Все отделы" у Select ставит
               первой строку, которая сбрасывает выбор; поиск в таком списке включает searchable.
               Segments(value, onChange, multiple, wrap, variant: segments | chips): переключатель вида («Карточки», «Таблица») или
               периода от двух вариантов, с multiple несколько (дни недели), хотя бы один выбран всегда; у варианта start (значок
@@ -563,7 +566,8 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               галочка; чипы переносятся на ряды, wrap={false} им не ставят: в узком окне чипы в Toolbar сами идут одним
               рядом, что прокручивается вбок, и закреплённая строка фильтров не занимает пол-экрана;
               «включено или выключено» это Switch
-    Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, headerActions, footer) панель справа,
+    Ответ     Dialog(title, actions, onClose), Sheet(title, description, heading, headingDescription, media, actions, headerActions, footer, onBack, unsaved, onClose) панель справа: heading крупно
+              название записи, actions кнопки под ним,
               Drawer(title, onClose, actions) панель снизу для короткого выбора (в широком окне карточка по центру), Command(ariaLabel, items: { id, label, icon, keys,
               keywords, onSelect }[] или группы { title, items }, onClose) окно поиска команд, рядом видимая кнопка, которая его открывает,
               await confirm({ title, text, confirm, danger }), toast(text, { tone: success | error | info | help, description }),
@@ -572,9 +576,9 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 
 - Шапка `Page`: без `title` вкладки слева, справа от них `search` и `actions`, одна строка; с `title` две строки, сверху заголовок, поиск и
   кнопки, ниже вкладки. Вкладки и кнопки в одной строке, вкладки при тесноте прокручиваются. В узком окне поиск уходит строкой под
-  вкладки на всю ширину, а без `title` и вкладок остаётся в одной строке с кнопками: такой шапке дайте
-  `<SearchInput placeholder="Поиск заявок…" />`, больше нигде не написано, что ищут. Поиск одного раздела ставит сам его экран:
-  `<SearchInput head value={search} onChange={setSearch} placeholder="Заявка или автор…" />` встаёт в ту же шапку и пропадает,
+  вкладки на всю ширину, а без `title` и вкладок остаётся в одной строке с кнопками.
+  Свой `placeholder` поиску не пишите, в нём всегда «Поиск…», а что ищут, диктору говорит `ariaLabel`. Поиск одного раздела ставит сам
+  его экран: `<SearchInput head value={search} onChange={setSearch} ariaLabel="Поиск заявок" />` встаёт в ту же шапку и пропадает,
   когда сотрудник уходит из раздела. Без подложки, строкой на сером фоне экрана, поиск не ставят: либо шапка, либо `Card`. Значками там становятся кнопки с `narrowIcon`,
   а в шапке без `title` (не шире 700 пикселей) любые кнопки, если значок есть у каждой. В сайдбаре рядом с заголовком помещаются две
   кнопки-значка, остальное в `Menu`.
@@ -586,22 +590,25 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 - Общий `Page` с `NavTabs` один, в корне роутера, и шапка у приложения одна. Списки, таблицы, доски и витрины во всю ширину. Экран
   настроек или формы оборачивает себя во вложенный `<Page width="narrow">` (колонка 800 пикселей по центру): без `title` он только
   сужает колонку. Второй ряд вкладок под вкладками шапки не ставят: списки внутри раздела («Ждут решения», «Решённые») переключают
-  кнопки `<Segments hideLabel label="Какие заявки показать" />` первой строкой экрана. На компьютере Пачка не рисует над приложением шапку, только кнопки «⋯ ✕» в углу, название приложения в шапке есть
+  кнопки `<Toolbar><Segments hideLabel label="Какие заявки показать" /></Toolbar>` первой строкой экрана. На компьютере Пачка не рисует над приложением шапку, только кнопки «⋯ ✕» в углу, название приложения в шапке есть
   лишь в мобильном приложении. `title` у `Page` и `Card` называет раздел или запись, а не приложение. Кнопка `primary` на экране
   одна, у календаря она в его `actions`.
-- У раздела свой адрес, `/` переводит на первый (`beforeLoad: () => { throw redirect({ to: "/notes" }) }`), запись лежит под ним
-  (`/notes/$id`). Вкладка на `/` выбрана только на `/`.
-- Экран одной записи (заметка, заявка, настройки одного типа) занимает шапку приложения: `<Page width="narrow" title="Заметка"
-  back={<Link to="/notes" />} actions={…}>` внутри общего `Page` ставит на место вкладок стрелку «Назад», название записи и её
-  кнопки, а когда сотрудник уходит с экрана, вкладки возвращаются. Стрелки «Назад» у `Card` нет, второй шапки под вкладками тоже:
+- У раздела свой адрес, `/` переводит на первый (`beforeLoad: () => { throw redirect({ to: "/notes" }) }`). Запись всегда открывает панель
+  `Sheet` поверх списка, как в «Заметках», отдельного экрана у неё нет. Если на запись ведёт ссылка из чата, панель получает адрес внутри
+  раздела: маршрут `$id` с `getParentRoute: () => requests`, а экран списка рисует `<Outlet />`. По ссылке откроются список и панель. Вкладка на `/` выбрана только на `/`.
+- Экран под разделом делают только для того, в чём работают: настройки одного типа, длинная форма, опрос, доска. Он занимает шапку
+  приложения: `<Page width="narrow" title="Отпуск" back={<Link to="/settings" />} actions={…}>` внутри общего `Page` ставит на место
+  вкладок стрелку «Назад», название и кнопки экрана, а когда сотрудник уходит с экрана, вкладки возвращаются. Стрелки «Назад» у `Card` нет, второй шапки под вкладками тоже:
   так строки при прокрутке не уходят под кнопки Пачки «⋯ ✕». Одно редкое действие это
-  `IconButton`, несколько в `Menu` со значком `ellipsis`. Ссылка или удаление внизу карточки записи или настроек это `footer` с
-  `<Button variant="ghost" icon="trash" danger>`: строка во всю ширину под чертой. Такая же строка стоит внизу панели записи, в
-  `footer` у `Sheet`. `variant="ghost"` всегда во всю ширину, а `danger` у обычной кнопки заливает её красным.
+  `IconButton`, несколько в `Menu`. Ссылка или удаление внизу карточки настроек это `footer` с
+  `<Button icon="trash" danger>`: кнопка там сама становится строкой во всю ширину под чертой. Такая же строка стоит внизу панели
+  записи, в `footer` у `Sheet`. В других местах `danger` заливает кнопку красным.
+- Размер и вид кнопки берут от места, руками их не задают: в строке `List` и `Table` и в `Banner` она маленькая, в `footer` строка во всю
+  ширину, под названием записи значки 36, а аватар в `media` 112.
 - Значения, а не события: `value` и `onChange(value)`. Обработчик возвращает промис (`onClick={() => remove({ id })}`): пока он идёт,
   кнопка занята, отказ сотрудник увидит уведомлением, в форме строкой над кнопкой. Своих `try/catch` и признаков занятости не пишите.
-- У экрана четыре состояния. Загрузка: `undefined` отдайте как есть (`rows={items}`, `<List>{items?.map(…)}</List>`), экрану записи
-  `<Loading />`. Пусто: `Empty` с первым действием. Ошибка: `ErrorScreen` в `defaultErrorComponent` роутера, вкладки остаются. Данные.
+- У экрана четыре состояния. Загрузка: `undefined` отдайте как есть (`rows={items}`, `<List>{items?.map(…)}</List>`), панели записи
+  `<Loading />` внутри. Пусто: `Empty` с первым действием. Ошибка: `ErrorScreen` в `defaultErrorComponent` роутера, вкладки остаются. Данные.
 - Длинный список и таблицу показывают частями: `hasMore` и `onLoadMore` у `List` или `Table`. Если после них на экране ничего нет,
   продолжение грузится само при прокрутке, последней стоит строка-заготовка. Если ниже идут блоки или кнопки, поставьте
   `more="button"`: в конце будет строка «Показать ещё». `onLoadMore={() => setLimit(limit + 50)}` и строки прямо из `useQuery`:
@@ -636,26 +643,29 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 - Длинное описание: `<ExpandableText><Markdown text={…} /></ExpandableText>`. Цепочку согласующих на записи рисует `Steps`: состояния
   `done`, `current`, `waiting`, `rejected`, `skipped`, причина отказа в `note`.
 - Карточка записи. Подробности, после которых сотрудник вернётся туда же (карточка доски, строка таблицы, бронь в календаре),
-  открывает панель `Sheet`, а не `Dialog`: окно для формы и вопроса. Запись со своим адресом остаётся экраном.
+  открывает панель `Sheet`, а не `Dialog`: окно для формы и вопроса. Экраном или карточкой в теле страницы запись не показывают.
   Сверху вниз в панели:
   1. `title` говорит, что это («Заявка», «Отпуск»), `description` номер или дата.
-  2. Название записи без подписи: `<Heading below actions={…}>`. Под ним одна главная кнопка (чат записи или «Редактировать»,
-     у решения две: «Согласовать» и «Отклонить») и `Menu` из `IconButton size={36}` с остальным. У сотрудника, чата, товара над названием картинка, и всё встаёт по центру:
-     `<Heading media={<Avatar name src size={112} />} description="…">`, квадратная с `shape="square"`.
-  3. Описание, если есть, потом `Facts`, группы полей делит `Divider`.
+  2. `heading` крупно то, ради чего панель открыли: название записи, а если его нет (заметка, вопрос), сам её текст. Под ним
+     `actions`: одна главная кнопка (чат записи или «Редактировать», у решения две: «Согласовать» и «Отклонить») и `Menu`
+     с остальным. У сотрудника, чата, товара ещё картинка `media={<Avatar name src />}`
+     (квадратная с `shape="square"`) и подпись `headingDescription`: с картинкой всё встаёт по центру.
+  3. Дальше содержимое: описание, если есть, потом `Facts`, группы полей делит `Divider`.
   4. Участники и другие списки под `Tabs`: вкладки прямо в `Sheet` при прокрутке остаются вверху. Поиск под ними это
-     `<Tabs search={<SearchInput filter={{ label, value, onChange, options }} />}>`, дальше `<List plain>` с `ListItem`
+     `<Tabs search={<SearchInput filter={{ label, value, onChange, options }} />}>`, дальше `<List>` с `ListItem`
      (`start={<Avatar presence />}`, `description`, роль в нём `<Text as="span" size="sm" tone="primary">`).
 
-  Изменяют запись в той же панели: `title` «Редактирование заявки», `onBack` и
-  `<Form inline submit="Сохранить изменения" disabled={!form.changed}>`. Без `inline` отправка закрывает панель. Название, которое не
+  Изменяют запись в той же панели: `title` «Редактирование заявки», `onBack={() => setEditing(false)}`,
+  `unsaved={editing && form.changed}` (панель сама спросит, прежде чем потерять набранное) и
+  `<Form submit="Сохранить изменения" disabled={!form.changed}>`: после отправки форма сама возвращает по `onBack`, а без него
+  закрывает панель. Название, которое не
   влезает в строку, редактируйте в `<Textarea rows={1}>`: в `Input` конец не виден.
 
   Кнопки панели стоят в одном из трёх мест. Под названием записи то, ради чего её открыли (пункт 2). В шапке, в `headerActions`,
-  редкие действия значками: одно это `IconButton`, несколько в `Menu` со значком `ellipsis`, а когда под названием есть кнопки,
+  редкие действия значками: одно это `IconButton`, несколько в `Menu`, а когда под названием есть кнопки,
   меню стоит рядом с ними. Под полями слева кнопка формы: `Form` в панели ставит её так сам. Ряда кнопок внизу справа у панели
-  нет, так стоят только кнопки окна `Dialog`. Низ панели, `footer`, держит одну строку удаления или ссылки
-  `<Button variant="ghost">`.
+  нет, так стоят только кнопки окна `Dialog`. Низ панели, `footer`, держит одну строку удаления или ссылки:
+  `<Button icon="trash" danger>`.
 - Дизайн-система Пачки это рекомендация, а не требование: вид по умолчанию для рабочего инструмента (заявки, реестр, доска,
   календарь, сводка, настройки). Игра, рисовалка, викторина-шоу, открытка, всё, где главное сама картинка, получает свой интерфейс
   с первой версии, без вопроса и без шапки, карточек и вкладок Пачки вокруг: от игры ждут вида игры. Такой экран это своя вёрстка
@@ -688,19 +698,6 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   `calc(var(--pachca-controls-top, 0px) + var(--pachca-controls-height, 0px) + 8px)`. Свою кнопку закрытия в этом углу не ставьте,
   `Sheet` закрывается значком «Скрыть панель» слева от заголовка (с `onBack` вместо него стрелка «Назад»). `preview --shots` рисует
   кнопки на снимках, называет то, что под ними, и пишет заметкой, когда экран из-за них начинается ниже.
-- Если в `src/styles.css` нет строки с `ui.css`, приложение сделано до компонентов. Спросите человека, оставить вид (менять
-  нечего) или перейти на компоненты. Переход по шагам:
-  1. Обновите оба пакета.
-  2. Поставьте `@import "@pachca/app-react/ui.css";` первой строкой `src/styles.css` и уберите правила на теги (`button`, `input`,
-     `main`…).
-  3. В корне роутера `<main>` замените на `Page`, `errorComponent` у `createRootRoute` уберите, а в `createRouter` поставьте
-     `defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} onRetry={reset} />`. Свой `errorComponent` маршрута
-     важнее общего, и со старым корень так и показывал бы прежний экран ошибки. Экраны с узкой колонкой оберните во вложенный
-     `<Page width="narrow">`.
-  4. Переносите экраны по одному, старые и новые работают рядом. Своё окно `<dialog>` заменяйте сразу вместе с полями, потому что
-     выпадающий список компонентов в нём не нажать.
-  5. Когда экраны перенесены, удалите `src/errors.ts` и берите `errorText` из `@pachca/app-react/ui`. Удалите и классы, которые
-     больше никто не использует, и свои компоненты, если они лежат отдельно, например в `src/ui`.
 
 ## Вебхуки, бот и доступ
 
@@ -750,6 +747,8 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 (`export default defineDevice({ camera: true, geolocation: true })` из `@pachca/app-sdk`). Без файла они закрыты. Автор подтверждает
 их при загрузке версии, сотрудник — в вопросе браузера. Если приложению нужны и права пользователя, устройства перечислены
 на том же экране согласия. `getUserMedia`, `MediaRecorder` и `navigator.geolocation` после этого работают, `RTCPeerConnection` нет.
+Сотрудник может отказать, а в Пачке для iOS и Android устройства могут не открыться: ловите отказ и оставляйте другой путь. Одному
+снимку хватает `FileInput`, ему `device.ts` не нужен.
 
 Воркеры из своего файла и из `blob:` работают, сервис-воркеры нет. WebRTC (`RTCPeerConnection`) бросает `NotAllowedError`, живые
 данные между сотрудниками идут через подписки (`useQuery`). WebAssembly не компилируется: берите библиотеки без wasm. Нельзя inline-скрипты и `onclick=` (стили inline можно), `eval`, вложенные фреймы (кроме документа HTML без скриптов в `Lightbox`),
@@ -789,7 +788,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   числом, даты вокруг сегодня через `day(сдвиг)`, файлы через `file("Договор.pdf")`. Данные берите из `shared/`, код из `server/`
   не импортируйте. В примеры кладите то, что ломает вёрстку: длинную фамилию первой, пустое поле, ноль записей, несколько месяцев,
   пересекающиеся события, роль сотрудника, если экран от неё зависит. Снимок: `{ path, name?, data?, actor?, click? }`, `click`
-  по очереди нажимает кнопку, ссылку, вкладку или пункт меню с этой подписью. Пример для заметок заготовки:
+  по очереди нажимает кнопку, ссылку, вкладку или пункт меню с этой подписью. Пример для заметок:
 
       import { definePreview, fail, pending } from "@pachca/app-sdk/preview";
       import { api } from "./_generated/api";

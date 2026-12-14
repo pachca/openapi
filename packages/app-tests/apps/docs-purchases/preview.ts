@@ -1,4 +1,4 @@
-import { definePreview, fail, pending, type Actor } from "@pachca/app-sdk/preview";
+import { definePreview, fail, file, pending, type Actor } from "@pachca/app-sdk/preview";
 import { api } from "./_generated/api";
 import { CATEGORIES, COLUMNS, FIRST_COLUMN } from "./shared/board";
 
@@ -10,6 +10,9 @@ const people = new Map([
   ["4", "Анна Смирнова"],
   ["5", "Тимур Галиев"],
 ]);
+
+/** Фото есть не у всех: у остальных на его месте инициалы. */
+const photos: Record<string, string> = { "3": file("ия.png").url, "4": file("анна.png").url };
 
 const isAdmin = (actor: Actor) => actor.role === "owner" || actor.role === "admin";
 const ago = (hours: number) => Date.now() - hours * 3_600_000;
@@ -47,6 +50,7 @@ const many = Array.from({ length: 40 }, (_, i) => ({
   author: String((i % 5) + 1),
   chat: 100 + i,
   authorName: people.get(String((i % 5) + 1)) ?? "Сотрудник",
+  authorPhoto: photos[String((i % 5) + 1)],
 }));
 
 export default definePreview(api, {
@@ -57,7 +61,7 @@ export default definePreview(api, {
       hello: () => {}, // в Пачке берёт имя из Пачки, здесь имена уже в примерах
     },
     requests: {
-      board: () => requests.map((r) => ({ ...r, authorName: people.get(r.author) ?? "Сотрудник" })),
+      board: () => requests.map((r) => ({ ...r, authorName: people.get(r.author) ?? "Сотрудник", authorPhoto: photos[r.author] })),
       create: (args, { actor }) => {
         const title = args.title.trim();
         if (!title || title.length > 120) return fail("bad_title", "Название от 1 до 120 символов");

@@ -4,6 +4,7 @@ import { Spinner } from "./Spinner.js";
 import type { IconName } from "./icons.js";
 import { useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
+import { usePlace } from "./internal/place.js";
 import { withRender } from "./internal/slot.js";
 import { TipContext, useTip } from "./internal/tip.js";
 
@@ -16,7 +17,7 @@ export interface IconButtonProps extends Omit<ComponentProps<"button">, "onClick
   tone?: "muted" | "default" | "primary";
   /** Опасное действие, например удаление: значок красный, как у `<Button danger>` */
   danger?: boolean;
-  /** Сторона кнопки в пикселях: 24 для плотных строк, 28, 36 рядом с полем или кнопкой обычной высоты, как `<Button>`. @default 28 */
+  /** Сторона кнопки в пикселях: 24 для плотных строк, 28, 36 рядом с полем или кнопкой обычной высоты, как `<Button>`. @default 36 под названием записи (`actions` у `Sheet` и у `Heading` с `media`), иначе 28 */
   size?: 24 | 28 | 36;
   /** Показать, что действие идёт. Если `onClick` вернул промис, кнопка показывает это сама */
   busy?: boolean;
@@ -38,7 +39,7 @@ export function IconButton({
   label,
   tone = "muted",
   danger = false,
-  size = 28,
+  size: askedSize,
   busy = false,
   disabled,
   onClick,
@@ -54,6 +55,8 @@ export function IconButton({
 }: IconButtonProps) {
   const [running, run] = useBusy();
   const waiting = busy || running;
+  const place = usePlace();
+  const size = askedSize ?? (place === "record" ? 36 : 28);
   const inTooltip = useContext(TipContext);
   const [tip, hint] = useTip(inTooltip ? null : label, false);
   const props = {

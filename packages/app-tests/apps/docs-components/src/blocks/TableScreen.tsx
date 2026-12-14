@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, Empty, IconButton, Menu, Person, Table, Text, toast, Segments, Toolbar, type TableSort, Select } from "@pachca/app-react/ui";
+import { Badge, Empty, IconButton, Menu, Person, Table, toast, Segments, Toolbar, type TableSort, Select } from "@pachca/app-react/ui";
 
 const OWNERS = ["Анна Орлова", "Игорь Смирнов", "Марат Галеев", "Дарья Титова"];
 const THINGS = ["Ноутбуки для продаж", "Аренда зала", "Продление лицензий", "Кофе в офис", "Мониторы", "Печать буклетов"];
@@ -50,6 +50,7 @@ export function TableScreen() {
   return (
     <>
       <Toolbar
+        count={`Счетов: ${rows.length}`}
         actions={
           <Segments
             hideLabel
@@ -63,9 +64,8 @@ export function TableScreen() {
           />
         }
       >
-        <Text strong>Счетов: {rows.length}</Text>
-        <Select searchable variant="filter" label="Отдел" placeholder="Все отделы" allLabel="Все отделы" value={team} onChange={filter(setTeam)} options={choices(TEAMS)} />
-        <Select searchable variant="filter" label="Ответственный" placeholder="Все ответственные" allLabel="Все ответственные" value={owner} onChange={filter(setOwner)} options={choices(OWNERS)} />
+        <Select searchable label="Отдел" placeholder="Все отделы" allLabel="Все отделы" value={team} onChange={filter(setTeam)} options={choices(TEAMS)} />
+        <Select searchable label="Ответственный" placeholder="Все ответственные" allLabel="Все ответственные" value={owner} onChange={filter(setOwner)} options={choices(OWNERS)} />
       </Toolbar>
       <Table
         ariaLabel="Счета"
@@ -86,7 +86,7 @@ export function TableScreen() {
         selectedActions={
           <>
             <IconButton icon="trash" label="Удалить" onClick={() => remove(selected)} />
-            <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[{ label: "Отметить оплаченными", icon: "check", onSelect: () => toast(`Оплачено счетов: ${selected.length}`) }]} />
+            <Menu items={[{ label: "Отметить оплаченными", icon: "check", onSelect: () => toast(`Оплачено счетов: ${selected.length}`) }]} />
           </>
         }
         sort={sort}

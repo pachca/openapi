@@ -1,23 +1,31 @@
+import { useState } from "react";
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from "@tanstack/react-router";
 import { Button, Empty, ErrorScreen, NavTabs, Page } from "@pachca/app-react/ui";
+import { NoteForm } from "./NoteForm";
 import { NotesScreen } from "./screens/Notes";
-import { NoteScreen } from "./screens/Note";
 
 function Layout() {
+  const [adding, setAdding] = useState(false);
   return (
-    <Page
-      tabs={
-        <NavTabs items={[{ label: "Заметки", render: <Link to="/notes" /> }]} />
-      }
-    >
-      <Outlet />
-    </Page>
+    <>
+      <Page
+        tabs={<NavTabs items={[{ label: "Заметки", render: <Link to="/notes" /> }]} />}
+        actions={
+          <Button variant="primary" narrowIcon="plus" onClick={() => setAdding(true)}>
+            Заметка
+          </Button>
+        }
+      >
+        <Outlet />
+      </Page>
+      {adding && <NoteForm onClose={() => setAdding(false)} />}
+    </>
   );
 }
 
 const root = createRootRoute({ component: Layout });
 
-// У раздела свой адрес, заметка лежит под ним. Экран заметки рисует в шапке свой заголовок со стрелкой «Назад» вместо вкладок
+// У раздела свой адрес, «/» ведёт на первый
 const home = createRoute({
   getParentRoute: () => root,
   path: "/",
@@ -26,11 +34,10 @@ const home = createRoute({
   },
 });
 const notes = createRoute({ getParentRoute: () => root, path: "/notes", component: NotesScreen });
-const note = createRoute({ getParentRoute: () => root, path: "/notes/$id", component: NoteScreen });
 
 // Ошибка и неизвестный адрес встают на место экрана, вкладки остаются
 export const router = createRouter({
-  routeTree: root.addChildren([home, notes, note]),
+  routeTree: root.addChildren([home, notes]),
   defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} onRetry={reset} />,
   defaultNotFoundComponent: () => <Empty title="Такой страницы нет" actions={<Button render={<Link to="/notes" />}>К заметкам</Button>} />,
 });

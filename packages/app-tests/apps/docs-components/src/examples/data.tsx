@@ -30,6 +30,7 @@ import {
   Row,
   Select,
   SettingsRow,
+  Sheet,
   Stack,
   Stat,
   Steps,
@@ -73,7 +74,7 @@ export function ListItemExample() {
         description="Дарья Титова"
         meta="до 10 декабря"
         start={<EmojiIcon emoji="🖥️" />}
-        end={<Button size="sm">Согласовать</Button>}
+        end={<Button>Согласовать</Button>}
         onClick={() => toast("Открыли заявку")}
       />
       <ListItem
@@ -179,7 +180,7 @@ export function TableSelectExample() {
       selectedActions={
         <>
           <IconButton icon="trash" label="Удалить" onClick={() => setSelected([])} />
-          <Menu trigger={<IconButton icon="ellipsis" label="Ещё" />} items={[{ label: "Оплатить", icon: "check", onSelect: () => toast("Счета оплачены", { tone: "success" }) }]} />
+          <Menu items={[{ label: "Оплатить", icon: "check", onSelect: () => toast("Счета оплачены", { tone: "success" }) }]} />
         </>
       }
       columns={[
@@ -281,7 +282,7 @@ export function CardExample() {
         description="Пишет согласующим о новых заявках"
         footer={
           <>
-            <Button variant="ghost" icon="book-open" href="https://dev.pachca.com/guides/apps">
+            <Button icon="book-open" href="https://dev.pachca.com/guides/apps">
               Перейти в документацию
             </Button>
             <Button
@@ -325,17 +326,24 @@ export function SettingsRowExample() {
 }
 
 export function FactsExample() {
+  const [open, setOpen] = useState(false);
+  // Поля записи живут в её панели, а не карточкой на странице
   return (
-    <Card title="Ноутбуки для отдела продаж">
-      <Facts
-        items={[
-          { label: "Состояние", value: <Badge tone="yellow">Ждёт согласования</Badge> },
-          { label: "Автор", value: <Person name="Анна Орлова" /> },
-          { label: "Сумма", value: "1 248 000 ₽" },
-          { label: "Договор", value: "" },
-        ]}
-      />
-    </Card>
+    <>
+      <Button onClick={() => setOpen(true)}>Открыть заявку</Button>
+      {open && (
+        <Sheet title="Заявка" heading="Ноутбуки для отдела продаж" onClose={() => setOpen(false)}>
+          <Facts
+            items={[
+              { label: "Состояние", icon: "circle-check", value: <Badge tone="yellow">Ждёт согласования</Badge> },
+              { label: "Сумма", icon: "banknote", value: "1 248 000 ₽" },
+              { label: "Автор", value: <Person name="Анна Орлова" /> },
+              { label: "Договор", value: "" },
+            ]}
+          />
+        </Sheet>
+      )}
+    </>
   );
 }
 

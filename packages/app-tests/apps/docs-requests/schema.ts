@@ -2,8 +2,8 @@ import { defineSchema, defineTable, v } from "@pachca/app-sdk/server";
 
 export default defineSchema({
   // Сотрудники пространства: из них выбирают согласующих, по ним подписаны заявки и решения
-  people: defineTable({ userId: v.string(), name: v.string(), title: v.optional(v.string()), gone: v.optional(v.boolean()) }).index("by_user", ["userId"]),
-  syncs: defineTable({ on: v.string() }), // день, когда список сотрудников обновляли из Пачки
+  people: defineTable({ userId: v.string(), name: v.string(), photo: v.optional(v.string()), title: v.optional(v.string()), gone: v.optional(v.boolean()) }).index("by_user", ["userId"]),
+  syncs: defineTable({ on: v.string() }), // час, когда список сотрудников обновляли из Пачки
   // Типовая заявка: что спросить у сотрудника и в каком порядке согласуют
   types: defineTable({
     title: v.string(),

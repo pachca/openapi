@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Avatar, Badge, Button, Empty, List, ListItem, SearchInput, Text, toast, Segments, Toolbar, type Tone } from "@pachca/app-react/ui";
+import { Avatar, Badge, Button, Empty, List, ListItem, SearchInput, toast, Segments, Toolbar, type Tone } from "@pachca/app-react/ui";
 
 const STATUSES: Record<string, string> = { new: "Новая", doing: "В работе", done: "Готово" };
 const TONES: Record<string, Tone> = { new: "yellow", doing: "blue", done: "green" };
@@ -31,15 +31,15 @@ export function FilteredList() {
   return (
     <>
       {/* На сером фоне экрана поиск не ставят: он рисуется в шапке, между вкладками и кнопками */}
-      <SearchInput head ariaLabel="Поиск заявок" placeholder="Поиск заявок…" value={query} onChange={setQuery} />
+      <SearchInput head ariaLabel="Поиск заявок" value={query} onChange={setQuery} />
       <Toolbar
+        count={`Заявок: ${shown.length}`}
         actions={
           <Button variant="primary" icon="plus" onClick={() => toast("Открыли форму заявки")}>
             Заявка
           </Button>
         }
       >
-        <Text strong>Заявок: {shown.length}</Text>
         <Segments
           hideLabel
           label="Статус"

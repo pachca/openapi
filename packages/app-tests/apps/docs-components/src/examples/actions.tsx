@@ -64,7 +64,7 @@ export function MenuExample() {
   const [muted, setMuted] = useState(false);
   return (
     <Menu
-      trigger={<IconButton icon="ellipsis" label="Действия с заявкой" />}
+      label="Действия с заявкой"
       items={[
         { label: "Изменить", icon: "edit", onSelect: () => toast("Открыли заявку") },
         { label: "Без уведомлений", icon: "bell-off", checked: muted, onSelect: () => setMuted(!muted) },

@@ -41,15 +41,17 @@ export interface MenuGroup {
 export type MenuItem = MenuAction | MenuGroup | "divider" | false | null | undefined;
 
 export interface MenuProps extends Base<HTMLDivElement> {
-  /** Кнопка, открывающая меню: `IconButton` со значком `ellipsis` или `Button` */
-  trigger: ReactElement;
+  /** Своя кнопка, открывающая меню: `Button` с подписью или `IconButton` с другим значком. @default серый значок «…» с подписью `label` */
+  trigger?: ReactElement;
+  /** Подпись значка «…», когда своей кнопки нет: «Действия с заявкой». Её видно в подсказке и читает диктор. @default "Ещё" */
+  label?: string;
   /** Пункты: действия, подписи групп, черта, удаление */
   items: readonly MenuItem[];
   /** По какому краю кнопки встаёт меню. @default `"end"` у `IconButton`, иначе `"start"` */
   align?: "start" | "end";
 }
 
-/** Меню действий по кнопке. Закрывается после выбора. */
+/** Меню действий по кнопке. Закрывается после выбора. Без `trigger` открывается серым значком «…»: `<Menu label="Действия с заявкой" items={[…]} />`. */
 export function Menu(props: MenuProps) {
   return <PlacedMenu {...props} />;
 }
@@ -61,7 +63,7 @@ interface Placement {
 }
 
 /** `Menu` со стороной и отступом от кнопки. @internal */
-export function PlacedMenu({ trigger, items, align, side = "bottom", sideOffset = 8, className, style, id, ref }: MenuProps & Placement) {
+export function PlacedMenu({ label = "Ещё", trigger = <IconButton icon="ellipsis" label={label} />, items, align, side = "bottom", sideOffset = 8, className, style, id, ref }: MenuProps & Placement) {
   const [busy, run] = useBusy();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);

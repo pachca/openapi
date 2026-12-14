@@ -41,12 +41,13 @@ interface Item {
   emoji?: string;
   image?: string;
   src?: string;
-  author: { name: string };
+  author: { name: string; src?: string };
 }
 
 let last = 0;
 const key = () => `demo${String(++last).padStart(5, "0")}`;
-const by = (userId: string) => ({ name: name(userId) });
+/** Фото есть не у всех: у остальных на его месте инициалы. */
+const by = (userId: string) => ({ name: name(userId), src: ["2", "3"].includes(userId) ? file(`${userId}.png`).url : undefined });
 
 /** Шаблон, как его положил на доску сотрудник: пустые стикеры заполнены по порядку, у каждого свой автор. */
 function filled(template: string, author: string, texts: readonly string[]): Item[] {
@@ -136,7 +137,7 @@ interface Thread {
   x: number;
   y: number;
   resolved: boolean;
-  messages: { id: string; text: string; author: { name: string }; at: number }[];
+  messages: { id: string; text: string; author: { name: string; src?: string }; at: number }[];
 }
 const said = (userId: string, text: string, hours: number) => ({ id: key(), text, author: by(userId), at: ago(hours) });
 const threads = new Map<number, Thread[]>([
@@ -199,13 +200,13 @@ export default definePreview(api, {
               touched: board.touched,
               count: items.length,
               thumb: thumb(items),
-              faces: [...new Set(items.map((item) => item.author.name))].slice(0, 4).map((value) => ({ name: value })),
+              faces: [...new Map(items.map((item) => [item.author.name, item.author])).values()].slice(0, 4),
             };
           }),
       get: ({ id }, { actor }) => {
         const board = boards.find((x) => x.id === id);
         if (!board) return fail("not_found", "Доску удалили или она ещё не создана", 404);
-        return { id: board.id, title: board.title, author: name(board.author), me: name(actor.id), canManage: manages(actor, board.author), locked: !!board.locked, link: `https://app.pachca.com/apps/whiteboard/boards/${board.id}` };
+        return { id: board.id, title: board.title, author: name(board.author), me: by(actor.id), canManage: manages(actor, board.author), locked: !!board.locked, link: `https://app.pachca.com/apps/whiteboard/boards/${board.id}` };
       },
       create: ({ title, items }, { actor }) => {
         const id = Math.max(0, ...boards.map((board) => board.id)) + 1;

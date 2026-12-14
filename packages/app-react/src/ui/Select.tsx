@@ -10,6 +10,7 @@ import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
 import { popupPadding } from "./internal/hostControls.js";
 import type { Options } from "./internal/options.js";
 import { SearchSelect } from "./internal/SearchSelect.js";
+import { usePlace } from "./internal/place.js";
 
 export interface SelectProps<V extends string = string> extends FieldBase, Base<HTMLButtonElement> {
   /** Выбранное значение, `""` пока ничего не выбрано */
@@ -25,7 +26,7 @@ export interface SelectProps<V extends string = string> extends FieldBase, Base<
   /**
    * `filter` для строки фильтров над списком: текст со стрелкой без обводки и подписи, подпись читает только диктор. Пока выбран
    * первый вариант (обычно «Все» или порядок по умолчанию), текст приглушён и темнеет при наведении и открытии, другой выбранный
-   * вариант виден обычным цветом. @default "field"
+   * вариант виден обычным цветом. @default "filter" в `Toolbar`, иначе "field"
    */
   variant?: "field" | "filter";
   /** Поиск в списке, регистр и «ё» не важны: когда вариантов больше двадцати (города, чаты, отделы) */
@@ -42,7 +43,9 @@ const ALL = "\u0000all";
 
 /** Выбор одного из нескольких вариантов в выпадающем списке. Когда вариантов больше двадцати, добавьте `searchable`: в списке появится поиск. */
 export function Select<V extends string>(props: SelectProps<V>) {
-  return props.searchable ? <SearchSelect {...props} /> : <PlainSelect {...props} />;
+  const place = usePlace();
+  const variant = props.variant ?? (place === "filters" ? "filter" : "field");
+  return props.searchable ? <SearchSelect {...props} variant={variant} /> : <PlainSelect {...props} variant={variant} />;
 }
 
 function PlainSelect<V extends string>({

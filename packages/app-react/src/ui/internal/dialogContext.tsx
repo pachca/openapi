@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { GroupContext, InlineContext } from "./group.js";
+import { PlaceContext } from "./place.js";
 
 interface DialogHandle {
   /** Закрыть это окно. После того как оно закрылось, ничего не делает: чужое окно поздний ответ не тронет */
@@ -12,12 +13,14 @@ interface DialogHandle {
 
 const DialogContext = createContext<DialogHandle | null>(null);
 
-/** Содержимое окна или панели. Вид группы кнопок, из которой их открыли (`ButtonGroup`), на кнопки внутри не действует. */
+/** Содержимое окна или панели. Вид группы кнопок и место, откуда их открыли (`ButtonGroup`, строка фильтров), на содержимое не действуют. */
 export function DialogScope({ handle, children }: { handle: DialogHandle; children: ReactNode }) {
   return (
     <GroupContext value={false}>
       <InlineContext value={false}>
-        <DialogContext value={handle}>{children}</DialogContext>
+        <PlaceContext value={null}>
+          <DialogContext value={handle}>{children}</DialogContext>
+        </PlaceContext>
       </InlineContext>
     </GroupContext>
   );

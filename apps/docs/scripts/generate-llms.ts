@@ -2471,7 +2471,7 @@ function generateAppsSectionLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>
     `[Примеры и приёмы](${SITE_URL}/guides/apps/examples.md).\n`;
   c +=
     '3. Создай папку из него: `npm create @pachca/app@latest <папка> -- --from <имя> --name "<Название>"` ' +
-    '(имена печатает `npm create @pachca/app@latest -- --list`). Ни одно не подходит — та же команда без `--from` даёт заготовку.\n';
+    '(имена печатает `npm create @pachca/app@latest -- --list`). Ни одно не подходит — та же команда без `--from` создаёт простое приложение с заметками, переделай его.\n';
   c += '4. Прочитай `AGENTS.md` в созданной папке и работай по нему.\n';
   c += '5. Проверяй код: `npx pachca-app check`.\n';
   c +=

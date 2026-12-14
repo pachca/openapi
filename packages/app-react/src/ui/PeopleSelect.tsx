@@ -5,6 +5,7 @@ import type { Base } from "./internal/base.js";
 import type { FieldBase } from "./internal/field.js";
 import { spokenPresence, toPeople, unknownPerson, type PersonOption } from "./internal/people.js";
 import { SinglePicker } from "./internal/picker.js";
+import { usePlace } from "./internal/place.js";
 
 export interface PeopleSelectProps extends FieldBase, Base<HTMLInputElement> {
   /** Id выбранного сотрудника, `""` пока никто не выбран */
@@ -17,14 +18,16 @@ export interface PeopleSelectProps extends FieldBase, Base<HTMLInputElement> {
   placeholder?: string;
   /** Имя поля, его передаёт `form.field` */
   name?: string;
-  /** `filter` для строки фильтров над списком: текст со стрелкой без обводки и подписи (её читает диктор), в списке поиск и первой строкой «Все» сбрасывает выбор. Пока никто не выбран, стоит `placeholder`. @default "field" */
+  /** `filter` для строки фильтров над списком: текст со стрелкой без обводки и подписи (её читает диктор), в списке поиск и первой строкой «Все» сбрасывает выбор. Пока никто не выбран, стоит `placeholder`. @default "filter" в `Toolbar`, иначе "field" */
   variant?: "field" | "filter";
   /** Подпись строки, которая сбрасывает выбор, только для `variant="filter"`. Выбор сбросили: `onChange("")`. `false` убирает строку. @default "Все" */
   allLabel?: string | false;
 }
 
 /** Выбор одного сотрудника: поиск по имени и должности, в строке аватар. */
-export function PeopleSelect({ value, onChange, options, placeholder = "Выберите сотрудника", variant = "field", allLabel, id, ref, ...rest }: PeopleSelectProps) {
+export function PeopleSelect({ value, onChange, options, placeholder = "Выберите сотрудника", variant: asked, allLabel, id, ref, ...rest }: PeopleSelectProps) {
+  const place = usePlace();
+  const variant = asked ?? (place === "filters" ? "filter" : "field");
   const items = useMemo(() => toPeople(options), [options]);
   // Строки фильтра идут в список с поиском вариантами; «в сети» для диктора доходит до строки вместе с ними (toItems переносит поля варианта)
   const filtered = useMemo(

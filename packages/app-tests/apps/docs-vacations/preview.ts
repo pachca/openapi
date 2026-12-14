@@ -1,4 +1,4 @@
-import { day, definePreview, fail, pending } from "@pachca/app-sdk/preview";
+import { day, definePreview, fail, file, pending } from "@pachca/app-sdk/preview";
 import { api } from "./_generated/api";
 import { daysIn, overlap } from "./shared/dates";
 
@@ -49,7 +49,7 @@ export default definePreview(api, {
       inRange: (range) =>
         vacations
           .filter((x) => overlap(x, range))
-          .map((x) => ({ ...x, ownerName: people.get(x.owner)?.name ?? "Сотрудник", ownerTags: people.get(x.owner)?.tags ?? [] })),
+          .map((x) => ({ ...x, ownerName: people.get(x.owner)?.name ?? "Сотрудник", ownerPhoto: ["1", "3"].includes(x.owner) ? file(`${x.owner}.png`).url : undefined, ownerTags: people.get(x.owner)?.tags ?? [] })),
       ofPerson: ({ owner }) => vacations.filter((x) => x.owner === owner).sort((a, b) => a.from.localeCompare(b.from)),
       add: ({ from, to, kind, comment }, { actor }) => {
         const wrong = bad(from, to, actor.id);

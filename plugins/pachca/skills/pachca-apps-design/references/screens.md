@@ -2,34 +2,33 @@
 
 Every screen is made of the components of `@pachca/app-react/ui`. A screen starts from a block: a whole part of a screen, one file that `check` and `build` pass on. The components adapt by themselves to the app shown full screen, in the 350-pixel sidebar next to the chat or in the Pachca mobile app, where they take touch. Both themes, the keyboard, loading, a busy button and a refusal are inside them, and the snapshots of `npx pachca-app preview --shots` confirm it. Every block keeps these rules, keep them in your screens too:
 
-1. Data from `useQuery` goes in as it is, `undefined` too: `List`, `Table`, `Board`, the charts and the calendars draw the loading themselves. A screen of one record returns `<Loading />` while it is `undefined`. No records: `Empty` that says what to do first. A failed query: `ErrorScreen` of the router.
+1. Data from `useQuery` goes in as it is, `undefined` too: `List`, `Table`, `Board`, the charts and the calendars draw the loading themselves. The panel of a record shows `<Loading />` inside while it is `undefined`. No records: `Empty` that says what to do first. A failed query: `ErrorScreen` of the router.
 2. A handler returns the promise of the call: `onClick={() => remove({ id })}`. The button shows it is busy, a refusal comes as a toast, in a form as a line above the button. No `try`, `catch` or busy flag of your own.
 3. One `Button variant="primary"` per screen, in `actions` of the header or of `Toolbar`. On a screen of `Calendar` it goes into `actions` of the calendar; the filters that the screen needs stay in a `Toolbar` above it, on its left, and the search stands in the header.
 4. A window is open while it is drawn: `{adding && <NewRequest onClose={() => setAdding(false)} />}`. Deleting asks `confirm` first.
 
 ## Which block
 
-The blocks are in the app folder, in `node_modules/@pachca/app-react/dist/blocks`: the table names the file, `README.md` there says what each one is. Read the file of the block before you write the screen: its comment says how the part behaves (what stays on top, what happens in the sidebar and on a phone), its code is the layout. Copy it into `src/screens`, give it your name and put the answer of your query in place of the sample rows at its top. A folder whose package has no `dist/blocks` was made before them: the same code with shots is at <https://dev.pachca.com/guides/apps/blocks.md>.
+The blocks are in the app folder, in `node_modules/@pachca/app-react/dist/blocks`: the table names the file, `README.md` there says what each one is. Read the file of the block before you write the screen: its comment says how the part behaves (what stays on top, what happens in the sidebar and on a phone), its code is the layout. Copy it into `src/screens`, give it your name and put the answer of your query in place of the sample rows at its top. The same code with shots is at <https://dev.pachca.com/guides/apps/blocks.md>.
 
-| The screen shows                                                        | Block                | With your data                                                                                                                                |
-| ----------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sections of the app in tabs, the buttons of the header                  | `Shell.tsx`          | The routes and the screen of one record at its own address: [Router](#router)                                                                 |
-| More than five sections or sections in groups: settings, a reference    | `SideMenu.tsx`       | One state or one route per section                                                                                                            |
-| Records one under another, a search and a filter above them             | `FilteredList.tsx`   | Read in parts and searched on the server: [List](#list)                                                                                       |
-| Several filters, a sort and the view in one row above a list or a table | `FilterBar.tsx`      | The first option of a filter is «Все» or the default order                                                                                    |
-| Many fields to compare, sort and select: a register, a price list       | `TableScreen.tsx`    | [Table](#table); with a search and columns hidden in the sidebar: `src/screens/All.tsx` of `docs-requests`                                    |
-| Records move through steps, a card changes its column                   | `StageBoard.tsx`     | `onMove` returns the promise of the mutation: `src/screens/Board.tsx` of `docs-purchases`                                                     |
-| One record in full at its own address: its fields, its file, deletion   | `RecordScreen.tsx`   | [Record](#record)                                                                                                                             |
-| A record opened over a list, a board, a table or a calendar             | `RecordSheet.tsx`    | Its buttons by «The panel of a record» of the skill: `src/screens/Details.tsx` of `docs-purchases`, `src/RequestSheet.tsx` of `docs-requests` |
-| A form to add or change a record                                        | `FormWindow.tsx`     | With a file: [Form in a window](#form-in-a-window)                                                                                            |
-| Who has approved a record and who is next                               | `Approval.tsx`       | Requests with approval as a whole: `docs-requests`                                                                                            |
-| How many and how much over a period: a dashboard                        | `Dashboard.tsx`      | The query returns the sums, not the records: a record keeps `month` with an index and the query reads a period by it                          |
-| Which chart answers which question                                      | `ChartKinds.tsx`     | A chart takes rows and functions that read a label and a number from a row                                                                    |
-| Bookings by the hour: rooms, cars, equipment                            | `Booking.tsx`        | `Calendar` with `view="week"`; a month without `rows` for events by days (releases, deadlines, meetings)                                      |
-| Who is away or on duty when: vacations, duty, trips                     | `Timeline.tsx`       | `rows` of `Calendar`, a row per employee: `src/screens/Calendar.tsx` of `docs-vacations`                                                      |
-| Settings for administrators                                             | `SettingsScreen.tsx` | Each setting saved on its own: `src/screens/Settings.tsx` and `TypeSettings.tsx` of `docs-requests`                                           |
-| A feed of messages with a reply field                                   | `ChatScreen.tsx`     | Earlier messages by `onReachTop`                                                                                                              |
-| Loading, nothing yet, an error, no rights                               | `States.tsx`         | Rule 1 above                                                                                                                                  |
+| The screen shows                                                                 | Block                | With your data                                                                                                                                |
+| -------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sections of the app in tabs, the buttons of the header                           | `Shell.tsx`          | The routes: [Router](#router)                                                                                                                 |
+| More than five sections or sections in groups: settings, a reference             | `SideMenu.tsx`       | One state or one route per section                                                                                                            |
+| Records one under another, a search and a filter above them                      | `FilteredList.tsx`   | Read in parts and searched on the server: [List](#list)                                                                                       |
+| Several filters, a sort and the view in one row above a list or a table          | `FilterBar.tsx`      | The first option of a filter is «Все» or the default order                                                                                    |
+| Many fields to compare, sort and select: a register, a price list                | `TableScreen.tsx`    | [Table](#table); with a search and columns hidden in the sidebar: `src/screens/All.tsx` of `docs-requests`                                    |
+| Records move through steps, a card changes its column                            | `StageBoard.tsx`     | `onMove` returns the promise of the mutation: `src/screens/Board.tsx` of `docs-purchases`                                                     |
+| One record, opened from a list, a board, a table, a calendar or a link in a chat | `RecordSheet.tsx`    | Its buttons by «The panel of a record» of the skill: `src/screens/Details.tsx` of `docs-purchases`, `src/RequestSheet.tsx` of `docs-requests` |
+| A form to add or change a record                                                 | `FormWindow.tsx`     | With a file: [Form in a window](#form-in-a-window)                                                                                            |
+| Who has approved a record and who is next                                        | `Approval.tsx`       | Requests with approval as a whole: `docs-requests`                                                                                            |
+| How many and how much over a period: a dashboard                                 | `Dashboard.tsx`      | The query returns the sums, not the records: a record keeps `month` with an index and the query reads a period by it                          |
+| Which chart answers which question                                               | `ChartKinds.tsx`     | A chart takes rows and functions that read a label and a number from a row                                                                    |
+| Bookings by the hour: rooms, cars, equipment                                     | `Booking.tsx`        | `Calendar` with `view="week"`; a month without `rows` for events by days (releases, deadlines, meetings)                                      |
+| Who is away or on duty when: vacations, duty, trips                              | `Timeline.tsx`       | `rows` of `Calendar`, a row per employee: `src/screens/Calendar.tsx` of `docs-vacations`                                                      |
+| Settings for administrators                                                      | `SettingsScreen.tsx` | Each setting saved on its own: `src/screens/Settings.tsx` and `TypeSettings.tsx` of `docs-requests`                                           |
+| A feed of messages with a reply field                                            | `ChatScreen.tsx`     | Earlier messages by `onReachTop`                                                                                                              |
+| Loading, nothing yet, an error, no rights                                        | `States.tsx`         | Rule 1 above                                                                                                                                  |
 
 Whole apps are the ready ones: one employee asks and another approves in `docs-requests`, cards move through columns in `docs-purchases`, a month by days in `docs-vacations`, a shared canvas with stickers and votes in `docs-whiteboard`, a vote with shares in `docs-poll`. A file the table names comes with `--from` and the name of the app without `docs-`, or from the same release by `npm pack` as in step 3 of `pachca-apps`, in `package/dist/examples/<name>/<path>`.
 
@@ -38,29 +37,37 @@ A block shows how a part of a screen is laid out, on sample rows. The sections b
 <!-- prettier-ignore-start -->
 ## Router
 
-`src/router.tsx` of the template, the one a new folder starts with. One `Page` for all screens with an item of `NavTabs` per section. A new screen is four edits here: its import, a `createRoute`, its name in `addChildren`, an item of `NavTabs` if it is a section. Each section has its own address and `/` redirects to the first one: the list is `/notes`, the screen of one record `/notes/$id` under it, so the tab of the section stays chosen on the record. A tab at `/` is chosen on `/` alone. `defaultErrorComponent` and `defaultNotFoundComponent` serve every screen and keep the tabs. A tab for a role is an item under a condition, `me?.isAdmin && { label: "Настройки", render: … }`, over a query of your own that says who the employee is, as in `src/router.tsx` of `docs-requests`: the tab only hides the section, every function checks the right itself. A ready app with one screen (`docs-purchases`, `docs-vacations`) has its `Page` in the screen file: when it gets a second screen, take this router and turn every `<Page>…</Page>` of that file into `<>…</>`.
+`src/router.tsx` of the template, the one a new folder starts with. One `Page` for all screens with an item of `NavTabs` per section. A new screen is four edits here: its import, a `createRoute`, its name in `addChildren`, an item of `NavTabs` if it is a section. Each section has its own address and `/` redirects to the first one: the list is `/notes`. A record opened from a list is a panel over it (`Sheet`), not a screen. When a message of the bot links to it, the panel gets an address: a route `$id` with `getParentRoute: () => notes`, the list screen draws `<Outlet />` after its list and `onClose` goes back to `/notes`. The link opens the list with the panel over it and the tab stays chosen, as in `src/router.tsx` and `src/RequestSheet.tsx` of `docs-requests`. A tab at `/` is chosen on `/` alone. `defaultErrorComponent` and `defaultNotFoundComponent` serve every screen and keep the tabs. A tab for a role is an item under a condition, `me?.isAdmin && { label: "Настройки", render: … }`, over a query of your own that says who the employee is, as in `src/router.tsx` of `docs-requests`: the tab only hides the section, every function checks the right itself. A ready app with one screen (`docs-purchases`, `docs-vacations`) has its `Page` in the screen file: when it gets a second screen, take this router and turn every `<Page>…</Page>` of that file into `<>…</>`.
 
 ```tsx
+import { useState } from "react";
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from "@tanstack/react-router";
 import { Button, Empty, ErrorScreen, NavTabs, Page } from "@pachca/app-react/ui";
+import { NoteForm } from "./NoteForm";
 import { NotesScreen } from "./screens/Notes";
-import { NoteScreen } from "./screens/Note";
 
 function Layout() {
+  const [adding, setAdding] = useState(false);
   return (
-    <Page
-      tabs={
-        <NavTabs items={[{ label: "Заметки", render: <Link to="/notes" /> }]} />
-      }
-    >
-      <Outlet />
-    </Page>
+    <>
+      <Page
+        tabs={<NavTabs items={[{ label: "Заметки", render: <Link to="/notes" /> }]} />}
+        actions={
+          <Button variant="primary" narrowIcon="plus" onClick={() => setAdding(true)}>
+            Заметка
+          </Button>
+        }
+      >
+        <Outlet />
+      </Page>
+      {adding && <NoteForm onClose={() => setAdding(false)} />}
+    </>
   );
 }
 
 const root = createRootRoute({ component: Layout });
 
-// У раздела свой адрес, заметка лежит под ним. Экран заметки рисует в шапке свой заголовок со стрелкой «Назад» вместо вкладок
+// У раздела свой адрес, «/» ведёт на первый
 const home = createRoute({
   getParentRoute: () => root,
   path: "/",
@@ -69,11 +76,10 @@ const home = createRoute({
   },
 });
 const notes = createRoute({ getParentRoute: () => root, path: "/notes", component: NotesScreen });
-const note = createRoute({ getParentRoute: () => root, path: "/notes/$id", component: NoteScreen });
 
 // Ошибка и неизвестный адрес встают на место экрана, вкладки остаются
 export const router = createRouter({
-  routeTree: root.addChildren([home, notes, note]),
+  routeTree: root.addChildren([home, notes]),
   defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} onRetry={reset} />,
   defaultNotFoundComponent: () => <Empty title="Такой страницы нет" actions={<Button render={<Link to="/notes" />}>К заметкам</Button>} />,
 });
@@ -96,13 +102,14 @@ export const TONES: Record<string, BadgeProps["tone"]> = { pending: "yellow", ap
 
 ## List
 
-The bar above a list or a table: the count and the filters on its left, the one main button in `actions`. The search is not in it: the search of a section stands in the app's header, `<SearchInput head value={query} onChange={setQuery} placeholder="Поиск заявок…" />` on the screen of the section, and never as a bare row on the grey background.
+The bar above a list or a table: `count` and the filters on its left, the one main button in `actions`. The search is not in it: the search of a section stands in the app's header, `<SearchInput head value={query} onChange={setQuery} />` on the screen of the section, and never as a bare row on the grey background.
 
 ```tsx
 export function ToolbarExample() {
   const [state, setState] = useState<"open" | "done">("open");
   return (
     <Toolbar
+      count="Заявок: 24"
       actions={
         <Button variant="primary" icon="plus">
           Заявка
@@ -110,7 +117,6 @@ export function ToolbarExample() {
       }
     >
       {/* Поиск в эту строку не ставят: он стоит в шапке экрана, `search` у `Page` или `head` у `SearchInput` */}
-      <Text strong>Заявок: 24</Text>
       <Segments
         hideLabel
         label="Состояние"
@@ -233,21 +239,28 @@ export function FileInputExample() {
 
 ## Record
 
-A screen of one record at its own address is `src/screens/Note.tsx` of the template: a narrow `Page` inside the shared one, `<Loading />` while the query is `undefined`, an `Empty` with the way back when the record is gone, deleting that asks `confirm` and then goes to the list. Its `title`, `back` and `actions` take the app's header in place of the tabs: the back arrow, the record's name and its buttons, as on a bot's page in Pachca; a `Card` has no back arrow. One rare action is an `IconButton` in `actions`, several go into a `Menu` with `trigger={<IconButton icon="ellipsis" label="Действия" />}`. A link or a deletion at the bottom of a card of settings goes into its `footer`: full-width `ghost` rows under a line, red with `danger`. The fields are `Facts`: an empty value shows as «—». The address of a file lives a few minutes, so it is asked for at the click: `pachca.download(await pachca.query(api.<module>.fileUrl, { id }))`. Editing the record in the panel it was opened in and the comments under it: [record.md](record.md).
+A record opens over its list in a panel, from a row and from a link in a chat alike: the block `RecordSheet.tsx`, and `src/NoteSheet.tsx` of the template with editing in the same panel, a question before typed text is lost and deletion in the `footer`. There is no screen of a record and no `Card` of its fields in the body of the page. While the query is `undefined` the panel shows `<Loading />`, a record that is gone an `Empty`. Deleting asks `confirm` and closes the panel. One rare action is an `IconButton` in `headerActions`, several go into a `Menu`. The fields are `Facts`: an empty value shows as «—». The address of a file lives a few minutes, so it is asked for at the click: `pachca.download(await pachca.query(api.<module>.fileUrl, { id }))`. Editing the record in the panel it was opened in and the comments under it: [record.md](record.md).
 
 ```tsx
 export function FactsExample() {
+  const [open, setOpen] = useState(false);
+  // Поля записи живут в её панели, а не карточкой на странице
   return (
-    <Card title="Ноутбуки для отдела продаж">
-      <Facts
-        items={[
-          { label: "Состояние", value: <Badge tone="yellow">Ждёт согласования</Badge> },
-          { label: "Автор", value: <Person name="Анна Орлова" /> },
-          { label: "Сумма", value: "1 248 000 ₽" },
-          { label: "Договор", value: "" },
-        ]}
-      />
-    </Card>
+    <>
+      <Button onClick={() => setOpen(true)}>Открыть заявку</Button>
+      {open && (
+        <Sheet title="Заявка" heading="Ноутбуки для отдела продаж" onClose={() => setOpen(false)}>
+          <Facts
+            items={[
+              { label: "Состояние", icon: "circle-check", value: <Badge tone="yellow">Ждёт согласования</Badge> },
+              { label: "Сумма", icon: "banknote", value: "1 248 000 ₽" },
+              { label: "Автор", value: <Person name="Анна Орлова" /> },
+              { label: "Договор", value: "" },
+            ]}
+          />
+        </Sheet>
+      )}
+    </>
   );
 }
 ```

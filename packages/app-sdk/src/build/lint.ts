@@ -25,6 +25,8 @@ export interface Usage {
   write: Set<string>;
   scopes: { bot: Set<string>; user: Set<string> };
   calls: Set<string>;
+  /** Отменяет задания: `cancel` берёт номер, а не ссылку, поэтому нужную функцию в `calls` из кода не узнать. */
+  cancels: boolean;
   /** Хосты адресов `ctx.fetch`; `null`, если хотя бы один адрес не виден из кода. */
   hosts: Set<string> | null;
   files: 'none' | 'read' | 'write';
@@ -103,7 +105,7 @@ function urlHost(raw: Node | undefined): string | null {
 }
 
 const newUsage = (): Usage => ({
-  escaped: false, read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, calls: new Set(), hosts: new Set(), files: 'none',
+  escaped: false, read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, calls: new Set(), cancels: false, hosts: new Set(), files: 'none',
 });
 
 /** Подключение или аудитория из импорта: проверяется по файлу, откуда импорт, когда прочитаны все файлы. */
@@ -347,6 +349,8 @@ function record(path: string[], call: Node | null, u: Usage, problem: (m: string
     const names = refNames(arg(1));
     if (!names) return problem(`ссылка в ctx.scheduler.${a} только как есть: ctx.scheduler.${a}(…, internal.модуль.функция, …)`);
     for (const n of names) u.calls.add(n);
+  } else if (head === 'scheduler' && a === 'cancel') {
+    u.cancels = true;
   } else if (head === 'fetch' && call) {
     const host = urlHost(arg(0) as Node);
     if (host === null) u.hosts = null;
@@ -408,7 +412,7 @@ export function usageWarnings(
     for (const t of f.db?.write ?? []) if (!u.write.has(t) && u.read.has(t)) out.push(`${fn}: ${t} только читается: перенесите в db.read`);
     unused('pachca.bot', f.pachca?.bot, u.scopes.bot);
     unused('pachca.user', f.pachca?.user?.filter((s) => s !== 'profile:read' || u.scopes.user.size === 0), u.scopes.user);
-    unused('calls', f.calls, u.calls);
+    if (!u.cancels) unused('calls', f.calls, u.calls);
     if (u.hosts) {
       // Коннектор берут целиком: один из его хостов достаточно, чтобы запись `fetch: [sentry]` была нужна
       const byConnector = new Map<string, string[]>();

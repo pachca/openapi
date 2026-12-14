@@ -8,7 +8,7 @@ import { daysName, periodName } from "../text";
 type Entry = { _id: Id<"vacations">; from: string; to: string; kind?: string; comment?: string };
 
 type Props = {
-  person: { id: string; name: string; tags: string[] };
+  person: { id: string; name: string; src?: string; tags: string[] };
   /** Все записи сотрудника по порядку первых дней, `undefined` пока загружаются */
   entries: Entry[] | undefined;
   own: boolean;
@@ -53,27 +53,27 @@ export function Employee({ person, entries, own, onOpen, onClose }: Props) {
   };
 
   return (
-    <Sheet title="Сотрудник" onClose={onClose}>
-      <Heading
-        media={<Avatar name={person.name} size={112} decorative />}
-        description={person.tags.length > 0 ? person.tags.map((tag) => <Tag key={tag} color={tagColor(tag)}>{tag}</Tag>) : undefined}
-        actions={
-          // Откроется профиль сотрудника в Пачке, из него пишут в личные сообщения
-          !own && (
-            <Button icon="message-circle" href={`https://app.pachca.com/chats?user_id=${person.id}`}>
-              Написать
-            </Button>
-          )
-        }
-      >
-        {person.name}
-      </Heading>
-      <Heading level={3}>Сейчас и впереди</Heading>
-      <List ariaLabel="Сейчас и впереди" plain empty="Отсутствий не записано">
+    <Sheet
+      title="Сотрудник"
+      heading={person.name}
+      headingDescription={person.tags.length > 0 ? person.tags.map((tag) => <Tag key={tag} color={tagColor(tag)}>{tag}</Tag>) : undefined}
+      media={<Avatar name={person.name} src={person.src} decorative />}
+      actions={
+        // Откроется профиль сотрудника в Пачке, из него пишут в личные сообщения
+        !own && (
+          <Button icon="message-circle" href={`https://app.pachca.com/chats?user_id=${person.id}`}>
+            Написать
+          </Button>
+        )
+      }
+      onClose={onClose}
+    >
+      <Heading>Сейчас и впереди</Heading>
+      <List ariaLabel="Сейчас и впереди" empty="Отсутствий не записано">
         {current?.map(row)}
       </List>
-      <Heading level={3}>Завершённые</Heading>
-      <List ariaLabel="Завершённые" plain empty="Прошедших пока нет">
+      <Heading>Завершённые</Heading>
+      <List ariaLabel="Завершённые" empty="Прошедших пока нет">
         {past?.map(row)}
       </List>
       {entries && <Facts items={[{ label: `За ${now.slice(0, 4)} год`, value: spent.size > 1 ? `${daysName(total)}: ${parts}` : daysName(total) }]} />}

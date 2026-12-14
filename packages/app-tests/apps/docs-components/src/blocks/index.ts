@@ -7,7 +7,6 @@ import { Dashboard } from "./Dashboard";
 import { FilterBar } from "./FilterBar";
 import { FilteredList } from "./FilteredList";
 import { FormWindow } from "./FormWindow";
-import { RecordScreen } from "./RecordScreen";
 import { RecordSheet } from "./RecordSheet";
 import { SettingsScreen } from "./SettingsScreen";
 import { Shell } from "./Shell";
@@ -25,7 +24,6 @@ export const BLOCKS: Record<string, { title: string; block: ComponentType; scree
   FilterBar: { title: "Строка фильтров", block: FilterBar },
   TableScreen: { title: "Таблица экраном", block: TableScreen },
   StageBoard: { title: "Доска по этапам", block: StageBoard },
-  RecordScreen: { title: "Запись на экране", block: RecordScreen },
   RecordSheet: { title: "Запись в панели", block: RecordSheet },
   FormWindow: { title: "Окно с формой", block: FormWindow },
   Approval: { title: "Согласование", block: Approval },

@@ -1,4 +1,4 @@
-import { day, definePreview, fail, pending, type Actor } from "@pachca/app-sdk/preview";
+import { day, definePreview, fail, file, pending, type Actor } from "@pachca/app-sdk/preview";
 import { api } from "./_generated/api";
 import { daysIn, isDate } from "./shared/dates";
 import { CUSTOM_EMOJI, EMOJIS, LIMITS, MODES, STARTER } from "./shared/requests";
@@ -14,6 +14,8 @@ const staff = [
   { userId: "7", name: "Игорь Лесков", title: "Финансовый директор" },
   { userId: "8", name: "Дарья Титова", title: "Руководитель отдела кадров" },
 ];
+/** Фото есть не у всех: у остальных на его месте инициалы. */
+const photoOf = (userId: string) => (["1", "5", "8"].includes(userId) ? file(`${userId}.png`).url : undefined);
 const person = (userId: string) => staff.find((s) => s.userId === userId);
 const nameOf = (userId: string) => person(userId)?.name ?? "Сотрудник";
 
@@ -181,6 +183,7 @@ function rowOf(request: Request) {
     closedAt: request.closedAt,
     author: request.author,
     authorName: nameOf(request.author),
+    authorPhoto: photoOf(request.author),
     waits: waiting.map((s) => nameOf(s.userId)),
     done: route.filter((s) => s.state === "approved").length,
     total: route.length,
@@ -222,7 +225,7 @@ export default definePreview(api, {
   data: {
     people: {
       me: (_args, { actor }) => ({ id: actor.id, isAdmin: isAdmin(actor) }),
-      list: () => staff.map((s) => ({ id: s.userId, name: s.name, description: s.title })).sort((a, b) => a.name.localeCompare(b.name, "ru")),
+      list: () => staff.map((s) => ({ id: s.userId, name: s.name, src: photoOf(s.userId), description: s.title })).sort((a, b) => a.name.localeCompare(b.name, "ru")),
       refresh: () => {}, // в Пачке запускает обновление списка сотрудников, здесь они уже в примерах
     },
     types: {
@@ -301,6 +304,7 @@ export default definePreview(api, {
             id: s._id,
             userId: s.userId,
             name: nameOf(s.userId),
+            photo: photoOf(s.userId),
             title: person(s.userId)?.title,
             state: s.state,
             comment: s.comment,

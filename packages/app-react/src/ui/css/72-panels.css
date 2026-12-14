@@ -284,6 +284,8 @@
   .pui-grid > .pui-note:where(:nth-child(6n + 6)) { transform: rotate(0.5deg); }
   .pui-note-text { font-size: 15px; line-height: 21px; white-space: pre-line; overflow-wrap: anywhere; }
   .pui-note-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  /* Реакция одна, без автора слева: она остаётся справа, как на остальных стикерах */
+  .pui-note-footer > .pui-reaction:only-child { margin-left: auto; }
   .pui-note .pui-reaction { border-color: transparent; background: var(--pui-note-chip); box-shadow: none; color: var(--pachca-ink); }
   .pui-note .pui-reaction[aria-pressed="true"] { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
   @media (hover: hover) {

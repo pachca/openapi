@@ -1,0 +1,182 @@
+@layer pachca {
+  :root {
+    /* Бумага стикеров и фигур: в обеих темах светлая, в тёмной приглушена. Жёлтая, голубая, зелёная и розовая те же, что у Note */
+    --pui-wb-orange: light-dark(#ffe0bd, #e6c59f);
+    --pui-wb-purple: light-dark(#e7dcff, #c9bde6);
+    --pui-wb-gray: light-dark(#eceef2, #c9cdd4);
+    /* Чернила линий, рисунков и надписей: видны и на светлой доске, и на тёмной */
+    --pui-wb-ink-yellow: light-dark(oklch(72% 0.15 85), oklch(82% 0.14 90));
+    --pui-wb-ink-orange: light-dark(oklch(66% 0.17 52), oklch(76% 0.15 58));
+    --pui-wb-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 4px 10px rgb(0 0 0 / 7%);
+    --pui-wb-stamp-shadow: 0 0 0 1px rgb(0 0 0 / 6%), 0 2px 5px rgb(0 0 0 / 14%);
+    /* Число голосов на тёмной плашке: бумага светлая в обеих темах, поэтому цвет один */
+    --pui-wb-on-ink: #fff;
+  }
+
+  /* Доска. Своя высота, когда стоит среди других блоков; одна на экране занимает его целиком (правила ниже) */
+  .pui-wb { position: relative; display: block; flex: none; height: min(70dvh, 640px); min-height: 320px; overflow: hidden; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background-color: var(--pui-background-secondary); background-image: radial-gradient(circle, color-mix(in oklab, var(--pui-foreground) 16%, transparent) 1px, transparent 1.5px); background-position: var(--wb-x, 0) var(--wb-y, 0); background-size: var(--wb-grid, 24px) var(--wb-grid, 24px); outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: default; container: pui / inline-size; }
+  .pui-wb[data-ring]:focus-visible { box-shadow: 0 0 0 2px var(--pui-focus) inset; }
+  .pui-wb-tool-hand, .pui-wb-readonly { cursor: grab; }
+  .pui-wb-panning, .pui-wb-panning * { cursor: grabbing !important; }
+  .pui-wb-tool-note, .pui-wb-tool-stamp { cursor: copy; }
+  .pui-wb-tool-text { cursor: text; }
+  .pui-wb-tool-shape, .pui-wb-tool-line, .pui-wb-tool-draw, .pui-wb-tool-section { cursor: crosshair; }
+  .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column:has(> .pui-wb:only-child) { flex: 1 1 0; min-height: 0; max-width: none; padding: 0; }
+  .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column > .pui-wb:only-child { flex: 1 1 0; height: auto; min-height: 0; border: 0; border-radius: 0; }
+
+  .pui-wb-world { position: absolute; top: 0; left: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
+  .pui-wb-item { position: absolute; box-sizing: border-box; }
+  .pui-wb-yellow { --wb-paper: var(--pui-note-yellow); --wb-ink: var(--pui-wb-ink-yellow); }
+  .pui-wb-orange { --wb-paper: var(--pui-wb-orange); --wb-ink: var(--pui-wb-ink-orange); }
+  .pui-wb-red { --wb-paper: var(--pui-note-pink); --wb-ink: var(--pui-destructive); }
+  .pui-wb-purple { --wb-paper: var(--pui-wb-purple); --wb-ink: var(--pui-purple); }
+  .pui-wb-blue { --wb-paper: var(--pui-note-blue); --wb-ink: var(--pui-foreground-primary); }
+  .pui-wb-green { --wb-paper: var(--pui-note-green); --wb-ink: var(--pui-green); }
+  .pui-wb-gray { --wb-paper: var(--pui-wb-gray); --wb-ink: var(--pui-foreground); }
+
+  /* Выделение и ручки не растут вместе с доской: их размер делится на масштаб */
+  .pui-wb-item[data-selected] { outline: calc(1.5px / var(--wb-k, 1)) solid var(--pui-focus); outline-offset: calc(2px / var(--wb-k, 1)); }
+  .pui-wb-handle { position: absolute; z-index: 1; width: calc(10px / var(--wb-k, 1)); height: calc(10px / var(--wb-k, 1)); border: calc(1.5px / var(--wb-k, 1)) solid var(--pui-focus); border-radius: calc(3px / var(--wb-k, 1)); background: var(--pui-card); pointer-events: auto; }
+  .pui-wb-handle::after { position: absolute; inset: calc(-8px / var(--wb-k, 1)); content: ""; }
+  .pui-wb-handle-nw { top: calc(-8px / var(--wb-k, 1)); left: calc(-8px / var(--wb-k, 1)); cursor: nwse-resize; }
+  .pui-wb-handle-ne { top: calc(-8px / var(--wb-k, 1)); right: calc(-8px / var(--wb-k, 1)); cursor: nesw-resize; }
+  .pui-wb-handle-sw { bottom: calc(-8px / var(--wb-k, 1)); left: calc(-8px / var(--wb-k, 1)); cursor: nesw-resize; }
+  .pui-wb-handle-se { right: calc(-8px / var(--wb-k, 1)); bottom: calc(-8px / var(--wb-k, 1)); cursor: nwse-resize; }
+  .pui-wb-handle-w { top: calc(50% - 5px / var(--wb-k, 1)); left: calc(-8px / var(--wb-k, 1)); cursor: ew-resize; }
+  .pui-wb-handle-e { top: calc(50% - 5px / var(--wb-k, 1)); right: calc(-8px / var(--wb-k, 1)); cursor: ew-resize; }
+  .pui-wb-end { position: absolute; z-index: 1; width: calc(12px / var(--wb-k, 1)); height: calc(12px / var(--wb-k, 1)); margin: calc(-6px / var(--wb-k, 1)) 0 0 calc(-6px / var(--wb-k, 1)); border: calc(1.5px / var(--wb-k, 1)) solid var(--pui-focus); border-radius: 50%; background: var(--pui-card); cursor: move; }
+  .pui-wb-end::after { position: absolute; inset: calc(-8px / var(--wb-k, 1)); content: ""; }
+  .pui-wb-marquee { position: absolute; border: calc(1px / var(--wb-k, 1)) solid var(--pui-focus); border-radius: calc(2px / var(--wb-k, 1)); background: color-mix(in oklab, var(--pui-focus) 8%, transparent); pointer-events: none; }
+
+  /* Стикер: бумага с тенью, текст сжимается, пока помещается, внизу автор */
+  .pui-wb-note { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 3px; background: var(--wb-paper); box-shadow: var(--pui-wb-shadow); color: var(--pachca-ink); }
+  .pui-wb-body { flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; font-size: 18px; line-height: 1.3; }
+  .pui-wb-label { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .pui-wb-author { flex: none; overflow: hidden; color: color-mix(in oklab, var(--pachca-ink) 58%, transparent); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-wb-votes { position: absolute; right: 8px; bottom: 8px; min-width: 20px; padding: 0 6px; border-radius: 10px; background: color-mix(in oklab, var(--pachca-ink) 82%, transparent); color: var(--pui-wb-on-ink); font-size: 12px; line-height: 20px; font-weight: 500; text-align: center; font-variant-numeric: tabular-nums; }
+  .pui-wb-note:has(> .pui-wb-votes) > .pui-wb-author { padding-right: 34px; }
+  .pui-wb-editor { display: block; width: 100%; min-height: 1.3em; margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: transparent; outline: none; box-shadow: none; color: inherit; font: inherit; line-height: inherit; text-align: inherit; resize: none; user-select: text; -webkit-user-select: text; cursor: text; }
+  .pui-wb-editor::placeholder { color: color-mix(in oklab, currentcolor 40%, transparent); }
+
+  /* Фигура: контур растянут на её прямоугольник, текст в середине */
+  .pui-wb-shape { display: flex; color: var(--pachca-ink); }
+  .pui-wb-shape-outline { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: var(--wb-paper); stroke: color-mix(in oklab, var(--wb-ink) 70%, var(--wb-paper)); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .pui-wb-shape-outline > * { vector-effect: non-scaling-stroke; }
+  .pui-wb-shape > .pui-wb-body { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 8px 12px; text-align: center; }
+  .pui-wb-shape > .pui-wb-body > * { width: 100%; }
+  .pui-wb-shape-diamond > .pui-wb-body, .pui-wb-shape-ellipse > .pui-wb-body { margin: 16% 18%; }
+  .pui-wb-shape-triangle > .pui-wb-body { margin: 40% 24% 8%; }
+
+  /* Надпись: текст без подложки, высоту даёт он сам */
+  .pui-wb-text { min-height: 1.4em; color: var(--wb-ink); line-height: 1.4; font-weight: 500; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* Область: внутри неё доска двигается и выделяет как обычно, саму область берут за рамку и заголовок */
+  .pui-wb-section { border: 1px solid color-mix(in oklab, var(--wb-ink) 26%, transparent); border-radius: 12px; background: color-mix(in oklab, var(--wb-ink) 5%, transparent); pointer-events: none; }
+  .pui-wb-section-head { position: absolute; bottom: 100%; left: 0; display: flex; align-items: baseline; gap: 8px; max-width: 100%; padding: 0 4px 6px; pointer-events: auto; }
+  .pui-wb-section-title { overflow: hidden; color: var(--pui-foreground); font-size: 15px; line-height: 20px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-wb-section-note { flex: none; color: var(--pui-muted); font-size: 13px; line-height: 20px; white-space: nowrap; }
+  .pui-wb-section-head > .pui-wb-editor { width: 240px; color: var(--pui-foreground); font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+  .pui-wb-section-frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .pui-wb-section-frame > .pui-wb-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
+
+  /* Линии и рисунки: невидимая широкая линия ловит указатель */
+  .pui-wb-line, .pui-wb-draw { top: 0; left: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+  .pui-wb-line-label { z-index: 1; min-width: 1.5em; max-width: 200px; padding: 0 6px; border-radius: 4px; background: var(--pui-background-secondary); color: var(--wb-ink); font-size: 14px; line-height: 20px; font-weight: 500; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform: translate(-50%, -50%); }
+  .pui-wb-line-label > .pui-wb-editor { width: 8em; white-space: nowrap; }
+  .pui-wb-stroke { fill: none; stroke: var(--wb-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .pui-wb-hit { fill: none; stroke: transparent; stroke-width: 16; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; }
+  .pui-wb-marker > .pui-wb-stroke { stroke: color-mix(in oklab, var(--wb-ink) 38%, transparent); }
+  :is(.pui-wb-line, .pui-wb-draw)[data-selected] { outline: none; }
+  :is(.pui-wb-line, .pui-wb-draw)[data-selected] > .pui-wb-hit { stroke: color-mix(in oklab, var(--pui-focus) 24%, transparent); stroke-width: 10; }
+  .pui-wb-draw[data-fading] { opacity: 0.25; }
+
+  /* Штамп: эмодзи в белом кружке, кто положил, видно при наведении и у выбранного */
+  .pui-wb-stamp { display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--pui-card); box-shadow: var(--pui-wb-stamp-shadow); }
+  .pui-wb-stamp-emoji { font-size: 18px; line-height: 1; }
+  .pui-wb-stamp-by { position: absolute; right: -9px; bottom: -9px; display: none; box-shadow: 0 0 0 2px var(--pui-card); }
+  .pui-wb-stamp[data-selected] > .pui-wb-stamp-by { display: inline-flex; }
+  .pui-wb-stamp[data-selected] { outline-offset: calc(3px / var(--wb-k, 1)); }
+  @media (hover: hover) {
+    .pui-wb-stamp:hover > .pui-wb-stamp-by { display: inline-flex; }
+    .pui-wb-tool-select .pui-wb-item:is(.pui-wb-note, .pui-wb-shape, .pui-wb-text, .pui-wb-stamp, .pui-wb-line-label), .pui-wb-tool-select :is(.pui-wb-hit, .pui-wb-section-head) { cursor: move; }
+  }
+
+  /* Панели поверх доски */
+  .pui-wb-ui { cursor: default; user-select: none; -webkit-user-select: none; }
+  :is(.pui-wb-toolbar, .pui-wb-options, .pui-wb-history, .pui-wb-zoom, .pui-wb-bar, .pui-wb-locked) { position: absolute; z-index: 3; display: flex; align-items: center; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background: var(--pui-card); box-shadow: var(--pui-shadow-popover), var(--pui-shadow-md); }
+  .pui-wb-toolbar { bottom: 12px; left: 50%; gap: 2px; max-width: calc(100% - 16px); padding: 4px; transform: translateX(-50%); }
+  .pui-wb-tool { flex: 0 1 36px; min-width: 0; border-radius: var(--pui-radius-s); }
+  :is(.pui-wb-tool, .pui-wb-bar .pui-icon-button)[aria-pressed="true"], .pui-wb-bar .pui-icon-button[aria-expanded="true"] { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
+  /* Доска закрыта для правок: на месте панели инструментов сказано почему её нет */
+  .pui-wb-locked { bottom: 12px; left: 50%; gap: 6px; padding: 8px 14px 8px 12px; color: var(--pui-muted); font-size: 14px; line-height: 20px; white-space: nowrap; transform: translateX(-50%); }
+  .pui-wb-sep { flex: none; align-self: stretch; width: 1px; margin: 6px 4px; background: var(--pui-border); }
+  .pui-wb-options { bottom: 64px; left: 50%; gap: 2px; max-width: calc(100% - 16px); padding: 4px; overflow-x: auto; transform: translateX(-50%); scrollbar-width: none; }
+  .pui-wb-option { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--pui-radius-s); background: transparent; color: var(--pui-foreground); font: inherit; cursor: pointer; }
+  .pui-wb-option[aria-pressed="true"] { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
+  .pui-wb-option > .pui-wb-shape-outline { position: static; width: 20px; height: 15px; fill: none; stroke: currentcolor; }
+  .pui-wb-emoji { font-size: 18px; line-height: 1; }
+  .pui-wb-size { font-size: 13px; font-weight: 600; }
+  .pui-wb-swatches { display: flex; flex: none; align-items: center; gap: 6px; padding: 0 6px; }
+  .pui-wb-swatch { flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid color-mix(in oklab, var(--pachca-ink) 14%, transparent); border-radius: 50%; background: var(--wb-paper); cursor: pointer; }
+  .pui-wb-swatch-ink { border-color: transparent; background: var(--wb-ink); }
+  .pui-wb-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--pui-card), 0 0 0 4px var(--pui-focus); }
+  :is(.pui-wb-option, .pui-wb-swatch, .pui-wb-zoom-value, .pui-wb-template):focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 1px; }
+  .pui-wb-history { top: 12px; left: 12px; gap: 2px; padding: 4px; }
+  .pui-wb-zoom { top: 12px; right: 12px; gap: 2px; padding: 4px; }
+  .pui-wb-zoom > .pui-avatars { margin: 0 2px 0 6px; }
+  .pui-wb-zoom-value { min-width: 48px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--pui-radius-xs); background: transparent; color: var(--pui-foreground); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .pui-wb-bar { flex-direction: column; align-items: stretch; gap: 4px; padding: 4px; transform: translateX(-50%); }
+  .pui-wb-bar-row { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; }
+  @media (hover: hover) {
+    :is(.pui-wb-option, .pui-wb-zoom-value):hover { background: color-mix(in oklab, var(--pui-foreground) 6%, transparent); }
+    .pui-wb-option[aria-pressed="true"]:hover { background: var(--pui-primary-soft); }
+  }
+
+  /* Пустая доска: подсказка в середине, сквозь неё доска двигается */
+  .pui-wb-blank { position: absolute; inset: 0 0 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; pointer-events: none; }
+  .pui-wb-blank-title { color: var(--pui-foreground); font-size: 15px; line-height: 20px; font-weight: 500; }
+  .pui-wb-blank-text { max-width: 320px; color: var(--pui-muted); font-size: 14px; line-height: 20px; }
+  .pui-wb-blank > .pui-button { margin-top: 8px; pointer-events: auto; }
+
+  /* Выбор шаблона */
+  .pui-wb-templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 12px; }
+  .pui-wb-template { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 8px 10px; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); background: var(--pui-card); color: var(--pui-foreground); font: inherit; text-align: left; cursor: pointer; }
+  .pui-wb-template > .pui-wb-preview { margin-bottom: 8px; }
+  .pui-wb-template-name { padding: 0 4px; font-size: 14px; line-height: 20px; font-weight: 500; }
+  .pui-wb-template-text { padding: 0 4px; color: var(--pui-muted); font-size: 13px; line-height: 18px; }
+  @media (hover: hover) {
+    .pui-wb-template:hover { border-color: var(--pui-border-accent); background: var(--pui-accent); }
+  }
+
+  /* Миниатюра: доска целиком, без текста */
+  .pui-wb-preview { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: var(--pui-radius-s); background: var(--pui-background-secondary); }
+  .pui-wb-preview-note { fill: var(--wb-paper); }
+  .pui-wb-preview-shape { fill: var(--wb-paper); stroke: color-mix(in oklab, var(--wb-ink) 70%, var(--wb-paper)); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .pui-wb-preview-section { fill: color-mix(in oklab, var(--wb-ink) 6%, transparent); stroke: color-mix(in oklab, var(--wb-ink) 30%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .pui-wb-preview-text { fill: color-mix(in oklab, var(--wb-ink) 45%, transparent); }
+  .pui-wb-preview-line { fill: none; stroke: var(--wb-ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .pui-wb-preview-stamp { fill: var(--pui-card); stroke: color-mix(in oklab, var(--pui-foreground) 30%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+  /* Палец: ручки и кнопки крупнее */
+  @media (pointer: coarse) {
+    .pui-wb-handle { width: calc(14px / var(--wb-k, 1)); height: calc(14px / var(--wb-k, 1)); }
+    .pui-wb-handle::after, .pui-wb-end::after { inset: calc(-12px / var(--wb-k, 1)); }
+    .pui-wb-end { width: calc(16px / var(--wb-k, 1)); height: calc(16px / var(--wb-k, 1)); margin: calc(-8px / var(--wb-k, 1)) 0 0 calc(-8px / var(--wb-k, 1)); }
+    .pui-wb-option { width: 36px; height: 36px; }
+    .pui-wb-swatch { width: 26px; height: 26px; }
+    .pui-wb-bar .pui-icon-button { padding: 6px; }
+    /* Пальцами масштаб меняют щипком, кнопки «−» и «+» только занимали бы угол */
+    .pui-wb-zoom-step { display: none; }
+  }
+
+  /* Узкий экран: панель инструментов на всю ширину, руку заменяет палец, масштаб меняют щипком */
+  @container pui (max-width: 511.98px) {
+    .pui-wb-toolbar { right: 8px; bottom: 8px; left: 8px; gap: 0; max-width: none; transform: none; }
+    .pui-wb-tool { flex: 1 1 0; }
+    .pui-wb-tool-button-hand, .pui-wb-toolbar > .pui-wb-sep, .pui-wb-people { display: none; }
+    .pui-wb-options { bottom: 60px; }
+    .pui-wb-history { top: 8px; left: 8px; }
+    .pui-wb-zoom { top: 8px; right: 8px; }
+    .pui-wb-locked { bottom: 8px; }
+  }
+}

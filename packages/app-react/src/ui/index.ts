@@ -89,6 +89,9 @@ export { Table, type TableProps, type TableColumn, type TableSort } from "./Tabl
 export { Board, type BoardProps, type BoardColumn } from "./Board.js";
 export { BoardCard, type BoardCardProps } from "./BoardCard.js";
 export { Note, type NoteProps } from "./Note.js";
+export { Whiteboard, type WhiteboardProps, type WhiteboardTemplate } from "./Whiteboard.js";
+export { WhiteboardPreview, type WhiteboardPreviewProps } from "./WhiteboardPreview.js";
+export { applyWhiteboardChanges, whiteboardVotes, type WhiteboardChange, type WhiteboardItem, type WhiteboardPerson, type WhiteboardShape, type WhiteboardTone, type WhiteboardVotes } from "./internal/wbModel.js";
 export { Card, type CardProps } from "./Card.js";
 export { SettingsRow, type SettingsRowProps } from "./SettingsRow.js";
 export { Facts, type FactsProps, type Fact } from "./Facts.js";

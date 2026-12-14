@@ -322,7 +322,7 @@
         "../app-tests/apps/docs-purchases/**",
         "../app-tests/apps/docs-vacations/**",
         "../app-tests/apps/docs-poll/**",
-        "../app-tests/apps/docs-ideas/**",
+        "../app-tests/apps/docs-whiteboard/**",
         "../app-tests/apps/docs-requests/**",
         "../app-tests/apps/docs-screens/**",
         "!../app-tests/apps/*/_generated/**",

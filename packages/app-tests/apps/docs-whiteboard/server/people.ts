@@ -1,7 +1,7 @@
 import { v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalMutation, query, type Ctx } from "../_generated/server";
-import { employee, isAdmin } from "./lib/access";
+import { action, internalMutation, type Ctx } from "../_generated/server";
+import { employee } from "./lib/access";
 
 type Db = Ctx<{ db: { read: ["people"] } }>;
 
@@ -12,16 +12,6 @@ export async function namesOf(ctx: Db, userIds: string[]): Promise<Map<string, s
   const people = await Promise.all([...new Set(userIds)].map(async (id) => [id, (await person(ctx, id))?.name ?? "Сотрудник"] as const));
   return new Map(people);
 }
-
-export const me = query({
-  docs: "Кто открыл приложение: id сотрудника и администратор ли он",
-  callers: { ui: true },
-  args: {},
-  handler: async (ctx) => {
-    const { id } = employee(ctx.actor);
-    return { id, isAdmin: isAdmin(ctx.actor) };
-  },
-});
 
 /** Экран вызывает при открытии: имя берём из Пачки и держим у себя, запросы и мутации в Пачку не ходят. */
 export const hello = action({

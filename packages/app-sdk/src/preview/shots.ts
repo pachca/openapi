@@ -290,7 +290,7 @@ function waiting(probe: Probe | undefined, loaded: boolean, inflight: number): s
   if (!probe.fonts) return 'шрифт ещё загружается';
   if (!loaded) return 'на экране загрузка';
   if (probe.motion === false) return 'анимация ещё идёт';
-  if (!probe.quiet) return 'экран перерисовывается снова и снова';
+  if (!probe.quiet) return 'экран перерисовывается без остановки (таймеру хватает раза в секунду, движение отдайте CSS)';
   return undefined;
 }
 

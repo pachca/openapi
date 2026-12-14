@@ -288,7 +288,7 @@ describe('снимки', () => {
   test('экран не успокоился: снимок как есть и unsettled, сбой перехода: проблема без PNG', async () => {
     const s = fakeShooter({ a: { probe: { quiet: false } }, b: { fail: 'страница не открылась: net::ERR_CONNECTION_REFUSED' }, c: { probe: { motion: false } } });
     const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('a'), shot('b'), shot('c')], views: ['panel'], settleMs: 60 });
-    expect(r.shots[0]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60, why: 'экран перерисовывается снова и снова' }]);
+    expect(r.shots[0]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60, why: 'экран перерисовывается без остановки (таймеру хватает раза в секунду, движение отдайте CSS)' }]);
     // короткая анимация не доиграла: тоже ждём
     expect(r.shots[2]!.views[0]!.problems).toEqual([{ kind: 'unsettled', ms: 60, why: 'анимация ещё идёт' }]);
     expect(r.shots[0]!.views[0]!.png).toBe(PNG);

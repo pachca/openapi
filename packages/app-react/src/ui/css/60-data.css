@@ -191,7 +191,8 @@
   .pui-table th, .pui-table td { overflow: hidden; max-width: 320px; padding: 0 16px; border-bottom: 1px solid var(--pui-border); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
   .pui-table th { position: sticky; top: 0; z-index: 4; height: 50px; background: var(--pui-card); color: var(--pui-muted); font-size: 13px; line-height: 16px; font-weight: 500; }
   /* Ячейки 13/16, первый столбец и сотрудник в любой ячейке 14/20 */
-  .pui-table td { height: 44px; font-size: 13px; line-height: 16px; }
+  /* Отступ сверху и снизу нужен ячейке выше строки: плашка и подпись под ней не упираются в черту */
+  .pui-table td { height: 44px; padding-block: 7px; font-size: 13px; line-height: 16px; }
   .pui-table td .pui-person { font-size: 14px; line-height: 20px; }
   /* Теги в ячейке строкой: тот же тег с кружком 20, что везде, через 12. Строку обрезает многоточием сама ячейка */
   .pui-table td .pui-tag { margin-right: 12px; white-space: nowrap; }

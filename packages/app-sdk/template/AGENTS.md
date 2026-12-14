@@ -453,8 +453,6 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               правильный ответ.
               BarList(label, items: { label, value?, icon?, tone? }[], total, max, more, multiple) рейтинг полосками: итоги
               опроса на карточке в списке, отделы в сводке; строка без value стоит кружком, итоги ещё скрыты
-    Стикеры   <Note tone footer onRemove removeLabel> с текстом внутри, в Grid(min={220}). Reaction(emoji, count, pressed, label,
-              disabled, onClick) реакция как под сообщением: лайк, голос за идею
     Холст     Whiteboard(label, items: WhiteboardItem[] | undefined, onChange(changes), me, readOnly, stamps, templates, people)
               общая доска для штурма, ретро и схем: стикеры с автором, надписи, фигуры, стрелки, рисунок от руки, области,
               штампы-эмодзи; инструменты, отмена и масштаб у неё свои. items это строки таблицы { id, type, x, y, … },

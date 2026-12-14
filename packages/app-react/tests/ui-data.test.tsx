@@ -21,10 +21,8 @@ import { Table } from "../src/ui/Table.tsx";
 import { Badge } from "../src/ui/Badge.tsx";
 import { Tooltip } from "../src/ui/Tooltip.tsx";
 import { IconButton } from "../src/ui/IconButton.tsx";
-import { Note } from "../src/ui/Note.tsx";
 import { Poll } from "../src/ui/Poll.tsx";
 import { OptionsInput, type OptionsInputItem } from "../src/ui/OptionsInput.tsx";
-import { Reaction } from "../src/ui/Reaction.tsx";
 import { BarList } from "../src/ui/BarList.tsx";
 import { Progress } from "../src/ui/Progress.tsx";
 import { Split } from "../src/ui/Split.tsx";
@@ -1524,25 +1522,4 @@ test("Badge со значком, плашка Avatar в цвете, Progress д�
     [false, "2", "100%"],
     [false, "1", "50%"],
   ]);
-});
-
-test("Reaction и Note: реакция ставится нажатием, крестик есть только с onRemove", async () => {
-  const vote = vi.fn();
-  const remove = vi.fn();
-  await render(
-    <>
-      <Note footer={<Reaction emoji="👍" count={3} pressed label="Голос за идею" onClick={vote} />} onRemove={remove} removeLabel="Удалить идею">
-        Пробный месяц
-      </Note>
-      <Note tone="blue">Вебинар</Note>
-    </>,
-  );
-  const reaction = $<HTMLButtonElement>(".pui-reaction");
-  expect([reaction.getAttribute("aria-pressed"), reaction.getAttribute("aria-label")]).toEqual(["true", "Голос за идею: 3"]);
-  await act(async () => reaction.click());
-  expect(vote).toHaveBeenCalledTimes(1);
-  expect(document.querySelectorAll(".pui-note-remove")).toHaveLength(1);
-  await act(async () => $<HTMLButtonElement>(".pui-note-remove").click());
-  expect(remove).toHaveBeenCalledTimes(1);
-  expect($(".pui-note-blue").textContent).toBe("Вебинар");
 });

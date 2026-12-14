@@ -7,15 +7,6 @@
     --pui-slider-rail-shadow: inset 0 2px 4px rgb(0 0 0 / 5%);
     /* Тень окна, которое выезжает справа на телефоне */
     --pui-sheet-shadow: 0 20px 40px rgb(0 0 0 / 20%);
-    /* Бумага стикеров: в обеих темах светлая, в тёмной приглушена */
-    --pui-note-yellow: light-dark(#fff1b8, #e9d998);
-    --pui-note-blue: light-dark(#d6e4ff, #b7c9ea);
-    --pui-note-green: light-dark(#d3f0dc, #b1d8bd);
-    --pui-note-pink: light-dark(#ffd9e4, #e8bac8);
-    --pui-note-shadow: 0 2px 6px rgb(0 0 0 / 8%);
-    /* Реакция на стикере: бумага светлая в обеих темах, поэтому цвета темы здесь не годятся */
-    --pui-note-chip: rgb(255 255 255 / 55%);
-    --pui-note-chip-hover: rgb(255 255 255 / 85%);
   }
 
   /* Разделы, которые открываются по заголовку */
@@ -265,36 +256,4 @@
   :root[data-pachca-controls] .pui-sheet-header { padding-right: max(12px, var(--pui-controls-end)); }
   /* Низкое окно: панель снизу не выше места под кнопками Пачки «⋯ ✕», её крестик не заходит под них */
   :root[data-pachca-controls] .pui-drawer { max-height: min(85dvh, 640px, calc(100dvh - var(--pui-controls-bottom))); }
-
-  /* Стикеры. Отступ сетки оставляет место наклону и крестику с его зоной касания */
-  .pui-grid:has(> .pui-note) { grid-template-columns: repeat(auto-fill, minmax(min(var(--pui-grid-min, 200px), 100%), 1fr)); padding: 12px; }
-  .pui-note { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; min-width: 0; min-height: 140px; padding: 14px; border-radius: var(--pui-radius-s); background: var(--pui-note-yellow); color: var(--pachca-ink); box-shadow: var(--pui-note-shadow); }
-  .pui-note:where(:nth-child(4n + 2)) { background: var(--pui-note-blue); }
-  .pui-note:where(:nth-child(4n + 3)) { background: var(--pui-note-green); }
-  .pui-note:where(:nth-child(4n + 4)) { background: var(--pui-note-pink); }
-  .pui-note-yellow { background: var(--pui-note-yellow); }
-  .pui-note-blue { background: var(--pui-note-blue); }
-  .pui-note-green { background: var(--pui-note-green); }
-  .pui-note-red { background: var(--pui-note-pink); }
-  .pui-grid > .pui-note:where(:nth-child(6n + 1)) { transform: rotate(-1.2deg); }
-  .pui-grid > .pui-note:where(:nth-child(6n + 2)) { transform: rotate(0.8deg); }
-  .pui-grid > .pui-note:where(:nth-child(6n + 3)) { transform: rotate(-0.5deg); }
-  .pui-grid > .pui-note:where(:nth-child(6n + 4)) { transform: rotate(1.2deg); }
-  .pui-grid > .pui-note:where(:nth-child(6n + 5)) { transform: rotate(-0.8deg); }
-  .pui-grid > .pui-note:where(:nth-child(6n + 6)) { transform: rotate(0.5deg); }
-  .pui-note-text { font-size: 15px; line-height: 21px; white-space: pre-line; overflow-wrap: anywhere; }
-  .pui-note-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  /* Реакция одна, без автора слева: она остаётся справа, как на остальных стикерах */
-  .pui-note-footer > .pui-reaction:only-child { margin-left: auto; }
-  .pui-note .pui-reaction { border-color: transparent; background: var(--pui-note-chip); box-shadow: none; color: var(--pachca-ink); }
-  .pui-note .pui-reaction[aria-pressed="true"] { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
-  @media (hover: hover) {
-    .pui-note .pui-reaction:hover:enabled { border-color: transparent; background: var(--pui-note-chip-hover); }
-    .pui-note .pui-reaction[aria-pressed="true"]:hover:enabled { background: var(--pui-primary-accent); }
-  }
-  .pui-note > .pui-note-remove { position: absolute; top: -8px; right: -8px; border-radius: 50%; background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
-  @media (hover: hover) {
-    .pui-note > .pui-note-remove { opacity: 0; }
-    .pui-note:hover > .pui-note-remove, .pui-note > .pui-note-remove:focus-visible { opacity: 1; }
-  }
 }

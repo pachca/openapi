@@ -59,7 +59,7 @@ test("из @pachca/app-react/ui видно всё, что обещано, и н�
       ["Tabs", "NavTabs", "NavTab", "Accordion", "Collapsible", "Breadcrumb", "Sidebar", "DatePicker"],
       ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "OptionsInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
       ["Select", "Combobox", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "Toggle", "FileInput"],
-      ["List", "ListItem", "LoadMore", "Pagination", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "BarList", "Steps", "Poll", "Note", "Reaction"],
+      ["List", "ListItem", "LoadMore", "Pagination", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "BarList", "Steps", "Poll"],
       ["Whiteboard", "WhiteboardPreview", "whiteboardVotes", "applyWhiteboardChanges"],
       ["Badge", "Counter", "Tag", "Dot", "Avatar", "AvatarGroup", "Person", "PersonCard", "EmojiIcon"],
       ["BarChart", "LineChart", "DonutChart", "PieChart", "RadialChart", "RadarChart", "Sparkline"],

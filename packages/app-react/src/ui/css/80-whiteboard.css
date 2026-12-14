@@ -1,6 +1,10 @@
 @layer pachca {
   :root {
-    /* Бумага стикеров и фигур: в обеих темах светлая, в тёмной приглушена. Жёлтая, голубая, зелёная и розовая те же, что у Note */
+    /* Бумага стикеров и фигур: в обеих темах светлая, в тёмной приглушена */
+    --pui-wb-yellow: light-dark(#fff1b8, #e9d998);
+    --pui-wb-blue: light-dark(#d6e4ff, #b7c9ea);
+    --pui-wb-green: light-dark(#d3f0dc, #b1d8bd);
+    --pui-wb-pink: light-dark(#ffd9e4, #e8bac8);
     --pui-wb-orange: light-dark(#ffe0bd, #e6c59f);
     --pui-wb-purple: light-dark(#e7dcff, #c9bde6);
     --pui-wb-gray: light-dark(#eceef2, #c9cdd4);
@@ -26,12 +30,12 @@
 
   .pui-wb-world { position: absolute; top: 0; left: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
   .pui-wb-item { position: absolute; box-sizing: border-box; }
-  .pui-wb-yellow { --wb-paper: var(--pui-note-yellow); --wb-ink: var(--pui-wb-ink-yellow); }
+  .pui-wb-yellow { --wb-paper: var(--pui-wb-yellow); --wb-ink: var(--pui-wb-ink-yellow); }
   .pui-wb-orange { --wb-paper: var(--pui-wb-orange); --wb-ink: var(--pui-wb-ink-orange); }
-  .pui-wb-red { --wb-paper: var(--pui-note-pink); --wb-ink: var(--pui-destructive); }
+  .pui-wb-red { --wb-paper: var(--pui-wb-pink); --wb-ink: var(--pui-destructive); }
   .pui-wb-purple { --wb-paper: var(--pui-wb-purple); --wb-ink: var(--pui-purple); }
-  .pui-wb-blue { --wb-paper: var(--pui-note-blue); --wb-ink: var(--pui-foreground-primary); }
-  .pui-wb-green { --wb-paper: var(--pui-note-green); --wb-ink: var(--pui-green); }
+  .pui-wb-blue { --wb-paper: var(--pui-wb-blue); --wb-ink: var(--pui-foreground-primary); }
+  .pui-wb-green { --wb-paper: var(--pui-wb-green); --wb-ink: var(--pui-green); }
   .pui-wb-gray { --wb-paper: var(--pui-wb-gray); --wb-ink: var(--pui-foreground); }
 
   /* Выделение и ручки не растут вместе с доской: их размер делится на масштаб */

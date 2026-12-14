@@ -279,16 +279,6 @@
     .pui-choice-button, .pui-picker, .pui-picked-remove, .pui-tick, .pui-switch, .pui-switch::before, .pui-radio::before, .pui-segment, .pui-segment-label, .pui-segment-check, .pui-check-label { transition: none; }
   }
 
-  /* Реакция: как под сообщением в Пачке, моя залита основным цветом */
-  .pui-reaction { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--pui-border); border-radius: 999px; background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
-  .pui-reaction[aria-pressed="true"] { border-color: transparent; background: var(--pachca-primary); color: var(--pachca-primary-fg); }
-  .pui-reaction:disabled { border-color: var(--pui-button-disabled); background: var(--pui-button-disabled); color: var(--pui-foreground-disabled); box-shadow: none; cursor: default; }
-  .pui-reaction-emoji { padding: 1px; font-size: 16px; line-height: 1; }
-  @media (hover: hover) {
-    .pui-reaction:hover:enabled { border-color: light-dark(var(--pui-border), transparent); background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
-    .pui-reaction[aria-pressed="true"]:hover:enabled { border-color: transparent; background: var(--pui-primary-accent); }
-  }
-
   /* Опрос: вариант строкой во всю ширину, доля голосов заливает её слева. Картинка справа в строке, а когда она есть у каждого варианта, они плиткой */
   .pui-poll { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .pui-poll-options { display: flex; flex-direction: column; gap: 8px; min-width: 0; }

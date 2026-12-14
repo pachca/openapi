@@ -8,25 +8,26 @@ One message, readable in half a minute, in this order:
 2. Which ready app it starts from and what changes in it.
 3. At most three questions, each with its default in the same line.
 4. The look: Pachca's design system (recommended) or their own style. For a game or another app whose point is its own picture there is no question: the line says it gets its own interface.
-5. What happens next: a copy only they can open, then the working app after their yes.
+5. What happens next: the app goes into Pachca open only to them, and after their check you open it to the people named.
 6. What is needed from them.
 
 While the answer is on its way do what can be undone: read the pages, check Node.js, the CLI and the sign-in. The person's name and time zone come from the server instructions or `pachca_get_my_card`, the chat they mean from `pachca_search_chats`.
 
-«Давай» covers the plan and its defaults. Rights, the upload to the working app, opening to colleagues and secrets are asked each at its own moment.
+«Давай» covers the plan and its defaults. It covers the upload too: the app is open only to its author. Rights, opening to colleagues and secrets are asked each at its own moment.
 
 ## Ask
 
 A question earns its place only if the answer changes the data, the rights or the messages.
 
-| Ask                                                                                         | When                                                                                                                                                | Default                                                                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| What one record is                                                                          | It cannot be guessed: a day or a week of duty, a request with a sum or without                                                                      | The simpler one                                                                                                                                                                                                                |
-| Who changes records and settings                                                            | Always worth a line                                                                                                                                 | Each their own, the owner and administrators the rest                                                                                                                                                                          |
-| Who approves, and for whom: one chosen employee or whoever of a group (guards, IT) is first | Something is approved                                                                                                                               | An administrator sets the approvers of each kind of request and their order in the settings: in turn, all at once, or whoever answers first. `docs-requests` works so, and a request without a kind names its approvers itself |
-| Messages: to whom or to which channel, about what, when                                     | The task names them or clearly needs them                                                                                                           | None                                                                                                                                                                                                                           |
-| Who must not see it                                                                         | Money, health, leave, assessment. Add the fact: whoever manages the app can read any of its records (the owner and administrators of the workspace) | Everyone the app is open to sees all but personal entries                                                                                                                                                                      |
-| An outside service: its name and the address of its API documentation                       | The task names one. The key is never asked for                                                                                                      | None                                                                                                                                                                                                                           |
+| Ask                                                                                                            | When                                                                                                                                                | Default                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Who will use it: everyone, a department, a chat, named people. It says whom to open the app to after the check | Always worth a line                                                                                                                                 | Everyone, opened after the person's yes                                                                                                                                                                                        |
+| What one record is                                                                                             | It cannot be guessed: a day or a week of duty, a request with a sum or without                                                                      | The simpler one                                                                                                                                                                                                                |
+| Who changes records and settings                                                                               | Always worth a line                                                                                                                                 | Each their own, the owner and administrators the rest                                                                                                                                                                          |
+| Who approves, and for whom: one chosen employee or whoever of a group (guards, IT) is first                    | Something is approved                                                                                                                               | An administrator sets the approvers of each kind of request and their order in the settings: in turn, all at once, or whoever answers first. `docs-requests` works so, and a request without a kind names its approvers itself |
+| Messages: to whom or to which channel, about what, when                                                        | The task names them or clearly needs them                                                                                                           | None                                                                                                                                                                                                                           |
+| Who must not see it                                                                                            | Money, health, leave, assessment. Add the fact: whoever manages the app can read any of its records (the owner and administrators of the workspace) | Everyone the app is open to sees all but personal entries                                                                                                                                                                      |
+| An outside service: its name and the address of its API documentation                                          | The task names one. The key is never asked for                                                                                                      | None                                                                                                                                                                                                                           |
 
 More than three left means the task is wide for a first version: offer the first version and list what comes after it.
 
@@ -40,7 +41,7 @@ Take in silence, name only what may surprise.
 - Employees' names come from Pachca: the bot's right to read the list of employees, a line to expect in the list of rights.
 - Guests are not let in: the ready apps refuse them.
 - Nothing on behalf of employees, so nobody meets a consent screen. «Приоритеты команды» and «Доска» post to a chat on the employee's behalf: keep that only if the team needs it, and say that each employee will be asked once.
-- The copy first, seen only by the person. The working app stays closed until they say to whom to open it.
+- No copy for the first version: the new app itself is seen only by the person until they say to whom to open it.
 - No questions about the framework, the database, hosting or sign-in.
 
 ## Worked example: «сделай нам график дежурств»
@@ -60,8 +61,8 @@ Take in silence, name only what may surprise.
 Вид: в дизайн-системе Пачки (рекомендую, приложение будет выглядеть её частью)
 или в вашем стиле? Если в вашем, пришлите цвета, шрифт, логотип или картинку.
 
-Дальше соберу и загружу копию для проверки. Её увидите только вы: дам ссылку и скажу,
-что посмотреть. Коллегам открою после вашего «да».
+Дальше соберу и загружу в Пачку. Сначала приложение откроете только вы: дам ссылку и скажу,
+что посмотреть. Проверите, и открою всем сотрудникам. Если нужно не всем, напишите кому.
 
 От вас понадобится войти в Пачку одной командой в терминале (дам её), прочитать
 и подтвердить список прав, добавить бота в канал.
@@ -87,7 +88,7 @@ What the plan turns into:
 - «Реестр договоров»: the template, its list becomes a table and its record panel the card of a contract, files up to 10 MB. Ask who sees the files: by default the owner, administrators and the one responsible. The reminder before the end comes from the daily chain of `server/digest.ts` in `docs-requests` and a table of its own, `reminders: defineTable({ item: v.id("items"), on: v.string() }).index("by_on", ["on"])`: the mutation that sets the date writes the row, `remove` deletes it with the contract (with `v.id` deleting the contract is never refused with `ref_in_use`). An index query takes only equalities but returns rows sorted by its fields: the morning query reads `withIndex("by_on").order("asc").take(100)` and stops at the first `on` later than `today()` of `shared/dates.ts`, so a date that fell on a weekend comes on Monday. The bot writes about these contracts, then a mutation deletes their rows. A job per contract will not do: one set more than a year ahead is refused together with the record.
 - «Сводка по заявкам для руководителя»: `docs-requests` with one more screen and its tab: the key figures on top, a chart per question below (which chart → `pachca-apps-design`). A record keeps its `month` with an index, the query reads the period by it and returns the sums, not the records. Ask who sees the money: by default the owner and administrators, the query refuses the others and the tab is hidden from them.
 - «Бронь переговорок»: the template with a calendar of the week as in step 3 of the skill. Ask which rooms and hours: by default a list of rooms an administrator keeps on the settings screen and 8:00–20:00 (`hours`). The author and administrators change or cancel a booking. The person's check adds two steps: book the same time twice and see the refusal, open the sidebar and see one day instead of the week.
-- «Статусы заказов из нашей системы»: ask for the API documentation. The host goes into the list of rights, the person enters the key by a ready command, in the copy and in the working app separately.
+- «Статусы заказов из нашей системы»: ask for the API documentation. The host goes into the list of rights, the person enters the key by a ready command.
 
 ## Read by code and by snapshots before showing
 
@@ -98,23 +99,24 @@ You see no Pachca window, and you do not need one for this list:
 - A list that grows is read in parts: a query with `limit` reads `take(limit + 1)` and tells the screen whether there is more.
 - The samples of `preview.ts` cover what breaks a layout: a long surname first, an empty comment, a long text, zero records, a record of another employee. A dashboard gets several months and one with zero, a calendar two events at the same hour and one over several days. Dates around today come from `day()`. The states are shots of their own: empty with `[]`, loading with `pending`, a refusal with `fail`, another role with `actor`.
 
-Then `npx pachca-app preview --shots` until exit 0, and the PNGs of every changed screen, at least `panel` and `phone`: the sidebar width, the dark theme and touch on a phone are on them. What snapshots cannot show (the functions with real data, the bot, Pachca around the app, the real phone) the person looks at in the copy.
+Then `npx pachca-app preview --shots` until exit 0, and the PNGs of every changed screen, at least `panel` and `phone`: the sidebar width, the dark theme and touch on a phone are on them. What snapshots cannot show (the functions with real data, the bot, Pachca around the app, the real phone) the person looks at in the uploaded app.
 
 ## The person's check
 
 ```text
-Копия готова: <ссылка>. Открыть её можете только вы, данные в ней отдельные.
+Приложение загружено: <ссылка>. Пока его открываете только вы.
 
 1. Нажмите «Назначить», выберите себя и завтрашний день: ваше имя появится в календаре.
 2. Назначьте на тот же день коллегу: приложение откажет и объяснит почему.
 3. Переключите месяц стрелкой: записи на месте.
 4. На компьютере откройте приложение в сайдбаре рядом с чатом
    («Открыть в боковой панели» в меню «⋯» справа вверху) и в тёмной теме Пачки.
-5. Пришлите ссылку себе в личный чат Пачки и нажмите её с телефона: копия откроется
+5. Пришлите ссылку себе в личный чат Пачки и нажмите её с телефона: приложение откроется
    во весь экран в мобильном приложении Пачки.
 
 Что поменять: что видно сразу, слова на кнопках, кто что может? Если что-то выглядит
-не так, пришлите скриншот.
+не так, пришлите скриншот. Всё в порядке? Тогда открою всем сотрудникам
+и покажу в «Обзоре», коллеги по ссылке сейчас видят «Нет доступа к приложению».
 ```
 
-Say what the copy does not show: the records and the bot of the working app. The author is an owner or administrator and passes checks others do not, so before opening ask for a look by a colleague of an ordinary role: after the yes the owner or an administrator adds them to the copy's default audience (`pachca_update_app_access` with the copy's id), and you send them the link.
+The author is an owner or administrator and passes checks others do not. Where a role decides much, offer to open the app first to one colleague of an ordinary role and to the rest after their look.

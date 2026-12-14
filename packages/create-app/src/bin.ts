@@ -35,8 +35,7 @@ ${sdk.cliSetupHint()}
   cd ${sdk.quote(cd)}
   npx pachca-app check                  проверка типов, прав и хостов
   npx pachca-app preview                экраны на этом компьютере с примерами из preview.ts
-  npx pachca-app ship --mode staging    проверочная копия, открыта только вам
-  npx pachca-app ship                   рабочее приложение, после проверки копии
+  npx pachca-app ship                   загрузка в Пачку, сначала приложение открыто только вам
 
 Как устроено приложение и что можно в коде, написано в ${cd}/AGENTS.md.`);
     return 0;

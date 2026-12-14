@@ -48,10 +48,10 @@ related:
 
     <AppSource app="docs-bot" file="server/messages.ts" />
   </Step>
-  <Step title="Загрузите копию">
+  <Step title="Загрузите приложение">
     ```bash
     npx pachca-app check
-    npx pachca-app ship --mode staging
+    npx pachca-app ship
     ```
 
     Новое право и новое событие при загрузке подтверждает человек, подробнее на странице [Права и согласие](/guides/apps/permissions).
@@ -69,7 +69,7 @@ related:
     Если бот молчит, откройте журнал. В нём видно, дошло ли событие и что ответила Пачка.
 
     ```bash
-    npx pachca-app logs --mode staging
+    npx pachca-app logs
     ```
   </Step>
 </Steps>

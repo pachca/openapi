@@ -95,7 +95,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
   const web = a.url === DEFAULT_API ? `https://app.pachca.com/app/${encodeURIComponent(app)}` : undefined;
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
   if (fresh && opts.mode === 'production') {
-    io.err(`  Новое приложение открывает только автор, в списке приложений его нет. Кому открыть, задают владелец и администраторы: ${c.bold(`pachca apps update-access ${app} --rules '[{"users":[ID]}]'`)}. Показать в списке: ${c.bold('npx pachca-app edit --listed')}\n\n`);
+    io.err(`  Пока приложение открываете только вы, коллеги по ссылке увидят «Нет доступа к приложению». Открыть всем сотрудникам: ${c.bold(`pachca apps update-access ${app} --rules null`)}, выбранным: ${c.bold(`--rules '[{"users":[ID]}]'`)} (ещё tags, chats, roles). Показать в списке приложений: ${c.bold('npx pachca-app edit --listed')}\n\n`);
   }
   io.out(`${app}\n`);
   return app;

@@ -20,10 +20,10 @@
 ## A change: «добавь фильтр», «поменяй тексты»
 
 - Repeat the change in one line and say whether a question will come. The list of rights is built from the declarations of all functions, the connections, the connectors, `browser.ts` and `device.ts`: any change of them other than `docs` and order brings it to the one who uploads. A right added to `pachca: { user }` asks every employee at the next opening, a smaller set asks nobody. A device in `device.ts` is asked for later, by Pachca's own window when the screen first uses it. Screens, the schema and code that keeps the declarations ask nobody. A changed `host` of a connection drops its key: the person enters it again.
-- The shots first (`npx pachca-app preview --shots` until exit 0, the PNGs of changed screens), then the copy, then the person looks, then the working app after their yes, small edits included: there is one live version, and an error is corrected by the next one. An app without `preview.ts` gets one first, with samples of the queries its screens call (the template's `AGENTS.md`, «Проверка и отладка»). Add `.preview/` to `.gitignore` if it is missing.
+- The shots first (`npx pachca-app preview --shots` until exit 0, the PNGs of changed screens), then `npx pachca-app ship` into the app itself: the request was the yes, say in the line above that it goes live at once. There is one live version, and an error is corrected by the next one. A copy first only in the cases of «The copy» in the skill: records deleted or rewritten, other messages of the bot or data for an outside service, a rebuilt main screen, or the person asks. An app without `preview.ts` gets one first, with samples of the queries its screens call (the template's `AGENTS.md`, «Проверка и отладка»). Add `.preview/` to `.gitignore` if it is missing.
 - An upload stops the windows colleagues have open: a bar offers **Перезагрузить**, nothing is saved from there any more, and unsaved input can only be copied before pressing it. Gather edits into one upload and offer a quiet hour.
 - After the upload: commit with `.pachca-app.json`, one line on what changed, a post to colleagues only if they must act or will be surprised.
-- «Сделай в нашем стиле», «верни как в Пачке», «сделай удобным на телефоне»: the screens and the look → `pachca-apps-design`. The way to colleagues stays the one above: shots, the copy, the working app after a yes.
+- «Сделай в нашем стиле», «верни как в Пачке», «сделай удобным на телефоне»: the screens and the look → `pachca-apps-design`. The way to colleagues stays the one above. A whole new look is worth a copy: the person compares the two.
 - «Верни как было»: the previous code goes up as the next version, «Вернуть прежний код» at <https://dev.pachca.com/guides/apps/versions.md>. The records stay as they are. No history: say it and repair forward.
 
 ## A new field, and records that already exist
@@ -81,7 +81,7 @@ The default audience decides who opens the app. Inside it every function is open
 ## The working app broke, or someone saw what is not theirs
 
 - Save the evidence first: `npx pachca-app logs -n 200` (or `pachca_list_app_logs`). The log keeps the last 200 records and is empty after the platform restarts.
-- Choose with the person: a repair through the copy, or the previous code from git as a new version.
+- Choose with the person: a repair as the next version, or the previous code from git as a new version.
 - A leak: offer to remove everyone from the default audience while it is repaired: save the rules from `pachca_get_app_access`, then `pachca_update_app_access` with `rules: []` (`pachca apps update-access <id> --rules '[]'`). The screen shuts for everyone removed, their access is reset, the data, the bot and the schedule stay, and administrators still manage the app and add people back. `--no-listed` only hides it from «Обзор» and closes nothing. Other brakes: revoking consents, removing the bot from a chat.
 
 ## What apps the workspace has

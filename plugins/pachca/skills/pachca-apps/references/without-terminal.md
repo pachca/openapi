@@ -31,7 +31,8 @@ Hand over one block to paste into that program, opened in an empty folder:
 Внешние сервисы и каким нужен ключ: …
 Готовое приложение за основу: …
 Что приняли по умолчанию: …
-В конце дай ссылку на копию и скажи, что проверить.
+Кому открыть после моей проверки: …
+В конце дай ссылку на приложение, скажи, что проверить, и предложи открыть его этим людям.
 ```
 
 Nobody on the team has such a program: the text is enough for a developer to start from, and any colleague may build and check the folder. The owner or an administrator uploads it and becomes the author.
@@ -40,14 +41,14 @@ Leave `pachca_create_app` out of this: it makes an app without code, open only t
 
 ## A chat with a code sandbox
 
-The registry answered: create the folder (`--from` for a ready app), read its `AGENTS.md`, write the code, run `check` and `build`, they need no sign-in. `npx pachca-app preview` serves the screens in the sandbox too, and `--shots` works only where a browser is installed: without one say that the look is checked in the copy. Give the folder as an archive without `node_modules`, `_generated`, `dist`, `.preview` and `*.local`, and the commands for the person's terminal in order: unpack, `npm install`, `npx pachca-app check`, once `npm install -g @pachca/cli` and `pachca auth login`, then `npx pachca-app ship --mode staging`. Every next archive is unpacked over the same folder, and the files you removed are named for deletion: `.pachca-app.json`, written there by the first `ship`, has to stay, or the next one makes another app with an empty base. Tokens stay out of the sandbox.
+The registry answered: create the folder (`--from` for a ready app), read its `AGENTS.md`, write the code, run `check` and `build`, they need no sign-in. `npx pachca-app preview` serves the screens in the sandbox too, and `--shots` works only where a browser is installed: without one say that the look is checked in the uploaded app. Give the folder as an archive without `node_modules`, `_generated`, `dist`, `.preview` and `*.local`, and the commands for the person's terminal in order: unpack, `npm install`, `npx pachca-app check`, once `npm install -g @pachca/cli` and `pachca auth login`, then `npx pachca-app ship`. Every next archive is unpacked over the same folder, and the files you removed are named for deletion: `.pachca-app.json`, written there by the first `ship`, has to stay, or the next one makes another app with an empty base. Tokens stay out of the sandbox.
 
 ## A cloud session
 
 - The CLI takes a ready token from `PACHCA_TOKEN`: a personal token of the owner or an administrator with `apps:read` and `apps:write` only, put by the person into the environment settings of the session. A bot token does not carry these rights.
 - The machine is temporary: commit `.pachca-app.json` right after the first `ship`, also when it stopped at consent, and after every upload. A session that starts without it makes a second app with an empty base.
 - Exit code 4: bring the list to the person in your reply and end the turn. The printed command fits this list of rights, so leave the folder as it is until the answer.
-- No network to Pachca: build and check here, push the branch and give the person the commands for their computer: take the branch, `npm install`, once `npm install -g @pachca/cli` and `pachca auth login`, then `npx pachca-app ship --mode staging`. After it, also when it stopped at consent, they commit and push `.pachca-app.json`: the next session goes on from it.
+- No network to Pachca: build and check here, push the branch and give the person the commands for their computer: take the branch, `npm install`, once `npm install -g @pachca/cli` and `pachca auth login`, then `npx pachca-app ship`. After it, also when it stopped at consent, they commit and push `.pachca-app.json`: the next session goes on from it.
 - Upload on every push is CI: «Загрузка из CI» at <https://dev.pachca.com/guides/apps/versions.md>.
 
 ## What MCP gives an existing app

@@ -249,7 +249,7 @@ On touch they already have targets of at least 44 pixels, pressed feedback witho
 
 Own markup: nothing fixed wider than 350 pixels, the wide layout added by `@container` or `@media (min-width: …)`. On a computer Pachca draws its buttons «⋯ ✕» over the top right corner, the mobile apps do not: [look.md](references/look.md#pachcas-corner).
 
-Check it: `npx pachca-app preview --shots --view panel,phone` until exit 0, then the PNGs. After the copy is up, the person opens it in the sidebar (**Открыть в боковой панели** in the «⋯» menu in its top right corner) and on the phone: they send the link from the `web` line to themselves in a direct message in Pachca and tap it. Snapshots show the layout, the phone shows the real web view.
+Check it: `npx pachca-app preview --shots --view panel,phone` until exit 0, then the PNGs. After the upload the person opens it in the sidebar (**Открыть в боковой панели** in the «⋯» menu in its top right corner) and on the phone: they send the link from the `web` line to themselves in a direct message in Pachca and tap it. Snapshots show the layout, the phone shows the real web view.
 
 ## The look
 

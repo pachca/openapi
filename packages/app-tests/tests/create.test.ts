@@ -230,13 +230,13 @@ test('bin: в непустую папку отказ с подсказкой', (
   expect(r.stderr).toContain('npm create @pachca/app@latest');
 });
 
-test('bin: следующие шаги ведут сначала в копию', () => {
+test('bin: следующие шаги ведут сразу к загрузке приложения', () => {
   const made = tmp('create-steps');
   rmSync(made, { recursive: true, force: true });
   const r = runBin([made]);
   expect(r.status).toBe(0);
   const steps = [...r.stderr.matchAll(/npx pachca-app (\S+(?: --mode staging)?)/g)].map((m) => m[1]);
-  expect(steps).toEqual(['check', 'preview', 'ship --mode staging', 'ship']);
+  expect(steps).toEqual(['check', 'preview', 'ship']);
   expect(r.stderr).not.toContain('из примера');
   expect(r.stderr).not.toContain('описание примера');
 });
@@ -433,7 +433,7 @@ test('bin: --from, следующие шаги с просмотром', () => {
   expect(r.status, r.stderr).toBe(0);
   const title = examples().find((e) => e.name === 'vacations')!.title;
   expect(r.stderr).toContain(`, из примера «${title}»`);
-  expect([...r.stderr.matchAll(/npx pachca-app (\S+(?: --mode staging)?)/g)].map((m) => m[1])).toEqual(['check', 'preview', 'ship --mode staging', 'ship']);
+  expect([...r.stderr.matchAll(/npx pachca-app (\S+(?: --mode staging)?)/g)].map((m) => m[1])).toEqual(['check', 'preview', 'ship']);
   expect(r.stderr).toContain('\n\nКак устроено приложение');
   expect(r.stderr).not.toContain('manifest.ts');
   expect(readFileSync(join(made, 'index.html'), 'utf8')).toContain('<title>Дежурства</title>');

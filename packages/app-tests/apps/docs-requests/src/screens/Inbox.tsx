@@ -27,18 +27,20 @@ export function InboxScreen() {
   return (
     <>
       {/* Вкладки у приложения одни, в шапке: списки внутри раздела переключают кнопки */}
-      <Toolbar>
-        <Segments
-          hideLabel
-          label="Какие заявки показать"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "waiting", label: "Ждут решения", count: waiting?.length || undefined },
-            { value: "done", label: "Решённые" },
-          ]}
-        />
-      </Toolbar>
+      <Toolbar
+        actions={
+          <Segments
+            hideLabel
+            label="Какие заявки показать"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "waiting", label: "Ждут решения", count: waiting?.length || undefined },
+              { value: "done", label: "Решённые" },
+            ]}
+          />
+        }
+      />
       {rows === undefined ? (
         <Loading />
       ) : rows.length === 0 ? (

@@ -39,7 +39,7 @@ Take in silence, name only what may surprise.
 - Time zone: the person's, one for the team. Say it when there is a message at a set hour.
 - Employees' names come from Pachca: the bot's right to read the list of employees, a line to expect in the list of rights.
 - Guests are not let in: the ready apps refuse them.
-- Nothing on behalf of employees, so nobody meets a consent screen.
+- Nothing on behalf of employees, so nobody meets a consent screen. «Приоритеты команды» and «Доска» post to a chat on the employee's behalf: keep that only if the team needs it, and say that each employee will be asked once.
 - The copy first, seen only by the person. The working app stays closed until they say to whom to open it.
 - No questions about the framework, the database, hosting or sign-in.
 
@@ -73,7 +73,7 @@ The replies: «давай» → build by the defaults. A partial answer → take
 
 What the plan turns into:
 
-1. `--from vacations`, whole, with its three tables. `add` takes `owner` as an argument, starts with `admin(ctx.actor)` and looks for an overlap by the index `by_month`, with anyone's record. `remove` is for administrators too. «Сегодня дежурит» is a `Stat` above the month.
+1. `--from vacations` without `server/statuses.ts`: it would mark the one on duty as away. With it go its jobs and `calls` in `server/vacations.ts`, the fields `job` and `statusSet`, and `status` of the kinds. One kind is left in `shared/kinds.ts`, «Дежурство», so the filter of kinds goes too. `add` and `update` take `owner` as an argument, start with `admin(ctx.actor)`, and `checkPeriod` looks for an overlap by the index `by_month`, with anyone's record. `remove` is for administrators too. The calendar opens with `view` `"month"`, «Сегодня дежурит» is a `Stat` above it.
 2. From `requests`, taken by `npm pack` as in step 3 of the skill and never over your own files: the function `admin` into your `server/lib/access.ts`, `shared/dates.ts` under the name `shared/clock.ts`, `server/digest.ts` with the import from `../shared/clock` and `HOUR_OF_DIGEST = 9`, the samples of `digest` into your `preview.ts`.
 3. Whom to assign: the employee list of `requests`. Its `list`, `refresh`, `sync` and `save` from `server/people.ts` and the table `syncs` replace `hello` and `save` of your `server/people.ts`, and `people` gets the fields `title` and `gone`: the table then holds the whole workspace, not only those who have opened the app, and `membersOf` reads it as before. The screen calls `refresh` where it called `hello`, and the form picks the person on duty with a `PeopleSelect` over `list`.
 4. Tables `digests` as in `docs-requests` and `settings: defineTable({ chat: v.number() })`: the channel lives apart, because the switch recreates the row of `digests`. The handler of `message.new` saves `event.chat_id` from a command written in the channel, not in a thread.

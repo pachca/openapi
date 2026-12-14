@@ -18,7 +18,7 @@ export interface BreadcrumbProps extends Base<HTMLElement> {
   ariaLabel?: string;
 }
 
-/** Где сотрудник сейчас и как вернуться на уровень выше: «Проекты / Офис / Заявка». В узком месте остаются два последних уровня, остальные прячутся за многоточием. Для одного шага назад к списку берите `back` у `Card`. */
+/** Где сотрудник сейчас и как вернуться на уровень выше: «Проекты / Офис / Заявка». В узком месте остаются два последних уровня, остальные прячутся за многоточием. Для одного шага назад к списку берите `back` у `Page`. */
 export function Breadcrumb({ items, ariaLabel: label = "Путь", className, style, id, ref }: BreadcrumbProps) {
   if (items.length === 0) return null;
   return (

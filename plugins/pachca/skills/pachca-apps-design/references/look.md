@@ -6,7 +6,6 @@ The look is one line of the first answer, the line in step 2 of `pachca-apps`. G
 
 - **Pachca's design system, recommended.** The app looks like a part of Pachca, and the apps of one workspace look alike. There is nothing to do: the components look so already and take the workspace colour by themselves, the same as Pachca around the app.
 - **Their own style.** The team has its colour and font, or the person simply wants it. The same components take five values, a font file and a logo. The screens do not change, and the own colour replaces the workspace colour.
-
 - **An interface of its own.** The app is not a work tool: a game, a drawing or music toy, a quiz show, a greeting, a full-screen picture. Do not ask and do not wrap it in Pachca's header and cards: say in that line that the app gets its own look, and build it so: [An interface of its own](#an-interface-of-its-own).
 
 No answer means Pachca's design system for a work tool. Write the answer into «Заметки этого приложения» of `AGENTS.md`.
@@ -82,7 +81,7 @@ function Layout() {
 
 <!-- prettier-ignore-end -->
 
-Keep the other lines of your `Layout` and every item of `NavTabs`. An app with one screen has its `Page` in the file of the screen, `src/screens/<Screen>.tsx`: the imports there start with `"../`, and the logo goes in as `tabs={<div><img … /></div>}` (a lone `img` in `tabs` is stretched). A wrong path fails `build`, `check` does not see it. The icon of the app in the menu stays an emoji or the avatar of its bot.
+Keep the other lines of your `Layout` and every item of `NavTabs`. An app with one screen has its `Page` in the file of the screen, `src/screens/<Screen>.tsx`: the imports there start with `"../`, and the logo goes in as `tabs={<div><img … /></div>}` (a lone `img` in `tabs` is stretched). A wrong path fails `build`, `check` does not see it. The icon of the app in the menu is set apart from the logo: step 9 of `pachca-apps`.
 
 Result: `npx pachca-app build` passes, and `npx pachca-app preview --shots --view all` shows the logo, the main button, a chosen tab and a form in both themes, in the sidebar and on the phone: look at the PNGs first. Then the person looks at the same in the copy.
 

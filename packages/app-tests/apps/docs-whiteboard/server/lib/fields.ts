@@ -72,6 +72,9 @@ function number(value: number, min: number, max: number, what: string): number {
   return Math.round(value * 10) / 10;
 }
 
+/** Точка доски: комментарий ставят в тех же пределах, что и элементы. */
+export const pointOf = (x: number | undefined, y: number | undefined): { x: number; y: number } => ({ x: number(x ?? NaN, -SPAN, SPAN, "место комментария"), y: number(y ?? NaN, -SPAN, SPAN, "место комментария") });
+
 /** Ключ элемента придумывает экран: короткая строка из букв и цифр. */
 export function keyOf(key: string | undefined): string {
   if (!key || !KEY.test(key)) throw bad("ключ элемента");

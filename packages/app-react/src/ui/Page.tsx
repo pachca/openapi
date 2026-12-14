@@ -1,18 +1,20 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { IconButton } from "./IconButton.js";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
-import { PageHeadContext, usePageHead, type PageHead } from "./internal/pageHead.js";
+import { PageAroundContext, PageHeadContext, usePageAround, usePageHead, type PageAround, type PageHead } from "./internal/pageHead.js";
+import { useOwnRef } from "./internal/refs.js";
 import { warnOnce } from "./internal/warn.js";
 
 export interface PageProps extends Base<HTMLDivElement> {
   /** Содержимое экрана: блоки идут друг под другом с отступами, свои отступы не нужны */
   children?: ReactNode;
-  /** Заголовок экрана слева в верхней строке, например «Участники». Занимает всё свободное место, длинный обрезается многоточием. С `title` шапка из двух строк: сверху заголовок, поиск и кнопки, ниже вкладки, а в узком окне (не шире 700 пикселей) поиск уходит третьей строкой. Без `title` вкладки стоят на месте заголовка, в одной строке с поиском и кнопками */
+  /** Заголовок экрана слева в верхней строке, например «Участники». Занимает всё свободное место, длинный обрезается многоточием. С `title` шапка из двух строк: сверху заголовок, поиск и кнопки, ниже вкладки, а в узком окне (не шире 700 пикселей) поиск уходит третьей строкой. Без `title` вкладки стоят на месте заголовка, в одной строке с поиском и кнопками. Экран раздела с `title` под общим `Page` с вкладками рисует свою шапку на месте общей: заголовок, стрелка `back` и кнопки встают вместо вкладок приложения, отдельного маршрута вне вкладок для этого не нужно */
   title?: ReactNode;
-  /** Ссылка роутера назад к списку: `back={<Link to="/polls" />}`. Слева от заголовка серая стрелка «Назад»: для экрана записи со своей шапкой, когда вкладок разделов над ним нет. Нужен `title` */
+  /** Ссылка роутера назад к списку: `back={<Link to="/polls" />}`. Слева от заголовка серая стрелка «Назад», как в шапке «Редактирование бота» в Пачке. Для экрана записи и экрана настроек одной записи: под общими вкладками такой экран занимает шапку приложения сам. Нужен `title` */
   back?: ReactElement;
-  /** Поиск в верхней строке: `SearchInput`, ширина до 360 пикселей, справа от заголовка или вкладок и слева от кнопок. В узком окне уходит строкой под вкладки на всю ширину. Без `title` и вкладок шапка из поиска и кнопок: поиск слева по краю содержимого и в узком окне остаётся в одной строке с кнопками, те, у кого есть значок, становятся значками. Здесь напишите в `placeholder` поиска, что ищут: «Поиск заявок…» */
+  /** Поиск в верхней строке: `SearchInput`, ширина до 360 пикселей, справа от заголовка или вкладок и слева от кнопок. В узком окне уходит строкой под вкладки на всю ширину. Без `title` и вкладок шапка из поиска и кнопок: поиск слева по краю содержимого и в узком окне остаётся в одной строке с кнопками, те, у кого есть значок, становятся значками. Здесь напишите в `placeholder` поиска, что ищут: «Поиск заявок…». Поиск одного раздела под общими вкладками ставит в эту же шапку сам `SearchInput` с `head` */
   search?: ReactNode;
   /** Вкладки: `Tabs` или `NavTabs`. Без `title` слева в верхней строке, с `title` второй строкой */
   tabs?: ReactNode;
@@ -24,8 +26,8 @@ export interface PageProps extends Base<HTMLDivElement> {
 
 const Inside = createContext(false);
 
-/** Экран приложения: шапка и прокручиваемое содержимое. Шапка из одной строки (вкладки слева, поиск, кнопки справа) или, с `title`, из двух: сверху заголовок, поиск и кнопки, ниже вкладки. Над приложением Пачка на компьютере шапку не рисует, только кнопки «⋯ ✕» в правом верхнем углу: `Page` обходит их сам. */
-export function Page({ children, title, back, search, tabs, actions, width = "full", className, ...rest }: PageProps) {
+/** Экран приложения: шапка и прокручиваемое содержимое. Шапка из одной строки (вкладки слева, поиск, кнопки справа) или, с `title`, из двух: сверху заголовок, поиск и кнопки, ниже вкладки. Над приложением Пачка на компьютере шапку не рисует, только кнопки «⋯ ✕» в правом верхнем углу: `Page` обходит их сам. Шапка у приложения одна: экран записи с `title` и `back`, стоящий прямо в общем `Page`, занимает её вместо вкладок, поиск раздела встаёт в неё через `SearchInput` с `head`. Второй ряд вкладок под шапкой не ставят: вид внутри раздела переключает `Segments`. */
+export function Page({ children, title, back, search, tabs, actions, width = "full", className, ref, ...rest }: PageProps) {
   const inside = useContext(Inside);
   if (back && !title) warnOnce("Page: back работает только вместе с title. Без заголовка стрелку «Назад» не к чему поставить");
   const Body = inside ? "div" : "main";
@@ -40,44 +42,89 @@ export function Page({ children, title, back, search, tabs, actions, width = "fu
   }, []);
   const own = useMemo<PageHead>(() => ({ slot, want }), [slot, want]);
   const head = rows ? own : outer;
-  return (
-    <Inside value={true}>
-      <div {...rest} className={cx("pui-page", inside && "pui-page-inside", className)}>
-        {rows ? (
-          <div className={cx("pui-page-head pui-page-head-rows", Boolean(search) && "pui-page-head-search")}>
-            <div className="pui-page-bar">
-              {back ? (
-                // Стрелка: серый IconButton 28 с chevron-left перед заголовком, через 12 от него, как в шапке страницы Пачки
-                <div className="pui-page-title pui-page-title-back">
-                  <IconButton icon="chevron-left" label="Назад" render={back} />
-                  <span className="pui-page-title-text">{title}</span>
-                </div>
-              ) : (
-                title && <div className="pui-page-title">{title}</div>
-              )}
-              {search && <div className="pui-page-search">{search}</div>}
-              {(actions || wanted > 0) && (
-                <div className="pui-page-actions">
-                  {actions}
-                  {wanted > 0 && <div className="pui-page-submit" ref={setSlot} />}
-                </div>
-              )}
-            </div>
-            {tabs && <div className="pui-page-tabs">{tabs}</div>}
+  // Шапка внешнего экрана для того, что в нём: экран раздела с заголовком рисует в ней свою шапку вместо общих вкладок,
+  // а `SearchInput` с `head` встаёт в её строку. Раздаёт её только внешний экран, вложенные передают дальше
+  const around = usePageAround();
+  const [column, setColumn] = useState<HTMLElement | null>(null);
+  const [given, setGiven] = useState<HTMLElement | null>(null);
+  const [place, setPlace] = useState<HTMLElement | null>(null);
+  const [taken, setTaken] = useState({ head: 0, search: 0, withSearch: 0 });
+  const take = useCallback((part: "head" | "search", withSearch = false) => {
+    const step = (by: number) => setTaken((n) => ({ ...n, [part]: n[part] + by, withSearch: n.withSearch + (part === "head" && withSearch ? by : 0) }));
+    step(1);
+    return () => step(-1);
+  }, []);
+  const mine = useMemo<PageAround>(() => ({ column, head: given, search: place, take }), [column, given, place, take]);
+  // Экран раздела целиком: стоит прямо в колонке внешнего экрана. `Page` глубже, например в карточке, остаётся блоком на своём месте
+  const [root, attach] = useOwnRef(ref);
+  const [whole, setWhole] = useState(false);
+  const outerColumn = around?.column;
+  useLayoutEffect(() => {
+    setWhole(Boolean(inside && outerColumn && root.current?.parentElement === outerColumn));
+  }, [inside, outerColumn, root]);
+  const lifted = whole && rows;
+  const takeAround = around?.take;
+  const wantsSearch = Boolean(search) || taken.search > 0;
+  useLayoutEffect(() => (lifted ? takeAround?.("head", wantsSearch) : undefined), [lifted, takeAround, wantsSearch]);
+  const bar = (
+    <>
+      <div className="pui-page-bar">
+        {back ? (
+          // Стрелка: серый IconButton 28 с chevron-left перед заголовком, через 12 от него, как в шапке страницы Пачки
+          <div className="pui-page-title pui-page-title-back">
+            <IconButton icon="chevron-left" label="Назад" render={back} />
+            <span className="pui-page-title-text">{title}</span>
           </div>
         ) : (
-          (tabs || search || actions) && (
-            <div className={cx("pui-page-head", Boolean(search) && "pui-page-head-search", Boolean(search) && !tabs && "pui-page-head-solo")}>
+          title && <div className="pui-page-title">{title}</div>
+        )}
+        {wantsSearch && (
+          <div className="pui-page-search" ref={setPlace}>
+            {search}
+          </div>
+        )}
+        {(actions || wanted > 0) && (
+          <div className="pui-page-actions">
+            {actions}
+            {wanted > 0 && <div className="pui-page-submit" ref={setSlot} />}
+          </div>
+        )}
+      </div>
+      {tabs && <div className="pui-page-tabs">{tabs}</div>}
+    </>
+  );
+  return (
+    <Inside value={true}>
+      <div {...rest} ref={attach} className={cx("pui-page", inside && "pui-page-inside", className)}>
+        {taken.head > 0 ? (
+          // Шапку занял экран раздела: заголовок, стрелку, кнопки и вкладки рисует он
+          <div key="given" className={cx("pui-page-head pui-page-head-rows", taken.withSearch > 0 && "pui-page-head-search")} ref={setGiven} />
+        ) : lifted ? (
+          around?.head && createPortal(bar, around.head)
+        ) : rows ? (
+          <div className={cx("pui-page-head pui-page-head-rows", wantsSearch && "pui-page-head-search")}>{bar}</div>
+        ) : (
+          (tabs || wantsSearch || actions) && (
+            <div className={cx("pui-page-head", wantsSearch && "pui-page-head-search", wantsSearch && !tabs && "pui-page-head-solo")}>
               {tabs && <div className="pui-page-tabs">{tabs}</div>}
-              {search && <div className="pui-page-search">{search}</div>}
+              {wantsSearch && (
+                <div className="pui-page-search" ref={setPlace}>
+                  {search}
+                </div>
+              )}
               {actions && <div className="pui-page-actions">{actions}</div>}
             </div>
           )
         )}
         <Body className="pui-page-body" data-scroll-restoration-id={inside ? undefined : "pui-page"}>
-          <PageHeadContext value={head}>
-            <div className={cx("pui-page-column", `pui-page-${width}`)}>{children}</div>
-          </PageHeadContext>
+          {/* Экран раздела, занявший шапку, сам даёт в ней место поиску своего содержимого */}
+          <PageAroundContext value={inside && !lifted ? around : mine}>
+            <PageHeadContext value={head}>
+              <div ref={inside ? undefined : setColumn} className={cx("pui-page-column", `pui-page-${width}`)}>
+                {children}
+              </div>
+            </PageHeadContext>
+          </PageAroundContext>
         </Body>
       </div>
     </Inside>

@@ -49,7 +49,7 @@ export function SettingsScreen() {
         title="Типовые заявки"
         description="Сотрудник выбирает тип и заполняет пару полей. Кому отправить заявку, приложение знает само"
         actions={
-          <Button size="sm" icon="plus" onClick={() => setAdding(true)}>
+          <Button icon="plus" onClick={() => setAdding(true)}>
             Тип
           </Button>
         }

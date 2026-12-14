@@ -12,8 +12,9 @@ const REQUEST = {
 
 /**
  * Запись на своём экране, по адресу под разделом (`/requests/$id`): её открывают ссылкой из списка или из сообщения бота.
- * Экран сужает себя сам вложенным `<Page width="narrow">`, колонка не шире 800 пикселей. Стрелка назад стоит у заголовка
- * карточки, редкие действия в меню, ссылка или удаление строкой в `footer`.
+ * Экран сужает себя сам вложенным `<Page width="narrow">`, колонка не шире 800 пикселей. Его `title` и `back` встают в
+ * шапку приложения вместо вкладок: стрелка «Назад», название записи и меню редких действий. Ссылка или удаление стоят
+ * строкой в `footer` карточки.
  */
 export function RecordScreen() {
   const remove = async () => {
@@ -21,20 +22,22 @@ export function RecordScreen() {
     if (yes) toast("Заявка удалена");
   };
   return (
-    <Page width="narrow">
+    <Page
+      width="narrow"
+      title={REQUEST.title}
+      back={<Link to="/requests" />}
+      actions={
+        <Menu
+          trigger={<IconButton icon="ellipsis" label="Действия с заявкой" />}
+          items={[
+            { label: "Изменить", icon: "edit", onSelect: () => toast("Открыли форму") },
+            { label: "Скопировать ссылку", icon: "link", onSelect: () => toast("Ссылка скопирована", { tone: "success" }) },
+          ]}
+        />
+      }
+    >
       <Card
-        title={REQUEST.title}
-        description={`Заявка № ${REQUEST.number}`}
-        back={<Link to="/requests" />}
-        actions={
-          <Menu
-            trigger={<IconButton icon="ellipsis" label="Действия с заявкой" />}
-            items={[
-              { label: "Изменить", icon: "edit", onSelect: () => toast("Открыли форму") },
-              { label: "Скопировать ссылку", icon: "link", onSelect: () => toast("Ссылка скопирована", { tone: "success" }) },
-            ]}
-          />
-        }
+        title={`Заявка № ${REQUEST.number}`}
         footer={
           <Button variant="ghost" icon="trash" danger onClick={remove}>
             Удалить заявку

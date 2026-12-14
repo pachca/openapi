@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { Base } from "./internal/base.js";
-import { isPromise } from "./internal/busy.js";
+import { isPromise, runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { plural } from "./internal/plural.js";
 import { useOwnRef } from "./internal/refs.js";
@@ -39,6 +39,8 @@ import {
   type Rect,
   type WhiteboardArrange,
   type WhiteboardChange,
+  type WhiteboardComment,
+  type WhiteboardCommentChange,
   type WhiteboardGuide,
   type WhiteboardItem,
   type WhiteboardPerson,
@@ -47,14 +49,18 @@ import {
   type WhiteboardTemplate,
   type WhiteboardTone,
 } from "./internal/wbModel.js";
+import { Avatar } from "./Avatar.js";
 import { AvatarGroup } from "./AvatarGroup.js";
 import { Button } from "./Button.js";
+import { confirm } from "./confirm.js";
 import { Dialog } from "./Dialog.js";
 import { Icon } from "./Icon.js";
 import { IconButton } from "./IconButton.js";
 import type { IconName } from "./icons.js";
 import { Kbd } from "./Kbd.js";
 import { PlacedMenu } from "./Menu.js";
+import { Message } from "./Message.js";
+import { MessageInput } from "./MessageInput.js";
 import { WhiteboardPreview } from "./WhiteboardPreview.js";
 
 export interface WhiteboardProps extends Base<HTMLDivElement> {
@@ -82,9 +88,17 @@ export interface WhiteboardProps extends Base<HTMLDivElement> {
    * С обработчиком на доске есть кнопка «Картинка», а картинку можно перетащить на доску и вставить из буфера обмена
    */
   onUpload?: (file: File) => Promise<string>;
+  /** Ветки комментариев: метки с аватаром автора на доске, по нажатию открывается ветка с ответами */
+  comments?: readonly WhiteboardComment[];
+  /**
+   * Действие с веткой: новая в точке доски, ответ, «решено», удаление. С обработчиком на доске есть инструмент
+   * «Комментарий» (C), а в ветке поле ответа; комментировать можно и доску, закрытую для правок. Может вернуть промис:
+   * отказ покажет уведомление, текст останется в поле
+   */
+  onComment?: (change: WhiteboardCommentChange) => unknown;
 }
 
-type Tool = "select" | "hand" | "note" | "text" | "shape" | "line" | "draw" | "section" | "stamp" | "table";
+type Tool = "select" | "hand" | "note" | "text" | "shape" | "line" | "draw" | "section" | "stamp" | "table" | "comment";
 interface View {
   x: number;
   y: number;
@@ -155,6 +169,17 @@ const SPREADS: readonly { how: WhiteboardArrange; icon: IconName; label: string 
   { how: "spread-y", icon: "align-vertical-distribute-center", label: "Равные промежутки по вертикали" },
   { how: "grid", icon: "layout-grid", label: "Разложить сеткой" },
 ];
+/** Ширина окна ветки комментариев и сторона её метки на доске */
+const THREAD = 320;
+const PIN = 36;
+/** Время сообщения ветки: сегодня часы и минуты, раньше день и месяц. */
+const stampOf = (at: number | undefined): string | undefined => {
+  if (at === undefined) return undefined;
+  const date = new Date(at);
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) return date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleDateString("ru-RU", { day: "numeric", month: "short", ...(date.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }) });
+};
 const PICTURES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 /** Большая сторона новой картинки на доске. Сам файл не уменьшается */
 const PICTURE = 480;
@@ -180,8 +205,8 @@ const SIDES: Record<Side, { to: readonly [number, number]; label: string; code: 
   w: { to: [-1, 0], label: "слева", code: "ArrowLeft" },
 };
 /** Сочетания клавиш в окне подсказки. `mod` это Ctrl, на компьютерах Apple клавиша ⌘ */
-const keysOf = (mod: string): readonly (readonly [title: string, rows: readonly (readonly [what: string, ...keys: string[]])[]])[] => [
-  ["Инструменты", [["Выбор", "V"], ["Рука", "H"], ["Стикер", "N"], ["Надпись", "T"], ["Фигура", "R"], ["Овал", "O"], ["Стрелка", "L"], ["Рисование", "P"], ["Область", "F"], ["Штамп", "E"]]],
+const keysOf = (mod: string, comments: boolean): readonly (readonly [title: string, rows: readonly (readonly [what: string, ...keys: string[]])[]])[] => [
+  ["Инструменты", [["Выбор", "V"], ["Рука", "H"], ["Стикер", "N"], ["Надпись", "T"], ["Фигура", "R"], ["Овал", "O"], ["Стрелка", "L"], ["Рисование", "P"], ["Область", "F"], ["Штамп", "E"], ...(comments ? [["Комментарий", "C"] as const] : [])]],
   ["Доска", [["Двигать доску", "Пробел", "перенос"], ["Приблизить и отдалить", mod, "колесо"], ["Показать всё", "Shift", "1"], ["Масштаб 100%", mod, "0"], ["Отменить", mod, "Z"], ["Вернуть", mod, "Shift", "Z"]]],
   [
     "Элементы",
@@ -209,7 +234,7 @@ const keysOf = (mod: string): readonly (readonly [title: string, rows: readonly 
  * приближается мышью, тачпадом и пальцами. Каждое действие уходит в `onChange` одним списком изменений, когда сотрудник
  * отпустил элемент. Одна на экране занимает его целиком, без полей.
  */
-export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: locked, stamps = STAMPS, templates, people, onUpload, className, style, id, ref }: WhiteboardProps) {
+export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: locked, stamps = STAMPS, templates, people, onUpload, comments, onComment, className, style, id, ref }: WhiteboardProps) {
   const [root, attach] = useOwnRef<HTMLDivElement>(ref);
   const readOnly = !!locked || !onChange;
   const base = items ?? EMPTY;
@@ -241,6 +266,14 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
   const picker = useRef<HTMLInputElement>(null);
   const [picking, setPicking] = useState(false);
   const [help, setHelp] = useState(false);
+  // Открытая ветка комментариев. С `at` это новая: её ещё нет в `comments`, метка стоит в точке, пока ветка не пришла
+  const [thread, setThread] = useState<{ id: string; at?: readonly [number, number] } | null>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
+  const [threadHeight, setThreadHeight] = useState(0);
+  useLayoutEffect(() => {
+    const height = threadRef.current?.offsetHeight ?? 0;
+    if (height !== threadHeight) setThreadHeight(height);
+  });
   const [guides, setGuides] = useState<readonly WhiteboardGuide[]>(NO_GUIDES);
   const [choice, setChoice] = useState({ note: "yellow" as WhiteboardTone, shape: "rect" as WhiteboardShape, draw: "pen" as "pen" | "marker" | "eraser", ink: "gray" as WhiteboardTone, stamp: stamps[0] ?? "👍", arrow: "end" as "none" | "end", route: "straight" as "straight" | "elbow" });
   const [, bump] = useReducer((n: number) => n + 1, 0);
@@ -733,6 +766,11 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
       gesture.current = { kind: "pan", ...point, view: viewRef.current, moved: false, tap };
       setPanning(true);
     };
+    // Комментарий ставят и на доску, закрытую для правок
+    if (tool === "comment" && onComment && event.button === 0 && !space.current) {
+      gesture.current = { kind: "place", ...point };
+      return;
+    }
     if (event.button === 1 || tool === "hand" || space.current || readOnly) return pan();
     const hit = target.closest<HTMLElement>("[data-wb-id]")?.dataset.wbId ?? "";
     if (tool === "select") {
@@ -771,7 +809,7 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
         gesture.current = { kind: "draw", points: [[round(wx), round(wy)]] };
         setStroke([[round(wx), round(wy)]]);
       }
-    } else gesture.current = { kind: "create", type: tool, id: newId(), ...point, start: [wx, wy], from: tool === "line" && bindable(byId.get(hit)) ? hit : "", moved: false };
+    } else if (tool !== "comment") gesture.current = { kind: "create", type: tool, id: newId(), ...point, start: [wx, wy], from: tool === "line" && bindable(byId.get(hit)) ? hit : "", moved: false };
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -961,7 +999,12 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
         setDraft(null);
         return;
       case "place":
-        if (Math.hypot(event.clientX - current.x, event.clientY - current.y) < 10) place(tool as "note" | "text" | "stamp" | "table", wx, wy);
+        if (Math.hypot(event.clientX - current.x, event.clientY - current.y) >= 10) return;
+        if (tool === "comment") {
+          // Метка встала, дальше пишут текст: инструмент возвращается к выбору, чтобы следующий щелчок не ставил вторую
+          setThread({ id: newId(), at: [round(wx), round(wy)] });
+          setTool("select");
+        } else place(tool as "note" | "text" | "stamp" | "table", wx, wy);
         return;
       case "create": {
         setDraft(null);
@@ -1074,12 +1117,14 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
       return stop();
     }
     if (code === "Escape") {
-      if (more) setMore(false);
+      if (thread) setThread(null);
+      else if (more) setMore(false);
       else if (tool !== "select") setTool("select");
       else setSelection(NONE);
       setPanel(null);
       return;
     }
+    if (code === "KeyC" && onComment) return pick("comment");
     if (readOnly) return;
     const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[code];
     if (arrow) {
@@ -1128,7 +1173,9 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
   const cellAt = useMemo(() => (cell ? ([cell.row, cell.col] as const) : undefined), [cell]);
   // Узкой доске кнопки «Таблица», «Картинка» и «Шаблоны» в один ряд с инструментами не помещаются: они уходят под «Ещё»
   const compact = (root.current?.clientWidth ?? 0) > 0 && (root.current?.clientWidth ?? 0) < 512;
-  const extras: readonly { key: string; icon: IconName; label: string; pressed?: boolean; run: () => void }[] = [
+  const commentTool = { key: "comment", icon: "message-circle" as const, label: "Комментарий", code: "C", pressed: tool === "comment", run: () => pick(tool === "comment" ? "select" : "comment") };
+  const extras: readonly { key: string; icon: IconName; label: string; code?: string; pressed?: boolean; run: () => void }[] = [
+    ...(onComment ? [commentTool] : []),
     { key: "table", icon: "table", label: "Таблица", pressed: tool === "table", run: () => pick(tool === "table" ? "select" : "table") },
     ...(onUpload ? [{ key: "image", icon: "image" as const, label: "Картинка", run: () => picker.current?.click() }] : []),
     ...(templates && templates.length > 0 ? [{ key: "templates", icon: "layout-template" as const, label: "Шаблоны", run: () => setPicking(true) }] : []),
@@ -1171,6 +1218,27 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
     </div>
   );
   const blank = items !== undefined && shown.length === 0 && !stroke;
+  // Ветка комментариев: метка стоит в точке доски и не растёт с масштабом, окно встаёт справа от неё, а у правого края слева
+  const openThread = thread ? comments?.find((entry) => entry.id === thread.id) : undefined;
+  const threadAt = openThread ? ([openThread.x, openThread.y] as const) : thread?.at;
+  const toScreen = (x: number, y: number) => ({ left: x * view.k + view.x, top: y * view.k + view.y });
+  const height = root.current?.clientHeight ?? 0;
+  const threadStyle = ((): CSSProperties | undefined => {
+    if (!threadAt || compact) return undefined;
+    const pin = toScreen(threadAt[0], threadAt[1]);
+    const right = pin.left + PIN + 8;
+    const left = right + THREAD <= width - 8 ? right : pin.left - 8 - THREAD;
+    return { left: clamp(left, 8, Math.max(8, width - THREAD - 8)), top: clamp(pin.top - PIN, 8, Math.max(8, height - 8 - threadHeight)) };
+  })();
+  const closeThread = () => {
+    setThread(null);
+    focus();
+  };
+  const removeThread = async (entry: WhiteboardComment) => {
+    if (!(await confirm({ title: "Удаление ветки", text: "Комментарии ветки пропадут у всех. Действие нельзя отменить.", confirm: "Удалить", danger: true }))) return;
+    setThread(null);
+    runReported(() => onComment?.({ type: "remove", id: entry.id }));
+  };
 
   return (
     <div
@@ -1268,6 +1336,69 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
             );
           })}
       </div>
+
+      {comments?.map((entry) => {
+        const first = entry.messages[0]?.author;
+        const text = `${entry.resolved ? "Решённый комментарий" : "Комментарий"}${first ? `: ${first.name}` : ""}, ${plural(entry.messages.length, "сообщение", "сообщения", "сообщений")}`;
+        return (
+          <button key={entry.id} type="button" className="pui-wb-ui pui-wb-pin" style={toScreen(entry.x, entry.y)} data-resolved={entry.resolved || undefined} aria-label={text} title={text} aria-expanded={thread?.id === entry.id} onClick={() => setThread(thread?.id === entry.id ? null : { id: entry.id })}>
+            {entry.resolved ? <Icon name="check" size={16} /> : <Avatar name={first?.name ?? "Комментарий"} src={first?.src} size={28} decorative />}
+          </button>
+        );
+      })}
+      {thread?.at && !openThread && (
+        <span className="pui-wb-ui pui-wb-pin" style={toScreen(thread.at[0], thread.at[1])} data-draft="">
+          {me ? <Avatar name={me.name} src={me.src} size={28} decorative /> : <Icon name="message-circle" size={16} />}
+        </span>
+      )}
+      {thread && threadAt && (openThread || onComment) && (
+        <div
+          ref={threadRef}
+          className="pui-wb-ui pui-wb-thread"
+          style={threadStyle}
+          // Узкой доске окно рядом с меткой не помещается: оно встаёт вверху на всю её ширину
+          data-narrow={compact || undefined}
+          role="dialog"
+          aria-label="Комментарий"
+          onKeyDown={(event) => {
+            // Фокус в окне ветки, и доска клавишу не услышит: Esc закрывает его и возвращает фокус доске
+            if (event.key === "Escape") closeThread();
+          }}
+        >
+          <div className="pui-wb-thread-head">
+            <span className="pui-wb-thread-title">{openThread?.resolved ? "Решённый комментарий" : "Комментарий"}</span>
+            {openThread && onComment && (
+              <>
+                <PlacedMenu className="pui-wb-ui" align="end" trigger={<IconButton icon="ellipsis" label="Действия с веткой" />} items={[{ label: "Удалить ветку", icon: "trash", danger: true, onSelect: () => removeThread(openThread) }]} />
+                <IconButton icon="circle-check" label={openThread.resolved ? "Вернуть в работу" : "Отметить решённым"} aria-pressed={!!openThread.resolved} onClick={() => onComment({ type: "resolve", id: openThread.id, resolved: !openThread.resolved })} />
+              </>
+            )}
+            <IconButton icon="x" label="Закрыть" onClick={closeThread} />
+          </div>
+          {openThread && (
+            <div className="pui-wb-thread-list">
+              {openThread.messages.map((message) => (
+                <Message key={message.id} name={message.author?.name ?? "Сотрудник"} src={message.author?.src} time={stampOf(message.at)}>
+                  {message.text}
+                </Message>
+              ))}
+            </div>
+          )}
+          {onComment && (
+            <MessageInput
+              // key: у каждой ветки свой черновик, а новой ветке курсор ставится сразу
+              key={thread.id}
+              className="pui-wb-thread-input"
+              compact={!!openThread}
+              autoFocus={!openThread}
+              placeholder={openThread ? "Ответить" : "Комментарий"}
+              maxLength={2000}
+              start={me && <Avatar name={me.name} src={me.src} size={36} decorative />}
+              onSend={(text) => onComment(openThread ? { type: "reply", id: thread.id, text } : { type: "add", id: thread.id, x: threadAt[0], y: threadAt[1], text })}
+            />
+          )}
+        </div>
+      )}
 
       {blank && (
         <div className="pui-wb-blank">
@@ -1501,9 +1632,13 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
       )}
 
       {readOnly && items !== undefined && (
-        <div className="pui-wb-ui pui-wb-locked" role="status">
-          <Icon name="lock" size={16} />
-          Только просмотр
+        <div className="pui-wb-ui pui-wb-locked">
+          <span className="pui-wb-locked-text" role="status">
+            <Icon name="lock" size={16} />
+            Только просмотр
+          </span>
+          {onComment && <span className="pui-wb-sep" />}
+          {onComment && <IconButton className="pui-wb-tool" size={36} tone="default" icon={commentTool.icon} label="Комментарий (C)" aria-pressed={commentTool.pressed} aria-keyshortcuts="C" onClick={commentTool.run} />}
         </div>
       )}
       {!readOnly && (
@@ -1525,7 +1660,7 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
           {compact ? (
             <IconButton className="pui-wb-tool" size={36} tone="default" icon="ellipsis" label="Ещё" aria-expanded={more} aria-pressed={tool === "table"} onClick={() => setMore((open) => !open)} />
           ) : (
-            extras.map((extra) => <IconButton key={extra.key} className="pui-wb-tool" size={36} tone="default" icon={extra.icon} label={extra.label} aria-pressed={extra.pressed} onClick={extra.run} />)
+            extras.map((extra) => <IconButton key={extra.key} className="pui-wb-tool" size={36} tone="default" icon={extra.icon} label={extra.code ? `${extra.label} (${extra.code})` : extra.label} aria-pressed={extra.pressed} aria-keyshortcuts={extra.code} onClick={extra.run} />)
           )}
         </div>
       )}
@@ -1579,7 +1714,7 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
       {help && (
         <Dialog className="pui-wb-ui" title="Сочетания клавиш" size="lg" onClose={() => setHelp(false)}>
           <div className="pui-wb-keys">
-            {keysOf(mod).map(([title, rows]) => (
+            {keysOf(mod, !!onComment).map(([title, rows]) => (
               <section key={title} className="pui-wb-keys-group">
                 <h3 className="pui-wb-keys-title">{title}</h3>
                 {rows.map(([what, ...keys]) => (

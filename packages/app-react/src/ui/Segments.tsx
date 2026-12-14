@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { Icon } from "./Icon.js";
 import { Spinner } from "./Spinner.js";
 import type { Base } from "./internal/base.js";
 import { usePending } from "./internal/choice.js";
@@ -30,12 +31,12 @@ interface ToggleBase<V extends string> extends FieldBase, Base<HTMLDivElement> {
   name?: string;
   /** Показывать только `start` (значок) каждого варианта. `label` остаётся именем для диктора и подсказкой под указателем, от касания подсказка не открывается */
   iconOnly?: boolean;
-  /** Переносить на новую строку, когда не помещается. `false` держит варианты в один ряд, он прокручивается вбок. Значки (`iconOnly`) всегда в один ряд. @default true */
+  /** Переносить на новую строку, когда не помещается. `false` держит варианты в один ряд, он прокручивается вбок. Значки (`iconOnly`) всегда в один ряд. Чипы в `Toolbar` в узком окне (сайдбар, телефон) идут одним рядом и без `false`: строка фильтров закреплена наверху и не должна занимать пол-экрана. @default true */
   wrap?: boolean;
 }
 
 interface ToggleSingle<V extends string> extends ToggleBase<V> {
-  /** Можно выбрать несколько. Последний выбранный не снимается. Несколько вариантов всегда стоят отдельными кнопками (`chips`): сегменты в ряд значат «один из». Чип при выборе ширину не меняет: соседние не сдвигаются */
+  /** Можно выбрать несколько. Последний выбранный не снимается. Несколько вариантов всегда стоят отдельными кнопками (`chips`): сегменты в ряд значат «один из». У выбранного слева галочка: по ней видно, что выбрать можно несколько, а не один */
   multiple?: false;
   /** `segments` варианты в ряд на общей серой подложке, выбранный белой плашкой с тенью, для двух–шести: вид, период, срок. Ряд с текстом скруглён, как кнопки, ряд из одних значков (`iconOnly`) с малыми углами. `chips` отдельные скруглённые кнопки с обводкой, когда вариантов больше: отбор по сотрудникам, по разделам. Выбранный чип залит основным цветом, как выбранный чат в меню Пачки. Чип не шире 240px, длинное название обрезано. Отбор над списком кладите прямо в `Toolbar`. @default "segments" */
   variant?: "segments" | "chips";
@@ -97,6 +98,7 @@ export function Segments<V extends string>(props: SegmentsProps<V>): ReactNode {
             disabled={field.disabled || option.disabled}
             busy={busy(option.value)}
             iconOnly={iconOnly}
+            mark={multiple && !iconOnly}
             onPick={() => pick(option.value)}
           />
         ))}
@@ -117,10 +119,12 @@ interface SegmentProps {
   /** Чип обрезает длинное название, полное в подсказке под указателем */
   full: boolean;
   onPick: () => void;
+  /** Галочка у выбранного: варианты, которых можно выбрать несколько */
+  mark: boolean;
 }
 
 /** Один вариант переключателя. Без подписи на экране её показывает подсказка. */
-function Segment({ option, kind, name, checked, required, disabled, busy, iconOnly, full, onPick }: SegmentProps) {
+function Segment({ option, kind, name, checked, required, disabled, busy, iconOnly, full, mark, onPick }: SegmentProps) {
   const [tip, hint] = useTip(iconOnly ? option.label : null, false);
   return (
     <>
@@ -128,6 +132,11 @@ function Segment({ option, kind, name, checked, required, disabled, busy, iconOn
         <input type={kind} className="pui-segment-input" name={name} value={option.value} checked={checked} required={required} disabled={disabled} aria-label={iconOnly ? option.label : undefined} onChange={onPick} />
         <span className="pui-segment" data-busy={busy || undefined}>
           <span className="pui-segment-label">
+            {mark && (
+              <span className="pui-segment-check" aria-hidden="true">
+                <Icon name="check" size={14} />
+              </span>
+            )}
             {option.start}
             {!iconOnly && <span className="pui-segment-text">{option.label}</span>}
             {!iconOnly && option.count !== undefined && <span className="pui-segment-count">{option.count}</span>}

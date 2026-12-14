@@ -22,6 +22,8 @@ import {
   tableText,
   whiteboardVotes,
   type WhiteboardChange,
+  type WhiteboardComment,
+  type WhiteboardCommentChange,
   type WhiteboardItem,
   type WhiteboardTemplate,
 } from "../src/ui/internal/wbModel.ts";
@@ -857,4 +859,123 @@ test("Whiteboard: из буфера обмена встают картинка, 
   await wait(120);
   expect(onChange).toHaveBeenCalledTimes(calls + 1);
   expect(lastItem()).toMatchObject({ type: "note", text: "Своя идея" });
+});
+
+// Комментарии на доске
+const typeInto = (area: HTMLTextAreaElement, value: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const enter = (area: HTMLTextAreaElement) => act(async () => void area.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter" })));
+const threads: WhiteboardComment[] = [
+  {
+    id: "thr001",
+    x: 120,
+    y: 80,
+    messages: [
+      { id: "m1", text: "Карелию берём в июле?", author: { name: "Марат Галеев" }, at: Date.UTC(2020, 5, 1, 9, 30) },
+      { id: "m2", text: "Да, после отпусков", author: { name: "Дарья Орлова" } },
+    ],
+  },
+  { id: "thr002", x: 500, y: 200, resolved: true, messages: [{ id: "m3", text: "Убрать лишний стикер", author: { name: "Дарья Орлова" } }] },
+];
+
+test("Whiteboard: инструмент «Комментарий» ставит метку в точку доски, отправка отдаёт новую ветку", async () => {
+  const changes: WhiteboardCommentChange[] = [];
+  await render(<Whiteboard ariaLabel="Летний выезд" items={items} onChange={() => {}} me={{ name: "Анна Орлова" }} comments={[]} onComment={(change) => void changes.push(change)} />);
+  expect(all(".pui-wb-pin, .pui-wb-thread")).toHaveLength(0);
+  await click($('.pui-wb-toolbar [aria-label="Комментарий (C)"]'));
+  expect(board().classList.contains("pui-wb-tool-comment")).toBe(true);
+  await tap(400, 300);
+  // Метка стоит в точке, инструмент вернулся к выбору: следующий щелчок вторую не поставит
+  const draft = $(".pui-wb-pin[data-draft]");
+  expect([draft.style.left, draft.style.top]).toEqual(["400px", "300px"]);
+  expect(board().classList.contains("pui-wb-tool-select")).toBe(true);
+  const window = $('.pui-wb-thread[role="dialog"]');
+  expect(text($(".pui-wb-thread-title", window))).toBe("Комментарий");
+  // У новой ветки нет ни сообщений, ни действий: только поле и «Закрыть»
+  expect(all(".pui-message, .pui-wb-thread-list", window)).toHaveLength(0);
+  expect(all(".pui-wb-thread-head button", window).map((button) => button.getAttribute("aria-label"))).toEqual(["Закрыть"]);
+  const area = $<HTMLTextAreaElement>("textarea", window);
+  expect(area.placeholder).toBe("Комментарий");
+  expect(all(".pui-message-input-compact", window)).toHaveLength(0);
+  expect($(".pui-message-input-start .pui-avatar", window)).toBeTruthy();
+  await typeInto(area, "Что с бюджетом?");
+  await enter(area);
+  expect(changes).toHaveLength(1);
+  expect(changes[0]).toMatchObject({ type: "add", x: 400, y: 300, text: "Что с бюджетом?" });
+  expect(changes[0]!.id).toMatch(/^\w{6,}$/);
+
+  // Клавиша C берёт инструмент, Esc закрывает окно ветки
+  await key("Escape");
+  expect(all(".pui-wb-thread, .pui-wb-pin")).toHaveLength(0);
+  await key("KeyC");
+  expect(board().classList.contains("pui-wb-tool-comment")).toBe(true);
+});
+
+test("Whiteboard: метка открывает ветку с сообщениями, ответ, «решено» и удаление уходят в onComment", async () => {
+  const changes: WhiteboardCommentChange[] = [];
+  await render(<Whiteboard ariaLabel="Летний выезд" items={items} onChange={() => {}} me={{ name: "Анна Орлова" }} comments={threads} onComment={(change) => void changes.push(change)} />);
+  const pins = all(".pui-wb-pin");
+  expect(pins.map((pin) => pin.getAttribute("aria-label"))).toEqual(["Комментарий: Марат Галеев, 2 сообщения", "Решённый комментарий: Дарья Орлова, 1 сообщение"]);
+  expect([pins[0]!.style.left, pins[0]!.style.top]).toEqual(["120px", "80px"]);
+  // Решённая ветка: серая метка с галочкой вместо аватара
+  expect(pins[1]!.hasAttribute("data-resolved")).toBe(true);
+  expect(all(".pui-avatar", pins[1])).toHaveLength(0);
+  expect(all(".pui-avatar", pins[0])).toHaveLength(1);
+
+  await click(pins[0]!);
+  expect(pins[0]!.getAttribute("aria-expanded")).toBe("true");
+  const window = $(".pui-wb-thread");
+  const rows = all(".pui-wb-thread-list > .pui-message", window).map(text);
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toContain("Карелию берём в июле?");
+  expect(rows[1]).toContain("Да, после отпусков");
+  expect(text(window)).toContain("Марат Галеев");
+  expect(text(window)).toContain("1 июн. 2020");
+  const area = $<HTMLTextAreaElement>(".pui-message-input-compact textarea", window);
+  expect(area.placeholder).toBe("Ответить");
+  await typeInto(area, "Тогда бронирую");
+  await enter(area);
+  await click($('[aria-label="Отметить решённым"]', window));
+  expect(changes).toEqual([
+    { type: "reply", id: "thr001", text: "Тогда бронирую" },
+    { type: "resolve", id: "thr001", resolved: true },
+  ]);
+
+  // Вторая метка открывает свою ветку, решённую можно вернуть в работу
+  await click(pins[1]!);
+  expect(text($(".pui-wb-thread-title"))).toBe("Решённый комментарий");
+  const back = $('.pui-wb-thread [aria-label="Вернуть в работу"]');
+  expect(back.getAttribute("aria-pressed")).toBe("true");
+  await click(back);
+  expect(changes.at(-1)).toEqual({ type: "resolve", id: "thr002", resolved: false });
+  // Esc в окне ветки закрывает его
+  await act(async () => void $(".pui-wb-thread").dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" })));
+  expect(all(".pui-wb-thread")).toHaveLength(0);
+});
+
+test("Whiteboard: доску, закрытую для правок, комментируют; без onComment ветки только читают", async () => {
+  const changes: WhiteboardCommentChange[] = [];
+  await render(<Whiteboard ariaLabel="Летний выезд" items={items} readOnly onChange={() => {}} me={{ name: "Анна Орлова" }} comments={threads} onComment={(change) => void changes.push(change)} />);
+  expect(all(".pui-wb-toolbar")).toHaveLength(0);
+  expect(text($(".pui-wb-locked-text"))).toBe("Только просмотр");
+  await click($('.pui-wb-locked [aria-label="Комментарий (C)"]'));
+  await tap(300, 300);
+  // Нажатие поставило метку, а не подвинуло доску
+  expect($(".pui-wb-world").style.transform).toBe("translate(0px, 0px) scale(1)");
+  const area = $<HTMLTextAreaElement>(".pui-wb-thread textarea");
+  await typeInto(area, "Проверьте сумму");
+  await enter(area);
+  expect(changes).toHaveLength(1);
+  expect(changes[0]).toMatchObject({ type: "add", x: 300, y: 300, text: "Проверьте сумму" });
+
+  await render(<Whiteboard key="read" ariaLabel="Летний выезд" items={items} comments={threads} />);
+  expect(all(".pui-wb-locked button")).toHaveLength(0);
+  await click(all(".pui-wb-pin")[0]!);
+  const window = $(".pui-wb-thread");
+  expect(all(".pui-message", window)).toHaveLength(2);
+  expect(all(".pui-message-input", window)).toHaveLength(0);
+  expect(all(".pui-wb-thread-head button", window).map((button) => button.getAttribute("aria-label"))).toEqual(["Закрыть"]);
 });

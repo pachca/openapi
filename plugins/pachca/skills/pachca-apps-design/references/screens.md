@@ -60,7 +60,7 @@ function Layout() {
 
 const root = createRootRoute({ component: Layout });
 
-// У раздела свой адрес, заметка лежит под ним: так вкладка остаётся выбранной и на экране заметки
+// У раздела свой адрес, заметка лежит под ним. Экран заметки рисует в шапке свой заголовок со стрелкой «Назад» вместо вкладок
 const home = createRoute({
   getParentRoute: () => root,
   path: "/",
@@ -96,11 +96,10 @@ export const TONES: Record<string, BadgeProps["tone"]> = { pending: "yellow", ap
 
 ## List
 
-The bar above a list or a table: the search and the filters on its left, the one main button in `actions`.
+The bar above a list or a table: the count and the filters on its left, the one main button in `actions`. The search is not in it: the search of a section stands in the app's header, `<SearchInput head value={query} onChange={setQuery} placeholder="Поиск заявок…" />` on the screen of the section, and never as a bare row on the grey background.
 
 ```tsx
 export function ToolbarExample() {
-  const [query, setQuery] = useState("");
   const [state, setState] = useState<"open" | "done">("open");
   return (
     <Toolbar
@@ -110,7 +109,8 @@ export function ToolbarExample() {
         </Button>
       }
     >
-      <SearchInput value={query} onChange={setQuery} placeholder="Поиск заявок…" />
+      {/* Поиск в эту строку не ставят: он стоит в шапке экрана, `search` у `Page` или `head` у `SearchInput` */}
+      <Text strong>Заявок: 24</Text>
       <Segments
         hideLabel
         label="Состояние"
@@ -233,7 +233,7 @@ export function FileInputExample() {
 
 ## Record
 
-A screen of one record at its own address is `src/screens/Note.tsx` of the template: a narrow `Page` inside the shared one, `<Loading />` while the query is `undefined`, an `Empty` with the way back when the record is gone, deleting that asks `confirm` and then goes to the list. The way back is `back` of the card: a grey arrow left of its title, as on a bot's page in Pachca. One rare action is an `IconButton` in `actions` of the card, several go into a `Menu` with `trigger={<IconButton icon="ellipsis" label="Действия" />}`. A link or a deletion at the bottom of a card of settings goes into its `footer`: full-width `ghost` rows under a line, red with `danger`. The fields are `Facts`: an empty value shows as «—». The address of a file lives a few minutes, so it is asked for at the click: `pachca.download(await pachca.query(api.<module>.fileUrl, { id }))`.
+A screen of one record at its own address is `src/screens/Note.tsx` of the template: a narrow `Page` inside the shared one, `<Loading />` while the query is `undefined`, an `Empty` with the way back when the record is gone, deleting that asks `confirm` and then goes to the list. Its `title`, `back` and `actions` take the app's header in place of the tabs: the back arrow, the record's name and its buttons, as on a bot's page in Pachca; a `Card` has no back arrow. One rare action is an `IconButton` in `actions`, several go into a `Menu` with `trigger={<IconButton icon="ellipsis" label="Действия" />}`. A link or a deletion at the bottom of a card of settings goes into its `footer`: full-width `ghost` rows under a line, red with `danger`. The fields are `Facts`: an empty value shows as «—». The address of a file lives a few minutes, so it is asked for at the click: `pachca.download(await pachca.query(api.<module>.fileUrl, { id }))`. Editing the record in the panel it was opened in and the comments under it: [record.md](record.md).
 
 ```tsx
 export function FactsExample() {

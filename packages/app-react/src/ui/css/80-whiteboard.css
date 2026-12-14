@@ -24,7 +24,7 @@
   .pui-wb-panning, .pui-wb-panning * { cursor: grabbing !important; }
   .pui-wb-tool-note, .pui-wb-tool-stamp, .pui-wb-tool-table { cursor: copy; }
   .pui-wb-tool-text { cursor: text; }
-  .pui-wb-tool-shape, .pui-wb-tool-line, .pui-wb-tool-draw, .pui-wb-tool-section { cursor: crosshair; }
+  .pui-wb-tool-shape, .pui-wb-tool-line, .pui-wb-tool-draw, .pui-wb-tool-section, .pui-wb-tool-comment { cursor: crosshair; }
   .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column:has(> .pui-wb:only-child) { flex: 1 1 0; min-height: 0; max-width: none; padding: 0; }
   .pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column > .pui-wb:only-child { flex: 1 1 0; height: auto; min-height: 0; border: 0; border-radius: 0; }
 
@@ -142,7 +142,26 @@
   :is(.pui-wb-tool, .pui-wb-bar .pui-icon-button)[aria-pressed="true"], .pui-wb-bar .pui-icon-button[aria-expanded="true"] { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
   /* Доска закрыта для правок: на месте панели инструментов сказано почему её нет */
   .pui-wb-locked { bottom: 12px; left: 50%; gap: 6px; padding: 8px 14px 8px 12px; color: var(--pui-muted); font-size: 14px; line-height: 20px; white-space: nowrap; transform: translateX(-50%); }
+  .pui-wb-locked-text { display: flex; align-items: center; gap: 6px; }
+  /* С кнопкой «Комментарий» плашка той же высоты, что панель инструментов */
+  .pui-wb-locked:has(> .pui-wb-tool) { gap: 2px; padding: 4px 4px 4px 12px; }
   .pui-wb-sep { flex: none; align-self: stretch; width: 1px; margin: 6px 4px; background: var(--pui-border); }
+  /* Комментарии. Метка 36 с аватаром 28 стоит над точкой доски, острый угол внизу слева показывает на неё;
+     с масштабом доски не растёт. Решённая ветка: серая метка с галочкой */
+  .pui-wb-pin { position: absolute; z-index: 2; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--pui-border); border-radius: 50% 50% 50% 4px; background: var(--pui-card); box-shadow: var(--pui-shadow-popover), var(--pui-shadow-md); color: var(--pui-muted); font: inherit; cursor: pointer; transform: translateY(-100%); }
+  .pui-wb-pin[data-resolved] { width: 28px; height: 28px; background: var(--pui-background-secondary); box-shadow: none; }
+  .pui-wb-pin[data-draft] { cursor: default; }
+  .pui-wb-pin:is([aria-expanded="true"], [data-draft]) { border-color: var(--pui-focus); }
+  .pui-wb-pin:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: 1px; }
+  /* Окно ветки 320: шапка с действиями, сообщения с прокруткой внутри, поле ответа с аватаром. Место считает компонент */
+  .pui-wb-thread { position: absolute; z-index: 4; display: flex; flex-direction: column; width: 320px; max-height: min(440px, calc(100% - 16px)); border: 1px solid var(--pui-border); border-radius: var(--pui-radius-l); background: var(--pui-card); box-shadow: var(--pui-shadow-popover), var(--pui-shadow-md); }
+  .pui-wb-thread[data-narrow] { top: 8px; right: 8px; left: 8px; width: auto; }
+  .pui-wb-thread-head { display: flex; flex: none; align-items: center; gap: 2px; min-height: 44px; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--pui-border); }
+  .pui-wb-thread-title { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--pui-foreground); font-size: 14px; font-weight: 500; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-wb-thread-head .pui-icon-button[aria-pressed="true"] { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
+  .pui-wb-thread-list { flex: 1 1 auto; min-height: 0; padding-top: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; user-select: text; -webkit-user-select: text; }
+  .pui-wb-thread-list > .pui-message { padding: 6px 16px 6px 12px; border-radius: 0; }
+  .pui-wb-thread-input { flex: none; margin: 12px; }
   .pui-wb-options { bottom: 64px; left: 50%; gap: 2px; max-width: calc(100% - 16px); padding: 4px; overflow-x: auto; transform: translateX(-50%); scrollbar-width: none; }
   .pui-wb-option { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--pui-radius-s); background: transparent; color: var(--pui-foreground); font: inherit; cursor: pointer; }
   .pui-wb-option[aria-pressed="true"] { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
@@ -171,7 +190,7 @@
   .pui-wb-bar-row { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; }
   @media (hover: hover) {
     :is(.pui-wb-option:enabled, .pui-wb-zoom-value):hover { background: color-mix(in oklab, var(--pui-foreground) 6%, transparent); }
-    .pui-wb-plus:hover, .pui-wb-grip:hover { border-color: var(--pui-focus); color: var(--pui-foreground-primary); }
+    .pui-wb-plus:hover, .pui-wb-grip:hover, .pui-wb-pin:hover:not([data-draft]) { border-color: var(--pui-focus); color: var(--pui-foreground-primary); }
     .pui-wb-grow:hover { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
     .pui-wb-option[aria-pressed="true"]:hover { background: var(--pui-primary-soft); }
   }
@@ -228,6 +247,9 @@
     .pui-wb-option-text { width: auto; }
     .pui-wb-options-grid { width: calc(8 * 36px + 7 * 2px + 10px); }
     .pui-wb-plus { width: 28px; height: 28px; }
+    /* Место нажатия метки комментария 44 */
+    .pui-wb-pin::after { position: absolute; inset: -4px; content: ""; }
+    .pui-wb-pin[data-resolved]::after { inset: -8px; }
     .pui-wb-grow[data-side="bottom"] { height: 24px; }
     .pui-wb-grow[data-side="right"] { width: 24px; }
     .pui-wb-grip[data-axis="col"] { width: 36px; height: 22px; }

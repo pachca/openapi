@@ -86,6 +86,36 @@ export type WhiteboardChange =
   | { type: "set"; id: string; patch: Partial<Omit<WhiteboardItem, "id" | "type" | "author">> }
   | { type: "remove"; id: string };
 
+/** Сообщение ветки комментариев. */
+export interface WhiteboardCommentMessage {
+  id: string;
+  text: string;
+  /** Кто написал: аватар и имя над текстом */
+  author?: WhiteboardPerson;
+  /** Когда написали, время в миллисекундах: сегодня показано часами, раньше днём */
+  at?: number;
+}
+
+/** Ветка комментариев на доске: метка в точке доски и сообщения под ней. */
+export interface WhiteboardComment {
+  /** Ключ ветки. Новой ветке его придумывает доска и отдаёт в `onComment` */
+  id: string;
+  /** Точка доски, на которую показывает метка */
+  x: number;
+  y: number;
+  /** Вопрос решён: метка серая с галочкой */
+  resolved?: boolean;
+  /** Сообщения по порядку, первое открыло ветку */
+  messages: readonly WhiteboardCommentMessage[];
+}
+
+/** Действие с веткой комментариев: новая ветка в точке, ответ, отметка «решено», удаление ветки. */
+export type WhiteboardCommentChange =
+  | { type: "add"; id: string; x: number; y: number; text: string }
+  | { type: "reply"; id: string; text: string }
+  | { type: "resolve"; id: string; resolved: boolean }
+  | { type: "remove"; id: string };
+
 export interface Rect {
   x: number;
   y: number;

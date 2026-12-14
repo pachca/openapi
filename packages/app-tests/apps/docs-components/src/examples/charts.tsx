@@ -187,7 +187,7 @@ export function BarListExample() {
         max={3}
         moreLabel={(count) => `и ещё ${count}`}
         items={[
-          { label: "Грузинская кухня", value: 11, icon: "trophy", tone: "green" },
+          { label: "Грузинская кухня", value: 11, icon: "trophy", tone: "yellow" },
           { label: "Итальянская кухня", value: 7, icon: "check", tone: "blue" },
           { label: "Азиатская кухня", value: 4 },
           { label: "Бургеры", value: 2 },

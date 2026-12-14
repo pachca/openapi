@@ -130,6 +130,25 @@ const boards: Board[] = [
   { id: 5, title: "Темы для январского митапа", author: "1", touched: ago(200) },
   { id: 6, title: "Летний выезд: сравнение вариантов", author: "2", touched: ago(1) },
 ];
+/** Ветка комментариев в том виде, в каком её отдаёт `comments.list`. */
+interface Thread {
+  id: string;
+  x: number;
+  y: number;
+  resolved: boolean;
+  messages: { id: string; text: string; author: { name: string }; at: number }[];
+}
+const said = (userId: string, text: string, hours: number) => ({ id: key(), text, author: by(userId), at: ago(hours) });
+const threads = new Map<number, Thread[]>([
+  [
+    1,
+    [
+      { id: key(), x: 440, y: 200, resolved: false, messages: [said("3", "Домики на сорок человек точно есть? В прошлом году мест хватило впритык", 5), said("2", "Да, уточнил у базы: сорок два места и баня на всех", 4.5), said("5", "Тогда голосую за Карелию", 0.3)] },
+      { id: key(), x: 900, y: 330, resolved: true, messages: [said("4", "Селигер уберём? За него один голос", 26), said("2", "Оставим до пятницы, потом закрою голосование", 25)] },
+    ],
+  ],
+  [4, [{ id: key(), x: 430, y: 200, resolved: false, messages: [said("1", "Импорт из таблицы успеваем к релизу?", 60)] }]],
+]);
 /** Адреса картинок, загруженных в этом окне: в Пачке их выдаёт `ctx.files.url`. */
 const uploaded = new Map<string, string>();
 const store = new Map<number, Item[]>([
@@ -219,6 +238,20 @@ export default definePreview(api, {
         store.set(Number(board), [...items.values()]);
       },
     },
+    comments: {
+      list: ({ board }) => threads.get(Number(board)) ?? [],
+      change: ({ board, change }, { actor }) => {
+        const all = [...(threads.get(Number(board)) ?? [])];
+        const at = all.findIndex((thread) => thread.id === change.id);
+        const message = () => ({ id: key(), text: change.text ?? "", author: by(actor.id), at: Date.now() });
+        if (change.type === "add" && at < 0) all.push({ id: change.id, x: change.x ?? 0, y: change.y ?? 0, resolved: false, messages: [message()] });
+        else if (at < 0) return fail("not_found", "Ветку комментариев уже удалили", 404);
+        else if (change.type === "reply") all[at] = { ...all[at]!, messages: [...all[at]!.messages, message()] };
+        else if (change.type === "resolve") all[at] = { ...all[at]!, resolved: !!change.resolved };
+        else if (change.type === "remove") all.splice(at, 1);
+        threads.set(Number(board), all);
+      },
+    },
     share: {
       chats: [
         { value: "1", label: "Продукт" },
@@ -247,7 +280,8 @@ export default definePreview(api, {
     { path: "/boards/2", name: "retro" },
     { path: "/boards/3", name: "flowchart" },
     { path: "/boards/6", name: "table" }, // таблица с шапкой, картинка и стикер с итогом
-    { path: "/boards/4", name: "locked" }, // только просмотр: панели инструментов нет
+    { path: "/boards/1", name: "comments", click: ["Комментарий: Дарья Орлова, 3 сообщения"] }, // ветка у метки: сообщения и поле ответа
+    { path: "/boards/4", name: "locked" }, // только просмотр: панели инструментов нет, комментарий оставить можно
     { path: "/boards/5", name: "empty" }, // пустая доска зовёт начать с шаблона
     { path: "/boards/5", name: "empty-results", click: ["Что ещё сделать с доской", "Итоги голосования"] },
     { path: "/boards/1", name: "busy", data: { items: { list: busy } } }, // 150 элементов

@@ -12,3 +12,20 @@ export const PageHeadContext = createContext<PageHead | null>(null);
 
 /** Шапка экрана вокруг. `null` вне `Page` с заголовком. */
 export const usePageHead = (): PageHead | null => useContext(PageHeadContext);
+
+/** Шапка внешнего экрана `Page` для того, что стоит в его содержимом: экран раздела с заголовком рисует в ней свою шапку вместо общей, а `SearchInput` с `head` встаёт в её строку. */
+export interface PageAround {
+  /** Колонка содержимого внешнего экрана: `Page`, что стоит прямо в ней, это экран раздела целиком */
+  column: HTMLElement | null;
+  /** Шапка, отданная экрану раздела. `null`, пока её никто не занял */
+  head: HTMLElement | null;
+  /** Место поиска в шапке. `null`, пока шапка его не нарисовала */
+  search: HTMLElement | null;
+  /** Занять шапку целиком (`search` говорит, что в ней будет поиск) или место поиска. Шапка держит место, пока оно кому-то нужно. Возвращает отказ */
+  take: (part: "head" | "search", search?: boolean) => () => void;
+}
+
+export const PageAroundContext = createContext<PageAround | null>(null);
+
+/** Внешний экран вокруг. `null` вне `Page`. */
+export const usePageAround = (): PageAround | null => useContext(PageAroundContext);

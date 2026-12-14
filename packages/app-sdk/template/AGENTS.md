@@ -437,21 +437,23 @@ const { theme } = usePachca();                          // "light" | "dark", м�
     SettingsScreen  настройки                                      ChatScreen      переписка
     States          загрузка, пусто, ошибка, нет прав
 
-    Экран     Page(title, back, search, tabs, actions, width: full | narrow), Toolbar(actions), Card(title, description, actions, back,
+    Экран     Page(title, back, search, tabs, actions, width: full | narrow), Toolbar(actions), Card(title, description, actions,
               footer, onClick), Heading(level, actions, below, description, media), Text(tone, size, lines), Stack,
               Row(justify, align), Grid(min), Divider, Split(aside, footer, narrow: below | above | hidden) две колонки экрана записи:
               главная и боковая 320 справа (сводка, участники, предпросмотр формы), в Page во всю ширину; в узком окне боковая
               встаёт под главную, над ней или прячется
-    Разделы   NavTabs(items: { label, render: <Link to="/notes" />, count }[]) по адресам, Tabs(ariaLabel, value, onChange, items, search) внутри экрана,
+    Разделы   NavTabs(items: { label, render: <Link to="/notes" />, count }[]) по адресам, Tabs(ariaLabel, value, onChange, items, search) в панели Sheet и на экране без вкладок разделов (под NavTabs второй ряд вкладок не ставят: там Segments),
               раскрываются нажатием Accordion(items: { id, title, meta, icon, children }[], single) и Collapsible(title, meta),
               Breadcrumb(items: { label, render }[]) путь к записи, Sidebar(ariaLabel, items: { value, label, icon, count, render }[] или группы
               { title, items, collapsible, defaultOpen }, value, onChange, header, footer, collapsed, onCollapsedChange) боковое меню
               разделов с содержимым в children,
               Carousel(ariaLabel, slideWidth) лента карточек, листается полосой прокрутки и пальцем
-    Отбор     Segments(value, onChange, options, multiple) над списком, SearchInput(value, onChange, filter). В Toolbar слева
-              поиск и фильтры Select variant="filter", а Segments одним блоком рядом с ними ставьте справа, в actions. Число записей
-              это <Text> первым слева. Чипы (Segments variant="chips") кладите прямо в Toolbar: они переносятся на ряды, а кнопки
-              справа остаются в первой строке
+    Отбор     Segments(value, onChange, options, multiple) над списком, SearchInput(value, onChange, filter, head). Поиск раздела
+              стоит в шапке: search у Page, а на экране раздела <SearchInput head />, он рисуется в шапке приложения между
+              вкладками и кнопками. На сером фоне экрана и в Toolbar поиск не ставят, внутри Card можно. В Toolbar слева
+              число записей (<Text> первым) и фильтры Select variant="filter", а Segments одним блоком рядом с ними
+              ставьте справа, в actions. Чипы (Segments variant="chips") кладите прямо в Toolbar: они переносятся на ряды,
+              а кнопки справа остаются в первой строке
     Список    List(ariaLabel, empty, hasMore, onLoadMore, more: scroll | button, plain) с <ListItem title badge description meta start end
               onClick render />, Pagination(page, pages, onPageChange), LoadMore(hasMore, onLoadMore, more) после сетки карточек
     Таблица   Table(ariaLabel, rows, rowKey, columns: { title, header, cell, align, hideWhenNarrow, sortBy }[], onOpen | rowLink, rowActions,
@@ -469,9 +471,10 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               из буфера обмена встаёт по варианту на строку; с correct и required форма не уйдёт, пока не отмечен
               правильный ответ.
               BarList(ariaLabel, items: { label, value?, icon?, tone? }[], total, max, moreLabel) рейтинг полосками: итоги
-              опроса на карточке в списке, отделы в сводке; у строки без value только название, итоги ещё скрыты
+              опроса на карточке в списке, отделы в сводке; у строки без value только название, итоги ещё скрыты;
+              tone blue с icon check это свой вариант, green с circle-check верный ответ, yellow с trophy победитель
     Холст     Whiteboard(ariaLabel, items: WhiteboardItem[] | undefined, onChange(changes), me, readOnly, stamps, templates, people,
-              onUpload) общая доска для штурма, ретро и схем: стикеры с автором, надписи, фигуры, прямые и ломаные стрелки,
+              onUpload, comments, onComment) общая доска для штурма, ретро и схем: стикеры с автором, надписи, фигуры, прямые и ломаные стрелки,
               таблицы, картинки, рисунок от руки, области, штампы-эмодзи; инструменты, связи кнопкой «+», выравнивание,
               буфер обмена, отмена и масштаб у неё свои. items это строки таблицы { id, type, x, y, … },
               onChange приходит раз на действие с add | set | remove: одна мутация на вызов, ключ элемента придумывает
@@ -479,13 +482,18 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               с onUpload(file): верните ключ файла из pachca.files.upload, доска положит его в image; адрес показа src
               подставляйте в элемент при чтении (ctx.files.url), в onChange он не приходит. Штамп на стикере это голос:
               whiteboardVotes(items, section?) считает их, applyWhiteboardChanges(items, changes) даёт список для
-              withOptimisticUpdate. Одна в Page занимает весь экран. WhiteboardPreview(items, ariaLabel) миниатюра в карточке
+              withOptimisticUpdate. Комментарии: comments это ветки { id, x, y, resolved, messages: { id, text, author, at }[] },
+              на доске они метками с аватаром автора, по нажатию открывается ветка с ответами; с onComment(change) на доске
+              есть инструмент «Комментарий» (C), change приходит как add (новая ветка в точке, ключ придумывает доска) |
+              reply | resolve | remove: одна мутация на вызов, комментируют и доску с readOnly. Одна в Page занимает весь экран. WhiteboardPreview(items, ariaLabel) миниатюра в карточке
               списка досок. WhiteboardTemplateInput(templates, value, onChange) поле формы новой доски с выбором шаблона,
               copyWhiteboardItems(items) его элементы с новыми ключами. Целиком: пример whiteboard
     Запись    Facts(items: { label, value, icon?, copy?, hideLabel? }[]): icon только короткому значению (сумма, срок, статус),
               длинному тексту, сотруднику, картинке и меткам без значка. SettingsRow(title, description, start?, below?) строка
               настроек: Switch, Select, Button и Person встают справа, Textarea, CopyField, RadioGroup, несколько Checkbox, Form
-              и List сами под текстом, below опускает вниз и Input; start это Avatar 48 у шапки с названием,
+              и List сами под текстом, below опускает вниз и Input; start это Avatar 48 у шапки с названием; кнопки в
+              строке настроек и в actions у Card обычного размера, без size="sm"; несколько текстовых настроек одной
+              записи (название, пояснение) это одна Form в Card с одной кнопкой «Сохранить», а не кнопка у каждого поля,
               Stat(label, value, aside, hint, progress, trend, change, info, onClick, render): aside серая подпись рядом с числом,
               trend линия под ним во всю ширину, change={{ value, label, better }} строка «↗ +12% к прошлому периоду»
               (better "up" или "down" красит её зелёным и красным, без него серая, value null «Мало данных для сравнения»),
@@ -515,7 +523,11 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               language угадает сам
     Переписка Message(name, src, icon, bot, presence, time, state: sending | failed, onRetry, onDelete) плоская строка,
               сообщения вплотную в MessageList(ariaLabel, height: число | fill, onReachTop) лента, едет за новым, fill на весь
-              экран-переписку, MessageDivider(tone) дата прямо в ленте прилипает к верху, primary граница «Новые сообщения», Gallery(ariaLabel,
+              экран-переписку, MessageDivider(tone) дата прямо в ленте прилипает к верху, primary граница «Новые сообщения»,
+              MessageInput(onSend, placeholder, actions, compact, start, value, onChange, maxLength) поле сообщения или
+              комментария с кнопкой отправки внутри: Enter отправляет, Shift+Enter переносит строку, в actions значки
+              IconButton («Прикрепить файл», «Упомянуть»); под комментариями к записи compact (одна строка, пока поле пустое)
+              и start с Avatar автора. Отдельные Textarea и кнопку «Отправить» для переписки не собирают. Gallery(ariaLabel,
               images: { src, alt, width, height }[], onDownload) картинки сообщения, по нажатию открываются крупно с листанием и
               увеличением, onOpen своё действие взамен, Lightbox(files: { src, name, kind }[], defaultIndex, onClose, onDownload)
               файлы крупно: картинки, видео, звук, HTML без скриптов, Markdown, текст и код, вид по расширению name, прочее
@@ -547,7 +559,9 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               Segments(value, onChange, multiple, wrap, variant: segments | chips): переключатель вида («Карточки», «Таблица») или
               периода от двух вариантов, с multiple несколько (дни недели), хотя бы один выбран всегда; у варианта start (значок
               или Avatar size 20) и count, с iconOnly только значки (label подсказка); сегментами в ряд (segments) до шести
-              коротких вариантов, больше variant="chips", несколько сразу (multiple) всегда чипами;
+              коротких вариантов, больше variant="chips", несколько сразу (multiple) всегда чипами, у выбранных слева
+              галочка; чипы переносятся на ряды, wrap={false} им не ставят: в узком окне чипы в Toolbar сами идут одним
+              рядом, что прокручивается вбок, и закреплённая строка фильтров не занимает пол-экрана;
               «включено или выключено» это Switch
     Ответ     Dialog(title, actions, onClose), Sheet(title, description, onClose, headerActions, footer) панель справа,
               Drawer(title, onClose, actions) панель снизу для короткого выбора (в широком окне карточка по центру), Command(ariaLabel, items: { id, label, icon, keys,
@@ -559,19 +573,23 @@ const { theme } = usePachca();                          // "light" | "dark", м�
 - Шапка `Page`: без `title` вкладки слева, справа от них `search` и `actions`, одна строка; с `title` две строки, сверху заголовок, поиск и
   кнопки, ниже вкладки. Вкладки и кнопки в одной строке, вкладки при тесноте прокручиваются. В узком окне поиск уходит строкой под
   вкладки на всю ширину, а без `title` и вкладок остаётся в одной строке с кнопками: такой шапке дайте
-  `<SearchInput placeholder="Поиск заявок…" />`, больше нигде не написано, что ищут. Значками там становятся кнопки с `narrowIcon`,
+  `<SearchInput placeholder="Поиск заявок…" />`, больше нигде не написано, что ищут. Поиск одного раздела ставит сам его экран:
+  `<SearchInput head value={search} onChange={setSearch} placeholder="Заявка или автор…" />` встаёт в ту же шапку и пропадает,
+  когда сотрудник уходит из раздела. Без подложки, строкой на сером фоне экрана, поиск не ставят: либо шапка, либо `Card`. Значками там становятся кнопки с `narrowIcon`,
   а в шапке без `title` (не шире 700 пикселей) любые кнопки, если значок есть у каждой. В сайдбаре рядом с заголовком помещаются две
   кнопки-значка, остальное в `Menu`.
-- Общий `Page` с `NavTabs` один, в корне роутера. Списки, таблицы, доски и витрины во всю ширину. Экран одной
-  записи, настроек или формы оборачивает себя во вложенный `<Page width="narrow">` (колонка 800 пикселей по центру): он только
-  сужает колонку. На компьютере Пачка не рисует над приложением шапку, только кнопки «⋯ ✕» в углу, название приложения в шапке есть
+- Общий `Page` с `NavTabs` один, в корне роутера, и шапка у приложения одна. Списки, таблицы, доски и витрины во всю ширину. Экран
+  настроек или формы оборачивает себя во вложенный `<Page width="narrow">` (колонка 800 пикселей по центру): без `title` он только
+  сужает колонку. Второй ряд вкладок под вкладками шапки не ставят: списки внутри раздела («Ждут решения», «Решённые») переключают
+  кнопки `<Segments hideLabel label="Какие заявки показать" />` первой строкой экрана. На компьютере Пачка не рисует над приложением шапку, только кнопки «⋯ ✕» в углу, название приложения в шапке есть
   лишь в мобильном приложении. `title` у `Page` и `Card` называет раздел или запись, а не приложение. Кнопка `primary` на экране
   одна, у календаря она в его `actions`.
 - У раздела свой адрес, `/` переводит на первый (`beforeLoad: () => { throw redirect({ to: "/notes" }) }`), запись лежит под ним
-  (`/notes/$id`): так вкладка `<Link to="/notes" />` выбрана и на записи. Вкладка на `/` выбрана только на `/`.
-- На экране записи назад ведёт `back={<Link to="/notes" />}` у `Card`: серая стрелка слева от заголовка. Когда вкладок разделов над
-  записью нет и экран длинный, шапку ему даёт `<Page title="Опрос" back={<Link to="/" />}>`: стрелка стоит в шапке, строки при
-  прокрутке не уходят под кнопки Пачки «⋯ ✕», а у `Card` тогда нет ни заголовка, ни `back`. Одно редкое действие это
+  (`/notes/$id`). Вкладка на `/` выбрана только на `/`.
+- Экран одной записи (заметка, заявка, настройки одного типа) занимает шапку приложения: `<Page width="narrow" title="Заметка"
+  back={<Link to="/notes" />} actions={…}>` внутри общего `Page` ставит на место вкладок стрелку «Назад», название записи и её
+  кнопки, а когда сотрудник уходит с экрана, вкладки возвращаются. Стрелки «Назад» у `Card` нет, второй шапки под вкладками тоже:
+  так строки при прокрутке не уходят под кнопки Пачки «⋯ ✕». Одно редкое действие это
   `IconButton`, несколько в `Menu` со значком `ellipsis`. Ссылка или удаление внизу карточки записи или настроек это `footer` с
   `<Button variant="ghost" icon="trash" danger>`: строка во всю ширину под чертой. Такая же строка стоит внизу панели записи, в
   `footer` у `Sheet`. `variant="ghost"` всегда во всю ширину, а `danger` у обычной кнопки заливает её красным.
@@ -609,7 +627,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   `text` (надпись вместо `title`, например комментарий; `title` остаётся в подсказке): день `"2026-12-02"`, время
   `"2026-12-02T14:30"` без пояса, так и храните. Запрос берёт неделю или месяц по индексу равенством (у записи поле дня или
   месяца, многодневная кладёт строку на каждый месяц). `onSlotClick` и `onDayClick` открывают форму, мутация отказывает при
-  пересечении. Поиск и фильтры ставят `Toolbar` над календарём.
+  пересечении. Фильтры ставят `Toolbar` над календарём, поиск стоит в шапке экрана.
 - Длинное описание: `<ExpandableText><Markdown text={…} /></ExpandableText>`. Цепочку согласующих на записи рисует `Steps`: состояния
   `done`, `current`, `waiting`, `rejected`, `skipped`, причина отказа в `note`.
 - Карточка записи. Подробности, после которых сотрудник вернётся туда же (карточка доски, строка таблицы, бронь в календаре),

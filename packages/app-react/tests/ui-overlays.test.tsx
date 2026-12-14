@@ -9,6 +9,7 @@ import { Dialog } from "../src/ui/Dialog.tsx";
 import { IconButton } from "../src/ui/IconButton.tsx";
 import { Kbd } from "../src/ui/Kbd.tsx";
 import { Menu } from "../src/ui/Menu.tsx";
+import { MessageInput } from "../src/ui/MessageInput.tsx";
 import { NavTabs } from "../src/ui/NavTabs.tsx";
 import { Page } from "../src/ui/Page.tsx";
 import { Popover } from "../src/ui/Popover.tsx";
@@ -1031,4 +1032,40 @@ test("IconButton danger: красный значок при любом tone", as
     </>,
   );
   assert.deepEqual(all("button").map((one) => one.className), ["pui-icon-button pui-icon-button-md pui-icon-button-danger", "pui-icon-button pui-icon-button-lg pui-icon-button-danger"]);
+});
+
+test("MessageInput: пока промис не завершился, кнопка крутится и второй раз не отправить; отказ оставляет текст и показывает уведомление", async () => {
+  let finish: (error?: Error) => void = () => {};
+  const onSend = vi.fn(() => new Promise<void>((resolve, reject) => (finish = (error) => (error ? reject(error) : resolve()))));
+  await render(<MessageInput onSend={onSend} />);
+  const area = $("textarea") as HTMLTextAreaElement;
+  assert.equal(area.getAttribute("aria-label"), "Сообщение");
+  const write = (value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const enter = () => act(async () => void area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+  await write("Счёт оплачен");
+  await enter();
+  const button = $(".pui-message-input-send") as HTMLButtonElement;
+  assert.equal(button.getAttribute("aria-busy"), "true");
+  assert.equal(button.disabled, true);
+  // Сначала значок улетает (кнопка остаётся синей), потом на его месте крутится ожидание
+  assert.equal(button.getAttribute("data-flying"), "");
+  assert(button.querySelector(".pui-message-input-plane"));
+  await act(async () => void (await new Promise((done) => setTimeout(done, 340))));
+  assert.equal(button.getAttribute("data-flying"), null);
+  assert(button.querySelector(".pui-spinner"));
+  await enter();
+  assert.equal(onSend.mock.calls.length, 1);
+  assert.equal(area.value, "Счёт оплачен");
+  await act(async () => finish(new Error("нет")));
+  assert.equal(area.value, "Счёт оплачен");
+  assert.equal(button.getAttribute("aria-busy"), null);
+  assert.deepEqual(toasts(), ["Не получилось. Повторите"]);
+  await enter();
+  await act(async () => finish());
+  assert.equal(onSend.mock.calls.length, 2);
+  assert.equal(area.value, "");
 });

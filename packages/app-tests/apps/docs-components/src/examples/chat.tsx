@@ -14,6 +14,10 @@ import {
   Stack,
   toast,
   ActivityLog,
+  MessageInput,
+  IconButton,
+  Avatar,
+  Card,
 } from "@pachca/app-react/ui";
 
 export function MessageExample() {
@@ -74,6 +78,40 @@ export function MessageListExample() {
       <Message name="Дарья Титова" time="10:42">Все заявки за вчера согласованы</Message>
       <Message time="10:43">Счета передала в бухгалтерию</Message>
     </MessageList>
+  );
+}
+
+/** Комментарии к задаче: сообщения в карточке, под ними поле ответа. Пустое поле это одна строка рядом с аватаром автора. */
+export function MessageInputExample() {
+  const [sent, setSent] = useState<string[]>([]);
+  return (
+    <Card title="Комментарии">
+      <Stack gap={4}>
+        <Message name="Игорь Смирнов" time="10:40">
+          Макет экрана настроек готов, посмотрите до пятницы
+        </Message>
+        <Message name="Дарья Титова" time="10:42">
+          Посмотрела: в узком окне кнопка уезжает под текст
+        </Message>
+        {sent.map((text, index) => (
+          <Message key={index} name="Анна Орлова" time="10:44">
+            {text}
+          </Message>
+        ))}
+        <MessageInput
+          compact
+          placeholder="Комментарий к задаче"
+          start={<Avatar name="Анна Орлова" size={36} decorative />}
+          actions={
+            <>
+              <IconButton icon="paperclip" label="Прикрепить файл" onClick={() => toast("Открыли выбор файла")} />
+              <IconButton icon="at-sign" label="Упомянуть" onClick={() => toast("Открыли список сотрудников")} />
+            </>
+          }
+          onSend={(text) => setSent((list) => [...list, text])}
+        />
+      </Stack>
+    </Card>
   );
 }
 

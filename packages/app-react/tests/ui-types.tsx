@@ -90,7 +90,7 @@ export function Types() {
       <Button variant="danger">Удалить</Button>
       {/* @ts-expect-error у переключателя красного вида нет */}
       <Segments danger multiple label="Дни" value={["a"]} onChange={() => {}} options={{ a: "А", b: "Б" }} />
-      <Card title="Заявка" back={<a href="/requests" />} footer={<Button variant="ghost" icon="book-open">Документация</Button>} />
+      <Card title="Заявка" footer={<Button variant="ghost" icon="book-open">Документация</Button>} />
       <NumberInput label="Дни" {...form.field("days")} />
       {/* @ts-expect-error поле числа не для строки */}
       <NumberInput label="Название" {...form.field("title")} />

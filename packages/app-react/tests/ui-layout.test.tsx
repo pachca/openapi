@@ -468,29 +468,128 @@ test("Card: onClick и render без title предупреждают автор
   expect(warn.mock.calls).toEqual([["@pachca/app-react/ui: Card: onClick и render работают только вместе с title. Без заголовка карточка не открывается"]]);
 });
 
-test("Card: back ставит ссылку «Назад» слева от заголовка", async () => {
-  await show(<Card title="Заявка" description="№ 14" back={<a href="/requests" />} actions={<Button>Изменить</Button>} />);
-  const back = $<HTMLAnchorElement>(".pui-card-head > .pui-card-lead > a.pui-icon-button.pui-card-back");
-  expect(back.getAttribute("aria-label")).toBe("Назад");
-  expect(back.getAttribute("href")).toBe("/requests");
-  expect(back.nextElementSibling?.classList.contains("pui-card-heading")).toBe(true);
-  expect(back.nextElementSibling?.textContent).toBe("Заявка№ 14");
-  const card = $("section");
-  expect(el.querySelector(`#${CSS.escape(card.getAttribute("aria-labelledby")!)}`)?.textContent).toBe("Заявка");
-  // Без back разметка шапки прежняя
-  await show(<Card title="Заявка" />);
-  expect(el.querySelector(".pui-card-lead")).toBeNull();
-  expect($(".pui-card-head > .pui-card-heading").textContent).toBe("Заявка");
+test("Card: стрелки «Назад» у карточки нет, назад ведёт шапка экрана", async () => {
+  await show(<Card title="Заявка" description="№ 14" actions={<Button>Изменить</Button>} />);
+  expect($(".pui-card-head > .pui-card-heading").textContent).toBe("Заявка№ 14");
+  expect(el.querySelector(".pui-card-head a, .pui-card-head .pui-icon-button")).toBeNull();
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
-  expect(css).toContain(".pui-card-lead { display: flex; flex: 1 1 160px; align-items: flex-start; gap: 12px; min-width: 0; }");
-  expect(css).toContain(".pui-card-back { margin: -4px 0 -4px -6px; }");
+  expect(css).not.toContain(".pui-card-back");
+  expect(css).not.toContain(".pui-card-lead");
 });
 
-test("Card: back без title предупреждает автора и стрелки не ставит", async () => {
+test("Page: экран раздела с заголовком занимает шапку приложения вместо вкладок", async () => {
+  const Screen = ({ record }: { record: boolean }) => (
+    <Page tabs={<Tabs ariaLabel="Разделы" value="a" onChange={() => {}} items={[{ value: "a", label: "Заявки" }]} />} actions={<Button>Новая заявка</Button>}>
+      {record ? (
+        <Page width="narrow" title="Отпуск" back={<a href="/settings" />} actions={<Button>Удалить тип</Button>}>
+          настройки типа
+        </Page>
+      ) : (
+        "список"
+      )}
+    </Page>
+  );
+  await show(<Screen record />);
+  // Шапка одна, у внешнего экрана: в ней стрелка, заголовок и кнопки записи, вкладок приложения нет
+  expect(el.querySelectorAll(".pui-page-head").length).toBe(1);
+  const head = $(".pui-page:not(.pui-page-inside) > .pui-page-head");
+  expect(head.classList.contains("pui-page-head-rows")).toBe(true);
+  expect(head.querySelector(".pui-page-title-text")?.textContent).toBe("Отпуск");
+  expect(head.querySelector<HTMLAnchorElement>(".pui-page-title > a.pui-icon-button")?.getAttribute("href")).toBe("/settings");
+  expect(head.querySelector(".pui-page-actions")?.textContent).toBe("Удалить тип");
+  expect(el.querySelector(".pui-tabs")).toBeNull();
+  expect(el.textContent).not.toContain("Новая заявка");
+  expect($(".pui-page-inside .pui-page-narrow").textContent).toBe("настройки типа");
+  // Запись закрыли: вкладки и кнопки приложения вернулись
+  await show(<Screen record={false} />);
+  expect(el.querySelectorAll(".pui-page-head").length).toBe(1);
+  expect($(".pui-page-head").classList.contains("pui-page-head-rows")).toBe(false);
+  expect($(".pui-page-head .pui-tabs").textContent).toBe("Заявки");
+  expect($(".pui-page-actions").textContent).toBe("Новая заявка");
+});
+
+test("Page: вложенный экран с заголовком не в колонке, а глубже, остаётся блоком на месте", async () => {
+  await show(
+    <Page tabs={<Tabs ariaLabel="Разделы" value="a" onChange={() => {}} items={[{ value: "a", label: "Компоненты" }]} />}>
+      <Card title="Пример">
+        <Page title="Шапка в примере">тело</Page>
+      </Card>
+    </Page>
+  );
+  expect($(".pui-page:not(.pui-page-inside) > .pui-page-head .pui-tabs").textContent).toBe("Компоненты");
+  expect($(".pui-card .pui-page-inside > .pui-page-head .pui-page-title").textContent).toBe("Шапка в примере");
+});
+
+test("SearchInput: head ставит поиск раздела в шапку экрана, без него поле на месте", async () => {
+  const tabs = <Tabs ariaLabel="Разделы" value="a" onChange={() => {}} items={[{ value: "a", label: "Все заявки" }]} />;
+  await show(
+    <Page tabs={tabs} actions={<Button>Новая заявка</Button>}>
+      <SearchInput head value="" onChange={() => {}} ariaLabel="Поиск заявок" />
+      <div className="rows">строки</div>
+    </Page>
+  );
+  const head = $(".pui-page-head");
+  expect(head.classList.contains("pui-page-head-search")).toBe(true);
+  expect([...head.children].map((c) => c.className)).toEqual(["pui-page-tabs", "pui-page-search", "pui-page-actions"]);
+  expect(head.querySelector(".pui-page-search > .pui-search input")?.getAttribute("aria-label")).toBe("Поиск заявок");
+  expect(el.querySelector(".pui-page-body .pui-search")).toBeNull();
+  // Раздел без поиска: место в шапке убрано
+  await show(
+    <Page tabs={tabs} actions={<Button>Новая заявка</Button>}>
+      <div className="rows">строки</div>
+    </Page>
+  );
+  expect(el.querySelector(".pui-page-search")).toBeNull();
+  expect($(".pui-page-head").classList.contains("pui-page-head-search")).toBe(false);
+  // Поиск записи со своей шапкой встаёт в неё же
+  await show(
+    <Page tabs={tabs}>
+      <Page title="Участники" back={<a href="/x" />}>
+        <SearchInput head value="" onChange={() => {}} />
+      </Page>
+    </Page>
+  );
+  expect($(".pui-page:not(.pui-page-inside) > .pui-page-head").className).toBe("pui-page-head pui-page-head-rows pui-page-head-search");
+  expect(el.querySelector(".pui-page-head .pui-page-bar > .pui-page-search > .pui-search")).not.toBeNull();
+});
+
+test("Tabs: второй ряд вкладок под вкладками шапки предупреждает автора, вкладки шапки и экрана без них молчат", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  await show(<Card back={<a href="/x" />}>Текст</Card>);
-  expect(el.querySelector("a")).toBeNull();
-  expect(warn.mock.calls).toEqual([["@pachca/app-react/ui: Card: back работает только вместе с title. Без заголовка стрелку «Назад» не к чему поставить"]]);
+  const tabs = (label: string) => <Tabs ariaLabel={label} value="a" onChange={() => {}} items={[{ value: "a", label }]} />;
+  await show(<Page tabs={tabs("Разделы")}>список</Page>);
+  await show(<Page title="Заявки">{tabs("Ждут решения")}</Page>);
+  // Вкладки внутри карточки второй шапкой не выглядят
+  await show(
+    <Page key="card" tabs={tabs("Разделы")}>
+      <Card title="Участники">{tabs("Все")}</Card>
+    </Page>
+  );
+  expect(warn).not.toHaveBeenCalled();
+  // Проверка идёт, когда вкладки встают на экран: новый экран, а не прежний с другими свойствами
+  await show(<Page key="second" tabs={tabs("Разделы")}>{tabs("Ждут решения")}</Page>);
+  expect(warn.mock.calls).toEqual([["@pachca/app-react/ui: Tabs: второй ряд вкладок под вкладками шапки. Ряд вкладок у экрана один: списки внутри раздела переключайте кнопками `Segments`"]]);
+});
+
+test("SearchInput: на фоне экрана без подложки предупреждает автора, в карточке и в шапке молчит", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await show(
+    <Page search={<SearchInput value="" onChange={() => {}} />}>
+      <Card title="Участники">
+        <SearchInput value="" onChange={() => {}} />
+      </Card>
+    </Page>
+  );
+  expect(warn).not.toHaveBeenCalled();
+  await show(
+    <Page>
+      <Toolbar>
+        <SearchInput value="" onChange={() => {}} />
+      </Toolbar>
+    </Page>
+  );
+  expect(warn.mock.calls).toEqual([
+    ["@pachca/app-react/ui: SearchInput: поиск стоит на фоне экрана без подложки. Поставьте его в шапку: `search` у `Page` или `head` у самого `SearchInput`, либо внутрь `Card`"],
+  ]);
 });
 
 test("Card: footer под телом под чертой, кнопки внутри работают сами", async () => {

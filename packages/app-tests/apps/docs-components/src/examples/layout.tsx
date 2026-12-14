@@ -16,7 +16,6 @@ import {
   Page,
   Person,
   Row,
-  SearchInput,
   Segments,
   Split,
   Stack,
@@ -53,7 +52,6 @@ export function PageExample() {
 }
 
 export function ToolbarExample() {
-  const [query, setQuery] = useState("");
   const [state, setState] = useState<"open" | "done">("open");
   return (
     <Toolbar
@@ -63,7 +61,8 @@ export function ToolbarExample() {
         </Button>
       }
     >
-      <SearchInput value={query} onChange={setQuery} placeholder="Поиск заявок…" />
+      {/* Поиск в эту строку не ставят: он стоит в шапке экрана, `search` у `Page` или `head` у `SearchInput` */}
+      <Text strong>Заявок: 24</Text>
       <Segments
         hideLabel
         label="Состояние"
@@ -115,7 +114,7 @@ export function HeadingExample() {
       <Heading level={1}>Отпуск в декабре</Heading>
       <Heading
         actions={
-          <Button size="sm" icon="plus">
+          <Button icon="plus">
             Дни
           </Button>
         }

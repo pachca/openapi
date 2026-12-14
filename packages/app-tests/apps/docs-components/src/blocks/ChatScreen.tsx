@@ -1,17 +1,17 @@
 import { useState } from "react";
-import { Attachment, CodeBlock, Form, Gallery, Markdown, MessageDivider, Message, MessageList, Row, Textarea, toast } from "@pachca/app-react/ui";
+import { Attachment, CodeBlock, Gallery, IconButton, Markdown, MessageDivider, Message, MessageInput, MessageList, Row, toast } from "@pachca/app-react/ui";
 
 type Sent = { id: number; text: string; time: string };
 const now = () => new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 
 /**
- * Экран-переписка: лента занимает всё место под шапкой (`height="fill"`), поле ответа стоит под ней. Сообщения идут
+ * Экран-переписка: лента занимает всё место под шапкой (`height="fill"`), под ней поле сообщения `MessageInput` с
+ * кнопкой отправки внутри: Enter отправляет, Shift+Enter переносит строку. Сообщения идут
  * вплотную, без своих отступов. У следующего подряд сообщения того же автора `name` не передают, и оно встаёт под
  * первым без аватара и имени. Плашки дат и граница новых сообщений лежат прямо в ленте. Более ранние сообщения
  * подгружает `onReachTop`.
  */
 export function ChatScreen() {
-  const [text, setText] = useState("");
   const [sent, setSent] = useState<Sent[]>([]);
   return (
     <>
@@ -50,16 +50,11 @@ export function ChatScreen() {
           </Message>
         ))}
       </MessageList>
-      <Form
-        submit="Отправить"
-        disabled={!text.trim()}
-        onSubmit={() => {
-          setSent((list) => [...list, { id: list.length + 1, text: text.trim(), time: now() }]);
-          setText("");
-        }}
-      >
-        <Textarea label="Сообщение" hideLabel placeholder="Напишите сообщение" rows={1} autosize value={text} onChange={setText} />
-      </Form>
+      <MessageInput
+        placeholder="Сообщение в отдел закупок"
+        actions={<IconButton icon="paperclip" label="Прикрепить файл" onClick={() => toast("Открыли выбор файла")} />}
+        onSend={(text) => setSent((list) => [...list, { id: list.length + 1, text, time: now() }])}
+      />
     </>
   );
 }

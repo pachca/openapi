@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Outlet, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Badge, Button, Empty, List, ListItem, Loading, Tabs, toast } from "@pachca/app-react/ui";
+import { Avatar, Badge, Button, Empty, List, ListItem, Loading, Segments, toast } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { facts } from "../../shared/requests";
@@ -26,11 +26,13 @@ export function InboxScreen() {
 
   return (
     <>
-      <Tabs
-        ariaLabel="Какие заявки показать"
+      {/* Вкладки у приложения одни, в шапке: списки внутри раздела переключают кнопки */}
+      <Segments
+        hideLabel
+        label="Какие заявки показать"
         value={tab}
         onChange={setTab}
-        items={[
+        options={[
           { value: "waiting", label: "Ждут решения", count: waiting?.length || undefined },
           { value: "done", label: "Решённые" },
         ]}

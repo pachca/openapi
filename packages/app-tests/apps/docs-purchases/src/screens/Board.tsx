@@ -42,8 +42,6 @@ export function BoardScreen() {
         {authors.length > 0 && (
           <Segments
             variant="chips"
-            // Один ряд, что прокручивается вбок: на телефоне авторы не занимают пять строк над доской
-            wrap={false}
             hideLabel
             label="Автор"
             value={picked}

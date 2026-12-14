@@ -4,11 +4,14 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Attachment } from "../src/ui/Attachment.tsx";
+import { Avatar } from "../src/ui/Avatar.tsx";
 import { Bubble } from "../src/ui/Bubble.tsx";
 import { Dialog } from "../src/ui/Dialog.tsx";
 import { Gallery } from "../src/ui/Gallery.tsx";
 import { Lightbox } from "../src/ui/Lightbox.tsx";
+import { IconButton } from "../src/ui/IconButton.tsx";
 import { MessageDivider } from "../src/ui/MessageDivider.tsx";
+import { MessageInput } from "../src/ui/MessageInput.tsx";
 import { Message } from "../src/ui/Message.tsx";
 import { MessageList } from "../src/ui/MessageList.tsx";
 import { Questionnaire } from "../src/ui/Questionnaire.tsx";
@@ -722,4 +725,116 @@ test("Gallery и Lightbox в узком окне: нечётная послед�
   expect(css).toContain(".pui-gallery-grid > .pui-gallery-item:last-child:nth-child(odd) { grid-column: span 2; aspect-ratio: auto; height: calc((100cqw - 8px) / 2); }");
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-lightbox \.pui-lightbox-close \{ top: [^;]+; right: auto; left: max\(20px, env\(safe-area-inset-left\)\); \}/);
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-lightbox-name \{ left: calc\(max\(20px, env\(safe-area-inset-left\)\) \+ 36px\); max-width: calc\(100% - max\(20px, env\(safe-area-inset-left\)\) - 36px - var\(--pui-controls-end\)\); \}/);
+});
+
+async function write(area: HTMLTextAreaElement, text: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+  await act(async () => {
+    setter.call(area, text);
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+const press = (area: HTMLTextAreaElement, init: KeyboardEventInit) => act(async () => void area.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })));
+
+test("MessageInput: Enter и кнопка отправляют текст без пробелов по краям, поле очищается, Shift+Enter переносит строку", async () => {
+  const sent: string[] = [];
+  await show(<MessageInput onSend={(text) => void sent.push(text)} placeholder="Комментарий к задаче" actions={<IconButton icon="paperclip" label="Прикрепить файл" onClick={() => {}} />} />);
+  const area = $<HTMLTextAreaElement>(".pui-message-input > textarea.pui-message-input-text");
+  expect(area.getAttribute("aria-label")).toBe("Комментарий к задаче");
+  expect(area.placeholder).toBe("Комментарий к задаче");
+  expect(area.getAttribute("rows")).toBe("1");
+  // Ряд под текстом: слева значки приложения, справа кнопка отправки; без текста она недоступна
+  expect([...$(".pui-message-input-bar").children].map((c) => c.className)).toEqual(["pui-message-input-actions", "pui-message-input-send"]);
+  expect($(".pui-message-input-actions > .pui-icon-button").getAttribute("aria-label")).toBe("Прикрепить файл");
+  const button = $<HTMLButtonElement>(".pui-message-input-send");
+  expect(button.getAttribute("aria-label")).toBe("Отправить");
+  expect(button.disabled).toBe(true);
+  await write(area, "  ");
+  expect(button.disabled).toBe(true);
+  await press(area, { key: "Enter" });
+  expect(sent).toEqual([]);
+  await write(area, "  Беру в работу  ");
+  expect(button.disabled).toBe(false);
+  await press(area, { key: "Enter", shiftKey: true });
+  expect(sent).toEqual([]);
+  await press(area, { key: "Enter" });
+  expect(sent).toEqual(["Беру в работу"]);
+  expect(area.value).toBe("");
+  await write(area, "Готово");
+  await click(button);
+  expect(sent).toEqual(["Беру в работу", "Готово"]);
+  expect(area.value).toBe("");
+  expect(document.activeElement).toBe(area);
+});
+
+test("MessageInput: черновик хранит приложение, после отправки приходит пустая строка; недоступное поле не отправляет", async () => {
+  const changes: string[] = [];
+  const sent: string[] = [];
+  function Draft({ disabled }: { disabled?: boolean }) {
+    const [text, setText] = useState("Черновик");
+    return (
+      <MessageInput
+        value={text}
+        onChange={(next) => {
+          changes.push(next);
+          setText(next);
+        }}
+        onSend={(body) => void sent.push(body)}
+        disabled={disabled}
+      />
+    );
+  }
+  await show(<Draft />);
+  const area = $<HTMLTextAreaElement>("textarea");
+  expect(area.value).toBe("Черновик");
+  await write(area, "Черновик готов");
+  await click($(".pui-message-input-send"));
+  expect(sent).toEqual(["Черновик готов"]);
+  expect(changes).toEqual(["Черновик готов", ""]);
+  expect(area.value).toBe("");
+  await show(<Draft key="off" disabled />);
+  expect($(".pui-message-input").getAttribute("data-disabled")).toBe("true");
+  expect($<HTMLTextAreaElement>("textarea").disabled).toBe(true);
+  expect($<HTMLButtonElement>(".pui-message-input-send").disabled).toBe(true);
+});
+
+test("MessageInput: рамка и размеры поля сообщения Пачки", () => {
+  const css = readFileSync("src/ui/css/78-chat.css", "utf8");
+  expect(css).toContain(".pui-message-input { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card-low); box-shadow: var(--pui-shadow-sm); cursor: text;");
+  expect(css).toContain(".pui-message-input:focus-within { border-color: var(--pui-border-elevated); }");
+  expect(css).toContain("max-height: 270px; margin: 0; padding: 14px 8px 4px 14px;");
+  expect(css).toContain(".pui-message-input-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 40px; padding: 6px 8px 6px 14px; }");
+  expect(css).toContain(".pui-message-input-send { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--pui-radius-xs); background: var(--pachca-primary); color: var(--pachca-primary-fg);");
+  expect(css).toContain(".pui-message-input-send:disabled { background: transparent; color: var(--pui-foreground-disabled); cursor: default; }");
+  // Значок отправки: контур в пустом поле, залитый с текстом, после отправки улетает за 0,3 секунды
+  expect(css).toContain(".pui-message-input-send:enabled .pui-message-input-plane-fill, .pui-message-input-send[data-flying] .pui-message-input-plane-fill { opacity: 1; }");
+  expect(css).toContain(".pui-message-input-send[data-flying] .pui-message-input-plane { animation: pui-send-fly 0.3s ease-in forwards; }");
+});
+
+test("MessageInput: compact сворачивает пустое поле в одну строку, start ставит аватар автора слева от поля", async () => {
+  const sent: string[] = [];
+  await show(<MessageInput compact className="reply" placeholder="Ответить" start={<Avatar name="Анна Орлова" size={36} decorative />} actions={<IconButton icon="paperclip" label="Прикрепить файл" onClick={() => {}} />} onSend={(text) => void sent.push(text)} />);
+  // С аватаром снаружи стоит ряд: класс приложения у него, рамка поля внутри
+  const row = $(".pui-message-input-row.reply");
+  expect([...row.children].map((child) => child.className)).toEqual(["pui-message-input-start", "pui-message-input pui-message-input-compact"]);
+  expect($(".pui-message-input-start > .pui-avatar")).toBeTruthy();
+  const frame = $(".pui-message-input");
+  expect(frame.hasAttribute("data-filled")).toBe(false);
+  const area = $<HTMLTextAreaElement>("textarea");
+  await write(area, "Согласен");
+  // С текстом поле раскрыто и без курсора: значки и кнопка под текстом
+  expect(frame.getAttribute("data-filled")).toBe("");
+  await press(area, { key: "Enter" });
+  expect(sent).toEqual(["Согласен"]);
+  expect(frame.hasAttribute("data-filled")).toBe(false);
+
+  // Без start ряда нет, класс приложения стоит на рамке
+  await show(<MessageInput key="plain" className="reply" onSend={() => {}} />);
+  expect(all(".pui-message-input-row")).toHaveLength(0);
+  expect($(".pui-message-input").className).toBe("pui-message-input reply");
+
+  const css = readFileSync("src/ui/css/78-chat.css", "utf8");
+  expect(css).toContain(".pui-message-input-compact:not(:focus-within, [data-filled]) { flex-direction: row; align-items: center; }");
+  expect(css).toContain(".pui-message-input-compact:not(:focus-within, [data-filled]) .pui-message-input-actions { display: none; }");
+  expect(css).toContain(".pui-message-input-start { display: flex; flex: none; align-items: center; min-height: 40px; }");
 });

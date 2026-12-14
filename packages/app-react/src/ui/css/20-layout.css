@@ -191,6 +191,13 @@
   .pui-toolbar-start > .pui-field:has(> .pui-segments-chips) { flex: 1 1 200px; min-width: 0; }
   /* Чип 32px встаёт по середине кнопки 36px */
   .pui-toolbar-start > .pui-field > .pui-segments-chips { padding-block: 2px; }
+  /* Узкое окно: чипы строки фильтров идут одной лентой, что прокручивается вбок. Первая строка экрана закреплена наверху,
+     и чипы в четыре ряда забирали бы у списка под ней пол-экрана. Снизу у ленты место под тень чипа */
+  @container pui (max-width: 511.98px) {
+    .pui-toolbar-start > .pui-field > .pui-segments-chips.pui-segments-wrap { flex-wrap: nowrap; overflow-x: auto; padding-block: 3px 8px; margin-block: -1px -6px; }
+    .pui-toolbar-start > .pui-field > .pui-segments-chips.pui-segments-wrap > .pui-segment-place { flex: none; max-width: 240px; }
+    .pui-toolbar-start > .pui-field > .pui-segments-chips.pui-segments-wrap .pui-segment { white-space: nowrap; }
+  }
 
   /* Раскладка */
   .pui-stack { display: flex; flex-direction: column; min-width: 0; }
@@ -290,14 +297,6 @@
   .pui-card-title { font-size: 15px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
   .pui-card-description { font-size: 13px; line-height: 16px; color: var(--pui-muted); overflow-wrap: break-word; }
   .pui-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
-  /* Стрелка «Назад» слева от заголовка, приглушённая, в 12 от него: кнопка 28 стоит на строке заголовка 20 */
-  .pui-card-lead { display: flex; flex: 1 1 160px; align-items: flex-start; gap: 12px; min-width: 0; }
-  .pui-card-lead > .pui-card-heading { flex: 1 1 auto; }
-  /* В узком окне короткое название со стрелкой и кнопки остаются в одной строке, длинное переносится рядом с кнопками */
-  @container pui (max-width: 511.98px) {
-    .pui-card-lead { flex-basis: 96px; }
-  }
-  .pui-card-back { margin: -4px 0 -4px -6px; }
   .pui-card-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 16px; min-width: 0; padding: 20px; }
   .pui-card-none { overflow: hidden; overflow: clip; }
   .pui-card-none > .pui-card-body { gap: 0; padding: 0; }

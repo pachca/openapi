@@ -28,6 +28,12 @@ import {
   Text,
   toast,
   Heading,
+  Form,
+  Input,
+  NumberInput,
+  Select,
+  Textarea,
+  useForm,
 } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 
@@ -203,6 +209,79 @@ export function SheetExample() {
               { label: "Сумма", value: "32 900 ₽" },
             ]}
           />
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+const CATEGORIES = { tech: "Техника", furniture: "Мебель", office: "Канцелярия" };
+
+/**
+ * Правка записи в панели: панель показывает запись, кнопка «Редактировать» под названием меняет её содержимое на форму.
+ * В шапке стрелка «Назад» и заголовок «Редактирование заявки», кнопка сохранения одна, под полями слева, и неактивна,
+ * пока ничего не поменяли. Несохранённое не пропадает молча: стрелка и крестик сначала спрашивают.
+ */
+export function SheetEditExample() {
+  const [request, setRequest] = useState({ title: "Ноутбук для дизайнера", sum: 189990 as number | null, category: "tech", comment: "Договорились о рассрочке на три месяца, ждём счёт от поставщика" });
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const form = useForm(request);
+  const mayLeave = async () => !editing || !form.changed || (await confirm({ title: "Несохранённые изменения", text: "Изменения в заявке пропадут.", confirm: "Не сохранять", danger: true }));
+  const close = async () => {
+    if (!(await mayLeave())) return;
+    setEditing(false);
+    setOpen(false);
+  };
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Открыть заявку</Button>
+      {open && (
+        <Sheet title={editing ? "Редактирование заявки" : "Заявка"} description={editing ? undefined : "Подана 8 декабря"} onBack={editing ? async () => (await mayLeave()) && setEditing(false) : undefined} onClose={close}>
+          {editing ? (
+            // inline: после сохранения панель остаётся открытой и возвращается к записи
+            <Form
+              inline
+              submit="Сохранить изменения"
+              disabled={!form.changed}
+              onSubmit={() => {
+                setRequest(form.values);
+                setEditing(false);
+                toast("Заявка сохранена", { tone: "success" });
+              }}
+            >
+              <Input label="Что купить" required maxLength={120} {...form.field("title")} />
+              <NumberInput label="Сумма" unit="₽" required min={1} {...form.field("sum")} />
+              <Select label="Категория" required options={CATEGORIES} {...form.field("category")} />
+              <Textarea label="Комментарий" maxLength={500} {...form.field("comment")} />
+            </Form>
+          ) : (
+            <>
+              <Heading
+                below
+                actions={
+                  <Button
+                    icon="edit"
+                    onClick={() => {
+                      form.reset(request); // правка начинается с того, что в заявке сейчас
+                      setEditing(true);
+                    }}
+                  >
+                    Редактировать
+                  </Button>
+                }
+              >
+                {request.title}
+              </Heading>
+              <Facts
+                items={[
+                  { label: "Сумма", value: `${(request.sum ?? 0).toLocaleString("ru-RU")} ₽` },
+                  { label: "Категория", value: CATEGORIES[request.category as keyof typeof CATEGORIES] },
+                  ...(request.comment ? [{ label: "Комментарий", value: request.comment }] : []),
+                ]}
+              />
+            </>
+          )}
         </Sheet>
       )}
     </>

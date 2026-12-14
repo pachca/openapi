@@ -16,6 +16,7 @@ const files = ['pachca-apps', 'pachca-apps-design'].flatMap((name) => [
 const text = (file: string) => readFileSync(join(skills, file), 'utf8');
 const SCREENS = 'pachca-apps-design/references/screens.md';
 const LOOK = 'pachca-apps-design/references/look.md';
+const RECORD = 'pachca-apps-design/references/record.md';
 const flat = (code: string) => code.split('\n').map((line) => line.trim()).join('\n').trim();
 const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -24,11 +25,11 @@ const sources = (dir: string): string[] =>
 
 const ready = (JSON.parse(readFileSync(fileURLToPath(new URL('../../create-app/examples.json', import.meta.url)), 'utf8')) as { dir: string }[]).map((e) => app(e.dir));
 const code = [app('docs-components'), ...ready, TEMPLATE_DIR].flatMap(sources).map((f) => flat(readFileSync(f, 'utf8')));
-const blocks = [...text(SCREENS).matchAll(/```tsx\n([\s\S]*?)```/g)].map((m) => flat(m[1]!));
+const blocks = [SCREENS, RECORD].flatMap((file) => [...text(file).matchAll(/```tsx\n([\s\S]*?)```/g)].map((m) => flat(m[1]!)));
 /** Текст без блоков кода: в нём имена стоят в `…`. */
 const prose = (file: string) => text(file).replace(/```[\s\S]*?```/g, '');
 
-test('блоки screens.md это код примеров компонентов, готовых приложений и заготовки', () => {
+test('блоки screens.md и record.md это код примеров компонентов, готовых приложений и заготовки', () => {
   expect(blocks.length).toBeGreaterThan(5);
   for (const block of blocks) expect(code.some((c) => c.includes(block)), block.slice(0, 80)).toBe(true);
 });

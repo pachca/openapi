@@ -19,4 +19,8 @@ export default defineSchema({
   // Элемент доски: ключ придумывает экран, поэтому новый стикер виден сразу и не меняет ключ, когда сервер ответил.
   // Ссылка v.id, а не v.ref: доску удаляют сразу, а её элементы потом, порциями
   items: defineTable({ board: v.id("boards"), key: v.string(), author: v.string(), ...itemFields }).index("by_key", ["board", "key"]),
+  // Ветка комментариев: метка в точке доски. Ключ придумывает экран, как у элемента
+  threads: defineTable({ board: v.id("boards"), key: v.string(), x: v.number(), y: v.number(), author: v.string(), resolved: v.optional(v.boolean()) }).index("by_key", ["board", "key"]),
+  // Сообщение ветки. Когда написано, говорит время создания записи
+  comments: defineTable({ board: v.id("boards"), thread: v.string(), author: v.string(), text: v.string() }).index("by_thread", ["board", "thread"]),
 });

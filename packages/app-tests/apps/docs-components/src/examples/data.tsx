@@ -264,7 +264,7 @@ export function CardExample() {
         title="Переезд в новый офис"
         description="14 декабря"
         actions={
-          <Button size="sm" icon="edit">
+          <Button icon="edit">
             Изменить
           </Button>
         }
@@ -279,7 +279,6 @@ export function CardExample() {
       <Card
         title="Бот заявок"
         description="Пишет согласующим о новых заявках"
-        back={<Link to="/requests" />}
         footer={
           <>
             <Button variant="ghost" icon="book-open" href="https://dev.pachca.com/guides/apps">

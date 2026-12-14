@@ -5,6 +5,60 @@
   .pui-bubble-other { background: var(--pui-accent-elevated); color: var(--pui-foreground); }
   .pui-bubble-own { background: var(--pui-primary-soft); color: var(--pui-foreground); }
   .pui-bubble-plain { padding: 0; }
+  /* Поле сообщения, как поле ввода в чате Пачки: рамка, фон card-low, скругление 6 и лёгкая тень, под указателем и с курсором рамка темнее.
+     Текст с отступами 14 сверху и слева, растёт до 270 и дальше прокручивается. Ниже ряд: слева значки, справа кнопка отправки 36 на 28 основного цвета,
+     пока текста нет, она без заливки и приглушена */
+  .pui-message-input { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-card-low); box-shadow: var(--pui-shadow-sm); cursor: text; transition: border-color 0.15s var(--pui-ease); }
+  .pui-message-input:focus-within { border-color: var(--pui-border-elevated); }
+  .pui-message-input[data-disabled] { border-color: transparent; background: var(--pui-button-disabled); box-shadow: none; cursor: default; }
+  .pui-message-input-text { display: block; width: 100%; min-height: 38px; max-height: 270px; margin: 0; padding: 14px 8px 4px 14px; border: 0; border-radius: inherit; background: transparent; color: var(--pui-foreground); font: inherit; font-size: 14px; line-height: 20px; outline: 0; resize: none; scrollbar-width: thin; overflow-wrap: anywhere; }
+  .pui-message-input-text::placeholder { color: var(--pui-muted); }
+  .pui-message-input-text:disabled { color: var(--pui-foreground-disabled); }
+  .pui-message-input-text:disabled::placeholder { color: var(--pui-foreground-disabled); }
+  .pui-message-input-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 40px; padding: 6px 8px 6px 14px; }
+  /* Значки приложения: IconButton 28 с малыми углами, первый выступает влево на 4, как значки поля Пачки */
+  .pui-message-input-actions { display: flex; flex: 1 1 auto; align-items: center; gap: 4px; min-width: 0; margin-left: -4px; }
+  .pui-message-input-send { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--pui-radius-xs); background: var(--pachca-primary); color: var(--pachca-primary-fg); cursor: pointer; position: relative; transition: background-color 0.15s var(--pui-ease), color 0.15s var(--pui-ease); }
+  .pui-message-input-send:disabled { background: transparent; color: var(--pui-foreground-disabled); cursor: default; }
+  .pui-message-input-send[aria-busy="true"], .pui-message-input-send[data-flying] { background: var(--pachca-primary); color: var(--pachca-primary-fg); }
+  /* Значок: контур в пустом поле, залитый, когда есть что отправить. Улетающий значок обрезает кнопка, а не поле вокруг */
+  .pui-message-input-send-box { position: absolute; inset: -1px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: inherit; }
+  .pui-message-input-plane { display: block; flex: none; }
+  .pui-message-input-plane-line, .pui-message-input-plane-fill { transition: opacity 0.15s var(--pui-ease); }
+  .pui-message-input-plane-fill, .pui-message-input-send:enabled .pui-message-input-plane-line, .pui-message-input-send[data-flying] .pui-message-input-plane-line { opacity: 0; }
+  .pui-message-input-send:enabled .pui-message-input-plane-fill, .pui-message-input-send[data-flying] .pui-message-input-plane-fill { opacity: 1; }
+  .pui-message-input-send[data-flying] .pui-message-input-plane { animation: pui-send-fly 0.3s ease-in forwards; }
+  @keyframes pui-send-fly {
+    0% { transform: translate(0, 0) scale(1); opacity: 1; }
+    25% { transform: translate(-4px, 0) scale(0.9); opacity: 1; }
+    100% { transform: translate(36px, 0) scale(0.55); opacity: 0; }
+  }
+  .pui-message-input-send:focus-visible { outline: 2px solid var(--pachca-primary); outline-offset: 2px; }
+  /* Ответ в ветке: пустое поле без курсора это одна строка 40, кнопка отправки в ней справа, значки приложения скрыты.
+     С курсором или текстом поле раскрывается в обычное */
+  .pui-message-input-compact:not(:focus-within, [data-filled]) { flex-direction: row; align-items: center; }
+  .pui-message-input-compact:not(:focus-within, [data-filled]) > .pui-message-input-text { flex: 1 1 auto; width: auto; min-width: 0; padding: 9px 4px 9px 14px; }
+  .pui-message-input-compact:not(:focus-within, [data-filled]) > .pui-message-input-bar { flex: none; min-height: 0; padding: 0 5px 0 0; }
+  .pui-message-input-compact:not(:focus-within, [data-filled]) .pui-message-input-actions { display: none; }
+  /* Аватар автора слева: по высоте стоит посередине свёрнутой строки и первой строки текста */
+  .pui-message-input-row { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+  .pui-message-input-row > .pui-message-input { flex: 1 1 auto; }
+  .pui-message-input-start { display: flex; flex: none; align-items: center; min-height: 40px; }
+  /* Ответ под сообщениями: аватар автора встаёт под аватарами сообщений, у которых свой отступ слева */
+  .pui-message ~ .pui-message-input-row { padding: 4px 8px 0 20px; }
+  @media (hover: hover) {
+    .pui-message-input:hover:not([data-disabled]) { border-color: var(--pui-border-elevated); }
+    .pui-message-input-send:hover:enabled { background: var(--pui-primary-accent); }
+  }
+  /* Палец: место нажатия кнопки отправки 44, сама кнопка прежняя */
+  @media (pointer: coarse) {
+    .pui-message-input-send::after { content: ""; position: absolute; inset: -8px -4px; }
+    .pui-message-input-send:active:enabled { background: var(--pui-primary-accent); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pui-message-input, .pui-message-input-send, .pui-message-input-plane-line, .pui-message-input-plane-fill { transition: none; }
+    .pui-message-input-send[data-flying] .pui-message-input-plane { animation: none; }
+  }
   .pui-message { display: flex; gap: 10px; max-width: 100%; padding: 8px 8px 8px 20px; border-radius: var(--pui-radius-xs); }
   /* Колонка аватара 36: аватар ниже на 2, без аватара время и состояние отправки по правому краю строки 20 */
   .pui-message > .pui-avatar { flex: none; align-self: flex-start; margin-top: 2px; }

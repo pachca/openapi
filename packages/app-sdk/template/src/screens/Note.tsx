@@ -23,10 +23,10 @@ export function NoteScreen() {
     await navigate({ to: "/notes" });
   };
 
-  // Вложенный Page только сужает колонку экрана, вкладки остаются у общего
+  // Экран одной записи: заголовок со стрелкой «Назад» и кнопки записи встают в шапку приложения вместо вкладок
   return (
-    <Page width="narrow">
-      <Card title="Заметка" description={day.format(note._creationTime)} back={<Link to="/notes" />} actions={<IconButton icon="trash" label="Удалить" danger onClick={onRemove} />}>
+    <Page width="narrow" title="Заметка" back={<Link to="/notes" />} actions={<IconButton icon="trash" label="Удалить" danger onClick={onRemove} />}>
+      <Card description={day.format(note._creationTime)}>
         <Text>{note.text}</Text>
         <Row>
           <Button variant="primary" busy={send.isRunning} onClick={() => send.start({ text: note.text })}>

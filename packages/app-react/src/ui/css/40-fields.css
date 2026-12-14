@@ -228,7 +228,8 @@
   .pui-options-grip:disabled { cursor: default; opacity: 0.5; }
   .pui-options-mark { display: flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 4px; padding: 0; border: 1px solid var(--pui-muted-icon); border-radius: 50%; background: var(--pui-card); color: var(--pachca-primary-fg); cursor: pointer; }
   .pui-options-mark-many { border-radius: 6px; }
-  .pui-options-mark[aria-pressed="true"] { border-color: var(--pachca-green); background: var(--pachca-green); color: var(--pui-card); }
+  /* Отмеченный ответ залит основным цветом, как галочка Checkbox: отметка здесь выбор автора, а не итог. Зелёным верный ответ показывают итоги (Poll, BarList) */
+  .pui-options-mark[aria-pressed="true"] { border-color: transparent; background: var(--pachca-primary); color: var(--pachca-primary-fg); }
   .pui-options-thumb { display: block; flex: none; width: 32px; height: 32px; margin: 0 2px; padding: 0; overflow: hidden; border: 0; border-radius: var(--pui-radius-xs); background: var(--pui-accent-elevated); cursor: pointer; }
   .pui-options-thumb > img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* Последняя строка списка: плюс стоит под значками перестановки */

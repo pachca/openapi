@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, IconButton, Menu, Page, Whiteboard, applyWhiteboardChanges, confirm, toast, type WhiteboardChange, type WhiteboardItem } from "@pachca/app-react/ui";
+import { Button, IconButton, Menu, Page, Whiteboard, applyWhiteboardChanges, confirm, toast, type WhiteboardChange, type WhiteboardCommentChange, type WhiteboardItem } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk/server";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { api } from "../../_generated/api";
@@ -22,6 +22,9 @@ export function BoardScreen() {
     const all = store.getQuery(api.items.list, { board: id });
     if (all) store.setQuery(api.items.list, { board: id }, applyWhiteboardChanges(all as WhiteboardItem[], args.changes as WhiteboardChange[]) as typeof all);
   });
+  // Комментарии: ветки с метками на доске. Их пишут и на доске, закрытой для правок
+  const comments = useQuery(api.comments.list, { board: id });
+  const comment = useMutation(api.comments.change);
   const navigate = useNavigate();
   const [sharing, setSharing] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -81,6 +84,8 @@ export function BoardScreen() {
         people={people}
         // Файл уходит в хранилище приложения, на доску встаёт его ключ. Адрес для показа выдаёт items.list
         onUpload={(file) => pachca.files.upload(api.items.upload, file)}
+        comments={comments}
+        onComment={board ? (change: WhiteboardCommentChange) => comment({ board: id, change }) : undefined}
       />
       {board && sharing && <Share id={id} link={board.link} onClose={() => setSharing(false)} />}
       {board && renaming && <BoardForm board={board} onClose={() => setRenaming(false)} />}

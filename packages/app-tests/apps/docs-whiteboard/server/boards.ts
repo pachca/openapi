@@ -149,8 +149,8 @@ export const remove = mutation({
 const PORTION = 200;
 
 export const wipe = internalMutation({
-  docs: "Удаляет порцию элементов удалённой доски с файлами их картинок и ставит следующую",
-  db: { write: ["items"] },
+  docs: "Удаляет порцию элементов и комментариев удалённой доски с файлами картинок и ставит следующую",
+  db: { write: ["items", "threads", "comments"] },
   files: "write",
   calls: ["boards.wipe"],
   args: { board: v.id("boards") },
@@ -159,6 +159,10 @@ export const wipe = internalMutation({
     for (const item of items) await ctx.db.delete("items", item._id);
     // У копий картинки файл общий: удаляем его один раз и только если он ещё есть
     for (const image of new Set(items.map((item) => item.image))) if (image && (await ctx.files.metadata(image))) await ctx.files.delete(image);
-    if (items.length === PORTION) await ctx.scheduler.runAfter(0, internal.boards.wipe, { board });
+    const threads = await ctx.db.query("threads").withIndex("by_key", (q) => q.eq("board", board)).take(PORTION);
+    for (const thread of threads) await ctx.db.delete("threads", thread._id);
+    const comments = await ctx.db.query("comments").withIndex("by_thread", (q) => q.eq("board", board)).take(PORTION);
+    for (const comment of comments) await ctx.db.delete("comments", comment._id);
+    if (items.length === PORTION || threads.length === PORTION || comments.length === PORTION) await ctx.scheduler.runAfter(0, internal.boards.wipe, { board });
   },
 });

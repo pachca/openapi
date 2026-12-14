@@ -759,11 +759,17 @@ test("Segments variant=chips: кнопки-пилюли, выбранная за
   const css = readFileSync("src/ui/css/50-choices.css", "utf8");
   // Невыбранный чип выглядит как кнопка с обводкой и как реакция: обводка, фон кнопки, тень в светлой теме; скругление берёт у сегмента
   expect(css).toContain(".pui-segments-chips .pui-segment { min-height: 32px; border: 1px solid var(--pui-border); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); }");
+  // В узком окне чипы строки фильтров не переносятся: одна лента с прокруткой вбок
+  const layout = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(layout.replace(/\s+/g, " ")).toContain("@container pui (max-width: 511.98px) { .pui-toolbar-start > .pui-field > .pui-segments-chips.pui-segments-wrap { flex-wrap: nowrap; overflow-x: auto;");
+  // Чип не уже своей высоты: один эмодзи даёт круг, под пальцем тоже
+  expect(css).toContain(".pui-segments-chips .pui-segment { min-width: 32px; }");
+  expect(css).toContain(".pui-segments-chips .pui-segment { min-width: 38px; min-height: 38px; }");
   expect(css).toContain(".pui-segments-chips .pui-segment-input:checked + .pui-segment { border-color: transparent; background: var(--pachca-primary); color: var(--pachca-primary-fg); box-shadow: none; }");
   // При выборе обводка, фон и тень меняются вместе: обводка не перекрашивается раньше заливки
   expect(css).toMatch(/\n  \.pui-segment \{[^}]*transition: color 0\.15s var\(--pui-ease\), background-color 0\.15s var\(--pui-ease\), border-color 0\.15s var\(--pui-ease\), box-shadow 0\.15s var\(--pui-ease\);/);
   // Аватар стоит в скруглении чипа, чип из одного значка остаётся квадратным
-  expect(css).toContain(".pui-segments-chips .pui-segment:has(> .pui-segment-label > .pui-avatar:first-child) { padding-left: 5px; }");
+  expect(css).toContain(".pui-segments-chips .pui-segment:has(> .pui-segment-label > :is(.pui-avatar:first-child, .pui-segment-check:first-child + .pui-avatar)) { padding-left: 5px; }");
   expect(css).toContain(".pui-segments-chips.pui-segments-icons .pui-segment { width: 32px; height: 32px; padding: 0; border-radius: var(--pui-radius-s); }");
   // Выбранный под указателем не меняется; с multiple нажатие снимает выбор, и он темнеет
   expect(css).toContain(".pui-segments-chips[data-multiple] .pui-segment-place:hover > .pui-segment-input:checked:not(:disabled) + .pui-segment { background: var(--pui-primary-accent); }");
@@ -774,9 +780,13 @@ test("Segments variant=chips: кнопки-пилюли, выбранная за
   expect(several.querySelector(".pui-segments")!.classList.contains("pui-segments-chips")).toBe(true);
   const one = await render(<Segments label="Период" value="week" onChange={() => {}} options={options} />);
   expect(one.querySelector(".pui-segments")!.classList.contains("pui-segments-chips")).toBe(false);
-  // Галочки у выбранного нет: чип при выборе ширину не меняет и соседние не сдвигает
-  expect(several.querySelector(".pui-segment-check")).toBeNull();
-  expect(css).not.toContain("pui-segment-check");
+  // Несколько сразу: у каждого варианта место под галочку, видна она у выбранных. По ней выбор нескольких отличим от выбора одного
+  expect(several.querySelectorAll(".pui-segment-label > .pui-segment-check:first-child > .pui-icon")).toHaveLength(2);
+  expect(several.querySelector(".pui-segment-check")!.getAttribute("aria-hidden")).toBe("true");
+  expect(one.querySelector(".pui-segment-check")).toBeNull();
+  expect(css).toContain(".pui-segment-check { display: flex; justify-content: center; width: 0; margin-inline-end: -6px; overflow: hidden; opacity: 0; transition: width 0.15s var(--pui-ease), margin 0.15s var(--pui-ease), opacity 0.15s var(--pui-ease); }");
+  expect(css).toContain(".pui-segment-input:checked + .pui-segment .pui-segment-check { width: 14px; margin-inline-end: 0; opacity: 1; }");
+  expect(css).toContain(".pui-segment-input:checked + .pui-segment .pui-segment-check:has(+ .pui-avatar) { margin-inline-start: 5px; }");
 });
 
 test("Select variant=\"filter\" с allLabel: первой строкой «Все…», она сбрасывает выбор в пустую строку", async () => {

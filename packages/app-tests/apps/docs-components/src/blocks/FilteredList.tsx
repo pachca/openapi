@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Avatar, Badge, Button, Empty, List, ListItem, SearchInput, toast, Segments, Toolbar, type Tone } from "@pachca/app-react/ui";
+import { Avatar, Badge, Button, Empty, List, ListItem, SearchInput, Text, toast, Segments, Toolbar, type Tone } from "@pachca/app-react/ui";
 
 const STATUSES: Record<string, string> = { new: "Новая", doing: "В работе", done: "Готово" };
 const TONES: Record<string, Tone> = { new: "yellow", doing: "blue", done: "green" };
@@ -17,9 +17,10 @@ const REQUESTS = Array.from({ length: 24 }, (_, i) => ({
 const PART = 8;
 
 /**
- * Список с фильтром: поиск и отбор слева, главная кнопка экрана справа, ниже записи. `Toolbar` первым на экране остаётся
- * наверху, пока список прокручивается. Список стоит последним, поэтому продолжение грузит сам, когда его конец показался.
- * В узком окне поиск занимает свою строку, отбор и кнопка встают под ним.
+ * Список с фильтром: поиск раздела стоит в шапке экрана (`head` у `SearchInput`), под шапкой строка с числом записей и
+ * отбором слева и главной кнопкой справа, ниже записи. `Toolbar` первым на экране остаётся наверху, пока список
+ * прокручивается. Список стоит последним, поэтому продолжение грузит сам, когда его конец показался. В узком окне поиск
+ * занимает строку под вкладками шапки.
  */
 export function FilteredList() {
   const [query, setQuery] = useState("");
@@ -29,6 +30,8 @@ export function FilteredList() {
 
   return (
     <>
+      {/* На сером фоне экрана поиск не ставят: он рисуется в шапке, между вкладками и кнопками */}
+      <SearchInput head ariaLabel="Поиск заявок" placeholder="Поиск заявок…" value={query} onChange={setQuery} />
       <Toolbar
         actions={
           <Button variant="primary" icon="plus" onClick={() => toast("Открыли форму заявки")}>
@@ -36,7 +39,7 @@ export function FilteredList() {
           </Button>
         }
       >
-        <SearchInput ariaLabel="Поиск заявок" placeholder="Поиск заявок" value={query} onChange={setQuery} />
+        <Text strong>Заявок: {shown.length}</Text>
         <Segments
           hideLabel
           label="Статус"

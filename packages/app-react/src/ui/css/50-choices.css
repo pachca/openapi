@@ -215,8 +215,12 @@
   .pui-segments.pui-segments-chips { gap: 6px; padding: 0; border-radius: 0; background: transparent; }
   .pui-segments-chips .pui-segment { min-height: 32px; border: 1px solid var(--pui-border); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); }
   /* Аватар стоит в скруглении: от края чипа до него столько же, сколько сверху и снизу */
-  .pui-segments-chips .pui-segment:has(> .pui-segment-label > .pui-avatar:first-child) { padding-left: 5px; }
-  /* Несколько сразу (multiple): выбранные залиты, как при выборе одного. Галочки у них нет: с ней чип при каждом выборе становился шире и сдвигал соседние */
+  .pui-segments-chips .pui-segment:has(> .pui-segment-label > :is(.pui-avatar:first-child, .pui-segment-check:first-child + .pui-avatar)) { padding-left: 5px; }
+  /* Несколько сразу (multiple): у выбранного слева галочка 14, как значок в чипе Пачки. По ней видно, что выбрать можно несколько, а не один.
+     Место под галочку раскрывается вместе с заливкой: ширина, отступ и прозрачность меняются за те же 0,15 с. Перед аватаром галочка отступает от края, как текст */
+  .pui-segment-check { display: flex; justify-content: center; width: 0; margin-inline-end: -6px; overflow: hidden; opacity: 0; transition: width 0.15s var(--pui-ease), margin 0.15s var(--pui-ease), opacity 0.15s var(--pui-ease); }
+  .pui-segment-input:checked + .pui-segment .pui-segment-check { width: 14px; margin-inline-end: 0; opacity: 1; }
+  .pui-segment-input:checked + .pui-segment .pui-segment-check:has(+ .pui-avatar) { margin-inline-start: 5px; }
   /* Только значки: квадратная кнопка с малыми углами, как у сегментов */
   .pui-segments-chips.pui-segments-icons .pui-segment { width: 32px; height: 32px; padding: 0; border-radius: var(--pui-radius-s); }
   @media (hover: hover) {
@@ -226,7 +230,9 @@
   }
   /* Чип не шире 240px: длинное название обрезается, аватар и число остаются целыми */
   .pui-segments-chips .pui-segment-place { min-width: 0; max-width: min(240px, 100%); }
-  .pui-segments-chips .pui-segment, .pui-segments-chips .pui-segment-label { min-width: 0; }
+  .pui-segments-chips .pui-segment-label { min-width: 0; }
+  /* Чип не уже своей высоты: с одним эмодзи или буквой это круг, а не сжатый овал */
+  .pui-segments-chips .pui-segment { min-width: 32px; }
   .pui-segments-chips .pui-segment-label > * { flex: none; }
   .pui-segments-chips .pui-segment-label > .pui-segment-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-segments-chips .pui-segment-input:checked + .pui-segment { border-color: transparent; background: var(--pachca-primary); color: var(--pachca-primary-fg); box-shadow: none; }
@@ -264,14 +270,15 @@
     .pui-segment-place > .pui-segment-input { top: -2px; bottom: -2px; height: auto; }
     .pui-segments-icons .pui-segment-place > .pui-segment-input { top: -7px; bottom: -7px; }
     .pui-segments.pui-segments-chips { row-gap: 6px; padding-block: 3px; margin-block: -3px; }
-    .pui-segments-chips .pui-segment { min-height: 38px; }
-    .pui-segments-chips .pui-segment:has(> .pui-segment-label > .pui-avatar:first-child) { padding-left: 8px; }
+    .pui-segments-chips .pui-segment { min-width: 38px; min-height: 38px; }
+    .pui-segments-chips .pui-segment:has(> .pui-segment-label > :is(.pui-avatar:first-child, .pui-segment-check:first-child + .pui-avatar)) { padding-left: 8px; }
+    .pui-segment-input:checked + .pui-segment .pui-segment-check:has(+ .pui-avatar) { margin-inline-start: 2px; }
     .pui-segments-chips .pui-segment-place > .pui-segment-input { top: -3px; bottom: -3px; }
     .pui-segments-chips.pui-segments-icons .pui-segment-place > .pui-segment-input { top: -6px; bottom: -6px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pui-choice-button, .pui-picker, .pui-picked-remove, .pui-tick, .pui-switch, .pui-switch::before, .pui-radio::before, .pui-segment, .pui-segment-label, .pui-check-label { transition: none; }
+    .pui-choice-button, .pui-picker, .pui-picked-remove, .pui-tick, .pui-switch, .pui-switch::before, .pui-radio::before, .pui-segment, .pui-segment-label, .pui-segment-check, .pui-check-label { transition: none; }
   }
 
   /* Опрос: вариант строкой во всю ширину, доля голосов заливает её слева. Картинка справа в строке, а когда она есть у каждого варианта, они плиткой */

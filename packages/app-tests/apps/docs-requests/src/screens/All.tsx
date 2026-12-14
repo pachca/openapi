@@ -21,8 +21,10 @@ export function AllScreen() {
 
   return (
     <>
+      {/* Поиск раздела стоит в шапке приложения, между вкладками и кнопкой: на сером фоне экрана его не ставят */}
+      <SearchInput head value={search} onChange={setSearch} ariaLabel="Поиск заявок" placeholder="Заявка или автор…" />
       <Toolbar>
-        <SearchInput value={search} onChange={setSearch} ariaLabel="Поиск заявок" placeholder="Заявка или автор…" />
+        <Text strong>{found ? `Заявок: ${found.length}` : "Заявки"}</Text>
         <Select variant="filter" label="Статус" value={status} onChange={setStatus} options={{ all: "Все статусы", ...STATUSES }} />
       </Toolbar>
       <Table

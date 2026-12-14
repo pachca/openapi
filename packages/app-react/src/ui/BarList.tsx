@@ -9,9 +9,9 @@ export interface BarListItem {
   label: string;
   /** Значение. Без него в строке одно название без полосы и числа: итоги ещё скрыты */
   value?: number;
-  /** Значок перед названием: `check` у своего варианта, `trophy` у победителя */
+  /** Значок перед названием: `check` у своего варианта, `circle-check` у верного, `trophy` у победителя (с `tone="yellow"`) */
   icon?: IconName;
-  /** Цвет полосы, значка и числа: `blue` своё, `green` верное или первое место. @default "gray" */
+  /** Цвет полосы, значка и числа: `blue` своё, `green` верный ответ, `yellow` первое место (золотой кубок `trophy`). @default "gray" */
   tone?: Tone;
 }
 

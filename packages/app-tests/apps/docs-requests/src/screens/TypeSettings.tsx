@@ -1,21 +1,23 @@
-import { useState } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Card, Empty, Input, Loading, Page, PeopleMultiSelect, RadioGroup, SettingsRow, Switch, Segments, confirm } from "@pachca/app-react/ui";
+import { Button, Card, Empty, Form, Input, Loading, Page, PeopleMultiSelect, RadioGroup, SettingsRow, Switch, Segments, confirm, useForm } from "@pachca/app-react/ui";
+import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { LIMITS, MODES, MODE_HINTS } from "../../shared/requests";
 import { emojiOptions } from "./Settings";
 
-/** Текст сохраняет кнопка: по букве настройку не шлют. Переключатели и списки сохраняются сразу. */
-function TextRow({ title, description, value, maxLength, placeholder, required, onSave }: { title: string; description?: string; value: string; maxLength: number; placeholder?: string; required?: boolean; onSave: (value: string) => unknown }) {
-  const [text, setText] = useState(value);
+/** Текст сохраняет одна кнопка на все поля: по букве настройку не шлют. Переключатели и списки ниже сохраняются сразу. */
+function Naming({ type }: { type: { id: Id<"types">; title: string; emoji: string; hint?: string | null } }) {
+  const update = useMutation(api.types.update);
+  const form = useForm({ title: type.title, emoji: type.emoji, hint: type.hint ?? "" });
   return (
-    <SettingsRow title={title} description={description} below>
-      <Input label={title} value={text} onChange={setText} maxLength={maxLength} placeholder={placeholder} />
-      <Button disabled={text.trim() === value || (required && !text.trim())} onClick={() => onSave(text)}>
-        Сохранить
-      </Button>
-    </SettingsRow>
+    <Card title="Название и пояснение" description="Так тип видит сотрудник, когда подаёт заявку">
+      <Form submit="Сохранить" disabled={!form.changed} onSubmit={() => update({ id: type.id, ...form.values })}>
+        <Input label="Название" required maxLength={LIMITS.title} {...form.field("title")} />
+        <Segments variant="chips" label="Значок" options={emojiOptions} {...form.field("emoji")} />
+        <Input label="Пояснение" hint="Строка под названием в списке типов: когда подавать и что указать" maxLength={LIMITS.hint} placeholder="Ежегодный и за свой счёт" {...form.field("hint")} />
+      </Form>
+    </Card>
   );
 }
 
@@ -43,23 +45,10 @@ export function TypeSettingsScreen() {
   };
 
   return (
-    <Page width="narrow">
-      <Card title={`${type.emoji} ${type.title}`} back={<Link to="/settings" />}>
-        {/* key: после сохранения строка берёт новое значение за исходное, и кнопка снова неактивна */}
-        <TextRow key={`title:${type.title}`} title="Название" value={type.title} maxLength={LIMITS.title} required onSave={(title) => update({ id: type.id, title })} />
-        <SettingsRow title="Значок">
-          <Segments variant="chips" label="Значок" value={type.emoji} onChange={(emoji) => update({ id: type.id, emoji })} options={emojiOptions} />
-        </SettingsRow>
-        <TextRow
-          key={`hint:${type.hint ?? ""}`}
-          title="Пояснение"
-          description="Строка под названием в списке типов: когда подавать и что указать"
-          value={type.hint ?? ""}
-          maxLength={LIMITS.hint}
-          placeholder="Ежегодный и за свой счёт"
-          onSave={(hint) => update({ id: type.id, hint })}
-        />
-      </Card>
+    // Экран одной записи: заголовок со стрелкой «Назад» встаёт в шапку приложения вместо вкладок
+    <Page width="narrow" title={`${type.emoji} ${type.title}`} back={<Link to="/settings" />}>
+      {/* key: после сохранения форма берёт новые значения за исходные, и кнопка снова неактивна */}
+      <Naming key={`${type.title}|${type.emoji}|${type.hint ?? ""}`} type={type} />
       <Card title="Что спросить в заявке" description="Комментарий сотрудник может написать всегда. Без дат и суммы он обязателен">
         <SettingsRow title="Даты" description="С какого по какой день: отпуск, командировка, удалённая работа">
           <Switch label="Даты" checked={type.dates} onChange={(dates) => update({ id: type.id, dates })} />

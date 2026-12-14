@@ -1,5 +1,24 @@
 [
   {
+    "version": "2026.12.3",
+    "date": "15 декабря 2026",
+    "changes": [
+      {
+        "type": "+",
+        "command": "auth login",
+        "description": "`pachca auth login` открывает страницу входа в браузере и завершает вход сам, код вводить не нужно. По SSH и без графической среды показывает код устройства, выбрать этот способ можно флагом `--device-code`"
+      },
+      {
+        "type": "~",
+        "description": "Перед командой проверяется профиль, который назван в ней: `-p`, `--profile=` и `--token=` читаются так же, как `--profile` и `--token` через пробел"
+      },
+      {
+        "type": "~",
+        "description": "`pachca profile update-status` и `pachca users update-status` ставят «Нет на месте» без эмодзи и подписи"
+      }
+    ]
+  },
+  {
     "version": "2026.12.2",
     "date": "10 декабря 2026",
     "changes": [

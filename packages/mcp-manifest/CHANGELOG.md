@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.15.1 (2026-12-15)
+
+Texts and the skills of plugin 1.2.0. The tools and arguments are unchanged and schema_version stays 1.2.0.
+
+- `pachca_update_my_status` and `pachca_update_user_status`: away mode is set without an emoji and a text.
+- `pachca_leave_chat`: the bots of the chat get `chat_member_remove` and the audit log gets `user_chat_leave`. The descriptions of `pachca_get_audit_events` and of the bot tools say the same.
+- `pachca_list_app_logs`: the entry kinds `api` and `access`.
+- Folder `skills/`: the new skill `pachca-apps-design` on the screens of Pachca apps, with the part about screens moved out of `pachca-apps`. The skills give 7 seconds to answer an event and describe the CLI sign-in in the browser. The folder has twelve skills now.
+
 ## 1.15.0 (2026-12-10)
 
 New tools for app functions and app access, and `listed` instead of `visibility`. The tools of Pachca apps (scopes `apps:*` and `app_functions:*`) are in beta, so a removed argument of theirs is not a major step. schema_version stays 1.2.0.

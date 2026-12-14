@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 2.2.18 (2026-12-15)
+
+### Changes
+
+- The status operations set away mode without an emoji and a text, and the `user_chat_leave` audit event also covers members who left the chat on their own
+
 ## 2.2.17 (2026-12-10)
 
 ### Changes

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.15.1 (2026-12-14)
+## 1.15.1 (2026-12-15)
 
 Texts and the skills of plugin 1.2.0. The tools and arguments are unchanged and schema_version stays 1.2.0.
 

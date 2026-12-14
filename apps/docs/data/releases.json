@@ -2,7 +2,7 @@
   {
     "product": "mcp",
     "version": "1.15.1",
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "changes": [
       {
         "type": "~",
@@ -17,7 +17,7 @@
   {
     "product": "plugin",
     "version": "1.2.0",
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "changes": [
       {
         "type": "+",
@@ -44,7 +44,7 @@
   {
     "product": "n8n",
     "version": "2.2.18",
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "changes": [
       {
         "type": "~",
@@ -55,7 +55,7 @@
   {
     "product": "cli",
     "version": "2026.12.3",
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "changes": [
       {
         "type": "+",
@@ -74,7 +74,7 @@
   {
     "product": "sdk",
     "version": "1.12.1",
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "changes": [
       {
         "type": "~",
@@ -93,7 +93,7 @@
   {
     "product": "generator",
     "version": "1.5.2",
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "changes": [
       {
         "type": "~",
@@ -104,7 +104,7 @@
   {
     "product": "apps",
     "version": "2026.12.6",
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "changes": [
       {
         "type": "+",

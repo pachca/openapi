@@ -42,58 +42,82 @@ related:
 
 ## Все компоненты
 
-Под заголовком раздела карусель снимков его компонентов, по нажатию снимок открывается крупно. В таблицах название с заглавной буквы означает компонент, его ставят на экран. Название со строчной буквы и скобками, например `toast()`, означает функцию, её вызывают в коде по нажатию кнопки или после ответа сервера.
+Под заголовком раздела снимки его компонентов по вкладкам, по нажатию снимок открывается крупно. В таблицах название с заглавной буквы означает компонент, его ставят на экран. Название со строчной буквы и скобками, например `toast()`, означает функцию, её вызывают в коде по нажатию кнопки или после ответа сервера.
 
 ### Экран и раскладка
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/page.webp"
-    alt="Пример компонента Page"
-    caption="Page"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/toolbar.webp"
-    alt="Пример компонента Toolbar"
-    caption="Toolbar"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/card.webp"
-    alt="Пример компонента Card"
-    caption="Card"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/stack.webp"
-    alt="Пример компонента Stack"
-    caption="Stack"
-  />
-  <ImageCard src="/images/apps/ui/components/row.webp" alt="Пример компонента Row" caption="Row" />
-  <ImageCard
-    src="/images/apps/ui/components/grid.webp"
-    alt="Пример компонента Grid"
-    caption="Grid"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/split.webp"
-    alt="Пример компонента Split"
-    caption="Split"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/heading.webp"
-    alt="Пример компонента Heading"
-    caption="Heading"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/text.webp"
-    alt="Пример компонента Text"
-    caption="Text"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/divider.webp"
-    alt="Пример компонента Divider"
-    caption="Divider"
-  />
-</ImageCarousel>
+<Tabs>
+  <Tab label="Page">
+    <ImageCard
+      src="/images/apps/ui/components/page.webp"
+      alt="Пример компонента Page"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Toolbar">
+    <ImageCard
+      src="/images/apps/ui/components/toolbar.webp"
+      alt="Пример компонента Toolbar"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Card">
+    <ImageCard
+      src="/images/apps/ui/components/card.webp"
+      alt="Пример компонента Card"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Stack">
+    <ImageCard
+      src="/images/apps/ui/components/stack.webp"
+      alt="Пример компонента Stack"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Row">
+    <ImageCard
+      src="/images/apps/ui/components/row.webp"
+      alt="Пример компонента Row"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Grid">
+    <ImageCard
+      src="/images/apps/ui/components/grid.webp"
+      alt="Пример компонента Grid"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Split">
+    <ImageCard
+      src="/images/apps/ui/components/split.webp"
+      alt="Пример компонента Split"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Heading">
+    <ImageCard
+      src="/images/apps/ui/components/heading.webp"
+      alt="Пример компонента Heading"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Text">
+    <ImageCard
+      src="/images/apps/ui/components/text.webp"
+      alt="Пример компонента Text"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Divider">
+    <ImageCard
+      src="/images/apps/ui/components/divider.webp"
+      alt="Пример компонента Divider"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент | Для чего                                                                                                                                                                                                                                                                                             |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -110,43 +134,57 @@ related:
 
 ### Разделы и навигация
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/nav-tabs.webp"
-    alt="Пример компонента NavTabs"
-    caption="NavTabs"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/tabs.webp"
-    alt="Пример компонента Tabs"
-    caption="Tabs"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/sidebar.webp"
-    alt="Пример компонента Sidebar"
-    caption="Sidebar"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/breadcrumb.webp"
-    alt="Пример компонента Breadcrumb"
-    caption="Breadcrumb"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/accordion.webp"
-    alt="Пример компонента Accordion"
-    caption="Accordion"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/collapsible.webp"
-    alt="Пример компонента Collapsible"
-    caption="Collapsible"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/carousel.webp"
-    alt="Пример компонента Carousel"
-    caption="Carousel"
-  />
-</ImageCarousel>
+<Tabs>
+  <Tab label="NavTabs">
+    <ImageCard
+      src="/images/apps/ui/components/nav-tabs.webp"
+      alt="Пример компонента NavTabs"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Tabs">
+    <ImageCard
+      src="/images/apps/ui/components/tabs.webp"
+      alt="Пример компонента Tabs"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Sidebar">
+    <ImageCard
+      src="/images/apps/ui/components/sidebar.webp"
+      alt="Пример компонента Sidebar"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Breadcrumb">
+    <ImageCard
+      src="/images/apps/ui/components/breadcrumb.webp"
+      alt="Пример компонента Breadcrumb"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Accordion">
+    <ImageCard
+      src="/images/apps/ui/components/accordion.webp"
+      alt="Пример компонента Accordion"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Collapsible">
+    <ImageCard
+      src="/images/apps/ui/components/collapsible.webp"
+      alt="Пример компонента Collapsible"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Carousel">
+    <ImageCard
+      src="/images/apps/ui/components/carousel.webp"
+      alt="Пример компонента Carousel"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент     | Для чего                                                                                                                                                                    |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -160,53 +198,71 @@ related:
 
 ### Списки, таблицы и доска
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/list.webp"
-    alt="Пример компонента List"
-    caption="List"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/list-item.webp"
-    alt="Пример компонента ListItem"
-    caption="ListItem"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/table.webp"
-    alt="Пример компонента Table"
-    caption="Table"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/pagination.webp"
-    alt="Пример компонента Pagination"
-    caption="Pagination"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/load-more.webp"
-    alt="Пример компонента LoadMore"
-    caption="LoadMore"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/board.webp"
-    alt="Пример компонента Board"
-    caption="Board"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/board-card.webp"
-    alt="Пример компонента BoardCard"
-    caption="BoardCard"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/segments.webp"
-    alt="Пример компонента Segments"
-    caption="Segments"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/search-input.webp"
-    alt="Пример компонента SearchInput"
-    caption="SearchInput"
-  />
-</ImageCarousel>
+<Tabs>
+  <Tab label="List">
+    <ImageCard
+      src="/images/apps/ui/components/list.webp"
+      alt="Пример компонента List"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="ListItem">
+    <ImageCard
+      src="/images/apps/ui/components/list-item.webp"
+      alt="Пример компонента ListItem"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Table">
+    <ImageCard
+      src="/images/apps/ui/components/table.webp"
+      alt="Пример компонента Table"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Pagination">
+    <ImageCard
+      src="/images/apps/ui/components/pagination.webp"
+      alt="Пример компонента Pagination"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="LoadMore">
+    <ImageCard
+      src="/images/apps/ui/components/load-more.webp"
+      alt="Пример компонента LoadMore"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Board">
+    <ImageCard
+      src="/images/apps/ui/components/board.webp"
+      alt="Пример компонента Board"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="BoardCard">
+    <ImageCard
+      src="/images/apps/ui/components/board-card.webp"
+      alt="Пример компонента BoardCard"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Segments">
+    <ImageCard
+      src="/images/apps/ui/components/segments.webp"
+      alt="Пример компонента Segments"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="SearchInput">
+    <ImageCard
+      src="/images/apps/ui/components/search-input.webp"
+      alt="Пример компонента SearchInput"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент            | Для чего                                                                                                                                                                                                                                                          |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -220,43 +276,57 @@ related:
 
 ### Запись и показатели
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/facts.webp"
-    alt="Пример компонента Facts"
-    caption="Facts"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/settings-row.webp"
-    alt="Пример компонента SettingsRow"
-    caption="SettingsRow"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/steps.webp"
-    alt="Пример компонента Steps"
-    caption="Steps"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/stat.webp"
-    alt="Пример компонента Stat"
-    caption="Stat"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/progress.webp"
-    alt="Пример компонента Progress"
-    caption="Progress"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/poll.webp"
-    alt="Пример компонента Poll"
-    caption="Poll"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/bar-list.webp"
-    alt="Пример компонента BarList"
-    caption="BarList"
-  />
-</ImageCarousel>
+<Tabs>
+  <Tab label="Facts">
+    <ImageCard
+      src="/images/apps/ui/components/facts.webp"
+      alt="Пример компонента Facts"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="SettingsRow">
+    <ImageCard
+      src="/images/apps/ui/components/settings-row.webp"
+      alt="Пример компонента SettingsRow"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Steps">
+    <ImageCard
+      src="/images/apps/ui/components/steps.webp"
+      alt="Пример компонента Steps"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Stat">
+    <ImageCard
+      src="/images/apps/ui/components/stat.webp"
+      alt="Пример компонента Stat"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Progress">
+    <ImageCard
+      src="/images/apps/ui/components/progress.webp"
+      alt="Пример компонента Progress"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Poll">
+    <ImageCard
+      src="/images/apps/ui/components/poll.webp"
+      alt="Пример компонента Poll"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="BarList">
+    <ImageCard
+      src="/images/apps/ui/components/bar-list.webp"
+      alt="Пример компонента BarList"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент     | Для чего                                                                                                                                                                                             |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -270,23 +340,29 @@ related:
 
 ### Холст
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/whiteboard.webp"
-    alt="Пример компонента Whiteboard"
-    caption="Whiteboard"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/whiteboard-preview.webp"
-    alt="Пример компонента WhiteboardPreview"
-    caption="WhiteboardPreview"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/whiteboard-template-input.webp"
-    alt="Пример компонента WhiteboardTemplateInput"
-    caption="WhiteboardTemplateInput"
-  />
-</ImageCarousel>
+<Tabs>
+  <Tab label="Whiteboard">
+    <ImageCard
+      src="/images/apps/ui/components/whiteboard.webp"
+      alt="Пример компонента Whiteboard"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="WhiteboardPreview">
+    <ImageCard
+      src="/images/apps/ui/components/whiteboard-preview.webp"
+      alt="Пример компонента WhiteboardPreview"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="WhiteboardTemplateInput">
+    <ImageCard
+      src="/images/apps/ui/components/whiteboard-template-input.webp"
+      alt="Пример компонента WhiteboardTemplateInput"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент                  | Для чего                                                                                                                                                                                                                                                                                                                                                                                         |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -313,43 +389,57 @@ related:
 
 ### Графики
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/bar-chart.webp"
-    alt="Пример компонента BarChart"
-    caption="BarChart"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/line-chart.webp"
-    alt="Пример компонента LineChart"
-    caption="LineChart"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/donut-chart.webp"
-    alt="Пример компонента DonutChart"
-    caption="DonutChart"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/pie-chart.webp"
-    alt="Пример компонента PieChart"
-    caption="PieChart"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/radial-chart.webp"
-    alt="Пример компонента RadialChart"
-    caption="RadialChart"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/radar-chart.webp"
-    alt="Пример компонента RadarChart"
-    caption="RadarChart"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/sparkline.webp"
-    alt="Пример компонента Sparkline"
-    caption="Sparkline"
-  />
-</ImageCarousel>
+<Tabs>
+  <Tab label="BarChart">
+    <ImageCard
+      src="/images/apps/ui/components/bar-chart.webp"
+      alt="Пример компонента BarChart"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="LineChart">
+    <ImageCard
+      src="/images/apps/ui/components/line-chart.webp"
+      alt="Пример компонента LineChart"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="DonutChart">
+    <ImageCard
+      src="/images/apps/ui/components/donut-chart.webp"
+      alt="Пример компонента DonutChart"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="PieChart">
+    <ImageCard
+      src="/images/apps/ui/components/pie-chart.webp"
+      alt="Пример компонента PieChart"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="RadialChart">
+    <ImageCard
+      src="/images/apps/ui/components/radial-chart.webp"
+      alt="Пример компонента RadialChart"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="RadarChart">
+    <ImageCard
+      src="/images/apps/ui/components/radar-chart.webp"
+      alt="Пример компонента RadarChart"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Sparkline">
+    <ImageCard
+      src="/images/apps/ui/components/sparkline.webp"
+      alt="Пример компонента Sparkline"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент                | Для чего                                                                                 |
 | ------------------------ | ---------------------------------------------------------------------------------------- |
@@ -362,23 +452,29 @@ related:
 
 ### Календари
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/calendar-month.webp"
-    alt="Пример компонента Calendar, месяц"
-    caption="Calendar, месяц"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/calendar-week.webp"
-    alt="Пример компонента Calendar, неделя"
-    caption="Calendar, неделя"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/timeline.webp"
-    alt="Пример компонента Calendar, строки"
-    caption="Calendar, строки"
-  />
-</ImageCarousel>
+<Tabs>
+  <Tab label="Calendar, месяц">
+    <ImageCard
+      src="/images/apps/ui/components/calendar-month.webp"
+      alt="Пример компонента Calendar, месяц"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Calendar, неделя">
+    <ImageCard
+      src="/images/apps/ui/components/calendar-week.webp"
+      alt="Пример компонента Calendar, неделя"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Calendar, строки">
+    <ImageCard
+      src="/images/apps/ui/components/timeline.webp"
+      alt="Пример компонента Calendar, строки"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент         | Для чего                                                                                                                                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -388,51 +484,85 @@ related:
 
 ### Значения и сотрудники
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/badge.webp"
-    alt="Пример компонента Badge"
-    caption="Badge"
-  />
-  <ImageCard src="/images/apps/ui/components/tag.webp" alt="Пример компонента Tag" caption="Tag" />
-  <ImageCard
-    src="/images/apps/ui/components/counter.webp"
-    alt="Пример компонента Counter"
-    caption="Counter"
-  />
-  <ImageCard src="/images/apps/ui/components/dot.webp" alt="Пример компонента Dot" caption="Dot" />
-  <ImageCard
-    src="/images/apps/ui/components/person.webp"
-    alt="Пример компонента Person"
-    caption="Person"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/avatar.webp"
-    alt="Пример компонента Avatar"
-    caption="Avatar"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/avatar-group.webp"
-    alt="Пример компонента AvatarGroup"
-    caption="AvatarGroup"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/person-card.webp"
-    alt="Пример компонента PersonCard"
-    caption="PersonCard"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/emoji-icon.webp"
-    alt="Пример компонента EmojiIcon"
-    caption="EmojiIcon"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/icon.webp"
-    alt="Пример компонента Icon"
-    caption="Icon"
-  />
-  <ImageCard src="/images/apps/ui/components/kbd.webp" alt="Пример компонента Kbd" caption="Kbd" />
-</ImageCarousel>
+<Tabs>
+  <Tab label="Badge">
+    <ImageCard
+      src="/images/apps/ui/components/badge.webp"
+      alt="Пример компонента Badge"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Tag">
+    <ImageCard
+      src="/images/apps/ui/components/tag.webp"
+      alt="Пример компонента Tag"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Counter">
+    <ImageCard
+      src="/images/apps/ui/components/counter.webp"
+      alt="Пример компонента Counter"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Dot">
+    <ImageCard
+      src="/images/apps/ui/components/dot.webp"
+      alt="Пример компонента Dot"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Person">
+    <ImageCard
+      src="/images/apps/ui/components/person.webp"
+      alt="Пример компонента Person"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Avatar">
+    <ImageCard
+      src="/images/apps/ui/components/avatar.webp"
+      alt="Пример компонента Avatar"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="AvatarGroup">
+    <ImageCard
+      src="/images/apps/ui/components/avatar-group.webp"
+      alt="Пример компонента AvatarGroup"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="PersonCard">
+    <ImageCard
+      src="/images/apps/ui/components/person-card.webp"
+      alt="Пример компонента PersonCard"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="EmojiIcon">
+    <ImageCard
+      src="/images/apps/ui/components/emoji-icon.webp"
+      alt="Пример компонента EmojiIcon"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Icon">
+    <ImageCard
+      src="/images/apps/ui/components/icon.webp"
+      alt="Пример компонента Icon"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Kbd">
+    <ImageCard
+      src="/images/apps/ui/components/kbd.webp"
+      alt="Пример компонента Kbd"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент               | Для чего                                                                                                                 |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -449,28 +579,36 @@ related:
 
 ### Текст и код
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/markdown.webp"
-    alt="Пример компонента Markdown"
-    caption="Markdown"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/expandable-text.webp"
-    alt="Пример компонента ExpandableText"
-    caption="ExpandableText"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/code-block.webp"
-    alt="Пример компонента CodeBlock"
-    caption="CodeBlock"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/copy-field.webp"
-    alt="Пример компонента CopyField"
-    caption="CopyField"
-  />
-</ImageCarousel>
+<Tabs>
+  <Tab label="Markdown">
+    <ImageCard
+      src="/images/apps/ui/components/markdown.webp"
+      alt="Пример компонента Markdown"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="ExpandableText">
+    <ImageCard
+      src="/images/apps/ui/components/expandable-text.webp"
+      alt="Пример компонента ExpandableText"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="CodeBlock">
+    <ImageCard
+      src="/images/apps/ui/components/code-block.webp"
+      alt="Пример компонента CodeBlock"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="CopyField">
+    <ImageCard
+      src="/images/apps/ui/components/copy-field.webp"
+      alt="Пример компонента CopyField"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент        | Для чего                                                   |
 | ---------------- | ---------------------------------------------------------- |
@@ -481,58 +619,78 @@ related:
 
 ### Переписка
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/message.webp"
-    alt="Пример компонента Message"
-    caption="Message"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/message-list.webp"
-    alt="Пример компонента MessageList"
-    caption="MessageList"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/message-divider.webp"
-    alt="Пример компонента MessageDivider"
-    caption="MessageDivider"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/message-input.webp"
-    alt="Пример компонента MessageInput"
-    caption="MessageInput"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/bubble.webp"
-    alt="Пример компонента Bubble"
-    caption="Bubble"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/attachment.webp"
-    alt="Пример компонента Attachment"
-    caption="Attachment"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/gallery.webp"
-    alt="Пример компонента Gallery"
-    caption="Gallery"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/lightbox.webp"
-    alt="Пример компонента Lightbox"
-    caption="Lightbox"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/activity-log.webp"
-    alt="Пример компонента ActivityLog"
-    caption="ActivityLog"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/questionnaire.webp"
-    alt="Пример компонента Questionnaire"
-    caption="Questionnaire"
-  />
-</ImageCarousel>
+<Tabs>
+  <Tab label="Message">
+    <ImageCard
+      src="/images/apps/ui/components/message.webp"
+      alt="Пример компонента Message"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="MessageList">
+    <ImageCard
+      src="/images/apps/ui/components/message-list.webp"
+      alt="Пример компонента MessageList"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="MessageDivider">
+    <ImageCard
+      src="/images/apps/ui/components/message-divider.webp"
+      alt="Пример компонента MessageDivider"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="MessageInput">
+    <ImageCard
+      src="/images/apps/ui/components/message-input.webp"
+      alt="Пример компонента MessageInput"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Bubble">
+    <ImageCard
+      src="/images/apps/ui/components/bubble.webp"
+      alt="Пример компонента Bubble"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Attachment">
+    <ImageCard
+      src="/images/apps/ui/components/attachment.webp"
+      alt="Пример компонента Attachment"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Gallery">
+    <ImageCard
+      src="/images/apps/ui/components/gallery.webp"
+      alt="Пример компонента Gallery"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Lightbox">
+    <ImageCard
+      src="/images/apps/ui/components/lightbox.webp"
+      alt="Пример компонента Lightbox"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="ActivityLog">
+    <ImageCard
+      src="/images/apps/ui/components/activity-log.webp"
+      alt="Пример компонента ActivityLog"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Questionnaire">
+    <ImageCard
+      src="/images/apps/ui/components/questionnaire.webp"
+      alt="Пример компонента Questionnaire"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент        | Для чего                                                                                                                                                                         |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -549,53 +707,71 @@ related:
 
 ### Действия
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/button.webp"
-    alt="Пример компонента Button"
-    caption="Button"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/icon-button.webp"
-    alt="Пример компонента IconButton"
-    caption="IconButton"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/button-group.webp"
-    alt="Пример компонента ButtonGroup"
-    caption="ButtonGroup"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/copy-button.webp"
-    alt="Пример компонента CopyButton"
-    caption="CopyButton"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/menu.webp"
-    alt="Пример компонента Menu"
-    caption="Menu"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/context-menu.webp"
-    alt="Пример компонента ContextMenu"
-    caption="ContextMenu"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/popover.webp"
-    alt="Пример компонента Popover"
-    caption="Popover"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/tooltip.webp"
-    alt="Пример компонента Tooltip"
-    caption="Tooltip"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/hover-card.webp"
-    alt="Пример компонента HoverCard"
-    caption="HoverCard"
-  />
-</ImageCarousel>
+<Tabs>
+  <Tab label="Button">
+    <ImageCard
+      src="/images/apps/ui/components/button.webp"
+      alt="Пример компонента Button"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="IconButton">
+    <ImageCard
+      src="/images/apps/ui/components/icon-button.webp"
+      alt="Пример компонента IconButton"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="ButtonGroup">
+    <ImageCard
+      src="/images/apps/ui/components/button-group.webp"
+      alt="Пример компонента ButtonGroup"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="CopyButton">
+    <ImageCard
+      src="/images/apps/ui/components/copy-button.webp"
+      alt="Пример компонента CopyButton"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Menu">
+    <ImageCard
+      src="/images/apps/ui/components/menu.webp"
+      alt="Пример компонента Menu"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="ContextMenu">
+    <ImageCard
+      src="/images/apps/ui/components/context-menu.webp"
+      alt="Пример компонента ContextMenu"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Popover">
+    <ImageCard
+      src="/images/apps/ui/components/popover.webp"
+      alt="Пример компонента Popover"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Tooltip">
+    <ImageCard
+      src="/images/apps/ui/components/tooltip.webp"
+      alt="Пример компонента Tooltip"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="HoverCard">
+    <ImageCard
+      src="/images/apps/ui/components/hover-card.webp"
+      alt="Пример компонента HoverCard"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент     | Для чего                                                                                                                       |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -611,98 +787,134 @@ related:
 
 ### Формы и поля
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/use-form.webp"
-    alt="Пример компонента useForm()"
-    caption="useForm()"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/form.webp"
-    alt="Пример компонента Form"
-    caption="Form"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/form-dialog.webp"
-    alt="Пример компонента FormDialog"
-    caption="FormDialog"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/field.webp"
-    alt="Пример компонента Field"
-    caption="Field"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/input.webp"
-    alt="Пример компонента Input"
-    caption="Input"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/textarea.webp"
-    alt="Пример компонента Textarea"
-    caption="Textarea"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/number-input.webp"
-    alt="Пример компонента NumberInput"
-    caption="NumberInput"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/date-input.webp"
-    alt="Пример компонента DateInput"
-    caption="DateInput"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/date-input-inline.webp"
-    alt="Пример компонента DateInput inline"
-    caption="DateInput inline"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/date-range-input.webp"
-    alt="Пример компонента DateRangeInput"
-    caption="DateRangeInput"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/time-input.webp"
-    alt="Пример компонента TimeInput"
-    caption="TimeInput"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/slider.webp"
-    alt="Пример компонента Slider"
-    caption="Slider"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/range-slider.webp"
-    alt="Пример компонента RangeSlider"
-    caption="RangeSlider"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/file-input.webp"
-    alt="Пример компонента FileInput"
-    caption="FileInput"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/answers-input.webp"
-    alt="Пример компонента AnswersInput"
-    caption="AnswersInput"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/otp-input.webp"
-    alt="Пример компонента OtpInput"
-    caption="OtpInput"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/checkbox.webp"
-    alt="Пример компонента Checkbox"
-    caption="Checkbox"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/switch.webp"
-    alt="Пример компонента Switch"
-    caption="Switch"
-  />
-</ImageCarousel>
+<Tabs>
+  <Tab label="useForm()">
+    <ImageCard
+      src="/images/apps/ui/components/use-form.webp"
+      alt="Пример компонента useForm()"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Form">
+    <ImageCard
+      src="/images/apps/ui/components/form.webp"
+      alt="Пример компонента Form"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="FormDialog">
+    <ImageCard
+      src="/images/apps/ui/components/form-dialog.webp"
+      alt="Пример компонента FormDialog"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Field">
+    <ImageCard
+      src="/images/apps/ui/components/field.webp"
+      alt="Пример компонента Field"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Input">
+    <ImageCard
+      src="/images/apps/ui/components/input.webp"
+      alt="Пример компонента Input"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Textarea">
+    <ImageCard
+      src="/images/apps/ui/components/textarea.webp"
+      alt="Пример компонента Textarea"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="NumberInput">
+    <ImageCard
+      src="/images/apps/ui/components/number-input.webp"
+      alt="Пример компонента NumberInput"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="DateInput">
+    <ImageCard
+      src="/images/apps/ui/components/date-input.webp"
+      alt="Пример компонента DateInput"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="DateInput inline">
+    <ImageCard
+      src="/images/apps/ui/components/date-input-inline.webp"
+      alt="Пример компонента DateInput inline"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="DateRangeInput">
+    <ImageCard
+      src="/images/apps/ui/components/date-range-input.webp"
+      alt="Пример компонента DateRangeInput"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="TimeInput">
+    <ImageCard
+      src="/images/apps/ui/components/time-input.webp"
+      alt="Пример компонента TimeInput"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Slider">
+    <ImageCard
+      src="/images/apps/ui/components/slider.webp"
+      alt="Пример компонента Slider"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="RangeSlider">
+    <ImageCard
+      src="/images/apps/ui/components/range-slider.webp"
+      alt="Пример компонента RangeSlider"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="FileInput">
+    <ImageCard
+      src="/images/apps/ui/components/file-input.webp"
+      alt="Пример компонента FileInput"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="AnswersInput">
+    <ImageCard
+      src="/images/apps/ui/components/answers-input.webp"
+      alt="Пример компонента AnswersInput"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="OtpInput">
+    <ImageCard
+      src="/images/apps/ui/components/otp-input.webp"
+      alt="Пример компонента OtpInput"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Checkbox">
+    <ImageCard
+      src="/images/apps/ui/components/checkbox.webp"
+      alt="Пример компонента Checkbox"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Switch">
+    <ImageCard
+      src="/images/apps/ui/components/switch.webp"
+      alt="Пример компонента Switch"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент                     | Для чего                                                                                                                                                                                                                        |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -723,38 +935,50 @@ related:
 
 ### Выбор
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/select.webp"
-    alt="Пример компонента Select"
-    caption="Select"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/multi-select.webp"
-    alt="Пример компонента MultiSelect"
-    caption="MultiSelect"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/radio-group.webp"
-    alt="Пример компонента RadioGroup"
-    caption="RadioGroup"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/segments.webp"
-    alt="Пример компонента Segments"
-    caption="Segments"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/people-select.webp"
-    alt="Пример компонента PeopleSelect"
-    caption="PeopleSelect"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/people-multi-select.webp"
-    alt="Пример компонента PeopleMultiSelect"
-    caption="PeopleMultiSelect"
-  />
-</ImageCarousel>
+<Tabs>
+  <Tab label="Select">
+    <ImageCard
+      src="/images/apps/ui/components/select.webp"
+      alt="Пример компонента Select"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="MultiSelect">
+    <ImageCard
+      src="/images/apps/ui/components/multi-select.webp"
+      alt="Пример компонента MultiSelect"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="RadioGroup">
+    <ImageCard
+      src="/images/apps/ui/components/radio-group.webp"
+      alt="Пример компонента RadioGroup"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Segments">
+    <ImageCard
+      src="/images/apps/ui/components/segments.webp"
+      alt="Пример компонента Segments"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="PeopleSelect">
+    <ImageCard
+      src="/images/apps/ui/components/people-select.webp"
+      alt="Пример компонента PeopleSelect"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="PeopleMultiSelect">
+    <ImageCard
+      src="/images/apps/ui/components/people-multi-select.webp"
+      alt="Пример компонента PeopleMultiSelect"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент                           | Для чего                                                                                                                           |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -766,63 +990,85 @@ related:
 
 ### Окна и ответ экрана
 
-<ImageCarousel>
-  <ImageCard
-    src="/images/apps/ui/components/dialog.webp"
-    alt="Пример компонента Dialog"
-    caption="Dialog"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/sheet.webp"
-    alt="Пример компонента Sheet"
-    caption="Sheet"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/drawer.webp"
-    alt="Пример компонента Drawer"
-    caption="Drawer"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/command.webp"
-    alt="Пример компонента Command"
-    caption="Command"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/confirm.webp"
-    alt="Пример компонента confirm()"
-    caption="confirm()"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/toast.webp"
-    alt="Пример компонента toast()"
-    caption="toast()"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/banner.webp"
-    alt="Пример компонента Banner"
-    caption="Banner"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/empty.webp"
-    alt="Пример компонента Empty"
-    caption="Empty"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/spinner.webp"
-    alt="Пример компонента Spinner"
-    caption="Spinner"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/skeleton.webp"
-    alt="Пример компонента Skeleton"
-    caption="Skeleton"
-  />
-  <ImageCard
-    src="/images/apps/ui/components/error-screen.webp"
-    alt="Пример компонента ErrorScreen"
-    caption="ErrorScreen"
-  />
-</ImageCarousel>
+<Tabs>
+  <Tab label="Dialog">
+    <ImageCard
+      src="/images/apps/ui/components/dialog.webp"
+      alt="Пример компонента Dialog"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Sheet">
+    <ImageCard
+      src="/images/apps/ui/components/sheet.webp"
+      alt="Пример компонента Sheet"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Drawer">
+    <ImageCard
+      src="/images/apps/ui/components/drawer.webp"
+      alt="Пример компонента Drawer"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Command">
+    <ImageCard
+      src="/images/apps/ui/components/command.webp"
+      alt="Пример компонента Command"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="confirm()">
+    <ImageCard
+      src="/images/apps/ui/components/confirm.webp"
+      alt="Пример компонента confirm()"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="toast()">
+    <ImageCard
+      src="/images/apps/ui/components/toast.webp"
+      alt="Пример компонента toast()"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Banner">
+    <ImageCard
+      src="/images/apps/ui/components/banner.webp"
+      alt="Пример компонента Banner"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Empty">
+    <ImageCard
+      src="/images/apps/ui/components/empty.webp"
+      alt="Пример компонента Empty"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Spinner">
+    <ImageCard
+      src="/images/apps/ui/components/spinner.webp"
+      alt="Пример компонента Spinner"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="Skeleton">
+    <ImageCard
+      src="/images/apps/ui/components/skeleton.webp"
+      alt="Пример компонента Skeleton"
+      maxWidth={1020}
+    />
+  </Tab>
+  <Tab label="ErrorScreen">
+    <ImageCard
+      src="/images/apps/ui/components/error-screen.webp"
+      alt="Пример компонента ErrorScreen"
+      maxWidth={1020}
+    />
+  </Tab>
+</Tabs>
 
 | Компонент                        | Для чего                                                                                                                                                                                                                                                                             |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

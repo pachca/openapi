@@ -519,7 +519,7 @@ export function ImageCard({ src, alt, caption, hint, maxWidth, thumb }: ImageCar
   const preview = thumb ? (
     <button
       type="button"
-      className="block h-20 w-36 shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-glass-border bg-glass transition-opacity hover:opacity-90"
+      className="flex max-h-32 w-40 shrink-0 cursor-zoom-in items-center justify-center overflow-hidden rounded-lg border border-glass-border bg-glass p-1 transition-opacity hover:opacity-90"
       onClick={open}
       aria-label={`Увеличить: ${alt}`}
     >
@@ -529,7 +529,7 @@ export function ImageCard({ src, alt, caption, hint, maxWidth, thumb }: ImageCar
         src={src}
         alt={alt}
         loading="lazy"
-        className="m-0! h-full w-full object-cover object-left-top"
+        className="m-0! h-auto max-h-30 w-auto max-w-full rounded object-contain"
         style={{ visibility: isOpen ? 'hidden' : 'visible' }}
       />
     </button>

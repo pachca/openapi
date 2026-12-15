@@ -42,69 +42,260 @@ related:
 
 ## Все компоненты
 
-В таблицах у компонента превью, по нажатию оно открывается крупно. Название с заглавной буквы означает компонент, его ставят на экран. Название со строчной буквы и скобками, например `toast()`, означает функцию, её вызывают в коде по нажатию кнопки или после ответа сервера.
+Под заголовком раздела карусель снимков его компонентов, по нажатию снимок открывается крупно. В таблицах название с заглавной буквы означает компонент, его ставят на экран. Название со строчной буквы и скобками, например `toast()`, означает функцию, её вызывают в коде по нажатию кнопки или после ответа сервера.
 
 ### Экран и раскладка
 
-| Компонент | Для чего                                                                                                                                                                                                                                                                                             | Вид                                                                                    |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `Page`    | Экран: шапка с заголовком, вкладками, поиском и кнопками. С `back` перед заголовком стрелка «Назад». Вложенный `<Page width="narrow">` держит колонку настроек или формы до 800 пикселей, а с `title` и `back` занимает шапку приложения вместо вкладок. Запись открывает панель `Sheet`, а не экран | <ImageCard thumb src="/images/apps/ui/components/page.webp" alt="Пример Page" />       |
-| `Toolbar` | Строка над списком: число записей в `count`, фильтры (списки выбора здесь сами теряют обводку поля, чипы `Segments` тоже сюда) и кнопки в `actions`, остаётся наверху при прокрутке. В узком окне чипы идут одним рядом, который прокручивается вбок                                                 | <ImageCard thumb src="/images/apps/ui/components/toolbar.webp" alt="Пример Toolbar" /> |
-| `Card`    | Карточка записи или блока: заголовок, описание, кнопки и строки внизу `footer`                                                                                                                                                                                                                       | <ImageCard thumb src="/images/apps/ui/components/card.webp" alt="Пример Card" />       |
-| `Stack`   | Блоки столбиком с отступом между ними                                                                                                                                                                                                                                                                | <ImageCard thumb src="/images/apps/ui/components/stack.webp" alt="Пример Stack" />     |
-| `Row`     | Блоки в строку                                                                                                                                                                                                                                                                                       | <ImageCard thumb src="/images/apps/ui/components/row.webp" alt="Пример Row" />         |
-| `Grid`    | Сетка карточек или показателей, колонок столько, сколько помещается                                                                                                                                                                                                                                  | <ImageCard thumb src="/images/apps/ui/components/grid.webp" alt="Пример Grid" />       |
-| `Split`   | Две колонки экрана: главная и боковая справа со сводкой или предпросмотром, например у длинной формы или опроса, в `footer` то, что под обеими. В узком окне боковая встаёт ниже, выше (`narrow="above"`) или прячется                                                                               | <ImageCard thumb src="/images/apps/ui/components/split.webp" alt="Пример Split" />     |
-| `Heading` | Заголовок раздела или записи: с кнопками справа или под названием, с подписью, с пояснением за значком «i» в `info`, с картинкой над названием по центру                                                                                                                                             | <ImageCard thumb src="/images/apps/ui/components/heading.webp" alt="Пример Heading" /> |
-| `Text`    | Текст: приглушённый, мелкий, в несколько строк с многоточием                                                                                                                                                                                                                                         | <ImageCard thumb src="/images/apps/ui/components/text.webp" alt="Пример Text" />       |
-| `Divider` | Черта между блоками                                                                                                                                                                                                                                                                                  | <ImageCard thumb src="/images/apps/ui/components/divider.webp" alt="Пример Divider" /> |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/page.webp"
+    alt="Пример компонента Page"
+    caption="Page"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/toolbar.webp"
+    alt="Пример компонента Toolbar"
+    caption="Toolbar"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/card.webp"
+    alt="Пример компонента Card"
+    caption="Card"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/stack.webp"
+    alt="Пример компонента Stack"
+    caption="Stack"
+  />
+  <ImageCard src="/images/apps/ui/components/row.webp" alt="Пример компонента Row" caption="Row" />
+  <ImageCard
+    src="/images/apps/ui/components/grid.webp"
+    alt="Пример компонента Grid"
+    caption="Grid"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/split.webp"
+    alt="Пример компонента Split"
+    caption="Split"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/heading.webp"
+    alt="Пример компонента Heading"
+    caption="Heading"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/text.webp"
+    alt="Пример компонента Text"
+    caption="Text"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/divider.webp"
+    alt="Пример компонента Divider"
+    caption="Divider"
+  />
+</ImageCarousel>
+
+| Компонент | Для чего                                                                                                                                                                                                                                                                                             |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Page`    | Экран: шапка с заголовком, вкладками, поиском и кнопками. С `back` перед заголовком стрелка «Назад». Вложенный `<Page width="narrow">` держит колонку настроек или формы до 800 пикселей, а с `title` и `back` занимает шапку приложения вместо вкладок. Запись открывает панель `Sheet`, а не экран |
+| `Toolbar` | Строка над списком: число записей в `count`, фильтры (списки выбора здесь сами теряют обводку поля, чипы `Segments` тоже сюда) и кнопки в `actions`, остаётся наверху при прокрутке. В узком окне чипы идут одним рядом, который прокручивается вбок                                                 |
+| `Card`    | Карточка записи или блока: заголовок, описание, кнопки и строки внизу `footer`                                                                                                                                                                                                                       |
+| `Stack`   | Блоки столбиком с отступом между ними                                                                                                                                                                                                                                                                |
+| `Row`     | Блоки в строку                                                                                                                                                                                                                                                                                       |
+| `Grid`    | Сетка карточек или показателей, колонок столько, сколько помещается                                                                                                                                                                                                                                  |
+| `Split`   | Две колонки экрана: главная и боковая справа со сводкой или предпросмотром, например у длинной формы или опроса, в `footer` то, что под обеими. В узком окне боковая встаёт ниже, выше (`narrow="above"`) или прячется                                                                               |
+| `Heading` | Заголовок раздела или записи: с кнопками справа или под названием, с подписью, с пояснением за значком «i» в `info`, с картинкой над названием по центру                                                                                                                                             |
+| `Text`    | Текст: приглушённый, мелкий, в несколько строк с многоточием                                                                                                                                                                                                                                         |
+| `Divider` | Черта между блоками                                                                                                                                                                                                                                                                                  |
 
 ### Разделы и навигация
 
-| Компонент     | Для чего                                                                                                                                                                    | Вид                                                                                            |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `NavTabs`     | Вкладки разделов приложения списком `items`: у каждой название, ссылка роутера и счётчик                                                                                    | <ImageCard thumb src="/images/apps/ui/components/nav-tabs.webp" alt="Пример NavTabs" />        |
-| `Tabs`        | Вкладки без смены адреса в панели `Sheet` и на экране без вкладок разделов, под ними может быть поиск. Под вкладками шапки второй ряд не ставят: там `Segments` в `Toolbar` | <ImageCard thumb src="/images/apps/ui/components/tabs.webp" alt="Пример Tabs" />               |
-| `Sidebar`     | Боковое меню разделов с группами, сворачивается в колонку значков                                                                                                           | <ImageCard thumb src="/images/apps/ui/components/sidebar.webp" alt="Пример Sidebar" />         |
-| `Breadcrumb`  | Путь к записи в глубине приложения                                                                                                                                          | <ImageCard thumb src="/images/apps/ui/components/breadcrumb.webp" alt="Пример Breadcrumb" />   |
-| `Accordion`   | Разделы, которые раскрываются нажатием                                                                                                                                      | <ImageCard thumb src="/images/apps/ui/components/accordion.webp" alt="Пример Accordion" />     |
-| `Collapsible` | Один раскрывающийся блок                                                                                                                                                    | <ImageCard thumb src="/images/apps/ui/components/collapsible.webp" alt="Пример Collapsible" /> |
-| `Carousel`    | Лента карточек, листается полосой прокрутки, точками под ней и пальцем                                                                                                      | <ImageCard thumb src="/images/apps/ui/components/carousel.webp" alt="Пример Carousel" />       |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/nav-tabs.webp"
+    alt="Пример компонента NavTabs"
+    caption="NavTabs"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/tabs.webp"
+    alt="Пример компонента Tabs"
+    caption="Tabs"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/sidebar.webp"
+    alt="Пример компонента Sidebar"
+    caption="Sidebar"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/breadcrumb.webp"
+    alt="Пример компонента Breadcrumb"
+    caption="Breadcrumb"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/accordion.webp"
+    alt="Пример компонента Accordion"
+    caption="Accordion"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/collapsible.webp"
+    alt="Пример компонента Collapsible"
+    caption="Collapsible"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/carousel.webp"
+    alt="Пример компонента Carousel"
+    caption="Carousel"
+  />
+</ImageCarousel>
+
+| Компонент     | Для чего                                                                                                                                                                    |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NavTabs`     | Вкладки разделов приложения списком `items`: у каждой название, ссылка роутера и счётчик                                                                                    |
+| `Tabs`        | Вкладки без смены адреса в панели `Sheet` и на экране без вкладок разделов, под ними может быть поиск. Под вкладками шапки второй ряд не ставят: там `Segments` в `Toolbar` |
+| `Sidebar`     | Боковое меню разделов с группами, сворачивается в колонку значков                                                                                                           |
+| `Breadcrumb`  | Путь к записи в глубине приложения                                                                                                                                          |
+| `Accordion`   | Разделы, которые раскрываются нажатием                                                                                                                                      |
+| `Collapsible` | Один раскрывающийся блок                                                                                                                                                    |
+| `Carousel`    | Лента карточек, листается полосой прокрутки, точками под ней и пальцем                                                                                                      |
 
 ### Списки, таблицы и доска
 
-| Компонент            | Для чего                                                                                                                                                                                                                                                          | Вид                                                                                                                                                                            |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `List`, `ListItem`   | Записи одна под другой: название, плашка, описание, аватар, кнопки. `done` зачёркивает сделанное дело рядом с флажком. Длинный список грузит частями сам                                                                                                          | <ImageCard thumb src="/images/apps/ui/components/list.webp" alt="Пример List" /> <ImageCard thumb src="/images/apps/ui/components/list-item.webp" alt="Пример ListItem" />     |
-| `Table`              | Записи со столбцами: сортировка, выбор строк с кнопками для отмеченных, действия над строкой `rowActions`, ширина столбцов мышью, продолжение при прокрутке                                                                                                       | <ImageCard thumb src="/images/apps/ui/components/table.webp" alt="Пример Table" />                                                                                             |
-| `Pagination`         | Номера страниц под списком                                                                                                                                                                                                                                        | <ImageCard thumb src="/images/apps/ui/components/pagination.webp" alt="Пример Pagination" />                                                                                   |
-| `LoadMore`           | Продолжение после сетки карточек: само при прокрутке или кнопкой                                                                                                                                                                                                  | <ImageCard thumb src="/images/apps/ui/components/load-more.webp" alt="Пример LoadMore" />                                                                                      |
-| `Board`, `BoardCard` | Доска: карточки по колонкам этапов с комментарием под карточкой, переносятся мышью и кнопкой                                                                                                                                                                      | <ImageCard thumb src="/images/apps/ui/components/board.webp" alt="Пример Board" /> <ImageCard thumb src="/images/apps/ui/components/board-card.webp" alt="Пример BoardCard" /> |
-| `Segments`           | Отбор над списком, стоит в `Toolbar`: до шести коротких вариантов в одну строку, выбранный плашкой, в тесном месте строка прокручивается вбок, больше отдельными кнопками с `variant="chips"`. Несколько сразу с `multiple`, они всегда стоят отдельными кнопками | <ImageCard thumb src="/images/apps/ui/components/segments.webp" alt="Пример Segments" />                                                                                       |
-| `SearchInput`        | Поиск по списку, с отбором внутри строки. С `head` встаёт в шапку экрана: так поиск раздела стоит между вкладками и кнопками                                                                                                                                      | <ImageCard thumb src="/images/apps/ui/components/search-input.webp" alt="Пример SearchInput" />                                                                                |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/list.webp"
+    alt="Пример компонента List"
+    caption="List"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/list-item.webp"
+    alt="Пример компонента ListItem"
+    caption="ListItem"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/table.webp"
+    alt="Пример компонента Table"
+    caption="Table"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/pagination.webp"
+    alt="Пример компонента Pagination"
+    caption="Pagination"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/load-more.webp"
+    alt="Пример компонента LoadMore"
+    caption="LoadMore"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/board.webp"
+    alt="Пример компонента Board"
+    caption="Board"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/board-card.webp"
+    alt="Пример компонента BoardCard"
+    caption="BoardCard"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/segments.webp"
+    alt="Пример компонента Segments"
+    caption="Segments"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/search-input.webp"
+    alt="Пример компонента SearchInput"
+    caption="SearchInput"
+  />
+</ImageCarousel>
+
+| Компонент            | Для чего                                                                                                                                                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `List`, `ListItem`   | Записи одна под другой: название, плашка, описание, аватар, кнопки. `done` зачёркивает сделанное дело рядом с флажком. Длинный список грузит частями сам                                                                                                          |
+| `Table`              | Записи со столбцами: сортировка, выбор строк с кнопками для отмеченных, действия над строкой `rowActions`, ширина столбцов мышью, продолжение при прокрутке                                                                                                       |
+| `Pagination`         | Номера страниц под списком                                                                                                                                                                                                                                        |
+| `LoadMore`           | Продолжение после сетки карточек: само при прокрутке или кнопкой                                                                                                                                                                                                  |
+| `Board`, `BoardCard` | Доска: карточки по колонкам этапов с комментарием под карточкой, переносятся мышью и кнопкой                                                                                                                                                                      |
+| `Segments`           | Отбор над списком, стоит в `Toolbar`: до шести коротких вариантов в одну строку, выбранный плашкой, в тесном месте строка прокручивается вбок, больше отдельными кнопками с `variant="chips"`. Несколько сразу с `multiple`, они всегда стоят отдельными кнопками |
+| `SearchInput`        | Поиск по списку, с отбором внутри строки. С `head` встаёт в шапку экрана: так поиск раздела стоит между вкладками и кнопками                                                                                                                                      |
 
 ### Запись и показатели
 
-| Компонент     | Для чего                                                                                                                                                                                             | Вид                                                                                             |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `Facts`       | Поля записи, как в профиле: подпись над значением, значок и копирование по нажатию                                                                                                                   | <ImageCard thumb src="/images/apps/ui/components/facts.webp" alt="Пример Facts" />              |
-| `SettingsRow` | Строка настройки: переключатель, список или кнопка справа, поле, адрес и флажки под текстом                                                                                                          | <ImageCard thumb src="/images/apps/ui/components/settings-row.webp" alt="Пример SettingsRow" /> |
-| `Steps`       | Шаги согласования: кто, когда, состояние и причина отказа                                                                                                                                            | <ImageCard thumb src="/images/apps/ui/components/steps.webp" alt="Пример Steps" />              |
-| `Stat`        | Показатель: число с подписью рядом, линия изменений во всю ширину, строка «↗ +12% к прошлому периоду» зелёным, красным или серым, пояснение за значком «i», прогресс. С `onClick` нажимается целиком | <ImageCard thumb src="/images/apps/ui/components/stat.webp" alt="Пример Stat" />                |
-| `Progress`    | Полоса прогресса, сплошная или из делений по одному на участника или шаг. С `label` над ней подпись и справа значение: «12 из 20»                                                                    | <ImageCard thumb src="/images/apps/ui/components/progress.webp" alt="Пример Progress" />        |
-| `Poll`        | Опрос: доля голосов заливает строку варианта, справа кто выбрал и процент. Один ответ или несколько, картинки в строке или плиткой, свой вариант участника, победитель и верный ответ викторины      | <ImageCard thumb src="/images/apps/ui/components/poll.webp" alt="Пример Poll" />                |
-| `BarList`     | Рейтинг полосками: название, доля и тонкая полоса. Итоги опроса на карточке в списке, отделы в сводке. У строки без значения только название                                                         | <ImageCard thumb src="/images/apps/ui/components/bar-list.webp" alt="Пример BarList" />         |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/facts.webp"
+    alt="Пример компонента Facts"
+    caption="Facts"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/settings-row.webp"
+    alt="Пример компонента SettingsRow"
+    caption="SettingsRow"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/steps.webp"
+    alt="Пример компонента Steps"
+    caption="Steps"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/stat.webp"
+    alt="Пример компонента Stat"
+    caption="Stat"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/progress.webp"
+    alt="Пример компонента Progress"
+    caption="Progress"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/poll.webp"
+    alt="Пример компонента Poll"
+    caption="Poll"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/bar-list.webp"
+    alt="Пример компонента BarList"
+    caption="BarList"
+  />
+</ImageCarousel>
+
+| Компонент     | Для чего                                                                                                                                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Facts`       | Поля записи, как в профиле: подпись над значением, значок и копирование по нажатию                                                                                                                   |
+| `SettingsRow` | Строка настройки: переключатель, список или кнопка справа, поле, адрес и флажки под текстом                                                                                                          |
+| `Steps`       | Шаги согласования: кто, когда, состояние и причина отказа                                                                                                                                            |
+| `Stat`        | Показатель: число с подписью рядом, линия изменений во всю ширину, строка «↗ +12% к прошлому периоду» зелёным, красным или серым, пояснение за значком «i», прогресс. С `onClick` нажимается целиком |
+| `Progress`    | Полоса прогресса, сплошная или из делений по одному на участника или шаг. С `label` над ней подпись и справа значение: «12 из 20»                                                                    |
+| `Poll`        | Опрос: доля голосов заливает строку варианта, справа кто выбрал и процент. Один ответ или несколько, картинки в строке или плиткой, свой вариант участника, победитель и верный ответ викторины      |
+| `BarList`     | Рейтинг полосками: название, доля и тонкая полоса. Итоги опроса на карточке в списке, отделы в сводке. У строки без значения только название                                                         |
 
 ### Холст
 
-| Компонент                  | Для чего                                                                                                                                                                                                                                                                                                                                                                                         | Вид                                                                                                                      |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `Whiteboard`               | Общая доска для штурма, ретроспективы и схем: стикеры с именем автора, надписи, фигуры, прямые и ломаные стрелки с подписью, таблицы, картинки, рисунок от руки, области с заголовком и штампы-эмодзи. Инструменты, выделение, выравнивание, отмена, копирование и масштаб у неё свои. С `comments` и `onComment` на доске оставляют комментарии: метка в точке доски открывает ветку с ответами | <ImageCard thumb src="/images/apps/ui/components/whiteboard.webp" alt="Пример Whiteboard" />                             |
-| `WhiteboardPreview`        | Миниатюра доски без текста: карточка доски в списке, выбор шаблона                                                                                                                                                                                                                                                                                                                               | <ImageCard thumb src="/images/apps/ui/components/whiteboard-preview.webp" alt="Пример WhiteboardPreview" />              |
-| `WhiteboardTemplateInput`  | Выбор шаблона в форме новой доски: карточки с миниатюрой, первая из них пустая доска                                                                                                                                                                                                                                                                                                             | <ImageCard thumb src="/images/apps/ui/components/whiteboard-template-input.webp" alt="Пример WhiteboardTemplateInput" /> |
-| `copyWhiteboardItems()`    | Копии элементов с новыми ключами: шаблон для новой доски или копия доски целиком                                                                                                                                                                                                                                                                                                                 |                                                                                                                          |
-| `whiteboardVotes()`        | Голоса доски: сколько штампов лежит на каждом стикере и фигуре, от большего к меньшему                                                                                                                                                                                                                                                                                                           |                                                                                                                          |
-| `applyWhiteboardChanges()` | Список элементов после изменений из `onChange`: для `withOptimisticUpdate`                                                                                                                                                                                                                                                                                                                       |                                                                                                                          |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/whiteboard.webp"
+    alt="Пример компонента Whiteboard"
+    caption="Whiteboard"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/whiteboard-preview.webp"
+    alt="Пример компонента WhiteboardPreview"
+    caption="WhiteboardPreview"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/whiteboard-template-input.webp"
+    alt="Пример компонента WhiteboardTemplateInput"
+    caption="WhiteboardTemplateInput"
+  />
+</ImageCarousel>
+
+| Компонент                  | Для чего                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Whiteboard`               | Общая доска для штурма, ретроспективы и схем: стикеры с именем автора, надписи, фигуры, прямые и ломаные стрелки с подписью, таблицы, картинки, рисунок от руки, области с заголовком и штампы-эмодзи. Инструменты, выделение, выравнивание, отмена, копирование и масштаб у неё свои. С `comments` и `onComment` на доске оставляют комментарии: метка в точке доски открывает ветку с ответами |
+| `WhiteboardPreview`        | Миниатюра доски без текста: карточка доски в списке, выбор шаблона                                                                                                                                                                                                                                                                                                                               |
+| `WhiteboardTemplateInput`  | Выбор шаблона в форме новой доски: карточки с миниатюрой, первая из них пустая доска                                                                                                                                                                                                                                                                                                             |
+| `copyWhiteboardItems()`    | Копии элементов с новыми ключами: шаблон для новой доски или копия доски целиком                                                                                                                                                                                                                                                                                                                 |
+| `whiteboardVotes()`        | Голоса доски: сколько штампов лежит на каждом стикере и фигуре, от большего к меньшему                                                                                                                                                                                                                                                                                                           |
+| `applyWhiteboardChanges()` | Список элементов после изменений из `onChange`: для `withOptimisticUpdate`                                                                                                                                                                                                                                                                                                                       |
 
 Элементы доска получает списком `items`, как строки таблицы. У каждого элемента ключ, вид, место и свои поля. О каждом действии сотрудника она сообщает одним вызовом `onChange` с изменениями `add`, `set` и `remove`. Пока стикер тянут, вызовов нет, поэтому одно действие уходит одной мутацией. Ключ нового элемента придумывает доска, приложение хранит его как есть. Без `onChange` или с `readOnly` доску только смотрят.
 
@@ -122,116 +313,526 @@ related:
 
 ### Графики
 
-| Компонент                | Для чего                                                                                 | Вид                                                                                                                                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BarChart`               | Столбики: сравнение месяцев и отделов, части целого в столбике                           | <ImageCard thumb src="/images/apps/ui/components/bar-chart.webp" alt="Пример BarChart" />                                                                                               |
-| `LineChart`              | Линии и области: ход по дням                                                             | <ImageCard thumb src="/images/apps/ui/components/line-chart.webp" alt="Пример LineChart" />                                                                                             |
-| `DonutChart`, `PieChart` | Доли целого, мелкие сложены в «Другое»                                                   | <ImageCard thumb src="/images/apps/ui/components/donut-chart.webp" alt="Пример DonutChart" /> <ImageCard thumb src="/images/apps/ui/components/pie-chart.webp" alt="Пример PieChart" /> |
-| `RadialChart`            | Кольца-показатели: прогресс к цели                                                       | <ImageCard thumb src="/images/apps/ui/components/radial-chart.webp" alt="Пример RadialChart" />                                                                                         |
-| `RadarChart`             | Сравнение на общих осях                                                                  | <ImageCard thumb src="/images/apps/ui/components/radar-chart.webp" alt="Пример RadarChart" />                                                                                           |
-| `Sparkline`              | Маленький график в строке таблицы. С `fromZero` шкала идёт от нуля, как у линии в `Stat` | <ImageCard thumb src="/images/apps/ui/components/sparkline.webp" alt="Пример Sparkline" />                                                                                              |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/bar-chart.webp"
+    alt="Пример компонента BarChart"
+    caption="BarChart"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/line-chart.webp"
+    alt="Пример компонента LineChart"
+    caption="LineChart"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/donut-chart.webp"
+    alt="Пример компонента DonutChart"
+    caption="DonutChart"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/pie-chart.webp"
+    alt="Пример компонента PieChart"
+    caption="PieChart"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/radial-chart.webp"
+    alt="Пример компонента RadialChart"
+    caption="RadialChart"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/radar-chart.webp"
+    alt="Пример компонента RadarChart"
+    caption="RadarChart"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/sparkline.webp"
+    alt="Пример компонента Sparkline"
+    caption="Sparkline"
+  />
+</ImageCarousel>
+
+| Компонент                | Для чего                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| `BarChart`               | Столбики: сравнение месяцев и отделов, части целого в столбике                           |
+| `LineChart`              | Линии и области: ход по дням                                                             |
+| `DonutChart`, `PieChart` | Доли целого, мелкие сложены в «Другое»                                                   |
+| `RadialChart`            | Кольца-показатели: прогресс к цели                                                       |
+| `RadarChart`             | Сравнение на общих осях                                                                  |
+| `Sparkline`              | Маленький график в строке таблицы. С `fromZero` шкала идёт от нуля, как у линии в `Stat` |
 
 ### Календари
 
-| Компонент         | Для чего                                                                                                                                                                                                      | Вид                                                                                                                                                                                                                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Calendar`        | Календарь в трёх видах. Месяц по дням для мероприятий, сроков, релизов и дежурств по одному на день, неделя по часам для брони переговорок и машин, строки по дням (`rows`) для отпусков, смен и командировок | <ImageCard thumb src="/images/apps/ui/components/calendar-month.webp" alt="Пример CalendarMonth" /> <ImageCard thumb src="/images/apps/ui/components/calendar-week.webp" alt="Пример CalendarWeek" /> <ImageCard thumb src="/images/apps/ui/components/timeline.webp" alt="Пример Timeline" /> |
-| `calendarRange()` | Первый и последний день вида для запроса                                                                                                                                                                      |                                                                                                                                                                                                                                                                                                |
-| `weekStart()`     | Понедельник недели для запроса                                                                                                                                                                                |                                                                                                                                                                                                                                                                                                |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/calendar-month.webp"
+    alt="Пример компонента Calendar, месяц"
+    caption="Calendar, месяц"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/calendar-week.webp"
+    alt="Пример компонента Calendar, неделя"
+    caption="Calendar, неделя"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/timeline.webp"
+    alt="Пример компонента Calendar, строки"
+    caption="Calendar, строки"
+  />
+</ImageCarousel>
+
+| Компонент         | Для чего                                                                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Calendar`        | Календарь в трёх видах. Месяц по дням для мероприятий, сроков, релизов и дежурств по одному на день, неделя по часам для брони переговорок и машин, строки по дням (`rows`) для отпусков, смен и командировок |
+| `calendarRange()` | Первый и последний день вида для запроса                                                                                                                                                                      |
+| `weekStart()`     | Понедельник недели для запроса                                                                                                                                                                                |
 
 ### Значения и сотрудники
 
-| Компонент               | Для чего                                                                                                                 | Вид                                                                                                                                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Badge`                 | Плашка статуса или роли, со значком перед текстом                                                                        | <ImageCard thumb src="/images/apps/ui/components/badge.webp" alt="Пример Badge" />                                                                                                   |
-| `Tag`                   | Тег Пачки: цветной кружок и название категории. Цвета `tone` те же, что у `Badge`, `Dot` и `Banner`                      | <ImageCard thumb src="/images/apps/ui/components/tag.webp" alt="Пример Tag" />                                                                                                       |
-| `Counter`               | Число на вкладке или кнопке                                                                                              | <ImageCard thumb src="/images/apps/ui/components/counter.webp" alt="Пример Counter" />                                                                                               |
-| `Dot`                   | Кружок состояния с подписью, например «В сети»                                                                           | <ImageCard thumb src="/images/apps/ui/components/dot.webp" alt="Пример Dot" />                                                                                                       |
-| `Person`                | Сотрудник: аватар, имя, должность, статус                                                                                | <ImageCard thumb src="/images/apps/ui/components/person.webp" alt="Пример Person" />                                                                                                 |
-| `Avatar`, `AvatarGroup` | Аватар с отметкой «в сети» и несколько аватаров стопкой. Со значком и цветом аватар становится плашкой в строке настроек | <ImageCard thumb src="/images/apps/ui/components/avatar.webp" alt="Пример Avatar" /> <ImageCard thumb src="/images/apps/ui/components/avatar-group.webp" alt="Пример AvatarGroup" /> |
-| `PersonCard`            | Карточка сотрудника по наведению или нажатию на имя: имя или аватар стоит в `trigger`                                    | <ImageCard thumb src="/images/apps/ui/components/person-card.webp" alt="Пример PersonCard" />                                                                                        |
-| `EmojiIcon`             | Эмодзи в квадрате вместо значка                                                                                          | <ImageCard thumb src="/images/apps/ui/components/emoji-icon.webp" alt="Пример EmojiIcon" />                                                                                          |
-| `Icon`                  | Значок по имени                                                                                                          | <ImageCard thumb src="/images/apps/ui/components/icon.webp" alt="Пример Icon" />                                                                                                     |
-| `Kbd`                   | Сочетание клавиш рядом с кнопкой                                                                                         | <ImageCard thumb src="/images/apps/ui/components/kbd.webp" alt="Пример Kbd" />                                                                                                       |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/badge.webp"
+    alt="Пример компонента Badge"
+    caption="Badge"
+  />
+  <ImageCard src="/images/apps/ui/components/tag.webp" alt="Пример компонента Tag" caption="Tag" />
+  <ImageCard
+    src="/images/apps/ui/components/counter.webp"
+    alt="Пример компонента Counter"
+    caption="Counter"
+  />
+  <ImageCard src="/images/apps/ui/components/dot.webp" alt="Пример компонента Dot" caption="Dot" />
+  <ImageCard
+    src="/images/apps/ui/components/person.webp"
+    alt="Пример компонента Person"
+    caption="Person"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/avatar.webp"
+    alt="Пример компонента Avatar"
+    caption="Avatar"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/avatar-group.webp"
+    alt="Пример компонента AvatarGroup"
+    caption="AvatarGroup"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/person-card.webp"
+    alt="Пример компонента PersonCard"
+    caption="PersonCard"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/emoji-icon.webp"
+    alt="Пример компонента EmojiIcon"
+    caption="EmojiIcon"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/icon.webp"
+    alt="Пример компонента Icon"
+    caption="Icon"
+  />
+  <ImageCard src="/images/apps/ui/components/kbd.webp" alt="Пример компонента Kbd" caption="Kbd" />
+</ImageCarousel>
+
+| Компонент               | Для чего                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `Badge`                 | Плашка статуса или роли, со значком перед текстом                                                                        |
+| `Tag`                   | Тег Пачки: цветной кружок и название категории. Цвета `tone` те же, что у `Badge`, `Dot` и `Banner`                      |
+| `Counter`               | Число на вкладке или кнопке                                                                                              |
+| `Dot`                   | Кружок состояния с подписью, например «В сети»                                                                           |
+| `Person`                | Сотрудник: аватар, имя, должность, статус                                                                                |
+| `Avatar`, `AvatarGroup` | Аватар с отметкой «в сети» и несколько аватаров стопкой. Со значком и цветом аватар становится плашкой в строке настроек |
+| `PersonCard`            | Карточка сотрудника по наведению или нажатию на имя: имя или аватар стоит в `trigger`                                    |
+| `EmojiIcon`             | Эмодзи в квадрате вместо значка                                                                                          |
+| `Icon`                  | Значок по имени                                                                                                          |
+| `Kbd`                   | Сочетание клавиш рядом с кнопкой                                                                                         |
 
 ### Текст и код
 
-| Компонент        | Для чего                                                   | Вид                                                                                                   |
-| ---------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `Markdown`       | Текст в разметке, как сообщение в Пачке                    | <ImageCard thumb src="/images/apps/ui/components/markdown.webp" alt="Пример Markdown" />              |
-| `ExpandableText` | Длинный текст, свёрнутый до «Подробнее»                    | <ImageCard thumb src="/images/apps/ui/components/expandable-text.webp" alt="Пример ExpandableText" /> |
-| `CodeBlock`      | Код в цвете с кнопками «Переносить строки» и «Скопировать» | <ImageCard thumb src="/images/apps/ui/components/code-block.webp" alt="Пример CodeBlock" />           |
-| `CopyField`      | Адрес, ключ или номер с кнопкой «Скопировать»              | <ImageCard thumb src="/images/apps/ui/components/copy-field.webp" alt="Пример CopyField" />           |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/markdown.webp"
+    alt="Пример компонента Markdown"
+    caption="Markdown"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/expandable-text.webp"
+    alt="Пример компонента ExpandableText"
+    caption="ExpandableText"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/code-block.webp"
+    alt="Пример компонента CodeBlock"
+    caption="CodeBlock"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/copy-field.webp"
+    alt="Пример компонента CopyField"
+    caption="CopyField"
+  />
+</ImageCarousel>
+
+| Компонент        | Для чего                                                   |
+| ---------------- | ---------------------------------------------------------- |
+| `Markdown`       | Текст в разметке, как сообщение в Пачке                    |
+| `ExpandableText` | Длинный текст, свёрнутый до «Подробнее»                    |
+| `CodeBlock`      | Код в цвете с кнопками «Переносить строки» и «Скопировать» |
+| `CopyField`      | Адрес, ключ или номер с кнопкой «Скопировать»              |
 
 ### Переписка
 
-| Компонент        | Для чего                                                                                                                                                                         | Вид                                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `Message`        | Сообщение в ленте: аватар, имя, время, текст, отправка и повтор                                                                                                                  | <ImageCard thumb src="/images/apps/ui/components/message.webp" alt="Пример Message" />                |
-| `MessageList`    | Лента сообщений, едет за новым и догружает старое                                                                                                                                | <ImageCard thumb src="/images/apps/ui/components/message-list.webp" alt="Пример MessageList" />       |
-| `MessageDivider` | Дата в ленте или граница «Новые сообщения». В узком окне прилипшая дата видна, только пока ленту листают                                                                         | <ImageCard thumb src="/images/apps/ui/components/message-divider.webp" alt="Пример MessageDivider" /> |
-| `MessageInput`   | Поле сообщения или комментария с кнопкой отправки внутри: Enter отправляет, значки приложения стоят под текстом. С `compact` и аватаром в `start` это ответ в ветке комментариев | <ImageCard thumb src="/images/apps/ui/components/message-input.webp" alt="Пример MessageInput" />     |
-| `Bubble`         | Пузырь ответа ассистента                                                                                                                                                         | <ImageCard thumb src="/images/apps/ui/components/bubble.webp" alt="Пример Bubble" />                  |
-| `Attachment`     | Файл в сообщении: значок по типу, название и размер                                                                                                                              | <ImageCard thumb src="/images/apps/ui/components/attachment.webp" alt="Пример Attachment" />          |
-| `Gallery`        | Картинки сообщения, по нажатию открываются крупно. В узкой ленте последняя картинка нечётного набора занимает всю ширину                                                         | <ImageCard thumb src="/images/apps/ui/components/gallery.webp" alt="Пример Gallery" />                |
-| `Lightbox`       | Файлы крупно поверх экрана: картинки, видео, звук, HTML, Markdown и код                                                                                                          | <ImageCard thumb src="/images/apps/ui/components/lightbox.webp" alt="Пример Lightbox" />              |
-| `ActivityLog`    | Ход работы ассистента по шагам                                                                                                                                                   | <ImageCard thumb src="/images/apps/ui/components/activity-log.webp" alt="Пример ActivityLog" />       |
-| `Questionnaire`  | Вопросы ассистента к сотруднику с вариантами ответа                                                                                                                              | <ImageCard thumb src="/images/apps/ui/components/questionnaire.webp" alt="Пример Questionnaire" />    |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/message.webp"
+    alt="Пример компонента Message"
+    caption="Message"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/message-list.webp"
+    alt="Пример компонента MessageList"
+    caption="MessageList"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/message-divider.webp"
+    alt="Пример компонента MessageDivider"
+    caption="MessageDivider"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/message-input.webp"
+    alt="Пример компонента MessageInput"
+    caption="MessageInput"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/bubble.webp"
+    alt="Пример компонента Bubble"
+    caption="Bubble"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/attachment.webp"
+    alt="Пример компонента Attachment"
+    caption="Attachment"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/gallery.webp"
+    alt="Пример компонента Gallery"
+    caption="Gallery"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/lightbox.webp"
+    alt="Пример компонента Lightbox"
+    caption="Lightbox"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/activity-log.webp"
+    alt="Пример компонента ActivityLog"
+    caption="ActivityLog"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/questionnaire.webp"
+    alt="Пример компонента Questionnaire"
+    caption="Questionnaire"
+  />
+</ImageCarousel>
+
+| Компонент        | Для чего                                                                                                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Message`        | Сообщение в ленте: аватар, имя, время, текст, отправка и повтор                                                                                                                  |
+| `MessageList`    | Лента сообщений, едет за новым и догружает старое                                                                                                                                |
+| `MessageDivider` | Дата в ленте или граница «Новые сообщения». В узком окне прилипшая дата видна, только пока ленту листают                                                                         |
+| `MessageInput`   | Поле сообщения или комментария с кнопкой отправки внутри: Enter отправляет, значки приложения стоят под текстом. С `compact` и аватаром в `start` это ответ в ветке комментариев |
+| `Bubble`         | Пузырь ответа ассистента                                                                                                                                                         |
+| `Attachment`     | Файл в сообщении: значок по типу, название и размер                                                                                                                              |
+| `Gallery`        | Картинки сообщения, по нажатию открываются крупно. В узкой ленте последняя картинка нечётного набора занимает всю ширину                                                         |
+| `Lightbox`       | Файлы крупно поверх экрана: картинки, видео, звук, HTML, Markdown и код                                                                                                          |
+| `ActivityLog`    | Ход работы ассистента по шагам                                                                                                                                                   |
+| `Questionnaire`  | Вопросы ассистента к сотруднику с вариантами ответа                                                                                                                              |
 
 ### Действия
 
-| Компонент     | Для чего                                                                                                                       | Вид                                                                                             |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `Button`      | Кнопка: главная, обычная, строка без обводки во всю ширину, ссылка или красная `danger`                                        | <ImageCard thumb src="/images/apps/ui/components/button.webp" alt="Пример Button" />            |
-| `IconButton`  | Кнопка из одного значка с подсказкой. Размер числом: 24, 28 или 36 рядом с обычной кнопкой. Опасное действие отмечает `danger` | <ImageCard thumb src="/images/apps/ui/components/icon-button.webp" alt="Пример IconButton" />   |
-| `ButtonGroup` | Несколько кнопок одним блоком                                                                                                  | <ImageCard thumb src="/images/apps/ui/components/button-group.webp" alt="Пример ButtonGroup" /> |
-| `CopyButton`  | Кнопка «Скопировать»                                                                                                           | <ImageCard thumb src="/images/apps/ui/components/copy-button.webp" alt="Пример CopyButton" />   |
-| `Menu`        | Меню действий с группами и пояснениями. Открывается значком «…» с подписью `label` или своей кнопкой в `trigger`               | <ImageCard thumb src="/images/apps/ui/components/menu.webp" alt="Пример Menu" />                |
-| `ContextMenu` | Меню по правой кнопке и долгому нажатию, дополняет кнопку                                                                      | <ImageCard thumb src="/images/apps/ui/components/context-menu.webp" alt="Пример ContextMenu" /> |
-| `Popover`     | Своё содержимое во всплывающем окошке по кнопке                                                                                | <ImageCard thumb src="/images/apps/ui/components/popover.webp" alt="Пример Popover" />          |
-| `Tooltip`     | Подсказка по наведению                                                                                                         | <ImageCard thumb src="/images/apps/ui/components/tooltip.webp" alt="Пример Tooltip" />          |
-| `HoverCard`   | Карточка с пояснением по наведению                                                                                             | <ImageCard thumb src="/images/apps/ui/components/hover-card.webp" alt="Пример HoverCard" />     |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/button.webp"
+    alt="Пример компонента Button"
+    caption="Button"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/icon-button.webp"
+    alt="Пример компонента IconButton"
+    caption="IconButton"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/button-group.webp"
+    alt="Пример компонента ButtonGroup"
+    caption="ButtonGroup"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/copy-button.webp"
+    alt="Пример компонента CopyButton"
+    caption="CopyButton"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/menu.webp"
+    alt="Пример компонента Menu"
+    caption="Menu"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/context-menu.webp"
+    alt="Пример компонента ContextMenu"
+    caption="ContextMenu"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/popover.webp"
+    alt="Пример компонента Popover"
+    caption="Popover"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/tooltip.webp"
+    alt="Пример компонента Tooltip"
+    caption="Tooltip"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/hover-card.webp"
+    alt="Пример компонента HoverCard"
+    caption="HoverCard"
+  />
+</ImageCarousel>
+
+| Компонент     | Для чего                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `Button`      | Кнопка: главная, обычная, строка без обводки во всю ширину, ссылка или красная `danger`                                        |
+| `IconButton`  | Кнопка из одного значка с подсказкой. Размер числом: 24, 28 или 36 рядом с обычной кнопкой. Опасное действие отмечает `danger` |
+| `ButtonGroup` | Несколько кнопок одним блоком                                                                                                  |
+| `CopyButton`  | Кнопка «Скопировать»                                                                                                           |
+| `Menu`        | Меню действий с группами и пояснениями. Открывается значком «…» с подписью `label` или своей кнопкой в `trigger`               |
+| `ContextMenu` | Меню по правой кнопке и долгому нажатию, дополняет кнопку                                                                      |
+| `Popover`     | Своё содержимое во всплывающем окошке по кнопке                                                                                |
+| `Tooltip`     | Подсказка по наведению                                                                                                         |
+| `HoverCard`   | Карточка с пояснением по наведению                                                                                             |
 
 ### Формы и поля
 
-| Компонент                     | Для чего                                                                                                                                                                                                                        | Вид                                                                                                                                                                                                                                                                                                         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `useForm()`                   | Значения формы и ошибки полей                                                                                                                                                                                                   | <ImageCard thumb src="/images/apps/ui/components/use-form.webp" alt="Пример UseForm" />                                                                                                                                                                                                                     |
-| `Form`                        | Форма на экране с кнопкой отправки и отказом над ней. С `head` кнопка стоит в шапке `Page`, справа от заголовка: для длинной формы на весь экран                                                                                | <ImageCard thumb src="/images/apps/ui/components/form.webp" alt="Пример Form" />                                                                                                                                                                                                                            |
-| `FormDialog`                  | Форма в окне: новая запись или правка                                                                                                                                                                                           | <ImageCard thumb src="/images/apps/ui/components/form-dialog.webp" alt="Пример FormDialog" />                                                                                                                                                                                                               |
-| `Field`                       | Подпись, пояснение и ошибка вокруг своего поля                                                                                                                                                                                  | <ImageCard thumb src="/images/apps/ui/components/field.webp" alt="Пример Field" />                                                                                                                                                                                                                          |
-| `Input`, `Textarea`           | Строка и многострочный текст                                                                                                                                                                                                    | <ImageCard thumb src="/images/apps/ui/components/input.webp" alt="Пример Input" /> <ImageCard thumb src="/images/apps/ui/components/textarea.webp" alt="Пример Textarea" />                                                                                                                                 |
-| `NumberInput`                 | Число с единицей измерения                                                                                                                                                                                                      | <ImageCard thumb src="/images/apps/ui/components/number-input.webp" alt="Пример NumberInput" />                                                                                                                                                                                                             |
-| `DateInput`, `DateRangeInput` | Дата и период с календарём. `DateInput` с `inline` показывает месяц сразу на экране                                                                                                                                             | <ImageCard thumb src="/images/apps/ui/components/date-input.webp" alt="Пример DateInput" /> <ImageCard thumb src="/images/apps/ui/components/date-input-inline.webp" alt="Пример DateInputInline" /> <ImageCard thumb src="/images/apps/ui/components/date-range-input.webp" alt="Пример DateRangeInput" /> |
-| `TimeInput`                   | Время                                                                                                                                                                                                                           | <ImageCard thumb src="/images/apps/ui/components/time-input.webp" alt="Пример TimeInput" />                                                                                                                                                                                                                 |
-| `today()`, `addDays()`        | Сегодняшняя дата и сдвиг даты на дни                                                                                                                                                                                            |                                                                                                                                                                                                                                                                                                             |
-| `Slider`, `RangeSlider`       | Число и диапазон ползунком                                                                                                                                                                                                      | <ImageCard thumb src="/images/apps/ui/components/slider.webp" alt="Пример Slider" /> <ImageCard thumb src="/images/apps/ui/components/range-slider.webp" alt="Пример RangeSlider" />                                                                                                                        |
-| `FileInput`                   | Файлы: выбор, загрузка с процентом и отмена                                                                                                                                                                                     | <ImageCard thumb src="/images/apps/ui/components/file-input.webp" alt="Пример FileInput" />                                                                                                                                                                                                                 |
-| `AnswersInput`                | Варианты ответа в форме одним списком: добавить, убрать, переставить, приложить картинку, отметить верный. Список из буфера обмена встаёт по варианту на строку. С `correct` и `required` форма не уйдёт без отмеченного ответа | <ImageCard thumb src="/images/apps/ui/components/answers-input.webp" alt="Пример AnswersInput" />                                                                                                                                                                                                           |
-| `OtpInput`                    | Код из СМС по ячейкам                                                                                                                                                                                                           | <ImageCard thumb src="/images/apps/ui/components/otp-input.webp" alt="Пример OtpInput" />                                                                                                                                                                                                                   |
-| `Checkbox`, `Switch`          | Флажок и переключатель. `Switch` с `icon` становится кнопкой-значком «включено или выключено»                                                                                                                                   | <ImageCard thumb src="/images/apps/ui/components/checkbox.webp" alt="Пример Checkbox" /> <ImageCard thumb src="/images/apps/ui/components/switch.webp" alt="Пример Switch" />                                                                                                                               |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/use-form.webp"
+    alt="Пример компонента useForm()"
+    caption="useForm()"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/form.webp"
+    alt="Пример компонента Form"
+    caption="Form"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/form-dialog.webp"
+    alt="Пример компонента FormDialog"
+    caption="FormDialog"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/field.webp"
+    alt="Пример компонента Field"
+    caption="Field"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/input.webp"
+    alt="Пример компонента Input"
+    caption="Input"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/textarea.webp"
+    alt="Пример компонента Textarea"
+    caption="Textarea"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/number-input.webp"
+    alt="Пример компонента NumberInput"
+    caption="NumberInput"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/date-input.webp"
+    alt="Пример компонента DateInput"
+    caption="DateInput"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/date-input-inline.webp"
+    alt="Пример компонента DateInput inline"
+    caption="DateInput inline"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/date-range-input.webp"
+    alt="Пример компонента DateRangeInput"
+    caption="DateRangeInput"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/time-input.webp"
+    alt="Пример компонента TimeInput"
+    caption="TimeInput"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/slider.webp"
+    alt="Пример компонента Slider"
+    caption="Slider"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/range-slider.webp"
+    alt="Пример компонента RangeSlider"
+    caption="RangeSlider"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/file-input.webp"
+    alt="Пример компонента FileInput"
+    caption="FileInput"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/answers-input.webp"
+    alt="Пример компонента AnswersInput"
+    caption="AnswersInput"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/otp-input.webp"
+    alt="Пример компонента OtpInput"
+    caption="OtpInput"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/checkbox.webp"
+    alt="Пример компонента Checkbox"
+    caption="Checkbox"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/switch.webp"
+    alt="Пример компонента Switch"
+    caption="Switch"
+  />
+</ImageCarousel>
+
+| Компонент                     | Для чего                                                                                                                                                                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useForm()`                   | Значения формы и ошибки полей                                                                                                                                                                                                   |
+| `Form`                        | Форма на экране с кнопкой отправки и отказом над ней. С `head` кнопка стоит в шапке `Page`, справа от заголовка: для длинной формы на весь экран                                                                                |
+| `FormDialog`                  | Форма в окне: новая запись или правка                                                                                                                                                                                           |
+| `Field`                       | Подпись, пояснение и ошибка вокруг своего поля                                                                                                                                                                                  |
+| `Input`, `Textarea`           | Строка и многострочный текст                                                                                                                                                                                                    |
+| `NumberInput`                 | Число с единицей измерения                                                                                                                                                                                                      |
+| `DateInput`, `DateRangeInput` | Дата и период с календарём. `DateInput` с `inline` показывает месяц сразу на экране                                                                                                                                             |
+| `TimeInput`                   | Время                                                                                                                                                                                                                           |
+| `today()`, `addDays()`        | Сегодняшняя дата и сдвиг даты на дни                                                                                                                                                                                            |
+| `Slider`, `RangeSlider`       | Число и диапазон ползунком                                                                                                                                                                                                      |
+| `FileInput`                   | Файлы: выбор, загрузка с процентом и отмена                                                                                                                                                                                     |
+| `AnswersInput`                | Варианты ответа в форме одним списком: добавить, убрать, переставить, приложить картинку, отметить верный. Список из буфера обмена встаёт по варианту на строку. С `correct` и `required` форма не уйдёт без отмеченного ответа |
+| `OtpInput`                    | Код из СМС по ячейкам                                                                                                                                                                                                           |
+| `Checkbox`, `Switch`          | Флажок и переключатель. `Switch` с `icon` становится кнопкой-значком «включено или выключено»                                                                                                                                   |
 
 ### Выбор
 
-| Компонент                           | Для чего                                                                                                                           | Вид                                                                                                          |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `Select`                            | Один вариант из списка, в строке фильтров текстом со стрелкой. С `searchable` в списке есть поиск: когда вариантов больше двадцати | <ImageCard thumb src="/images/apps/ui/components/select.webp" alt="Пример Select" />                         |
-| `MultiSelect`                       | Несколько вариантов                                                                                                                | <ImageCard thumb src="/images/apps/ui/components/multi-select.webp" alt="Пример MultiSelect" />              |
-| `RadioGroup`                        | Один вариант, все видны сразу                                                                                                      | <ImageCard thumb src="/images/apps/ui/components/radio-group.webp" alt="Пример RadioGroup" />                |
-| `Segments`                          | Переключатель вида или периода, с `multiple` несколько вариантов отдельными кнопками                                               | <ImageCard thumb src="/images/apps/ui/components/segments.webp" alt="Пример Segments" />                     |
-| `PeopleSelect`, `PeopleMultiSelect` | Один или несколько сотрудников с поиском                                                                                           | <ImageCard thumb src="/images/apps/ui/components/people-multi-select.webp" alt="Пример PeopleMultiSelect" /> |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/select.webp"
+    alt="Пример компонента Select"
+    caption="Select"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/multi-select.webp"
+    alt="Пример компонента MultiSelect"
+    caption="MultiSelect"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/radio-group.webp"
+    alt="Пример компонента RadioGroup"
+    caption="RadioGroup"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/segments.webp"
+    alt="Пример компонента Segments"
+    caption="Segments"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/people-select.webp"
+    alt="Пример компонента PeopleSelect"
+    caption="PeopleSelect"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/people-multi-select.webp"
+    alt="Пример компонента PeopleMultiSelect"
+    caption="PeopleMultiSelect"
+  />
+</ImageCarousel>
+
+| Компонент                           | Для чего                                                                                                                           |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `Select`                            | Один вариант из списка, в строке фильтров текстом со стрелкой. С `searchable` в списке есть поиск: когда вариантов больше двадцати |
+| `MultiSelect`                       | Несколько вариантов                                                                                                                |
+| `RadioGroup`                        | Один вариант, все видны сразу                                                                                                      |
+| `Segments`                          | Переключатель вида или периода, с `multiple` несколько вариантов отдельными кнопками                                               |
+| `PeopleSelect`, `PeopleMultiSelect` | Один или несколько сотрудников с поиском                                                                                           |
 
 ### Окна и ответ экрана
 
-| Компонент                        | Для чего                                                                                                                                                                                                                                                                             | Вид                                                                                                                                                                             |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Dialog`                         | Окно с формой или вопросом. В узком окне занимает весь экран, кнопки встают внизу во всю ширину                                                                                                                                                                                      | <ImageCard thumb src="/images/apps/ui/components/dialog.webp" alt="Пример Dialog" />                                                                                            |
-| `Sheet`                          | Панель справа: карточка записи, не уходя с доски или списка. `heading` крупно показывает название записи, а у заметки или вопроса сам текст, `actions` ставит кнопки под ним. Запись правят здесь же: `onBack` возвращает к ней, `unsaved` спрашивает, прежде чем потерять набранное | <ImageCard thumb src="/images/apps/ui/components/sheet.webp" alt="Пример Sheet" />                                                                                              |
-| `Drawer`                         | Панель снизу для короткого выбора. В широком окне стоит карточкой по центру                                                                                                                                                                                                          | <ImageCard thumb src="/images/apps/ui/components/drawer.webp" alt="Пример Drawer" />                                                                                            |
-| `Command`                        | Окно поиска команд и переходов                                                                                                                                                                                                                                                       | <ImageCard thumb src="/images/apps/ui/components/command.webp" alt="Пример Command" />                                                                                          |
-| `confirm()`                      | Вопрос перед удалением                                                                                                                                                                                                                                                               | <ImageCard thumb src="/images/apps/ui/components/confirm.webp" alt="Пример Confirm" />                                                                                          |
-| `toast()`                        | Уведомление об итоге действия                                                                                                                                                                                                                                                        | <ImageCard thumb src="/images/apps/ui/components/toast.webp" alt="Пример Toast" />                                                                                              |
-| `Banner`                         | Сообщение, которое остаётся на экране. Значок задаёт тон, `icon={false}` убирает его у итога, который ни о чём не предупреждает                                                                                                                                                      | <ImageCard thumb src="/images/apps/ui/components/banner.webp" alt="Пример Banner" />                                                                                            |
-| `Empty`                          | Записей пока нет, с первым действием                                                                                                                                                                                                                                                 | <ImageCard thumb src="/images/apps/ui/components/empty.webp" alt="Пример Empty" />                                                                                              |
-| `Loading`, `Spinner`, `Skeleton` | Загрузка: кружок посередине экрана, кружок в строке, серые полоски на месте текста                                                                                                                                                                                                   | <ImageCard thumb src="/images/apps/ui/components/spinner.webp" alt="Пример Spinner" /> <ImageCard thumb src="/images/apps/ui/components/skeleton.webp" alt="Пример Skeleton" /> |
-| `ErrorScreen`, `errorText()`     | Экран не открылся, и текст ошибки для сотрудника                                                                                                                                                                                                                                     | <ImageCard thumb src="/images/apps/ui/components/error-screen.webp" alt="Пример ErrorScreen" />                                                                                 |
+<ImageCarousel>
+  <ImageCard
+    src="/images/apps/ui/components/dialog.webp"
+    alt="Пример компонента Dialog"
+    caption="Dialog"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/sheet.webp"
+    alt="Пример компонента Sheet"
+    caption="Sheet"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/drawer.webp"
+    alt="Пример компонента Drawer"
+    caption="Drawer"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/command.webp"
+    alt="Пример компонента Command"
+    caption="Command"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/confirm.webp"
+    alt="Пример компонента confirm()"
+    caption="confirm()"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/toast.webp"
+    alt="Пример компонента toast()"
+    caption="toast()"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/banner.webp"
+    alt="Пример компонента Banner"
+    caption="Banner"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/empty.webp"
+    alt="Пример компонента Empty"
+    caption="Empty"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/spinner.webp"
+    alt="Пример компонента Spinner"
+    caption="Spinner"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/skeleton.webp"
+    alt="Пример компонента Skeleton"
+    caption="Skeleton"
+  />
+  <ImageCard
+    src="/images/apps/ui/components/error-screen.webp"
+    alt="Пример компонента ErrorScreen"
+    caption="ErrorScreen"
+  />
+</ImageCarousel>
+
+| Компонент                        | Для чего                                                                                                                                                                                                                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Dialog`                         | Окно с формой или вопросом. В узком окне занимает весь экран, кнопки встают внизу во всю ширину                                                                                                                                                                                      |
+| `Sheet`                          | Панель справа: карточка записи, не уходя с доски или списка. `heading` крупно показывает название записи, а у заметки или вопроса сам текст, `actions` ставит кнопки под ним. Запись правят здесь же: `onBack` возвращает к ней, `unsaved` спрашивает, прежде чем потерять набранное |
+| `Drawer`                         | Панель снизу для короткого выбора. В широком окне стоит карточкой по центру                                                                                                                                                                                                          |
+| `Command`                        | Окно поиска команд и переходов                                                                                                                                                                                                                                                       |
+| `confirm()`                      | Вопрос перед удалением                                                                                                                                                                                                                                                               |
+| `toast()`                        | Уведомление об итоге действия                                                                                                                                                                                                                                                        |
+| `Banner`                         | Сообщение, которое остаётся на экране. Значок задаёт тон, `icon={false}` убирает его у итога, который ни о чём не предупреждает                                                                                                                                                      |
+| `Empty`                          | Записей пока нет, с первым действием                                                                                                                                                                                                                                                 |
+| `Loading`, `Spinner`, `Skeleton` | Загрузка: кружок посередине экрана, кружок в строке, серые полоски на месте текста                                                                                                                                                                                                   |
+| `ErrorScreen`, `errorText()`     | Экран не открылся, и текст ошибки для сотрудника                                                                                                                                                                                                                                     |

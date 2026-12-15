@@ -526,6 +526,9 @@ async function expandTags(content: string): Promise<string> {
   result = result.replace(/<Image\s+src="([^"]+)"\s+alt="([^"]*)"[^/]*\/>/g, '![$2]($1)');
   result = result.replace(/<Image\s+alt="([^"]*)"\s+src="([^"]+)"[^/]*\/>/g, '![$1]($2)');
 
+  // <ImageCarousel> holds ImageCards: drop the wrapper, its pictures follow one by one
+  result = result.replace(/<\/?ImageCarousel>\n?/g, '');
+
   // <ImageCard src="..." alt="..." caption="..." hint="..." /> -> markdown with optional hint/caption
   result = result.replace(/<ImageCard\s+([\s\S]*?)\/>/g, (_, attrs) => {
     const src = attrs.match(/src="([^"]+)"/)?.[1] ?? '';

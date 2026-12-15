@@ -31,6 +31,7 @@ import { ParamsTable } from '@/components/mdx/params-table';
 import { Mermaid } from '@/components/mdx/mermaid';
 import { Tree, TreeFolder, TreeFile } from '@/components/mdx/tree';
 import { ImageCard } from '@/components/mdx/image-card';
+import { ImageCarousel } from '@/components/mdx/image-carousel';
 import { CliCommands } from '@/components/mdx/cli-commands';
 import { McpTools } from '@/components/mdx/mcp-tools';
 import { Prompts, Prompt } from '@/components/mdx/prompts';
@@ -229,6 +230,7 @@ const components = {
   TreeFolder,
   TreeFile,
   ImageCard,
+  ImageCarousel,
   ApiCodeExample,
   ModelSchema,
   ScopeRoles,

@@ -8,8 +8,6 @@ interface ImageCardProps {
   caption?: string;
   hint?: string;
   maxWidth?: number;
-  /** Small preview for a table cell, opens full size on click */
-  thumb?: boolean;
 }
 
 interface Rect {
@@ -21,7 +19,7 @@ interface Rect {
 
 const DISMISS_THRESHOLD = 100;
 
-export function ImageCard({ src, alt, caption, hint, maxWidth, thumb }: ImageCardProps) {
+export function ImageCard({ src, alt, caption, hint, maxWidth }: ImageCardProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [animState, setAnimState] = useState<'entering' | 'open' | 'leaving' | 'closed'>('closed');
   const imgRef = useRef<HTMLImageElement>(null);
@@ -516,56 +514,33 @@ export function ImageCard({ src, alt, caption, hint, maxWidth, thumb }: ImageCar
         borderRadius: '8px',
       };
 
-  const preview = thumb ? (
-    <button
-      type="button"
-      className="flex max-h-32 w-40 shrink-0 cursor-zoom-in items-center justify-center overflow-hidden rounded-lg border border-glass-border bg-glass p-1 transition-opacity hover:opacity-90"
-      onClick={open}
-      aria-label={`Увеличить: ${alt}`}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element -- using standard img for MDX content */}
-      <img
-        ref={imgRef}
-        src={src}
-        alt={alt}
-        loading="lazy"
-        className="m-0! h-auto max-h-30 w-auto max-w-full rounded object-contain"
-        style={{ visibility: isOpen ? 'hidden' : 'visible' }}
-      />
-    </button>
-  ) : null;
-
   return (
     <>
-      {preview ?? (
-        <div className="my-8 mx-auto" style={maxWidth ? { maxWidth: `${maxWidth}px` } : undefined}>
-          <div className="rounded-xl border border-glass-border bg-glass backdrop-blur-md overflow-hidden">
-            {hint && (
-              <p className="text-sm text-text-secondary text-center px-4 pt-3 mb-0">{hint}</p>
-            )}
-            <div className="p-3">
-              <button
-                type="button"
-                className="block w-full cursor-zoom-in transition-opacity hover:opacity-90"
-                onClick={open}
-                aria-label={`Увеличить: ${alt}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- using standard img for MDX content */}
-                <img
-                  ref={imgRef}
-                  src={src}
-                  alt={alt}
-                  className="w-full h-auto rounded-xl"
-                  style={{ visibility: isOpen ? 'hidden' : 'visible' }}
-                />
-              </button>
-            </div>
-            {caption && (
-              <p className="text-[13px]! text-text-secondary text-center pb-0! mb-3!">{caption}</p>
-            )}
+      <div className="my-8 mx-auto" style={maxWidth ? { maxWidth: `${maxWidth}px` } : undefined}>
+        <div className="rounded-xl border border-glass-border bg-glass backdrop-blur-md overflow-hidden">
+          {hint && <p className="text-sm text-text-secondary text-center px-4 pt-3 mb-0">{hint}</p>}
+          <div className="p-3">
+            <button
+              type="button"
+              className="block w-full cursor-zoom-in transition-opacity hover:opacity-90"
+              onClick={open}
+              aria-label={`Увеличить: ${alt}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- using standard img for MDX content */}
+              <img
+                ref={imgRef}
+                src={src}
+                alt={alt}
+                className="w-full h-auto rounded-xl"
+                style={{ visibility: isOpen ? 'hidden' : 'visible' }}
+              />
+            </button>
           </div>
+          {caption && (
+            <p className="text-[13px]! text-text-secondary text-center pb-0! mb-3!">{caption}</p>
+          )}
         </div>
-      )}
+      </div>
 
       {isOpen && (
         <>

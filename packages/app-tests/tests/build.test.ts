@@ -32,7 +32,7 @@ describe('apps/tasks', () => {
     expect('args' in fns['tasks.orders']).toBe(false);
     expect(fns['tasks.crm'].webhook.body.required).toEqual(['order_id', 'status']);
     expect(fns['tasks.crm'].webhook.verify).toBe(true);
-    expect(fns['tasks.orders'].webhook).toEqual({ signature: { header: 'X-Signature', secret: 'ORDERS_SECRET' }, allow: ['127.0.0.1', '10.0.0.0/8'] });
+    expect(fns['tasks.orders'].webhook).toEqual({ signature: { header: 'X-Signature', secret: 'ORDERS_SECRET', value: '{hex}' }, allow: ['127.0.0.1', '10.0.0.0/8'] });
   });
 
   test('app.json, functions: событие Пачки', () => {

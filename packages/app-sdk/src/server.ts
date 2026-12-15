@@ -3,10 +3,12 @@ import type { PachcaEvents, PachcaEventType } from "./events.js";
 export type * from "./events.js";
 
 
+import type { WebhookSignature } from "./webhooks.js";
 import type { PachcaClientOf, SideFilesOf } from "./pachca.js";
 import type {
   Audiences, Callers, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
 } from "./rights.js";
+export type { CustomWebhookSignature, KnownWebhookSignature, WebhookService, WebhookSignature, WebhookTimestamp } from "./webhooks.js";
 export {
   audience, connection, connector, type Audience, type Audiences, type Callers, type Connection, type ConnectionInput, type ConnectionPlace,
   type Connector, type ConnectorInput, type DbDecl, type Declarations, type FetchEntry, type FetchInit, type FetchResponse, type FetchUrl, type FilesDecl, type PachcaDecl,
@@ -326,11 +328,6 @@ export type JobDef<A = any, R = any> = Def<"job", A, R>;
 /** Где в запросе лежит идентификатор события сервиса: заголовок или путь в JSON-теле. */
 export type WebhookId = { header: string; json?: undefined } | { json: string; header?: undefined };
 
-/** Подпись запроса: заголовок с подписью (hex или base64, можно с префиксом `sha256=`) и имя секрета приложения. */
-export interface WebhookSignature {
-  header: string;
-  secret: string;
-}
 /** Проверка вебхука: подпись, список адресов (адреса и сети CIDR) или оба. Хотя бы одно обязательно. */
 export type WebhookAuth = (
   | { signature: WebhookSignature; allow?: readonly string[] }
@@ -339,7 +336,8 @@ export type WebhookAuth = (
   /**
    * Где идентификатор события сервиса: `{ header: "X-Event-Id" }` или `{ json: "data.event.id" }` (путь по ключам тела,
    * строка или число). Повтор с тем же идентификатором отбрасывается сутки; без `id` по хэшу тела, и два одинаковых законных
-   * события (одинаковая оплата) склеиваются. Заголовок не подписан, его подменит тот, кто перехватил запрос; id в теле подписан.
+   * события (одинаковая оплата) склеиваются. Заголовок подписан, только если `{id}` входит в `signed`, иначе его подменит
+   * тот, кто перехватил запрос; id в теле подписан всегда. У сервисов из `signature.from` SDK задаёт `id` сам, если знает его.
    */
   id?: WebhookId;
 };
@@ -636,8 +634,8 @@ interface Builder<S extends Schema, Api, Names extends string, K extends Caps, K
 }
 
 /**
- * Обработчик вебхука `/_hooks/<имя экспорта>` на хосте приложения. Запрос проверяется подписью (`signature`: HMAC-SHA256
- * от тела, ключ это секрет приложения, `secret set`) и/или списком адресов (`allow`): нужна хотя бы одна проверка, если
+ * Обработчик вебхука `/_hooks/<имя экспорта>` на хосте приложения. Запрос проверяется подписью (`signature`: сервис из списка,
+ * `{ from: "gitlab", secret }`, или своя схема `from: "custom"`; ключ это секрет приложения, `secret set`) и/или списком адресов (`allow`): нужна хотя бы одна проверка, если
  * заданы обе, запрос должен пройти обе. Выполняется как действие без пользователя: `ctx.actor` пуст, в Пачку пишет бот.
  * Платформа принимает запрос сразу, а обработчик ставит в очередь: событие приходит не больше одного раза для одного
  * идентификатора (`id`, без него по хэшу тела), упавший обработчик не повторяется. `body` описывает JSON-тело на языке `v`:

@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { BuiltAudience, BuiltConnection, BuiltConnector, BuiltFunction, BuiltWebhook } from '../app.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
+import { buildSignature } from '../webhooks.js';
 import { walk } from './files.js';
 import { frontGraph } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
@@ -19,7 +20,7 @@ type Cnr = { kind: 'connector'; name?: unknown; hosts?: readonly unknown[]; scop
 type Aud = { kind: 'audience'; name?: unknown; docs?: unknown };
 type Def = Omit<BuiltFunction, 'fetch' | 'webhook' | 'returns' | 'audiences'> & {
   args: FieldsDef; returns?: Described; audiences?: readonly unknown[]; body?: Described; verify?: unknown; reply?: { status?: unknown; type?: unknown; body?: unknown }; fetch?: readonly (string | Conn | Cnr)[];
-  signature?: BuiltWebhook['signature']; allow?: readonly string[]; id?: BuiltWebhook['id'];
+  signature?: unknown; allow?: readonly string[]; id?: BuiltWebhook['id'];
 };
 /** Функция в `app.json`: объявления и схемы аргументов, результата и тела вебхука. */
 export type FunctionInfo = BuiltFunction & { args?: JsonSchema; returns?: JsonSchema };
@@ -80,6 +81,14 @@ export async function envDefine(dir: string, mode: string): Promise<Record<strin
 const pick = <T extends object, K extends keyof T>(o: T, keys: readonly K[]) =>
   Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]])) as Pick<T, K>;
 const CONNECTION_FIELDS = ['secret', 'header', 'prefix', 'query', 'path', 'proxy', 'headers'] as const;
+
+/** Подпись и `id` вебхука в app.json: сервис из `signature.from` раскрыт в схему, которую проверяет платформа. */
+function builtAuth(fn: string, def: Def): Pick<BuiltWebhook, 'signature' | 'id'> {
+  if (def.signature === undefined) return pick(def, ['id'] as const);
+  const { problem, ...auth } = buildSignature(def.signature, def.id);
+  if (problem) throw new BuildError(`${fn}: ${problem}`);
+  return auth;
+}
 
 /** Ответ вебхука в app.json: тело всегда строка, объект становится JSON с типом json. */
 function builtReply(fn: string, r: { status?: unknown; type?: unknown; body?: unknown }): NonNullable<BuiltWebhook['reply']> {
@@ -151,7 +160,8 @@ export async function introspect(dir: string, tmp: string, define: Record<string
     const webhook: BuiltWebhook | undefined =
       def.kind === 'webhook'
         ? {
-            ...pick(def, ['signature', 'allow', 'id'] as const),
+            ...builtAuth(name, def),
+            ...pick(def, ['allow'] as const),
             ...(def.body ? { body: def.body.schema } : {}),
             ...(typeof def.verify === 'function' ? { verify: true } : {}),
             ...(def.reply ? { reply: builtReply(name, def.reply) } : {}),

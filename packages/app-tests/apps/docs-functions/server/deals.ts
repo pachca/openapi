@@ -4,7 +4,7 @@ import { webhook } from "../_generated/server";
 
 export const deals = webhook({
   docs: "Сделка из CRM становится задачей сотрудника",
-  signature: { header: "X-Signature", secret: "DEALS_SECRET" },
+  signature: { from: "custom", secret: "DEALS_SECRET", header: "X-Signature", value: "{hex}" },
   id: { json: "id" },
   calls: ["tasks.addFromDeal"],
   body: v.object({ id: v.string(), title: v.string(), owner: v.string() }),

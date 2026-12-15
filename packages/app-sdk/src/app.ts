@@ -90,8 +90,7 @@ const KINDS: ReadonlySet<string> = new Set(FUNCTION_KINDS);
 const PUBLIC = new Set(["query", "mutation", "action", "job"]);
 const QUERY = new Set(["query", "internalQuery"]);
 const MUTATION = new Set(["mutation", "internalMutation"]);
-/** Виды, у которых нет сотрудника: `ctx.actor` всегда `null`. */
-export const BACKGROUND: ReadonlySet<string> = new Set(["internalAction", "job", "webhook", "pachcaEvent"]);
+const BACKGROUND = new Set(["internalAction", "job", "webhook", "pachcaEvent"]);
 const INTERNAL = new Set(["internalQuery", "internalMutation", "internalAction"]);
 /** Что функция вида может вызывать через `calls`: запросы и мутации напрямую, остальное только планировщиком. */
 const CALLABLE: Record<string, ReadonlySet<string>> = {
@@ -285,6 +284,11 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
       if (Object.hasOwn(m.connections ?? {}, h)) out.push(`коннектор ${name}: хост «${h}» уже у подключения: у хоста либо ключ, либо вход сотрудника`);
       owners.set(h, name);
     }
+  }
+  for (const [fn, f] of Object.entries(functions)) {
+    if (!BACKGROUND.has(f.kind)) continue;
+    for (const name of new Set((f.fetch ?? []).flatMap((h) => owners.get(h) ?? [])))
+      out.push(`${fn}: fetch: коннектор ${name} бывает только у action: у ${f.kind} нет сотрудника, от чьего имени идти в сервис`);
   }
   out.push(...browserHostProblems(m.browser));
   out.push(...deviceProblems(m.device));

@@ -3,7 +3,7 @@ import { build as esbuild, type Plugin } from 'esbuild';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BACKGROUND, type BuiltAudience, type BuiltConnection, type BuiltConnector, type BuiltFunction, type BuiltWebhook } from '../app.js';
+import type { BuiltAudience, BuiltConnection, BuiltConnector, BuiltFunction, BuiltWebhook } from '../app.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { buildSignature } from '../webhooks.js';
 import { walk } from './files.js';
@@ -138,10 +138,9 @@ export async function introspect(dir: string, tmp: string, define: Record<string
     connections[host] = conn;
     return host;
   };
-  const takeConnector = (fn: string, kind: string, c: Cnr) => {
+  const takeConnector = (fn: string, c: Cnr) => {
     used.add(c);
     const name = String(c.name ?? '');
-    if (BACKGROUND.has(kind)) problems.push(`${fn}: fetch: коннектор ${name} бывает только у action: у ${kind} нет сотрудника, от чьего имени идти в сервис`);
     const hosts = (c.hosts ?? []).map((h) => hostOf(`${fn}: коннектор ${name}`, h));
     const scopes = (c.scopes ?? []).map((sc) => String(sc ?? '').trim());
     const built: BuiltConnector = { hosts, ...(scopes.length ? { scopes } : {}) };
@@ -154,7 +153,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
     if (!/^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$/.test(name)) throw new BuildError(`${name}: имя функции это латиница, цифры и _, с буквы`);
     const fromPlatform = def.kind === 'webhook' || def.kind === 'pachcaEvent';
     const fetch = def.fetch?.flatMap((f) => {
-      if (typeof f !== 'string') return f.kind === 'connector' ? takeConnector(name, def.kind, f) : [take(name, f)];
+      if (typeof f !== 'string') return f.kind === 'connector' ? takeConnector(name, f) : [take(name, f)];
       plain.push([name, f]);
       return [hostOf(`${name}: fetch`, f)];
     });

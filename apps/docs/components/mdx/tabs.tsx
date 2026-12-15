@@ -35,7 +35,7 @@ export function Tabs({ children }: TabsProps) {
     <div className="not-prose my-8">
       <div
         role="tablist"
-        className="flex gap-6 overflow-x-auto border-b border-glass-border [scrollbar-width:none]"
+        className="flex gap-6 overflow-x-auto overflow-y-hidden border-b border-glass-border [scrollbar-width:none]"
       >
         {tabs.map((tab, i) => (
           <button

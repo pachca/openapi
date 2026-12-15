@@ -146,6 +146,14 @@ actions:
   - target: $.paths['/bots/{id}'].delete.parameters[?(@.name=='id')]
     update:
       description: Bot ID
+  - target: $.paths['/video_room_links'].post
+    update:
+      description: |-
+        Create a video call link
+
+        Creates a new video call link on behalf of the token owner. The link is independent of any chat. Creating the link does not start the call.
+
+        By default, only workspace members can join. To allow external guests, pass `external_guests_allowed: true`. If the workspace settings prohibit external guests, such a request returns `403`.
   - target: $.paths['/chats'].post
     update:
       description: |-
@@ -2773,6 +2781,24 @@ actions:
   - target: $.components.schemas.ButtonWebhookPayload.properties.webhook_timestamp
     update:
       description: Webhook send date and time (UTC+0) in UNIX format
+  - target: $.components.schemas.VideoRoomLinkCreateRequest
+    update:
+      description: Video call link settings
+  - target: $.components.schemas.VideoRoomLinkCreateRequest.properties.external_guests_allowed
+    update:
+      description: Allow people to join without a workspace account
+  - target: $.components.schemas.VideoRoomLink
+    update:
+      description: Video call invitation
+  - target: $.components.schemas.VideoRoomLink.properties.id
+    update:
+      description: Video call link ID
+  - target: $.components.schemas.VideoRoomLink.properties.url
+    update:
+      description: URL to share with participants
+  - target: $.components.schemas.VideoRoomLink.properties.external_guests_allowed
+    update:
+      description: Whether external guests can join the call
   - target: $.components.schemas.Chat
     update:
       description: Chat
@@ -3936,6 +3962,7 @@ actions:
         chats_mark_read: Mark own chats as read
         chats_archive: Archive and unarchive chats
         chats_leave: Leave chats
+        video_room_links_create: Create video call links with the option to invite external guests
         chat_members_read: View chat members
         chat_members_write: Add, update, and remove chat members
         chat_exports_read: Download chat exports

@@ -1,0 +1,212 @@
+{
+  "_comment": "Сервисы из signature.from: во что SDK раскрывает запись (services) и запросы, которые платформа по этой схеме принимает или отклоняет (samples, часы платформы стоят на now).",
+  "now": 1700000000,
+  "services": {
+    "app-store-connect": {
+      "signature": {
+        "header": "X-Apple-Signature",
+        "value": "hmacsha256={hex}"
+      }
+    },
+    "github": {
+      "signature": {
+        "header": "X-Hub-Signature-256",
+        "value": "sha256={hex}"
+      },
+      "id": {
+        "header": "X-GitHub-Delivery"
+      }
+    },
+    "gitlab": {
+      "signature": {
+        "header": "webhook-signature",
+        "value": "v1,{base64}",
+        "signed": "{id}.{timestamp}.{body}",
+        "key": "whsec_{base64}",
+        "separator": " ",
+        "timestamp": {
+          "header": "webhook-timestamp",
+          "tolerance": 300
+        }
+      },
+      "id": {
+        "header": "webhook-id"
+      }
+    },
+    "pachca": {
+      "signature": {
+        "header": "Pachca-Signature",
+        "value": "{hex}"
+      }
+    },
+    "standard-webhooks": {
+      "signature": {
+        "header": "webhook-signature",
+        "value": "v1,{base64}",
+        "signed": "{id}.{timestamp}.{body}",
+        "key": "whsec_{base64}",
+        "separator": " ",
+        "timestamp": {
+          "header": "webhook-timestamp",
+          "tolerance": 300
+        }
+      },
+      "id": {
+        "header": "webhook-id"
+      }
+    },
+    "telegram": {
+      "signature": {
+        "header": "X-Telegram-Bot-Api-Secret-Token",
+        "value": "{secret}"
+      },
+      "id": {
+        "json": "update_id"
+      }
+    }
+  },
+  "samples": [
+    {
+      "name": "пример из документации App Store Connect",
+      "from": "app-store-connect",
+      "secret": "This is my secret",
+      "headers": {
+        "X-Apple-Signature": "hmacsha256=7f062172b01cb00b53ca068614674a3d982a34062a0f5d37687d5e3377e54657"
+      },
+      "body": "Hello, World!",
+      "ok": true
+    },
+    {
+      "name": "чужое тело",
+      "from": "app-store-connect",
+      "secret": "This is my secret",
+      "headers": {
+        "X-Apple-Signature": "hmacsha256=7f062172b01cb00b53ca068614674a3d982a34062a0f5d37687d5e3377e54657"
+      },
+      "body": "Hello, World!!",
+      "ok": false
+    },
+    {
+      "name": "пример из документации GitHub",
+      "from": "github",
+      "secret": "It's a Secret to Everybody",
+      "headers": {
+        "X-Hub-Signature-256": "sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17",
+        "X-GitHub-Delivery": "d-1"
+      },
+      "body": "Hello, World!",
+      "ok": true
+    },
+    {
+      "name": "подпись без префикса",
+      "from": "github",
+      "secret": "It's a Secret to Everybody",
+      "headers": {
+        "X-Hub-Signature-256": "757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17",
+        "X-GitHub-Delivery": "d-1"
+      },
+      "body": "Hello, World!",
+      "ok": false
+    },
+    {
+      "name": "signing token",
+      "from": "gitlab",
+      "secret": "whsec_MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+      "headers": {
+        "webhook-id": "msg_1",
+        "webhook-timestamp": "1700000000",
+        "webhook-signature": "v1,l39TF5TAFgWCHkP7k1UvqkTv126uJKnzB6/yXT5SKJ8="
+      },
+      "body": "{\"object_kind\":\"push\"}",
+      "ok": true
+    },
+    {
+      "name": "секрет без whsec_",
+      "from": "gitlab",
+      "secret": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+      "headers": {
+        "webhook-id": "msg_1",
+        "webhook-timestamp": "1700000000",
+        "webhook-signature": "v1,l39TF5TAFgWCHkP7k1UvqkTv126uJKnzB6/yXT5SKJ8="
+      },
+      "body": "{\"object_kind\":\"push\"}",
+      "ok": false
+    },
+    {
+      "name": "hex от тела",
+      "from": "pachca",
+      "secret": "pachca-secret",
+      "headers": {
+        "Pachca-Signature": "13a1ab192c96d2d1206ec5395b9a9fa76a059ee823da0984538fe30233cc03af"
+      },
+      "body": "{\"object_kind\":\"push\"}",
+      "ok": true
+    },
+    {
+      "name": "чужой секрет",
+      "from": "pachca",
+      "secret": "other",
+      "headers": {
+        "Pachca-Signature": "13a1ab192c96d2d1206ec5395b9a9fa76a059ee823da0984538fe30233cc03af"
+      },
+      "body": "{\"object_kind\":\"push\"}",
+      "ok": false
+    },
+    {
+      "name": "несколько подписей при смене секрета",
+      "from": "standard-webhooks",
+      "secret": "whsec_MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+      "headers": {
+        "webhook-id": "msg_1",
+        "webhook-timestamp": "1700000000",
+        "webhook-signature": "v1,Nj2S01QHqlfGYGOeT05VepTcv8qtPoxNCpyh0Q+F68s= v1,l39TF5TAFgWCHkP7k1UvqkTv126uJKnzB6/yXT5SKJ8="
+      },
+      "body": "{\"object_kind\":\"push\"}",
+      "ok": true
+    },
+    {
+      "name": "старше допуска",
+      "from": "standard-webhooks",
+      "secret": "whsec_MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+      "headers": {
+        "webhook-id": "msg_1",
+        "webhook-timestamp": "1699999699",
+        "webhook-signature": "v1,NaHATC5I4uY5+iRe0j3quZsD9OeEaGnqZD9xe1oTXzs="
+      },
+      "body": "{\"object_kind\":\"push\"}",
+      "ok": false
+    },
+    {
+      "name": "подменённый идентификатор",
+      "from": "standard-webhooks",
+      "secret": "whsec_MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+      "headers": {
+        "webhook-id": "msg_2",
+        "webhook-timestamp": "1700000000",
+        "webhook-signature": "v1,l39TF5TAFgWCHkP7k1UvqkTv126uJKnzB6/yXT5SKJ8="
+      },
+      "body": "{\"object_kind\":\"push\"}",
+      "ok": false
+    },
+    {
+      "name": "secret_token",
+      "from": "telegram",
+      "secret": "tg-token",
+      "headers": {
+        "X-Telegram-Bot-Api-Secret-Token": "tg-token"
+      },
+      "body": "{\"update_id\":1}",
+      "ok": true
+    },
+    {
+      "name": "другой secret_token",
+      "from": "telegram",
+      "secret": "tg-token",
+      "headers": {
+        "X-Telegram-Bot-Api-Secret-Token": "tg"
+      },
+      "body": "{\"update_id\":1}",
+      "ok": false
+    }
+  ]
+}

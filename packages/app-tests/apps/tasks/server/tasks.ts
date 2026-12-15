@@ -148,7 +148,7 @@ export const addFromHook = internalMutation({
 
 export const orders = webhook({
   docs: "Заказы магазина с подписью и из внутренней сети",
-  signature: { header: "X-Signature", secret: "ORDERS_SECRET" },
+  signature: { from: "custom", secret: "ORDERS_SECRET", header: "X-Signature", value: "{hex}" },
   allow: ["127.0.0.1", "10.0.0.0/8"],
   calls: ["tasks.addFromHook"],
   handler: async (ctx, req): Promise<void> => {
@@ -160,7 +160,7 @@ export const orders = webhook({
 
 export const crm = webhook({
   docs: "Статусы заказов из CRM",
-  signature: { header: "X-Signature", secret: "ORDERS_SECRET" },
+  signature: { from: "custom", secret: "ORDERS_SECRET", header: "X-Signature", value: "{hex}" },
   id: { header: "X-Event-Id" },
   calls: ["tasks.addFromHook"],
   body: v.object({ order_id: v.string(), status: v.string() }),

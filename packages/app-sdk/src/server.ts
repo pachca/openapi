@@ -6,7 +6,7 @@ export type * from "./events.js";
 import type { WebhookSignature } from "./webhooks.js";
 import type { PachcaClientOf, SideFilesOf } from "./pachca.js";
 import type {
-  Audiences, Callers, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
+  Audiences, BackgroundFetchEntry, Callers, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
 } from "./rights.js";
 export type { CustomWebhookSignature, KnownWebhookSignature, WebhookService, WebhookSignature, WebhookTimestamp } from "./webhooks.js";
 export {
@@ -568,6 +568,9 @@ type Scope<Api> = (ScopeOf<Api> & string) | "uploads:write" | "files:read";
 /** Какие `files` принимает вид: запрос только читает. */
 type FilesOf<K extends Caps> = K["db"] extends "read" ? "read" : FilesDecl;
 
+/** Какие записи `fetch` принимает вид: коннектору нужен сотрудник, в фоне его нет. */
+type FetchOf<K extends Caps> = K["background"] extends true ? BackgroundFetchEntry : FetchEntry;
+
 /** Поля объявления, которые принимает вид функции. Чужое поле (например, `pachca` у запроса) не компилируется. */
 type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
   /** Что делает функция, одной-двумя фразами: из этого строится отчёт о приложении и описание во внешнем API. */
@@ -617,14 +620,14 @@ type KnownResult<R> = IsAnyOrUnknown<R> extends true ? { "returns is required: t
  * возвращает `any` или `unknown`; остальным тип результата даёт TypeScript.
  */
 interface Builder<S extends Schema, Api, Names extends string, K extends Caps, Kind extends FunctionKind> {
-  <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
+  <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchOf<K>[] = [], const C extends Names = never>(
     def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
       args: A;
       returns: Validator<R, boolean>;
       handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C>, args: Infer<A>) => NoInfer<R> | Promise<NoInfer<R>>;
     }
   ): Def<Kind, Infer<A>, R>;
-  <A extends FieldsDef, R = never, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
+  <A extends FieldsDef, R = never, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchOf<K>[] = [], const C extends Names = never>(
     this: KnownResult<R>,
     def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
       args: A;
@@ -645,7 +648,7 @@ interface Builder<S extends Schema, Api, Names extends string, K extends Caps, K
  * 200, 201, 202 или 204, тип и тело до 1 КБ; без него 200 и `{"ok":true}`.
  */
 interface WebhookBuilder<S extends Schema, Api, Names extends string> {
-  <B extends AnyValidator, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
+  <B extends AnyValidator, const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
     def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> &
       WebhookAuth & {
         body: B;
@@ -654,7 +657,7 @@ interface WebhookBuilder<S extends Schema, Api, Names extends string> {
         handler: (ctx: FnCtx<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C>, req: WebhookRequest<TypeOf<B>>) => unknown | Promise<unknown>;
       }
   ): WebhookDef<TypeOf<B>>;
-  <const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
+  <const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
     def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> &
       WebhookAuth & {
         body?: undefined;
@@ -672,7 +675,7 @@ interface WebhookBuilder<S extends Schema, Api, Names extends string> {
  * приложения не приходят.
  */
 interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
-  <E extends PachcaEventType, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
+  <E extends PachcaEventType, const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
     event: E,
     def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> & {
       /** Запускать только на события, автор которых входит хотя бы в одну аудиторию. Без `audiences` на события всех. */

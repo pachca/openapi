@@ -131,6 +131,21 @@ describe('check', () => {
     const p = await reference('check-connector-as-string', (d) => patch(d, 'server/items.ts', 'fetch: [api],', 'fetch: ["tracker.example.com"],'));
     expect(p).toContain('fetch: "tracker.example.com" это хост коннектора: укажите сам коннектор');
   });
+  // Сборка отклоняет то же, что типы: `as never` в fetch их обходит
+  test.each([
+    ['internalAction', 'internalAction({ docs: "Фон", fetch: [tracker as never], args: {}, handler: () => 1 })'],
+    ['job', 'job({ docs: "Фон", callers: { ui: true }, fetch: [tracker as never], args: {}, handler: () => 1 })'],
+    ['webhook', 'webhook({ docs: "Фон", allow: ["10.0.0.0/8"], fetch: [tracker as never], handler: () => 1 })'],
+    ['pachcaEvent', 'pachcaEvent("message.new", { docs: "Фон", fetch: [tracker as never], handler: () => 1 })'],
+  ])('коннектор у %s', async (kind, def) => {
+    const p = await reference(`check-connector-${kind}`, (d) =>
+      writeFileSync(
+        join(d, 'server/more.ts'),
+        `import { connector } from "@pachca/app-sdk/server";\nimport { ${kind} } from "../_generated/server";\nconst tracker = connector({ name: "more", hosts: ["more.example.com"] });\nexport const back = ${def};\n`
+      )
+    );
+    expect(p).toContain(`more.back: fetch: коннектор more бывает только у action: у ${kind} нет сотрудника`);
+  });
   test('аудитория под двумя именами', async () => {
     const p = await reference('check-audience-alias', (d) =>
       patch(d, 'server/items.ts', 'Кто добавляет пункты в списки" });', 'Кто добавляет пункты в списки" });\nexport const writers = editors;')

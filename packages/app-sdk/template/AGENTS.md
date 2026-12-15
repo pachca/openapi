@@ -334,8 +334,9 @@
   `@pachca/app-react` (`status`: `loading`, `unconfigured`, `disconnected`, `connected`, `error`; `prepare()` готовит адрес
   входа, `url` показывают ссылкой `<a href={url} target="_blank">`, из кода окно не открыть; `disconnect()`). Без входа
   `ctx.fetch` к хосту коннектора бросает ошибку с `code` `connector_consent_required`: поймайте её и верните экрану своим
-  `AppError`, чтобы он показал вход. В задании, вебхуке и событии сотрудника нет, коннектор там не работает
-  (`connector_user_required`).
+  `AppError`, чтобы он показал вход. Коннектор берёт только `action`: у `internalAction`, `job`, `webhook` и `pachcaEvent`
+  сотрудника нет, и `check` такой `fetch` отклоняет. `action`, которую запустил планировщик, тоже без сотрудника: её запрос
+  откажет с кодом `connector_user_required`.
 - По расписанию: `ctx.scheduler.runAfter(мс, internal.<модуль>.<функция>, args)` из мутации или действия, функция в её `calls`
   (`runAt` по метке времени, `cancel(id)`). Вызываемая функция это `internalMutation` или `internalAction` (клиенту не видна), `internal` лежит в `_generated/api`.
   Обработчик, который сам зовёт `internal.*`, типизируйте по результату (`(ctx, args): Promise<void> =>`). В задании `ctx.actor`

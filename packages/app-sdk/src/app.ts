@@ -90,7 +90,8 @@ const KINDS: ReadonlySet<string> = new Set(FUNCTION_KINDS);
 const PUBLIC = new Set(["query", "mutation", "action", "job"]);
 const QUERY = new Set(["query", "internalQuery"]);
 const MUTATION = new Set(["mutation", "internalMutation"]);
-const BACKGROUND = new Set(["internalAction", "job", "webhook", "pachcaEvent"]);
+/** Виды, у которых нет сотрудника: `ctx.actor` всегда `null`. */
+export const BACKGROUND: ReadonlySet<string> = new Set(["internalAction", "job", "webhook", "pachcaEvent"]);
 const INTERNAL = new Set(["internalQuery", "internalMutation", "internalAction"]);
 /** Что функция вида может вызывать через `calls`: запросы и мутации напрямую, остальное только планировщиком. */
 const CALLABLE: Record<string, ReadonlySet<string>> = {

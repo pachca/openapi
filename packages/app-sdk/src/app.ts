@@ -5,6 +5,7 @@ import { browserHostProblems, isClosedPachcaHost, isPachcaHost, PACHCA_HOST_HINT
 import { scopeProblems } from "./scopes.js";
 import type { ConnectionInput } from "./rights.js";
 import { FUNCTION_KINDS } from "./server.js";
+import { signatureProblems, type BuiltSignature, type BuiltWebhookId } from "./webhooks.js";
 
 // `app.json` сборки и правила, по которым платформа принимает версию. Всё в нём выведено из кода: функции и их
 // объявления, аудитории, подключения и коннекторы это экспорты модулей server/, хосты фронта это defineBrowser в browser.ts.
@@ -13,7 +14,7 @@ import { FUNCTION_KINDS } from "./server.js";
 export type BuiltConnection = { headers?: ConnectionInput["headers"]; secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
 /** Коннектор: хосты, куда платформа добавляет токен сотрудника, и права у сервиса. Ключ записи это `name` из `connector()`. */
 export type BuiltConnector = { hosts: readonly string[]; scopes?: readonly string[] };
-export type BuiltWebhook = { signature?: { header?: string; secret?: string }; allow?: readonly string[]; id?: { header?: string; json?: string }; verify?: boolean; body?: unknown; reply?: { status?: number; type?: string; body?: string } };
+export type BuiltWebhook = { signature?: BuiltSignature; allow?: readonly string[]; id?: BuiltWebhookId; verify?: boolean; body?: unknown; reply?: { status?: number; type?: string; body?: string } };
 
 /** Аудитория: название и описание для админа. Ключ записи это имя экспорта `audience`. Состав задают владелец и администраторы: `pachca apps update-audience`. */
 export type BuiltAudience = { name?: string; docs?: string };
@@ -162,8 +163,7 @@ function webhookProblems(fn: string, name: string, w: BuiltWebhook): string[] {
   const out: string[] = [];
   if (!WEBHOOK_NAME.test(name)) out.push(`${fn}: имя вебхука это латиница, цифры и _, со строчной буквы (оно же адрес /_hooks/${name})`);
   if (!w.signature && !w.allow?.length) out.push(`${fn}: нужна проверка запроса, signature (подпись) или allow (список адресов)`);
-  if (w.signature && !HEADER_NAME.test(w.signature.header ?? "")) out.push(`${fn}: signature.header это имя заголовка с подписью`);
-  if (w.signature && !SECRET_NAME.test(w.signature.secret ?? "")) out.push(`${fn}: signature.secret это имя секрета: ${SECRET_NAME_HINT}`);
+  if (w.signature) out.push(...signatureProblems(w.signature, w.id !== undefined, SECRET_NAME_HINT).map((p) => `${fn}: ${p}`));
   if (w.id && Boolean(w.id.header) === Boolean(w.id.json)) out.push(`${fn}: id: нужно ровно одно из header и json`);
   if (w.id?.header && !HEADER_NAME.test(w.id.header)) out.push(`${fn}: id.header «${w.id.header}» не имя заголовка`);
   if (w.id?.json && !JSON_PATH.test(w.id.json)) out.push(`${fn}: id.json «${w.id.json}»: нужен путь вида id или data.event.id`);
@@ -284,6 +284,11 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
       if (Object.hasOwn(m.connections ?? {}, h)) out.push(`коннектор ${name}: хост «${h}» уже у подключения: у хоста либо ключ, либо вход сотрудника`);
       owners.set(h, name);
     }
+  }
+  for (const [fn, f] of Object.entries(functions)) {
+    if (!BACKGROUND.has(f.kind)) continue;
+    for (const name of new Set((f.fetch ?? []).flatMap((h) => owners.get(h) ?? [])))
+      out.push(`${fn}: fetch: коннектор ${name} бывает только у action: у ${f.kind} нет сотрудника, от чьего имени идти в сервис`);
   }
   out.push(...browserHostProblems(m.browser));
   out.push(...deviceProblems(m.device));

@@ -87,7 +87,8 @@ export interface ConnectorInput {
  * Вход сотрудника во внешний сервис по OAuth (Sentry, Jira, Google): токен каждого сотрудника хранит платформа и сама
  * добавляет `Authorization: Bearer` в его запросы `ctx.fetch` к `hosts`, код токена не видит. Это данные приложения: права
  * даёт только `fetch` в объявлении функции (`fetch: [sentry]`), хосты коннектора ей открыты от имени сотрудника, который её
- * вызвал. В фоне (задание, вебхук, событие Пачки) сотрудника нет, и `ctx.fetch` к хосту коннектора там отказывает.
+ * вызвал. Берёт его только `action`: в фоне (`internalAction`, `job`, `webhook`, `pachcaEvent`) сотрудника нет, и `fetch` с
+ * коннектором там не компилируется. `action`, запущенная планировщиком, тоже без сотрудника: `ctx.fetch` к хосту коннектора откажет.
  */
 export type Connector<H extends string = string> = {
   readonly kind: "connector";
@@ -100,6 +101,8 @@ export const connector = <const C extends ConnectorInput>(c: C): Connector<C["ho
 
 /** Запись `fetch`: подключение, коннектор или хост литералом (без ключа). */
 export type FetchEntry = Connection | Connector | string;
+/** Запись `fetch` у фоновой функции: без коннектора, потому что сотрудника в фоне нет. */
+export type BackgroundFetchEntry = Exclude<FetchEntry, Connector>;
 export type HostOf<F> = F extends Connection<infer H> ? H : F extends Connector<infer H> ? H : F extends string ? F : never;
 /** Адрес запроса на объявленный хост. */
 export type FetchUrl<H extends string> = `https://${H}/${string}` | `https://${H}`;

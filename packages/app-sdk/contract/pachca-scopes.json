@@ -333,6 +333,12 @@
    "scope": "user_status:read"
   },
   {
+   "name": "chats.createVideoRoomLink",
+   "method": "POST",
+   "path": "/video_room_links",
+   "scope": "video_room_links:create"
+  },
+  {
    "name": "views.submitViewResponse",
    "method": "POST",
    "path": "/views/{view_id}/submit_response",
@@ -412,6 +418,7 @@
   "users:delete": false,
   "users:read": true,
   "users:update": false,
+  "video_room_links:create": true,
   "views:write": true,
   "webhooks:events:delete": false,
   "webhooks:events:read": false

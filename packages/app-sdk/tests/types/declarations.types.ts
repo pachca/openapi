@@ -54,6 +54,21 @@ export const projects = action({
 });
 // @ts-expect-error у запроса сети нет, коннектор её не даёт
 query({ docs: "Сеть", callers: { ui: true }, fetch: [sentry], args: {}, handler: async () => 1 });
+// В фоне сотрудника нет: коннектор не берёт ни один фоновый вид, а подключение и хост берут
+// @ts-expect-error у internalAction нет сотрудника
+internalAction({ docs: "Фон", fetch: [sentry], args: {}, handler: async () => 1 });
+// @ts-expect-error у задания нет сотрудника
+job({ docs: "Задание", callers: { ui: true }, fetch: [api, sentry], args: {}, handler: async () => 1 });
+// @ts-expect-error у вебхука нет сотрудника
+webhook({ docs: "Вебхук", allow: ["10.0.0.0/8"], fetch: [sentry], handler: async () => 1 });
+// @ts-expect-error у события нет сотрудника
+pachcaEvent("message.new", { docs: "Событие", fetch: [sentry], handler: async () => 1 });
+export const backgroundFetch = internalAction({
+  docs: "Фон ходит с ключом и без",
+  fetch: [api, "cdn.example.com"],
+  args: {},
+  handler: async (ctx) => (await ctx.fetch("https://api.example.com/v1")).ok && (await ctx.fetch("https://cdn.example.com/a")).ok,
+});
 // @ts-expect-error коннектор это не хост-строка и не подключение: только значение connector()
 action({ docs: "Не то", callers: { ui: true }, fetch: [{ kind: "connector" }], args: {}, handler: async () => 1 });
 
@@ -66,7 +81,7 @@ internalAction({ docs: "Фон", pachca: { user: ["chats:read"] }, args: {}, han
 
 export const orders = webhook({
   docs: "Заказы магазина",
-  signature: { header: "X-Signature", secret: "ORDERS_SECRET" },
+  signature: { from: "custom", secret: "ORDERS_SECRET", header: "X-Signature", value: "{hex}" },
   id: { json: "data.id" },
   body: v.object({ data: v.object({ id: v.string() }) }),
   calls: ["notes.add"],
@@ -77,6 +92,14 @@ export const orders = webhook({
     return id;
   },
 });
+
+export const gitlab = webhook({ docs: "GitLab", signature: { from: "gitlab", secret: "GITLAB_HOOK" }, handler: async () => {} });
+// @ts-expect-error прежняя запись подписи, без from
+webhook({ docs: "Заказы", signature: { header: "X-Signature", secret: "S" }, handler: async () => {} });
+// @ts-expect-error схему известного сервиса не меняют
+webhook({ docs: "GitLab", signature: { from: "gitlab", secret: "S", header: "X-Signature" }, handler: async () => {} });
+// @ts-expect-error своей схеме нужен вид значения заголовка
+webhook({ docs: "Заказы", signature: { from: "custom", secret: "S", header: "X-Signature" }, handler: async () => {} });
 
 export const onMessage = pachcaEvent("message.new", { docs: "Новое сообщение", pachca: { bot: ["messages:create"] }, handler: async () => {} });
 // @ts-expect-error неизвестное событие

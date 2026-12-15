@@ -3,10 +3,12 @@ import type { PachcaEvents, PachcaEventType } from "./events.js";
 export type * from "./events.js";
 
 
+import type { WebhookSignature } from "./webhooks.js";
 import type { PachcaClientOf, SideFilesOf } from "./pachca.js";
 import type {
-  Audiences, Callers, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
+  Audiences, BackgroundFetchEntry, Callers, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
 } from "./rights.js";
+export type { CustomWebhookSignature, KnownWebhookSignature, WebhookService, WebhookSignature, WebhookTimestamp } from "./webhooks.js";
 export {
   audience, connection, connector, type Audience, type Audiences, type Callers, type Connection, type ConnectionInput, type ConnectionPlace,
   type Connector, type ConnectorInput, type DbDecl, type Declarations, type FetchEntry, type FetchInit, type FetchResponse, type FetchUrl, type FilesDecl, type PachcaDecl,
@@ -326,11 +328,6 @@ export type JobDef<A = any, R = any> = Def<"job", A, R>;
 /** Где в запросе лежит идентификатор события сервиса: заголовок или путь в JSON-теле. */
 export type WebhookId = { header: string; json?: undefined } | { json: string; header?: undefined };
 
-/** Подпись запроса: заголовок с подписью (hex или base64, можно с префиксом `sha256=`) и имя секрета приложения. */
-export interface WebhookSignature {
-  header: string;
-  secret: string;
-}
 /** Проверка вебхука: подпись, список адресов (адреса и сети CIDR) или оба. Хотя бы одно обязательно. */
 export type WebhookAuth = (
   | { signature: WebhookSignature; allow?: readonly string[] }
@@ -339,7 +336,8 @@ export type WebhookAuth = (
   /**
    * Где идентификатор события сервиса: `{ header: "X-Event-Id" }` или `{ json: "data.event.id" }` (путь по ключам тела,
    * строка или число). Повтор с тем же идентификатором отбрасывается сутки; без `id` по хэшу тела, и два одинаковых законных
-   * события (одинаковая оплата) склеиваются. Заголовок не подписан, его подменит тот, кто перехватил запрос; id в теле подписан.
+   * события (одинаковая оплата) склеиваются. Заголовок подписан, только если `{id}` входит в `signed`, иначе его подменит
+   * тот, кто перехватил запрос; id в теле подписан всегда. У сервисов из `signature.from` SDK задаёт `id` сам, если знает его.
    */
   id?: WebhookId;
 };
@@ -570,6 +568,9 @@ type Scope<Api> = (ScopeOf<Api> & string) | "uploads:write" | "files:read";
 /** Какие `files` принимает вид: запрос только читает. */
 type FilesOf<K extends Caps> = K["db"] extends "read" ? "read" : FilesDecl;
 
+/** Какие записи `fetch` принимает вид: коннектору нужен сотрудник, в фоне его нет. */
+type FetchOf<K extends Caps> = K["background"] extends true ? BackgroundFetchEntry : FetchEntry;
+
 /** Поля объявления, которые принимает вид функции. Чужое поле (например, `pachca` у запроса) не компилируется. */
 type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
   /** Что делает функция, одной-двумя фразами: из этого строится отчёт о приложении и описание во внешнем API. */
@@ -619,14 +620,14 @@ type KnownResult<R> = IsAnyOrUnknown<R> extends true ? { "returns is required: t
  * возвращает `any` или `unknown`; остальным тип результата даёт TypeScript.
  */
 interface Builder<S extends Schema, Api, Names extends string, K extends Caps, Kind extends FunctionKind> {
-  <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
+  <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchOf<K>[] = [], const C extends Names = never>(
     def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
       args: A;
       returns: Validator<R, boolean>;
       handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C>, args: Infer<A>) => NoInfer<R> | Promise<NoInfer<R>>;
     }
   ): Def<Kind, Infer<A>, R>;
-  <A extends FieldsDef, R = never, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
+  <A extends FieldsDef, R = never, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchOf<K>[] = [], const C extends Names = never>(
     this: KnownResult<R>,
     def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
       args: A;
@@ -636,8 +637,8 @@ interface Builder<S extends Schema, Api, Names extends string, K extends Caps, K
 }
 
 /**
- * Обработчик вебхука `/_hooks/<имя экспорта>` на хосте приложения. Запрос проверяется подписью (`signature`: HMAC-SHA256
- * от тела, ключ это секрет приложения, `secret set`) и/или списком адресов (`allow`): нужна хотя бы одна проверка, если
+ * Обработчик вебхука `/_hooks/<имя экспорта>` на хосте приложения. Запрос проверяется подписью (`signature`: сервис из списка,
+ * `{ from: "gitlab", secret }`, или своя схема `from: "custom"`; ключ это секрет приложения, `secret set`) и/или списком адресов (`allow`): нужна хотя бы одна проверка, если
  * заданы обе, запрос должен пройти обе. Выполняется как действие без пользователя: `ctx.actor` пуст, в Пачку пишет бот.
  * Платформа принимает запрос сразу, а обработчик ставит в очередь: событие приходит не больше одного раза для одного
  * идентификатора (`id`, без него по хэшу тела), упавший обработчик не повторяется. `body` описывает JSON-тело на языке `v`:
@@ -647,7 +648,7 @@ interface Builder<S extends Schema, Api, Names extends string, K extends Caps, K
  * 200, 201, 202 или 204, тип и тело до 1 КБ; без него 200 и `{"ok":true}`.
  */
 interface WebhookBuilder<S extends Schema, Api, Names extends string> {
-  <B extends AnyValidator, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
+  <B extends AnyValidator, const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
     def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> &
       WebhookAuth & {
         body: B;
@@ -656,7 +657,7 @@ interface WebhookBuilder<S extends Schema, Api, Names extends string> {
         handler: (ctx: FnCtx<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C>, req: WebhookRequest<TypeOf<B>>) => unknown | Promise<unknown>;
       }
   ): WebhookDef<TypeOf<B>>;
-  <const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
+  <const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
     def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> &
       WebhookAuth & {
         body?: undefined;
@@ -674,7 +675,7 @@ interface WebhookBuilder<S extends Schema, Api, Names extends string> {
  * приложения не приходят.
  */
 interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
-  <E extends PachcaEventType, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
+  <E extends PachcaEventType, const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
     event: E,
     def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> & {
       /** Запускать только на события, автор которых входит хотя бы в одну аудиторию. Без `audiences` на события всех. */

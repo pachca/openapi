@@ -13,7 +13,7 @@ export const addFromHook = internalMutation({
 
 export const incoming = webhook({
   docs: "Принимает заметку от внешнего сервиса (POST /_hooks/incoming с подписью)",
-  signature: { header: "X-Signature", secret: "INCOMING_SECRET" },
+  signature: { from: "custom", secret: "INCOMING_SECRET", header: "X-Signature", value: "{hex}" },
   calls: ["hooks.addFromHook"],
   body: v.object({ owner: v.string(), text: v.string() }),
   handler: async (ctx, req): Promise<void> => {

@@ -28,8 +28,8 @@ const cases: [string, string, string, string, string?][] = [
   ['неизвестный скоуп', TASKS, 'docs: "Задача из сообщения в чате",', 'docs: "Задача из сообщения в чате",\n  pachca: { bot: ["messages:nope"] },', 'tasks.onMessage: pachca.bot: скоупа messages:nope нет в API Пачки'],
   ['скоуп, который приложениям не выдаётся', TASKS, 'docs: "Задача из сообщения в чате",', 'docs: "Задача из сообщения в чате",\n  pachca: { bot: ["apps:write"] },', 'скоуп apps:write не выдаётся приложениям'],
   ['голая * в browser.ts', 'browser.ts', '', 'import { defineBrowser } from "@pachca/app-sdk";\n\nexport default defineBrowser({ hosts: ["*"] });\n', 'голая * открыла бы любой хост'],
-  ['вебхук без проверки запроса', TASKS, '  signature: { header: "X-Signature", secret: "ORDERS_SECRET" },\n  allow: ["127.0.0.1", "10.0.0.0/8"],', '', 'tasks.orders: нужна проверка запроса, signature (подпись) или allow (список адресов)'],
-  ['любой адрес без подписи', TASKS, '  signature: { header: "X-Signature", secret: "ORDERS_SECRET" },\n  allow: ["127.0.0.1", "10.0.0.0/8"],', '  allow: ["0.0.0.0/0"],', 'tasks.orders: allow «0.0.0.0/0» разрешает любой адрес'],
+  ['вебхук без проверки запроса', TASKS, '  signature: { from: "custom", secret: "ORDERS_SECRET", header: "X-Signature", value: "{hex}" },\n  allow: ["127.0.0.1", "10.0.0.0/8"],', '', 'tasks.orders: нужна проверка запроса, signature (подпись) или allow (список адресов)'],
+  ['любой адрес без подписи', TASKS, '  signature: { from: "custom", secret: "ORDERS_SECRET", header: "X-Signature", value: "{hex}" },\n  allow: ["127.0.0.1", "10.0.0.0/8"],', '  allow: ["0.0.0.0/0"],', 'tasks.orders: allow «0.0.0.0/0» разрешает любой адрес'],
   ['два обработчика одного события', TASKS, 'export const onMessage =', 'export const onMessage2 = pachcaEvent("message.new", { docs: "Ещё", handler: () => {} });\nexport const onMessage =', 'message.new'],
   ['хост fetch со схемой', TASKS, 'docs: "Кто вызвал и какое приложение",', 'docs: "Кто вызвал и какое приложение",\n  fetch: ["https://api.example.com"],', 'tasks.whoami: fetch: "https://api.example.com": нужен точный хост'],
   ['имя секрета подключения', TASKS, 'export const whoami = action({\n  docs: "Кто вызвал и какое приложение",', 'import { connection } from "@pachca/app-sdk/server";\nconst crmApi = connection({ host: "api.example.com", secret: "api_key", header: "X-Key" });\nexport const whoami = action({\n  docs: "Кто вызвал и какое приложение",\n  fetch: [crmApi],', 'secret это имя секрета'],
@@ -66,6 +66,25 @@ describe('check', () => {
   test('чистое приложение проходит', async () => {
     // Копия: build.test собирает apps/tasks на месте параллельно, а check тоже пишет в _generated
     expect(await check(copy('tasks', 'check-clean'))).toEqual({ ok: true, problems: [] });
+  });
+
+  test('action с коннектором в планировщике: предупреждение, check проходит', async () => {
+    const dir = copy('tasks', 'check-scheduled-connector');
+    writeFileSync(
+      join(dir, 'server/more.ts'),
+      `import { connector } from "@pachca/app-sdk/server";
+import { api } from "../_generated/api";
+import { action, mutation } from "../_generated/server";
+const tracker = connector({ name: "tracker", hosts: ["tracker.example.com"] });
+export const issues = action({ docs: "Задачи", callers: { ui: true }, fetch: [tracker], args: {}, handler: async (ctx): Promise<number> => (await ctx.fetch("https://tracker.example.com/issues")).status });
+export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls: ["more.issues"], args: {}, handler: async (ctx): Promise<void> => void (await ctx.scheduler.runAfter(0, api.more.issues, {})) });
+`
+    );
+    expect(await checked(dir)).toEqual({
+      ok: true,
+      problems: [],
+      warnings: ['more.plan: ставит в очередь more.issues, а ей нужен сотрудник (коннектор tracker): в задании его нет, такие запросы откажут'],
+    });
   });
 
   test('свой tsconfig.json не ослабляет проверку типов', async () => {
@@ -130,6 +149,21 @@ describe('check', () => {
   test('хост коннектора строкой в fetch', async () => {
     const p = await reference('check-connector-as-string', (d) => patch(d, 'server/items.ts', 'fetch: [api],', 'fetch: ["tracker.example.com"],'));
     expect(p).toContain('fetch: "tracker.example.com" это хост коннектора: укажите сам коннектор');
+  });
+  // Сборка отклоняет то же, что типы: `as never` в fetch их обходит
+  test.each([
+    ['internalAction', 'internalAction({ docs: "Фон", fetch: [tracker as never], args: {}, handler: () => 1 })'],
+    ['job', 'job({ docs: "Фон", callers: { ui: true }, fetch: [tracker as never], args: {}, handler: () => 1 })'],
+    ['webhook', 'webhook({ docs: "Фон", allow: ["10.0.0.0/8"], fetch: [tracker as never], handler: () => 1 })'],
+    ['pachcaEvent', 'pachcaEvent("message.new", { docs: "Фон", fetch: [tracker as never], handler: () => 1 })'],
+  ])('коннектор у %s', async (kind, def) => {
+    const p = await reference(`check-connector-${kind}`, (d) =>
+      writeFileSync(
+        join(d, 'server/more.ts'),
+        `import { connector } from "@pachca/app-sdk/server";\nimport { ${kind} } from "../_generated/server";\nconst tracker = connector({ name: "more", hosts: ["more.example.com"] });\nexport const back = ${def};\n`
+      )
+    );
+    expect(p).toContain(`more.back: fetch: коннектор more бывает только у action: у ${kind} нет сотрудника`);
   });
   test('аудитория под двумя именами', async () => {
     const p = await reference('check-audience-alias', (d) =>

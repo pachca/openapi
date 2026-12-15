@@ -383,6 +383,13 @@ const ROUTES: Record<string, Record<string, RouteConfig>> = {
 			paginated: true,
 			queryMap: [{ api: 'activity', n8n: 'activity' }],
 		},
+		createVideoRoomLink: {
+			method: 'POST' as IHttpRequestMethods,
+			path: '/video_room_links',
+			optionalBodyMap: [
+				{ api: 'external_guests_allowed', n8n: 'externalGuestsAllowed' },
+			],
+		},
 		getMembers: {
 			method: 'GET' as IHttpRequestMethods,
 			path: '/chats/{chatId}/members',

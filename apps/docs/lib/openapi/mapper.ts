@@ -17,6 +17,7 @@ const OPERATION_OVERRIDES: Record<string, string> = {
   'POST /bot/recreate_token': '/api/bots/recreate-token-self',
   // IA renames: дробление тега Common + перенос token-info/unfurl в профильные разделы.
   // URL пиним явно, т.к. от слага зависит и имя CLI-команды.
+  'POST /video_room_links': '/api/chats/create-video-room-link',
   'POST /chats/exports': '/api/chats/request-export',
   'GET /chats/exports/{id}': '/api/chats/download-export',
   'POST /uploads': '/api/files/uploads',

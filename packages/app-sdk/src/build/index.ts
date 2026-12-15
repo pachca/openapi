@@ -12,7 +12,7 @@ import {
 } from './internal.js';
 import { builtSources } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
-import { lintSources, usageWarnings } from './lint.js';
+import { lintSources, scheduledActorWarnings, usageWarnings } from './lint.js';
 import { syncAgents } from './template.js';
 import { globalFetchWarnings, workerdImports } from './workerd.js';
 
@@ -282,7 +282,8 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
         .then((a) => {
           functions = a.intro.functions;
           problems.push(...analyzedProblems(a));
-          warnings.push(...analyzedWarnings(a), ...usageWarnings(lint.usage, a.intro.functions, a.intro.connectors));
+          const declared = [lint.usage, a.intro.functions, a.intro.connectors] as const;
+          warnings.push(...analyzedWarnings(a), ...usageWarnings(...declared), ...scheduledActorWarnings(...declared));
         })
         .catch((e: unknown) => problems.push((e as Error).message));
     }

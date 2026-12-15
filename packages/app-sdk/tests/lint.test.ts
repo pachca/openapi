@@ -3,7 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { lintSources, usageWarnings } from '../src/build/lint.ts';
+import { lintSources, scheduledActorWarnings, usageWarnings } from '../src/build/lint.ts';
 import type { BuiltConnector, BuiltFunction } from '../src/app.ts';
 
 const root = fileURLToPath(new URL('./.lint/', import.meta.url));
@@ -194,5 +194,32 @@ describe('предупреждает о лишнем в объявлении', (
   test('адрес не виден из кода: о хостах не предупреждает', async () => {
     const w = await warn('export const f = action({ docs: "x", fetch: ["a.example.com"], args: { u: v.string() }, handler: async (ctx, a) => ctx.fetch(a.u as never) });', { kind: 'action', fetch: ['a.example.com'] });
     expect(w).toEqual([]);
+  });
+});
+
+describe('предупреждает о сотруднике в планировщике', () => {
+  const connectors: Record<string, BuiltConnector> = { sentry: { hosts: ['sentry.example.com', 'api.sentry.example.com'] } };
+  const plan = (call: string) => `export const f = mutation({ docs: "x", calls: ["m.a", "m.b"], args: { f: v.boolean() }, handler: async (ctx, a) => { ${call} } });`;
+  const warn = async (code: string, a: BuiltFunction, b: BuiltFunction = { kind: 'internalAction' }) =>
+    scheduledActorWarnings((await lint(code)).usage, { 'm.f': { kind: 'mutation', calls: ['m.a', 'm.b'] }, 'm.a': a, 'm.b': b }, connectors);
+  const after = plan('await ctx.scheduler.runAfter(0, api.m.a, {});');
+
+  test('коннектор и pachca.user', async () => {
+    expect(await warn(after, { kind: 'action', pachca: { user: ['chats:read'] }, fetch: ['sentry.example.com', 'api.sentry.example.com'] })).toEqual([
+      'm.f: ставит в очередь m.a, а ей нужен сотрудник (pachca.user, коннектор sentry): в задании его нет, такие запросы откажут',
+    ]);
+  });
+  test('runAt и выбор из двух ссылок', async () => {
+    const w = await warn(plan('await ctx.scheduler.runAt(0, a.f ? api.m.a : internal.m.b, {});'), { kind: 'action', pachca: { user: ['chats:read'] } });
+    expect(w).toHaveLength(1);
+    expect(w[0]).toContain('m.a, а ей нужен сотрудник (pachca.user)');
+  });
+  test('постановка в хелпере с типом Ctx', async () => {
+    const code = `const later = (ctx: Ctx<{ calls: ["m.a"] }>) => ctx.scheduler.runAfter(0, api.m.a, {});\n${plan('await later(ctx);')}`;
+    expect(await warn(code, { kind: 'action', fetch: ['sentry.example.com'] })).toHaveLength(1);
+  });
+  test('действие без сотрудника и одна отмена задания: без предупреждений', async () => {
+    expect(await warn(after, { kind: 'action', pachca: { bot: ['messages:create'] }, fetch: ['cdn.example.com'] })).toEqual([]);
+    expect(await warn(plan('await ctx.scheduler.cancel("1" as never);'), { kind: 'action', fetch: ['sentry.example.com'] })).toEqual([]);
   });
 });

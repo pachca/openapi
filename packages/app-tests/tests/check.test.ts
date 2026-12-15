@@ -68,6 +68,25 @@ describe('check', () => {
     expect(await check(copy('tasks', 'check-clean'))).toEqual({ ok: true, problems: [] });
   });
 
+  test('action с коннектором в планировщике: предупреждение, check проходит', async () => {
+    const dir = copy('tasks', 'check-scheduled-connector');
+    writeFileSync(
+      join(dir, 'server/more.ts'),
+      `import { connector } from "@pachca/app-sdk/server";
+import { api } from "../_generated/api";
+import { action, mutation } from "../_generated/server";
+const tracker = connector({ name: "tracker", hosts: ["tracker.example.com"] });
+export const issues = action({ docs: "Задачи", callers: { ui: true }, fetch: [tracker], args: {}, handler: async (ctx): Promise<number> => (await ctx.fetch("https://tracker.example.com/issues")).status });
+export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls: ["more.issues"], args: {}, handler: async (ctx): Promise<void> => void (await ctx.scheduler.runAfter(0, api.more.issues, {})) });
+`
+    );
+    expect(await checked(dir)).toEqual({
+      ok: true,
+      problems: [],
+      warnings: ['more.plan: ставит в очередь more.issues, а ей нужен сотрудник (коннектор tracker): в задании его нет, такие запросы откажут'],
+    });
+  });
+
   test('свой tsconfig.json не ослабляет проверку типов', async () => {
     const dir = copy('tasks', 'check-own-tsconfig');
     writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: false, noCheck: true }, files: [] }));

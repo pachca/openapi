@@ -4,14 +4,16 @@ on:
   # Every push to main and every pull request: the API client of ctx.pachca is
   # generated from the spec, which is not in git, so path filters cannot tell
   # whether a change reaches the packages. check-release decides whether a push
-  # publishes.
+  # publishes. A push to develop publishes a beta when it changes the packages
+  # (scripts/apps-beta.mjs): `next` on npm, nothing on the site.
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
     branches: [main, develop]
   # The first publish (after scripts/npm-bootstrap.mjs and the trusted
   # publishers, see docs/releases.md) and a rerun of a release that stopped
-  # halfway or waited for the platform. check-release still decides.
+  # halfway or waited for the platform. check-release still decides. On develop
+  # it publishes the beta that waited for the platform.
   workflow_dispatch:
 
 concurrency:
@@ -26,6 +28,7 @@ jobs:
       protocol: ${{ steps.facts.outputs.protocol }}
       contract: ${{ steps.facts.outputs.contract }}
       min_cli: ${{ steps.facts.outputs.min_cli }}
+      beta: ${{ steps.beta.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -68,10 +71,17 @@ jobs:
 
       # The packages keep 0.0.0 in the repository: the declared release number
       # (releases.json, 0.0.0 on a task branch) goes into all three, with
-      # `workspace:*` rewritten to it.
+      # `workspace:*` rewritten to it. On develop it is the number of the next
+      # beta, unless a declared release is still on its way to npm.
       - name: Set the version
         id: version
-        run: echo "version=$(node scripts/apps-version.mjs --declared)" | tee -a "$GITHUB_OUTPUT"
+        env:
+          DEVELOP: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' }}
+        run: |
+          beta=""
+          if [ "$DEVELOP" = true ]; then beta=$(node scripts/apps-beta.mjs version); fi
+          version=$(node scripts/apps-version.mjs "${beta:---declared}")
+          printf 'version=%s\nbeta=%s\n' "$version" "$beta" | tee -a "$GITHUB_OUTPUT"
 
       - name: Build
         run: bunx turbo run build --filter=@pachca/app-sdk --filter=@pachca/app-react --filter=@pachca/create-app
@@ -97,6 +107,16 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: node scripts/apps-publish.mjs "$RUNNER_TEMP/apps" "$VERSION" "$([[ "$VERSION" == *-* ]] && echo next || echo latest)" --dry-run
+
+      # A push that leaves the packages as npm has them publishes no beta.
+      - name: Do the packages differ from the published ones
+        id: beta
+        if: steps.version.outputs.beta != ''
+        env:
+          VERSION: ${{ steps.version.outputs.beta }}
+        run: |
+          changed=$(node scripts/apps-beta.mjs changed "$RUNNER_TEMP/apps" "$VERSION")
+          if [ "$changed" = true ]; then echo "version=${VERSION}" >> "$GITHUB_OUTPUT"; fi
 
       # What the publish job compares with the platform and npm.
       - name: Protocol, contract and the CLI this SDK needs
@@ -167,10 +187,19 @@ jobs:
             echo "3. Within 48 hours: \`gh workflow run apps.yml --ref main\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # A release from main, a beta from develop. check-release is skipped on
+  # develop, and a skipped need would skip this job without `!cancelled()`.
   publish:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.check-release.outputs.should_publish == 'true'
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' &&
+      ((github.ref == 'refs/heads/main' && needs.check-release.outputs.should_publish == 'true') ||
+      (github.ref == 'refs/heads/develop' && needs.build.outputs.beta != ''))
     needs: [build, check-release]
     runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.build.outputs.beta || needs.check-release.outputs.version }}
+      DIST_TAG: ${{ needs.build.outputs.beta && 'next' || needs.check-release.outputs.dist_tag }}
+      BETA: ${{ needs.build.outputs.beta != '' }}
     # Only this job can publish: the trusted publishers of the three packages
     # name this environment, and the build, with its dependencies, runs without it.
     environment: release
@@ -200,8 +229,6 @@ jobs:
           path: apps
 
       - name: The tarballs carry the release number
-        env:
-          VERSION: ${{ needs.check-release.outputs.version }}
         run: |
           for pkg in app-react app-sdk create-app; do
             test -f "apps/pachca-${pkg}-${VERSION}.tgz" || { echo "::error::no apps/pachca-${pkg}-${VERSION}.tgz: the build job packed $(ls apps)"; exit 1; }
@@ -210,32 +237,42 @@ jobs:
       # The platform accepts a build by its protocol and runs it by the contract
       # it was tested with (sdk.lock there): an SDK with a protocol or a contract
       # the production platform does not have yet would break on every ship.
-      # Nothing is published then: roll the platform out, rerun this job.
+      # Nothing is published then: roll the platform out, rerun this job. A beta
+      # only waits, with a warning: the next push to develop or a manual run on it
+      # publishes it.
       - name: The platform runs this protocol and contract
+        id: platform
         env:
           PLATFORM_URL: ${{ vars.APPS_PLATFORM_URL }}
           PROTOCOL: ${{ needs.build.outputs.protocol }}
           CONTRACT: ${{ needs.build.outputs.contract }}
         run: |
           node --input-type=module -e '
-            const { PLATFORM_URL, PROTOCOL, CONTRACT } = process.env;
+            import { appendFileSync } from "node:fs";
+            const { PLATFORM_URL, PROTOCOL, CONTRACT, BETA, GITHUB_OUTPUT } = process.env;
             if (!PLATFORM_URL) throw new Error("repository variable APPS_PLATFORM_URL is not set");
             const r = await fetch(new URL("/_info", PLATFORM_URL));
             if (!r.ok) throw new Error(`GET /_info: HTTP ${r.status}`);
             const info = await r.json();
             const fail = (msg) => {
+              if (BETA === "true") {
+                console.log(`::warning title=The beta waits for the platform::${msg}: roll the platform out, then run: gh workflow run apps.yml --ref develop`);
+                process.exit(0);
+              }
               console.log(`::error title=The platform is not ready for this SDK::${msg}: roll the platform out first, then rerun this workflow`);
               process.exit(1);
             };
             if (![info.protocol, ...info.legacy].includes(Number(PROTOCOL))) fail(`protocol ${PROTOCOL}, the platform runs ${info.protocol} (legacy ${JSON.stringify(info.legacy)})`);
             if (info.contract !== CONTRACT) fail(`contract ${CONTRACT}, the platform was tested with ${info.contract}`);
             console.log(`protocol ${PROTOCOL} and contract ${CONTRACT}: the platform runs them`);
+            appendFileSync(GITHUB_OUTPUT, "ready=true\n");
           '
 
       # pachca-app refuses a CLI older than MIN_CLI, and the CLI of the same
       # release is published by sdk.yml in parallel: wait for it, so the SDK
       # never goes out without a CLI it accepts.
       - name: The CLI this SDK needs is on npm
+        if: steps.platform.outputs.ready == 'true'
         env:
           MIN_CLI: ${{ needs.build.outputs.min_cli }}
         run: |
@@ -250,7 +287,5 @@ jobs:
           exit 1
 
       - name: Publish to npm (idempotent)
-        env:
-          VERSION: ${{ needs.check-release.outputs.version }}
-          DIST_TAG: ${{ needs.check-release.outputs.dist_tag }}
+        if: steps.platform.outputs.ready == 'true'
         run: node scripts/apps-publish.mjs apps "$VERSION" "$DIST_TAG"

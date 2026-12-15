@@ -1387,6 +1387,28 @@ model User {
   image_url: string | null;
 }
 
+@doc("Параметры новой ссылки на видеозвонок")
+model VideoRoomLinkCreateRequest {
+  @doc("Разрешить подключение без учётной записи в пространстве")
+  @example(true)
+  external_guests_allowed?: boolean = false;
+}
+
+@doc("Приглашение на видеозвонок")
+model VideoRoomLink {
+  @doc("Идентификатор ссылки на видеозвонок")
+  @example(7042)
+  id: int64;
+
+  @doc("Адрес для приглашения участников")
+  @example("https://app.pachca.com/pj/abc-defg-hij")
+  url: string;
+
+  @doc("Доступен ли звонок внешним гостям")
+  @example(true)
+  external_guests_allowed: boolean;
+}
+
 @doc("Чат")
 model Chat {
   @doc("Идентификатор созданного чата")
@@ -1971,6 +1993,7 @@ model InviteLink {
   chats_mark_read: "Отметка собственных чатов прочитанными",
   chats_archive: "Архивация и разархивация чатов",
   chats_leave: "Выход из чатов",
+  video_room_links_create: "Создание ссылок на видеозвонки с возможностью приглашать внешних гостей",
   chat_members_read: "Просмотр участников чата",
   chat_members_write: "Добавление, изменение и удаление участников чата",
   chat_exports_read: "Скачивание экспортов чата",
@@ -2034,7 +2057,7 @@ model InviteLink {
 })
 // Скоупы, которые бэкенд выдаёт приложениям (`app: true` в config/oauth_scopes.yml pachca-back). Копию этого списка
 // сверяет spec/lib/oauth_scopes_spec.rb бэкенда: меняйте его там в том же изменении.
-@extension("x-app-scopes", #["chats:read", "chats:create", "chats:update", "chats:mark_unread", "chats:mark_read", "chats:archive", "chats:leave", "search:chats", "chat_members:read", "chat_members:write", "messages:read", "messages:create", "messages:update", "messages:delete", "search:messages", "reactions:read", "reactions:write", "pins:write", "threads:read", "threads:create", "link_previews:write", "users:read", "search:users", "user_status:read", "group_tags:read", "profile:read", "profile_status:read", "profile_status:write", "custom_properties:read", "company:read", "tasks:read", "tasks:create", "tasks:update", "tasks:delete", "files:read", "uploads:write", "views:write"])
+@extension("x-app-scopes", #["chats:read", "chats:create", "chats:update", "chats:mark_unread", "chats:mark_read", "chats:archive", "chats:leave", "video_room_links:create", "search:chats", "chat_members:read", "chat_members:write", "messages:read", "messages:create", "messages:update", "messages:delete", "search:messages", "reactions:read", "reactions:write", "pins:write", "threads:read", "threads:create", "link_previews:write", "users:read", "search:users", "user_status:read", "group_tags:read", "profile:read", "profile_status:read", "profile_status:write", "custom_properties:read", "company:read", "tasks:read", "tasks:create", "tasks:update", "tasks:delete", "files:read", "uploads:write", "views:write"])
 @extension("x-scope-roles", #{
   chats_read: #["owner", "admin", "user", "multi_guest", "bot"],
   chats_create: #["owner", "admin", "user", "bot"],
@@ -2043,6 +2066,7 @@ model InviteLink {
   chats_mark_read: #["owner", "admin", "user", "multi_guest", "bot"],
   chats_archive: #["owner", "admin", "user", "multi_guest", "bot"],
   chats_leave: #["owner", "admin", "user", "bot"],
+  video_room_links_create: #["owner", "admin", "user", "bot"],
   chat_members_read: #["owner", "admin", "user", "multi_guest", "bot"],
   chat_members_write: #["owner", "admin", "user", "multi_guest", "bot"],
   chat_exports_read: #["owner"],
@@ -2125,6 +2149,9 @@ enum OAuthScope {
 
   @doc("Выход из чатов")
   chats_leave: "chats:leave",
+
+  @doc("Создание ссылок на видеозвонки с возможностью приглашать внешних гостей")
+  video_room_links_create: "video_room_links:create",
 
   @doc("Просмотр участников чата")
   chat_members_read: "chat_members:read",
@@ -7099,6 +7126,45 @@ interface GroupTagOperations {
 // ============================================================================
 // Chat Operations
 // ============================================================================
+
+@tag("Chats")
+interface VideoCallOperations {
+  @extension("x-requirements", #{
+    scope: "video_room_links:create",
+  })
+  @doc("""
+Создание ссылки на видеозвонок
+
+Создаёт новую ссылку на видеозвонок без привязки к чату от имени владельца токена. Сам звонок при этом не начинается.
+
+По умолчанию подключаться могут только участники пространства. Для доступа внешних гостей передайте `external_guests_allowed: true`. Если внешние гости запрещены настройками пространства, такой запрос вернёт `403`.
+""")
+  @opExample(#{
+    parameters: #{ request: #{ external_guests_allowed: true } },
+    returnType: #{
+      _: 201,
+      body: #{ data: #{ id: 7042, url: "https://app.pachca.com/pj/abc-defg-hij", external_guests_allowed: true } },
+    },
+  })
+  @route("/video_room_links")
+  @post
+  createVideoRoomLink(@body request?: VideoRoomLinkCreateRequest): {
+    @statusCode _: 201;
+    @body body: DataResponse<VideoRoomLink>;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  };
+}
 
 @route("/chats")
 @tag("Chats")

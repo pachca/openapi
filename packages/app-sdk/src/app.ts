@@ -285,6 +285,11 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
       owners.set(h, name);
     }
   }
+  for (const [fn, f] of Object.entries(functions)) {
+    if (!BACKGROUND.has(f.kind)) continue;
+    for (const name of new Set((f.fetch ?? []).flatMap((h) => owners.get(h) ?? [])))
+      out.push(`${fn}: fetch: коннектор ${name} бывает только у action: у ${f.kind} нет сотрудника, от чьего имени идти в сервис`);
+  }
   out.push(...browserHostProblems(m.browser));
   out.push(...deviceProblems(m.device));
   const audiences = Object.entries(m.audiences ?? {});

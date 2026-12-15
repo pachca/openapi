@@ -68,6 +68,25 @@ describe('check', () => {
     expect(await check(copy('tasks', 'check-clean'))).toEqual({ ok: true, problems: [] });
   });
 
+  test('action с коннектором в планировщике: предупреждение, check проходит', async () => {
+    const dir = copy('tasks', 'check-scheduled-connector');
+    writeFileSync(
+      join(dir, 'server/more.ts'),
+      `import { connector } from "@pachca/app-sdk/server";
+import { api } from "../_generated/api";
+import { action, mutation } from "../_generated/server";
+const tracker = connector({ name: "tracker", hosts: ["tracker.example.com"] });
+export const issues = action({ docs: "Задачи", callers: { ui: true }, fetch: [tracker], args: {}, handler: async (ctx): Promise<number> => (await ctx.fetch("https://tracker.example.com/issues")).status });
+export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls: ["more.issues"], args: {}, handler: async (ctx): Promise<void> => void (await ctx.scheduler.runAfter(0, api.more.issues, {})) });
+`
+    );
+    expect(await checked(dir)).toEqual({
+      ok: true,
+      problems: [],
+      warnings: ['more.plan: ставит в очередь more.issues, а ей нужен сотрудник (коннектор tracker): в задании его нет, такие запросы откажут'],
+    });
+  });
+
   test('свой tsconfig.json не ослабляет проверку типов', async () => {
     const dir = copy('tasks', 'check-own-tsconfig');
     writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: false, noCheck: true }, files: [] }));
@@ -130,6 +149,21 @@ describe('check', () => {
   test('хост коннектора строкой в fetch', async () => {
     const p = await reference('check-connector-as-string', (d) => patch(d, 'server/items.ts', 'fetch: [api],', 'fetch: ["tracker.example.com"],'));
     expect(p).toContain('fetch: "tracker.example.com" это хост коннектора: укажите сам коннектор');
+  });
+  // Сборка отклоняет то же, что типы: `as never` в fetch их обходит
+  test.each([
+    ['internalAction', 'internalAction({ docs: "Фон", fetch: [tracker as never], args: {}, handler: () => 1 })'],
+    ['job', 'job({ docs: "Фон", callers: { ui: true }, fetch: [tracker as never], args: {}, handler: () => 1 })'],
+    ['webhook', 'webhook({ docs: "Фон", allow: ["10.0.0.0/8"], fetch: [tracker as never], handler: () => 1 })'],
+    ['pachcaEvent', 'pachcaEvent("message.new", { docs: "Фон", fetch: [tracker as never], handler: () => 1 })'],
+  ])('коннектор у %s', async (kind, def) => {
+    const p = await reference(`check-connector-${kind}`, (d) =>
+      writeFileSync(
+        join(d, 'server/more.ts'),
+        `import { connector } from "@pachca/app-sdk/server";\nimport { ${kind} } from "../_generated/server";\nconst tracker = connector({ name: "more", hosts: ["more.example.com"] });\nexport const back = ${def};\n`
+      )
+    );
+    expect(p).toContain(`more.back: fetch: коннектор more бывает только у action: у ${kind} нет сотрудника`);
   });
   test('аудитория под двумя именами', async () => {
     const p = await reference('check-audience-alias', (d) =>

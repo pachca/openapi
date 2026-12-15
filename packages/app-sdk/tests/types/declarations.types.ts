@@ -54,6 +54,21 @@ export const projects = action({
 });
 // @ts-expect-error у запроса сети нет, коннектор её не даёт
 query({ docs: "Сеть", callers: { ui: true }, fetch: [sentry], args: {}, handler: async () => 1 });
+// В фоне сотрудника нет: коннектор не берёт ни один фоновый вид, а подключение и хост берут
+// @ts-expect-error у internalAction нет сотрудника
+internalAction({ docs: "Фон", fetch: [sentry], args: {}, handler: async () => 1 });
+// @ts-expect-error у задания нет сотрудника
+job({ docs: "Задание", callers: { ui: true }, fetch: [api, sentry], args: {}, handler: async () => 1 });
+// @ts-expect-error у вебхука нет сотрудника
+webhook({ docs: "Вебхук", allow: ["10.0.0.0/8"], fetch: [sentry], handler: async () => 1 });
+// @ts-expect-error у события нет сотрудника
+pachcaEvent("message.new", { docs: "Событие", fetch: [sentry], handler: async () => 1 });
+export const backgroundFetch = internalAction({
+  docs: "Фон ходит с ключом и без",
+  fetch: [api, "cdn.example.com"],
+  args: {},
+  handler: async (ctx) => (await ctx.fetch("https://api.example.com/v1")).ok && (await ctx.fetch("https://cdn.example.com/a")).ok,
+});
 // @ts-expect-error коннектор это не хост-строка и не подключение: только значение connector()
 action({ docs: "Не то", callers: { ui: true }, fetch: [{ kind: "connector" }], args: {}, handler: async () => 1 });
 

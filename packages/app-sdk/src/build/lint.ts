@@ -484,6 +484,31 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
   return { problems, usage };
 }
 
+/**
+ * `action` в планировщике, которой нужен сотрудник: в задании его нет, и запросы от его имени откажут. Предупреждение, а не
+ * ошибка: `action` может сама проверять `ctx.actor` и без сотрудника делать остальное. Вызвать `action` напрямую функция не
+ * может, поэтому любая ссылка на неё это постановка в очередь.
+ */
+export function scheduledActorWarnings(
+  usage: Map<string, Usage>,
+  functions: Readonly<Record<string, BuiltFunction>>,
+  connectors: Readonly<Record<string, BuiltConnector>> = {}
+): string[] {
+  const out: string[] = [];
+  for (const fn of Object.keys(functions)) {
+    for (const callee of usage.get(fn)?.calls ?? []) {
+      const target = functions[callee];
+      if (target?.kind !== 'action') continue;
+      const needs = [
+        ...(target.pachca?.user?.length ? ['pachca.user'] : []),
+        ...Object.entries(connectors).flatMap(([name, c]) => (c.hosts.some((h) => target.fetch?.includes(h)) ? [`коннектор ${name}`] : [])),
+      ];
+      if (needs.length) out.push(`${fn}: ставит в очередь ${callee}, а ей нужен сотрудник (${needs.join(', ')}): в задании его нет, такие запросы откажут`);
+    }
+  }
+  return out;
+}
+
 /** Объявленное, но не использованное: метод Пачки, таблица, подключение, коннектор, ссылка из `calls`, файлы. */
 export function usageWarnings(
   usage: Map<string, Usage>,

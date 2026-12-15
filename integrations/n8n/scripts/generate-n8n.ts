@@ -563,6 +563,7 @@ function endpointToOperation(ep: Endpoint, resource: string): string {
   // standalone (/threads → createStandalone) — they would otherwise both derive to "create" and collide.
   if (ep.path === '/threads' && method === 'POST') return 'createStandalone';
   // IA: exports now live under the Chat resource, unfurl under Message — give them clean op names.
+  if (ep.path === '/video_room_links' && method === 'POST') return 'createVideoRoomLink';
   if (ep.path === '/chats/exports' && method === 'POST') return 'requestExport';
   if (ep.path === '/chats/exports/{id}' && method === 'GET') return 'downloadExport';
   if (ep.path === '/messages/{id}/link_previews' && method === 'POST') return 'unfurl';
@@ -653,6 +654,7 @@ function operationDisplayName(op: string): string {
     add: 'Add', remove: 'Remove', pin: 'Pin', unpin: 'Unpin',
     archive: 'Archive', unarchive: 'Unarchive', leave: 'Leave', updateRole: 'Update Role',
     recreateToken: 'Recreate Token', recreateTokenSelf: 'Recreate Token Self',
+    createVideoRoomLink: 'Create Video Call Link',
     requestExport: 'Request Export', downloadExport: 'Download Export', unfurl: 'Unfurl',
     createStandalone: 'Create Standalone',
     getAllCompanyChats: 'Get Many Workspace Chats', getAllCompanyBots: 'Get Many Workspace Bots',
@@ -722,6 +724,7 @@ function actionLabel(op: string, resourceName: string, resource?: string): strin
     recreateToken: 'Recreate bot token',
     recreateTokenSelf: 'Recreate own bot token',
     createStandalone: 'Create a standalone thread',
+    createVideoRoomLink: 'Create a video call link',
     requestExport: 'Request a chat export',
     downloadExport: 'Download a chat export',
     getAllCompanyChats: 'Get many workspace chats',

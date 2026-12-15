@@ -19,6 +19,11 @@ export const chatOperations: INodeProperties[] = [
 				action: 'Create a chat',
 			},
 			{
+				name: 'Create Video Call Link',
+				value: 'createVideoRoomLink',
+				action: 'Create a video call link',
+			},
+			{
 				name: 'Delete Avatar',
 				value: 'deleteAvatar',
 				action: 'Delete chat avatar',
@@ -675,5 +680,22 @@ export const chatFields: INodeProperties[] = [
 		default: "",
 		description: 'Chat state. If the parameter is omitted, both active and archived chats are returned.',
 		displayOptions: { show: { resource: ['chat'], operation: ['getAllCompanyChats'] } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: { resource: ['chat'], operation: ['createVideoRoomLink'] } },
+		options: [
+			{
+				displayName: 'External Guests Allowed',
+				name: 'externalGuestsAllowed',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to allow people to join without a workspace account',
+			},
+		],
 	},
 ];

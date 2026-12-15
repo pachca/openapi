@@ -212,7 +212,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: scripts/apps-publish.mjs
+          sparse-checkout: |
+            scripts/apps-publish.mjs
+            packages/app-sdk/contract/hash.mjs
           sparse-checkout-cone-mode: false
 
       # setup-node v7 is what makes trusted publishing work (see mcp-manifest.yml).
@@ -239,7 +241,9 @@ jobs:
       # the production platform does not have yet would break on every ship.
       # Nothing is published then: roll the platform out, rerun this job. A beta
       # only waits, with a warning: the next push to develop or a manual run on it
-      # publishes it.
+      # publishes it. The contract of `latest` also passes while the platform runs
+      # its protocol: a hotfix of `latest` that leaves the contract alone must not
+      # wait until the next SDK catches up with the platform.
       - name: The platform runs this protocol and contract
         id: platform
         env:
@@ -248,7 +252,11 @@ jobs:
           CONTRACT: ${{ needs.build.outputs.contract }}
         run: |
           node --input-type=module -e '
-            import { appendFileSync } from "node:fs";
+            import { execFileSync } from "node:child_process";
+            import { appendFileSync, mkdtempSync } from "node:fs";
+            import { tmpdir } from "node:os";
+            import { join } from "node:path";
+            import { contractHash } from "./packages/app-sdk/contract/hash.mjs";
             const { PLATFORM_URL, PROTOCOL, CONTRACT, BETA, GITHUB_OUTPUT } = process.env;
             if (!PLATFORM_URL) throw new Error("repository variable APPS_PLATFORM_URL is not set");
             const r = await fetch(new URL("/_info", PLATFORM_URL));
@@ -263,7 +271,17 @@ jobs:
               process.exit(1);
             };
             if (![info.protocol, ...info.legacy].includes(Number(PROTOCOL))) fail(`protocol ${PROTOCOL}, the platform runs ${info.protocol} (legacy ${JSON.stringify(info.legacy)})`);
-            if (info.contract !== CONTRACT) fail(`contract ${CONTRACT}, the platform was tested with ${info.contract}`);
+            const latestContract = () => {
+              const dir = mkdtempSync(join(tmpdir(), "app-sdk-latest-"));
+              const tarball = execFileSync("npm", ["pack", "@pachca/app-sdk@latest", "--silent", "--pack-destination", dir], { encoding: "utf8" }).trim();
+              execFileSync("tar", ["-xzf", join(dir, tarball), "-C", dir]);
+              return contractHash(join(dir, "package", "contract"));
+            };
+            if (info.contract !== CONTRACT) {
+              const latest = latestContract();
+              if (latest !== CONTRACT) fail(`contract ${CONTRACT}, the platform was tested with ${info.contract}, latest on npm has ${latest}`);
+              console.log(`contract ${CONTRACT} is the one of latest on npm`);
+            }
             console.log(`protocol ${PROTOCOL} and contract ${CONTRACT}: the platform runs them`);
             appendFileSync(GITHUB_OUTPUT, "ready=true\n");
           '

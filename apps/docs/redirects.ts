@@ -5,7 +5,7 @@ type Redirect = {
 };
 
 const redirects: Redirect[] = [
-  // Компоненты описаны одной страницей: каждый с описанием и снимком, свойства лежат в .d.ts пакета,
+  // Компоненты описаны одной страницей: таблица всех компонентов, свойства лежат в .d.ts пакета,
   // целые части экрана на странице «Блоки экрана».
   ...['components-forms', 'components-data', 'components-charts'].flatMap((page) => [
     { source: `/guides/apps/${page}`, destination: '/guides/apps/components', permanent: true },

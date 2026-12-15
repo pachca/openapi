@@ -235,8 +235,8 @@ for (const key of Object.keys(blocks)) {
   }
 }
 
-// The page «Компоненты» has no reference of each component: its «####» headings name every public
-// component and function of @pachca/app-react/ui, and nothing else.
+// The page «Компоненты» has no reference of each component: its table names every public component
+// and function of @pachca/app-react/ui, and names nothing else in its first column.
 const uiNames = [
   ...fs
     .readFileSync(path.join(UI, 'index.ts'), 'utf-8')
@@ -250,25 +250,20 @@ const uiNames = [
 const componentsPage = fs.readFileSync(path.join(PAGES, 'components.mdx'), 'utf-8');
 const written = componentsPage
   .split('\n')
-  .filter((l) => l.startsWith('#### '))
-  .flatMap((l) =>
-    l
-      .slice(5)
-      .split(', ')
-      .map((n) => n.trim())
-  );
+  .filter((l) => l.startsWith('| `'))
+  .flatMap((l) => [...l.split('|')[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]));
 // A function is written with brackets (`toast()`) and a component without: that is how a reader who
 // does not write code tells what is put on the screen from what is called.
 for (const name of written) {
   const called = name.endsWith('()');
   if (/^[a-z]/.test(name) && !called)
-    errors.push(`components.mdx: \`${name}\` это функция, в заголовке пишите \`${name}()\``);
+    errors.push(`components.mdx: \`${name}\` это функция, в таблице пишите \`${name}()\``);
   if (/^[A-Z]/.test(name) && called)
-    errors.push(`components.mdx: \`${name}\` это компонент, в заголовке пишите без скобок`);
+    errors.push(`components.mdx: \`${name}\` это компонент, в таблице пишите без скобок`);
 }
 const listed = new Set(written.map((name) => name.replace(/\(\)$/, '')));
 for (const name of uiNames) {
-  if (!listed.has(name)) errors.push(`components.mdx: на странице компонентов нет \`${name}\``);
+  if (!listed.has(name)) errors.push(`components.mdx: в таблице компонентов нет \`${name}\``);
 }
 for (const name of listed) {
   if (!uiNames.includes(name))

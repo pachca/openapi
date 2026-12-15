@@ -66,7 +66,7 @@ internalAction({ docs: "Фон", pachca: { user: ["chats:read"] }, args: {}, han
 
 export const orders = webhook({
   docs: "Заказы магазина",
-  signature: { header: "X-Signature", secret: "ORDERS_SECRET" },
+  signature: { from: "custom", secret: "ORDERS_SECRET", header: "X-Signature", value: "{hex}" },
   id: { json: "data.id" },
   body: v.object({ data: v.object({ id: v.string() }) }),
   calls: ["notes.add"],
@@ -77,6 +77,14 @@ export const orders = webhook({
     return id;
   },
 });
+
+export const gitlab = webhook({ docs: "GitLab", signature: { from: "gitlab", secret: "GITLAB_HOOK" }, handler: async () => {} });
+// @ts-expect-error прежняя запись подписи, без from
+webhook({ docs: "Заказы", signature: { header: "X-Signature", secret: "S" }, handler: async () => {} });
+// @ts-expect-error схему известного сервиса не меняют
+webhook({ docs: "GitLab", signature: { from: "gitlab", secret: "S", header: "X-Signature" }, handler: async () => {} });
+// @ts-expect-error своей схеме нужен вид значения заголовка
+webhook({ docs: "Заказы", signature: { from: "custom", secret: "S", header: "X-Signature" }, handler: async () => {} });
 
 export const onMessage = pachcaEvent("message.new", { docs: "Новое сообщение", pachca: { bot: ["messages:create"] }, handler: async () => {} });
 // @ts-expect-error неизвестное событие

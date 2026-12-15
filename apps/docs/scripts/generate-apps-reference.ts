@@ -112,6 +112,7 @@ const io = sourceFile(path.join(SDK, 'src/cli/io.ts'));
 const setup = sourceFile(path.join(SDK, 'src/cli/setup.ts'));
 const server = sourceFile(path.join(SDK, 'src/server.ts'));
 const rights = sourceFile(path.join(SDK, 'src/rights.ts'));
+const webhooks = sourceFile(path.join(SDK, 'src/webhooks.ts'));
 const client = sourceFile(path.join(SDK, 'src/index.ts'));
 const events = sourceFile(path.join(SDK, 'src/events.ts'));
 const jobs = sourceFile(path.join(SDK, 'src/jobs.ts'));
@@ -652,7 +653,7 @@ function signatures() {
       path.relative(path.resolve(DOCS, '../..'), file.fileName)
     );
   }
-  const files = [client, hooks, fileHooks, server, rights, pachca, events, jobs, preview];
+  const files = [client, hooks, fileHooks, server, rights, webhooks, pachca, events, jobs, preview];
   for (const name of new Set(Object.values(texts.exports).flatMap((e) => e.public))) {
     const source = files.map((f) => printed(f, name)).find((p) => p !== null);
     const short = texts.signatures[name];

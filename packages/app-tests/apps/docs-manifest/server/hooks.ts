@@ -6,7 +6,7 @@ import { webhook } from "../_generated/server";
 export const orderChanged = webhook({
   docs: "Принимает смену статуса заказа от службы доставки",
   calls: ["orders.setStatus"],
-  signature: { header: "X-Signature", secret: "ORDER_SIGNATURE" },
+  signature: { from: "custom", secret: "ORDER_SIGNATURE", header: "X-Signature", value: "{hex}" },
   id: { json: "data.event.id" },
   body: v.object({
     data: v.object({

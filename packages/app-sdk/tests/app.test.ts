@@ -79,9 +79,10 @@ describe('declarations.json: typed: false не компилируется', () =
   /** Объявление, как его пишет автор: настройки вебхука прямо в объявлении, тип события первым аргументом pachcaEvent, аудитории по имени, returns значением v. */
   const code = ([, f]: [string, BuiltFunction], i: number) => {
     const { kind, webhook, event, audiences: aud, returns, ...decl } = f;
+    const signature = webhook?.signature && { from: 'custom', ...webhook.signature };
     // Поля явно, как их пишет автор: spread линтер запрещает, а проверку лишних полей TypeScript делает только у литерала
     const fields = [
-      ...Object.entries({ ...decl, ...webhook, ...(kind === 'pachcaEvent' ? {} : event === undefined ? {} : { event }) }).map(([k, v]) => `${k}: ${JSON.stringify(v)}`),
+      ...Object.entries({ ...decl, ...webhook, ...(signature ? { signature } : {}), ...(kind === 'pachcaEvent' ? {} : event === undefined ? {} : { event }) }).map(([k, v]) => `${k}: ${JSON.stringify(v)}`),
       ...(aud ? [`audiences: [${aud.join(', ')}]`] : []),
       ...(returns ? ['returns: v.number()'] : []),
     ].join(', ');

@@ -128,7 +128,7 @@ export const send = job({
 
 export const orders = webhook({
   docs: "Заказы магазина",
-  signature: { header: "X-Signature", secret: "ORDERS_SECRET" },
+  signature: { from: "custom", secret: "ORDERS_SECRET", header: "X-Signature", value: "{hex}" },
   id: { header: "X-Event-Id" },
   calls: ["items.mark"],
   body: v.object({ order: v.object({ id: v.string() }), amount: v.number() }),

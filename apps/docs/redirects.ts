@@ -25,6 +25,19 @@ const redirects: Redirect[] = [
     permanent: true,
   },
 
+  // Разбор приложения «Заявки и согласование» по частям убран: что оно умеет, сказано
+  // в «Примерах и приёмах», бот, форма и сводка по расписанию на своих страницах.
+  {
+    source: '/guides/apps/approvals',
+    destination: '/guides/apps/examples#zayavki-i-soglasovanie',
+    permanent: true,
+  },
+  {
+    source: '/guides/apps/approvals.md',
+    destination: '/guides/apps/examples.md',
+    permanent: true,
+  },
+
   // Гайд по Albato уехал в help-центр. Сам `/guides/albato` редиректит proxy.ts,
   // но `.md`-двойник туда не доходит: matcher исключает всё, что кончается на
   // `.md`. А llms.txt и skill.md обещают агентам, что `.md` можно дописать

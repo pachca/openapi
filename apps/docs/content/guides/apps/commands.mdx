@@ -317,7 +317,7 @@ npm create @pachca/app@latest -- --list
 | Узнать, какие функции можно вызвать | нет, `pachca app-functions list` и `search` | [Список функций приложения](GET /app_functions/{app_id}), [Поиск функций приложения](GET /app_functions/{app_id}/search) | `pachca_list_app_functions`, `pachca_search_app_functions` |
 | Вызвать функцию, открытую внешнему API | нет, `pachca app-functions read` и `call` | [Вызов функции чтения](GET /app_functions/{app_id}/{fn}), [Вызов функции](POST /app_functions/{app_id}/{fn}) | `pachca_read_app_function`, `pachca_call_app_function` |
 
-Управляют приложением владелец и администраторы. Список, поиск и функции приложений доступны каждому, кому приложение открыто. Для чтения токену нужно право `apps:read`, для создания, настроек и удаления `apps:write`, для функций `app_functions:read` и `app_functions:use`.
+Как найти функцию и вызвать её, сказано на странице [Внешний API и MCP](/guides/apps/external-api). Управляют приложением владелец и администраторы. Список, поиск и функции приложений доступны каждому, кому приложение открыто. Для чтения токену нужно право `apps:read`, для создания, настроек и удаления `apps:write`, для функций `app_functions:read` и `app_functions:use`.
 
 Приложение, созданное методом API или через MCP, ещё пустое. Первую версию в него можно загрузить из любой папки командой `npx pachca-app ship --app <id>`.
 

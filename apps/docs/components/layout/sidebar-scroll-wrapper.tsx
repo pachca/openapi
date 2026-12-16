@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useLayoutEffect, ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 
 interface SidebarScrollWrapperProps {
   children: ReactNode;
@@ -10,8 +11,11 @@ export function SidebarScrollWrapper({ children }: SidebarScrollWrapperProps) {
   const [scrolled, setScrolled] = useState(false);
   const [scrolledToBottom, setScrolledToBottom] = useState(false);
   const navRef = useRef<HTMLElement>(null);
+  const pathname = usePathname();
 
-  // Scroll to active item before first paint — no visible jump
+  // Scroll to active item before paint — no visible jump. Runs on every
+  // page change too: a link in the text opens a page whose item may be
+  // outside the visible part of the menu, and the menu itself stays mounted.
   useLayoutEffect(() => {
     const nav = navRef.current;
     if (!nav) return;
@@ -26,7 +30,7 @@ export function SidebarScrollWrapper({ children }: SidebarScrollWrapperProps) {
       const relativeTop = itemRect.top - navRect.top + nav.scrollTop;
       nav.scrollTop = relativeTop - nav.clientHeight / 2;
     }
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     const handleScroll = () => {

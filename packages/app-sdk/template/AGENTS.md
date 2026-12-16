@@ -41,8 +41,13 @@
 
 `ship` и другие сетевые команды работают через CLI Пачки и его вход: `npm install -g @pachca/cli`, затем `pachca auth login`
 (владелец или администратор пространства). Нет входа: команда так и скажет, попросите человека войти, токены сами не ищите и не
-создавайте. Лучше отдельный профиль CLI с токеном только на `apps:read` и `apps:write` (`pachca auth login --profile apps --token -`,
-затем `--profile apps` у команд), а не вход человека со всеми правами. Не читайте и не правьте `_generated/` и `dist/`: это
+создавайте. Лучше отдельный профиль CLI с токеном только на `apps:read` и `apps:write`, а не вход человека со всеми правами: человек
+копирует токен в буфер обмена и выполняет `pbpaste | pachca auth login --profile apps --token -`, дальше `--profile apps` у команд.
+Команды, которые выполняет человек (вход, ключи), давайте в ответе одной готовой строкой с путём к папке (`cd <папка> && …`), а не
+шагами «откройте терминал, перейдите, введите»: он копирует её и выполняет в терминале или прямо из чата, если программа это умеет
+(в Claude Code строкой с `!` в начале). Значение берётся из буфера (`pbpaste` на macOS, `Get-Clipboard` в PowerShell, `wl-paste` или
+`xclip -selection clipboard -o` в Linux), поэтому команда работает и без терминала, а значение не видно на экране, в чате и в
+истории команд. Сами значение не просите и в чат не берите. Не читайте и не правьте `_generated/` и `dist/`: это
 результат `check` и `build`. `.preview/` читайте: там снимки и отчёт `preview --shots`.
 
 Пакеты `@pachca/app-sdk` и `@pachca/app-react` обновляют вместе, иначе `check` не проходит. Оба обновляет команда
@@ -316,13 +321,15 @@
   `@pachca/app-sdk/server`, затем `fetch: [crm]`. Место ключа одно: `header`, `query: "api_key"` или, если сервис ждёт ключ в пути
   (Telegram), `path: "/bot{key}"`: код пишет адрес без этого начала. `proxy: "TG_PROXY"` пускает запросы к хосту через SOCKS5, адрес
   прокси (`socks5://…`) это отдельный секрет. Подключение само ничего не разрешает: право на хост даёт только `fetch` функции.
-  Ключ вводит человек: `npx pachca-app secret set NAME` (скрытый ввод), из переменной окружения только через stdin:
+  Ключ вводит человек: копирует его в буфер и выполняет `cd <папка> && pbpaste | npx pachca-app secret set NAME`, эту строку дайте
+  ему готовой (в терминале без канала значение спрашивается скрытым вводом). Из переменной окружения тоже только через stdin:
   `printf '%s' "$TOKEN" | npx pachca-app secret set NAME`, не аргументом. Платформа добавляет его в каждый `ctx.fetch` к этому хосту
   (тот же заголовок или параметр от кода заменяется), на другие хосты он не уходит, в ответе маскируется, ключ в адресе редиректа даёт
   отказ. Смена хоста сбрасывает ключ: после загрузки его задают заново. Имя `[A-Z][A-Z0-9_]*`.
 - Для нескольких заголовков одного хоста используйте одно подключение
   `connection({ host: "bi.example.com", headers: [{ header: "Authorization", secret: "MB_BASIC", prefix: "Basic " }, { header: "X-API-Key", secret: "MB_KEY" }] })`.
-  Человек вводит `логин:пароль` в `npx pachca-app secret set MB_BASIC --basic` и ключ в `npx pachca-app secret set MB_KEY`.
+  Человек копирует `логин:пароль` и выполняет `pbpaste | npx pachca-app secret set MB_BASIC --basic`, затем ключ так же в
+  `secret set MB_KEY`.
 - Вход сотрудника в сервис, где нет общего ключа (Sentry, Jira, Google), это коннектор в `server/`:
   `export const sentry = connector({ name: "sentry", hosts: ["sentry.example.com"], scopes: ["org:read"] })` из
   `@pachca/app-sdk/server`, затем `fetch: [sentry]` у функции. Права даёт только `fetch` функции: он открывает ей все хосты
@@ -330,7 +337,8 @@
   (`Authorization: Bearer`), код и фронт токена не видят. Хост принадлежит одному коннектору или одному подключению, коннекторов не
   больше 5, у каждого 1-5 хостов и до 30 прав. `name` это `[a-z][a-z0-9-]*`, до 32 знаков. Всё литералами. OAuth-клиент
   (confidential, redirect URI из `npx pachca-app connector list`) задаёт человек, владелец или администратор:
-  `npx pachca-app connector set sentry`, значения вы не просите и не пишете. Вход начинает фронт: `useConnector("sentry")` из
+  `pbpaste | npx pachca-app connector set sentry --authorize-url <адрес> --token-url <адрес> --client-id <id>` (в буфере client
+  secret, адреса и id не секретны), значения секрета вы не просите и не пишете. Вход начинает фронт: `useConnector("sentry")` из
   `@pachca/app-react` (`status`: `loading`, `unconfigured`, `disconnected`, `connected`, `error`; `prepare()` готовит адрес
   входа, `url` показывают ссылкой `<a href={url} target="_blank">`, из кода окно не открыть; `disconnect()`). Без входа
   `ctx.fetch` к хосту коннектора бросает ошибку с `code` `connector_consent_required`: поймайте её и верните экрану своим

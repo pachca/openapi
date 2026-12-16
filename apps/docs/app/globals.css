@@ -388,6 +388,8 @@ main[tabindex='-1']:focus,
 
 .prose code:not(pre code) {
   @apply bg-glass text-text-primary px-1.5 py-0.5 rounded-md text-[13px] font-mono font-normal border border-glass-border whitespace-nowrap;
+  /* Без лигатур: в адресе вида app-<id> шрифт склеивает «-<» в стрелку. */
+  font-variant-ligatures: none;
   /* На узком экране длинный адрес или путь в одну строку не помещается и
      раздвигает страницу вбок: там коду можно переноситься. */
   @apply max-sm:whitespace-normal max-sm:wrap-anywhere max-sm:box-decoration-clone;

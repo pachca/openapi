@@ -217,6 +217,15 @@ test("Page: шапка из поиска и кнопок, без заголов�
   expect(css).toContain(".pui-page-head.pui-page-head-solo > .pui-page-search { margin-left: 12px; }");
 });
 
+test("Page: шапка из одного поиска в узком окне без угла Пачки оставляет справа тот же край, что слева", async () => {
+  await show(<Page search={<SearchInput value="" onChange={() => {}} />} />);
+  expect($(".pui-page-head").classList.contains("pui-page-head-solo")).toBe(true);
+  expect($(".pui-page-search:only-child")).not.toBeNull();
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-page-head.pui-page-head-solo > .pui-page-search:only-child { margin-right: 20px; }");
+  expect(css).toContain(".pui-page-head.pui-page-head-solo > .pui-page-search:only-child { margin-right: 12px; }");
+});
+
 test("Facts: без значка значение отступает от подписи, со значком стоит вплотную", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).toContain(".pui-fact:not(.pui-fact-with-icon, .pui-fact-nameless) > dd { margin-top: 6px; }");

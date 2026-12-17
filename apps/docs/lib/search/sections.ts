@@ -872,7 +872,10 @@ function withoutBrandWords(words: string[]): string[] {
  *   its own score (`min(12, 3 × heading words + 5)`, or 8 or 4), capped by
  *   `orphanWeakMax`;
  * - on a tie, the section whose heading has more of the query literally
- *   first, then in page order;
+ *   first, then the one whose text has the query as a phrase (as `body`
+ *   counts it: "права агента" in the text of "Наборы прав под типовые
+ *   задачи", next to sections with "права" here and "агента" there), then
+ *   in page order;
  * - per page at most two sections, best first; a page with a strong match
  *   shows only those; the same heading on several pages at most twice;
  * - the page the reader is on (`currentPath`): up to five sections of any
@@ -1053,11 +1056,14 @@ export function rankSections(
     anchored: boolean;
     current: boolean;
     literalHits: number;
+    /** The section text has the query as a phrase, see `body` */
+    phraseInText: boolean;
     n: number;
   }
   const scored: Scored[] = [];
   for (const f of facts) {
     const { entry, pageScore, current, literalHits, anyHits } = f;
+    const phraseInText = multiWord && entry.textWords.includes(` ${normalizedQuery} `);
     let match: SectionMatch;
     let score: number;
     if (literalHits === terms.length && !f.titleHasQuery) {
@@ -1080,7 +1086,7 @@ export function rankSections(
         own = Math.min(PARTIAL_MAX, 3 * anyHits + 5);
       } else {
         match = 'body';
-        own = multiWord && entry.textWords.includes(` ${normalizedQuery} `) ? 8 : 4;
+        own = phraseInText ? 8 : 4;
       }
       const belowPage = match === 'partial' ? 1 : 2;
       score = current
@@ -1096,22 +1102,20 @@ export function rankSections(
       anchored: isStrongMatch(match) && pageScore !== undefined,
       current,
       literalHits,
+      phraseInText,
       n: f.n,
     });
   }
 
-  // Best first; on a tie, more of the query in the heading, then page order.
-  scored.sort((a, b) => b.score - a.score || b.literalHits - a.literalHits || a.n - b.n);
+  // Best first; on a tie, more of the query in the heading, then the query as
+  // a phrase in the text, then page order.
+  const byTie = (a: Scored, b: Scored) =>
+    b.literalHits - a.literalHits || Number(b.phraseInText) - Number(a.phraseInText) || a.n - b.n;
+  scored.sort((a, b) => b.score - a.score || byTie(a, b));
 
   const onPage = scored
     .filter((s) => s.current)
-    .sort(
-      (a, b) =>
-        MATCH_ORDER[a.match] - MATCH_ORDER[b.match] ||
-        b.score - a.score ||
-        b.literalHits - a.literalHits ||
-        a.n - b.n
-    )
+    .sort((a, b) => MATCH_ORDER[a.match] - MATCH_ORDER[b.match] || b.score - a.score || byTie(a, b))
     .slice(0, MAX_CURRENT_PAGE_SECTIONS);
 
   const others = scored.filter((s) => !s.current);

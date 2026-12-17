@@ -133,10 +133,17 @@ export function cspFromLog(message: string): Problem | undefined {
   return { kind: 'csp', directive, blocked };
 }
 
-/** Ошибки страницы без отказов функций (их показывают события заглушки) и без нарушений CSP (отдельно в `csp`). */
-function pageProblems(events: readonly PageEvent[], at: (stack: readonly Frame[]) => string | undefined): { console: Problem[]; csp: Problem[] } {
+/** Начало предупреждений набора компонентов в консоли: компонент стоит не на своём месте или получил свойство, которого не поймёт. */
+const UI_WARNING = '@pachca/app-react/ui: ';
+
+/**
+ * Ошибки страницы без отказов функций (их показывают события заглушки) и без нарушений CSP (отдельно в `csp`). Предупреждения
+ * компонентов это замечания `notes`: экран работает, но собран не по правилам, и код выхода они не меняют. Прочие console.warn не в отчёте.
+ */
+function pageProblems(events: readonly PageEvent[], at: (stack: readonly Frame[]) => string | undefined): { console: Problem[]; csp: Problem[]; notes: string[] } {
   const out: Problem[] = [];
   const csp: Problem[] = [];
+  const notes: string[] = [];
   const seen = new Set<string>();
   const add = (list: Problem[], p: Problem) => {
     const key = JSON.stringify(p);
@@ -149,6 +156,11 @@ function pageProblems(events: readonly PageEvent[], at: (stack: readonly Frame[]
       add(out, { kind: 'console', message: 'вкладка браузера упала' });
       continue;
     }
+    if (e.kind === 'warning') {
+      const note = e.message.startsWith(UI_WARNING) ? e.message.slice(UI_WARNING.length) : undefined;
+      if (note && !notes.includes(note)) notes.push(note);
+      continue;
+    }
     if (e.kind !== 'log' && (EXPECTED.test(e.className ?? '') || EXPECTED.test(e.message.replace(/^Uncaught (\(in promise\) )?/, '')))) continue;
     const violation = e.kind === 'log' ? cspFromLog(e.message) : undefined;
     if (violation) {
@@ -158,7 +170,7 @@ function pageProblems(events: readonly PageEvent[], at: (stack: readonly Frame[]
     const where = at(e.stack);
     add(out, where ? { kind: 'console', message: e.message, at: where } : { kind: 'console', message: e.message });
   }
-  return { console: out, csp };
+  return { console: out, csp, notes };
 }
 
 /* ---------------- Снимки ---------------- */
@@ -422,7 +434,7 @@ async function shootView(
       ...layout,
       ...(unsettled ? [{ kind: 'unsettled' as const, ms: cap, why: unsettled }] : []),
     );
-    for (const r of reads) if (r.note && !view.notes.includes(r.note)) view.notes.push(r.note);
+    for (const note of [...reads.map((r) => r.note), ...fromPage.notes]) if (note && !view.notes.includes(note)) view.notes.push(note);
     return { view, unanswered: reads.map((r) => r.unanswered) };
   } finally {
     await page.close();

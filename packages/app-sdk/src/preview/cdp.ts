@@ -352,10 +352,11 @@ export interface Frame {
   column: number;
 }
 
-/** Что страница написала об ошибках: исключение, console.error, ошибка браузера (журнал) или падение вкладки. */
+/** Что страница написала об ошибках: исключение, console.error, ошибка браузера (журнал), console.warn или падение вкладки. */
 export type PageEvent =
   | { kind: 'exception' | 'console'; message: string; className?: string; stack: Frame[] }
   | { kind: 'log'; message: string; source: string; stack: Frame[] }
+  | { kind: 'warning'; message: string }
   | { kind: 'crash' };
 
 export interface ShooterPage {
@@ -507,6 +508,7 @@ class CdpPage implements ShooterPage {
         return;
       case 'Runtime.consoleAPICalled':
         if (p.type === 'error') this.#events.push(consoleCall(p.args ?? [], p.stackTrace));
+        else if (p.type === 'warning') this.#events.push({ kind: 'warning', message: ((p.args ?? []) as RemoteObject[]).map(show).filter(Boolean).join(' ') });
         return;
       case 'Log.entryAdded':
         if (p.entry?.level === 'error') {

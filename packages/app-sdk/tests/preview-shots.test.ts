@@ -225,6 +225,25 @@ describe('снимки', () => {
     expect(r.shots[1]!.views[0]!.problems).toEqual(expected);
   });
 
+  test('предупреждения компонентов о месте: замечания `!` без начала пакета, один раз, код выхода 0; чужие console.warn не в отчёте', async () => {
+    const toolbar = 'SearchInput: поиск в строке фильтров `Toolbar`. Поиск раздела стоит в шапке: `search` у `Page` или `head` у самого `SearchInput`';
+    const page: PageEvent[] = [
+      { kind: 'warning', message: `@pachca/app-react/ui: ${toolbar}` },
+      { kind: 'warning', message: `@pachca/app-react/ui: ${toolbar}` },
+      { kind: 'warning', message: 'Warning: Each child in a list should have a unique "key" prop.' },
+      { kind: 'warning', message: 'Tabs: search без начала пакета' },
+    ];
+    const s = fakeShooter({ a: { page, measure: { ellipsis: ['Константин Алекс…'] }, events: [{ kind: 'link', href: 'https://example.com/' }] } });
+    const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('a')], views: ['panel'] });
+    const v = r.shots[0]!.views[0]!;
+    expect(v.problems).toEqual([]);
+    expect(v.notes).toEqual(['обрезано: «Константин Алекс…»', 'ссылка https://example.com/: в Пачке её открыло бы окно Пачки', toolbar]);
+    const files = previewFiles(r, { sdk: '1.2.3', mode: 'production', title: 'Заявки', hasPreview: true });
+    expect(files.report.problems).toBe(0);
+    expect(files.text).toContain(`.preview/a.panel.png\n  ! обрезано: «Константин Алекс…»\n  ! ссылка https://example.com/: в Пачке её открыло бы окно Пачки\n  ! ${toolbar}\n`);
+    expect(files.text).toMatch(/проблем нет\. Код 0\n$/);
+  });
+
   test('события заглушки: проблемы, заметки и вызовы без примеров по снимкам', async () => {
     const events = [
       { kind: 'missing', name: 'vacations.inMonth', args: { month: '2026-12' } },

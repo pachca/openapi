@@ -373,7 +373,7 @@ describe('переход по каналу отладки', () => {
       }
     });
     const shooter = new CdpShooter({ cdp, close: async () => {} } as unknown as Launched, 'поддельный');
-    return { shooter, sent };
+    return { shooter, sent, emit };
   }
 
   test('поздний load пустой вкладки не завершает переход, load документа перехода завершает', async () => {
@@ -382,5 +382,21 @@ describe('переход по каналу отладки', () => {
     expect(sent).toContain('Page.setLifecycleEventsEnabled');
     await page.navigate('http://127.0.0.1:1/');
     expect(sent.at(-1)).toBe('load DOC');
+  });
+
+  test('console.warn вкладки приходит событием warning с текстом аргументов, console.log нет', async () => {
+    const { shooter, emit } = fakeBrowser(0);
+    const page = await shooter.open({ width: 350, height: 720, scale: 1, touch: false, theme: 'light' });
+    const call = (type: string, ...args: object[]) => emit({ method: 'Runtime.consoleAPICalled', sessionId: 'S', params: { type, args, executionContextId: 1, timestamp: 1 } });
+    call('warning', { type: 'string', value: '@pachca/app-react/ui: Tabs: search рисуется только в панели `Sheet`' });
+    call('log', { type: 'string', value: 'отладка' });
+    call('warning', { type: 'string', value: 'два' }, { type: 'number', value: 2 });
+    // Событие о другой вкладке не её
+    emit({ method: 'Runtime.consoleAPICalled', sessionId: 'X', params: { type: 'warning', args: [{ type: 'string', value: 'чужое' }] } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(page.events()).toEqual([
+      { kind: 'warning', message: '@pachca/app-react/ui: Tabs: search рисуется только в панели `Sheet`' },
+      { kind: 'warning', message: 'два 2' },
+    ]);
   });
 });

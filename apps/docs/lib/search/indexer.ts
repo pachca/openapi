@@ -656,7 +656,12 @@ function loadAllGuides(): GuideMetadata[] {
   function scanDir(dir: string, urlPrefix: string) {
     try {
       if (!fs.existsSync(dir)) return;
-      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      // By name, not in the order the file system lists them: that order
+      // differs between machines and builds, and pages and sections that tie
+      // in the results keep the order of the index.
+      const entries = fs
+        .readdirSync(dir, { withFileTypes: true })
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
       for (const entry of entries) {
         if (entry.isFile() && (entry.name.endsWith('.mdx') || entry.name.endsWith('.md'))) {

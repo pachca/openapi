@@ -541,6 +541,42 @@ await test('partial: on a tie the heading with more of the query literally first
   }
 });
 
+await test('partial: on a tie the text with the query as a phrase first, then page order', () => {
+  // "Запускает агент" › "Права приложения" is a `breadcrumb`, so no section is
+  // `near`: the other two have one query word in the heading and tie at 8.
+  // Only "Наборы прав" has "права агента" in its text, it goes first.
+  const index = buildSectionIndex([
+    {
+      url: '/p/apps',
+      title: 'Права приложения',
+      sections: [section('Запускает агент', 'Агент или CI.')],
+    },
+    {
+      url: '/p/agents',
+      title: 'Агенты',
+      sections: [section('Где работает агент', 'С правами сотрудника.')],
+    },
+    {
+      url: '/p/roles',
+      title: 'Роли',
+      sections: [section('Наборы прав', 'Права агента на чтение.')],
+    },
+  ]);
+  const ranked = rank(
+    'права агента',
+    { '/p/apps': 15, '/p/agents': 26, '/p/roles': 10 },
+    { index }
+  );
+  assert.deepEqual(
+    ranked.map((r) => [r.entry.url, r.match, r.score]),
+    [
+      [`/p/apps#${toSlug('Запускает агент')}`, 'breadcrumb', 15],
+      [`/p/roles#${toSlug('Наборы прав')}`, 'partial', 8],
+      [`/p/agents#${toSlug('Где работает агент')}`, 'partial', 8],
+    ]
+  );
+});
+
 await test('orphan weak sections: capped by orphanWeakMax', () => {
   const ranked = rank('callback_id', {}, { orphanWeakMax: 2 });
   assert.ok(ranked.length > 0);

@@ -48,7 +48,7 @@ const PAGES: Record<string, string> = {
   // Панель прокручивается сама, у вкладки счётчик
   '/sheet': `${HEAD}${CSS}<style>.pui-sheet-body{position:fixed;inset:0;overflow:auto}.long{height:1500px}</style></head><body><div class="pui-sheet-body"><button role="tab" onclick="this.setAttribute('aria-selected','true')"><span>Переписка</span><span class="pui-tab-count">12</span></button><div class="long"></div></div></body></html>`,
   '/wide': `${HEAD}${CSS}<style>.pui-page-body{overflow:auto;height:100vh}.pui-page-column{min-width:480px}</style></head><body><div class="pui-page-body"><div class="pui-page-column">Константин Александрович Преображенский-Оболенский</div></div></body></html>`,
-  // Место кнопок Пачки «⋯ ✕» задано прямо на <html>, как его ставит Пачка: кнопка и пункт меню в углу под ними, ссылка ниже свободна
+  // Место кнопки Пачки в углу задано прямо на <html>, как его ставит Пачка: кнопка и пункт меню в углу под ней, ссылка ниже свободна
   '/corner': `${HEAD.replace('<html lang="ru">', '<html lang="ru" style="--pachca-controls-top:14px;--pachca-controls-right:16px;--pachca-controls-width:80px;--pachca-controls-height:32px">')}${CSS}</head><body><button style="position:fixed;top:12px;right:24px">Ещё</button><a href="/x" style="position:fixed;top:60px;right:24px">Ниже</a><div role="menuitem" tabindex="-1" style="position:fixed;top:20px;right:70px">Пункт</div><p style="position:fixed;top:30px;right:20px;margin:0">Итого</p></body></html>`,
   // Экран без шапки, который не умеет отступить: колонка начинается ниже кнопок, предпросмотр говорит об этом заметкой
   '/shifted': `${HEAD.replace('<html lang="ru">', '<html lang="ru" style="--pachca-controls-top:14px;--pachca-controls-right:16px;--pachca-controls-width:80px;--pachca-controls-height:32px">')}${CSS}</head><body><div class="pui-page"><div class="pui-page-body"><div class="pui-page-column" style="padding:54px 20px 20px"><div class="board">Доска</div></div></div></div></body></html>`,
@@ -61,6 +61,8 @@ const PAGES: Record<string, string> = {
   '/card': `${HEAD}${CSS}</head><body><button><div>Техника</div><div>Ноутбук для дизайнера</div><div>189 990 ₽</div></button></body></html>`,
   // Настоящая заглушка Пачки до <html>, как ставит сервер просмотра, и приложение, которое рисует экран не сразу
   '/late': `<script src="/_pachca/stand-in.js"></script><!doctype html><html lang="ru"><head><meta charset="utf-8"><script type="module">setTimeout(() => { document.getElementById('root').textContent = 'Готово'; }, 1000);</script></head><body><div id="root"></div></body></html>`,
+  // Заглушка Пачки рисует кнопку в углу по параметру controls, тело страницы появляется позже скрипта
+  '/capsule': `<!doctype html><html lang="ru"><head><meta charset="utf-8"><script src="/_pachca/stand-in.js"></script>${CSS}</head><body><p>Экран</p></body></html>`,
 };
 
 const BOOM = `export function boom(): void {
@@ -197,7 +199,7 @@ describe('снимки в настоящем браузере', () => {
     expect(view('clip', 'window').problems).toEqual([]);
   });
 
-  test('кнопка и пункт открытого меню под кнопками Пачки «⋯ ✕» названы, ниже угла нет', ({ skip }) => {
+  test('кнопка и пункт открытого меню под кнопкой Пачки в углу названы, ниже угла нет', ({ skip }) => {
     if (!result) return skip();
     const covered = [
       { kind: 'covered', element: 'button', text: 'Ещё' },
@@ -208,11 +210,11 @@ describe('снимки в настоящем браузере', () => {
     expect(view('corner', 'window').problems).toEqual(covered);
   });
 
-  test('экран, начатый ниже кнопок Пачки, назван в заметках', ({ skip }) => {
+  test('экран, начатый ниже кнопки Пачки, назван в заметках', ({ skip }) => {
     if (!result) return skip();
     const v = view('shifted', 'panel');
     expect(v.problems).toEqual([]);
-    expect(v.notes).toEqual([expect.stringContaining('экран начинается на 34 px ниже, под кнопками Пачки «⋯ ✕»: первым стоит div.board.')]);
+    expect(v.notes).toEqual([expect.stringContaining('экран начинается на 34 px ниже, под кнопкой Пачки в углу: первым стоит div.board.')]);
   });
 
   test('заметки: внутренняя прокрутка, многоточие, ниже в прокрутке', ({ skip }) => {
@@ -268,6 +270,28 @@ describe('снимки в настоящем браузере', () => {
     expect(v.scrollBelow).toBeGreaterThan(700);
     expect((await shoot({ ...o, tall: true })).shots[0]!.views[0]!.scrollBelow).toBe(0);
   }, 60_000);
+
+  test('кнопка Пачки в углу: капсула 60 на 36 с иконкой приложения и стрелкой, нажатия и диктор её не замечают', async ({ skip }) => {
+    if (!shooter) return skip();
+    const page = await shooter.open({ width: 350, height: 720, scale: 1, touch: false, theme: 'light' });
+    try {
+      await page.navigate(`${origin}/capsule?controls=12,20,60,36`);
+      const corner = await page.evaluate<object>(`(() => {
+        const box = document.querySelector('[data-pachca-preview-controls]');
+        const r = box.getBoundingClientRect();
+        return {
+          place: [r.top, document.documentElement.clientWidth - r.right, r.width, r.height],
+          parts: Array.from(box.children, (c) => c.localName + ' ' + c.getBoundingClientRect().width + 'x' + c.getBoundingClientRect().height),
+          hidden: box.getAttribute('aria-hidden'),
+          pointer: getComputedStyle(box).pointerEvents,
+          width: getComputedStyle(document.documentElement).getPropertyValue('--pachca-controls-width').trim(),
+        };
+      })()`);
+      expect(corner).toEqual({ place: [12, 20, 60, 36], parts: ['span 20x20', 'svg 20x20'], hidden: 'true', pointer: 'none', width: '60px' });
+    } finally {
+      await page.close();
+    }
+  }, 30_000);
 
   test('экран начат, когда его рисует приложение, а не разбор HTML: <div id="root"> из разметки не считается', async ({ skip }) => {
     if (!shooter) return skip();

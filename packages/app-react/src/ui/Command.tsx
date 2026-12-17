@@ -53,7 +53,7 @@ export interface CommandProps extends Base<HTMLDivElement> {
 const isGroup = (entry: CommandItem | CommandGroup): entry is CommandGroup => "items" in entry;
 const fold = (text: string) => text.toLowerCase().replaceAll("ё", "е");
 
-/** Окно с поиском по командам, как «быстрый переход» в редакторах: сотрудник набирает слово, стрелки выбирают, Enter вызывает, внизу подсказка клавиш. В окне уже 720 пикселей оно во весь экран с крестиком. Открыто, пока отрисовано. Сочетание, которое его открывает, оставьте приложению (`keydown` на экране). На телефоне сочетаний нет: рядом поставьте кнопку, которая открывает окно, сочетание только дополняет её. */
+/** Окно с поиском по командам, как «быстрый переход» в редакторах: сотрудник набирает слово, стрелки выбирают, Enter вызывает, внизу подсказка клавиш. В окне уже 720 пикселей оно во весь экран: на телефоне с крестиком, в узком окне на компьютере со стрелкой «Назад» слева. Открыто, пока отрисовано. Сочетание, которое его открывает, оставьте приложению (`keydown` на экране). На телефоне сочетаний нет: рядом поставьте кнопку, которая открывает окно, сочетание только дополняет её. */
 export function Command({ ariaLabel: label, items, onClose, placeholder = "Что сделать?", empty = "Ничего не найдено", className, style, id, ref }: CommandProps) {
   const { opener, layer, handle, setPopup, setBackdrop, onOpenChange } = useOverlay(onClose, ref, "fade");
   const [query, setQuery] = useState("");
@@ -105,7 +105,7 @@ export function Command({ ariaLabel: label, items, onClose, placeholder = "Чт�
           finalFocus={() => returnTarget(opener) ?? true}
         >
           <DialogScope handle={handle}>
-            {/* Во весь экран поиск и кнопка закрытия в одной строке: на телефоне крестик справа, рядом с кнопками Пачки «⋯ ✕»
+            {/* Во весь экран поиск и кнопка закрытия в одной строке: на телефоне крестик справа, рядом с кнопкой Пачки в углу
                 стрелка слева. Какая видна, решают стили. Кнопки вне строки поиска: её Enter выбирает команду */}
             <div className="pui-command-top">
               <IconButton icon="chevron-left" label="Назад" className="pui-command-back" onClick={handle.close} />

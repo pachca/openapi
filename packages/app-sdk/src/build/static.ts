@@ -6,6 +6,7 @@ export function staticPathError(path: string): string | null {
   if (path.includes('..')) return 'две точки подряд в пути платформа не принимает';
   if (path.startsWith('.')) return 'имя с точки в начале платформа не принимает';
   if (path.startsWith('_') || path.includes('/_')) return 'имена на _ заняты платформой';
+  if (path === 'api' || path.startsWith('api/')) return 'адрес /api занят внешним API приложения';
   return null;
 }
 

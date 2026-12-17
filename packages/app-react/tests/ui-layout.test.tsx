@@ -197,7 +197,7 @@ test("Page: шапка без заголовка с поиском в узком
   );
 });
 
-test("Page: вкладки и поиск без кнопок в узком окне: вкладки занимают верхнюю строку, поиск под ними, а не под кнопками Пачки", async () => {
+test("Page: вкладки и поиск без кнопок в узком окне: вкладки занимают верхнюю строку, поиск под ними, а не под кнопкой Пачки", async () => {
   await show(<Page tabs={<span>Моя техника</span>} search={<SearchInput value="" onChange={() => {}} />} actions={false} />);
   expect($(".pui-page-head").matches(".pui-page-head-search:not(.pui-page-head-rows, :has(> .pui-page-actions))")).toBe(true);
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
@@ -309,13 +309,13 @@ test("Toolbar: первая на экране остаётся наверху; �
     </Page>
   );
   expect($(".pui-toolbar").matches(sticky)).toBe(true);
-  // На экране без шапки под углом Пачки «⋯ ✕» строка остаётся наверху и отступает от кнопок справа, вниз экран не сдвигается
+  // На экране без шапки под кнопкой Пачки в углу строка остаётся наверху и отступает от неё справа, вниз экран не сдвигается
   expect(css).toMatch(/:root\[data-pachca-controls\] [^\n]*> \.pui-toolbar:first-child \{ padding-right: max\(var\(--pui-gutter\), min\(var\(--pui-controls-end\), /);
 });
 
-test("экран без шапки: первая строка не сдвигается вниз под кнопками Пачки, остальное начинается ниже них", async () => {
+test("экран без шапки: первая строка не сдвигается вниз под кнопкой Пачки, остальное начинается ниже неё", async () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
-  // Правило сдвига колонки берётся из стилей как есть: что под него подпадает, то и начинается ниже кнопок
+  // Правило сдвига колонки берётся из стилей как есть: что под него подпадает, то и начинается ниже кнопки
   const shifted = css.match(/\n  :root\[data-pachca-controls\] ([^\n]*> \.pui-page-full:not\([^\n]*\)) \{ padding-top: /)![1]!;
   const shiftedDown = async (screen: ReactNode) => {
     await show(screen);
@@ -327,7 +327,7 @@ test("экран без шапки: первая строка не сдвига�
   expect(await shiftedDown(<Page><Page><Toolbar><Text>фильтры</Text></Toolbar></Page></Page>)).toBe(false);
   // Своя первая строка с data-pachca-row ведёт себя как строки набора
   expect(await shiftedDown(<Page><div data-pachca-row>своя строка</div></Page>)).toBe(false);
-  // Карточку без шапки сюда не поставить: happy-dom неверно читает цепочки внутри :has, в браузере она начинается ниже кнопок
+  // Карточку без шапки сюда не поставить: happy-dom неверно читает цепочки внутри :has, в браузере она начинается ниже кнопки
   expect(await shiftedDown(<Page><Text>своя вёрстка</Text><Toolbar><Text>фильтры</Text></Toolbar></Page>)).toBe(true);
 });
 

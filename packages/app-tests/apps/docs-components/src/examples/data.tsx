@@ -25,6 +25,7 @@ import {
   Pagination,
   Person,
   PersonCard,
+  plural,
   Poll,
   Progress,
   Row,
@@ -176,7 +177,7 @@ export function TableSelectExample() {
       rowKey={(row) => row.id}
       selected={selected}
       onSelectedChange={setSelected}
-      selectedTitle={(count) => `Счетов: ${count}`}
+      selectedTitle={(count) => plural(count, "счёт", "счёта", "счетов")}
       selectedActions={
         <>
           <IconButton icon="trash" label="Удалить" onClick={() => setSelected([])} />

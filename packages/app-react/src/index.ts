@@ -293,7 +293,7 @@ export interface ConnectorView {
    * сотрудник не вошёл. `connected`: вошёл, права покрывают объявленные в `connector()`. `error`: платформа не ответила (`error`).
    */
   readonly status: "loading" | "unconfigured" | "disconnected" | "connected" | "error";
-  /** Адрес страницы входа после `prepare()`: показывайте его ссылкой `<a href target="_blank">`, окно открывает клик человека. */
+  /** Адрес страницы входа после `prepare()`: показывайте его кнопкой-ссылкой `<Button href={url}>`, окно открывает клик человека. */
   readonly url: string | null;
   /** Последняя ошибка платформы, у `status: "error"` и у неудавшегося `prepare` или `disconnect`. */
   readonly error: Error | null;
@@ -311,10 +311,12 @@ const POLL_MS = 2000;
  * Вход сотрудника во внешний сервис по OAuth, его объявляет `connector()` в `server/`. Токен остаётся у платформы и сам попадает в `ctx.fetch` сервера
  * приложения, фронт его не видит.
  *
+ *   import { Button } from "@pachca/app-react/ui";
+ *
  *   const sentry = useConnector("sentry");
  *   if (sentry.status === "disconnected") return sentry.url
- *     ? <a href={sentry.url} target="_blank" rel="noreferrer">Открыть Sentry и разрешить доступ</a>
- *     : <button onClick={sentry.prepare}>Войти в Sentry</button>;
+ *     ? <Button href={sentry.url}>Открыть Sentry и разрешить доступ</Button>
+ *     : <Button onClick={sentry.prepare}>Войти в Sentry</Button>;
  */
 export function useConnector(name: string): ConnectorView {
   const [state, setState] = useState<{ name: string; status: ConnectorView["status"]; url: string | null; error: Error | null }>({

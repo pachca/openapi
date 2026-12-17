@@ -6,7 +6,6 @@ Two things that happen around one record, as code that `check` and `build` pass 
 
 A record opened in a `Sheet` is edited in the same panel: «Редактировать» in `actions` swaps the content for the form, the header gets a back arrow (`onBack`) and the title «Редактирование заявки», the one save button stands under the fields on the left and stays disabled until something changed. After saving the form goes back to the record by `onBack` itself. `unsaved` keeps what was typed: the arrow, Esc and a press outside ask first.
 
-<!-- prettier-ignore -->
 ```tsx
 export function SheetEditExample() {
   const [request, setRequest] = useState({ title: "Ноутбук для дизайнера", sum: 189990 as number | null, category: "tech", comment: "Договорились о рассрочке на три месяца, ждём счёт от поставщика" });
@@ -52,7 +51,7 @@ export function SheetEditExample() {
                 toast("Заявка сохранена", { tone: "success" });
               }}
             >
-              <Input label="Что купить" required maxLength={120} {...form.field("title")} />
+              <Textarea label="Что купить" rows={1} required maxLength={120} {...form.field("title")} />
               <NumberInput label="Сумма" unit="₽" required min={1} {...form.field("sum")} />
               <Select label="Категория" required options={CATEGORIES} {...form.field("category")} />
               <Textarea label="Комментарий" maxLength={500} {...form.field("comment")} />
@@ -79,7 +78,6 @@ The text of a message or a comment is written in a `MessageInput`: the send butt
 
 In a panel the comments stand in a tab of their own («Описание», «Переписка») or right under the facts: below the fold nobody finds them. On the server they are a table `comments` with `v.ref` to the record and an index by it, a query with the author's name and photo from `people`, and a mutation that checks who may see the record. Deleting the record deletes its comments first, in the same mutation, otherwise it is refused with `ref_in_use`.
 
-<!-- prettier-ignore -->
 ```tsx
 export function MessageInputExample() {
   const [sent, setSent] = useState<string[]>([]);

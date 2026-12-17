@@ -4021,7 +4021,7 @@ actions:
         important_messages_write: Add messages to important and remove them from it
         apps_read: View available apps and, for those the caller can change, their log, source and secret names. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps
         app_functions_read: List app functions and call read functions (query). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps
-        app_functions_use: Call app functions that change data or act (mutation and action). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps
+        app_functions_use: Call app functions that change data or act (mutation, action and job). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps
         apps_write: Create, upload versions of, edit and delete apps and their secrets. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps
   - target: $.components.schemas.OpenViewRequest
     update:
@@ -4767,7 +4767,7 @@ actions:
         consent_required: "Scopes, hosts or events of the app changed, and the upload does not approve them"
         sdk_outdated: "The app is built with a version of `@pachca/app-sdk` the platform does not accept: the reason and the update command come in `message`"
         protocol_unsupported: "The apps platform does not run the protocol version of the build: the accepted versions come in `payload.accepted`, the problem in `payload.problems`"
-        manifest_invalid: "The app manifest or its link to the functions does not fit: one problem per line in `payload.problems`"
+        manifest_invalid: "Function declarations, connections, connectors, `browser.ts` or `device.ts` do not fit: one problem per line in `payload.problems`"
         artifact_invalid: "The app build does not fit (functions, schema, static files, sources): one problem per line in `payload.problems`"
         migration_blocked: "The app data does not fit the schema of the new version: one problem per line in `payload.problems`"
         quota_exceeded: "The workspace quota for apps is exceeded: the problem comes in `payload.problems`, the quota, limit and usage in `payload.quota`, `payload.limit`, `payload.used`"
@@ -4776,7 +4776,7 @@ actions:
         unknown_function: "The app has no such function, or it has no uploaded version"
         caller_forbidden: "The app function is not open to the external API (`callers`)"
         not_in_audience: "The caller cannot see the app or is in none of the function audiences"
-        method_not_allowed: "A function that changes data (mutation or action) was called with the read method"
+        method_not_allowed: "A function that changes data (mutation, action or job) was called with the read method"
         read_only: "A read function tried to change the app data"
         function_error: "The app function failed: details are in the app log"
         app_error: "The app function refused by itself: its message is in `message`"
@@ -6111,7 +6111,7 @@ actions:
       description: |-
         Call a function
 
-        Calls an app function of the `mutation` or `action` kind (or `query`) on behalf of the caller and returns its result in `data`. The arguments are a JSON object in `args`, following the `args` schema from the [List app functions](GET /app_functions/{app_id}). The function may change the app data, write to Pachca as the app bot and reach the hosts declared in its manifest.
+        Calls an app function of the `mutation`, `action` or `job` kind (or `query`) on behalf of the caller and returns its result in `data`. For a `job`, `data` holds the job number rather than the result, because the job runs after the response. The arguments are a JSON object in `args`, following the `args` schema from the [List app functions](GET /app_functions/{app_id}). The function may change the app data, write to Pachca as the app bot and reach the hosts from the `fetch` of its declaration.
 
         With `idempotency_key`, a repeat with the same key and the same arguments does not run the function again but returns the earlier response. The same key with other arguments responds `422` with the `idempotency_conflict` code, and while the first call is running, `409` with the `idempotency_in_progress` code.
 
@@ -6140,6 +6140,7 @@ actions:
         query: "Reads the app data, called with the read method"
         mutation: "Changes the app data"
         action: "Acts: changes data, calls the Pachca API or the external network"
+        job: "Puts a job in the queue and returns its number, and the job runs after the response"
   - target: $.components.schemas.AppFunction
     update:
       description: "App function open to the external API"
@@ -6207,11 +6208,11 @@ actions:
 
         Uploads a build of the app, and it becomes the current version right away. The build and the request are made by the `npx pachca-app ship` command from the app folder (the `@pachca/app-sdk` package).
 
-        The apps platform checks the build, the SDK version, changes of scopes and the database schema against the existing data. The app's bot gets the scopes and the event subscription from the version manifest.
+        The apps platform checks the build, the SDK version, changes of scopes and the database schema against the existing data. The app's bot gets the scopes and the event subscription from the function declarations of the version.
 
-        A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the manifest changed (protocol and SDK versions do not count) and `approve` is not the manifest hash of this build, the details are in `payload` (`AppConsentRequired`): the hash in `hash`, the scopes, hosts and events marked with what changed in `items`, the entry points with their scopes along the whole call chain in `entries`, their changes since the current version in `diff`, the database changes in `migrations`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
+        A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the scopes, hosts or events changed (protocol and SDK versions do not count) and `approve` is not the scopes fingerprint of this build, the details are in `payload` (`AppConsentRequired`): the hash in `hash`, the scopes, hosts and events marked with what changed in `items`, the entry points with their scopes along the whole call chain in `entries`, their changes since the current version in `diff`, the database changes in `migrations`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
 
-        A `422` response uploads nothing either, the problems are in `payload.problems`, one per line. The `manifest_invalid` code: the manifest or its link to the functions. The `artifact_invalid` code: the build (functions, schema, static files, sources). The `migration_blocked` code: the app data does not fit the schema of the new version, a mutation has to bring the data in line first. The `quota_exceeded` code: the workspace quota for apps or webhooks, the quota, limit and usage are in `payload.quota`, `payload.limit`, `payload.used`. An error in the request itself is a `422` too: no `code` with the `blank` code, `base_version` that is not an integer from 0 or scopes that are not granted to apps with the `invalid` code. A body larger than 32 MB responds `413` with the `too_long` code.
+        A `422` response uploads nothing either, the problems are in `payload.problems`, one per line. The `manifest_invalid` code: declarations of functions, external service keys and connectors, `browser.ts` or `device.ts`. The `artifact_invalid` code: the build (functions, schema, static files, sources). The `migration_blocked` code: the app data does not fit the schema of the new version, a mutation has to bring the data in line first. The `quota_exceeded` code: the workspace quota for apps or webhooks, the quota, limit and usage are in `payload.quota`, `payload.limit`, `payload.used`. An error in the request itself is a `422` too: no `code` with the `blank` code, `base_version` that is not an integer from 0 or scopes that are not granted to apps with the `invalid` code. A body larger than 32 MB responds `413` with the `too_long` code.
 
         If no response arrived (timeout, dropped connection) or `502` came, repeat the same upload: the same build from the same `base_version` responds with the already uploaded version, not `version_conflict`. With `force` a repeat makes one more version.
 
@@ -6239,7 +6240,7 @@ actions:
       description: |-
         List app secrets
 
-        App secrets: keys of external services and webhook signature secrets, declared by the manifest of the current version or set. Values are not returned.
+        Returns the app's keys of external services, the proxy address and webhook signature secrets. The list holds those named in the connections and webhooks of the current version and those already set. Values are not returned.
 
         The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets/{name}'].put
@@ -6247,7 +6248,7 @@ actions:
       description: |-
         Set app secret
 
-        Creates or replaces a secret. The app manifest declares the secret: the platform adds an external service key to the function requests to its host by itself, and checks webhook calls with a signature secret. The app code does not see the values.
+        Creates or replaces a secret. The secret name is given in a connection or a webhook of the app. The platform adds an external service key to the function requests to its host by itself, and checks webhook calls with a signature secret. The app code does not see the values.
 
         A name not of `[A-Z][A-Z0-9_]*`, a name longer than 64 characters, a value larger than 4 KB and a new secret over the limit of the app respond `422` with the `invalid` code, no value responds `422` with the `blank` code.
 
@@ -6310,7 +6311,7 @@ actions:
       description: "App icon: one emoji. `null` until set."
   - target: $.components.schemas.PachcaApp.properties.bot_id
     update:
-      description: "ID of the app's bot. The app writes to chats on its behalf, and the version manifest sets its scopes."
+      description: "ID of the app's bot. The app writes to chats on its behalf, and the function declarations of the version set its scopes."
   - target: $.components.schemas.PachcaApp.properties.avatar_url
     update:
       description: "App avatar: the avatar of its bot. `null` until set."
@@ -6325,7 +6326,7 @@ actions:
       description: "Number of the current version. The apps platform assigns it on every upload, `0` while there are no versions."
   - target: $.components.schemas.PachcaApp.properties.hash
     update:
-      description: "Hash of the current version manifest. `null` while there are no versions."
+      description: "Scopes fingerprint of the current version. `null` while there are no versions."
   - target: $.components.schemas.PachcaApp.properties.created_at
     update:
       description: "App creation date and time (ISO-8601, UTC+0) in YYYY-MM-DDThh:mm:ss.sssZ format"
@@ -6373,7 +6374,7 @@ actions:
       description: "Number of the version the upload is made from, `0` for the first one"
   - target: $.components.schemas.AppVersionRequest.properties.approve
     update:
-      description: "Manifest hash from the `consent_required` refusal (`payload.hash`): a person saw and approved these changes of scopes, hosts and events. Another hash gets `consent_required` again."
+      description: "Scopes fingerprint from the `consent_required` refusal (`payload.hash`): a person saw and approved these changes of scopes, hosts and events. Another fingerprint gets `consent_required` again."
   - target: $.components.schemas.AppVersionRequest.properties.force
     update:
       description: "Upload even if the current version is not `base_version`. Changes made from another folder are lost, and repeating such an upload makes one more version."
@@ -6403,7 +6404,7 @@ actions:
       description: "Number of the new current version"
   - target: $.components.schemas.AppRelease.properties.hash
     update:
-      description: "Hash of the version manifest"
+      description: "Scopes fingerprint of the version"
   - target: $.components.schemas.AppRelease.properties.items
     update:
       description: "Scopes, hosts and events of the version marked relative to the previous one"
@@ -6540,7 +6541,7 @@ actions:
       description: "Secret name"
   - target: $.components.schemas.AppSecret.properties.declared
     update:
-      description: "The secret is declared in the manifest of the current version"
+      description: "The secret is named in a connection or a webhook of the current version"
   - target: $.components.schemas.AppSecret.properties.set
     update:
       description: "The value is set"

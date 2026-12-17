@@ -15,7 +15,7 @@
   .pui-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; min-height: 59px; margin-left: auto; padding: 9px 20px; }
   /* Шапка с заголовком, сетка. Широкое окно: сверху заголовок, поиск и кнопки, ниже вкладки. Узкое окно:
      заголовок и кнопки (значками), вкладки второй строкой, поиск третьей на всю ширину. Каждая строка 60 пикселей вместе с линией под ней.
-     Последняя дорожка оставляет место кнопкам Пачки «⋯ ✕», но только верхней строке: вкладки и поиск идут под ними на всю ширину.
+     Последняя дорожка оставляет место кнопке Пачки в углу, но только верхней строке: вкладки и поиск идут под ней на всю ширину.
      Дорожка поиска есть, только когда есть поиск: пустая забирала бы место заголовка, сетка растит её раньше дорожки 1fr */
   .pui-page-head-rows { --pui-bar-end: 0px; display: grid; grid-template-columns: minmax(160px, 1fr) max-content var(--pui-bar-end); align-items: center; padding: 0 20px; min-height: 0; }
   .pui-page-head-rows.pui-page-head-search { grid-template-columns: minmax(160px, 1fr) minmax(172px, 372px) max-content var(--pui-bar-end); }
@@ -28,7 +28,7 @@
   .pui-page-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .pui-page-head-rows > .pui-page-bar > .pui-page-search { grid-row: 1; grid-column: 2; display: flex; min-width: 0; margin-left: 12px; }
   .pui-page-head-rows > .pui-page-bar > .pui-page-search > * { flex: 1 1 auto; }
-  /* Кнопки в предпоследней дорожке: перед местом кнопок Пачки, с поиском и без него */
+  /* Кнопки в предпоследней дорожке: перед местом кнопки Пачки, с поиском и без него */
   .pui-page-head-rows > .pui-page-bar > .pui-page-actions { grid-row: 1; grid-column: -3; min-height: 0; margin-left: 12px; padding: 0; }
   .pui-page-head-rows > .pui-page-tabs { grid-row: 2; grid-column: 1 / -1; margin-inline: -20px; padding-left: 10px; border-top: 1px solid var(--pui-border); }
   /* Без заголовка поиск стоит в одной строке со вкладками и кнопками */
@@ -49,7 +49,7 @@
     .pui-page-head.pui-page-head-search { flex-wrap: wrap; }
     .pui-page-head > .pui-page-search { flex: 1 1 100%; order: 1; margin: 0; padding: 11px 20px 12px; border-top: 1px solid var(--pui-border); }
     .pui-page-head > .pui-page-search:only-child { border-top: 0; }
-    /* Кнопок нет (например, их даёт роль): вкладки занимают верхнюю строку целиком, иначе поиск встал бы рядом с ними под кнопки Пачки */
+    /* Кнопок нет (например, их даёт роль): вкладки занимают верхнюю строку целиком, иначе поиск встал бы рядом с ними под кнопку Пачки */
     .pui-page-head.pui-page-head-search:not(.pui-page-head-rows, :has(> .pui-page-actions)) > .pui-page-tabs { flex-basis: 100%; }
     .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) { flex-wrap: wrap; }
     .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-tabs { flex-basis: 0; }
@@ -751,14 +751,14 @@
     .pui-progress-fill, .pui-list-item, .pui-card-opens, .pui-stat-opens, .pui-info-more, .pui-info-tip, .pui-sidebar-caret { transition: none; }
   }
 
-  /* Шапка экрана у верхнего края: кнопки и вкладки не заходят под кнопки Пачки «⋯ ✕» */
+  /* Шапка экрана у верхнего края: кнопки и вкладки не заходят под кнопку Пачки в углу */
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head { padding-right: var(--pui-controls-end); }
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head > .pui-page-actions { padding-right: 0; }
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head.pui-page-head-rows { --pui-bar-end: max(0px, calc(var(--pui-controls-end) - 20px)); padding-right: 20px; }
-  /* Экран без шапки и кнопки Пачки «⋯ ✕» у правого верхнего угла. Первая строка (фильтры с кнопками, заголовок, вкладки, баннер,
-     шапка календаря, шкалы или карточки, Row, своя строка с data-pachca-row) остаётся наверху в одном ряду с кнопками Пачки и отступает от них справа: экран не сдвигается.
-     Колонка, которая начинается не строкой, начинается ниже кнопок. Узкой колонке угол мешает, пока она доходит до него:
-     порог это её ширина и два отступа по 92 px. Отступ строки не больше нужного: (100cqw - 100%) / 2 это место справа от колонки,
+  /* Экран без шапки и кнопка Пачки в правом верхнем углу. Первая строка (фильтры с кнопками, заголовок, вкладки, баннер,
+     шапка календаря, шкалы или карточки, Row, своя строка с data-pachca-row) остаётся наверху в одном ряду с кнопкой Пачки и отступает от неё справа: экран не сдвигается.
+     Колонка, которая начинается не строкой, начинается ниже кнопки. Узкой колонке угол мешает, пока она доходит до него:
+     порог это её ширина и два отступа по 68 px (20 + 60 + 8 − 20). Отступ строки не больше нужного: (100cqw - 100%) / 2 это место справа от колонки,
      а во вложенном контейнере ноль, и остаётся расчёт по отступу колонки */
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-full:not(:has(> :is(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-row, [data-pachca-row]):first-child)):not(:has(> .pui-card:first-child > .pui-card-head:first-child)):not(:has(> .pui-events:first-child)):not(:has(> .pui-page-inside:first-child > .pui-page-body:first-child > .pui-page-column > :is(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-row, [data-pachca-row]):first-child)):not(:has(> .pui-page-inside:first-child > .pui-page-body:first-child > .pui-page-column > .pui-card:first-child > .pui-card-head:first-child)):not(:has(> .pui-split:first-child > .pui-split-main > .pui-card:first-child > .pui-card-head:first-child):has(> .pui-split:first-child > .pui-split-aside > .pui-split-stick > .pui-card:first-child > .pui-card-head:first-child)):not(:has(> .pui-page-inside:first-child > .pui-page-body:first-child > .pui-page-column > .pui-events:first-child)) { padding-top: max(var(--pui-gutter), var(--pui-controls-bottom)); }
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-full, .pui-page-full > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > :is(.pui-heading, .pui-tabs, .pui-banner, .pui-row, [data-pachca-row]):first-child { margin-top: calc(12px - var(--pui-gutter)); }
@@ -774,7 +774,7 @@
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-full > .pui-split:first-child > .pui-split-aside > .pui-split-stick > .pui-card:first-child > .pui-card-head:first-child { padding-right: 20px; }
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-full > .pui-split:first-child > .pui-split-main > .pui-card:first-child > .pui-card-head:first-child { padding-right: max(20px, var(--pui-controls-end) - max(var(--pui-gutter), (100cqw - 800px) / 2)); }
   }
-  @container pui (max-width: 1023.98px) {
+  @container pui (max-width: 975.98px) {
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-narrow:not(:has(> :is(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-row, [data-pachca-row]):first-child)):not(:has(> .pui-card:first-child > .pui-card-head:first-child)):not(:has(> .pui-events:first-child)):not(:has(> .pui-page-inside:first-child > .pui-page-body:first-child > .pui-page-column > :is(.pui-toolbar, .pui-heading, .pui-tabs, .pui-banner, .pui-row, [data-pachca-row]):first-child)):not(:has(> .pui-page-inside:first-child > .pui-page-body:first-child > .pui-page-column > .pui-card:first-child > .pui-card-head:first-child)):not(:has(> .pui-page-inside:first-child > .pui-page-body:first-child > .pui-page-column > .pui-events:first-child)) { padding-top: max(var(--pui-gutter), var(--pui-controls-bottom)); }
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-narrow, .pui-page-narrow > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > :is(.pui-heading, .pui-tabs, .pui-banner, .pui-row, [data-pachca-row]):first-child { margin-top: calc(12px - var(--pui-gutter)); }
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-narrow, .pui-page-narrow > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > :is(.pui-toolbar, .pui-heading, .pui-tabs, .pui-row, [data-pachca-row]):first-child { padding-right: max(0px, min(var(--pui-controls-end) - var(--pui-gutter), var(--pui-controls-end) - (100cqw - 100%) / 2)); }
@@ -784,7 +784,7 @@
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-narrow, .pui-page-narrow > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-card:first-child > .pui-card-head:first-child { padding-right: max(20px, min(var(--pui-controls-end) - var(--pui-gutter), var(--pui-controls-end) - (100cqw - 100%) / 2)); }
   }
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body { scroll-padding-top: max(var(--pui-controls-bottom), var(--pui-sticky-top, 0px)); }
-  /* В узком окне (до 700, как у шапки) кнопки такой строки со значками остаются значками и стоят в ней же, перед кнопками Пачки,
+  /* В узком окне (до 700, как у шапки) кнопки такой строки со значками остаются значками и стоят в ней же, перед кнопкой Пачки,
      а фильтры переносятся слева от них. С поиском строка переносится как обычно: поиск занимает её целиком */
   @container pui (max-width: 700px) {
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-column, .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child:not(:has(> .pui-toolbar-start > .pui-search)):not(:has(> .pui-toolbar-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) { flex-wrap: nowrap; align-items: flex-start; }
@@ -794,7 +794,7 @@
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-column, .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child:not(:has(> .pui-toolbar-start > .pui-search)):not(:has(> .pui-toolbar-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))):has(> .pui-toolbar-start > .pui-field:not(:first-child) > .pui-segments:not(.pui-segments-chips)) > .pui-toolbar-start { display: contents; }
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-column, .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child:not(:has(> .pui-toolbar-start > .pui-search)):not(:has(> .pui-toolbar-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))):has(> .pui-toolbar-start > .pui-field:not(:first-child) > .pui-segments:not(.pui-segments-chips)) > .pui-toolbar-actions { order: 1; }
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-column, .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child:not(:has(> .pui-toolbar-start > .pui-search)):not(:has(> .pui-toolbar-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))):has(> .pui-toolbar-start > .pui-field:not(:first-child) > .pui-segments:not(.pui-segments-chips)) > .pui-toolbar-start > :not(:first-child) { order: 2; }
-    /* Шапка календаря: месяц со стрелками и значок в одном ряду с кнопками Пачки */
+    /* Шапка календаря: месяц со стрелками и значок в одном ряду с кнопкой Пачки */
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-column, .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-events:first-child > .pui-sched-head { column-gap: 8px; }
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-column, .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-events:first-child > .pui-sched-head > .pui-sched-nav { gap: 0; }
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-column, .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child:not(:has(> .pui-toolbar-start > .pui-search)):not(:has(> .pui-toolbar-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-toolbar-actions { flex-wrap: nowrap; }

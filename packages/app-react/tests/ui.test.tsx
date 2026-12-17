@@ -54,7 +54,7 @@ const Link = ({ to, onClick, ...rest }: ComponentProps<"a"> & { to: string }) =>
 test("из @pachca/app-react/ui видно всё, что обещано, и ничего лишнего", () => {
   expect(Object.keys(ui).sort()).toEqual(
     [
-      ["Page", "Toolbar", "Stack", "Row", "Grid", "Split", "Heading", "Text", "Divider", "Markdown", "ExpandableText"],
+      ["Page", "Toolbar", "Stack", "Row", "Grid", "Split", "Heading", "Text", "Divider", "Markdown", "ExpandableText", "plural"],
       ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Kbd", "CopyButton", "ButtonGroup"],
       ["Tabs", "NavTabs", "Accordion", "Collapsible", "Breadcrumb", "Sidebar"],
       ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "AnswersInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
@@ -69,6 +69,26 @@ test("из @pachca/app-react/ui видно всё, что обещано, и н�
       .flat()
       .sort()
   );
+});
+
+test("plural: число со словом в форме для 1, 2 и 5, с 11–14 форма для 5", () => {
+  const requests = (n: number) => ui.plural(n, "заявка", "заявки", "заявок");
+  expect([0, 1, 2, 4, 5, 11, 12, 14, 21, 22, 25, 101, 111, 1002].map(requests)).toEqual([
+    "0 заявок",
+    "1 заявка",
+    "2 заявки",
+    "4 заявки",
+    "5 заявок",
+    "11 заявок",
+    "12 заявок",
+    "14 заявок",
+    "21 заявка",
+    "22 заявки",
+    "25 заявок",
+    "101 заявка",
+    "111 заявок",
+    "1002 заявки",
+  ]);
 });
 
 test("Button и IconButton ссылкой: адрес и обработчик работают, промис показан, отказ становится уведомлением", async () => {

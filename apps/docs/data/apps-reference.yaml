@@ -120,7 +120,7 @@ exitCodes:
   5:
     {
       text: SDK не подходит платформе,
-      todo: 'Обновить `@pachca/app-sdk` и `@pachca/app-react`, загрузить снова',
+      todo: 'Обновить `@pachca/app-sdk` и `@pachca/app-react` и загрузить снова, а если отказ `protocol_unsupported` говорит, что платформа ещё не знает протокол, ждать её обновления',
     }
   6: { text: Пачка отклонила версию, todo: Исправить по коду отказа }
   7:
@@ -183,16 +183,23 @@ v:
 
 builders:
   query:
-    { who: Экран или другая функция, text: 'Прочитать данные. Значение на экране обновляется само' }
-  mutation: { who: 'Экран, другая функция или расписание', text: Записать данные одной транзакцией }
+    {
+      who: 'Экран, внешний API или другая функция',
+      text: 'Прочитать данные. Значение на экране обновляется само',
+    }
+  mutation:
+    {
+      who: 'Экран, внешний API, другая функция или расписание',
+      text: Записать данные одной транзакцией,
+    }
   action:
     {
-      who: Экран или расписание,
+      who: 'Экран, внешний API или расписание',
       text: 'Сходить во внешний сервис или в API Пачки, когда повтор безвреден: поиск, чтение',
     }
   job:
     {
-      who: Экран или расписание,
+      who: 'Экран, внешний API или расписание',
       text: 'Внешний вызов, который нельзя повторять: письмо, платёж, запись в CRM',
     }
   internalQuery:
@@ -242,7 +249,9 @@ logKinds:
   access: 'Смена доступа сотрудников, после которой открытое приложение просит перезапуск'
 
 # Codes of contract/errors.json by group, plus the codes only the platform
-# knows (source: platform): the API audit checks those by hand.
+# knows (source: platform): the API audit checks those by hand. `contract` is the
+# code in the contract when it has another name (`failed`) or is of another group
+# (`function.invalid_args`): the external API answers with codes of both groups.
 errors:
   function:
     title: Вызов функции
@@ -357,6 +366,82 @@ errors:
           todo: 'Повторить, посмотреть `npx pachca-app logs`',
           source: platform,
         }
+  api:
+    title: Вызов через внешний API
+    codes:
+      unauthorized:
+        {
+          status: 401,
+          when: 'Токена нет, он отозван или выпущен в другом пространстве',
+          todo: 'Передать токен сотрудника в `Authorization: Bearer`',
+        }
+      scope_required:
+        {
+          status: 403,
+          when: 'Токену не хватает скоупов, они названы в тексте',
+          todo: Выпустить токен с ними,
+        }
+      consent_required:
+        {
+          status: 403,
+          when: Сотрудник не подтвердил права приложения,
+          todo: 'Открыть приложение в Пачке и нажать **Разрешить**',
+          contract: function.consent_required,
+        }
+      caller_forbidden:
+        {
+          status: 403,
+          when: 'У функции нет `callers.api`',
+          todo: Открыть её внешнему API,
+          contract: function.caller_forbidden,
+        }
+      not_in_audience:
+        {
+          status: 403,
+          when: Сотруднику не открыто приложение или функция,
+          todo: Изменить аудиторию,
+          contract: function.not_in_audience,
+        }
+      unknown_function:
+        {
+          status: 404,
+          when: Функции нет или она внутренняя,
+          todo: 'Проверить имя в `GET /api`',
+          contract: function.unknown_function,
+        }
+      invalid_args:
+        {
+          status: [400, 413],
+          when: 'Тело не JSON-объект, `Idempotency-Key` длиннее 255 знаков или не из видимых символов ASCII. 413, если тело больше 256 КБ',
+          todo: 'Исправить запрос, крупное передать файлом',
+          contract: function.invalid_args,
+        }
+      method_not_allowed:
+        {
+          status: 405,
+          when: '`GET` у функции, которая не `query`',
+          todo: 'Вызвать через `POST`',
+          contract: function.method_not_allowed,
+        }
+      idempotency_in_progress:
+        {
+          status: 409,
+          when: 'Запрос с этим `Idempotency-Key` ещё выполняется',
+          todo: Повторить позже с тем же ключом,
+        }
+      idempotency_conflict:
+        {
+          status: 422,
+          when: 'Этот `Idempotency-Key` уже был с другой функцией или аргументами',
+          todo: Взять новый ключ,
+        }
+      rate_limited:
+        {
+          status: 429,
+          when: 'Слишком часто, срок в заголовке `Retry-After`',
+          todo: Повторить позже,
+        }
+      unavailable: { status: 503, when: Токен не удалось проверить, todo: Повторить позже }
   client:
     title: Соединение и экран
     codes:
@@ -572,9 +657,10 @@ errors:
       not_found: { status: 404, when: Файла нет, todo: Проверить uuid }
       rate_limited: { status: 429, when: Загрузки идут слишком часто, todo: Повторить позже }
       files_disabled: { status: 503, when: Файлы временно недоступны, todo: Повторить позже }
-# Codes of contract/errors.json that no author meets.
+# Codes of contract/errors.json that no author meets. `absent` comes only to code
+# that went around the wrapper of ctx, and check does not let such code through.
 errorsInternal:
-  [method_not_allowed, read_only, protocol, overloaded, unauthorized, outdated, closed]
+  [method_not_allowed, read_only, protocol, overloaded, unauthorized, outdated, closed, absent]
 
 # What the packages export. public: an author uses it, `sig` names the block with
 # its signature. internal: an author does not need it, with the reason.

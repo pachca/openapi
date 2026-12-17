@@ -16,15 +16,13 @@ No answer means Pachca's design system for a work tool. Write the answer into «
 
 Take what the person sent: the main colour, the font, the logo, or a picture (their site, a brand page, a screen they like). From a picture take by eye the colour of its main buttons and links, the font of its text, the corners of its cards and of its buttons. Write the five values to the person in one line and go on.
 
-| Variable                 | What it paints                                                                                                             | In Pachca's design system                              |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `--pachca-primary`       | The main button, the chosen tab, filter and row, links, the focus                                                          | The workspace colour, Pachca's blue by default         |
-| `--pachca-primary-fg`    | Text and icon on the main button                                                                                           | White, near black on a light colour in the light theme |
-| `--pachca-font`          | Every text                                                                                                                 | The system font                                        |
-| `--pachca-radius`        | Cards of a catalog (`Card` with `onClick`) whole. Cards, fields, windows and tables take a part of it: 6 of the default 10 | `10px`                                                 |
-| `--pachca-radius-button` | Buttons                                                                                                                    | `999px`, round                                         |
-
-<!-- prettier-ignore-start -->
+| Variable | What it paints | In Pachca's design system |
+| --- | --- | --- |
+| `--pachca-primary` | The main button, the chosen tab, filter and row, links, the focus | The workspace colour, Pachca's blue by default |
+| `--pachca-primary-fg` | Text and icon on the main button | White, near black on a light colour in the light theme |
+| `--pachca-font` | Every text | The system font |
+| `--pachca-radius` | Cards of a catalog (`Card` with `onClick`) whole. Cards, fields, windows and tables take a part of it: 6 of the default 10 | `10px` |
+| `--pachca-radius-button` | Buttons | `999px`, round |
 
 The whole `src/styles.css` of an own style. The first line stays as it is, your own classes go below `:root`.
 
@@ -79,8 +77,6 @@ function Layout() {
 }
 ```
 
-<!-- prettier-ignore-end -->
-
 Keep the other lines of your `Layout` and every item of `NavTabs`. An app with one screen has its `Page` in the file of the screen, `src/screens/<Screen>.tsx`: the imports there start with `"../`, and the logo goes in as `tabs={<div><img … /></div>}` (a lone `img` in `tabs` is stretched). A wrong path fails `build`, `check` does not see it. The icon of the app in the menu is set apart from the logo: step 9 of `pachca-apps`.
 
 Result: `npx pachca-app build` passes, and `npx pachca-app preview --shots --view all` shows the logo, the main button, a chosen tab and a form in both themes, in the sidebar and on the phone: look at the PNGs first. Then the person looks at the same in Pachca.
@@ -103,14 +99,14 @@ Pachca's design system and the header of `Page` are defaults for a work tool. A 
 
 ## Pachca's corner
 
-On a computer Pachca draws its buttons «⋯ ✕» over the top right corner of the app (the cross closes it) and passes their place in the parameter `controls`. The mobile apps of Pachca draw nothing over the app.
+On a computer Pachca draws one button over the top right corner of the app: the app's icon with an arrow down. Its menu opens the app in the sidebar or the main window, pins it in Pachca's menu or unpins it, copies the link, takes back the camera, the microphone or the location it was allowed, and ends with «Закрыть приложение». Pachca passes the place of the button in the parameter `controls`. The mobile apps of Pachca draw nothing over the app.
 
-- The headers of `Page` and `Sheet` and a `Dialog` below 720 pixels (it fills the screen, its header starts below the buttons) leave the corner free themselves.
-- A screen without a header starts with a row: `Toolbar`, `Heading`, `Tabs`, `Banner`, `Row`, the header of a calendar or of a `Card` with `title`. That row stays at the top, in line with the buttons of Pachca, and steps back from them. With any other first block the whole screen starts below the buttons. An own first row in `Page` marked `data-pachca-row` behaves the same.
-- Menus, the lists of fields, `Popover`, `HoverCard` and `PersonCard` never open under the buttons: a band down to their bottom plus 8 pixels stays free on top, and a popup with no room above its element opens below it. `Tooltip` and chart hints go round the corner itself, `Drawer` stays below it.
+- The headers of `Page` and `Sheet` and a `Dialog` below 720 pixels (it fills the screen, its header shares the row of the button and closes with a back arrow on the left) leave the corner free themselves.
+- A screen without a header starts with a row: `Toolbar`, `Heading`, `Tabs`, `Banner`, `Row`, the header of a calendar or of a `Card` with `title`. That row stays at the top, in line with Pachca's button, and steps back from it. With any other first block the whole screen starts below the button. An own first row in `Page` marked `data-pachca-row` behaves the same.
+- Menus, the lists of fields, `Popover`, `HoverCard` and `PersonCard` never open under the button: a band down to their bottom plus 8 pixels stays free on top, and a popup with no room above its element opens below it. `Tooltip` and chart hints go round the corner itself, `Drawer` stays below it.
 - Nothing that can be pressed goes under the corner. Own markup at the top edge (an own header, a game, a canvas) keeps free on the right `calc(var(--pachca-controls-right, 0px) + var(--pachca-controls-width, 0px) + 8px)`, the corner is `--pachca-controls-top` plus `--pachca-controls-height` high, and an own popup goes no higher than `calc(var(--pachca-controls-top, 0px) + var(--pachca-controls-height, 0px) + 8px)`. In the mobile apps the variables are absent and the `0px` fallbacks give the app the whole screen.
 - No close button of your own in that corner. `Sheet` closes with the icon «Скрыть панель» left of its title.
-- `npx pachca-app preview --shots` draws the buttons on the shots, names what lies under them with a `✖` and notes a screen that starts lower because of them: give it a first row, not a gap.
+- `npx pachca-app preview --shots` draws the button on the shots, names what lies under it with a `✖` and notes a screen that starts lower because of the button: give that screen a first row, not a gap.
 
 ## Back to Pachca's design system
 

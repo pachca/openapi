@@ -183,7 +183,7 @@ npm create @pachca/app@latest vacations -- --from vacations
 npm create @pachca/app@latest -- --list   # список готовых примеров
 
 cd vacations
-npx pachca-app check            # типы, права манифеста, хосты, импорты
+npx pachca-app check            # типы, объявления функций, хосты, импорты
 npx pachca-app preview --shots  # экраны на примерах данных из preview.ts и снимки PNG для агента
 npx pachca-app ship             # проверка, сборка и загрузка версии в Пачку
 ```
@@ -196,7 +196,9 @@ npx pachca-app ship             # проверка, сборка и загруз
 
 Нужен Node.js 22.12 или новее, из ветки 20 подойдёт 20.19 и выше. Загружает приложение владелец или администратор пространства, для `ship` нужен `@pachca/cli` 2026.12.0 или новее со входом `pachca auth login`. Команды `check`, `build` и `preview` работают на компьютере без входа и без Пачки.
 
-**Документация**: [dev.pachca.com/guides/apps](https://dev.pachca.com/guides/apps/overview) · **Быстрый старт**: [dev.pachca.com/guides/apps/quickstart](https://dev.pachca.com/guides/apps/quickstart) · **Компоненты**: [dev.pachca.com/guides/apps/components](https://dev.pachca.com/guides/apps/components) · **Просмотр на компьютере**: [dev.pachca.com/guides/apps/preview](https://dev.pachca.com/guides/apps/preview)
+Раздел «Приложения» Пачка включает пространству по запросу на [pachca.com/custom-apps](https://pachca.com/custom-apps). Без него работают `check`, `build` и `preview`, а `ship` нет.
+
+**Документация**: [dev.pachca.com/guides/apps](https://dev.pachca.com/guides/apps/overview) · **Быстрый старт**: [dev.pachca.com/guides/apps/quickstart](https://dev.pachca.com/guides/apps/quickstart) · **Компоненты**: [dev.pachca.com/guides/apps/components](https://dev.pachca.com/guides/apps/components) · **Экраны до загрузки**: [dev.pachca.com/guides/apps/preview](https://dev.pachca.com/guides/apps/preview)
 
 ## Тестирование
 

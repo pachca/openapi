@@ -680,9 +680,10 @@ export function setupTheme(win: Window): void {
 }
 
 /**
- * Кнопки Пачки «⋯ ✕», как на компьютере: `?controls=сверху,справа,ширина,высота` (его передаёт Пачка) ставит переменные
- * `--pachca-controls-*` и атрибут `data-pachca-controls` на `<html>` и рисует сами кнопки поверх угла. Нажатия они
- * пропускают насквозь, диктор их не читает: на снимке видно, что приложение под ними, а проверка вёрстки называет кнопки
+ * Кнопка Пачки в углу, как на компьютере: `?controls=сверху,справа,ширина,высота` (его передаёт Пачка) ставит переменные
+ * `--pachca-controls-*` и атрибут `data-pachca-controls` на `<html>` и рисует саму кнопку поверх угла: капсулу с квадратной
+ * иконкой приложения и стрелкой вниз. Иконки приложения в просмотре нет, на её месте серый квадрат. Нажатия кнопка
+ * пропускает насквозь, диктор её не читает: на снимке видно, что приложение под ней, а проверка вёрстки называет кнопки
  * приложения в этом углу.
  */
 export function setupControls(win: Window): void {
@@ -698,17 +699,17 @@ export function setupControls(win: Window): void {
     const box = doc.createElement("div");
     box.setAttribute("data-pachca-preview-controls", "");
     box.setAttribute("aria-hidden", "true");
-    // Капсула: рамка, фон кнопки, тень в светлой теме, значки серые
+    // Капсула как в Пачке: рамка, фон кнопки, тень в светлой теме, слева иконка 20 со скруглением 5, справа серая стрелка 20
     box.style.cssText =
       `position:fixed;top:${c.top}px;right:${c.right}px;width:${c.width}px;height:${c.height}px;z-index:2147483647;` +
-      "display:flex;align-items:center;box-sizing:border-box;border-radius:999px;pointer-events:none;" +
+      "display:flex;align-items:center;gap:4px;padding:0 4px 0 10px;box-sizing:border-box;border-radius:999px;pointer-events:none;" +
       (dark
         ? "background:oklch(90% 0.01 240 / 8%);border:1px solid oklch(34% 0.0077 240);color:oklch(75% 0.01 240);"
         : "background:#fff;border:1px solid oklch(91.92% 0.006 274.97);color:oklch(56.38% 0.011 274.97);box-shadow:0 3px 6px rgb(0 0 0 / 3%);");
-    const icon = (d: string) =>
-      `<span style="flex:1;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></span>`;
-    const line = `<span style="width:1px;height:16px;flex:none;background:${dark ? "oklch(34% 0.0077 240)" : "oklch(91.92% 0.006 274.97)"}"></span>`;
-    box.innerHTML = icon("M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0") + line + icon("M18 6 6 18M6 6l12 12");
+    const icon = `<span style="width:20px;height:20px;flex:none;border-radius:5px;background:${dark ? "oklch(39.32% 0.015 240)" : "oklch(87.31% 0.0042 274.97)"}"></span>`;
+    const chevron =
+      '<svg width="20" height="20" viewBox="0 0 20 20" style="flex:none" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 4 3 4-3"/></svg>';
+    box.innerHTML = icon + chevron;
     doc.body.append(box);
   };
   if (doc.body) draw();

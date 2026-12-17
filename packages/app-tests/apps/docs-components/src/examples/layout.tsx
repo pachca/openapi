@@ -15,6 +15,7 @@ import {
   NavTabs,
   Page,
   Person,
+  plural,
   Row,
   Segments,
   Split,
@@ -55,7 +56,7 @@ export function ToolbarExample() {
   const [state, setState] = useState<"open" | "done">("open");
   return (
     <Toolbar
-      count="Заявок: 24"
+      count={plural(24, "заявка", "заявки", "заявок")}
       actions={
         // Поиск и главная кнопка стоят не здесь, а в шапке экрана: `search` и `actions` у `Page`
         <Segments

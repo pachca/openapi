@@ -103,6 +103,10 @@ const REPLY_STATUS: ReadonlySet<number> = new Set([200, 201, 202, 204]);
 const REPLY_TYPES: ReadonlySet<string> = new Set(["text", "json", "xml"]);
 /** Тело ответа вебхука в байтах UTF-8. */
 const REPLY_BODY_MAX = 1024;
+/** Внешних хостов у приложения: fetch функций, подключения и коннекторы вместе. */
+const EXTERNAL_HOSTS_MAX = 20;
+/** Секретов у приложения: ключи подключений, адрес прокси и секреты подписи вебхуков вместе. */
+const SECRETS_MAX = 20;
 
 /** Подключение: место ключа, прокси. */
 function connectionProblems(host: string, c: BuiltConnection): string[] {
@@ -253,26 +257,37 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   return out;
 }
 
-/** Правила сборки, которые платформа проверяет при загрузке версии: объявления функций, подключения, коннекторы, вебхуки, события, база. */
+/** Правила сборки, по которым загрузка версии её отклоняет: объявления функций, подключения, коннекторы, вебхуки, события, база. Два правила `check` проверяет строже загрузки. Это прокси только у одного подключения и общий счёт секретов. */
 export function artifactProblems(m: BuiltApp, tables: readonly string[]): string[] {
   const out: string[] = [];
   const functions = m.functions;
   const connections = Object.entries(m.connections ?? {});
   if (connections.length > 20) out.push("подключений больше 20");
   for (const [host, c] of connections) out.push(...connectionProblems(host, c));
-  const secrets = new Map<string, string>();
+  // Ключ подключения свой у каждого подключения
+  const keys = new Map<string, string>();
   let keyCount = 0;
   for (const [host, c] of connections) {
-    const keys = (c.headers ?? []).map((h) => h.secret);
-    keyCount += keys.length + Number(!!c.secret);
-    for (const s of [c.secret, c.proxy, ...keys]) {
-      if (!s) continue;
-      const other = secrets.get(s);
+    const own = [c.secret, ...(c.headers ?? []).map((h) => h.secret)].filter((s): s is string => !!s);
+    keyCount += own.length;
+    for (const s of own) {
+      const other = keys.get(s);
       if (other !== undefined && other !== host) out.push(`подключение ${host}: секрет ${s} уже у подключения ${other}, нужен свой`);
-      secrets.set(s, host);
+      keys.set(s, host);
     }
   }
   if (keyCount > 20) out.push("ключей подключений больше 20");
+  // Прокси у приложения один: платформа хранит один адрес прокси, поэтому proxy бывает только у одного подключения.
+  // Загрузка пока пропускает разные имена прокси и берёт одно из них
+  const proxies = connections.flatMap(([host, c]) => (c.proxy === undefined ? [] : [[host, c.proxy] as const]));
+  if (proxies.length > 1)
+    out.push(`прокси у приложения один, и указать его можно только у одного подключения, а proxy стоит у подключений ${proxies.map(([h]) => h).join(", ")}`);
+  const secrets = new Map(keys);
+  for (const [host, proxy] of proxies) {
+    const other = keys.get(proxy);
+    if (other !== undefined && other !== host) out.push(`подключение ${host}: прокси ${proxy} уже ключ подключения ${other}, для прокси нужен свой секрет`);
+    if (!secrets.has(proxy)) secrets.set(proxy, host);
+  }
   const connectors = Object.entries(m.connectors ?? {});
   if (connectors.length > CONNECTORS_MAX) out.push(`коннекторов больше ${CONNECTORS_MAX}`);
   const owners = new Map<string, string>();
@@ -290,6 +305,9 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
     for (const name of new Set((f.fetch ?? []).flatMap((h) => owners.get(h) ?? [])))
       out.push(`${fn}: fetch: коннектор ${name} бывает только у action: у ${f.kind} нет сотрудника, от чьего имени идти в сервис`);
   }
+  // Платформа держит один список внешних хостов на приложение: fetch функций, подключения и коннекторы вместе
+  const external = new Set([...Object.values(functions).flatMap((f) => f.fetch ?? []), ...connections.map(([h]) => h), ...connectors.flatMap(([, c]) => c.hosts ?? [])]);
+  if (external.size > EXTERNAL_HOSTS_MAX && connections.length <= 20) out.push(`внешних хостов больше ${EXTERNAL_HOSTS_MAX}: хосты fetch функций, подключений и коннекторов вместе`);
   out.push(...browserHostProblems(m.browser));
   out.push(...deviceProblems(m.device));
   const audiences = Object.entries(m.audiences ?? {});
@@ -318,6 +336,11 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
     const secret = f.webhook?.signature?.secret;
     if (secret && secrets.has(secret)) out.push(`${fn}: секрет ${secret} уже у подключения ${secrets.get(secret)}, для подписи нужен свой`);
   }
+  // Секреты приложения считаются вместе: ключи подключений, адрес прокси и секреты подписи вебхуков.
+  // Загрузка считает только ключи подключений, а общий предел срабатывает на `secret set`
+  const secretNames = new Set([...secrets.keys(), ...hooks.flatMap(([, f]) => f.webhook?.signature?.secret ?? [])]);
+  if (secretNames.size > SECRETS_MAX && keyCount <= SECRETS_MAX)
+    out.push(`секретов больше ${SECRETS_MAX}: ключи подключений, прокси и подписи вебхуков считаются вместе`);
   const events = new Map<string, string>();
   for (const [fn, f] of Object.entries(functions)) {
     if (f.kind !== "pachcaEvent") continue;

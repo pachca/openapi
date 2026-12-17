@@ -9,7 +9,7 @@
 :root[data-pachca-theme="dark"] { color-scheme: dark; }
 
 @layer pachca {
-  /* Кнопки Пачки «⋯ ✕» поверх правого верхнего угла, их место в --pachca-controls-* (internal/hostControls.ts).
+  /* Кнопка Пачки поверх правого верхнего угла (иконка приложения и меню), её место в --pachca-controls-* (internal/hostControls.ts).
      --pui-controls-end: сколько оставить справа строке у верхнего края, --pui-controls-bottom: ниже чего начинать окну */
   :root[data-pachca-controls] {
     --pui-controls-end: calc(var(--pachca-controls-right, 0px) + var(--pachca-controls-width, 0px) + 8px);

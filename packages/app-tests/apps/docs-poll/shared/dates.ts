@@ -17,8 +17,8 @@ export function when(ms: number): string {
   return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]}, ${String(at.getUTCHours()).padStart(2, "0")}:${String(at.getUTCMinutes()).padStart(2, "0")}`;
 }
 
-/** Слово при числе: `plural(3, "голос", "голоса", "голосов")`. */
-export const plural = (n: number, one: string, few: string, many: string): string => {
+/** Слово при числе, без самого числа: `wordFor(3, "голос", "голоса", "голосов")` даёт «голоса». */
+export const wordFor = (n: number, one: string, few: string, many: string): string => {
   const d = n % 10;
   const h = n % 100;
   return d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many;
@@ -31,7 +31,7 @@ export function left(ms: number, now: number): string {
   const [n, words] =
     rest < HOUR ? [Math.floor(rest / 60_000), ["минута", "минуты", "минут"]] : rest < DAY ? [Math.floor(rest / HOUR), ["час", "часа", "часов"]] : [Math.floor(rest / DAY), ["день", "дня", "дней"]];
   const [one, few, many] = words as [string, string, string];
-  return `${plural(n as number, "остался", "осталось", "осталось")} ${n} ${plural(n as number, one, few, many)}`;
+  return `${wordFor(n as number, "остался", "осталось", "осталось")} ${n} ${wordFor(n as number, one, few, many)}`;
 }
 
 /** Когда напомнить тем, кто не ответил: за сутки до конца, у короткого опроса на половине срока. Ночью не пишем. */

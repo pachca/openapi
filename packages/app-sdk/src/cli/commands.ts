@@ -199,7 +199,9 @@ const conflictText = (app: string, base: number, current: number | undefined, fl
 const REFUSAL_FIX: Record<string, (ship: string) => string> = {
   protocol_unsupported: (ship) => `Соберите приложение на выпуске SDK: npm i @pachca/app-sdk@latest @pachca/app-react@latest, затем ${ship}. ` +
     'Если в тексте сказано, что платформа ещё не поддерживает протокол, дождитесь её обновления',
-  manifest_invalid: () => 'Исправьте объявления функций, browser.ts, подключения или коннекторы, проверьте npx pachca-app check и загрузите снова',
+  manifest_invalid: (ship) => 'Исправьте объявления функций, browser.ts, подключения или коннекторы, проверьте npx pachca-app check и загрузите снова. ' +
+    'Если check при этом проходит, правила на платформе новее SDK в папке. Обновите оба пакета ' +
+    `(npm i @pachca/app-sdk@latest @pachca/app-react@latest), выполните npx pachca-app check и ${ship}`,
   artifact_invalid: () => 'Исправьте код приложения, проверьте npx pachca-app check и загрузите снова',
   migration_blocked: () => 'Данные приложения не подходят под новую схему, код тут ни при чём. Сначала загрузите версию, где поле необязательное ' +
     'или старого типа, приведите данные мутацией, затем загрузите новую схему: https://dev.pachca.com/guides/apps/migrations',
@@ -325,7 +327,7 @@ export async function pull(io: Io, a: Api, into: string, app: string, asked?: st
   io.err(`  Версия ${src.version}, ${plural(names.length, 'файл', 'файла', 'файлов')} в ${relative(io.cwd, dir) || '.'}. Дальше: cd ${quote(into)} && npm install\n`);
   io.err(
     mode === 'production'
-      ? '  Приложение записано рабочим (режим production). Копию скачивают с --mode <режим>\n'
+      ? '  Приложение записано рабочим (режим production). Копию скачивают по её id: --app <id копии> --mode <режим>\n'
       : `  Приложение записано копией режима ${mode}: загружайте её ${command('ship', { mode, profile: a.profile })}\n`,
   );
 }

@@ -11,30 +11,29 @@ Every screen is made of the components of `@pachca/app-react/ui`. A screen start
 
 The blocks are in the app folder, in `node_modules/@pachca/app-react/dist/blocks`: the table names the file, `README.md` there says what each one is. Read the file of the block before you write the screen: its comment says how the part behaves (what stays on top, what happens in the sidebar and on a phone), its code is the layout. Copy it into `src/screens`, give it your name and put the answer of your query in place of the sample rows at its top. The same code with shots is at <https://dev.pachca.com/guides/apps/blocks.md>.
 
-| The screen shows                                                                 | Block                | With your data                                                                                                                                |
-| -------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sections of the app in tabs, the buttons of the header                           | `Shell.tsx`          | The routes: [Router](#router)                                                                                                                 |
-| More than five sections or sections in groups: settings, a reference             | `SideMenu.tsx`       | One state or one route per section                                                                                                            |
-| Records one under another, a search and a filter above them                      | `FilteredList.tsx`   | Read in parts and searched on the server: [List](#list)                                                                                       |
-| Several filters, a sort and the view in one row above a list or a table          | `FilterBar.tsx`      | The first option of a filter is «Все» or the default order                                                                                    |
-| Many fields to compare, sort and select: a register, a price list                | `TableScreen.tsx`    | [Table](#table); with a search and columns hidden in the sidebar: `src/screens/All.tsx` of `docs-requests`                                    |
-| Records move through steps, a card changes its column                            | `StageBoard.tsx`     | `onMove` returns the promise of the mutation: `src/screens/Board.tsx` of `docs-purchases`                                                     |
-| One record, opened from a list, a board, a table, a calendar or a link in a chat | `RecordSheet.tsx`    | Its buttons by «The panel of a record» of the skill: `src/screens/Details.tsx` of `docs-purchases`, `src/RequestSheet.tsx` of `docs-requests` |
-| A form to add or change a record                                                 | `FormWindow.tsx`     | With a file: [Form in a window](#form-in-a-window)                                                                                            |
-| Who has approved a record and who is next                                        | `Approval.tsx`       | Requests with approval as a whole: `docs-requests`                                                                                            |
-| How many and how much over a period: a dashboard                                 | `Dashboard.tsx`      | The query returns the sums, not the records: a record keeps `month` with an index and the query reads a period by it                          |
-| Which chart answers which question                                               | `ChartKinds.tsx`     | A chart takes rows and functions that read a label and a number from a row                                                                    |
-| Bookings by the hour: rooms, cars, equipment                                     | `Booking.tsx`        | `Calendar` with `view="week"`; a month without `rows` for events by days (releases, deadlines, meetings) and for one person on duty a day     |
-| Who is away when: vacations, shifts, trips                                       | `Timeline.tsx`       | `rows` of `Calendar`, a row per employee: `src/screens/Calendar.tsx` of `docs-vacations`                                                      |
-| Settings for administrators                                                      | `SettingsScreen.tsx` | Each setting saved on its own: `src/screens/Settings.tsx` and `TypeSettings.tsx` of `docs-requests`                                           |
-| A feed of messages with a reply field                                            | `ChatScreen.tsx`     | Earlier messages by `onReachTop`                                                                                                              |
-| Loading, nothing yet, an error, no rights                                        | `States.tsx`         | Rule 1 above                                                                                                                                  |
+| The screen shows | Block | With your data |
+| --- | --- | --- |
+| Sections of the app in tabs, the buttons of the header | `Shell.tsx` | The routes: [Router](#router) |
+| More than five sections or sections in groups: settings, a reference | `SideMenu.tsx` | One state or one route per section |
+| Records one under another, a search and a filter above them | `FilteredList.tsx` | Read in parts and searched on the server: [List](#list) |
+| Several filters, a sort and the view in one row above a list or a table | `FilterBar.tsx` | The first option of a filter is «Все» or the default order |
+| Many fields to compare, sort and select: a register, a price list | `TableScreen.tsx` | [Table](#table); with a search and columns hidden in the sidebar: `src/screens/All.tsx` of `docs-requests` |
+| Records move through steps, a card changes its column | `StageBoard.tsx` | `onMove` returns the promise of the mutation: `src/screens/Board.tsx` of `docs-purchases` |
+| One record, opened from a list, a board, a table, a calendar or a link in a chat | `RecordSheet.tsx` | Its buttons by «The panel of a record» of the skill: `src/screens/Details.tsx` of `docs-purchases`, `src/RequestSheet.tsx` of `docs-requests` |
+| A form to add or change a record | `FormWindow.tsx` | With a file: [Form in a window](#form-in-a-window) |
+| Who has approved a record and who is next | `Approval.tsx` | Requests with approval as a whole: `docs-requests` |
+| How many and how much over a period: a dashboard | `Dashboard.tsx` | The query returns the sums, not the records: a record keeps `month` with an index and the query reads a period by it |
+| Which chart answers which question | `ChartKinds.tsx` | A chart takes rows and functions that read a label and a number from a row |
+| Bookings by the hour: rooms, cars, equipment | `Booking.tsx` | `Calendar` with `view="week"`; a month without `rows` for events by days (releases, deadlines, meetings) and for one person on duty a day |
+| Who is away when: vacations, shifts, trips | `Timeline.tsx` | `rows` of `Calendar`, a row per employee: `src/screens/Calendar.tsx` of `docs-vacations` |
+| Settings for administrators | `SettingsScreen.tsx` | Each setting saved on its own: `src/screens/Settings.tsx` and `TypeSettings.tsx` of `docs-requests` |
+| A feed of messages with a reply field | `ChatScreen.tsx` | Earlier messages by `onReachTop` |
+| Loading, nothing yet, an error, no rights | `States.tsx` | Rule 1 above |
 
-Whole apps are the ready ones: one employee asks and another approves in `docs-requests`, cards move through columns in `docs-purchases`, a month by days in `docs-vacations`, a shared canvas with stickers and votes in `docs-whiteboard`, a vote with shares in `docs-poll`. A file the table names comes with `--from` and the name of the app without `docs-`, or from the same release by `npm pack` as in step 3 of `pachca-apps`, in `package/dist/examples/<name>/<path>`.
+Whole apps are the ready ones: one employee asks and another approves in `docs-requests`, cards move through columns in `docs-purchases`, who is away when in `docs-vacations` (a row per employee by days), a shared canvas with stickers and votes in `docs-whiteboard`, a vote with shares in `docs-poll`. A file the table names comes with `--from` and the name of the app without `docs-`, or from the same release by `npm pack` as in step 3 of `pachca-apps`, in `package/dist/examples/<name>/<path>`.
 
 A block shows how a part of a screen is laid out, on sample rows. The sections below show how data gets into it: the router, statuses, a list read in parts, a form with a file, a record, a table that goes on. They call the functions of a sample app (`api.requests.page`, `add`, `upload`): write yours the same way, `page` is below.
 
-<!-- prettier-ignore-start -->
 ## Router
 
 `src/router.tsx` of the template, the one a new folder starts with. One `Page` for all screens with an item of `NavTabs` per section. A new screen is four edits here: its import, a `createRoute`, its name in `addChildren`, an item of `NavTabs` if it is a section. Each section has its own address and `/` redirects to the first one: the list is `/notes`. A record opened from a list is a panel over it (`Sheet`), not a screen. When a message of the bot links to it, the panel gets an address: a route `$id` with `getParentRoute: () => notes`, the list screen draws `<Outlet />` after its list and `onClose` goes back to `/notes`. The link opens the list with the panel over it and the tab stays chosen, as in `src/router.tsx` and `src/RequestSheet.tsx` of `docs-requests`. A tab at `/` is chosen on `/` alone. `defaultErrorComponent` and `defaultNotFoundComponent` serve every screen and keep the tabs. A tab for a role is an item under a condition, `me?.isAdmin && { label: "Настройки", render: … }`, over a query of your own that says who the employee is, as in `src/router.tsx` of `docs-requests`: the tab only hides the section, every function checks the right itself. A ready app with one screen (`docs-purchases`, `docs-vacations`) has its `Page` in the screen file: when it gets a second screen, take this router and turn every `<Page>…</Page>` of that file into `<>…</>`.
@@ -102,14 +101,14 @@ export const TONES: Record<string, BadgeProps["tone"]> = { pending: "yellow", ap
 
 ## List
 
-The bar above a list or a table: `count` and the filters on its left, a `Segments` on its right, in `actions`, also when it is the only filter. The main button and the search are not in it: they stand in the app's header, `search` and `actions` of `Page`. Under shared section tabs the screen puts its search there with `<SearchInput head value={query} onChange={setQuery} />`. Never a search as a bare row on the grey background.
+The bar above a list or a table: `count` and the filters on its left, a `Segments` on its right, in `actions`, also when it is the only filter. `count` reads «24 заявки», the form comes from `plural(rows.length, "заявка", "заявки", "заявок")` of `@pachca/app-react/ui`. The main button and the search are not in it: they stand in the app's header, `search` and `actions` of `Page`. Under shared section tabs the screen puts its search there with `<SearchInput head value={query} onChange={setQuery} />`. Never a search as a bare row on the grey background.
 
 ```tsx
 export function ToolbarExample() {
   const [state, setState] = useState<"open" | "done">("open");
   return (
     <Toolbar
-      count="Заявок: 24"
+      count={plural(24, "заявка", "заявки", "заявок")}
       actions={
         // Поиск и главная кнопка стоят не здесь, а в шапке экрана: `search` и `actions` у `Page`
         <Segments
@@ -286,7 +285,6 @@ export function TableMoreExample() {
   );
 }
 ```
-<!-- prettier-ignore-end -->
 
 ## Other components
 

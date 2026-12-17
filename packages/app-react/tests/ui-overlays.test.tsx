@@ -218,7 +218,7 @@ test("Tooltip может стоять вокруг кнопки меню и вн
   assert.equal(all('[role="menuitem"]').length, 1);
 });
 
-test("Tooltip не встаёт под кнопки Пачки «⋯ ✕»: у правого края уходит под кнопку, левее и без кнопок над ней", async () => {
+test("Tooltip не встаёт под кнопку Пачки в углу: у правого края уходит под элемент, левее и без кнопки Пачки над ним", async () => {
   const html = document.documentElement;
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(80);
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(28);
@@ -240,12 +240,12 @@ test("Tooltip не встаёт под кнопки Пачки «⋯ ✕»: у �
     history.replaceState(null, "", "/");
   };
   try {
-    history.replaceState(null, "", "/?controls=12,20,84,36");
+    history.replaceState(null, "", "/?controls=12,20,60,36");
     applyHostControls(document);
     assert.equal(await side(window.innerWidth - 60), "bottom", "над кнопкой подсказка зашла бы под угол");
     assert.equal(await side(100), "top", "слева от угла места сверху хватает");
     clear();
-    assert.equal(await side(window.innerWidth - 60), "top", "без кнопок Пачки угол свободен");
+    assert.equal(await side(window.innerWidth - 60), "top", "без кнопки Пачки угол свободен");
   } finally {
     clear();
   }
@@ -587,7 +587,7 @@ test("Dialog: в шапке стрелка «Назад», заголовок и
     </WithDialog>
   );
   await open("#open");
-  // Какая из двух кнопок видна, решают стили: стрелка во весь экран рядом с кнопками Пачки, крестик в остальных случаях
+  // Какая из двух кнопок видна, решают стили: стрелка во весь экран рядом с кнопкой Пачки, крестик в остальных случаях
   assert.deepEqual(
     [...$(".pui-dialog-header").children].map((el) => [el.tagName, el.className.split(" ").find((name) => name.startsWith("pui-dialog-")), el.getAttribute("aria-label")]),
     [

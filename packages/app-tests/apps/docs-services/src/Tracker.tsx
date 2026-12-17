@@ -15,9 +15,9 @@ export function Tracker() {
   return (
     <Card title="Задачи в трекере">
       {tracker.status === "disconnected" ? (
-        // Окно трекера открывает только клик человека, поэтому адрес входа показан ссылкой
+        // Окно трекера открывает только клик человека, поэтому адрес входа показан кнопкой-ссылкой
         tracker.url ? (
-          <a href={tracker.url} target="_blank" rel="noreferrer">Открыть трекер и разрешить доступ</a>
+          <Button href={tracker.url}>Открыть трекер и разрешить доступ</Button>
         ) : (
           <Button onClick={tracker.prepare}>Войти в трекер</Button>
         )

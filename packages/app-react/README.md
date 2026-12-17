@@ -4,7 +4,7 @@ React для приложений Пачки: хуки к данным прил�
 
 ## Хуки
 
-`@pachca/app-react` это хуки поверх `window.pachca`, который подставляет платформа: `useQuery`, `useMutation`, `useAction`, `useJob`, `useJobStatus`, `usePachca`. Аргументы и результаты типизированы функциями сервера.
+`@pachca/app-react` это хуки поверх `window.pachca`, который подставляет платформа: `useQuery`, `useMutation`, `useAction`, `useJob`, `useJobStatus`, `usePachca`. Аргументы и результаты типизированы функциями сервера. Вход сотрудника во внешний сервис (Sentry, Jira и подобные) даёт `useConnector`, картинку файла приложения показывают `FileImage` и `useFileSrc`, а код отказа функции проверяет `isFunctionError`.
 
 ## Компоненты
 
@@ -34,5 +34,7 @@ export function NewRequest({ onClose }: { onClose: () => void }) {
   );
 }
 ```
+
+Готовые части экрана (каркас с разделами, список с фильтром, таблица, запись в панели, сводка и другие) лежат в `dist/blocks`, по файлу на блок. Список с пояснениями в `dist/blocks/README.md`, те же блоки с картинками на https://dev.pachca.com/guides/apps/blocks.
 
 Компоненты окрашены в цвет пространства, если сотрудник видит Пачку в нём, и выглядят так же, как Пачка вокруг приложения: цвет приходит от платформы до первого кадра и меняется на лету. Свой стиль задают переменные `--pachca-primary`, `--pachca-primary-fg`, `--pachca-font`, `--pachca-radius` и `--pachca-radius-button` после импорта, цвета парой `light-dark(светлая тема, тёмная тема)`. Свой `--pachca-primary` заменяет цвет пространства во всех цветах, которые от него зависят. Готовый цвет для `canvas` даёт `getComputedStyle(элемент).color` у элемента с `color: var(--pachca-primary)` в CSS, код читает его при отрисовке. Окна, списки и меню построены на Base UI (зависимость пакета), контуры значков взяты из Lucide и Feather, лицензии в `THIRD_PARTY_LICENSES`.

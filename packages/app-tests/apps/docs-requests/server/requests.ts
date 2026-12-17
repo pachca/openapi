@@ -38,11 +38,33 @@ async function rowOf(ctx: Reader, request: Request) {
   };
 }
 
+/** Свои заявки сотрудника. Открыта и внешнему API, поэтому ответ описан в returns: это контракт для чужих скриптов. */
 export const mine = query({
   docs: "Заявки сотрудника, новые сверху, до 100",
-  callers: { ui: true },
+  callers: { ui: true, api: true },
   db: { read: ["requests", "approvals", "people"] },
   args: {},
+  returns: v.array(
+    v.object({
+      id: v.id("requests"),
+      title: v.string(),
+      emoji: v.string(),
+      text: v.optional(v.string()),
+      startsOn: v.optional(v.string()),
+      endsOn: v.optional(v.string()),
+      sum: v.optional(v.number()),
+      status: v.string(),
+      created: v.number(),
+      closedAt: v.optional(v.number()),
+      author: v.string(),
+      authorName: v.string(),
+      authorPhoto: v.optional(v.string()),
+      waits: v.array(v.string()),
+      done: v.number(),
+      total: v.number(),
+      undelivered: v.boolean(),
+    })
+  ),
   handler: async (ctx) => {
     const { id } = employee(ctx.actor);
     const requests = await ctx.db.query("requests").withIndex("by_author", (q) => q.eq("author", id)).order("desc").take(100);
@@ -125,8 +147,8 @@ export const create = mutation({
     type: v.optional(v.id("types")),
     title: v.optional(v.string()),
     text: v.optional(v.string()),
-    startsOn: v.optional(v.string()),
-    endsOn: v.optional(v.string()),
+    startsOn: v.optional(v.string()).describe("Первый день, ГГГГ-ММ-ДД"),
+    endsOn: v.optional(v.string()).describe("Последний день, ГГГГ-ММ-ДД"),
     sum: v.optional(v.number()),
     approvers: v.optional(v.array(v.string())),
     mode: v.optional(v.string()),

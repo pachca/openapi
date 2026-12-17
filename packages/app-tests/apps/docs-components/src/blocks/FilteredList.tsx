@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Avatar, Badge, Button, Empty, List, ListItem, Page, SearchInput, toast, Segments, Toolbar, type Tone } from "@pachca/app-react/ui";
+import { Avatar, Badge, Button, Empty, List, ListItem, Page, plural, SearchInput, toast, Segments, Toolbar, type Tone } from "@pachca/app-react/ui";
 
 const STATUSES: Record<string, string> = { new: "Новая", doing: "В работе", done: "Готово" };
 const TONES: Record<string, Tone> = { new: "yellow", doing: "blue", done: "green" };
@@ -39,7 +39,7 @@ export function FilteredList() {
       }
     >
       <Toolbar
-        count={`Заявок: ${shown.length}`}
+        count={plural(shown.length, "заявка", "заявки", "заявок")}
         actions={
           <Segments
             hideLabel

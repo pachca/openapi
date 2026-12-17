@@ -113,6 +113,8 @@ describe('CLI Пачки', () => {
     await expect(call(none.io, api, 'GET', '/apps')).rejects.toThrow('Нет входа в CLI Пачки');
     const scope = fakeIo({ exec: () => cliError({ error: 'insufficient_scope', type: 'PACHCA_SCOPE_ERROR', code: 403, scope: 'apps:read' }) });
     await expect(call(scope.io, api, 'GET', '/apps')).rejects.toThrow('нет прав apps:read и apps:write');
+    // Владелец без раздела «Приложения» входит по кругу: текст называет раздел и где его включают
+    await expect(call(scope.io, api, 'GET', '/apps')).rejects.toThrow('пространству не включён раздел «Приложения». Его включают по запросу на https://pachca.com/custom-apps');
     const role = fakeIo({ exec: () => cliError({ error: 'The current user role does not allow this action', message: 'role_forbidden', type: 'PACHCA_AUTH_ERROR', code: 403 }) });
     const e = (await call(role.io, api, 'GET', '/apps').catch((x: unknown) => x)) as Error;
     expect(e.message).toContain('Приложениями управляют владелец и администраторы пространства');

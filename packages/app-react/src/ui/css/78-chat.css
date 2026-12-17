@@ -293,7 +293,7 @@
   @media (hover: hover) {
     .pui-lightbox .pui-lightbox-button:not(:disabled):hover { background: #2b3032; }
   }
-  /* Кнопки Пачки «⋯ ✕» в правом углу: крестик просмотра встаёт в левый угол их строки, название в той же строке. Под кнопками Пачки ничего не стоит, документ начинается ниже строки */
+  /* Кнопка Пачки в правом углу: крестик просмотра встаёт в левый угол её строки, название в той же строке. Под кнопкой Пачки ничего не стоит, документ начинается ниже строки */
   :root[data-pachca-controls] .pui-lightbox .pui-lightbox-close { top: max(16px, env(safe-area-inset-top), calc(var(--pachca-controls-top, 0px) + var(--pachca-controls-height, 0px) / 2 - 14px)); right: auto; left: max(20px, env(safe-area-inset-left)); }
   :root[data-pachca-controls] .pui-lightbox-name { top: max(16px, env(safe-area-inset-top), calc(var(--pachca-controls-top, 0px) + var(--pachca-controls-height, 0px) / 2 - 14px)); }
   @container pui (max-width: 511.98px) {
@@ -310,7 +310,7 @@
     .pui-lightbox-stage:not([data-kind="image"]) ~ .pui-lightbox-next { right: auto; left: max(16px, env(safe-area-inset-left)); }
     .pui-lightbox-stage:not([data-kind="image"]) ~ .pui-lightbox-prev ~ .pui-lightbox-next { left: calc(max(16px, env(safe-area-inset-left)) + 48px); }
     .pui-lightbox-tools { flex-direction: row; gap: 20px; padding: 12px; }
-    /* Рядом с кнопками Пачки название стоит между крестиком слева и ими */
+    /* Рядом с кнопкой Пачки название стоит между крестиком слева и ней */
     :root[data-pachca-controls] .pui-lightbox-name { left: calc(max(20px, env(safe-area-inset-left)) + 36px); max-width: calc(100% - max(20px, env(safe-area-inset-left)) - 36px - var(--pui-controls-end)); }
   }
   @media (prefers-reduced-motion: reduce) {

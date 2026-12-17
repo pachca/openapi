@@ -36,14 +36,14 @@ test("без параметра угол не занят: ни атрибута,
   expect(html.getAttribute("style")).toBeNull();
 });
 
-test("угол для всплывающих: без кнопок Пачки ничего не оставляется, с ними сверху до низа кнопок с запасом 8", () => {
+test("угол для всплывающих: без кнопки Пачки ничего не оставляется, с ней сверху до её низа с запасом 8", () => {
   expect(hostCorner()).toBeNull();
   expect(popupPadding()).toBe(8);
   expect(popupPadding(5)).toBe(5);
 
-  history.replaceState(null, "", "/?controls=12,20,84,36");
+  history.replaceState(null, "", "/?controls=12,20,60,36");
   applyHostControls(document);
-  expect(hostCorner()).toEqual({ left: window.innerWidth - 112, bottom: 56 });
+  expect(hostCorner()).toEqual({ left: window.innerWidth - 88, bottom: 56 });
   expect(popupPadding()).toEqual({ top: 56, right: 8, bottom: 8, left: 8 });
   expect(popupPadding(5)).toEqual({ top: 56, right: 5, bottom: 5, left: 5 });
 });
@@ -70,7 +70,7 @@ test("каждая всплывающая панель base-ui обходит у
   for (const tag of tags) expect(tag, tag).toMatch(/collisionPadding=\{popupPadding\((5)?\)\}/);
 });
 
-test("ничего не оставляется без кнопок Пачки: каждое правило с --pui-controls-* под :root[data-pachca-controls]", () => {
+test("ничего не оставляется без кнопки Пачки: каждое правило с --pui-controls-* под :root[data-pachca-controls]", () => {
   const dir = "src/ui/css";
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
     for (const line of readFileSync(`${dir}/${file}`, "utf8").split("\n")) {
@@ -84,20 +84,30 @@ test("стили: шапка экрана, шапка панели, окно и 
   expect(css).toContain(":root[data-pachca-controls] {");
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-page:not\(\.pui-page-inside\) > \.pui-page-head \{ padding-right: var\(--pui-controls-end\); \}/);
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-sheet-header \{ padding-right: max\(12px, var\(--pui-controls-end\)\); \}/);
-  // Низкое широкое окно начинается ниже кнопок. Во весь экран (уже 720) шапка окна и поиск палитры стоят в строке кнопок Пачки и кончаются левее них,
-  // закрывает стрелка «Назад» слева: своего крестика под крестиком Пачки нет
+  // Низкое широкое окно начинается ниже кнопки. Во весь экран (уже 720) шапка окна и поиск палитры стоят в строке кнопки Пачки и кончаются левее неё,
+  // закрывает стрелка «Назад» слева: своего крестика в углу нет, там кнопка Пачки
   expect(css).toMatch(/@media \(min-width: 720px\) and \(max-height: 560px\) \{\s*:root\[data-pachca-controls\] \.pui-dialog \{ top: max\(16px, env\(safe-area-inset-top\), var\(--pui-controls-bottom\)\);/);
   expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*:root\[data-pachca-controls\] \.pui-dialog-header \{ justify-content: flex-start; padding: max\(10px, calc\(var\(--pachca-controls-top, 0px\) \+ var\(--pachca-controls-height, 0px\) \/ 2 - 13px\)\) max\(20px, var\(--pui-controls-end\)\) 17px 20px; \}\s*:root\[data-pachca-controls\] \.pui-dialog-back \{ display: inline-flex; margin-top: -1px; \}\s*:root\[data-pachca-controls\] \.pui-dialog-close \{ display: none; \}/);
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-command-top \{ padding: max\(10px, var\(--pachca-controls-top, 0px\)\) var\(--pui-controls-end\) 0 16px; \}\s*:root\[data-pachca-controls\] \.pui-command-back \{ display: inline-flex; \}\s*:root\[data-pachca-controls\] \.pui-command-close \{ display: none; \}/);
-  // Без кнопок Пачки, как на телефоне, стрелки нет: у окна крестик справа от заголовка, у палитры во весь экран справа от поиска
+  // Без кнопки Пачки, как на телефоне, стрелки нет: у окна крестик справа от заголовка, у палитры во весь экран справа от поиска
   expect(css).toMatch(/\n  \.pui-dialog-back \{ display: none; \}/);
   expect(css).toMatch(/\n  \.pui-command-back, \.pui-command-close \{ display: none; \}/);
   expect(css).toMatch(/@media \(max-width: 719\.98px\) \{\s*\.pui-command \{[^}]*\}\s*\.pui-command-top \{ padding-right: 16px; \}\s*\.pui-command-close \{ display: inline-flex; \}/);
-  // Панель снизу в низком окне не заходит крестиком под кнопки, строка дней Timeline на экране без шапки прилипает ниже них
+  // Панель снизу в низком окне не заходит крестиком под кнопку Пачки, строка дней Timeline на экране без шапки прилипает ниже них
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-drawer \{ max-height: min\(85dvh, 640px, calc\(100dvh - var\(--pui-controls-bottom\)\)\); \}/);
 });
 
-test("узкая первая строка рядом с кнопками Пачки: метка по центру ряда, переключатель в рамке целиком ниже, значок календаря в ряду", () => {
+test("узкая колонка без шапки начинается ниже кнопки Пачки, только пока доходит до неё: порог это 840 и два отступа по right + width + 8 − 20", () => {
+  const [, right, width] = parseControls("12,20,60,36")!;
+  const threshold = 800 + 2 * 20 + 2 * (right + width + 8 - 20);
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(
+    `@container pui (max-width: ${threshold - 1}.98px) {\n    :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-narrow:not(`
+  );
+  expect(css).toContain(`два отступа по ${(threshold - 840) / 2} px (${right} + ${width} + 8 − 20)`);
+});
+
+test("узкая первая строка рядом с кнопкой Пачки: метка по центру ряда, переключатель в рамке целиком ниже, значок календаря в ряду", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   // Правила первой строки экрана без шапки, без повторяющегося начала селектора
   const rules = css
@@ -124,7 +134,7 @@ test("узкая первая строка рядом с кнопками Пач
 
 test("сборка приложения не вырезает чтение controls: в sideEffects и сам модуль, и точка входа, которая его подключает", () => {
   // Сборщик (rolldown в vite 8) выбрасывает голый import из модуля, которого нет в sideEffects, и тогда в боевой сборке
-  // нет ни атрибута, ни переменных, а вкладки заходят под кнопки Пачки. Одного hostControls.js в списке мало.
+  // нет ни атрибута, ни переменных, а вкладки заходят под кнопку Пачки. Одного hostControls.js в списке мало.
   const { sideEffects } = JSON.parse(readFileSync("package.json", "utf8")) as { sideEffects: string[] };
   expect(sideEffects).toEqual(expect.arrayContaining(["./dist/ui/index.js", "./dist/ui/internal/hostControls.js"]));
   expect(readFileSync("src/ui/index.ts", "utf8")).toContain('import "./internal/hostControls.js";');

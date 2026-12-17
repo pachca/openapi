@@ -20,7 +20,7 @@ related:
 | `useQuery` | `FunctionError` при отрисовке экрана | `defaultErrorComponent` роутера с [`ErrorScreen`](/guides/apps/components#okna-i-otvet-ekrana) или свой Error Boundary |
 | `useMutation`, `useAction` | Промис отклоняется с `FunctionError` | Не ловить, а вернуть промис в обработчик компонента. Компонент покажет отказ сам. Свой код проверяют `isFunctionError(e)` |
 | `useJob` | Ничего не бросает | Поле `error` хука с `code` и `message` |
-| `useConnector`, `pachca.connectors` | `ConnectorError` с полем `code` | Поле `error` хука или `try`/`catch`. Коды в разделе [Вход от имени сотрудника](/guides/apps/services#vhod-ot-imeni-sotrudnika) |
+| `useConnector`, `pachca.connectors` | `ConnectorError` с полем `code` | Поле `error` хука или `try`/`catch`. Коды в разделе [Вход сотрудника во внешний сервис](/guides/apps/services#vhod-sotrudnika-vo-vneshniy-servis) |
 | `pachca.files.upload` | `UploadError` или `FunctionError` | Обработчик `onFile` поля [`FileInput`](/guides/apps/components#formy-i-polya). Поле покажет отказ само. Вне него `try`/`catch` |
 | `pachca.download` | `FunctionError`, для `Blob` ещё `UploadError`. Отказ сотрудника — это результат `cancelled` | Обработчик кнопки. Кнопка покажет отказ сама. Вне него `try`/`catch` |
 | `ctx.pachca` в функции | `PachcaError`, если отказала Пачка, или `Error` с полем `code`, если отказала платформа | `try`/`catch` в функции |
@@ -74,19 +74,7 @@ related:
 
 Ответ на вызов функции, открытой [внешнему API](/guides/apps/external-api). Тело отказа `{"error":"<код>","message":"<текст>"}`. Ошибки самой функции приходят с кодами из таблицы выше, `AppError` со своим кодом и статусом.
 
-| Код | Статус | Когда | Что делать |
-| --- | --- | --- | --- |
-| `unauthorized` | 401 | Токена нет, он отозван или выпущен в другом пространстве | Передать токен сотрудника в `Authorization: Bearer` |
-| `scope_required` | 403 | Токену не хватает скоупов, они названы в тексте | Выпустить токен с ними |
-| `consent_required` | 403 | Сотрудник не подтвердил права приложения | Открыть приложение в Пачке и нажать **Разрешить** |
-| `caller_forbidden` | 403 | У функции нет `callers.api` | Открыть её внешнему API |
-| `not_in_audience` | 403 | Сотруднику не открыто приложение или функция | Изменить аудиторию |
-| `unknown_function` | 404 | Функции нет или она внутренняя | Проверить имя в `GET /api` |
-| `method_not_allowed` | 405 | `GET` у функции, которая не `query` | Вызвать через `POST` |
-| `idempotency_in_progress` | 409 | Запрос с этим `Idempotency-Key` ещё выполняется | Повторить позже с тем же ключом |
-| `idempotency_conflict` | 422 | Этот `Idempotency-Key` уже был с другой функцией или аргументами | Взять новый ключ |
-| `rate_limited` | 429 | Слишком часто, срок в заголовке `Retry-After` | Повторить позже |
-| `unavailable` | 503 | Токен не удалось проверить | Повторить позже |
+<AppRef id="errors:api" />
 
 ## Соединение и экран
 
@@ -125,7 +113,7 @@ related:
 
 <AppRef id="errors:pachca" />
 
-У `uploadFile` и `saveFile` есть ещё коды из раздела [Файлы](#fayly). У обоих это `file_too_large`, `bad_filename` и `files_disabled`. У `uploadFile` также бывают `not_found` и `bad_uuid`, а у `saveFile` бывает `quota_exceeded`. Сбой передачи — это `upload_failed` и `save_failed`, после них повторите вызов.
+У `uploadFile` и `saveFile` есть ещё коды из раздела [Файлы](#fayly). У обоих это `file_too_large`, `bad_filename` и `files_disabled`. У `uploadFile` также бывают `not_found` и `bad_uuid`, а у `saveFile` бывает `quota_exceeded`. Ещё `saveFile` отказывает с `bad_id`, если `id` не целое число из поля `id` вложения, и с `bad_target`, если `target` не `pdf_preview`, `pdf_first_page`, `thumb` или `image`. Сбой передачи — это `upload_failed` и `save_failed`, после них повторите вызов.
 
 Превышение общих [лимитов API](/api/limits) — это `PachcaError` со статусом 429. Платформа такой запрос не повторяет, повтор делает ваш код.
 
@@ -166,7 +154,7 @@ related:
 | 404 | Вебхука с таким именем в текущей версии нет | Проверить имя экспорта функции `webhook` в адресе и загрузить версию |
 | 405 | Метод не POST. GET принимается только у функции с `verify` | Поменять метод в настройках сервиса |
 | 413 | Тело больше 32 КБ | Попросить сервис слать только номер события |
-| 429 | Превышена частота запросов или исчерпана квота базы данных или заданий. Время до повтора указано в заголовке `Retry-After` | Повторить позже |
+| 429 | Слишком много запросов к приложению (предел общий с вызовами экрана и API) или с одного адреса, либо исчерпана квота базы данных или заданий. Время до повтора указано в заголовке `Retry-After` | Повторить позже |
 | 503 | Секрет подписи не задан или не подходит под `key`, очередь заполнена или `verify` не ответил | Задать секрет, для очереди повторить позже |
 | 507 | База приложения заполнена | Удалить из базы ненужные записи |
 

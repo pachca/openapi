@@ -16,7 +16,8 @@ export interface ToolbarProps extends Base<HTMLDivElement> {
 
 /**
  * Строка над списком или таблицей: число записей и фильтры слева, переключатель в рамке и кнопки справа. Первая на экране остаётся наверху, пока список
- * прокручивается. Поиск в строку на фоне экрана не ставят: он стоит в шапке (`search` у `Page` или `head` у `SearchInput`) либо в `Card`.
+ * прокручивается. Поиск в строку не ставят, и в строку внутри `Card` тоже: поиск раздела стоит в шапке (`search` у `Page` или `head` у `SearchInput`), а поиск по
+ * карточке прямо в `Card`.
  *
  * ```tsx
  * <Toolbar count="24 заявки" actions={<Segments hideLabel label="Вид" value={view} onChange={setView} options={{ list: "Список", board: "Доска" }} />}>

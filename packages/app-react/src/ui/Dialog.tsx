@@ -61,7 +61,7 @@ export function Dialog({ title, onClose, children, actions, size = "md", classNa
         >
           <DialogScope handle={handle}>
             <div className="pui-dialog-header">
-              {/* Во весь экран рядом с кнопками Пачки «⋯ ✕» окно закрывает стрелка слева: второго крестика под крестиком Пачки нет.
+              {/* Во весь экран рядом с кнопкой Пачки в углу окно закрывает стрелка слева: своего крестика в углу нет.
                   Какая из двух кнопок видна, решают стили: окно меняет вид, когда сайдбар тянут шире */}
               <IconButton icon="chevron-left" label="Назад" className="pui-dialog-back" onClick={handle.close} />
               <BaseDialog.Title className="pui-dialog-title">{title}</BaseDialog.Title>

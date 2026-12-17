@@ -70,7 +70,7 @@ export interface PreviewReport {
 const LABELS: Record<Problem['kind'], string> = {
   overflow: 'шире экрана',
   clipped: 'за краем экрана',
-  covered: 'под кнопками Пачки',
+  covered: 'под кнопкой Пачки',
   console: 'ошибки на странице',
   missing: 'нет примера',
   sample: 'ошибки в примерах',
@@ -90,7 +90,7 @@ export function problemLine(p: Problem, width: number): string {
     case 'clipped':
       return `за краем экрана ${p.px} px, прокрутки нет: ${p.element}${quoted(p.text)}`;
     case 'covered':
-      return `под кнопками Пачки «⋯ ✕» в правом верхнем углу: ${p.element}${quoted(p.text)}. Оставьте угол свободным, размеры в --pachca-controls-*`;
+      return `под кнопкой Пачки в правом верхнем углу: ${p.element}${quoted(p.text)}. Оставьте угол свободным, размеры в --pachca-controls-*`;
     case 'console':
       return `ошибка на странице: ${p.message}${p.at ? ` ${p.at}` : ''}`;
     case 'missing':
@@ -100,7 +100,7 @@ export function problemLine(p: Problem, width: number): string {
     case 'refused':
       return p.code === 'unknown_function'
         ? `вызов ${p.name} отклонён: такой функции в приложении нет`
-        : `вызов ${p.name} отклонён: функция другого вида (query, mutation или action)`;
+        : `вызов ${p.name} отклонён: функция другого вида (query, mutation, action или job)`;
     case 'click':
       return p.candidates.length
         ? `шаг ${p.step}: нет кнопки «${p.label}». На экране: ${p.candidates.map((c) => `«${c}»`).join(', ')}`

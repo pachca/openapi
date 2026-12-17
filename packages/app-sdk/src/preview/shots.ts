@@ -271,7 +271,7 @@ async function framesCheck(shooter: Shooter): Promise<void> {
   }
 }
 
-/** Сайдбар и окно это Пачка на компьютере: кнопки «⋯ ✕» поверх угла. В мобильном приложении их нет. */
+/** Сайдбар и окно это Пачка на компьютере: её кнопка с иконкой приложения поверх угла. В мобильном приложении её нет. */
 function shotUrl(origin: string, shot: PlannedShot, theme: string, desktop: boolean): string {
   const base = origin.replace(/\/+$/, '');
   const query = `theme=${theme}${desktop ? `&controls=${controlsParam(DESKTOP_CONTROLS)}` : ''}`;
@@ -402,7 +402,7 @@ async function shootView(
       if (m.below > 0) view.notes.push(`ниже в прокрутке ещё ${m.below} px`);
       if (m.shifted)
         view.notes.push(
-          `экран начинается на ${m.shifted.px} px ниже, под кнопками Пачки «⋯ ✕»: первым стоит ${m.shifted.element}. Начните его строкой (Toolbar, Heading, вкладки, шапка карточки или календаря) или пометьте свою первую строку data-pachca-row, она останется наверху и отступит от кнопок`,
+          `экран начинается на ${m.shifted.px} px ниже, под кнопкой Пачки в углу: первым стоит ${m.shifted.element}. Начните его строкой (Toolbar, Heading, вкладки, шапка карточки или календаря) или пометьте свою первую строку data-pachca-row, она останется наверху и отступит от кнопки`,
         );
     } catch (e) {
       if (e instanceof CliError) throw e;

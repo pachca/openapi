@@ -1,4 +1,4 @@
-// Место кнопок Пачки «⋯ ✕» из адреса: читается при загрузке набора, раньше роутера приложения
+// Место кнопки Пачки в углу из адреса: читается при загрузке набора, раньше роутера приложения
 import "./internal/hostControls.js";
 
 // Экран и раскладка
@@ -14,6 +14,7 @@ export { Divider, type DividerProps } from "./Divider.js";
 // Текст
 export { Markdown, type MarkdownProps } from "./Markdown.js";
 export { ExpandableText, type ExpandableTextProps } from "./ExpandableText.js";
+export { plural } from "./internal/plural.js";
 
 // Действия
 export { Button, type ButtonProps } from "./Button.js";

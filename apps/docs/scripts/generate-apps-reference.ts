@@ -55,7 +55,8 @@ interface Texts {
       codes: Record<
         string,
         {
-          status?: number;
+          /** A list when the code comes with several statuses: `invalid_args` 400 and 413. */
+          status?: number | number[];
           when: string;
           todo: string;
           source?: 'platform' | 'client';
@@ -588,20 +589,26 @@ function errors() {
       problems.push(`${TEXTS}: errors.${group}: no such group in contract/errors.json`);
     const described = new Set<string>();
     for (const [name, e] of Object.entries(codes)) {
-      const key = e.contract ?? name;
+      // `contract: failed` is a code of this group, `contract: function.invalid_args` of another.
+      const [of, key] = e.contract?.includes('.')
+        ? (e.contract.split('.') as [string, string])
+        : [group, e.contract ?? name];
       if (e.source || platformOnly) {
-        if (e.source === 'platform' && known?.has(key)) {
+        if (e.source === 'platform' && inContract.get(of)?.has(key)) {
           problems.push(
             `${TEXTS}: errors.${group}.${name}: now in contract/errors.json, drop source`
           );
         }
         continue;
       }
-      described.add(key);
-      const status = (contract[group] as Record<string, number | string> | undefined)?.[key];
+      if (of === group) described.add(key);
+      const status = (contract[of] as Record<string, number | string> | undefined)?.[key];
+      const statuses = ([] as number[]).concat(e.status ?? 0);
       if (status === undefined) {
-        problems.push(`${TEXTS}: remove errors.${group}.${name} (not in contract/errors.json)`);
-      } else if (typeof status === 'number' && status !== (e.status ?? 0)) {
+        problems.push(
+          `${TEXTS}: remove errors.${group}.${name} (${of}.${key} not in contract/errors.json)`
+        );
+      } else if (typeof status === 'number' && !statuses.includes(status)) {
         problems.push(
           `${TEXTS}: errors.${group}.${name}: status is ${status} in contract/errors.json`
         );
@@ -617,19 +624,26 @@ function errors() {
       ['Код', ...(withStatus ? ['Статус'] : []), 'Когда', 'Что делать'],
       Object.entries(codes).map(([name, e]) => [
         code(name),
-        ...(withStatus ? [e.status ? String(e.status) : 'нет'] : []),
+        ...(withStatus ? [e.status ? [e.status].flat().join(', ') : 'нет'] : []),
         e.when,
         e.todo,
       ])
     );
   }
-  // `fatal` is a list, `gateway` repeats codes of the function group, `http` is
-  // what the platform itself answers: every code of the first two is described.
+  // A group without its own table repeats codes of the others (`gateway`, `access`) or is what
+  // the platform answers by itself (`http`), and `fatal` is a list: each of their codes is
+  // described in some group or known to be internal.
   const all = new Set(Object.values(texts.errors).flatMap((g) => Object.keys(g.codes)));
-  for (const key of [...(contract.fatal as string[]), ...(inContract.get('gateway') ?? [])]) {
+  const rest: [string, string][] = [
+    ...(contract.fatal as string[]).map((key): [string, string] => ['fatal', key]),
+    ...[...inContract]
+      .filter(([group]) => !(group in texts.errors))
+      .flatMap(([group, keys]) => [...keys].map((key): [string, string] => [group, key])),
+  ];
+  for (const [group, key] of rest) {
     if (!all.has(key) && !texts.errorsInternal.includes(key)) {
       problems.push(
-        `${TEXTS}: add ${key} to errors or errorsInternal (new in contract/errors.json)`
+        `${TEXTS}: add ${key} to errors or errorsInternal (new in group ${group} of contract/errors.json)`
       );
     }
   }
@@ -676,10 +690,9 @@ function signatures() {
 // ---- components -------------------------------------------------------------
 
 const UI = path.join(PACKAGES, 'app-react/src/ui');
-const FIELDS = '/guides/apps/components-forms#obschie-svoystva-poley';
 /**
- * Types of src/ui/internal that several components share: one block each, not a table in every
- * component. Only what index.ts exports: the rest of these files is for the library itself.
+ * Types of src/ui/internal that several components share. Only what index.ts exports: the rest
+ * of these files is for the library itself.
  */
 const SHARED = [
   'internal/options.ts',
@@ -688,16 +701,17 @@ const SHARED = [
   'internal/schedule.ts',
 ];
 
-/** A cell of a table ends without a period, as the other tables of the section. */
-const sentences = (text: string) => text.replace(/\.$/, '');
-
-/** Text and tags of the JSDoc of a declaration. */
-function doc(node: ts.Node): { text: string; preset?: string } {
+/** Text of the JSDoc of a declaration. */
+function doc(node: ts.Node): string {
   const comment = ts.getJSDocCommentsAndTags(node).find(ts.isJSDoc);
-  const text = ts.getTextOfJSDocComment(comment?.comment) ?? '';
-  const preset = ts.getJSDocTags(node).find((t) => t.tagName.text === 'default');
-  const value = ts.getTextOfJSDocComment(preset?.comment)?.trim();
-  return { text: text.trim(), ...(value ? { preset: value } : {}) };
+  return (ts.getTextOfJSDocComment(comment?.comment) ?? '').trim();
+}
+
+/** The `.d.ts` of the package shows the JSDoc as prose: `<` and `{` belong in backticks there. */
+function markupOutside(text: string, where: string, name: string) {
+  if (/[<{]/.test(text.replace(/`[^`]*`/g, ''))) {
+    problems.push(`${where}: JSDoc of ${name} has < or { outside backticks`);
+  }
 }
 
 /** A type as the author reads it: an alias of the library is shown by its value. */
@@ -714,76 +728,22 @@ function typeText(type: ts.TypeNode | undefined, file: ts.SourceFile): string {
   return text;
 }
 
-/** A default of `@default`: a value is code, a phrase with code inside stays text. */
-const presetCell = (preset: string) =>
-  !preset.includes('`') && (/^"[^"]*"$/.test(preset) || !/[а-яё]/i.test(preset))
-    ? code(preset)
-    : preset;
-
-/** Parts of a type at the top level: `a | (b | c)` gives `a` and `(b | c)`. */
-function topLevel(text: string, separator: string): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let from = 0;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if ('([{<'.includes(ch)) depth++;
-    else if (')]}>'.includes(ch) && text[i - 1] !== '=') depth--;
-    else if (depth === 0 && text.startsWith(separator, i)) {
-      parts.push(text.slice(from, i).trim());
-      from = i + separator.length;
-    }
+/** Every property of an interface has a JSDoc: the author reads it in the `.d.ts` of the package. */
+function checkProps(node: ts.InterfaceDeclaration, where: string) {
+  for (const m of node.members.filter(ts.isPropertySignature)) {
+    const name = `${node.name.text}.${m.name.getText()}`;
+    const text = doc(m);
+    if (!text) problems.push(`${where}: ${name} has no JSDoc`);
+    markupOutside(text, where, name);
   }
-  return [...parts, text.slice(from).trim()].filter(Boolean);
 }
 
 /**
- * A type for a narrow table: every variant of a union is its own code, so the
- * cell wraps between them. Two call signatures of an object type likewise.
+ * The types a property takes that the component's own file declares (columns of a table, items
+ * of a menu), checked as the properties themselves. Shared types are checked once, in components().
  */
-function typeCell(text: string): string {
-  const calls = /^\{(.*);\s*\}$/.exec(text);
-  if (calls) return topLevel(calls[1], ';').map(code).join(' или ');
-  // An arrow at the top level makes the whole text one function: a union after it is its result.
-  if (topLevel(text, '=>').length > 1) return code(text);
-  return topLevel(text, ' | ').map(code).join(' | ');
-}
-
-/**
- * Properties of an interface in two columns, so that a narrow page needs no scroll:
- * the name with `?` when it may be left out, as in the signatures of the hooks, then
- * what it sets, its type and the default.
- */
-function propsTable(
-  node: ts.InterfaceDeclaration,
-  file: ts.SourceFile,
-  where: string,
-  first = 'Свойство'
-): string {
-  const rows = node.members.filter(ts.isPropertySignature).map((m) => {
-    const name = m.name.getText(file);
-    const { text, preset } = doc(m);
-    if (!text) problems.push(`${where}: ${node.name.text}.${name} has no JSDoc`);
-    if (/[<{]/.test(text.replace(/`[^`]*`/g, ''))) {
-      problems.push(`${where}: JSDoc of ${node.name.text}.${name} has < or { outside backticks`);
-    }
-    const about = [
-      sentences(text),
-      `Тип ${typeCell(typeText(m.type, file))}`,
-      ...(preset ? [`по умолчанию ${presetCell(preset)}`] : []),
-    ];
-    return [code(m.questionToken ? `${name}?` : name), `${about[0]}. ${about.slice(1).join(', ')}`];
-  });
-  return rows.length > 0 ? table([first, 'Что задаёт'], rows) : '';
-}
-
-/**
- * Tables of the types a property takes that the component's own file declares:
- * columns of a table, items of a menu. Shared types have their own block.
- */
-function partsOf(node: ts.InterfaceDeclaration, file: ts.SourceFile, where: string): string[] {
+function checkParts(node: ts.InterfaceDeclaration, file: ts.SourceFile, where: string) {
   const seen = new Set<string>([node.name.text]);
-  const parts: string[] = [];
   const visit = (types: string[]) => {
     for (const name of types.flatMap((t) => t.match(/\b[A-Z]\w+\b/g) ?? [])) {
       if (seen.has(name)) continue;
@@ -794,16 +754,11 @@ function partsOf(node: ts.InterfaceDeclaration, file: ts.SourceFile, where: stri
       );
       if (!own) continue;
       if (ts.isTypeAliasDeclaration(own)) {
-        const value = own.type.getText(file).replace(/\s+/g, ' ');
-        const { text } = doc(own);
-        if (/[<{]/.test(text.replace(/`[^`]*`/g, ''))) {
-          problems.push(`${where}: JSDoc of ${name} has < or { outside backticks`);
-        }
-        parts.push([`${code(name)} это ${code(value)}.`, ...(text ? [text] : [])].join(' '));
-        visit([value]);
+        markupOutside(doc(own), where, name);
+        visit([own.type.getText(file).replace(/\s+/g, ' ')]);
         continue;
       }
-      parts.push(`Поля ${code(name)}:`, propsTable(own, file, where, 'Поле'));
+      checkProps(own, where);
       visit(own.members.filter(ts.isPropertySignature).map((m) => typeText(m.type, file)));
     }
   };
@@ -812,7 +767,6 @@ function partsOf(node: ts.InterfaceDeclaration, file: ts.SourceFile, where: stri
   visit(
     (node.typeParameters ?? []).flatMap((p) => (p.constraint ? [p.constraint.getText(file)] : []))
   );
-  return parts;
 }
 
 /** Names of the icons: the keys of ICONS in src/ui/icons.ts. */
@@ -822,23 +776,21 @@ function iconNames(): string[] {
 }
 
 /**
- * The line that sends a field to the shared properties: `extends FieldBase` gets all of them,
- * `extends Omit<FieldBase, "a" | "b">` all but the ones it leaves out, named after «кроме».
- * Any other form of `FieldBase` in `extends` fails the run: the line would promise properties
- * the component does not have.
+ * A field takes the shared properties of FieldBase in one of two forms: `extends FieldBase` or
+ * `extends Omit<FieldBase, "a" | "b">`. Any other form fails the run, and a left out property
+ * FieldBase does not have is a problem: the `.d.ts` would promise what the field has not.
  */
-function fieldBaseLine(
+function checkFieldBase(
   props: ts.InterfaceDeclaration,
   file: ts.SourceFile,
   where: string,
   fieldBase: ts.InterfaceDeclaration
-): string | undefined {
+) {
   const types = props.heritageClauses?.flatMap((h) => [...h.types]) ?? [];
   const parent = types.find((t) => /\bFieldBase\b/.test(t.getText(file)));
-  if (!parent) return undefined;
-  const line = `И [общие свойства полей](${FIELDS})`;
+  if (!parent) return;
   const name = parent.expression.getText(file);
-  if (name === 'FieldBase' && !parent.typeArguments) return `${line}.`;
+  if (name === 'FieldBase' && !parent.typeArguments) return;
   const [base, keys, ...rest] = parent.typeArguments ?? [];
   const form = `${props.name.text} extends FieldBase or Omit<FieldBase, "…" | "…">`;
   if (
@@ -860,22 +812,21 @@ function fieldBaseLine(
     if (!own.has(key))
       problems.push(`${where}: ${props.name.text} omits ${key}, FieldBase has no such property`);
   }
-  return `${line}, кроме ${omitted.map(code).join(', ')}.`;
 }
 
 /**
- * The JSDoc of every public component and function of src/ui, checked as the reference of a component
- * would print it. The pages show no reference of the components: the properties live in the `.d.ts` of the
- * package, and `check-apps` checks that the table of the page «Компоненты» names every component.
+ * The JSDoc of every public component and function of src/ui and of the types they take. The pages
+ * show no reference of the components: the properties live in the `.d.ts` of the package, and
+ * `check-apps` checks that the table of the page «Компоненты» names every component. The page
+ * gets one block, the names of the icons, which the `.d.ts` keeps in a type nobody reads.
  */
 function components() {
-  const ui: Record<string, string> = {};
   const repo = path.resolve(DOCS, '../..');
   const index = sourceFile(path.join(UI, 'index.ts'));
   const field = sourceFile(path.join(UI, 'internal/field.tsx'));
   const fieldBase = interfaceOf(field, 'FieldBase');
   for (const s of index.statements) {
-    // Импорт без имён загружает модуль ради его действия (место кнопок Пачки), в справке его нет
+    // Импорт без имён загружает модуль ради его действия (место кнопки Пачки в углу), в справке его нет
     if (ts.isImportDeclaration(s) && !s.importClause) continue;
     if (!ts.isExportDeclaration(s) || !s.exportClause || !ts.isNamedExports(s.exportClause)) {
       missing('only `export { … } from "./…"`', index);
@@ -895,22 +846,10 @@ function components() {
       );
       if (!fn) missing(`function ${e.name.text}`, file);
       const title = e.name.text;
-      const { text } = doc(fn);
+      const text = doc(fn);
       if (!text) problems.push(`${where}: ${title} has no JSDoc`);
-      const [first, ...example] = text.split(/\n\s*\n/);
-      // The first paragraph goes into the prose of the page: MDX would read `<` and `{` there as markup.
-      // The example paragraphs go into a code block.
-      if (/[<{]/.test(first.replace(/`[^`]*`/g, ''))) {
-        problems.push(`${where}: JSDoc of ${title} has < or { outside backticks`);
-      }
-      // A long example at the end of the sentence does not wrap: it goes below as code.
-      const tail = /:\s*`([^`]{40,})`\.?$/.exec(first.replace(/\s*\n\s*/g, ' '));
-      const about = first.replace(/\s*\n\s*/g, ' ');
-      const parts = [tail ? `${about.slice(0, tail.index)}.` : about];
-      if (tail) example.unshift(tail[1]);
-      if (example.length > 0) parts.push(fence('tsx', dedented(example.join('\n\n'))));
-      // A function is called, so its signature comes first: `confirm(options)`, `useForm(initial)`.
-      if (!/^[A-Z]/.test(title)) parts.push(fence('ts', printed(file, title)!));
+      // The first paragraph is the description, the others are an example in code.
+      markupOutside(text.split(/\n\s*\n/)[0], where, title);
       const returned =
         fn.type && ts.isTypeReferenceNode(fn.type) ? fn.type.typeName.getText(file) : '';
       const props = file.statements.find(
@@ -925,20 +864,16 @@ function components() {
           ts.isInterfaceDeclaration(d) && d.name.text === returned
       );
       if (props) {
-        const rows = propsTable(props, file, where);
-        if (rows) parts.push(rows);
-        parts.push(...partsOf(props, file, where));
-        const shared = fieldBaseLine(props, file, where, fieldBase);
-        if (shared) parts.push(shared);
+        checkProps(props, where);
+        checkParts(props, file, where);
+        checkFieldBase(props, file, where, fieldBase);
       } else if (result) {
-        parts.push(`Что возвращает, ${code(returned)}:`, propsTable(result, file, where, 'Поле'));
+        checkProps(result, where);
       }
-      if (title === 'Icon') parts.push(`Имена значков: ${iconNames().map(code).join(', ')}.`);
-      ui[`ui:${title}`] = parts.join('\n\n');
     }
   }
-  ui['ui:fields'] = propsTable(fieldBase, field, path.relative(repo, field.fileName));
-  // Shared types of the fields, the charts and the calendars: a block each.
+  checkProps(fieldBase, path.relative(repo, field.fileName));
+  // Shared types of the fields, the charts and the calendars.
   const published = new Set(
     index.statements.flatMap((s) =>
       ts.isExportDeclaration(s) && s.exportClause && ts.isNamedExports(s.exportClause)
@@ -949,52 +884,17 @@ function components() {
   for (const f of SHARED) {
     const shared = sourceFile(path.join(UI, f));
     const where = path.relative(repo, shared.fileName);
-    const heads = new Set<string>();
-    let first = '';
     for (const d of shared.statements) {
-      if (!ts.isInterfaceDeclaration(d) || !published.has(d.name.text)) continue;
-      const exported = ts.getModifiers(d)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
-      if (!exported) continue;
-      const alias = shared.statements.find(
-        (a): a is ts.TypeAliasDeclaration =>
-          ts.isTypeAliasDeclaration(a) &&
-          new RegExp(`\\b${d.name.text}\\b`).test(a.type.getText(shared))
-      );
-      const head = alias
-        ? `${code(alias.name.text)} это ${code(alias.type.getText(shared).replace(/\s+/g, ' '))}. Поля ${code(d.name.text)}:`
-        : `Поля ${code(d.name.text)}:`;
-      if (alias) heads.add(alias.name.text);
-      first ||= `ui:${d.name.text}`;
-      ui[`ui:${d.name.text}`] = [head, propsTable(d, shared, where, 'Поле')].join('\n\n');
-    }
-    // The other public types of the file go under its first block: `ChartTone`, `ChartFormat`.
-    for (const a of shared.statements) {
-      if (
-        !first ||
-        !ts.isTypeAliasDeclaration(a) ||
-        !published.has(a.name.text) ||
-        heads.has(a.name.text)
-      ) {
-        continue;
+      if (ts.isInterfaceDeclaration(d) && published.has(d.name.text)) {
+        const exported = ts.getModifiers(d)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+        if (exported) checkProps(d, where);
+      } else if (ts.isTypeAliasDeclaration(d) && published.has(d.name.text)) {
+        markupOutside(doc(d), where, d.name.text);
       }
-      const { text } = doc(a);
-      if (/[<{]/.test(text.replace(/`[^`]*`/g, ''))) {
-        problems.push(`${where}: JSDoc of ${a.name.text} has < or { outside backticks`);
-      }
-      const value = a.type.getText(shared).replace(/\s+/g, ' ');
-      ui[first] +=
-        `\n\n${[`${code(a.name.text)} это ${code(value)}.`, ...(text ? [text] : [])].join(' ')}`;
     }
   }
+  blocks['ui:icon-names'] = iconNames().map(code).join(', ');
 }
-
-const dedented = (text: string): string => {
-  const lines = text.split('\n');
-  const indent = Math.min(
-    ...lines.filter((l) => l.trim()).map((l) => l.length - l.trimStart().length)
-  );
-  return lines.map((l) => l.slice(indent)).join('\n');
-};
 
 // ---- code of the pages ------------------------------------------------------
 

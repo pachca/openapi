@@ -35,7 +35,7 @@ export const STARTER = [
   { title: "Доступ к системе", emoji: "🔑", hint: "Напишите, к чему и зачем", dates: false, sum: false },
 ];
 
-const plural = (n: number, one: string, few: string, many: string): string => {
+const wordFor = (n: number, one: string, few: string, many: string): string => {
   const tens = n % 100;
   const ones = n % 10;
   return tens > 10 && tens < 20 ? many : ones === 1 ? one : ones > 1 && ones < 5 ? few : many;
@@ -49,7 +49,7 @@ export function facts(r: { startsOn?: string; endsOn?: string; sum?: number }): 
   const parts: string[] = [];
   if (r.startsOn && r.endsOn) {
     const days = daysIn(r.startsOn, r.endsOn);
-    parts.push(`${period(r.startsOn, r.endsOn)}, ${days} ${plural(days, "день", "дня", "дней")}`);
+    parts.push(`${period(r.startsOn, r.endsOn)}, ${days} ${wordFor(days, "день", "дня", "дней")}`);
   }
   if (r.sum !== undefined) parts.push(rubles(r.sum));
   return parts.join(" · ");

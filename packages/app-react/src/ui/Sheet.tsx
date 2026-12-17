@@ -98,7 +98,7 @@ export function Sheet({ title, description, onClose, heading, headingDescription
         >
           <DialogScope handle={scope}>
             <div className="pui-sheet-header">
-              {/* Не крестик: крестик в углу у Пачки, он закрывает всё приложение. Со стрелкой «Назад» только она */}
+              {/* Не крестик, а значок «Скрыть панель» слева от заголовка: правый угол у шапки занят кнопкой Пачки. Со стрелкой «Назад» только она */}
               {onBack ? (
                 <IconButton icon="chevron-left" label="Назад" className="pui-sheet-back" onClick={() => leave(onBack)} />
               ) : (

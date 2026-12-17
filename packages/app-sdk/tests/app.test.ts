@@ -116,3 +116,63 @@ test('db ставится таблицам, вебхукам и событиям
   expect(builtDb({ 'a.on': { kind: 'pachcaEvent', event: 'message.new' } }, [])).toBe(true);
   expect(builtDb({ 'h.x': { kind: 'webhook' } }, [])).toBe(true);
 });
+
+describe('пределы на всё приложение', () => {
+  const action = (fetch: string[]): BuiltFunction => ({ kind: 'action', docs: 'Ходит', callers: { ui: true }, fetch });
+  const hook = (secret: string): BuiltFunction => ({ kind: 'webhook', docs: 'Заказы', webhook: { signature: { header: 'X-Signature', secret, value: '{hex}' } } });
+  const hosts = (from: number, n: number) => Array.from({ length: n }, (_, i) => `h${from + i}.example.com`);
+  const problems = (app: BuiltApp) => artifactProblems(app, fixture.tables);
+
+  test('прокси один: у одного подключения проходит, у двух отказ с одним именем секрета и с разными', () => {
+    const tg = { secret: 'TG_TOKEN', path: '/bot{key}', proxy: 'PROXY_URL' };
+    const functions = { 'a.send': action(['api.telegram.org', 'b.example.com']) };
+    expect(problems({ functions, connections: { 'api.telegram.org': tg, 'b.example.com': { secret: 'B_KEY', header: 'X-Key' } } })).toEqual([]);
+    const refusal = 'прокси у приложения один, и указать его можно только у одного подключения, а proxy стоит у подключений api.telegram.org, b.example.com';
+    for (const proxy of ['PROXY_URL', 'OTHER_PROXY']) {
+      expect(problems({ functions, connections: { 'api.telegram.org': tg, 'b.example.com': { secret: 'B_KEY', header: 'X-Key', proxy } } })).toEqual([refusal]);
+    }
+  });
+
+  test('прокси не повторяет ключ другого подключения и секрет подписи вебхука', () => {
+    const functions = { 'a.send': action(['api.telegram.org', 'b.example.com']) };
+    const connections = { 'api.telegram.org': { secret: 'TG_TOKEN', path: '/bot{key}', proxy: 'B_KEY' }, 'b.example.com': { secret: 'B_KEY', header: 'X-Key' } };
+    expect(problems({ functions, connections })).toEqual(['подключение api.telegram.org: прокси B_KEY уже ключ подключения b.example.com, для прокси нужен свой секрет']);
+    const signed = { functions: { ...functions, 'hooks.orders': hook('PROXY_URL') }, connections: { ...connections, 'api.telegram.org': { ...connections['api.telegram.org'], proxy: 'PROXY_URL' } }, db: true };
+    expect(problems(signed)).toEqual(['hooks.orders: секрет PROXY_URL уже у подключения api.telegram.org, для подписи нужен свой']);
+  });
+
+  test('прокси с именем ключа своего подключения: один отказ, без «уже ключ подключения»', () => {
+    const functions = { 'a.send': action(['api.telegram.org']) };
+    const connections = { 'api.telegram.org': { secret: 'TG_TOKEN', path: '/bot{key}', proxy: 'TG_TOKEN' } };
+    expect(problems({ functions, connections })).toEqual(['подключение api.telegram.org: для прокси нужен свой секрет, не ключ подключения']);
+  });
+
+  test('подключений больше 20: один отказ, хосты этих подключений не дают второго', () => {
+    const many = hosts(0, 21);
+    const connections = Object.fromEntries(many.map((h) => [h, {}]));
+    expect(problems({ functions: { 'a.run': action(many) }, connections })).toEqual(['подключений больше 20']);
+  });
+
+  test('внешних хостов не больше 20: fetch функций, подключения и коннекторы считаются вместе, без повторов', () => {
+    const app = (extra: number): BuiltApp => ({
+      functions: { 'a.one': action(hosts(0, 8)), 'a.two': action([...hosts(4, 8), 'api.example.com']), 'a.three': action(['sentry.example.com']) },
+      connections: { 'api.example.com': { secret: 'API_KEY', header: 'Authorization' }, ...Object.fromEntries(hosts(100, extra).map((h) => [h, {}])) },
+      connectors: { sentry: { hosts: ['sentry.example.com', ...hosts(12, 4)], scopes: [] } },
+    });
+    // 12 хостов fetch, api.example.com, 5 у коннектора и подключения без ключа
+    expect(problems(app(2))).toEqual([]);
+    expect(problems(app(3))).toEqual(['внешних хостов больше 20: хосты fetch функций, подключений и коннекторов вместе']);
+  });
+
+  test('секретов не больше 20: ключи подключений, прокси и подписи вебхуков считаются вместе', () => {
+    const headers = (n: number) => Array.from({ length: n }, (_, i) => ({ header: `X-Key-${i}`, secret: `KEY_${i}` }));
+    const app = (keys: number): BuiltApp => ({
+      functions: { 'a.run': action(['bi.example.com']), 'hooks.orders': hook('ORDERS_SECRET'), 'hooks.refunds': hook('ORDERS_SECRET') },
+      connections: { 'bi.example.com': { headers: headers(keys), proxy: 'PROXY_URL' } },
+      db: true,
+    });
+    expect(problems(app(18))).toEqual([]);
+    expect(problems(app(19))).toEqual(['секретов больше 20: ключи подключений, прокси и подписи вебхуков считаются вместе']);
+    expect(problems(app(21))).toEqual(['ключей подключений больше 20']);
+  });
+});

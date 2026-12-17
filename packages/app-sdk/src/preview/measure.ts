@@ -56,7 +56,7 @@ export interface Measured {
   /** `(pointer: coarse)` и `(hover: none)` одновременно. */
   touch: boolean;
   problems: (Offender | Covered)[];
-  /** Экран без шапки сдвинут вниз под кнопки Пачки: первым стоит блок, который не умеет от них отступить. */
+  /** Экран без шапки сдвинут вниз под кнопку Пачки в углу: первым стоит блок, который не умеет от неё отступить. */
   shifted?: { px: number; element: string };
   /** Внутренние прокрутки по ширине (доска, переключатель, таблица): заметки. */
   scrollers: string[];
@@ -315,7 +315,7 @@ function measurePage(scrollerSelectors: string[]): Measured {
   for (const [p, px] of pageOver) if (!hits.some((h) => h.page === p)) over.push({ kind: 'overflow', px: Math.round(px), element: describe(p) });
   const top = (list: Offender[]) => list.map((o, i) => ({ o, i })).sort((a, b) => b.o.px - a.o.px || a.i - b.i).slice(0, 3).map((x) => x.o);
 
-  // Кнопки Пачки «⋯ ✕» поверх угла (`--pachca-controls-*` на html): кнопка или ссылка приложения под ними не нажимается
+  // Кнопка Пачки поверх угла (`--pachca-controls-*` на html): кнопка или ссылка приложения под ней не нажимается
   const covered: Covered[] = [];
   const px = (name: string) => parseFloat(getComputedStyle(de).getPropertyValue(`--pachca-controls-${name}`));
   const zone = { top: px('top'), right: W - px('right'), width: px('width'), height: px('height') };
@@ -340,7 +340,7 @@ function measurePage(scrollerSelectors: string[]): Measured {
       const text = (el.getAttribute('aria-label') ?? '').trim() || textOf(el);
       covered.push(text ? { kind: 'covered', element: describe(el), text } : { kind: 'covered', element: describe(el) });
     }
-    // И текст: заголовок или подпись под кнопками не прочитать
+    // И текст: заголовок или подпись под кнопкой не прочитать
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = texts.nextNode(); node && covered.length < 3; node = texts.nextNode()) {
       const el = node.parentElement;
@@ -364,7 +364,7 @@ function measurePage(scrollerSelectors: string[]): Measured {
     }
   }
 
-  // Экран без шапки, который начинается ниже кнопок Пачки: пустая полоса сверху. Пустое состояние и загрузка стоят по центру, их не называем
+  // Экран без шапки, который начинается ниже кнопки Пачки: пустая полоса сверху. Пустое состояние и загрузка стоят по центру, их не называем
   let shifted: Measured['shifted'];
   let column = document.querySelector('.pui-page:not(.pui-page-inside) > .pui-page-body > .pui-page-column');
   if (column && Number.isFinite(zone.height) && zone.height > 0 && !column.closest('.pui-page')?.querySelector(':scope > .pui-page-head')) {

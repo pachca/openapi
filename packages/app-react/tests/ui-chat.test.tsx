@@ -720,7 +720,7 @@ test("MessageList: день, ушедший под верх ленты, поме
   expect(css).toContain(".pui-scroller-box[data-scrolling] .pui-scroller-day[data-stuck] > .pui-marker:not(.pui-marker-primary) { visibility: visible; opacity: 1; transition-delay: 0s; }");
 });
 
-test("Gallery и Lightbox в узком окне: нечётная последняя картинка во весь ряд, крестик просмотра слева от кнопок Пачки", () => {
+test("Gallery и Lightbox в узком окне: нечётная последняя картинка во весь ряд, крестик просмотра слева от кнопки Пачки", () => {
   const css = readFileSync("src/ui/css/78-chat.css", "utf8");
   expect(css).toContain(".pui-gallery-grid > .pui-gallery-item:last-child:nth-child(odd) { grid-column: span 2; aspect-ratio: auto; height: calc((100cqw - 8px) / 2); }");
   expect(css).toMatch(/:root\[data-pachca-controls\] \.pui-lightbox \.pui-lightbox-close \{ top: [^;]+; right: auto; left: max\(20px, env\(safe-area-inset-left\)\); \}/);

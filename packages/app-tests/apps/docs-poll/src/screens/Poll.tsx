@@ -29,7 +29,7 @@ import {
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import type { Id } from "@pachca/app-sdk/server";
 import { api } from "../../_generated/api";
-import { plural } from "../../shared/dates";
+import { wordFor } from "../../shared/dates";
 import { LIMITS } from "../../shared/limits";
 import { deadline, moment, term, useNow } from "../time";
 import { Deadline } from "./Deadline";
@@ -38,12 +38,12 @@ import { Share } from "./Share";
 type Data = NonNullable<ReturnType<typeof useQuery<typeof api.polls.get>>>;
 type View = "answers" | "tags" | "days";
 
-const votes = (n: number) => `${n} ${plural(n, "голос", "голоса", "голосов")}`;
+const votes = (n: number) => `${n} ${wordFor(n, "голос", "голоса", "голосов")}`;
 /** Кого ждём: «троих», кому напомнить: «троим». */
 const WHOM = ["", "одного", "двоих", "троих", "четверых"];
 const TO = ["", "одному", "двоим", "троим", "четверым"];
-const waitFor = (n: number) => WHOM[n] ?? `${n} ${plural(n, "участника", "участников", "участников")}`;
-const remindTo = (n: number) => TO[n] ?? `${n} ${plural(n, "участнику", "участникам", "участникам")}`;
+const waitFor = (n: number) => WHOM[n] ?? `${n} ${wordFor(n, "участника", "участников", "участников")}`;
+const remindTo = (n: number) => TO[n] ?? `${n} ${wordFor(n, "участнику", "участникам", "участникам")}`;
 
 /** Итог словами: кто победил, верно ли ответил сотрудник. */
 function Verdict({ poll, names }: { poll: Data; names: string[] }) {
@@ -300,7 +300,7 @@ export function PollScreen() {
         }
       >
         <Card>
-          {/* Автор и меню опроса одной строкой, как у записи в ленте: «⋯» в шапке встало бы вплотную к кнопкам Пачки «⋯ ✕» */}
+          {/* Автор и меню опроса одной строкой, как у записи в ленте: «⋯» в шапке встало бы вплотную к кнопке Пачки в углу */}
           <Row justify="between" align="start" wrap={false}>
             <Person name={poll.author.name} src={poll.author.src} description={moment(poll.created)} />
             {extra.length > 0 && <Menu label="Что ещё сделать с опросом" items={extra} />}

@@ -2464,11 +2464,17 @@ function generateAppsSectionLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>
   c += `[Родительский индекс](${SITE_URL}/llms.txt)\n\n`;
 
   c += '## С чего начать агенту\n\n';
+  c +=
+    '0. Путь от просьбы до приложения у коллег ведёт скилл pachca-apps, экраны скилл pachca-apps-design. ' +
+    'Если их нет среди твоих скиллов, прочитай их: ' +
+    `[pachca-apps](${SITE_URL}/.well-known/skills/pachca-apps/SKILL.md) и ` +
+    `[pachca-apps-design](${SITE_URL}/.well-known/skills/pachca-apps-design/SKILL.md). ` +
+    `Поставить их можно командой \`npx skills add ${SITE_URL} -g -a <программа> -y\`.\n`;
   c += `1. Сверь задачу с [Возможности и ограничения](${SITE_URL}/guides/apps/capabilities.md) до кода.\n`;
   c +=
     '2. Выбери готовое приложение по главному экрану: канбан, календарь, опрос, доска со стикерами или заявки с согласованием. ' +
     'Какие есть и что делают — ' +
-    `[Примеры и приёмы](${SITE_URL}/guides/apps/examples.md).\n`;
+    `[Готовые приложения](${SITE_URL}/guides/apps/examples.md).\n`;
   c +=
     '3. Создай папку из него: `npm create @pachca/app@latest <папка> -- --from <имя> --name "<Название>"` ' +
     '(имена печатает `npm create @pachca/app@latest -- --list`). Ни одно не подходит — та же команда без `--from` создаёт простое приложение с заметками, переделай его.\n';
@@ -2477,15 +2483,18 @@ function generateAppsSectionLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>
   c +=
     '6. Смотри экраны снимками: `npx pachca-app preview --shots`. Функции не выполняются, ответы берутся из `preview.ts`. ' +
     'Исправь всё, что назвал отчёт, до кода выхода 0, потом открой PNG изменённых экранов — ' +
-    `[Просмотр на компьютере](${SITE_URL}/guides/apps/preview.md).\n`;
+    `[Экраны до загрузки](${SITE_URL}/guides/apps/preview.md).\n`;
   c +=
     '7. Загружай: `npx pachca-app ship`. Новое приложение открывает только автор, поэтому первую версию грузи сразу рабочей. ' +
     'Код выхода 4 — нужно согласие человека на права: покажи список и повтори команду из вывода после его «да». ' +
     'Копия (`--mode staging`) нужна, когда приложением уже пользуются, а правка рискованная — ' +
     `[Версии и копии](${SITE_URL}/guides/apps/versions.md).\n\n`;
   c +=
-    '**Только человек:** вход в CLI, согласие на права, значения секретов, доступ коллегам, `--force`, ' +
-    `удаление приложения. Подробнее — [Работа с агентом](${SITE_URL}/guides/apps/agents.md).\n\n`;
+    '**Решает человек, агент выполняет после его «да»:** согласие на права, кому открыть приложение и кто в аудиториях функций, ' +
+    '`--listed`, `--force`, удаление (`pachca_delete_app` только по прямой просьбе). ' +
+    '**Только руками человека:** вход в CLI, значения секретов и OAuth-клиента коннектора, бот в чатах (добавляет автор приложения), ' +
+    '`npx pachca-app delete`. ' +
+    `Подробнее — [Работа с агентом](${SITE_URL}/guides/apps/agents.md).\n\n`;
 
   for (const section of APPS_SECTIONS) {
     c += `## ${section.title}\n`;

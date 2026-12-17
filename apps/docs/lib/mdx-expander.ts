@@ -302,15 +302,68 @@ function maskFences(content: string): { text: string; restore: (text: string) =>
   };
 }
 
+/**
+ * Tabs that hold nothing but one screenshot each, with an alt that only names the
+ * tab («Пример компонента Page» under «Page»), tell an agent nothing the text around
+ * them does not, and on the components page they were a hundred lines of it. The `.md`
+ * leaves them out. Alts that describe the picture keep the tabs, as on the overview.
+ */
+function isBareScreenshotTabs(inner: string): boolean {
+  const tabs = [...inner.matchAll(/<Tab\s+label="([^"]+)">([\s\S]*?)<\/Tab>/g)];
+  if (tabs.length < 2 || inner.replace(/<Tab\s+label="[^"]+">[\s\S]*?<\/Tab>/g, '').trim()) {
+    return false;
+  }
+  const alts = new Set<string>();
+  for (const [, label, body] of tabs) {
+    const card = /^\s*<ImageCard\s([\s\S]*?)\/>\s*$/.exec(body);
+    if (!card || /\b(?:caption|hint)="/.test(card[1])) return false;
+    alts.add((card[1].match(/alt="([^"]*)"/)?.[1] ?? '').replace(label, '').trim());
+  }
+  return alts.size === 1;
+}
+
+/**
+ * A table aligned by spaces in the source is padded to its longest cell, and on some
+ * pages that was a third of the `.md`. GFM needs no alignment: one space at each side
+ * of a cell and three dashes in the delimiter row. Code blocks are masked by now, so
+ * a table inside one stays as written, and the indent of a table in a list stays too.
+ */
+function compactTables(text: string): string {
+  const lines = text.split('\n');
+  const row = /^\s*\|.*\|\s*$/;
+  const delimiter = /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/;
+  const compact = (line: string, cells: (body: string) => string) => {
+    const indent = line.match(/^\s*/)![0];
+    return indent + cells(line.slice(indent.length));
+  };
+  for (let i = 0; i + 1 < lines.length; i++) {
+    if (!row.test(lines[i]) || !delimiter.test(lines[i + 1])) continue;
+    lines[i + 1] = compact(lines[i + 1], (body) =>
+      body.replace(/\|\s*(:?)-+(:?)\s*(?=\|)/g, '| $1---$2 ')
+    );
+    let end = i;
+    for (; end < lines.length && row.test(lines[end]); end++) {
+      if (end === i + 1) continue;
+      lines[end] = compact(lines[end], (body) =>
+        body.replace(/ {2,}\|/g, ' |').replace(/\| {2,}/g, '| ')
+      );
+    }
+    i = end - 1;
+  }
+  return lines.join('\n');
+}
+
 async function expandTags(content: string): Promise<string> {
   let result = content;
 
   // <Tabs><Tab label="...">...</Tab>...</Tabs> -> every tab under its label
-  result = result.replace(/<Tabs>([\s\S]*?)<\/Tabs>/g, (_, inner: string) =>
-    inner.replace(
-      /\s*<Tab\s+label="([^"]+)">([\s\S]*?)<\/Tab>\s*/g,
-      (_tab, label: string, content: string) => `**${label}**\n\n${dedent(content).trim()}\n\n`
-    )
+  result = result.replace(/<Tabs>([\s\S]*?)<\/Tabs>(\n*)/g, (_, inner: string, after: string) =>
+    isBareScreenshotTabs(inner)
+      ? ''
+      : inner.replace(
+          /\s*<Tab\s+label="([^"]+)">([\s\S]*?)<\/Tab>\s*/g,
+          (_tab, label: string, content: string) => `**${label}**\n\n${dedent(content).trim()}\n\n`
+        ) + after
   );
 
   // <Steps><Step title="...">...</Step>...</Steps> -> numbered steps
@@ -1064,6 +1117,8 @@ async function expandTags(content: string): Promise<string> {
   // HTML entities used for typography (&nbsp;, &shy;, etc.) -> plain space / drop
   result = result.replace(/&nbsp;/g, ' ');
   result = result.replace(/&shy;/g, '');
+
+  result = compactTables(result);
 
   // Clean up multiple newlines
   result = result.replace(/\n{4,}/g, '\n\n\n');

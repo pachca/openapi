@@ -178,7 +178,7 @@ export function ChartTip({ title, rows, kind, locate }: { title: string; rows: r
     if (!tip || !at) return;
     const { offsetWidth: width, offsetHeight: height } = tip;
     const left = Math.max(TIP_EDGE, Math.min(at.x - width / 2, window.innerWidth - TIP_EDGE - width));
-    // Над столбцом подсказка встаёт, только если не заходит под кнопки Пачки «⋯ ✕»
+    // Над столбцом подсказка встаёт, только если не заходит под кнопку Пачки в углу
     const corner = hostCorner();
     const edge = corner && left + width > corner.left ? corner.bottom : TIP_EDGE;
     const above = at.top - TIP_GAP - height >= edge;

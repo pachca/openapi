@@ -57,6 +57,10 @@ export async function call<T>(io: Io, a: Api, method: string, path: string, body
   return (parsed && typeof parsed === 'object' && 'data' in parsed ? parsed.data : parsed) as T;
 }
 
+/** Права apps:* вход получает, только когда пространству включён раздел «Приложения». */
+const NO_SECTION =
+  'Если вы уже владелец или администратор и вошли заново, а прав всё ещё нет, значит, пространству не включён раздел «Приложения». Его включают по запросу на https://pachca.com/custom-apps';
+
 function toError(method: string, path: string, stderr: string): Error {
   const line = stderr.trim().split('\n').reverse().find((l) => l.startsWith('{'));
   let e: CliErrorBody = {};
@@ -73,7 +77,7 @@ function toError(method: string, path: string, stderr: string): Error {
     const fix = e.message === 'role_forbidden'
       ? BY_ROLE
       : e.type === 'PACHCA_SCOPE_ERROR' || status === 403
-        ? `У входа CLI Пачки нет прав apps:read и apps:write. Войдите владельцем или администратором: ${LOGIN}`
+        ? `У входа CLI Пачки нет прав apps:read и apps:write. Войдите владельцем или администратором: ${LOGIN}. ${NO_SECTION}`
         : `Нет входа в CLI Пачки или он истёк: ${LOGIN}`;
     return new CliError(`${method} ${path}: ${text}. ${fix}\n${SETUP}`);
   }

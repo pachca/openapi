@@ -1,5 +1,6 @@
-// Кнопки Пачки «⋯ ✕» поверх правого верхнего угла приложения. Пачка в браузере и на компьютере передаёт их место параметром
-// адреса `controls=сверху,справа,ширина,высота` в CSS px, мобильные приложения кнопок поверх не рисуют. Параметр читается при
+// Кнопка Пачки поверх правого верхнего угла приложения: иконка приложения со стрелкой вниз, в её меню действия с приложением и
+// «Закрыть приложение». Пачка в браузере и на компьютере передаёт её место параметром адреса `controls=сверху,справа,ширина,высота`
+// в CSS px (сейчас 12,20,60,36), мобильные приложения кнопку поверх не рисуют. Параметр читается при
 // загрузке модуля, пока роутер приложения не сменил адрес, и уходит переменными `--pachca-controls-*` и атрибутом
 // `data-pachca-controls` на `<html>`. Если их уже поставила Пачка или просмотр, ничего не меняется. По ним шапка экрана,
 // шапка панели и окно на узком экране оставляют угол свободным (00-tokens.css), а всплывающие панели и подсказки под угол
@@ -7,7 +8,7 @@
 
 const NAMES = ["top", "right", "width", "height"] as const;
 
-/** Место кнопок Пачки «⋯ ✕» из параметра `controls`: сверху, справа, ширина и высота в пикселях. Неверное значение даёт `null`. @internal */
+/** Место кнопки Пачки в углу из параметра `controls`: сверху, справа, ширина и высота в пикселях. Неверное значение даёт `null`. @internal */
 export function parseControls(value: string | null | undefined): [number, number, number, number] | null {
   if (!value) return null;
   const parts = value.split(",");
@@ -36,7 +37,7 @@ export function applyHostControls(doc: Document | undefined = globalThis.documen
 
 applyHostControls();
 
-/** Кнопки Пачки «⋯ ✕» в координатах окна с запасом 8 px: правее `left` и выше `bottom` всплывающее не встаёт. `null`, когда кнопок нет: мобильные приложения Пачки, вид телефона в просмотре. @internal */
+/** Кнопка Пачки в углу в координатах окна с запасом 8 px: правее `left` и выше `bottom` всплывающее не встаёт. `null`, когда кнопки нет: мобильные приложения Пачки, вид телефона в просмотре. @internal */
 export function hostCorner(doc: Document | undefined = globalThis.document): { left: number; bottom: number } | null {
   const html = doc?.documentElement;
   if (!html?.hasAttribute("data-pachca-controls")) return null;
@@ -51,7 +52,7 @@ export function hostCorner(doc: Document | undefined = globalThis.document): { l
   return { left: (doc!.defaultView?.innerWidth ?? 0) - right - width - 8, bottom: top + height + 8 };
 }
 
-/** Отступ всплывающей панели от краёв окна: `edge` со всех сторон, а сверху до низа кнопок Пачки «⋯ ✕» с запасом, если они есть. Панель, которой над элементом тесно, открывается под ним. @internal */
+/** Отступ всплывающей панели от краёв окна: `edge` со всех сторон, а сверху до низа кнопки Пачки в углу с запасом, если она есть. Панель, которой над элементом тесно, открывается под ним. @internal */
 export function popupPadding(edge = 8): number | { top: number; right: number; bottom: number; left: number } {
   const corner = hostCorner();
   return corner ? { top: Math.max(edge, corner.bottom), right: edge, bottom: edge, left: edge } : edge;

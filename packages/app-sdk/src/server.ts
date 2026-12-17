@@ -345,7 +345,7 @@ export type WebhookAuth = (
 /** Запрос внешнего сервиса, уже проверенный платформой (подпись, список адресов, повтор). */
 export interface WebhookRequest<B = string> {
   readonly method: string;
-  /** Заголовки в нижнем регистре; `cookie` и `authorization` платформа не передаёт. */
+  /** Заголовки в нижнем регистре. `cookie`, `authorization` и `x-token` платформа не передаёт. */
   readonly headers: Readonly<Record<string, string>>;
   readonly query: Readonly<Record<string, string>>;
   /** Тело как строка (до 32 КБ). Если в `webhook` задано `body`, то уже разобранный и проверенный объект. */

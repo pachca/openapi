@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, Empty, IconButton, Menu, Person, Table, toast, Segments, Toolbar, type TableSort, Select } from "@pachca/app-react/ui";
+import { Badge, Empty, IconButton, Menu, Person, plural, Table, toast, Segments, Toolbar, type TableSort, Select } from "@pachca/app-react/ui";
 
 const OWNERS = ["Анна Орлова", "Игорь Смирнов", "Марат Галеев", "Дарья Титова"];
 const THINGS = ["Ноутбуки для продаж", "Аренда зала", "Продление лицензий", "Кофе в офис", "Мониторы", "Печать буклетов"];
@@ -50,7 +50,7 @@ export function TableScreen() {
   return (
     <>
       <Toolbar
-        count={`Счетов: ${rows.length}`}
+        count={plural(rows.length, "счёт", "счёта", "счетов")}
         actions={
           <Segments
             hideLabel
@@ -82,7 +82,7 @@ export function TableScreen() {
         selected={selected}
         onSelectedChange={setSelected}
         selectLabel={(row) => `Выбрать ${row.title}`}
-        selectedTitle={(count) => `Выбрано: ${count}`}
+        selectedTitle={(count) => plural(count, "счёт", "счёта", "счетов")}
         selectedActions={
           <>
             <IconButton icon="trash" label="Удалить" onClick={() => remove(selected)} />

@@ -7,13 +7,14 @@ description: 'Приложения Пачки (Pachca apps): инструмен�
 
 A Pachca app (in Russian «Приложения») is a tool one team needs, opened inside Pachca: screens, its own records and files, its own bot, scheduled work. Pachca hosts it, there is no server to rent. Anyone may build it, the owner and administrators of the workspace upload it, colleagues open it under their own accounts in Pachca on a computer (the browser or the desktop app) and in the Pachca app for iOS and Android, with the same code everywhere.
 
-| What you need to know                                                   | Where it is                                                                                                                               |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Commands, schema, functions and their rights, codes of refusals         | `AGENTS.md` in the app folder: it matches the SDK installed there. Where it differs from this skill, follow it                            |
-| Recipes, limits, symptoms                                               | <https://dev.pachca.com/guides/apps/llms.txt>, every page is Markdown with `.md`. Take it with `curl -sL`: a web tool returns a retelling |
-| The rules of one API method                                             | The description of its `pachca_*` tool                                                                                                    |
-| Which component, the layout, the sidebar and the phone, the look        | The skill `pachca-apps-design`: load it in steps 2, 4 and 6 and for any request about how a screen looks                                  |
-| The way from a request to colleagues using the app, and what comes next | This skill: the steps below and [existing-app.md](references/existing-app.md) for every later request                                     |
+| What you need to know | Where it is |
+| --- | --- |
+| Commands, schema, functions and their rights, codes of refusals | `AGENTS.md` in the app folder: it matches the SDK installed there. Where it differs from this skill, follow it |
+| Recipes, limits, symptoms | <https://dev.pachca.com/guides/apps/llms.txt>, every page is Markdown with `.md`. Take it with `curl -sL`: a web tool returns a retelling |
+| The rules of one API method | The description of its `pachca_*` tool |
+| Which component, the layout, the sidebar and the phone, the look | The skill `pachca-apps-design`: load it in steps 2, 4 and 6 and for any request about how a screen looks |
+| The way from a request to colleagues using the app, and what comes next | This skill: the steps below and [existing-app.md](references/existing-app.md) for every later request |
+| A script or another agent calls a function through the Pachca API, MCP or `pachca app-functions call` | `callers: { ui: true, api: true }`, a clear `docs`, `args` with hints (`v.string().describe("YYYY-MM-DD")`) and a required `returns`; the token needs `app_functions:read` for a `query` and `app_functions:use` for the rest: <https://dev.pachca.com/guides/apps/external-api.md> |
 
 The person may not be a developer. Speak of screens, records and who sees what. Folders, commands and codes come up only when they have to run or approve one.
 
@@ -26,18 +27,18 @@ The person may not be a developer. Speak of screens, records and who sees what. 
 
 ## Is it an app
 
-| The task needs                                                                                          | Take                                                           |
-| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Records colleagues create, change and see later, on a screen; approval by a button in a chat too        | An app                                                         |
-| Only commands, messages, buttons, forms in a chat or a job on a schedule, and no server of one's own    | An app with a stub page instead of a screen                    |
-| A screen where colleagues ask a model and keep the answers; numbers the team keeps reopening or filling | An app                                                         |
-| A form or buttons whose answer goes to the person's own server; notifications from a service            | `pachca-bots`                                                  |
-| Events other than a new message, a button click and a form submission, at the moment they happen        | `pachca-bots`                                                  |
-| A plain recurring message in a chat                                                                     | `pachca-messaging`                                             |
-| The person's own site or program where employees sign in with Pachca                                    | `pachca-oauth`                                                 |
-| An AI agent called in threads                                                                           | `pachca-ai-agent`                                              |
-| A result to read once, an `.html` with the data of one day                                              | `pachca-reports`                                               |
-| A page for people outside the workspace                                                                 | A page on the person's server: an app opens only inside Pachca |
+| The task needs | Take |
+| --- | --- |
+| Records colleagues create, change and see later, on a screen; approval by a button in a chat too | An app |
+| Only commands, messages, buttons, forms in a chat or a job on a schedule, and no server of one's own | An app with a stub page instead of a screen |
+| A screen where colleagues ask a model and keep the answers; numbers the team keeps reopening or filling | An app |
+| A form or buttons whose answer goes to the person's own server; notifications from a service | `pachca-bots` |
+| Events other than a new message, a button click and a form submission, at the moment they happen | `pachca-bots` |
+| A plain recurring message in a chat | `pachca-messaging` |
+| The person's own site or program where employees sign in with Pachca | `pachca-oauth` |
+| An AI agent called in threads | `pachca-ai-agent` |
+| A result to read once, an `.html` with the data of one day | `pachca-reports` |
+| A page for people outside the workspace | A page on the person's server: an app opens only inside Pachca |
 
 Two rows fit: name the one difference that matters to the team (is there a screen and records to keep) and take the app. When an employee says «приложение» about the program they read chats in, that is Pachca itself and no skill covers it: point to <support@pachca.com>. Unclear which one: ask for the link they open.
 
@@ -45,14 +46,14 @@ Two rows fit: name the one difference that matters to the team (is there a scree
 
 Find your row before promising anything.
 
-| You work in                                                                      | What you do there                                                                                                                                                                                                                                                                                                                                    |
-| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A terminal on the person's computer                                              | The whole path below                                                                                                                                                                                                                                                                                                                                 |
-| A terminal in the folder of an app                                               | Open its `AGENTS.md` yourself (some programs load it, some do not) and the notes below its marks, then [existing-app.md](references/existing-app.md)                                                                                                                                                                                                 |
-| A terminal in another project                                                    | Agree on a new folder beside it, outside that project, and tell the person the path: next time they open the agent there                                                                                                                                                                                                                             |
-| Codex, where commands run without network                                        | `check`, `build` and `preview` work, `preview --shots` only with a browser on the machine. Everything that needs the network (reading the pages, `npm create` and `npm pack` in step 3, `pachca …`, `ship`, `edit`, `logs`, `pull`): ask to leave the sandbox or give the person the command. No browser either: skip the shots in step 6 and say so |
-| A chat with `pachca_*` tools and no terminal, a code sandbox, or a cloud session | [without-terminal.md](references/without-terminal.md). Say in the first line which part you do here                                                                                                                                                                                                                                                  |
-| No Pachca tools at all                                                           | Building needs none: `npx pachca-app` works through the sign-in of the Pachca CLI                                                                                                                                                                                                                                                                    |
+| You work in | What you do there |
+| --- | --- |
+| A terminal on the person's computer | The whole path below |
+| A terminal in the folder of an app | Open its `AGENTS.md` yourself (some programs load it, some do not) and the notes below its marks, then [existing-app.md](references/existing-app.md) |
+| A terminal in another project | Agree on a new folder beside it, outside that project, and tell the person the path: next time they open the agent there |
+| Codex, where commands run without network | `check`, `build` and `preview` work, `preview --shots` only with a browser on the machine. Everything that needs the network (reading the pages, `npm create` and `npm pack` in step 3, `pachca …`, `ship`, `edit`, `logs`, `pull`): ask to leave the sandbox or give the person the command. No browser either: skip the shots in step 6 and say so |
+| A chat with `pachca_*` tools and no terminal, a code sandbox, or a cloud session | [without-terminal.md](references/without-terminal.md). Say in the first line which part you do here |
+| No Pachca tools at all | Building needs none: `npx pachca-app` works through the sign-in of the Pachca CLI |
 
 ## From a request to colleagues: nine steps
 
@@ -66,16 +67,16 @@ The look is one line of that message: Pachca's design system, recommended, or th
 
 **3. Make the folder from the nearest ready app.** Node.js 22.12 or newer (20.19 or newer in branch 20) is enough, no sign-in yet. Choose by the shape of the main screen, not by the topic. A ready app already has its screens made of the components of Pachca's design system, the checks of rights and `preview.ts` with samples for step 6.
 
-| The main screen                                                                              | Ready app               | `--from`     | Its constants                                                                                                                    |
-| -------------------------------------------------------------------------------------------- | ----------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Cards move through steps: purchases, hiring, releases                                        | «Заявки на закупку»     | `purchases`  | Columns and categories in `shared/board.ts`                                                                                      |
-| Who is when, by whole days: vacations, duty, trips                                           | «Отпуска и dayoff»      | `vacations`  | Kinds of absence, their colours and statuses in `shared/kinds.ts`, the longest leave, 60 days, in `server/vacations.ts`          |
-| Everyone answers one thing and sees the result                                               | «Приоритеты команды»    | `poll`       | The time zone in `shared/dates.ts`, limits in `shared/limits.ts`, the reminder text in `server/remind.ts`                        |
-| A shared canvas: stickers, votes by stamps, a retro, a flowchart                             | «Доска»                 | `whiteboard` | Templates in `src/templates.ts`, limits in `shared/limits.ts`                                                                    |
-| One asks, another decides: leave, access, IT requests                                        | «Заявки и согласование» | `requests`   | Starter kinds, icons and limits in `shared/requests.ts`, the time zone in `shared/dates.ts`, message texts in `server/notify.ts` |
-| Bookings by the hour: meeting rooms, a car, a consultation                                   | The template itself     | none         | Its list becomes a calendar of the week as below                                                                                 |
-| A list, a register with a card, a table, a dashboard of numbers and charts, any other screen | The template itself     | none         | Its list and its record panel become yours as below                                                                              |
-| No screen: only a bot or a schedule                                                          | The template itself     | none         | Its examples, removed as below                                                                                                   |
+| The main screen | Ready app | `--from` | Its constants |
+| --- | --- | --- | --- |
+| Cards move through steps: purchases, hiring, releases | «Заявки на закупку» | `purchases` | Columns and categories in `shared/board.ts` |
+| Who is when, by whole days: vacations, duty, trips | «Отпуска и dayoff» | `vacations` | Kinds of absence, their colours and statuses in `shared/kinds.ts`, the longest leave, 60 days, in `server/vacations.ts` |
+| Everyone answers one thing and sees the result | «Приоритеты команды» | `poll` | The time zone in `shared/dates.ts`, limits in `shared/limits.ts`, the reminder text in `server/remind.ts` |
+| A shared canvas: stickers, votes by stamps, a retro, a flowchart | «Доска» | `whiteboard` | Templates in `src/templates.ts`, limits in `shared/limits.ts` |
+| One asks, another decides: leave, access, IT requests | «Заявки и согласование» | `requests` | Starter kinds, icons and limits in `shared/requests.ts`, the time zone in `shared/dates.ts`, message texts in `server/notify.ts` |
+| Bookings by the hour: meeting rooms, a car, a consultation | The template itself | none | Its list becomes a calendar of the week as below |
+| A list, a register with a card, a table, a dashboard of numbers and charts, any other screen | The template itself | none | Its list and its record panel become yours as below |
+| No screen: only a bot or a schedule | The template itself | none | Its examples, removed as below |
 
 A Latin folder name, and the name colleagues will see (here `duty` takes «Отпуска и dayoff»):
 
@@ -121,7 +122,7 @@ Exit code 4 is the normal step of consent. If the terminal is interactive and th
 
 **8. Show it.** First, when functions declare audiences of their own, set the members of each, right after the upload and before the link: a new audience is empty, and its functions refuse everyone with `not_in_audience`, the author and administrators included. Put the person in, and whoever they named for this role: `pachca_update_app_audience` or `pachca apps update-audience <id> <name> --rules '[{"users":[12]}]'` (rules by `users`, `tags`, `chats` or `roles`, the list replaces the old one whole). The plan of step 2 named that role, so ask in the message before the upload and do it with the same yes.
 
-Snapshots showed the layout, the uploaded app shows what they cannot: the functions with real data, the bot, Pachca around the app and the real phone. You cannot call its functions, and it is empty: the first thing to try is adding a record by hand (how filled screens look the person sees in `npx pachca-app preview`). Secrets the functions need are entered before that. Give the link from the `web` line and up to five numbered things to try, each with what should happen, then three looks: the app in the sidebar (**Открыть в боковой панели** in the «⋯» menu in its top right corner), the dark theme and the Pachca mobile app (they send the link to themselves in a direct message in Pachca and tap it on the phone). Say which views you have checked on snapshots and offer the PNGs. With their own style add a fourth: the main button, a chosen tab and the logo in both themes. Close the same message with the next step as a ready question, naming whom they named in step 2: «Сейчас приложение открываете только вы, остальные по ссылке увидят «Нет доступа к приложению». Проверьте, и открою отделу продаж?». Each remark: repair, `check`, the shots of a changed screen, `ship` into the same app, one line on what changed and where to look.
+Snapshots showed the layout, the uploaded app shows what they cannot: the functions with real data, the bot, Pachca around the app and the real phone. You cannot call its functions, and it is empty: the first thing to try is adding a record by hand (how filled screens look the person sees in `npx pachca-app preview`). Secrets the functions need are entered before that. Give the link from the `web` line and up to five numbered things to try, each with what should happen, then three looks: the app in the sidebar (**Открыть в боковой панели** in the menu of Pachca's button with the app's icon in its top right corner), the dark theme and the Pachca mobile app (they send the link to themselves in a direct message in Pachca and tap it on the phone). Say which views you have checked on snapshots and offer the PNGs. With their own style add a fourth: the main button, a chosen tab and the logo in both themes. Close the same message with the next step as a ready question, naming whom they named in step 2: «Сейчас приложение открываете только вы, остальные по ссылке увидят «Нет доступа к приложению». Проверьте, и открою отделу продаж?». Each remark: repair, `check`, the shots of a changed screen, `ship` into the same app, one line on what changed and where to look.
 
 **9. Open it to colleagues.** Do not wait to be asked: an uploaded app nobody can open is not finished. Nobody was named: offer the likely choices, «всем сотрудникам», a tag, the members of a chat, named employees, and find the ids yourself. The owner or an administrator sets the default audience with `pachca_update_app_access` or `pachca apps update-access <id> --rules '[{"users":[12,186]}]'` (rules by `users`, `tags`, `chats` or `roles`, the list replaces the old one whole, `null` opens it to every employee without guests): set it only to whom the person names, and keep the person themself in the list. In the same question ask whether the app should be listed in «Обзор» and search for that audience (`listed`) or open only by link.
 
@@ -131,7 +132,7 @@ Before opening walk «Чек-лист перед открытием» at <https:
 2. The person adds the bot to its chats (**Добавление участников**, tab **Боты**), presses what starts the schedule, and for an outside service where employees sign in themselves (a connector) runs `npx pachca-app connector set <name>`. A direct message from the bot needs no shared chat. Set the icon, an emoji on a coloured background: [icon.md](references/icon.md).
 3. After the yes open it: `pachca_update_app_access`, and if they want it listed, `npx pachca-app edit --listed`. `--listed` does not change who can open it. Read the access back (`pachca_get_app_access`) and say who can open the app now.
 
-Offer the post for colleagues: what it is for, the link, that it opens in Pachca on a computer and on a phone, that on a computer **Добавить в меню** keeps it at hand, which data it keeps and where it sends them. Text and place → `pachca-messaging`. Close with the link, who can open the app, the folder and one line: «Захотите что-то поменять, откройте агента в этой папке и напишите словами».
+Offer the post for colleagues: what it is for, the link, that it opens in Pachca on a computer and on a phone, that on a computer **Закрепить в меню** keeps it at hand, which data it keeps and where it sends them. Text and place → `pachca-messaging`. Close with the link, who can open the app, the folder and one line: «Захотите что-то поменять, откройте агента в этой папке и напишите словами».
 
 ### The copy
 
@@ -157,6 +158,7 @@ The same through commands, MCP tools and the API.
 - The folder lost `.pachca-app.json`, the app exists: a plain `ship` makes a second app with an empty base. Find the id and take the folder anew → [existing-app.md](references/existing-app.md).
 - The first `ship` under another token or another administrator's profile makes another app: another author, other data, another consent. Once `.pachca-app.json` has the id, any owner's or administrator's sign-in updates that same app.
 - A link to the copy sent to colleagues shows them «Нет доступа к приложению». Send the working app's link.
+- The OAuth client of a connector belongs to the workspace: every app with a connector of that name signs in through it, the copy included, so the copy needs no `connector set` of its own. `connector rm` stops sign-in in every app with a connector of that name, the working one too. Nobody can sign in again, and those signed in lose access once their token expires. Before giving the person that command, say where sign-in goes away (`pachca apps list-connectors <id>` of the other apps).
 - `npx pachca-app` works in an app folder, `pachca apps` calls one API method by app id, `@pachca/sdk` is for code on your own server (→ `pachca-api`).
 
 ## Read more

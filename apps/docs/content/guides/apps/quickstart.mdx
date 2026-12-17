@@ -7,7 +7,7 @@ related:
   - /guides/apps/versions
   - /guides/apps/access
   - /guides/apps/debugging
-  - { path: /guides/apps/examples, title: Примеры и приёмы }
+  - { path: /guides/apps/examples, title: Готовые приложения }
   - { path: /guides/cli/authentication, title: Вход в CLI }
 ---
 
@@ -22,7 +22,7 @@ related:
 ## Что понадобится
 
 - **Раздел «Приложения» в пространстве.** Его включают по запросу на странице [pachca.com/custom-apps](https://pachca.com/custom-apps). Пока раздел не включён, можно создать папку и посмотреть экраны, а загрузить приложение нельзя.
-- **Роль владельца или администратора.** Другие роли приложения открывают, но не загружают.
+- **Роль владельца или администратора для загрузки.** Собрать приложение и посмотреть экраны может любой сотрудник, подробнее в разделе [Кто управляет](/guides/apps/access#kto-upravlyaet).
 - **Node.js 22.12 или новее.** Из ветки 20 подойдёт Node.js 20.19 и выше.
 - **CLI Пачки 2026.12.0 или новее и вход в него.** Вход выполняете вы в своём терминале, даже если остальное делает агент:
 
@@ -142,7 +142,7 @@ npx pachca-app edit --listed
 ## Дальше
 
 <CardGroup columns={2}>
-  <Card title="Примеры и приёмы" icon="ClipboardCheck" href="/guides/apps/examples">
+  <Card title="Готовые приложения" icon="ClipboardCheck" href="/guides/apps/examples">
     Канбан, календарь отпусков, опрос, доска и заявки создают так же, с флагом `--from`
   </Card>
   <Card title="Работа с агентом" icon="Sparkles" href="/guides/apps/agents">

@@ -129,7 +129,7 @@ describe('выбор снимков', () => {
     expect(planned).toEqual([shot('notes', '/notes', [], false), { ...shot('notes-2', '/notes'), source: 'notes' }]);
     const s = fakeShooter({});
     const r = await shoot({ origin: ORIGIN, shooter: s, shots: planned, views: ['panel'] });
-    expect([...s.log.urls].sort()).toEqual([`${ORIGIN}/_pachca/shot/?to=%2Fnotes&theme=light&controls=12,20,84,36`, `${ORIGIN}/_pachca/shot/notes?theme=light&controls=12,20,84,36`]);
+    expect([...s.log.urls].sort()).toEqual([`${ORIGIN}/_pachca/shot/?to=%2Fnotes&theme=light&controls=12,20,60,36`, `${ORIGIN}/_pachca/shot/notes?theme=light&controls=12,20,60,36`]);
     expect(r.shots.map((x) => x.views[0]!.file)).toEqual(['.preview/notes.panel.png', '.preview/notes-2.panel.png']);
   });
 
@@ -174,10 +174,10 @@ describe('снимки', () => {
     expect(s.log.closed).toBe(12);
     expect(s.log.maxBusy).toBeLessThanOrEqual(3);
     expect(s.log.shooterClosed).toBe(false);
-    expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/a?theme=dark&controls=12,20,84,36`);
-    // Мобильное приложение без кнопок Пачки поверх угла, сайдбар и окно с ними
+    expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/a?theme=dark&controls=12,20,60,36`);
+    // Мобильное приложение без кнопки Пачки поверх угла, сайдбар и окно с ней
     expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/?to=%2Fx%2Fy&theme=light`);
-    expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/?to=%2Fx%2Fy&theme=light&controls=12,20,84,36`);
+    expect(s.log.urls).toContain(`${ORIGIN}/_pachca/shot/?to=%2Fx%2Fy&theme=light&controls=12,20,60,36`);
     expect(s.log.opened.filter((o) => o.touch)).toEqual([{ width: 390, height: 844, scale: 2, touch: true, theme: 'light' }, { width: 390, height: 844, scale: 2, touch: true, theme: 'light' }, { width: 390, height: 844, scale: 2, touch: true, theme: 'light' }]);
     const v = r.shots[0]!.views[0]!;
     expect(v).toEqual({ view: 'panel', file: '.preview/a.panel.png', width: 350, height: 720, scale: 2, touch: false, theme: 'light', scrollBelow: 0, problems: [], notes: [], png: PNG });
@@ -187,7 +187,7 @@ describe('снимки', () => {
   test('шаги: найденная кнопка нажимается, ненайденная останавливает шаги, снимок всё равно сделан', async () => {
     const s = fakeShooter({ new: { targets: { 'Отпуск': { x: 10, y: 20 } } } });
     const r = await shoot({ origin: ORIGIN, shooter: s, shots: [shot('new', '/', ['Отпуск', 'Нет такой', 'Сохранить'])], views: ['panel'], settleMs: 300 });
-    expect(s.log.clicks).toEqual([{ url: `${ORIGIN}/_pachca/shot/new?theme=light&controls=12,20,84,36`, x: 10, y: 20 }]);
+    expect(s.log.clicks).toEqual([{ url: `${ORIGIN}/_pachca/shot/new?theme=light&controls=12,20,60,36`, x: 10, y: 20 }]);
     const v = r.shots[0]!.views[0]!;
     expect(v.problems).toEqual([{ kind: 'click', step: 2, label: 'Нет такой', candidates: ['Назад'] }]);
     expect(v.png).toBe(PNG);
@@ -314,13 +314,16 @@ describe('отчёт', () => {
     );
     expect(line({ kind: 'overflow', px: 12, element: 'html' }, 350)).toBe('шире экрана на 12 px: html до 362 px из 350');
     expect(line({ kind: 'clipped', px: 150, element: 'div.banner', text: 'Баннер' })).toBe('за краем экрана 150 px, прокрутки нет: div.banner «Баннер»');
+    expect(line({ kind: 'covered', element: 'button', text: 'Ещё' })).toBe(
+      'под кнопкой Пачки в правом верхнем углу: button «Ещё». Оставьте угол свободным, размеры в --pachca-controls-*',
+    );
     expect(line({ kind: 'console', message: "TypeError: Cannot read properties of undefined (reading 'slice')", at: 'src/screens/NewVacation.tsx:31:18' })).toBe(
       "ошибка на странице: TypeError: Cannot read properties of undefined (reading 'slice') src/screens/NewVacation.tsx:31:18",
     );
     expect(line({ kind: 'missing', name: 'vacations.inMonth', args: { month: '2026-12' } })).toBe('нет примера: vacations.inMonth {"month":"2026-12"}');
     expect(line({ kind: 'sample', name: 'vacations.add', message: 'x is not defined' })).toBe('ошибка в примере vacations.add: x is not defined');
     expect(line({ kind: 'refused', name: 'a.b', code: 'unknown_function' })).toBe('вызов a.b отклонён: такой функции в приложении нет');
-    expect(line({ kind: 'refused', name: 'a.b', code: 'method_not_allowed' })).toBe('вызов a.b отклонён: функция другого вида (query, mutation или action)');
+    expect(line({ kind: 'refused', name: 'a.b', code: 'method_not_allowed' })).toBe('вызов a.b отклонён: функция другого вида (query, mutation, action или job)');
     expect(line({ kind: 'click', step: 1, label: 'Отпуск', candidates: ['Предыдущий месяц', 'Следующий месяц', 'Добавить отпуск'] })).toBe(
       'шаг 1: нет кнопки «Отпуск». На экране: «Предыдущий месяц», «Следующий месяц», «Добавить отпуск»',
     );

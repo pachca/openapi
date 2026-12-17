@@ -189,7 +189,7 @@ export async function previewServer(site: PreviewSite, options: ServerOptions): 
     if (req.method !== 'GET' && req.method !== 'HEAD') return text(req, res, 405, 'Только GET', { Allow: 'GET, HEAD' });
     const asked = url.searchParams.get('theme');
     const theme = asked === 'light' || asked === 'dark' ? asked : undefined;
-    // Кнопки Пачки поверх угла переходят на экран вместе с темой, как их передаёт Пачка
+    // Место кнопки Пачки в углу переходит на экран вместе с темой, как его передаёт Пачка
     const controls = parseControls(url.searchParams.get('controls'));
 
     if (path === '/_pachca/sdk.js') return send(req, res, 200, { 'Content-Type': TYPES.js!, ...APP_HEADERS }, site.sdk);

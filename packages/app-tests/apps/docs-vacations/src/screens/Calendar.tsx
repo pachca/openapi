@@ -54,15 +54,8 @@ export function CalendarScreen() {
   const open = sorted.find((x) => x._id === openId) ?? fromCard;
 
   return (
-    <Page
-      title="Отпуска и dayoff"
-      search={<SearchInput value={search} onChange={setSearch} ariaLabel="Поиск сотрудника" />}
-      actions={
-        <Button variant="primary" narrowIcon="plus" onClick={() => setAdding(true)}>
-          Добавить
-        </Button>
-      }
-    >
+    // Экран у приложения один: в шапке только поиск, главная кнопка стоит в шапке календаря рядом с выбором вида
+    <Page search={<SearchInput value={search} onChange={setSearch} ariaLabel="Поиск сотрудника" />}>
       <Toolbar>
         <MultiSelect label="Виды отсутствия" placeholder="Все виды" options={kindOptions} value={kinds} onChange={setKinds} />
         <MultiSelect
@@ -87,6 +80,11 @@ export function CalendarScreen() {
         events={bars}
         onOpen={(bar) => setOpenId(bar.id)}
         empty={plain(search) ? "В эти дни отсутствий с таким именем нет" : kinds.length || tags.length ? "По этому отбору никого нет" : "В эти дни все на месте"}
+        actions={
+          <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
+            Добавить
+          </Button>
+        }
       />
 
       {adding && (

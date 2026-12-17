@@ -32,7 +32,7 @@ import {
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import type { Id } from "@pachca/app-sdk/server";
 import { api } from "../../_generated/api";
-import { plural } from "../../shared/dates";
+import { wordFor } from "../../shared/dates";
 import { LIMITS } from "../../shared/limits";
 import { closesAtOf, remindsAtOf, TermFields, termValues } from "../TermFields";
 import { moment } from "../time";
@@ -193,7 +193,7 @@ export function NewPollScreen() {
   const shown = filled.length > 0 ? filled : [1, 2].map((n) => ({ id: `empty-${n}`, label: `Вариант ${n}`, image: undefined }));
   const options = shown.map((option) => ({ value: option.id, label: option.label, image: local(option.image) }));
   const anonymous = v.anonymous;
-  const people = (n: number) => `${n} ${plural(n, "человек", "человека", "человек")}`;
+  const people = (n: number) => `${n} ${wordFor(n, "человек", "человека", "человек")}`;
   const audience =
     v.audience === "team"
       ? `Отвечает вся команда${team ? `: ${people(team.length)}` : ""}.`

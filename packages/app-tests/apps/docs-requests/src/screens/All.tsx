@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Outlet, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
-import { Badge, EmojiIcon, Empty, Person, Row, SearchInput, Select, Table, Text, Toolbar } from "@pachca/app-react/ui";
+import { Badge, EmojiIcon, Empty, Person, plural, Row, SearchInput, Select, Table, Text, Toolbar } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { STATUSES } from "../../shared/requests";
 import { TONES, day, namesLine } from "../looks";
@@ -23,7 +23,7 @@ export function AllScreen() {
     <>
       {/* Поиск раздела стоит в шапке приложения, между вкладками и кнопкой: на сером фоне экрана его не ставят */}
       <SearchInput head value={search} onChange={setSearch} ariaLabel="Поиск заявок" />
-      <Toolbar count={found ? `Заявок: ${found.length}` : "Заявки"}>
+      <Toolbar count={found ? plural(found.length, "заявка", "заявки", "заявок") : "Заявки"}>
         <Select label="Статус" value={status} onChange={setStatus} options={{ all: "Все статусы", ...STATUSES }} />
       </Toolbar>
       <Table

@@ -529,7 +529,7 @@ describe('команды приложения папки', () => {
     expect(JSON.parse(readFileSync(join(into, 'tsconfig.json'), 'utf8')).compilerOptions.strict).toBe(true);
     expect(JSON.parse(readFileSync(join(into, 'server/tsconfig.json'), 'utf8')).compilerOptions.lib).not.toContain('DOM');
     expect(stateOf(into)).toEqual({ production: { id, version: 6 } });
-    expect(r.stderr).toContain('Приложение записано рабочим (режим production). Копию скачивают с --mode <режим>');
+    expect(r.stderr).toContain('Приложение записано рабочим (режим production). Копию скачивают по её id: --app <id копии> --mode <режим>');
     expect((await run(['pull', into, '--app', id])).stderr).toContain('не пустая');
   });
 

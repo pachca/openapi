@@ -28,7 +28,6 @@ import {
   Text,
   toast,
   Form,
-  Input,
   NumberInput,
   Select,
   Textarea,
@@ -260,7 +259,7 @@ export function SheetEditExample() {
                 toast("Заявка сохранена", { tone: "success" });
               }}
             >
-              <Input label="Что купить" required maxLength={120} {...form.field("title")} />
+              <Textarea label="Что купить" rows={1} required maxLength={120} {...form.field("title")} />
               <NumberInput label="Сумма" unit="₽" required min={1} {...form.field("sum")} />
               <Select label="Категория" required options={CATEGORIES} {...form.field("category")} />
               <Textarea label="Комментарий" maxLength={500} {...form.field("comment")} />

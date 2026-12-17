@@ -58,7 +58,7 @@ interface ToggleMultiple<V extends string> extends ToggleBase<V> {
 
 export type SegmentsProps<V extends string = string> = ToggleSingle<V> | ToggleMultiple<V>;
 
-/** Переключатель из двух и больше коротких вариантов: вид («Карточки», «Таблица»), период, дни недели. Один вариант из нескольких, с `multiple` несколько, но хотя бы один выбран всегда. Слева у варианта значок или аватар, справа число. Сегментами в ряд держите до шести коротких вариантов, больше показывайте с `variant="chips"`, несколько сразу всегда стоят чипами. Над списком, таблицей или календарём его место в строке фильтров: `<Toolbar><Segments hideLabel … /></Toolbar>`, а не отдельным блоком экрана. Для «включено или выключено» берите `Switch`, для длинного списка `Select` или `MultiSelect`. */
+/** Переключатель из двух и больше коротких вариантов: вид («Карточки», «Таблица»), период, дни недели. Один вариант из нескольких, с `multiple` несколько, но хотя бы один выбран всегда. Слева у варианта значок или аватар, справа число. Сегментами в ряд держите до шести коротких вариантов, больше показывайте с `variant="chips"`, несколько сразу всегда стоят чипами. Над списком, таблицей или календарём его место справа в строке фильтров, `<Toolbar count="24 заявки" actions={<Segments hideLabel … />} />`, а не отдельным блоком экрана. Чипы (`variant="chips"`) кладите прямо в `<Toolbar>`. Для «включено или выключено» берите `Switch`, для длинного списка `Select` или `MultiSelect`. */
 export function Segments<V extends string>(props: ToggleMultiple<V>): ReactNode;
 export function Segments<V extends string>(props: ToggleSingle<V>): ReactNode;
 export function Segments<V extends string>(props: SegmentsProps<V>): ReactNode {

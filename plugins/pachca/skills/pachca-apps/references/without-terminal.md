@@ -2,12 +2,12 @@
 
 Decide by the tools you have in this session, not by the name of your program.
 
-| Where you are                             | Talks to Pachca                                        | Builds the folder                                                    | Uploads                                        |
-| ----------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------- | ---------------------------------------------- |
-| A chat with `pachca_*` tools and no shell | By MCP                                                 | No                                                                   | No                                             |
-| A chat with a code sandbox                | By MCP only                                            | Yes, if the npm registry answers: `npm view @pachca/app-sdk version` | No: the sign-in stays on the person's computer |
-| A cloud session of a coding agent         | By the token in its environment, if the network allows | Yes                                                                  | Yes, with that token                           |
-| A chat with neither                       | No                                                     | No                                                                   | No: hand over the agreed task as text          |
+| Where you are | Talks to Pachca | Builds the folder | Uploads |
+| --- | --- | --- | --- |
+| A chat with `pachca_*` tools and no shell | By MCP | No | No |
+| A chat with a code sandbox | By MCP only | Yes, if the npm registry answers: `npm view @pachca/app-sdk version` | No: the sign-in stays on the person's computer |
+| A cloud session of a coding agent | By the token in its environment, if the network allows | Yes | Yes, with that token |
+| A chat with neither | No | No | No: hand over the agreed task as text |
 
 A terminal is often one step away: if the person has a program with an agent and a terminal on their computer, offer to continue there.
 
@@ -20,6 +20,9 @@ Hand over one block to paste into that program, opened in an empty folder:
 ```text
 Собери приложение Пачки по этому описанию. Прочитай https://dev.pachca.com/guides/apps/agents.md
 и https://dev.pachca.com/guides/apps/examples.md, а в созданной папке AGENTS.md.
+Если скиллов pachca-apps и pachca-apps-design у тебя нет, прочитай их по адресам
+https://dev.pachca.com/.well-known/skills/pachca-apps/SKILL.md
+и https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md и иди по их шагам.
 
 Название и зачем: …
 Кто пользуется, будут ли гости: …

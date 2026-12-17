@@ -60,7 +60,7 @@ test('скилл pachca-apps-design называет все компоненты
 
 test('переменные своего стиля есть в стилях компонентов', () => {
   const css = readdirSync(join(ui, 'css')).map((f) => readFileSync(join(ui, 'css', f), 'utf8')).join('\n');
-  // Место кнопок Пачки в углу ставит не CSS, а internal/hostControls.ts из параметра controls.
+  // Место кнопки Пачки в углу ставит не CSS, а internal/hostControls.ts из параметра controls.
   const host = readFileSync(join(ui, 'internal/hostControls.ts'), 'utf8');
   const controls = [...(host.match(/const NAMES = \[([^\]]*)\]/)?.[1] ?? '').matchAll(/"([a-z]+)"/g)].map((m) => `--pachca-controls-${m[1]}`);
   expect(controls).toHaveLength(4);

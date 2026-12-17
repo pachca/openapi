@@ -113,7 +113,7 @@
   .pui-dialog[data-pui-covered]::after { opacity: 1; }
   .pui-dialog-header { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 20px 10px; }
   .pui-dialog-title { min-width: 0; font-size: 18px; line-height: 26px; font-weight: 500; overflow-wrap: anywhere; }
-  /* Стрелка «Назад» вместо крестика: только во весь экран рядом с кнопками Пачки */
+  /* Стрелка «Назад» вместо крестика: только во весь экран рядом с кнопкой Пачки */
   .pui-dialog-back { display: none; }
   /* Блоки и поля в окне через 20 */
   .pui-dialog-body { display: flex; flex: 0 1 auto; flex-direction: column; gap: 20px; min-height: 0; margin-block: -4px; padding: 4px 20px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; container: pui / inline-size; }
@@ -205,12 +205,12 @@
     .pui-dialog-ghost * { animation: none; }
   }
 
-  /* Низкое широкое окно у верхнего края: начинается ниже кнопок Пачки «⋯ ✕» */
+  /* Низкое широкое окно у верхнего края: начинается ниже кнопки Пачки в углу */
   @media (min-width: 720px) and (max-height: 560px) {
     :root[data-pachca-controls] .pui-dialog { top: max(16px, env(safe-area-inset-top), var(--pui-controls-bottom)); max-height: calc(100dvh - max(16px, env(safe-area-inset-top), var(--pui-controls-bottom)) - max(16px, env(safe-area-inset-bottom))); }
   }
-  /* Окно во весь экран: шапка стоит в строке кнопок Пачки, как шапка экрана, заголовок по их середине и кончается левее них.
-     Закрывает стрелка «Назад» слева, 28 px и 12 до заголовка, как в шапке Page: своего крестика под крестиком Пачки нет */
+  /* Окно во весь экран: шапка стоит в строке кнопки Пачки, как шапка экрана, заголовок по её середине и кончается левее неё.
+     Закрывает стрелка «Назад» слева, 28 px и 12 до заголовка, как в шапке Page: своего крестика в углу нет, там кнопка Пачки */
   @media (max-width: 719.98px) {
     :root[data-pachca-controls] .pui-dialog-header { justify-content: flex-start; padding: max(10px, calc(var(--pachca-controls-top, 0px) + var(--pachca-controls-height, 0px) / 2 - 13px)) max(20px, var(--pui-controls-end)) 17px 20px; }
     :root[data-pachca-controls] .pui-dialog-back { display: inline-flex; margin-top: -1px; }

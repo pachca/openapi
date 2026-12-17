@@ -153,7 +153,7 @@ function Tip({ id, shown, decorative, content }: { id: string; shown: Shown; dec
     const { offsetWidth: width, offsetHeight: height } = tip;
     const middle = at.left + at.width / 2;
     const left = Math.max(EDGE, Math.min(middle - width / 2, window.innerWidth - EDGE - width));
-    // Над элементом подсказка встаёт, только если не заходит под кнопки Пачки «⋯ ✕»: иначе под ним
+    // Над элементом подсказка встаёт, только если не заходит под кнопку Пачки в углу: иначе под ним
     const corner = hostCorner();
     const top = corner && left + width > corner.left ? corner.bottom : EDGE;
     const fitsAbove = at.top - GAP - height >= top;

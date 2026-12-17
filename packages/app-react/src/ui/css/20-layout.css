@@ -58,9 +58,12 @@
     .pui-page-head.pui-page-head-solo { flex-wrap: nowrap; }
     .pui-page-head.pui-page-head-solo > .pui-page-search { flex: 1 1 0; order: 0; min-width: 96px; margin-left: 20px; padding: 11px 0 12px; border-top: 0; }
     .pui-page-head.pui-page-head-solo > .pui-page-actions { flex: 0 1 auto; gap: 8px; padding-left: 8px; }
+    /* Один поиск, без кнопок: справа тот же край, что слева. На телефоне угла Пачки нет, и место справа держать больше некому */
+    .pui-page-head.pui-page-head-solo > .pui-page-search:only-child { margin-right: 20px; }
   }
   @container pui (max-width: 511.98px) {
     .pui-page-head.pui-page-head-solo > .pui-page-search { margin-left: 12px; }
+    .pui-page-head.pui-page-head-solo > .pui-page-search:only-child { margin-right: 12px; }
   }
   .pui-page-body { position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow: auto; background: var(--pui-background-secondary); scrollbar-width: thin; }
   /* Прокрутка экрана на краю не тянет за собой Пачку вокруг */

@@ -85,7 +85,40 @@ pachca apps search --query заявки
 pachca app-functions list k3x9q2m7a1bz
 ```
 
-У каждой функции в списке имя (`requests.create`), вид, описание из `docs` и схемы аргументов и результата.
+Список функций и есть описание API приложения, отдельной документации ему не нужно. У каждой функции в списке имя (`requests.create`), вид, описание из `docs`, JSON Schema аргументов в `args` и результата в `returns`. Пояснения из `.describe()` приходят в схеме полем `description`. Так метод [Список функций приложения](GET /app_functions/{app_id}) отдаёт функцию `vacations.inRange` из примера [Отпуска и dayoff](/guides/apps/examples#kak-ustroeny-otpuska). Здесь в ответе оставлена одна функция, а в схеме результата не все поля.
+
+```json
+{
+  "data": [
+    {
+      "fn": "vacations.inRange",
+      "kind": "query",
+      "docs": "Отпуска, дей-оффы и больничные всех сотрудников, которые задевают дни с `from` по `to`, с именами и фото",
+      "args": {
+        "type": "object",
+        "properties": {
+          "from": { "type": "string", "description": "Первый день, ГГГГ-ММ-ДД" },
+          "to": { "type": "string", "description": "Последний день, ГГГГ-ММ-ДД" }
+        },
+        "required": ["from", "to"],
+        "additionalProperties": false
+      },
+      "returns": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "from": { "type": "string" },
+            "to": { "type": "string" },
+            "kind": { "type": "string" },
+            "ownerName": { "type": "string" }
+          }
+        }
+      }
+    }
+  ]
+}
+```
 
 ## Кто может вызвать
 

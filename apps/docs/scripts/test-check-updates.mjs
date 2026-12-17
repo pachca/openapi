@@ -321,6 +321,8 @@ test('no warnings unless asked, errors all the same', () => {
 
 // ── The checkout: spec, folder, git ─────────────────────────────────────────
 
+const HAS_GIT = spawnSync('git', ['--version'], { stdio: 'ignore' }).status === 0;
+class NoGit extends Error {}
 const tmp = mkdtempSync(join(tmpdir(), 'check-updates-'));
 const git = (...args) =>
   execFileSync(
@@ -426,6 +428,8 @@ try {
   remove('2026-12-03.mdx');
   remove('2026-12-04.md');
 
+  // The image of the site has no git: what the history decides is tested where git is
+  if (!HAS_GIT) throw new NoGit();
   git('init', '--quiet', '--initial-branch=main');
   git('add', '-A');
   git('commit', '--quiet', '-m', 'Первая запись (#1)');
@@ -477,6 +481,9 @@ try {
       [`${UPDATES_DIR}/2026-12-05.md`, `${UPDATES_DIR}/2026-12-06.md`]
     );
   });
+} catch (e) {
+  if (!(e instanceof NoGit)) throw e;
+  console.log('! check-updates: git нет, проверки по истории пропущены');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

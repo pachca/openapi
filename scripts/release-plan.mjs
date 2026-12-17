@@ -55,6 +55,25 @@
 // bun.lock that changes what a generator writes changes the build too, and
 // needs a release like any other change.
 //
+// The updates feed (apps/docs/content/updates) gets one entry per release,
+// written by the release PR or a hotfix (docs/releases.md). So a task fails
+// when it adds, removes or renames an entry there, or adds paragraphs, list
+// items or more than a few words to one (taskFeedProblems in
+// apps/docs/scripts/check-updates.mjs): what changed for users goes into the
+// description of its pull request, and fixing an entry already there (a typo,
+// a link, a method name) is fine. The plan of a release or hotfix pull request
+// (not promote, not a run with --head) gets the section «Для записи в ленту»,
+// the material for its entry: the pull requests merged since the base, the
+// products whose build changed, and the entries added or changed since the
+// base, with their words and the problems check-updates finds; the warnings
+// only on the entry of this release, an added one or one dated as its
+// releases or today (a hotfix adds to the entry of a release of the same day).
+// It warns, without failing, when the release changes what users see and has
+// no entry (the site then shows the release blocks of the date without a
+// title or text, which a release with nothing to tell needs), when it has more
+// than one, and when the date of the entry is not the date of the releases it
+// declares.
+//
 // Usage: node scripts/release-plan.mjs [--base <ref>] [--head <ref>] [--keep <dir>]
 //   --base  origin/main by default; the plan starts from the merge-base of it
 //           and the head. `--base HEAD` regenerates the same commit twice:
@@ -82,6 +101,16 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import {
+  UPDATES_DIR,
+  checkEntry,
+  entriesBetween,
+  loadOperations,
+  plural,
+  pullRequests,
+  renamesBetween,
+  taskFeedProblems,
+} from '../apps/docs/scripts/check-updates.mjs';
 import { npmHasVersion, releasesForProduct } from './lib/declarations.mjs';
 import { GENERATED, isNoise, noiseExcludes, pathsOf, writes } from './lib/generated.mjs';
 import { PACKAGES } from './lib/products.mjs';
@@ -174,6 +203,11 @@ const base = (() => {
     return sh(`git rev-parse ${baseRef}`);
   }
 })();
+const ROOT = sh('git rev-parse --show-toplevel');
+/** Files of the updates feed from base to head: a task may fix one, never add or remove one. */
+const feedEntries = entriesBetween(ROOT, base, head);
+/** A pull request is checked, not promote or a look at another head: the feed section is for its author. */
+const PR_RUN = !arg('--head') && (!process.env.CI || process.env.GITHUB_EVENT_NAME === 'pull_request');
 
 /** Whether a file is one of the product's not-in-git outputs (scripts/lib/generated.mjs). */
 const isOutput = (pkg, file) => pkg.untracked.some((entry) => writes(entry, file));
@@ -354,6 +388,15 @@ function keep(dir, label, digests) {
   }
 }
 
+/** `METHOD /path` → the method's name on the site, from the regenerated spec, or null without it. */
+function specOperations(dir) {
+  try {
+    return loadOperations(path.join(dir, 'packages/spec/openapi.yaml'));
+  } catch {
+    return null;
+  }
+}
+
 /** Checks out `sha`, records the committed files, regenerates, records the build. */
 function snapshot(sha, label) {
   const dir = mkdtempSync(path.join(tmpdir(), `release-plan-${label}-`));
@@ -368,7 +411,8 @@ function snapshot(sha, label) {
     const build = Object.fromEntries(PACKAGES.map((p) => [p.product, productDigest(dir, p)]));
     if (KEEP) keep(dir, label, build);
     const problems = label === 'head' ? outputProblems(dir) : [];
-    return { git, build, problems, surface: surface(dir) };
+    const operations = label === 'head' ? specOperations(dir) : null;
+    return { git, build, problems, surface: surface(dir), operations };
   } finally {
     removeWorktree(dir);
   }
@@ -389,6 +433,9 @@ const yes = (b) => (b ? 'yes' : '—');
 const rows = [];
 const details = [];
 let mismatches = 0;
+/** Labels of the products whose build changed, and the new top release entries: for the feed. */
+const changedProducts = [];
+const declaredReleases = [];
 for (const pkg of PACKAGES) {
   const p = pkg.product;
   const build = !sameDigest(before.build[p], after.build[p]);
@@ -416,6 +463,11 @@ for (const pkg of PACKAGES) {
         : 'release entry without a build change';
   }
   if (!verdict.startsWith('ok')) mismatches++;
+  if (build) changedProducts.push(pkg.label);
+  if (written) {
+    const entry = releasesForProduct(head, pkg.product)[0];
+    if (entry?.date) declaredReleases.push({ label: pkg.label, version: top, date: entry.date });
+  }
   const declaredCell = pending ? `${top}, not on npm yet` : yes(written);
   rows.push(`| ${pkg.label} | ${yes(build)} | ${declaredCell} | ${verdict} | ${yes(git)} |`);
   if (build) {
@@ -470,14 +522,134 @@ function sdkLine({ change, key, item, old, parts }) {
 
 const api = view.before.api && view.after.api ? changedFiles(view.before.api, view.after.api) : null;
 let pageLines;
+let changedPages = [];
 try {
-  const { pages, unknown } = docsPages({ base, head, cwd: sh('git rev-parse --show-toplevel'), ...view });
+  const { pages, unknown } = docsPages({ base, head, cwd: ROOT, ...view });
+  changedPages = pages.map(({ page }) => page);
   pageLines = [
     ...pages.map(({ change, page, url, sources }) => `- ${change} [${page}](${url}): ${sources.join(', ')}`),
     ...unknown.map((operation) => `- operation ${code(operation)}: no page in ${code(ENDPOINTS)}`),
   ];
 } catch (e) {
   pageLines = [`- not compared: ${plain(e.message)}`];
+}
+
+const NEW_ENTRY = code(`${UPDATES_DIR}/<дата>.md`);
+/** What a task may not do to the feed (see the header): each problem fails the plan. */
+const feedProblems = TASK
+  ? taskFeedProblems({
+      entries: feedEntries,
+      renames: renamesBetween(ROOT, base, head),
+      textAt: (side, file) => sh(`git show ${side === 'base' ? base : head}:'${file}'`),
+      baseRef,
+    }).map(({ file, message }) => `${code(file)}: ${message}`)
+  : [];
+
+/** The material for the entry of a release (see the header). */
+function feedSection() {
+  const out = ['', '#### Для записи в ленту', ''];
+  out.push(
+    `Запись пишет этот PR: один файл ${NEW_ENTRY} датой этого PR (день вливания), заголовок о главном, мелочи в ` +
+      '«Ещё изменения:», пакеты не пересказываются. Правила — `docs/updates-format.md`, проверка — ' +
+      '`bun run check:updates`. Из чего писать:',
+  );
+
+  // Squash merges carry `(#N)`, a pull request merged as it is leaves `Merge pull request #N`.
+  const tip = dirty ? `${head}^` : head;
+  // One record a commit: the subject, then the body, which holds the title of a merged pull request.
+  const commits = (args) => sh(`git log ${args} --format=%s%n%b%x1e ${base}..${tip}`).split('\x1e');
+  const merged = pullRequests(commits('')).filter((pr) => pr.number);
+  const titles = new Map(merged.reverse().map((pr) => [pr.number, pr.title]));
+  const numbers = [...titles.keys()].reverse();
+  const loose = pullRequests(commits('--first-parent')).filter((pr) => !pr.number && !/^Merge /.test(pr.title));
+  out.push(
+    '',
+    `Влито PR с ${baseRef}: ${numbers.length}.`,
+    '',
+    ...capped([
+      ...numbers.map((n) => `- #${n} ${plain(titles.get(n))}`),
+      ...loose.map((pr) => `- без PR: ${plain(pr.title)}`),
+    ]),
+  );
+  if (numbers.length) {
+    out.push(
+      '',
+      'Что изменилось для пользователей, говорят описания этих PR:',
+      '',
+      '```bash',
+      `for n in ${numbers.join(' ')}; do gh pr view "$n" --json number,title,body --jq '"## #\\(.number) \\(.title)\\n\\n\\(.body)\\n"'; done`,
+      '```',
+    );
+  }
+
+  out.push(
+    '',
+    changedProducts.length
+      ? `Что получат пользователи: сборка изменилась у ${changedProducts.join(', ')} (таблица выше), что именно — ` +
+          'разделы «API and MCP tools», «CLI commands», «TypeScript SDK», «n8n node» и «Docs pages» выше.'
+      : 'Сборка продуктов не изменилась. Страницы сайта, у которых поменялся источник, — в разделе «Docs pages» выше.',
+  );
+
+  out.push('', `Записи в ленте с ${baseRef}:`, '');
+  if (!feedEntries.length) out.push('- новых и изменённых нет');
+  // The entry of this release: an added one, or one dated as its releases or today, which a hotfix
+  // on the day of a release adds to. Any other change fixes an entry already out.
+  const now = new Date();
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  const ownDate = (date) => date === today || declaredReleases.some((release) => release.date === date);
+  const own = [];
+  for (const { change, file } of feedEntries) {
+    if (change === 'removed' || !file.endsWith('.md')) {
+      out.push(`- ${change} ${code(file)}`);
+      continue;
+    }
+    if (!after.operations) {
+      out.push(`- ${change} ${code(file)}: не проверена, спека головы не прочиталась`);
+      continue;
+    }
+    const isOwn = change === 'added' || ownDate(path.basename(file, '.md'));
+    const text = sh(`git show ${head}:'${file}'`);
+    const result = checkEntry({ file, text }, { operations: after.operations, warnings: isOwn });
+    if (isOwn) own.push(result);
+    const title = result.title ? ` «${plain(result.title)}»` : '';
+    const fix = isOwn ? '' : ' (правка записи, которая уже вышла: только ошибки)';
+    out.push(`- ${change} ${code(file)}${title}, ${plural(result.words, 'слово', 'слова', 'слов')}${fix}`);
+    for (const [sign, list] of [
+      ['✗', result.errors],
+      ['!', result.warnings],
+    ]) {
+      for (const p of [...list].sort((a, b) => a.line - b.line)) {
+        out.push(`  - ${sign} строка ${p.line}: ${plain(p.message)}`);
+      }
+    }
+  }
+
+  const notes = [];
+  const userVisible = changedProducts.length > 0 || changedPages.some((page) => !page.startsWith('/updates'));
+  if (!own.length && userVisible) {
+    notes.push(
+      `Записи этого выпуска в ленте нет, а он меняет то, что видят пользователи: напишите ${NEW_ENTRY} датой ` +
+        'этого PR (`docs/releases.md`, «Как выпустить релиз»). Без неё сайт покажет блоки выпусков этой даты без ' +
+        'заголовка и текста. Если пользователям сообщить нечего, запись не нужна.',
+    );
+  }
+  if (own.length > 1) {
+    notes.push(`Записей этого выпуска ${own.length}: на выпуск одна запись, сведите их в одну датой этого PR.`);
+  }
+  const dates = new Set(own.map((entry) => entry.date));
+  if (dates.size) {
+    const apart = declaredReleases.filter((release) => !dates.has(release.date));
+    for (const date of new Set(apart.map((release) => release.date))) {
+      const which = apart.filter((release) => release.date === date).map((r) => `${r.label} ${r.version}`);
+      notes.push(
+        `Выпуски датой ${date} (${which.join(', ')}) встанут на сайте отдельно от записи датой ` +
+          `${[...dates].join(', ')}: у записи и у записей выпусков в \`releases.json\` одна дата, день вливания ` +
+          'этого PR (релизного или hotfix).',
+      );
+    }
+  }
+  if (notes.length) out.push('', ...notes.map((note) => `! ${note}`));
+  return out;
 }
 
 const report = [
@@ -521,6 +693,8 @@ const report = [
     pageLines,
   ),
   ...(problems.length ? ['', '#### Generated outputs', '', ...problems.map((x) => `- ${x}`)] : []),
+  ...(feedProblems.length ? ['', '#### Запись в ленту', '', ...feedProblems.map((x) => `- ${x}`)] : []),
+  ...(TASK || !PR_RUN ? [] : feedSection()),
 ]
   .join('\n')
   // One blank line between blocks: each product's file list ends with one.
@@ -529,6 +703,14 @@ const report = [
 console.log(report);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
 if (KEEP) console.error(`[release-plan] regenerated product files kept: diff -r '${KEEP}/base' '${KEEP}/head'`);
+if (feedProblems.length > 0) {
+  console.error(
+    '\n✗ release plan failed: a task into develop adds, removes or renames no entry of the updates feed\n' +
+      '  (apps/docs/content/updates) and adds no paragraph to one: the release PR or a hotfix writes the entry.\n' +
+      '  Tell what changed for users in the pull request description.\n' +
+      '  See docs/releases.md, «Ветки и релиз».',
+  );
+}
 if (mismatches > 0 || problems.length > 0) {
   console.error(
     TASK
@@ -539,3 +721,4 @@ if (mismatches > 0 || problems.length > 0) {
   );
   process.exit(1);
 }
+if (feedProblems.length > 0) process.exit(1);

@@ -214,7 +214,18 @@ test("Page: шапка из поиска и кнопок, без заголов�
   expect($(".pui-page-head").classList.contains("pui-page-head-solo")).toBe(true);
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).toContain(".pui-page-head.pui-page-head-solo { flex-wrap: nowrap; }");
-  expect(css).toContain(".pui-page-head.pui-page-head-solo > .pui-page-search { margin-left: 12px; }");
+  expect(css).toContain(".pui-page-head.pui-page-head-solo > .pui-page-search { margin-left: 20px; }");
+  expect(css).not.toContain(".pui-page-head.pui-page-head-solo > .pui-page-search { margin-left: 12px; }");
+});
+
+test("Page: шапка из одного поиска без угла Пачки оставляет по краям 20, как у страницы", async () => {
+  await show(<Page search={<SearchInput value="" onChange={() => {}} />} />);
+  expect($(".pui-page-head").classList.contains("pui-page-head-solo")).toBe(true);
+  expect($(".pui-page-search:only-child")).not.toBeNull();
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-page-head.pui-page-head-solo > .pui-page-search:only-child { margin-right: 20px; }");
+  // Края страницы 20 при любой ширине: до 12 сжимается только промежуток в Grid
+  expect(css).not.toMatch(/pui-page-head-solo > \.pui-page-search[^{]*\{ margin-(left|right): 12px/);
 });
 
 test("Facts: без значка значение отступает от подписи, со значком стоит вплотную", () => {

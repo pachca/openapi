@@ -28,7 +28,7 @@ export interface TabsProps<V extends string = string> extends Base<HTMLDivElemen
   search?: ReactNode;
 }
 
-/** Вкладки: что показать из нескольких списков. Стоят в шапке экрана (`tabs` у `Page`), в окне или в панели `Sheet`. Для разделов приложения с адресами есть `NavTabs`. Ряд вкладок у экрана один: под вкладками шапки второй ряд не ставят, списки внутри раздела («Ждут решения», «Решённые») переключает `Segments`. Поиск под вкладками (`search`) бывает только в панели `Sheet`, на экране поиск стоит в шапке. */
+/** Вкладки: что показать из нескольких списков. Стоят в шапке экрана (`tabs` у `Page`), в окне или в панели `Sheet`. Для разделов приложения с адресами есть `NavTabs`. Ряд вкладок у экрана один: под вкладками шапки второй ряд не ставят, списки внутри раздела («Ждут решения», «Решённые») переключает `Segments` в `Toolbar` первой строкой экрана. Поиск под вкладками (`search`) бывает только в панели `Sheet`, на экране поиск стоит в шапке. */
 export function Tabs<V extends string>({ value, onChange, items, ariaLabel: label, search, className, style, id, ref }: TabsProps<V>) {
   const list = useRef<HTMLDivElement>(null);
   const bar = useIndicator(list);
@@ -39,7 +39,7 @@ export function Tabs<V extends string>({ value, onChange, items, ariaLabel: labe
   const searched = asked && dialog?.flow === true;
   useEffect(() => {
     if (!asked || searched) return;
-    // В окне и карточке поле встаёт под вкладками своей строкой: `head` в окне унёс бы его в шапку экрана за окном
+    // В окне и карточке поле встаёт под вкладками своей строкой: шапки у них нет, а шапка экрана за окном не видна
     if (dialog || list.current?.closest(".pui-card")) warnOnce("Tabs: search рисуется только в панели `Sheet`. В окне и карточке поиск стоит прямо под вкладками своей строкой, `<SearchInput />` после `Tabs`");
     else warnOnce("Tabs: search рисуется только в панели `Sheet`. На экране поиск раздела стоит в шапке: `search` у `Page` или `head` у `SearchInput`");
   }, [asked, searched, dialog]);
@@ -50,7 +50,7 @@ export function Tabs<V extends string>({ value, onChange, items, ariaLabel: labe
     if (!row || row.closest(".pui-page-head, .pui-card, .pui-accordion, .pui-sidebar-panel")) return;
     for (let page = row.closest(".pui-page-body")?.closest(".pui-page"); page; page = page.parentElement?.closest(".pui-page")) {
       if (![...page.children].some((part) => part.classList.contains("pui-page-head") && part.querySelector(".pui-tabs-list"))) continue;
-      warnOnce("Tabs: второй ряд вкладок под вкладками шапки. Ряд вкладок у экрана один: списки внутри раздела переключайте кнопками `Segments`");
+      warnOnce("Tabs: второй ряд вкладок под вкладками шапки. Ряд вкладок у экрана один: списки внутри раздела переключает `Segments` в `Toolbar` первой строкой экрана, `<Toolbar actions={<Segments hideLabel … />} />`");
       return;
     }
   }, []);

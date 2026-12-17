@@ -5,6 +5,7 @@ import { runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { isTouch } from "./internal/touch.js";
 import { usePageAround } from "./internal/pageHead.js";
+import { useDialog } from "./internal/dialogContext.js";
 import { useOwnRef } from "./internal/refs.js";
 import { warnOnce } from "./internal/warn.js";
 import { SearchAria } from "./internal/searchAria.js";
@@ -43,14 +44,14 @@ export interface SearchInputProps<V extends string = string> extends Base<HTMLIn
   name?: string;
   /** Отбор внутри поиска: выбранное написано на кнопке перед текстом, как «Все» в поиске участников Пачки */
   filter?: SearchFilter<V>;
-  /** Поставить поиск в шапку экрана: между вкладками и кнопками `Page`, в узком окне строкой под вкладками. Для поиска одного раздела, когда шапка с вкладками общая на все разделы: состояние поиска остаётся в экране раздела. Там, где поиск написан в коде, он не рисуется */
+  /** Поставить поиск в шапку экрана: между вкладками и кнопками `Page`, в узком окне строкой под вкладками. Для поиска одного раздела, когда шапка с вкладками общая на все разделы: состояние поиска остаётся в экране раздела. Там, где поиск написан в коде, он не рисуется. В окне и панели (`Dialog`, `Sheet`, `Drawer`) не действует: шапка экрана за ними не видна, поле остаётся на месте и предупреждает */
   head?: boolean;
 }
 
 // Белые места, где поиск стоит на подложке: карточка, список, таблица, окно, панель, шапка экрана
 const SURFACES = ".pui-card, .pui-list, .pui-table, .pui-accordion, .pui-sidebar-panel, .pui-command, .pui-dialog, .pui-drawer, .pui-sheet, .pui-popup, .pui-page-head";
 
-// Совет зависит от места поля: шапка (`search` у `Page`, `head`) есть только у экрана, а в панели и окне `head` унёс бы поле в шапку экрана за ними
+// Совет зависит от места поля: шапка (`search` у `Page`, `head`) есть только у экрана, а в панели и окне `head` не действует, шапка экрана за ними не видна
 type Place = "screen" | "card" | "sheet" | "window";
 const placeOf = (field: Element): Place => (field.closest(".pui-sheet") ? "sheet" : field.closest(".pui-dialog, .pui-drawer") ? "window" : field.closest(".pui-card") ? "card" : "screen");
 const SECTION = "Поиск раздела стоит в шапке: `search` у `Page` или `head` у самого `SearchInput`";
@@ -82,15 +83,21 @@ function besideTabs(row: Element): boolean {
 export function SearchInput<V extends string = string>({ value, onChange, ariaLabel: label = "Поиск", placeholder = "Поиск…", busy, disabled, autoFocus, name, filter, head, className, style, id, ref }: SearchInputProps<V>) {
   const [own, attach] = useOwnRef(ref);
   const aria = useContext(SearchAria);
-  // `head`: поиск раздела рисуется в шапке внешнего экрана, место в ней держится, пока поиск на экране
+  // `head`: поиск раздела рисуется в шапке внешнего экрана, место в ней держится, пока поиск на экране. В окне и панели шапка экрана
+  // за затемнением, до поля там не добраться: оно остаётся на месте
   const around = usePageAround();
-  const take = head ? around?.take : undefined;
+  const dialog = useDialog();
+  const lifted = Boolean(head) && dialog === null;
+  const take = lifted ? around?.take : undefined;
   useLayoutEffect(() => take?.("search"), [take]);
+  // Место проверяется при каждой отрисовке, а не только когда поле встало: вкладки и строка фильтров рядом могут появиться позже,
+  // после загрузки данных. Предупреждение звучит один раз
   useEffect(() => {
     const field = own.current;
     const box = field?.closest(".pui-search");
     const row = box?.parentElement;
-    if (head || !field || !box || !row) return;
+    if (lifted || !field || !box || !row) return;
+    if (head) warnOnce("SearchInput: head в окне или панели. Шапка экрана за ними не видна: поиск стоит прямо в них, уберите `head`");
     // Строка фильтров держит отбор, строка вкладок вкладки: поиск раздела стоит в шапке. В строке вкладок шапки место поиска своё (`.pui-page-search`),
     // под вкладками панели `Sheet` тоже (`search` у `Tabs`): поле там не рядом с вкладками, а в своей обёртке
     const place = placeOf(field);
@@ -99,7 +106,7 @@ export function SearchInput<V extends string = string>({ value, onChange, ariaLa
     // Своё поле сразу под вкладками панели стоит ниже и уже поиска вкладок, который встаёт вплотную под ними
     else if (row.classList.contains("pui-sheet-body") && box.previousElementSibling?.classList.contains("pui-tabs")) warnOnce("SearchInput: поиск под вкладками панели отдельным полем. Передайте его вкладкам, `search` у `Tabs`: поле встанет вплотную под ними");
     else if (field.closest(".pui-page-body") && !field.closest(SURFACES)) warnOnce("SearchInput: поиск стоит на фоне экрана без подложки. Поставьте его в шапку: `search` у `Page` или `head` у самого `SearchInput`, либо внутрь `Card`");
-  }, [head, own]);
+  });
   const chosen = filter?.options.find((option) => option.value === filter.value)?.label;
   const clear = () => {
     runReported(() => onChange(""));
@@ -172,6 +179,6 @@ export function SearchInput<V extends string = string>({ value, onChange, ariaLa
     </div>
   );
   // Вне `Page` шапки нет: поиск остаётся там, где написан
-  if (!head || !around) return field;
+  if (!lifted || !around) return field;
   return around.search ? createPortal(field, around.search) : null;
 }

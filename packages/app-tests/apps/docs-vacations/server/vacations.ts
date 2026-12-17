@@ -13,7 +13,10 @@ export const inRange = query({
   docs: "Отпуска, дей-оффы и больничные всех сотрудников, которые задевают дни с `from` по `to`, с именами и фото",
   callers: { ui: true, api: true },
   db: { read: ["months", "vacations", "people", "tags"] },
-  args: { from: v.string(), to: v.string() },
+  args: {
+    from: v.string().describe("Первый день, ГГГГ-ММ-ДД"),
+    to: v.string().describe("Последний день, ГГГГ-ММ-ДД"),
+  },
   returns: v.array(v.object({ ...doc(schema, "vacations").fields, ownerName: v.string(), ownerPhoto: v.optional(v.string()), ownerTags: v.array(v.string()) })),
   handler: async (ctx, { from, to }) => {
     employee(ctx.actor);
@@ -46,7 +49,12 @@ export const ofPerson = query({
 
 /** Пояс с устройства сотрудника, а без него или с чужим числом Москва. */
 const zone = (offset?: number) => (offset !== undefined && Number.isInteger(offset) && Math.abs(offset) <= 840 ? offset : MOSCOW);
-const extra = { kind: v.optional(v.string()), comment: v.optional(v.string()), offset: v.optional(v.number()) };
+/** Необязательные аргументы записи, общие у `add` и `update`. */
+const extra = {
+  kind: v.optional(v.string()).describe("vacation, dayoff или sick, по умолчанию vacation"),
+  comment: v.optional(v.string()).describe("Комментарий до 500 символов, его увидит тот, кто напишет сотруднику"),
+  offset: v.optional(v.number()).describe("Сдвиг пояса в минутах, как у getTimezoneOffset(), для Москвы -180. Без него Москва"),
+};
 
 function knownKind(kind: string) {
   if (!isKind(kind)) throw new AppError("Такого вида отсутствия нет", { code: "bad_kind" });
@@ -74,7 +82,11 @@ export const add = mutation({
   callers: { ui: true, api: true },
   db: { write: ["vacations", "months"] },
   calls: ["statuses.put"],
-  args: { from: v.string(), to: v.string(), ...extra },
+  args: {
+    from: v.string().describe("Первый день, ГГГГ-ММ-ДД"),
+    to: v.string().describe("Последний день, ГГГГ-ММ-ДД"),
+    ...extra,
+  },
   returns: v.id("vacations"),
   handler: async (ctx, { from, to, kind = "vacation", comment, offset }): Promise<Id<"vacations">> => {
     const { id: owner } = employee(ctx.actor);

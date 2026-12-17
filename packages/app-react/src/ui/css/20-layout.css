@@ -36,12 +36,22 @@
   .pui-page-head > .pui-page-search + .pui-page-actions { padding-left: 12px; }
   /* Шапка из поиска и кнопок: поиск по левому краю содержимого, а не с отступом соседа вкладок */
   .pui-page-head.pui-page-head-solo > .pui-page-search { margin-left: 20px; }
+  /* Шапка из поиска и кнопок шире 700: одна строка. Поиск сжимается первым, от 360 до 160, кнопки держат свой размер и текст.
+     Строку делят по поиску в 160, поэтому кнопки уходят своей строкой под поиск, только когда не помещаются и рядом с ним в 160.
+     Строка поиска и тогда не ниже строки кнопок, а кнопки шире строки переносятся внутри своей: шапка не шире экрана.
+     Край 20 у шапки, а 12 между поиском и кнопками это промежуток строки: у перенесённых кнопок слева тоже край 20 */
+  @container pui (min-width: 700.02px) {
+    .pui-page-head.pui-page-head-solo { column-gap: 12px; padding-left: 20px; }
+    .pui-page-head.pui-page-head-solo > .pui-page-search { display: flex; flex: 1 0 160px; align-self: stretch; align-items: center; min-width: 160px; max-width: 360px; min-height: 59px; margin-left: 0; }
+    .pui-page-head.pui-page-head-solo > .pui-page-actions { padding-left: 0; }
+  }
   /* Вкладки и кнопки, вкладки и поиск (и без кнопок, когда поиск раздела ставит `SearchInput` с `head`): одна строка, вкладки никогда
-     не опускаются. Кнопки не сжимаются, поиск сжимается первым (не уже 160), вкладки следом и прокручиваются. Поиск уходит своей строкой
-     только в узком окне (до 700, ниже) */
+     не опускаются. Кнопки не сжимаются, поиск сжимается первым (не уже 160), вкладки следом и прокручиваются: вес сжатия поиска
+     во много раз больше, иначе вкладки обрезались бы вместе с ним. Поиск уходит своей строкой только в узком окне (до 700, ниже),
+     а кнопки без значка там уходят строкой под вкладки */
   .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> :is(.pui-page-actions, .pui-page-search)) { flex-wrap: nowrap; }
   .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-actions { flex: none; flex-wrap: nowrap; }
-  .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> :is(.pui-page-actions, .pui-page-search)) > .pui-page-search { flex: 0 4 360px; min-width: 160px; }
+  .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> :is(.pui-page-actions, .pui-page-search)) > .pui-page-search { flex: 0 1000 360px; min-width: 160px; }
   /* Без кнопок поиск последний в строке: справа у него край 20, как у кнопок. Угол Пачки оставляет шапка (ниже) */
   @container pui (min-width: 700.02px) {
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs) > .pui-page-search:last-child { margin-right: 20px; }
@@ -114,7 +124,7 @@
   .pui-compact-icon { display: none; }
   /* Узкая верхняя строка (до 700, как шапка с заголовком): когда у всех кнопок есть значок, от них остаются значки, а вкладки прокручиваются.
      Кнопка-значок 42×36, отступы 10 вокруг значка 20, тень только в светлой теме.
-     Иначе, и без поддержки :has, кнопки переносятся под вкладки. Невидимые стражи фокуса и aria-owns, которые base-ui ставит
+     Иначе кнопки остаются с подписью и, когда рядом с вкладками им тесно, переносятся под вкладки (ниже). Невидимые стражи фокуса и aria-owns, которые base-ui ставит
      рядом с кнопкой открытого меню, кнопками не считаются: иначе по нажатию «⋯» шапка перестраивается, и меню закрывается */
   @container pui (max-width: 700px) {
     .pui-page-head:not(.pui-page-head-rows, .pui-page-head-search):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) { flex-wrap: nowrap; }
@@ -122,6 +132,11 @@
     .pui-page-head:not(.pui-page-head-rows, .pui-page-head-search):has(> .pui-page-tabs):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-actions { flex: none; flex-wrap: nowrap; }
     /* С поиском шапка переносится (поиск своей строкой), а вкладки сжимаются и прокручиваются: значки остаются рядом с ними в верхней строке */
     .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-actions):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-page-tabs { flex-basis: 0; }
+    /* Не у каждой кнопки есть значок: вкладки не сжимаются ради кнопок с подписью, иначе от них не остаётся и одной. Кнопки стоят рядом,
+       пока помещаются, а иначе уходят строкой под вкладки к правому краю и переносятся в ней. Вкладки шире строки прокручиваются */
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) { flex-wrap: wrap; }
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) > .pui-page-tabs { flex: 1 0 auto; max-width: 100%; }
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) > .pui-page-actions { flex: 0 1 auto; flex-wrap: wrap; }
     .pui-page-head:not(.pui-page-head-rows):has(> :is(.pui-page-tabs, .pui-page-search)):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact) { width: auto; padding: 0 10px; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); font-size: 0; }
     @media (hover: hover) {
       .pui-page-head:not(.pui-page-head-rows):has(> :is(.pui-page-tabs, .pui-page-search)):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact):hover { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
@@ -814,6 +829,12 @@
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) { padding-right: 0; }
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-actions { padding-right: var(--pui-controls-end); }
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-search { margin-right: 0; }
+  /* Кнопки без значка, ушедшие строкой под вкладки (не шире 700): вкладки одни в верхней строке кончаются левее кнопки Пачки,
+     а черта под ними идёт во всю ширину, под кнопкой Пачки тоже. В одной строке с кнопками черта лежит под нижней границей шапки */
+  @container pui (max-width: 700px) {
+    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) { background: linear-gradient(var(--pui-border), var(--pui-border)) 0 59px / 100% 1px no-repeat var(--pui-background); }
+    :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) > .pui-page-tabs { max-width: calc(100% - var(--pui-controls-end)); }
+  }
   /* Вкладки и поиск без кнопок: угол оставляет отступ шапки, своего края поиску в широкой строке не нужно */
   @container pui (min-width: 700.02px) {
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs) > .pui-page-search:last-child { margin-right: 0; }

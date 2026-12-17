@@ -1,6 +1,6 @@
 # @pachca/app-sdk
 
-SDK приложений Пачки: типы `window.pachca` и `ctx`, язык `v` для схемы и аргументов, строители функций (`query`, `mutation`, `action`, `job`, `webhook`, `pachcaEvent`), ссылки на функции, `AppError` и `PachcaError`, клиент API Пачки для `ctx.pachca`. Клиент `window.pachca` и контекст функций подставляет платформа, в пакете типы и код, который попадает в сборку приложения. Нужен Node.js `^20.19.0 || >=22.12.0`, как у Vite, который собирает фронт.
+SDK приложений Пачки: типы `window.pachca` и `ctx`, язык `v` для схемы и аргументов, строители функций (`query`, `mutation`, `action`, `job`, `webhook`, `pachcaEvent`, `widget`), ссылки на функции, `AppError` и `PachcaError`, клиент API Пачки для `ctx.pachca`. Клиент `window.pachca` и контекст функций подставляет платформа, в пакете типы и код, который попадает в сборку приложения. Нужен Node.js `^20.19.0 || >=22.12.0`, как у Vite, который собирает фронт.
 
 - `@pachca/app-sdk`: типы клиента (`window.pachca`), `PROTOCOL`, `defineBrowser` для хостов браузера в `browser.ts` и `defineDevice` для камеры, микрофона и геолокации в `device.ts`.
 - `@pachca/app-sdk/server`: схема, функции с объявлениями прав, контекст по объявлениям, подключения с ключом (`connection`) и коннекторы со входом сотрудника (`connector`).

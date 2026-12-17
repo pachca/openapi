@@ -259,7 +259,8 @@ export default definePreview(api, {
         const poll = find(id);
         return poll ? detail(poll, actor) : missing();
       },
-      vote: ({ id, options }, { actor }) => {
+      vote: ({ id, value }, { actor }) => {
+        const options = Array.isArray(value) ? value : [value];
         const poll = find(id);
         if (!poll) return missing();
         if (closedOf(poll)) return fail("closed", "Опрос уже завершён", 409);

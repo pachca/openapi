@@ -45,7 +45,7 @@ related:
 
 <AppRef id="builders" />
 
-Вид задаёт, кто вызывает функцию и что ей доступно. Функции без `internal` в имени, кроме `webhook` и `pachcaEvent`, вызывает каждый, кому они открыты в [`callers`](/guides/apps/declarations#pole-callers) и [`audiences`](/guides/apps/declarations#pole-audiences), с любыми аргументами. Без `audiences` это все, кому открыто приложение. Право на конкретную запись проверяет сама функция, как это делать, рассказано на странице [Сотрудник и роли в коде](/guides/apps/users).
+Вид задаёт, кто вызывает функцию и что ей доступно. Функции без `internal` в имени, кроме `webhook`, `pachcaEvent` и `widget`, вызывает каждый, кому они открыты в [`callers`](/guides/apps/declarations#pole-callers) и [`audiences`](/guides/apps/declarations#pole-audiences), с любыми аргументами. Без `audiences` это все, кому открыто приложение. Право на конкретную запись проверяет сама функция, как это делать, рассказано на странице [Сотрудник и роли в коде](/guides/apps/users).
 
 ### query
 
@@ -104,6 +104,12 @@ related:
 <AppSource app="template" file="server/bot.ts" symbol="onMessage" />
 
 Поля событий и примеры на странице [Бот и события](/guides/apps/bot).
+
+### widget
+
+Возвращает блоки, которые Пачка рисует в сообщении чата. Выполняется для каждого, кто смотрит, и по возможностям это действие. Вместо `callers` и `returns` у виджета `size`, высота в ленте. Отправка, блоки и кнопки на странице [Виджеты в сообщениях](/guides/apps/widgets).
+
+<AppSource app="docs-poll" file="server/card.ts" symbol="poll" imports="no" />
 
 ## Что есть в ctx
 
@@ -246,7 +252,7 @@ API Пачки от двух сторон. `ctx.pachca.bot` работает о�
 | Из чего | Что можно вызвать |
 | --- | --- |
 | `query`, `mutation` и их внутренние виды | Другие функции нельзя. Общий код выносите в обычную функцию и передавайте ей `ctx` |
-| `action`, `job`, `internalAction`, `webhook`, `pachcaEvent` | Запросы через `ctx.runQuery`, мутации через `ctx.runMutation` |
+| `action`, `job`, `internalAction`, `webhook`, `pachcaEvent`, `widget` | Запросы через `ctx.runQuery`, мутации через `ctx.runMutation` |
 | Всё, кроме запросов | Поставить в очередь мутацию, действие или `job` через `ctx.scheduler` |
 
 Каждую функцию, которую вызывают или ставят в очередь, перечисляют в [`calls`](/guides/apps/declarations#pole-calls). Действие из действия не вызвать. Общий код вынесите в обычную функцию или поставьте второе действие в очередь.

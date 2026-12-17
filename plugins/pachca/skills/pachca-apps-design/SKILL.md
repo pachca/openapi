@@ -43,6 +43,7 @@ Many records:
 | A vote, a choice of a date, a quiz question | `Poll`: the share fills the row of an option, on the right who chose and the percent; `multiple` or `confirm` (the vote is final) send by a button, a picture sits in the row, `onAdd` lets people add options |
 | The author types a list of answers to choose from | `AnswersInput`: one bordered list: add, remove, reorder, a picture per option, mark the right one |
 | The result of a vote on its card in a list, a ranking in a summary | `BarList`: a name, a share and a thin bar per row; a row without a `value` is a circle: results are still hidden. `tone="blue"` with `icon="check"` is the employee's own option, `green` with `circle-check` the right answer, `yellow` with `trophy` the winner |
+| What a chat message of the app shows, next to the button that sends it | `Widget` with the `widget` function and its `args`: the same blocks as in the chat. `person` gives names and pictures by id |
 | A shared canvas people arrange by hand: a brainstorm with votes, a retro, a flowchart | `Whiteboard`, alone on its `Page`: below the table |
 | Events by days: releases, deadlines, meetings; a duty schedule with one person a day | `Calendar` (a month); `calendarRange` gives the days to load. On duty: the `title` of the event is the name, so every day and the phone show who it is |
 | Bookings by the hour: a room, a car | `Calendar view="week"`, a `Segments` of rooms in a `Toolbar` above it, a free slot opens the form, a booking opens in `Sheet`; `weekStart` gives the Monday for the query of a week |

@@ -212,6 +212,11 @@ builders:
   internalAction: { who: Расписание, text: Отложенная работа с сетью или API Пачки }
   webhook: { who: Внешний сервис, text: Принять запрос внешнего сервиса }
   pachcaEvent: { who: Пачка, text: 'Ответить на сообщение, нажатие кнопки или отправку формы' }
+  widget:
+    {
+      who: 'Чат с сообщением или экран приложения',
+      text: 'Показать блоки в сообщении чата тому, кто смотрит',
+    }
 
 ctx:
   app: 'Приложение: `id` и `url`'
@@ -731,6 +736,8 @@ exports:
         JobState,
         JobStatus,
         OptimisticStore,
+        useWidget,
+        WidgetView,
       ]
     internal: {}
   '@pachca/app-sdk/server':
@@ -796,6 +803,33 @@ exports:
         PachcaSavedFile,
         PachcaUploadedFile,
         PachcaFileMethods,
+        WidgetBlock,
+        WidgetInnerBlock,
+        WidgetResult,
+        WidgetAction,
+        WidgetSize,
+        WidgetUserId,
+        HeadingBlock,
+        TextBlock,
+        MarkdownBlock,
+        FactsBlock,
+        BadgeBlock,
+        TagBlock,
+        DotBlock,
+        AvatarBlock,
+        PersonBlock,
+        AvatarGroupBlock,
+        ProgressBlock,
+        StatBlock,
+        SparklineBlock,
+        BarListBlock,
+        StepsBlock,
+        BannerBlock,
+        DividerBlock,
+        PollBlock,
+        ButtonBlock,
+        RowBlock,
+        GridBlock,
       ]
     internal:
       objectSchema: сборка описаний
@@ -823,6 +857,7 @@ exports:
       WebhookDef: представление функций
       PachcaEventDef: представление функций
       JobDef: представление функций
+      WidgetDef: представление функций
       PachcaClient: типы ctx.pachca
       PachcaOp: типы ctx.pachca
       ScopeOf: типы ctx.pachca

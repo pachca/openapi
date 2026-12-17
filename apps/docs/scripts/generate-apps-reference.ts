@@ -434,7 +434,9 @@ function functions() {
     const type = p.getText(server);
     const ctx =
       /Builder<[^>]*?\b(\w+)Caps\b/.exec(type)?.[1] ??
-      (/(WebhookBuilder|PachcaEventBuilder)</.test(type) ? 'Background' : undefined);
+      (/(WebhookBuilder|PachcaEventBuilder)</.test(type) ? 'Background' : undefined) ??
+      // A widget gets the ctx of an action, its builder differs in size and the answer.
+      (/WidgetBuilder</.test(type) ? 'Action' : undefined);
     if (!ctx) missing(`ctx type of ${keyName(p)}`, server);
     kinds[keyName(p)] = ctx!;
   }

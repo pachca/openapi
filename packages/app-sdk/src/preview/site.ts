@@ -53,7 +53,7 @@ export interface PreviewSite {
 export interface SiteOptions extends CheckOptions {}
 
 export const PATH_MAX = 1024;
-const KINDS: readonly Kind[] = ['query', 'mutation', 'action', 'job'];
+const KINDS: readonly Kind[] = ['query', 'mutation', 'action', 'job', 'widget'];
 const NO_SCREENS = 'У приложения нет экранов (нет index.html): смотреть нечего, функции проверяет копия';
 const NO_SERVER = 'не берите код из server/ — функции в просмотре не выполняются, вынесите данные в shared/';
 

@@ -32,6 +32,8 @@ export interface BuiltFunction {
   fetch?: readonly string[];
   calls?: readonly string[];
   event?: string;
+  /** Высота виджета в ленте: s, m или l. */
+  size?: string;
   webhook?: BuiltWebhook;
   /** JSON Schema результата (`returns`). */
   returns?: unknown;
@@ -88,6 +90,7 @@ function prefixBits(entry: string): number | null {
 
 const KINDS: ReadonlySet<string> = new Set(FUNCTION_KINDS);
 const PUBLIC = new Set(["query", "mutation", "action", "job"]);
+const WIDGET_SIZES: ReadonlySet<unknown> = new Set(["s", "m", "l"]);
 const QUERY = new Set(["query", "internalQuery"]);
 const MUTATION = new Set(["mutation", "internalMutation"]);
 const BACKGROUND = new Set(["internalAction", "job", "webhook", "pachcaEvent"]);
@@ -211,12 +214,13 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   else if ([...docs].length > DOCS_MAX) out.push(`${fn}: docs больше ${DOCS_MAX} символов`);
   if (PUBLIC.has(f.kind)) {
     if (!f.callers?.ui && !f.callers?.api) out.push(`${fn}: открытой функции нужен callers: { ui: true } и/или { api: true }, иначе её никто не вызовет`);
-  } else if (f.callers) out.push(`${fn}: callers бывает только у query, mutation, action и job`);
+  } else if (f.kind === "widget" && f.callers) out.push(`${fn}: callers у widget нет: виджет всегда открыт ленте сообщений и экрану приложения`);
+  else if (f.callers) out.push(`${fn}: callers бывает только у query, mutation, action и job`);
   if (f.callers?.api && f.returns === undefined)
     out.push(`${fn}: функции, открытой внешнему API (callers.api), нужен returns: схема ответа это контракт для внешних клиентов`);
   if (f.audiences) {
-    if (!PUBLIC.has(f.kind) && f.kind !== "pachcaEvent")
-      out.push(`${fn}: audiences бывает только у query, mutation, action, job и pachcaEvent: внутренние функции, вебхуки и задания из них наследуют доступ вызывающей`);
+    if (!PUBLIC.has(f.kind) && f.kind !== "pachcaEvent" && f.kind !== "widget")
+      out.push(`${fn}: audiences бывает только у query, mutation, action, job, widget и pachcaEvent: внутренние функции, вебхуки и задания из них наследуют доступ вызывающей`);
     if (!f.audiences.length) out.push(`${fn}: audiences пуст: уберите поле, чтобы открыть функцию всем, кто видит приложение, или перечислите аудитории`);
     if (new Set(f.audiences).size !== f.audiences.length) out.push(`${fn}: audiences: аудитория повторяется`);
     for (const a of f.audiences) if (!audiences.has(a)) out.push(`${fn}: audiences: аудитории ${a} нет, объявите её: export const ${a} = audience({ name: "…", docs: "…" }) в server/`);
@@ -252,6 +256,10 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   }
   if (f.kind === "webhook") out.push(...webhookProblems(fn, fn.slice(fn.lastIndexOf(".") + 1), f.webhook ?? {}));
   else if (f.webhook) out.push(`${fn}: настройки вебхука бывают только у webhook`);
+  if (f.kind === "widget") {
+    if (!WIDGET_SIZES.has(f.size)) out.push(`${fn}: widget нужен size, высота в ленте: "s", "m" или "l"`);
+    if (f.returns !== undefined) out.push(`${fn}: returns у widget нет: ответ это { blocks }, его проверяет платформа`);
+  } else if (f.size !== undefined) out.push(`${fn}: size бывает только у widget`);
   if (f.kind === "pachcaEvent" && !f.event) out.push(`${fn}: pachcaEvent нужен тип события`);
   else if (f.kind !== "pachcaEvent" && f.event !== undefined) out.push(`${fn}: event бывает только у pachcaEvent`);
   return out;
@@ -367,7 +375,7 @@ const who = (fn: string, f: BuiltFunction, set: readonly string[] | null) =>
 function chainProblems(functions: BuiltFunctions): string[] {
   const out: string[] = [];
   for (const [entry, f] of Object.entries(functions)) {
-    if (!PUBLIC.has(f.kind) && f.kind !== "webhook" && f.kind !== "pachcaEvent") continue;
+    if (!PUBLIC.has(f.kind) && f.kind !== "webhook" && f.kind !== "pachcaEvent" && f.kind !== "widget") continue;
     const set = entryAudiences(f);
     const seen = new Set<string>([entry]);
     const walk = (from: string, path: readonly string[]) => {

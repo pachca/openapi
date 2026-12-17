@@ -8,9 +8,9 @@ import type { BuiltConnector, BuiltFunction } from '../app.js';
 
 type Node = { type: string; start: number; end: number; [key: string]: any };
 
-const BUILDERS = new Set(['query', 'mutation', 'action', 'internalQuery', 'internalMutation', 'internalAction', 'job', 'webhook', 'pachcaEvent']);
+const BUILDERS = new Set(['query', 'mutation', 'action', 'internalQuery', 'internalMutation', 'internalAction', 'job', 'webhook', 'pachcaEvent', 'widget']);
 /** Поля объявления, которые сборка читает из кода: только литералы. */
-const LITERAL_FIELDS = new Set(['docs', 'callers', 'db', 'files', 'pachca', 'calls', 'signature', 'allow', 'id']);
+const LITERAL_FIELDS = new Set(['docs', 'callers', 'db', 'files', 'pachca', 'calls', 'size', 'signature', 'allow', 'id']);
 const DB_READ = new Set(['query', 'get']);
 const DB_WRITE = new Set(['insert', 'patch', 'delete']);
 const FILES_WRITE = new Set(['generateUploadUrl', 'delete']);

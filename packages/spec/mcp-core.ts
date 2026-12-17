@@ -1316,6 +1316,10 @@ export const COMPACT_OMIT: Record<string, Array<{ fields: string[]; why: string 
     },
     { fields: ['buttons'], why: 'Rows of buttons repeat on every message a bot sends.' },
     {
+      fields: ['widget'],
+      why: 'A widget is drawn by the app for the person viewing it; the message only says which function draws it, and its text stays in content.',
+    },
+    {
       fields: [
         'forwarding.original_message_id',
         'forwarding.original_chat_id',

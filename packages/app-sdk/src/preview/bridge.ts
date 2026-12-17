@@ -16,7 +16,7 @@ import type { Actor as FnActor } from "../server.js";
 import type { Actor, Preview } from "./index.js";
 import { parseControls } from "./host-controls.js";
 
-export type Kind = "query" | "mutation" | "action" | "job";
+export type Kind = "query" | "mutation" | "action" | "job" | "widget";
 /** Вид каждой функции приложения, которую зовёт клиент: `{ "vacations.add": "mutation", … }`. */
 export type Kinds = Readonly<Record<string, Kind>>;
 
@@ -465,7 +465,7 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
   const call = (method: "mutation" | "action", ref: FunctionRef<Kind, unknown, unknown>, args: unknown, optimistic?: (s: OptimisticStore, a: unknown) => void) =>
     new Promise<unknown>((resolve, reject) => {
       const name = ref._name;
-      const refused = refusal(name, method === "mutation" ? ["mutation", "job"] : ["action"]);
+      const refused = refusal(name, method === "mutation" ? ["mutation", "job"] : (ref as { fromWidget?: true }).fromWidget ? ["mutation", "action", "job"] : ["action", "widget"]);
       let layer: Layer | undefined;
       if (optimistic) {
         layer = { name, apply: (store) => optimistic(store, args) };

@@ -209,7 +209,7 @@ describe('обёртка ctx: состав по видам (ctx.json)', () => {
   const max: Record<string, [string[], BuiltFunction]> = {
     query: [['query', 'internalQuery'], { kind: '', db: { read: ['notes'] }, files: 'read' }],
     mutation: [['mutation', 'internalMutation'], { kind: '', db: { write: ['notes'] }, files: 'write', calls: ['t.a'] }],
-    action: [['action'], { kind: '', files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: ['api.example.com'], calls: ['t.m'] }],
+    action: [['action', 'widget'], { kind: '', files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: ['api.example.com'], calls: ['t.m'] }],
     background: [['internalAction', 'job', 'webhook', 'pachcaEvent'], { kind: '', files: 'write', pachca: { bot: ['chats:read'] }, fetch: ['api.example.com'], calls: ['t.m'] }],
   };
   test.each(Object.entries(max).flatMap(([view, [kinds, decl]]) => kinds.map((k) => [view, k, decl] as const)))('%s: %s', (view, kind, decl) => {

@@ -155,7 +155,7 @@ const itemLine = (io: Io, i: AppPermissionItem) => {
 };
 
 const KIND_TEXT: Record<AppEntryKind, string> = {
-  query: 'запрос', mutation: 'мутация', action: 'действие', job: 'задание', webhook: 'вебхук', pachcaEvent: 'событие Пачки',
+  query: 'запрос', mutation: 'мутация', action: 'действие', job: 'задание', webhook: 'вебхук', pachcaEvent: 'событие Пачки', widget: 'виджет',
 };
 const CALLER_TEXT: Record<string, string> = { ui: 'экран', api: 'API', webhook: 'вебхук' };
 const FILES_TEXT: Record<string, string> = { read: 'чтение', write: 'запись' };

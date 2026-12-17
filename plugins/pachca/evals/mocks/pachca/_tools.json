@@ -435,6 +435,41 @@
               }
             }
           },
+          "widget": {
+            "type": "object",
+            "description": "App widget under the message text. Both an employee and a bot can send it, access to the app is not required: the function runs on behalf of the viewer, and those without access to the app see a placeholder. The text in `content` is visible to everyone, including in notifications and search. See the \"Widgets in messages\" (https://dev.pachca.com/guides/apps/widgets) page for details.",
+            "properties": {
+              "app_id": {
+                "type": "string",
+                "description": "ID of an app in your workspace. In the app code it is `ctx.app.id`.",
+                "examples": [
+                  "k3v9m2x7q4t8w1zp"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "App function of the `widget` kind: the module and the name separated by a dot",
+                "examples": [
+                  "card.poll"
+                ]
+              },
+              "args": {
+                "type": "object",
+                "description": "Function arguments, up to 4 KB. Pachca checks them against the function schema on sending. Everyone who sees the message can see them.",
+                "examples": [
+                  {
+                    "id": 42
+                  }
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "app_id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
           "parent_message_id": {
             "type": "integer",
             "description": "ID of the message you are replying to with a quote. You can reply to a message in any chat, including a thread: send the reply to the same chat or thread where that message is, otherwise the request returns a `422` error. To write into the thread under a message, set `entity_type: \"thread\"` and the thread's `id` in `entity_id`. To answer a person, pass their message here: the latest one carrying their user_id, which pachca_search_users gives for their name, unless the request points at another.",
@@ -651,6 +686,44 @@
                 "additionalProperties": false
               }
             }
+          },
+          "widget": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "App widget under the message text. Replaces the previous one, `null` removes it, and without the field the widget stays.",
+            "properties": {
+              "app_id": {
+                "type": "string",
+                "description": "ID of an app in your workspace. In the app code it is `ctx.app.id`.",
+                "examples": [
+                  "k3v9m2x7q4t8w1zp"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "App function of the `widget` kind: the module and the name separated by a dot",
+                "examples": [
+                  "card.poll"
+                ]
+              },
+              "args": {
+                "type": "object",
+                "description": "Function arguments, up to 4 KB. Pachca checks them against the function schema on sending. Everyone who sees the message can see them.",
+                "examples": [
+                  {
+                    "id": 42
+                  }
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "app_id",
+              "name"
+            ],
+            "additionalProperties": false
           },
           "display_avatar_url": {
             "type": "string",

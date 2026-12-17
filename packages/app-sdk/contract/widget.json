@@ -1,0 +1,923 @@
+{
+  "_comment": "Ответы функции widget, которые платформа принимает (ok) и отклоняет (bad, problem это подстрока ошибки: место и причина). Типы WidgetResult принимают все ok, а typed: false значит, что такой ответ не компилируется и в типах. repeat: text первого блока повторить столько раз.",
+  "maxKb": 16,
+  "ok": [
+    {
+      "name": "один текст",
+      "result": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Привет"
+          }
+        ]
+      }
+    },
+    {
+      "name": "экран приложения",
+      "result": {
+        "blocks": [
+          {
+            "type": "heading",
+            "text": "Опрос",
+            "level": 2,
+            "description": "До пятницы"
+          }
+        ],
+        "path": "/polls/42"
+      }
+    },
+    {
+      "name": "текст с видом",
+      "result": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Итого",
+            "tone": "muted",
+            "size": "sm",
+            "strong": true,
+            "lines": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "markdown",
+      "result": {
+        "blocks": [
+          {
+            "type": "markdown",
+            "text": "**Важно**",
+            "size": "sm"
+          }
+        ]
+      }
+    },
+    {
+      "name": "поля записи",
+      "result": {
+        "blocks": [
+          {
+            "type": "facts",
+            "items": [
+              {
+                "label": "Статус",
+                "value": {
+                  "type": "badge",
+                  "text": "Новая",
+                  "tone": "blue",
+                  "size": "sm"
+                }
+              },
+              {
+                "label": "Автор",
+                "value": {
+                  "type": "person",
+                  "userId": 12,
+                  "size": 20
+                }
+              },
+              {
+                "label": "Смотрят",
+                "value": {
+                  "type": "avatarGroup",
+                  "userIds": [
+                    12,
+                    13
+                  ],
+                  "max": 3,
+                  "size": 20
+                }
+              },
+              {
+                "label": "Срок",
+                "value": "Завтра"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "метки",
+      "result": {
+        "blocks": [
+          {
+            "type": "row",
+            "blocks": [
+              {
+                "type": "badge",
+                "text": "Новая"
+              },
+              {
+                "type": "tag",
+                "text": "Дизайн",
+                "emoji": "🎨",
+                "tone": "purple"
+              },
+              {
+                "type": "tag",
+                "text": "Свой цвет",
+                "color": "#F5317F"
+              },
+              {
+                "type": "dot",
+                "text": "В сети",
+                "tone": "green"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "люди",
+      "result": {
+        "blocks": [
+          {
+            "type": "avatar",
+            "userId": 12,
+            "size": 60
+          },
+          {
+            "type": "person",
+            "userId": 12,
+            "description": "Дизайнер",
+            "size": 48
+          },
+          {
+            "type": "avatarGroup",
+            "userIds": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "прогресс",
+      "result": {
+        "blocks": [
+          {
+            "type": "progress",
+            "value": 3,
+            "max": 5,
+            "label": "Собрано",
+            "ariaLabel": "Собрано голосов",
+            "segments": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "показатели в колонки",
+      "result": {
+        "blocks": [
+          {
+            "type": "grid",
+            "min": 120,
+            "gap": 12,
+            "blocks": [
+              {
+                "type": "stat",
+                "label": "Продажи",
+                "value": 1200,
+                "aside": "₽",
+                "hint": "за неделю",
+                "trend": [
+                  1,
+                  null,
+                  3
+                ],
+                "trendTone": "cyan",
+                "change": {
+                  "value": 12.5,
+                  "label": "к прошлой",
+                  "better": "up"
+                }
+              },
+              {
+                "type": "stat",
+                "label": "План",
+                "value": "40 %",
+                "progress": {
+                  "value": 2,
+                  "max": 5,
+                  "segments": false
+                },
+                "change": {
+                  "value": null
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "линия",
+      "result": {
+        "blocks": [
+          {
+            "type": "sparkline",
+            "ariaLabel": "Продажи",
+            "values": [
+              1,
+              -2.5,
+              null,
+              4
+            ],
+            "tone": "green",
+            "area": true,
+            "fromZero": true,
+            "format": "currency"
+          }
+        ]
+      }
+    },
+    {
+      "name": "полосы",
+      "result": {
+        "blocks": [
+          {
+            "type": "barList",
+            "ariaLabel": "Причины",
+            "items": [
+              {
+                "label": "Цена",
+                "value": 10,
+                "tone": "red"
+              },
+              {
+                "label": "Другое"
+              }
+            ],
+            "total": 20,
+            "max": 15
+          }
+        ]
+      }
+    },
+    {
+      "name": "шаги",
+      "result": {
+        "blocks": [
+          {
+            "type": "steps",
+            "ariaLabel": "Согласование",
+            "kind": "approval",
+            "items": [
+              {
+                "title": "Руководитель",
+                "state": "done",
+                "userId": 12,
+                "date": "2026-12-17T10:30",
+                "note": "Ок",
+                "stateLabel": "Согласовал"
+              },
+              {
+                "title": "Бухгалтерия",
+                "state": "current"
+              },
+              {
+                "title": "Юрист",
+                "state": "skipped"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "плашки",
+      "result": {
+        "blocks": [
+          {
+            "type": "banner",
+            "text": "Закрыто",
+            "tone": "yellow"
+          },
+          {
+            "type": "banner",
+            "title": "Только заголовок"
+          }
+        ]
+      }
+    },
+    {
+      "name": "разделители",
+      "result": {
+        "blocks": [
+          {
+            "type": "divider"
+          },
+          {
+            "type": "divider",
+            "label": "Вчера"
+          }
+        ]
+      }
+    },
+    {
+      "name": "голосование",
+      "result": {
+        "blocks": [
+          {
+            "type": "poll",
+            "ariaLabel": "Куда едем",
+            "options": [
+              {
+                "value": "sea",
+                "label": "Море",
+                "votes": 2,
+                "voters": [
+                  12,
+                  13
+                ],
+                "note": "Сочи",
+                "correct": true
+              },
+              {
+                "value": "hills",
+                "label": "Горы",
+                "votes": 1
+              }
+            ],
+            "value": "sea",
+            "total": 3,
+            "results": true,
+            "leaders": true,
+            "confirm": true,
+            "action": {
+              "fn": "polls.vote",
+              "args": {
+                "id": 42
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "голосование с несколькими ответами",
+      "result": {
+        "blocks": [
+          {
+            "type": "poll",
+            "ariaLabel": "Куда едем",
+            "options": [
+              {
+                "value": 1,
+                "label": "Море"
+              },
+              {
+                "value": 2,
+                "label": "Горы"
+              }
+            ],
+            "multiple": true,
+            "value": [
+              1
+            ],
+            "action": {
+              "fn": "polls.vote",
+              "args": {
+                "id": 42
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "итоги без голосования",
+      "result": {
+        "blocks": [
+          {
+            "type": "poll",
+            "ariaLabel": "Куда едем",
+            "options": [
+              {
+                "value": "sea",
+                "label": "Море"
+              },
+              {
+                "value": "hills",
+                "label": "Горы"
+              }
+            ],
+            "disabled": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "кнопки",
+      "result": {
+        "blocks": [
+          {
+            "type": "row",
+            "gap": 8,
+            "justify": "between",
+            "align": "center",
+            "blocks": [
+              {
+                "type": "button",
+                "text": "Закрыть",
+                "variant": "secondary",
+                "danger": true,
+                "size": "sm",
+                "confirm": "Закрыть опрос?",
+                "error": "Не получилось закрыть",
+                "action": {
+                  "fn": "polls.vote",
+                  "args": {
+                    "id": 42
+                  }
+                }
+              },
+              {
+                "type": "button",
+                "text": "Сайт",
+                "href": "https://example.com/a"
+              },
+              {
+                "type": "button",
+                "text": "Открыть",
+                "path": "/polls/42?tab=1",
+                "wide": true,
+                "disabled": false
+              },
+              {
+                "type": "button",
+                "text": "Обновить",
+                "action": {
+                  "fn": "polls.refresh"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "bad": [
+    {
+      "name": "не объект",
+      "problem": "ответ: ожидается object",
+      "typed": false,
+      "result": "строка"
+    },
+    {
+      "name": "без blocks",
+      "problem": "ответ.blocks: обязательное поле",
+      "typed": false,
+      "result": {
+        "path": "/a"
+      }
+    },
+    {
+      "name": "пустой список блоков",
+      "problem": "ответ.blocks: пустой список",
+      "result": {
+        "blocks": []
+      }
+    },
+    {
+      "name": "лишнее поле ответа",
+      "problem": "ответ.size: лишнее поле",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "a"
+          }
+        ],
+        "size": "m"
+      }
+    },
+    {
+      "name": "неизвестный блок",
+      "problem": "ответ.blocks[0].type: блока \"chart\" здесь нет",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "chart",
+            "text": "a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "лишнее поле блока",
+      "problem": "ответ.blocks[0].colour: лишнее поле",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "a",
+            "colour": "red"
+          }
+        ]
+      }
+    },
+    {
+      "name": "className не входит",
+      "problem": "className: лишнее поле",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "a",
+            "className": "x"
+          }
+        ]
+      }
+    },
+    {
+      "name": "icon не входит",
+      "problem": "icon: лишнее поле",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "button",
+            "text": "Да",
+            "path": "/a",
+            "icon": "check"
+          }
+        ]
+      }
+    },
+    {
+      "name": "пустой текст",
+      "problem": "ответ.blocks[0].text: пустая строка",
+      "result": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": ""
+          }
+        ]
+      }
+    },
+    {
+      "name": "не тот вариант",
+      "problem": "ответ.blocks[0].size: ожидается sm, md, lg",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "a",
+            "size": "xl"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ряд в ряду",
+      "problem": "ответ.blocks[0].blocks[0].type: блока \"row\" здесь нет",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "row",
+            "blocks": [
+              {
+                "type": "row",
+                "blocks": [
+                  {
+                    "type": "text",
+                    "text": "a"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "колонки в ряду",
+      "problem": "блока \"grid\" здесь нет",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "row",
+            "blocks": [
+              {
+                "type": "grid",
+                "blocks": [
+                  {
+                    "type": "text",
+                    "text": "a"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "чужой блок в поле записи",
+      "problem": "ответ.blocks[0].items[0].value.type",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "facts",
+            "items": [
+              {
+                "label": "a",
+                "value": {
+                  "type": "text",
+                  "text": "a"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "имя вместо id сотрудника",
+      "problem": "ответ.blocks[0].userId: ожидается id сотрудника",
+      "result": {
+        "blocks": [
+          {
+            "type": "avatar",
+            "userId": "anna"
+          }
+        ]
+      }
+    },
+    {
+      "name": "имя и картинка сотрудника",
+      "problem": "name: лишнее поле",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "person",
+            "userId": 12,
+            "name": "Анна"
+          }
+        ]
+      }
+    },
+    {
+      "name": "пустая плашка",
+      "problem": "ответ.blocks[0]: нужен text или title",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "banner",
+            "tone": "red"
+          }
+        ]
+      }
+    },
+    {
+      "name": "цвет словом",
+      "problem": "ответ.blocks[0].color: ожидается цвет",
+      "result": {
+        "blocks": [
+          {
+            "type": "tag",
+            "text": "a",
+            "color": "red"
+          }
+        ]
+      }
+    },
+    {
+      "name": "голосование без подписи",
+      "problem": "ответ.blocks[0].ariaLabel: обязательное поле",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "poll",
+            "options": [
+              {
+                "value": "sea",
+                "label": "Море"
+              },
+              {
+                "value": "hills",
+                "label": "Горы"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "повтор варианта",
+      "problem": "ответ.blocks[0].options: value повторяется",
+      "result": {
+        "blocks": [
+          {
+            "type": "poll",
+            "ariaLabel": "Куда едем",
+            "options": [
+              {
+                "value": "sea",
+                "label": "Море"
+              },
+              {
+                "value": "sea",
+                "label": "Море"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "один выбор списком",
+      "problem": "ответ.blocks[0].value",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "poll",
+            "ariaLabel": "Куда едем",
+            "options": [
+              {
+                "value": "sea",
+                "label": "Море"
+              },
+              {
+                "value": "hills",
+                "label": "Горы"
+              }
+            ],
+            "value": [
+              "sea"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "несколько ответов одним значением",
+      "problem": "ответ.blocks[0].value: ожидается array",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "poll",
+            "ariaLabel": "Куда едем",
+            "options": [
+              {
+                "value": "sea",
+                "label": "Море"
+              },
+              {
+                "value": "hills",
+                "label": "Горы"
+              }
+            ],
+            "multiple": true,
+            "value": "sea"
+          }
+        ]
+      }
+    },
+    {
+      "name": "кнопка никуда",
+      "problem": "ответ.blocks[0]: нужно ровно одно",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "button",
+            "text": "Да"
+          }
+        ]
+      }
+    },
+    {
+      "name": "кнопка в два места",
+      "problem": "ответ.blocks[0]: нужно ровно одно",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "button",
+            "text": "Да",
+            "path": "/a",
+            "href": "https://example.com"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ссылка http",
+      "problem": "ответ.blocks[0].href: ожидается адрес https://",
+      "result": {
+        "blocks": [
+          {
+            "type": "button",
+            "text": "Да",
+            "href": "http://example.com"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ссылка javascript",
+      "problem": "ответ.blocks[0].href: ожидается адрес https://",
+      "result": {
+        "blocks": [
+          {
+            "type": "button",
+            "text": "Да",
+            "href": "javascript:alert(1)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "путь на чужой сайт",
+      "problem": "ответ.blocks[0].path: ожидается путь приложения",
+      "result": {
+        "blocks": [
+          {
+            "type": "button",
+            "text": "Да",
+            "path": "//example.com"
+          }
+        ]
+      }
+    },
+    {
+      "name": "путь ответа без /",
+      "problem": "ответ.path: ожидается путь приложения",
+      "result": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "a"
+          }
+        ],
+        "path": "polls"
+      }
+    },
+    {
+      "name": "действие без функции",
+      "problem": "ответ.blocks[0].action.fn",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "button",
+            "text": "Да",
+            "action": {
+              "args": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "аргументы действия списком",
+      "problem": "ответ.blocks[0].action.args: ожидается object",
+      "result": {
+        "blocks": [
+          {
+            "type": "button",
+            "text": "Да",
+            "action": {
+              "fn": "polls.vote",
+              "args": [
+                1
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "больше 16 КБ",
+      "problem": "ответ: больше 16 КБ",
+      "repeat": 17000,
+      "result": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "a"
+          }
+        ]
+      }
+    }
+  ]
+}

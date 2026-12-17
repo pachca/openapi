@@ -3711,6 +3711,49 @@ actions:
   - target: $.components.schemas.Message.properties.files
     update:
       description: Attached files
+  - target: $.components.schemas.MessageWidgetSize
+    update:
+      description: "Widget size in the feed, each with a fixed height"
+      x-enum-descriptions:
+        s: "Small"
+        m: "Medium"
+        l: "Large"
+  - target: $.components.schemas.MessageWidget
+    update:
+      description: "App widget in a message: which function draws it and with which arguments. Each viewer sees their own content, so the message does not carry it."
+  - target: $.components.schemas.MessageWidget.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.MessageWidget.properties.name
+    update:
+      description: "App function of the `widget` kind: the module and the name separated by a dot"
+  - target: $.components.schemas.MessageWidget.properties.args
+    update:
+      description: "Function arguments"
+  - target: $.components.schemas.MessageWidget.properties.size
+    update:
+      description: "Size declared by the function at the time of sending"
+  - target: $.components.schemas.MessageWidgetRequest
+    update:
+      description: "App widget to show under the message text"
+  - target: $.components.schemas.MessageWidgetRequest.properties.app_id
+    update:
+      description: "ID of an app in your workspace. In the app code it is `ctx.app.id`."
+  - target: $.components.schemas.MessageWidgetRequest.properties.name
+    update:
+      description: "App function of the `widget` kind: the module and the name separated by a dot"
+  - target: $.components.schemas.MessageWidgetRequest.properties.args
+    update:
+      description: "Function arguments, up to 4 KB. Pachca checks them against the function schema on sending. Everyone who sees the message can see them."
+  - target: $.components.schemas.Message.properties.widget
+    update:
+      description: "App widget under the text. `null` if there is no widget. Sent in the `widget` field when the message is created."
+  - target: $.components.schemas.MessageCreateRequest.properties.message.properties.widget
+    update:
+      description: "App widget under the message text. Both an employee and a bot can send it, access to the app is not required: the function runs on behalf of the viewer, and those without access to the app see a placeholder. The text in `content` is visible to everyone, including in notifications and search. See the [Widgets in messages](/guides/apps/widgets) page for details."
+  - target: $.components.schemas.MessageUpdateRequest.properties.message.properties.widget
+    update:
+      description: "App widget under the message text. Replaces the previous one, `null` removes it, and without the field the widget stays."
   - target: $.components.schemas.Message.properties.buttons
     update:
       description: "Array of rows, each represented as an array of buttons. `null` if the `buttons` field was not passed when sending, and for a deleted message. Empty `buttons` sent with a message or an edit come back as `[]`: a message without buttons is recognized by both `null` and an empty array."
@@ -6424,6 +6467,7 @@ actions:
         job: "Job: an external call that runs at most once"
         webhook: "Webhook: takes requests from an external service"
         pachcaEvent: "Pachca event handler"
+        widget: "Widget: blocks in a chat message for the person viewing it"
   - target: $.components.schemas.AppEntryRights
     update:
       description: "Who runs the entry point and what it reaches along the whole call chain. An empty field is omitted."

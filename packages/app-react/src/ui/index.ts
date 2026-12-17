@@ -96,6 +96,7 @@ export { SettingsRow, type SettingsRowProps } from "./SettingsRow.js";
 export { Facts, type FactsProps, type Fact } from "./Facts.js";
 export { Stat, type StatProps, type StatProgress, type StatChange } from "./Stat.js";
 export { Progress, type ProgressProps } from "./Progress.js";
+export { Widget, type WidgetProps, type WidgetPerson } from "./Widget.js";
 export { Poll, type PollProps, type PollOption } from "./Poll.js";
 export { AnswersInput, type AnswersInputProps, type AnswersInputItem } from "./AnswersInput.js";
 export { BarList, type BarListProps, type BarListItem } from "./BarList.js";

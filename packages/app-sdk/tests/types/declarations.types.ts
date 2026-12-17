@@ -3,10 +3,10 @@
 import { defineBrowser } from "../../src/browser.ts";
 import { defineDevice } from "../../src/device.ts";
 import type { PachcaApi } from "../../src/generated/pachca.ts";
-import { audience, connection, connector, createFunctions, defineSchema, defineTable, doc, v, type Doc, type Validator } from "../../src/server.ts";
+import { audience, connection, connector, createFunctions, defineSchema, defineTable, doc, v, type ApiFromModules, type Doc, type FunctionRef, type Id, type Validator, type WidgetResult } from "../../src/server.ts";
 
 const schema = defineSchema({ notes: defineTable({ text: v.string() }) });
-const { action, internalAction, internalQuery, job, mutation, webhook, pachcaEvent, query } = createFunctions<typeof schema, PachcaApi, "notes.add">();
+const { action, internalAction, internalQuery, job, mutation, webhook, pachcaEvent, query, widget } = createFunctions<typeof schema, PachcaApi, "notes.add">();
 
 export const api = connection({ host: "api.example.com", secret: "API_KEY", header: "Authorization", prefix: "Bearer " });
 export const literal: { readonly host: "api.example.com"; readonly secret: "API_KEY"; readonly kind: "connection" } = api;
@@ -173,3 +173,18 @@ query({ docs: "Не null", callers: { api: true }, db: { read: ["notes"] }, args
 v.union(v.string());
 // @ts-expect-error необязательное значение не вариант union
 v.union(v.string(), v.optional(v.number()));
+
+// widget: свой ctx как у action, callers и returns нет, ответ это блоки
+declare const addRef: FunctionRef<"mutation", { id: Id<"notes"> }, null>;
+declare const insideRef: FunctionRef<"query", {}, null>;
+export const card = widget({ docs: "Опрос", size: "m", audiences: [planners], calls: ["notes.add"], args: { id: v.id("notes") },
+  handler: async (ctx, { id }) => ({ path: `/notes/${id}`, blocks: [
+    { type: "person", userId: ctx.actor.id },
+    { type: "button", text: "Добавить", action: { fn: addRef, args: { id } } },
+  ] }) });
+declare const cards: ApiFromModules<{ polls: { card: typeof card } }>;
+export const cardRef: FunctionRef<"widget", { id: Id<"notes"> }, WidgetResult> = cards.polls.card;
+// @ts-expect-error у виджета нет ctx.db
+widget({ docs: "База", size: "m", args: {}, handler: async (ctx) => ({ blocks: [{ type: "text", text: String(ctx.db) }] }) });
+// @ts-expect-error кнопка не вызывает внутреннюю функцию
+widget({ docs: "Внутренняя", size: "m", args: {}, handler: async () => ({ blocks: [{ type: "button", text: "Да", action: { fn: insideRef } }] }) });

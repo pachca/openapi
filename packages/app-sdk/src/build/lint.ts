@@ -27,6 +27,8 @@ export interface Usage {
   write: Set<string>;
   scopes: { bot: Set<string>; user: Set<string> };
   calls: Set<string>;
+  /** Функции кнопок и опросов виджета (`api.модуль.функция` в блоках): их вызывает человек, а не сам виджет. */
+  buttons: Set<string>;
   /** Отменяет задания: `cancel` берёт номер, а не ссылку, поэтому нужную функцию в `calls` из кода не узнать. */
   cancels: boolean;
   /** Хосты адресов `ctx.fetch`; `null`, если хотя бы один адрес не виден из кода. */
@@ -107,7 +109,7 @@ function urlHost(raw: Node | undefined): string | null {
 }
 
 const newUsage = (): Usage => ({
-  escaped: false, helpers: [], read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, calls: new Set(), cancels: false, hosts: new Set(), files: 'none',
+  escaped: false, helpers: [], read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, calls: new Set(), buttons: new Set(), cancels: false, hosts: new Set(), files: 'none',
 });
 
 /** Права хелпера из типа его параметра `Ctx<{ … }>`. `hosts: null`: есть подключение, его хост по типу не узнать. */
@@ -173,9 +175,14 @@ interface FileLint {
   imported: Imported[];
   /** Функции файла: права каждого параметра `Ctx<…>` (`null`, если это не он). */
   helpers: Map<string, (HelperRights | null)[]>;
+  /** Виджеты файла. */
+  widgets: Usage[];
+  /** Ссылки `api.модуль.функция` вне объявлений: из них хелперы собирают кнопки виджетов. */
+  refs: Set<string>;
 }
 
 const GENERATED_SERVER = /(^|\/)_generated\/server(\.\w+)?$/;
+const GENERATED_API = /(^|\/)_generated\/api(\.\w+)?$/;
 
 function lintFile(rel: string, program: Node, code: string): FileLint {
   const problems: string[] = [];
@@ -193,6 +200,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   /** Имена из своих модулей: подключением или аудиторией их признаёт файл, откуда импорт. */
   const importedVars = new Map<string, { imported: string; from: string }>();
   const imported: Imported[] = [];
+  const apiVars = new Set<string>();
   for (const s of program.body as Node[]) {
     // Строители только из _generated/server: реэкспорт прячет от сборки, какое объявление чьё
     if ((s.type === 'ExportNamedDeclaration' || s.type === 'ExportAllDeclaration') && s.source && GENERATED_SERVER.test(String(s.source.value)))
@@ -205,6 +213,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
         problems.push(`${at(sp)}: строители импортируйте по имени (import { query } from "…/_generated/server") и вызывайте query({…}) прямо: так сборка читает объявление`);
       if (sp.type !== 'ImportSpecifier') continue;
       const imported = sp.imported.name ?? sp.imported.value;
+      if (GENERATED_API.test(from) && imported === 'api') apiVars.add(sp.local.name);
       if (server && BUILDERS.has(imported)) builders.set(sp.local.name, imported);
       else if (from === '@pachca/app-sdk/server' && imported === 'connection') connectionFns.add(sp.local.name);
       else if (from === '@pachca/app-sdk/server' && imported === 'connector') connectorFns.add(sp.local.name);
@@ -226,6 +235,15 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   };
 
   const roots: { param: Node; body: Node; usage: Usage }[] = [];
+  const widgets: Usage[] = [];
+  const refs = new Set<string>();
+  const declarations = new Set<Node>();
+  const collectRefs = (n: Node, into: Set<string>) => {
+    if (declarations.has(n)) return;
+    const ref = n.type === 'MemberExpression' ? chain(n) : null;
+    if (ref?.length === 3 && apiVars.has(ref[0]!)) into.add(`${ref[1]}.${ref[2]}`);
+    for (const c of children(n)) collectRefs(c, into);
+  };
 
   walk(program, (n, parent) => {
     // Строитель только вызывается: псевдоним или передача значением прячут объявление от сборки
@@ -269,6 +287,8 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     if (module && decl?.id.type === 'Identifier') name = `${module}.${decl.id.name}`;
     const u = newUsage();
     if (name) usage.set(name, u);
+    declarations.add(n);
+    if (kind === 'widget') widgets.push(u);
     for (const p of def.properties as Node[]) {
       if (p.type !== 'Property') {
         problems.push(`${at(p)}: в объявлении ${kind} не бывает ...spread: все поля пишутся явно`);
@@ -307,12 +327,15 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
           problems.push(`${at(p)}: handler пишется функцией прямо в объявлении`);
           continue;
         }
+        if (kind === 'widget') collectRefs(fn.body, u.buttons);
         const param = fn.params[0];
         if (param && param.type !== 'Identifier') problems.push(`${at(param)}: ctx берите целиком (handler: async (ctx, args) => …), без деструктуризации`);
         else if (param) roots.push({ param, body: fn.body, usage: u });
       }
     }
   });
+
+  collectRefs(program, refs);
 
   // Хелперы: параметр с типом Ctx<…> проверяется как ctx функции
   walk(program, (n) => {
@@ -375,7 +398,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       record(path.slice(1), call, u, (msg) => problems.push(`${at(call ?? top)}: ${msg}`));
     });
   }
-  return { problems, usage, declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars }, imported, helpers };
+  return { problems, usage, declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars }, imported, helpers, widgets, refs };
 }
 
 /** Родитель узла внутри `root` (линтер не хранит родителей, а дерево у функции небольшое). */
@@ -437,6 +460,8 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
   const imported: Imported[] = [];
   const helpers = new Map<string, FileLint['helpers']>();
   const fileOf = new Map<Usage, string>();
+  const widgets: Usage[] = [];
+  const refs = new Set<string>();
   for (const rel of inputs) {
     if (!/\.(c|m)?tsx?$/.test(rel) || /(^|\/)node_modules\/|^_generated\//.test(rel) || rel.startsWith('..') || rel.startsWith('/')) continue;
     const code = readFileSync(join(dir, rel), 'utf8');
@@ -451,7 +476,10 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
     declared.set(file, r.declared);
     helpers.set(file, r.helpers);
     imported.push(...r.imported);
+    widgets.push(...r.widgets);
+    for (const ref of r.refs) refs.add(ref);
   }
+  for (const u of widgets) for (const ref of refs) u.buttons.add(ref);
   // Права хелперов: из их типа Ctx<…>, когда прочитаны все файлы. Тип не прочитать: использование функции видно не целиком
   for (const u of usage.values()) {
     for (const h of u.helpers) {
@@ -528,7 +556,7 @@ export function usageWarnings(
     for (const t of f.db?.write ?? []) if (!u.write.has(t) && u.read.has(t)) out.push(`${fn}: ${t} только читается: перенесите в db.read`);
     unused('pachca.bot', f.pachca?.bot, u.scopes.bot);
     unused('pachca.user', f.pachca?.user?.filter((s) => s !== 'profile:read' || u.scopes.user.size === 0), u.scopes.user);
-    if (!u.cancels) unused('calls', f.calls, u.calls);
+    if (!u.cancels) unused('calls', f.calls, new Set([...u.calls, ...u.buttons]));
     if (u.hosts) {
       // Коннектор берут целиком: один из его хостов достаточно, чтобы запись `fetch: [sentry]` была нужна
       const byConnector = new Map<string, string[]>();

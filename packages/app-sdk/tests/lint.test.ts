@@ -197,6 +197,33 @@ describe('предупреждает о лишнем в объявлении', (
   });
 });
 
+describe('функции кнопок виджета', () => {
+  const head = HEAD.replace('webhook,', 'webhook, widget,');
+  const calls = ['m.q', 'm.add', 'm.vote'];
+  const widget = (blocks: string) =>
+    `export const f = widget({ docs: "x", size: "s", calls: ["m.q", "m.add", "m.vote"], args: {}, handler: async (ctx) => { await ctx.runQuery(api.m.q, {}); return { blocks: ${blocks} }; } });`;
+  const button = (fn: string) => `{ type: "button", text: "x", action: { fn: ${fn}, args: {} } }`;
+  const unused = (name: string) => `m.f: calls ${name} объявлено, но не используется: уберите из объявления`;
+  const warn = async (code: string, other: Record<string, string> = {}) => usageWarnings((await lint(code, head, other)).usage, { 'm.f': { kind: 'widget', calls } });
+
+  test('ссылка в блоке использована, остальное лишнее', async () => {
+    expect(await warn(widget(`[${button('api.m.add')}]`))).toEqual([unused('m.vote')]);
+  });
+  test('кнопка из хелпера этого и другого файла', async () => {
+    const other = { 'server/blocks.ts': `import { api } from "../_generated/api";\nexport const vote = () => (${button('api.m.vote')});\n` };
+    const code = `import { vote } from "./blocks";\nconst add = () => (${button('api.m.add')});\n${widget('[add(), vote()]')}`;
+    expect(await warn(code, other)).toEqual([]);
+  });
+  test('ссылка в другой функции не считается', async () => {
+    const other = 'export const z = action({ docs: "x", calls: ["m.add"], args: {}, handler: async (ctx) => ctx.runMutation(api.m.add, {}) });';
+    expect(await warn(`${other}\n${widget('[]')}`)).toEqual([unused('m.add'), unused('m.vote')]);
+  });
+  test('действие от имени сотрудника в кнопке это не постановка в очередь', async () => {
+    const { usage } = await lint(widget(`[${button('api.m.add')}]`), head);
+    expect(scheduledActorWarnings(usage, { 'm.f': { kind: 'widget', calls }, 'm.add': { kind: 'action', pachca: { user: ['chats:read'] } } })).toEqual([]);
+  });
+});
+
 describe('предупреждает о сотруднике в планировщике', () => {
   const connectors: Record<string, BuiltConnector> = { sentry: { hosts: ['sentry.example.com', 'api.sentry.example.com'] } };
   const plan = (call: string) => `export const f = mutation({ docs: "x", calls: ["m.a", "m.b"], args: { f: v.boolean() }, handler: async (ctx, a) => { ${call} } });`;

@@ -531,6 +531,18 @@ test("Table: загрузка, пусто, строки, прочерк вмес
   expect(all("td", el)[1]!.style.getPropertyValue("--pui-width")).toBe("120px");
 });
 
+test("Table: «Пусто» в таблице шире окна стоит во всю видимую ширину и на месте при прокрутке вбок", async () => {
+  const el = await render(<Table ariaLabel="Заявки" rows={[]} columns={COLUMNS} rowKey={(row: Row) => row.id} empty="По запросу «ноутбуки для отдела продаж» ничего не найдено" />);
+  const cell = $(".pui-table-none > td", el);
+  expect(cell.getAttribute("colspan")).toBe("3");
+  expect([...cell.children].map((child) => [child.className, child.textContent])).toEqual([["pui-table-none-body", "По запросу «ноутбуки для отдела продаж» ничего не найдено"]]);
+  const css = readFileSync("src/ui/css/60-data.css", "utf8");
+  // Ячейка без обрезки: иначе липкой обёртка была бы внутри неё, а не в прокрутке таблицы. Ширина как у «Показать ещё»: видимая часть
+  expect(css).toContain(".pui-table .pui-table-none > td { max-width: none; padding: 0; overflow: visible;");
+  expect(css).toContain(".pui-table-none-body { position: sticky; left: 0; width: min(100%, 100cqi);");
+  expect(css).not.toContain(".pui-table-none > td { max-width: 0;");
+});
+
 test("Table: строка открывается из любой ячейки и кнопкой, кнопка внутри строки её не открывает", async () => {
   const onRowClick = vi.fn();
   const inner = vi.fn();

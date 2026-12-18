@@ -13,7 +13,8 @@
     "check:markdown": "markdownlint-cli2 \"docs/**/*.md\" \"integrations/**/*.md\" \"packages/mcp-manifest/*.md\" \"plugins/pachca/skills/**/*.md\" \"plugins/pachca/README.md\" \"!**/node_modules/**\" \"!integrations/n8n/e2e/**\"",
     "check:mcp-manifest": "turbo run build --filter=@pachca/mcp-manifest && node scripts/check-mcp-manifest.mjs",
     "release:plan": "node scripts/release-plan.mjs --base origin/main",
-    "check:route": "node scripts/pr-route.mjs --check"
+    "check:route": "node scripts/pr-route.mjs --check",
+    "check:updates": "turbo run generate --filter=@pachca/spec --output-logs=errors-only && node apps/docs/scripts/check-updates.mjs"
   },
   "workspaces": [
     "apps/*",

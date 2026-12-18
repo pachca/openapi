@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, useState, type ReactNode } from "react";
+import { act, useEffect, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Banner } from "../src/ui/Banner.tsx";
 import { Button } from "../src/ui/Button.tsx";
@@ -21,6 +21,7 @@ import { Progress } from "../src/ui/Progress.tsx";
 import { Row } from "../src/ui/Row.tsx";
 import { SearchInput } from "../src/ui/SearchInput.tsx";
 import { SettingsRow } from "../src/ui/SettingsRow.tsx";
+import { Sheet } from "../src/ui/Sheet.tsx";
 import { Tag } from "../src/ui/Tag.tsx";
 import { Stack } from "../src/ui/Stack.tsx";
 import { Stat } from "../src/ui/Stat.tsx";
@@ -96,7 +97,7 @@ test("Page: без вкладок и кнопок верхней строки н
   expect(css).not.toContain("1120px");
 });
 
-test("Button: narrowIcon добавляет скрытый значок для узкой шапки, с icon не нужен", async () => {
+test("Button: narrowIcon добавляет скрытый значок для узкой шапки, вместе с icon не действует", async () => {
   await show(
     <>
       <Button narrowIcon="plus">Добавить</Button>
@@ -187,9 +188,10 @@ test("Page: шапка без заголовка с поиском в узком
   const both = ":not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions)";
   expect(block).toContain(`> .pui-page-head${both} > .pui-page-search { margin-right: 0; }`);
   expect(block).toContain(`> .pui-page-head${both} > .pui-page-actions { padding-right: var(--pui-controls-end); }`);
-  // Кнопок под вкладки правила больше нет, вкладки не опускаются: одна строка, вкладки прокручиваются, поиск в узком окне своей строкой
+  // Кнопки со значками под вкладки не уходят, вкладки не опускаются: одна строка, вкладки прокручиваются, поиск в узком окне своей строкой.
+  // Кнопки без значка в узком окне уходят под вкладки, когда рядом им тесно (тест «кнопка без значка» ниже)
   expect(css).not.toContain("уходят под вкладки: угол");
-  expect(css).toContain(`.pui-page-head${both} { flex-wrap: nowrap; }`);
+  expect(css).toContain(".pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> :is(.pui-page-actions, .pui-page-search)) { flex-wrap: nowrap; }");
   expect(css).not.toContain("row-reverse");
   // Кнопки-значки в верхней строке рядом со сжатыми вкладками, как в шапке без поиска
   expect(css).toContain(
@@ -204,9 +206,64 @@ test("Page: вкладки и поиск без кнопок в узком ок�
   expect(css).toContain(".pui-page-head.pui-page-head-search:not(.pui-page-head-rows, :has(> .pui-page-actions)) > .pui-page-tabs { flex-basis: 100%; }");
 });
 
+test("Page: общие вкладки без кнопок и поиск раздела в широком окне одной строкой, как вкладки, кнопки и поиск; в узком поиск второй строкой", async () => {
+  await show(
+    <Page tabs={<span>Заявки</span>}>
+      <SearchInput head value="" onChange={() => {}} />
+    </Page>
+  );
+  const head = $(".pui-page-head");
+  expect(head.className).toBe("pui-page-head pui-page-head-search");
+  expect([...head.children].map((c) => c.className)).toEqual(["pui-page-tabs", "pui-page-search"]);
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  // Одна строка и без кнопок: прежде правило требовало кнопок, и поиск переносился без оформления, по 360 с отступом 12 слева
+  const row = ".pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> :is(.pui-page-actions, .pui-page-search))";
+  expect(css).toContain(`${row} { flex-wrap: nowrap; }`);
+  // Поиск сжимается первым и не уже 160, вкладки следом и прокручиваются. С весом 4 поиск и вкладки сжимались вместе: на 701–820
+  // последняя вкладка обрезалась, пока поиск был шире 250
+  expect(css).toContain(`${row} > .pui-page-search { flex: 0 1000 360px; min-width: 160px; }`);
+  expect(css).not.toContain("flex: 0 4 360px");
+  expect(css).toContain(".pui-page-tabs { display: flex; flex: 1 1 auto; align-items: center; min-width: 0;");
+  // Последний в строке поиск держит справа край 20, как кнопки, а с углом Пачки место оставляет отступ шапки
+  const wide = css.slice(css.indexOf("Без кнопок поиск последний в строке"));
+  expect(wide).toMatch(/^[^\n]*\n  @container pui \(min-width: 700\.02px\) \{\n    \.pui-page-head:not\(\.pui-page-head-rows\):has\(> \.pui-page-tabs\) > \.pui-page-search:last-child \{ margin-right: 20px; \}/);
+  expect(css).toContain(":root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs) > .pui-page-search:last-child { margin-right: 0; }");
+  // Узкое окно (до 700): строка переносится, вкладки занимают верхнюю строку, поиск под ними во всю ширину
+  const narrow = css.slice(css.indexOf("@container pui (max-width: 700px)"));
+  expect(narrow).toContain(`.pui-page-head.pui-page-head-search${row.slice(".pui-page-head".length)} { flex-wrap: wrap; }`);
+  expect(narrow).toContain(`${row} > .pui-page-search { flex: 1 1 100%; min-width: 0; }`);
+  expect(narrow).toContain(".pui-page-head.pui-page-head-search:not(.pui-page-head-rows, :has(> .pui-page-actions)) > .pui-page-tabs { flex-basis: 100%; }");
+  // Вкладки без поиска и кнопок прежние: правило одной строки их не касается
+  await show(<Page tabs={<span>Заявки</span>} />);
+  expect($(".pui-page-head").className).toBe("pui-page-head");
+  expect($(".pui-page-head").children).toHaveLength(1);
+});
+
 test("Toolbar: длинный переключатель уже 700 встаёт под числом записей, а не поверх него", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).toContain(".pui-toolbar-start:has(> .pui-text:first-child:not(:only-child)) { display: contents; }");
+});
+
+test("Toolbar: строка не ниже 60, фильтры прижаты влево, одна кнопка или меню справа остаётся в первой строке", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  // С одним числом записей или переключателем строка той же высоты, что с фильтрами: список под ней не прыгает
+  expect(css).toContain(".pui-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 12px; min-width: 0; }");
+  expect(css).toMatch(/\.pui-toolbar-start \{ [^}]*min-height: 36px; \}/);
+  expect(css).toMatch(/\.pui-toolbar-actions \{ [^}]*min-height: 36px; [^}]*\}/);
+  // Одна вещь справа: стражи фокуса открытого меню не в счёт, иначе по нажатию строка перестраивается и меню закрывается
+  const guard = ":not([data-base-ui-focus-guard], [aria-owns])";
+  expect(css).toContain(
+    `.pui-toolbar:has(> .pui-toolbar-actions > :is(.pui-field, .pui-button, .pui-icon-button, .pui-tooltip)):not(:has(> .pui-toolbar-actions > ${guard} ~ ${guard})) { flex-wrap: nowrap; align-items: flex-start; }`
+  );
+});
+
+test("Page: вкладки, которые доходят до правого края шапки, отступают от него на 20, как слева", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-page-head-rows > .pui-page-tabs { grid-row: 2; grid-column: 1 / -1; margin-inline: -20px; padding-inline: 10px;");
+  expect(css).toContain(".pui-page-head:not(.pui-page-head-rows) > .pui-page-tabs:last-child { padding-right: 10px; }");
+  expect(css).toContain(".pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions)) > .pui-page-tabs { padding-right: 10px; }");
+  // У угла Пачки справа отступает сама шапка
+  expect(css).toContain(":root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows) > .pui-page-tabs { padding-right: 0; }");
 });
 
 test("Page: шапка из поиска и кнопок, без заголовка и вкладок, в узком окне не переносится", async () => {
@@ -228,6 +285,30 @@ test("Page: шапка из одного поиска без угла Пачки
   expect(css).not.toMatch(/pui-page-head-solo > \.pui-page-search[^{]*\{ margin-(left|right): 12px/);
 });
 
+test("Page: шапка из поиска и кнопок шире 700 одной строкой: поиск сжимается первым до 160, кнопки уходят своей строкой, только когда не помещаются и рядом с ним", async () => {
+  await show(<Page search={<SearchInput value="" onChange={() => {}} />} actions={<Button icon="plus">Заявка</Button>} />);
+  const head = $(".pui-page-head");
+  expect(head.className).toBe("pui-page-head pui-page-head-search pui-page-head-solo");
+  expect([...head.children].map((c) => c.className)).toEqual(["pui-page-search", "pui-page-actions"]);
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const wide = [...css.matchAll(/@container pui \(min-width: 700\.02px\) \{\n([\s\S]*?)\n {2}\}/g)].map((m) => m[1]!).find((rules) => rules.includes(".pui-page-head-solo"));
+  assert.ok(wide, "правила шапки из поиска и кнопок шире 700");
+  // Строку делят по поиску в 160, растёт он до 360. Прежде делили по 360: на 701–760 с углом Пачки кнопки уходили второй строкой,
+  // а строка поиска без кнопок была высотой 36 и поле упиралось в верхний край
+  expect(wide).toContain(
+    ".pui-page-head.pui-page-head-solo > .pui-page-search { display: flex; flex: 1 0 160px; align-self: stretch; align-items: center; min-width: 160px; max-width: 360px; min-height: 59px; margin-left: 0; }"
+  );
+  // Край 20 у шапки, 12 между поиском и кнопками это промежуток строки: у перенесённых кнопок слева тоже 20, а не 12
+  expect(wide).toContain(".pui-page-head.pui-page-head-solo { column-gap: 12px; padding-left: 20px; }");
+  expect(wide).toContain(".pui-page-head.pui-page-head-solo > .pui-page-actions { padding-left: 0; }");
+  // Шире 700 перенос не запрещён: кнопкам, которым мало места и рядом с поиском в 160, нужна своя строка, иначе они уйдут за край экрана.
+  // Запрет переноса только в узком окне, где кнопки становятся значками
+  expect(wide).not.toContain("nowrap");
+  const solo = ".pui-page-head.pui-page-head-solo { flex-wrap: nowrap; }";
+  expect(css.split(solo)).toHaveLength(2);
+  expect(css.slice(0, css.indexOf(solo)).match(/@container pui \([^)]+\)/g)!.at(-1)).toBe("@container pui (max-width: 700px)");
+});
+
 test("Facts: без значка значение отступает от подписи, со значком стоит вплотную", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).toContain(".pui-fact:not(.pui-fact-with-icon, .pui-fact-nameless) > dd { margin-top: 6px; }");
@@ -245,11 +326,14 @@ test("Календарь экраном: наименьшая высота не 
   expect(css).toContain(`${screen} > .pui-events:is(:not(:has(.pui-timeline)), :has(.pui-timeline-row ~ .pui-timeline-row ~ .pui-timeline-row)) { min-height: 240px; }`);
 });
 
-test("Page и Toolbar: отступы колонки 20 на любой ширине; в узком месте поиск в строке фильтров своей строкой, кнопки ниже", () => {
+test("Page и Toolbar: отступы колонки 20 на любой ширине; поиска в строке фильтров нет, и раскладки для него тоже", () => {
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).toContain(".pui-page-column { --pui-gutter: 20px;");
   expect(css).not.toContain("--pui-gutter: 12px");
-  expect(css).toContain(".pui-toolbar-start:has(> .pui-search) { flex-basis: 100%; }");
+  // Поиск раздела стоит в шапке: строка фильтров его не раскладывает, и строка у угла Пачки не делает для него исключений
+  expect(css).not.toMatch(/\.pui-toolbar[^{]*\.pui-search/);
+  expect(css).not.toContain("С поиском строка переносится");
+  expect(readFileSync("src/ui/css/40-fields.css", "utf8")).toContain("/* Ширину задаёт место: в широкой шапке не больше 360, в узкой строке и в колонке во всю ширину */");
   // Содержимое рядом с Sidebar меряет свою колонку, а не рамку с меню
   expect(css).toContain(".pui-sidebar-content { container: pui / inline-size;");
 });
@@ -612,29 +696,421 @@ test("Tabs: второй ряд вкладок под вкладками шап�
   expect(warn).not.toHaveBeenCalled();
   // Проверка идёт, когда вкладки встают на экран: новый экран, а не прежний с другими свойствами
   await show(<Page key="second" tabs={tabs("Разделы")}>{tabs("Ждут решения")}</Page>);
-  expect(warn.mock.calls).toEqual([["@pachca/app-react/ui: Tabs: второй ряд вкладок под вкладками шапки. Ряд вкладок у экрана один: списки внутри раздела переключайте кнопками `Segments`"]]);
+  // Совет ведёт в `Toolbar`: голый `Segments` на экране не закрепляется наверху при прокрутке
+  expect(warn.mock.calls).toEqual([
+    ["@pachca/app-react/ui: Tabs: второй ряд вкладок под вкладками шапки. Ряд вкладок у экрана один: списки внутри раздела переключает `Segments` в `Toolbar` первой строкой экрана, `<Toolbar actions={<Segments hideLabel … />} />`"],
+  ]);
 });
 
-test("SearchInput: на фоне экрана без подложки предупреждает автора, в карточке и в шапке молчит", async () => {
+// Предупреждение звучит один раз на модуль: каждый случай со свежей копией компонентов, чтобы услышать его заново и только его.
+// `Page` тоже свежий, когда случаю нужна его шапка: со статическим `Page` контекст шапки из другой копии модуля, и `head` ничего не поднимет.
+// `look` смотрит на страницу, пока она ещё отрисована
+type Fresh = typeof import("../src/ui/SearchInput.tsx") & typeof import("../src/ui/Tabs.tsx") & typeof import("../src/ui/Sheet.tsx") & typeof import("../src/ui/Dialog.tsx") & typeof import("../src/ui/Page.tsx");
+async function heard(render: (ui: Fresh) => ReactNode, look?: () => void): Promise<string[]> {
+  vi.resetModules();
+  const ui = {
+    ...(await import("../src/ui/SearchInput.tsx")),
+    ...(await import("../src/ui/Tabs.tsx")),
+    ...(await import("../src/ui/Sheet.tsx")),
+    ...(await import("../src/ui/Dialog.tsx")),
+    ...(await import("../src/ui/Page.tsx")),
+  };
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  await show(
-    <Page search={<SearchInput value="" onChange={() => {}} />}>
-      <Card title="Участники">
-        <SearchInput value="" onChange={() => {}} />
-      </Card>
-    </Page>
-  );
-  expect(warn).not.toHaveBeenCalled();
-  await show(
-    <Page>
-      <Toolbar>
-        <SearchInput value="" onChange={() => {}} />
-      </Toolbar>
-    </Page>
-  );
-  expect(warn.mock.calls).toEqual([
-    ["@pachca/app-react/ui: SearchInput: поиск стоит на фоне экрана без подложки. Поставьте его в шапку: `search` у `Page` или `head` у самого `SearchInput`, либо внутрь `Card`"],
+  await show(render(ui));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+  look?.();
+  await show(null);
+  const said = warn.mock.calls.map(([text]) => String(text).replace("@pachca/app-react/ui: ", ""));
+  warn.mockRestore();
+  return said;
+}
+const search = (ui: Fresh) => <ui.SearchInput value="" onChange={() => {}} />;
+const tabs = (ui: Fresh, field?: ReactNode) => <ui.Tabs ariaLabel="Разделы" value="a" onChange={() => {}} items={[{ value: "a", label: "Заявки" }]} search={field} />;
+
+test("SearchInput: в шапке, прямо в карточке и под вкладками карточки, окна и колонки молчит", async () => {
+  expect(
+    await heard((ui) => (
+      <Page tabs={tabs(ui)} search={search(ui)}>
+        <Card title="Участники">{search(ui)}</Card>
+      </Page>
+    ))
+  ).toEqual([]);
+  // Вкладки и поле в столбце: тело карточки и окна раскладывает их строками, поле под вкладками своей строкой
+  expect(
+    await heard((ui) => (
+      <Page title="Участники">
+        <Card title="Карточка">
+          {tabs(ui)}
+          {search(ui)}
+          <Text>строки</Text>
+        </Card>
+      </Page>
+    ))
+  ).toEqual([]);
+  expect(
+    await heard((ui) => (
+      <ui.Dialog title="Участники" onClose={() => {}}>
+        {tabs(ui)}
+        {search(ui)}
+      </ui.Dialog>
+    ))
+  ).toEqual([]);
+  // Своя колонка flex тоже столбец
+  expect(
+    await heard((ui) => (
+      <Page title="Участники">
+        <Card title="Карточка">
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {tabs(ui)}
+            {search(ui)}
+          </div>
+        </Card>
+      </Page>
+    ))
+  ).toEqual([]);
+  // Поиск вкладок панели в своей обёртке под ними
+  expect(
+    await heard((ui) => (
+      <ui.Sheet title="Чат" onClose={() => {}}>
+        {tabs(ui, search(ui))}
+      </ui.Sheet>
+    ))
+  ).toEqual([]);
+  // Поиск прямо в панели, без вкладок над ним: совет «передайте его вкладкам» тут ложный
+  expect(
+    await heard((ui) => (
+      <ui.Sheet title="Чат" onClose={() => {}}>
+        {search(ui)}
+        <Text>строки</Text>
+      </ui.Sheet>
+    ))
+  ).toEqual([]);
+});
+
+test("SearchInput: в строке фильтров, в строке вкладок, сразу под вкладками панели и на фоне экрана предупреждает, совет по месту", async () => {
+  const screenToolbar = "SearchInput: поиск в строке фильтров `Toolbar`. Поиск раздела стоит в шапке: `search` у `Page` или `head` у самого `SearchInput`, а поиск по карточке прямо в `Card`, без `Toolbar`";
+  // Строка фильтров на экране: о строке фильтров, а не о фоне экрана
+  expect(
+    await heard((ui) => (
+      <Page>
+        <Toolbar>{search(ui)}</Toolbar>
+      </Page>
+    ))
+  ).toEqual([screenToolbar]);
+  // Строка фильтров в карточке: прежде карточка считалась подложкой, и поиск в её Toolbar проходил молча
+  expect(
+    await heard((ui) => (
+      <Page>
+        <Card title="Участники">
+          <Toolbar>{search(ui)}</Toolbar>
+        </Card>
+      </Page>
+    ))
+  ).toEqual([screenToolbar]);
+  // В панели и окне шапки нет, а `head` унёс бы поле в шапку экрана за ними: совет свой
+  expect(
+    await heard((ui) => (
+      <ui.Sheet title="Чат" onClose={() => {}}>
+        <Toolbar>{search(ui)}</Toolbar>
+      </ui.Sheet>
+    ))
+  ).toEqual(["SearchInput: поиск в строке фильтров `Toolbar` панели. Поиск по панели стоит прямо в ней, без `Toolbar`, а под вкладками панели это `search` у `Tabs`"]);
+  expect(
+    await heard((ui) => (
+      <ui.Dialog title="Участники" onClose={() => {}}>
+        <Toolbar>{search(ui)}</Toolbar>
+      </ui.Dialog>
+    ))
+  ).toEqual(["SearchInput: поиск в строке фильтров `Toolbar` окна. Поиск в окне стоит прямо в нём, без `Toolbar`"]);
+  // Поиск, вписанный в строку вкладок шапки
+  expect(
+    await heard((ui) => (
+      <Page
+        tabs={
+          <>
+            {tabs(ui)}
+            {search(ui)}
+          </>
+        }
+      />
+    ))
+  ).toEqual(["SearchInput: поиск в строке вкладок. Поиск раздела стоит в шапке справа от вкладок: `search` у `Page` или `head` у самого `SearchInput`"]);
+  // Своя строка из вкладок и поиска: `Row` или flex в ряд
+  const card = "SearchInput: поиск в строке вкладок карточки. Поиск по карточке стоит под вкладками своей строкой. Поиск раздела стоит в шапке: `search` у `Page` или `head` у самого `SearchInput`";
+  expect(
+    await heard((ui) => (
+      <Page>
+        <Card title="Заявки">
+          <Row>
+            {tabs(ui)}
+            {search(ui)}
+          </Row>
+        </Card>
+      </Page>
+    ))
+  ).toEqual([card]);
+  expect(
+    await heard((ui) => (
+      <Page>
+        <Card title="Заявки">
+          <div style={{ display: "flex" }}>
+            {tabs(ui)}
+            {search(ui)}
+          </div>
+        </Card>
+      </Page>
+    ))
+  ).toEqual([card]);
+  expect(
+    await heard((ui) => (
+      <ui.Sheet title="Чат" onClose={() => {}}>
+        <Row>
+          {tabs(ui)}
+          {search(ui)}
+        </Row>
+      </ui.Sheet>
+    ))
+  ).toEqual(["SearchInput: поиск в строке вкладок панели. Под вкладками панели поиск это `search` у `Tabs`"]);
+  expect(
+    await heard((ui) => (
+      <ui.Dialog title="Участники" onClose={() => {}}>
+        <Row>
+          {tabs(ui)}
+          {search(ui)}
+        </Row>
+      </ui.Dialog>
+    ))
+  ).toEqual(["SearchInput: поиск в строке вкладок окна. В окне поиск стоит под вкладками своей строкой"]);
+  // Своё поле сразу под вкладками панели ниже и уже поиска вкладок
+  expect(
+    await heard((ui) => (
+      <ui.Sheet title="Чат" onClose={() => {}}>
+        {tabs(ui)}
+        {search(ui)}
+      </ui.Sheet>
+    ))
+  ).toEqual(["SearchInput: поиск под вкладками панели отдельным полем. Передайте его вкладкам, `search` у `Tabs`: поле встанет вплотную под ними"]);
+  expect(await heard((ui) => <Page>{search(ui)}</Page>)).toEqual([
+    "SearchInput: поиск стоит на фоне экрана без подложки. Поставьте его в шапку: `search` у `Page` или `head` у самого `SearchInput`, либо внутрь `Card`",
   ]);
+});
+
+test("SearchInput: head в панели и окне оставляет поле в них и предупреждает: шапка экрана за ними не видна", async () => {
+  const said = "SearchInput: head в окне или панели. Шапка экрана за ними не видна: поиск стоит прямо в них, уберите `head`";
+  const field = (ui: Fresh) => <ui.SearchInput head value="" onChange={() => {}} />;
+  // Прежде поле уходило порталом в шапку экрана под затемнением, а панель оставалась без поиска, и никто об этом не говорил
+  expect(
+    await heard(
+      (ui) => (
+        <ui.Page tabs={tabs(ui)}>
+          <ui.Sheet title="Чат" onClose={() => {}}>
+            {field(ui)}
+          </ui.Sheet>
+        </ui.Page>
+      ),
+      () => {
+        expect(document.querySelector(".pui-sheet .pui-search")).not.toBeNull();
+        expect(document.querySelector(".pui-page-head .pui-search")).toBeNull();
+        expect(document.querySelector(".pui-page-head-search")).toBeNull();
+      }
+    )
+  ).toEqual([said]);
+  expect(
+    await heard(
+      (ui) => (
+        <ui.Page tabs={tabs(ui)}>
+          <ui.Dialog title="Участники" onClose={() => {}}>
+            {field(ui)}
+          </ui.Dialog>
+        </ui.Page>
+      ),
+      () => {
+        expect(document.querySelector(".pui-dialog .pui-search")).not.toBeNull();
+        expect(document.querySelector(".pui-page-head .pui-search")).toBeNull();
+      }
+    )
+  ).toEqual([said]);
+  // На экране тот же `head` ставит поле в шапку молча: шапку раздаёт свежий Page, проверка выше не пустая
+  expect(
+    await heard(
+      (ui) => <ui.Page tabs={tabs(ui)}>{field(ui)}</ui.Page>,
+      () => expect(document.querySelector(".pui-page-head > .pui-page-search > .pui-search")).not.toBeNull()
+    )
+  ).toEqual([]);
+});
+
+test("SearchInput: вкладки, вставшие рядом позже поля (после загрузки данных), тоже предупреждают", async () => {
+  function Later({ ui }: { ui: Fresh }) {
+    const [ready, setReady] = useState(false);
+    useEffect(() => {
+      const timer = setTimeout(() => setReady(true), 5);
+      return () => clearTimeout(timer);
+    }, []);
+    return (
+      <Row>
+        {ready && tabs(ui)}
+        {search(ui)}
+      </Row>
+    );
+  }
+  // Прежде место проверялось один раз, когда поле встало, и вкладки после него проходили молча
+  expect(
+    await heard((ui) => (
+      <Page>
+        <Card title="Заявки">
+          <Later ui={ui} />
+        </Card>
+      </Page>
+    ))
+  ).toEqual(["SearchInput: поиск в строке вкладок карточки. Поиск по карточке стоит под вкладками своей строкой. Поиск раздела стоит в шапке: `search` у `Page` или `head` у самого `SearchInput`"]);
+});
+
+test("Page: в шапке со вкладками без title кнопка без значка не сжимает вкладки до нуля: в узком окне кнопки уходят под них, автор слышит совет", async () => {
+  const said =
+    "Page: в шапке со вкладками и без title не у каждой кнопки есть значок. В узком окне (до 700 пикселей) кнопки тогда остаются с подписью и уходят строкой под вкладки. Дайте каждой `icon` или `narrowIcon`, редкие уберите в `Menu`";
+  const mixed = (
+    <>
+      <Button>Выгрузить</Button>
+      <Button variant="primary" icon="plus">
+        Заявка
+      </Button>
+    </>
+  );
+  expect(await heard((ui) => <ui.Page tabs={tabs(ui)} actions={mixed} />)).toEqual([said]);
+  expect(await heard((ui) => <ui.Page tabs={tabs(ui)} search={search(ui)} actions={mixed} />)).toEqual([said]);
+  // Значок у каждой: в узком окне значки рядом с вкладками. С title кнопки стоят рядом с заголовком, без вкладок рядом с поиском: совет не о них
+  const iconic = (
+    <>
+      <Button icon="download">Выгрузить</Button>
+      <Button narrowIcon="settings">Настроить</Button>
+      <Button variant="primary" icon="plus">
+        Заявка
+      </Button>
+    </>
+  );
+  expect(await heard((ui) => <ui.Page tabs={tabs(ui)} actions={iconic} />)).toEqual([]);
+  expect(await heard((ui) => <ui.Page title="Заявки" tabs={tabs(ui)} actions={mixed} />)).toEqual([]);
+  expect(await heard((ui) => <ui.Page search={search(ui)} actions={mixed} />)).toEqual([]);
+
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const head = ".pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))";
+  const narrowBefore = (rule: string) => {
+    const at = css.indexOf(rule);
+    assert.ok(at > 0, rule);
+    return css.slice(0, at).match(/@container pui \([^)]+\)/g)!.at(-1);
+  };
+  // Узкое окно: строка переносится, вкладки не сжимаются ниже своей ширины (длинные занимают строку и прокручиваются), кнопки уходят
+  // строкой под них и переносятся в ней. Прежде nowrap и кнопки без сжатия оставляли вкладкам 16–26 пикселей на 350
+  const wrap = `${head} { flex-wrap: wrap; }`;
+  const tabsRule = `${head} > .pui-page-tabs { flex: 1 0 auto; max-width: 100%; }`;
+  const buttonsRule = `${head} > .pui-page-actions { flex: 0 1 auto; flex-wrap: wrap; }`;
+  for (const rule of [wrap, tabsRule, buttonsRule]) expect(narrowBefore(rule)).toBe("@container pui (max-width: 700px)");
+  // Та же сила селектора, что у правила вкладок шапки с поиском и значками (flex-basis: 0): побеждает тем, что стоит позже
+  expect(css.indexOf(tabsRule)).toBeGreaterThan(css.indexOf(".pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-tabs { flex-basis: 0; }"));
+  // С кнопкой Пачки вкладки одни в верхней строке кончаются левее неё, черта под ними во всю ширину
+  const corner = `:root[data-pachca-controls] .pui-page:not(.pui-page-inside) > ${head}`;
+  for (const rule of [
+    `${corner} { background: linear-gradient(var(--pui-border), var(--pui-border)) 0 59px / 100% 1px no-repeat var(--pui-background); }`,
+    `${corner} > .pui-page-tabs { max-width: calc(100% - var(--pui-controls-end)); }`,
+  ])
+    expect(narrowBefore(rule)).toBe("@container pui (max-width: 700px)");
+});
+
+test("Page: кнопки шапки с title, ушедшие строкой ниже, предупреждают; в одной строке молчат", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      #measure: () => void;
+      constructor(measure: () => void) {
+        this.#measure = measure;
+      }
+      // Сразу меряет только кнопки шапки: полоса под выбранной вкладкой следит за размером сама и звала бы себя без конца
+      observe(target: Element) {
+        if (target.classList.contains("pui-page-actions")) this.#measure();
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+  // Место кнопки задаёт сам случай: data-top и data-height
+  vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+    return Number(this.dataset.top ?? 0);
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return Number(this.dataset.height ?? 36);
+  });
+  const said =
+    "Page: кнопки шапки не помещаются в строку рядом с title и переносятся. В узком окне рядом с заголовком помещаются две кнопки с `narrowIcon` (кнопка с `icon` остаётся с подписью) или три `IconButton`, и `Menu` одна из них: остальное уберите в `Menu`";
+  // В одной строке кнопки выровнены по середине: кнопка 28 начинается на 4 ниже кнопки 36, это не перенос
+  expect(
+    await heard((ui) => (
+      <ui.Page
+        title="Участники"
+        actions={
+          <>
+            <Button narrowIcon="download">Выгрузить</Button>
+            <Button narrowIcon="settings" data-top="4" data-height="28">
+              Настроить
+            </Button>
+          </>
+        }
+      />
+    ))
+  ).toEqual([]);
+  // Третья кнопка ушла строкой ниже: прежде шапка молча вырастала до 107
+  expect(
+    await heard((ui) => (
+      <ui.Page
+        title="Участники"
+        actions={
+          <>
+            <Button narrowIcon="settings">Настроить</Button>
+            <Button narrowIcon="download">Выгрузить</Button>
+            <Button variant="primary" narrowIcon="plus" data-top="48">
+              Заявка
+            </Button>
+          </>
+        }
+      />
+    ))
+  ).toEqual([said]);
+  // Экран раздела под общими вкладками рисует кнопки в шапке внешнего экрана: проверка идёт и там
+  expect(
+    await heard((ui) => (
+      <ui.Page tabs={tabs(ui)}>
+        <ui.Page
+          title="Отпуск"
+          actions={
+            <>
+              <Button icon="download">Выгрузить</Button>
+              <Button variant="primary" icon="plus" data-top="48">
+                Заявка
+              </Button>
+            </>
+          }
+        />
+      </ui.Page>
+    ))
+  ).toEqual([said]);
+});
+
+test("Tabs: search вне панели не рисуется, совет по месту: на экране шапка, в окне и карточке поле под вкладками", async () => {
+  const below = "Tabs: search рисуется только в панели `Sheet`. В окне и карточке поиск стоит прямо под вкладками своей строкой, `<SearchInput />` после `Tabs`";
+  expect(
+    await heard((ui) => (
+      <ui.Dialog title="Участники" onClose={() => {}}>
+        {tabs(ui, search(ui))}
+      </ui.Dialog>
+    ))
+  ).toEqual([below]);
+  expect(
+    await heard((ui) => (
+      <Page>
+        <Card title="Участники">{tabs(ui, search(ui))}</Card>
+      </Page>
+    ))
+  ).toEqual([below]);
+  expect(await heard((ui) => <Page>{tabs(ui, search(ui))}</Page>)).toEqual(["Tabs: search рисуется только в панели `Sheet`. На экране поиск раздела стоит в шапке: `search` у `Page` или `head` у `SearchInput`"]);
 });
 
 test("Card: footer под телом под чертой, кнопки внутри работают сами", async () => {
@@ -813,6 +1289,14 @@ test("SettingsRow: start встаёт слева от текста, below кла
   expect(row.classList.contains("pui-settings-row-below")).toBe(true);
   expect(row.firstElementChild!.className).toBe("pui-settings-start");
   expect(row.firstElementChild!.textContent).toBe("Б");
+});
+
+test("SettingsRow: в узком окне кнопка всегда под текстом, переключатель и ссылка справа", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const narrow = css.slice(css.indexOf("/* Узкое окно (до 512): кнопка всегда под текстом"));
+  expect(narrow).toMatch(
+    /^[^\n]*\n[^\n]*\n  @container pui \(max-width: 511\.98px\) \{\n    \.pui-settings-row:has\(> \.pui-settings-control > \.pui-button:not\(\.pui-button-link\), > \.pui-settings-control > \.pui-tooltip > \.pui-button:not\(\.pui-button-link\), > \.pui-settings-control > \.pui-button-group\) > \.pui-settings-control \{ flex-basis: 100%; \}\n  \}/
+  );
 });
 
 test("SettingsRow: строка с единственным переключателем нажимается целиком, ссылка в пояснении нет", async () => {
@@ -1423,23 +1907,43 @@ test("Sheet: вкладки при прокрутке остаются ввер�
   expect(readFileSync("src/ui/css/72-panels.css", "utf8")).toContain(".pui-sheet-body > .pui-tabs { position: sticky; top: -20px;");
 });
 
-test("Tabs с поиском и фильтром внутри: поиск после вкладок, выбранный отбор на кнопке, список без карточки", async () => {
-  await show(
-    <>
-      <Tabs
-        ariaLabel="Разделы"
-        value="members"
-        onChange={() => {}}
-        items={[{ value: "members", label: "Участники" }]}
-        search={<SearchInput value="" onChange={() => {}} filter={{ ariaLabel: "Кого показать", value: "all", onChange: () => {}, options: [{ value: "all", label: "Все" }, { value: "bots", label: "Боты" }] }} />}
-      />
-      <List plain>
-        <li>строка</li>
-      </List>
-    </>
+test("Tabs с поиском и фильтром внутри: в панели поиск после вкладок, выбранный отбор на кнопке, список без карточки; на экране поиска под вкладками нет", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const tabs = (
+    <Tabs
+      ariaLabel="Разделы"
+      value="members"
+      onChange={() => {}}
+      items={[{ value: "members", label: "Участники" }]}
+      search={<SearchInput value="" onChange={() => {}} filter={{ ariaLabel: "Кого показать", value: "all", onChange: () => {}, options: [{ value: "all", label: "Все" }, { value: "bots", label: "Боты" }] }} />}
+    />
   );
-  expect([...el.children].map((child) => child.classList[0])).toEqual(["pui-tabs", "pui-tabs-search", "pui-list"]);
-  expect($(".pui-search-filter").textContent).toBe("Все");
-  expect($(".pui-search-filter").getAttribute("aria-label")).toBe("Кого показать: Все");
-  expect($("ul").classList.contains("pui-list-plain")).toBe(true);
+  const list = (
+    <List plain>
+      <li>строка</li>
+    </List>
+  );
+  await show(
+    <Sheet title="Чат" onClose={() => {}}>
+      {tabs}
+      {list}
+    </Sheet>
+  );
+  await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+  const body = document.querySelector(".pui-sheet-body")!;
+  expect([...body.children].map((child) => child.classList[0])).toEqual(["pui-tabs", "pui-tabs-search", "pui-list"]);
+  expect(body.querySelector(".pui-search-filter")?.textContent).toBe("Все");
+  expect(body.querySelector(".pui-search-filter")?.getAttribute("aria-label")).toBe("Кого показать: Все");
+  expect(body.querySelector("ul")?.classList.contains("pui-list-plain")).toBe(true);
+  expect(warn).not.toHaveBeenCalled();
+  // Вне панели поле не рисуется: на экране поиск раздела стоит в шапке, а не под вкладками
+  await show(
+    <Page>
+      {tabs}
+      {list}
+    </Page>
+  );
+  expect([...$(".pui-page-column").children].map((child) => child.classList[0])).toEqual(["pui-tabs", "pui-list"]);
+  expect(el.querySelector(".pui-search")).toBeNull();
+  expect(warn.mock.calls).toEqual([["@pachca/app-react/ui: Tabs: search рисуется только в панели `Sheet`. На экране поиск раздела стоит в шапке: `search` у `Page` или `head` у `SearchInput`"]]);
 });

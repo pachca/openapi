@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "./IconButton.js";
 import type { Base } from "./internal/base.js";
@@ -18,7 +18,7 @@ export interface PageProps extends Base<HTMLDivElement> {
   search?: ReactNode;
   /** Вкладки: `Tabs` или `NavTabs`. Без `title` слева в верхней строке, с `title` второй строкой */
   tabs?: ReactNode;
-  /** Кнопки справа в верхней строке, главная последней. Кнопку отправки формы сюда ставит сама `Form` с `head`. Без `title` вкладки и кнопки в одной строке, при тесноте вкладки сжимаются и прокручиваются, а поиск в узком окне уходит строкой ниже. В узкой шапке значками становятся кнопки с `narrowIcon`, а в шапке без `title` не шире 700 пикселей любые кнопки, если значок есть у каждой */
+  /** Кнопки справа в верхней строке, главная последней. Кнопку отправки формы сюда ставит сама `Form` с `head`. Без `title` вкладки и кнопки в одной строке, при тесноте вкладки сжимаются и прокручиваются, а поиск в узком окне уходит строкой ниже. В узкой шапке (не шире 700 пикселей) с `title` значками становятся кнопки с `narrowIcon` без `icon` (кнопка с `icon` остаётся с подписью), и рядом с заголовком в сайдбаре помещаются две такие кнопки или три `IconButton`, `Menu` одна из них. Без `title` значками становятся любые кнопки, если значок (`icon` или `narrowIcon`) есть у каждой, а иначе кнопки остаются с подписью и при тесноте уходят строкой под вкладки. Что не помещается, `Page` называет предупреждением в консоли */
   actions?: ReactNode;
   /** Ширина содержимого. `full` во всё окно с отступами 20 пикселей: списки, таблицы, доски, витрины, где много записей. `narrow` колонка до 800 пикселей по центру: одна запись, настройки, форма. Экран со своей шириной оборачивает себя во вложенный `<Page width="narrow">`, он только сужает колонку общего. @default "full" */
   width?: "full" | "narrow";
@@ -26,7 +26,10 @@ export interface PageProps extends Base<HTMLDivElement> {
 
 const Inside = createContext(false);
 
-/** Экран приложения: шапка и прокручиваемое содержимое. Шапку по умолчанию дают каждому рабочему приложению, и из одного экрана тоже: в ней своё место у вкладок, заголовка, поиска и кнопок. Игре или холсту на весь экран она не нужна. Шапка из одной строки (вкладки слева, поиск, кнопки справа) или, с `title`, из двух: сверху заголовок, поиск и кнопки, ниже вкладки. Над приложением Пачка на компьютере шапку не рисует, только кнопку с иконкой приложения в правом верхнем углу. В её меню есть и «Закрыть приложение». `Page` обходит эту кнопку сам. Шапка у приложения одна: экран с `title` и `back` (настройки, длинная форма), стоящий прямо в общем `Page`, занимает её вместо вкладок, поиск раздела встаёт в неё через `SearchInput` с `head`. Второй ряд вкладок под шапкой не ставят: вид внутри раздела переключает `Segments`. */
+// Кнопки шапки, которые в узком окне становятся значками. Стражи фокуса и aria-owns base-ui рядом с кнопкой открытого меню кнопками не считаются
+const ICONIC = ".pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]";
+
+/** Экран приложения: шапка и прокручиваемое содержимое. Шапку по умолчанию дают каждому рабочему приложению, и из одного экрана тоже: в ней своё место у вкладок, заголовка, поиска и кнопок. Игре или холсту на весь экран она не нужна. Шапка из одной строки (вкладки слева, поиск, кнопки справа) или, с `title`, из двух: сверху заголовок, поиск и кнопки, ниже вкладки. Над приложением Пачка на компьютере шапку не рисует, только кнопку с иконкой приложения в правом верхнем углу. В её меню есть и «Закрыть приложение». `Page` обходит эту кнопку сам. Шапка у приложения одна: экран с `title` и `back` (настройки, длинная форма), стоящий прямо в общем `Page`, занимает её вместо вкладок, поиск раздела встаёт в неё через `SearchInput` с `head`. Второй ряд вкладок под шапкой не ставят: вид внутри раздела переключает `Segments` в `Toolbar`. */
 export function Page({ children, title, back, search, tabs, actions, width = "full", className, ref, ...rest }: PageProps) {
   const inside = useContext(Inside);
   if (back && !title) warnOnce("Page: back работает только вместе с title. Без заголовка стрелку «Назад» не к чему поставить");
@@ -63,6 +66,33 @@ export function Page({ children, title, back, search, tabs, actions, width = "fu
     setWhole(Boolean(inside && outerColumn && root.current?.parentElement === outerColumn));
   }, [inside, outerColumn, root]);
   const lifted = whole && rows;
+  // Шапка без заголовка со вкладками: кнопка без значка в узком окне остаётся с подписью, и кнопки уходят строкой под вкладки
+  useEffect(() => {
+    const top = [...(root.current?.children ?? [])].find((part) => part.classList.contains("pui-page-head"));
+    if (!top || top.classList.contains("pui-page-head-rows")) return;
+    const parts = [...top.children];
+    const row = parts.find((part) => part.classList.contains("pui-page-actions"));
+    if (!row || !parts.some((part) => part.classList.contains("pui-page-tabs"))) return;
+    if ([...row.children].some((part) => !part.matches(ICONIC)))
+      warnOnce("Page: в шапке со вкладками и без title не у каждой кнопки есть значок. В узком окне (до 700 пикселей) кнопки тогда остаются с подписью и уходят строкой под вкладки. Дайте каждой `icon` или `narrowIcon`, редкие уберите в `Menu`");
+  });
+  // Шапка с заголовком: кнопки, которым не хватило места рядом с ним, переносятся строкой ниже в своей ячейке, и шапка растёт.
+  // Перенос виден по кнопке, которая начинается ниже конца другой: в одной строке они выровнены по середине и разной высоты
+  const [buttons, setButtons] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!buttons || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const parts = [...buttons.children]
+        .flatMap((part) => (part.classList.contains("pui-page-submit") ? [...part.children] : [part]))
+        .filter((part): part is HTMLElement => part instanceof HTMLElement && !part.matches("[data-base-ui-focus-guard], [aria-owns]") && part.offsetHeight > 0);
+      const end = Math.min(...parts.map((part) => part.offsetTop + part.offsetHeight));
+      if (parts.some((part) => part.offsetTop >= end))
+        warnOnce("Page: кнопки шапки не помещаются в строку рядом с title и переносятся. В узком окне рядом с заголовком помещаются две кнопки с `narrowIcon` (кнопка с `icon` остаётся с подписью) или три `IconButton`, и `Menu` одна из них: остальное уберите в `Menu`");
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(buttons);
+    return () => observer.disconnect();
+  }, [buttons]);
   const takeAround = around?.take;
   const wantsSearch = Boolean(search) || taken.search > 0;
   useLayoutEffect(() => (lifted ? takeAround?.("head", wantsSearch) : undefined), [lifted, takeAround, wantsSearch]);
@@ -84,7 +114,7 @@ export function Page({ children, title, back, search, tabs, actions, width = "fu
           </div>
         )}
         {(actions || wanted > 0) && (
-          <div className="pui-page-actions">
+          <div className="pui-page-actions" ref={setButtons}>
             {actions}
             {wanted > 0 && <div className="pui-page-submit" ref={setSlot} />}
           </div>

@@ -378,7 +378,9 @@ export function Table<T>({
               ))}
             {rows?.length === 0 && (
               <tr className="pui-table-none">
-                <td colSpan={columns.length}>{empty}</td>
+                <td colSpan={columns.length}>
+                  <div className="pui-table-none-body">{empty}</div>
+                </td>
               </tr>
             )}
             {rows?.map((row) => {

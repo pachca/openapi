@@ -8,6 +8,7 @@ import type {
   OptimisticStore,
   Pachca,
 } from "@pachca/app-sdk";
+import type { WidgetAction, WidgetResult } from "@pachca/app-sdk/server";
 import { jobsApi } from "@pachca/app-sdk/api";
 
 export type { FunctionError, FunctionRef, JobId, JobState, JobStatus, OptimisticStore };
@@ -96,6 +97,54 @@ export function useAction<F extends AnyRef<"action">>(ref: F): (...args: Optiona
     (args?: ArgsOf<F>) => client().action(ref, (args ?? {}) as ArgsOf<F>),
     [ref._name] // eslint-disable-line react-hooks/exhaustive-deps
   ) as (...args: OptionalArgs<ArgsOf<F>>) => Promise<ResultOf<F>>;
+}
+
+export interface WidgetView {
+  /** Блоки виджета: `undefined`, пока грузятся. После `press` и `refresh` прежние остаются, пока не придут новые. */
+  readonly data: WidgetResult | undefined;
+  /** Почему виджета нет. Отказ повторного запроса прежние блоки не убирает. */
+  readonly error: Error | undefined;
+  /** Вызывает `action` кнопки или голосования и запрашивает виджет заново. `picked` добавляет выбор в аргументы. Отказ функции отклоняет промис. */
+  press(action: WidgetAction, picked?: { readonly value: unknown }): Promise<void>;
+  /** Запрашивает виджет заново. */
+  refresh(): Promise<void>;
+}
+
+/**
+ * Виджет (`widget` на сервере) на экране приложения. Сам он не обновляется, как и в чате: после своих мутаций вызовите
+ * `refresh`. Готовый вид даёт `<Widget />` из `@pachca/app-react/ui`.
+ */
+export function useWidget<A>(ref: FunctionRef<"widget", A, WidgetResult>, args: A): WidgetView {
+  const key = keyOf(ref._name, args);
+  const [state, setState] = useState<{ key: string; data?: WidgetResult; error?: Error }>({ key });
+  const last = useRef(0);
+  const refresh = useCallback(async () => {
+    const n = ++last.current;
+    try {
+      const data = await client().action(ref, args);
+      if (last.current === n) setState({ key, data });
+    } catch (e) {
+      const error = e instanceof Error ? e : new Error(String(e));
+      if (last.current === n) setState((s) => (s.key === key && s.data ? s : { key, error }));
+    }
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    void refresh();
+    return () => void last.current++;
+  }, [refresh]);
+  const press = useCallback(
+    async (action: WidgetAction, picked?: { readonly value: unknown }) => {
+      // В ответе платформы fn это имя функции, в preview.ts может быть ссылка. Вид функции отсюда не виден, поэтому вызов
+      // уходит действием: при обрыве связи он не повторится. fromWidget говорит просмотру не сверять вид.
+      const _name = typeof action.fn === "string" ? action.fn : action.fn._name;
+      const fn = { _name, fromWidget: true } as unknown as FunctionRef<"action", unknown, unknown>;
+      await client().action(fn, { ...action.args, ...picked });
+      await refresh();
+    },
+    [refresh]
+  );
+  const current = state.key === key ? state : { key };
+  return { data: current.data, error: current.error, press, refresh };
 }
 
 /** Ошибка задания или его запуска: код и текст `AppError` обработчика, иначе `job_failed`, а если запуск не дошёл до платформы, `start_failed`. */

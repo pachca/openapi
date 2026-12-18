@@ -1,6 +1,7 @@
 import { AppError, PachcaError, v } from "@pachca/app-sdk/server";
 import { api } from "../_generated/api";
 import { action } from "../_generated/server";
+import { pollHeight } from "../shared/card";
 import { when } from "../shared/dates";
 import { LIMITS } from "../shared/limits";
 import { employee } from "./lib/access";
@@ -48,11 +49,11 @@ export const members = action({
 });
 
 /**
- * Сообщение с кнопкой на опрос. Пишет бот приложения, если он состоит в чате: добавить его туда может только автор приложения.
+ * Сообщение с опросом: голосуют прямо в чате, а кнопка открывает опрос целиком. Пишет бот приложения, если он состоит в чате: добавить его туда может только автор приложения.
  * В остальные чаты сообщение уходит от имени того, кто нажал «Отправить». У завершённого опроса кнопка ведёт к итогам.
  */
 export const send = action({
-  docs: "Отправляет в чат вопрос с кнопкой на опрос: от бота приложения, а где его нет, от вашего имени",
+  docs: "Отправляет в чат опрос, в котором голосуют прямо в сообщении: от бота приложения, а где его нет, от вашего имени",
   callers: { ui: true },
   pachca: { bot: ["messages:create"], user: ["messages:create"] },
   calls: ["polls.get"],
@@ -62,7 +63,8 @@ export const send = action({
     const poll = await ctx.runQuery(api.polls.get, { id });
     const until = poll.closed ? "\nОпрос завершён" : poll.closesAt ? `\nОпрос открыт до ${when(poll.closesAt)}` : "";
     const content = `📊 **${poll.question}**${until}`;
-    const body = { message: { entityType: "discussion" as const, entityId: Number(chatId), content, buttons: [[{ text: poll.closed ? "Посмотреть итоги" : "Проголосовать", url: poll.link }]] } };
+    const widget = { appId: ctx.app.id, name: "card.poll", args: { id }, height: pollHeight(poll), path: `/polls/${id}` };
+    const body = { message: { entityType: "discussion" as const, entityId: Number(chatId), content, widget, buttons: [[{ text: poll.closed ? "Посмотреть итоги" : "Проголосовать", url: poll.link }]] } };
     try {
       await ctx.pachca.bot.messages.createMessage({ body });
       return "bot";

@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 import { describe, expect, test } from 'vitest';
 import { CliError } from '../src/cli/io.ts';
 import { CdpConnection, CdpError, stackFromText, type PageEvent, type PageOptions, type Shooter, type ShooterPage } from '../src/preview/cdp.ts';
-import { EVENTS_EXPRESSION, measureExpression, probeExpression, TOUCH_EXPRESSION, targetExpression, type Measured, type Probe, type Target } from '../src/preview/measure.ts';
+import { EVENTS_EXPRESSION, MEASURE_WIDGET_EXPRESSION, measureExpression, probeExpression, TOUCH_EXPRESSION, targetExpression, type Measured, type MeasuredWidget, type Probe, type Target } from '../src/preview/measure.ts';
 import { inSpace, problemLine, reportText, stackMapper, writePreviewDir, type PreviewReport, type Problem } from '../src/preview/report.ts';
 import { pathSlug } from '../src/preview/bridge.ts';
 import { cspFromLog, previewFiles, readEvent, SHOT_NAME, selectShots, shoot, shotsDetail, type PlannedShot } from '../src/preview/shots.ts';
@@ -20,6 +20,7 @@ interface Screen {
   tall?: Partial<Measured>;
   /** Измерение после первого снимка: страница дорисовалась к кадру снимка. */
   drawn?: Partial<Measured>;
+  widget?: Partial<MeasuredWidget>;
   targets?: Record<string, Target>;
   events?: unknown[];
   page?: PageEvent[];
@@ -47,7 +48,7 @@ function fakeShooter(screens: Record<string, Screen>, browser = 'Google Chrome 1
   const log: Log = { opened: [], urls: [], clicks: [], resized: [], closed: 0, busy: 0, maxBusy: 0, shooterClosed: false, screenshots: 0 };
   const screenOf = (url: string) => {
     const u = new URL(url);
-    const key = u.searchParams.get('to') ?? u.pathname.replace('/_pachca/shot/', '');
+    const key = u.searchParams.get('to') ?? u.pathname.replace(/^\/_pachca\/(shot|widget)\//, '');
     return screens[key] ?? {};
   };
   return {
@@ -73,6 +74,7 @@ function fakeShooter(screens: Record<string, Screen>, browser = 'Google Chrome 1
           if (expression === probeExpression()) return { ready: true, started: true, loading: false, idle: true, quiet: true, fonts: true, images: true, motion: true, ...s.probe } as T;
           if (expression === TOUCH_EXPRESSION) return (s.touch ?? options.touch) as T;
           if (expression === EVENTS_EXPRESSION) return (s.events ?? []) as T;
+          if (expression === MEASURE_WIDGET_EXPRESSION) return { problems: [], clamped: [], spare: 0, ...s.widget } as T;
           if (expression === measureExpression())
             return { width: options.width, touch: options.touch, problems: [], scrollers: [], ellipsis: [], below: 0, ...s.measure, ...(grown ? s.tall : {}), ...(shots > 0 ? s.drawn : {}) } as T;
           for (const [label, target] of Object.entries(s.targets ?? {})) if (expression === targetExpression(label)) return target as T;
@@ -145,6 +147,22 @@ describe('выбор снимков', () => {
     expect(e.exitCode).toBe(2);
     expect(e.message).toBe('В preview.ts нет снимка nope. Есть: calendar, new, notes-1');
     expect(() => selectShots(['nope'], undefined)).toThrow(/npx pachca-app preview --shots \//);
+  });
+
+  test('виджет идёт после экранов, снимается только в своих видах и по своему адресу, отчёт называет нужную высоту', async () => {
+    const planned = selectShots([], file, [{ name: 'card', path: '/notes/1', height: 200 }]);
+    expect(planned.at(-1)).toEqual({ ...shot('card', '/notes/1'), widget: { height: 200 } });
+    expect(selectShots(['card'], file, [{ name: 'card', path: '/', height: 200 }])).toHaveLength(1);
+    const tall = { kind: 'tall', px: 40, need: 240, shown: 1, total: 2, element: 'div.pui-poll', text: 'Да' } as const;
+    const s = fakeShooter({ card: { widget: { problems: [tall], clamped: ['Длинный вопрос'], spare: 0 } } });
+    const r = await shoot({ origin: ORIGIN, shooter: s, shots: planned.slice(-2), views: ['panel', 'widget', 'widget-narrow'] });
+    expect(r.shots.map((x) => x.views.map((v) => v.view))).toEqual([['panel'], ['widget', 'widget-narrow']]);
+    expect([...s.log.urls].filter((u) => u.includes('/widget/'))).toEqual(Array(2).fill(`${ORIGIN}/_pachca/widget/card?theme=light`));
+    const view = r.shots[1]!.views[0]!;
+    expect(view.problems).toEqual([tall]);
+    expect(view.notes).toContain('обрезано по числу строк: «Длинный вопрос»');
+    expect(problemLine(tall, 380)).toBe('виджет не поместился на 40 px: целиком видно 1 из 2 блоков, дальше обрезан div.pui-poll «Да». Отправляйте с height: 240 или уберите лишнее');
+    await expect(shoot({ origin: ORIGIN, shooter: s, shots: planned.slice(-1), views: ['panel'] })).rejects.toThrow('--view');
   });
 
   test('имя по адресу то же, что у сервера и заглушки', () => {

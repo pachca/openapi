@@ -43,6 +43,7 @@ Many records:
 | A vote, a choice of a date, a quiz question | `Poll`: the share fills the row of an option, on the right who chose and the percent; `multiple` or `confirm` (the vote is final) send by a button, a picture sits in the row, `onAdd` lets people add options |
 | The author types a list of answers to choose from | `AnswersInput`: one bordered list: add, remove, reorder, a picture per option, mark the right one |
 | The result of a vote on its card in a list, a ranking in a summary | `BarList`: a name, a share and a thin bar per row; a row without a `value` is a circle: results are still hidden. `tone="blue"` with `icon="check"` is the employee's own option, `green` with `circle-check` the right answer, `yellow` with `trophy` the winner |
+| What a chat message of the app shows, next to the button that sends it | `Widget` with the `widget` function and its `args`: the same blocks as in the chat. `person` gives names and pictures by id |
 | A shared canvas people arrange by hand: a brainstorm with votes, a retro, a flowchart | `Whiteboard`, alone on its `Page`: below the table |
 | Events by days: releases, deadlines, meetings; a duty schedule with one person a day | `Calendar` (a month); `calendarRange` gives the days to load. On duty: the `title` of the event is the name, so every day and the phone show who it is |
 | Bookings by the hour: a room, a car | `Calendar view="week"`, a `Segments` of rooms in a `Toolbar` above it, a free slot opens the form, a booking opens in `Sheet`; `weekStart` gives the Monday for the query of a week |
@@ -222,10 +223,11 @@ The same code opens in three places:
 Make it work at 350 pixels first: what holds in the sidebar holds on a phone. Inside `Page` the components rebuild themselves:
 
 - The header of `Page`: the search takes its own row across the width, except in a header of only the search and buttons, without `title` and tabs: it stays one row. The search always reads «Поиск…»: leave its `placeholder` out and name what is searched in `ariaLabel`. In a narrow header (700 pixels and narrower) buttons with `narrowIcon` and no `icon` become icons under a `title` (a button with `icon` keeps its label); without `title` every button does when each has an icon (`icon` or `narrowIcon`), otherwise the buttons keep their labels and go to a row under the tabs when there is no room beside them. Next to a title the sidebar has room for two buttons with `narrowIcon` or three `IconButton`, a `Menu` being one of them: the rest goes into the `Menu`. What does not fit in the header `Page` names in a warning, and `preview --shots` in a `!` note.
-- `Toolbar`: the filters and buttons wrap, `count` («46 участников») takes its own row. The first `Toolbar` of a screen stays on top while it scrolls. The search of a section (`SearchInput head`) takes a row of its own under the tabs of the header.
+- `Toolbar`: the filters wrap and stay on the left, `count` («46 участников») takes its own row. One `Segments`, button or `Menu` in `actions` stays on the right in the first row, beside `count`; several go to a row of their own. The first `Toolbar` of a screen stays on top while it scrolls. The search of a section (`SearchInput head`) takes a row of its own under the tabs of the header.
 - `Segments` on the common grey track never wraps: one row that scrolls sideways when the options do not fit. Chips are left to wrap, without `wrap={false}`, and in a `Toolbar` turn into one such row by themselves, so the pinned filter row does not take half of the screen; the columns of `Board` scroll sideways.
 - `Button`, `ButtonGroup`: a label wider than its column ends in «…», a `link` button wraps. A `ButtonGroup` of three text buttons cuts every label at 350 pixels: keep two parts, or separate buttons in a `Row`, which wraps.
 - `Row`: parts wrap. An `Input` with text at both ends or with a button inside keeps at least 240 pixels and goes to the next line rather than shrink: on a phone give it its own line.
+- `SettingsRow`: a button goes under the text by itself, at the left, so all the rows of a card read alike; a `Switch` stays on the right, a `Select` while it fits.
 - `ListItem`: a list of things to do has a `Checkbox` in `start` and `done` on the row, which strikes the title through; the sum goes under the description; the buttons of `end` stay on the right and drop to a line of their own only when the text would keep less than 120 pixels.
 - `Table`: scrolls sideways inside itself, columns with `hideWhenNarrow` hide: keep the first column and the status. The selection checkboxes always sit in the first column, which then stays in a narrow table too.
 - `Calendar`: from 512 pixels of the container down one day, a list by days titled «Сегодня», «Завтра» or the weekday, the names above the bars. A `Button` in their `actions` with an `icon` (or `narrowIcon`) becomes an icon button instead of wrapping its text. On touch an hour of the week view is 64 pixels, and without `onOpen` a tap on an event opens a panel with its whole title and time.
@@ -260,7 +262,7 @@ Pachca's design system is the default, and the one to recommend: the app looks l
 
 ## Check the look
 
-`npx pachca-app preview --shots` builds the screens with the answers of `preview.ts` and shoots each shot in four views. Nothing runs and nothing reaches Pachca.
+`npx pachca-app preview --shots` builds the screens with the answers of `preview.ts` and shoots each shot in four views. A widget of a message from `widgets` of `preview.ts` is shot as `widget`, `widget-dark` (380 pixels) and `widget-narrow` (260): the last block must be whole, else raise `height` to the number the report names. Nothing runs and nothing reaches Pachca.
 
 | View | What it is | Look at |
 | --- | --- | --- |
@@ -286,8 +288,7 @@ Read the screens by code, then by snapshots:
 - A `<dialog>` of your own with fields from the components inside: their popups cannot be clicked there. Take `Dialog` or `FormDialog`.
 - A colour as a single hex stays the same in the dark theme: write it as `light-dark(light, dark)`.
 - A rule on a tag repaints the components too: give own markup its own classes.
-- Browser `alert`, `confirm` and `prompt` do not open in Pachca's frame: `confirm` of the components and `FormDialog`.
-- A chart library, an icon set or a second design system brings another look: everything is already in `@pachca/app-react/ui`.
+- A chart library, an icon set or a second design system brings another look: everything is already in `@pachca/app-react/ui`. Browser `alert`, `confirm` and `prompt` do not open in Pachca's frame: use `confirm` of the components and `FormDialog`.
 
 ## Read more
 

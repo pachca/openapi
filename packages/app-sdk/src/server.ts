@@ -1,9 +1,11 @@
 import type { PachcaEvents, PachcaEventType } from "./events.js";
 
 export type * from "./events.js";
+export type * from "./widgets.js";
 
 
 import type { WebhookSignature } from "./webhooks.js";
+import type { WidgetResult } from "./widgets.js";
 import type { PachcaClientOf, SideFilesOf } from "./pachca.js";
 import type {
   Audiences, BackgroundFetchEntry, Callers, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
@@ -292,7 +294,7 @@ export class AppError extends Error {
 }
 
 
-export const FUNCTION_KINDS = ["query", "mutation", "action", "internalQuery", "internalMutation", "internalAction", "webhook", "pachcaEvent", "job"] as const;
+export const FUNCTION_KINDS = ["query", "mutation", "action", "internalQuery", "internalMutation", "internalAction", "webhook", "pachcaEvent", "job", "widget"] as const;
 export type FunctionKind = (typeof FUNCTION_KINDS)[number];
 
 interface Def<K extends FunctionKind, A, R> {
@@ -324,6 +326,9 @@ export interface PachcaEventDef<E extends PachcaEventType = PachcaEventType> ext
 }
 /** Внешний вызов со статусом (письмо, платёж): клиент его запускает, платформа ставит в планировщик и выполняет как действие. */
 export type JobDef<A = any, R = any> = Def<"job", A, R>;
+
+/** Виджет в сообщении: блоки для того, кто смотрит (`widget`). */
+export type WidgetDef<A = any> = Def<"widget", A, WidgetResult>;
 
 /** Где в запросе лежит идентификатор события сервиса: заголовок или путь в JSON-теле. */
 export type WebhookId = { header: string; json?: undefined } | { json: string; header?: undefined };
@@ -561,6 +566,7 @@ interface Caps {
 type QueryCaps<Pub extends boolean> = { db: "read"; run: "none"; pachca: "none"; net: false; public: Pub; background: false };
 type MutationCaps<Pub extends boolean> = { db: "write"; run: "schedule"; pachca: "none"; net: false; public: Pub; background: false };
 type ActionCaps = { db: "none"; run: "all"; pachca: "both"; net: true; public: true; background: false };
+type WidgetCaps = { db: "none"; run: "all"; pachca: "both"; net: true; public: false; background: false };
 type BackgroundCaps<Pub extends boolean> = { db: "none"; run: "all"; pachca: "bot"; net: true; public: Pub; background: true };
 
 /** Скоупы для объявления: методы API Пачки и файловые методы платформы (`uploadFile`, `saveFile`). */
@@ -685,6 +691,25 @@ interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
   ): PachcaEventDef<E>;
 }
 
+/**
+ * Виджет в сообщении чата: функция возвращает блоки (`WidgetResult`), рисует их Пачка. Сообщение с виджетом отправляет кто
+ * угодно через поле `widget` API Пачки, там же задают высоту и экран, который открывает нажатие. Функция выполняется от имени того, кто смотрит (`ctx.actor`): она сама решает, что ему
+ * показать, и сама проверяет право видеть запись из аргументов. Запускается при каждом просмотре чата, поэтому запись и внешние
+ * запросы с последствиями держите в кнопках. Кнопка вызывает открытые функции из `calls`. По возможностям виджет это действие,
+ * `callers` и `returns` у него нет.
+ */
+interface WidgetBuilder<S extends Schema, Api, Names extends string> {
+  <A extends FieldsDef, const Fl extends FilesDecl = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
+    def: DeclInput<S, Api, WidgetCaps, {}, Fl, P, F, C> & {
+      /** Кому открыт: тем, кто видит приложение и входит хотя бы в одну аудиторию. Остальные видят заглушку. */
+      audiences?: Audiences;
+      args: A;
+      /** `ctx.actor` это тот, кто смотрит: у виджета он есть всегда. */
+      handler: (ctx: FnCtx<S, Api, WidgetCaps, {}, Fl, P, F, C> & { readonly actor: Actor }, args: Infer<A>) => WidgetResult | Promise<WidgetResult>;
+    }
+  ): WidgetDef<Infer<A>>;
+}
+
 /** Строители функций с типами приложения. В коде приложения их импортируют из `_generated/server`: `import { query } from "../_generated/server"`. */
 export function createFunctions<S extends Schema, Api = {}, Names extends string = string>() {
   const build = (kind: FunctionKind) => (def: { handler: (ctx: any, args: any) => unknown }) => ({ kind, ...def });
@@ -704,6 +729,7 @@ export function createFunctions<S extends Schema, Api = {}, Names extends string
      * больше одного раза, автоповторов нет. Результат хранится в `_scheduled.result` (JSON, до 1 МБ).
      */
     job: build("job") as unknown as Builder<S, Api, Names, BackgroundCaps<true>, "job">,
+    widget: build("widget") as unknown as WidgetBuilder<S, Api, Names>,
     webhook: ((def: { handler: (ctx: any, req: any) => unknown }) => ({ kind: "webhook", args: {}, ...def })) as unknown as WebhookBuilder<S, Api, Names>,
     pachcaEvent: (<E extends PachcaEventType>(event: E, def: { handler: (ctx: any, event: any) => unknown }) =>
       ({ kind: "pachcaEvent", args: {}, event, ...def })) as unknown as PachcaEventBuilder<S, Api, Names>,
@@ -723,6 +749,7 @@ type RefOf<D, N extends string> =
   : D extends MutationDef<infer A, infer R> ? FunctionRef<"mutation", A, R, N>
   : D extends ActionDef<infer A, infer R> ? FunctionRef<"action", A, R, N>
   : D extends JobDef<infer A, infer R> ? FunctionRef<"job", A, R, N>
+  : D extends WidgetDef<infer A> ? FunctionRef<"widget", A, WidgetResult, N>
   : never;
 
 type InternalRefOf<D, N extends string> =

@@ -499,6 +499,7 @@ const ROUTES: Record<string, Record<string, RouteConfig>> = {
 			optionalBodyMap: [
 				{ api: 'content', n8n: 'content' },
 				{ api: 'files', n8n: 'files', subKey: 'file' },
+				{ api: 'widget', n8n: 'widget' },
 				{ api: 'parent_message_id', n8n: 'parentMessageId' },
 				{ api: 'display_avatar_url', n8n: 'displayAvatarUrl' },
 				{ api: 'display_name', n8n: 'displayName' },
@@ -526,6 +527,7 @@ const ROUTES: Record<string, Record<string, RouteConfig>> = {
 			optionalBodyMap: [
 				{ api: 'content', n8n: 'content' },
 				{ api: 'files', n8n: 'files', subKey: 'file' },
+				{ api: 'widget', n8n: 'widget', isJson: true, nullable: true },
 				{ api: 'display_avatar_url', n8n: 'displayAvatarUrl' },
 				{ api: 'display_name', n8n: 'displayName' },
 			],

@@ -22,13 +22,15 @@
   .pui-choice-spinner { margin: 2px; }
   .pui-choice-title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-choice-start { display: flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; }
-  /* Фильтр в строке над списком (variant="filter"): текст со стрелкой без рамки и фона */
-  .pui-field-filter { flex: none; width: auto; max-width: 100%; }
+  /* Фильтр в строке над списком (variant="filter"): текст со стрелкой без рамки и фона. Длинное значение режется на 256,
+     и место фильтр занимает по обрезанному тексту: следующий стоит через обычный промежуток, без пустоты */
+  .pui-field-filter { flex: none; width: auto; max-width: min(100%, 256px); }
   .pui-field-filter .pui-choice { width: auto; max-width: 100%; }
   /* Цвет у самой кнопки, текст и стрелка через 4 пикселя берут его (у стрелки своего цвета нет).
      Пока выбран первый вариант или ничего, текст приглушён и темнеет при наведении и открытии, другой выбранный обычного цвета */
   .pui-field-filter .pui-choice-button { width: auto; max-width: min(100%, 256px); gap: 4px; padding: 0; border-width: 0; border-radius: var(--pui-radius-xs); background: none; box-shadow: none; color: var(--pui-foreground); font-weight: 500; }
-  .pui-field-filter .pui-choice-value { flex: none; max-width: 100%; }
+  /* Длинное значение сжимается до многоточия, а стрелка остаётся внутри фильтра, а не заходит на соседний */
+  .pui-field-filter .pui-choice-value { flex: 0 1 auto; max-width: 100%; }
   .pui-field-filter :is(.pui-choice-value, .pui-choice-value[data-empty], .pui-choice-chevron) { color: inherit; }
   /* Фильтр с поиском (Select searchable и PeopleSelect): аватар и имя тоже через 4 пикселя */
   .pui-field-filter-search .pui-choice-value { gap: 4px; }

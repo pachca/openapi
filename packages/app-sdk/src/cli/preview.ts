@@ -9,7 +9,7 @@ import { inSpace, PREVIEW_DIR, spaceText, writePreviewDir } from '../preview/rep
 import { PortBusyError, previewServer } from '../preview/server.js';
 import { selectShots, shoot, previewFiles, shotsDetail, SHOT_NAME } from '../preview/shots.js';
 import { pathError, PATH_MAX, previewBuild, type PreviewSite } from '../preview/site.js';
-import { parseViews, VIEWS } from '../preview/views.js';
+import { ALL_VIEWS, parseViews } from '../preview/views.js';
 import { CliError, colors, EXIT, step, type Io } from './io.js';
 import { exclusive } from './state.js';
 import { parseSpaceColor, spaceColorCss, type SpaceColorValue } from '../preview/space-color.js';
@@ -60,7 +60,7 @@ function validate(o: PreviewOptions): { views: ReturnType<typeof parseViews>['vi
     throw usage('--port только для экранов в браузере: снимки берут свободный порт сами');
   }
   const { views, unknown } = parseViews(o.views);
-  if (unknown.length) throw usage(`--view: нет вида ${unknown.join(', ')}. Есть ${Object.keys(VIEWS).join(', ')} и all`);
+  if (unknown.length) throw usage(`--view: нет вида ${unknown.join(', ')}. Есть ${ALL_VIEWS.join(', ')} и all`);
   let port: number | undefined;
   if (o.port !== undefined) {
     port = /^\d{1,5}$/.test(o.port) ? Number(o.port) : NaN;
@@ -205,6 +205,7 @@ async function serveSite(io: Io, site: PreviewSite, port: number | undefined, sp
   // Через /_pachca/shot/?to= адрес стирает снимок, выбранный раньше на стенде: приложение целиком с общими ответами
   io.err(`    Приложение целиком: ${o}/_pachca/shot/?to=/&theme=light · ${o}/_pachca/shot/?to=/&theme=dark\n`);
   if (names.length) io.err(`    Снимки из preview.ts: ${o}/_pachca/shot/<имя> (${names.join(', ')})\n`);
+  if (site.widgets.length) io.err(`    Виджеты: ${o}/_pachca/widget/<имя> (${site.widgets.map((w) => w.name).join(', ')})\n`);
   if (!site.hasPreview && !site.stub) io.err(`  ${c.cyan('!')} preview.ts нет: экраны без примеров ответов, пример в AGENTS.md («Проверка и отладка»)\n`);
   io.err('    Функции не выполняются: ответы из preview.ts. В Пачку ничего не уходит. После правок остановите и запустите снова.\n');
   io.out(`${stand}\n`);
@@ -222,7 +223,7 @@ async function shootSite(
   views: ReturnType<typeof parseViews>['views'],
   space: Space | undefined,
 ): Promise<number> {
-  const planned = selectShots(o.targets, site.shots);
+  const planned = selectShots(o.targets, site.shots, site.widgets);
   const server = await previewServer(site, { mode: 'shots', spaceCss: space?.css });
   try {
     const result = await phase(

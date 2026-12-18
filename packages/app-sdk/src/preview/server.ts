@@ -7,6 +7,7 @@ import { APP_HEADERS, appCsp, permissionsPolicy, STAND_CSP } from './csp.js';
 import { controlsParam, parseControls } from './host-controls.js';
 import { pathError, type PreviewSite } from './site.js';
 import { STAND_CSS, standPage } from './stand-page.js';
+import { widgetPage } from './widget-page.js';
 
 export interface ServerOptions {
   /** `serve`: экраны в браузере, события страницы приходят в `onEvent`. `shots`: снимки. */
@@ -143,11 +144,11 @@ export async function previewServer(site: PreviewSite, options: ServerOptions): 
   const redirect = (req: IncomingMessage, res: ServerResponse, to: string, cookie: string) =>
     send(req, res, 302, { Location: to, 'Set-Cookie': `${SHOT_COOKIE}-${port}=${cookie}; Path=/; SameSite=Lax${cookie ? '' : '; Max-Age=0'}` });
 
-  const documentFor = (theme: 'light' | 'dark' | undefined) => {
-    let doc = site.files.get('index.html')!.toString('utf8');
+  const documentFor = (html: string, theme: 'light' | 'dark' | undefined, shot = '') => {
+    let doc = html;
     if (theme) doc = themed(doc, theme);
     const space = options.spaceCss ? `<style id="pachca-space-color">${options.spaceCss}</style>` : '';
-    return withScript(doc, `<script src="/_pachca/sdk.js" data-mode="${options.mode}"></script>${space}`);
+    return withScript(doc, `<script src="/_pachca/sdk.js" data-mode="${options.mode}"${shot}></script>${space}`);
   };
 
   const events = (req: IncomingMessage, res: ServerResponse, host: string) => {
@@ -219,6 +220,14 @@ export async function previewServer(site: PreviewSite, options: ServerOptions): 
       if (controls) target.searchParams.set('controls', controlsParam(controls));
       return redirect(req, res, target.pathname + target.search + target.hash, encodeURIComponent(shot.name));
     }
+    if (path === '/_pachca/widget.js' && site.widgetPage) return send(req, res, 200, { 'Content-Type': TYPES.js!, ...APP_HEADERS }, site.widgetPage.js);
+    if (path === '/_pachca/widget.css' && site.widgetPage) return send(req, res, 200, { 'Content-Type': TYPES.css!, ...APP_HEADERS }, site.widgetPage.css);
+    if (path.startsWith('/_pachca/widget/')) {
+      const name = path.slice('/_pachca/widget/'.length);
+      const widget = site.widgets.find((w) => w.name === name);
+      if (!widget) return text(req, res, 404, `Нет виджета ${name} в preview.ts`);
+      return send(req, res, 200, { 'Content-Type': TYPES.html!, ...appHeaders }, documentFor(widgetPage(widget), theme, ` data-shot="${widget.name}"`));
+    }
     const file = FILE.exec(path);
     if (file) {
       const name = url.searchParams.get('name') || file[1]!;
@@ -239,7 +248,7 @@ export async function previewServer(site: PreviewSite, options: ServerOptions): 
       const ext = rel!.slice(rel!.lastIndexOf('.') + 1).toLowerCase();
       return send(req, res, 200, { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', ...appHeaders }, body);
     }
-    return send(req, res, 200, { 'Content-Type': TYPES.html!, ...appHeaders }, documentFor(theme));
+    return send(req, res, 200, { 'Content-Type': TYPES.html!, ...appHeaders }, documentFor(site.files.get('index.html')!.toString('utf8'), theme));
   };
 
   const server = createServer((req, res) => {

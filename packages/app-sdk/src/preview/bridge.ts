@@ -16,7 +16,7 @@ import type { Actor as FnActor } from "../server.js";
 import type { Actor, Preview } from "./index.js";
 import { parseControls } from "./host-controls.js";
 
-export type Kind = "query" | "mutation" | "action" | "job";
+export type Kind = "query" | "mutation" | "action" | "job" | "widget";
 /** Вид каждой функции приложения, которую зовёт клиент: `{ "vacations.add": "mutation", … }`. */
 export type Kinds = Readonly<Record<string, Kind>>;
 
@@ -133,6 +133,9 @@ export function pathSlug(path: string): string {
 /** Имя снимка из preview.ts: заданное или по адресу. */
 export const shotName = (shot: { readonly name?: string; readonly path: string }) => shot.name ?? pathSlug(shot.path);
 
+/** Имя виджета из preview.ts: заданное или по функции, card.poll → card-poll. */
+export const widgetName = (widget: { readonly name?: string; readonly fn: { readonly _name: string } }) => widget.name ?? pathSlug(widget.fn._name);
+
 const keyOf = (name: string, args: unknown) => `${name}\u0000${JSON.stringify(args ?? {})}`;
 
 /** Копия через JSON, как ответ по сети: пример и экран не делят объекты. `undefined` остаётся собой. */
@@ -175,7 +178,9 @@ type Timer = { cancel(): void };
 const NONE = Symbol("none");
 
 export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env: StandInEnv = {}): StandIn {
-  const shot = env.shot ? preview?.shots?.find((s) => shotName(s) === env.shot) : undefined;
+  const shot = env.shot
+    ? (preview?.shots?.find((s) => shotName(s) === env.shot) ?? preview?.widgets?.find((w: Parameters<typeof widgetName>[0]) => widgetName(w) === env.shot))
+    : undefined;
   const given: Actor | undefined = shot?.actor ?? preview?.actor;
   const actor: FnActor = given ? { ...given, audiences: given.audiences ?? [], via: given.via ?? null } : DEFAULT_ACTOR;
   const events: PreviewEvent[] = [];
@@ -465,7 +470,7 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
   const call = (method: "mutation" | "action", ref: FunctionRef<Kind, unknown, unknown>, args: unknown, optimistic?: (s: OptimisticStore, a: unknown) => void) =>
     new Promise<unknown>((resolve, reject) => {
       const name = ref._name;
-      const refused = refusal(name, method === "mutation" ? ["mutation", "job"] : ["action"]);
+      const refused = refusal(name, method === "mutation" ? ["mutation", "job"] : (ref as { fromWidget?: true }).fromWidget ? ["mutation", "action", "job"] : ["action", "widget"]);
       let layer: Layer | undefined;
       if (optimistic) {
         layer = { name, apply: (store) => optimistic(store, args) };
@@ -495,6 +500,11 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
           return resolve(ok);
         }
         const answer = answerOf(name);
+        if (answer === NONE && kind === "widget") {
+          drop();
+          emit({ kind: "missing", name, args: clone(args ?? {}) }, keyOf(`missing\0${name}`, args));
+          return reject(new FunctionError(400, "preview_missing", `Нет примера для ${name} в preview.ts`));
+        }
         if (answer === NONE) {
           // Как будто платформа согласилась: оптимистичный слой держится до перезагрузки
           unanswered(name, method === "mutation" ? "mutation" : "action");
@@ -760,7 +770,8 @@ export function install(preview: AnyPreview | undefined, kinds: Kinds, options: 
 
   const stand = createStandIn(preview, kinds, {
     // У каждого сервера просмотра своё имя cookie с портом: сервер только http, пустой порт значит 80
-    shot: readCookie(doc, `${COOKIE}-${win.location.port || "80"}`),
+    // Страница виджета называет себя сама: на стенде их несколько сразу, и общая cookie спутала бы ответы
+    shot: script?.dataset.shot ?? readCookie(doc, `${COOKIE}-${win.location.port || "80"}`),
     onEvent: send,
     save: serve ? save : undefined,
     href: () => win.location.href,

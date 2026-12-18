@@ -136,7 +136,7 @@ export interface Pachca {
     options?: { optimisticUpdate?: (store: OptimisticStore, args: A) => void }
   ): Promise<MutationResult<K, R>>;
   /** Действие выполняется не больше одного раза: при обрыве связи промис отклоняется с кодом `connection_lost`, повтора нет. */
-  action<A, R>(ref: FunctionRef<"action", A, R>, args: A): Promise<R>;
+  action<A, R>(ref: FunctionRef<"action" | "widget", A, R>, args: A): Promise<R>;
   /** Подписка на запрос: `onData` получает текущий результат и каждое изменение. Возвращает отписку. */
   subscribe<A, R>(
     ref: FunctionRef<"query", A, R>,

@@ -244,6 +244,28 @@ test("Toolbar: длинный переключатель уже 700 встаёт
   expect(css).toContain(".pui-toolbar-start:has(> .pui-text:first-child:not(:only-child)) { display: contents; }");
 });
 
+test("Toolbar: строка не ниже 60, фильтры прижаты влево, одна кнопка или меню справа остаётся в первой строке", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  // С одним числом записей или переключателем строка той же высоты, что с фильтрами: список под ней не прыгает
+  expect(css).toContain(".pui-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 12px; min-width: 0; }");
+  expect(css).toMatch(/\.pui-toolbar-start \{ [^}]*min-height: 36px; \}/);
+  expect(css).toMatch(/\.pui-toolbar-actions \{ [^}]*min-height: 36px; [^}]*\}/);
+  // Одна вещь справа: стражи фокуса открытого меню не в счёт, иначе по нажатию строка перестраивается и меню закрывается
+  const guard = ":not([data-base-ui-focus-guard], [aria-owns])";
+  expect(css).toContain(
+    `.pui-toolbar:has(> .pui-toolbar-actions > :is(.pui-field, .pui-button, .pui-icon-button, .pui-tooltip)):not(:has(> .pui-toolbar-actions > ${guard} ~ ${guard})) { flex-wrap: nowrap; align-items: flex-start; }`
+  );
+});
+
+test("Page: вкладки, которые доходят до правого края шапки, отступают от него на 20, как слева", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  expect(css).toContain(".pui-page-head-rows > .pui-page-tabs { grid-row: 2; grid-column: 1 / -1; margin-inline: -20px; padding-inline: 10px;");
+  expect(css).toContain(".pui-page-head:not(.pui-page-head-rows) > .pui-page-tabs:last-child { padding-right: 10px; }");
+  expect(css).toContain(".pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions)) > .pui-page-tabs { padding-right: 10px; }");
+  // У угла Пачки справа отступает сама шапка
+  expect(css).toContain(":root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows) > .pui-page-tabs { padding-right: 0; }");
+});
+
 test("Page: шапка из поиска и кнопок, без заголовка и вкладок, в узком окне не переносится", async () => {
   await show(<Page search={<SearchInput value="" onChange={() => {}} />} actions={<Button icon="plus">Заявка</Button>} />);
   expect($(".pui-page-head").classList.contains("pui-page-head-solo")).toBe(true);
@@ -1267,6 +1289,14 @@ test("SettingsRow: start встаёт слева от текста, below кла
   expect(row.classList.contains("pui-settings-row-below")).toBe(true);
   expect(row.firstElementChild!.className).toBe("pui-settings-start");
   expect(row.firstElementChild!.textContent).toBe("Б");
+});
+
+test("SettingsRow: в узком окне кнопка всегда под текстом, переключатель и ссылка справа", () => {
+  const css = readFileSync("src/ui/css/20-layout.css", "utf8");
+  const narrow = css.slice(css.indexOf("/* Узкое окно (до 512): кнопка всегда под текстом"));
+  expect(narrow).toMatch(
+    /^[^\n]*\n[^\n]*\n  @container pui \(max-width: 511\.98px\) \{\n    \.pui-settings-row:has\(> \.pui-settings-control > \.pui-button:not\(\.pui-button-link\), > \.pui-settings-control > \.pui-tooltip > \.pui-button:not\(\.pui-button-link\), > \.pui-settings-control > \.pui-button-group\) > \.pui-settings-control \{ flex-basis: 100%; \}\n  \}/
+  );
 });
 
 test("SettingsRow: строка с единственным переключателем нажимается целиком, ссылка в пояснении нет", async () => {

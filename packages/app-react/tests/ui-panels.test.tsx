@@ -723,6 +723,8 @@ test("Drawer: в портале с ролью окна, названа, фоку
   expect(one(".pui-drawer-body").textContent).toBe("комнаты");
   expect(one(".pui-drawer-footer").textContent).toBe("Забронировать");
   expect(all(".pui-drawer-header > button").map((b) => b.getAttribute("aria-label"))).toEqual(["Закрыть"]);
+  // Крестик у первой строки заголовка, как в окне, а не посередине заголовка с пояснением
+  expect(readFileSync("src/ui/css/72-panels.css", "utf8")).toContain(".pui-drawer-header { display: flex; flex: none; align-items: flex-start;");
   await click(button("Закрыть"));
   await pause(60);
   expect(all('[role="dialog"]')).toHaveLength(0);

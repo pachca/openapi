@@ -30,6 +30,8 @@ const KINDS: Kinds = {
   "mail.wait": "job",
   "mail.bounce": "job",
   "mail.nosample": "job",
+  "card.note": "widget",
+  "card.empty": "widget",
 };
 
 function stand(extra: { shot?: string } = {}) {
@@ -349,4 +351,21 @@ test("имя снимка по адресу", () => {
   expect(pathSlug("/")).toBe("index");
   expect(pathSlug("/notes/1")).toBe("notes-1");
   expect(pathSlug("/Notes/Мои?tab=2")).toBe("notes");
+});
+
+test("виджет: ответ своего снимка поверх общих, имя по функции, без примера событие missing и отказ", async () => {
+  const events: PreviewEvent[] = [];
+  const block = (text: string) => ({ blocks: [{ type: "text", text }] });
+  const preview = {
+    data: { card: { note: ({ id }: { id: number }) => block(`общий ${id}`) } },
+    widgets: [
+      { fn: ref("card.note"), args: { id: 1 } },
+      { fn: ref("card.note"), args: { id: 1 }, name: "mine", actor: { id: "7", role: "user" }, data: { card: { note: (_: unknown, { actor }: { actor: { id: string } }) => block(`свой ${actor.id}`) } } },
+    ],
+  };
+  const open = (shot: string) => createStandIn(preview as never, KINDS, { shot, onEvent: (e) => void events.push(e) }).pachca;
+  expect(await open("card-note").action(ref("card.note"), { id: 1 })).toEqual(block("общий 1"));
+  expect(await open("mine").action(ref("card.note"), { id: 1 })).toEqual(block("свой 7"));
+  await expect(open("card-note").action(ref("card.empty"), {})).rejects.toMatchObject({ code: "preview_missing" });
+  expect(events.filter((e) => e.kind === "missing")).toEqual([expect.objectContaining({ kind: "missing", name: "card.empty" })]);
 });

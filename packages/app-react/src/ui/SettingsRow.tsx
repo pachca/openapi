@@ -7,7 +7,7 @@ export interface SettingsRowProps extends Base<HTMLDivElement> {
   title: ReactNode;
   /** Пояснение под названием */
   description?: ReactNode;
-  /** Само значение. Узкое встаёт справа: `Switch`, `Select`, кнопка, `Person`. Широкое под текстом: `Textarea`, `CopyField`, `RadioGroup`, несколько `Checkbox` подряд, `Form`, `Stack`, `List`; кнопка под ним встаёт справа. Подпись поля на экране не повторяется. В узком окне переходит под текст всё */
+  /** Само значение. Узкое встаёт справа: `Switch`, `Select`, кнопка, `Person`. Широкое под текстом: `Textarea`, `CopyField`, `RadioGroup`, несколько `Checkbox` подряд, `Form`, `Stack`, `List`; кнопка под ним встаёт справа. Подпись поля на экране не повторяется. В узком окне (до 512) кнопка всегда встаёт под текст с левого края, `Switch` остаётся справа, `Select` справа, пока помещается */
   children?: ReactNode;
   /** Под текстом и то, что обычно справа: `Input` с кнопкой «Сохранить» */
   below?: boolean;

@@ -2490,6 +2490,21 @@ model ApiErrorItem {
   payload: Record<unknown> | null;
 }
 
+@doc("Ошибка вызова функции приложения")
+model AppFunctionError {
+  @doc("Массив ошибок")
+  errors: AppFunctionErrorItem[];
+}
+
+@doc("Ошибка API или отказ функции приложения")
+model AppFunctionErrorItem {
+  ...OmitProperties<ApiErrorItem, "code">;
+
+  @doc("Код ошибки API или строка, которую автор функции передал в `AppError`. Регистр сохраняется.")
+  @example("bad_title")
+  code: string;
+}
+
 @doc("Код ошибки OAuth")
 @extension("x-enum-descriptions", #{
   invalid_token: "Токен не передан, не найден, истёк или отозван",
@@ -13024,25 +13039,31 @@ interface AppFunctionOperations {
     @body body: DataResponse<unknown>;
   } | {
     @statusCode _: 400;
-    @body body: ApiError;
+    @body body: AppFunctionError;
   } | {
     @statusCode _: 401;
     @body body: OAuthError;
   } | {
     @statusCode _: 402;
-    @body body: ApiError;
+    @body body: AppFunctionError;
   } | {
     @statusCode _: 403;
-    @body body: ForbiddenError;
+    @body body: AppFunctionError | OAuthError;
   } | {
     @statusCode _: 404;
-    @body body: ApiError;
+    @body body: AppFunctionError;
   } | {
     @statusCode _: 405;
-    @body body: ApiError;
+    @body body: AppFunctionError;
+  } | {
+    @statusCode _: 422;
+    @body body: AppFunctionError;
   } | {
     @statusCode _: 429;
-    @body body: ApiError;
+    @body body: AppFunctionError;
+  } | {
+    @statusCode @minValue(400) @maxValue(499) _: int32;
+    @body body: AppFunctionError;
   } | {
     @statusCode _: 500;
     @body body: ApiError;
@@ -13085,28 +13106,31 @@ interface AppFunctionOperations {
     @body body: DataResponse<unknown>;
   } | {
     @statusCode _: 400;
-    @body body: ApiError;
+    @body body: AppFunctionError;
   } | {
     @statusCode _: 401;
     @body body: OAuthError;
   } | {
     @statusCode _: 402;
-    @body body: ApiError;
+    @body body: AppFunctionError;
   } | {
     @statusCode _: 403;
-    @body body: ForbiddenError;
+    @body body: AppFunctionError | OAuthError;
   } | {
     @statusCode _: 404;
-    @body body: ApiError;
+    @body body: AppFunctionError;
   } | {
     @statusCode _: 409;
-    @body body: ApiError;
+    @body body: AppFunctionError;
   } | {
     @statusCode _: 422;
-    @body body: ApiError;
+    @body body: AppFunctionError;
   } | {
     @statusCode _: 429;
-    @body body: ApiError;
+    @body body: AppFunctionError;
+  } | {
+    @statusCode @minValue(400) @maxValue(499) _: int32;
+    @body body: AppFunctionError;
   } | {
     @statusCode _: 500;
     @body body: ApiError;

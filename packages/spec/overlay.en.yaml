@@ -1692,6 +1692,30 @@ actions:
   - target: $.components.schemas.ApiErrorItem.properties.payload
     update:
       description: "Additional error data. Content depends on the error code: `{id: number}` — for custom property errors (property ID), `{record: {type: string, id: number}, query: string}` — for authorization errors, `{draft_id: number}` — when a draft already exists in this chat, `{limit: number, remaining: number, reset_at: string}` — when the daily limit of invitation emails is used up (`reset_at` is when a slot frees up in the window), `{version: number}` — for `version_conflict` (the number of the current app version), `AppConsentRequired` — for `consent_required` (scopes, entry points, their changes and database changes to approve), `{problems: string[]}` — for the app version upload refusals `protocol_unsupported` (also `accepted: number[]`), `manifest_invalid`, `artifact_invalid`, `migration_blocked` and `quota_exceeded` (also `quota`, `limit`, `used`). In most cases `null`."
+  - target: $.components.schemas.AppFunctionError
+    update:
+      description: App function call error
+  - target: $.components.schemas.AppFunctionError.properties.errors
+    update:
+      description: Array of errors
+  - target: $.components.schemas.AppFunctionErrorItem
+    update:
+      description: API error or rejection from the app function
+  - target: $.components.schemas.AppFunctionErrorItem.properties.key
+    update:
+      description: "Error field key. `system` if the error does not relate to a specific field."
+  - target: $.components.schemas.AppFunctionErrorItem.properties.value
+    update:
+      description: "The value that caused the error, as it was passed or as it is stored: usually a string, a number or an array, for example the bots' `id` for the `bot_add_denied` code, and sometimes a boolean or an object. `null` if the error does not relate to a specific value."
+  - target: $.components.schemas.AppFunctionErrorItem.properties.message
+    update:
+      description: Error message
+  - target: $.components.schemas.AppFunctionErrorItem.properties.code
+    update:
+      description: API error code or the case-sensitive string passed to `AppError` by the function author.
+  - target: $.components.schemas.AppFunctionErrorItem.properties.payload
+    update:
+      description: "Additional error data. Content depends on the error code: `{id: number}` — for custom property errors (property ID), `{record: {type: string, id: number}, query: string}` — for authorization errors, `{draft_id: number}` — when a draft already exists in this chat, `{limit: number, remaining: number, reset_at: string}` — when the daily limit of invitation emails is used up (`reset_at` is when a slot frees up in the window), `{version: number}` — for `version_conflict` (the number of the current app version), `AppConsentRequired` — for `consent_required` (scopes, entry points, their changes and database changes to approve), `{problems: string[]}` — for the app version upload refusals `protocol_unsupported` (also `accepted: number[]`), `manifest_invalid`, `artifact_invalid`, `migration_blocked` and `quota_exceeded` (also `quota`, `limit`, `used`). In most cases `null`."
   - target: $.components.schemas.AuditDetailsChatId
     update:
       description: 'For: tag_removed_from_chat'

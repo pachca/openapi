@@ -547,7 +547,9 @@ test("Stat: note на строке значения, change последней �
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
   expect(css).toContain(".pui-stat-change-good { color: var(--pachca-green); }");
   expect(css).toContain(".pui-stat-change-bad { color: var(--pachca-red); }");
-  expect(css).toContain(".pui-stat-figure { display: flex; align-items: baseline; gap: 8px; min-width: 0; }");
+  // Подпись, которой рядом с числом тесно, встаёт строкой под ним целиком, а не режется многоточием
+  expect(css).toContain(".pui-stat-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }");
+  expect(css).not.toMatch(/\.pui-stat-note \{[^}]*(ellipsis|nowrap)/);
 });
 
 test("Stat: info ставит значок с пояснением, onClick и render открывают всю плашку", async () => {

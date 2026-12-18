@@ -50,6 +50,8 @@ export function Dashboard() {
         />
         <Stat label="Бюджет декабря" value="62%" hint="осталось 1 240 000 ₽" progress={{ value: 62, max: 100 }} />
         <Stat label="Среднее время ответа" value="3,3 ч" aside="цель 4 ч" trend={[260, 250, 245, 230, 215, 200]} trendTone="green" change={{ value: -12.5, label: "к ноябрю", better: "down" }} />
+        {/* Подпись, которой рядом с длинным числом тесно, встаёт строкой под ним */}
+        <Stat label="Ответы бота" value={1234567} aside="12,5% вызовов" change={{ value: 4, label: "к ноябрю", better: "up" }} />
       </Grid>
 
       <Card title="Расходы по месяцам" description="По статьям, ₽">

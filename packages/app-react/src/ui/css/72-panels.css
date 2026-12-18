@@ -129,8 +129,8 @@
     :root[data-pachca-controls] .pui-command-close { display: none; }
   }
   .pui-drawer:focus-visible { outline: none; }
-  /* Без ручки, отступы 20, заголовок 18/26, под шапкой 16 */
-  .pui-drawer-header { display: flex; flex: none; align-items: center; gap: 12px; padding: 20px 20px 16px; }
+  /* Без ручки, отступы 20, заголовок 18/26, под шапкой 16. Крестик у первой строки заголовка, как в окне: с пояснением и с длинным заголовком тоже */
+  .pui-drawer-header { display: flex; flex: none; align-items: flex-start; gap: 12px; padding: 20px 20px 16px; }
   .pui-drawer-heading { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
   .pui-drawer-title { font-size: 18px; line-height: 26px; font-weight: 500; overflow-wrap: anywhere; }
   .pui-drawer-description { color: var(--pui-muted); font-size: 13px; line-height: 16px; }

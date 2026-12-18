@@ -5,6 +5,8 @@
   /* Линия под вкладками продолжает нижнюю границу строки, а когда кнопки перенеслись, отделяет вкладки от кнопок */
   .pui-page-tabs { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; padding-left: 10px; box-shadow: 0 1px 0 var(--pui-border); }
   .pui-page-tabs > :first-child:last-child { flex: 1 1 auto; min-width: 0; }
+  /* Вкладки, которые доходят до правого края шапки, отступают от него так же, как слева: в конце прокрутки последняя в 20 от края */
+  .pui-page-head:not(.pui-page-head-rows) > .pui-page-tabs:last-child { padding-right: 10px; }
   /* Черта выбранной вкладки лежит поверх нижней границы */
   .pui-page-head > .pui-page-tabs > .pui-tabs { margin-bottom: -1px; }
   .pui-page-head > .pui-page-tabs .pui-tabs-list { align-items: flex-start; height: 60px; }
@@ -30,7 +32,7 @@
   .pui-page-head-rows > .pui-page-bar > .pui-page-search > * { flex: 1 1 auto; }
   /* Кнопки в предпоследней дорожке: перед местом кнопки Пачки, с поиском и без него */
   .pui-page-head-rows > .pui-page-bar > .pui-page-actions { grid-row: 1; grid-column: -3; min-height: 0; margin-left: 12px; padding: 0; }
-  .pui-page-head-rows > .pui-page-tabs { grid-row: 2; grid-column: 1 / -1; margin-inline: -20px; padding-left: 10px; border-top: 1px solid var(--pui-border); }
+  .pui-page-head-rows > .pui-page-tabs { grid-row: 2; grid-column: 1 / -1; margin-inline: -20px; padding-inline: 10px; border-top: 1px solid var(--pui-border); }
   /* Без заголовка поиск стоит в одной строке со вкладками и кнопками */
   .pui-page-head > .pui-page-search { align-self: center; flex: 0 1 360px; margin-left: 12px; }
   .pui-page-head > .pui-page-search + .pui-page-actions { padding-left: 12px; }
@@ -66,6 +68,8 @@
     .pui-page-head > .pui-page-search:only-child { border-top: 0; }
     /* Кнопок нет (например, их даёт роль): вкладки занимают верхнюю строку целиком, иначе поиск встал бы рядом с ними под кнопку Пачки */
     .pui-page-head.pui-page-head-search:not(.pui-page-head-rows, :has(> .pui-page-actions)) > .pui-page-tabs { flex-basis: 100%; }
+    /* Поиск ушёл своей строкой ниже, вкладки одни в верхней строке и доходят до правого края */
+    .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):not(:has(> .pui-page-actions)) > .pui-page-tabs { padding-right: 10px; }
     .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> :is(.pui-page-actions, .pui-page-search)) { flex-wrap: wrap; }
     .pui-page-head.pui-page-head-search:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions) > .pui-page-tabs { flex-basis: 0; }
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> :is(.pui-page-actions, .pui-page-search)) > .pui-page-search { flex: 1 1 100%; min-width: 0; }
@@ -137,6 +141,8 @@
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) { flex-wrap: wrap; }
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) > .pui-page-tabs { flex: 1 0 auto; max-width: 100%; }
     .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-tabs):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) > .pui-page-actions { flex: 0 1 auto; flex-wrap: wrap; }
+    /* Кнопки ушли строкой ниже: вкладки одни в верхней строке и доходят до правого края */
+    .pui-page-head:not(.pui-page-head-rows):has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns])) > .pui-page-tabs { padding-right: 10px; }
     .pui-page-head:not(.pui-page-head-rows):has(> :is(.pui-page-tabs, .pui-page-search)):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact) { width: auto; padding: 0 10px; border-color: var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground); font-size: 0; }
     @media (hover: hover) {
       .pui-page-head:not(.pui-page-head-rows):has(> :is(.pui-page-tabs, .pui-page-search)):not(:has(> .pui-page-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) :is(.pui-button-with-icon, .pui-button-compact):hover { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
@@ -171,8 +177,10 @@
   }
 
   /* Строка над содержимым */
-  .pui-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
-  .pui-toolbar-start { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; max-width: 100%; }
+  /* Фильтры прижаты влево и идут через 20 и тогда, когда стоят строкой отдельно от числа записей; кнопки справа держит их margin-left: auto.
+     Строка не ниже 36, как фильтр и кнопка: с одним числом записей или переключателем она той же высоты 60, что с фильтрами */
+  .pui-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 12px; min-width: 0; }
+  .pui-toolbar-start { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; max-width: 100%; min-height: 36px; }
   .pui-toolbar-start > * { max-width: 100%; }
   .pui-toolbar-start > .pui-field { flex: 0 1 200px; min-width: 0; }
   .pui-toolbar-start > .pui-field.pui-field-filter { flex: 0 1 auto; }
@@ -188,25 +196,27 @@
     .pui-toolbar-start > .pui-field { flex: 1 1 140px; }
     .pui-toolbar-start > .pui-text:first-child { flex: 1 1 100%; line-height: 36px; }
   }
-  .pui-toolbar-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; margin-left: auto; }
+  .pui-toolbar-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; min-height: 36px; margin-left: auto; }
   .pui-toolbar-actions > .pui-field { min-width: 0; max-width: 100%; }
-  /* Один переключатель справа держится в первой строке, фильтры переносятся в оставшемся месте, как в разделе «Участники» */
-  .pui-toolbar:has(> .pui-toolbar-actions > .pui-field:only-child) { flex-wrap: nowrap; align-items: flex-start; }
-  /* Там же уже 700: число записей своей строкой с переключателем справа, фильтры под ними во всю ширину. Переключатель, которому
+  /* Одна вещь справа (переключатель, кнопка, значок или меню) держится в первой строке, фильтры переносятся в оставшемся месте.
+     Невидимые стражи фокуса и aria-owns, которые base-ui ставит рядом с кнопкой открытого меню, не в счёт: иначе по нажатию
+     строка перестраивается, и меню закрывается */
+  .pui-toolbar:has(> .pui-toolbar-actions > :is(.pui-field, .pui-button, .pui-icon-button, .pui-tooltip)):not(:has(> .pui-toolbar-actions > :not([data-base-ui-focus-guard], [aria-owns]) ~ :not([data-base-ui-focus-guard], [aria-owns]))) { flex-wrap: nowrap; align-items: flex-start; }
+  /* Там же уже 700: число записей своей строкой с этой вещью справа, фильтры под ними во всю ширину. Переключатель, которому
      рядом с числом тесно, встаёт под ним с левого края, а не поверх. Строки делит пустой элемент во всю ширину */
   @container pui (max-width: 699.98px) {
-    .pui-toolbar:has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > .pui-field:only-child) { flex-wrap: wrap; align-items: center; gap: 0 12px; }
-    .pui-toolbar:has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > .pui-field:only-child)::before { content: ""; order: 2; flex: 0 0 100%; height: 8px; }
-    .pui-toolbar:has(> .pui-toolbar-start > .pui-field-filter):has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > .pui-field:only-child) { column-gap: 20px; }
-    .pui-toolbar:has(> .pui-toolbar-start > .pui-field-filter):has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > .pui-field:only-child)::before { height: 0; }
-    .pui-toolbar:has(> .pui-toolbar-actions > .pui-field:only-child) > .pui-toolbar-start:has(> .pui-text:first-child:not(:only-child)) { display: contents; }
-    .pui-toolbar:has(> .pui-toolbar-actions > .pui-field:only-child) > .pui-toolbar-start > .pui-text:first-child:not(:only-child) { flex: 1 1 auto; line-height: 36px; }
-    .pui-toolbar:has(> .pui-toolbar-actions > .pui-field:only-child) > .pui-toolbar-start > .pui-text:first-child ~ * { order: 3; }
-    .pui-toolbar:has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)) > .pui-toolbar-actions:has(> .pui-field:only-child) { order: 1; align-self: auto; margin-left: 0; }
+    .pui-toolbar:has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > :is(.pui-field, .pui-button, .pui-icon-button, .pui-tooltip)):not(:has(> .pui-toolbar-actions > :not([data-base-ui-focus-guard], [aria-owns]) ~ :not([data-base-ui-focus-guard], [aria-owns]))) { flex-wrap: wrap; align-items: center; gap: 0 12px; }
+    .pui-toolbar:has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > :is(.pui-field, .pui-button, .pui-icon-button, .pui-tooltip)):not(:has(> .pui-toolbar-actions > :not([data-base-ui-focus-guard], [aria-owns]) ~ :not([data-base-ui-focus-guard], [aria-owns])))::before { content: ""; order: 2; flex: 0 0 100%; height: 8px; }
+    .pui-toolbar:has(> .pui-toolbar-start > .pui-field-filter):has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > :is(.pui-field, .pui-button, .pui-icon-button, .pui-tooltip)):not(:has(> .pui-toolbar-actions > :not([data-base-ui-focus-guard], [aria-owns]) ~ :not([data-base-ui-focus-guard], [aria-owns]))) { column-gap: 20px; }
+    .pui-toolbar:has(> .pui-toolbar-start > .pui-field-filter):has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > :is(.pui-field, .pui-button, .pui-icon-button, .pui-tooltip)):not(:has(> .pui-toolbar-actions > :not([data-base-ui-focus-guard], [aria-owns]) ~ :not([data-base-ui-focus-guard], [aria-owns])))::before { height: 0; }
+    .pui-toolbar:has(> .pui-toolbar-actions > :is(.pui-field, .pui-button, .pui-icon-button, .pui-tooltip)):not(:has(> .pui-toolbar-actions > :not([data-base-ui-focus-guard], [aria-owns]) ~ :not([data-base-ui-focus-guard], [aria-owns]))) > .pui-toolbar-start:has(> .pui-text:first-child:not(:only-child)) { display: contents; }
+    .pui-toolbar:has(> .pui-toolbar-actions > :is(.pui-field, .pui-button, .pui-icon-button, .pui-tooltip)):not(:has(> .pui-toolbar-actions > :not([data-base-ui-focus-guard], [aria-owns]) ~ :not([data-base-ui-focus-guard], [aria-owns]))) > .pui-toolbar-start > .pui-text:first-child:not(:only-child) { flex: 1 1 auto; line-height: 36px; }
+    .pui-toolbar:has(> .pui-toolbar-actions > :is(.pui-field, .pui-button, .pui-icon-button, .pui-tooltip)):not(:has(> .pui-toolbar-actions > :not([data-base-ui-focus-guard], [aria-owns]) ~ :not([data-base-ui-focus-guard], [aria-owns]))) > .pui-toolbar-start > .pui-text:first-child ~ * { order: 3; }
+    .pui-toolbar:has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > :is(.pui-field, .pui-button, .pui-icon-button, .pui-tooltip)):not(:has(> .pui-toolbar-actions > :not([data-base-ui-focus-guard], [aria-owns]) ~ :not([data-base-ui-focus-guard], [aria-owns]))) > .pui-toolbar-actions { order: 1; align-self: auto; margin-left: 0; }
   }
-  /* Совсем узко без числа записей переключателю места рядом нет: он переходит строкой ниже */
+  /* Совсем узко без числа записей переключателю места рядом нет: он переходит строкой ниже. Кнопка и значок остаются справа */
   @container pui (max-width: 511.98px) {
-    .pui-toolbar:has(> .pui-toolbar-actions > .pui-field:only-child) { flex-wrap: wrap; }
+    .pui-toolbar:has(> .pui-toolbar-actions > :is(.pui-field, .pui-button, .pui-icon-button, .pui-tooltip)):not(:has(> .pui-toolbar-actions > :not([data-base-ui-focus-guard], [aria-owns]) ~ :not([data-base-ui-focus-guard], [aria-owns]))):has(> .pui-toolbar-actions > .pui-field) { flex-wrap: wrap; }
   }
   /* Слева одно число записей, справа один переключатель: число по середине переключателя, а когда рядом они не помещаются,
      переключатель встаёт под числом с левого края, а не поверх него */
@@ -405,6 +415,11 @@
   .pui-settings-row:is(.pui-settings-row-below, :has(> .pui-settings-control :is(.pui-textarea, .pui-copy-field, [role="radiogroup"], .pui-code-block)), :has(> .pui-settings-control > :is(.pui-stack, .pui-form, .pui-list, .pui-table)), :has(> .pui-settings-control > .pui-check ~ .pui-check)) > .pui-settings-control { flex-direction: column; flex-wrap: nowrap; align-items: stretch; flex-basis: 100%; gap: 12px; }
   .pui-settings-row:is(.pui-settings-row-below, :has(> .pui-settings-control :is(.pui-textarea, .pui-copy-field, [role="radiogroup"], .pui-code-block)), :has(> .pui-settings-control > :is(.pui-stack, .pui-form, .pui-list, .pui-table)), :has(> .pui-settings-control > .pui-check ~ .pui-check)) > .pui-settings-control > .pui-field { min-width: 0; max-width: none; }
   .pui-settings-row:is(.pui-settings-row-below, :has(> .pui-settings-control :is(.pui-textarea, .pui-copy-field, [role="radiogroup"], .pui-code-block)), :has(> .pui-settings-control > :is(.pui-stack, .pui-form, .pui-list, .pui-table)), :has(> .pui-settings-control > .pui-check ~ .pui-check)) > .pui-settings-control > :is(.pui-button, .pui-tooltip):not(.pui-wide) { align-self: flex-end; }
+  /* Узкое окно (до 512): кнопка всегда под текстом с левого края. Справа короткая кнопка сжимала бы текст в четыре-пять строк,
+     а длинная и так уходит вниз, и строки одной карточки стояли бы по-разному. Switch и Select остаются справа, ссылка тоже */
+  @container pui (max-width: 511.98px) {
+    .pui-settings-row:has(> .pui-settings-control > .pui-button:not(.pui-button-link), > .pui-settings-control > .pui-tooltip > .pui-button:not(.pui-button-link), > .pui-settings-control > .pui-button-group) > .pui-settings-control { flex-basis: 100%; }
+  }
   /* Слева аватар: шапка с названием, как у бота в Пачке */
   .pui-settings-start { display: flex; flex: none; margin-right: -8px; }
   .pui-settings-row-start > .pui-settings-text > .pui-settings-title { font-size: 15px; line-height: 20px; }
@@ -568,10 +583,10 @@
   .pui-stat { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 20px; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
   .pui-stat-label, .pui-stat-hint { font-size: 13px; line-height: 16px; color: var(--pui-muted); overflow-wrap: break-word; }
   .pui-stat-value { font-size: 24px; line-height: 32px; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  /* Подпись рядом с числом: по его базовой линии через 8, длинная обрезается */
-  .pui-stat-figure { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  /* Подпись рядом с числом: по его базовой линии через 8. Когда рядом не помещается, встаёт строкой под ним и видна целиком */
+  .pui-stat-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
   .pui-stat-figure > .pui-stat-value { flex: none; max-width: 100%; }
-  .pui-stat-note { min-width: 0; overflow: hidden; color: var(--pui-muted); font-size: 14px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-stat-note { min-width: 0; max-width: 100%; color: var(--pui-muted); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
   .pui-stat > .pui-progress { margin-top: 8px; }
   /* Линия под числом во всю ширину, без точки на конце */
   .pui-stat > .pui-spark .pui-spark-dot { display: none; }
@@ -768,6 +783,7 @@
   /* Шапка экрана у верхнего края: кнопки и вкладки не заходят под кнопку Пачки в углу */
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head { padding-right: var(--pui-controls-end); }
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head > .pui-page-actions { padding-right: 0; }
+  :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head:not(.pui-page-head-rows) > .pui-page-tabs { padding-right: 0; }
   :root[data-pachca-controls] .pui-page:not(.pui-page-inside) > .pui-page-head.pui-page-head-rows { --pui-bar-end: max(0px, calc(var(--pui-controls-end) - 20px)); padding-right: 20px; }
   /* Экран без шапки и кнопка Пачки в правом верхнем углу. Первая строка (фильтры с кнопками, заголовок, вкладки, баннер,
      шапка календаря, шкалы или карточки, Row, своя строка с data-pachca-row) остаётся наверху в одном ряду с кнопкой Пачки и отступает от неё справа: экран не сдвигается.
@@ -803,6 +819,8 @@
   @container pui (max-width: 700px) {
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-column, .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child:not(:has(> .pui-toolbar-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) { flex-wrap: nowrap; align-items: flex-start; }
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-column, .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child:not(:has(> .pui-toolbar-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))) > .pui-toolbar-start { flex: 1 1 0; align-content: center; min-height: 36px; }
+    /* Число записей и один значок: та же раскладка, что без кнопки Пачки, число и значок перед ней, фильтры строкой ниже */
+    :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-column, .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child:not(:has(> .pui-toolbar-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))):has(> .pui-toolbar-start > .pui-text:first-child:not(:only-child)):has(> .pui-toolbar-actions > :is(.pui-field, .pui-button, .pui-icon-button, .pui-tooltip)):not(:has(> .pui-toolbar-actions > :not([data-base-ui-focus-guard], [aria-owns]) ~ :not([data-base-ui-focus-guard], [aria-owns]))) { flex-wrap: wrap; align-items: center; }
     /* Переключатель в рамке не делится на строки: в ряду с кнопками остаётся то, что стоит перед ним, сам он ниже */
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-column, .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child:not(:has(> .pui-toolbar-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))):has(> .pui-toolbar-start > .pui-field:not(:first-child) > .pui-segments:not(.pui-segments-chips)) { flex-wrap: wrap; align-items: center; }
     :root[data-pachca-controls] .pui-page:not(.pui-page-inside):not(:has(> .pui-page-head)) > .pui-page-body > :is(.pui-page-column, .pui-page-column > .pui-page-inside:first-child:not(:has(> .pui-page-head)) > .pui-page-body > .pui-page-column) > .pui-toolbar:first-child:not(:has(> .pui-toolbar-actions > :not(.pui-icon-button, .pui-button-with-icon, .pui-button-compact, [data-base-ui-focus-guard], [aria-owns]))):has(> .pui-toolbar-start > .pui-field:not(:first-child) > .pui-segments:not(.pui-segments-chips)) > .pui-toolbar-start { display: contents; }

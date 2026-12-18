@@ -8,7 +8,7 @@ import { createFunctions, defineSchema, defineTable, v, type ApiFromModules, typ
 const schema = defineSchema({
   notes: defineTable({ owner: v.string(), text: v.string(), photo: v.optional(v.file()) }),
 });
-const { query, mutation, action, job, internalQuery } = createFunctions<typeof schema>();
+const { query, mutation, action, job, internalQuery, widget } = createFunctions<typeof schema>();
 
 const notes = {
   list: query({ docs: "Заметки", callers: { ui: true }, db: { read: ["notes"] }, args: { owner: v.optional(v.string()) }, handler: async (ctx) => ctx.db.query("notes").collect() }),
@@ -21,7 +21,10 @@ const search = {
   find: action({ docs: "Поиск", callers: { ui: true }, args: { q: v.string() }, handler: async (): Promise<string[]> => [] }),
   ping: mutation({ docs: "Пинг", callers: { ui: true }, args: {}, handler: async (): Promise<void> => {} }),
 };
-const api = anyApi as unknown as ApiFromModules<{ notes: typeof notes; search: typeof search }> & { _jobs: JobsApi };
+const card = {
+  note: widget({ docs: "Заметка", args: { id: v.id("notes") }, handler: async () => ({ blocks: [{ type: "text", text: "Созвон" }] }) }),
+};
+const api = anyApi as unknown as ApiFromModules<{ notes: typeof notes; search: typeof search; card: typeof card }> & { _jobs: JobsApi };
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const same = <A, B>(ok: Equal<A, B>) => ok;
@@ -83,6 +86,12 @@ definePreview(api, { data: {}, shots: [{ path: "notes" }] });
 definePreview(api, { data: { notes: { list: async () => [] } } });
 // @ts-expect-error роль сотрудника из списка ролей Пачки
 definePreview(api, { data: {}, actor: { id: "1", role: "boss" } });
+
+definePreview(api, { data: { card: { note: ({ id }) => ({ blocks: [{ type: "text", text: `${id}` }] }) } }, widgets: [{ fn: api.card.note, args: { id: 1 }, height: 200, path: "/notes/1" }] });
+// @ts-expect-error аргументы виджета из его функции
+definePreview(api, { data: {}, widgets: [{ fn: api.card.note, args: { id: "1" } }] });
+// @ts-expect-error в widgets только функции widget
+definePreview(api, { data: {}, widgets: [{ fn: api.notes.get, args: { id: 1 } }] });
 
 test("definePreview возвращает примеры как есть, pending и fail узнаются по общим ключам", () => {
   expect(ok.shots?.map((s) => s.path)).toEqual(["/", "/notes/1"]);

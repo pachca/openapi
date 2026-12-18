@@ -5,7 +5,7 @@ export type * from "./widgets.js";
 
 
 import type { WebhookSignature } from "./webhooks.js";
-import type { WidgetResult, WidgetSize } from "./widgets.js";
+import type { WidgetResult } from "./widgets.js";
 import type { PachcaClientOf, SideFilesOf } from "./pachca.js";
 import type {
   Audiences, BackgroundFetchEntry, Callers, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
@@ -328,9 +328,7 @@ export interface PachcaEventDef<E extends PachcaEventType = PachcaEventType> ext
 export type JobDef<A = any, R = any> = Def<"job", A, R>;
 
 /** Виджет в сообщении: блоки для того, кто смотрит (`widget`). */
-export interface WidgetDef<A = any> extends Def<"widget", A, WidgetResult> {
-  readonly size: WidgetSize;
-}
+export type WidgetDef<A = any> = Def<"widget", A, WidgetResult>;
 
 /** Где в запросе лежит идентификатор события сервиса: заголовок или путь в JSON-теле. */
 export type WebhookId = { header: string; json?: undefined } | { json: string; header?: undefined };
@@ -695,7 +693,7 @@ interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
 
 /**
  * Виджет в сообщении чата: функция возвращает блоки (`WidgetResult`), рисует их Пачка. Сообщение с виджетом отправляет кто
- * угодно через поле `widget` API Пачки, а функция выполняется от имени того, кто смотрит (`ctx.actor`): она сама решает, что ему
+ * угодно через поле `widget` API Пачки, там же задают высоту и экран, который открывает нажатие. Функция выполняется от имени того, кто смотрит (`ctx.actor`): она сама решает, что ему
  * показать, и сама проверяет право видеть запись из аргументов. Запускается при каждом просмотре чата, поэтому запись и внешние
  * запросы с последствиями держите в кнопках. Кнопка вызывает открытые функции из `calls`. По возможностям виджет это действие,
  * `callers` и `returns` у него нет.
@@ -703,8 +701,6 @@ interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
 interface WidgetBuilder<S extends Schema, Api, Names extends string> {
   <A extends FieldsDef, const Fl extends FilesDecl = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
     def: DeclInput<S, Api, WidgetCaps, {}, Fl, P, F, C> & {
-      /** Высота в ленте. Она записана в сообщении: у отправленных раньше не меняется. */
-      size: WidgetSize;
       /** Кому открыт: тем, кто видит приложение и входит хотя бы в одну аудиторию. Остальные видят заглушку. */
       audiences?: Audiences;
       args: A;

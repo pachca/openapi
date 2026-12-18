@@ -1,6 +1,6 @@
-import type { WidgetAction, WidgetBlock, WidgetInnerBlock, WidgetResult, WidgetUserId } from "@pachca/app-sdk/server";
+import type { GridBlock, WidgetAction, WidgetBlock, WidgetInnerBlock, WidgetResult, WidgetUserId } from "@pachca/app-sdk/server";
 import type { FunctionRef } from "@pachca/app-sdk";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useWidget } from "../index.js";
 import { Avatar } from "./Avatar.js";
 import { AvatarGroup } from "./AvatarGroup.js";
@@ -29,6 +29,7 @@ import { Tag } from "./Tag.js";
 import { Text } from "./Text.js";
 import { toast } from "./toast.js";
 import type { Base } from "./internal/base.js";
+import { cx } from "./internal/cx.js";
 
 /** Сотрудник в виджете: имя и картинка. */
 export interface WidgetPerson {
@@ -45,7 +46,7 @@ export interface WidgetProps<A> extends Base<HTMLDivElement> {
   args: A;
   /** Имя и картинка сотрудника по id. В чате их подставляет Пачка, а на своём экране приложение берёт из своих данных */
   person?: (userId: string) => WidgetPerson | undefined;
-  /** Открыть экран из `path` виджета и его кнопок, обычно `navigate` роутера */
+  /** Открыть экран из `path` кнопки, обычно `navigate` роутера */
   onOpen?: (path: string) => unknown;
 }
 
@@ -56,6 +57,9 @@ interface Env {
   open: (path: string) => unknown;
 }
 
+/** Число строк читают стили `.pui-widget`: там же пределы остальных блоков, одни и те же в чате и здесь. */
+const clamp = (lines = 1) => ({ "--pui-widget-lines": lines }) as CSSProperties;
+
 /** Без имени показать нечего, кроме номера: так видно, что не передан `person`. */
 const unknown = (id: WidgetUserId): WidgetPerson => ({ name: `Сотрудник ${id}` });
 
@@ -64,20 +68,21 @@ function Block({ block, env }: { block: WidgetBlock; env: Env }) {
     case "row":
     case "grid": {
       const { type, blocks, ...rest } = block;
-      const Container = type === "row" ? Row : Grid;
-      return <Container {...rest}>{draw(blocks, env)}</Container>;
+      if (type === "row") return <Row {...rest} wrap={false}>{draw(blocks, env)}</Row>;
+      const { columns = 2, gap = 12 } = rest as { columns?: number; gap?: GridBlock["gap"] };
+      return <Grid gap={gap} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>{draw(blocks, env)}</Grid>;
     }
     case "heading": {
-      const { type: _, text, ...rest } = block;
-      return <Heading {...rest}>{text}</Heading>;
+      const { type: _, text, lines, ...rest } = block;
+      return <Heading {...rest} style={clamp(lines)}>{text}</Heading>;
     }
     case "text": {
-      const { type: _, text, ...rest } = block;
-      return <Text {...rest}>{text}</Text>;
+      const { type: _, text, lines = 1, ...rest } = block;
+      return <Text {...rest} lines={lines}>{text}</Text>;
     }
     case "markdown": {
-      const { type: _, ...rest } = block;
-      return <Markdown {...rest} />;
+      const { type: _, lines, ...rest } = block;
+      return <Markdown {...rest} style={clamp(lines)} />;
     }
     case "facts":
       return <Facts items={block.items.map(({ label, value }) => ({ label, value: typeof value === "string" ? value : <Block block={value} env={env} /> }))} />;
@@ -164,10 +169,10 @@ const draw = (blocks: readonly (WidgetBlock | WidgetInnerBlock)[], env: Env) => 
 
 /**
  * Виджет на экране приложения: вызывает функцию `widget` и рисует её блоки теми же компонентами, что Пачка в чате. Ширину и
- * высоту задаёт место, где он стоит: `size` действует только в ленте. После нажатия кнопки виджет запрашивается заново. Если
+ * высоту задаёт место, где он стоит: `height` и `path` есть только у сообщения. После нажатия кнопки виджет запрашивается заново. Если
  * нужен свой вид, возьмите блоки из `useWidget` и нарисуйте сами.
  */
-export function Widget<A>({ fn, args, person, onOpen, ...rest }: WidgetProps<A>) {
+export function Widget<A>({ fn, args, person, onOpen, className, style, ...rest }: WidgetProps<A>) {
   const { data, error, press } = useWidget(fn, args);
   const [busy, setBusy] = useState(false);
   if (error) return <Text tone="muted">{errorText(error)}</Text>;
@@ -188,7 +193,7 @@ export function Widget<A>({ fn, args, person, onOpen, ...rest }: WidgetProps<A>)
     },
   };
   return (
-    <Stack gap={12} {...rest}>
+    <Stack {...rest} className={cx("pui-widget", className)} style={{ gap: 10, ...style }}>
       {draw(data.blocks, env)}
     </Stack>
   );

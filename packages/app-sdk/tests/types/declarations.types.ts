@@ -177,7 +177,7 @@ v.union(v.string(), v.optional(v.number()));
 // widget: свой ctx как у action, callers и returns нет, ответ это блоки
 declare const addRef: FunctionRef<"mutation", { id: Id<"notes"> }, null>;
 declare const insideRef: FunctionRef<"query", {}, null>;
-export const card = widget({ docs: "Опрос", size: "m", audiences: [planners], calls: ["notes.add"], args: { id: v.id("notes") },
+export const card = widget({ docs: "Опрос", audiences: [planners], calls: ["notes.add"], args: { id: v.id("notes") },
   handler: async (ctx, { id }) => ({ path: `/notes/${id}`, blocks: [
     { type: "person", userId: ctx.actor.id },
     { type: "button", text: "Добавить", action: { fn: addRef, args: { id } } },
@@ -185,6 +185,6 @@ export const card = widget({ docs: "Опрос", size: "m", audiences: [planners
 declare const cards: ApiFromModules<{ polls: { card: typeof card } }>;
 export const cardRef: FunctionRef<"widget", { id: Id<"notes"> }, WidgetResult> = cards.polls.card;
 // @ts-expect-error у виджета нет ctx.db
-widget({ docs: "База", size: "m", args: {}, handler: async (ctx) => ({ blocks: [{ type: "text", text: String(ctx.db) }] }) });
+widget({ docs: "База", args: {}, handler: async (ctx) => ({ blocks: [{ type: "text", text: String(ctx.db) }] }) });
 // @ts-expect-error кнопка не вызывает внутреннюю функцию
-widget({ docs: "Внутренняя", size: "m", args: {}, handler: async () => ({ blocks: [{ type: "button", text: "Да", action: { fn: insideRef } }] }) });
+widget({ docs: "Внутренняя", args: {}, handler: async () => ({ blocks: [{ type: "button", text: "Да", action: { fn: insideRef } }] }) });

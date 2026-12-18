@@ -4,9 +4,6 @@ import type { FunctionRef } from "./server.js";
 // пропсы. children это text, у контейнеров blocks, onClick и onChange это action, вместо имени и картинки сотрудника его id.
 // Форму проверяет и платформа (contract/widget.json), поэтому новый блок добавляется в обоих местах.
 
-/** Высота виджета в ленте: у каждого размера она постоянная, что не поместилось, обрезается. */
-export type WidgetSize = "s" | "m" | "l";
-
 /** id сотрудника: строка из `ctx.actor.id` или число из API Пачки. Имя и аватар подставляет Пачка. */
 export type WidgetUserId = string | number;
 
@@ -21,17 +18,31 @@ export interface WidgetAction {
   args?: { readonly [name: string]: unknown };
 }
 
-export interface HeadingBlock { type: "heading"; text: string; level?: 1 | 2 | 3; description?: string }
+export interface HeadingBlock {
+  type: "heading";
+  text: string;
+  level?: 1 | 2 | 3;
+  /** Одна строка под заголовком. */
+  description?: string;
+  /** Не больше стольких строк, от 1 до 40, остальное заменит многоточие. @default 1 */
+  lines?: number;
+}
 export interface TextBlock {
   type: "text";
   text: string;
   tone?: "default" | "muted" | "primary" | "red" | "green";
   size?: "sm" | "md" | "lg";
   strong?: boolean;
-  /** Не больше стольких строк, остальное заменит многоточие. */
-  lines?: 1 | 2 | 3 | 4;
+  /** Не больше стольких строк, от 1 до 40, остальное заменит многоточие. @default 1 */
+  lines?: number;
 }
-export interface MarkdownBlock { type: "markdown"; text: string; size?: "md" | "sm" }
+export interface MarkdownBlock {
+  type: "markdown";
+  text: string;
+  size?: "md" | "sm";
+  /** Не больше стольких строк, от 1 до 40, остальное заменит многоточие. @default 1 */
+  lines?: number;
+}
 /** Поля записи: подпись и значение. Значение это строка или блок. */
 export interface FactsBlock { type: "facts"; items: readonly { label: string; value: string | PersonBlock | AvatarGroupBlock | BadgeBlock }[] }
 export interface BadgeBlock { type: "badge"; text: string; tone?: Tone; size?: "sm" | "md" }
@@ -127,16 +138,20 @@ export type WidgetInnerBlock =
   | HeadingBlock | TextBlock | MarkdownBlock | FactsBlock | BadgeBlock | TagBlock | DotBlock | AvatarBlock | PersonBlock | AvatarGroupBlock
   | ProgressBlock | StatBlock | SparklineBlock | BarListBlock | StepsBlock | BannerBlock | DividerBlock | PollBlock | ButtonBlock;
 
-/** Части в строку. */
+/** Части в одну строку без переноса: если места мало, подписи сокращаются многоточием. */
 export interface RowBlock { type: "row"; blocks: readonly WidgetInnerBlock[]; gap?: Gap; justify?: "start" | "between" | "end"; align?: "center" | "start" | "end" }
-/** Одинаковые части в колонки, например несколько `stat`. */
-export interface GridBlock { type: "grid"; blocks: readonly WidgetInnerBlock[]; min?: number; gap?: Gap }
+/** Одинаковые части в колонки, например несколько `stat`. Число колонок от ширины не зависит. */
+export interface GridBlock {
+  type: "grid";
+  blocks: readonly WidgetInnerBlock[];
+  /** @default 2 */
+  columns?: 1 | 2 | 3 | 4;
+  gap?: Gap;
+}
 
 export type WidgetBlock = WidgetInnerBlock | RowBlock | GridBlock;
 
 /** Что возвращает функция `widget`: блоки сверху вниз, JSON до 16 КБ. Всё, что она вернула, зритель может прочитать. */
 export interface WidgetResult {
   blocks: readonly WidgetBlock[];
-  /** Экран приложения, который открывает нажатие на виджет, например `/polls/42`. Без него открывается главный. */
-  path?: string;
 }

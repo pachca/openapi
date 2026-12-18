@@ -179,7 +179,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
       ...(aud ? { audiences: aud } : {}),
       ...pick(def, ['db', 'files', 'pachca'] as const),
       ...(fetch ? { fetch } : {}),
-      ...pick(def, ['calls', 'event', 'size'] as const),
+      ...pick(def, ['calls', 'event'] as const),
       ...(webhook ? { webhook } : {}),
       ...(fromPlatform ? {} : { args: objectSchema(def.args ?? {}) }),
       ...(def.returns ? { returns: def.returns.schema } : {}),

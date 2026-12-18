@@ -13,7 +13,7 @@ import {
   type LookupSystem,
 } from '../src/preview/browser.ts';
 import { launchChromium, LaunchError, type Launched } from '../src/preview/cdp.ts';
-import { DEFAULT_VIEWS, parseViews, VIEWS } from '../src/preview/views.ts';
+import { ALL_VIEWS, DEFAULT_VIEWS, DEFAULT_WIDGET_VIEWS, parseViews, VIEWS } from '../src/preview/views.ts';
 
 /** Компьютер из списка файлов: папки получаются из путей сами. */
 function fakeSystem(platform: NodeJS.Platform, files: string[], env: Record<string, string> = {}, home = platform === 'win32' ? 'C:\\Users\\u' : '/home/u'): LookupSystem {
@@ -217,8 +217,9 @@ describe.skipIf(process.platform === 'win32')('запуск настоящего
 
 describe('виды', () => {
   test('по умолчанию четыре, all все шесть, порядок как в VIEWS, через запятую и повтором флага', () => {
-    expect(parseViews(undefined)).toEqual({ views: [...DEFAULT_VIEWS], unknown: [] });
-    expect(parseViews(['all']).views).toEqual(Object.keys(VIEWS));
+    expect(parseViews(undefined)).toEqual({ views: [...DEFAULT_VIEWS, ...DEFAULT_WIDGET_VIEWS], unknown: [] });
+    expect(parseViews(['all']).views).toEqual(ALL_VIEWS);
+    expect(parseViews(['widget-narrow,phone']).views).toEqual(['phone', 'widget-narrow']);
     expect(parseViews(['window,phone', 'panel', 'phone'])).toEqual({ views: ['panel', 'phone', 'window'], unknown: [] });
     expect(parseViews(['huge', 'panel,tiny']).unknown).toEqual(['huge', 'tiny']);
   });

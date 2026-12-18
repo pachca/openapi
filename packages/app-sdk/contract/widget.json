@@ -14,17 +14,17 @@
       }
     },
     {
-      "name": "экран приложения",
+      "name": "заголовок",
       "result": {
         "blocks": [
           {
             "type": "heading",
             "text": "Опрос",
             "level": 2,
-            "description": "До пятницы"
+            "description": "До пятницы",
+            "lines": 2
           }
-        ],
-        "path": "/polls/42"
+        ]
       }
     },
     {
@@ -49,7 +49,8 @@
           {
             "type": "markdown",
             "text": "**Важно**",
-            "size": "sm"
+            "size": "sm",
+            "lines": 40
           }
         ]
       }
@@ -174,7 +175,6 @@
         "blocks": [
           {
             "type": "grid",
-            "min": 120,
             "gap": 12,
             "blocks": [
               {
@@ -208,7 +208,8 @@
                   "value": null
                 }
               }
-            ]
+            ],
+            "columns": 3
           }
         ]
       }
@@ -471,9 +472,7 @@
       "name": "без blocks",
       "problem": "ответ.blocks: обязательное поле",
       "typed": false,
-      "result": {
-        "path": "/a"
-      }
+      "result": {}
     },
     {
       "name": "пустой список блоков",
@@ -574,6 +573,83 @@
             "type": "text",
             "text": "a",
             "size": "xl"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ноль строк",
+      "problem": "ответ.blocks[0].lines: ожидается целое число от 1 до 40",
+      "result": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "a",
+            "lines": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "строк больше 40",
+      "problem": "ответ.blocks[0].lines: ожидается целое число от 1 до 40",
+      "result": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "a",
+            "lines": 41
+          }
+        ]
+      }
+    },
+    {
+      "name": "дробное число строк",
+      "problem": "ответ.blocks[0].lines: ожидается целое число от 1 до 40",
+      "result": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "a",
+            "lines": 1.5
+          }
+        ]
+      }
+    },
+    {
+      "name": "пять колонок",
+      "problem": "ответ.blocks[0].columns: ожидается 1, 2, 3, 4",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "grid",
+            "columns": 5,
+            "blocks": [
+              {
+                "type": "text",
+                "text": "a"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "наименьшая ширина колонки",
+      "problem": "min: лишнее поле",
+      "typed": false,
+      "result": {
+        "blocks": [
+          {
+            "type": "grid",
+            "min": 120,
+            "blocks": [
+              {
+                "type": "text",
+                "text": "a"
+              }
+            ]
           }
         ]
       }
@@ -860,8 +936,9 @@
       }
     },
     {
-      "name": "путь ответа без /",
-      "problem": "ответ.path: ожидается путь приложения",
+      "name": "экран в ответе, его задают в сообщении",
+      "problem": "ответ.path: лишнее поле",
+      "typed": false,
       "result": {
         "blocks": [
           {
@@ -869,7 +946,7 @@
             "text": "a"
           }
         ],
-        "path": "polls"
+        "path": "/polls"
       }
     },
     {

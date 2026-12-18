@@ -262,7 +262,7 @@ Pachca's design system is the default, and the one to recommend: the app looks l
 
 ## Check the look
 
-`npx pachca-app preview --shots` builds the screens with the answers of `preview.ts` and shoots each shot in four views. Nothing runs and nothing reaches Pachca.
+`npx pachca-app preview --shots` builds the screens with the answers of `preview.ts` and shoots each shot in four views. A widget of a message from `widgets` of `preview.ts` is shot as `widget`, `widget-dark` (380 pixels) and `widget-narrow` (260): the last block must be whole, else raise `height` to the number the report names. Nothing runs and nothing reaches Pachca.
 
 | View | What it is | Look at |
 | --- | --- | --- |
@@ -288,8 +288,7 @@ Read the screens by code, then by snapshots:
 - A `<dialog>` of your own with fields from the components inside: their popups cannot be clicked there. Take `Dialog` or `FormDialog`.
 - A colour as a single hex stays the same in the dark theme: write it as `light-dark(light, dark)`.
 - A rule on a tag repaints the components too: give own markup its own classes.
-- Browser `alert`, `confirm` and `prompt` do not open in Pachca's frame: `confirm` of the components and `FormDialog`.
-- A chart library, an icon set or a second design system brings another look: everything is already in `@pachca/app-react/ui`.
+- A chart library, an icon set or a second design system brings another look: everything is already in `@pachca/app-react/ui`. Browser `alert`, `confirm` and `prompt` do not open in Pachca's frame: use `confirm` of the components and `FormDialog`.
 
 ## Read more
 

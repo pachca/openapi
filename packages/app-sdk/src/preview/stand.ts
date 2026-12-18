@@ -5,6 +5,9 @@ export {};
 type Target = { shot: string } | { path: string };
 
 const frames = Array.from(document.querySelectorAll<HTMLIFrameElement>("iframe[data-frame]"));
+const cards = Array.from(document.querySelectorAll<HTMLIFrameElement>("iframe[data-widget]"));
+const widthInput = document.getElementById("widget-width") as HTMLInputElement | null;
+const widthOutput = document.getElementById("widget-size");
 const shotSelect = document.getElementById("shot") as HTMLSelectElement | null;
 const pathInput = document.getElementById("path") as HTMLInputElement | null;
 const form = document.getElementById("go") as HTMLFormElement | null;
@@ -22,6 +25,7 @@ const address = () =>
 const load = () => {
   const url = address();
   for (const f of frames) f.src = f.dataset.controls ? `${url}&controls=${encodeURIComponent(f.dataset.controls)}` : url;
+  for (const f of cards) f.src = `/_pachca/widget/${f.dataset.widget}?theme=${theme}`;
 };
 
 for (const r of radios) {
@@ -47,6 +51,12 @@ form?.addEventListener("submit", (e) => {
   if (shotSelect) shotSelect.value = "";
   target = { path };
   load();
+});
+
+// Ширина карточки в чате меняется вместе с окном Пачки: ползунок двигает все виджеты, отступ страницы прибавляет widget-page.ts
+widthInput?.addEventListener("input", () => {
+  if (widthOutput) widthOutput.textContent = widthInput.value;
+  for (const f of cards) f.width = String(Number(widthInput.value) + 32);
 });
 
 load();

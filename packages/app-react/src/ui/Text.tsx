@@ -12,7 +12,7 @@ export interface TextProps extends Base {
   /** Выделить насыщенностью */
   strong?: boolean;
   /** Показать не больше стольких строк, остальное заменит многоточие */
-  lines?: 1 | 2 | 3 | 4;
+  lines?: number;
   /** `span`, когда текст стоит внутри другого текста. @default "p" */
   as?: "p" | "span";
 }
@@ -23,7 +23,7 @@ export function Text({ children, tone = "default", size = "md", strong = false, 
     <Tag
       ref={ref as never}
       id={id}
-      className={cx("pui-text", tone !== "default" && `pui-text-${tone}`, size !== "md" && `pui-text-${size}`, strong && "pui-text-strong", lines && "pui-lines", className)}
+      className={cx("pui-text", tone !== "default" && `pui-text-${tone}`, size !== "md" && `pui-text-${size}`, strong && "pui-text-strong", !!lines && "pui-lines", className)}
       style={lines ? { WebkitLineClamp: lines, ...style } : style}
     >
       {children}

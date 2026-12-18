@@ -41,9 +41,12 @@ type QueryAnswer<A, R> = Plain<R> | Pending | Failure | Fn<A, Plain<R> | Pending
 type CallAnswer<A, R> = Plain<R> | Pending | Failure | Fn<A, Plain<R> | Pending | Failure | Promise<Plain<R>>>;
 type JobAnswer<A, R> = Plain<R> | Pending | Failure | Fn<A, Plain<R> | Pending | Failure>;
 
+/** Блоки виджета собраны из готовых типов, меток Id в них нет: ответ той же формы, что у функции. */
+type WidgetAnswer<A, R> = R | Pending | Failure | Fn<A, R | Pending | Failure>;
+
 /** Ответ на ссылку `api.<модуль>.<функция>`: значение, функция от аргументов, `pending` или `fail(…)`. */
 export type AnswerOf<Ref> = Ref extends FunctionRef<infer K, infer A, infer R>
-  ? K extends "query" ? QueryAnswer<A, R> : K extends "job" ? JobAnswer<A, R> : CallAnswer<A, R>
+  ? K extends "query" ? QueryAnswer<A, R> : K extends "widget" ? WidgetAnswer<A, R> : K extends "job" ? JobAnswer<A, R> : CallAnswer<A, R>
   : never;
 
 /** Повторяет api.<модуль>.<функция>: лишний модуль или функция, чужие аргументы и форма ответа не компилируются. */
@@ -65,6 +68,29 @@ export interface Shot<Api> {
   readonly click?: readonly string[];
 }
 
+type WidgetRef<Ref> = Ref extends FunctionRef<"widget", infer A, unknown>
+  ? { readonly fn: Ref } & ({} extends Plain<A> ? { readonly args?: Plain<A> } : { readonly args: Plain<A> })
+  : never;
+
+/**
+ * Виджет сообщения на снимке. `fn`, `args`, `height` и `path` те же, что в поле `widget` сообщения, а блоки отдаёт ответ функции
+ * из `data`.
+ */
+export type WidgetShot<Api> = { [M in Exclude<keyof Api, "_jobs">]: { [F in keyof Api[M]]: WidgetRef<Api[M][F]> }[keyof Api[M]] }[Exclude<keyof Api, "_jobs">] & {
+  /** Высота из сообщения, от 100 до 900. По умолчанию 100. */
+  readonly height?: number;
+  /** Экран, который открывает нажатие на виджет. По умолчанию главный. */
+  readonly path?: `/${string}`;
+  /** [a-z0-9-], до 41 знака. По умолчанию из имени функции: card.poll → card-poll. */
+  readonly name?: string;
+  /** Другой сотрудник для этого снимка. */
+  readonly actor?: Actor;
+  /** Ответы поверх общих, только для этого снимка. */
+  readonly data?: PreviewData<Api>;
+  /** Который час на этом снимке, "10:30". */
+  readonly time?: string;
+};
+
 export interface Preview<Api> {
   /** По умолчанию { id: "1", role: "admin", audiences: [], via: null }. */
   readonly actor?: Actor;
@@ -72,9 +98,11 @@ export interface Preview<Api> {
   /** Который час на всех экранах, "10:30". Без поля часы компьютера. */
   readonly time?: string;
   readonly shots?: readonly Shot<Api>[];
+  /** Виджеты в сообщениях: снимок карточки в самой широкой и самой узкой ширине чата. */
+  readonly widgets?: readonly WidgetShot<Api>[];
 }
 
-/** Примеры ответов для `npx pachca-app preview`: `export default definePreview(api, { data, shots })` в `preview.ts`. */
+/** Примеры ответов для `npx pachca-app preview`: `export default definePreview(api, { data, shots, widgets })` в `preview.ts`. */
 export function definePreview<Api>(api: Api, preview: NoInfer<Preview<Api>>): Preview<Api> {
   void api;
   return preview;

@@ -78,7 +78,7 @@ flags:
   basic: Кодировать пару `логин:пароль` в Base64 для Basic Auth
   force: Загрузить поверх версии из другой папки. Чужие изменения пропадут
   shots: 'Снимки PNG и отчёт в папку `.preview` вместо сервера, затем выход'
-  view: 'Виды снимков через запятую, `all` значит все шесть. Без флага виды, отмеченные в таблице видов'
+  view: 'Виды снимков через запятую, `all` значит все. Без флага виды, отмеченные в таблице видов'
   tall: Снимок во всю высоту прокрутки, а не только первый экран. Высота снимка не больше 4000 пикселей
   port: 'Порт сервера на 127.0.0.1. Без флага первый свободный, начиная с 4178'
   space-color: 'Экраны и снимки в цвете пространства. Три числа `оттенок,насыщенность,светлота` из настроек Пачки, например `155,0.15,0.56`'
@@ -807,7 +807,6 @@ exports:
         WidgetInnerBlock,
         WidgetResult,
         WidgetAction,
-        WidgetSize,
         WidgetUserId,
         HeadingBlock,
         TextBlock,
@@ -886,6 +885,7 @@ exports:
         AnswerOf,
         Plain,
         PreviewCtx,
+        WidgetShot,
         Actor,
         pending,
         Pending,
@@ -925,4 +925,17 @@ signatures:
         | Failure
         | ((args: Plain<аргументы>, ctx: PreviewCtx) => Plain<результат> | Pending | Failure)
       // у мутации и действия функция может вернуть и Promise<Plain<результат>>
-    of: '489dbdca'
+    of: 'e0e889eb'
+  WidgetShot:
+    code: |-
+      interface WidgetShot {
+        fn: ссылка на функцию widget
+        args?: Plain<аргументы> // нужны, если у функции есть обязательные
+        height?: number // от 100 до 900, по умолчанию 100
+        path?: string
+        name?: string
+        actor?: Actor
+        data?: PreviewData
+        time?: string
+      }
+    of: 'af5dedcb'

@@ -462,6 +462,21 @@
                   }
                 ],
                 "additionalProperties": {}
+              },
+              "height": {
+                "type": "integer",
+                "description": "Height in pixels, from 100 to 900. Pachca reserves this space before the app responds and clips whatever does not fit. Without it, or outside these limits, the height is 100.",
+                "format": "int32",
+                "examples": [
+                  320
+                ]
+              },
+              "path": {
+                "type": "string",
+                "description": "App screen that a click on the widget opens, unless the click lands on a button, a poll option or a link. The path starts with `/`, up to 1024 characters. Without it the home screen opens.",
+                "examples": [
+                  "/polls/42"
+                ]
               }
             },
             "required": [
@@ -717,6 +732,21 @@
                   }
                 ],
                 "additionalProperties": {}
+              },
+              "height": {
+                "type": "integer",
+                "description": "Height in pixels, from 100 to 900. Pachca reserves this space before the app responds and clips whatever does not fit. Without it, or outside these limits, the height is 100.",
+                "format": "int32",
+                "examples": [
+                  320
+                ]
+              },
+              "path": {
+                "type": "string",
+                "description": "App screen that a click on the widget opens, unless the click lands on a button, a poll option or a link. The path starts with `/`, up to 1024 characters. Without it the home screen opens.",
+                "examples": [
+                  "/polls/42"
+                ]
               }
             },
             "required": [

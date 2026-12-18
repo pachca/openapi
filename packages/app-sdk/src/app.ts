@@ -32,8 +32,6 @@ export interface BuiltFunction {
   fetch?: readonly string[];
   calls?: readonly string[];
   event?: string;
-  /** Высота виджета в ленте: s, m или l. */
-  size?: string;
   webhook?: BuiltWebhook;
   /** JSON Schema результата (`returns`). */
   returns?: unknown;
@@ -90,7 +88,6 @@ function prefixBits(entry: string): number | null {
 
 const KINDS: ReadonlySet<string> = new Set(FUNCTION_KINDS);
 const PUBLIC = new Set(["query", "mutation", "action", "job"]);
-const WIDGET_SIZES: ReadonlySet<unknown> = new Set(["s", "m", "l"]);
 const QUERY = new Set(["query", "internalQuery"]);
 const MUTATION = new Set(["mutation", "internalMutation"]);
 const BACKGROUND = new Set(["internalAction", "job", "webhook", "pachcaEvent"]);
@@ -256,10 +253,7 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   }
   if (f.kind === "webhook") out.push(...webhookProblems(fn, fn.slice(fn.lastIndexOf(".") + 1), f.webhook ?? {}));
   else if (f.webhook) out.push(`${fn}: настройки вебхука бывают только у webhook`);
-  if (f.kind === "widget") {
-    if (!WIDGET_SIZES.has(f.size)) out.push(`${fn}: widget нужен size, высота в ленте: "s", "m" или "l"`);
-    if (f.returns !== undefined) out.push(`${fn}: returns у widget нет: ответ это { blocks }, его проверяет платформа`);
-  } else if (f.size !== undefined) out.push(`${fn}: size бывает только у widget`);
+  if (f.kind === "widget" && f.returns !== undefined) out.push(`${fn}: returns у widget нет: ответ это { blocks }, его проверяет платформа`);
   if (f.kind === "pachcaEvent" && !f.event) out.push(`${fn}: pachcaEvent нужен тип события`);
   else if (f.kind !== "pachcaEvent" && f.event !== undefined) out.push(`${fn}: event бывает только у pachcaEvent`);
   return out;

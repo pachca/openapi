@@ -15,8 +15,9 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
   build                     сборка в dist
   preview [снимок|/путь …]  экраны на этом компьютере: ответы функций из preview.ts, функции и Пачка не участвуют
       --shots               снимки PNG и отчёт в .preview вместо сервера, затем выход
-      --view <виды>         panel, panel-dark, phone, phone-dark, window, window-dark или all
-                            (по умолчанию panel, panel-dark, phone, window)
+      --view <виды>         panel, panel-dark, phone, phone-dark, window, window-dark,
+                            у виджетов widget, widget-dark, widget-narrow, widget-narrow-dark, или all
+                            (по умолчанию panel, panel-dark, phone, window, widget, widget-dark, widget-narrow)
       --tall                снимок во всю высоту прокрутки, до ${TALL_CAP} пикселей
       --port <порт>         порт сервера на 127.0.0.1 (по умолчанию первый свободный от 4178)
       --space-color <о,н,с> экраны в цвете пространства (оттенок, насыщенность, светлота),

@@ -201,7 +201,7 @@ describe('функции кнопок виджета', () => {
   const head = HEAD.replace('webhook,', 'webhook, widget,');
   const calls = ['m.q', 'm.add', 'm.vote'];
   const widget = (blocks: string) =>
-    `export const f = widget({ docs: "x", size: "s", calls: ["m.q", "m.add", "m.vote"], args: {}, handler: async (ctx) => { await ctx.runQuery(api.m.q, {}); return { blocks: ${blocks} }; } });`;
+    `export const f = widget({ docs: "x", calls: ["m.q", "m.add", "m.vote"], args: {}, handler: async (ctx) => { await ctx.runQuery(api.m.q, {}); return { blocks: ${blocks} }; } });`;
   const button = (fn: string) => `{ type: "button", text: "x", action: { fn: ${fn}, args: {} } }`;
   const unused = (name: string) => `m.f: calls ${name} объявлено, но не используется: уберите из объявления`;
   const warn = async (code: string, other: Record<string, string> = {}) => usageWarnings((await lint(code, head, other)).usage, { 'm.f': { kind: 'widget', calls } });

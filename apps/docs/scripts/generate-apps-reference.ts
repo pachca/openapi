@@ -24,7 +24,12 @@ import ts from 'typescript';
 import { generateTitle } from '../lib/openapi/mapper';
 import { parseOpenAPI } from '../lib/openapi/parser';
 import { appSourceKey, appsTags } from '../lib/apps-reference';
-import { DEFAULT_VIEWS, VIEWS } from '../../../packages/app-sdk/src/preview/views';
+import {
+  DEFAULT_VIEWS,
+  DEFAULT_WIDGET_VIEWS,
+  VIEWS,
+  WIDGET_VIEWS,
+} from '../../../packages/app-sdk/src/preview/views';
 
 const DOCS = path.resolve(__dirname, '..');
 const PACKAGES = path.resolve(DOCS, '../../packages');
@@ -368,6 +373,11 @@ const VIEW_PLACE: Record<string, string> = {
   window: 'Основное окно Пачки на компьютере',
 };
 
+const WIDGET_PLACE: Record<string, string> = {
+  widget: 'Виджет сообщения в широком чате',
+  'widget-narrow': 'Виджет сообщения в узком чате',
+};
+
 /** The table of views, read from packages/app-sdk/src/preview/views.ts itself. */
 function previewViews() {
   const defaults = new Set<string>(DEFAULT_VIEWS);
@@ -386,6 +396,22 @@ function previewViews() {
       defaults.has(name) ? 'да' : 'нет',
     ];
   });
+  const widgetDefaults = new Set<string>(DEFAULT_WIDGET_VIEWS);
+  for (const [name, v] of Object.entries(WIDGET_VIEWS)) {
+    const place = WIDGET_PLACE[name.replace(/-dark$/, '')];
+    if (!place) {
+      problems.push(
+        `apps/docs/scripts/generate-apps-reference.ts: add view ${name} to WIDGET_PLACE (new in packages/app-sdk/src/preview/views.ts)`
+      );
+    }
+    rows.push([
+      code(name),
+      `${place ?? name}, ${v.theme === 'dark' ? 'тёмная' : 'светлая'} тема`,
+      `Карточка ${v.width} × \`height\`, PNG вдвое крупнее с полями`,
+      'Мышь',
+      widgetDefaults.has(name) ? 'да' : 'нет',
+    ]);
+  }
   blocks['preview-views'] = table(
     ['Вид', 'Где открыто', 'Окно и снимок, px', 'Ввод', 'Без `--view`'],
     rows
@@ -435,7 +461,7 @@ function functions() {
     const ctx =
       /Builder<[^>]*?\b(\w+)Caps\b/.exec(type)?.[1] ??
       (/(WebhookBuilder|PachcaEventBuilder)</.test(type) ? 'Background' : undefined) ??
-      // A widget gets the ctx of an action, its builder differs in size and the answer.
+      // A widget gets the ctx of an action, its builder differs only in the answer.
       (/WidgetBuilder</.test(type) ? 'Action' : undefined);
     if (!ctx) missing(`ctx type of ${keyName(p)}`, server);
     kinds[keyName(p)] = ctx!;

@@ -812,9 +812,15 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   идемпотентный, при падении не повторяется. Что событие из Пачки, платформа проверяет сама и отбрасывает повторную доставку. События
   своего бота не приходят. Форма (`view.submit`) закрывается сразу: ошибки полей из обработчика не показать. Подписку человек видит в
   списке прав. Пример: `server/bot.ts`.
-- Виджет в сообщении чата: `export const card = widget({ docs, size: "s" | "m" | "l", calls: ["polls.get", "polls.vote"], args: { id: v.id("polls") },
-  handler: async (ctx, { id }) => ({ blocks: [...], path: `/polls/${id}` }) })`. Отправляют полем `widget: { appId: ctx.app.id, name: "<модуль>.<экспорт>", args }`
-  в `createMessage`, рисует Пачка. Это действие без `callers` и `returns`, выполняется для каждого, кто смотрит, при каждом открытии
+- Виджет в сообщении чата: `export const card = widget({ docs, calls: ["polls.get", "polls.vote"], args: { id: v.id("polls") },
+  handler: async (ctx, { id }) => ({ blocks: [...] }) })`. Отправляют полем `widget: { appId: ctx.app.id, name: "<модуль>.<экспорт>", args, height, path }`
+  в `createMessage`, рисует Пачка. `height` это высота в ленте, целое от 100 до 900 (без неё 100): Пачка занимает место до ответа функции, лишнее
+  обрезает, прокрутки нет. `path` это экран, который открывает нажатие на виджет мимо кнопок (без него главный). При редактировании
+  `widget` передают целиком, `null` убирает его. Карточка шириной 380, в узком чате до 260. Текст не раздвигает её: `heading`, `text` и `markdown` показывают
+  `lines` строк (по умолчанию одну), остальные блоки свой предел, дальше многоточие. `row` не переносится, у `grid` `columns` от 1 до 4. Высоту
+  подбирайте снимками: `widgets: [{ fn: api.card.poll, args: { id: 1 }, height: 320, path: "/polls/1" }]` рядом со `shots` в `preview.ts`, ответ
+  функции в `data`, сборку блоков держите в `shared/`. `preview --shots` снимет `widget` (380), `widget-dark` и `widget-narrow` (260) и назовёт нужную `height`.
+  Это действие без `callers` и `returns`, выполняется для каждого, кто смотрит, при каждом открытии
   чата: не пишите в нём ничего, право на запись из `args` проверяйте по `ctx.actor` (он есть всегда), данные не держите в переменных
   модуля. Блок это компонент `@pachca/app-react/ui` данными: `{ type: "badge", text: "Новая", tone: "blue" }`, вместо `children` поле `text`,
   вместо сотрудника `userId`, вместо `onClick` `action: { fn: api.polls.vote, args: { id } }` с открытой функцией из `calls`. Выбор `poll` приходит ей
@@ -881,7 +887,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   `npx pachca-app preview --space-color <о,н,с>` показывает их в цвете пространства, с `--shots` снимает в нём. Три числа через запятую
   это оттенок (0–360), насыщенность (0–1) и светлота (0–1), например `155,0.15,0.56`. Функции, права, бот и настоящий телефон после
   снимков проверяют в загруженном приложении.
-- `preview.ts` в корне папки: `export default definePreview(api, { actor?, data, shots? })` из `@pachca/app-sdk/preview`. `data`
+- `preview.ts` в корне папки: `export default definePreview(api, { actor?, data, shots?, widgets? })` из `@pachca/app-sdk/preview`. `data`
   повторяет `api.<модуль>.<функция>`: значение, функция `(args, { actor }) => …`, `pending` (загрузка, кнопка занята) или
   `fail(code, message, status)` (отказ, как `AppError`). Ответ мутации может менять массивы файла, запросы после неё считаются заново.
   Запрос без ответа показывает «Нет примера…» и даёт `✖`. `check` проверяет и `preview.ts`: поменяли функцию или форму её ответа,

@@ -1,6 +1,7 @@
 import { AppError, PachcaError, v } from "@pachca/app-sdk/server";
 import { api } from "../_generated/api";
 import { action } from "../_generated/server";
+import { pollHeight } from "../shared/card";
 import { when } from "../shared/dates";
 import { LIMITS } from "../shared/limits";
 import { employee } from "./lib/access";
@@ -62,7 +63,7 @@ export const send = action({
     const poll = await ctx.runQuery(api.polls.get, { id });
     const until = poll.closed ? "\nОпрос завершён" : poll.closesAt ? `\nОпрос открыт до ${when(poll.closesAt)}` : "";
     const content = `📊 **${poll.question}**${until}`;
-    const widget = { appId: ctx.app.id, name: "card.poll", args: { id } };
+    const widget = { appId: ctx.app.id, name: "card.poll", args: { id }, height: pollHeight(poll), path: `/polls/${id}` };
     const body = { message: { entityType: "discussion" as const, entityId: Number(chatId), content, widget, buttons: [[{ text: poll.closed ? "Посмотреть итоги" : "Проголосовать", url: poll.link }]] } };
     try {
       await ctx.pachca.bot.messages.createMessage({ body });

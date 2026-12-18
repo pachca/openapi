@@ -25,7 +25,7 @@ const a = run(action({ docs: 'a', callers: { ui: true }, files: 'write', pachca:
     pachca: keys<typeof ctx.pachca>({ bot: true, user: true }),
   }) }));
 // У виджета тот же ctx, что у действия: по ctx.json для него сверяется action
-void widget({ docs: 'w', size: 'm', files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
+void widget({ docs: 'w', files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
   handler: (ctx) => ({ blocks: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }).map((text) => ({ type: 'text' as const, text })) }) });
 const b = run(internalAction({ docs: 'b', files: 'write', pachca: { bot: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
   handler: (ctx) => ({

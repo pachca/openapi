@@ -3711,13 +3711,6 @@ actions:
   - target: $.components.schemas.Message.properties.files
     update:
       description: Attached files
-  - target: $.components.schemas.MessageWidgetSize
-    update:
-      description: "Widget size in the feed, each with a fixed height"
-      x-enum-descriptions:
-        s: "Small"
-        m: "Medium"
-        l: "Large"
   - target: $.components.schemas.MessageWidget
     update:
       description: "App widget in a message: which function draws it and with which arguments. Each viewer sees their own content, so the message does not carry it."
@@ -3730,9 +3723,12 @@ actions:
   - target: $.components.schemas.MessageWidget.properties.args
     update:
       description: "Function arguments"
-  - target: $.components.schemas.MessageWidget.properties.size
+  - target: $.components.schemas.MessageWidget.properties.height
     update:
-      description: "Size declared by the function at the time of sending"
+      description: "Height in pixels, from 100 to 900"
+  - target: $.components.schemas.MessageWidget.properties.path
+    update:
+      description: "App screen that a click on the widget opens, or `null` for the home screen"
   - target: $.components.schemas.MessageWidgetRequest
     update:
       description: "App widget to show under the message text"
@@ -3745,6 +3741,12 @@ actions:
   - target: $.components.schemas.MessageWidgetRequest.properties.args
     update:
       description: "Function arguments, up to 4 KB. Pachca checks them against the function schema on sending. Everyone who sees the message can see them."
+  - target: $.components.schemas.MessageWidgetRequest.properties.height
+    update:
+      description: "Height in pixels, from 100 to 900. Pachca reserves this space before the app responds and clips whatever does not fit. Without it, or outside these limits, the height is 100."
+  - target: $.components.schemas.MessageWidgetRequest.properties.path
+    update:
+      description: "App screen that a click on the widget opens, unless the click lands on a button, a poll option or a link. The path starts with `/`, up to 1024 characters. Without it the home screen opens."
   - target: $.components.schemas.Message.properties.widget
     update:
       description: "App widget under the text. `null` if there is no widget. Sent in the `widget` field when the message is created."

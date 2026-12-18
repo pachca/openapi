@@ -21,6 +21,8 @@ const HTML = `<!doctype html>
 const site: PreviewSite = {
   dir: '/tmp/notes', mode: 'production', title: 'Заметки', hasPreview: true,
   shots: [{ name: 'notes', path: '/notes', click: [] }, { name: 'home', path: '/?tab=1', click: ['Добавить'] }],
+  widgets: [{ name: 'card', fn: 'notes.card', args: { id: 1 }, height: 320, path: '/notes/1' }],
+  widgetPage: { js: '/* widget */', css: '/* css */' },
   kinds: { 'notes.list': 'query' }, functions: 1, browserHosts: ['tiles.example.com'], devices: [],
   sdk: '/* sdk */', stand: '/* stand */',
   files: new Map([['index.html', Buffer.from(HTML)], ['assets/app.js', Buffer.from('console.log(1)')], ['logo.svg', Buffer.from('<svg/>')]]),
@@ -192,6 +194,22 @@ describe('снимки и файлы', () => {
 });
 
 describe('защита', () => {
+  test('/_pachca/widget/<имя>: карточка с функцией и высотой, имя снимка у скрипта подмены, чужое имя 404; на стенде ползунок ширины', async () => {
+    const s = await start('serve');
+    const r = await call(s.port, '/_pachca/widget/card?theme=dark');
+    expect(r.status).toBe(200);
+    expect(r.headers['content-security-policy']).toBe(CSP);
+    expect(r.body).toContain('<script src="/_pachca/sdk.js" data-mode="serve" data-shot="card"></script>');
+    expect(r.body).toContain('data-pachca-theme="dark"');
+    expect(r.body).toContain('{&#34;fn&#34;:&#34;notes.card&#34;,&#34;args&#34;:{&#34;id&#34;:1},&#34;height&#34;:320}');
+    expect((await call(s.port, '/_pachca/widget.js')).body).toBe('/* widget */');
+    expect((await call(s.port, '/_pachca/widget.css')).headers['content-type']).toContain('text/css');
+    expect((await call(s.port, '/_pachca/widget/nope')).status).toBe(404);
+    const stand = (await call(s.port, '/_pachca/stand/')).body;
+    expect(stand).toContain('id="widget-width" type="range" min="260" max="380"');
+    expect(stand).toContain('data-widget="card" title="card" width="412" height="352"');
+  });
+
   test('405 на PUT, 421 на чужой Host, слушает только 127.0.0.1', async () => {
     const s = await start('shots');
     expect((await call(s.port, '/', { method: 'PUT' })).status).toBe(405);

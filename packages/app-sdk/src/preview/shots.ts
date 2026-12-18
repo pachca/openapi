@@ -6,6 +6,7 @@ import type { Frame, PageEvent, Shooter, ShooterPage } from './cdp.js';
 import {
   EVENTS_EXPRESSION,
   LOADING_QUIET_MS,
+  MEASURE_WIDGET_EXPRESSION,
   measureExpression,
   probeExpression,
   QUIET_MS,
@@ -13,6 +14,7 @@ import {
   TOUCH_EXPRESSION,
   targetExpression,
   type Measured,
+  type MeasuredWidget,
   type Probe,
   type Target,
 } from './measure.js';
@@ -29,7 +31,8 @@ import {
   type Unanswered,
   type ViewReport,
 } from './report.js';
-import { TALL_CAP, VIEWS, type View } from './views.js';
+import { ALL_VIEWS, isWidgetView, TALL_CAP, VIEWS, WIDGET_VIEWS, type View } from './views.js';
+import { WIDGET_MARGIN } from './widget-page.js';
 import { controlsParam, DESKTOP_CONTROLS } from './host-controls.js';
 
 /** Имя снимка: файл `.preview/<имя>.<вид>.png` и адрес `/_pachca/shot/<имя>`. */
@@ -52,15 +55,23 @@ export interface PlannedShot {
   fromFile: boolean;
   /** Имя в preview.ts, когда снимок файла переименован из-за совпадения с адресом: сервер знает снимок под ним. */
   source?: string;
+  /** Виджет сообщения: карточка этой высоты вместо экрана. */
+  widget?: { readonly height: number };
 }
 
 /**
  * Какие снимки делать. Имя берёт снимок из preview.ts, `/путь` снимает адрес с общими ответами под именем из адреса.
- * Без аргументов все снимки файла, а без них `/` как index. Неизвестное имя это ошибка использования со списком имён.
+ * Без аргументов все снимки и виджеты файла, а без снимков `/` как index. Неизвестное имя это ошибка использования со списком имён.
  */
-export function selectShots(targets: readonly string[], shots: readonly ShotSpec[] | undefined): PlannedShot[] {
-  const own = (shots ?? []).map((s) => ({ name: s.name ?? pathSlug(s.path), path: s.path, click: [...(s.click ?? [])], fromFile: true }));
-  if (targets.length === 0) return own.length ? own : [{ name: 'index', path: '/', click: [], fromFile: false }];
+export function selectShots(
+  targets: readonly string[],
+  shots: readonly ShotSpec[] | undefined,
+  widgets: readonly { readonly name: string; readonly path: string; readonly height: number }[] = [],
+): PlannedShot[] {
+  const screens = (shots ?? []).map((s): PlannedShot => ({ name: s.name ?? pathSlug(s.path), path: s.path, click: [...(s.click ?? [])], fromFile: true }));
+  const cards = widgets.map((w): PlannedShot => ({ name: w.name, path: w.path, click: [], fromFile: true, widget: { height: w.height } }));
+  if (targets.length === 0) return [...(screens.length ? screens : [{ name: 'index', path: '/', click: [], fromFile: false }]), ...cards];
+  const own = [...screens, ...cards];
   const out: PlannedShot[] = [];
   for (const t of targets) {
     let shot: PlannedShot | undefined;
@@ -211,13 +222,14 @@ interface Job {
 
 /**
  * Каждый снимок в каждом виде, в своём контексте браузера (localStorage и cookie не переходят), до трёх сразу.
- * Порядок результата постоянный: снимки как в файле, виды как в `VIEWS`.
+ * Порядок результата постоянный: снимки как в файле, виды как в `ALL_VIEWS`.
  * Браузера нет: `NoBrowserError` (код 1). Касание не включилось: `CliError` с кодом 1.
  */
 export async function shoot(o: ShootOptions): Promise<ShootResult> {
-  const order = Object.keys(VIEWS) as View[];
-  const views = order.filter((v) => o.views.includes(v));
-  const jobs: Job[] = o.shots.flatMap((shot) => views.map((view) => ({ shot, view, index: 0 })));
+  const views = ALL_VIEWS.filter((v) => o.views.includes(v));
+  // У экрана свои виды, у виджета свои: снимок в чужом виде пропускается
+  const jobs: Job[] = o.shots.flatMap((shot) => views.filter((view) => isWidgetView(view) === !!shot.widget).map((view) => ({ shot, view, index: 0 })));
+  if (!jobs.length) throw new CliError('--view: экраны снимают в видах экранов, а виджеты в видах widget и widget-narrow', EXIT.usage);
   jobs.forEach((j, i) => (j.index = i));
   const shooter = o.shooter ?? (await openShooter(o.env ?? process.env));
   if (!o.shooter) {
@@ -261,7 +273,8 @@ export async function shoot(o: ShootOptions): Promise<ShootResult> {
     }
     shots[o.shots.indexOf(job.shot)]!.views.push(r.view);
   });
-  return { browser: shooter.browser, shots, unanswered };
+  // Снимок, у которого в этом запуске нет своих видов, в отчёт не идёт
+  return { browser: shooter.browser, shots: shots.filter((s) => s.views.length > 0), unanswered };
 }
 
 // Два кадра подряд за 3 с: браузер рисует. Без кадров экран снимается до отрисовки, а анимации и requestAnimationFrame стоят
@@ -286,6 +299,7 @@ async function framesCheck(shooter: Shooter): Promise<void> {
 /** Сайдбар и окно это Пачка на компьютере: её кнопка с иконкой приложения поверх угла. В мобильном приложении её нет. */
 function shotUrl(origin: string, shot: PlannedShot, theme: string, desktop: boolean): string {
   const base = origin.replace(/\/+$/, '');
+  if (shot.widget) return `${base}/_pachca/widget/${encodeURIComponent(shot.source ?? shot.name)}?theme=${theme}`;
   const query = `theme=${theme}${desktop ? `&controls=${controlsParam(DESKTOP_CONTROLS)}` : ''}`;
   return shot.fromFile
     ? `${base}/_pachca/shot/${encodeURIComponent(shot.source ?? shot.name)}?${query}`
@@ -332,7 +346,9 @@ async function shootView(
   o: ShootOptions,
   at: ReturnType<typeof stackMapper>,
 ): Promise<{ view: ViewShot; unanswered: Read['unanswered'][] }> {
-  const spec = VIEWS[job.view];
+  const card = job.shot.widget;
+  const spec = isWidgetView(job.view) ? { ...WIDGET_VIEWS[job.view], height: card?.height ?? 0 } : VIEWS[job.view];
+  const margin = card ? WIDGET_MARGIN * 2 : 0;
   // PACHCA_PREVIEW_SETTLE_MS продлевает ожидание на занятой машине, например когда тесты снимают несколько примеров сразу
   const cap = o.settleMs ?? (Number(process.env.PACHCA_PREVIEW_SETTLE_MS) || SETTLE_MS);
   const view: ViewShot = {
@@ -349,7 +365,7 @@ async function shootView(
   };
   let page: ShooterPage;
   try {
-    page = await shooter.open({ width: spec.width, height: spec.height, scale: spec.scale, touch: spec.touch, theme: spec.theme });
+    page = await shooter.open({ width: spec.width + margin, height: spec.height + margin, scale: spec.scale, touch: spec.touch, theme: spec.theme });
   } catch (e) {
     throw new CliError(`браузер не открыл вкладку для снимка: ${e instanceof Error ? e.message : String(e)}`, EXIT.error);
   }
@@ -382,7 +398,7 @@ async function shootView(
         await wait();
       }
       let m = await page.evaluate<Measured>(measureExpression());
-      if (o.tall && m.below > 0) {
+      if (!card && o.tall && m.below > 0) {
         const height = Math.min(TALL_CAP, spec.height + m.below);
         if (height > spec.height) {
           await page.resize(height);
@@ -408,6 +424,12 @@ async function shootView(
         m = await page.evaluate<Measured>(measureExpression());
       }
       layout.push(...m.problems);
+      if (card) {
+        const w = await page.evaluate<MeasuredWidget>(MEASURE_WIDGET_EXPRESSION);
+        layout.push(...w.problems);
+        for (const t of w.clamped) view.notes.push(`обрезано по числу строк: «${t}»`);
+        if (w.spare > 24) view.notes.push(`внизу пусто ${w.spare} px`);
+      }
       view.scrollBelow = m.below;
       for (const s of m.scrollers) view.notes.push(`по ширине прокручивается ${s}`);
       for (const t of m.ellipsis) view.notes.push(`обрезано: «${t}»`);

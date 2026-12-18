@@ -276,7 +276,11 @@
   .pui-table-wait > td > .pui-skeleton-line { width: 100%; }
   .pui-table-wait > td:not(.pui-table-first) > .pui-skeleton-line { height: 16px; }
   .pui-table-blank, .pui-table-none > td { color: var(--pui-muted); font-weight: 400; }
-  .pui-table .pui-table-none > td { max-width: 0; font-size: 14px; line-height: 20px; white-space: normal; }
+  /* «Пусто» и «Ничего не найдено» во всю видимую ширину и на месте при прокрутке вбок, как «Показать ещё»: таблица шире окна
+     не уводит их за правый край. Ячейка без обрезки и отступов, иначе липким текст был бы внутри неё */
+  .pui-table .pui-table-none > td { max-width: none; padding: 0; overflow: visible; font-size: 14px; line-height: 20px; white-space: normal; }
+  .pui-table-none-body { position: sticky; left: 0; width: min(100%, 100cqi); padding: 12px 16px; overflow-wrap: anywhere; }
+  .pui-table-none-body:has(> .pui-empty) { padding: 0; }
   :is(.pui-table-none, .pui-list-empty) .pui-empty { border: 0; }
   .pui-table-wait > td:not(:first-child) > .pui-skeleton-line { min-width: 48px; }
   /* Продолжение таблицы (hasMore). Заготовка: строка 44 с пульсирующим переливом. Кнопка «Показать ещё» и отказ строкой
@@ -298,7 +302,7 @@
     .pui-table .pui-table-grow { min-width: min(140px, 40cqi); }
     .pui-table-lead { gap: 12px; }
     .pui-table-lead > .pui-table-picked-actions { margin-right: -4px; }
-    .pui-table .pui-table-more :is(.pui-more-button, .pui-more-error) { padding-inline: 12px; }
+    .pui-table .pui-table-more :is(.pui-more-button, .pui-more-error), .pui-table-none-body { padding-inline: 12px; }
     .pui-table-selectable td.pui-table-main { padding-left: 12px; }
     .pui-table td.pui-table-grow { white-space: normal; overflow-wrap: anywhere; }
     .pui-table td.pui-table-grow .pui-table-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }

@@ -557,10 +557,11 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               copyWhiteboardItems(items) его элементы с новыми ключами. Целиком: пример whiteboard
     Запись    Facts(items: { label, value, icon?, copy?, hideLabel? }[]): icon только короткому значению (сумма, срок, статус),
               длинному тексту, сотруднику, картинке и меткам без значка. SettingsRow(title, description, start?, below?) строка
-              настроек: Switch, Select, Button и Person встают справа, Textarea, CopyField, RadioGroup, несколько Checkbox, Form
-              и List сами под текстом, below опускает вниз и Input; start это Avatar 48 у шапки с названием; кнопки в
-              строке настроек и в actions у Card обычного размера; несколько текстовых настроек одной
-              записи (название, пояснение) это одна Form в Card с одной кнопкой «Сохранить», а не кнопка у каждого поля.
+              настроек: Switch, Select, Button и Person встают справа (в узком окне кнопка сама уходит под текст), Textarea,
+              CopyField, RadioGroup, несколько Checkbox, Form и List сами под текстом, below опускает вниз и Input; start это
+              Avatar 48 у шапки с названием; кнопки в строке настроек и в actions у Card обычного размера; несколько
+              текстовых настроек одной записи (название, пояснение) это одна Form в Card с одной кнопкой «Сохранить», а не
+              кнопка у каждого поля.
               Switch, Select и RadioGroup сохраняют сразу, и после каждой правки экран говорит toast("Изменения сохранены",
               { tone: "success" }): без него ищут, где «Сохранить»,
               Stat(label, value, aside, hint, progress, trend, change, info, onClick, render): aside серая подпись рядом с числом,

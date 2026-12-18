@@ -86,7 +86,7 @@ describe('declarations.json: typed: false не компилируется', () =
       ...(aud ? [`audiences: [${aud.join(', ')}]`] : []),
       ...(returns ? ['returns: v.number()'] : []),
     ].join(', ');
-    const result = returns ? '1' : '{}';
+    const result = kind === 'widget' ? '({ blocks: [] })' : returns ? '1' : '{}';
     const tail = kind === 'webhook' || kind === 'pachcaEvent' ? `handler: async () => ${result}` : `args: {}, handler: async () => ${result}`;
     const call = kind === 'pachcaEvent' ? `fns.pachcaEvent(${JSON.stringify(event)}, ` : `fns.${kind}(`;
     return [`export const case${i} = ${call}{ ${fields ? `${fields}, ` : ''}${tail} });`];

@@ -5,7 +5,8 @@
 export function shiftClock(times: Readonly<Record<string, string>>, cookie: string): void {
   const name = `${cookie}-${location.port || "80"}=`;
   const own = document.cookie.split(/;\s*/).find((part) => part.startsWith(name));
-  const time = (own && times[decodeURIComponent(own.slice(name.length))]) || times[""];
+  const shot = (document.currentScript as HTMLScriptElement | null)?.dataset.shot ?? (own && decodeURIComponent(own.slice(name.length)));
+  const time = (shot && times[shot]) || times[""];
   if (!time) return;
   const real = Date;
   const start = new real();

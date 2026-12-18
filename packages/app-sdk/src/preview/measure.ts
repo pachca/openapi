@@ -50,6 +50,28 @@ export interface Offender {
   text?: string;
 }
 
+export interface Tall {
+  kind: 'tall';
+  /** Сколько CSS px не поместилось. */
+  px: number;
+  /** При такой высоте помещается всё. */
+  need: number;
+  /** Сколько блоков видно целиком, и сколько их всего. */
+  shown: number;
+  total: number;
+  /** Первый блок, который виден не целиком: `tag.class` и его текст. */
+  element: string;
+  text?: string;
+}
+
+export interface MeasuredWidget {
+  problems: (Offender | Tall)[];
+  /** Текст, который обрезал предел строк. */
+  clamped: string[];
+  /** Сколько CSS px внизу осталось пустыми. */
+  spare: number;
+}
+
 export interface Measured {
   /** `document.documentElement.clientWidth`. */
   width: number;
@@ -398,11 +420,60 @@ function measurePage(scrollerSelectors: string[]): Measured {
   };
 }
 
+/**
+ * Виджет в карточке `#widget`: помещаются ли блоки по высоте и ширине. Прокрутки в чате нет, поэтому всё, что ниже нижнего отступа,
+ * сотрудник не увидит.
+ */
+function measureWidgetPage(): MeasuredWidget {
+  const card = document.getElementById('widget');
+  const root = card?.querySelector('.pui-widget');
+  if (!card || !root) return { problems: [], clamped: [], spare: 0 };
+  const cs = getComputedStyle(card);
+  const box = card.getBoundingClientRect();
+  const bottom = box.bottom - parseFloat(cs.borderBottomWidth) - parseFloat(cs.paddingBottom);
+  const right = box.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+  const describe = (el: Element) => {
+    const cls = (el.getAttribute('class') ?? '').trim().split(/\s+/)[0];
+    return cls ? `${el.localName}.${cls}` : el.localName;
+  };
+  const textOf = (el: Element) => {
+    const t = ((el as HTMLElement).innerText ?? el.textContent ?? '').replace(/\s+/g, ' ').trim();
+    return t.length > 40 ? `${t.slice(0, 39).trimEnd()}…` : t;
+  };
+  const named = (el: Element) => {
+    const text = textOf(el);
+    return text ? { element: describe(el), text } : { element: describe(el) };
+  };
+  const blocks = Array.from(root.children);
+  const problems: (Offender | Tall)[] = [];
+  const low = Math.max(bottom, ...blocks.map((b) => b.getBoundingClientRect().bottom));
+  const over = Math.ceil(low - bottom - 0.5);
+  if (over > 0) {
+    const first = blocks.findIndex((b) => b.getBoundingClientRect().bottom > bottom + 0.5);
+    problems.push({ kind: 'tall', px: over, need: Math.round(box.height) + over, shown: first, total: blocks.length, ...named(blocks[first]!) });
+  }
+  const clamped: string[] = [];
+  let wide: { el: Element; px: number } | undefined;
+  for (const el of Array.from(root.querySelectorAll('*'))) {
+    const s = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1 || s.visibility !== 'visible') continue; // подписи для экранного диктора не видны
+    if (el instanceof HTMLElement && s.webkitLineClamp !== 'none' && el.scrollHeight > el.clientHeight + 1 && clamped.length < 3) clamped.push(textOf(el));
+    const px = Math.round(r.right - right);
+    if (px > 1 && !el.closest('svg')?.parentElement?.closest('.pui-spark') && (!wide || px > wide.px)) wide = { el, px };
+  }
+  if (wide) problems.push({ kind: 'clipped', px: wide.px, ...named(wide.el) });
+  const end = Math.max(0, ...blocks.map((b) => b.getBoundingClientRect().bottom));
+  return { problems, clamped, spare: blocks.length ? Math.max(0, Math.round(bottom - end)) : 0 };
+}
+
 const call = (fn: (...args: never[]) => unknown, ...args: unknown[]) => `(${fn.toString()})(${args.map((a) => JSON.stringify(a)).join(', ')})`;
 
 export const probeExpression = (quietMs: number = QUIET_MS): string => call(probePage, quietMs, MOTION_MS);
 export const targetExpression = (label: string): string => call(findTarget, label);
 export const measureExpression = (scrollers: readonly string[] = PAGE_SCROLLERS): string => call(measurePage, [...scrollers]);
+
+export const MEASURE_WIDGET_EXPRESSION = call(measureWidgetPage);
 
 /** Касание включилось: `(pointer: coarse)` и `(hover: none)`. */
 export const TOUCH_EXPRESSION = `matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches`;

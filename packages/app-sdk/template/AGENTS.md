@@ -251,14 +251,14 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   `callers: { ui: true, api: true }`, понятный `docs`, `args` с пояснениями и обязательный `returns`. Токену вызывающего нужно право
   `app_functions:read` для `query` или `app_functions:use` для остальных. Подробно: https://dev.pachca.com/guides/apps/external-api.md.
 - `audiences`: аудитории, экспорты `export const admins = audience({ name: "Администраторы", docs: "Кто…" })` в `server/` (не больше 10), состав задают владелец и администраторы: `pachca apps update-audience <id> <имя> --rules '[{"roles":["admin"]}]'`, смотрят `pachca apps list-audiences <id>`.
-  Бывает у открытых функций и `pachcaEvent`, без поля функция открыта всем, кому открыто приложение, иначе отказ `not_in_audience`.
+  Бывает у открытых функций, `widget` и `pachcaEvent`, без поля функция открыта всем, кому открыто приложение, иначе отказ `not_in_audience`.
   Функция зовёт только функции, открытые всем её вызывающим (аудитории вызывающей входят в аудитории вызываемой), `check`
   подскажет исправление. Проверки по данным («только автор») аудитории не заменяют. В `ctx.actor.audiences` имена экспортов (`"admins"`), запрос
   отдаёт по ним экрану, что показать. Состав новой аудитории пуст и для автора: задайте его сразу после первой загрузки, до проверки.
 - `db: { read: [...], write: [...] }`: у запросов только `read`, у мутаций оба (`write` включает чтение). У действий, `job`, вебхуков и
   событий `db` нет, с базой они работают через `ctx.runQuery` и `ctx.runMutation`.
 - `files: "read" | "write"`: без поля `ctx.files` нет, у запросов только `"read"`.
-- `pachca: { bot: [...], user: [...] }`: `user` только у `action`, `bot` у `action`, `job`, `internalAction`, `webhook` и `pachcaEvent`.
+- `pachca: { bot: [...], user: [...] }`: `user` только у `action` и `widget`, `bot` у `action`, `job`, `internalAction`, `webhook` и `pachcaEvent`.
   У запросов и мутаций `pachca` нет.
 - `fetch` у действий и фоновых функций: хост без схемы и пути (`"api.example.com"`, `"api.example.com:8443"`), масок нет,
   подключение с ключом или коннектор с входом сотрудника (см. ключи ниже). `ctx.fetch` принимает только адрес `https://<объявленный хост>/…`. Хосты Пачки
@@ -540,6 +540,8 @@ const { theme } = usePachca();                          // "light" | "dark", м�
               BarList(ariaLabel, items: { label, value?, icon?, tone? }[], total, max, moreLabel) рейтинг полосками: итоги
               опроса на карточке в списке, отделы в сводке; у строки без value только название, итоги ещё скрыты;
               tone blue с icon check это свой вариант, green с circle-check верный ответ, yellow с trophy победитель
+    Виджет    Widget(fn, args, person(userId), onOpen(path)) виджет сообщения чата на своём экране: fn это ссылка на функцию widget,
+              person даёт имя и картинку по id, onOpen открывает path; блоки для своего вида даёт хук useWidget
     Холст     Whiteboard(ariaLabel, items: WhiteboardItem[] | undefined, onChange(changes), me, readOnly, stamps, templates, people,
               onUpload, comments, onComment) общая доска для штурма, ретро и схем: стикеры с автором, надписи, фигуры, прямые и ломаные стрелки,
               таблицы, картинки, рисунок от руки, области, штампы-эмодзи; инструменты, связи кнопкой «+», выравнивание,
@@ -810,6 +812,20 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   идемпотентный, при падении не повторяется. Что событие из Пачки, платформа проверяет сама и отбрасывает повторную доставку. События
   своего бота не приходят. Форма (`view.submit`) закрывается сразу: ошибки полей из обработчика не показать. Подписку человек видит в
   списке прав. Пример: `server/bot.ts`.
+- Виджет в сообщении чата: `export const card = widget({ docs, calls: ["polls.get", "polls.vote"], args: { id: v.id("polls") },
+  handler: async (ctx, { id }) => ({ blocks: [...] }) })`. Отправляют полем `widget: { appId: ctx.app.id, name: "<модуль>.<экспорт>", args, height, path }`
+  в `createMessage`, рисует Пачка. `height` это высота в ленте, целое от 100 до 900 (без неё 100): Пачка занимает место до ответа функции, лишнее
+  обрезает, прокрутки нет. `path` это экран, который открывает нажатие на виджет мимо кнопок (без него главный). При редактировании
+  `widget` передают целиком, `null` убирает его. Карточка шириной 380, в узком чате до 260. Текст не раздвигает её: `heading`, `text` и `markdown` показывают
+  `lines` строк (по умолчанию одну), остальные блоки свой предел, дальше многоточие. `row` не переносится, у `grid` `columns` от 1 до 4. Высоту
+  подбирайте снимками: `widgets: [{ fn: api.card.poll, args: { id: 1 }, height: 320, path: "/polls/1" }]` рядом со `shots` в `preview.ts`, ответ
+  функции в `data`, сборку блоков держите в `shared/`. `preview --shots` снимет `widget` (380), `widget-dark` и `widget-narrow` (260) и назовёт нужную `height`.
+  Это действие без `callers` и `returns`, выполняется для каждого, кто смотрит, при каждом открытии
+  чата: не пишите в нём ничего, право на запись из `args` проверяйте по `ctx.actor` (он есть всегда), данные не держите в переменных
+  модуля. Блок это компонент `@pachca/app-react/ui` данными: `{ type: "badge", text: "Новая", tone: "blue" }`, вместо `children` поле `text`,
+  вместо сотрудника `userId`, вместо `onClick` `action: { fn: api.polls.vote, args: { id } }` с открытой функцией из `calls`. Выбор `poll` приходит ей
+  аргументом `value`. Ответ до 16 КБ, типы `WidgetBlock` и `WidgetResult` из `@pachca/app-sdk/server`. На экране тот же виджет рисует `<Widget fn={api.…} args={…} />`.
+  Подробно: https://dev.pachca.com/guides/apps/widgets.md.
 - Если приложение читает данные Пачки и ходит на внешний хост, список прав помечает это как опасное сочетание, считая по всему
   приложению. Всё равно держите их в разных функциях, чтобы у каждой были только нужные права.
 
@@ -871,7 +887,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   `npx pachca-app preview --space-color <о,н,с>` показывает их в цвете пространства, с `--shots` снимает в нём. Три числа через запятую
   это оттенок (0–360), насыщенность (0–1) и светлота (0–1), например `155,0.15,0.56`. Функции, права, бот и настоящий телефон после
   снимков проверяют в загруженном приложении.
-- `preview.ts` в корне папки: `export default definePreview(api, { actor?, data, shots? })` из `@pachca/app-sdk/preview`. `data`
+- `preview.ts` в корне папки: `export default definePreview(api, { actor?, data, shots?, widgets? })` из `@pachca/app-sdk/preview`. `data`
   повторяет `api.<модуль>.<функция>`: значение, функция `(args, { actor }) => …`, `pending` (загрузка, кнопка занята) или
   `fail(code, message, status)` (отказ, как `AppError`). Ответ мутации может менять массивы файла, запросы после неё считаются заново.
   Запрос без ответа показывает «Нет примера…» и даёт `✖`. `check` проверяет и `preview.ts`: поменяли функцию или форму её ответа,

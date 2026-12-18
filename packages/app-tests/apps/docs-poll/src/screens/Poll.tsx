@@ -345,8 +345,8 @@ export function PollScreen() {
               correct: o.correct,
             }))}
             {...(poll.multiple
-              ? { multiple: true as const, value: poll.mine, onChange: (options: Id<"options">[]) => vote({ id, options }) }
-              : { value: poll.mine[0], onChange: (option: Id<"options">) => vote({ id, options: [option] }) })}
+              ? { multiple: true as const, value: poll.mine, onChange: (value: Id<"options">[]) => vote({ id, value }) }
+              : { value: poll.mine[0], onChange: (value: Id<"options">) => vote({ id, value }) })}
           />
           {note && (
             <Text tone="muted" size="sm">

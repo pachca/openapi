@@ -191,7 +191,7 @@ const hostsOf = (fetch: Declared["fetch"]) => (fetch ?? []).flatMap((f) => (type
 
 const QUERY_KINDS = new Set(["query", "internalQuery"]);
 /** Виды, которые вызывают запросы и мутации напрямую (`ctx.runQuery`, `ctx.runMutation`): мутация только ставит в очередь. */
-const RUN_KINDS = new Set(["action", "internalAction", "job", "webhook", "pachcaEvent"]);
+const RUN_KINDS = new Set(["action", "internalAction", "job", "webhook", "pachcaEvent", "widget"]);
 
 /**
  * `ctx` функции по её объявлениям: только объявленные части, таблицы, функции из `calls`, хосты и скоупы. Обращение

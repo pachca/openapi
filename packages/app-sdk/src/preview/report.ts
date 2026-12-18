@@ -14,6 +14,7 @@ export const PREVIEW_DIR = '.preview';
 export type Problem =
   | { kind: 'overflow' | 'clipped'; px: number; element: string; text?: string }
   | { kind: 'covered'; element: string; text?: string }
+  | { kind: 'tall'; px: number; need: number; shown: number; total: number; element: string; text?: string }
   | { kind: 'console'; message: string; at?: string }
   | { kind: 'missing'; name: string; args: unknown }
   | { kind: 'sample'; name: string; message: string }
@@ -26,7 +27,7 @@ export interface ViewReport {
   view: View;
   /** Путь от папки приложения: `.preview/calendar.phone.png`. */
   file: string;
-  /** CSS px окна (с `--tall` высота больше). */
+  /** CSS px окна (с `--tall` высота больше), у виджета размер карточки. */
   width: number;
   height: number;
   scale: number;
@@ -70,6 +71,7 @@ export interface PreviewReport {
 const LABELS: Record<Problem['kind'], string> = {
   overflow: 'шире экрана',
   clipped: 'за краем экрана',
+  tall: 'виджет не поместился',
   covered: 'под кнопкой Пачки',
   console: 'ошибки на странице',
   missing: 'нет примера',
@@ -89,6 +91,8 @@ export function problemLine(p: Problem, width: number): string {
       return `шире экрана на ${p.px} px: ${p.element}${quoted(p.text)} до ${width + p.px} px из ${width}`;
     case 'clipped':
       return `за краем экрана ${p.px} px, прокрутки нет: ${p.element}${quoted(p.text)}`;
+    case 'tall':
+      return `виджет не поместился на ${p.px} px: целиком видно ${p.shown} из ${plural(p.total, 'блока', 'блоков', 'блоков')}, дальше обрезан ${p.element}${quoted(p.text)}. ${p.need <= 900 ? `Отправляйте с height: ${p.need} или уберите лишнее` : 'Больше 900 высоты не бывает, уберите лишнее'}`;
     case 'covered':
       return `под кнопкой Пачки в правом верхнем углу: ${p.element}${quoted(p.text)}. Оставьте угол свободным, размеры в --pachca-controls-*`;
     case 'console':
@@ -130,9 +134,11 @@ export interface TextOptions {
 /** report.txt и stdout: заголовок, файл за файлом с проблемами и заметками, вызовы без примеров, итог с кодом. */
 export function reportText(report: PreviewReport, o: TextOptions): string {
   const views = report.shots.reduce((n, s) => Math.max(n, s.views.length), 0);
+  // У экранов и виджетов видов бывает разное число
+  const same = report.shots.every((s) => s.views.length === views);
   const total = report.shots.reduce((n, s) => n + s.views.length, 0);
   const lines = [
-    `◆ preview --shots: ${o.title}, режим ${report.mode}, ${report.browser}, ${plural(report.shots.length, 'снимок', 'снимка', 'снимков')} × ${plural(views, 'вид', 'вида', 'видов')}`,
+    `◆ preview --shots: ${o.title}, режим ${report.mode}, ${report.browser}, ${plural(report.shots.length, 'снимок', 'снимка', 'снимков')}${same ? ` × ${plural(views, 'вид', 'вида', 'видов')}` : ''}`,
     ...(report.spaceColor ? [`  Снимки ${spaceText(report.spaceColor)}.`] : []),
     '  Функции не выполнялись: ответы из preview.ts.',
   ];

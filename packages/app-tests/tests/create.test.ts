@@ -337,11 +337,11 @@ describe.concurrent('из готового приложения', () => {
 
 // Без браузера на компьютере снимки пропускаются, в CI (PACHCA_PREVIEW_SHOTS=required) обязательны.
 describe('снимки готовых приложений', () => {
-  test.for(LIST)('$name: preview --shots в 350 и на телефоне без ошибок', async ({ name }, ctx) => {
+  test.for(LIST)('$name: preview --shots в 350, на телефоне и виджеты в двух ширинах без ошибок', async ({ name }, ctx) => {
     const made = tmp(`create-from-${name}`);
     // Асинхронно, как в preview.test.ts: снимки всех примеров подряд через spawnSync держали процесс тестов больше минуты
     const r = await new Promise<{ status: number | null; stdout: string; stderr: string }>((done) => {
-      execFile(process.execPath, [sdkBin, 'preview', '--shots', '--view', 'panel,phone'], { cwd: made, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' }, timeout: 110_000, maxBuffer: 1 << 24 }, (error, stdout, stderr) =>
+      execFile(process.execPath, [sdkBin, 'preview', '--shots', '--view', 'panel,phone,widget,widget-narrow'], { cwd: made, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' }, timeout: 110_000, maxBuffer: 1 << 24 }, (error, stdout, stderr) =>
         done({ status: error ? (typeof error.code === 'number' ? error.code : null) : 0, stdout, stderr }),
       );
     });
@@ -353,9 +353,12 @@ describe('снимки готовых приложений', () => {
     };
     expect(report.problems).toBe(0);
     expect(report.shots.length).toBeGreaterThan(0);
-    for (const shot of report.shots) expect(shot.views.map((v) => v.view), shot.name).toEqual(['panel', 'phone']);
+    const views = (shot: (typeof report.shots)[number]) => shot.views.map((v) => v.view);
+    const screens = report.shots.filter((shot) => views(shot)[0] === 'panel');
+    for (const shot of screens) expect(views(shot), shot.name).toEqual(['panel', 'phone']);
+    for (const shot of report.shots) if (!screens.includes(shot)) expect(views(shot), shot.name).toEqual(['widget', 'widget-narrow']);
     const pngs = readdirSync(join(made, '.preview')).filter((f) => f.endsWith('.png'));
-    expect(pngs.sort()).toEqual(report.shots.flatMap((s) => [`${s.name}.panel.png`, `${s.name}.phone.png`]).sort());
+    expect(pngs.sort()).toEqual(report.shots.flatMap((s) => views(s).map((v) => `${s.name}.${v}.png`)).sort());
   });
 });
 

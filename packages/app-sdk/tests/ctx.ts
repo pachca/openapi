@@ -10,7 +10,7 @@ const keys = <T>(record: All<T>) => Object.keys(record).sort();
 
 // Состав ctx каждого вида при всех объявлениях, которые вид принимает: тип ctx выводит строитель функции
 const schema = defineSchema({ t: defineTable({ x: v.string() }) });
-const { query, mutation, action, internalAction } = createFunctions<typeof schema, PachcaApi, 't.f'>();
+const { query, mutation, action, internalAction, widget } = createFunctions<typeof schema, PachcaApi, 't.f'>();
 const api = connection({ host: 'api.example.com', secret: 'KEY', header: 'Authorization' });
 // Без формы в параметре: тип объявления не подсказывает строителю результат, его выводит обработчик
 const run = (def: unknown) => (def as { handler: (ctx: never, args: {}) => unknown }).handler(undefined as never, {}) as Record<string, string[]>;
@@ -24,6 +24,9 @@ const a = run(action({ docs: 'a', callers: { ui: true }, files: 'write', pachca:
     ctx: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }),
     pachca: keys<typeof ctx.pachca>({ bot: true, user: true }),
   }) }));
+// У виджета тот же ctx, что у действия: по ctx.json для него сверяется action
+void widget({ docs: 'w', files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
+  handler: (ctx) => ({ blocks: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }).map((text) => ({ type: 'text' as const, text })) }) });
 const b = run(internalAction({ docs: 'b', files: 'write', pachca: { bot: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
   handler: (ctx) => ({
     ctx: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }),

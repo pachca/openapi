@@ -290,6 +290,13 @@ export const messageFields: INodeProperties[] = [
 				default: false,
 				description: 'Whether to skip adding mentioned employees to the thread. In a thread a mention also works as an invitation: a mentioned employee who is not in the thread is added to it by Pachca and gains access to the thread and its parent message. With the workspace setting "Use cross-chat threads" on (the default), a mention also adds an employee from outside the parent chat, and with `true` in this field a mention adds nobody, and a person who is not in the thread gets no notification either. A mention by a guest or a multi-guest then adds only those who share a chat with the author. With the setting off, a mention adds only members of the parent chat, and this field changes nothing. In a conversation or a channel a mention adds nobody, and the parameter changes nothing there.',
 			},
+			{
+				displayName: 'Widget',
+				name: 'widget',
+				type: 'string',
+				default: "",
+				description: 'App widget under the message text. Both an employee and a bot can send it, access to the app is not required: the function runs on behalf of the viewer, and those without access to the app see a placeholder. The text in `content` is visible to everyone, including in notifications and search. See the <a href="https://dev.pachca.com/guides/apps/widgets">Widgets in messages</a> page for details.',
+			},
 		],
 	},
 	{
@@ -586,6 +593,13 @@ export const messageFields: INodeProperties[] = [
 				default: [],
 				description: 'Files to attach. The set you pass replaces the previous one: to keep a file already attached, pass it again with the same `key`. Such a file stays the same attachment with the same ID and name, and its fields from the request are not applied. To show the file under another name, upload it again.',
 				hint: 'Upload a file first using File > Create, then use the returned key here',
+			},
+			{
+				displayName: 'Widget',
+				name: 'widget',
+				type: 'json',
+				default: "{}",
+				description: 'App widget under the message text. Replaces the previous one, `null` removes it, and without the field the widget stays.',
 			},
 		],
 	},

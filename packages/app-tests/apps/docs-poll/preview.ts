@@ -1,5 +1,6 @@
 import { day, definePreview, fail, file, pending, type Actor } from "@pachca/app-sdk/preview";
 import { api } from "./_generated/api";
+import { pollBlocks, pollHeight } from "./shared/card";
 import { remindAt } from "./shared/dates";
 
 /** Имена придуманы: файл уходит с исходниками версии. Длинное имя ломает узкую вёрстку. */
@@ -259,7 +260,8 @@ export default definePreview(api, {
         const poll = find(id);
         return poll ? detail(poll, actor) : missing();
       },
-      vote: ({ id, options }, { actor }) => {
+      vote: ({ id, value }, { actor }) => {
+        const options = Array.isArray(value) ? value : [value];
         const poll = find(id);
         if (!poll) return missing();
         if (closedOf(poll)) return fail("closed", "Опрос уже завершён", 409);
@@ -273,6 +275,12 @@ export default definePreview(api, {
         if (!poll) return missing();
         if (poll.options.some((o) => o.label.toLowerCase() === label.trim().toLowerCase())) return fail("taken", "Такой вариант уже есть", 409);
         poll.options.push({ id: nextId++, label: label.trim(), voters: [], addedBy: actor.id });
+      },
+    },
+    card: {
+      poll: ({ id }, { actor }) => {
+        const poll = find(id);
+        return poll ? { blocks: pollBlocks(id, detail(poll, actor)) } : missing();
       },
     },
     manage: {
@@ -368,5 +376,11 @@ export default definePreview(api, {
     { path: "/polls/6", name: "closed" },
     { path: "/polls/1", name: "deadline", click: ["Что ещё сделать с опросом", "Изменить срок"] }, // новый срок идущему опросу
     { path: "/polls/6", name: "reopen", click: ["Что ещё сделать с опросом", "Открыть заново"] }, // завершённый опрос открывают заново
+  ],
+  // Виджет того же опроса в сообщении чата: высота та же, что при отправке в server/share.ts
+  widgets: [
+    { fn: api.card.poll, args: { id: 1 }, height: pollHeight(polls[0]!), path: "/polls/1", name: "message" },
+    { fn: api.card.poll, args: { id: 1 }, height: pollHeight(polls[0]!), path: "/polls/1", name: "message-vote", actor: { id: "6", role: "user" } },
+    { fn: api.card.poll, args: { id: 6 }, height: pollHeight(polls.at(-1)!), path: "/polls/6", name: "message-closed" },
   ],
 });

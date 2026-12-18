@@ -72,7 +72,7 @@ ${imports}
 export type FunctionName = FunctionNames<${typeOf}>;
 
 /** Строители функций: ctx по объявлениям функции (db, files, pachca, fetch, calls). */
-export const { query, mutation, action, internalQuery, internalMutation, internalAction, webhook, pachcaEvent, job } =
+export const { query, mutation, action, internalQuery, internalMutation, internalAction, webhook, pachcaEvent, job, widget } =
   createFunctions<typeof schema, PachcaApi, FunctionName>();
 
 /** ctx хелпера: только то, что он объявил. Функция без этих прав его не вызовет. */

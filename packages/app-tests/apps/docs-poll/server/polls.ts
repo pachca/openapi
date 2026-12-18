@@ -169,19 +169,19 @@ export const get = query({
   },
 });
 
-/** Голос сотрудника. Повторный заменяет прежний, если опрос это разрешает. */
+/** Голос сотрудника с экрана и из сообщения: виджет добавляет выбор полем `value`, у опроса с несколькими ответами это список. Повторный заменяет прежний, если опрос это разрешает. */
 export const vote = mutation({
   docs: "Голос сотрудника за один или несколько вариантов",
   callers: { ui: true },
   db: { read: ["invites"], write: ["votes", "polls", "options"] },
-  args: { id: v.id("polls"), options: v.array(v.id("options")) },
+  args: { id: v.id("polls"), value: v.union(v.id("options"), v.array(v.id("options"))) },
   handler: async (ctx, args): Promise<void> => {
     const me = employee(ctx.actor);
     const poll = await pollOf(ctx, args.id);
     if (!isOpen(poll)) throw new AppError("Опрос уже завершён", { code: "closed", status: 409 });
     if (!(await invited(ctx, poll, me.id))) throw new AppError("Этот опрос не для вас", { code: "forbidden", status: 403 });
 
-    const chosen = [...new Set(args.options)];
+    const chosen = [...new Set(Array.isArray(args.value) ? args.value : [args.value])];
     if (chosen.length === 0 || (!poll.multiple && chosen.length > 1)) throw new AppError("Выберите вариант ответа", { code: "bad_vote" });
     for (const id of chosen) {
       const option = await ctx.db.get("options", id);

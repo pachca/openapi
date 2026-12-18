@@ -1,0 +1,56 @@
+/*
+ * Виджет сообщения (`Widget`). Высоту карточки задаёт сообщение до ответа функции, поэтому высота блока не зависит от ширины: у каждого
+ * текста предел строк, лишнее заменяет многоточие. Размеры и пределы те же, что у виджета в чате Пачки (renderWidgetBlocks в веб-клиенте):
+ * по снимкам `npx pachca-app preview` автор подбирает `height`.
+ */
+@layer pachca {
+  .pui-widget > * { flex-shrink: 0; max-width: 100%; }
+  .pui-widget > :is(.pui-badge, .pui-tag, .pui-dot, .pui-person, .pui-avatar, .pui-avatar-group, .pui-button:not(.pui-wide)) { align-self: flex-start; }
+  .pui-widget .pui-row > * { min-width: 0; }
+  .pui-widget .pui-row > :is(.pui-button, .pui-avatar, .pui-avatar-group) { flex-shrink: 0; }
+  .pui-widget .pui-row > .pui-badge { flex: 0 1 auto; }
+  .pui-widget .pui-row > :is(.pui-progress, .pui-progress-field, .pui-spark, .pui-bar-list, .pui-steps, .pui-banner, .pui-divider, .pui-divider-label, .pui-poll, .pui-button.pui-wide) { flex: 1 1 80px; width: auto; }
+
+  .pui-widget :is(.pui-heading-text, .pui-md) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: var(--pui-widget-lines, 1); }
+  .pui-widget .pui-heading { display: block; }
+  .pui-widget :is(.pui-heading-description, .pui-fact > dt, .pui-stat-label, .pui-stat-hint, .pui-stat-value, .pui-stat-note, .pui-progress-head > .pui-field-label, .pui-stat-change > span, .pui-poll-note, .pui-banner-title:not(:only-child)) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-widget :is(.pui-fact > dd:not(:has(> *)), .pui-poll-label, .pui-banner-text > div) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .pui-widget .pui-banner-text > div { -webkit-line-clamp: 3; }
+
+  .pui-widget .pui-facts { gap: 10px; }
+  .pui-widget .pui-fact > :is(dt, dd) { max-width: 100%; }
+  .pui-widget .pui-fact > dd { margin-top: 4px; }
+  .pui-widget .pui-fact > dd:has(> .pui-person, > .pui-badge) { flex-wrap: nowrap; margin-top: 4px; }
+  .pui-widget .pui-fact .pui-person { gap: 8px; }
+
+  .pui-widget .pui-stat { padding: 12px; border: 1px solid var(--pui-border); box-shadow: none; }
+  .pui-widget .pui-stat-figure { flex-wrap: nowrap; }
+  .pui-widget .pui-stat-figure > .pui-stat-value { flex: 0 1 auto; }
+  .pui-widget .pui-stat-figure > .pui-stat-note { flex: 0 1000 auto; }
+  .pui-widget .pui-stat-change > span { min-width: 0; }
+
+  .pui-widget .pui-banner { padding: 8px 12px; }
+  .pui-widget .pui-banner-body { flex-basis: 100%; }
+  .pui-widget .pui-bar-list { gap: 10px; }
+  .pui-widget .pui-bar-list-label { min-width: 0; }
+
+  .pui-widget .pui-poll { gap: 8px; }
+  .pui-widget .pui-poll-line { gap: 8px; min-height: 34px; padding: 6px 10px; }
+  .pui-widget .pui-poll-line > :is(.pui-poll-voters, .pui-poll-count) { display: flex; }
+
+  .pui-widget .pui-steps { container-type: normal; }
+  .pui-widget .pui-steps .pui-steps-list { display: flex; flex-direction: column; }
+  .pui-widget .pui-steps .pui-steps-item { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 12px; padding-bottom: 16px; }
+  .pui-widget .pui-steps .pui-steps-item:last-child { padding-bottom: 0; }
+  .pui-widget .pui-steps .pui-steps-rail { display: block; }
+  .pui-widget .pui-steps .pui-steps-line { position: absolute; width: 2px; height: auto; margin: 0; }
+  .pui-widget .pui-steps .pui-steps-body { margin-top: 0; padding-top: 2px; }
+  .pui-widget .pui-steps-head { flex-wrap: nowrap; }
+  .pui-widget .pui-steps-title { display: block; flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-widget .pui-steps-status { flex: 0 1000 auto; min-width: 48px; }
+  .pui-widget .pui-steps .pui-steps-meta { flex-flow: row nowrap; align-items: center; }
+  .pui-widget .pui-steps-meta > .pui-person { flex: 0 1 auto; }
+  .pui-widget .pui-steps-date { flex: none; }
+  .pui-widget .pui-steps .pui-steps-date-next::before { content: "·"; }
+  .pui-widget .pui-steps-note-text { display: -webkit-box; -webkit-line-clamp: 2; }
+}

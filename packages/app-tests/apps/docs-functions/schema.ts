@@ -10,4 +10,5 @@ export default defineSchema({
     hours: v.optional(v.number()),
     file: v.optional(v.file()),
   }).index("by_owner", ["owner", "project", "done"]),
+  glasses: defineTable({ owner: v.string(), count: v.number() }).index("by_owner", ["owner"]),
 });

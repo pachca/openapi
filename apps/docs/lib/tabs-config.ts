@@ -225,6 +225,7 @@ export const APPS_SECTIONS: SidebarSection[] = [
     items: [
       { title: 'Сотруднику', path: '/guides/apps/use' },
       { title: 'Администратору', path: '/guides/apps/admin' },
+      { title: 'Настройки в Пачке', path: '/guides/apps/settings' },
     ],
   },
   {

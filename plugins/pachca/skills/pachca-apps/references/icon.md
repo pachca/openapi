@@ -32,4 +32,4 @@ pachca bots update-avatar <bot_id> --file icon.png
 npx pachca-app edit --icon "🛒"
 ```
 
-The avatar needs the right `bots:write` and is changed by the author of the app. No terminal: `pachca_update_bot_avatar`, or the person sets the picture in the bot's profile. The copy (`--mode staging`) has its own bot: it needs no icon until the person asks.
+Through the API the avatar needs the right `bots:write` and is changed only by the author of the app, `pachca_update_bot_avatar` too. Not the author, or no terminal: the owner or an administrator sets the picture in Pachca: **Интеграции** > **Приложения**, the app, **Редактировать** on the tab **Основное**, the avatar, **Загрузить изображение** (**Обновить изображение** when the app already has an icon or an avatar). The copy (`--mode staging`) has its own bot: it needs no icon until the person asks.

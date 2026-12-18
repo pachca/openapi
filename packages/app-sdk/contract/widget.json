@@ -984,6 +984,44 @@
       }
     },
     {
+      "name": "дата шага не в том формате",
+      "problem": "ответ.blocks[0].items[0].date: ожидается дата",
+      "result": {
+        "blocks": [
+          {
+            "type": "steps",
+            "ariaLabel": "Согласование",
+            "items": [
+              {
+                "title": "Руководитель",
+                "state": "done",
+                "date": "17.12.2026"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "дата шага, которой нет в календаре",
+      "problem": "ответ.blocks[0].items[0].date: ожидается дата",
+      "result": {
+        "blocks": [
+          {
+            "type": "steps",
+            "ariaLabel": "Согласование",
+            "items": [
+              {
+                "title": "Руководитель",
+                "state": "done",
+                "date": "2026-02-31"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "больше 16 КБ",
       "problem": "ответ: больше 16 КБ",
       "repeat": 17000,

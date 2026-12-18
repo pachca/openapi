@@ -30,3 +30,8 @@ PUT /apps/{id} the response property `data/hash` became optional for the status 
 PUT /apps/{id} the response property `data/version` became optional for the status `200`
 PUT /apps/{id} removed the required property `data/visibility` from the response with the `200` status
 POST /apps/{id}/versions added the new required request property `app`
+
+# 18.12, pachca/openapi#406: функция приложения отказывает своим кодом ошибки (BAK-3648),
+# 403 вызова функции отдаёт такой отказ, а не только ошибку доступа
+GET /app_functions/{app_id}/{fn} added `#/components/schemas/AppFunctionError` to the response body `anyOf` list for the response status `403`
+POST /app_functions/{app_id}/{fn} added `#/components/schemas/AppFunctionError` to the response body `anyOf` list for the response status `403`

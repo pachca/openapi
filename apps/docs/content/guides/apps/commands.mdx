@@ -15,7 +15,7 @@ related:
 
 <AppRef id="commands" />
 
-`check`, `build` и `preview` работают на вашем компьютере, вход им не нужен. Остальные команды ходят в Пачку через [CLI Пачки](/guides/cli/overview) и его вход. Своего входа у `pachca-app` нет, токен он не видит и не хранит. Новую папку создаёт [npm create](#sozdat-papku).
+`check`, `build` и `preview` работают на вашем компьютере, вход им не нужен. Остальные команды ходят в Пачку через [CLI Пачки](/guides/cli/overview) и его вход. Своего входа у `pachca-app` нет, токен он не видит и не хранит. Новую папку создаёт [npm create](#sozdat-papku). Владелец и администраторы делают почти всё то же без терминала, в [настройках приложений в Пачке](/guides/apps/settings): нужную вкладку называет столбец «В Пачке» в таблице [Команда, метод API или MCP](#komanda-metod-api-ili-mcp).
 
 ## Что понадобится
 
@@ -207,7 +207,7 @@ OLD_KEY	не объявлен в текущей версии
 
 Имя — это заглавные латинские буквы, цифры и `_`, с буквы, до 64 знаков. Значение до 4 КБ. У каждого режима свои секреты, поэтому копии `staging` их задают с `--mode staging`. Задают секрет после первого `ship`, потому что раньше приложения ещё нет. Команда завершается с кодом `0`, `1` (в том числе пустое значение), `2` (неверное имя или подкоманда) или `8`, а `Ctrl+C` при вводе значения даёт `130`.
 
-Если папки приложения под рукой нет, секрет задают из любой папки командой `npx -p @pachca/app-sdk pachca-app secret set ИМЯ --app <id>` или командой `pachca apps set-secret <id> <ИМЯ>`. Значение обе читают так же, скрыто или из потока.
+Если папки приложения под рукой нет, секрет задают из любой папки командой `npx -p @pachca/app-sdk pachca-app secret set ИМЯ --app <id>` или командой `pachca apps set-secret <id> <ИМЯ>`. Значение обе читают так же, скрыто или из потока. Без терминала однострочное значение вводят на вкладке **Секреты** в [настройках приложения](/guides/apps/settings#sekrety).
 
 ```bash
 pbpaste | npx -p @pachca/app-sdk pachca-app secret set DELIVERY_KEY --app k3x9q2m7a1bz
@@ -220,7 +220,7 @@ printf '%s' "$DELIVERY_KEY" | pachca apps set-secret k3x9q2m7a1bz DELIVERY_KEY
 
 <AppRef id="command:connector" />
 
-Настройки OAuth-клиента для [входа сотрудников во внешний сервис](/guides/apps/services#vhod-sotrudnika-vo-vneshniy-servis). Они общие для пространства: коннектор с таким именем у всех его приложений входит через один клиент. Менять их могут владелец и администраторы пространства. За подкомандами стоят методы [Список коннекторов приложения](GET /apps/{id}/connectors), [Задание OAuth-клиента коннектора](PUT /apps/{id}/connectors/{name}) и [Удаление OAuth-клиента коннектора](DELETE /apps/{id}/connectors/{name}), без папки приложения те же действия дают `pachca apps list-connectors`, `set-connector` и `delete-connector`.
+Настройки OAuth-клиента для [входа сотрудников во внешний сервис](/guides/apps/services#vhod-sotrudnika-vo-vneshniy-servis). Они общие для пространства: коннектор с таким именем у всех его приложений входит через один клиент. Менять их могут владелец и администраторы пространства, в том числе на вкладке **OAuth-коннекторы** в [настройках приложения](/guides/apps/settings#oauth-konnektory). За подкомандами стоят методы [Список коннекторов приложения](GET /apps/{id}/connectors), [Задание OAuth-клиента коннектора](PUT /apps/{id}/connectors/{name}) и [Удаление OAuth-клиента коннектора](DELETE /apps/{id}/connectors/{name}), без папки приложения те же действия дают `pachca apps list-connectors`, `set-connector` и `delete-connector`.
 
 | Подкоманда | Что делает | Куда печатает |
 | --- | --- | --- |
@@ -249,7 +249,7 @@ printf '%s' "$SENTRY_CLIENT_SECRET" | npx pachca-app connector set sentry \
 
 <AppRef id="command:edit" />
 
-Меняет сразу и без новой версии, нужен хотя бы один флаг. Название до 255 знаков, вместе с ним меняется название бота приложения, а ник бота остаётся. Иконка — это эмодзи до 16 знаков, `--icon ""` её снимает. `--listed` показывает приложение в «Обзоре», `--no-listed` убирает его оттуда. Подробнее на странице [Доступ и управление](/guides/apps/access).
+Меняет сразу и без новой версии, нужен хотя бы один флаг. Название до 255 знаков, вместе с ним меняется название бота приложения, а ник бота остаётся. Ник меняют в [настройках приложения в Пачке](/guides/apps/settings#nazvanie-nik-bota-ikonka-i-avatarka), у `edit` флага для него нет. Иконка — это эмодзи до 16 знаков, `--icon ""` её снимает. `--listed` показывает приложение в «Обзоре», `--no-listed` убирает его оттуда. Подробнее на странице [Доступ и управление](/guides/apps/access).
 
 ```text
   🚚 Доставка, в списке приложений
@@ -302,29 +302,29 @@ npm create @pachca/app@latest -- --list
 
 ## Команда, метод API или MCP
 
-За каждой командой, кроме `check`, `build` и `preview`, стоит метод API. Для чтения, создания, настроек и удаления есть ещё и [инструмент MCP](/guides/mcp/tools). Версию загружайте командой `ship`, потому что тело метода — это готовая сборка, а её делает только `pachca-app`.
+За каждой командой, кроме `check`, `build` и `preview`, стоит метод API. Для чтения, создания, настроек и удаления есть ещё и [инструмент MCP](/guides/mcp/tools). Версию загружайте командой `ship`, потому что тело метода — это готовая сборка, а её делает только `pachca-app`. Столбец «В Пачке» называет вкладку раздела **Интеграции** > **Приложения** или [настроек приложения](/guides/apps/settings), где то же делают владелец и администраторы.
 
-| Действие | `npx pachca-app` | Метод API | Инструмент MCP |
-| --- | --- | --- | --- |
-| Список приложений | нет, `pachca apps list` | [Список приложений](GET /apps) | `pachca_list_apps` |
-| Найти приложение по названию | нет, `pachca apps search` | [Поиск приложений](GET /apps/search) | `pachca_search_apps` |
-| Создать приложение | `ship` в первый раз | [Новое приложение](POST /apps) | `pachca_create_app` |
-| Узнать версию и показ в «Обзоре» | нет, `pachca apps get` | [Информация о приложении](GET /apps/{id}) | `pachca_get_app` |
-| Название, иконка, показ в «Обзоре» | `edit` | [Редактирование приложения](PUT /apps/{id}) | `pachca_update_app` |
-| Кто открывает приложение | нет, `pachca apps get-access` и `update-access` | [Аудитория по умолчанию](GET /apps/{id}/access), [Изменение аудитории по умолчанию](PUT /apps/{id}/access) | `pachca_get_app_access`, `pachca_update_app_access` |
-| Состав аудиторий функций | нет, `pachca apps list-audiences` и `update-audience` | [Список аудиторий приложения](GET /apps/{id}/audiences), [Изменение состава аудитории](PUT /apps/{id}/audiences/{name}) | `pachca_list_app_audiences`, `pachca_update_app_audience` |
-| Загрузить версию | `ship` | [Загрузка версии](POST /apps/{id}/versions) | нет |
-| Исходники текущей версии | `pull` | [Исходники приложения](GET /apps/{id}/source) | нет |
-| Журнал | `logs` | [Журнал приложения](GET /apps/{id}/logs) | `pachca_list_app_logs` |
-| Имена секретов | `secret list` | [Список секретов приложения](GET /apps/{id}/secrets) | `pachca_list_app_secrets` |
-| Задать секрет | `secret set`, без папки `pachca apps set-secret` | [Задание секрета приложения](PUT /apps/{id}/secrets/{name}) | нет |
-| Удалить секрет | `secret rm` | [Удаление секрета приложения](DELETE /apps/{id}/secrets/{name}) | нет |
-| Коннекторы | `connector list` | [Список коннекторов приложения](GET /apps/{id}/connectors) | `pachca_list_app_connectors` |
-| Задать клиент коннектора | `connector set` | [Задание OAuth-клиента коннектора](PUT /apps/{id}/connectors/{name}) | нет |
-| Удалить клиент коннектора | `connector rm` | [Удаление OAuth-клиента коннектора](DELETE /apps/{id}/connectors/{name}) | нет |
-| Удалить приложение | `delete` | [Удаление приложения](DELETE /apps/{id}) | `pachca_delete_app` |
-| Узнать, какие функции можно вызвать | нет, `pachca app-functions list` и `search` | [Список функций приложения](GET /app_functions/{app_id}), [Поиск функций приложения](GET /app_functions/{app_id}/search) | `pachca_list_app_functions`, `pachca_search_app_functions` |
-| Вызвать функцию, открытую внешнему API | нет, `pachca app-functions read` и `call` | [Вызов функции чтения](GET /app_functions/{app_id}/{fn}), [Вызов функции](POST /app_functions/{app_id}/{fn}) | `pachca_read_app_function`, `pachca_call_app_function` |
+| Действие | `npx pachca-app` | Метод API | Инструмент MCP | В Пачке |
+| --- | --- | --- | --- | --- |
+| Список приложений | нет, `pachca apps list` | [Список приложений](GET /apps) | `pachca_list_apps` | **Управление** |
+| Найти приложение по названию | нет, `pachca apps search` | [Поиск приложений](GET /apps/search) | `pachca_search_apps` | Поиск на вкладке **Управление** |
+| Создать приложение | `ship` в первый раз | [Новое приложение](POST /apps) | `pachca_create_app` | нет |
+| Узнать версию и показ в «Обзоре» | нет, `pachca apps get` | [Информация о приложении](GET /apps/{id}) | `pachca_get_app` | **Основное** и **Доступ** |
+| Название, иконка, показ в «Обзоре» | `edit` | [Редактирование приложения](PUT /apps/{id}) | `pachca_update_app` | **Основное** и **Доступ** |
+| Кто открывает приложение | нет, `pachca apps get-access` и `update-access` | [Аудитория по умолчанию](GET /apps/{id}/access), [Изменение аудитории по умолчанию](PUT /apps/{id}/access) | `pachca_get_app_access`, `pachca_update_app_access` | **Доступ** |
+| Состав аудиторий функций | нет, `pachca apps list-audiences` и `update-audience` | [Список аудиторий приложения](GET /apps/{id}/audiences), [Изменение состава аудитории](PUT /apps/{id}/audiences/{name}) | `pachca_list_app_audiences`, `pachca_update_app_audience` | **Доступ** |
+| Загрузить версию | `ship` | [Загрузка версии](POST /apps/{id}/versions) | нет | нет |
+| Исходники текущей версии | `pull` | [Исходники приложения](GET /apps/{id}/source) | нет | **Скачать код** на вкладке **Основное** |
+| Журнал | `logs` | [Журнал приложения](GET /apps/{id}/logs) | `pachca_list_app_logs` | **Основное** |
+| Имена секретов | `secret list` | [Список секретов приложения](GET /apps/{id}/secrets) | `pachca_list_app_secrets` | **Секреты** |
+| Задать секрет | `secret set`, без папки `pachca apps set-secret` | [Задание секрета приложения](PUT /apps/{id}/secrets/{name}) | нет | **Секреты** |
+| Удалить секрет | `secret rm` | [Удаление секрета приложения](DELETE /apps/{id}/secrets/{name}) | нет | **Секреты** |
+| Коннекторы | `connector list` | [Список коннекторов приложения](GET /apps/{id}/connectors) | `pachca_list_app_connectors` | **OAuth-коннекторы** |
+| Задать клиент коннектора | `connector set` | [Задание OAuth-клиента коннектора](PUT /apps/{id}/connectors/{name}) | нет | **OAuth-коннекторы** |
+| Удалить клиент коннектора | `connector rm` | [Удаление OAuth-клиента коннектора](DELETE /apps/{id}/connectors/{name}) | нет | **OAuth-коннекторы** |
+| Удалить приложение | `delete` | [Удаление приложения](DELETE /apps/{id}) | `pachca_delete_app` | **Основное** |
+| Узнать, какие функции можно вызвать | нет, `pachca app-functions list` и `search` | [Список функций приложения](GET /app_functions/{app_id}), [Поиск функций приложения](GET /app_functions/{app_id}/search) | `pachca_list_app_functions`, `pachca_search_app_functions` | **Функции** |
+| Вызвать функцию, открытую внешнему API | нет, `pachca app-functions read` и `call` | [Вызов функции чтения](GET /app_functions/{app_id}/{fn}), [Вызов функции](POST /app_functions/{app_id}/{fn}) | `pachca_read_app_function`, `pachca_call_app_function` | нет |
 
 Как найти функцию и вызвать её, сказано на странице [Внешний API и MCP](/guides/apps/external-api). Управляют приложением владелец и администраторы. Сотруднику список и поиск показывают приложения с `listed: true`, в аудиторию по умолчанию которых он входит. Владельцу и администраторам они показывают все приложения пространства. Функции приложения доступны каждому, кому оно открыто. Для чтения токену нужно право `apps:read`, для создания, настроек и удаления `apps:write`, для функций `app_functions:read` и `app_functions:use`.
 

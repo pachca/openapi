@@ -219,6 +219,31 @@ describe('preview --shots', () => {
     expect(problems('panel')).toContainEqual({ kind: 'sample', name: 'people.hello', message: 'пример сломан' });
   });
 
+  test('аудитории: виджет и экран сотрудника вне аудитории функции это заглушка и отказ not_in_audience, замечание в отчёте', async (ctx) => {
+    if (!browser) return ctx.skip();
+    const d = copy('docs-poll', 'preview-audiences');
+    patch(d, 'server/card.ts', 'import { v } from "@pachca/app-sdk/server";', 'import { audience, v } from "@pachca/app-sdk/server";\n\nexport const voters = audience({ name: "Голосующие", docs: "Кто видит опросы" });');
+    patch(d, 'server/card.ts', '  calls: ["polls.get", "polls.vote"],', '  calls: ["polls.get", "polls.vote"],\n  audiences: [voters],');
+    patch(d, 'server/polls.ts', 'import { audienceOf,', 'import { voters } from "./card";\nimport { audienceOf,');
+    patch(d, 'server/polls.ts', 'export const list = query({\n', 'export const list = query({\n  audiences: [voters],\n');
+    patch(d, 'preview.ts', 'actor: { id: "1", role: "admin" },\n  data:', 'actor: { id: "1", role: "admin", audiences: ["voters"] },\n  data:');
+    patch(d, 'preview.ts', '{ path: "/", name: "list" },', '{ path: "/", name: "list" },\n    { path: "/", name: "list-outsider", actor: { id: "6", role: "user" } },');
+    const r = await run(d, ['preview', '--shots', 'list', 'list-outsider', 'message', 'message-vote', '--view', 'panel,widget']);
+    expect(r.code, shown(r)).toBe(0);
+    const rep = report(d);
+    const notes = (name: string) => (rep.shots.find((s) => s.name === name)!.views[0] as unknown as { notes: string[] }).notes;
+    const outside = (n: string) => n.startsWith('снимок как у сотрудника вне аудитории');
+    expect(notes('list').some(outside)).toBe(false);
+    expect(notes('message').some(outside)).toBe(false);
+    expect(notes('list-outsider')).toContain('снимок как у сотрудника вне аудитории: polls.list открыта аудиториям voters, у сотрудника снимка аудиторий нет, вызов отклонён not_in_audience');
+    expect(notes('message-vote')).toContain('снимок как у сотрудника вне аудитории: виджет card.poll открыт аудиториям voters, у сотрудника снимка аудиторий нет, в чате на месте виджета заглушка');
+    // Заглушка той же высоты, что у виджета: снимок не меньше карточки
+    const message = rep.shots.find((s) => s.name === 'message')!.views[0]!;
+    const stub = rep.shots.find((s) => s.name === 'message-vote')!.views[0]!;
+    const height = (file: string) => readFileSync(join(d, file)).readUInt32BE(20);
+    expect(height(stub.file)).toBe(height(message.file));
+  });
+
   // На macOS и Windows браузеры ищутся по папкам программ, PATH их не прячет
   test.skipIf(process.platform !== 'linux')('браузера нет: код 1 и команда, которая его скачает', async () => {
     const d = copy('docs-vacations', 'preview-no-browser');

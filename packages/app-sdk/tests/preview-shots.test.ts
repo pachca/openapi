@@ -165,6 +165,20 @@ describe('выбор снимков', () => {
     await expect(shoot({ origin: ORIGIN, shooter: s, shots: planned.slice(-1), views: ['panel'] })).rejects.toThrow('--view');
   });
 
+  test('виджет вне аудитории сотрудника снимка: заглушка без замера блоков и замечание в отчёте, код 0', async () => {
+    const closed = { audiences: ['voters'], actor: [] };
+    const planned = selectShots(['card'], [], [{ name: 'card', path: '/', height: 200, fn: 'card.poll', closed }]);
+    expect(planned).toEqual([{ ...shot('card', '/'), widget: { height: 200, fn: 'card.poll', closed } }]);
+    const s = fakeShooter({ card: { widget: { problems: [], clamped: [], spare: 160 } } });
+    const r = await shoot({ origin: ORIGIN, shooter: s, shots: planned, views: ['widget'] });
+    const view = r.shots[0]!.views[0]!;
+    expect(view.problems).toEqual([]);
+    expect(view.notes).toEqual(['снимок как у сотрудника вне аудитории: виджет card.poll открыт аудиториям voters, у сотрудника снимка аудиторий нет, в чате на месте виджета заглушка']);
+    const files = previewFiles(r, { sdk: '1.2.3', mode: 'production', title: 'Опросы', hasPreview: true });
+    expect(files.report.problems).toBe(0);
+    expect(files.text).toContain('  ! снимок как у сотрудника вне аудитории: виджет card.poll');
+  });
+
   test('имя по адресу то же, что у сервера и заглушки', () => {
     expect(selectShots(['/Notes/7?tab=Done'], undefined)).toEqual([shot('notes-7', '/Notes/7?tab=Done', [], false)]);
     expect(pathSlug('/')).toBe('index');
@@ -502,6 +516,9 @@ describe('события заглушки и журнал браузера', () 
     expect(readEvent({ kind: 'download', filename: 'Отчёт.csv' })).toEqual({ note: 'скачивание Отчёт.csv: в Пачке файл сохранит Пачка, снимок только отмечает его' });
     expect(readEvent({ kind: 'download', url: '/_files/1?dl=1' })).toEqual({ note: 'скачивание /_files/1?dl=1: в Пачке файл сохранит Пачка, снимок только отмечает его' });
     expect(readEvent({ kind: 'something', message: 'новое' })).toEqual({ note: 'новое' });
+    expect(readEvent({ kind: 'audience', name: 'polls.results', audiences: ['admins', 'editors'], actor: ['voters'] })).toEqual({
+      note: 'снимок как у сотрудника вне аудитории: polls.results открыта аудиториям admins, editors, у сотрудника снимка аудитории voters, вызов отклонён not_in_audience',
+    });
     expect(readEvent({ kind: 'something' })).toEqual({});
     expect(readEvent({ type: 'missing' })).toEqual({});
     expect(readEvent(null)).toEqual({});

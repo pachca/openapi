@@ -2,7 +2,7 @@
 // Модуль выполняется и в Node (pachca-app читает снимки), и в браузере (подменный window.pachca), поэтому без DOM и Node.
 import type { Actor as FnActor, FunctionRef } from "../server.js";
 
-/** Сотрудник просмотра: как `ctx.actor`, аудитории можно не указывать (по умолчанию ни одной). */
+/** Сотрудник просмотра: как `ctx.actor`, аудитории можно не указывать (по умолчанию ни одной). Функция с `audiences` вне них отказывает `not_in_audience`. */
 export type Actor = Omit<FnActor, "audiences" | "via"> & { readonly audiences?: readonly string[]; readonly via?: FnActor["via"] };
 
 declare const PENDING: unique symbol;

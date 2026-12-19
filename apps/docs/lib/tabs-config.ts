@@ -251,7 +251,7 @@ export const APPS_SECTIONS: SidebarSection[] = [
     ],
   },
   {
-    title: 'Пачка и другие сервисы',
+    title: 'Интеграции',
     items: [
       { title: 'Бот и события', path: '/guides/apps/bot' },
       { title: 'Виджеты в сообщениях', path: '/guides/apps/widgets' },

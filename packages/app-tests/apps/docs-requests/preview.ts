@@ -1,5 +1,6 @@
 import { day, definePreview, fail, file, pending, type Actor } from "@pachca/app-sdk/preview";
 import { api } from "./_generated/api";
+import { requestBlocks, requestHeight } from "./shared/card";
 import { daysIn, isDate } from "./shared/dates";
 import { CUSTOM_EMOJI, EMOJIS, LIMITS, MODES, STARTER } from "./shared/requests";
 
@@ -220,6 +221,35 @@ function settle(id: number, userId: string, approve: boolean, comment?: string) 
   else finish(request, "approved");
 }
 
+/** Заявка как её отдаёт `requests.get`, или null, если сотруднику её не видно. Её же берёт виджет заявки. */
+const requestFor = (id: number, actor: Actor) => {
+  const request = requests.find((r) => r._id === id);
+  const route = request ? stepsOf(id) : [];
+  if (!request || (request.author !== actor.id && !isAdmin(actor) && !route.some((s) => s.userId === actor.id))) return null;
+  const pending = request.status === "pending";
+  const type = types.find((t) => t._id === request.type);
+  return {
+    ...rowOf(request),
+    mode: request.mode,
+    type: type && !type.hidden ? type._id : undefined,
+    custom: request.type === undefined,
+    steps: route.map((s) => ({
+      id: s._id,
+      userId: s.userId,
+      name: nameOf(s.userId),
+      photo: photoOf(s.userId),
+      title: person(s.userId)?.title,
+      state: s.state,
+      comment: s.comment,
+      decidedAt: s.decidedAt,
+      undelivered: s.state === "waiting" && !!s.undelivered,
+    })),
+    isAuthor: request.author === actor.id,
+    canDecide: pending && route.some((s) => s.userId === actor.id && s.state === "waiting"),
+    canReplace: pending && isAdmin(actor),
+  };
+};
+
 export default definePreview(api, {
   actor: { id: "1", role: "admin" },
   data: {
@@ -286,36 +316,16 @@ export default definePreview(api, {
         if (types.length === 0) for (const type of STARTER) types.push({ _id: nextType++, ...type, mode: "chain", approvers: [] });
       },
     },
+    card: {
+      request: ({ id }, { actor }) => {
+        const request = requestFor(id, actor);
+        return request ? { blocks: requestBlocks(request) } : notFound();
+      },
+    },
     requests: {
       mine: (_args, { actor }) => requests.filter((r) => r.author === actor.id).sort((a, b) => b._creationTime - a._creationTime).map(rowOf),
       all: (_args, { actor }) => (isAdmin(actor) ? [...requests].sort((a, b) => b._creationTime - a._creationTime).map(rowOf) : notAdmin()),
-      get: ({ id }, { actor }) => {
-        const request = requests.find((r) => r._id === id);
-        const route = request ? stepsOf(id) : [];
-        if (!request || (request.author !== actor.id && !isAdmin(actor) && !route.some((s) => s.userId === actor.id))) return notFound();
-        const pending = request.status === "pending";
-        const type = types.find((t) => t._id === request.type);
-        return {
-          ...rowOf(request),
-          mode: request.mode,
-          type: type && !type.hidden ? type._id : undefined,
-          custom: request.type === undefined,
-          steps: route.map((s) => ({
-            id: s._id,
-            userId: s.userId,
-            name: nameOf(s.userId),
-            photo: photoOf(s.userId),
-            title: person(s.userId)?.title,
-            state: s.state,
-            comment: s.comment,
-            decidedAt: s.decidedAt,
-            undelivered: s.state === "waiting" && !!s.undelivered,
-          })),
-          isAuthor: request.author === actor.id,
-          canDecide: pending && route.some((s) => s.userId === actor.id && s.state === "waiting"),
-          canReplace: pending && isAdmin(actor),
-        };
-      },
+      get: ({ id }, { actor }) => requestFor(id, actor) ?? notFound(),
       create: (args, { actor }) => {
         const text = args.text?.trim() || undefined;
         let fields: Pick<Request, "type" | "title" | "emoji" | "startsOn" | "endsOn" | "sum" | "mode">;
@@ -425,5 +435,10 @@ export default definePreview(api, {
     { path: "/requests", name: "loading", data: { requests: { mine: pending } } },
     { path: "/requests", name: "error", data: { requests: { mine: fail("forbidden", "Заявки доступны только сотрудникам", 403) } } },
     { path: "/requests", name: "employee", actor: { id: "6", role: "user" } }, // без вкладок «Все заявки» и «Настройки»
+  ],
+  // Одно сообщение бота с заявкой у согласующего и у автора
+  widgets: [
+    { fn: api.card.request, args: { id: 7 }, height: requestHeight({ steps: [], text: "Свадьба сестры, вернусь к запуску" }, true), path: "/inbox/7", name: "request-approver", actor: { id: "1", role: "admin" } },
+    { fn: api.card.request, args: { id: 7 }, height: requestHeight({ steps: [{ userId: "1", state: "waiting" }, { userId: "8", state: "queued" }] }, false), path: "/inbox/7", name: "request-author", actor: { id: "5", role: "user" } },
   ],
 });

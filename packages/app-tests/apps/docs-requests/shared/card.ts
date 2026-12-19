@@ -35,8 +35,8 @@ export function requestBlocks(r: Data): WidgetBlock[] {
         type: "row",
         gap: 8,
         blocks: [
-          { type: "button", text: "Согласовать", variant: "primary", action: { fn: api.approvals.decide, args: { request: r.id, approve: true } }, confirm: "Согласовать заявку?" },
-          { type: "button", text: "Отклонить", variant: "secondary", path: `/inbox/${r.id}` },
+          { type: "button", text: "Согласовать", variant: "primary", size: "sm", action: { fn: api.approvals.decide, args: { request: r.id, approve: true } }, confirm: "Согласовать заявку?" },
+          { type: "button", text: "Отклонить", variant: "secondary", size: "sm", path: `/inbox/${r.id}` },
         ],
       },
     ];

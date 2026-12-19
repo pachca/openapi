@@ -30,7 +30,7 @@ The person may not be a developer. Speak of screens, records and who sees what. 
 | The task needs | Take |
 | --- | --- |
 | Records colleagues create, change and see later, on a screen; approval by a button in a chat too | An app |
-| A poll, a request with «Согласовать» or the numbers of the day right inside a chat message, each colleague seeing their own | An app with a `widget` function |
+| A request with «Согласовать», the numbers of the day or a poll right inside a chat message, each colleague seeing their own | An app with a `widget` function |
 | Only commands, messages, buttons, forms in a chat or a job on a schedule, and no server of one's own | An app with a stub page instead of a screen |
 | A screen where colleagues ask a model and keep the answers; numbers the team keeps reopening or filling | An app |
 | A form or buttons whose answer goes to the person's own server; notifications from a service | `pachca-bots` |
@@ -62,7 +62,7 @@ Take them in order, one at a time. Each ends with a result you can check. Missin
 
 **1. Check that it can be done.** Read <https://dev.pachca.com/guides/apps/capabilities.md>. Something from «Чего приложение не умеет» goes into your first answer together with the replacement from the same row. Two that come up often: Pachca has no field «руководитель» (the app keeps who approves whom), and notifications are messages of the app's bot.
 
-**2. Answer once and agree.** One short message in the person's language: what they get (name, main screen, who sees and who changes), which ready app it starts from, at most three questions with a default in each, the look, what happens next. «Давай» must be a full answer. When the app writes to a chat about a record (a poll, a request to approve, a summary), name in «what they get» that the message carries a widget: colleagues vote, approve and see the numbers without leaving the chat. Questions, defaults and a worked answer: [first-version.md](references/first-version.md). Nobody can answer (an unattended run): take the defaults, stop before step 7 and list them.
+**2. Answer once and agree.** One short message in the person's language: what they get (name, main screen, who sees and who changes), which ready app it starts from, at most three questions with a default in each, the look, what happens next. «Давай» must be a full answer. When the app writes to a chat about a record (a request to approve, a summary, a poll), name in «what they get» that the message carries a widget: colleagues vote, approve and see the numbers without leaving the chat. Questions, defaults and a worked answer: [first-version.md](references/first-version.md). Nobody can answer (an unattended run): take the defaults, stop before step 7 and list them.
 
 The look is one line of that message: Pachca's design system, recommended, or their own style; no answer means Pachca's design system, and what each answer changes is in `pachca-apps-design`. That is for a work tool. A game or another app whose point is its own picture gets its own interface without the question: say so in that line.
 

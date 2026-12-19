@@ -6,7 +6,7 @@ import { CATEGORIES, COLUMNS, FIRST_COLUMN } from "./shared/board";
 const people = new Map([
   ["1", "Мария Белова"],
   ["2", "Константин Александрович Преображенский-Оболенский"],
-  ["3", "Ия Ли"],
+  ["3", "Лев Ковалёв"],
   ["4", "Анна Смирнова"],
   ["5", "Тимур Галиев"],
 ]);
@@ -18,7 +18,7 @@ const isAdmin = (actor: Actor) => actor.role === "owner" || actor.role === "admi
 const ago = (hours: number) => Date.now() - hours * 3_600_000;
 
 let next = 9;
-/** Все три колонки, длинное название, сумма в миллион и в сто рублей. Заявка Ии Ли в «Новых»: её она может убрать сама. */
+/** Все три колонки, длинное название, сумма в миллион и в сто рублей. Заявка Льва Ковалёва в «Новых»: её он может убрать сам. */
 const requests: { _id: number; _creationTime: number; title: string; sum: number; category: string; comment?: string; status: string; chat?: number; author: string }[] = [
   { _id: 8, _creationTime: ago(1), title: "Ноутбук для дизайнера", sum: 189_990, category: "hardware", comment: "Договорились о рассрочке на три месяца, ждём счёт от поставщика", status: "new", chat: 1, author: "3" },
   {

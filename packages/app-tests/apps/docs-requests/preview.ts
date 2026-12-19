@@ -108,7 +108,7 @@ sample({ _id: 6, author: "1", title: "Сменить тариф телефони
   ["7", "waiting"],
   ["4", "waiting"],
 ]);
-sample({ _id: 7, author: "5", type: 1, title: "Отпуск", emoji: "🌴", text: "Свадьба сестры, вернусь к запуску", startsOn: day(20), endsOn: day(26), mode: "chain", status: "pending" }, 3, [
+sample({ _id: 7, author: "5", type: 1, title: "Отпуск", emoji: "🌴", text: "Свадьба сестры в Казани, билеты уже купил. Задачи на эти дни передал Ие Ли", startsOn: day(20), endsOn: day(26), mode: "chain", status: "pending" }, 3, [
   ["1", "waiting"],
   ["8", "queued"],
 ]);
@@ -438,7 +438,7 @@ export default definePreview(api, {
   ],
   // Одно сообщение бота с заявкой у согласующего и у автора
   widgets: [
-    { fn: api.card.request, args: { id: 7 }, height: requestHeight({ steps: [], text: "Свадьба сестры, вернусь к запуску" }, true), path: "/inbox/7", name: "request-approver", actor: { id: "1", role: "admin" } },
+    { fn: api.card.request, args: { id: 7 }, height: requestHeight({ steps: [], text: "Свадьба сестры в Казани, билеты уже купил. Задачи на эти дни передал Ие Ли" }, true), path: "/inbox/7", name: "request-approver", actor: { id: "1", role: "admin" } },
     { fn: api.card.request, args: { id: 7 }, height: requestHeight({ steps: [{ userId: "1", state: "waiting" }, { userId: "8", state: "queued" }] }, false), path: "/inbox/7", name: "request-author", actor: { id: "5", role: "user" } },
   ],
 });

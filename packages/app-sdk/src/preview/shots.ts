@@ -19,6 +19,7 @@ import {
   type Target,
 } from './measure.js';
 import {
+  audienceNote,
   countProblems,
   PREVIEW_DIR,
   reportText,
@@ -55,8 +56,8 @@ export interface PlannedShot {
   fromFile: boolean;
   /** Имя в preview.ts, когда снимок файла переименован из-за совпадения с адресом: сервер знает снимок под ним. */
   source?: string;
-  /** Виджет сообщения: карточка этой высоты вместо экрана. */
-  widget?: { readonly height: number };
+  /** Виджет сообщения: карточка этой высоты вместо экрана. `closed`: сотрудник снимка вне аудиторий функции, на месте виджета заглушка. */
+  widget?: { readonly height: number; readonly fn?: string; readonly closed?: { readonly audiences: readonly string[]; readonly actor: readonly string[] } };
 }
 
 /**
@@ -66,10 +67,13 @@ export interface PlannedShot {
 export function selectShots(
   targets: readonly string[],
   shots: readonly ShotSpec[] | undefined,
-  widgets: readonly { readonly name: string; readonly path: string; readonly height: number }[] = [],
+  widgets: readonly { readonly name: string; readonly path: string; readonly height: number; readonly fn?: string; readonly closed?: { readonly audiences: readonly string[]; readonly actor: readonly string[] } }[] = [],
 ): PlannedShot[] {
   const screens = (shots ?? []).map((s): PlannedShot => ({ name: s.name ?? pathSlug(s.path), path: s.path, click: [...(s.click ?? [])], fromFile: true }));
-  const cards = widgets.map((w): PlannedShot => ({ name: w.name, path: w.path, click: [], fromFile: true, widget: { height: w.height } }));
+  const cards = widgets.map((w): PlannedShot => ({
+    name: w.name, path: w.path, click: [], fromFile: true,
+    widget: { height: w.height, ...(w.fn === undefined ? {} : { fn: w.fn }), ...(w.closed ? { closed: w.closed } : {}) },
+  }));
   if (targets.length === 0) return [...(screens.length ? screens : [{ name: 'index', path: '/', click: [], fromFile: false }]), ...cards];
   const own = [...screens, ...cards];
   const out: PlannedShot[] = [];
@@ -111,6 +115,8 @@ export function readEvent(raw: unknown): Read {
       return { problem: { kind: 'refused', name: e.name, code: e.code } };
     case 'csp':
       return { problem: { kind: 'csp', directive: e.directive, blocked: e.blocked } };
+    case 'audience':
+      return { note: audienceNote(e.name, e.audiences, e.actor, false) };
     case 'unanswered':
       return { unanswered: { name: e.name, kind: e.fn } };
     case 'optimistic':
@@ -424,7 +430,8 @@ async function shootView(
         m = await page.evaluate<Measured>(measureExpression());
       }
       layout.push(...m.problems);
-      if (card) {
+      if (card?.closed) view.notes.push(audienceNote(card.fn ?? job.shot.name, card.closed.audiences, card.closed.actor, true));
+      else if (card) {
         const w = await page.evaluate<MeasuredWidget>(MEASURE_WIDGET_EXPRESSION);
         layout.push(...w.problems);
         for (const t of w.clamped) view.notes.push(`обрезано по числу строк: «${t}»`);

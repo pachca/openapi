@@ -8,7 +8,7 @@ import { check, type CheckOptions, type CheckResult } from '../build/index.js';
 import { isFile, walk } from '../build/files.js';
 import { BuildError, bundleError, buildFront, envDefine, nodeBundle, refuseStatic } from '../build/internal.js';
 import { CliError, EXIT } from '../cli/io.js';
-import { pathSlug, widgetName, type Kind, type Kinds } from './bridge.js';
+import { outsideAudience, pathSlug, widgetName, type Audiences, type Kind, type Kinds } from './bridge.js';
 import { shiftClock } from './clock.js';
 import { SHOT_COOKIE } from './server.js';
 import { SHOT_NAME } from './shots.js';
@@ -32,6 +32,8 @@ export interface PreviewWidget {
   readonly height: number;
   readonly path: string;
   readonly time?: string;
+  /** Сотрудник снимка не входит ни в одну аудиторию функции: в чате вместо виджета заглушка. Аудитории функции и сотрудника. */
+  readonly closed?: { readonly audiences: readonly string[]; readonly actor: readonly string[] };
 }
 
 export interface PreviewSite {
@@ -47,6 +49,8 @@ export interface PreviewSite {
   readonly widgets: readonly PreviewWidget[];
   /** Функции, которые зовёт клиент, и их вид. */
   readonly kinds: Kinds;
+  /** Аудитории функций, у которых есть `audiences`. */
+  readonly audiences: Audiences;
   /** Сколько функций у приложения (все виды). */
   readonly functions: number;
   /** Хосты browser.ts в нижнем регистре: их разрешает CSP, как в Пачке. */
@@ -145,7 +149,14 @@ function readShots(value: unknown): PreviewShot[] {
 }
 
 /** Виджеты из preview.ts. `taken` это имена снимков: адрес и файл у снимка и виджета общие. */
-function readWidgets(value: unknown, kinds: Kinds, taken: readonly string[]): PreviewWidget[] {
+/** Аудитории сотрудника из `actor` снимка или общего, без него ни одной. */
+function actorAudiences(own: unknown, common: unknown): readonly string[] {
+  const actor = (own ?? common) as { audiences?: unknown } | undefined;
+  const list = actor?.audiences;
+  return Array.isArray(list) ? list.filter((a): a is string => typeof a === 'string') : [];
+}
+
+function readWidgets(value: unknown, kinds: Kinds, audiences: Audiences, taken: readonly string[]): PreviewWidget[] {
   const bad = (text: string) => new BuildError(`preview.ts: ${text}`);
   const list = (value as { widgets?: unknown }).widgets;
   if (list === undefined) return [];
@@ -153,7 +164,7 @@ function readWidgets(value: unknown, kinds: Kinds, taken: readonly string[]): Pr
   const seen = new Set(taken);
   return list.map((raw: unknown, i) => {
     const where = `виджет ${i + 1}`;
-    const w = (typeof raw === 'object' && raw !== null ? raw : {}) as { fn?: { _name?: unknown }; args?: unknown; height?: unknown; path?: unknown; name?: unknown; time?: unknown };
+    const w = (typeof raw === 'object' && raw !== null ? raw : {}) as { fn?: { _name?: unknown }; args?: unknown; height?: unknown; path?: unknown; name?: unknown; time?: unknown; actor?: unknown };
     const fn = w.fn?._name;
     if (typeof fn !== 'string' || kinds[fn] !== 'widget') throw bad(`${where}: fn это функция widget, например api.card.poll`);
     if (w.name !== undefined && (typeof w.name !== 'string' || !SHOT_NAME.test(w.name)))
@@ -167,7 +178,10 @@ function readWidgets(value: unknown, kinds: Kinds, taken: readonly string[]): Pr
     const why = typeof path === 'string' ? pathError(path) : 'path это адрес экрана с /';
     if (why) throw bad(`${where}: ${why}`);
     if (w.time !== undefined && (typeof w.time !== 'string' || !TIME.test(w.time))) throw bad(`${where}: ${BAD_TIME}`);
-    return { name, fn, args: w.args ?? {}, height: height as number, path: path as string, ...(w.time === undefined ? {} : { time: w.time as string }) };
+    const own = Object.hasOwn(audiences, fn) ? audiences[fn] : undefined;
+    const actor = actorAudiences(w.actor, (value as { actor?: unknown }).actor);
+    const closed = outsideAudience(own, actor) ? { closed: { audiences: [...own!], actor: [...actor] } } : {};
+    return { name, fn, args: w.args ?? {}, height: height as number, path: path as string, ...(w.time === undefined ? {} : { time: w.time as string }), ...closed };
   });
 }
 
@@ -175,7 +189,7 @@ function readWidgets(value: unknown, kinds: Kinds, taken: readonly string[]): Pr
 export const previewCheck = (dir: string, options: SiteOptions = {}): Promise<CheckResult> => check(dir, { ...options, functions: true });
 
 /** Шаг 2: экраны, примеры и подменный window.pachca. `functions` из результата проверки. */
-export async function previewBuild(dir: string, functions: Readonly<Record<string, { kind: string }>>, options: SiteOptions = {}): Promise<PreviewSite> {
+export async function previewBuild(dir: string, functions: Readonly<Record<string, { kind: string; audiences?: readonly string[] }>>, options: SiteOptions = {}): Promise<PreviewSite> {
   dir = resolve(dir);
   const mode = options.mode ?? 'production';
   const log = options.log ?? (() => {});
@@ -207,7 +221,12 @@ export async function previewBuild(dir: string, functions: Readonly<Record<strin
   let shots: PreviewShot[] = [];
   let widgets: PreviewWidget[] = [];
   const kinds: Record<string, Kind> = {};
-  for (const [name, f] of Object.entries(functions)) if ((KINDS as readonly string[]).includes(f.kind)) kinds[name] = f.kind as Kind;
+  const audiences: Record<string, readonly string[]> = {};
+  for (const [name, f] of Object.entries(functions)) {
+    if (!(KINDS as readonly string[]).includes(f.kind)) continue;
+    kinds[name] = f.kind as Kind;
+    if (f.audiences?.length) audiences[name] = [...f.audiences];
+  }
   const times: Record<string, string> = {};
   if (hasPreview) {
     const mod = await nodeBundle(dir, previewFile, join(out, 'preview.mjs'), define, [], [refuseServer(dir)]).catch((e: unknown) => {
@@ -215,7 +234,7 @@ export async function previewBuild(dir: string, functions: Readonly<Record<strin
       throw new BuildError(text.startsWith('preview.ts') ? text : `preview.ts: ${text}`);
     });
     shots = readShots(mod.default);
-    widgets = readWidgets(mod.default, kinds, shots.map((s) => s.name));
+    widgets = readWidgets(mod.default, kinds, audiences, shots.map((s) => s.name));
     const common = readTime(mod.default);
     if (common) times[''] = common;
     for (const s of [...shots, ...widgets]) if (s.time) times[s.name] = s.time;
@@ -224,7 +243,7 @@ export async function previewBuild(dir: string, functions: Readonly<Record<strin
   const entry =
     `import { install } from ${JSON.stringify(sibling('bridge'))};\n` +
     (hasPreview ? `import preview from ${JSON.stringify(previewFile)};\n` : 'const preview = undefined;\n') +
-    `install(preview, ${JSON.stringify(kinds)}, ${JSON.stringify({ browserHosts })});\n`;
+    `install(preview, ${JSON.stringify(kinds)}, ${JSON.stringify({ browserHosts, audiences })});\n`;
   const browser = { bundle: true, format: 'iife', platform: 'browser', target: 'es2022', write: false, logLevel: 'silent', legalComments: 'none' } as const;
   const sdk = await esbuild({
     ...browser, stdin: { contents: entry, resolveDir: dir, sourcefile: 'pachca-preview.js', loader: 'js' }, absWorkingDir: dir, define,
@@ -257,7 +276,7 @@ export async function previewBuild(dir: string, functions: Readonly<Record<strin
   }
   const title = /<title[^>]*>([^<]*)<\/title>/i.exec(files.get('index.html')?.toString('utf8') ?? '')?.[1]?.trim();
   return {
-    dir, mode, title: title ? decode(title) : basename(dir), hasPreview, stub: !existsSync(join(dir, 'index.html')), shots, widgets, kinds, functions: Object.keys(functions).length, browserHosts, devices,
+    dir, mode, title: title ? decode(title) : basename(dir), hasPreview, stub: !existsSync(join(dir, 'index.html')), shots, widgets, kinds, audiences, functions: Object.keys(functions).length, browserHosts, devices,
     sdk: clock + sdk.outputFiles[0]!.text, stand: stand.outputFiles[0]!.text, files, maps,
     ...(card ? { widgetPage: { js: built('.js'), css: built('.css') + WIDGET_CSS } } : {}),
   };

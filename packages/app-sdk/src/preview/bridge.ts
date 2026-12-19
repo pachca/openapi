@@ -19,6 +19,12 @@ import { parseControls } from "./host-controls.js";
 export type Kind = "query" | "mutation" | "action" | "job" | "widget";
 /** Вид каждой функции приложения, которую зовёт клиент: `{ "vacations.add": "mutation", … }`. */
 export type Kinds = Readonly<Record<string, Kind>>;
+/** Аудитории функций, у которых есть `audiences`: `{ "polls.results": ["admins"] }`. Функции без поля открыты всем. */
+export type Audiences = Readonly<Record<string, readonly string[]>>;
+
+/** Сотрудник с этими аудиториями не входит ни в одну аудиторию функции: платформа отказывает ему `not_in_audience`. */
+export const outsideAudience = (fn: readonly string[] | undefined, actor: readonly string[]): boolean =>
+  !!fn?.length && !fn.some((a) => actor.includes(a));
 
 /** Событие просмотра: отчёт `--shots` и строки в терминале `preview`. */
 export type PreviewEvent =
@@ -28,6 +34,8 @@ export type PreviewEvent =
   | { readonly kind: "sample"; readonly name: string; readonly message: string }
   /** Вызов, который Пачка отклонила бы: нет такой функции или вызвана не тем методом. */
   | { readonly kind: "refused"; readonly name: string; readonly code: "unknown_function" | "method_not_allowed" }
+  /** Вызов функции, в аудитории которой нет сотрудника снимка: отказ not_in_audience, как в Пачке. Это не ошибка, а вид снимка. */
+  | { readonly kind: "audience"; readonly name: string; readonly audiences: readonly string[]; readonly actor: readonly string[] }
   /** Нарушение CSP: ресурс с хоста не из browser.ts, inline-код. */
   | { readonly kind: "csp"; readonly directive: string; readonly blocked: string }
   /** Мутация, действие или задание без примера: ответ undefined (у задания success с result null). */
@@ -51,6 +59,8 @@ export interface StandInEnv {
   save?: (target: string | Blob, filename: string | undefined) => void;
   /** Адрес страницы: от него проверяется адрес скачивания. */
   href?: () => string;
+  /** Аудитории функций: вызов функции вне аудиторий сотрудника снимка отклоняется `not_in_audience`. */
+  audiences?: Audiences;
 }
 
 export interface StandIn {
@@ -270,9 +280,16 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
       emit({ kind: "refused", name, code: "unknown_function" }, `refused\0${name}`);
       return new FunctionError(404, "unknown_function", `Функции ${name} нет в приложении`);
     }
-    if (allowed.includes(kind)) return undefined;
+    if (allowed.includes(kind)) return closed(name);
     emit({ kind: "refused", name, code: "method_not_allowed" }, `refused\0${name}`);
     return new FunctionError(405, "method_not_allowed", `${name} это ${kind}: так её не вызвать`);
+  };
+  /** Отказ платформы сотруднику вне аудиторий функции (contract/errors.json, function.not_in_audience). */
+  const closed = (name: string): FunctionError | undefined => {
+    const own = env.audiences && Object.hasOwn(env.audiences, name) ? env.audiences[name] : undefined;
+    if (!outsideAudience(own, actor.audiences)) return undefined;
+    emit({ kind: "audience", name, audiences: [...own!], actor: [...actor.audiences] }, `audience\0${name}`);
+    return new FunctionError(403, "not_in_audience", `функция ${name} доступна только своим аудиториям`);
   };
   const unanswered = (name: string, fn: "mutation" | "action" | "job") => emit({ kind: "unanswered", name, fn }, `unanswered\0${name}`);
 
@@ -632,6 +649,8 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
 export interface InstallOptions {
   /** Хосты browser.ts: их разрешает CSP страницы, как в Пачке. */
   browserHosts?: readonly string[];
+  /** Аудитории функций из их объявлений: вызов вне аудиторий сотрудника снимка отклоняется, как в Пачке. */
+  audiences?: Audiences;
   /** `serve`: экраны в браузере автора (события в терминал, ссылки и скачивание работают). `shots`: снимки. По умолчанию из data-mode тега скрипта. */
   mode?: "serve" | "shots";
 }
@@ -775,6 +794,7 @@ export function install(preview: AnyPreview | undefined, kinds: Kinds, options: 
     onEvent: send,
     save: serve ? save : undefined,
     href: () => win.location.href,
+    audiences: options.audiences,
   });
   void options.browserHosts;
 

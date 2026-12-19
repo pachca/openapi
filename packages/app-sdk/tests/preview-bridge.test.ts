@@ -1,7 +1,8 @@
 // Подменный window.pachca без DOM: правила вызовов как у клиента Пачки (ключ подписки, слои, отказы, задания, файлы).
 import { describe, expect, test } from "vitest";
 import type { FunctionRef, OptimisticStore } from "../src/index.ts";
-import { createStandIn, FunctionError, pathSlug, type Kinds, type PreviewEvent } from "../src/preview/bridge.ts";
+import { readFileSync } from "node:fs";
+import { createStandIn, FunctionError, outsideAudience, pathSlug, type Kinds, type PreviewEvent } from "../src/preview/bridge.ts";
 import { fail, pending } from "../src/preview/index.ts";
 import { AppError } from "../src/server.ts";
 
@@ -368,4 +369,67 @@ test("виджет: ответ своего снимка поверх общих
   expect(await open("mine").action(ref("card.note"), { id: 1 })).toEqual(block("свой 7"));
   await expect(open("card-note").action(ref("card.empty"), {})).rejects.toMatchObject({ code: "preview_missing" });
   expect(events.filter((e) => e.kind === "missing")).toEqual([expect.objectContaining({ kind: "missing", name: "card.empty" })]);
+});
+
+describe("аудитории функций", () => {
+  const errors = JSON.parse(readFileSync(new URL("../contract/errors.json", import.meta.url), "utf8")) as { function: Record<string, number> };
+  const audiences = { "notes.list": ["editors"], "notes.add": ["editors", "admins"], "card.note": ["voters"] };
+  const preview = {
+    data: { notes: { list: () => [{ _id: 1 }], add: () => 2, search: () => [] }, card: { note: () => ({ blocks: [] }) } },
+    actor: { id: "1", role: "admin" as const, audiences: ["admins"] },
+    shots: [{ path: "/" as const, name: "outsider", actor: { id: "2", role: "user" as const } }, { path: "/" as const, name: "editor", actor: { id: "3", role: "user" as const, audiences: ["editors"] } }],
+  };
+  const open = (shot?: string) => {
+    const events: PreviewEvent[] = [];
+    const s = createStandIn(preview as never, KINDS, { shot, audiences, onEvent: (e) => void events.push(e) });
+    return { p: s.pachca, events };
+  };
+
+  test("вне аудитории: отказ not_in_audience со статусом из contract/errors.json и одно событие audience на функцию", async () => {
+    const { p, events } = open("outsider");
+    const refused = await caught(p.query(ref("notes.list"), {}));
+    expect(refused).toBeInstanceOf(p.FunctionError);
+    expect(refused).toMatchObject({ code: "not_in_audience", status: errors.function.not_in_audience });
+    expect(await caught(p.mutation(ref("notes.add"), {}))).toMatchObject({ code: "not_in_audience", status: 403 });
+    const failed: FunctionError[] = [];
+    p.subscribe(ref("notes.list"), {}, () => {}, { onError: (e) => failed.push(e) });
+    await tick();
+    expect(failed[0]?.code).toBe("not_in_audience");
+    expect(events.filter((e) => e.kind === "audience")).toEqual([
+      { kind: "audience", name: "notes.list", audiences: ["editors"], actor: [] },
+      { kind: "audience", name: "notes.add", audiences: ["editors", "admins"], actor: [] },
+    ]);
+    // Функции без audiences открыты всем, кто видит приложение
+    expect(await p.action(ref("notes.search"), {})).toEqual([]);
+  });
+
+  test("в аудитории или без audiences у функции: вызов как обычно; общий actor действует, пока у снимка нет своего", async () => {
+    expect(await open("editor").p.query(ref("notes.list"), {})).toEqual([{ _id: 1 }]);
+    const common = open();
+    expect(await common.p.mutation(ref("notes.add"), {})).toBe(2);
+    expect(await caught(common.p.query(ref("notes.list"), {}))).toMatchObject({ code: "not_in_audience" });
+    const all = createStandIn(preview as never, KINDS, { shot: "outsider" }).pachca;
+    expect(await all.query(ref("notes.list"), {})).toEqual([{ _id: 1 }]);
+  });
+
+  test("кнопка виджета зовёт функцию вне аудитории: тот же отказ, что с экрана", async () => {
+    const { p, events } = open("outsider");
+    const fromWidget = { _name: "notes.add", fromWidget: true } as unknown as FunctionRef<"action", unknown, unknown>;
+    expect(await caught(p.action(fromWidget, {}))).toMatchObject({ code: "not_in_audience", status: 403 });
+    expect(await caught(p.action(ref("card.note"), {}))).toMatchObject({ code: "not_in_audience" });
+    expect(events.map((e) => e.kind)).toEqual(["audience", "audience"]);
+  });
+
+  test("неизвестная функция и не тот метод отказывают раньше аудитории", async () => {
+    const { p } = open("outsider");
+    expect(await caught(p.query(ref("nope.list"), {}))).toMatchObject({ code: "unknown_function" });
+    expect(await caught(p.query(ref("notes.add"), {}))).toMatchObject({ code: "method_not_allowed" });
+  });
+
+  test("outsideAudience: без audiences у функции открыта, иначе нужна хотя бы одна общая", () => {
+    expect(outsideAudience(undefined, [])).toBe(false);
+    expect(outsideAudience([], [])).toBe(false);
+    expect(outsideAudience(["a"], [])).toBe(true);
+    expect(outsideAudience(["a", "b"], ["b"])).toBe(false);
+  });
 });

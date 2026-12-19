@@ -6,6 +6,7 @@ import type { PreviewEvent } from '../src/preview/bridge.ts';
 import { appCsp } from '../src/preview/csp.ts';
 import { PortBusyError, previewServer, themed, withScript, type PreviewServer } from '../src/preview/server.ts';
 import type { PreviewSite } from '../src/preview/site.ts';
+import { WIDGET_CSS, WIDGET_ENTRY, widgetPage } from '../src/preview/widget-page.ts';
 
 const HTML = `<!doctype html>
 <html lang="ru">
@@ -23,7 +24,7 @@ const site: PreviewSite = {
   shots: [{ name: 'notes', path: '/notes', click: [] }, { name: 'home', path: '/?tab=1', click: ['Добавить'] }],
   widgets: [{ name: 'card', fn: 'notes.card', args: { id: 1 }, height: 320, path: '/notes/1' }],
   widgetPage: { js: '/* widget */', css: '/* css */' },
-  kinds: { 'notes.list': 'query' }, functions: 1, browserHosts: ['tiles.example.com'], devices: [],
+  kinds: { 'notes.list': 'query' }, audiences: {}, functions: 1, browserHosts: ['tiles.example.com'], devices: [],
   sdk: '/* sdk */', stand: '/* stand */',
   files: new Map([['index.html', Buffer.from(HTML)], ['assets/app.js', Buffer.from('console.log(1)')], ['logo.svg', Buffer.from('<svg/>')]]),
   maps: new Map([['assets/app.js.map', '{}']]),
@@ -208,6 +209,13 @@ describe('защита', () => {
     const stand = (await call(s.port, '/_pachca/stand/')).body;
     expect(stand).toContain('id="widget-width" type="range" min="260" max="380"');
     expect(stand).toContain('data-widget="card" title="card" width="412" height="352"');
+  });
+
+  test('виджет вне аудитории сотрудника снимка: страница просит заглушку той же высоты, функцию не зовёт', () => {
+    const page = widgetPage({ name: 'card', fn: 'notes.card', args: {}, height: 320, path: '/', closed: { audiences: ['voters'], actor: [] } });
+    expect(page).toContain('{&#34;fn&#34;:&#34;notes.card&#34;,&#34;args&#34;:{},&#34;height&#34;:320,&#34;closed&#34;:true}');
+    expect(WIDGET_ENTRY).toContain('if (closed) {');
+    expect(WIDGET_CSS).toContain('#widget[data-closed]');
   });
 
   test('405 на PUT, 421 на чужой Host, слушает только 127.0.0.1', async () => {

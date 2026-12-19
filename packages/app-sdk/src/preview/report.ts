@@ -116,6 +116,17 @@ export function problemLine(p: Problem, width: number): string {
   }
 }
 
+/**
+ * Снимок как у сотрудника вне аудитории: функция с `audiences`, в которых его нет. Пачка отказывает такому вызову
+ * `not_in_audience`, а вместо виджета в чате показывает заглушку. Это замечание, а не проблема: так и задумано.
+ */
+export function audienceNote(name: string, audiences: readonly string[], actor: readonly string[], widget: boolean): string {
+  const who = `у сотрудника снимка ${actor.length ? `аудитории ${actor.join(', ')}` : 'аудиторий нет'}`;
+  return widget
+    ? `снимок как у сотрудника вне аудитории: виджет ${name} открыт аудиториям ${audiences.join(', ')}, ${who}, в чате на месте виджета заглушка`
+    : `снимок как у сотрудника вне аудитории: ${name} открыта аудиториям ${audiences.join(', ')}, ${who}, вызов отклонён not_in_audience`;
+}
+
 /** «в цвете пространства 155,0.15,0.56 (оттенок, насыщенность, светлота)» для отчёта и терминала. */
 export const spaceText = (s: SpaceColor) => `в цвете пространства ${s.hue},${s.chroma},${s.lightness} (оттенок, насыщенность, светлота)`;
 

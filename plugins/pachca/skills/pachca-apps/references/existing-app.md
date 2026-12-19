@@ -26,6 +26,7 @@
 - An upload stops the windows colleagues have open: a bar offers **Перезагрузить**, nothing is saved from there any more, and unsaved input can only be copied before pressing it. Gather edits into one upload and offer a quiet hour.
 - After the upload: commit with `.pachca-app.json`, one line on what changed, a post to colleagues only if they must act or will be surprised.
 - «Сделай в нашем стиле», «верни как в Пачке», «сделай удобным на телефоне»: the screens and the look → `pachca-apps-design`. The way to colleagues stays the one above. A whole new look is worth a copy: the person compares the two.
+- «Покажи опрос прямо в чате», «согласовывать бы не выходя из чата», «добавь виджет»: a `widget` function and the field `widget` on the bot's message about the record, the way above. Its blocks go into `shared/`, its sample into `widgets` of `preview.ts`, the shots show the card in both widths: <https://dev.pachca.com/guides/apps/widgets.md>. A message sent before keeps its text without a widget: give it one by editing the message with `widget`.
 - «Верни как было»: the previous code goes up as the next version, «Вернуть прежний код» at <https://dev.pachca.com/guides/apps/versions.md>. The records stay as they are. No history: say it and repair forward.
 
 ## A new field, and records that already exist

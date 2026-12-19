@@ -1,6 +1,7 @@
 import { PachcaError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
+import { requestHeight } from "../shared/card";
 import { facts, STATUSES } from "../shared/requests";
 
 type Card = { title: string; emoji: string; text?: string; startsOn?: string; endsOn?: string; sum?: number };
@@ -11,9 +12,9 @@ const card = (r: Card): string =>
 
 const RETRY_MS = 60_000;
 
-/** Заявка дошла до согласующего: личное сообщение с кнопками. */
+/** Заявка дошла до согласующего: личное сообщение с виджетом заявки, в нём кнопки решения. Текст остаётся для уведомления и поиска. */
 export const ask = internalAction({
-  docs: "Пишет согласующему о заявке с кнопками; если Пачка просит подождать, повторяет позже",
+  docs: "Пишет согласующему о заявке с виджетом, где её можно согласовать; если Пачка просит подождать, повторяет позже",
   pachca: { bot: ["messages:create"] },
   calls: ["approvals.byId", "requests.byId", "notify.ask", "approvals.markUndelivered", "approvals.sent"],
   args: { id: v.id("approvals"), attempt: v.optional(v.number()) },
@@ -30,13 +31,7 @@ export const ask = internalAction({
             entityType: "user",
             entityId: Number(step.userId),
             content: `${request.authorName} просит согласовать заявку\n${card(request)}`,
-            buttons: [
-              [
-                { text: "Согласовать", data: `approve:${request._id}` },
-                { text: "Отклонить", data: `reject:${request._id}` },
-              ],
-              [{ text: "Открыть заявку", url: `${ctx.app.url}/inbox/${request._id}` }],
-            ],
+            widget: { appId: ctx.app.id, name: "card.request", args: { id: request._id }, height: requestHeight(request, true), path: `/inbox/${request._id}` },
           },
         },
       });
@@ -53,7 +48,7 @@ export const ask = internalAction({
   },
 });
 
-/** Решение принято, заявку отозвали или согласующего заменили: кнопки под его сообщением больше не нужны. */
+/** Решение принято, заявку отозвали или согласующего заменили: виджет вместо кнопок показывает ход согласования, ему нужна новая высота. */
 export const close = internalAction({
   docs: "Убирает кнопки из сообщения согласующему и дописывает, чем закончилось",
   pachca: { bot: ["messages:update"] },
@@ -77,7 +72,13 @@ export const close = internalAction({
     try {
       await ctx.pachca.bot.messages.updateMessage({
         path: { id: step.messageId },
-        body: { message: { content: `Заявка от ${request.authorName}\n${card(request)}\n**${verdict}**`, buttons: [] } },
+        body: {
+          message: {
+            content: `Заявка от ${request.authorName}\n${card(request)}\n**${verdict}**`,
+            buttons: [],
+            widget: { appId: ctx.app.id, name: "card.request", args: { id: request._id }, height: requestHeight(request, false), path: `/inbox/${request._id}` },
+          },
+        },
       });
     } catch (e) {
       if (!(e instanceof PachcaError)) throw e;

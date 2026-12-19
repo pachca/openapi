@@ -48,7 +48,7 @@
   .pui-widget .pui-steps-head { flex-wrap: nowrap; }
   .pui-widget .pui-steps-title { display: block; flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
   .pui-widget .pui-steps-status { flex: 0 1000 auto; min-width: 48px; }
-  .pui-widget .pui-steps .pui-steps-meta { flex-flow: row nowrap; align-items: center; }
+  .pui-widget .pui-steps .pui-steps-meta { flex-flow: row nowrap; align-items: center; margin-inline: 0; padding-inline: 0; }
   .pui-widget .pui-steps-meta > .pui-person { flex: 0 1 auto; }
   .pui-widget .pui-steps-date { flex: none; }
   .pui-widget .pui-steps .pui-steps-date-next::before { content: "·"; }

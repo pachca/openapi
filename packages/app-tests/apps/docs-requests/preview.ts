@@ -1,5 +1,6 @@
 import { day, definePreview, fail, file, pending, type Actor } from "@pachca/app-sdk/preview";
 import { api } from "./_generated/api";
+import { requestBlocks, requestHeight } from "./shared/card";
 import { daysIn, isDate } from "./shared/dates";
 import { CUSTOM_EMOJI, EMOJIS, LIMITS, MODES, STARTER } from "./shared/requests";
 
@@ -7,7 +8,7 @@ import { CUSTOM_EMOJI, EMOJIS, LIMITS, MODES, STARTER } from "./shared/requests"
 const staff = [
   { userId: "1", name: "Мария Белова", title: "Руководитель отдела продаж" },
   { userId: "2", name: "Константин Александрович Преображенский-Оболенский", title: "Ведущий инженер по внедрению в крупных компаниях" },
-  { userId: "3", name: "Ия Ли", title: "Системный администратор" },
+  { userId: "3", name: "Лев Ковалёв", title: "Системный администратор" },
   { userId: "4", name: "Анна Смирнова", title: "Главный бухгалтер" },
   { userId: "5", name: "Тимур Галиев", title: "Менеджер по работе с клиентами" },
   { userId: "6", name: "Вера Никитина", title: undefined },
@@ -97,7 +98,7 @@ sample({ _id: 3, author: "1", type: 4, title: "Командировка", emoji:
   ["4", "approved", "Суточные по норме, билеты через тревел-агента"],
 ], 28);
 sample({ _id: 4, author: "1", type: 3, title: "Удалённая работа", emoji: "🏠", startsOn: day(-9), endsOn: day(-5), mode: "chain", status: "rejected" }, 12, [
-  ["2", "rejected", "На этой неделе запуск у клиента, нужны все в офисе. Давайте со следующей"],
+  ["2", "rejected", "На этой неделе запуск у клиента, нужны все в офисе. Давайте со следующей."],
 ], 11);
 sample({ _id: 5, author: "1", title: "Оплатить курс по переговорам", emoji: CUSTOM_EMOJI, text: "Два дня, очно, 34 500 ₽", mode: "chain", status: "canceled" }, 40, [
   ["8", "skipped"],
@@ -107,7 +108,7 @@ sample({ _id: 6, author: "1", title: "Сменить тариф телефони
   ["7", "waiting"],
   ["4", "waiting"],
 ]);
-sample({ _id: 7, author: "5", type: 1, title: "Отпуск", emoji: "🌴", text: "Свадьба сестры, вернусь к запуску", startsOn: day(20), endsOn: day(26), mode: "chain", status: "pending" }, 3, [
+sample({ _id: 7, author: "5", type: 1, title: "Отпуск", emoji: "🌴", text: "Свадьба сестры в Казани, билеты уже купил. Задачи на эти дни передал Льву Ковалёву.", startsOn: day(20), endsOn: day(26), mode: "chain", status: "pending" }, 3, [
   ["1", "waiting"],
   ["8", "queued"],
 ]);
@@ -118,7 +119,7 @@ sample(
     type: 5,
     title: "Закупка",
     emoji: "🛒",
-    text: "Годовая подписка на сервис видеозвонков для всего отдела внедрения с записью встреч и расшифровкой. Старый договор заканчивается в конце месяца, продлевать на прежних условиях поставщик отказался",
+    text: "Годовая подписка на сервис видеозвонков для всего отдела внедрения с записью встреч и расшифровкой. Старый договор заканчивается в конце месяца, продлевать на прежних условиях поставщик отказался.",
     sum: 1_250_000,
     mode: "chain",
     status: "pending",
@@ -139,7 +140,7 @@ sample({ _id: 10, author: "3", type: 1, title: "Отпуск", emoji: "🌴", st
   ["8", "waiting"],
 ]);
 sample({ _id: 11, author: "5", type: 5, title: "Закупка", emoji: "🛒", text: "Кресло с подголовником", sum: 64_000, mode: "chain", status: "rejected" }, 9, [
-  ["1", "rejected", "Дорого. Найдите вариант до 30 000 ₽ и подайте заново"],
+  ["1", "rejected", "Дорого. Найдите вариант до 30 000 ₽ и подайте заново."],
   ["4", "skipped"],
   ["7", "skipped"],
 ], 8);
@@ -159,7 +160,7 @@ sample({ _id: 15, author: "8", type: 5, title: "Закупка", emoji: "🛒", 
   ["7", "queued"],
 ]);
 steps.find((s) => s.request === 2)!.undelivered = true; // бот не смог написать Дарье
-steps.filter((s) => s.request === 15 && s.userId === "5").forEach((s) => (s.order = 0)); // Тимур встал на место Ии Ли
+steps.filter((s) => s.request === 15 && s.userId === "5").forEach((s) => (s.order = 0)); // Тимур встал на место Льва Ковалёва
 
 let nextRequest = 16;
 let custom = true;
@@ -219,6 +220,35 @@ function settle(id: number, userId: string, approve: boolean, comment?: string) 
   else if (next) ask(next);
   else finish(request, "approved");
 }
+
+/** Заявка как её отдаёт `requests.get`, или null, если сотруднику её не видно. Её же берёт виджет заявки. */
+const requestFor = (id: number, actor: Actor) => {
+  const request = requests.find((r) => r._id === id);
+  const route = request ? stepsOf(id) : [];
+  if (!request || (request.author !== actor.id && !isAdmin(actor) && !route.some((s) => s.userId === actor.id))) return null;
+  const pending = request.status === "pending";
+  const type = types.find((t) => t._id === request.type);
+  return {
+    ...rowOf(request),
+    mode: request.mode,
+    type: type && !type.hidden ? type._id : undefined,
+    custom: request.type === undefined,
+    steps: route.map((s) => ({
+      id: s._id,
+      userId: s.userId,
+      name: nameOf(s.userId),
+      photo: photoOf(s.userId),
+      title: person(s.userId)?.title,
+      state: s.state,
+      comment: s.comment,
+      decidedAt: s.decidedAt,
+      undelivered: s.state === "waiting" && !!s.undelivered,
+    })),
+    isAuthor: request.author === actor.id,
+    canDecide: pending && route.some((s) => s.userId === actor.id && s.state === "waiting"),
+    canReplace: pending && isAdmin(actor),
+  };
+};
 
 export default definePreview(api, {
   actor: { id: "1", role: "admin" },
@@ -286,36 +316,16 @@ export default definePreview(api, {
         if (types.length === 0) for (const type of STARTER) types.push({ _id: nextType++, ...type, mode: "chain", approvers: [] });
       },
     },
+    card: {
+      request: ({ id }, { actor }) => {
+        const request = requestFor(id, actor);
+        return request ? { blocks: requestBlocks(request) } : notFound();
+      },
+    },
     requests: {
       mine: (_args, { actor }) => requests.filter((r) => r.author === actor.id).sort((a, b) => b._creationTime - a._creationTime).map(rowOf),
       all: (_args, { actor }) => (isAdmin(actor) ? [...requests].sort((a, b) => b._creationTime - a._creationTime).map(rowOf) : notAdmin()),
-      get: ({ id }, { actor }) => {
-        const request = requests.find((r) => r._id === id);
-        const route = request ? stepsOf(id) : [];
-        if (!request || (request.author !== actor.id && !isAdmin(actor) && !route.some((s) => s.userId === actor.id))) return notFound();
-        const pending = request.status === "pending";
-        const type = types.find((t) => t._id === request.type);
-        return {
-          ...rowOf(request),
-          mode: request.mode,
-          type: type && !type.hidden ? type._id : undefined,
-          custom: request.type === undefined,
-          steps: route.map((s) => ({
-            id: s._id,
-            userId: s.userId,
-            name: nameOf(s.userId),
-            photo: photoOf(s.userId),
-            title: person(s.userId)?.title,
-            state: s.state,
-            comment: s.comment,
-            decidedAt: s.decidedAt,
-            undelivered: s.state === "waiting" && !!s.undelivered,
-          })),
-          isAuthor: request.author === actor.id,
-          canDecide: pending && route.some((s) => s.userId === actor.id && s.state === "waiting"),
-          canReplace: pending && isAdmin(actor),
-        };
-      },
+      get: ({ id }, { actor }) => requestFor(id, actor) ?? notFound(),
       create: (args, { actor }) => {
         const text = args.text?.trim() || undefined;
         let fields: Pick<Request, "type" | "title" | "emoji" | "startsOn" | "endsOn" | "sum" | "mode">;
@@ -324,7 +334,7 @@ export default definePreview(api, {
           const type = types.find((t) => t._id === args.type);
           if (!type || type.hidden) return fail("bad_type", "Такой заявки больше нет, выберите другую");
           route = type.approvers.filter((userId) => userId !== actor.id);
-          if (route.length === 0) return fail("no_approver", "Эту заявку согласуете только вы. Подайте свою и выберите согласующего");
+          if (route.length === 0) return fail("no_approver", "Эту заявку согласуете только вы. Подайте свою и выберите согласующего.");
           if (type.dates) {
             if (!args.startsOn || !args.endsOn || !isDate(args.startsOn) || !isDate(args.endsOn)) return fail("bad_dates", "Укажите даты");
             if (args.endsOn < args.startsOn) return fail("bad_dates", "Дата окончания раньше даты начала");
@@ -425,5 +435,10 @@ export default definePreview(api, {
     { path: "/requests", name: "loading", data: { requests: { mine: pending } } },
     { path: "/requests", name: "error", data: { requests: { mine: fail("forbidden", "Заявки доступны только сотрудникам", 403) } } },
     { path: "/requests", name: "employee", actor: { id: "6", role: "user" } }, // без вкладок «Все заявки» и «Настройки»
+  ],
+  // Одно сообщение бота с заявкой у согласующего и у автора
+  widgets: [
+    { fn: api.card.request, args: { id: 7 }, height: requestHeight({ steps: [], text: "Свадьба сестры в Казани, билеты уже купил. Задачи на эти дни передал Льву Ковалёву." }, true), path: "/inbox/7", name: "request-approver", actor: { id: "1", role: "admin" } },
+    { fn: api.card.request, args: { id: 7 }, height: requestHeight({ steps: [{ userId: "1", state: "waiting" }, { userId: "8", state: "queued" }] }, false), path: "/inbox/7", name: "request-author", actor: { id: "5", role: "user" } },
   ],
 });

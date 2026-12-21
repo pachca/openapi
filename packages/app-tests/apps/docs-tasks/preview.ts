@@ -217,4 +217,8 @@ export default definePreview(api, {
     { path: "/tasks", name: "empty", data: { tasks: { board: [] } } }, // «Задач пока нет»
     { path: "/tasks", name: "loading", data: { tasks: { board: pending } } },
   ],
+  // Задача в сообщении бота у исполнителя: статус, срок, чек-лист и кнопка следующего шага
+  widgets: [
+    { fn: api.card.task, args: { id: 9 }, height: taskHeight({ ...tasks.find((t) => t._id === 9)!, canChange: true }), path: "/tasks/9", name: "task-message", actor: { id: "4", role: "user" } },
+  ],
 });

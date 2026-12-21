@@ -3,8 +3,8 @@ import { Outlet, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
 import { Avatar, Badge, Board, BoardCard, Button, Empty, Icon, Loading, Row, SearchInput, Select, Switch, Text, Toolbar, plural, today } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
-import { COLUMNS, FIRST_COLUMN, LAST_COLUMN, PROJECTS } from "../../shared/tasks";
-import { columns, due, dueTone, projects } from "../looks";
+import { COLUMNS, dueText, FIRST_COLUMN, LAST_COLUMN, PROJECTS } from "../../shared/tasks";
+import { columns, dueTone, projects } from "../looks";
 import { useNewTask } from "../TaskForm";
 import { useMe } from "../useMe";
 
@@ -71,7 +71,7 @@ export function TasksScreen() {
                   <>
                     {" · "}
                     <Text as="span" size="sm" tone={dueTone(t.dueOn, now, t.status) === "red" ? "red" : "muted"}>
-                      {t.dueOn === now ? "сегодня" : `до ${due(t.dueOn, now)}`}
+                      {dueText(t.dueOn, now)}
                     </Text>
                   </>
                 )}

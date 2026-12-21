@@ -1,6 +1,7 @@
 import type { WidgetBlock } from "@pachca/app-sdk/server";
 import { api } from "../_generated/api";
-import { COLUMNS, PROJECTS, shown } from "./tasks";
+import { today } from "./dates";
+import { COLUMNS, dueText, PROJECTS } from "./tasks";
 
 /** Что виджету нужно от ответа `tasks.get`. */
 interface Data {
@@ -29,7 +30,7 @@ export function taskBlocks(t: Data | null): WidgetBlock[] {
   if (!t) return [{ type: "banner", title: "Задачу удалили" }];
   const next = t.canChange ? NEXT[t.status] : undefined;
   return [
-    { type: "heading", text: `#${t.number} ${t.title}`, level: 3, lines: 2, description: [PROJECTS[t.project]?.name, t.dueOn && `срок ${shown(t.dueOn)}`].filter(Boolean).join(" · ") },
+    { type: "heading", text: `#${t.number} ${t.title}`, level: 3, lines: 2, description: [PROJECTS[t.project]?.name, t.dueOn && dueText(t.dueOn, today())].filter(Boolean).join(" · ") },
     {
       type: "row",
       gap: 4,

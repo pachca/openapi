@@ -4,6 +4,7 @@ import { runReported } from "./internal/busy.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
 import { useKeyboardFocus } from "./internal/keyboardFocus.js";
 import { useOwnRef } from "./internal/refs.js";
+import { fitHeight as fit } from "./internal/fit.js";
 
 export interface TextareaProps extends FieldBase, Base<HTMLTextAreaElement> {
   /** Текст в поле */
@@ -94,10 +95,4 @@ export function Textarea({
   );
 }
 
-// Высота по тексту: от rows строк до предела из css, дальше прокрутка внутри
-function fit(element: HTMLTextAreaElement): void {
-  const { scrollTop } = element;
-  element.style.height = "auto";
-  if (element.scrollHeight > element.clientHeight) element.style.height = `${element.scrollHeight + element.offsetHeight - element.clientHeight}px`;
-  element.scrollTop = scrollTop;
-}
+

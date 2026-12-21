@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { Dot } from "./Dot.js";
 import { IconButton } from "./IconButton.js";
-import { Menu } from "./Menu.js";
+import { Menu, type MenuItem } from "./Menu.js";
 import { Skeleton } from "./Skeleton.js";
 import type { Base, Tone } from "./internal/base.js";
 import { useBusy } from "./internal/busy.js";
@@ -18,6 +18,10 @@ export interface BoardColumn {
   title: string;
   /** Цвет кружка перед заголовком */
   tone?: Tone;
+  /** Свой цвет кружка вместо `tone`: цвет этапа из цветов тегов Пачки, который выбрали в настройках (`ColorPicker`) */
+  color?: string;
+  /** Вторая строка под заголовком: сумма этапа, лимит колонки */
+  description?: ReactNode;
 }
 
 export interface BoardProps<T> extends Base<HTMLDivElement> {
@@ -39,6 +43,14 @@ export interface BoardProps<T> extends Base<HTMLDivElement> {
   onMove?: (item: T, columnId: string) => unknown;
   /** Какие карточки можно перемещать. По умолчанию все */
   canMove?: (item: T) => boolean;
+  /** Добавить карточку прямо в колонку: «+» справа в строке названия колонки. Откройте форму, где колонка уже выбрана */
+  onAdd?: (columnId: string) => unknown;
+  /** Меню «…» колонки рядом с «+»: изменить, переставить, удалить этап. Пункты как у `Menu`, пустой список прячет меню у этой колонки */
+  columnMenu?: (column: BoardColumn) => readonly MenuItem[];
+  /** В каких колонках есть «+». По умолчанию во всех */
+  canAdd?: (columnId: string) => boolean;
+  /** Подсказка у «+» и его имя для диктора: «Новая задача», «Новая сделка». Колонку диктор слышит из её названия. @default "Новая карточка" */
+  addLabel?: string;
   /** Что показать вместо доски, когда карточек нет совсем. Без него видны пустые колонки */
   empty?: ReactNode;
 }
@@ -54,12 +66,13 @@ interface Move {
 const SETTLE_MS = 3000;
 
 /** Доска по колонкам: карточки перетаскивают мышью или перемещают из меню карточки, на телефоне только из меню. Отказ возвращает карточку сам. */
-export function Board<T>({ ariaLabel: label, items, columns, columnOf, itemKey, card, onOpen, onMove, canMove, empty, className, style, id, ref }: BoardProps<T>) {
+export function Board<T>({ ariaLabel: label, items, columns, columnOf, itemKey, card, onOpen, onMove, canMove, onAdd, canAdd, addLabel = "Новая карточка", columnMenu, empty, className, style, id, ref }: BoardProps<T>) {
   const prefix = useId();
   const scroll = useRef<HTMLDivElement>(null);
   const showsEmpty = items?.length === 0 && !!empty;
   const overflow = useEdges(scroll, !showsEmpty);
   const [busy, run] = useBusy();
+  const adds = (column: string) => !!onAdd && (canAdd?.(column) ?? true);
   const [moves, setMoves] = useState<ReadonlyMap<string, Move>>(new Map());
   const [dragged, setDragged] = useState<string>();
   const [target, setTarget] = useState<string>();
@@ -278,10 +291,22 @@ export function Board<T>({ ariaLabel: label, items, columns, columnOf, itemKey, 
                   onDrop={(event) => dropIn(event, column.id)}
                 >
                   <div className="pui-board-head">
-                    {column.tone && <Dot tone={column.tone} />}
+                    {(column.tone || column.color) && <Dot tone={column.tone} color={column.color} />}
                     <h3 id={`${prefix}-column-${index}`}>{column.title}</h3>
                     {inside && <span className="pui-board-count">{inside.length}</span>}
+                    {(() => {
+                      const items = columnMenu?.(column) ?? [];
+                      const menu = items.some(Boolean);
+                      if (!menu && !adds(column.id)) return null;
+                      return (
+                        <span className="pui-board-tools">
+                          {menu && <Menu label={`Этап «${column.title}»`} items={items} trigger={<IconButton icon="ellipsis" label={`Этап «${column.title}»`} size={24} />} />}
+                          {adds(column.id) && <IconButton className="pui-board-add" icon="plus" size={24} label={addLabel} disabled={busy} onClick={() => run(() => onAdd!(column.id))} />}
+                        </span>
+                      );
+                    })()}
                   </div>
+                  {column.description && <p className="pui-board-description pui-board-column-description">{column.description}</p>}
                   <ul className="pui-board-list">
                     {inside?.map((item) => renderCard(item, column.id, index))}
                     {!inside &&

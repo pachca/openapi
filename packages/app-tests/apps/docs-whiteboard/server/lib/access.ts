@@ -9,5 +9,7 @@ export function employee(actor: Actor | null): Actor {
   return actor;
 }
 
+export const isAdmin = (actor: Actor | null): boolean => actor?.role === "owner" || actor?.role === "admin";
+
 /** Доской распоряжаются её автор и администраторы пространства: переименовывают, закрывают для правок, удаляют. */
-export const manages = (actor: Actor, author: string): boolean => actor.id === author || actor.role === "owner" || actor.role === "admin";
+export const manages = (actor: Actor, author: string): boolean => actor.id === author || isAdmin(actor);

@@ -74,7 +74,7 @@ export function SheetEditExample() {
 
 ## Comments and chat
 
-The text of a message or a comment is written in a `MessageInput`: the send button is inside it, Enter sends, Shift+Enter breaks the line, the app's icons stand under the text. Under the comments of a record it is `compact` (one row while it is empty) with the author's `Avatar` in `start`; under a `MessageList` of a chat screen it is the full field.
+The text of a message or a comment is written in a `MessageInput`: the send button is inside it, Enter sends, Shift+Enter breaks the line, the app's icons stand under the text. Under the comments of a record it is `compact` (one row while it is empty), with no avatar beside it; once the field sticks to the bottom, the messages scroll right up to its border; under a `MessageList` of a chat screen it is the full field.
 
 In a panel the comments stand in a tab of their own («Описание», «Переписка») or right under the facts: below the fold nobody finds them. On the server they are a table `comments` with `v.ref` to the record and an index by it, a query with the author's name and photo from `people`, and a mutation that checks who may see the record. Deleting the record deletes its comments first, in the same mutation, otherwise it is refused with `ref_in_use`.
 
@@ -98,7 +98,6 @@ export function MessageInputExample() {
         <MessageInput
           compact
           placeholder="Комментарий к задаче"
-          start={<Avatar name="Анна Орлова" decorative />}
           actions={
             <>
               <IconButton icon="paperclip" label="Прикрепить файл" onClick={() => toast("Открыли выбор файла")} />

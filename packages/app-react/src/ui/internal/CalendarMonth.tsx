@@ -185,6 +185,7 @@ export function CalendarMonth<E extends ScheduleEvent>({
       className: cx("pui-month-event", item.bar ? "pui-month-bar" : "pui-month-timed", toneClass(event.tone)),
       style: { "--pui-month-col": item.a, "--pui-month-span": item.b - item.a + 1, "--pui-month-lane": item.lane } as CSSProperties,
       "data-cont": item.cont,
+      "data-pending": event.pending || undefined,
     };
     return onEventClick ? (
       <button key={event.id} type="button" {...props} tabIndex={tabbable ? 0 : -1} aria-label={text} onClick={() => open(event)}>

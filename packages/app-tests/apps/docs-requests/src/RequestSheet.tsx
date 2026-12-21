@@ -23,8 +23,7 @@ import {
 } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../_generated/api";
-import { period } from "../shared/dates";
-import { LIMITS, MODES, MODE_HINTS, STATUSES, rubles } from "../shared/requests";
+import { LIMITS, MODES, MODE_HINTS, STATUSES, period, rubles } from "../shared/requests";
 import { STEP_STATES, STEP_WORDS, TONES, day, moment } from "./looks";
 import { useNewRequest } from "./NewRequest";
 
@@ -182,7 +181,7 @@ export function RequestSheet({ id, onClose }: { id: Id<"requests">; onClose: () 
             </Button>
           }
         >
-          Заявка всё равно ждёт в разделе «На согласование»
+          Заявка всё равно ждёт в отборе «На моём согласовании»
         </Banner>
       )}
       <Heading info={request.steps.length > 1 ? `${MODES[request.mode]}. ${MODE_HINTS[request.mode]}` : "Решает один согласующий: после его ответа заявка сразу согласована или отклонена"}>

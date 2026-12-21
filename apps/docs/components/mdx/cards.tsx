@@ -74,6 +74,11 @@ import {
   CalendarDays,
   ChartBar,
   Lightbulb,
+  ChartLine,
+  ConciergeBell,
+  Handshake,
+  GraduationCap,
+  DoorOpen,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -141,6 +146,11 @@ const iconMap: Record<string, LucideIcon> = {
   CalendarDays,
   ChartBar,
   Lightbulb,
+  ChartLine,
+  ConciergeBell,
+  Handshake,
+  GraduationCap,
+  DoorOpen,
 };
 
 /** Icon mapping for guide pages by path */

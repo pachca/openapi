@@ -59,6 +59,37 @@ export function CalendarWeekExample() {
   );
 }
 
+export function CalendarDayExample() {
+  const [date, setDate] = useState(today());
+  // День офиса по часам: строка на переговорку. В приложении брони дня отдаёт сервер по офису и дню
+  const rooms = [
+    { id: "mayak", name: "Маяк", icon: "door-open" as const, description: "4 места · экран" },
+    { id: "orbita", name: "Орбита", icon: "door-open" as const, description: "6 мест · экран · ВКС" },
+    { id: "kosmos", name: "Космос", icon: "door-open" as const, description: "12 мест · экран · ВКС" },
+  ];
+  const at = (time: string) => `${date}T${time}`;
+  const bookings: CalendarEvent[] = [
+    { id: 1, row: "mayak", title: "Планёрка", start: at("10:00"), end: at("10:30") },
+    { id: 2, row: "mayak", title: "Разбор продаж", start: at("13:00"), end: at("14:30"), tone: "purple" },
+    { id: 3, row: "orbita", title: "Интервью", start: at("11:00"), end: at("12:00"), tone: "green" },
+    { id: 4, row: "kosmos", title: "Общая встреча", start: at("12:00"), end: at("13:00") },
+    { id: 5, row: "kosmos", title: "Ретро", start: at("15:00"), end: at("16:30"), tone: "yellow" },
+  ];
+  return (
+    <Calendar
+      ariaLabel="Переговорки офиса"
+      view="day"
+      date={date}
+      onDateChange={setDate}
+      rows={rooms}
+      rowsLabel="Переговорка"
+      events={bookings}
+      hours={[9, 18]}
+      onSlotClick={(slot) => toast(`Забронировать «${slot.row?.name}» с ${slot.time}`)}
+    />
+  );
+}
+
 export function TimelineExample() {
   const [date, setDate] = useState(today());
   const [view, setView] = useState<CalendarView>("month");

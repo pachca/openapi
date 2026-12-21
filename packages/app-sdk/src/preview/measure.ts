@@ -191,12 +191,13 @@ function findTarget(label: string): Target {
     }
     return norm((el as HTMLElement).innerText ?? el.textContent);
   };
-  // Вкладку и вариант со счётчиком называют и без числа: оно меняется вместе с примерами
+  // Вкладку, вариант и кнопку со счётчиком («Уведомления, новых: 2») называют и без числа: оно меняется вместе с примерами
+  const COUNTS = '.pui-tab-count, .pui-counter, .pui-notifications-new';
   const labelOf = (el: Element): string | null => {
-    const count = el.querySelector('.pui-tab-count');
+    const count = el.querySelector(COUNTS);
     if (!count) return null;
     const copy = el.cloneNode(true) as Element;
-    copy.querySelectorAll('.pui-tab-count').forEach((n) => n.remove());
+    copy.querySelectorAll(COUNTS).forEach((n) => n.remove());
     return norm(copy.textContent);
   };
   const visible = (el: Element): boolean => {

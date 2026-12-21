@@ -24,13 +24,15 @@ export function useWidth(ref: RefObject<HTMLElement | null>, fallback: number): 
 }
 
 /** Ключ цвета ряда: квадрат для столбцов и частей, черта для линий. */
-export function ChartKey({ tone, kind }: { tone: ChartTone; kind: "bar" | "line" }) {
-  return <span className={cx("pui-chart-key", `pui-chart-key-${kind}`, `pui-chart-${tone}`)} />;
+export function ChartKey({ tone, kind, dashed }: { tone: ChartTone; kind: "bar" | "line"; dashed?: boolean }) {
+  return <span className={cx("pui-chart-key", `pui-chart-key-${kind}`, dashed && "pui-chart-key-dashed", `pui-chart-${tone}`)} />;
 }
 
 export interface LegendItem {
   label: string;
   tone: ChartTone;
+  /** Ряд пунктиром: черта в легенде тоже пунктирная */
+  dashed?: boolean;
 }
 
 /** Легенда над графиком: только когда рядов два и больше. Для диктора её заменяет таблица. */
@@ -40,7 +42,7 @@ export function ChartLegend({ items, kind }: { items: readonly LegendItem[]; kin
     <ul className="pui-chart-legend" aria-hidden="true">
       {items.map((item, index) => (
         <li key={index}>
-          <ChartKey tone={item.tone} kind={kind} />
+          <ChartKey tone={item.tone} kind={kind} dashed={item.dashed} />
           <span>{item.label}</span>
         </li>
       ))}

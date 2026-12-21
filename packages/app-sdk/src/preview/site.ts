@@ -21,6 +21,8 @@ export interface PreviewShot {
   readonly click: readonly string[];
   /** Который час на снимке, `10:30`. */
   readonly time?: string;
+  /** Аудитории сотрудника снимка: из его `actor` или общего. Пустой список: сотрудник вне аудиторий */
+  readonly audiences?: readonly string[];
 }
 
 /** Виджет сообщения из preview.ts после проверки. Имя не повторяет имён снимков. */
@@ -34,6 +36,8 @@ export interface PreviewWidget {
   readonly time?: string;
   /** Сотрудник снимка не входит ни в одну аудиторию функции: в чате вместо виджета заглушка. Аудитории функции и сотрудника. */
   readonly closed?: { readonly audiences: readonly string[]; readonly actor: readonly string[] };
+  /** Аудитории сотрудника, который смотрит виджет */
+  readonly audiences?: readonly string[];
 }
 
 export interface PreviewSite {
@@ -132,7 +136,7 @@ function readShots(value: unknown): PreviewShot[] {
   return list.map((raw: unknown, i) => {
     const where = `снимок ${i + 1}`;
     if (typeof raw !== 'object' || raw === null) throw bad(`${where}: нужен объект { path: "/…" }`);
-    const s = raw as { path?: unknown; name?: unknown; click?: unknown; time?: unknown };
+    const s = raw as { path?: unknown; name?: unknown; click?: unknown; time?: unknown; actor?: unknown };
     if (typeof s.path !== 'string') throw bad(`${where}: нет path, адреса экрана с /`);
     const why = pathError(s.path);
     if (why) throw bad(`${where}: ${why}`);
@@ -144,7 +148,8 @@ function readShots(value: unknown): PreviewShot[] {
     if (s.click !== undefined && (!Array.isArray(s.click) || s.click.some((c) => typeof c !== 'string' || !c.trim())))
       throw bad(`${where}: click это список подписей кнопок, ["Добавить"]`);
     if (s.time !== undefined && (typeof s.time !== 'string' || !TIME.test(s.time))) throw bad(`${where}: ${BAD_TIME}`);
-    return { name, path: s.path, click: [...((s.click as string[] | undefined) ?? [])], ...(s.time === undefined ? {} : { time: s.time }) };
+    const audiences = actorAudiences(s.actor, (value as { actor?: unknown }).actor);
+    return { name, path: s.path, click: [...((s.click as string[] | undefined) ?? [])], ...(s.time === undefined ? {} : { time: s.time }), audiences };
   });
 }
 
@@ -181,7 +186,7 @@ function readWidgets(value: unknown, kinds: Kinds, audiences: Audiences, taken: 
     const own = Object.hasOwn(audiences, fn) ? audiences[fn] : undefined;
     const actor = actorAudiences(w.actor, (value as { actor?: unknown }).actor);
     const closed = outsideAudience(own, actor) ? { closed: { audiences: [...own!], actor: [...actor] } } : {};
-    return { name, fn, args: w.args ?? {}, height: height as number, path: path as string, ...(w.time === undefined ? {} : { time: w.time as string }), ...closed };
+    return { name, fn, args: w.args ?? {}, height: height as number, path: path as string, ...(w.time === undefined ? {} : { time: w.time as string }), ...closed, audiences: actor };
   });
 }
 

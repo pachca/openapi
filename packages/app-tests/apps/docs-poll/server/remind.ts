@@ -1,7 +1,7 @@
 import { AppError, PachcaError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { internalAction, internalMutation, mutation } from "../_generated/server";
-import { when } from "../shared/dates";
+import { when } from "../shared/terms";
 import { employee, manages } from "./lib/access";
 import { isOpen, pollOf, waitingFor } from "./lib/polls";
 

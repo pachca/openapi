@@ -900,7 +900,7 @@ test("Whiteboard: инструмент «Комментарий» ставит �
   const area = $<HTMLTextAreaElement>("textarea", window);
   expect(area.placeholder).toBe("Комментарий");
   expect(all(".pui-message-input-compact", window)).toHaveLength(0);
-  expect($(".pui-message-input-start .pui-avatar", window)).toBeTruthy();
+  expect(all(".pui-message-input .pui-avatar, .pui-message-input-start", window)).toHaveLength(0); // поле без аватара рядом
   await typeInto(area, "Что с бюджетом?");
   await enter(area);
   expect(changes).toHaveLength(1);

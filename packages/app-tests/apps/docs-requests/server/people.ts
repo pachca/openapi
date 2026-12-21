@@ -3,7 +3,7 @@ import { internal } from "../_generated/api";
 import { internalAction, internalMutation, mutation, query, type Ctx } from "../_generated/server";
 import { hour } from "../shared/dates";
 import { LIMITS } from "../shared/requests";
-import { employee, isAdmin } from "./lib/access";
+import { employee, isAdmin, isManager } from "./lib/access";
 
 type Db = Ctx<{ db: { read: ["people"] } }>;
 
@@ -27,12 +27,12 @@ export async function isMember(ctx: Db, userId: string): Promise<boolean> {
 }
 
 export const me = query({
-  docs: "Кто открыл приложение: id сотрудника и администратор ли он",
+  docs: "Кто открыл приложение: id сотрудника, администратор ли он и ведёт ли заявки",
   callers: { ui: true },
   args: {},
   handler: async (ctx) => {
     const { id } = employee(ctx.actor);
-    return { id, isAdmin: isAdmin(ctx.actor) };
+    return { id, isAdmin: isAdmin(ctx.actor), manager: isManager(ctx.actor) };
   },
 });
 

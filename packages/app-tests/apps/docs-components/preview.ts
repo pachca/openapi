@@ -14,6 +14,8 @@ const requests: { _id: number; _creationTime: number; title: string; reason?: st
 let digest = true;
 
 export default definePreview(api, {
+  // Утро: календари по часам открываются с начала дня, а не с часа, когда снимали
+  time: "09:30",
   data: {
     requests: {
       last: () => requests[0] ?? null,

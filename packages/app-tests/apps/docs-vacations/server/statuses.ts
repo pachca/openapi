@@ -1,7 +1,7 @@
-import { connection, v } from "@pachca/app-sdk/server";
+import { connection, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, internalQuery } from "../_generated/server";
-import { endOf, MOSCOW } from "../shared/dates";
+import { internalAction, internalMutation, internalQuery, type Ctx } from "../_generated/server";
+import { endOf, MOSCOW, startOf } from "../shared/calendar";
 import { kindOf, KINDS } from "../shared/kinds";
 
 /**
@@ -9,6 +9,12 @@ import { kindOf, KINDS } from "../shared/kinds";
  * приложению не поставить. Токену нужны только `user_status:read` и `user_status:write`.
  */
 const adminApi = connection({ host: "api.pachca.com", secret: "PACHCA_ADMIN_TOKEN", header: "Authorization", prefix: "Bearer " });
+
+/** Ставит задание о статусе: идущему отпуску сразу, будущему на полночь первого дня. */
+export async function plan(ctx: Ctx<{ db: { write: ["vacations"] }; calls: ["statuses.put"] }>, id: Id<"vacations">, from: string, offset: number): Promise<void> {
+  const job = await ctx.scheduler.runAt(Math.max(startOf(from, offset), Date.now()), internal.statuses.put, { id });
+  await ctx.db.patch("vacations", id, { job });
+}
 
 const url = (userId: string): `https://api.pachca.com/${string}` => `https://api.pachca.com/api/shared/v1/users/${userId}/status`;
 
@@ -19,7 +25,7 @@ export const put = internalAction({
   args: { id: v.id("vacations") },
   handler: async (ctx, { id }): Promise<void> => {
     const vacation = await ctx.runQuery(internal.statuses.find, { id });
-    if (!vacation) return;
+    if (!vacation || vacation.state) return; // ждущий и отклонённый отпуск статус не ставят
     const until = endOf(vacation.to, vacation.offset ?? MOSCOW);
     if (until <= Date.now()) return;
     const status = { ...kindOf(vacation.kind).status, expires_at: new Date(until).toISOString(), is_away: true, away_message: vacation.comment ?? null };

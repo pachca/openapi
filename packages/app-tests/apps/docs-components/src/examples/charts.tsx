@@ -1,4 +1,4 @@
-import { addDays, BarChart, BarList, Card, DonutChart, Grid, LineChart, PieChart, RadarChart, RadialChart, Sparkline, Table } from "@pachca/app-react/ui";
+import { addDays, BarChart, BarList, Card, DonutChart, Grid, Heatmap, LineChart, PieChart, RadarChart, RadialChart, Sparkline, Table } from "@pachca/app-react/ui";
 
 export function BarChartExample() {
   const months = [
@@ -46,6 +46,39 @@ export function LineChartExample() {
           { label: "Закрыто", value: (row) => row.closed },
         ]}
       />
+    </Card>
+  );
+}
+
+/** Этот период сплошной линией, прошлый пунктиром того же цвета: видно, лучше стало или хуже. */
+export function LineChartCompareExample() {
+  const now = [12, 15, 14, 19, 22, 9, 6];
+  const before = [10, 13, 16, 15, 17, 8, 4];
+  const days = now.map((count, i) => ({ day: addDays("2026-12-14", i), now: count, before: before[i] }));
+  return (
+    <Card title="Закрытые заявки" description="Эта неделя и прошлая">
+      <LineChart
+        ariaLabel="Закрытые заявки: эта неделя и прошлая"
+        data={days}
+        category={(row) => row.day}
+        curve="smooth"
+        series={[
+          { label: "Эта неделя", value: (row) => row.now, tone: "blue" },
+          { label: "Прошлая неделя", value: (row) => row.before, tone: "blue", dashed: true },
+        ]}
+      />
+    </Card>
+  );
+}
+
+/** Матрица активности: когда приходят заявки по дням недели и часам. */
+export function HeatmapExample() {
+  const days = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница"];
+  const hours = ["09", "10", "11", "12", "13", "14", "15", "16", "17", "18"];
+  const cells = days.flatMap((day, d) => hours.map((hour, h) => ({ day, hour: `${hour}:00`, count: Math.max(0, Math.round(9 - Math.abs(h - 2 - (d % 3)) * 1.6 + ((d * 7 + h * 3) % 4))) })));
+  return (
+    <Card title="Когда приходят заявки" description="По дням недели и часам, декабрь">
+      <Heatmap ariaLabel="Заявки по дням недели и часам" data={cells} row={(cell) => cell.day} column={(cell) => cell.hour} value={(cell) => cell.count} />
     </Card>
   );
 }

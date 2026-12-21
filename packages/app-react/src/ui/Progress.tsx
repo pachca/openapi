@@ -16,12 +16,14 @@ export interface ProgressProps extends Base<HTMLDivElement> {
   format?: (value: number, max: number) => string;
   /** Деления вместо сплошной полосы, по одному на единицу: явка «6 из 9», шаги «2 из 5». Больше 24 делений не рисует, полоса остаётся сплошной */
   segments?: boolean;
+  /** Цвет полосы, когда заполненное говорит о плохом или хорошем: `red` у просроченного, `green` у сделанного. По умолчанию основной цвет */
+  tone?: "red" | "yellow" | "green";
 }
 
 const formatProgress = (value: number, max: number) => (max === 100 ? `${Math.round(value)}%` : `${value.toLocaleString("ru-RU")} из ${max.toLocaleString("ru-RU")}`);
 
 /** Полоса выполнения. С `label` над ней подпись и значение, с `segments` она из делений: видно, скольких не хватает. */
-export function Progress({ value, max = 100, label, ariaLabel, format = formatProgress, segments, className, style, id, ref, ...rest }: ProgressProps) {
+export function Progress({ value, max = 100, label, ariaLabel, format = formatProgress, segments, tone, className, style, id, ref, ...rest }: ProgressProps) {
   const labelId = useId();
   const limit = max > 0 ? max : 0;
   const now = Math.min(Math.max(value || 0, 0), limit);
@@ -31,7 +33,7 @@ export function Progress({ value, max = 100, label, ariaLabel, format = formatPr
   // Без подписи свойства и ref получает сама полоса, с подписью блок вместе с ней
   const own = label ? {} : { ...rest, ref, id, style };
   const bar = (
-    <div {...own} {...named} className={cx("pui-progress", ticks && "pui-progress-segments", !label && className)} role="progressbar" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={now}>
+    <div {...own} {...named} className={cx("pui-progress", ticks && "pui-progress-segments", tone && `pui-progress-${tone}`, !label && className)} role="progressbar" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={now}>
       {ticks ? Array.from({ length: limit }, (_, i) => <span key={i} className="pui-progress-tick" data-on={i < Math.round(now) || undefined} />) : <div className="pui-progress-fill" style={{ width: `${limit ? (now / limit) * 100 : 0}%` }} />}
     </div>
   );

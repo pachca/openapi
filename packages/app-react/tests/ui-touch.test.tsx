@@ -102,19 +102,16 @@ const stubRect = (el: Element, rect: { left?: number; top?: number; width: numbe
 
 // ──────────────────────────── поля и клавиатура телефона
 
-test("FileInput: на телефоне не просит перетащить файл, вся область открывает выбор", async () => {
+test("FileInput: и на телефоне, и с мышью это кнопка выбора, перетащить не предлагает", async () => {
   touch = true;
   await render(<FileInput label="Счёт" multiple />);
-  expect(text($(".pui-files-zone"))).toBe("Выберите файлы");
+  expect(text($(".pui-files-foot .pui-button"))).toBe("Выбрать файлы");
   await act(async () => root!.unmount());
   root = undefined;
+  touch = false;
   await render(<FileInput label="Счёт" />);
-  expect(text($(".pui-files-zone"))).toBe("Выберите файл");
-});
-
-test("FileInput: с мышью предлагает перетащить или выбрать", async () => {
-  await render(<FileInput label="Счёт" multiple />);
-  expect(text($(".pui-files-zone"))).toBe("Перетащите файлы или выберите");
+  expect(text($(".pui-files-foot .pui-button"))).toBe("Выбрать файл");
+  expect(document.body.textContent).not.toContain("Перетащите");
 });
 
 test("NumberInput: цифровая клавиатура по шагу, обычная для отрицательных", async () => {

@@ -1,33 +1,39 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Board, BoardCard, Button, Empty, Loading, Page, Badge, SearchInput, Segments, Toolbar, type BoardColumn } from "@pachca/app-react/ui";
-import type { Id } from "@pachca/app-sdk";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { Avatar, Board, BoardCard, Button, Empty, Loading, Page, Badge, SearchInput, Segments, Toolbar } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
-import { CATEGORIES, COLUMNS, FIRST_COLUMN } from "../../shared/board";
+import { CATEGORIES, type Stage } from "../../shared/board";
 import { rubles } from "../money";
 import { useMe } from "../useMe";
 import { Details } from "./Details";
 import { NewRequest } from "./RequestForm";
-
-// Цвет кружка перед названием этапа
-const TONES: Record<string, BoardColumn["tone"]> = { new: "red", approval: "yellow", paid: "green" };
-const columns = Object.entries(COLUMNS).map(([id, title]) => ({ id, title, tone: TONES[id] }));
+import { StageForm, SettingsDialog, useStageMenu } from "./Stages";
 
 export function BoardScreen() {
   const me = useMe();
   const [author, setAuthor] = useState("all");
   const [search, setSearch] = useState("");
-  const requests = useQuery(api.requests.board);
+  const board = useQuery(api.requests.board);
+  const requests = board?.requests;
+  const editor = board?.editor ?? false; // в аудитории «Редакторы этапов»: ему кнопка «Настройки» и меню колонок
   // Карточка переезжает сразу. Если сервер откажет, она вернётся на место сама
   const move = useMutation(api.requests.move).withOptimisticUpdate((store, { id, status }) => {
     const all = store.getQuery(api.requests.board, {});
-    if (all) store.setQuery(api.requests.board, {}, all.map((r) => (r._id === id ? { ...r, status } : r)));
+    if (all) store.setQuery(api.requests.board, {}, { ...all, requests: all.requests.map((r) => (r._id === id ? { ...r, status } : r)) });
   });
-  const [adding, setAdding] = useState(false);
-  const [openId, setOpenId] = useState<Id<"requests">>();
+  const [adding, setAdding] = useState<{ stage?: Stage }>(); // окно новой заявки и этап, куда её добавляют (без него первый)
+  const [stagesOpen, setStagesOpen] = useState(false);
+  const [editing, setEditing] = useState<Stage>(); // окно «Изменить» из меню колонки
+  const stageMenu = useStageMenu((stage) => setEditing(stage));
+  const { id: openId } = useParams({ strict: false });
+  const navigate = useNavigate();
+  const close = () => navigate({ to: "/" });
 
   if (me === undefined) return <Page><Loading /></Page>;
-  const open = requests?.find((r) => r._id === openId); // удалённой заявки в списке нет, её панель закроется сама
+  const stages = board?.stages ?? [];
+  const first = stages[0];
+  const open = requests?.find((r) => String(r._id) === openId); // удалённой заявки в списке нет, её панель закроется сама
   const authors = [...new Map((requests ?? []).map((r) => [r.author, { name: r.authorName, src: r.authorPhoto }]))];
   const picked = authors.some(([id]) => id === author) ? author : "all"; // последнюю заявку автора убрали: показываем всех
   const text = search.trim().toLowerCase();
@@ -36,7 +42,17 @@ export function BoardScreen() {
   return (
     <Page
       search={<SearchInput value={search} onChange={setSearch} ariaLabel="Поиск заявок" />}
-      actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Заявка</Button>}
+      actions={
+        <>
+          {/* В шапке только кнопки с текстом: значок у кнопки, а не кнопка-значок */}
+          {editor && (
+            <Button icon="settings" onClick={() => setStagesOpen(true)}>
+              Настройки
+            </Button>
+          )}
+          <Button variant="primary" icon="plus" onClick={() => setAdding({})}>Заявка</Button>
+        </>
+      }
     >
       <Toolbar>
         {authors.length > 0 && (
@@ -56,18 +72,30 @@ export function BoardScreen() {
       <Board
         ariaLabel="Заявки на закупку"
         items={found}
-        columns={columns}
+        // Пока этапы грузятся, три пустые колонки с заготовками карточек
+        columns={board ? stages.map((s) => ({ id: s.key, title: s.name, color: s.color })) : ["1", "2", "3"].map((id) => ({ id, title: "" }))}
         columnOf={(r) => r.status}
         itemKey={(r) => r._id}
-        canMove={() => me.isAdmin}
-        onMove={(r, status) => move({ id: r._id, status })}
-        onOpen={(r) => setOpenId(r._id)}
+                onMove={(r, status) => move({ id: r._id, status })}
+        onAdd={(key) => setAdding({ stage: key === first?.key ? undefined : stages.find((s) => s.key === key) })}
+        
+        // Этап правят прямо на доске: меню «…» у названия колонки, только отделу закупок
+        columnMenu={(column) => {
+          const i = stages.findIndex((s) => s.key === column.id);
+          return editor && i >= 0 ? stageMenu(stages, i, requests?.filter((r) => r.status === column.id).length ?? 0) : [];
+        }}
+        addLabel="Новая заявка"
+        onOpen={(r) => navigate({ to: "/requests/$id", params: { id: String(r._id) } })}
         card={(r) => (
           <BoardCard
             badge={<Badge tone={CATEGORIES[r.category]?.tone}>{CATEGORIES[r.category]?.name ?? r.category}</Badge>}
             title={r.title}
             note={r.comment}
-            meta={rubles(r.sum)}
+            meta={`#${r._id} · ${rubles(r.sum)}`}
+            counters={[
+              ...(r.comments ? [{ icon: "message-circle" as const, value: r.comments, label: "Комментарии" }] : []),
+              ...(r.invoice ? [{ icon: "paperclip" as const, label: "Приложен счёт" }] : []),
+            ]}
             end={<Avatar name={r.authorName} src={r.authorPhoto} size={20} />}
           />
         )}
@@ -78,22 +106,25 @@ export function BoardScreen() {
             <Empty
               icon="shopping-cart"
               title="Заявок пока нет"
-              description={`Добавьте первую, и она появится в колонке «${COLUMNS[FIRST_COLUMN]}»`}
-              actions={<Button onClick={() => setAdding(true)}>Новая заявка</Button>}
+              description={`Добавьте первую, и она появится в колонке «${first?.name}»`}
+              actions={<Button onClick={() => setAdding({})}>Новая заявка</Button>}
             />
           )
         }
       />
-      {adding && <NewRequest onClose={() => setAdding(false)} />}
+      {adding && <NewRequest stage={adding.stage} onClose={() => setAdding(undefined)} />}
+      {stagesOpen && <SettingsDialog onClose={() => setStagesOpen(false)} />}
+      {editing && <StageForm stage={editing} onClose={() => setEditing(undefined)} />}
       {open && (
         <Details
           request={open}
-          me={me}
+          me={{ id: me.id }}
+          stages={stages}
           onAuthor={() => {
             setAuthor(open.author);
-            setOpenId(undefined);
+            close();
           }}
-          onClose={() => setOpenId(undefined)}
+          onClose={close}
         />
       )}
     </Page>

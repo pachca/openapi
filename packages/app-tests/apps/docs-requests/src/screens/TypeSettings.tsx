@@ -26,14 +26,14 @@ function Naming({ type }: { type: { id: Id<"types">; title: string; emoji: strin
 export function TypeSettingsScreen() {
   const { id } = useParams({ strict: false });
   const me = useQuery(api.people.me);
-  const types = useQuery(api.types.list, me?.isAdmin ? { manage: true } : "skip");
+  const types = useQuery(api.types.list, me?.manager ? { manage: true } : "skip");
   const people = useQuery(api.people.list);
   const update = useMutation(api.types.update);
   const setApprovers = useMutation(api.types.setApprovers);
   const remove = useMutation(api.types.remove);
   const navigate = useNavigate();
 
-  if (me?.isAdmin === false) return <Empty icon="lock" title="Настройки меняет администратор пространства" />;
+  if (me?.manager === false) return <Empty icon="lock" title="Настройки меняют те, кто ведёт заявки" />;
   if (types === undefined) return <Loading />;
   const type = types.find((t) => String(t.id) === id);
   if (!type) return <Empty icon="clipboard-list" title="Такого типа заявки нет" actions={<Button render={<Link to="/settings" />}>К настройкам</Button>} />;

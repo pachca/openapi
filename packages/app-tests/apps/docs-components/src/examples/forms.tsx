@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
 import {
   addDays,
-  AnswersInput,
-  type AnswersInputItem,
+  ListInput,
+  type ListInputItem,
   Button,
   Card,
   Checkbox,
@@ -18,6 +18,8 @@ import {
   Icon,
   IconButton,
   Input,
+  List,
+  ListItem,
   Loading,
   MultiSelect,
   NumberInput,
@@ -180,7 +182,17 @@ export function NumberInputExample() {
 export function SearchInputExample() {
   const [query, setQuery] = useState("монитор");
   return (
-    <SearchInput ariaLabel="Поиск заявок" value={query} onChange={setQuery} />
+    // Поиск раздела стоит в шапке (`search` у `Page`), а внутри карточки ищет по её списку
+    <Card title="Заявки отдела">
+      <SearchInput ariaLabel="Поиск заявок" value={query} onChange={setQuery} />
+      <List ariaLabel="Найденные заявки">
+        {["Монитор 27 дюймов", "Монитор для переговорной"]
+          .filter((title) => title.toLowerCase().includes(query.trim().toLowerCase()))
+          .map((title) => (
+            <ListItem key={title} title={title} />
+          ))}
+      </List>
+    </Card>
   );
 }
 
@@ -451,19 +463,19 @@ export function DateInputInlineExample() {
   return <DateInput inline label="Дата приёма" value={date} onChange={setDate} min={today()} max={addDays(today(), 60)} yearArrows={false} />;
 }
 
-export function AnswersInputExample() {
+export function ListInputExample() {
   const form = useForm({
-    options: [] as AnswersInputItem[],
+    options: [] as ListInputItem[],
     quiz: [
       { id: "mon", label: "В понедельник", correct: true },
       { id: "fri", label: "В пятницу" },
       { id: "sat", label: "В субботу" },
-    ] as AnswersInputItem[],
+    ] as ListInputItem[],
   });
   return (
     <Grid min={300}>
-      <AnswersInput label="Варианты ответа" required images max={6} hint="Картинку можно приложить к тексту или оставить вместо него" {...form.field("options")} />
-      <AnswersInput label="Варианты викторины" correct="one" hint="Отметьте слева правильный ответ" {...form.field("quiz")} />
+      <ListInput label="Варианты ответа" required images max={6} hint="Картинку можно приложить к тексту или оставить вместо него" {...form.field("options")} />
+      <ListInput label="Варианты викторины" correct="one" hint="Отметьте слева правильный ответ" {...form.field("quiz")} />
     </Grid>
   );
 }

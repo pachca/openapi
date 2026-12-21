@@ -41,7 +41,7 @@ export function SettingsScreen() {
           <Switch label="Новая заявка" checked={notify} onChange={saved(setNotify)} />
         </SettingsRow>
         <SettingsRow title="Сводка за день">
-          <Select label="Время сводки" value={hour} onChange={saved(setHour)} options={{ "10": "В 10:00", "18": "В 18:00" }} />
+          <Select label="Время сводки" value={hour} onChange={saved(setHour)} options={[{ value: "10", label: "В 10:00" }, { value: "18", label: "В 18:00" }]} />
         </SettingsRow>
         <SettingsRow title="Согласующие" description="Достаточно согласия одного">
           <PeopleMultiSelect label="Согласующие" options={PEOPLE} value={approvers} onChange={saved(setApprovers)} />

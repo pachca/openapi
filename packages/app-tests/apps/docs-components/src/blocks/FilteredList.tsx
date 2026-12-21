@@ -17,7 +17,7 @@ const REQUESTS = Array.from({ length: 24 }, (_, i) => ({
 const PART = 8;
 
 /**
- * Список с фильтром: в шапке экрана поиск и главная кнопка, под шапкой строка с числом записей слева и отбором справа,
+ * Список с фильтром: в шапке экрана поиск и главная кнопка, под шапкой строка с числом записей и отбором слева,
  * ниже записи. `Toolbar` первым на экране остаётся наверху, пока список прокручивается. Список стоит последним, поэтому
  * продолжение грузит сам, когда его конец показался. В узком окне кнопка в шапке становится значком. Если у приложения
  * есть разделы, их общий `Page` уже стоит в корне: кнопка уходит в его `actions`, а здесь вместо `Page` остаётся
@@ -38,21 +38,18 @@ export function FilteredList() {
         </Button>
       }
     >
-      <Toolbar
-        count={plural(shown.length, "заявка", "заявки", "заявок")}
-        actions={
-          <Segments
-            hideLabel
-            label="Статус"
-            value={status}
-            onChange={(next) => {
-              setStatus(next);
-              setLimit(PART);
-            }}
-            options={{ all: "Все", ...STATUSES }}
-          />
-        }
-      />
+      <Toolbar count={plural(shown.length, "заявка", "заявки", "заявок")}>
+        <Segments
+          hideLabel
+          label="Статус"
+          value={status}
+          onChange={(next) => {
+            setStatus(next);
+            setLimit(PART);
+          }}
+          options={{ all: "Все", ...STATUSES }}
+        />
+      </Toolbar>
       <List
         ariaLabel="Заявки"
         empty={query || status !== "all" ? <Empty icon="search" title="Ничего не найдено" description="Измените запрос или отбор" /> : <Empty icon="list" title="Заявок пока нет" description="Добавьте первую, её увидят все сотрудники" />}

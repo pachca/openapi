@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Attachment } from "../src/ui/Attachment.tsx";
-import { Avatar } from "../src/ui/Avatar.tsx";
 import { Bubble } from "../src/ui/Bubble.tsx";
 import { Dialog } from "../src/ui/Dialog.tsx";
 import { Gallery } from "../src/ui/Gallery.tsx";
@@ -811,14 +810,13 @@ test("MessageInput: рамка и размеры поля сообщения П�
   expect(css).toContain(".pui-message-input-send[data-flying] .pui-message-input-plane { animation: pui-send-fly 0.3s ease-in forwards; }");
 });
 
-test("MessageInput: compact сворачивает пустое поле в одну строку, start ставит аватар автора слева от поля", async () => {
+test("MessageInput: compact сворачивает пустое поле в одну строку, аватара рядом нет", async () => {
   const sent: string[] = [];
-  await show(<MessageInput compact className="reply" placeholder="Ответить" start={<Avatar name="Анна Орлова" size={36} decorative />} actions={<IconButton icon="paperclip" label="Прикрепить файл" onClick={() => {}} />} onSend={(text) => void sent.push(text)} />);
-  // С аватаром снаружи стоит ряд: класс приложения у него, рамка поля внутри
-  const row = $(".pui-message-input-row.reply");
-  expect([...row.children].map((child) => child.className)).toEqual(["pui-message-input-start", "pui-message-input pui-message-input-compact"]);
-  expect($(".pui-message-input-start > .pui-avatar")).toBeTruthy();
+  await show(<MessageInput compact className="reply" placeholder="Ответить" actions={<IconButton icon="paperclip" label="Прикрепить файл" onClick={() => {}} />} onSend={(text) => void sent.push(text)} />);
+  // Класс приложения стоит на рамке поля, обёртки с аватаром нет
   const frame = $(".pui-message-input");
+  expect(frame.className).toBe("pui-message-input pui-message-input-compact reply");
+  expect(all(".pui-avatar")).toHaveLength(0);
   expect(frame.hasAttribute("data-filled")).toBe(false);
   const area = $<HTMLTextAreaElement>("textarea");
   await write(area, "Согласен");
@@ -828,13 +826,8 @@ test("MessageInput: compact сворачивает пустое поле в од
   expect(sent).toEqual(["Согласен"]);
   expect(frame.hasAttribute("data-filled")).toBe(false);
 
-  // Без start ряда нет, класс приложения стоит на рамке
-  await show(<MessageInput key="plain" className="reply" onSend={() => {}} />);
-  expect(all(".pui-message-input-row")).toHaveLength(0);
-  expect($(".pui-message-input").className).toBe("pui-message-input reply");
-
   const css = readFileSync("src/ui/css/78-chat.css", "utf8");
   expect(css).toContain(".pui-message-input-compact:not(:focus-within, [data-filled]) { flex-direction: row; align-items: center; }");
   expect(css).toContain(".pui-message-input-compact:not(:focus-within, [data-filled]) .pui-message-input-actions { display: none; }");
-  expect(css).toContain(".pui-message-input-start { display: flex; flex: none; align-items: center; min-height: 40px; }");
+  expect(css).not.toContain("pui-message-input-start");
 });

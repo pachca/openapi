@@ -1,8 +1,7 @@
 import { PachcaError, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, internalQuery, mutation, query, type Ctx } from "../_generated/server";
+import { internalAction, internalMutation, internalQuery, type Ctx } from "../_generated/server";
 import { addDays, at, isWeekend, today } from "../shared/dates";
-import { admin } from "./lib/access";
 
 const HOUR_OF_DIGEST = 10;
 
@@ -25,7 +24,7 @@ export const tick = internalMutation({
   calls: ["digest.tick", "digest.post"],
   args: { id: v.id("digests") },
   handler: async (ctx, args): Promise<void> => {
-    if (!(await ctx.db.get("digests", args.id))) return; // сводку выключили или включили заново
+    if (!(await ctx.db.get("digests", args.id))) return; // цепочку завели заново
     await plan(ctx, args.id); // сначала следующий запуск
     await ctx.scheduler.runAfter(0, internal.digest.post, {}); // потом работа
   },
@@ -45,7 +44,7 @@ export const post = internalAction({
               entityType: "user",
               entityId: Number(userId),
               content: `Заявок ждёт вашего решения: ${count}`,
-              buttons: [[{ text: "Открыть заявки", url: `${ctx.app.url}/inbox` }]],
+              buttons: [[{ text: "Открыть заявки", url: `${ctx.app.url}/requests?whose=approve` }]],
             },
           },
         });
@@ -56,34 +55,16 @@ export const post = internalAction({
   },
 });
 
-/** Включить или выключить. Прежний запуск снимаем, поэтому второй цепочки не появится. */
-export const toggle = mutation({
-  docs: "Включает или выключает утреннюю сводку согласующим",
-  callers: { ui: true },
-  db: { write: ["digests"] },
-  calls: ["digest.tick"],
-  args: { on: v.boolean() },
-  handler: async (ctx, args): Promise<void> => {
-    admin(ctx.actor);
-    const old = await ctx.db.query("digests").first();
-    if (old?.job) await ctx.scheduler.cancel(old.job);
-    if (old) await ctx.db.delete("digests", old._id);
-    if (args.on) await plan(ctx, await ctx.db.insert("digests", {}));
-  },
-});
-
-export const status = query({
-  docs: "Включена ли утренняя сводка",
-  callers: { ui: true },
-  db: { read: ["digests", "_scheduled"] },
-  args: {},
-  handler: async (ctx) => {
-    admin(ctx.actor);
-    const digest = await ctx.db.query("digests").first();
-    const job = digest?.job ? await ctx.db.get("_scheduled", digest.job) : null;
-    return { on: job?.state === "pending" };
-  },
-});
+/**
+ * Утренняя сводка идёт всегда, переключателя нет. Цепочку запускает первая заявка, а если запуск уже стоит в очереди, второй
+ * цепочки не появится.
+ */
+export async function keepDigest(ctx: Ctx<{ db: { read: ["_scheduled"]; write: ["digests"] }; calls: ["digest.tick"] }>): Promise<void> {
+  const digest = await ctx.db.query("digests").first();
+  const job = digest?.job ? await ctx.db.get("_scheduled", digest.job) : null;
+  if (job?.state === "pending") return;
+  await plan(ctx, digest?._id ?? (await ctx.db.insert("digests", {})));
+}
 
 export const waiting = internalQuery({
   docs: "Сколько заявок ждёт решения у каждого согласующего",

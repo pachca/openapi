@@ -95,6 +95,13 @@ export function BannerExample() {
         Срок первой истекает сегодня в 18:00
       </Banner>
       {shown && <Banner tone="green" title="Отпуск согласован" onClose={() => setShown(false)} />}
+      <Banner tone="red" title="Счёт не оплачен">
+        Бухгалтерия вернула его: нет подписи руководителя
+      </Banner>
+      <Banner tone="purple" title="Новое в приложении">
+        Заявки теперь можно согласовать прямо из сообщения бота
+      </Banner>
+      <Banner tone="gray">Черновик видите только вы</Banner>
     </Stack>
   );
 }

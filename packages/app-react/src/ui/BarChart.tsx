@@ -40,6 +40,8 @@ export interface BarChartProps<T> extends Base<HTMLElement> {
   data: readonly T[] | undefined;
   /** Подпись столбца: месяц, отдел. Дата `YYYY-MM-DD` печатается как «2 дек», месяц `YYYY-MM` как «дек» */
   category: (row: T) => string;
+  /** Перед подписью строки у `horizontal`: `Avatar` размера 20 у сотрудника, значок у отдела. У вертикального графика не показывается */
+  start?: (row: T) => ReactNode;
   /** Ряды: один для простого графика, несколько для сравнения */
   series: readonly ChartSeries<T>[];
   /** `horizontal` для длинных подписей и рейтингов. @default "vertical" */
@@ -87,6 +89,7 @@ export function BarChart<T>({
   height = 240,
   showValues = false,
   tone,
+  start,
   onClick,
   empty = "Нет данных",
   className,
@@ -209,7 +212,7 @@ export function BarChart<T>({
       Math.max(0, ...marks.flat().filter((mark) => mark.value !== null && side(mark.end)).map((mark) => textWidth(formatValue(mark.value, format), 13) + 10));
     const widest = Math.max(0, ...titles.map((title) => textWidth(title, 13)));
     const vars = {
-      "--pui-bar-label": `min(30%, ${Math.ceil(widest) + 2}px)`,
+      "--pui-bar-label": `min(30%, ${Math.ceil(widest) + 2 + (start ? 26 : 0)}px)`,
       "--pui-bar-right": `${Math.ceil(room((end) => end >= 0))}px`,
       "--pui-bar-left": `${Math.ceil(room((end) => end < 0))}px`,
       "--pui-bar-zero": pct(zero),
@@ -252,6 +255,7 @@ export function BarChart<T>({
                 return (
                   <div key={index} className="pui-bar-row" data-index={index} data-active={shown === index || undefined}>
                     <div className="pui-bar-name">
+                      {start && <span className="pui-bar-start">{start(rows[index]!)}</span>}
                       <span className="pui-bar-text" title={titles[index]}>
                         {titles[index]}
                       </span>

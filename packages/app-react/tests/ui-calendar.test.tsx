@@ -159,6 +159,47 @@ function Month({ start = "2026-12", onMonth, ...rest }: Partial<MonthProps<Ev>> 
   );
 }
 
+test("Calendar: pending штрихует полосу и пишет «ждёт согласования», legend подписывает цвета под сеткой", async () => {
+  const rows = [{ id: "1", name: "Анна Смирнова" }];
+  const events = [
+    { id: 1, row: "1", start: "2026-12-22", end: "2026-12-24", title: "Отпуск", tone: "green" as const, pending: true },
+    { id: 2, row: "1", start: "2026-12-28", title: "Дей-офф", tone: "blue" as const },
+  ];
+  const el = await render(<Calendar ariaLabel="Отпуска" date="2026-12-21" onDateChange={() => {}} view="2weeks" rows={rows} events={events} legend={[{ label: "Отпуск", tone: "green" }, { label: "Ждёт согласования", tone: "gray", pending: true }]} />);
+  const bars = [...el.querySelectorAll<HTMLElement>(".pui-timeline-bar")];
+  expect(bars.map((bar) => bar.dataset.pending)).toEqual(["true", undefined]);
+  expect(bars[0]!.title).toContain("ждёт согласования");
+  expect([...el.querySelectorAll(".pui-cal-legend > li")].map((item) => item.textContent)).toEqual(["Отпуск", "Ждёт согласования"]);
+  expect(el.querySelector<HTMLElement>(".pui-cal-legend > li:last-child > .pui-cal-legend-swatch")!.dataset.pending).toBe("true");
+  // Дни, о которых предупреждают: число в шапке красное
+  await render(<Calendar ariaLabel="Отпуска" date="2026-12-21" onDateChange={() => {}} view="2weeks" rows={rows} events={events} warnDays={["2026-12-23"]} legend={[{ label: "Отсутствуют несколько человек", warn: true }]} />);
+  expect(all(".pui-sched-days > [data-warn]", el).map((day) => day.textContent)).toEqual(["Ср 23"]);
+  expect(el.querySelector(".pui-cal-legend-warn")).not.toBeNull();
+});
+
+test("Calendar view=\"day\": переговорки строками по часам, брони по времени, свободное время отдаёт строку и час", async () => {
+  const rows = [
+    { id: 1, name: "Маяк", icon: "door-open" as const, description: "4 места · экран" },
+    { id: 2, name: "Орбита", icon: "door-open" as const },
+  ];
+  const events = [{ id: 7, row: 1, title: "Интервью", start: "2030-03-04T10:00", end: "2030-03-04T11:00" }];
+  const picked: unknown[] = [];
+  const el = await render(<Calendar ariaLabel="Переговорки" date="2030-03-04" onDateChange={() => {}} view="day" rows={rows} events={events} onSlotClick={(slot) => picked.push(slot)} />);
+  // Часы над шкалой с 8 до 20, шаг полчаса: 24 столбца, подпись в начале часа
+  expect(all(".pui-timeline-hours > span", el).map((hour) => hour.textContent)).toHaveLength(12);
+  expect(el.querySelectorAll(".pui-timeline-row:first-of-type .pui-timeline-cell, .pui-timeline-row:nth-of-type(2) .pui-timeline-cell").length).toBe(24);
+  const bar = el.querySelector<HTMLElement>(".pui-timeline-bar")!;
+  expect(bar.style.gridColumn).toBe("5 / 7");
+  expect(bar.title).toBe("Маяк: Интервью, 10:00–11:00");
+  // Строки вещей с названием и значком: в узком месте остаётся название
+  expect(el.querySelector<HTMLElement>(".pui-timeline-root")!.dataset.named).toBe("true");
+  expect(el.querySelector(".pui-timeline-name .pui-person-description")!.textContent).toBe("4 места · экран");
+  // Нажатие на свободное место строки: строка, день и время начала
+  await act(async () => all(".pui-timeline-track", el)[1]!.click());
+  expect(picked).toEqual([{ row: rows[1], date: "2030-03-04", time: "08:00" }]);
+  expect(readFileSync("src/ui/css/76-calendars.css", "utf8")).toContain('.pui-timeline-root[data-named] .pui-timeline-name :is(.pui-avatar, .pui-person-description) { display: none; }');
+});
+
 test("CalendarMonth: понедельник первым, только недели месяца, сегодня отмечено", async () => {
   await render(<Month />);
   expect(byLabel("Отпуска").getAttribute("role")).toBe("group");
@@ -632,6 +673,8 @@ test("Timeline: листают месяцы, пусто, загрузка, мн�
 
   await render(<Line rows={[]} />);
   expect(text($(".pui-timeline-none"))).toBe("Пока ничего нет");
+  // Надпись вне прокрутки: на узком экране она стоит по центру карточки и не уезжает вбок вместе с днями
+  expect($(".pui-timeline-none").closest(".pui-timeline-scroll")).toBeNull();
   await render(<Line rows={[]} empty="Сотрудников в отделе нет" />);
   expect(text($(".pui-timeline-none"))).toBe("Сотрудников в отделе нет");
 

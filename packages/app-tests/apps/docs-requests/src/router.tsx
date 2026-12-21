@@ -1,20 +1,18 @@
 import { useEffect, useState } from "react";
-import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect, useNavigate, useParams } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Empty, ErrorScreen, NavTabs, Page } from "@pachca/app-react/ui";
+import { Button, Empty, ErrorScreen, Page } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../_generated/api";
 import { NewRequest, NewRequestContext, type Draft } from "./NewRequest";
 import { RequestSheet } from "./RequestSheet";
-import { AllScreen } from "./screens/All";
-import { InboxScreen } from "./screens/Inbox";
-import { RequestsScreen } from "./screens/Requests";
+import { RequestsScreen, type Whose } from "./screens/Requests";
 import { SettingsScreen } from "./screens/Settings";
 import { TypeSettingsScreen } from "./screens/TypeSettings";
 
+/** Шапка без вкладок: поиск экрана, «Настройки» у аудитории «Ведут заявки» и главная кнопка. Отбор заявок в строке фильтров. */
 function Layout() {
   const me = useQuery(api.people.me);
-  const inbox = useQuery(api.approvals.inbox);
   const refresh = useMutation(api.people.refresh);
   const [draft, setDraft] = useState<Draft>();
   useEffect(() => {
@@ -24,21 +22,18 @@ function Layout() {
   return (
     <NewRequestContext value={(next = {}) => setDraft(next)}>
       <Page
-        tabs={
-          <NavTabs
-            items={[
-              { label: "Мои заявки", render: <Link to="/requests" /> },
-              { label: "На согласование", render: <Link to="/inbox" />, count: inbox?.length || undefined },
-              // Вкладки зависят от роли только для удобства: право проверяет каждая функция
-              me?.isAdmin && { label: "Все заявки", render: <Link to="/all" /> },
-              me?.isAdmin && { label: "Настройки", render: <Link to="/settings" /> },
-            ]}
-          />
-        }
         actions={
-          <Button variant="primary" narrowIcon="plus" onClick={() => setDraft({})}>
-            Новая заявка
-          </Button>
+          <>
+            {/* Кнопка только для удобства: право на настройки проверяет каждая функция по аудитории */}
+            {me?.manager && (
+              <Button icon="settings" render={<Link to="/settings" />}>
+                Настройки
+              </Button>
+            )}
+            <Button variant="primary" icon="plus" onClick={() => setDraft({})}>
+              Новая заявка
+            </Button>
+          </>
         }
       >
         <Outlet />
@@ -48,11 +43,12 @@ function Layout() {
   );
 }
 
-/** Заявка открыта панелью поверх своего списка: у неё свой адрес, по нему ведут кнопки в сообщениях бота. */
-function Opened({ back }: { back: "/requests" | "/inbox" | "/all" }) {
+/** Заявка открыта панелью поверх списка: у неё свой адрес, по нему ведут кнопки в сообщениях бота. */
+function Opened() {
   const { id } = useParams({ strict: false });
+  const { whose } = useSearch({ from: "/requests" });
   const navigate = useNavigate();
-  return <RequestSheet id={Number(id) as Id<"requests">} onClose={() => navigate({ to: back })} />;
+  return <RequestSheet id={Number(id) as Id<"requests">} onClose={() => navigate({ to: "/requests", search: { whose } })} />;
 }
 
 const root = createRootRoute({ component: Layout });
@@ -64,17 +60,20 @@ const home = createRoute({
     throw redirect({ to: "/requests" });
   },
 });
-const requests = createRoute({ getParentRoute: () => root, path: "/requests", component: RequestsScreen });
-const request = createRoute({ getParentRoute: () => requests, path: "$id", component: () => <Opened back="/requests" /> });
-const inbox = createRoute({ getParentRoute: () => root, path: "/inbox", component: InboxScreen });
-const asked = createRoute({ getParentRoute: () => inbox, path: "$id", component: () => <Opened back="/inbox" /> });
-const all = createRoute({ getParentRoute: () => root, path: "/all", component: AllScreen });
-const any = createRoute({ getParentRoute: () => all, path: "$id", component: () => <Opened back="/all" /> });
+// Какие заявки показать, лежит в адресе: бот ведёт согласующего сразу в «На моём согласовании»
+const WHOSE = ["mine", "approve", "all"] as const;
+const requests = createRoute({
+  getParentRoute: () => root,
+  path: "/requests",
+  validateSearch: (search: Record<string, unknown>): { whose?: Whose } => (WHOSE.includes(search.whose as Whose) ? { whose: search.whose as Whose } : {}),
+  component: RequestsScreen,
+});
+const request = createRoute({ getParentRoute: () => requests, path: "$id", component: Opened });
 const settings = createRoute({ getParentRoute: () => root, path: "/settings", component: SettingsScreen });
 const type = createRoute({ getParentRoute: () => root, path: "/settings/types/$id", component: TypeSettingsScreen });
 
 export const router = createRouter({
-  routeTree: root.addChildren([home, requests.addChildren([request]), inbox.addChildren([asked]), all.addChildren([any]), settings, type]),
+  routeTree: root.addChildren([home, requests.addChildren([request]), settings, type]),
   defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} onRetry={reset} />,
   defaultNotFoundComponent: () => <Empty title="Такой страницы нет" actions={<Button render={<Link to="/requests" />}>К заявкам</Button>} />,
 });

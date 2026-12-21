@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { left } from "../shared/dates";
+import { left } from "../shared/terms";
 
 const format = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const DAY = 86_400_000;

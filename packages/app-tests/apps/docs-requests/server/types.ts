@@ -1,7 +1,8 @@
 import { AppError, v, type Id } from "@pachca/app-sdk/server";
 import { mutation, query, type Ctx } from "../_generated/server";
 import { EMOJIS, LIMITS, MODES, STARTER } from "../shared/requests";
-import { admin, employee } from "./lib/access";
+import { employee, manager } from "./lib/access";
+import { managers } from "./audiences";
 import { isMember, membersOf } from "./people";
 
 /** Согласующие типа по порядку. */
@@ -9,12 +10,12 @@ export const routeOf = (ctx: Ctx<{ db: { read: ["approvers"] } }>, type: Id<"typ
   ctx.db.query("approvers").withIndex("by_type", (q) => q.eq("type", type)).take(LIMITS.approvers);
 
 export const list = query({
-  docs: "Типовые заявки и кто их согласует. Сотруднику только те, что можно подать, администратору в настройках все",
+  docs: "Типовые заявки и кто их согласует. Сотруднику только те, что можно подать, тем, кто ведёт заявки, в настройках все",
   callers: { ui: true },
   db: { read: ["types", "approvers", "people"] },
   args: { manage: v.optional(v.boolean()) },
   handler: async (ctx, { manage }) => {
-    const me = manage ? admin(ctx.actor) : employee(ctx.actor);
+    const me = manage ? manager(ctx.actor) : employee(ctx.actor);
     const rows = [];
     for (const type of await ctx.db.query("types").take(LIMITS.types)) {
       // Свою заявку сотрудник не согласует: в его маршруте его нет
@@ -52,11 +53,12 @@ const emojiOf = (emoji: string): string => {
 export const create = mutation({
   docs: "Создаёт типовую заявку без согласующих",
   callers: { ui: true },
+  audiences: [managers],
   db: { write: ["types"] },
   args: { title: v.string(), emoji: v.string() },
   returns: v.id("types"),
   handler: async (ctx, args): Promise<Id<"types">> => {
-    admin(ctx.actor);
+    employee(ctx.actor);
     if ((await ctx.db.query("types").take(LIMITS.types)).length >= LIMITS.types) {
       throw new AppError(`Типов заявок не больше ${LIMITS.types}`, { code: "too_many" });
     }
@@ -68,6 +70,7 @@ export const create = mutation({
 export const update = mutation({
   docs: "Меняет настройку типовой заявки: название, значок, пояснение, поля, порядок согласования или видимость",
   callers: { ui: true },
+  audiences: [managers],
   db: { write: ["types"] },
   args: {
     id: v.id("types"),
@@ -80,7 +83,7 @@ export const update = mutation({
     hidden: v.optional(v.boolean()),
   },
   handler: async (ctx, { id, title, emoji, hint, dates, sum, mode, hidden }): Promise<void> => {
-    admin(ctx.actor);
+    employee(ctx.actor);
     if (!(await ctx.db.get("types", id))) throw new AppError("Тип заявки не найден", { code: "not_found", status: 404 });
     if (hint !== undefined && hint.trim().length > LIMITS.hint) throw new AppError(`Пояснение до ${LIMITS.hint} символов`, { code: "bad_hint" });
     if (mode !== undefined && !Object.hasOwn(MODES, mode)) throw new AppError("Выберите порядок согласования", { code: "bad_mode" });
@@ -100,10 +103,11 @@ export const update = mutation({
 export const setApprovers = mutation({
   docs: "Назначает согласующих типовой заявки по порядку",
   callers: { ui: true },
+  audiences: [managers],
   db: { read: ["types", "people"], write: ["approvers"] },
   args: { id: v.id("types"), userIds: v.array(v.string()) },
   handler: async (ctx, { id, userIds }): Promise<void> => {
-    admin(ctx.actor);
+    employee(ctx.actor);
     if (!(await ctx.db.get("types", id))) throw new AppError("Тип заявки не найден", { code: "not_found", status: 404 });
     if (userIds.length > LIMITS.approvers) throw new AppError(`Согласующих не больше ${LIMITS.approvers}`, { code: "too_many" });
     if (new Set(userIds).size !== userIds.length) throw new AppError("Сотрудник согласует один раз", { code: "bad_approver" });
@@ -118,10 +122,11 @@ export const setApprovers = mutation({
 export const remove = mutation({
   docs: "Удаляет типовую заявку вместе со списком согласующих. Поданные заявки остаются",
   callers: { ui: true },
+  audiences: [managers],
   db: { write: ["types", "approvers"] },
   args: { id: v.id("types") },
   handler: async (ctx, { id }): Promise<void> => {
-    admin(ctx.actor);
+    employee(ctx.actor);
     // Сначала строки, которые ссылаются на тип: иначе платформа откажет с ref_in_use
     for (const row of await routeOf(ctx, id)) await ctx.db.delete("approvers", row._id);
     await ctx.db.delete("types", id);
@@ -131,10 +136,11 @@ export const remove = mutation({
 export const seed = mutation({
   docs: "Добавляет готовые типы заявок, если своих ещё нет",
   callers: { ui: true },
+  audiences: [managers],
   db: { write: ["types"] },
   args: {},
   handler: async (ctx): Promise<void> => {
-    admin(ctx.actor);
+    employee(ctx.actor);
     if (await ctx.db.query("types").first()) return;
     for (const type of STARTER) await ctx.db.insert("types", { ...type, mode: "chain" });
   },

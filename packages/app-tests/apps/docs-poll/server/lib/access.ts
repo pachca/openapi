@@ -9,7 +9,7 @@ export function employee(actor: Actor | null): Actor {
   return actor;
 }
 
-/** Опросом распоряжаются его автор и администраторы пространства. */
-export const manages = (actor: Actor, author: string): boolean => actor.id === author || actor.role === "owner" || actor.role === "admin";
-
 export const isAdmin = (actor: Actor | null): boolean => actor?.role === "owner" || actor?.role === "admin";
+
+/** Опросом распоряжаются его автор и администраторы пространства. */
+export const manages = (actor: Actor, author: string): boolean => actor.id === author || isAdmin(actor);

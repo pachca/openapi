@@ -10,3 +10,6 @@ export function employee(actor: Actor | null): Actor {
 }
 
 export const isAdmin = (actor: Actor | null): boolean => actor?.role === "owner" || actor?.role === "admin";
+
+/** Редактор этапов: в аудитории editors из server/stages.ts. Ему открыты настройки доски. */
+export const isEditor = (actor: Actor | null): boolean => actor?.audiences.includes("editors") ?? false;

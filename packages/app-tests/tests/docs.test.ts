@@ -7,6 +7,8 @@ import { app, copy } from './apps.js';
 
 // Код страниц «Приложения» на dev.pachca.com берётся из этих приложений (<AppSource>): что не собирается, на страницу не попадёт.
 const names = readdirSync(app('.')).filter((n) => n.startsWith('docs-'));
+// Готовые приложения для `npm create @pachca/app -- --from`
+const examples = JSON.parse(readFileSync(fileURLToPath(new URL('../../create-app/examples.json', import.meta.url)), 'utf8')) as { name: string; dir: string }[];
 
 describe.concurrent('примеры документации', () => {
   test.each(names)('%s', async (name) => {
@@ -15,22 +17,28 @@ describe.concurrent('примеры документации', () => {
     await build(dir, { skipCheck: true, log: () => {} });
   });
 
-  // Имена сотрудников у примеров общие. Пример берут целиком, поэтому копии лежат в каждом. У опроса свой membersOf, с тегами: он в server/lib/polls.ts.
-  const common = (name: string, file: string) =>
-    readFileSync(join(app(name), file), 'utf8').replace(/export type Member = [\s\S]*?\nexport async function membersOf[\s\S]*?\n\}\n\n/, '');
-  const withPeople = names.filter((name) => existsSync(join(app(name), 'src/useMe.ts')));
-  test.each(['src/useMe.ts', 'server/people.ts'])('общий файл %s', (file) => {
-    expect(withPeople.length).toBeGreaterThan(1);
-    const source = common(withPeople[0]!, file);
-    for (const name of withPeople) expect(common(name, file), name).toBe(source);
-  });
+  // Общие файлы готовых приложений. Пример берут целиком, поэтому копии лежат в каждом, где файл есть, и должны совпадать.
+  // У опроса свой membersOf, с тегами: он в server/lib/polls.ts. В access.ts общее до isAdmin, ниже права своего приложения.
+  // people.ts сверяется там, где есть useMe.ts: у заявок и доски свой список сотрудников.
+  const common = (name: string, file: string) => {
+    const text = readFileSync(join(app(name), file), 'utf8').replace(/export type Member = [\s\S]*?\nexport async function membersOf[\s\S]*?\n\}\n\n/, '');
+    return file === 'server/lib/access.ts' ? text.slice(0, text.indexOf('\n', text.indexOf('export const isAdmin')) + 1) : text;
+  };
+  test.each(['src/useMe.ts', 'server/people.ts', 'src/Comments.tsx', 'server/lib/access.ts', 'shared/dates.ts', 'shared/words.ts', 'src/useChats.ts', 'src/main.tsx', 'src/styles.css', 'browser.ts', 'tsconfig.json', 'server/tsconfig.json'])(
+    'общий файл %s',
+    (file) => {
+      const withFile = examples.map((e) => e.dir).filter((dir) => existsSync(join(app(dir), file === 'server/people.ts' ? 'src/useMe.ts' : file)));
+      expect(withFile.length).toBeGreaterThan(1);
+      const source = common(withFile[0]!, file);
+      for (const name of withFile) expect(common(name, file), name).toBe(source);
+    }
+  );
 });
 
 // Готовые приложения для `npm create @pachca/app -- --from`: папка из списка create-app, с примерами для preview
 test('примеры create-app: папки docs-* с preview.ts', () => {
-  const list = JSON.parse(readFileSync(fileURLToPath(new URL('../../create-app/examples.json', import.meta.url)), 'utf8')) as { name: string; dir: string }[];
-  expect(list.length).toBeGreaterThan(0);
-  for (const { name, dir } of list) {
+  expect(examples.length).toBeGreaterThan(0);
+  for (const { name, dir } of examples) {
     expect(dir, name).toBe(`docs-${name}`);
     expect(names, name).toContain(dir);
     expect(existsSync(join(app(dir), 'preview.ts')), name).toBe(true);

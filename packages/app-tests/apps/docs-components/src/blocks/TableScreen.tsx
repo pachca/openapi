@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Badge, Empty, IconButton, Menu, Person, plural, Table, toast, Segments, Toolbar, type TableSort, Select } from "@pachca/app-react/ui";
+import { Badge, Empty, IconButton, Menu, Person, plural, Table, toast, Toolbar, type TableSort, Select } from "@pachca/app-react/ui";
 
 const OWNERS = ["Анна Орлова", "Игорь Смирнов", "Марат Галеев", "Дарья Титова"];
 const THINGS = ["Ноутбуки для продаж", "Аренда зала", "Продление лицензий", "Кофе в офис", "Мониторы", "Печать буклетов"];
 const TEAMS = ["Продажи", "Разработка", "Маркетинг", "Офис"];
-const STATUSES = { all: "Все", paid: "Оплачен", waiting: "Ждёт" } as const;
+const STATUSES = { all: "Любая оплата", paid: "Оплачен", waiting: "Ждёт оплаты" } as const;
 // В приложении строки отдаёт функция: отбор, порядок и limit уходят в её аргументы
 const INVOICES = Array.from({ length: 60 }, (_, i) => ({
   id: i + 1,
@@ -49,21 +49,17 @@ export function TableScreen() {
 
   return (
     <>
-      <Toolbar
-        count={plural(rows.length, "счёт", "счёта", "счетов")}
-        actions={
-          <Segments
-            hideLabel
-            label="Оплата"
-            value={status}
-            onChange={(next) => {
-              setStatus(next);
-              setLimit(PART);
-            }}
-            options={STATUSES}
-          />
-        }
-      >
+      <Toolbar count={plural(rows.length, "счёт", "счёта", "счетов")}>
+        {/* Рядом выпадающие фильтры: оплата тоже выпадающим списком, первым вариантом «Любая оплата» */}
+        <Select
+          label="Оплата"
+          value={status}
+          onChange={(next) => {
+            setStatus(next);
+            setLimit(PART);
+          }}
+          options={STATUSES}
+        />
         <Select searchable label="Отдел" placeholder="Все отделы" allLabel="Все отделы" value={team} onChange={filter(setTeam)} options={choices(TEAMS)} />
         <Select searchable label="Ответственный" placeholder="Все ответственные" allLabel="Все ответственные" value={owner} onChange={filter(setOwner)} options={choices(OWNERS)} />
       </Toolbar>

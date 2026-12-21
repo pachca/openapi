@@ -19,6 +19,12 @@ import {
 } from "./internal/chartParts.js";
 import { cx } from "./internal/cx.js";
 
+/** Ряд линии: как у столбцов, и ещё пунктир для того, с чем сравнивают. */
+export interface LineSeries<T> extends ChartSeries<T> {
+  /** Пунктиром и без заливки: прошлый период, план, прогноз. Цвет обычно тот же, что у основного ряда */
+  dashed?: boolean;
+}
+
 export interface LineChartProps<T> extends Base<HTMLElement> {
   /** Что на графике: подпись для экранного диктора и таблицы */
   ariaLabel: string;
@@ -27,7 +33,7 @@ export interface LineChartProps<T> extends Base<HTMLElement> {
   /** Подпись точки по оси X: дата `YYYY-MM-DD`, месяц `YYYY-MM`, неделя */
   category: (row: T) => string;
   /** Линии */
-  series: readonly ChartSeries<T>[];
+  series: readonly LineSeries<T>[];
   /** Залить под линией. @default false */
   area?: boolean;
   /** Ряды друг на друге: видна и сумма, и вклад каждого. Включает заливку; у одного ряда то же, что `area`. @default false */
@@ -224,7 +230,7 @@ export function LineChart<T>({
       aria-label={label}
       aria-busy={state === "wait" || undefined}
     >
-      {state === "ready" && <ChartLegend items={series.map((one, at) => ({ label: one.label, tone: tones[at]! }))} kind="line" />}
+      {state === "ready" && <ChartLegend items={series.map((one, at) => ({ label: one.label, tone: tones[at]!, dashed: one.dashed }))} kind="line" />}
       <div className="pui-chart-grid">
         <ChartYAxis scale={scale} format={format} />
         <div ref={plot} className="pui-chart-plot" {...focus}>
@@ -235,8 +241,8 @@ export function LineChart<T>({
           {state === "ready" && (
             <div className="pui-line-area" aria-hidden="true">
               <svg className="pui-line-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none">
-                {filled && paths.map((path, at) => path.fill && <path key={`f${at}`} className={cx("pui-line-fill", `pui-chart-${tones[at]}`)} d={path.fill} />)}
-                {paths.map((path, at) => path.line && <path key={at} className={cx("pui-line-path", `pui-chart-${tones[at]}`)} d={path.line} />)}
+                {filled && paths.map((path, at) => path.fill && !series[at]!.dashed && <path key={`f${at}`} className={cx("pui-line-fill", `pui-chart-${tones[at]}`)} d={path.fill} />)}
+                {paths.map((path, at) => path.line && <path key={at} className={cx("pui-line-path", series[at]!.dashed && "pui-line-dashed", `pui-chart-${tones[at]}`)} d={path.line} />)}
               </svg>
               {shown !== null && <span className="pui-line-cross" style={{ left: pct(xOf(shown)) }} />}
               {paths.map((path, at) => path.dots.map((index) => dot(index, at, false)))}

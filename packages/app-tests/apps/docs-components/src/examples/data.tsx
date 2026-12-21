@@ -90,8 +90,8 @@ export function ListItemExample() {
 }
 
 export function PaginationExample() {
-  const titles = Array.from({ length: 240 }, (_, index) => `Заявка № ${index + 1}`);
-  const pageSize = 20;
+  const titles = Array.from({ length: 60 }, (_, index) => `Заявка № ${index + 1}`);
+  const pageSize = 5;
   const [page, setPage] = useState(1);
   return (
     <>
@@ -349,6 +349,7 @@ export function FactsExample() {
 }
 
 export function StatExample() {
+  // У каждого показателя свой вид графика, а сетка одна: числа, низ графиков и нижние строки стоят на одной линии
   return (
     <Grid>
       <Stat
@@ -358,13 +359,41 @@ export function StatExample() {
         change={{ value: 17, label: "к прошлой неделе", better: "down" }}
         info="Заявки, которые ещё никто не закрыл"
       />
+      <Stat label="Новые клиенты" value={64} bars={[6, 9, 7, 11, 8, 10, 13]} barsTone="green" change={{ value: 12, label: "к прошлой неделе", better: "up" }} />
+      <Stat label="Бюджет декабря" value="62%" aside="осталось 1 240 000 ₽" progress={{ value: 62, max: 100 }} />
+      <Stat label="Просрочено" value={3} aside="из 11 открытых" progress={{ value: 3, max: 11, segments: true, tone: "red" }} />
       <Stat
-        label="Бюджет декабря"
-        value="62%"
-        hint="осталось 1 240 000 ₽"
-        progress={{ value: 62, max: 100 }}
+        label="Задачи по этапам"
+        parts={[
+          { label: "В планах", value: 6, tone: "gray" },
+          { label: "В работе", value: 5, tone: "blue" },
+          { label: "Готово", value: 17, tone: "green" },
+        ]}
       />
-      <Stat label="Среднее время ответа" value="3 ч 20 мин" aside="цель 4 ч" />
+      <Stat
+        label="Сделки по этапам"
+        aside="в работе"
+        partsAs="bar"
+        parts={[
+          { label: "Новые", value: 12 },
+          { label: "Предложение", value: 7 },
+          { label: "Договор", value: 4 },
+        ]}
+      />
+      <Stat label="План продаж" value="1 285 000 ₽" aside="из 1 800 000 ₽" goal={{ value: 1285, max: 1800, tone: "green" }} change={{ value: 8, label: "к ноябрю", better: "up" }} />
+      <Stat label="Среднее время ответа" value="3 ч 20 мин" aside="цель 4 ч" change={{ value: -12.5, label: "к ноябрю", better: "down" }} />
+      <Stat label="Индекс удовлетворённости" value="4,3 из 5" goal={{ value: 4.3, max: 5, shape: "half", tone: "yellow" }} change={{ value: 5, label: "к прошлому кварталу", better: "up" }} />
+      <Stat
+        label="Задачи спринта"
+        value="12 из 20"
+        people={[{ name: "Анна Смирнова" }, { name: "Лев Ковалёв" }, { name: "Мария Белова" }, { name: "Тимур Галиев" }, { name: "Ольга Демидова" }]}
+        progress={{ value: 12, max: 20, tone: "green" }}
+      />
+      {/* График справа от числа: плашка ниже и плотнее */}
+      <Stat label="Выручка" value="1,26 млн ₽" trend={[14, 18, 16, 21, 19, 24, 27]} trendTone="green" chartPlace="side" change={{ value: 12, label: "к прошлому месяцу", better: "up" }} />
+      <Stat label="Заказы" value={6432} bars={[5, 7, 6, 9, 8, 7, 11]} chartPlace="side" change={{ value: -1.8, label: "к прошлому месяцу", better: "up" }} />
+      <Stat label="Отказы" value={56} aside="0,2% вызовов" trend={[9, 7, 8, 6, 12, 7, 6]} trendTone="red" chartPlace="side" change={{ value: 12, better: "down" }} />
+      <Stat label="Активные сотрудники" value={173} bars={[150, 154, 158, 161, 166, 170, 173]} barsTone="purple" chartPlace="side" change={{ value: 4, label: "к прошлой неделе", better: "up" }} />
     </Grid>
   );
 }

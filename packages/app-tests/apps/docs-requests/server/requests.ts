@@ -3,10 +3,11 @@ import { internalQuery, mutation, query, type Ctx } from "../_generated/server";
 import type schema from "../schema";
 import { daysIn, isDate } from "../shared/dates";
 import { CUSTOM_EMOJI, LIMITS, MODES } from "../shared/requests";
-import { admin, employee, isAdmin } from "./lib/access";
+import { employee, isManager, manager } from "./lib/access";
 import { finish, start, stepsOf } from "./lib/route";
 import { isMember, membersOf } from "./people";
 import { routeOf } from "./types";
+import { keepDigest } from "./digest";
 
 type Request = Doc<typeof schema, "requests">;
 type Reader = Ctx<{ db: { read: ["approvals", "people"] } }>;
@@ -74,18 +75,51 @@ export const mine = query({
 
 /** Раздел администратора: все заявки пространства, чтобы увидеть, что и у кого застряло. */
 export const all = query({
-  docs: "Все заявки, новые сверху, до 200. Видит администратор",
+  docs: "Все заявки, новые сверху, до 200. Видят те, кто ведёт заявки",
   callers: { ui: true },
   db: { read: ["requests", "approvals", "people"] },
   args: {},
   handler: async (ctx) => {
-    admin(ctx.actor);
+    manager(ctx.actor);
     const requests = await ctx.db.query("requests").order("desc").take(200);
     return Promise.all(requests.map((request) => rowOf(ctx, request)));
   },
 });
 
-/** Заявку видят автор, её согласующие и администратор. Что из действий доступно, решает сервер: экран только показывает кнопки. */
+/**
+ * Один список заявок с отбором «чьи»: свои, те, где сотрудник согласующий (ждут его решения или он уже решил), или все у
+ * тех, кто ведёт заявки. Строка та же, что у `mine`, плюс ждёт ли заявка решения этого сотрудника: такие сверху.
+ */
+export const list = query({
+  docs: "Заявки по отбору: свои, на согласовании у сотрудника или все (кто ведёт заявки), новые сверху",
+  callers: { ui: true },
+  db: { read: ["requests", "approvals", "people"] },
+  args: { whose: v.string() },
+  handler: async (ctx, { whose }) => {
+    const me = employee(ctx.actor);
+    let requests: Request[];
+    if (whose === "mine") requests = await ctx.db.query("requests").withIndex("by_author", (q) => q.eq("author", me.id)).order("desc").take(100);
+    else if (whose === "approve") {
+      const steps = (await Promise.all(["waiting", "approved", "rejected"].map((state) => ctx.db.query("approvals").withIndex("by_user", (q) => q.eq("userId", me.id).eq("state", state)).order("desc").take(100)))).flat();
+      const ids = [...new Set(steps.map((s) => s.request))];
+      requests = (await Promise.all(ids.map((id) => ctx.db.get("requests", id)))).filter((r) => r !== null).sort((a, b) => b._creationTime - a._creationTime);
+    } else if (whose === "all") {
+      manager(ctx.actor);
+      requests = await ctx.db.query("requests").order("desc").take(200);
+    } else throw new AppError("Такого отбора нет", { code: "bad_whose" });
+    const rows = await Promise.all(
+      requests.map(async (request) => {
+        const row = await rowOf(ctx, request);
+        const mineToDecide = (await stepsOf(ctx, request._id)).some((s) => s.userId === me.id && s.state === "waiting");
+        return { ...row, toDecide: mineToDecide };
+      })
+    );
+    // Что ждёт моего решения, сверху
+    return rows.sort((a, b) => Number(b.toDecide) - Number(a.toDecide));
+  },
+});
+
+/** Заявку видят автор, её согласующие и те, кто ведёт заявки. Что из действий доступно, решает сервер: экран только показывает кнопки. */
 export const get = query({
   docs: "Заявка целиком: поля, ход согласования и что с ней можно сделать",
   callers: { ui: true },
@@ -95,7 +129,7 @@ export const get = query({
     const me = employee(ctx.actor);
     const request = await ctx.db.get("requests", id);
     const steps = request ? await stepsOf(ctx, id) : [];
-    if (!request || (request.author !== me.id && !isAdmin(me) && !steps.some((s) => s.userId === me.id))) {
+    if (!request || (request.author !== me.id && !isManager(me) && !steps.some((s) => s.userId === me.id))) {
       throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
     }
     const members = await membersOf(ctx, [request.author, ...steps.map((s) => s.userId)]);
@@ -120,7 +154,7 @@ export const get = query({
       })),
       isAuthor: request.author === me.id,
       canDecide: pending && steps.some((s) => s.userId === me.id && s.state === "waiting"),
-      canReplace: pending && isAdmin(me),
+      canReplace: pending && isManager(me),
     };
   },
 });
@@ -139,10 +173,10 @@ export const customAllowed = async (ctx: Ctx<{ db: { read: ["settings"] } }>): P
  * В своей заявке он называет их сам. Маршрут записан в заявке, поэтому правка типа уже поданных не трогает.
  */
 export const create = mutation({
-  docs: "Подаёт заявку: типовую по id типа или свою с названием и согласующими. Бот пишет тем, чьё решение нужно первым",
+  docs: "Подаёт заявку: типовую по id типа или свою с названием и согласующими. Бот пишет тем, чьё решение нужно первым. Первая заявка запускает утреннюю сводку",
   callers: { ui: true, api: true },
-  db: { read: ["types", "approvers", "people", "settings"], write: ["requests", "approvals"] },
-  calls: ["notify.ask", "notify.close", "notify.result"],
+  db: { read: ["types", "approvers", "people", "settings", "_scheduled"], write: ["requests", "approvals", "digests"] },
+  calls: ["notify.ask", "notify.close", "notify.result", "digest.tick"],
   args: {
     type: v.optional(v.id("types")),
     title: v.optional(v.string()),
@@ -202,6 +236,7 @@ export const create = mutation({
 
     const id = await ctx.db.insert("requests", { author, ...fields, text, status: "pending" });
     await start(ctx, id, route, fields.mode);
+    await keepDigest(ctx);
     return id;
   },
 });

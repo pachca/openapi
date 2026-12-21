@@ -1,7 +1,7 @@
 import { day, definePreview, fail, file, pending, type Actor } from "@pachca/app-sdk/preview";
 import { api } from "./_generated/api";
 import { pollBlocks, pollHeight } from "./shared/card";
-import { remindAt } from "./shared/dates";
+import { remindAt } from "./shared/terms";
 
 /** Имена придуманы: файл уходит с исходниками версии. Длинное имя ломает узкую вёрстку. */
 const people = [

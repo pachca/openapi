@@ -22,7 +22,7 @@ import { Badge } from "../src/ui/Badge.tsx";
 import { Tooltip } from "../src/ui/Tooltip.tsx";
 import { IconButton } from "../src/ui/IconButton.tsx";
 import { Poll } from "../src/ui/Poll.tsx";
-import { AnswersInput, type AnswersInputItem } from "../src/ui/AnswersInput.tsx";
+import { ListInput, type ListInputItem } from "../src/ui/ListInput.tsx";
 import { BarList } from "../src/ui/BarList.tsx";
 import { Progress } from "../src/ui/Progress.tsx";
 import { Split } from "../src/ui/Split.tsx";
@@ -417,7 +417,7 @@ test("Banner: ошибка объявляется сразу, крестик з�
   await render(<Banner>Пояснение</Banner>);
   expect($(".pui-banner", el).getAttribute("role")).toBe("status");
   expect(el.querySelector("button")).toBeNull();
-  // Значок задаёт тон, свой его заменяет, false убирает
+  // Значок тона цветом текста, свой его заменяет, false убирает
   expect(all(".pui-banner-icon", el)).toHaveLength(1);
   await render(<Banner icon={false}>Итог</Banner>);
   expect(all(".pui-banner-icon", el)).toHaveLength(0);
@@ -854,9 +854,9 @@ test("Board: карточка открывается нажатием, Enter и 
   expect(onOpen).toHaveBeenCalledTimes(4);
 });
 
-test("Board: три колонки помещаются в окно 720 без прокрутки, и с полосой прокрутки страницы тоже", () => {
+test("Board: колонка не уже 240, чтобы карточка не сжималась до переносов; лишние колонки уходят в прокрутку вбок", () => {
   const column = Number(/--pui-column: (\d+)px/.exec(readFileSync("src/ui/css/60-data.css", "utf8"))?.[1]);
-  assert(3 * column + 2 * 12 <= 720 - 2 * 20 - 17);
+  assert.equal(column, 240);
 });
 
 test("Board: пустая доска, на которую пришли карточки, узнаёт, что шире окна: до прокрутки дойти клавиатурой", async () => {
@@ -871,6 +871,8 @@ test("Board: пустая доска, на которую пришли карт�
   const scroll = $(".pui-board-scroll", el);
   expect(scroll.getAttribute("tabindex")).toBe("0");
   expect(scroll.hasAttribute("data-after")).toBe(true);
+  expect(readFileSync("src/ui/css/60-data.css", "utf8")).not.toContain(".pui-table-scroll[data-after] { -webkit-mask-image");
+  expect(readFileSync("src/ui/css/20-layout.css", "utf8")).toContain(":is(.pui-list-item-end, .pui-list-item-end > .pui-row) > .pui-icon { color: var(--pui-muted-icon); }");
 });
 
 test("Board: отказ onOpen уведомлением, второй раз не открыть, пока идёт первый", async () => {
@@ -882,6 +884,72 @@ test("Board: отказ onOpen уведомлением, второй раз н�
   expect(onOpen).toHaveBeenCalledTimes(1);
   await opening.reject();
   expect(toasts()).toEqual(["Не получилось. Повторите"]);
+});
+
+test("Board: onAdd ставит «+» в строку названия каждой колонки, canAdd выбирает колонки, без onAdd «+» нет", async () => {
+  const onAdd = vi.fn();
+  const el = await render(
+    <Board ariaLabel="Задачи" items={[]} columns={STATUSES} columnOf={(item: Item) => item.status} itemKey={(item) => item.id} card={(item) => <BoardCard title={item.title} />} onAdd={onAdd} addLabel="Новая задача" />
+  );
+  const adds = all(".pui-board-head .pui-board-add", el);
+  expect(adds.map((b) => b.getAttribute("aria-label"))).toEqual(["Новая задача", "Новая задача", "Новая задача"]);
+  expect(all(".pui-board-description", el)).toHaveLength(0);
+  await press(adds[1]!);
+  expect(onAdd).toHaveBeenCalledWith(STATUSES[1]!.id);
+  await render(<Desk />);
+  expect(all(".pui-board-add")).toHaveLength(0);
+  await render(
+    <Board ariaLabel="Задачи" items={[]} columns={STATUSES} columnOf={(item: Item) => item.status} itemKey={(item) => item.id} card={(item) => <BoardCard title={item.title} />} onAdd={onAdd} canAdd={(id) => id === STATUSES[0]!.id} />
+  );
+  expect(all(".pui-board-add").map((b) => b.getAttribute("aria-label"))).toEqual(["Новая карточка"]);
+});
+
+test("Board: columnMenu ставит «…» колонки перед «+», пустой список меню не ставит", async () => {
+  const renamed = vi.fn();
+  await render(
+    <Board
+      ariaLabel="Задачи"
+      items={[]}
+      columns={STATUSES}
+      columnOf={(item: Item) => item.status}
+      itemKey={(item) => item.id}
+      card={(item) => <BoardCard title={item.title} />}
+      onAdd={() => {}}
+      columnMenu={(column) => (column.id === STATUSES[2]!.id ? [] : [{ label: "Изменить", onSelect: () => renamed(column.id) }])}
+    />
+  );
+  const tools = all(".pui-board-tools");
+  expect(tools.map((t) => all("button", t).map((b) => b.getAttribute("aria-label")))).toEqual([
+    [`Этап «${STATUSES[0]!.title}»`, "Новая карточка"],
+    [`Этап «${STATUSES[1]!.title}»`, "Новая карточка"],
+    ["Новая карточка"],
+  ]);
+});
+
+test("BoardCard: подзаголовок под названием, счётчики со значком перед end, подпись для диктора", async () => {
+  await render(<BoardCard title="Кофейни «Зерно»" description="Мария Белова" />);
+  expect(text($(".pui-board-item .pui-board-description"))).toBe("Мария Белова");
+  const el = await render(
+    <BoardCard
+      title="Ноутбук"
+      counters={[
+        { icon: "message-circle", value: 3, label: "Комментарии" },
+        { icon: "paperclip", label: "Приложен счёт" },
+      ]}
+      end={<span className="who">МБ</span>}
+    />
+  );
+  const end = $(".pui-board-end", el);
+  expect(all(".pui-board-counter", end).map(text)).toEqual(["Комментарии: 3", "Приложен счёт"]);
+  expect(end.lastElementChild!.className).toBe("who");
+  await render(<BoardCard title="Письмо" meta="#140" counters={[]} />);
+  expect(text($(".pui-board-foot"))).toBe("#140");
+});
+
+test("BarList: start вместо значка перед названием", async () => {
+  const el = await render(<BarList ariaLabel="Исполнители" items={[{ label: "Мария Белова", value: 4, start: <i className="face" />, icon: "check" }]} />);
+  expect(all(".pui-bar-list-label > .face", el)).toHaveLength(1);
+  expect(all(".pui-bar-list-label > .pui-icon", el)).toHaveLength(0);
 });
 
 test("Table: sortBy делает заголовок кнопкой, aria-sort и стрелка по порядку, повтор меняет направление", async () => {
@@ -1324,9 +1392,9 @@ test("Poll: доли от total, свой вариант отмечен и по�
 });
 
 const keyDown = (el: Element, key: string) => act(async () => void el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
-const type = (input: HTMLInputElement, value: string) =>
+const type = (input: HTMLInputElement | HTMLTextAreaElement, value: string) =>
   act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input) as object, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 
@@ -1414,15 +1482,50 @@ test("Poll: лидеры и верный ответ отмечены, свой �
   expect(all(".pui-poll-thumb")).toHaveLength(2);
 });
 
-test("AnswersInput: две пустые строки из [], Enter ведёт в пустую строку ниже или добавляет новую, стрелки на значке переставляют", async () => {
-  let last: readonly AnswersInputItem[] = [];
+test("ListInput colors: у строки кружок цвета со стрелкой, по нажатию ColorPicker с цветами тегов, выбор меняет color и закрывает, новая строка берёт следующий", async () => {
+  let last: readonly ListInputItem[] = [];
   function Own() {
-    const [value, setValue] = useState<AnswersInputItem[]>([]);
+    const [value, setValue] = useState<ListInputItem[]>([{ id: "a", label: "Новые", color: "#E83A30" }]);
     last = value;
-    return <AnswersInput label="Варианты" required max={3} value={value} onChange={setValue} />;
+    return <ListInput label="Этапы" colors min={1} addLabel="Добавить этап" value={value} onChange={setValue} />;
   }
   await render(<Own />);
-  const inputs = () => all(".pui-options-row input.pui-control-input") as HTMLInputElement[];
+  const trigger = $(".pui-options-tone");
+  expect(trigger.getAttribute("aria-label")).toBe("Цвет: вариант 1, Красный");
+  await press(trigger);
+  const swatches = all(".pui-colors-swatch");
+  expect(swatches).toHaveLength(17);
+  expect(swatches.find((b) => b.getAttribute("aria-checked") === "true")!.getAttribute("aria-label")).toBe("Красный");
+  await press(swatches[2]!);
+  expect(last).toEqual([{ id: "a", label: "Новые", color: "#54D169" }]);
+  expect(all(".pui-colors-swatch")).toHaveLength(0);
+  expect(text($(".pui-options-add"))).toBe("Добавить этап");
+  await press($(".pui-options-add"));
+  expect(last[1]!.color).toBe("#FFA84F");
+});
+
+test("ListInput fixed: сохранённая строка текстом с точкой цвета, без поля и выбора цвета, но с ручкой и крестиком", async () => {
+  const onChange = vi.fn();
+  await render(<ListInput label="Этапы" colors min={1} value={[{ id: "a", label: "Новые", color: "#E83A30", fixed: true }, { id: "b", label: "", color: "#029CF5" }]} onChange={onChange} />);
+  const rows = all(".pui-options-row");
+  expect(text($(".pui-options-fixed", rows[0]))).toBe("Новые");
+  expect(rows[0]!.querySelector<HTMLElement>(".pui-options-fixed .pui-dot")!.style.getPropertyValue("--pui-own")).toBe("#E83A30");
+  expect(rows[0]!.querySelector("textarea, .pui-options-tone")).toBeNull();
+  expect(rows[0]!.querySelector(".pui-options-grip")).not.toBeNull();
+  expect(rows[0]!.querySelector('[aria-label^="Убрать"]')).not.toBeNull();
+  expect(rows[1]!.querySelector("textarea.pui-options-input")).not.toBeNull();
+  expect(rows[1]!.querySelector(".pui-options-tone")).not.toBeNull();
+});
+
+test("ListInput: две пустые строки из [], Enter ведёт в пустую строку ниже или добавляет новую, стрелки на значке переставляют", async () => {
+  let last: readonly ListInputItem[] = [];
+  function Own() {
+    const [value, setValue] = useState<ListInputItem[]>([]);
+    last = value;
+    return <ListInput label="Варианты" required max={3} value={value} onChange={setValue} />;
+  }
+  await render(<Own />);
+  const inputs = () => all(".pui-options-row textarea.pui-options-input") as HTMLTextAreaElement[];
   const remove = () => all('[aria-label^="Убрать"]') as HTMLButtonElement[];
   expect(inputs()).toHaveLength(2);
   expect(remove().every((b) => b.disabled)).toBe(true);
@@ -1445,16 +1548,16 @@ test("AnswersInput: две пустые строки из [], Enter ведёт �
   expect(last.map((o) => o.label)).toEqual(["Суши", "Пицца"]);
 });
 
-test("AnswersInput: список из буфера встаёт по варианту на строку, без маркеров и повторов, лишнее не помещается", async () => {
-  let last: readonly AnswersInputItem[] = [];
+test("ListInput: список из буфера встаёт по варианту на строку, без маркеров и повторов, лишнее не помещается", async () => {
+  let last: readonly ListInputItem[] = [];
   function Own() {
-    const [value, setValue] = useState<AnswersInputItem[]>([]);
+    const [value, setValue] = useState<ListInputItem[]>([]);
     last = value;
-    return <AnswersInput label="Варианты" required max={5} maxLength={10} value={value} onChange={setValue} />;
+    return <ListInput label="Варианты" required max={5} maxLength={10} value={value} onChange={setValue} />;
   }
   await render(<Own />);
-  const inputs = () => all(".pui-options-row input.pui-control-input") as HTMLInputElement[];
-  const paste = async (input: HTMLInputElement, text: string) => {
+  const inputs = () => all(".pui-options-row textarea.pui-options-input") as HTMLTextAreaElement[];
+  const paste = async (input: HTMLTextAreaElement, text: string) => {
     const event = new Event("paste", { bubbles: true, cancelable: true });
     Object.defineProperty(event, "clipboardData", { value: { files: [], getData: () => text } });
     await act(async () => void input.dispatchEvent(event));
@@ -1476,16 +1579,16 @@ test("AnswersInput: список из буфера встаёт по вариа�
   expect(all(".pui-field-error")).toEqual([]);
 });
 
-test("AnswersInput с mark: форма не уйдёт, пока правильный ответ не отмечен", async () => {
+test("ListInput с mark: форма не уйдёт, пока правильный ответ не отмечен", async () => {
   function Own() {
-    const [value, setValue] = useState<AnswersInputItem[]>([
+    const [value, setValue] = useState<ListInputItem[]>([
       { id: "a", label: "2017" },
       { id: "b", label: "2019" },
     ]);
-    return <AnswersInput label="Варианты" required correct="one" value={value} onChange={setValue} />;
+    return <ListInput label="Варианты" required correct="one" value={value} onChange={setValue} />;
   }
   await render(<Own />);
-  const inputs = () => all(".pui-options-row input.pui-control-input") as HTMLInputElement[];
+  const inputs = () => all(".pui-options-row textarea.pui-options-input") as HTMLTextAreaElement[];
   expect(inputs().map((input) => input.validationMessage)).toEqual(["Отметьте правильный ответ", ""]);
   await act(async () => (all(".pui-options-mark")[1] as HTMLElement).click());
   expect(inputs().map((input) => input.validationMessage)).toEqual(["", ""]);
@@ -1578,10 +1681,9 @@ test("Фиолетовый есть у всех, кто берёт цвет по
   expect($(".pui-badge").className).toContain("pui-badge-purple");
   expect(all(".pui-dot").map((dot) => dot.classList.contains("pui-dot-purple"))).toEqual([true, true]);
   expect($(".pui-banner").className).toContain("pui-banner-purple");
-  expect($(".pui-banner .pui-banner-icon")).toBeTruthy();
   expect($(".pui-bar-list-row").className).toContain("pui-bar-list-purple");
   const data = readFileSync("src/ui/css/60-data.css", "utf8");
-  for (const rule of [".pui-badge-purple { background: var(--pui-purple-banner); color: var(--pui-purple); }", ".pui-dot-purple { --pui-own: var(--pui-purple); }", ".pui-banner-purple { background: var(--pui-purple-banner); --pui-banner-icon: var(--pui-purple); }"]) expect(data).toContain(rule);
+  for (const rule of [".pui-badge-purple { background: var(--pui-sched-purple); color: color-mix(in oklab, var(--pui-purple) 35%, var(--pui-foreground)); }", ".pui-dot-purple { --pui-own: var(--pui-purple); }"]) expect(data).toContain(rule);
   expect(readFileSync("src/ui/css/74-charts.css", "utf8")).toContain(".pui-bar-list-purple { --pui-bar-list-tone: var(--pui-purple); }");
 });
 

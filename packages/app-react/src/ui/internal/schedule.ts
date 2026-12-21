@@ -22,6 +22,8 @@ export interface ScheduleEvent {
   end?: string;
   /** Цвет. @default "blue" */
   tone?: Tone;
+  /** Ещё не решено: ждёт согласования, черновик. Событие штриховано, в подсказке и для диктора «ждёт согласования» */
+  pending?: boolean;
 }
 
 export type ScheduleTone = Tone;

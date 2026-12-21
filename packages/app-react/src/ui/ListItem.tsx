@@ -1,10 +1,12 @@
-import type { ReactElement, ReactNode } from "react";
+import { useId, type ReactElement, type ReactNode } from "react";
 import { Spinner } from "./Spinner.js";
 import type { Base } from "./internal/base.js";
 import { useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { Open } from "./internal/open.js";
 import { PlaceContext } from "./internal/place.js";
+import { useReorderRow } from "./internal/reorder.js";
+import { Icon } from "./Icon.js";
 
 export interface ListItemProps extends Base<HTMLLIElement> {
   /** Главное в строке: название записи или имя */
@@ -31,9 +33,25 @@ export interface ListItemProps extends Base<HTMLLIElement> {
 export function ListItem({ title, done, badge, description, meta, start, end, onClick, render, className, ...rest }: ListItemProps) {
   const [busy, run] = useBusy();
   const opens = !!(onClick || render);
-  const name = <span className="pui-list-item-name" data-done={done || undefined}>{title}</span>;
+  const nameId = useId();
+  const name = <span id={nameId} className="pui-list-item-name" data-done={done || undefined}>{title}</span>;
+  const reorder = useReorderRow();
   return (
-    <li {...rest} className={cx("pui-list-item", opens && "pui-list-item-opens", className)}>
+    <li {...rest} className={cx("pui-list-item", opens && "pui-list-item-opens", reorder && "pui-list-item-sortable", className)} data-dragged={reorder?.dragged || undefined}>
+      {reorder && (
+        <button
+          type="button"
+          className="pui-list-grip"
+          aria-labelledby={`${nameId}-grip ${nameId}`}
+          disabled={reorder.disabled}
+          {...reorder.grip}
+        >
+          <span id={`${nameId}-grip`} className="pui-hidden">
+            Переставить стрелками вверх и вниз:
+          </span>
+          <Icon name="grip-vertical" size={16} />
+        </button>
+      )}
       {start && <div className="pui-list-item-start">{start}</div>}
       <div className="pui-list-item-main">
         <div className="pui-list-item-text">

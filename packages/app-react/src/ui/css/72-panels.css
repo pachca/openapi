@@ -147,7 +147,8 @@
   .pui-sheet:focus-visible { outline: none; }
   .pui-sheet-lg { --pui-sheet-width: 560px; }
   .pui-sheet-xl { --pui-sheet-width: 720px; }
-  .pui-sheet::after { position: absolute; inset: 0; background: var(--pui-backdrop-nested); opacity: 0; content: ""; pointer-events: none; transition: opacity 0.2s; }
+  /* Затемнение под окном выше прилипающих вкладок и поля ответа: у них свой z-index, без этого они остаются светлыми */
+  .pui-sheet::after { position: absolute; inset: 0; z-index: 3; background: var(--pui-backdrop-nested); opacity: 0; content: ""; pointer-events: none; transition: opacity 0.2s; }
   .pui-sheet[data-pui-covered]::after { opacity: 1; }
   /* Шапка: промежутки 20, значки ровно по отступу 20, аватар у названия через 10 */
   .pui-sheet-header { display: flex; flex: none; align-items: center; gap: 20px; min-height: 60px; padding: 11px 20px 10px; border-bottom: 1px solid var(--pui-border); }
@@ -178,6 +179,8 @@
   /* Вкладки панели от края до края и при прокрутке остаются вверху, как в профиле Пачки */
   .pui-sheet-body > .pui-tabs { position: sticky; top: -20px; z-index: 1; flex: none; max-width: none; margin-inline: -20px; padding-inline: 20px; background: var(--pui-background); }
   .pui-sheet-body > .pui-tabs:first-child { margin-top: -8px; }
+  /* Вкладки сразу под кнопками записи: от кнопок до подписи вкладки 40, как в карточке сотрудника */
+  .pui-sheet-body > .pui-heading-below:has(> .pui-heading-actions):has(+ .pui-tabs) { margin-bottom: 0; }
   /* Фон панели белый, как у карточек: карточки, списки и таблицы отделяет обводка, а не тень, углы как у окна */
   .pui-sheet-body { --pui-surface-radius: var(--pui-radius-s); }
   .pui-sheet-body :is(.pui-card, .pui-stat), .pui-sheet-body > :is(.pui-list, .pui-table) { border: 1px solid var(--pui-border); box-shadow: none; }
@@ -198,9 +201,9 @@
   /* Низ панели: строка-ссылка или удаление от левого края. Справа внизу кнопки стоят только у окна */
   .pui-sheet-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px; padding: 12px 20px; }
   .pui-sheet-footer:empty { display: none; }
-  /* Содержимое растворяется только у нижнего края, пока есть что прокручивать: сверху его отделяет черта шапки */
+  /* Пока ниже есть что прокрутить, внизу черта: сверху содержимое так же отделяет черта шапки */
   @supports (animation-timeline: scroll()) {
-    .pui-sheet-body { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--pui-fade-bottom)), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--pui-fade-bottom)), transparent); animation: pui-fade-bottom linear both; animation-timeline: scroll(self); animation-range: calc(100% - 16px) 100%; }
+    .pui-sheet-body { box-shadow: inset 0 calc(-1 * var(--pui-fade-bottom)) 0 0 var(--pui-border); animation: pui-fade-bottom linear both; animation-timeline: scroll(self); animation-range: calc(100% - 16px) 100%; }
   }
   /* Узкое окно Пачки и телефон: панель занимает окно целиком и с окнами переключается вместе */
   @media (max-width: 719.98px) {

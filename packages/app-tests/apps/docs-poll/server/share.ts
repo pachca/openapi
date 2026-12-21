@@ -2,7 +2,7 @@ import { AppError, PachcaError, v } from "@pachca/app-sdk/server";
 import { api } from "../_generated/api";
 import { action } from "../_generated/server";
 import { pollHeight } from "../shared/card";
-import { when } from "../shared/dates";
+import { when } from "../shared/terms";
 import { LIMITS } from "../shared/limits";
 import { employee } from "./lib/access";
 

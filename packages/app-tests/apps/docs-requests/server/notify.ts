@@ -31,7 +31,7 @@ export const ask = internalAction({
             entityType: "user",
             entityId: Number(step.userId),
             content: `${request.authorName} просит согласовать заявку\n${card(request)}`,
-            widget: { appId: ctx.app.id, name: "card.request", args: { id: request._id }, height: requestHeight(request, true), path: `/inbox/${request._id}` },
+            widget: { appId: ctx.app.id, name: "card.request", args: { id: request._id }, height: requestHeight(request, true), path: `/requests/${request._id}?whose=approve` },
           },
         },
       });
@@ -76,7 +76,7 @@ export const close = internalAction({
           message: {
             content: `Заявка от ${request.authorName}\n${card(request)}\n**${verdict}**`,
             buttons: [],
-            widget: { appId: ctx.app.id, name: "card.request", args: { id: request._id }, height: requestHeight(request, false), path: `/inbox/${request._id}` },
+            widget: { appId: ctx.app.id, name: "card.request", args: { id: request._id }, height: requestHeight(request, false), path: `/requests/${request._id}?whose=approve` },
           },
         },
       });

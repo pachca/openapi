@@ -9,6 +9,7 @@ import { addDays, addMonths, monthOf, monthTitle, today, weekday } from "./dates
 import { DayStrip } from "./dayStrip.js";
 import { dayNumber, dayProp, dayText, lanes, periodText, spanOf, toneClass, weekStart, type ScheduleTone, type Span } from "./schedule.js";
 import { focusVisible, isTouch } from "./touch.js";
+import { fromMinutes } from "./times.js";
 import { warnOnce } from "./warn.js";
 
 /** Строка календаря: сотрудник, переговорка, машина. */
@@ -19,6 +20,10 @@ export interface CalendarRow {
   name: string;
   /** Адрес фото */
   src?: string | null;
+  /** Значок вместо фото: у переговорки, машины. Без него инициалы */
+  icon?: IconName;
+  /** Строка под именем: «до 8 человек · экран», должность. В узком месте, где видно одни аватары, её нет */
+  description?: string;
 }
 
 /** Полоса на шкале: отпуск, командировка, бронь. */
@@ -27,9 +32,9 @@ export interface TimelineEvent {
   id: string | number;
   /** Строка, в которой полоса: `id` строки */
   row: string | number;
-  /** Первый день `YYYY-MM-DD` */
+  /** Первый день `YYYY-MM-DD`, в виде «day» начало `YYYY-MM-DDTHH:MM` */
   start: string;
-  /** Последний день включительно. Без него один день */
+  /** Последний день включительно. Без него один день. В виде «day» конец `YYYY-MM-DDTHH:MM` */
   end?: string;
   /** Надпись на полосе, например вид отсутствия. Без неё период: «3–11 декабря». На узкой полосе остаётся значок, а без значка числа дней */
   title?: string;
@@ -39,14 +44,17 @@ export interface TimelineEvent {
   icon?: IconName;
   /** Цвет. По умолчанию свой у каждой строки */
   tone?: Tone;
+  /** Ещё не решено: ждёт согласования. Полоса штрихована */
+  pending?: boolean;
 }
 
-/** Сколько дней на шкале: месяц, две недели или одна. */
-export type TimelineView = "month" | "2weeks" | "week";
+/** Сколько на шкале: месяц, две недели или одна по дням, или один день по часам. */
+export type TimelineView = "month" | "2weeks" | "week" | "day";
 
 /** Первый и последний день шкалы: по ним загружают полосы. Недели начинаются с понедельника. */
 export function timelineRange(date: string, view: TimelineView = "month"): { from: string; to: string } {
   const day = dayProp("calendarRange", "date", date);
+  if (view === "day") return { from: day, to: day };
   if (view === "month") {
     const from = `${monthOf(day)}-01`;
     return { from, to: addDays(addMonths(from, 1), -1) };
@@ -80,6 +88,22 @@ export interface TimelineProps<E extends TimelineEvent, R extends CalendarRow = 
   onDayClick?: (cell: { row: R; date: string }) => unknown;
   /** Что показать, когда строк нет. @default "Пока ничего нет" */
   empty?: ReactNode;
+  /** Дни, о которых предупредить: число дня в шапке красное */
+  warnDays?: readonly string[];
+  /** Вид «day»: часы шкалы. @default [8, 20] */
+  hours?: readonly [number, number];
+  /** Вид «day»: шаг свободного времени в минутах. @default 30 */
+  step?: 15 | 30 | 60;
+  /** Вид «day»: нажатие на свободное время строки, например забронировать переговорку с этого часа */
+  onSlotClick?: (slot: { row: R; date: string; time: string }) => unknown;
+}
+
+/** Минуты от начала дня у `YYYY-MM-DDTHH:MM`, если день тот. */
+function minuteOf(value: string | undefined, day: string): number | undefined {
+  const match = value && /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!match) return undefined;
+  if (match[1] !== day) return match[1]! < day ? 0 : 24 * 60;
+  return Number(match[2]) * 60 + Number(match[3]);
 }
 
 /** Цвета строк по порядку, когда у полосы своего нет: как на картинке отпусков. */
@@ -128,18 +152,27 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
   onEventClick,
   onDayClick,
   empty = "Пока ничего нет",
+  warnDays,
+  hours = [8, 20],
+  step = 30,
+  onSlotClick,
   className,
   style,
   id,
   ref,
 }: TimelineProps<E, R>) {
   const now = today();
+  // Вид «day»: столбцы это промежутки времени одного дня, а не дни
+  const byTime = view === "day";
+  const start = hours[0] * 60;
+  const onCell = byTime ? onSlotClick : onDayClick;
   const titleId = useId();
   const { from: first, to: last } = timelineRange(dayProp("Calendar", "date", date), view);
   const days = useMemo(() => {
+    if (byTime) return Array.from({ length: ((hours[1] - hours[0]) * 60) / step }, (_, index) => fromMinutes(start + index * step));
     const count = dayNumber(last) - dayNumber(first) + 1;
     return Array.from({ length: count }, (_, index) => addDays(first, index));
-  }, [first, last]);
+  }, [first, last, byTime, start, step, hours]);
   const count = days.length;
   const loading = events === undefined;
   const [hover, setHover] = useState<{ row: number; day: number; icon: boolean; touch?: boolean; x?: number } | null>(null);
@@ -156,6 +189,25 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
     const known = new Set(rows.map((row) => row.id));
     const byRow = new Map<string | number, Bar<E>[]>();
     for (const event of events ?? []) {
+      if (byTime) {
+        const from = minuteOf(event.start, first);
+        const to = minuteOf(event.end ?? event.start, first);
+        if (from === undefined || to === undefined || to <= start || from >= start + days.length * step) continue;
+        if (!known.has(event.row)) {
+          warnOnce(`Calendar: бронь ${event.id} стоит в строке ${event.row}, которой нет в rows. Бронь не показана`);
+          continue;
+        }
+        const bar: Bar<E> = {
+          event,
+          span: { from: fromMinutes(Math.max(0, from)), to: fromMinutes(Math.min(24 * 60 - 1, to)), start: from, end: to, allDay: false },
+          a: Math.max(0, Math.floor((from - start) / step)),
+          b: Math.min(days.length - 1, Math.ceil((to - start) / step) - 1),
+          lane: 0,
+          clipped: from < start && to > start + days.length * step ? "both" : from < start ? "start" : to > start + days.length * step ? "end" : undefined,
+        };
+        byRow.set(event.row, [...(byRow.get(event.row) ?? []), bar]);
+        continue;
+      }
       const span = spanOf("Calendar", event.title ?? String(event.id), event.start, event.end);
       if (!span || span.to < first || span.from > last) continue;
       if (!known.has(event.row)) {
@@ -180,22 +232,34 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
       list.sort((x, y) => x.a - y.a || x.lane - y.lane);
     }
     return byRow;
-  }, [events, rows, days, first]);
+  }, [events, rows, days, first, byTime, start, step]);
 
-  const todayIndex = now >= first && now <= last ? dayNumber(now) - dayNumber(first) : -1;
+  const clock = new Date();
+  const todayIndex = byTime
+    ? first === now && clock.getHours() * 60 + clock.getMinutes() >= start
+      ? Math.min(days.length - 1, Math.floor((clock.getHours() * 60 + clock.getMinutes() - start) / step))
+      : -1
+    : now >= first && now <= last
+      ? dayNumber(now) - dayNumber(first)
+      : -1;
+  // Прошедшее время сегодняшнего дня: свободное там уже не взять
+  const pastBefore = byTime ? (first < now ? days.length : first === now ? todayIndex : 0) : 0;
+  const periodOf = (span: Span) => (byTime ? `${span.from}–${span.to}` : periodText(span.from, span.to));
   const dayAt = (event: { clientX: number }, track: HTMLElement) => {
     const rect = track.getBoundingClientRect();
     const day = Math.floor(((event.clientX - rect.left) / Math.max(1, rect.width)) * count);
     return { day: Math.max(0, Math.min(count - 1, day)), icon: rect.width / count >= 16 };
   };
   const onBar = (target: EventTarget) => (target as Element).closest(".pui-timeline-bar");
-  const pick = (row: R, day: number) => onDayClick && runReported(() => onDayClick({ row, date: days[day]! }));
+  const pick = (row: R, day: number) =>
+    byTime ? onSlotClick && day >= pastBefore && runReported(() => onSlotClick({ row, date: first, time: days[day]! })) : onDayClick && runReported(() => onDayClick({ row, date: days[day]! }));
   const open = (event: E) => onEventClick && runReported(() => onEventClick(event));
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>, row: number) => {
-    if (!onDayClick) return;
+    if (!onCell) return;
     if (onBar(event.target)) return setHover(null);
     const at = dayAt(event, event.currentTarget);
+    if (at.day < pastBefore) return setHover(null);
     setHover((was) => (was?.row === row && was.day === at.day && was.icon === at.icon ? was : { row, ...at }));
   };
   const onTrackClick = (event: MouseEvent<HTMLDivElement>, row: R, index: number) => {
@@ -203,7 +267,7 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
     // С onDayClick касание рядом с узкой полосой отмечает день, а не открывает её: иначе свободные дни возле короткой полосы
     // (в узком месте день меньше 10 пикселей) пальцем было бы не выбрать. Промах безвреден: первое касание только отмечает день,
     // выбирает его второе, и отмеченный день видно, а полоса открывается касанием по ней
-    if (!onDayClick) {
+    if (!onCell) {
       // Палец промахнулся мимо узкой полосы: касание рядом с ней попадает в неё. Нажатие всплывёт обратно и остановится на onBar
       if (pointer.current === "touch") nearBar(event.currentTarget, event.clientX, event.clientY)?.click();
       return;
@@ -268,7 +332,7 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
     if (focus) scroller()?.querySelector(".pui-timeline-ghost[data-focus]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [focus]);
   const title = monthTitle(monthOf(byMonth ? first : dayProp("Calendar", "date", date)));
-  const live = focus ? `${rows[focus.row]?.name ?? ""}, ${dayText(days[focus.day]!)}` : "";
+  const live = focus ? `${rows[focus.row]?.name ?? ""}, ${byTime ? days[focus.day]! : dayText(days[focus.day]!)}` : "";
 
   const names = new Map(rows.map((row, index) => [row.id, index]));
   const track = (row: R) => {
@@ -280,18 +344,18 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
     return (
       <>
         <div
-          className={cx("pui-timeline-track", loading && "pui-timeline-wait", onDayClick && "pui-timeline-free")}
+          className={cx("pui-timeline-track", loading && "pui-timeline-wait", onCell && "pui-timeline-free")}
           style={{ "--pui-timeline-lanes": laneCount } as CSSProperties}
           role="group"
           aria-label={row.name}
-          tabIndex={onDayClick ? 0 : undefined}
+          tabIndex={onCell ? 0 : undefined}
           onPointerDown={(event) => (pointer.current = event.pointerType)}
-          onPointerMove={onDayClick ? (event) => event.pointerType !== "touch" && onPointerMove(event, index) : undefined}
-          onPointerLeave={onDayClick ? (event) => event.pointerType !== "touch" && setHover(null) : undefined}
-          onClick={onDayClick || touch ? (event) => onTrackClick(event, row, index) : undefined}
+          onPointerMove={onCell ? (event) => event.pointerType !== "touch" && onPointerMove(event, index) : undefined}
+          onPointerLeave={onCell ? (event) => event.pointerType !== "touch" && setHover(null) : undefined}
+          onClick={onCell || touch ? (event) => onTrackClick(event, row, index) : undefined}
           onKeyDown={(event) => onKeyDown(event, row, index)}
           onFocus={(event) => {
-            if (event.target !== event.currentTarget || !onDayClick || !focusVisible(event.currentTarget)) return;
+            if (event.target !== event.currentTarget || !onCell || !focusVisible(event.currentTarget)) return;
             const rect = event.currentTarget.getBoundingClientRect();
             setFocus({ row: index, day: Math.max(0, todayIndex), icon: rect.width / count >= 16 });
           }}
@@ -301,7 +365,9 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
             <i
               key={day}
               className="pui-timeline-cell"
-              data-weekend={weekday(day) > 4 || undefined}
+              data-weekend={(!byTime && weekday(day) > 4) || undefined}
+              data-past={(byTime && d < pastBefore) || undefined}
+              data-half={(byTime && !day.endsWith(":00")) || undefined}
               data-today={d === todayIndex || undefined}
               style={{ gridColumn: d + 1 }}
             />
@@ -311,8 +377,8 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
           {!loading &&
             list.map((bar) => {
               const { event, span } = bar;
-              const period = periodText(span.from, span.to);
-              const text = `${row.name}: ${event.title ? `${event.title}, ` : ""}${period}${event.text ? `. ${event.text}` : ""}`;
+              const period = periodOf(span);
+              const text = `${row.name}: ${event.title ? `${event.title}, ` : ""}${period}${event.pending ? ", ждёт согласования" : ""}${event.text ? `. ${event.text}` : ""}`;
               // Без значка пустую полосу не оставляют
               const written = (event.text ?? event.title ?? period) || (event.icon ? "" : period);
               const props = {
@@ -321,10 +387,11 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
                 "data-clipped": bar.clipped,
                 "data-range": bar.b > bar.a || undefined,
                 "data-icon": event.icon ? true : undefined,
+                "data-pending": event.pending || undefined,
                 title: text,
               };
               // Что влезет, решает ширина полосы: значок и надпись, в узкой значок или числа дней. Всё остальное в подсказке
-              const numbers = [...new Set([days[bar.a]!, days[bar.b]!])].map((day) => Number(day.slice(8))).join("–");
+              const numbers = byTime ? span.from : [...new Set([days[bar.a]!, days[bar.b]!])].map((day) => Number(day.slice(8))).join("–");
               const words = (
                 <>
                   {event.icon && <Icon name={event.icon} size={16} />}
@@ -349,7 +416,7 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
         {tapped && (
           <p className="pui-timeline-said" aria-hidden="true">
             {tapped.event.title ? `${tapped.event.title}, ` : ""}
-            {periodText(tapped.span.from, tapped.span.to)}
+            {periodOf(tapped.span)}
           </p>
         )}
       </>
@@ -365,11 +432,12 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
       aria-label={label}
       aria-busy={loading || undefined}
       data-view={view}
+      data-named={rows.some((row) => row.icon) || undefined}
     >
       <span id={titleId} className="pui-hidden">
         {title}
       </span>
-      <div ref={table} className="pui-timeline" style={{ "--pui-timeline-days": count, "--pui-timeline-rows": rows.length || 3 } as CSSProperties}>
+      <div ref={table} className="pui-timeline" style={{ "--pui-timeline-days": count, "--pui-timeline-rows": rows.length || 3, ...(byTime && { "--pui-timeline-step": step }) } as CSSProperties}>
         {/* Своя сетка: имена остаются слева, числа дней сверху */}
         <div className="pui-timeline-scroll">
           <div className="pui-timeline-grid" role="table" aria-label={label}>
@@ -379,7 +447,20 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
               </div>
               <div className="pui-timeline-days" role="columnheader">
                 <span className="pui-hidden">{title}</span>
-                <DayStrip days={days} names={!byMonth} today={now} hover={hover?.touch ? hover.day : undefined} />
+                {byTime ? (
+                  // Часы над шкалой: подпись в начале каждого часа
+                  <div className="pui-timeline-hours" aria-hidden="true">
+                    {days.map((time, index) =>
+                      time.endsWith(":00") ? (
+                        <span key={time} style={{ gridColumn: `${index + 1} / span ${Math.min(60 / step, days.length - index)}` }}>
+                          {time}
+                        </span>
+                      ) : null,
+                    )}
+                  </div>
+                ) : (
+                  <DayStrip days={days} names={!byMonth} today={now} hover={hover?.touch ? hover.day : undefined} warn={warnDays && new Set(warnDays)} />
+                )}
               </div>
             </div>
             {loading && !filled
@@ -392,7 +473,7 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
               : rows.map((row) => (
                   <div key={row.id} className="pui-timeline-row" role="row">
                     <div className="pui-timeline-who" role="rowheader">
-                      <Person className="pui-timeline-name" name={row.name} src={row.src} {...(onRowClick && { onClick: () => onRowClick(row) })} />
+                      <Person className="pui-timeline-name" name={row.name} src={row.src} {...(row.description && { description: row.description })} {...(row.icon && { icon: row.icon })} {...(onRowClick && { onClick: () => onRowClick(row) })} />
                     </div>
                     <div className="pui-timeline-days" role="cell">
                       {track(row)}
@@ -400,8 +481,9 @@ export function Timeline<E extends TimelineEvent, R extends CalendarRow = Calend
                   </div>
                 ))}
           </div>
-          {!loading && !filled && <div className="pui-timeline-none">{empty}</div>}
         </div>
+        {/* Вне прокрутки: надпись стоит по центру карточки и не уезжает вбок вместе с днями */}
+        {!loading && !filled && <div className="pui-timeline-none">{empty}</div>}
       </div>
       <span className="pui-hidden" aria-live="polite">
         {live}

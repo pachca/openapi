@@ -1,67 +1,11 @@
-import { AppError, v, type Doc } from "@pachca/app-sdk/server";
+import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalMutation, internalQuery, mutation, query, type Ctx } from "../_generated/server";
-import type schema from "../schema";
+import { internalMutation, internalQuery, mutation } from "../_generated/server";
 import { LIMITS } from "../shared/requests";
-import { admin, employee } from "./lib/access";
+import { employee } from "./lib/access";
+import { managers } from "./audiences";
 import { replace as replaceStep, settle, stepsOf, type Outcome } from "./lib/route";
-import { isMember, membersOf } from "./people";
-
-type Step = Doc<typeof schema, "approvals">;
-
-/** Строка раздела «На согласование»: заявка и то, что решил или должен решить сотрудник. */
-async function rowOf(ctx: Ctx<{ db: { read: ["requests", "people"] } }>, step: Step) {
-  const request = await ctx.db.get("requests", step.request);
-  if (!request) return null;
-  const members = await membersOf(ctx, [request.author]);
-  return {
-    id: request._id,
-    title: request.title,
-    emoji: request.emoji,
-    text: request.text,
-    startsOn: request.startsOn,
-    endsOn: request.endsOn,
-    sum: request.sum,
-    status: request.status,
-    authorName: members.get(request.author)!.name,
-    authorPhoto: members.get(request.author)!.src,
-    state: step.state,
-    askedAt: step.askedAt ?? request._creationTime,
-    decidedAt: step.decidedAt,
-  };
-}
-
-const stepsFor = (ctx: Ctx<{ db: { read: ["approvals"] } }>, userId: string, state: string, limit: number) =>
-  ctx.db.query("approvals").withIndex("by_user", (q) => q.eq("userId", userId).eq("state", state)).order("desc").take(limit);
-
-/** Индекс по согласующему и состоянию отвечает на «что ждёт моего решения» без перебора всех заявок. */
-export const inbox = query({
-  docs: "Заявки, которые ждут решения сотрудника, давние сверху",
-  callers: { ui: true },
-  db: { read: ["approvals", "requests", "people"] },
-  args: {},
-  handler: async (ctx) => {
-    const { id } = employee(ctx.actor);
-    const rows = await Promise.all((await stepsFor(ctx, id, "waiting", 100)).map((step) => rowOf(ctx, step)));
-    return rows.filter((row) => row !== null).sort((a, b) => a.askedAt - b.askedAt);
-  },
-});
-
-export const decided = query({
-  docs: "Заявки, по которым сотрудник уже принял решение, последние 50",
-  callers: { ui: true },
-  db: { read: ["approvals", "requests", "people"] },
-  args: {},
-  handler: async (ctx) => {
-    const { id } = employee(ctx.actor);
-    const steps = [...(await stepsFor(ctx, id, "approved", 50)), ...(await stepsFor(ctx, id, "rejected", 50))];
-    const rows = await Promise.all(steps.map((step) => rowOf(ctx, step)));
-    return rows
-      .filter((row) => row !== null)
-      .sort((a, b) => (b.decidedAt ?? 0) - (a.decidedAt ?? 0))
-      .slice(0, 50);
-  },
-});
+import { isMember } from "./people";
 
 const REFUSALS: Record<Exclude<Outcome, "done">, string> = {
   foreign: "Заявка не найдена",
@@ -95,13 +39,14 @@ export const decideByBot = internalMutation({
 
 /** Согласующий в отпуске или ушёл: администратор ставит на его место другого, бот пишет новому. */
 export const replace = mutation({
-  docs: "Заменяет согласующего в заявке, которая ещё ждёт решения. Меняет администратор",
+  docs: "Заменяет согласующего в заявке, которая ещё ждёт решения",
   callers: { ui: true },
+  audiences: [managers],
   db: { read: ["people"], write: ["requests", "approvals"] },
   calls: ["notify.ask", "notify.close", "notify.result"],
   args: { id: v.id("approvals"), userId: v.string() },
   handler: async (ctx, { id, userId }): Promise<void> => {
-    admin(ctx.actor);
+    employee(ctx.actor);
     const step = await ctx.db.get("approvals", id);
     const request = step && (await ctx.db.get("requests", step.request));
     if (!step || !request) throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });

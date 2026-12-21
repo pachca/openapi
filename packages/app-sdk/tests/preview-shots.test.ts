@@ -474,6 +474,27 @@ describe('отчёт', () => {
     );
   });
 
+  test('аудитории: у снимков из preview.ts строка файла называет аудитории сотрудника или «вне аудиторий»', () => {
+    const view = (file: string) => ({ view: 'window' as const, file, width: 1100, height: 760, scale: 1, touch: false, theme: 'light' as const, scrollBelow: 0, problems: [], notes: [] });
+    const report: PreviewReport = {
+      version: 1,
+      sdk: '1',
+      browser: 'Chromium 140',
+      mode: 'production',
+      shots: [
+        { name: 'board', path: '/', click: [], audiences: ['buyers'], views: [view('.preview/board.window.png')] },
+        { name: 'board-employee', path: '/', click: [], audiences: [], views: [view('.preview/board-employee.window.png')] },
+      ],
+      unanswered: [],
+      problems: 0,
+    };
+    const text = reportText(report, { title: 'Заявки', hasPreview: true });
+    expect(text).toContain('.preview/board.window.png · аудитории: buyers\n');
+    expect(text).toContain('.preview/board-employee.window.png · вне аудиторий\n');
+    report.shots.forEach((s) => (s.audiences = []));
+    expect(reportText(report, { title: 'Заявки', hasPreview: true })).not.toContain('аудитор');
+  });
+
   test('в цвете пространства: строка в заголовке и поле spaceColor сразу за mode', () => {
     const report: PreviewReport = { version: 1, sdk: '1', browser: 'Chromium 140', mode: 'production', shots: [{ name: 'index', path: '/', click: [], views: [] }], unanswered: [], problems: 0 };
     report.shots[0]!.views.push({ view: 'panel', file: '.preview/index.panel.png', width: 350, height: 720, scale: 2, touch: false, theme: 'light', scrollBelow: 0, problems: [], notes: [] });

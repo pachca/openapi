@@ -1,5 +1,5 @@
 import { addDays, Avatar, DateInput, Row, SettingsRow, Switch, TimeInput, Segments, today, type FormCheck, type FormField } from "@pachca/app-react/ui";
-import { remindAt } from "../shared/dates";
+import { remindAt } from "../shared/terms";
 import { moment } from "./time";
 
 export type Term = "none" | "hour" | "day" | "3days" | "week" | "exact";

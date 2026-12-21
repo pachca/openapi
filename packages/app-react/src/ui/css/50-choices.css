@@ -22,6 +22,9 @@
   .pui-choice-spinner { margin: 2px; }
   .pui-choice-title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-choice-start { display: flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; }
+  /* Цветной кружок без значка (статус, этап) стоит по своей ширине: и в списке, и в поле текст ближе к нему */
+  .pui-choice-start:has(> .pui-dot:only-child) { min-width: 0; }
+  .pui-choice-start > .pui-dot:only-child { width: 8px; }
   /* Фильтр в строке над списком (variant="filter"): текст со стрелкой без рамки и фона. Длинное значение режется на 256,
      и место фильтр занимает по обрезанному тексту: следующий стоит через обычный промежуток, без пустоты */
   .pui-field-filter { flex: none; width: auto; max-width: min(100%, 256px); }
@@ -185,9 +188,6 @@
      Радиус ограничен числом, а не 999px: ряд, что перенёсся на вторую строку, остаётся прямоугольником со скруглёнными углами. 22 и 19 это половина высоты под пальцем */
   .pui-segments { position: relative; display: flex; gap: 2px; width: fit-content; max-width: 100%; padding: 3px; overflow-x: auto; overscroll-behavior-x: contain; border: 0; border-radius: min(var(--pachca-radius-button), 22px); background: var(--pui-accent-elevated); scrollbar-width: none; }
   .pui-segments::-webkit-scrollbar { display: none; }
-  :is(.pui-segments, .pui-tabs-list)[data-after] { -webkit-mask-image: linear-gradient(to left, transparent, #000 24px); mask-image: linear-gradient(to left, transparent, #000 24px); }
-  :is(.pui-segments, .pui-tabs-list)[data-before] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }
-  :is(.pui-segments, .pui-tabs-list)[data-before][data-after] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
   .pui-segment-place { position: relative; display: flex; flex: none; min-width: max-content; cursor: pointer; }
   /* Чипы переносятся по строкам. Ряд на общей подложке строк не делит: ему тесно, он прокручивается вбок */
   .pui-segments.pui-segments-wrap { flex-wrap: wrap; row-gap: 2px; overflow: visible; }

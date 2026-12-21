@@ -275,16 +275,16 @@ export default definePreview(api, {
     { path: "/boards/1", name: "stamp-tool", click: ["Штамп (E)"] },
     // С пустой доски: её кнопка видна при любой ширине, а «Шаблоны» в панели инструментов на узком экране стоят под «Ещё»
     { path: "/boards/5", name: "templates", click: ["Начать с шаблона"] },
-    { path: "/boards/1", name: "results", click: ["Что ещё сделать с доской", "Итоги голосования"] },
+    { path: "/boards/1", name: "results", click: ["Ещё", "Итоги голосования"] },
     { path: "/boards/1", name: "share", click: ["Отправить в чат"] },
-    { path: "/boards/1", name: "manager", actor: { id: "2", role: "user" }, click: ["Что ещё сделать с доской"] },
+    { path: "/boards/1", name: "manager", actor: { id: "2", role: "user" }, click: ["Ещё"] },
     { path: "/boards/2", name: "retro" },
     { path: "/boards/3", name: "flowchart" },
     { path: "/boards/6", name: "table" }, // таблица с шапкой, картинка и стикер с итогом
     { path: "/boards/1", name: "comments", click: ["Комментарий: Дарья Орлова, 3 сообщения"] }, // ветка у метки: сообщения и поле ответа
     { path: "/boards/4", name: "locked" }, // только просмотр: панели инструментов нет, комментарий оставить можно
     { path: "/boards/5", name: "empty" }, // пустая доска зовёт начать с шаблона
-    { path: "/boards/5", name: "empty-results", click: ["Что ещё сделать с доской", "Итоги голосования"] },
+    { path: "/boards/5", name: "empty-results", click: ["Ещё", "Итоги голосования"] },
     { path: "/boards/1", name: "busy", data: { items: { list: busy } } }, // 150 элементов
     { path: "/boards/1", name: "loading", data: { items: { list: pending } } },
     { path: "/boards/404", name: "missing" }, // доску удалили

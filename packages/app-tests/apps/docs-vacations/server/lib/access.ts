@@ -10,3 +10,10 @@ export function employee(actor: Actor | null): Actor {
 }
 
 export const isAdmin = (actor: Actor | null): boolean => actor?.role === "owner" || actor?.role === "admin";
+
+/** Владелец или администратор пространства: кто согласует отпуска, задаёт он. */
+export function admin(actor: Actor | null): Actor {
+  const who = employee(actor);
+  if (!isAdmin(who)) throw new AppError("Правила согласования меняет администратор пространства", { code: "forbidden", status: 403 });
+  return who;
+}

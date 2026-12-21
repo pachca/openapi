@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isFunctionError } from "../index.js";
 import { Button } from "./Button.js";
 import { Icon } from "./Icon.js";
@@ -7,9 +7,8 @@ import { errorText } from "./errorText.js";
 import type { Base } from "./internal/base.js";
 import { isPromise, runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
-import { accepts, acceptText, kindOf, sizeText } from "./internal/files.js";
+import { accepts, acceptText, kindOf, refusal, sizeText } from "./internal/files.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
-import { isTouch } from "./internal/touch.js";
 
 export interface FileInputProps extends FieldBase, Base<HTMLDivElement> {
   /** Выбранные файлы, если их хранит форма. Без `value` поле хранит их само */
@@ -31,6 +30,8 @@ export interface FileInputProps extends FieldBase, Base<HTMLDivElement> {
   maxSize?: number;
   /** Имя поля, его передаёт `form.field` */
   name?: string;
+  /** Надпись кнопки выбора: «Приложить счёт». @default "Выбрать файл", с `multiple` «Выбрать файлы» */
+  button?: string;
 }
 
 /** Что `FileInput` даёт обработчику `onFile` для одного файла: это и параметры `pachca.files.upload` */
@@ -48,7 +49,7 @@ interface Upload {
   error?: string;
 }
 
-/** Поле для файлов: перетащить или выбрать. На телефоне перетаскивания нет: нажатие на поле предлагает фото, камеру или файл. Само проверяет размер и вид, показывает выбранное и даёт убрать. */
+/** Поле для файлов в пунктирной рамке: пока файлов нет, форматы, размер и кнопка выбора, потом выбранные файлы строками и кнопка, которая добавляет ещё. На телефоне кнопка предлагает фото, камеру или файл. Само проверяет размер и вид, показывает выбранное и даёт убрать. Перетаскивания нет: во фрейме Пачки и на телефоне на него не опереться. */
 export function FileInput({
   value,
   onChange,
@@ -57,6 +58,7 @@ export function FileInput({
   multiple = false,
   maxSize,
   name,
+  button,
   className,
   style,
   id,
@@ -65,18 +67,15 @@ export function FileInput({
 }: FileInputProps) {
   const [own, setOwn] = useState<File[]>([]);
   const [refused, setRefused] = useState<string>();
-  const [over, setOver] = useState(false);
   // Загрузки по файлам, у каждой свой AbortController: отчёты отменённой и прошлой сюда не пишут
   const [uploads, setUploads] = useState<ReadonlyMap<File, Upload>>(new Map());
   const live = useRef(new Set<AbortController>());
-  // На телефоне файл не перетащить: вся область открывает выбор фото, камеры или файла
-  const [touch] = useState(isTouch);
   const input = useRef<HTMLInputElement>(null);
   const files = value ?? own;
   // Загрузка кончается позже отрисовки: убирать файл из списка надо из последнего списка, а не из того, что был при выборе
   const latest = useRef(files);
   latest.current = files;
-  const toZone = useRef(false);
+  const toPick = useRef(false);
   const missing = !!field.required && files.length === 0;
   const shown = { ...field, error: field.error || refused };
   const ids = useField(shown, id);
@@ -86,11 +85,11 @@ export function FileInput({
 
   // Строка с крестиком ушла вместе с фокусом: дальше с клавиатуры выбирают файл заново
   useEffect(() => {
-    if (toZone.current) document.getElementById(controlId)?.focus();
-    toZone.current = false;
+    if (toPick.current) document.getElementById(controlId)?.focus();
+    toPick.current = false;
   }, [files, controlId]);
 
-  // Файл, брошенный мимо, браузер открыл бы вместо приложения
+  // Файл, брошенный на страницу, браузер открыл бы вместо приложения
   useEffect(() => {
     const stop = (event: globalThis.DragEvent) => {
       if (event.defaultPrevented || !event.dataTransfer?.types.includes("Files")) return;
@@ -187,29 +186,14 @@ export function FileInput({
   const remove = (file: File) => {
     cancel(file);
     keep(latest.current.filter((one) => one !== file));
-    toZone.current = true;
+    toPick.current = true;
   };
   const pick = () => input.current?.click();
-  const drop = {
-    onDragOver: (event: DragEvent) => {
-      if (field.disabled || !event.dataTransfer.types.includes("Files")) return;
-      event.preventDefault();
-      setOver(true);
-    },
-    onDragLeave: (event: DragEvent) => {
-      if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setOver(false);
-    },
-    onDrop: (event: DragEvent) => {
-      event.preventDefault();
-      setOver(false);
-      add([...event.dataTransfer.files]);
-    },
-  };
-  const limits = [accept && `Формат: ${acceptText(accept)}`, maxSize && `До ${sizeText(maxSize)}`].filter(Boolean).join(". ");
+  const limits = accept ? `${acceptText(accept)}${maxSize ? ` (макс. ${sizeText(maxSize)})` : ""}` : maxSize ? `Макс. ${sizeText(maxSize)}` : "";
 
   return (
     <FieldFrame {...shown} ids={ids} group className={className} style={style}>
-      <div ref={ref} className={cx("pui-files", over && files.length > 0 && "pui-files-over")} {...drop}>
+      <div ref={ref} className="pui-files" data-invalid={ids.error ? true : undefined} data-disabled={field.disabled || undefined}>
         {files.map((file, i) => (
           <FileRow
             key={`${file.name}-${file.size}-${file.lastModified}-${i}`}
@@ -219,27 +203,21 @@ export function FileInput({
             onRemove={() => remove(file)}
           />
         ))}
-        {files.length === 0 ? (
-          <button
-            id={controlId}
-            aria-describedby={described}
-            type="button"
-            className={cx("pui-files-zone", over && "pui-files-zone-over")}
-            data-invalid={ids.error ? true : undefined}
-            disabled={field.disabled}
-            aria-labelledby={`${ids.labelId} ${controlId}`}
-            onClick={pick}
-          >
-            <Icon name="upload" size={28} />
-            <span>{touch ? (multiple ? "Выберите файлы" : "Выберите файл") : multiple ? "Перетащите файлы или выберите" : "Перетащите файл или выберите"}</span>
-            {limits && <span className="pui-files-limits">{limits}</span>}
-          </button>
-        ) : (
-          multiple && (
-            <Button id={controlId} className="pui-files-add" size="sm" icon="plus" disabled={field.disabled} onClick={pick}>
-              Добавить файл
+        {(files.length === 0 || multiple) && (
+          <div className="pui-files-foot">
+            {files.length === 0 && limits && <span className="pui-files-limits">{limits}</span>}
+            <Button
+              id={controlId}
+              size="sm"
+              icon={files.length > 0 ? "plus" : undefined}
+              aria-describedby={described}
+              aria-labelledby={`${ids.labelId} ${controlId}`}
+              disabled={field.disabled}
+              onClick={pick}
+            >
+              {files.length > 0 ? "Добавить файл" : (button ?? (multiple ? "Выбрать файлы" : "Выбрать файл"))}
             </Button>
-          )
+          </div>
         )}
         <input
           ref={input}
@@ -299,8 +277,3 @@ function FileRow({ file, upload, onRetry, onRemove }: FileRowProps) {
   );
 }
 
-function refusal(file: File, accept: string | undefined, maxSize: number | undefined, many: boolean): string {
-  const name = many ? ` «${file.name}»` : "";
-  if (!accepts(file, accept)) return `Файл${name} не подходит. Формат: ${acceptText(accept!)}`;
-  return `Файл${name} слишком большой. Максимальный размер\u00a0— ${sizeText(maxSize!)}`;
-}

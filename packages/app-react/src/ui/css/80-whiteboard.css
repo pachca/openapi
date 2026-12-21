@@ -160,7 +160,7 @@
   .pui-wb-thread-title { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--pui-foreground); font-size: 14px; font-weight: 500; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
   .pui-wb-thread-head .pui-icon-button[aria-pressed="true"] { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
   .pui-wb-thread-list { flex: 1 1 auto; min-height: 0; padding-top: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; user-select: text; -webkit-user-select: text; }
-  .pui-wb-thread-list > .pui-message { padding: 6px 16px 6px 12px; border-radius: 0; }
+  .pui-wb-thread-list > .pui-message { margin-inline: 0; padding: 6px 16px 6px 12px; border-radius: 0; }
   .pui-wb-thread-input { flex: none; margin: 12px; }
   .pui-wb-options { bottom: 64px; left: 50%; gap: 2px; max-width: calc(100% - 16px); padding: 4px; overflow-x: auto; transform: translateX(-50%); scrollbar-width: none; }
   .pui-wb-option { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--pui-radius-s); background: transparent; color: var(--pui-foreground); font: inherit; cursor: pointer; }

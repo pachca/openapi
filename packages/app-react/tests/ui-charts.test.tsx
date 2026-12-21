@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BarChart } from "../src/ui/BarChart.tsx";
 import { DonutChart } from "../src/ui/DonutChart.tsx";
+import { Heatmap } from "../src/ui/Heatmap.tsx";
 import { LineChart } from "../src/ui/LineChart.tsx";
 import { Sparkline } from "../src/ui/Sparkline.tsx";
 import { Stat } from "../src/ui/Stat.tsx";
@@ -499,11 +500,11 @@ test("Stat: с trend линия во всю ширину под числом, б
     '<div class="pui-stat"><div class="pui-stat-label">Выручка</div><div class="pui-stat-value">12 500</div><div class="pui-stat-hint">за месяц</div></div>';
   expect(renderToStaticMarkup(<Stat label="Выручка" value={12500} hint="за месяц" />).replace(/\u00a0/g, " ")).toBe(before);
   await show(<Stat label="Выручка" value={12500} hint="за месяц" trend={[1, 3, 2]} trendTone="green" />);
-  // Линия стоит своей строкой между числом и пояснением и ширину берёт у плашки
-  expect([...$(".pui-stat").children].map((child) => child.className)).toEqual(["pui-stat-label", "pui-stat-value", "pui-spark pui-chart-green", "pui-stat-hint"]);
+  // Линия стоит в зоне графика между числом и пояснением и ширину берёт у плашки
+  expect([...$(".pui-stat").children].map((child) => child.className)).toEqual(["pui-stat-label", "pui-stat-value", "pui-stat-chart", "pui-stat-hint"]);
   const spark = $(".pui-spark");
   expect(spark.style.width).toBe("");
-  expect(spark.style.height).toBe("32px");
+  expect(spark.style.height).toBe("40px");
   expect(spark.getAttribute("aria-label")).toBe("Выручка: последнее значение 2, наименьшее 1, наибольшее 3");
   // Шкала линии у показателя от нуля: единица из трёх стоит на трети высоты, а не на дне
   expect($(".pui-spark-line").getAttribute("d")).toBe("M0,666.7L500,0L1000,333.3");
@@ -511,7 +512,116 @@ test("Stat: с trend линия во всю ширину под числом, б
   expect(el.querySelector(".pui-spark")).toBeNull();
   expect($(".pui-stat-value").textContent!.replace(/\s/g, " ")).toBe("12 500");
   const css = readFileSync("src/ui/css/20-layout.css", "utf8");
-  expect(css).toContain(".pui-stat > .pui-spark .pui-spark-dot { display: none; }");
+  expect(css).toContain(".pui-stat-chart > .pui-spark .pui-spark-dot { display: none; }");
+  // У всех показателей зона графика одной высоты: в ряду плашек низ графиков на одной линии
+  expect(css).toMatch(/\.pui-stat-chart \{[^}]*justify-content: flex-end;[^}]*height: 40px;/);
+});
+
+test("BarChart: start ставит аватар или значок перед подписью строки у горизонтальных полос", async () => {
+  const data = [{ name: "Анна Смирнова", done: 7 }];
+  await show(<BarChart ariaLabel="По исполнителям" data={data} category={(row) => row.name} start={(row) => <i data-start={row.name} />} orientation="horizontal" series={[{ label: "Готово", value: (row) => row.done }]} />);
+  expect([...$(".pui-bar-name").children].map((child) => child.className)).toEqual(["pui-bar-start", "pui-bar-text", "pui-bar-head"]);
+  expect($(".pui-bar-start > i").getAttribute("data-start")).toBe("Анна Смирнова");
+});
+
+test("Heatmap: клетка на строку и столбец, насыщенность в четыре ступени, значения в подсказке и таблице", async () => {
+  const data = [
+    { who: "Анна", day: "2026-12-14", count: 0 },
+    { who: "Анна", day: "2026-12-15", count: 8 },
+    { who: "Лев", day: "2026-12-14", count: 2 },
+    { who: "Лев", day: "2026-12-15", count: 5 },
+  ];
+  await show(<Heatmap ariaLabel="Кто когда завершал" data={data} row={(cell) => cell.who} column={(cell) => cell.day} value={(cell) => cell.count} tone="green" />);
+  expect($(".pui-heat").className).toBe("pui-chart pui-heat pui-chart-green");
+  const cells = [...el.querySelectorAll(".pui-heat-grid .pui-heat-row:not(.pui-heat-axis) .pui-heat-cell")] as HTMLElement[];
+  expect(cells.map((cell) => cell.dataset.level)).toEqual([undefined, "4", "1", "3"]);
+  expect(cells[1]!.title).toBe("Анна, 15 декабря 2026: 8");
+  expect([...el.querySelectorAll(".pui-heat-tick")].map((tick) => tick.textContent)).toEqual(["14 дек", "15 дек"]);
+  expect([...el.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["Анна08", "Лев25"]);
+  // Сотрудник в строке с аватаром: start берёт первую клетку строки
+  await show(<Heatmap ariaLabel="Кто когда завершал" data={data} row={(cell) => cell.who} start={(cell) => <i data-start={cell.who} />} column={(cell) => cell.day} value={(cell) => cell.count} />);
+  expect([...el.querySelectorAll(".pui-heat-start > i")].map((mark) => mark.getAttribute("data-start"))).toEqual(["Анна", "Лев"]);
+  // Пока данных нет, заготовка; без значений надпись
+  await show(<Heatmap ariaLabel="Кто когда завершал" data={undefined} row={() => ""} column={() => ""} value={() => 0} />);
+  expect($(".pui-heat").getAttribute("aria-busy")).toBe("true");
+  await show(<Heatmap ariaLabel="Кто когда завершал" data={[]} row={() => ""} column={() => ""} value={() => 0} empty="Никто не завершал" />);
+  expect($(".pui-heat-empty").textContent).toBe("Никто не завершал");
+});
+
+test("LineChart: ряд dashed пунктиром без заливки, в легенде пунктирная черта", async () => {
+  const data = [
+    { day: "2026-12-14", now: 3, before: 2 },
+    { day: "2026-12-15", now: 5, before: 4 },
+  ];
+  await show(
+    <LineChart
+      ariaLabel="Закрытые заявки"
+      data={data}
+      category={(row) => row.day}
+      area
+      series={[
+        { label: "Эта неделя", value: (row) => row.now, tone: "blue" },
+        { label: "Прошлая неделя", value: (row) => row.before, tone: "blue", dashed: true },
+      ]}
+    />
+  );
+  expect([...el.querySelectorAll(".pui-line-path")].map((path) => path.getAttribute("class"))).toEqual(["pui-line-path pui-chart-blue", "pui-line-path pui-line-dashed pui-chart-blue"]);
+  expect(el.querySelectorAll(".pui-line-fill").length).toBe(1);
+  expect([...el.querySelectorAll(".pui-chart-legend .pui-chart-key")].map((key) => key.classList.contains("pui-chart-key-dashed"))).toEqual([false, true]);
+});
+
+test("Stat: bars столбиками, parts кольцом или полосой, goal кольцом с процентом, progress красится tone", async () => {
+  await show(<Stat label="Завершено" value={27} bars={[2, 0, 4]} barsTone="green" />);
+  const bars = $(".pui-stat-bars");
+  expect(bars.className).toBe("pui-stat-bars pui-chart-green");
+  expect(bars.getAttribute("aria-label")).toBe("Завершено по порядку: 2, 0, 4");
+  const items = [...bars.children] as HTMLElement[];
+  expect(items.map((bar) => bar.style.height)).toEqual(["50%", "6%", "100%"]);
+  expect(items.map((bar) => bar.dataset.last)).toEqual([undefined, undefined, "true"]);
+  expect([...$(".pui-stat").children].map((child) => child.className)).toEqual(["pui-stat-label", "pui-stat-value", "pui-stat-chart"]);
+  // Части целого: без своего значения стоит их сумма, кольцо справа от числа, под ним части с числами
+  const parts = [
+    { label: "В работе", value: 5, tone: "blue" as const },
+    { label: "Готово", value: 7, tone: "green" as const },
+  ];
+  await show(<Stat label="По этапам" parts={parts} />);
+  expect($(".pui-stat-value").textContent).toBe("12");
+  expect([...$(".pui-stat").children].map((child) => child.className)).toEqual(["pui-stat-label", "pui-stat-main", "pui-stat-legend"]);
+  expect([...el.querySelectorAll(".pui-stat-ring-arc")].map((arc) => arc.getAttribute("class"))).toEqual(["pui-stat-ring-arc pui-chart-blue", "pui-stat-ring-arc pui-chart-green"]);
+  expect([...el.querySelectorAll(".pui-stat-legend > li")].map((item) => item.textContent)).toEqual(["В работе5", "Готово7"]);
+  // Те же части одной полосой в зоне графика: ширина части по её доле
+  await show(<Stat label="По этапам" value={12} partsAs="bar" parts={parts} />);
+  expect(el.querySelector(".pui-stat-ring")).toBeNull();
+  expect(([...$(".pui-stat-split").children] as HTMLElement[]).map((part) => `${part.className} ${part.style.flexGrow}`)).toEqual(["pui-chart-blue 5", "pui-chart-green 7"]);
+  // График справа от числа: линия или столбики встают в строку числа, зоны под числом нет
+  await show(<Stat label="Завершено" value={27} trend={[1, 3, 2]} chartPlace="side" />);
+  expect([...$(".pui-stat").children].map((child) => child.className)).toEqual(["pui-stat-label", "pui-stat-main"]);
+  expect($(".pui-stat-side > .pui-spark")).not.toBeNull();
+  await show(<Stat label="Заведено" value={30} bars={[1, 3, 2]} chartPlace="side" />);
+  expect($(".pui-stat-side > .pui-stat-bars")).not.toBeNull();
+  // Полукруг-шкала цели и аватары участников справа от числа
+  await show(<Stat label="Индекс" value="4,3 из 5" goal={{ value: 4.3, max: 5, shape: "half" }} />);
+  expect($(".pui-stat-ring").classList.contains("pui-stat-half")).toBe(true);
+  expect($(".pui-stat-ring > b").textContent).toBe("86%");
+  await show(<Stat label="Задачи спринта" value="12 из 20" people={[{ name: "Анна Смирнова" }, { name: "Лев Ковалёв" }]} progress={{ value: 12, max: 20 }} />);
+  expect([...$(".pui-stat").children].map((child) => child.className)).toEqual(["pui-stat-label", "pui-stat-main", "pui-stat-chart"]);
+  expect($(".pui-stat-main > .pui-stat-people")).not.toBeNull();
+  // Загрузка: значение передали, но его ещё нет. Заготовки стоят на месте числа и графика, по переданным свойствам
+  const none: { value?: number; days?: number[] } = {};
+  await show(<Stat label="Завершено" value={none.value} trend={none.days} change={undefined} />);
+  expect($(".pui-stat").getAttribute("aria-busy")).toBe("true");
+  expect([...$(".pui-stat").children].map((child) => child.className)).toEqual(["pui-stat-label", "pui-stat-value pui-stat-wait", "pui-stat-chart pui-stat-wait-chart", "pui-stat-change pui-stat-wait-line", "pui-hidden"]);
+  await show(<Stat label="Завершено" value={none.value} trend={none.days} chartPlace="side" />);
+  expect($(".pui-stat-main > .pui-stat-side.pui-stat-wait-chart")).not.toBeNull();
+  // Без значения совсем и null это не загрузка: прочерк
+  await show(<Stat label="Завершено" value={null} />);
+  expect($(".pui-stat-value").textContent).toBe("—");
+  // Кольцо цели: процент внутри и имя для диктора
+  await show(<Stat label="План" value={1285} aside="из 1 800" goal={{ value: 1285, max: 1800, tone: "green" }} />);
+  expect($(".pui-stat-ring").getAttribute("aria-label")).toBe("План: 71% от цели");
+  expect($(".pui-stat-ring > b").textContent).toBe("71%");
+  await show(<Stat label="Просрочено" value={3} progress={{ value: 3, max: 11, segments: true, tone: "red" }} />);
+  expect($(".pui-progress").classList.contains("pui-progress-red")).toBe(true);
 });
 
 test("Stat: note на строке значения, change последней строкой со стрелкой, знаком и цветом", async () => {

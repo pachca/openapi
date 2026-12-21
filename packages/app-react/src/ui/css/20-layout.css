@@ -234,6 +234,9 @@
     .pui-toolbar-start > .pui-field > .pui-segments-chips.pui-segments-wrap { flex-wrap: nowrap; overflow-x: auto; padding-block: 3px 8px; margin-block: -1px -6px; }
     .pui-toolbar-start > .pui-field > .pui-segments-chips.pui-segments-wrap > .pui-segment-place { flex: none; max-width: 240px; }
     .pui-toolbar-start > .pui-field > .pui-segments-chips.pui-segments-wrap .pui-segment { white-space: nowrap; }
+    /* Лента доходит до края экрана: слева всегда, справа, когда кнопок в строке нет. Начало ленты на отступе страницы */
+    .pui-page-column > .pui-toolbar > .pui-toolbar-start > .pui-field > .pui-segments-chips.pui-segments-wrap { max-width: calc(100% + var(--pui-gutter)); margin-left: calc(-1 * var(--pui-gutter)); padding-left: var(--pui-gutter); scroll-padding-left: var(--pui-gutter); }
+    .pui-page-column > .pui-toolbar:not(:has(> .pui-toolbar-actions > *)) > .pui-toolbar-start > .pui-field > .pui-segments-chips.pui-segments-wrap { max-width: calc(100% + 2 * var(--pui-gutter)); margin-right: calc(-1 * var(--pui-gutter)); padding-right: var(--pui-gutter); scroll-padding-right: var(--pui-gutter); }
   }
 
   /* Раскладка */
@@ -307,6 +310,8 @@
   /* Кнопки и поля записи под ними не слипаются */
   .pui-heading-below:has(> .pui-heading-actions) { margin-bottom: 12px; }
   .pui-heading-below .pui-button-secondary .pui-icon { color: var(--pui-foreground-primary); }
+  /* Выбор под названием записи (статус) стоит в ряду кнопок и выглядит как они */
+  .pui-heading-actions .pui-choice-button { width: auto; padding: 0 10px 0 14px; border-radius: var(--pachca-radius-button); background: var(--pui-button); font-weight: 500; }
   .pui-heading-below .pui-icon-button { width: 36px; height: 36px; border: 1px solid var(--pui-border); border-radius: var(--pachca-radius-button); background: var(--pui-button); box-shadow: 0 3px 6px light-dark(rgb(0 0 0 / 3%), transparent); color: var(--pui-foreground-primary); }
   /* Открытое меню подсвечивает кнопку тем же серым, а не подмешанным цветом значка */
   .pui-heading-below .pui-icon-button[aria-expanded="true"] { background: light-dark(var(--pui-accent), var(--pui-button-accent)); }
@@ -468,6 +473,8 @@
   .pui-list-item-description { display: block; overflow: hidden; font-size: 13px; line-height: 16px; color: var(--pui-muted); text-overflow: ellipsis; white-space: nowrap; }
   .pui-list-item-meta { flex: none; max-width: 100%; font-size: 13px; line-height: 16px; color: var(--pui-muted); }
   .pui-list-item-end { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; max-width: 100%; margin-left: auto; }
+  /* Значок в конце строки (стрелка «откроется», шеврон) подсказка, а не действие: серый, как значки подписи. Значки в кнопках не трогает */
+  :is(.pui-list-item-end, .pui-list-item-end > .pui-row) > .pui-icon { color: var(--pui-muted-icon); }
   .pui-list-empty { padding: 12px 16px; color: var(--pui-muted); }
   /* Строка-заготовка: название 144 на 14/20 и описание 96 на 13/16, высотой с настоящую строку. Видна сразу и пульсирует */
   .pui-list-skeleton { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; }
@@ -498,6 +505,27 @@
     .pui-dialog .pui-list-item-opens:hover { background: var(--pui-button-accent); }
   }
   .pui-dialog .pui-list-empty { padding: 8px 10px; }
+  /* Ручка перестановки строк (List onReorder): как у вариантов ListInput */
+  .pui-list-grip { position: relative; z-index: 2; display: flex; flex: none; align-items: center; justify-content: center; align-self: center; width: 24px; height: 32px; margin: -4px -8px -4px -6px; padding: 0; border: 0; border-radius: var(--pui-radius-s); background: none; color: var(--pui-muted-icon); cursor: grab; touch-action: none; }
+  .pui-list-grip:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
+  .pui-list-grip:disabled { cursor: default; opacity: 0.5; }
+  .pui-list-item[data-dragged] { position: relative; z-index: 1; background: var(--pui-card-high, var(--pui-card)); box-shadow: 0 4px 12px rgb(0 0 0 / 12%); }
+  .pui-list-item[data-dragged] > .pui-list-grip { cursor: grabbing; }
+  @media (hover: hover) {
+    .pui-list-grip:hover:enabled { color: var(--pui-muted); }
+  }
+  @media (pointer: coarse) {
+    .pui-list-grip { height: 44px; margin-block: -10px; }
+  }
+  /* Строка добавления в конце списка (List onAdd): та же кнопка, что «Добавить вариант» у ListInput, через черту от строк */
+  .pui-list-add { display: flex; }
+  .pui-list > :is(.pui-list-item, .pui-list-empty) + .pui-list-add { border-top: 1px solid var(--pui-border); }
+  /* «+» под ручкой строк: ручка 24 с полем 6 слева от края строки 14, значок 16 по её центру */
+  .pui-list-add > .pui-options-add { padding-left: 12px; }
+  /* plain={false} в окне: рамка и черты между строками, чтобы пункты настроек не сливались друг с другом и с текстом под ними */
+  .pui-dialog .pui-list.pui-list-framed { margin-inline: 0; overflow: hidden; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-m); }
+  .pui-dialog .pui-list.pui-list-framed .pui-list-item { padding: 10px 8px 10px 14px; border-radius: 0; --pui-corner: 0; }
+  .pui-dialog .pui-list.pui-list-framed .pui-list-item + .pui-list-item { border-top: 1px solid var(--pui-border); }
   /* Продолжение списка (List hasMore). Строка «Показать ещё»: подпись 14/20 500 цветом ссылки в одну строку, с отступом строк
      своего списка. Заготовка и строка продолжения не держат прокрутку (overflow-anchor): иначе браузер прокручивал бы к ней,
      и она просила бы ещё. Строка отказа: приглушённый текст и кнопка «Повторить» в 12 от него, с отступами строки */
@@ -587,9 +615,54 @@
   .pui-stat-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
   .pui-stat-figure > .pui-stat-value { flex: none; max-width: 100%; }
   .pui-stat-note { min-width: 0; max-width: 100%; color: var(--pui-muted); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
-  .pui-stat > .pui-progress { margin-top: 8px; }
+  /* Зона графика: 40 px под числом, линия, столбики и полоса прижаты к её низу */
+  .pui-stat-chart { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; height: 40px; margin-top: 4px; }
+  /* Справа от числа кольцо 56 или график 40 по низу строки. Число стоит у верха, как у соседних показателей */
+  .pui-stat-main { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 56px; }
+  .pui-stat-main > :first-child { flex: 1 1 auto; min-width: 0; align-self: flex-start; }
+  .pui-stat-side { flex: none; align-self: flex-end; width: 36%; min-width: 64px; max-width: 120px; }
+  .pui-stat-ring { position: relative; flex: none; display: block; width: 56px; height: 56px; }
+  .pui-stat-ring > svg { display: block; width: 100%; height: 100%; rotate: -90deg; }
+  .pui-stat-ring-track { fill: none; stroke: var(--pui-accent-elevated); stroke-width: 3.6px; }
+  .pui-stat-ring-arc { fill: none; stroke: var(--pui-chart-color); stroke-width: 3.6px; }
+  .pui-stat-ring-round { stroke-linecap: round; }
+  .pui-stat-ring > b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  /* Полукруг-шкала: дуга 80 на 44, процент под её вершиной */
+  .pui-stat-half { width: 80px; height: 44px; }
+  .pui-stat-half > svg { rotate: none; overflow: visible; }
+  .pui-stat-half > b { align-items: flex-end; font-size: 13px; }
+  /* Аватары участников справа от числа: по середине строки числа */
+  .pui-stat-people { flex: none; align-self: flex-start; margin-top: 2px; }
+  /* Загрузка: заготовки на месте числа и графика, плашка той же высоты, что с данными */
+  .pui-stat-wait { width: 64px; height: 24px; margin-block: 4px; border-radius: 6px; background: var(--pui-accent-elevated); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .pui-stat-wait-chart { border-radius: 6px; background: var(--pui-accent-elevated); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .pui-stat-side.pui-stat-wait-chart { height: 40px; }
+  .pui-stat-main > .pui-stat-wait { flex: 0 0 64px; }
+  .pui-stat-main:has(> .pui-stat-wait) { justify-content: space-between; }
+  .pui-stat-wait-line { width: 60%; height: 12px; margin-top: auto; padding: 0; border-radius: 4px; background: var(--pui-accent-elevated); animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  /* Целое одной полосой, поделённой на части по их долям */
+  .pui-stat-split { display: flex; flex: none; gap: 2px; width: 100%; height: 8px; }
+  .pui-stat-split > span { flex: 1 1 0; min-width: 4px; border-radius: 2px; background: var(--pui-chart-color); }
+  .pui-stat-split > span:first-child { border-radius: 999px 2px 2px 999px; }
+  .pui-stat-split > span:last-child { border-radius: 2px 999px 999px 2px; }
+  .pui-stat-split > span:only-child { border-radius: 999px; }
+  /* Части с числами строкой под графиком: цветная точка, название, число. Не помещаются в строку: переносятся */
+  .pui-stat-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: auto 0 0; padding: 4px 0 0; list-style: none; font-size: 13px; line-height: 16px; }
+  .pui-stat-legend > li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .pui-stat-legend > li > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--pui-chart-color); }
+  .pui-stat-legend > li > span { min-width: 0; overflow: hidden; color: var(--pui-muted); text-overflow: ellipsis; white-space: nowrap; }
+  .pui-stat-legend > li > b { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .pui-stat-legend ~ .pui-stat-change { margin-top: 0; }
+  /* Полоса в зоне графика заметнее обычной: 8, деления 12 */
+  .pui-stat-chart > .pui-progress { flex: none; height: 8px; }
+  .pui-stat-chart > .pui-progress-segments { height: 12px; }
+  .pui-stat-chart > .pui-progress-segments > .pui-progress-tick { border-radius: 3px; }
+  /* Столбики под числом во всю ширину и той же высоты, что линия: прошлые бледнее, последний в полный цвет */
+  .pui-stat-bars { display: flex; flex: none; align-items: flex-end; gap: 4px; width: 100%; height: 40px; }
+  .pui-stat-bar { flex: 1 1 0; min-width: 2px; border-radius: 4px 4px 2px 2px; background: color-mix(in oklab, var(--pui-chart-color) 28%, transparent); }
+  .pui-stat-bar[data-last] { background: var(--pui-chart-color); }
   /* Линия под числом во всю ширину, без точки на конце */
-  .pui-stat > .pui-spark .pui-spark-dot { display: none; }
+  .pui-stat-chart > .pui-spark .pui-spark-dot { display: none; }
   /* Изменение к прошлому периоду: последняя строка, прижата к низу плашки */
   .pui-stat-change { display: flex; align-items: flex-start; gap: 4px; margin-top: auto; padding-top: 4px; color: var(--pui-muted); font-size: 13px; line-height: 16px; overflow-wrap: break-word; }
   .pui-stat-change > .pui-icon { flex: none; margin-top: 1px; }
@@ -639,6 +712,14 @@
   .pui-progress-segments { display: flex; gap: 3px; height: 6px; overflow: visible; border-radius: 0; background: none; }
   .pui-progress-tick { flex: 1 1 0; min-width: 2px; border-radius: 2px; background: var(--pui-primary-track); transition: background-color 0.3s var(--pui-ease); }
   .pui-progress-tick[data-on] { background: var(--pachca-primary); }
+  /* Полоса в цвете: просроченное красным, сделанное зелёным. Дорожка того же цвета, только светлее */
+  .pui-progress:is(.pui-progress-red, .pui-progress-yellow, .pui-progress-green) { background: color-mix(in oklab, var(--pui-progress-tone) 18%, transparent); }
+  .pui-progress-segments:is(.pui-progress-red, .pui-progress-yellow, .pui-progress-green) { background: none; }
+  .pui-progress-segments:is(.pui-progress-red, .pui-progress-yellow, .pui-progress-green) > .pui-progress-tick { background: color-mix(in oklab, var(--pui-progress-tone) 18%, transparent); }
+  :is(.pui-progress-red, .pui-progress-yellow, .pui-progress-green) > :is(.pui-progress-fill, .pui-progress-tick[data-on]) { background: var(--pui-progress-tone); }
+  .pui-progress-red { --pui-progress-tone: var(--pachca-red); }
+  .pui-progress-yellow { --pui-progress-tone: var(--pachca-yellow); }
+  .pui-progress-green { --pui-progress-tone: var(--pachca-green); }
 
   /* Продолжение после сетки и своих блоков: кружок 16, пока грузит,
      или кнопка «Показать ещё». Место кружка держится и без него: конец не прыгает */

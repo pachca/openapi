@@ -1,16 +1,19 @@
 import { AppError, doc, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { mutation, query, type Ctx } from "../_generated/server";
-import { daysIn, endOf, isDate, monthsIn, MOSCOW, overlap, startOf } from "../shared/dates";
-import { isKind } from "../shared/kinds";
-import { employee } from "./lib/access";
+import { endOf, monthsIn, MOSCOW, startOf } from "../shared/calendar";
+import { daysIn, isDate, overlap } from "../shared/dates";
+import { isKind, type Kind } from "../shared/kinds";
+import { employee, isAdmin } from "./lib/access";
 import { membersOf } from "./people";
+import { rulesOf } from "./settings";
+import { plan } from "./statuses";
 import { tagsOf } from "./tags";
 import schema from "../schema";
 
-/** Отпуска, которые задевают месяц. Их видят все сотрудники. */
+/** Отпуска, которые задевают месяц. Их видят все сотрудники, ждущие согласования тоже, отклонённые нет. */
 export const inRange = query({
-  docs: "Отпуска, дей-оффы и больничные всех сотрудников, которые задевают дни с `from` по `to`, с именами и фото",
+  docs: "Отпуска, дей-оффы и больничные всех сотрудников, которые задевают дни с `from` по `to`, с именами и фото. Отпуск, который ждёт согласования, отмечен `state: pending`",
   callers: { ui: true, api: true },
   db: { read: ["months", "vacations", "people", "tags"] },
   args: {
@@ -25,7 +28,7 @@ export const inRange = query({
     const rows = await Promise.all(monthsIn(from, to).map((month) => ctx.db.query("months").withIndex("by_month", (q) => q.eq("month", month)).take(500)));
     const ids = [...new Set(rows.flat().map((row) => row.vacation))];
     const found = await Promise.all(ids.map((id) => ctx.db.get("vacations", id)));
-    const vacations = found.filter((x) => x !== null).filter((x) => overlap(x, { from, to }));
+    const vacations = found.filter((x) => x !== null).filter((x) => x.state !== "rejected" && overlap(x, { from, to }));
     const owners = vacations.map((x) => x.owner);
     const [members, tags] = await Promise.all([membersOf(ctx, owners), tagsOf(ctx, owners)]);
     return vacations.map((x) => ({ ...x, ownerName: members.get(x.owner)!.name, ownerPhoto: members.get(x.owner)!.src, ownerTags: tags.get(x.owner) ?? [] }));
@@ -33,17 +36,43 @@ export const inRange = query({
 });
 
 export const ofPerson = query({
-  docs: "Все отсутствия одного сотрудника, прошедшие тоже: для его карточки",
+  docs: "Все отсутствия одного сотрудника, прошедшие тоже: для его карточки. Отклонённые отпуска видит только он сам",
   callers: { ui: true },
   db: { read: ["months", "vacations"] },
   args: { owner: v.string() },
   returns: v.array(v.object(doc(schema, "vacations").fields)),
   handler: async (ctx, { owner }) => {
-    employee(ctx.actor);
+    const me = employee(ctx.actor);
     // С конца: если строк наберётся слишком много, пропадут самые старые
     const rows = await ctx.db.query("months").withIndex("by_owner", (q) => q.eq("owner", owner)).order("desc").take(500);
     const found = await Promise.all([...new Set(rows.map((row) => row.vacation))].map((id) => ctx.db.get("vacations", id)));
-    return found.filter((x) => x !== null).sort((a, b) => a.from.localeCompare(b.from));
+    return found
+      .filter((x) => x !== null)
+      .filter((x) => x.state !== "rejected" || owner === me.id)
+      .sort((a, b) => a.from.localeCompare(b.from));
+  },
+});
+
+export const get = query({
+  docs: "Одна запись с именами сотрудника и согласующего. Отклонённый отпуск видят только его автор, согласующий и администратор",
+  callers: { ui: true },
+  db: { read: ["vacations", "people", "tags"] },
+  args: { id: v.id("vacations") },
+  handler: async (ctx, { id }) => {
+    const me = employee(ctx.actor);
+    const x = await ctx.db.get("vacations", id);
+    if (!x || (x.state === "rejected" && me.id !== x.owner && me.id !== x.approver && !isAdmin(me))) return null;
+    const [members, tags] = await Promise.all([membersOf(ctx, [x.owner, ...(x.approver ? [x.approver] : [])]), tagsOf(ctx, [x.owner])]);
+    return {
+      ...x,
+      ownerName: members.get(x.owner)!.name,
+      ownerPhoto: members.get(x.owner)!.src,
+      ownerTags: tags.get(x.owner) ?? [],
+      approverName: x.approver && members.get(x.approver)!.name,
+      approverPhoto: x.approver && members.get(x.approver)!.src,
+      // Решает только назначенный согласующий: кнопки на экране и в сообщении бота смотрят сюда
+      canDecide: x.state === "pending" && x.approver === me.id,
+    };
   },
 });
 
@@ -56,7 +85,7 @@ const extra = {
   offset: v.optional(v.number()).describe("Сдвиг пояса в минутах, как у getTimezoneOffset(), для Москвы -180. Без него Москва"),
 };
 
-function knownKind(kind: string) {
+function knownKind(kind: string): Kind {
   if (!isKind(kind)) throw new AppError("Такого вида отсутствия нет", { code: "bad_kind" });
   return kind;
 }
@@ -72,16 +101,19 @@ async function checkPeriod(ctx: Ctx<{ db: { read: ["vacations", "months"] } }>, 
     for (const row of rows) {
       if (row.vacation === except) continue;
       const other = await ctx.db.get("vacations", row.vacation);
-      if (other && overlap(other, { from, to })) throw new AppError("На эти дни у вас уже есть запись", { code: "overlap", status: 409 });
+      if (other && other.state !== "rejected" && overlap(other, { from, to })) throw new AppError("На эти дни у вас уже есть запись", { code: "overlap", status: 409 });
     }
   }
 }
 
+/** Отпуск согласует тот, кого назначил администратор. Свой отпуск согласующий записывает сразу. */
+const approverFor = (rules: { approver?: string }, kind: Kind, owner: string) => (kind === "vacation" && rules.approver !== owner ? rules.approver : undefined);
+
 export const add = mutation({
-  docs: "Записывает своё отсутствие, если оно не пересекается с прежними, и ставит задание о статусе на первый день",
+  docs: "Записывает своё отсутствие, если оно не пересекается с прежними. Отпуск уходит согласующему, остальное сразу ставит задание о статусе на первый день",
   callers: { ui: true, api: true },
-  db: { write: ["vacations", "months"] },
-  calls: ["statuses.put"],
+  db: { write: ["vacations", "months"], read: ["settings"] },
+  calls: ["statuses.put", "approval.ask"],
   args: {
     from: v.string().describe("Первый день, ГГГГ-ММ-ДД"),
     to: v.string().describe("Последний день, ГГГГ-ММ-ДД"),
@@ -90,38 +122,68 @@ export const add = mutation({
   returns: v.id("vacations"),
   handler: async (ctx, { from, to, kind = "vacation", comment, offset }): Promise<Id<"vacations">> => {
     const { id: owner } = employee(ctx.actor);
+    const sort = knownKind(kind);
     await checkPeriod(ctx, owner, from, to);
-    const vacation = await ctx.db.insert("vacations", { owner, from, to, kind: knownKind(kind), offset: zone(offset), ...(comment?.trim() && { comment: comment.trim().slice(0, 500) }) });
+    const rules = await rulesOf(ctx);
+    const approver = approverFor(rules, sort, owner);
+    const vacation = await ctx.db.insert("vacations", {
+      owner,
+      from,
+      to,
+      kind: sort,
+      offset: zone(offset),
+      ...(comment?.trim() && { comment: comment.trim().slice(0, 500) }),
+      ...(approver && { state: "pending", approver }),
+    });
     for (const month of monthsIn(from, to)) await ctx.db.insert("months", { month, owner, vacation });
-    // Идущий отпуск получит статус сразу, будущий в полночь первого дня
-    const job = await ctx.scheduler.runAt(Math.max(startOf(from, zone(offset)), Date.now()), internal.statuses.put, { id: vacation });
-    await ctx.db.patch("vacations", vacation, { job });
+    // Статус в Пачке встанет только после согласования
+    if (approver) await ctx.scheduler.runAfter(0, internal.approval.ask, { id: vacation });
+    else await plan(ctx, vacation, from, zone(offset));
     return vacation;
   },
 });
 
 export const update = mutation({
-  docs: "Меняет вид, даты и комментарий своей записи и переносит задание о статусе",
+  docs: "Меняет вид, даты и комментарий своей записи и переносит задание о статусе. Отпуск с новыми датами снова уходит на согласование",
   callers: { ui: true },
-  db: { write: ["vacations", "months"] },
-  calls: ["statuses.put", "statuses.clear"],
+  db: { write: ["vacations", "months"], read: ["settings"] },
+  calls: ["statuses.put", "statuses.clear", "approval.ask"],
   args: { id: v.id("vacations"), from: v.string(), to: v.string(), ...extra },
   handler: async (ctx, { id, from, to, kind, comment, offset }): Promise<void> => {
     const { id: owner } = employee(ctx.actor);
     const vacation = await ctx.db.get("vacations", id);
     if (!vacation || vacation.owner !== owner) throw new AppError("Запись не найдена", { code: "not_found", status: 404 });
+    const before = vacation.kind ?? "vacation";
+    const sort = knownKind(kind ?? before);
     await checkPeriod(ctx, owner, from, to, id);
+    const rules = await rulesOf(ctx);
+    const moved = from !== vacation.from || to !== vacation.to || sort !== before;
+    const needed = approverFor(rules, sort, owner);
+    // Новые даты, вид или отклонённый отпуск снова идут на согласование. Ждущий ждёт дальше, согласованный остаётся согласованным
+    const ask = needed !== undefined && (moved || vacation.state === "rejected");
+    const waits = ask || (needed !== undefined && vacation.state === "pending");
     const rows = await ctx.db.query("months").withIndex("by_vacation", (q) => q.eq("vacation", id)).take(12);
     for (const row of rows) await ctx.db.delete("months", row._id);
     for (const month of monthsIn(from, to)) await ctx.db.insert("months", { month, owner, vacation: id });
     if (vacation.job) await ctx.scheduler.cancel(vacation.job);
-    const start = startOf(from, zone(offset));
     const now = Date.now();
-    // Статус уже стоит, а отпуск переехал на другие дни
-    if (vacation.statusSet && !(start <= now && now < endOf(to, zone(offset)))) await ctx.scheduler.runAfter(0, internal.statuses.clear, { userId: owner });
-    const job = await ctx.scheduler.runAt(Math.max(start, now), internal.statuses.put, { id });
+    // Статус уже стоит, а отпуск переехал на другие дни или снова ждёт решения
+    if (vacation.statusSet && (waits || !(startOf(from, zone(offset)) <= now && now < endOf(to, zone(offset))))) await ctx.scheduler.runAfter(0, internal.statuses.clear, { userId: owner });
     // пустой комментарий и прежний исход убирают поля: очищает только null
-    await ctx.db.patch("vacations", id, { from, to, kind: knownKind(kind ?? vacation.kind ?? "vacation"), offset: zone(offset), comment: comment?.trim().slice(0, 500) || null, statusSet: null, job });
+    await ctx.db.patch("vacations", id, {
+      from,
+      to,
+      kind: sort,
+      offset: zone(offset),
+      comment: comment?.trim().slice(0, 500) || null,
+      statusSet: null,
+      job: null,
+      state: waits ? "pending" : null,
+      approver: (ask ? needed : moved ? undefined : vacation.approver) ?? null,
+      reason: null,
+    });
+    if (ask) await ctx.scheduler.runAfter(0, internal.approval.ask, { id });
+    else if (!waits) await plan(ctx, id, from, zone(offset));
   },
 });
 

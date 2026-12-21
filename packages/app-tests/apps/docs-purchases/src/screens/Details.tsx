@@ -1,24 +1,30 @@
 import { useState } from "react";
-import { useMutation } from "@pachca/app-react";
-import { Button, Divider, Facts, Form, Menu, Person, Sheet, confirm } from "@pachca/app-react/ui";
-import type { Id } from "@pachca/app-sdk";
+import { useMutation, useQuery } from "@pachca/app-react";
+import { Button, Divider, Dot, Facts, Form, Menu, Person, Select, Sheet, Tabs, confirm } from "@pachca/app-react/ui";
+import type { FileId, Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
-import { CATEGORIES, COLUMNS, FIRST_COLUMN } from "../../shared/board";
+import { CATEGORIES, LIMITS, type Stage } from "../../shared/board";
+import { Comments } from "../Comments";
 import { rubles } from "../money";
+import { Invoice } from "./Invoice";
 import { RequestFields, useRequestForm } from "./RequestForm";
 
 type Props = {
-  request: { _id: Id<"requests">; _creationTime: number; title: string; sum: number; category: string; comment?: string; status: string; chat?: number; author: string; authorName: string; authorPhoto?: string };
-  me: { id: string; isAdmin: boolean };
+  request: { _id: Id<"requests">; _creationTime: number; title: string; sum: number; category: string; comment?: string; status: string; chat?: number; author: string; invoice?: FileId; authorName: string; authorPhoto?: string };
+  me: { id: string };
+  /** Этапы доски по порядку: название статуса заявки */
+  stages: Stage[];
   onAuthor: () => void;
   onClose: () => void;
 };
 
-export function Details({ request, me, onAuthor, onClose }: Props) {
+export function Details({ request, me, stages, onAuthor, onClose }: Props) {
   const remove = useMutation(api.requests.remove);
-  // Менять и удалять: автор, пока заявку не взяли, администратор всегда
-  const canChange = me.isAdmin || (request.author === me.id && request.status === FIRST_COLUMN);
+  const move = useMutation(api.requests.move);
+  const comments = useQuery(api.comments.list, { request: request._id });
+  const comment = useMutation(api.comments.add);
   const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState("about");
   const { form, save, restart } = useRequestForm(request);
   const category = CATEGORIES[request.category];
 
@@ -34,30 +40,27 @@ export function Details({ request, me, onAuthor, onClose }: Props) {
   return (
     <Sheet
       title={editing ? "Редактирование заявки" : "Заявка"}
-      description={editing ? undefined : `Подана ${new Date(request._creationTime).toLocaleDateString("ru-RU")}`}
+      description={editing ? undefined : `#${request._id} · подана ${new Date(request._creationTime).toLocaleDateString("ru-RU")}`}
       onBack={editing ? () => setEditing(false) : undefined}
       unsaved={editing && form.changed}
       heading={!editing && request.title}
       actions={
-        !editing &&
-        (request.chat || canChange) && (
+        !editing && (
           <>
-            {/* Под названием одна главная кнопка: чат заявки, а без чата правка. Остальное в меню */}
-            {request.chat ? (
+            {/* Под названием этап выбором, чат заявки и меню с правкой и удалением */}
+            <Select label="Этап" hideLabel value={request.status} onChange={(status) => move({ id: request._id, status })} options={stages.map((s) => ({ value: s.key, label: s.name, start: <Dot color={s.color} /> }))} />
+            {request.chat && (
               <Button icon="message-circle" href={`https://app.pachca.com/chats/${request.chat}`}>
                 Заявка в чате
               </Button>
-            ) : (
-              <Button icon="edit" onClick={edit}>
-                Редактировать
-              </Button>
             )}
-            {canChange && (
-              <Menu
-                label="Действия с заявкой"
-                items={[...(request.chat ? [{ label: "Редактировать", icon: "edit" as const, onSelect: edit }] : []), { label: "Удалить", icon: "trash", danger: true, onSelect: ask }]}
-              />
-            )}
+            <Menu
+              label="Действия с заявкой"
+              items={[
+                { label: "Редактировать", icon: "edit", onSelect: edit },
+                { label: "Удалить", icon: "trash", danger: true, onSelect: ask },
+              ]}
+            />
           </>
         )
       }
@@ -69,20 +72,35 @@ export function Details({ request, me, onAuthor, onClose }: Props) {
         </Form>
       ) : (
         <>
-          <Facts
+          <Tabs
+            ariaLabel="Заявка"
+            value={tab}
+            onChange={setTab}
             items={[
-              { label: "Сумма", icon: "banknote", value: rubles(request.sum) },
-              { label: "Категория", icon: "tag", value: category?.name ?? request.category },
-              { label: "Статус", icon: "circle-check", value: COLUMNS[request.status] },
+              { value: "about", label: "Инфо" },
+              { value: "comments", label: "Комментарии", count: comments?.comments.length || undefined },
             ]}
           />
-          <Divider />
-          <Facts
-            items={[
-              { label: "Автор", value: <Person name={request.authorName} src={request.authorPhoto} onClick={onAuthor} /> },
-              ...(request.comment ? [{ label: "Комментарий", value: request.comment }] : []),
-            ]}
-          />
+          {tab === "about" ? (
+            <>
+              <Facts
+                items={[
+                  { label: "Сумма", icon: "banknote", value: rubles(request.sum) },
+                  { label: "Категория", icon: "tag", value: category?.name ?? request.category },
+                ]}
+              />
+              <Divider />
+              <Facts
+                items={[
+                  { label: "Автор", value: <Person name={request.authorName} src={request.authorPhoto} onClick={onAuthor} /> },
+                  ...(request.comment ? [{ label: "Пояснение", value: request.comment }] : []),
+                ]}
+              />
+              <Invoice request={request} canAttach canRemove />
+            </>
+          ) : (
+            <Comments data={comments} placeholder="Комментарий к заявке" maxLength={LIMITS.comment} onSend={(text) => comment({ request: request._id, text })} />
+          )}
         </>
       )}
     </Sheet>

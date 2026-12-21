@@ -333,10 +333,16 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "../app-tests/apps/docs-purchases/**",
+        "../app-tests/apps/docs-tasks/**",
+        "../app-tests/apps/docs-dashboard/**",
+        "../app-tests/apps/docs-crm/**",
         "../app-tests/apps/docs-vacations/**",
+        "../app-tests/apps/docs-duty/**",
+        "../app-tests/apps/docs-rooms/**",
         "../app-tests/apps/docs-poll/**",
         "../app-tests/apps/docs-whiteboard/**",
         "../app-tests/apps/docs-requests/**",
+        "../app-tests/apps/docs-onboarding/**",
         "!../app-tests/apps/*/_generated/**",
         "!../app-tests/apps/*/dist/**",
         "!../app-tests/apps/*/.preview/**"

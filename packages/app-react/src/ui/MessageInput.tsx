@@ -32,8 +32,6 @@ export interface MessageInputProps extends Base<HTMLTextAreaElement> {
    * или текстом поле раскрывается, и значки `actions` встают под текст
    */
   compact?: boolean;
-  /** Слева от поля: `Avatar` того, кто пишет. Так поле встаёт в один столбец с сообщениями ветки */
-  start?: ReactNode;
   /** Больше букв не набрать */
   maxLength?: number;
   /** Писать пока нельзя */
@@ -46,9 +44,9 @@ export interface MessageInputProps extends Base<HTMLTextAreaElement> {
  * Поле сообщения или комментария, как поле ввода в чате Пачки: текст растёт вместе с написанным, внизу слева значки
  * приложения, справа кнопка отправки. Для чата под `MessageList`, обсуждения задачи, комментариев к записи: отдельные
  * `Textarea` и кнопку «Отправить» для этого не собирают. Стоит под лентой во всю её ширину, в панели `Sheet` внизу.
- * Под комментариями к записи и в ветке на доске поле ставят с `compact` и аватаром в `start`.
+ * Под комментариями к записи и в ветке на доске поле ставят с `compact`: одно поле, без аватара рядом.
  */
-export function MessageInput({ onSend, placeholder = "Сообщение", ariaLabel, value, onChange, actions, compact, start, maxLength, disabled, autoFocus, className, style, id, ref }: MessageInputProps) {
+export function MessageInput({ onSend, placeholder = "Сообщение", ariaLabel, value, onChange, actions, compact, maxLength, disabled, autoFocus, className, style, id, ref }: MessageInputProps) {
   const [own, attach] = useOwnRef(ref);
   const [kept, setKept] = useState("");
   const text = value ?? kept;
@@ -95,8 +93,8 @@ export function MessageInput({ onSend, placeholder = "Сообщение", ariaL
 
   const field = (
     <div
-      className={cx("pui-message-input", compact && "pui-message-input-compact", !start && className)}
-      style={start ? undefined : style}
+      className={cx("pui-message-input", compact && "pui-message-input-compact", className)}
+      style={style}
       data-disabled={disabled || undefined}
       // Свёрнутым остаётся только пустое поле: с текстом значки и кнопка стоят под ним
       data-filled={text ? "" : undefined}
@@ -146,13 +144,7 @@ export function MessageInput({ onSend, placeholder = "Сообщение", ariaL
       </div>
     </div>
   );
-  if (!start) return field;
-  return (
-    <div className={cx("pui-message-input-row", className)} style={style}>
-      <div className="pui-message-input-start">{start}</div>
-      {field}
-    </div>
-  );
+  return field;
 }
 
 function fit(element: HTMLTextAreaElement): void {

@@ -12,6 +12,7 @@ import {
   IconButton,
   Kbd,
   Menu,
+  Notifications,
   Popover,
   Row,
   Stack,
@@ -112,6 +113,21 @@ export function PopoverExample() {
       <Checkbox label="Мои заявки" checked={mine} onChange={setMine} />
       <Checkbox label="Завершённые" hint="За последний месяц" checked={done} onChange={setDone} />
     </Popover>
+  );
+}
+
+export function NotificationsExample() {
+  // Что ждёт внимания: последним в шапке, точка значит, что есть новое
+  return (
+    <Row justify="end">
+      <Notifications
+        items={[
+          { id: 1, icon: "bell", tone: "red", title: "Дежурный не ответил на вызов", text: "Лев Ковалёв: упал сервер оплаты", time: "2 мин", onOpen: () => toast("Открыли вызов") },
+          { id: 2, icon: "refresh-cw", tone: "yellow", title: "Просят подменить", text: "Анна Смирнова, дежурство 24 декабря", time: "1 ч", onOpen: () => toast("Открыли просьбу") },
+          { id: 3, icon: "calendar", title: "Завтра ваше дежурство", text: "С 10:00 до 19:00", time: "вчера" },
+        ]}
+      />
+    </Row>
   );
 }
 

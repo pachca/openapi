@@ -60,12 +60,14 @@ export function BoardScreen() {
             </Button>
             <Menu
               label="Что ещё сделать с доской"
+              trigger={<Button narrowIcon="ellipsis">Ещё</Button>}
               items={[
                 { label: "Итоги голосования", icon: "chart-column", onSelect: () => setResults(true) },
                 ...(board.canManage
                   ? [
                       { label: "Переименовать", icon: "edit" as const, onSelect: () => setRenaming(true) },
                       board.locked ? { label: "Открыть для правок", icon: "lock-open" as const, onSelect: () => lock(false) } : { label: "Закрыть для правок", icon: "lock" as const, onSelect: () => lock(true) },
+                      "divider" as const,
                       { label: "Удалить", icon: "trash" as const, danger: true, onSelect: erase },
                     ]
                   : []),

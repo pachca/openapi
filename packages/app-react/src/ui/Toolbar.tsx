@@ -1,8 +1,9 @@
-import { useLayoutEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
 import { PlaceContext } from "./internal/place.js";
 import { useOwnRef } from "./internal/refs.js";
+import { warnOnce } from "./internal/warn.js";
 import { Text } from "./Text.js";
 
 export interface ToolbarProps extends Base<HTMLDivElement> {
@@ -58,6 +59,12 @@ export function Toolbar({ count, children, actions, className, ref, ...rest }: T
       if (mine) body.style.removeProperty("--pui-sticky-top");
     };
   }, [own, shown]);
+  // Фильтры в строке одного вида: рядом с выпадающим списком сегменты и чипы тоже становятся выпадающими
+  useEffect(() => {
+    const start = own.current?.querySelector(":scope > .pui-toolbar-start");
+    if (start?.querySelector(".pui-field-filter") && start.querySelector(".pui-segments"))
+      warnOnce("Toolbar: в строке фильтров и выпадающий список, и `Segments`. Когда есть хоть один выпадающий фильтр, все фильтры выпадающие: `Select` или `MultiSelect` вместо `Segments`. Переключатель вида (`Segments` в `actions`) это не фильтр");
+  });
   if (!shown) return null; // ни фильтров, ни кнопок по роли: пустая строка оставила бы отступ
   return (
     <div {...rest} ref={attach} className={cx("pui-toolbar", className)}>

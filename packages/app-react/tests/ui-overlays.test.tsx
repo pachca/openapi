@@ -13,6 +13,7 @@ import { MessageInput } from "../src/ui/MessageInput.tsx";
 import { NavTabs } from "../src/ui/NavTabs.tsx";
 import { Page } from "../src/ui/Page.tsx";
 import { Popover } from "../src/ui/Popover.tsx";
+import { Notifications } from "../src/ui/Notifications.tsx";
 import { Tabs } from "../src/ui/Tabs.tsx";
 import { Tooltip } from "../src/ui/Tooltip.tsx";
 import { confirm } from "../src/ui/confirm.tsx";
@@ -456,6 +457,40 @@ test("Popover: без заголовка назван по кнопке, зак�
   await press(byText("button", "Применить"));
   await wait(200);
   assert.equal(all('[role="dialog"]').length, 0);
+});
+
+test("Notifications: счётчик на кнопке, пункт назван заголовком, нажатие закрывает панель и открывает своё", async () => {
+  const opened: string[] = [];
+  await render(
+    <Notifications
+      items={[
+        { id: 1, title: "Вызов ждёт ответа: Анна", text: "Клиент не может оплатить заказ", time: "18:31", tone: "yellow", onOpen: () => opened.push("call") },
+        { id: 2, title: "Лев ищет замену", icon: "refresh-cw" },
+      ]}
+    />
+  );
+  assert.equal(all(".pui-notifications-dot").length, 1, "есть новое: точка на колокольчике");
+  assert.equal(text($(".pui-notifications-trigger")), "Уведомления, новых: 2");
+  await open("button");
+  const panel = $('[role="dialog"]');
+  assert.match(text(document.getElementById(panel.getAttribute("aria-labelledby")!)), /^Уведомления/, "панель названа кнопкой, её подпись для диктора");
+  assert.equal(all(".pui-popover-title", panel).length, 0, "заголовка в панели нет");
+  const row = $("button.pui-notification", panel);
+  assert.equal(text(document.getElementById(row.getAttribute("aria-labelledby")!)), "Вызов ждёт ответа: Анна");
+  assert.equal(all("div.pui-notification", panel).length, 1, "без onOpen строка не кнопка");
+  await press(row);
+  await wait(200);
+  assert.deepEqual(opened, ["call"]);
+  assert.equal(all('[role="dialog"]').length, 0);
+});
+
+test("Notifications: пустой список говорит, что нового нет, а пока грузится, кнопки нет", async () => {
+  await render(<Notifications items={undefined} />);
+  assert.equal(all("button").length, 0);
+  await render(<Notifications items={[]} />);
+  assert.equal(all(".pui-notifications-dot").length, 0);
+  await open("button");
+  assert.equal(text($(".pui-notifications-empty")), "Новых уведомлений нет");
 });
 
 // ───────────────────────────── Dialog

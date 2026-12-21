@@ -44,7 +44,7 @@ describe('preview: экраны в браузере', () => {
 
       const stand = await fetch(url);
       expect(stand.status).toBe(200);
-      expect(await stand.text()).toContain('<title>Отпуска и dayoff · просмотр</title>');
+      expect(await stand.text()).toContain('<title>Отпуска · просмотр</title>');
 
       const page = await fetch(`${origin}/`);
       expect(page.headers.get('content-security-policy')).toContain("script-src 'self'");
@@ -149,12 +149,12 @@ describe('preview --shots', () => {
     return { r, rep, problems: (view: string) => rep.shots[0]!.views.find((v) => v.view === view)!.problems };
   };
 
-  test('docs-vacations в 350 и на телефоне: 12 снимков, проблем нет, на телефоне касание', (ctx) => {
+  test('docs-vacations в 350 и на телефоне: 26 снимков, проблем нет, на телефоне касание', (ctx) => {
     if (!browser) return ctx.skip();
     expect(first.code, shown(first)).toBe(0);
     const rep = report(dir);
     expect(rep.problems).toBe(0);
-    expect(rep.shots.map((s) => s.name)).toEqual(['calendar', 'new', 'person', 'empty', 'loading', 'error']);
+    expect(rep.shots.map((s) => s.name)).toEqual(['calendar', 'pending', 'new', 'edit', 'approve', 'reject', 'rejected', 'rules', 'calendar-employee', 'person', 'empty', 'loading', 'error']);
     const pngs = readdirSync(join(dir, '.preview')).filter((f) => f.endsWith('.png'));
     expect(pngs.sort()).toEqual(rep.shots.flatMap((s) => [`${s.name}.panel.png`, `${s.name}.phone.png`]).sort());
     for (const shot of rep.shots)
@@ -163,7 +163,7 @@ describe('preview --shots', () => {
         expect(v.touch, v.file).toBe(v.view === 'phone');
       }
     expect(first.stdout).toBe(readFileSync(join(dir, '.preview', 'report.txt'), 'utf8'));
-    expect(first.stdout).toContain('Снимков 12 в .preview, проблем нет. Код 0');
+    expect(first.stdout).toContain('Снимков 26 в .preview, проблем нет. Код 0');
   });
 
   test('второй запуск: тот же отчёт, кроме браузера', async (ctx) => {

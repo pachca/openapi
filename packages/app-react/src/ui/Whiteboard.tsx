@@ -1393,7 +1393,6 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
               autoFocus={!openThread}
               placeholder={openThread ? "Ответить" : "Комментарий"}
               maxLength={2000}
-              start={me && <Avatar name={me.name} src={me.src} size={36} decorative />}
               onSend={(text) => onComment(openThread ? { type: "reply", id: thread.id, text } : { type: "add", id: thread.id, x: threadAt[0], y: threadAt[1], text })}
             />
           )}

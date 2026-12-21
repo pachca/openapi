@@ -105,12 +105,13 @@
   .pui-badge-md { padding: 4px 10px; }
   .pui-badge-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pui-badge > .pui-icon { flex: none; }
-  .pui-badge-gray { background: var(--pui-accent-elevated); color: var(--pui-muted); }
-  .pui-badge-blue { background: var(--pui-primary-soft); color: var(--pui-foreground-primary); }
-  .pui-badge-green { background: var(--pui-green-banner); color: var(--pachca-green); }
-  .pui-badge-yellow { background: var(--pui-yellow-banner); color: var(--pui-foreground-yellow); }
-  .pui-badge-red { background: var(--pui-destructive-banner); color: var(--pui-destructive); }
-  .pui-badge-purple { background: var(--pui-purple-banner); color: var(--pui-purple); }
+  /* Цвета бейджа те же, что у событий календаря и Banner: заливка тона и тёмный текст его цветом */
+  .pui-badge-gray { background: var(--pui-sched-gray); color: color-mix(in oklab, var(--pui-muted-icon) 35%, var(--pui-foreground)); }
+  .pui-badge-blue { background: var(--pui-sched-blue); color: color-mix(in oklab, var(--pui-sched-tone) 35%, var(--pui-foreground)); }
+  .pui-badge-green { background: var(--pui-sched-green); color: color-mix(in oklab, var(--pui-green) 35%, var(--pui-foreground)); }
+  .pui-badge-yellow { background: var(--pui-sched-yellow); color: color-mix(in oklab, var(--pui-yellow) 35%, var(--pui-foreground)); }
+  .pui-badge-red { background: var(--pui-sched-red); color: color-mix(in oklab, var(--pui-destructive) 35%, var(--pui-foreground)); }
+  .pui-badge-purple { background: var(--pui-sched-purple); color: color-mix(in oklab, var(--pui-purple) 35%, var(--pui-foreground)); }
 
   .pui-counter { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--pachca-primary); color: var(--pachca-primary-fg); font-size: 12px; line-height: 20px; font-weight: 500; vertical-align: middle; }
   .pui-counter-muted { background: var(--pui-accent-elevated); color: var(--pui-muted); }
@@ -118,6 +119,8 @@
   .pui-dot { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; vertical-align: middle; }
   .pui-dot::before { width: 8px; height: 8px; border-radius: 50%; background: var(--pui-own, var(--pachca-primary)); content: ""; }
   .pui-dot-lg::before { width: 20px; height: 20px; }
+  /* Точка в начале названия строки встаёт по краю текста под ней: поле 20 вокруг кружка 8 слева не нужно */
+  :is(.pui-list-item-name, .pui-board-title) > .pui-dot:not(.pui-dot-lg):first-child { justify-content: flex-start; width: 14px; height: 1lh; vertical-align: top; }
   /* Цвет кружка одной переменной: её берут и заливка, и кольцо тега в таблице.
      Свой цвет (`color`) ставится в style, у каждой точки своё значение, чужое не наследуется */
   .pui-dot-blue { --pui-own: var(--pachca-primary); }
@@ -134,15 +137,11 @@
   .pui-tag-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* Сообщение внутри страницы */
-  .pui-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; position: relative; padding: 10px 20px; border-radius: var(--pui-radius-s); font-size: 13px; line-height: 16px; }
-  .pui-banner-blue { background: var(--pui-primary-banner); --pui-banner-icon: var(--pachca-primary); }
-  .pui-banner-yellow { background: var(--pui-yellow-banner); --pui-banner-icon: var(--pui-yellow); }
-  .pui-banner-red { background: var(--pui-destructive-banner); --pui-banner-icon: var(--pui-destructive); }
-  .pui-banner-green { background: var(--pui-green-banner); --pui-banner-icon: var(--pui-green); }
-  .pui-banner-purple { background: var(--pui-purple-banner); --pui-banner-icon: var(--pui-purple); }
-  .pui-banner-gray { background: var(--pui-accent-elevated); --pui-banner-icon: var(--pui-muted-icon); }
+  /* Плашка в цветах событий календаря: заливка тона, текст и значок его цветом, шрифт как у события */
+  .pui-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; position: relative; padding: 10px 20px; border-radius: var(--pui-radius-s); background: var(--pui-sched-fill); color: color-mix(in oklab, var(--pui-sched-solid) 35%, var(--pui-muted)); font-size: 13px; line-height: 16px; --pui-banner-icon: var(--pui-sched-solid); }
+  .pui-banner-title { color: color-mix(in oklab, var(--pui-sched-solid) 35%, var(--pui-foreground)); }
   .pui-banner-body { display: flex; flex: 1 1 220px; gap: 8px; min-width: 0; }
-  .pui-banner-icon { color: var(--pui-banner-icon); }
+  .pui-banner-icon { flex: none; margin-top: 2px; color: color-mix(in oklab, var(--pui-sched-solid) 35%, var(--pui-foreground)); }
   .pui-banner-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; padding: 2px 0; overflow-wrap: anywhere; }
   .pui-banner-title { font-weight: 500; }
   .pui-banner-actions { display: flex; flex: none; flex-wrap: wrap; gap: 8px; max-width: 100%; }
@@ -264,9 +263,7 @@
   /* Тень закреплённого столбца одной полосой на всю высоту: у каждой ячейки она заходит за верх и низ, а лишнее обрезано.
      Обрезка стоит всегда: пока тень гаснет, без неё она на миг вылезала на соседние ячейки */
   .pui-table-scroll[data-before] .pui-table-first { box-shadow: -3px 0 6px 3px var(--pui-edge); }
-  /* Справа есть ещё столбцы: край растворяется, как у вкладок и фильтра, в обеих темах */
-  .pui-table-scroll[data-after] { -webkit-mask-image: linear-gradient(to left, transparent, #000 32px); mask-image: linear-gradient(to left, transparent, #000 32px); }
-  .pui-table-scroll[data-after]:focus-visible { -webkit-mask-image: none; mask-image: none; }
+  /* Справа есть ещё столбцы: край не растворяется, столбцы просто уходят за край, а прокрутку показывает тень первого столбца */
   .pui-table-clickable { cursor: pointer; }
   .pui-table tr[aria-busy="true"] { opacity: 0.6; }
   .pui-table .pui-table-main { padding: 0; }
@@ -312,7 +309,7 @@
     .pui-table td.pui-table-first[style] .pui-table-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     .pui-banner { padding: 8px 12px; }
     .pui-banner-body { flex-basis: 100%; }
-    .pui-banner-actions { padding-left: 28px; }
+    .pui-banner:has(.pui-banner-icon) > .pui-banner-actions { padding-left: 24px; }
     .pui-banner-closable { padding-right: 44px; }
     .pui-banner-close { top: 6px; right: 8px; }
     .pui-banner-actions ~ .pui-banner-close { top: 6px; bottom: auto; margin-block: 0; }
@@ -324,10 +321,18 @@
   /* Доска шире экрана: под столбцами место для полосы прокрутки, чтобы она на них не лежала. data-before и data-after ставит useEdges */
   .pui-board-scroll:is([data-before], [data-after]) { padding-bottom: 20px; }
   .pui-board-scroll:focus-visible { outline: 2px solid var(--pui-focus); outline-offset: -2px; }
-  .pui-board-columns { --pui-column: 212px; display: grid; grid-auto-columns: minmax(var(--pui-column), 1fr); grid-auto-flow: column; gap: 12px; min-width: calc(var(--pui-columns) * (var(--pui-column) + 12px) - 12px); }
+  /* Колонка не уже 240: сумма со сроком, счётчики и аватар в карточке помещаются в строку. Колонок больше, чем влезает, доска прокручивается вбок */
+  .pui-board-columns { --pui-column: 240px; display: grid; grid-auto-columns: minmax(var(--pui-column), 1fr); grid-auto-flow: column; gap: 12px; min-width: calc(var(--pui-columns) * (var(--pui-column) + 12px) - 12px); }
   .pui-board-column { display: flex; flex-direction: column; min-width: 0; min-height: 140px; padding: 8px; border-radius: var(--pui-radius-l); background: light-dark(var(--pui-background-search), var(--pui-card-low)); transition: background-color 0.15s var(--pui-ease), box-shadow 0.15s var(--pui-ease); }
   .pui-board-target { background: var(--pui-primary-soft); box-shadow: inset 0 0 0 1px var(--pui-foreground-primary); }
   .pui-board-head { display: flex; align-items: center; gap: 6px; padding: 4px 4px 10px; }
+  .pui-board-head:has(+ .pui-board-column-description) { padding-bottom: 0; }
+  .pui-board-column-description { margin: 2px 4px 10px; }
+  .pui-board-head:has(> .pui-dot) + .pui-board-column-description { margin-left: 22px; }
+  .pui-board-head > h3 { flex: 0 1 auto; }
+  .pui-board-tools { display: flex; flex: none; align-items: center; gap: 2px; margin: -4px -2px -4px auto; }
+  .pui-board-description { overflow: hidden; min-width: 0; color: var(--pui-muted); font-size: 13px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-board-item > .pui-board-description { margin-top: -6px; white-space: normal; }
   .pui-board-head > .pui-dot { width: 12px; }
   .pui-board-head > h3 { overflow: hidden; min-width: 0; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .pui-board-count { flex: none; color: var(--pui-muted); font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; }
@@ -357,6 +362,12 @@
   .pui-board-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
   .pui-board-meta { min-width: 0; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
   .pui-board-end { display: flex; flex: none; align-items: center; gap: 4px; }
+  .pui-board-counter { display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; color: var(--pui-muted); font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pui-board-counter > .pui-icon { flex: none; }
+  @media (hover: hover) {
+    }
+  @media (pointer: coarse) {
+    }
   /* Комментарий: серый блок цвета чужого пузыря. Поля на внешнем блоке, иначе пятая строка выглядывала бы в нижнем поле */
   .pui-board-note { padding: 8px 10px; border-radius: var(--pui-radius-s); background: var(--pui-accent-elevated); font-size: 13px; line-height: 16px; }
   .pui-board-note > div { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }

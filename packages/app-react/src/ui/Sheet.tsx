@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { Heading } from "./Heading.js";
 import { IconButton } from "./IconButton.js";
@@ -10,6 +10,7 @@ import { DialogScope } from "./internal/dialogContext.js";
 import { returnTarget } from "./internal/layers.js";
 import { useOverlay } from "./internal/overlay.js";
 import { PlaceContext } from "./internal/place.js";
+import { warnOnce } from "./internal/warn.js";
 
 export interface SheetProps extends Base<HTMLDivElement> {
   /** Заголовок: что это за запись, одно-два слова: «Заявка», «Отпуск», «Бронь». Само название записи в `heading` */
@@ -24,7 +25,7 @@ export interface SheetProps extends Base<HTMLDivElement> {
   headingDescription?: ReactNode;
   /** Картинка над `heading`: `<Avatar name src />` сотрудника или чата, он здесь сам 112 пикселей, квадратная с `shape="square"`. С ней верх панели встаёт по центру */
   media?: ReactNode;
-  /** Кнопки записи под `heading`: одна главная (чат записи или «Редактировать»), у решения две («Согласовать», «Отклонить»), остальное рядом в `Menu`. Удаление стоит в `footer` или в этом меню */
+  /** Кнопки записи под `heading`: одна главная (чат записи или «Редактировать»), у решения две («Согласовать», «Отклонить»), остальное рядом в `Menu`. Удаление записи последний пункт этого меню с `danger` */
   actions?: ReactNode;
   /** Содержимое под `heading` и `actions`: описание `Text`, поля `Facts`, списки. Длинное прокручивается внутри панели */
   children?: ReactNode;
@@ -32,7 +33,7 @@ export interface SheetProps extends Base<HTMLDivElement> {
   start?: ReactNode;
   /** Кнопки-значки справа в шапке: одно редкое действие `IconButton`, несколько в `Menu`. Главные кнопки записи стоят под её названием, в `actions` */
   headerActions?: ReactNode;
-  /** Строка внизу панели, как `footer` у `Card`: ссылка или удаление, `<Button icon="trash" danger>`, здесь она сама во всю ширину. Кнопок записи и формы здесь нет: внизу справа они стоят только у окна `Dialog` */
+  /** Строка внизу панели, как `footer` у `Card`: ссылка, здесь она сама во всю ширину. Удаление записи не здесь, а последним пунктом `Menu` с `danger`. Кнопок записи и формы здесь нет: внизу справа они стоят только у окна `Dialog` */
   footer?: ReactNode;
   /** Вернуться на шаг назад внутри панели: из правки к записи, из записи к карточке сотрудника. Стрелка «Назад» слева в шапке на месте значка «Скрыть панель». Форма `Form` в такой панели после отправки возвращает сюда же, а не закрывает панель */
   onBack?: () => unknown;
@@ -55,6 +56,17 @@ export interface SheetProps extends Base<HTMLDivElement> {
  */
 export function Sheet({ title, description, onClose, heading, headingDescription, media, actions, children, start, headerActions, footer, onBack, unsaved = false, size = "md", className, style, id, ref }: SheetProps) {
   const { opener, layer, handle, setPopup, setBackdrop, onOpenChange } = useOverlay(() => leave(onClose), ref, "slide");
+  // Вкладки панели стоят сразу под блоком названия (аватар, название, кнопки) или первыми: сведения выше вкладок их отталкивают вниз
+  useEffect(() => {
+    // Панель появляется в портале после отрисовки: смотрим на следующем кадре
+    const timer = setTimeout(() => {
+      const tabs = layer.popup?.querySelector(".pui-sheet-body > .pui-tabs");
+      const before = tabs?.previousElementSibling;
+      if (before && !before.classList.contains("pui-heading"))
+        warnOnce("Sheet: вкладки стоят ниже других блоков. В панели вкладки идут сразу под названием с аватаром и кнопками или первыми, а сведения записи (`Facts`) это первая вкладка «Инфо»");
+    }, 0);
+    return () => clearTimeout(timer);
+  });
   // Форму отправили: набранное сохранено, спрашивать не о чем
   const sent = useRef(false);
   const leave = (go: () => unknown): unknown => {

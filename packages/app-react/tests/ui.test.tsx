@@ -55,14 +55,14 @@ test("из @pachca/app-react/ui видно всё, что обещано, и н�
   expect(Object.keys(ui).sort()).toEqual(
     [
       ["Page", "Toolbar", "Stack", "Row", "Grid", "Split", "Heading", "Text", "Divider", "Markdown", "ExpandableText", "plural"],
-      ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Kbd", "CopyButton", "ButtonGroup"],
+      ["Button", "IconButton", "Menu", "Tooltip", "Popover", "Notifications", "Kbd", "CopyButton", "ButtonGroup"],
       ["Tabs", "NavTabs", "Accordion", "Collapsible", "Breadcrumb", "Sidebar"],
-      ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "AnswersInput", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
+      ["useForm", "Form", "FormDialog", "Field", "Input", "Textarea", "NumberInput", "ListInput", "ColorPicker", "Slider", "RangeSlider", "CopyField", "SearchInput", "DateInput", "DateRangeInput", "TimeInput", "today", "addDays"],
       ["Select", "MultiSelect", "PeopleSelect", "PeopleMultiSelect", "Checkbox", "Switch", "RadioGroup", "Segments", "FileInput"],
       ["List", "ListItem", "LoadMore", "Pagination", "Table", "Board", "BoardCard", "Card", "SettingsRow", "Facts", "Stat", "Progress", "BarList", "Steps", "Poll"],
       ["Whiteboard", "WhiteboardPreview", "WhiteboardTemplateInput", "Widget", "whiteboardVotes", "applyWhiteboardChanges", "copyWhiteboardItems"],
       ["Badge", "Counter", "Tag", "Dot", "Avatar", "AvatarGroup", "Person", "PersonCard", "EmojiIcon"],
-      ["BarChart", "LineChart", "DonutChart", "PieChart", "RadialChart", "RadarChart", "Sparkline"],
+      ["BarChart", "LineChart", "DonutChart", "PieChart", "RadialChart", "RadarChart", "Sparkline", "Heatmap"],
       ["Calendar", "calendarRange", "weekStart"],
       ["Dialog", "Sheet", "Drawer", "Command", "ContextMenu", "HoverCard", "OtpInput", "Carousel", "CodeBlock", "Message", "Bubble", "MessageDivider", "MessageInput", "Attachment", "Gallery", "Lightbox", "MessageList", "ActivityLog", "Questionnaire", "confirm", "toast", "Banner", "Empty", "Loading", "Spinner", "Skeleton", "ErrorScreen", "errorText", "Icon"],
     ]

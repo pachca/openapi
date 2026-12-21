@@ -12,7 +12,7 @@ import {
   Input,
   Loading,
   Markdown,
-  AnswersInput,
+  ListInput,
   Page,
   PeopleMultiSelect,
   Poll,
@@ -26,13 +26,13 @@ import {
   Segments,
   useForm,
   type IconName,
-  type AnswersInputItem,
+  type ListInputItem,
   Select,
 } from "@pachca/app-react/ui";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import type { Id } from "@pachca/app-sdk/server";
 import { api } from "../../_generated/api";
-import { wordFor } from "../../shared/dates";
+import { count } from "../../shared/words";
 import { LIMITS } from "../../shared/limits";
 import { closesAtOf, remindsAtOf, TermFields, termValues } from "../TermFields";
 import { moment } from "../time";
@@ -48,7 +48,7 @@ const PRESETS = [
   { label: "Оценка 1–5", options: ["1", "2", "3", "4", "5"] },
   { label: "Дни недели", options: ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница"] },
 ];
-const ready = (options: { label: string; correct?: boolean }[]): AnswersInputItem[] => options.map((option, i) => ({ id: `ready-${i}`, ...option }));
+const ready = (options: { label: string; correct?: boolean }[]): ListInputItem[] => options.map((option, i) => ({ id: `ready-${i}`, ...option }));
 
 /** Картинка варианта до загрузки: файл показываем прямо с диска. */
 function useLocalImages() {
@@ -81,7 +81,7 @@ export function NewPollScreen() {
     question: "",
     description: "",
     explanation: "",
-    options: [] as AnswersInputItem[],
+    options: [] as ListInputItem[],
     multiple: false,
     anonymous: false,
     addOptions: false,
@@ -193,7 +193,7 @@ export function NewPollScreen() {
   const shown = filled.length > 0 ? filled : [1, 2].map((n) => ({ id: `empty-${n}`, label: `Вариант ${n}`, image: undefined }));
   const options = shown.map((option) => ({ value: option.id, label: option.label, image: local(option.image) }));
   const anonymous = v.anonymous;
-  const people = (n: number) => `${n} ${wordFor(n, "человек", "человека", "человек")}`;
+  const people = (n: number) => count(n, "человек", "человека", "человек");
   const audience =
     v.audience === "team"
       ? `Отвечает вся команда${team ? `: ${people(team.length)}` : ""}.`
@@ -257,7 +257,7 @@ export function NewPollScreen() {
           <Card>
             <Input label="Вопрос" placeholder="Где празднуем конец года?" required maxLength={LIMITS.question} {...form.field("question")} />
             <Textarea label="Описание" placeholder="Необязательно: что важно знать перед ответом" rows={2} maxLength={LIMITS.description} {...form.field("description")} />
-            <AnswersInput
+            <ListInput
               label="Варианты ответа"
               required
               images

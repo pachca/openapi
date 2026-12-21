@@ -77,6 +77,8 @@
   .pui-sched-days small { font-size: inherit; }
   .pui-sched-days b { font-weight: inherit; }
   .pui-sched-days > [data-weekend], .pui-month-weekdays > [data-weekend] { color: var(--pui-foreground-disabled); }
+  /* День, о котором предупреждают: число красное, и в выходной тоже */
+  .pui-sched-days > [data-warn] { color: var(--pachca-red); }
   .pui-sched-days > [data-today] { color: var(--pui-foreground); }
   .pui-sched-days > [data-today] > b { display: inline-block; min-width: 24px; border-radius: 999px; background: var(--pui-foreground); color: var(--pui-card); }
   .pui-sched-days > [data-hover] { color: var(--pui-foreground); }
@@ -242,6 +244,18 @@
   .pui-timeline { --pui-timeline-name-width: 208px; --pui-timeline-day: 56px; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--pui-radius-s); background: var(--pui-card); box-shadow: var(--pui-shadow-md); }
   .pui-timeline-root[data-view="2weeks"] > .pui-timeline { --pui-timeline-day: 96px; }
   .pui-timeline-root[data-view="week"] > .pui-timeline { --pui-timeline-day: 112px; }
+  /* Один день по часам: столбец это шаг времени, час шириной 96. Линии только на границе часа, прошедшее время сегодня серое */
+  .pui-timeline-root[data-view="day"] > .pui-timeline { --pui-timeline-name-width: 232px; --pui-timeline-hour: 120px; --pui-timeline-day: calc(var(--pui-timeline-hour) * var(--pui-timeline-step, 60) / 60); }
+  .pui-timeline-hours { display: grid; grid-template-columns: repeat(var(--pui-timeline-days), minmax(0, 1fr)); min-width: calc(var(--pui-timeline-days) * var(--pui-timeline-day)); height: 44px; align-items: center; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+  .pui-timeline-hours > span { padding-inline-start: 8px; border-inline-start: 1px solid var(--pui-border); line-height: 44px; }
+  .pui-timeline-cell[data-half] { border-inline-start-color: transparent; }
+  .pui-timeline-cell[data-past] { background: var(--pui-sched-weekend); }
+  /* В дне по часам час узкий, а тема важнее времени: надпись с многоточием уже с 36 пикселей, время только у совсем короткой брони */
+  @container (min-width: 36px) {
+    .pui-timeline-root[data-view="day"] .pui-timeline-label { margin: 0; padding: 0 10px; }
+    .pui-timeline-root[data-view="day"] .pui-timeline-label > .pui-timeline-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .pui-timeline-root[data-view="day"] .pui-timeline-bar .pui-timeline-num { display: none; }
+  }
   .pui-timeline-scroll { min-height: 0; overflow: auto; overflow-anchor: none; overscroll-behavior-x: contain; scrollbar-width: thin; border-radius: inherit; scroll-padding-inline-start: var(--pui-timeline-name-width); }
   .pui-timeline-grid { display: flex; flex-direction: column; width: max-content; min-width: 100%; }
   .pui-timeline-head, .pui-timeline-row { display: grid; grid-template-columns: var(--pui-timeline-name-width) minmax(calc(var(--pui-timeline-days) * var(--pui-timeline-day)), 1fr); }
@@ -270,6 +284,13 @@
   /* Первое касание пальцем: день отмечен гуще, чем под указателем */
   .pui-timeline-ghost[data-touch] { background: color-mix(in oklab, var(--pui-foreground) 14%, transparent); color: var(--pui-foreground); }
   /* Полоса это таблетка в цвет вида: светлая заливка, тёмный текст того же тона */
+  /* Ждёт согласования: штриховка цветом события по светлому фону, края полосы те же */
+  :is(.pui-timeline-bar, .pui-month-event, .pui-week-event, .pui-week-bar, .pui-cal-legend-swatch)[data-pending] { background: repeating-linear-gradient(-45deg, var(--pui-sched-fill) 0 5px, color-mix(in oklab, var(--pui-sched-fill) 35%, var(--pui-card)) 5px 10px); }
+  /* Легенда под сеткой: образец цвета и подпись */
+  .pui-cal-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 12px 16px; border-top: 1px solid var(--pui-border); list-style: none; color: var(--pui-muted); font-size: 13px; line-height: 16px; }
+  .pui-cal-legend > li { display: flex; align-items: center; gap: 6px; }
+  .pui-cal-legend-warn { flex: none; color: var(--pachca-red); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .pui-cal-legend-swatch { flex: none; width: 16px; height: 12px; border-radius: 3px; background: var(--pui-sched-fill); }
   .pui-timeline-bar { container-type: inline-size; position: relative; z-index: 1; display: flex; align-items: center; align-self: center; height: 32px; min-width: 0; margin: 0 2px; padding: 0; overflow: clip; border: 0; background: var(--pui-sched-fill); font-size: 13px; line-height: 16px; font-weight: 500; text-align: left; white-space: nowrap; }
   /* Подпись длинной полосы при прокрутке вбок держится у имён, пока полоса не кончилась */
   .pui-timeline-label { position: sticky; left: calc(var(--pui-timeline-name-width) + 4px); display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; max-width: 100%; margin: 0 auto; overflow: hidden; }
@@ -372,12 +393,18 @@
     /* В узком месте в первом столбце одна аватарка без заголовка: имя остаётся диктору */
     .pui-timeline-root > .pui-timeline { --pui-timeline-name-width: 44px; --pui-timeline-day: 48px; }
     .pui-timeline-root[data-view="2weeks"] > .pui-timeline, .pui-timeline-root[data-view="week"] > .pui-timeline { --pui-timeline-day: 64px; }
+    .pui-timeline-root[data-view="day"] > .pui-timeline { --pui-timeline-hour: 80px; }
     /* Только аватарка, по 8 с боков */
     .pui-timeline-who, .pui-timeline-corner { justify-content: center; padding: 0 8px 0 7px; }
     /* Под палец нажимается вся ячейка, а не одна аватарка */
     .pui-timeline-who:has(> .pui-person-action) { padding: 0; }
     .pui-timeline-who > .pui-person-action { justify-content: center; gap: 0; }
     .pui-timeline-name > .pui-person-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    /* Строки вещей (переговорки, машины) по значку не различить: в узком месте остаётся название, а значок и подпись прячутся */
+    .pui-timeline-root[data-named] > .pui-timeline { --pui-timeline-name-width: 96px; }
+    .pui-timeline-root[data-named] :is(.pui-timeline-who, .pui-timeline-corner) { justify-content: flex-start; padding: 0 8px 0 12px; }
+    .pui-timeline-root[data-named] .pui-timeline-name > .pui-person-text { position: static; width: auto; height: auto; overflow: hidden; clip-path: none; }
+    .pui-timeline-root[data-named] .pui-timeline-name :is(.pui-avatar, .pui-person-description) { display: none; }
   }
   @container pui (max-width: 719.98px) {
     /* На телефоне вид встаёт в одну строку со стрелками */

@@ -7,6 +7,7 @@ import { DateRangeInput, type DateRange } from "../src/ui/DateRangeInput.js";
 import { Dialog } from "../src/ui/Dialog.js";
 import { Field } from "../src/ui/Field.js";
 import { FileInput, type FileUpload } from "../src/ui/FileInput.js";
+import { ColorPicker } from "../src/ui/ColorPicker.tsx";
 import { Form } from "../src/ui/Form.js";
 import { FormDialog } from "../src/ui/FormDialog.js";
 import { Input } from "../src/ui/Input.js";
@@ -838,7 +839,9 @@ test("файлы: вид и размер", () => {
   expect(accepts(file("a.png", 1, "image/png"), "image/*")).toBe(true);
   expect(accepts(file("a.exe"), ".pdf,image/*")).toBe(false);
   expect(accepts(file("a.exe"), undefined)).toBe(true);
-  expect(acceptText("image/*, .pdf,application/zip")).toBe("картинки, .pdf, .zip");
+  expect(acceptText("image/*, .pdf,application/zip")).toBe("картинки, PDF или ZIP");
+  expect(acceptText(".pdf")).toBe("PDF");
+  expect(acceptText(".pdf,.PDF,.png")).toBe("PDF или PNG");
   expect([sizeText(512), sizeText(1536), sizeText(10 * 1024 * 1024)]).toEqual(["512 Б", "1.5 КБ", "10 МБ"]);
 });
 
@@ -849,7 +852,7 @@ test("FileInput в форме: value и onChange, добавить и убрат
   );
   const a = file("а.pdf");
   const b = file("б.png");
-  expect(one<HTMLButtonElement>(".pui-files-zone").getAttribute("aria-labelledby")).toContain("-label");
+  expect(button("Выбрать файлы").getAttribute("aria-labelledby")).toContain("-label");
   await choose([a]);
   await choose([b]);
   expect(seen.mock.calls.map(([files]) => files.map((f: File) => f.name))).toEqual([["а.pdf"], ["а.pdf", "б.png"]]);
@@ -858,11 +861,25 @@ test("FileInput в форме: value и onChange, добавить и убрат
   expect(document.activeElement?.textContent).toBe("Добавить файл");
 });
 
+test("FileInput: кнопка в рамке поля, рядом форматы, после выбора строка файла, с multiple кнопка добавляет ещё", async () => {
+  const seen = vi.fn();
+  await render(<Held<File[]> start={[]} seen={seen}>{(value, set) => <FileInput label="Счета" button="Приложить счёт" accept=".pdf" maxSize={1024} multiple value={value} onChange={set} />}</Held>);
+  const pick = button("Приложить счёт");
+  expect(pick.closest(".pui-files")).not.toBeNull();
+  expect(pick.getAttribute("aria-labelledby")).toContain("-label");
+  expect(one(".pui-files-foot .pui-files-limits").textContent!.replace(/\u00a0/g, " ")).toBe("PDF (макс. 1 КБ)");
+  await choose([file("Счёт.pdf")]);
+  expect(seen).toHaveBeenCalledTimes(1);
+  expect(all(".pui-files .pui-file-name").map((e) => e.textContent)).toEqual(["Счёт.pdf"]);
+  expect(all(".pui-files-limits")).toHaveLength(0);
+  expect(button("Добавить файл").closest(".pui-files")).not.toBeNull();
+});
+
 test("FileInput: чужой вид и большой файл не берёт и говорит почему", async () => {
   const seen = vi.fn();
   await render(<FileInput label="Договор" accept=".pdf" maxSize={1024} value={[]} onChange={seen} />);
   await choose([file("a.exe")]);
-  expect(one('[role="alert"]').textContent).toBe("Файл не подходит. Формат: .pdf");
+  expect(one('[role="alert"]').textContent).toBe("Файл не подходит. Подойдёт PDF");
   await choose([file("a.pdf", 2000)]);
   expect(one('[role="alert"]').textContent!.replace(/ /g, " ")).toBe("Файл слишком большой. Максимальный размер — 1 КБ");
   expect(seen).not.toHaveBeenCalled();
@@ -994,15 +1011,14 @@ test("FileInput onFile: один файл заменяет прежний и о�
   expect(onFile.mock.calls[1]![1].signal.aborted).toBe(true);
 });
 
-test("FileInput: перетаскивание", async () => {
+test("FileInput: файл, брошенный на страницу, браузер не открывает, поле его не берёт", async () => {
   const seen = vi.fn();
   await render(<FileInput label="Файл" value={[]} onChange={seen} />);
-  const a = file("а.pdf");
   const drop = new Event("drop", { bubbles: true, cancelable: true });
-  Object.assign(drop, { dataTransfer: { files: [a], types: ["Files"] } });
-  await act(async () => void one(".pui-files-zone").dispatchEvent(drop));
+  Object.assign(drop, { dataTransfer: { files: [file("а.pdf")], types: ["Files"], dropEffect: "" } });
+  await act(async () => void one(".pui-files").dispatchEvent(drop));
   expect(drop.defaultPrevented).toBe(true);
-  expect(seen.mock.calls).toEqual([[[a]]]);
+  expect(seen).not.toHaveBeenCalled();
 });
 
 // useForm
@@ -1480,7 +1496,7 @@ test("выключенные поля не реагируют", async () => {
   await click(one(".pui-time"));
   await pause(50);
   expect(all('[role="grid"], [role="listbox"]')).toHaveLength(0);
-  expect(one<HTMLButtonElement>(".pui-files-zone").disabled).toBe(true);
+  expect(button("Выбрать файл").disabled).toBe(true);
   expect(all('[aria-label="Очистить"]')).toHaveLength(0);
 });
 
@@ -1501,4 +1517,18 @@ test("Input: текст и число в конце поля стоят как �
   // Кнопка внутри поля без рамки и фона: угол radius-xs, подложка серая и под пальцем тоже
   expect(fields).toContain(".pui-control-end > :is(.pui-button-secondary, .pui-button-ghost) { border-color: transparent; border-radius: var(--pui-radius-xs); background: transparent; box-shadow: none; }");
   expect(fields).toMatch(/@media \(hover: none\) \{\s*\.pui-control-end > :is\(\.pui-button-secondary, \.pui-button-ghost\):not\(:disabled\):active \{ border-color: transparent; background: color-mix\(in oklab, var\(--pui-foreground\) 6%, transparent\); \}/);
+});
+
+
+test("ColorPicker: 17 цветов тегов кружками, выбранный кольцом и aria-checked, нажатие отдаёт цвет, без своей подписи, имя для диктора ariaLabel", async () => {
+  const onChange = vi.fn();
+  await render(<ColorPicker value="#54D169" onChange={onChange} />);
+  expect(all(".pui-colors-label")).toHaveLength(0);
+  expect(one(".pui-colors").getAttribute("aria-label")).toBe("Цвет");
+  const swatches = all<HTMLButtonElement>(".pui-colors-swatch");
+  expect(swatches).toHaveLength(17);
+  expect(swatches.filter((b) => b.getAttribute("aria-checked") === "true").map((b) => b.getAttribute("aria-label"))).toEqual(["Зелёный"]);
+  expect(swatches[2]!.style.getPropertyValue("--pui-swatch")).toBe("#54D169");
+  await click(swatches[0]!);
+  expect(onChange).toHaveBeenCalledWith("#F5317F");
 });

@@ -1,7 +1,13 @@
 [
-  { "name": "purchases", "dir": "docs-purchases", "description": "Канбан-доска заявок на закупку" },
-  { "name": "vacations", "dir": "docs-vacations", "description": "Календарь отпусков: кто и когда отсутствует" },
+  { "name": "purchases", "dir": "docs-purchases", "description": "Канбан-доска заявок на закупку с комментариями и счётом" },
+  { "name": "tasks", "dir": "docs-tasks", "description": "Таск-трекер: доска с приоритетом, чек-листом и комментариями, экспорт в CSV" },
+  { "name": "dashboard", "dir": "docs-dashboard", "description": "Сводка по задачам, импортированным из CSV: показатели, графики по дням, нагрузка исполнителей" },
+  { "name": "crm", "dir": "docs-crm", "description": "Сделки: доска этапов с суммами, следующий шаг, история и утренние напоминания" },
+  { "name": "vacations", "dir": "docs-vacations", "description": "Календарь отпусков: кто и когда отсутствует, согласование руководителем" },
+  { "name": "duty", "dir": "docs-duty", "description": "Смены и дежурства: по часам или на весь день, часы за месяц, вызов дежурного с передачей резервному, замены" },
+  { "name": "rooms", "dir": "docs-rooms", "description": "Переговорки: бронь по часам, подбор свободной комнаты, напоминание перед встречей" },
   { "name": "poll", "dir": "docs-poll", "description": "Опросы: картинки, анонимность, срок, статистика и напоминания" },
   { "name": "whiteboard", "dir": "docs-whiteboard", "description": "Доска: стикеры, голоса штампами, схемы и шаблоны" },
-  { "name": "requests", "dir": "docs-requests", "description": "Типовые заявки с согласующими из настроек: отпуск, закупка, доступ и свои" }
+  { "name": "requests", "dir": "docs-requests", "description": "Типовые заявки с согласующими из настроек: отпуск, закупка, доступ и свои" },
+  { "name": "onboarding", "dir": "docs-onboarding", "description": "Обучение и онбординг: план новичка по шагам, наставник, шаблоны планов и приветствие от бота" }
 ]

@@ -9,6 +9,8 @@ export interface BarListItem {
   label: string;
   /** Значение. Без него в строке одно название без полосы и числа: итоги ещё скрыты */
   value?: number;
+  /** Перед названием вместо значка: `Avatar` размера 20 у сотрудника */
+  start?: ReactNode;
   /** Значок перед названием: `check` у своего варианта, `circle-check` у верного, `trophy` у победителя (с `tone="yellow"`) */
   icon?: IconName;
   /** Цвет полосы, значка и числа: `blue` своё, `green` верный ответ, `yellow` первое место (золотой кубок `trophy`). @default "gray" */
@@ -44,7 +46,7 @@ export function BarList({ ariaLabel: label, items, total, max, moreLabel, classN
           <li key={i} className={cx("pui-bar-list-row", `pui-bar-list-${item.tone ?? "gray"}`)}>
             <span className="pui-bar-list-head">
               <span className="pui-bar-list-label">
-                {item.icon && <Icon name={item.icon} size={14} />}
+                {item.start ?? (item.icon && <Icon name={item.icon} size={14} />)}
                 <span className="pui-bar-list-name">{item.label}</span>
               </span>
               {item.value !== undefined && (

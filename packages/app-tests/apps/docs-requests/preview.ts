@@ -21,7 +21,9 @@ const person = (userId: string) => staff.find((s) => s.userId === userId);
 const nameOf = (userId: string) => person(userId)?.name ?? "Сотрудник";
 
 const isAdmin = (actor: Actor) => actor.role === "owner" || actor.role === "admin";
-const notAdmin = () => fail("forbidden", "Настройки меняет администратор пространства", 403);
+/** В аудитории «Ведут заявки»: настройки, все заявки и замена согласующего. */
+const isManager = (actor: Actor) => actor.audiences?.includes("managers") ?? false;
+const notAdmin = () => fail("forbidden", "Это доступно тем, кто ведёт заявки", 403);
 const notFound = () => fail("not_found", "Заявка не найдена", 404);
 const ago = (days: number) => Date.now() - days * 86_400_000;
 
@@ -164,7 +166,6 @@ steps.filter((s) => s.request === 15 && s.userId === "5").forEach((s) => (s.orde
 
 let nextRequest = 16;
 let custom = true;
-let digest = true;
 
 const stepsOf = (request: number) => steps.filter((s) => s.request === request).sort((a, b) => a.order - b.order || a._id - b._id);
 
@@ -191,11 +192,6 @@ function rowOf(request: Request) {
     undelivered: waiting.some((s) => s.undelivered),
   };
 }
-
-const inboxRow = (step: Step) => {
-  const request = requests.find((r) => r._id === step.request)!;
-  return { ...rowOf(request), state: step.state, askedAt: step.askedAt ?? request._creationTime, decidedAt: step.decidedAt };
-};
 
 const ask = (step: Step) => Object.assign(step, { state: "waiting", askedAt: Date.now() });
 
@@ -251,16 +247,16 @@ const requestFor = (id: number, actor: Actor) => {
 };
 
 export default definePreview(api, {
-  actor: { id: "1", role: "admin" },
+  actor: { id: "1", role: "admin", audiences: ["managers"] },
   data: {
     people: {
-      me: (_args, { actor }) => ({ id: actor.id, isAdmin: isAdmin(actor) }),
+      me: (_args, { actor }) => ({ id: actor.id, isAdmin: isAdmin(actor), manager: isManager(actor) }),
       list: () => staff.map((s) => ({ id: s.userId, name: s.name, src: photoOf(s.userId), description: s.title })).sort((a, b) => a.name.localeCompare(b.name, "ru")),
       refresh: () => {}, // в Пачке запускает обновление списка сотрудников, здесь они уже в примерах
     },
     types: {
       list: ({ manage }, { actor }) => {
-        if (manage && !isAdmin(actor)) return notAdmin();
+        if (manage && !isManager(actor)) return notAdmin();
         return types
           .map((t) => ({ ...t, route: t.approvers.filter((userId) => manage || userId !== actor.id) }))
           .filter((t) => manage || (!t.hidden && t.route.length > 0))
@@ -277,14 +273,14 @@ export default definePreview(api, {
           }));
       },
       create: ({ title, emoji }, { actor }) => {
-        if (!isAdmin(actor)) return notAdmin();
+        if (!isManager(actor)) return notAdmin();
         if (!title.trim() || title.trim().length > LIMITS.title) return fail("bad_title", `Название от 1 до ${LIMITS.title} символов`);
         if (!EMOJIS.includes(emoji)) return fail("bad_emoji", "Выберите значок из списка");
         types.push({ _id: nextType, title: title.trim(), emoji, dates: false, sum: false, mode: "chain", approvers: [] });
         return nextType++;
       },
       update: ({ id, title, emoji, hint, dates, sum, mode, hidden }, { actor }) => {
-        if (!isAdmin(actor)) return notAdmin();
+        if (!isManager(actor)) return notAdmin();
         const type = types.find((t) => t._id === id);
         if (!type) return fail("not_found", "Тип заявки не найден", 404);
         if (title !== undefined && (!title.trim() || title.trim().length > LIMITS.title)) return fail("bad_title", `Название от 1 до ${LIMITS.title} символов`);
@@ -300,19 +296,19 @@ export default definePreview(api, {
         });
       },
       setApprovers: ({ id, userIds }, { actor }) => {
-        if (!isAdmin(actor)) return notAdmin();
+        if (!isManager(actor)) return notAdmin();
         const type = types.find((t) => t._id === id);
         if (!type) return fail("not_found", "Тип заявки не найден", 404);
         if (userIds.length > LIMITS.approvers) return fail("too_many", `Согласующих не больше ${LIMITS.approvers}`);
         type.approvers = [...userIds];
       },
       remove: ({ id }, { actor }) => {
-        if (!isAdmin(actor)) return notAdmin();
+        if (!isManager(actor)) return notAdmin();
         const i = types.findIndex((t) => t._id === id);
         if (i >= 0) types.splice(i, 1);
       },
       seed: (_args, { actor }) => {
-        if (!isAdmin(actor)) return notAdmin();
+        if (!isManager(actor)) return notAdmin();
         if (types.length === 0) for (const type of STARTER) types.push({ _id: nextType++, ...type, mode: "chain", approvers: [] });
       },
     },
@@ -324,7 +320,18 @@ export default definePreview(api, {
     },
     requests: {
       mine: (_args, { actor }) => requests.filter((r) => r.author === actor.id).sort((a, b) => b._creationTime - a._creationTime).map(rowOf),
-      all: (_args, { actor }) => (isAdmin(actor) ? [...requests].sort((a, b) => b._creationTime - a._creationTime).map(rowOf) : notAdmin()),
+      all: (_args, { actor }) => (isManager(actor) ? [...requests].sort((a, b) => b._creationTime - a._creationTime).map(rowOf) : notAdmin()),
+      // Один список по отбору: свои, на моём согласовании или все. Ждущие моего решения сверху
+      list: ({ whose }, { actor }) => {
+        if (whose === "all" && !isManager(actor)) return notAdmin();
+        const chosen =
+          whose === "mine" ? requests.filter((r) => r.author === actor.id) : whose === "approve" ? requests.filter((r) => steps.some((st) => st.request === r._id && st.userId === actor.id && ["waiting", "approved", "rejected"].includes(st.state))) : [...requests];
+        const toDecide = (r: Request) => steps.some((st) => st.request === r._id && st.userId === actor.id && st.state === "waiting");
+        return chosen
+          .sort((a, b) => b._creationTime - a._creationTime)
+          .map((r) => ({ ...rowOf(r), toDecide: toDecide(r) }))
+          .sort((a, b) => Number(b.toDecide) - Number(a.toDecide));
+      },
       get: ({ id }, { actor }) => requestFor(id, actor) ?? notFound(),
       create: (args, { actor }) => {
         const text = args.text?.trim() || undefined;
@@ -368,22 +375,12 @@ export default definePreview(api, {
       },
     },
     approvals: {
-      inbox: (_args, { actor }) =>
-        steps
-          .filter((s) => s.userId === actor.id && s.state === "waiting")
-          .map(inboxRow)
-          .sort((a, b) => a.askedAt - b.askedAt),
-      decided: (_args, { actor }) =>
-        steps
-          .filter((s) => s.userId === actor.id && (s.state === "approved" || s.state === "rejected"))
-          .map(inboxRow)
-          .sort((a, b) => (b.decidedAt ?? 0) - (a.decidedAt ?? 0)),
       decide: ({ request, approve, comment }, { actor }) => {
         if (!approve && !comment?.trim()) return fail("bad_comment", "Напишите причину: её увидит автор заявки");
         return settle(request, actor.id, approve, comment);
       },
       replace: ({ id, userId }, { actor }) => {
-        if (!isAdmin(actor)) return notAdmin();
+        if (!isManager(actor)) return notAdmin();
         const step = steps.find((s) => s._id === id);
         const request = requests.find((r) => r._id === step?.request);
         if (!step || !request) return notFound();
@@ -402,15 +399,8 @@ export default definePreview(api, {
     settings: {
       get: () => ({ custom }),
       setCustom: ({ on }, { actor }) => {
-        if (!isAdmin(actor)) return notAdmin();
+        if (!isManager(actor)) return notAdmin();
         custom = on;
-      },
-    },
-    digest: {
-      status: (_args, { actor }) => (isAdmin(actor) ? { on: digest } : notAdmin()),
-      toggle: ({ on }, { actor }) => {
-        if (!isAdmin(actor)) return notAdmin();
-        digest = on;
       },
     },
   },
@@ -422,23 +412,24 @@ export default definePreview(api, {
     { path: "/requests/1", name: "request" }, // цепочка: первый согласовал, ждёт второго
     { path: "/requests/4", name: "rejected" }, // отказ с причиной и «Подать заново»
     { path: "/requests/2", name: "undelivered" }, // бот не смог написать согласующему
-    { path: "/inbox", name: "inbox" },
-    { path: "/inbox/8", name: "decide" }, // заявка с кнопками решения: длинное имя и длинный текст
-    { path: "/inbox", name: "decided", click: ["Решённые"] },
-    { path: "/all", name: "all" },
-    { path: "/all/15", name: "replaced" }, // согласующего заменили
+    { path: "/requests?whose=approve", name: "inbox" }, // на моём согласовании: ждущие решения сверху
+    { path: "/requests/8?whose=approve", name: "decide" }, // заявка с кнопками решения: длинное имя и длинный текст
+    { path: "/requests?whose=approve", name: "whose", click: ["Чьи заявки"] }, // отбор: мои, на моём согласовании, все
+    { path: "/requests?whose=all", name: "all" },
+    { path: "/requests?whose=all", name: "all-board", click: ["Доска"] }, // все заявки доской по статусам
+    { path: "/requests/15?whose=all", name: "replaced" }, // согласующего заменили
     { path: "/settings", name: "settings" },
     { path: "/settings", name: "new-type", click: ["Тип"] },
     { path: "/settings/types/5", name: "type" }, // настройки типа: три согласующих по очереди
     { path: "/settings", name: "no-types", data: { types: { list: [] } } }, // «Добавить готовые типы»
-    { path: "/requests", name: "empty", data: { requests: { mine: [] } } }, // «Заявок пока нет»
-    { path: "/requests", name: "loading", data: { requests: { mine: pending } } },
-    { path: "/requests", name: "error", data: { requests: { mine: fail("forbidden", "Заявки доступны только сотрудникам", 403) } } },
-    { path: "/requests", name: "employee", actor: { id: "6", role: "user" } }, // без вкладок «Все заявки» и «Настройки»
+    { path: "/requests", name: "empty", data: { requests: { list: [] } } }, // «Заявок пока нет»
+    { path: "/requests", name: "loading", data: { requests: { list: pending } } },
+    { path: "/requests", name: "error", data: { requests: { list: fail("forbidden", "Приложение доступно только сотрудникам", 403) } } },
+    { path: "/requests", name: "employee", actor: { id: "6", role: "user" } }, // не ведёт заявки: без «Все заявки» в отборе и без «Настройки»
   ],
   // Одно сообщение бота с заявкой у согласующего и у автора
   widgets: [
-    { fn: api.card.request, args: { id: 7 }, height: requestHeight({ steps: [], text: "Свадьба сестры в Казани, билеты уже купил. Задачи на эти дни передал Льву Ковалёву." }, true), path: "/inbox/7", name: "request-approver", actor: { id: "1", role: "admin" } },
-    { fn: api.card.request, args: { id: 7 }, height: requestHeight({ steps: [{ userId: "1", state: "waiting" }, { userId: "8", state: "queued" }] }, false), path: "/inbox/7", name: "request-author", actor: { id: "5", role: "user" } },
+    { fn: api.card.request, args: { id: 7 }, height: requestHeight({ steps: [], text: "Свадьба сестры в Казани, билеты уже купил. Задачи на эти дни передал Льву Ковалёву." }, true), path: "/requests/7?whose=approve", name: "request-approver", actor: { id: "1", role: "admin", audiences: ["managers"] } },
+    { fn: api.card.request, args: { id: 7 }, height: requestHeight({ steps: [{ userId: "1", state: "waiting" }, { userId: "8", state: "queued" }] }, false), path: "/requests/7?whose=approve", name: "request-author", actor: { id: "5", role: "user" } },
   ],
 });

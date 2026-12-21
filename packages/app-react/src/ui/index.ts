@@ -22,6 +22,7 @@ export { IconButton, type IconButtonProps } from "./IconButton.js";
 export { Menu, type MenuProps, type MenuAction, type MenuGroup, type MenuItem } from "./Menu.js";
 export { Tooltip, type TooltipProps } from "./Tooltip.js";
 export { Popover, type PopoverProps } from "./Popover.js";
+export { Notifications, type NotificationItem, type NotificationsProps } from "./Notifications.js";
 export { Kbd, type KbdProps } from "./Kbd.js";
 export { CopyButton, type CopyButtonProps } from "./CopyButton.js";
 
@@ -94,11 +95,12 @@ export { applyWhiteboardChanges, copyWhiteboardItems, whiteboardVotes, type Whit
 export { Card, type CardProps } from "./Card.js";
 export { SettingsRow, type SettingsRowProps } from "./SettingsRow.js";
 export { Facts, type FactsProps, type Fact } from "./Facts.js";
-export { Stat, type StatProps, type StatProgress, type StatChange } from "./Stat.js";
+export { Stat, type StatProps, type StatProgress, type StatChange, type StatPart, type StatGoal } from "./Stat.js";
 export { Progress, type ProgressProps } from "./Progress.js";
 export { Widget, type WidgetProps, type WidgetPerson } from "./Widget.js";
 export { Poll, type PollProps, type PollOption } from "./Poll.js";
-export { AnswersInput, type AnswersInputProps, type AnswersInputItem } from "./AnswersInput.js";
+export { ListInput, type ListInputProps, type ListInputItem } from "./ListInput.js";
+export { ColorPicker, type ColorPickerProps } from "./ColorPicker.js";
 export { BarList, type BarListProps, type BarListItem } from "./BarList.js";
 export { Split, type SplitProps } from "./Split.js";
 export { Steps, type StepsProps, type StepItem, type StepState, type StepPerson } from "./Steps.js";
@@ -115,16 +117,17 @@ export { EmojiIcon, type EmojiIconProps } from "./EmojiIcon.js";
 
 // Графики
 export { BarChart, type BarChartProps } from "./BarChart.js";
-export { LineChart, type LineChartProps } from "./LineChart.js";
+export { LineChart, type LineChartProps, type LineSeries } from "./LineChart.js";
 export { DonutChart, type DonutChartProps } from "./DonutChart.js";
 export { PieChart, type PieChartProps } from "./PieChart.js";
 export { RadialChart, type RadialChartProps } from "./RadialChart.js";
 export { RadarChart, type RadarChartProps } from "./RadarChart.js";
 export { Sparkline, type SparklineProps } from "./Sparkline.js";
+export { Heatmap, type HeatmapProps } from "./Heatmap.js";
 export { type ChartSeries, type ChartTone, type ChartFormat } from "./internal/chart.js";
 
 // Календари
-export { Calendar, calendarRange, type CalendarProps, type CalendarEvent, type CalendarView } from "./Calendar.js";
+export { Calendar, calendarRange, type CalendarProps, type CalendarEvent, type CalendarView, type CalendarLegendItem } from "./Calendar.js";
 export type { CalendarRow } from "./internal/Timeline.js";
 export type { CalendarSlot } from "./internal/CalendarWeek.js";
 export { weekStart } from "./internal/schedule.js";

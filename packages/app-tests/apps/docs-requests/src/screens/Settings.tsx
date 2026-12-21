@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
 import { Badge, Button, Card, EmojiIcon, Empty, FormDialog, Icon, Input, List, ListItem, Loading, Page, SettingsRow, Switch, Text, Segments, useForm } from "@pachca/app-react/ui";
@@ -33,19 +33,23 @@ function NewType({ onClose }: { onClose: () => void }) {
 /** Настройки приложения: строка `SettingsRow` на каждую настройку, изменение сохраняется сразу, и об этом говорит уведомление. */
 export function SettingsScreen() {
   const me = useQuery(api.people.me);
-  const types = useQuery(api.types.list, me?.isAdmin ? { manage: true } : "skip");
+  const types = useQuery(api.types.list, me?.manager ? { manage: true } : "skip");
   const settings = useQuery(api.settings.get);
-  const digest = useQuery(api.digest.status, me?.isAdmin ? {} : "skip");
   const seed = useMutation(api.types.seed);
   const setCustom = useMutation(api.settings.setCustom);
-  const toggle = useMutation(api.digest.toggle);
   const [adding, setAdding] = useState(false);
 
-  if (me?.isAdmin === false) return <Empty icon="lock" title="Настройки меняет администратор пространства" />;
-  if (types === undefined || settings === undefined || digest === undefined) return <Loading />;
+  // Экран настроек под разделом: стрелка «Назад» ведёт к заявкам, открывает его кнопка «Настройки» у аудитории «Ведут заявки»
+  const page = (children: ReactNode) => (
+    <Page width="narrow" title="Настройки" back={<Link to="/requests" />}>
+      {children}
+    </Page>
+  );
+  if (me?.manager === false) return page(<Empty icon="lock" title="Настройки меняют те, кто ведёт заявки" />);
+  if (types === undefined || settings === undefined) return page(<Loading />);
 
   return (
-    <Page width="narrow">
+    <Page width="narrow" title="Настройки" back={<Link to="/requests" />}>
       <Card
         title="Типовые заявки"
         description="Сотрудник выбирает тип и заполняет пару полей. Кому отправить заявку, приложение знает само"
@@ -90,9 +94,6 @@ export function SettingsScreen() {
       <Card title="Общие">
         <SettingsRow title="Свои заявки" description="Сотрудник может подать заявку без типа: сам пишет, что согласовать, и выбирает согласующих">
           <Switch label="Свои заявки" checked={settings.custom} onChange={(on) => saved(setCustom({ on }))} />
-        </SettingsRow>
-        <SettingsRow title="Утренняя сводка" description="По будням в 10:00 бот напоминает согласующим о заявках без решения">
-          <Switch label="Утренняя сводка" checked={digest.on} onChange={(on) => saved(toggle({ on }))} />
         </SettingsRow>
       </Card>
       {adding && <NewType onClose={() => setAdding(false)} />}

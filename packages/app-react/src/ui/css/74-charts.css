@@ -30,6 +30,7 @@
   .pui-chart-key { display: inline-block; flex: none; background: var(--pui-chart-color); }
   .pui-chart-key-bar { width: 10px; height: 10px; border-radius: 3px; }
   .pui-chart-key-line { width: 12px; height: 2px; border-radius: 1px; }
+  .pui-chart-key-dashed { background: linear-gradient(to right, var(--pui-chart-color) 5px, transparent 5px 7px, var(--pui-chart-color) 7px); }
   .pui-chart-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: var(--pui-chart-height, 240px) auto; min-width: 0; }
   .pui-chart-y { position: relative; padding-right: 8px; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; text-align: right; }
   .pui-chart-ysize { display: block; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
@@ -89,6 +90,10 @@
   .pui-bar-row[data-active] { background: var(--pui-card-accent); }
   .pui-bar-name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; color: var(--pui-foreground); font-size: 13px; line-height: 16px; }
   .pui-bar-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Аватар или значок перед подписью строки: подпись встаёт сразу за ним, число строки остаётся справа */
+  .pui-bar-name:has(> .pui-bar-start) { align-items: center; justify-content: flex-start; gap: 6px; }
+  .pui-bar-start { display: flex; flex: none; align-items: center; }
+  .pui-bar-name:has(> .pui-bar-start) > .pui-bar-head { margin-left: auto; }
   .pui-bar-head { display: none; flex: none; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pui-bar-area { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; margin-left: var(--pui-bar-left, 0); margin-right: var(--pui-bar-right, 0); }
   .pui-bar-line { position: relative; height: 16px; }
@@ -122,6 +127,8 @@
   .pui-line-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: pui-line-reveal 0.6s var(--pui-ease-out) backwards; }
   .pui-line-path { fill: none; stroke: var(--pui-chart-color); stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .pui-line-fill { fill: var(--pui-chart-color); fill-opacity: 0.1; stroke: none; }
+  /* С чем сравнивают: пунктир бледнее основной линии */
+  .pui-line-dashed { stroke-dasharray: 4 5; stroke-opacity: 0.65; }
   .pui-line-stacked .pui-line-fill { fill-opacity: 0.28; }
   .pui-line-cross { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--pui-border-elevated); translate: -50% 0; pointer-events: none; }
   .pui-line-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--pui-chart-color); box-shadow: 0 0 0 2px var(--pui-card); translate: -50% -50%; pointer-events: none; animation: pui-fade-in 0.2s 0.45s backwards; }
@@ -191,12 +198,43 @@
   .pui-radar-label[data-side="middle"][data-near="bottom"] { translate: -50% 0; }
   .pui-radar-label[data-active] { color: var(--pui-foreground); font-weight: 500; }
 
+  /* Матрица активности: строка на подпись, клетки одной высоты, насыщенность в четыре ступени */
+  .pui-heat-measure { height: 0; margin-bottom: -12px; }
+  .pui-heat-grid { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .pui-heat-row { display: grid; grid-template-columns: var(--pui-heat-name, 72px) repeat(var(--pui-heat-columns), minmax(0, 1fr)); align-items: center; gap: 3px; min-width: 0; }
+  .pui-heat-name { display: flex; align-items: center; gap: 6px; min-width: 0; padding-right: 8px; color: var(--pui-foreground); font-size: 13px; line-height: 16px; }
+  .pui-heat-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pui-heat-start { display: flex; flex: none; align-items: center; }
+  /* С аватаром строка выше: клетка по высоте аватара */
+  .pui-heat-row:has(.pui-heat-start) > .pui-heat-cell { height: 22px; }
+  .pui-heat-cell { display: block; min-width: 0; height: 20px; border-radius: 4px; background: var(--pui-accent-elevated); }
+  .pui-heat-cell[data-level="1"] { background: color-mix(in oklab, var(--pui-chart-color) 25%, var(--pui-accent-elevated)); }
+  .pui-heat-cell[data-level="2"] { background: color-mix(in oklab, var(--pui-chart-color) 50%, var(--pui-accent-elevated)); }
+  .pui-heat-cell[data-level="3"] { background: color-mix(in oklab, var(--pui-chart-color) 75%, var(--pui-accent-elevated)); }
+  .pui-heat-cell[data-level="4"] { background: var(--pui-chart-color); }
+  .pui-heat-axis { margin-top: 3px; }
+  .pui-heat-tick { position: relative; min-width: 0; height: 16px; }
+  .pui-heat-tick > span { position: absolute; left: 0; color: var(--pui-muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pui-heat-legend { display: flex; align-items: center; justify-content: flex-end; gap: 3px; color: var(--pui-muted); font-size: 12px; line-height: 16px; }
+  .pui-heat-legend > .pui-heat-cell { width: 14px; height: 14px; border-radius: 3px; }
+  .pui-heat-legend > span:first-child { margin-right: 5px; }
+  .pui-heat-legend > span:last-child { margin-left: 5px; }
+  .pui-heat-wait .pui-heat-cell { animation: pui-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .pui-heat-empty { display: flex; align-items: center; justify-content: center; min-height: 120px; color: var(--pui-muted); font-size: 14px; line-height: 20px; text-align: center; }
+  @container pui (max-width: 399.98px) {
+    .pui-heat-row { gap: 2px; }
+    .pui-heat-grid { gap: 2px; }
+  }
+
   /* Маленькая линия */
   .pui-spark { position: relative; display: block; flex: none; width: 100%; height: 32px; }
   .pui-spark-box { position: absolute; inset: 3px 3px 3px 0; }
   .pui-spark-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .pui-spark-line { fill: none; stroke: var(--pui-chart-color); stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-  .pui-spark-fill { fill: var(--pui-chart-color); fill-opacity: 0.12; stroke: none; }
+  .pui-spark-fill { stroke: none; }
+  /* Заливка под линией: у линии заметная, к низу сходит на нет */
+  .pui-spark-shade-top { stop-color: var(--pui-chart-color); stop-opacity: 0.22; }
+  .pui-spark-shade-bottom { stop-color: var(--pui-chart-color); stop-opacity: 0.02; }
   .pui-spark-dot { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--pui-chart-color); translate: -50% -50%; }
 
   /* Палец: долгое касание показывает значение, а не выделяет подписи. Строки нажимаемой легенды и столбцов лёжа по 44 px */

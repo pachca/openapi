@@ -25,14 +25,16 @@ export function accepts(file: File, accept: string | undefined): boolean {
 
 const GROUPS: Record<string, string> = { "image/*": "картинки", "video/*": "видео", "audio/*": "аудио", "text/*": "текст" };
 
-/** «.zip», «картинки, .pdf» */
-export const acceptText = (accept: string): string =>
-  accept
+/** «ZIP», «картинки или PDF», «PDF, PNG или JPG»: форматы заглавными, перед последним «или» */
+export const acceptText = (accept: string): string => {
+  const names = accept
     .split(",")
     .map((rule) => rule.trim())
     .filter(Boolean)
-    .map((rule) => GROUPS[rule] ?? (/\/\w+$/.test(rule) ? `.${rule.split("/")[1]}` : rule))
-    .join(", ");
+    .map((rule) => GROUPS[rule] ?? (rule.startsWith(".") ? rule.slice(1) : rule.split("/")[1] ?? rule).toUpperCase());
+  const unique = [...new Set(names)];
+  return unique.length > 1 ? `${unique.slice(0, -1).join(", ")} или ${unique.at(-1)}` : (unique[0] ?? "");
+};
 
 const KINDS: [kind: string, icon: IconName, names: string][] = [
   ["image", "image", "png jpg jpeg gif webp svg heic bmp tiff"],
@@ -54,4 +56,11 @@ export function kindOf(file: File): { kind: string; icon: IconName } {
   const extension = /\.([^.]+)$/.exec(file.name)?.[1]?.toLowerCase() ?? "";
   const found = KINDS.find(([, , names]) => names.split(" ").includes(extension)) ?? KINDS.find(([kind]) => file.type.startsWith(`${kind}/`));
   return found ? { kind: found[0], icon: found[1] } : { kind: "other", icon: "file" };
+}
+
+/** Почему файл не взяли: не тот вид или больше предела. С `many` в тексте имя файла */
+export function refusal(file: File, accept: string | undefined, maxSize: number | undefined, many: boolean): string {
+  const name = many ? ` «${file.name}»` : "";
+  if (!accepts(file, accept)) return `Файл${name} не подходит. Подойдёт ${acceptText(accept!)}`;
+  return `Файл${name} слишком большой. Максимальный размер\u00a0— ${sizeText(maxSize!)}`;
 }

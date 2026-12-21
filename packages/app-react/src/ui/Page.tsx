@@ -18,7 +18,7 @@ export interface PageProps extends Base<HTMLDivElement> {
   search?: ReactNode;
   /** Вкладки: `Tabs` или `NavTabs`. Без `title` слева в верхней строке, с `title` второй строкой */
   tabs?: ReactNode;
-  /** Кнопки справа в верхней строке, главная последней. Кнопку отправки формы сюда ставит сама `Form` с `head`. Без `title` вкладки и кнопки в одной строке, при тесноте вкладки сжимаются и прокручиваются, а поиск в узком окне уходит строкой ниже. В узкой шапке (не шире 700 пикселей) с `title` значками становятся кнопки с `narrowIcon` без `icon` (кнопка с `icon` остаётся с подписью), и рядом с заголовком в сайдбаре помещаются две такие кнопки или три `IconButton`, `Menu` одна из них. Без `title` значками становятся любые кнопки, если значок (`icon` или `narrowIcon`) есть у каждой, а иначе кнопки остаются с подписью и при тесноте уходят строкой под вкладки. Что не помещается, `Page` называет предупреждением в консоли */
+  /** Кнопки справа в верхней строке, главная последней. Кнопку отправки формы сюда ставит сама `Form` с `head`. Без `title` вкладки и кнопки в одной строке, при тесноте вкладки сжимаются и прокручиваются, а поиск в узком окне уходит строкой ниже. В узкой шапке (не шире 700 пикселей) с `title` значками становятся кнопки с `narrowIcon` без `icon` (кнопка с `icon` остаётся с подписью), и рядом с заголовком в сайдбаре помещаются две такие кнопки, остальное в `Menu` с `trigger={<Button>Ещё</Button>}`. Значок в шапке лежит в кнопке с рамкой и тенью: без подписи он может быть, без кнопки нет, поэтому `IconButton` и «…» сюда не ставят. Без `title` значками становятся любые кнопки, если значок (`icon` или `narrowIcon`) есть у каждой, а иначе кнопки остаются с подписью и при тесноте уходят строкой под вкладки. Что не помещается, `Page` называет предупреждением в консоли */
   actions?: ReactNode;
   /** Ширина содержимого. `full` во всё окно с отступами 20 пикселей: списки, таблицы, доски, витрины, где много записей. `narrow` колонка до 800 пикселей по центру: одна запись, настройки, форма. Экран со своей шириной оборачивает себя во вложенный `<Page width="narrow">`, он только сужает колонку общего. @default "full" */
   width?: "full" | "narrow";
@@ -66,6 +66,14 @@ export function Page({ children, title, back, search, tabs, actions, width = "fu
     setWhole(Boolean(inside && outerColumn && root.current?.parentElement === outerColumn));
   }, [inside, outerColumn, root]);
   const lifted = whole && rows;
+  // Значок в шапке всегда в кнопке с рамкой и тенью: голый `IconButton` и «…» среди кнопок шапки теряются
+  useEffect(() => {
+    const top = [...(root.current?.children ?? [])].find((part) => part.classList.contains("pui-page-head"));
+    // Кнопки экрана с title могут стоять в шапке внешнего Page (экран под разделом): их ряд известен по ref
+    const rows = [top && [...top.children].find((part) => part.classList.contains("pui-page-actions")), buttons];
+    if (rows.some((row) => row?.querySelector(":scope > .pui-icon-button, :scope > .pui-page-submit > .pui-icon-button")))
+      warnOnce("Page: в шапке значок без кнопки (`IconButton` или `Menu` без trigger). Значок в шапке кладут в `Button`: `<Button icon=\"file-output\">Экспорт</Button>`, в узкой шапке от неё остаётся значок в рамке. Несколько редких действий уберите в `Menu` с `trigger={<Button>Ещё</Button>}`");
+  });
   // Шапка без заголовка со вкладками: кнопка без значка в узком окне остаётся с подписью, и кнопки уходят строкой под вкладки
   useEffect(() => {
     const top = [...(root.current?.children ?? [])].find((part) => part.classList.contains("pui-page-head"));
@@ -87,7 +95,7 @@ export function Page({ children, title, back, search, tabs, actions, width = "fu
         .filter((part): part is HTMLElement => part instanceof HTMLElement && !part.matches("[data-base-ui-focus-guard], [aria-owns]") && part.offsetHeight > 0);
       const end = Math.min(...parts.map((part) => part.offsetTop + part.offsetHeight));
       if (parts.some((part) => part.offsetTop >= end))
-        warnOnce("Page: кнопки шапки не помещаются в строку рядом с title и переносятся. В узком окне рядом с заголовком помещаются две кнопки с `narrowIcon` (кнопка с `icon` остаётся с подписью) или три `IconButton`, и `Menu` одна из них: остальное уберите в `Menu`");
+        warnOnce("Page: кнопки шапки не помещаются в строку рядом с title и переносятся. В узком окне рядом с заголовком помещаются две кнопки с `narrowIcon` (кнопка с `icon` остаётся с подписью): остальное уберите в `Menu` с `trigger={<Button>Ещё</Button>}`");
     };
     const observer = new ResizeObserver(measure);
     observer.observe(buttons);

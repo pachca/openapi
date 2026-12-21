@@ -5,6 +5,7 @@ import { act, useEffect, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Banner } from "../src/ui/Banner.tsx";
 import { Button } from "../src/ui/Button.tsx";
+import { IconButton } from "../src/ui/IconButton.tsx";
 import { Counter } from "../src/ui/Counter.tsx";
 import { Card } from "../src/ui/Card.tsx";
 import { Divider } from "../src/ui/Divider.tsx";
@@ -705,7 +706,7 @@ test("Tabs: второй ряд вкладок под вкладками шап�
 // Предупреждение звучит один раз на модуль: каждый случай со свежей копией компонентов, чтобы услышать его заново и только его.
 // `Page` тоже свежий, когда случаю нужна его шапка: со статическим `Page` контекст шапки из другой копии модуля, и `head` ничего не поднимет.
 // `look` смотрит на страницу, пока она ещё отрисована
-type Fresh = typeof import("../src/ui/SearchInput.tsx") & typeof import("../src/ui/Tabs.tsx") & typeof import("../src/ui/Sheet.tsx") & typeof import("../src/ui/Dialog.tsx") & typeof import("../src/ui/Page.tsx");
+type Fresh = typeof import("../src/ui/SearchInput.tsx") & typeof import("../src/ui/Tabs.tsx") & typeof import("../src/ui/Sheet.tsx") & typeof import("../src/ui/Dialog.tsx") & typeof import("../src/ui/Page.tsx") & typeof import("../src/ui/Toolbar.tsx") & typeof import("../src/ui/Select.tsx") & typeof import("../src/ui/Segments.tsx");
 async function heard(render: (ui: Fresh) => ReactNode, look?: () => void): Promise<string[]> {
   vi.resetModules();
   const ui = {
@@ -714,6 +715,9 @@ async function heard(render: (ui: Fresh) => ReactNode, look?: () => void): Promi
     ...(await import("../src/ui/Sheet.tsx")),
     ...(await import("../src/ui/Dialog.tsx")),
     ...(await import("../src/ui/Page.tsx")),
+    ...(await import("../src/ui/Toolbar.tsx")),
+    ...(await import("../src/ui/Select.tsx")),
+    ...(await import("../src/ui/Segments.tsx")),
   };
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   await show(render(ui));
@@ -724,6 +728,79 @@ async function heard(render: (ui: Fresh) => ReactNode, look?: () => void): Promi
   warn.mockRestore();
   return said;
 }
+
+test("Toolbar: выпадающий список и сегменты в строке фильтров называет предупреждением, сегменты справа как вид проходят", async () => {
+  const said = (text: string) => text.startsWith("Toolbar: в строке фильтров и выпадающий список, и `Segments`");
+  const teams = { a: "Поддержка", b: "Инфраструктура" };
+  const months = { dec: "Декабрь 2026", jan: "Январь 2027" };
+  expect(
+    (
+      await heard((ui) => (
+        <ui.Toolbar>
+          <ui.Segments hideLabel label="Команда" value="a" onChange={() => {}} options={teams} />
+          <ui.Select label="Месяц" value="dec" onChange={() => {}} options={months} />
+        </ui.Toolbar>
+      ))
+    ).filter(said)
+  ).toHaveLength(1);
+  expect(
+    (
+      await heard((ui) => (
+        <ui.Toolbar actions={<ui.Segments hideLabel label="Вид" value="a" onChange={() => {}} options={teams} />}>
+          <ui.Select label="Месяц" value="dec" onChange={() => {}} options={months} />
+        </ui.Toolbar>
+      ))
+    ).filter(said)
+  ).toEqual([]);
+});
+
+test("Sheet: вкладки ниже сведений называет предупреждением, вкладки сразу под названием проходят", async () => {
+  const said = (text: string) => text.startsWith("Sheet: вкладки стоят ниже других блоков");
+  const items = [
+    { value: "info", label: "Инфо" },
+    { value: "comments", label: "Комментарии" },
+  ];
+  expect(
+    (
+      await heard((ui) => (
+        <ui.Sheet title="Сделка" heading="Клиника «Улыбка»" onClose={() => {}}>
+          <p>Сумма 96 000 ₽</p>
+          <ui.Tabs ariaLabel="Сделка" value="info" onChange={() => {}} items={items} />
+        </ui.Sheet>
+      ))
+    ).filter(said)
+  ).toHaveLength(1);
+  expect(
+    (
+      await heard((ui) => (
+        <ui.Sheet title="Сделка" heading="Клиника «Улыбка»" onClose={() => {}}>
+          <ui.Tabs ariaLabel="Сделка" value="info" onChange={() => {}} items={items} />
+          <p>Сумма 96 000 ₽</p>
+        </ui.Sheet>
+      ))
+    ).filter(said)
+  ).toEqual([]);
+});
+
+test("Page: значок без кнопки в шапке называет предупреждением, кнопка со значком проходит", async () => {
+  const said = (text: string) => text.startsWith("Page: в шапке значок без кнопки");
+  expect((await heard((ui) => <ui.Page actions={<IconButton icon="download" label="Выгрузить задачи" />} />)).filter(said)).toHaveLength(1);
+  // И у экрана с title: его кнопки стоят в своей шапке или в шапке внешнего Page
+  expect((await heard((ui) => <ui.Page title="Общий план" actions={<IconButton icon="ellipsis" label="Действия с шаблоном" />} />)).filter(said)).toHaveLength(1);
+  expect(
+    (
+      await heard((ui) => (
+        <ui.Page
+          actions={
+            <Button icon="download" onClick={() => {}}>
+              Выгрузить
+            </Button>
+          }
+        />
+      ))
+    ).filter(said)
+  ).toEqual([]);
+});
 const search = (ui: Fresh) => <ui.SearchInput value="" onChange={() => {}} />;
 const tabs = (ui: Fresh, field?: ReactNode) => <ui.Tabs ariaLabel="Разделы" value="a" onChange={() => {}} items={[{ value: "a", label: "Заявки" }]} search={field} />;
 
@@ -1040,7 +1117,7 @@ test("Page: кнопки шапки с title, ушедшие строкой ни
     return Number(this.dataset.height ?? 36);
   });
   const said =
-    "Page: кнопки шапки не помещаются в строку рядом с title и переносятся. В узком окне рядом с заголовком помещаются две кнопки с `narrowIcon` (кнопка с `icon` остаётся с подписью) или три `IconButton`, и `Menu` одна из них: остальное уберите в `Menu`";
+    "Page: кнопки шапки не помещаются в строку рядом с title и переносятся. В узком окне рядом с заголовком помещаются две кнопки с `narrowIcon` (кнопка с `icon` остаётся с подписью): остальное уберите в `Menu` с `trigger={<Button>Ещё</Button>}`";
   // В одной строке кнопки выровнены по середине: кнопка 28 начинается на 4 ниже кнопки 36, это не перенос
   expect(
     await heard((ui) => (
@@ -1397,7 +1474,10 @@ test("Stat: число с разрядами, текст как есть, пол
   expect(bar.getAttribute("aria-valuemax")).toBe("12");
   await show(<Stat label="Итог" value="12 / 20" />);
   expect($(".pui-stat-value").textContent).toBe("12 / 20");
+  // undefined это загрузка: на месте числа заготовка. Без свойства value совсем и пустые значения дают прочерк
   await show(<Stat label="Итог" value={undefined} />);
+  expect($(".pui-stat-value").classList.contains("pui-stat-wait")).toBe(true);
+  await show(<Stat label="Итог" />);
   expect($(".pui-stat-value").textContent).toBe("—");
   for (const empty of ["", null, false]) {
     await show(<Stat label="Итог" value={empty} />);
@@ -1946,4 +2026,71 @@ test("Tabs с поиском и фильтром внутри: в панели �
   expect([...$(".pui-page-column").children].map((child) => child.classList[0])).toEqual(["pui-tabs", "pui-list"]);
   expect(el.querySelector(".pui-search")).toBeNull();
   expect(warn.mock.calls).toEqual([["@pachca/app-react/ui: Tabs: search рисуется только в панели `Sheet`. На экране поиск раздела стоит в шапке: `search` у `Page` или `head` у `SearchInput`"]]);
+});
+
+test("List onReorder: ручка у каждой строки, стрелки переставляют сразу и зовут onReorder, отказ возвращает порядок", async () => {
+  const gate = deferred();
+  const onReorder = vi.fn(() => gate.promise);
+  const names = ["Новые", "На согласовании", "Оплачено"];
+  await show(
+    <List ariaLabel="Этапы" onReorder={onReorder}>
+      {names.map((name) => (
+        <ListItem key={name} title={name} />
+      ))}
+    </List>
+  );
+  const titles = () => [...document.querySelectorAll(".pui-list-item-name")].map((el) => el.textContent);
+  const grips = () => [...document.querySelectorAll<HTMLButtonElement>(".pui-list-grip")];
+  const named = (g: HTMLElement) => g.getAttribute("aria-labelledby")!.split(" ").map((id) => document.getElementById(id)!.textContent!.trim()).join(" ");
+  expect(grips().map(named)).toEqual(names.map((n) => `Переставить стрелками вверх и вниз: ${n}`));
+  await act(async () => void grips()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
+  expect(onReorder).toHaveBeenCalledWith(0, 1);
+  expect(titles()).toEqual(["На согласовании", "Новые", "Оплачено"]);
+  expect(grips().every((g) => g.disabled)).toBe(true);
+  await act(async () => gate.reject(new Error("нет")));
+  await act(async () => {});
+  expect(titles()).toEqual(names);
+  expect(toasts()).toContain("Не получилось");
+});
+
+test("List onReorder: тянут указателем, строка едет за ним, отпускание где угодно зовёт onReorder", async () => {
+  const onReorder = vi.fn();
+  const names = ["Новые", "На согласовании", "Оплачено"];
+  await show(
+    <List ariaLabel="Этапы" onReorder={onReorder}>
+      {names.map((name) => (
+        <ListItem key={name} title={name} />
+      ))}
+    </List>
+  );
+  const rows = [...document.querySelectorAll<HTMLElement>(".pui-list > .pui-list-item")];
+  rows.forEach((row, i) => (row.getBoundingClientRect = () => ({ top: i * 50, bottom: i * 50 + 50 }) as DOMRect));
+  const titles = () => [...document.querySelectorAll(".pui-list-item-name")].map((el) => el.textContent);
+  const grip = document.querySelector<HTMLButtonElement>(".pui-list-grip")!;
+  await act(async () => void grip.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })));
+  await act(async () => void window.dispatchEvent(Object.assign(new MouseEvent("pointermove", { clientY: 140 }))));
+  expect(titles()).toEqual(["На согласовании", "Оплачено", "Новые"]);
+  expect(document.querySelector(".pui-list-item[data-dragged] .pui-list-item-name")!.textContent).toBe("Новые");
+  await act(async () => void window.dispatchEvent(new MouseEvent("pointerup")));
+  expect(onReorder).toHaveBeenCalledWith(0, 2);
+  expect(document.querySelector(".pui-list-item[data-dragged]")).toBeNull();
+});
+
+test("List onAdd: последняя строка «+ подпись» через черту от строк, без onAdd её нет", async () => {
+  const onAdd = vi.fn();
+  await show(
+    <List ariaLabel="Этапы" onAdd={onAdd} addLabel="Добавить этап">
+      <ListItem title="Новые" />
+    </List>
+  );
+  const add = document.querySelector<HTMLButtonElement>(".pui-list > .pui-list-add > button")!;
+  expect(add.textContent).toBe("Добавить этап");
+  await click(add);
+  expect(onAdd).toHaveBeenCalledTimes(1);
+  await show(
+    <List ariaLabel="Этапы">
+      <ListItem title="Новые" />
+    </List>
+  );
+  expect(document.querySelector(".pui-list-add")).toBeNull();
 });

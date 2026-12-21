@@ -40,12 +40,14 @@
   .pui-message-input-compact:not(:focus-within, [data-filled]) > .pui-message-input-text { flex: 1 1 auto; width: auto; min-width: 0; padding: 9px 4px 9px 14px; }
   .pui-message-input-compact:not(:focus-within, [data-filled]) > .pui-message-input-bar { flex: none; min-height: 0; padding: 0 5px 0 0; }
   .pui-message-input-compact:not(:focus-within, [data-filled]) .pui-message-input-actions { display: none; }
-  /* Аватар автора слева: по высоте стоит посередине свёрнутой строки и первой строки текста */
-  .pui-message-input-row { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-  .pui-message-input-row > .pui-message-input { flex: 1 1 auto; }
-  .pui-message-input-start { display: flex; flex: none; align-items: center; min-height: 40px; }
-  /* Ответ под сообщениями: аватар автора встаёт под аватарами сообщений, у которых свой отступ слева */
-  .pui-message ~ .pui-message-input-row { padding: 4px 8px 0 20px; }
+  /* Поле ответа под сообщениями (комментарии в панели, карточке, окне) всегда видно: стоит за последним сообщением, а когда
+     места по высоте нет, прилипает к низу видимого и сообщения прокручиваются до самой его рамки. Фон цвета места закрывает только то, что ниже поля */
+  .pui-message ~ .pui-message-input { --pui-below: 0px; position: sticky; bottom: 0; z-index: 2; box-shadow: 0 var(--pui-below) 0 var(--pui-surface-color, var(--pui-background)); }
+  :is(.pui-card, .pui-dialog) { --pui-surface-color: var(--pui-card); }
+  .pui-sheet { --pui-surface-color: var(--pui-background); }
+  /* В панели и окне поле держится на их отступе 20 от низа, тень того же цвета закрывает этот отступ до края */
+  :is(.pui-sheet-body, .pui-dialog-body) .pui-message ~ .pui-message-input { --pui-below: 20px; }
+  :is(.pui-sheet-body, .pui-dialog-body):has(.pui-message ~ .pui-message-input) { box-shadow: none; }
   @media (hover: hover) {
     .pui-message-input:hover:not([data-disabled]) { border-color: var(--pui-border-elevated); }
     .pui-message-input-send:hover:enabled { background: var(--pui-primary-accent); }
@@ -59,7 +61,9 @@
     .pui-message-input, .pui-message-input-send, .pui-message-input-plane-line, .pui-message-input-plane-fill { transition: none; }
     .pui-message-input-send[data-flying] .pui-message-input-plane { animation: none; }
   }
-  .pui-message { display: flex; gap: 10px; max-width: 100%; padding: 8px 8px 8px 20px; border-radius: var(--pui-radius-xs); }
+  /* Сообщение одно и то же в ленте, в панели записи и в карточке: свой отступ 12 под подсветку при наведении и столько же наружу,
+     поэтому аватар стоит по краю текста вокруг, а подсветка выходит в поле места, где лежит сообщение */
+  .pui-message { display: flex; gap: 10px; margin-inline: -12px; padding: 8px 12px; border-radius: var(--pui-radius-xs); }
   /* Колонка аватара 36: аватар ниже на 2, без аватара время и состояние отправки по правому краю строки 20 */
   .pui-message > .pui-avatar { flex: none; align-self: flex-start; margin-top: 2px; }
   .pui-message-gap { display: flex; flex: none; align-self: flex-start; align-items: center; justify-content: flex-end; width: 36px; height: 20px; white-space: nowrap; }
@@ -113,6 +117,8 @@
   .pui-attachment { display: flex; align-items: center; width: 328px; max-width: 100%; overflow: hidden; border: 1px solid var(--pui-border); border-radius: var(--pui-radius-s); background: var(--pui-button); box-shadow: var(--pui-shadow-sm); }
   .pui-attachment-open { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; padding: 10px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; }
   /* Крестик: кнопка 28 со скруглением 4, значок 20 цвета muted-icon, 12 от края и от текста */
+  /* Файл как значение поля записи (Facts, панель Sheet) встаёт во всю ширину: в сайдбаре и на телефоне имя не режется на полуслове */
+  :is(.pui-fact > dd, .pui-sheet-body) > .pui-attachment { width: 100%; }
   .pui-attachment > .pui-icon-button { margin-right: 12px; }
   .pui-attachment > .pui-icon-button .pui-icon { color: var(--pui-muted-icon); }
   button.pui-attachment-open, a.pui-attachment-open { cursor: pointer; }
@@ -169,7 +175,7 @@
      пока сообщений мало, они внизу */
   .pui-scroller { position: relative; overflow: hidden; }
   .pui-scroller-box { display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; background: var(--pui-background); scrollbar-gutter: stable; scrollbar-width: thin; }
-  .pui-scroller-content { display: flex; flex: none; flex-direction: column; margin-top: auto; padding: 10px; }
+  .pui-scroller-content { display: flex; flex: none; flex-direction: column; margin-top: auto; padding: 10px 20px; }
   .pui-scroller-content > *, .pui-scroller-day > * { flex: none; }
   /* День ленты: плашка даты прилипает к верху, пока листают её день, следующая выталкивает её.
      Липнет только сама плашка по центру, а не строка во всю ширину над сообщениями */

@@ -320,6 +320,7 @@ export function CalendarWeek<E extends ScheduleEvent>({
     );
     const props = {
       className: cx("pui-week-event", toneClass(event.tone), roomy && "pui-week-roomy"),
+      "data-pending": event.pending || undefined,
       style: {
         top,
         height: tall,
@@ -398,6 +399,7 @@ export function CalendarWeek<E extends ScheduleEvent>({
               {allDay.map((item) => {
                 const props = {
                   className: cx("pui-week-bar", toneClass(item.event.tone)),
+                  "data-pending": item.event.pending || undefined,
                   style: { "--pui-week-col": `${item.a + 1} / ${item.b + 2}`, "--pui-week-lane": item.lane + 1 } as CSSProperties,
                   "data-off": item.span.to < date || item.span.from > date || undefined,
                   "data-cont": item.before && item.after ? "both" : item.before ? "start" : item.after ? "end" : undefined,

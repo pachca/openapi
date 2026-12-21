@@ -1,6 +1,7 @@
 import { v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
-import { admin, employee } from "./lib/access";
+import { managers } from "./audiences";
+import { employee } from "./lib/access";
 import { customAllowed } from "./requests";
 
 export const get = query({
@@ -16,12 +17,13 @@ export const get = query({
 
 /** Строка настроек одна на приложение: первая правка её создаёт, следующие меняют. */
 export const setCustom = mutation({
-  docs: "Разрешает или запрещает заявки без типа. Меняет администратор",
+  docs: "Разрешает или запрещает заявки без типа",
   callers: { ui: true },
+  audiences: [managers],
   db: { write: ["settings"] },
   args: { on: v.boolean() },
   handler: async (ctx, { on }): Promise<void> => {
-    admin(ctx.actor);
+    employee(ctx.actor);
     const settings = await ctx.db.query("settings").first();
     if (settings) await ctx.db.patch("settings", settings._id, { custom: on });
     else await ctx.db.insert("settings", { custom: on });

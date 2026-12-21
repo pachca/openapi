@@ -1,7 +1,7 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { internalMutation, mutation, query } from "../_generated/server";
-import { remindAt } from "../shared/dates";
+import { remindAt } from "../shared/terms";
 import { IMAGE_TYPES, LIMITS } from "../shared/limits";
 import { employee, manages } from "./lib/access";
 import { isOpen, pollOf } from "./lib/polls";

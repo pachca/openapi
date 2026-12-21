@@ -3,9 +3,9 @@ import type { Id } from "@pachca/app-sdk";
 import { daysIn } from "../../shared/dates";
 import { kindOf } from "../../shared/kinds";
 import { tagColor } from "../tagColor";
-import { daysName, periodName } from "../text";
+import { daysName, periodName } from "../../shared/text";
 
-type Entry = { _id: Id<"vacations">; from: string; to: string; kind?: string; comment?: string };
+type Entry = { _id: Id<"vacations">; from: string; to: string; kind?: string; comment?: string; state?: string };
 
 type Props = {
   person: { id: string; name: string; src?: string; tags: string[] };
@@ -25,7 +25,8 @@ export function Employee({ person, entries, own, onOpen, onClose }: Props) {
   // Дни, которые уже прошли в этом году: идущее отсутствие по сегодня, начатое в прошлом году с 1 января
   const first = `${now.slice(0, 4)}-01-01`;
   const spent = new Map<string, number>();
-  for (const entry of entries ?? []) {
+  // Ждущие и отклонённые отпуска ещё не отгуляны
+  for (const entry of entries?.filter((x) => !x.state) ?? []) {
     const from = entry.from > first ? entry.from : first;
     const to = entry.to < now ? entry.to : now;
     if (from > to) continue;
@@ -44,7 +45,17 @@ export function Employee({ person, entries, own, onOpen, onClose }: Props) {
         key={entry._id}
         start={<Icon name={kind.icon} />}
         title={periodName(entry.from, entry.to) + year}
-        badge={entry.from <= now && now <= entry.to && <Badge tone="green">Сейчас</Badge>}
+        badge={
+          entry.state === "pending" ? (
+            <Badge tone="yellow" icon="clock">
+              Ждёт согласования
+            </Badge>
+          ) : entry.state === "rejected" ? (
+            <Badge tone="red">Отклонён</Badge>
+          ) : (
+            entry.from <= now && now <= entry.to && <Badge tone="green">Сейчас</Badge>
+          )
+        }
         description={entry.comment ? `${kind.name} · ${entry.comment}` : kind.name}
         meta={daysName(daysIn(entry.from, entry.to))}
         onClick={() => onOpen(entry._id)}

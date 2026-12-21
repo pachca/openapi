@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 import type { Base } from "./internal/base.js";
 import { formatValue, numberOf, type ChartFormat, type ChartTone } from "./internal/chart.js";
 import { cx } from "./internal/cx.js";
@@ -26,6 +26,8 @@ const unit = (part: number) => Math.round(part * 10000) / 10;
 
 /** Маленькая линия без осей: как менялась величина. Ставьте рядом с числом или в `Stat` через `trend`. */
 export function Sparkline({ ariaLabel: label, values, tone = "blue", area = true, fromZero, width, height = 32, format = "number", className, style, id, ref }: SparklineProps) {
+  // Заливка под линией уходит вниз в прозрачность: у каждого графика свой градиент
+  const shade = `pui-spark-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const points = values.map((value) => numberOf(value));
   const numbers = points.filter((value): value is number => value !== null);
   if (numbers.length < 2) return null;
@@ -57,7 +59,17 @@ export function Sparkline({ ariaLabel: label, values, tone = "blue", area = true
     >
       <span className="pui-spark-box" aria-hidden="true">
         <svg className="pui-spark-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none">
-          {area && <path className="pui-spark-fill" d={fill} />}
+          {area && (
+            <>
+              <defs>
+                <linearGradient id={shade} x1="0" y1="0" x2="0" y2="1">
+                  <stop className="pui-spark-shade-top" offset="0" />
+                  <stop className="pui-spark-shade-bottom" offset="1" />
+                </linearGradient>
+              </defs>
+              <path className="pui-spark-fill" d={fill} fill={`url(#${shade})`} />
+            </>
+          )}
           <path className="pui-spark-line" d={line} />
         </svg>
         <span className="pui-spark-dot" style={{ left: `${xOf(last) * 100}%`, top: `${yOf(points[last]!) * 100}%` }} />

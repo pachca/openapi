@@ -631,10 +631,11 @@ test("css панелей: узкое окно, уменьшенное движе
   // Низ панели не ряд кнопок окна: строка стоит от левого края
   expect(css).toMatch(/\.pui-sheet-footer \{[^}]*justify-content: flex-start;/);
   expect(css).not.toMatch(/\.pui-drawer-footer \{[^}]*border-top/);
-  expect(css).toMatch(/\.pui-sheet-body \{ -webkit-mask-image: linear-gradient\(to bottom, #000 calc\(100% - var\(--pui-fade-bottom\)\), transparent\);/);
-  // Окно тоже растворяется только снизу: верхний край ни одно окно не растворяет
+  // Пока есть что прокрутить, внизу панели и окна черта, текст не растворяется: подсказку под полем видно целиком
+  expect(css).toMatch(/\.pui-sheet-body \{ box-shadow: inset 0 calc\(-1 \* var\(--pui-fade-bottom\)\) 0 0 var\(--pui-border\);/);
   const overlays = readFileSync("src/ui/css/30-overlays.css", "utf8");
-  expect(overlays).toMatch(/\.pui-dialog-body \{ -webkit-mask-image: linear-gradient\(to bottom, #000 calc\(100% - var\(--pui-fade-bottom\)\), transparent\);/);
+  expect(overlays).toMatch(/\.pui-dialog-body \{ box-shadow: inset 0 calc\(-1 \* var\(--pui-fade-bottom\)\) 0 0 var\(--pui-border\);/);
+  expect(css + overlays).not.toMatch(/mask-image: linear-gradient\(to bottom/);
   expect(overlays).not.toContain("--pui-fade-top");
   // Подсказка клавиш палитры только с мышью на широком экране, сочетания у команд под пальцем скрыты
   expect(css).toMatch(/@media \(max-width: 719\.98px\), \(hover: none\) \{\s*\.pui-command-hints \{ display: none; \}/);
@@ -913,10 +914,13 @@ test("Accordion и Collapsible открываются сразу, меняетс
   expect(css).not.toContain("rotate:");
 });
 
-test("окна по ширине: кнопки Dialog во весь экран внизу во всю ширину, Drawer от 720 карточкой у верха, описание Sheet в две строки", () => {
+test("окна по ширине: кнопки Dialog во весь экран внизу во всю ширину только на телефоне, с мышью под полями, Drawer от 720 карточкой у верха, описание Sheet в две строки", () => {
   const overlays = readFileSync("src/ui/css/30-overlays.css", "utf8");
-  expect(overlays).toContain(".pui-dialog-footer, .pui-form-footer-dialog > .pui-form-actions { flex-flow: column-reverse nowrap; align-items: stretch; }");
+  expect(overlays).toMatch(/@media \(max-width: 719\.98px\) and \(pointer: coarse\) \{\s*\.pui-dialog-body \{ flex: 1 1 auto; \}\s*\.pui-dialog-footer, \.pui-form-footer-dialog > \.pui-form-actions \{ flex-flow: column-reverse nowrap; align-items: stretch; \}/);
   expect(overlays).toContain(".pui-dialog-footer > *, .pui-form-footer-dialog > .pui-form-actions > * { width: 100%; }");
+  // Затемнение панели и окна под другим окном выше прилипающих вкладок (1) и поля ответа (2)
+  expect(readFileSync("src/ui/css/72-panels.css", "utf8")).toContain(".pui-sheet::after { position: absolute; inset: 0; z-index: 3;");
+  expect(overlays).toContain(".pui-dialog::after { position: absolute; inset: 0; z-index: 3;");
   const panels = readFileSync("src/ui/css/72-panels.css", "utf8");
   expect(panels).toMatch(/@media \(min-width: 720px\) \{\s*\.pui-drawer \{ inset: 64px 0 auto; max-height: calc\(100dvh - 128px\); border-radius: var\(--pui-radius-s\); box-shadow: var\(--pui-shadow-md\);/);
   expect(panels).toMatch(/@media \(max-width: 719\.98px\) \{\s*:root\[data-pachca-controls\] \.pui-drawer \{ max-height: min\(85dvh, 640px, calc\(100dvh - var\(--pui-controls-bottom\)\)\); \}/);

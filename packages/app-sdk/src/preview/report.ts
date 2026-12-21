@@ -42,6 +42,8 @@ export interface ShotReport {
   name: string;
   path: string;
   click: string[];
+  /** Аудитории сотрудника снимка из preview.ts: пустой список, когда он вне аудиторий */
+  audiences?: string[];
   views: ViewReport[];
 }
 
@@ -154,9 +156,11 @@ export function reportText(report: PreviewReport, o: TextOptions): string {
     '  Функции не выполнялись: ответы из preview.ts.',
   ];
   if (!o.hasPreview) lines.push('! preview.ts нет: экраны без примеров ответов, пример в AGENTS.md («Проверка и отладка»)');
+  // Аудитории в строке снимка, когда хоть один снимок смотрит сотрудник из аудитории: так видно, чьими глазами снят экран
+  const byAudience = report.shots.some((s) => s.audiences?.length);
   for (const shot of report.shots)
     for (const v of shot.views) {
-      lines.push(v.file);
+      lines.push(byAudience && shot.audiences ? `${v.file} · ${shot.audiences.length ? `аудитории: ${shot.audiences.join(", ")}` : "вне аудиторий"}` : v.file);
       for (const p of v.problems) lines.push(`  ✖ ${problemLine(p, v.width)}`);
       for (const n of v.notes) lines.push(`  ! ${n}`);
     }

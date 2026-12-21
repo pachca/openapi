@@ -41,7 +41,7 @@ Take in silence, name only what may surprise.
 - Time zone: the person's, one for the team. Say it when there is a message at a set hour.
 - Employees' names come from Pachca: the bot's right to read the list of employees, a line to expect in the list of rights.
 - Guests are not let in: the ready apps refuse them.
-- Nothing on behalf of employees, so nobody meets a consent screen. «Приоритеты команды» and «Доска» post to a chat on the employee's behalf: keep that only if the team needs it, and say that each employee will be asked once.
+- Nothing on behalf of employees, so nobody meets a consent screen. «Опросы» and «Доска» post to a chat on the employee's behalf: keep that only if the team needs it, and say that each employee will be asked once.
 - No copy for the first version: the new app itself is seen only by the person until they say to whom to open it.
 - No questions about the framework, the database, hosting or sign-in.
 

@@ -46,6 +46,7 @@ export interface ShotSpec {
   readonly path: string;
   readonly name?: string;
   readonly click?: readonly string[];
+  readonly audiences?: readonly string[];
 }
 
 export interface PlannedShot {
@@ -54,6 +55,8 @@ export interface PlannedShot {
   click: string[];
   /** Снимок из preview.ts (свои ответы и сотрудник, адрес `/_pachca/shot/<имя>`), иначе адрес с общими ответами. */
   fromFile: boolean;
+  /** Аудитории сотрудника снимка, для отчёта */
+  audiences?: readonly string[];
   /** Имя в preview.ts, когда снимок файла переименован из-за совпадения с адресом: сервер знает снимок под ним. */
   source?: string;
   /** Виджет сообщения: карточка этой высоты вместо экрана. `closed`: сотрудник снимка вне аудиторий функции, на месте виджета заглушка. */
@@ -67,11 +70,11 @@ export interface PlannedShot {
 export function selectShots(
   targets: readonly string[],
   shots: readonly ShotSpec[] | undefined,
-  widgets: readonly { readonly name: string; readonly path: string; readonly height: number; readonly fn?: string; readonly closed?: { readonly audiences: readonly string[]; readonly actor: readonly string[] } }[] = [],
+  widgets: readonly { readonly name: string; readonly path: string; readonly height: number; readonly fn?: string; readonly closed?: { readonly audiences: readonly string[]; readonly actor: readonly string[] }; readonly audiences?: readonly string[] }[] = [],
 ): PlannedShot[] {
-  const screens = (shots ?? []).map((s): PlannedShot => ({ name: s.name ?? pathSlug(s.path), path: s.path, click: [...(s.click ?? [])], fromFile: true }));
+  const screens = (shots ?? []).map((s): PlannedShot => ({ name: s.name ?? pathSlug(s.path), path: s.path, click: [...(s.click ?? [])], fromFile: true, ...(s.audiences ? { audiences: s.audiences } : {}) }));
   const cards = widgets.map((w): PlannedShot => ({
-    name: w.name, path: w.path, click: [], fromFile: true,
+    name: w.name, path: w.path, click: [], fromFile: true, ...(w.audiences ? { audiences: w.audiences } : {}),
     widget: { height: w.height, ...(w.fn === undefined ? {} : { fn: w.fn }), ...(w.closed ? { closed: w.closed } : {}) },
   }));
   if (targets.length === 0) return [...(screens.length ? screens : [{ name: 'index', path: '/', click: [], fromFile: false }]), ...cards];
@@ -268,7 +271,7 @@ export async function shoot(o: ShootOptions): Promise<ShootResult> {
   if (fatal !== undefined) throw fatal;
 
   const unanswered: Unanswered[] = [];
-  const shots: ShootResult['shots'] = o.shots.map((shot) => ({ name: shot.name, path: shot.path, click: [...shot.click], views: [] }));
+  const shots: ShootResult['shots'] = o.shots.map((shot) => ({ name: shot.name, path: shot.path, click: [...shot.click], ...(shot.audiences ? { audiences: [...shot.audiences] } : {}), views: [] }));
   jobs.forEach((job, i) => {
     const r = results[i]!;
     for (const a of r.unanswered) {
@@ -487,6 +490,7 @@ export function previewFiles(result: ShootResult, o: ReportOptions): PreviewFile
     name: s.name,
     path: s.path,
     click: s.click,
+    ...(s.audiences ? { audiences: [...s.audiences] } : {}),
     views: s.views.map(({ png, ...v }) => {
       if (png) images.set(v.file, png);
       return v;

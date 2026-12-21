@@ -29,7 +29,7 @@ import {
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import type { Id } from "@pachca/app-sdk/server";
 import { api } from "../../_generated/api";
-import { wordFor } from "../../shared/dates";
+import { count } from "../../shared/words";
 import { LIMITS } from "../../shared/limits";
 import { deadline, moment, term, useNow } from "../time";
 import { Deadline } from "./Deadline";
@@ -38,12 +38,12 @@ import { Share } from "./Share";
 type Data = NonNullable<ReturnType<typeof useQuery<typeof api.polls.get>>>;
 type View = "answers" | "tags" | "days";
 
-const votes = (n: number) => `${n} ${wordFor(n, "голос", "голоса", "голосов")}`;
+const votes = (n: number) => count(n, "голос", "голоса", "голосов");
 /** Кого ждём: «троих», кому напомнить: «троим». */
 const WHOM = ["", "одного", "двоих", "троих", "четверых"];
 const TO = ["", "одному", "двоим", "троим", "четверым"];
-const waitFor = (n: number) => WHOM[n] ?? `${n} ${wordFor(n, "участника", "участников", "участников")}`;
-const remindTo = (n: number) => TO[n] ?? `${n} ${wordFor(n, "участнику", "участникам", "участникам")}`;
+const waitFor = (n: number) => WHOM[n] ?? count(n, "участника", "участников", "участников");
+const remindTo = (n: number) => TO[n] ?? count(n, "участнику", "участникам", "участникам");
 
 /** Итог словами: кто победил, верно ли ответил сотрудник. */
 function Verdict({ poll, names }: { poll: Data; names: string[] }) {

@@ -1,4 +1,4 @@
-import { BarChart, Card, DonutChart, Grid, LineChart, PieChart, RadarChart, RadialChart } from "@pachca/app-react/ui";
+import { BarChart, Card, DonutChart, Grid, Heatmap, LineChart, PieChart, RadarChart, RadialChart } from "@pachca/app-react/ui";
 
 const MONTHS = [
   { month: "2026-09", tech: 610000, soft: 165000 },
@@ -13,11 +13,15 @@ const TEAMS = [
   { team: "Бухгалтерия", sum: 96400, plan: 58 },
 ];
 const WEEKS = [
-  { week: "2026-11-16", created: 31, closed: 27 },
-  { week: "2026-11-23", created: 38, closed: 36 },
-  { week: "2026-11-30", created: 44, closed: 40 },
-  { week: "2026-12-07", created: 41, closed: 45 },
+  { week: "2026-11-16", created: 31, closed: 27, before: 24 },
+  { week: "2026-11-23", created: 38, closed: 36, before: 30 },
+  { week: "2026-11-30", created: 44, closed: 40, before: 35 },
+  { week: "2026-12-07", created: 41, closed: 45, before: 33 },
 ];
+// Заявки по дням недели и часам: пик к полудню, в пятницу спад
+const HOURS = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница"].flatMap((day, d) =>
+  ["09", "10", "11", "12", "13", "14", "15", "16", "17"].map((hour, h) => ({ day, hour: `${hour}:00`, count: Math.max(0, Math.round(9 - Math.abs(h - 3) * 1.7 - (d === 4 ? 3 : 0) + ((d * 5 + h * 3) % 3))) }))
+);
 const GOALS = [
   { name: "Продажи", done: 72 },
   { name: "Отзывы", done: 48 },
@@ -74,6 +78,18 @@ export function ChartKinds() {
           ]}
         />
       </Card>
+      <Card title="Лучше или хуже, чем раньше" description="LineChart: прошлый период вторым рядом с dashed, пунктиром того же цвета">
+        <LineChart
+          ariaLabel="Закрыто заявок: сейчас и месяц назад"
+          data={WEEKS}
+          category={(row) => row.week}
+          curve="smooth"
+          series={[
+            { label: "Закрыто", value: (row) => row.closed, tone: "blue" },
+            { label: "Месяц назад", value: (row) => row.before, tone: "blue", dashed: true },
+          ]}
+        />
+      </Card>
       <Card title="Объём во времени" description="LineChart с area и dots: заливка под линией и точки">
         <LineChart ariaLabel="Создано заявок" data={WEEKS} category={(row) => row.week} area dots series={[{ label: "Создано", value: (row) => row.created }]} />
       </Card>
@@ -85,6 +101,9 @@ export function ChartKinds() {
       </Card>
       <Card title="Сколько сделано от цели" description="RadialChart: кольцо на показатель, shape half рисует полукруг">
         <RadialChart ariaLabel="Цели квартала" data={GOALS} category={(row) => row.name} value={(row) => row.done} format="percent" />
+      </Card>
+      <Card title="Когда и у кого больше всего" description="Heatmap: строка на день недели или сотрудника, клетка тем насыщеннее, чем больше значение">
+        <Heatmap ariaLabel="Заявки по дням недели и часам" data={HOURS} row={(cell) => cell.day} column={(cell) => cell.hour} value={(cell) => cell.count} />
       </Card>
       <Card title="Несколько показателей на общих осях" description="RadarChart: один объект или сравнение двух">
         <RadarChart

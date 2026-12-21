@@ -15,6 +15,8 @@ export interface MenuAction {
   label: string;
   /** Значок перед текстом */
   icon?: IconName;
+  /** Вместо значка слева: кружок цвета `<Dot tone="red" />`, `Avatar` размера 20 */
+  start?: ReactNode;
   /** Вторая строка под названием */
   description?: string;
   /** Опасное действие, например удаление: пункт красный. Такое действие ставьте последним */
@@ -138,11 +140,11 @@ export function MenuList({ items, onSelect }: { items: readonly Shown[]; onSelec
 }
 
 function Item({ item, onSelect }: { item: MenuAction; onSelect: () => void }) {
-  const { label, icon, description, danger, disabled, checked, end, render } = item;
+  const { label, icon, start, description, danger, disabled, checked, end, render } = item;
   const className = cx("pui-menu-item", danger && "pui-menu-item-red", description && "pui-menu-item-tall");
   const content = (
     <>
-      {icon && <Icon name={icon} />}
+      {start !== undefined ? <span className="pui-menu-start">{start}</span> : icon && <Icon name={icon} />}
       <span className="pui-menu-text">
         <span className="pui-menu-label">{label}</span>
         {description && <span className="pui-menu-description">{description}</span>}

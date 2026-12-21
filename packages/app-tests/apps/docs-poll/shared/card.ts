@@ -1,6 +1,6 @@
 import type { WidgetBlock } from "@pachca/app-sdk/server";
 import { api } from "../_generated/api";
-import { when } from "./dates";
+import { when } from "./terms";
 
 /** Что виджету нужно от ответа `polls.get`. */
 interface Data {

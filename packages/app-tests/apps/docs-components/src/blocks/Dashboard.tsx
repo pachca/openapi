@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BarChart, Card, DonutChart, Grid, LineChart, Select, Sparkline, Stat, Table, toast, Segments, Toolbar } from "@pachca/app-react/ui";
+import { BarChart, Card, DonutChart, Grid, LineChart, Select, Sparkline, Stat, Table, toast, Toolbar } from "@pachca/app-react/ui";
 
 // В приложении функция считает суммы за период на сервере и отдаёт готовые ряды, а не все записи
 const MONTHS = [
@@ -34,7 +34,8 @@ export function Dashboard() {
   const [team, setTeam] = useState("all");
   return (
     <>
-      <Toolbar actions={<Segments hideLabel label="Период" value={period} onChange={setPeriod} options={{ month: "Месяц", quarter: "Квартал", half: "Полгода" }} />}>
+      <Toolbar>
+        <Select label="Период" value={period} onChange={setPeriod} options={{ month: "За месяц", quarter: "За квартал", half: "За полгода" }} />
         <Select label="Отдел" value={team} onChange={setTeam} options={{ all: "Все отделы", sales: "Продажи", dev: "Разработка" }} />
       </Toolbar>
 
@@ -48,8 +49,9 @@ export function Dashboard() {
           info="Заявки, которые ещё никто не закрыл. Рост очереди это ухудшение, поэтому строка красная"
           onClick={() => toast("Открыли список заявок")}
         />
-        <Stat label="Бюджет декабря" value="62%" hint="осталось 1 240 000 ₽" progress={{ value: 62, max: 100 }} />
-        <Stat label="Среднее время ответа" value="3,3 ч" aside="цель 4 ч" trend={[260, 250, 245, 230, 215, 200]} trendTone="green" change={{ value: -12.5, label: "к ноябрю", better: "down" }} />
+        {/* У соседних показателей разный вид графика: линия, кольцо плана, столбики, а где график не нужен, его нет */}
+        <Stat label="Бюджет декабря" value="1,96 млн ₽" aside="из 3,2 млн ₽" goal={{ value: 62, max: 100 }} hint="осталось 1 240 000 ₽" />
+        <Stat label="Среднее время ответа" value="3,3 ч" aside="цель 4 ч" bars={[260, 250, 245, 230, 215, 200]} barsTone="green" chartPlace="side" change={{ value: -12.5, label: "к ноябрю", better: "down" }} />
         {/* Подпись, которой рядом с длинным числом тесно, встаёт строкой под ним */}
         <Stat label="Ответы бота" value={1234567} aside="12,5% вызовов" change={{ value: 4, label: "к ноябрю", better: "up" }} />
       </Grid>

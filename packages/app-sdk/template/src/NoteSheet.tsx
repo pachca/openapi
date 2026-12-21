@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@pachca/app-react";
-import { Button, Facts, Form, Sheet, Textarea, confirm, useForm } from "@pachca/app-react/ui";
+import { Button, Facts, Form, Menu, Sheet, Textarea, confirm, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../_generated/api";
 
@@ -36,16 +36,14 @@ export function NoteSheet({ note, onClose }: { note: { _id: Id<"notes">; _creati
   return (
     <Sheet
       title="Заметка"
-      footer={
-        <Button icon="trash" danger onClick={onRemove}>
-          Удалить заметку
-        </Button>
-      }
       heading={note.text} // крупно вверху. У заметки нет названия, поэтому здесь её текст
       actions={
-        <Button icon="edit" onClick={onEdit}>
-          Редактировать
-        </Button>
+        <>
+          <Button icon="edit" onClick={onEdit}>
+            Редактировать
+          </Button>
+          <Menu label="Действия с заметкой" items={[{ label: "Удалить заметку", icon: "trash", danger: true, onSelect: onRemove }]} />
+        </>
       }
       onClose={onClose}
     >

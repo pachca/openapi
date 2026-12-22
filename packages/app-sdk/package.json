@@ -1,8 +1,19 @@
 {
   "name": "@pachca/app-sdk",
   "version": "0.0.0",
-  "description": "SDK приложений Пачки: типы window.pachca и ctx, описание схемы и функций, ссылки на функции, сборка и шаблон",
+  "description": "SDK приложений Пачки: схема данных, серверные функции, проверка, просмотр экранов и загрузка приложения в Пачку",
   "license": "MIT",
+  "homepage": "https://dev.pachca.com/guides/apps/overview",
+  "keywords": [
+    "pachca",
+    "пачка",
+    "приложения пачки",
+    "создать приложение в пачке",
+    "custom apps",
+    "pachca apps",
+    "sdk",
+    "internal tools"
+  ],
   "type": "module",
   "bin": {
     "pachca-app": "./dist/cli/bin.js"

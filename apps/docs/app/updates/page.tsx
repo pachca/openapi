@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const description = data.frontmatter.description || extractFirstParagraph(data.content);
 
   return {
-    title: { absolute: `${data.frontmatter.title} | Руководство разработчика` },
+    title: { absolute: `${data.frontmatter.title} | Пачка для разработчиков` },
     description,
     alternates: {
       canonical: '/updates',

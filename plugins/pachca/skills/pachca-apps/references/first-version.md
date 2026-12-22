@@ -36,7 +36,7 @@ More than three left means the task is wide for a first version: offer the first
 
 Take in silence, name only what may surprise.
 
-- Name: one or two words of the task, a Latin folder name. Icon: an emoji of the task on a coloured background ([icon.md](icon.md)), never a bare emoji.
+- Name: one or two words of the task, a Latin folder name. Icon: an emoji of the task on a coloured background, a picture you prepare and the person uploads ([icon.md](icon.md)).
 - Language of the screens: the person's. Colleagues are addressed as «вы», names instead of ids, dates the way they write them.
 - Time zone: the person's, one for the team. Say it when there is a message at a set hour.
 - Employees' names come from Pachca: the bot's right to read the list of employees, a line to expect in the list of rights.

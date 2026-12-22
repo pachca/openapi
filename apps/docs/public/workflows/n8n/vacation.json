@@ -3,6 +3,17 @@
   "nodes": [
     {
       "parameters": {
+        "content": "## Заявка на отпуск в чате\nСотрудник пишет боту `/отпуск`, руководитель согласует кнопкой.\n\nНужен календарь отпусков с экраном в Пачке? Возьмите готовое приложение: https://dev.pachca.com/guides/apps/examples",
+        "height": 220,
+        "width": 420
+      },
+      "name": "Заметка",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -100]
+    },
+    {
+      "parameters": {
         "event": "*"
       },
       "name": "Pachca Trigger",

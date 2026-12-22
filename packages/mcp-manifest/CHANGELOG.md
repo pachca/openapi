@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.0 (2026-12-22)
+
+- Create a video call link without a chat with `pachca_create_video_room_link`.
+- Send and update app widgets with `pachca_send_message` and `pachca_update_message`. Message results include the widget.
+- Update the app development and design skills from plugin 1.2.1.
+
 ## 1.15.1 (2026-12-15)
 
 Texts and the skills of plugin 1.2.0. The tools and arguments are unchanged and schema_version stays 1.2.0.

@@ -23,6 +23,7 @@ import {
   loadUpdates,
   loadTimeline,
   groupTimelineByDate,
+  PAST_UPDATE_NOTE,
   type ParsedRelease,
   type DateGroup,
 } from '../lib/updates-parser';
@@ -1918,6 +1919,7 @@ function generateUpdateMdFiles() {
     const title = updates.length > 0 ? updates[0].data.title : group.displayDate;
 
     let md = `# ${title}\n\n_${group.displayDate}_\n\n`;
+    if (group !== dateGroups[0]) md += `${PAST_UPDATE_NOTE}\n\n`;
     // Drop the per-update H3 (the page H1 already carries the title);
     // emit the bodies directly, then releases.
     for (const u of updates) {
@@ -2475,7 +2477,7 @@ function generateAppsSectionLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>
     'Проверь себя: запусти `node --version`. Если запустить команду нечем, ты в обычном чате без терминала. Скажи об этом сразу и не пиши код приложения: собрать и загрузить его отсюда нельзя. ' +
     'Помоги описать задачу: кто пользуется, кто что видит и меняет, какие поля и этапы, о чём пишет бот. ' +
     'Потом дай готовое задание, которое человек вставит в агента с терминалом или передаст коллеге. ' +
-    `Каталог с экранами и промптами: [pachca.com/custom-apps/catalog](https://pachca.com/custom-apps/catalog.md). ` +
+    `У Пачки есть каталог приложений, в нём примеры с экранами, кодом и промптами: [pachca.com/custom-apps/catalog](https://pachca.com/custom-apps/catalog.md). ` +
     'Не придумывай того, чего в Пачке нет: кнопки «Установить», кнопки «Создать приложение» и встроенного чата, который собирает приложения. ' +
     'Загружает приложение владелец или администратор пространства, а раздел «Приложения» включают по запросу на https://pachca.com/custom-apps.\n\n';
 

@@ -37,6 +37,10 @@ export interface DateGroup {
   entries: TimelineEntry[];
 }
 
+/** Shown on every date page but the latest: an entry keeps the wording of its day. */
+export const PAST_UPDATE_NOTE =
+  'Здесь то, что вышло в этот день, позже часть могла измениться. Как всё работает сейчас, сказано в разделах [Приложения](/guides/apps/overview) и [API](/api/overview).';
+
 /**
  * Load and parse updates from per-date files content/updates/<date>.md.
  * Each file has YAML frontmatter (date, title) + markdown body.

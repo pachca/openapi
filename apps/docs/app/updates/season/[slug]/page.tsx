@@ -24,7 +24,7 @@ export async function generateMetadata({
   const description = `Обновления API Пачки, CLI, SDK и расширения для n8n за период «${season.label}».`;
 
   return {
-    title: { absolute: `${title} | Обновления | Руководство разработчика` },
+    title: { absolute: `${title} | Обновления | Пачка для разработчиков` },
     description,
     alternates: {
       canonical: `/updates/season/${slug}`,

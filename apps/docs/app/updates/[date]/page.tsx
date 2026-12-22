@@ -51,7 +51,7 @@ export async function generateMetadata({
   }
 
   return {
-    title: { absolute: `${title} | Руководство разработчика` },
+    title: { absolute: `${title} | Пачка для разработчиков` },
     description,
     alternates: {
       canonical: `/updates/${date}`,

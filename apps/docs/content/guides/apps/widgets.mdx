@@ -134,13 +134,18 @@ related:
 | `stat` | Показатель | `label`, `value`, `aside`, `hint`, `progress`, `trend`, `trendTone`, `change` |
 | `sparkline` | Маленький график | `ariaLabel`, `values`, `tone`, `area`, `fromZero`, `format` |
 | `barList` | Полосы по убыванию | `ariaLabel`, `items`, `total`, `max` |
-| `steps` | Шаги согласования или процесса | `ariaLabel`, `kind`, `items` с `userId` вместо `person` |
+| `steps` | Шаги согласования или процесса | `ariaLabel`, `kind`, `items` с `userId` вместо `person` и датой `date` в формате ISO 8601 |
 | `banner` | Плашка | `text` или `title`, `tone` |
 | `divider` | Разделитель | `label` |
 | `poll` | Варианты ответа с итогами | `ariaLabel`, `options`, `value`, `multiple`, `total`, `results`, `leaders`, `confirm`, `disabled`, `action` |
 | `button` | Кнопка | `text`, `variant`, `danger`, `size`, `wide`, `disabled`, `confirm`, `error` и одно из `action`, `href`, `path` |
 | `row` | Блоки в строку | `blocks`, `gap`, `justify`, `align` |
 | `grid` | Блоки в колонки | `blocks`, `columns` от 1 до 4, без поля 2, `gap` |
+
+В `steps.items[].date` передавайте `2026-12-17` для календарной даты или `2026-12-17T10:30` для 10:30 по местному времени каждого сотрудника.
+Можно указать секунды и доли секунды. Для момента события используйте `date.toISOString()` или укажите смещение.
+Например, `2026-12-17T10:30:00.000Z` и `2026-12-17T13:30:00+03:00` обозначают один момент. В Москве оба покажут 13:30.
+При неверной дате Пачка покажет заглушку вместо виджета и запишет путь до ошибки в журнал приложения.
 
 Внутри `row` и `grid` стоят любые блоки, кроме `row` и `grid`. Число блоков не ограничено, весь ответ занимает до 16 КБ. Лишнее поле или неизвестный блок это ошибка: вместо виджета будет заглушка, а место ошибки попадёт в [журнал](/guides/apps/debugging). Большую часть таких ошибок найдёт `npx pachca-app check`, потому что ответ функции типизирован.
 

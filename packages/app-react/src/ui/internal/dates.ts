@@ -19,8 +19,15 @@ const utc = (iso: string) => {
 };
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 
-/** Настоящая ли это дата: 31 февраля не пройдёт. @internal */
-export const isDate = (text: string): boolean => /^[1-9]\d{3}-\d\d-\d\d$/.test(text) && !Number.isNaN(utc(text).getTime()) && iso(utc(text)) === text;
+/** Календарная дата ISO. Date.UTC трактует годы 0–99 как 1900–1999, поэтому разбираем строку. @internal */
+export function isIsoDay(text: string): boolean {
+  if (!/^\d{4}-\d\d-\d\d$/.test(text)) return false;
+  const date = new Date(text + "T00:00:00Z");
+  return !Number.isNaN(date.getTime()) && iso(date) === text;
+}
+
+/** Дата в диапазоне календарей и полей ввода, годы 1000–9999. @internal */
+export const isDate = (text: string): boolean => isIsoDay(text) && text[0] !== "0";
 
 /** Сегодня у сотрудника, `YYYY-MM-DD` по часам его устройства: `<DateInput min={today()} … />`. */
 export function today(): string {

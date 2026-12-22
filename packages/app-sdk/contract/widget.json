@@ -277,11 +277,13 @@
               },
               {
                 "title": "Бухгалтерия",
-                "state": "current"
+                "state": "current",
+                "date": "2026-12-17T10:30:00.000Z"
               },
               {
                 "title": "Юрист",
-                "state": "skipped"
+                "state": "skipped",
+                "date": "2026-12-18T00:15:30+03:00"
               }
             ]
           }
@@ -979,6 +981,44 @@
                 1
               ]
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "дата шага не в том формате",
+      "problem": "ответ.blocks[0].items[0].date: ожидается дата",
+      "result": {
+        "blocks": [
+          {
+            "type": "steps",
+            "ariaLabel": "Согласование",
+            "items": [
+              {
+                "title": "Руководитель",
+                "state": "done",
+                "date": "17.12.2026"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "дата шага, которой нет в календаре",
+      "problem": "ответ.blocks[0].items[0].date: ожидается дата",
+      "result": {
+        "blocks": [
+          {
+            "type": "steps",
+            "ariaLabel": "Согласование",
+            "items": [
+              {
+                "title": "Руководитель",
+                "state": "done",
+                "date": "2026-02-31"
+              }
+            ]
           }
         ]
       }

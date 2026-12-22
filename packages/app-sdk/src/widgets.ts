@@ -88,7 +88,7 @@ export interface StepsBlock {
     title: string;
     state: "done" | "current" | "waiting" | "rejected" | "skipped";
     userId?: WidgetUserId;
-    /** `YYYY-MM-DD` или `YYYY-MM-DDTHH:MM`. */
+    /** Дата, местное время или момент ISO 8601 с Z или смещением. */
     date?: string;
     note?: string;
     stateLabel?: string;

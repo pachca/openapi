@@ -152,3 +152,25 @@ test("Widget: кнопка с path открывает экран, а отказ 
   await press(el, "Закрыть");
   assert.match(document.body.textContent!, /Не закрылось/);
 });
+
+test("Widget: шаги переводят момент в местное время с переходом через полночь и сохраняют календарный день", async () => {
+  vi.stubEnv("TZ", "Europe/Moscow");
+  vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+  try {
+    const dates = ["2026-12-17T23:30:00.000Z", "2026-12-17T18:30:00-05:00", "2026-12-17T23:30", "0999-12-17", "0004-02-29T10:30"];
+    answer = (): WidgetResult => ({
+      blocks: [{ type: "steps", ariaLabel: "Шаги", items: dates.map((date) => ({ title: date, state: "done", date })) }],
+    });
+    const { el } = await render(<Widget fn={card} args={{ id: 1 }} />);
+    assert.deepEqual(Array.from(el.querySelectorAll(".pui-steps-date"), (node) => node.textContent), [
+      "18 декабря в 02:30",
+      "18 декабря в 02:30",
+      "17 декабря в 23:30",
+      "17 декабря 999 г.",
+      "29 февраля 4 г. в 10:30",
+    ]);
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  }
+});

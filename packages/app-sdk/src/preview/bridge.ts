@@ -12,6 +12,7 @@ import type {
   Pachca,
   UploadOptions,
 } from "../index.js";
+import { widgetDateError } from "./widget-date.js";
 import type { Actor as FnActor } from "../server.js";
 import type { Actor, Preview } from "./index.js";
 import { parseControls } from "./host-controls.js";
@@ -261,6 +262,11 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
     if (isFailure(v)) return { t: "fail", e: new FunctionError(v.status, v.code, v.message) };
     if (isThenable(v)) return { t: "promise", p: v };
     try {
+      if (kindOf(name) === "widget") {
+        // JSON превратит Date в строку, а платформа проверяет исходный ответ функции.
+        const problem = widgetDateError(v);
+        if (problem) return { t: "fail", e: thrown(name, new Error(problem)) };
+      }
       return { t: "value", v: clone(v) };
     } catch (e) {
       return { t: "fail", e: thrown(name, new Error(`ответ не переводится в JSON: ${messageOf(e)}`)) };

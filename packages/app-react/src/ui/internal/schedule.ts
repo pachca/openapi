@@ -2,7 +2,7 @@
 // День здесь строка YYYY-MM-DD, момент считается в минутах от 1970-01-01 по часам устройства без пояса.
 import type { IconName } from "../icons.js";
 import type { Tone } from "./base.js";
-import { addDays, isDate, MONTHS_OF, MONTHS_OF_SHORT as MONTHS_SHORT, today, weekday, WEEKDAYS } from "./dates.js";
+import { addDays, isDate, isIsoDay, MONTHS_OF, MONTHS_OF_SHORT as MONTHS_SHORT, today, weekday, WEEKDAYS } from "./dates.js";
 import { fromMinutes } from "./times.js";
 import { warnOnce } from "./warn.js";
 
@@ -52,14 +52,14 @@ const LOCAL = /^(\d{4}-\d\d-\d\d)[T ](\d\d):(\d\d)(?::\d\d(?:\.\d+)?)?$/;
 const ZONED = /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)$/i;
 
 /** День и минута из текста: `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM`, а момент с `Z` или поясом переводится в часы устройства. @internal */
-export function parseWhen(text: unknown): { day: string; minute: number | null } | undefined {
+export function parseWhen(text: unknown, validDay = isDate): { day: string; minute: number | null } | undefined {
   if (typeof text !== "string") return undefined;
   const value = text.trim();
-  if (isDate(value)) return { day: value, minute: null };
+  if (validDay(value)) return { day: value, minute: null };
   const local = LOCAL.exec(value);
   if (local) {
     const [, day, hours, minutes] = local as unknown as [string, string, string, string];
-    if (!isDate(day) || Number(hours) > 23 || Number(minutes) > 59) return undefined;
+    if (!validDay(day) || Number(hours) > 23 || Number(minutes) > 59) return undefined;
     return { day, minute: Number(hours) * 60 + Number(minutes) };
   }
   if (!ZONED.test(value)) return undefined;
@@ -230,7 +230,7 @@ export const momentText = (day: string, minute: number): string => `${dayText(da
 
 /** Дата и время или только дата: для шагов и подписей. Неверный текст даёт пустую строку. @internal */
 export function whenText(text: string): string {
-  const when = parseWhen(text);
+  const when = parseWhen(text, isIsoDay);
   if (!when) return "";
   return when.minute === null ? dayText(when.day) : momentText(when.day, when.minute);
 }

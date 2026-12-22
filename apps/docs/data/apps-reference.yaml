@@ -217,13 +217,15 @@ builders:
       who: 'Чат с сообщением или экран приложения',
       text: 'Показать блоки в сообщении чата тому, кто смотрит',
     }
+  cron: { who: Платформа в назначенное время, text: 'Запускать другую функцию по расписанию' }
 
 ctx:
   app: 'Приложение: `id` и `url`'
   actor: 'Сотрудник: `id`, `role`, `audiences` и `via`'
   db: База приложения
   files: Файлы приложения
-  scheduler: Задания по расписанию
+  scheduler: Задания и расписания
+  run: 'Запуск из очереди или по расписанию, `null` при вызове с экрана и через внешний API'
   fetch: Запрос к внешнему сервису
   pachca.bot: API Пачки от бота приложения
   pachca.user: API Пачки от имени сотрудника
@@ -240,10 +242,10 @@ jobStates:
   running: Выполняется. Отменить нельзя
   success: Закончилось, результат в `result`
   failed: Закончилось ошибкой, код и текст в `error`
-  canceled: Отменено до начала
+  canceled: Отменено до начала. У расписания так записан и пропущенный срок
 
 logKinds:
-  function: 'Упавшие задания, вебхуки и события, ответы 400 и выше на запросы к адресу приложения'
+  function: 'Упавшие задания, вебхуки, события и запуски по расписанию, пропущенные сроки расписаний, ответы 400 и выше на запросы к адресу приложения'
   fetch: Запросы `ctx.fetch` к внешним сервисам
   pachca: Вызовы API Пачки через `ctx.pachca`
   webhook: Принятые и отклонённые вебхуки
@@ -539,6 +541,33 @@ errors:
           source: platform,
         }
       start_failed: { when: Запуск не дошёл до платформы, todo: Повторить, source: client }
+  schedule:
+    title: Расписание
+    codes:
+      bad_schedule:
+        {
+          status: 400,
+          when: 'Не подходит выражение, часовой пояс, интервал, имя или название. У `resume` это ещё расписание, функции которого нет в версии или не подходят аргументы',
+          todo: 'Исправить то, что названо в тексте ошибки',
+        }
+      schedule_exists:
+        {
+          status: 409,
+          when: 'Имя занято расписанием с другой функцией, аргументами или временем',
+          todo: 'Найти его в `_schedules` по индексу `by_name` и изменить через `update`',
+        }
+      schedule_in_code:
+        {
+          status: 409,
+          when: '`update` или `remove` у расписания, которое объявлено через `cron`',
+          todo: 'Изменить его в коде. Остановить можно через `pause`',
+        }
+      schedule_limit:
+        {
+          status: 422,
+          when: 'Создано больше 100 расписаний или вместе они запускаются чаще 600 раз в час',
+          todo: Удалить лишние или запускать реже,
+        }
   pachca:
     title: API Пачки в коде
     hideStatus: true
@@ -597,7 +626,7 @@ errors:
       manifest_invalid:
         {
           status: 422,
-          when: 'Объявления функций, подключения, коннекторы, `browser.ts` или `device.ts`',
+          when: 'Объявления функций, расписания, подключения, коннекторы, `browser.ts` или `device.ts`',
           todo: 'Исправить объявления и проверить `npx pachca-app check`',
         }
       artifact_invalid:
@@ -761,6 +790,9 @@ exports:
         OrderedQuery,
         IndexRange,
         Scheduler,
+        ScheduleTime,
+        MissedRuns,
+        ScheduledRun,
         FilesReader,
         FilesWriter,
         FileMetadata,
@@ -860,12 +892,14 @@ exports:
       PachcaClient: типы ctx.pachca
       PachcaOp: типы ctx.pachca
       ScopeOf: типы ctx.pachca
+      CronDef: значение cron(), пишут через cron
       Connection: значение connection(), пишут через connection
       Connector: значение connector(), пишут через connector
       CtxDecl: типы Ctx, пишут через Ctx
       BaseCtx: части ctx, их собирает FnCtx
       DbCtx: части ctx, их собирает FnCtx
       FilesCtx: части ctx, их собирает FnCtx
+      RunCtx: части ctx, их собирает FnCtx
       CallsCtx: части ctx, их собирает FnCtx
       FetchCtx: части ctx, их собирает FnCtx
       PachcaCtx: части ctx, их собирает FnCtx
@@ -912,6 +946,38 @@ signatures:
   FileImage:
     { code: '<FileImage src={адрес из ctx.files.url} {...свойства img} />', of: 'ee48755d' }
   pending: { code: 'const pending: Pending', of: 'e3b0c442' }
+  Scheduler:
+    code: |-
+      interface Scheduler {
+        runAfter(delayMs: number, ref: функция, args: аргументы): Promise<Id<"_scheduled">>
+        runAt(timestampMs: number, ref: функция, args: аргументы): Promise<Id<"_scheduled">>
+        cancel(id: Id<"_scheduled">): Promise<boolean>
+
+        create(schedule: {
+          name: string
+          title?: string
+          run: функция
+          args: аргументы
+          missed?: MissedRuns
+        } & ScheduleTime): Promise<Id<"_schedules">>
+        // время целиком, args вместе с run, title: null убирает название
+        update(id: Id<"_schedules">, changes: {
+          title?: string | null
+          run?: функция
+          args?: аргументы
+          missed?: MissedRuns
+        } & (ScheduleTime | {})): Promise<boolean>
+        pause(id: Id<"_schedules">): Promise<boolean>
+        resume(id: Id<"_schedules">): Promise<boolean>
+        remove(id: Id<"_schedules">): Promise<boolean>
+      }
+    of: '38ce3dbc'
+  ScheduleTime:
+    code: |-
+      type ScheduleTime =
+        | { cron: string; timezone: string }
+        | { every: { minutes: number } | { hours: number } }
+    of: '6fdab535'
   Plain:
     code: |-
       // T, где Id<"таблица"> и JobId это number, а FileId это string

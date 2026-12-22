@@ -462,7 +462,9 @@ function functions() {
       /Builder<[^>]*?\b(\w+)Caps\b/.exec(type)?.[1] ??
       (/(WebhookBuilder|PachcaEventBuilder)</.test(type) ? 'Background' : undefined) ??
       // A widget gets the ctx of an action, its builder differs only in the answer.
-      (/WidgetBuilder</.test(type) ? 'Action' : undefined);
+      (/WidgetBuilder</.test(type) ? 'Action' : undefined) ??
+      // A schedule starts another function and has no ctx of its own.
+      (/CronBuilder</.test(type) ? 'None' : undefined);
     if (!ctx) missing(`ctx type of ${keyName(p)}`, server);
     kinds[keyName(p)] = ctx!;
   }
@@ -509,6 +511,7 @@ function functions() {
     if (row === 'db') return list(column === 'query' ? 'db.reader' : 'db.writer');
     if (row === 'files') return list(writes ? 'files.writer' : 'files.reader');
     if (row === 'scheduler') return list('scheduler');
+    if (row === 'run') return list('run');
     return 'да';
   };
   blocks.ctx = table(

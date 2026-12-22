@@ -1,7 +1,7 @@
 // Внутренние шаги сборки, общие для `check`, `build` и `preview`. Из `@pachca/app-sdk/build` не экспортируются.
 import { build as esbuild, type Plugin } from 'esbuild';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { BuiltAudience, BuiltConnection, BuiltConnector, BuiltFunction, BuiltWebhook } from '../app.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
@@ -204,6 +204,8 @@ export interface FrontOptions {
 
 export async function buildFront(dir: string, outDir: string, mode: string, log: (m: string) => void, options: FrontOptions = {}): Promise<string[]> {
   const { build: vite } = await import('vite');
+  // Пути в карте исходников считаются от папки вывода, а у воркеров Vite её не задаёт, и это dist текущей папки. Поэтому полный путь
+  const output = { sourcemapPathTransform: (source: string, map: string) => resolve(dirname(map), source) };
   const customLogger = {
     info: () => {}, warn: log, warnOnce: log, error: log, clearScreen: () => {},
     hasErrorLogged: () => false, hasWarned: false,
@@ -212,13 +214,13 @@ export async function buildFront(dir: string, outDir: string, mode: string, log:
   await vite({
     root: dir, mode, configFile: false, base: '/', logLevel: 'warn', customLogger, clearScreen: false,
     plugins: [graph.plugin()],
-    worker: { plugins: () => [graph.plugin()] },
+    worker: { plugins: () => [graph.plugin()], rolldownOptions: { output } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: graph.asset, sourcemap: options.sourcemap ?? false,
       // React, роутер и компоненты вместе больше порога Vite в 500 КБ, а предел платформы 10 МБ на сборку
       chunkSizeWarningLimit: 2000,
       // "use client" в библиотеках React для браузерной сборки ничего не значит, предупреждение только шумит
-      rolldownOptions: { onwarn: (w, warn) => void (w.code !== 'MODULE_LEVEL_DIRECTIVE' && warn(w)) },
+      rolldownOptions: { output, onwarn: (w, warn) => void (w.code !== 'MODULE_LEVEL_DIRECTIVE' && warn(w)) },
     },
   });
   return graph.files();

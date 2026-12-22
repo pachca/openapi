@@ -69,8 +69,21 @@ describe('apps/tasks', () => {
 
   test('артефакт: всё из dist, статика в base64', () => {
     const a = artifact(dir);
-    expect(Object.keys(a).sort()).toEqual(['app', 'code', 'schema', 'static']);
+    expect(Object.keys(a).sort()).toEqual(['app', 'code', 'maps', 'schema', 'static']);
     expect(Buffer.from(a.static['index.html']!, 'base64').toString()).toContain('<div id="root">');
+  });
+
+  test('карты исходников: у каждого скрипта, но не в статике, с файлами из src и без их текста', () => {
+    const { static: files, maps = {} } = artifact(dir);
+    const scripts = Object.keys(files).filter((f) => f.endsWith('.js'));
+    expect(Object.keys(maps)).toEqual(scripts);
+    expect(Object.keys(files).filter((f) => f.endsWith('.map'))).toEqual([]);
+    for (const f of scripts) expect(Buffer.from(files[f]!, 'base64').toString()).not.toContain('sourceMappingURL');
+    const parsed = Object.values(maps).map((m) => JSON.parse(Buffer.from(m, 'base64').toString()) as { sources: string[] });
+    const sources = parsed.flatMap((m) => m.sources);
+    expect(sources).toContain('src/main.tsx');
+    expect(sources.filter((s) => !/^(src|node_modules)\//.test(s))).toEqual([]);
+    expect(parsed.filter((m) => 'sourcesContent' in m)).toEqual([]);
   });
 });
 
@@ -130,6 +143,7 @@ test('приложение без фронта: страница-заглушк�
   mkdirSync(join(dir, 'public'));
   writeFileSync(join(dir, 'public/index.html'), '<p>Приложение работает в чате</p>\n');
   await build(dir, { log: () => {} });
+  expect('maps' in artifact(dir)).toBe(false);
   expect(readdirSync(join(dir, 'dist/static'))).toEqual(['index.html']);
   expect(readFileSync(join(dir, 'dist/static/index.html'), 'utf8')).toContain('Приложение работает в чате');
 });

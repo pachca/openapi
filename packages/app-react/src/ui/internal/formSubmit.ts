@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { errorText } from "../errorText.js";
 import { useBusy } from "./busy.js";
+import { logError } from "./logError.js";
 import { reportError } from "./toasts.js";
 import { checkForm } from "./validity.js";
 
@@ -53,7 +54,7 @@ export function useFormSubmit(form: RefObject<HTMLFormElement | null>, onSubmit:
 
   const [busy, run] = useBusy((error) => {
     if (!mounted.current) return reportError(error); // окно уже закрыли: отказ всё равно должны увидеть
-    console.error(error);
+    logError(error);
     setAlert(errorText(error));
   });
 

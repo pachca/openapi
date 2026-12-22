@@ -39,7 +39,7 @@ export function States() {
         </Stack>
         <Stack>
           <Heading level={3}>Ошибка</Heading>
-          <ErrorScreen error={new Error("Сервер не ответил")} onRetry={() => toast("Повторяем запрос")} />
+          <ErrorScreen error="Сервер не ответил" onRetry={() => toast("Повторяем запрос")} />
         </Stack>
         <Stack>
           <Heading level={3}>Нет прав</Heading>

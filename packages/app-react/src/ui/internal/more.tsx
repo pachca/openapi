@@ -3,6 +3,7 @@ import { Button } from "../Button.js";
 import { ownText, retryHelps } from "../errorText.js";
 import { Spinner } from "../Spinner.js";
 import { isPromise, useBusy } from "./busy.js";
+import { logError } from "./logError.js";
 
 /** Как открыть продолжение: само при прокрутке или строкой «Показать ещё» */
 export type MoreMode = "scroll" | "button";
@@ -50,7 +51,7 @@ export function useMore({ hasMore, onLoadMore, more = "scroll", count, loading =
   const [failure, setFailure] = useState<{ error: unknown } | null>(null);
   const [askedAt, setAskedAt] = useState<number | null>(null);
   const [busy, run] = useBusy((error) => {
-    console.error(error);
+    logError(error);
     setFailure({ error });
     setAskedAt(null);
   });

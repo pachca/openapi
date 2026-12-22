@@ -5,6 +5,7 @@ import type { Base } from "./internal/base.js";
 import { isPromise, runReported, useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
+import { logError } from "./internal/logError.js";
 
 export interface OtpInputProps extends FieldBase, Omit<Base<HTMLDivElement>, "ref"> {
   /** Введённые знаки: короче `length`, пока код не набран целиком */
@@ -43,7 +44,7 @@ export function OtpInput({ value, onChange, length = 6, kind = "digits", mask, o
   const root = useRef<HTMLDivElement>(null);
   const retype = useRef(false);
   const [busy, run] = useBusy((error) => {
-    console.error(error);
+    logError(error);
     setRefused(errorText(error));
     setShake(true);
     retype.current = true;

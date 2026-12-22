@@ -1,8 +1,10 @@
+import { useEffect } from "react";
 import { Button } from "./Button.js";
 import { ownText, retryHelps } from "./errorText.js";
 import { Icon } from "./Icon.js";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
+import { reportOwn } from "./internal/logError.js";
 
 export interface ErrorScreenProps extends Base<HTMLDivElement> {
   /** Ошибка, как её отдал роутер или Error Boundary */
@@ -13,6 +15,8 @@ export interface ErrorScreenProps extends Base<HTMLDivElement> {
 
 /** Экран вместо того, который не смог открыться: для `defaultErrorComponent` роутера. Отказ функции показан своим текстом, сбой общей фразой. */
 export function ErrorScreen({ error, onRetry, className, style, id, ref }: ErrorScreenProps) {
+  // Ошибку отрисовки React поймал и записал только в консоль
+  useEffect(() => void reportOwn(error), [error]);
   return (
     <div ref={ref} id={id} style={style} className={cx("pui-error-screen", className)} role="alert">
       <Icon name="meh" size={28} className="pui-error-screen-icon" />

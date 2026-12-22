@@ -10,6 +10,7 @@ import { compilerOptions, isFile, tscBin, walk } from './files.js';
 import {
   BuildError, bundleError, bundleInputs, buildFront, envDefine, fixViewport, INLINE, introspect, nodeBundle, refuseStatic, type FunctionInfo, type Introspected,
 } from './internal.js';
+import { moveMaps } from './maps.js';
 import { builtSources } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
 import { lintSources, scheduledActorWarnings, usageWarnings } from './lint.js';
@@ -356,8 +357,10 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
     writeJson(join(dist, 'app.json'), { protocol: PROTOCOL, sdk: SDK_VERSION, ...a.app });
     writeJson(join(dist, 'schema.json'), { tables });
 
-    if (existsSync(join(dir, 'index.html'))) inputs.push(...(await buildFront(dir, join(dist, 'static'), mode, log)));
-    else if (existsSync(join(dir, 'src')))
+    if (existsSync(join(dir, 'index.html'))) {
+      inputs.push(...(await buildFront(dir, join(dist, 'static'), mode, log, { sourcemap: 'hidden' })));
+      moveMaps(dir, dist, log);
+    } else if (existsSync(join(dir, 'src')))
       throw new BuildError('фронт собирает Vite: нужен index.html в корне приложения со <script type="module" src="/src/main.tsx"></script>');
     else if (existsSync(join(dir, 'public'))) cpSync(join(dir, 'public'), join(dist, 'static'), { recursive: true });
     if (!existsSync(join(dist, 'static/index.html')))
@@ -409,17 +412,22 @@ export interface Artifact {
   app: Record<string, unknown> & { functions: Record<string, FunctionInfo> };
   schema: { tables: Record<string, unknown> };
   static: Record<string, string>;
+  /** Карты исходников по пути файла из `static`. Их нет у фронта без сборки и когда они больше предела платформы. */
+  maps?: Record<string, string>;
 }
 
 export function artifact(dir: string): Artifact {
   const dist = join(resolve(dir), 'dist');
   const read = (f: string) => JSON.parse(readFileSync(join(dist, f), 'utf8'));
-  const staticDir = join(dist, 'static');
-  const files: Record<string, string> = {};
-  if (existsSync(staticDir)) for (const f of walk(staticDir).sort()) files[f] = readFileSync(join(staticDir, f)).toString('base64');
+  const files = (sub: string) => {
+    const base = join(dist, sub);
+    return existsSync(base) ? walk(base).sort().map((f) => [f, readFileSync(join(base, f)).toString('base64')] as const) : [];
+  };
+  const maps = files('maps').map(([f, map]) => [f.slice(0, -'.map'.length), map] as const);
   return {
     code: readFileSync(join(dist, 'app.js'), 'utf8'), app: read('app.json'),
-    schema: read('schema.json'), static: files,
+    schema: read('schema.json'), static: Object.fromEntries(files('static')),
+    ...(maps.length ? { maps: Object.fromEntries(maps) } : {}),
   };
 }
 

@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 2.2.19 (2026-12-22)
+
+### Added
+
+- Create a video call link independently of a chat with the new Chat operation.
+- Set an app widget in the Widget field when creating or updating a message.
+
 ## 2.2.18 (2026-12-15)
 
 ### Changes

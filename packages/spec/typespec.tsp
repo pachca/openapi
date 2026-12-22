@@ -852,6 +852,8 @@ enum ValidationErrorCode {
   access_token_destroy: "Токен доступа удален",
   kms_encrypt: "Данные зашифрованы",
   kms_decrypt: "Данные расшифрованы",
+  kms_key_migration_started: "Начат перенос ключей данных под новый ключ шифрования",
+  kms_key_migration_completed: "Завершён перенос ключей данных под новый ключ шифрования",
   audit_events_accessed: "Доступ к журналам аудита получен",
   company_chats_accessed: "Получен список всех чатов пространства",
   company_bots_accessed: "Получен список всех ботов пространства",
@@ -984,6 +986,12 @@ enum AuditEventKey {
 
   @doc("Данные расшифрованы")
   kms_decrypt: "kms_decrypt",
+
+  @doc("Начат перенос ключей данных под новый ключ шифрования")
+  kms_key_migration_started: "kms_key_migration_started",
+
+  @doc("Завершён перенос ключей данных под новый ключ шифрования")
+  kms_key_migration_completed: "kms_key_migration_completed",
 
   @doc("Доступ к журналам аудита получен")
   audit_events_accessed: "audit_events_accessed",
@@ -4685,7 +4693,7 @@ model CompanyBotResponse {
   webhook: CompanyBotWebhook;
 }
 
-@doc("Пустые детали. При: user_login (кроме входа по QR-коду), user_logout, user_2fa_fail, user_2fa_success, user_2fa_disabled, user_created, user_deleted, chat_created, message_created, reaction_created, reaction_deleted, thread_created, audit_events_accessed, company_chats_accessed, company_bots_accessed, exchange_disabled. У message_updated и message_deleted пустые детали могут прийти в записях до 7 ноября 2026 года включительно.")
+@doc("Пустые детали. При: user_login (кроме входа по QR-коду), user_logout, user_2fa_fail, user_2fa_success, user_2fa_disabled, user_created, user_deleted, chat_created, message_created, reaction_created, reaction_deleted, thread_created, audit_events_accessed, company_chats_accessed, company_bots_accessed, exchange_disabled, kms_key_migration_started, kms_key_migration_completed. У message_updated и message_deleted пустые детали могут прийти в записях до 7 ноября 2026 года включительно.")
 model AuditDetailsEmpty {}
 
 @doc("При: user_updated")
@@ -5252,19 +5260,19 @@ model AuditEvent {
   @example(AuditEventKey.user_login)
   event_key: AuditEventKey;
   
-  @doc("Идентификатор затронутой сущности")
+  @doc("Идентификатор затронутой сущности. У событий начала и завершения переноса ключей в этом поле один и тот же идентификатор переноса.")
   @example("98765")
   entity_id: string;
 
-  @doc("Тип затронутой сущности")
+  @doc("Тип затронутой сущности. У событий начала и завершения переноса ключей это EncryptionKeyMigration.")
   @example("User")
   entity_type: string;
 
-  @doc("Идентификатор пользователя, выполнившего действие. У событий user_role_changed, user_chat_join, user_chat_leave, user_added_to_tag и user_removed_from_tag это сотрудник, которого коснулось изменение, а кто его выполнил, приходит в `details`: в `initiator_id` или `inviter_id`.")
+  @doc("Идентификатор актора. При типе Company это идентификатор пространства. У событий user_role_changed, user_chat_join, user_chat_leave, user_added_to_tag и user_removed_from_tag это сотрудник, которого коснулось изменение, а кто его выполнил, приходит в `details`: в `initiator_id` или `inviter_id`.")
   @example("98765")
   actor_id: string;
 
-  @doc("Тип актора")
+  @doc("Тип актора. У событий смены ключа шифрования это User при запуске владельцем и Company при служебном запуске и завершении.")
   @example("User")
   actor_type: string;
 

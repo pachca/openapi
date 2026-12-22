@@ -3,6 +3,18 @@
   "version": "0.0.0",
   "description": "React для приложений Пачки: хуки поверх window.pachca и компоненты в дизайн-системе Пачки",
   "license": "MIT",
+  "homepage": "https://dev.pachca.com/guides/apps/components",
+  "keywords": [
+    "pachca",
+    "пачка",
+    "приложения пачки",
+    "создать приложение в пачке",
+    "custom apps",
+    "pachca apps",
+    "react",
+    "ui components",
+    "design system"
+  ],
   "type": "module",
   "exports": {
     ".": {

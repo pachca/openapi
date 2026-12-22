@@ -1,8 +1,22 @@
 {
   "name": "@pachca/create-app",
   "version": "0.0.0",
-  "description": "Новое приложение Пачки: простые заметки или готовый пример: npm create @pachca/app",
+  "description": "Создать приложение в Пачке одной командой, с нуля или из готового: таск-трекер, отпуска, CRM, заявки, опрос и другие",
   "license": "MIT",
+  "homepage": "https://dev.pachca.com/guides/apps/quickstart",
+  "keywords": [
+    "pachca",
+    "пачка",
+    "приложения пачки",
+    "создать приложение в пачке",
+    "custom apps",
+    "pachca apps",
+    "create-app",
+    "ai agent",
+    "task tracker",
+    "vacation calendar",
+    "crm"
+  ],
   "type": "module",
   "bin": {
     "create-app": "./dist/bin.js"

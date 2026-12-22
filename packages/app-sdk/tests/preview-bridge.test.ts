@@ -433,3 +433,13 @@ describe("аудитории функций", () => {
     expect(outsideAudience(["a", "b"], ["b"])).toBe(false);
   });
 });
+
+test("виджет: preview сообщает путь до неверной даты во вложенном блоке", async () => {
+  const events: PreviewEvent[] = [];
+  const note = async () => ({ blocks: [{ type: "grid", blocks: [{ type: "steps", items: [{}, { date: "2026-02-31" }] }] }] });
+  const preview = { data: { card: { note } } };
+  const { pachca } = createStandIn(preview as never, KINDS, { onEvent: (e) => void events.push(e) });
+  const message = expect.stringContaining("ответ.blocks[0].blocks[0].items[1].date: ожидается дата");
+  await expect(pachca.action(ref("card.note"), {})).rejects.toMatchObject({ code: "function_error", message });
+  expect(events).toContainEqual({ kind: "sample", name: "card.note", message });
+});

@@ -29,7 +29,7 @@ export interface StepItem {
   state: StepState;
   /** Кто согласует или делает */
   person?: StepPerson;
-  /** Когда: `YYYY-MM-DD` или `YYYY-MM-DDTHH:MM` */
+  /** Когда: `YYYY-MM-DD`, местное время `YYYY-MM-DDTHH:MM` или момент ISO с поясом */
   date?: string;
   /** Комментарий: причина отказа, замечание. Длинный обрезан до четырёх строк и весь виден в подсказке под указателем, на телефоне виден целиком */
   note?: ReactNode;
@@ -83,7 +83,7 @@ export function Steps({ ariaLabel: label, items, kind = "approval", className, s
         {items.map((item, index) => {
           const state: StepState = Object.hasOwn(words, item.state) ? item.state : "waiting";
           const date = item.date ? whenText(item.date) : "";
-          if (item.date && !date) warnOnce(`Steps: date шага «${item.title}» принимает «YYYY-MM-DD» или «YYYY-MM-DDTHH:MM», а получил «${item.date}». Дата не показана`);
+          if (item.date && !date) warnOnce(`Steps: date шага «${item.title}» принимает дату или дату со временем ISO 8601, а получил «${item.date}». Дата не показана`);
           return (
             <li key={index} className={cx("pui-steps-item", `pui-steps-${state}`)} aria-current={state === "current" ? "step" : undefined}>
               <span className="pui-steps-rail" aria-hidden="true">

@@ -277,11 +277,13 @@
               },
               {
                 "title": "Бухгалтерия",
-                "state": "current"
+                "state": "current",
+                "date": "2026-12-17T10:30:00.000Z"
               },
               {
                 "title": "Юрист",
-                "state": "skipped"
+                "state": "skipped",
+                "date": "2026-12-18T00:15:30+03:00"
               }
             ]
           }

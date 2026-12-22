@@ -1,5 +1,21 @@
 [
   {
+    "version": "2026.12.4",
+    "date": "22 декабря 2026",
+    "changes": [
+      {
+        "type": "+",
+        "command": "chats create-video-room-link",
+        "description": "`pachca chats create-video-room-link` создаёт ссылку на видеозвонок без привязки к чату"
+      },
+      {
+        "type": "+",
+        "command": "messages create",
+        "description": "Флаг `--widget` в командах `pachca messages create` и `pachca messages update` добавляет или заменяет виджет приложения"
+      }
+    ]
+  },
+  {
     "version": "2026.12.3",
     "date": "15 декабря 2026",
     "changes": [

@@ -23,6 +23,10 @@
       "status": { "state": "failed", "result": null, "error": { "code": "job_failed", "message": "Не удалось выполнить задание" }, "runAt": 1000, "finishedAt": 2000 }
     },
     {
+      "row": { "state": "failed", "result": null, "error": "Выполнение прервалось, работа могла успеть выполниться. Проверьте результат, прежде чем запускать снова", "errorCode": "interrupted", "runAt": 1000, "finishedAt": 2000 },
+      "status": { "state": "failed", "result": null, "error": { "code": "interrupted", "message": "Выполнение прервалось, работа могла успеть выполниться. Проверьте результат, прежде чем запускать снова" }, "runAt": 1000, "finishedAt": 2000 }
+    },
+    {
       "row": { "state": "canceled", "result": null, "error": null, "errorCode": null, "runAt": 1000, "finishedAt": 1500 },
       "status": { "state": "canceled", "result": null, "error": null, "runAt": 1000, "finishedAt": 1500 }
     }

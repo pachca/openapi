@@ -31,6 +31,8 @@ export interface BuiltFunction {
   pachca?: { bot?: readonly string[]; user?: readonly string[] };
   fetch?: readonly string[];
   calls?: readonly string[];
+  /** Срок выполнения в секундах у `job` и `internalAction`, без поля 30. */
+  timeout?: number;
   event?: string;
   webhook?: BuiltWebhook;
   /** JSON Schema результата (`returns`). */
@@ -92,6 +94,8 @@ const QUERY = new Set(["query", "internalQuery"]);
 const MUTATION = new Set(["mutation", "internalMutation"]);
 const BACKGROUND = new Set(["internalAction", "job", "webhook", "pachcaEvent"]);
 const INTERNAL = new Set(["internalQuery", "internalMutation", "internalAction"]);
+const WITH_TIMEOUT = new Set(["job", "internalAction"]);
+const TIMEOUT_MAX = 600;
 /** Что функция вида может вызывать через `calls`: запросы и мутации напрямую, остальное только планировщиком. */
 const CALLABLE: Record<string, ReadonlySet<string>> = {
   mutation: new Set(["mutation", "internalMutation", "action", "internalAction", "job"]),
@@ -250,6 +254,10 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
     const target = names[c];
     if (!target) out.push(`${fn}: calls: функции ${c} нет`);
     else if (!can.has(target.kind)) out.push(`${fn}: calls: ${f.kind} не может вызвать ${c} (${target.kind})`);
+  }
+  if (f.timeout !== undefined) {
+    if (!WITH_TIMEOUT.has(f.kind)) out.push(`${fn}: timeout бывает только у job и internalAction`);
+    else if (!Number.isInteger(f.timeout) || f.timeout < 1 || f.timeout > TIMEOUT_MAX) out.push(`${fn}: timeout: нужно целое число секунд от 1 до ${TIMEOUT_MAX}`);
   }
   if (f.kind === "webhook") out.push(...webhookProblems(fn, fn.slice(fn.lastIndexOf(".") + 1), f.webhook ?? {}));
   else if (f.webhook) out.push(`${fn}: настройки вебхука бывают только у webhook`);

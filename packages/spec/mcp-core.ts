@@ -1507,6 +1507,11 @@ export const TRUSTED_TEXT: Array<{ fields: string[]; why: string; secret?: boole
       'AuditDetailsDeviceAuthorizationDenied.client_id',
       'AuditDetailsOAuthAuthorizationGranted.client_id',
       'AuditDetailsOAuthAuthorizationRevoked.client_id',
+      'AuditDetailsAppVersionUploaded.app_id',
+      'AuditDetailsAppDeleted.app_id',
+      'AuditDetailsAppSecret.app_id',
+      'AuditDetailsAppDevicesGranted.app_id',
+      'AuditDetailsAppDeviceDisabled.app_id',
       'BotScopeCatalogGroup.id',
       'BotScopeCatalogItem.id',
       'BotScopeCatalogItem.group',
@@ -1601,10 +1606,12 @@ export const TRUSTED_TEXT: Array<{ fields: string[]; why: string; secret?: boole
       'AuditDetailsSearch.search_type',
       'AuditDetailsUserUpdated.changed_attrs',
       'AuditDetailsUserUpdated.context',
+      'AuditDetailsAppDevicesGranted.devices',
+      'AuditDetailsAppDeviceDisabled.device',
     ],
     why:
-      'Codes Pachca records itself: kinds, scopes, roles and field names. The address a request came from is taken from a ' +
-      'request header as sent, and stays wrapped.',
+      'Codes Pachca records itself: kinds, scopes, roles, devices and field names. The address a request came from is ' +
+      'taken from a request header as sent, and stays wrapped.',
   },
   {
     fields: [

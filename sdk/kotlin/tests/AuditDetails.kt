@@ -13,6 +13,11 @@
 
 package tests.auditdetails
 
+import com.pachca.sdk.AuditDetailsAppDeleted
+import com.pachca.sdk.AuditDetailsAppDeviceDisabled
+import com.pachca.sdk.AuditDetailsAppDevicesGranted
+import com.pachca.sdk.AuditDetailsAppSecret
+import com.pachca.sdk.AuditDetailsAppVersionUploaded
 import com.pachca.sdk.AuditDetailsBot
 import com.pachca.sdk.AuditDetailsBotScopesValue
 import com.pachca.sdk.AuditDetailsBotTokenUpdated
@@ -74,6 +79,32 @@ private val OLD_BOT_TOKEN_CREATED = event(
         """"access_token_preview":"cH5k...x7Qp","scopes":["messages:read","chats:read"]}""",
 )
 
+// The keys of a deleted app are a part of the keys of an uploaded version and of a secret.
+private val APP_VERSION_UPLOADED = event(
+    "8", "embedded_app_version_uploaded",
+    """{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","version":7}""",
+)
+
+private val APP_DELETED = event(
+    "9", "embedded_app_deleted",
+    """{"app_id":"k3x9q2m7a1bz","app_name":"Заявки"}""",
+)
+
+private val APP_SECRET_SET = event(
+    "10", "embedded_app_secret_set",
+    """{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","secret_name":"CRM_KEY"}""",
+)
+
+private val APP_DEVICES_GRANTED = event(
+    "11", "embedded_app_devices_granted",
+    """{"app_id":"k3x9q2m7a1bz","devices":["camera","microphone"]}""",
+)
+
+private val APP_DEVICE_DISABLED = event(
+    "12", "embedded_app_device_disabled",
+    """{"app_id":"k3x9q2m7a1bz","device":"camera"}""",
+)
+
 private fun check(condition: Boolean, message: String) {
     if (!condition) {
         System.err.println("audit details failed: $message")
@@ -82,7 +113,7 @@ private fun check(condition: Boolean, message: String) {
 }
 
 fun main() {
-    val page = """{"data":[$OLD_BOT_TOKEN_UPDATED,$BOT_TOKEN_UPDATED,$DLP,$CHAT_JOIN,$ACCESS_TOKEN_CREATED,$BOT_TOKEN_SCOPES_UPDATED,$OLD_BOT_TOKEN_CREATED],"meta":{"paginate":{"next_page":"eyJpZCI6NH0"}}}"""
+    val page = """{"data":[$OLD_BOT_TOKEN_UPDATED,$BOT_TOKEN_UPDATED,$DLP,$CHAT_JOIN,$ACCESS_TOKEN_CREATED,$BOT_TOKEN_SCOPES_UPDATED,$OLD_BOT_TOKEN_CREATED,$APP_VERSION_UPLOADED,$APP_DELETED,$APP_SECRET_SET,$APP_DEVICES_GRANTED,$APP_DEVICE_DISABLED],"meta":{"paginate":{"next_page":"eyJpZCI6NH0"}}}"""
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     server.createContext("/") { exchange ->
         val bytes = page.toByteArray()
@@ -96,7 +127,7 @@ fun main() {
     try {
         runBlocking {
             val events = client.security.getAuditEvents().data
-            check(events.size == 7, "the page keeps every record, got ${events.size}")
+            check(events.size == 12, "the page keeps every record, got ${events.size}")
             val old = events[0].details
             val change = ((old as? AuditDetailsBot)?.scopes as? AuditDetailsBotScopesValue.AuditDetailsTokenScopesChange)?.value
             check(
@@ -123,6 +154,31 @@ fun main() {
             check(
                 created is AuditDetailsBot && created.scopes == AuditDetailsBotScopesValue.StringList(listOf("messages:read", "chats:read")),
                 "an old bot_token_created decodes into AuditDetailsBot with scopes as a list, got $created",
+            )
+            val appUploaded = events[7].details
+            check(
+                appUploaded is AuditDetailsAppVersionUploaded && appUploaded.version == 7,
+                "embedded_app_version_uploaded decodes into AuditDetailsAppVersionUploaded, got $appUploaded",
+            )
+            val appDeleted = events[8].details
+            check(
+                appDeleted is AuditDetailsAppDeleted && appDeleted.appName == "Заявки",
+                "embedded_app_deleted decodes into AuditDetailsAppDeleted, got $appDeleted",
+            )
+            val appSecret = events[9].details
+            check(
+                appSecret is AuditDetailsAppSecret && appSecret.secretName == "CRM_KEY",
+                "embedded_app_secret_set decodes into AuditDetailsAppSecret, got $appSecret",
+            )
+            val devicesGranted = events[10].details
+            check(
+                devicesGranted is AuditDetailsAppDevicesGranted && devicesGranted.devices == listOf("camera", "microphone"),
+                "embedded_app_devices_granted decodes into AuditDetailsAppDevicesGranted, got $devicesGranted",
+            )
+            val deviceDisabled = events[11].details
+            check(
+                deviceDisabled is AuditDetailsAppDeviceDisabled && deviceDisabled.device == "camera",
+                "embedded_app_device_disabled decodes into AuditDetailsAppDeviceDisabled, got $deviceDisabled",
             )
             val written = kotlinx.serialization.json.Json.encodeToString(AuditDetailsBot.serializer(), old as AuditDetailsBot)
             check(

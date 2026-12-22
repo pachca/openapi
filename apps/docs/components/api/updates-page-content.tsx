@@ -7,7 +7,12 @@ import { MarkdownContent } from '@/components/api/markdown-content';
 import { UpdatesList } from '@/components/api/updates-list';
 import { getGuideData } from '@/lib/content-loader';
 import { getSectionTitle } from '@/lib/tabs-config';
-import { loadTimeline, groupTimelineByDate, formatDateRu } from '@/lib/updates-parser';
+import {
+  loadTimeline,
+  groupTimelineByDate,
+  formatDateRu,
+  PAST_UPDATE_NOTE,
+} from '@/lib/updates-parser';
 import { groupBySeason, getSeason, HOME_SEASON_LIMIT } from '@/lib/seasons';
 import type { NavigationItem } from '@/lib/openapi/types';
 import { notFound } from 'next/navigation';
@@ -115,6 +120,11 @@ export async function UpdatesPageContent(props: Variant) {
         <div className="mb-8">
           <MarkdownActions pageUrl={`/updates/${props.date}`} pageTitle={headline} />
         </div>
+        {newer && (
+          <div className="max-w-3xl">
+            <MarkdownContent content={PAST_UPDATE_NOTE} />
+          </div>
+        )}
         <UpdatesList dateGroups={[group]} anchored={false} flat />
       </StaticPageWrapper>
     );

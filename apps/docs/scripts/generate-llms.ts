@@ -124,6 +124,11 @@ function generateLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>>, sizes: B
     `[С чего начать](${SITE_URL}/guides/bots/overview.md#s-chego-nachat), для подключения агента — ` +
     `[Как подключить Пачку к агенту](${SITE_URL}/guides/ai-agents/overview.md).\n`;
   content +=
+    '- **Приложение внутри Пачки (бета):** таск-трекер, отпуска, CRM, заявки и другие инструменты со своим экраном. ' +
+    'Собирает его ИИ-агент с терминалом на компьютере, например Claude Code, Codex или Cursor, загружает владелец или администратор. ' +
+    'Кнопки «Создать приложение» в Пачке нет. Шаги, готовые примеры и что делать в чате без терминала — ' +
+    `[/guides/apps/llms.txt](${SITE_URL}/guides/apps/llms.txt).\n`;
+  content +=
     '- **Как пользоваться Пачкой:** справка для сотрудников и администраторов — ' +
     '[pachca.com/help-center](https://pachca.com/help-center), у каждой её страницы есть версия с `.md` ' +
     'в конце адреса. Идеи рабочих процессов и ботов — раздел «Сценарии» в ' +
@@ -611,6 +616,7 @@ function generateLibraryRules(): string {
 - Pachca plugin (MCP server and skills in one install): Claude Code — \`claude plugin marketplace add pachca/openapi --sparse .claude-plugin plugins\`, then \`claude plugin install pachca@pachca\`; Codex — \`codex plugin marketplace add pachca/openapi --sparse .agents/plugins --sparse plugins/pachca\`, then \`codex plugin add pachca@pachca\`; GitHub Copilot CLI and VS Code — \`copilot plugin marketplace add pachca/openapi\`, then \`copilot plugin install pachca@pachca\`; Cursor — \`agent plugin marketplace add https://github.com/pachca/openapi\`, then \`/plugin\` in an agent session, with a personal token in the \`PACHCA_TOKEN\` environment variable
 - MCP access: there is no separate MCP permission. Connecting is decided by the same two workspace settings as API access: by default personal tokens and browser sign-in are open to admins only, while bots are created by employees too, so an employee can connect an agent with their bot's token. Full rule (Russian): ${SITE_URL}/api/authorization.md#kto-mozhet-sozdavat-tokeny, for admins: ${SITE_URL}/guides/agents-access.md
 - Ways to work with Pachca: the REST API and SDKs for your own service, bot or CI, an incoming webhook for notifications without code, the CLI for scripts and agents with a terminal, the n8n node, the MCP server for agent apps and a bot for an agent that is called in Pachca chats. Which to pick for an integration (Russian): ${SITE_URL}/guides/bots/overview.md, for connecting an agent: ${SITE_URL}/guides/ai-agents/overview.md
+- Custom apps inside Pachca (beta): a team tool with its own screens, database and bot, such as a task tracker, a time-off calendar, a CRM or requests with approval. An AI agent with a terminal on a computer (Claude Code, Codex, Cursor) builds it from one of eleven ready-made apps: \`npm create @pachca/app@latest <folder> -- --from <name>\`, then a workspace owner or administrator uploads it. A chat without a terminal cannot build an app, and Pachca has no Install or Create app button. Catalog with prompts: https://pachca.com/en/custom-apps/catalog.md. Steps for an agent (Russian): ${SITE_URL}/guides/apps/llms.txt, ready-made apps: ${SITE_URL}/guides/apps/examples.md, first app: ${SITE_URL}/guides/apps/quickstart.md, limits: ${SITE_URL}/guides/apps/capabilities.md. The Apps section is enabled on request: https://pachca.com/en/custom-apps
 - What a token may do also follows the current role of its owner, checked on every request — lowering the role starts returning 403 without touching the token
 - TypeScript SDK: \`const client = new PachcaClient("YOUR_TOKEN")\`
 - Python SDK: \`client = PachcaClient("YOUR_TOKEN")\`
@@ -2463,6 +2469,16 @@ function generateAppsSectionLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>
     'Каждая ссылка ведёт на `.md` (или добавь `Accept: text/markdown`).\n\n';
   c += `[Родительский индекс](${SITE_URL}/llms.txt)\n\n`;
 
+  c += '## Если у тебя нет терминала\n\n';
+  c +=
+    'Приложение собирает агент с терминалом на компьютере человека, например Claude Code, Codex или Cursor. ' +
+    'Проверь себя: запусти `node --version`. Если запустить команду нечем, ты в обычном чате без терминала. Скажи об этом сразу и не пиши код приложения: собрать и загрузить его отсюда нельзя. ' +
+    'Помоги описать задачу: кто пользуется, кто что видит и меняет, какие поля и этапы, о чём пишет бот. ' +
+    'Потом дай готовое задание, которое человек вставит в агента с терминалом или передаст коллеге. ' +
+    `Каталог с экранами и промптами: [pachca.com/custom-apps/catalog](https://pachca.com/custom-apps/catalog.md). ` +
+    'Не придумывай того, чего в Пачке нет: кнопки «Установить», кнопки «Создать приложение» и встроенного чата, который собирает приложения. ' +
+    'Загружает приложение владелец или администратор пространства, а раздел «Приложения» включают по запросу на https://pachca.com/custom-apps.\n\n';
+
   c += '## С чего начать агенту\n\n';
   c +=
     '0. Путь от просьбы до приложения у коллег ведёт скилл pachca-apps, экраны скилл pachca-apps-design. ' +
@@ -2472,7 +2488,8 @@ function generateAppsSectionLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>
     `Поставить их можно командой \`npx skills add ${SITE_URL} -g -a <программа> -y\`.\n`;
   c += `1. Сверь задачу с [Возможности и ограничения](${SITE_URL}/guides/apps/capabilities.md) до кода.\n`;
   c +=
-    '2. Выбери готовое приложение по главному экрану: канбан, календарь, опрос, доска со стикерами или заявки с согласованием. ' +
+    '2. Выбери готовое приложение по главному экрану: таск-трекер, отпуска, дашборд, дежурства, CRM, ' +
+    'заявки с согласованием, онбординг, бронь переговорок, опрос, закупки или доска. ' +
     'Какие есть и что делают — ' +
     `[Готовые приложения](${SITE_URL}/guides/apps/examples.md).\n`;
   c +=

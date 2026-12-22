@@ -35,7 +35,7 @@ export async function generateMetadata({
   const ogImage = `/internal/og?type=guide&slug=${slugPath}`;
 
   return {
-    title: { absolute: `${baseTitle} | Руководство разработчика` },
+    title: { absolute: `${baseTitle} | Пачка для разработчиков` },
     description,
     alternates: {
       canonical: pageUrl,

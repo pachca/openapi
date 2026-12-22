@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import fixture from '../contract/pachca-transport.json' with { type: 'json' };
-import { pachcaClient, withDeclarations, type PachcaTransport, type TransportCall } from '../src/client.ts';
+import { declaredCtx, pachcaClient, withDeclarations, type PachcaTransport, type TransportCall } from '../src/client.ts';
 import { PachcaError } from '../src/pachca.ts';
 import { same } from './contract.ts';
 
@@ -88,4 +88,57 @@ test('ответ Пачки с ошибкой у файловых методов
   };
   const e = (await (pachcaClient(t, 'bot', fixture.scopes.bot, 'read').uploadFile as (f: string) => Promise<unknown>)('x').catch((x: unknown) => x)) as PachcaError;
   expect([e instanceof PachcaError, e.status, e.code, e.message]).toStrictEqual([true, 403, 'forbidden', 'нельзя']);
+});
+
+describe('расписания и ctx.run', () => {
+  const ref = (name: string) => ({ _name: name });
+  /** ctx функции `m.f` и вызовы планировщика, которые дошли до платформы. */
+  function scheduler(kind: string, calls: string[] = [], run?: unknown) {
+    const sent: [string, ...unknown[]][] = [];
+    const methods = ['runAfter', 'runAt', 'cancel', 'create', 'update', 'pause', 'resume', 'remove'];
+    const raw = {
+      actor: null, app: { id: 'a', url: 'u' }, run,
+      scheduler: Object.fromEntries(methods.map((m) => [m, (...a: unknown[]) => (sent.push([m, ...a]), Promise.resolve(1))])),
+    };
+    const ctx = declaredCtx('m.f', { kind, calls } as Parameters<typeof declaredCtx>[1], raw as unknown as Parameters<typeof declaredCtx>[2]) as any;
+    return { ctx, sent };
+  }
+  const every = { minutes: 5 };
+
+  test('create передаёт расписание целиком, функция из calls', async () => {
+    const { ctx, sent } = scheduler('mutation', ['m.a']);
+    await ctx.scheduler.create({ name: 'digest-1', title: 'Сводка', run: ref('m.a'), args: { n: 1 }, every, missed: 'last' });
+    expect(sent).toEqual([['create', { name: 'digest-1', title: 'Сводка', run: { _name: 'm.a' }, args: { n: 1 }, every, missed: 'last' }]]);
+  });
+  test('create и update с функцией не из calls: undeclared, до платформы не доходит', () => {
+    const { ctx, sent } = scheduler('mutation', ['m.a']);
+    expect(() => ctx.scheduler.create({ name: 's', run: ref('m.b'), args: {}, every })).toThrow(expect.objectContaining({ code: 'undeclared' }));
+    expect(() => ctx.scheduler.create({ name: 's', args: {}, every })).toThrow(expect.objectContaining({ code: 'undeclared' }));
+    expect(() => ctx.scheduler.update(1, { run: ref('m.b'), args: {} })).toThrow(expect.objectContaining({ code: 'undeclared' }));
+    expect(sent).toEqual([]);
+  });
+  test('update без run меняет остальное, с run передаёт проверенную ссылку', async () => {
+    const { ctx, sent } = scheduler('mutation', ['m.a']);
+    await ctx.scheduler.update(1, { title: null, every });
+    await ctx.scheduler.update(1, { run: ref('m.a'), args: { n: 2 } });
+    expect(sent).toEqual([['update', 1, { title: null, every }], ['update', 1, { run: { _name: 'm.a' }, args: { n: 2 } }]]);
+    expect('run' in (sent[0]![2] as object)).toBe(false);
+  });
+  test('методы по номеру: с calls доходят, без calls undeclared', async () => {
+    const some = scheduler('internalAction', ['m.a']);
+    for (const m of ['pause', 'resume', 'remove']) await some.ctx.scheduler[m](7);
+    expect(some.sent).toEqual([['pause', 7], ['resume', 7], ['remove', 7]]);
+    const none = scheduler('internalAction');
+    for (const m of ['update', 'pause', 'resume', 'remove']) expect(() => none.ctx.scheduler[m](7, {}), m).toThrow(expect.objectContaining({ code: 'undeclared' }));
+    expect(none.sent).toEqual([]);
+  });
+  test('ctx.run: запуск из очереди как есть, без него и у виджета null, у запроса поля нет', () => {
+    const run = { id: 5, runAt: 1000, startedAt: 1200, schedule: { id: 2, name: 'morning', timezone: 'Europe/Moscow' } };
+    for (const kind of ['mutation', 'internalMutation', 'action', 'internalAction', 'job', 'webhook', 'pachcaEvent']) {
+      expect(scheduler(kind, [], run).ctx.run, kind).toEqual(run);
+      expect(scheduler(kind).ctx.run, kind).toBeNull();
+    }
+    expect(scheduler('widget', [], run).ctx.run).toBeNull();
+    for (const kind of ['query', 'internalQuery']) expect('run' in scheduler(kind, [], run).ctx, kind).toBe(false);
+  });
 });

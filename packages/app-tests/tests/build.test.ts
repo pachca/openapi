@@ -133,3 +133,44 @@ test('приложение без фронта: страница-заглушк�
   expect(readdirSync(join(dir, 'dist/static'))).toEqual(['index.html']);
   expect(readFileSync(join(dir, 'dist/static/index.html'), 'utf8')).toContain('Приложение работает в чате');
 });
+
+describe('расписания из кода', () => {
+  const CLEAN = 'export const clean = internalMutation({ docs: "Убирает старое", args: {}, handler: async () => {} });\n';
+  const withPlans = (name: string, code: string) => {
+    const dir = copy('reference', name);
+    writeFileSync(join(dir, 'server/plans.ts'), `import { cron, internalMutation } from "../_generated/server";\n${CLEAN}${code}`);
+    return dir;
+  };
+
+  test('app.json, schedules: время и функция, интервал в минутах, missed только last; среди функций расписаний нет', async () => {
+    const dir = withPlans(
+      'build-schedules',
+      'export const cleanup = cron({ docs: "Каждые шесть часов", run: "plans.clean", args: {}, every: { hours: 6 }, missed: "last" });\n' +
+        'const nightly = cron({ docs: "Раз в сутки", run: "plans.clean", args: {}, every: { minutes: 1440 }, missed: "skip" });\nexport { nightly as night };\n'
+    );
+    await build(dir, { log: () => {} });
+    const { schedules, functions } = json(dir, 'app.json');
+    expect(schedules).toEqual({
+      hourly: { docs: 'Отметка в начале каждого часа', run: 'items.tick', args: { n: 1 }, cron: '0 * * * *', timezone: 'Europe/Moscow' },
+      cleanup: { docs: 'Каждые шесть часов', run: 'plans.clean', args: {}, every: 360, missed: 'last' },
+      night: { docs: 'Раз в сутки', run: 'plans.clean', args: {}, every: 1440 },
+    });
+    expect(Object.keys(functions).filter((f) => /hourly|cleanup|night/.test(f))).toEqual([]);
+  });
+
+  test('проверочная копия: расписания на паузе', async () => {
+    const dir = copy('reference', 'build-schedules-staging');
+    await build(dir, { mode: 'staging', log: () => {} });
+    expect(json(dir, 'app.json').schedules.hourly.paused).toBe(true);
+    await build(dir, { log: () => {} });
+    expect(json(dir, 'app.json').schedules.hourly).not.toHaveProperty('paused');
+  });
+
+  test('расписание без таблиц, вебхуков и событий: база нужна', async () => {
+    const dir = withPlans('build-schedules-db', 'export const cleanup = cron({ docs: "Каждый час", run: "plans.clean", args: {}, every: { hours: 1 } });\n');
+    writeFileSync(join(dir, 'schema.ts'), 'import { defineSchema } from "@pachca/app-sdk/server";\n\nexport default defineSchema({});\n');
+    rmSync(join(dir, 'server/items.ts'));
+    await build(dir, { log: () => {} });
+    expect(json(dir, 'app.json')).toMatchObject({ db: true, schedules: { cleanup: { every: 60 } } });
+  });
+});

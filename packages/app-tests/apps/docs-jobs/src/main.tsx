@@ -5,6 +5,7 @@ import { Letter } from "./Letter";
 import { Invoices } from "./Invoices";
 import { Queue } from "./Queue";
 import { Reminder } from "./Reminder";
+import { Schedules } from "./Schedules";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(
@@ -12,6 +13,9 @@ createRoot(document.getElementById("root")!).render(
     <Letter />
     <Invoices />
     <Reminder />
+    <Boundary>
+      <Schedules />
+    </Boundary>
     <Boundary>
       <Queue />
     </Boundary>

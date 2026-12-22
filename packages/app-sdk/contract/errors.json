@@ -45,6 +45,13 @@
     "_comment": "Код упавшего задания без AppError. AppError (4xx) доходит своим кодом.",
     "failed": "job_failed"
   },
+  "schedule": {
+    "_comment": "Отказы ctx.scheduler.create, update, pause, resume и remove, в коде функции это Error с полем code. bad_schedule: выражение, пояс, интервал, missed, имя или название не подходят, есть as, у resume нет функции расписания или не подходят его аргументы. schedule_exists: имя занято расписанием с другими параметрами. schedule_in_code: расписание объявлено в коде (cron), update и remove его не меняют. schedule_limit: созданных расписаний больше 100 или они запускаются чаще 600 раз в час. Коды строк _scheduled у запусков, которых не было: missed, overlap, paused, removed.",
+    "bad_schedule": 400,
+    "schedule_exists": 409,
+    "schedule_in_code": 409,
+    "schedule_limit": 422
+  },
   "pachca": {
     "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет скоупа в объявлении функции (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
     "scope_missing": 403,

@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
-import { artifactProblems, builtDb, type BuiltApp } from '../app.js';
+import { artifactProblems, builtDb, scheduleArgsProblems, type BuiltApp } from '../app.js';
 import { PROTOCOL } from '../protocol.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { compilerOptions, isFile, tscBin, walk } from './files.js';
@@ -71,8 +71,8 @@ ${imports}
 /** Имена функций приложения для calls: "модуль.функция". */
 export type FunctionName = FunctionNames<${typeOf}>;
 
-/** Строители функций: ctx по объявлениям функции (db, files, pachca, fetch, calls). */
-export const { query, mutation, action, internalQuery, internalMutation, internalAction, webhook, pachcaEvent, job, widget } =
+/** Строители функций: ctx по объявлениям функции (db, files, pachca, fetch, calls). cron это расписание функции. */
+export const { query, mutation, action, internalQuery, internalMutation, internalAction, webhook, pachcaEvent, job, widget, cron } =
   createFunctions<typeof schema, PachcaApi, FunctionName>();
 
 /** ctx хелпера: только то, что он объявил. Функция без этих прав его не вызовет. */
@@ -103,6 +103,7 @@ const isFunction = (v: unknown): v is Def =>
 const isConnection = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "connection";
 const isConnector = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "connector";
 const isAudience = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "audience";
+const isSchedule = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "cron";
 const all = Object.entries(modules).flatMap(([m, mod]) => Object.entries(mod).map(([n, v]) => [m + "." + n, v] as const));
 
 export const functions = Object.fromEntries(all.filter((e): e is readonly [string, Def] => isFunction(e[1])).map(([n, v]) => [n, withDeclarations(n, v)]));
@@ -115,6 +116,9 @@ export const connectors = Object.fromEntries(all.filter(([, v]) => isConnector(v
 
 /** Аудитории, экспортированные модулями: имя аудитории это имя экспорта. */
 export const audiences = all.filter(([, v]) => isAudience(v));
+
+/** Расписания (cron), экспортированные модулями: имя расписания это имя экспорта. */
+export const schedules = all.filter(([, v]) => isSchedule(v));
 `
   );
   return problems;
@@ -146,15 +150,15 @@ function missingFile(dir: string): string | null {
   return null;
 }
 
-/** Что сборка читает из кода, кроме самого бандла: функции, подключения, коннекторы, схема и хосты фронта. */
+/** Что сборка читает из кода, кроме самого бандла: функции, расписания, подключения, коннекторы, схема и хосты фронта. */
 interface Analyzed {
   intro: Introspected;
   tables: Record<string, unknown>;
-  /** `app.json` без версий: функции, аудитории, подключения, коннекторы, хосты фронта, база. */
+  /** `app.json` без версий: функции, аудитории, расписания, подключения, коннекторы, хосты фронта, база. */
   app: BuiltApp & { functions: Record<string, FunctionInfo> };
 }
 
-async function analyze(dir: string, tmp: string, define: Record<string, string>, inputs?: string[]): Promise<Analyzed> {
+async function analyze(dir: string, tmp: string, mode: string, define: Record<string, string>, inputs?: string[]): Promise<Analyzed> {
   const intro = await introspect(dir, tmp, define);
   const schemaMod = await nodeBundle(dir, join(dir, 'schema.ts'), join(tmp, 'schema.mjs'), define, inputs);
   if (!isObject(schemaMod.default) || !isObject(schemaMod.default.tables)) throw new BuildError(NO_SCHEMA);
@@ -185,10 +189,14 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
     device = names.map(String);
     if (device.length === 0) throw new BuildError('device.ts ничего не открывает: укажите camera, geolocation или microphone, либо удалите файл');
   }
-  const db = builtDb(intro.functions, Object.keys(tables));
+  // У копии свой бот, но чаты и сервисы настоящие: её расписания появляются на паузе
+  const schedules =
+    mode === 'production' ? intro.schedules : Object.fromEntries(Object.entries(intro.schedules).map(([n, s]) => [n, { ...s, paused: true }]));
+  const db = builtDb(intro.functions, Object.keys(tables), schedules);
   const app = {
     db,
     ...(Object.keys(intro.audiences).length ? { audiences: intro.audiences } : {}),
+    ...(Object.keys(schedules).length ? { schedules } : {}),
     ...(Object.keys(intro.connections).length ? { connections: intro.connections } : {}),
     ...(Object.keys(intro.connectors).length ? { connectors: intro.connectors } : {}),
     ...(browser?.length ? { browser } : {}),
@@ -199,7 +207,7 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
 }
 
 function analyzedProblems(a: Analyzed): string[] {
-  return [...a.intro.problems, ...artifactProblems(a.app, Object.keys(a.tables))];
+  return [...a.intro.problems, ...artifactProblems(a.app, Object.keys(a.tables)), ...scheduleArgsProblems(a.app)];
 }
 
 function analyzedWarnings(a: Analyzed): string[] {
@@ -264,7 +272,8 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   if (missing) return { ok: false, problems: [missing] };
   const problems = generate(dir);
   const warnings = [...publicWarnings(dir), ...styleWarnings(dir)];
-  const define = await envDefine(dir, options.mode ?? 'production');
+  const mode = options.mode ?? 'production';
+  const define = await envDefine(dir, mode);
   const tmp = join(dir, '_generated', '.check');
   let functions: Record<string, FunctionInfo> | undefined;
   try {
@@ -278,12 +287,12 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
       warnings.push(...(await globalFetchWarnings(dir, inputs)));
       const lint = await lintSources(dir, inputs);
       problems.push(...lint.problems);
-      await analyze(dir, tmp, define)
+      await analyze(dir, tmp, mode, define)
         .then((a) => {
           functions = a.intro.functions;
           problems.push(...analyzedProblems(a));
           const declared = [lint.usage, a.intro.functions, a.intro.connectors] as const;
-          warnings.push(...analyzedWarnings(a), ...usageWarnings(...declared), ...scheduledActorWarnings(...declared));
+          warnings.push(...analyzedWarnings(a), ...usageWarnings(...declared), ...scheduledActorWarnings(...declared, a.intro.schedules));
         })
         .catch((e: unknown) => problems.push((e as Error).message));
     }
@@ -348,7 +357,7 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
   try {
     problems.push(...(await strayModules(dir, Object.keys(server.metafile.inputs))));
     if (problems.length) throw new BuildError(problems.join('\n'));
-    const a = await analyze(dir, tmp, define, inputs);
+    const a = await analyze(dir, tmp, mode, define, inputs);
     const refused = analyzedProblems(a);
     if (refused.length) throw new BuildError(refused.join('\n'));
     const functions = a.intro.functions;
@@ -405,7 +414,7 @@ const writeJson = (file: string, value: unknown) => writeFileSync(file, `${JSON.
 
 export interface Artifact {
   code: string;
-  /** `dist/app.json`: версии протокола и SDK, база, аудитории, подключения, коннекторы, хосты фронта и функции с объявлениями. */
+  /** `dist/app.json`: версии протокола и SDK, база, аудитории, расписания, подключения, коннекторы, хосты фронта и функции с объявлениями. */
   app: Record<string, unknown> & { functions: Record<string, FunctionInfo> };
   schema: { tables: Record<string, unknown> };
   static: Record<string, string>;

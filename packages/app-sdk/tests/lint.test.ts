@@ -9,7 +9,7 @@ import type { BuiltConnector, BuiltFunction } from '../src/app.ts';
 const root = fileURLToPath(new URL('./.lint/', import.meta.url));
 let n = 0;
 
-const HEAD = 'import { audience, connection, connector, v } from "@pachca/app-sdk/server";\nimport { api, internal } from "../_generated/api";\nimport { query, mutation, action, internalAction, webhook, type Ctx } from "../_generated/server";\n';
+const HEAD = 'import { audience, connection, connector, v } from "@pachca/app-sdk/server";\nimport { api, internal } from "../_generated/api";\nimport { query, mutation, action, internalAction, webhook, cron, type Ctx } from "../_generated/server";\n';
 
 /** Линтер на server/m.ts с шапкой импортов и другими файлами приложения (`other`: путь → код). */
 async function lint(code: string, head = HEAD, other: Record<string, string> = {}) {
@@ -55,6 +55,15 @@ describe('отклоняет', () => {
     ['ссылка из _generated в audiences', 'export const q = query({ docs: "x", callers: { ui: true }, audiences: [api], args: {}, handler: async () => 1 });', /audiences это список аудиторий/],
     ['описание аудитории не литералом', 'const d = "x";\nexport const p = audience({ name: "П", docs: d });', /audience\(\{ name, docs \}\) только литералом/],
     ['аудитория не экспортом', 'export const all = [audience({ name: "П", docs: "x" })];', /аудиторию объявляйте экспортом/],
+    ['время расписания из переменной', 'const time = "0 9 * * *";\nexport const morning = cron({ docs: "x", run: "m.a", args: {}, cron: time, timezone: "UTC" });', /cron\(\{\.\.\.\}\) только литералами/],
+    ['аргументы расписания вызовом', 'export const morning = cron({ docs: "x", run: "m.a", args: { at: Date.now() }, every: { hours: 1 } });', /cron\(\{\.\.\.\}\) только литералами/],
+    ['расписание со spread', 'const time = { every: { hours: 1 } } as const;\nexport const morning = cron({ docs: "x", run: "m.a", args: {}, ...time });', /cron\(\{\.\.\.\}\) только литералами/],
+    ['расписание не экспортом', 'const morning = cron({ docs: "x", run: "m.a", args: {}, every: { hours: 1 } });\nvoid morning;', /расписание объявляйте экспортом модуля server\//],
+    ['расписание в списке', 'export const all = [cron({ docs: "x", run: "m.a", args: {}, every: { hours: 1 } })];', /расписание объявляйте экспортом модуля server\//],
+    ['cron под псевдонимом', 'const every = cron;\nexport const morning = every({ docs: "x", run: "m.a", args: {}, every: { hours: 1 } });', /вызывайте cron\(\{…\}\) прямо/],
+    ['create с расписанием из переменной', 'export const m = mutation({ docs: "x", calls: ["m.a"], args: {}, handler: async (ctx) => { const s = { name: "s", run: internal.m.a, args: {}, every: { hours: 1 } } as const; return ctx.scheduler.create(s); } });', /run в ctx\.scheduler\.create только ссылкой прямо в вызове/],
+    ['create с функцией из переменной', 'export const m = mutation({ docs: "x", calls: ["m.a"], args: {}, handler: async (ctx) => { const run = internal.m.a; return ctx.scheduler.create({ name: "s", run, args: {}, every: { hours: 1 } }); } });', /run в ctx\.scheduler\.create только ссылкой прямо в вызове/],
+    ['update с функцией из переменной', 'const r = internal.m.a;\nexport const m = mutation({ docs: "x", calls: ["m.a"], args: { id: v.number() }, handler: async (ctx, a) => ctx.scheduler.update(a.id as never, { run: r, args: {} }) });', /run в ctx\.scheduler\.update только ссылкой прямо в вызове/],
     ['импорт SDK в fetch', 'export const a = action({ docs: "x", callers: { ui: true }, fetch: [v], args: {}, handler: async () => 1 });', /fetch это список хостов/],
   ];
   test.each(bad)('%s', async (_, code, re) => {
@@ -90,6 +99,11 @@ describe('отклоняет', () => {
     const r = await lint('import { mail } from "./nowhere";\nexport const a = action({ docs: "x", callers: { ui: true }, fetch: [mail], args: {}, handler: async () => 1 });');
     expect(r.problems.join('\n')).toMatch(/mail не подключение/);
   });
+  test('расписание в файле вне модулей server/', async () => {
+    const file = 'import { cron } from "../../_generated/server";\nexport const morning = cron({ docs: "x", run: "m.a", args: {}, every: { hours: 1 } });\n';
+    const r = await lint('', HEAD, { 'server/lib/plan.ts': file });
+    expect(r.problems.join('\n')).toMatch(/server\/lib\/plan\.ts.*расписание объявляйте экспортом модуля server\//);
+  });
   test('строители через import * as', async () => {
     const r = await lint('export const q = s.query({ docs: "x", callers: { ui: true }, args: {}, handler: async () => 1 });', 'import * as s from "../_generated/server";\n');
     expect(r.problems.join('\n')).toMatch(/вызывайте query\(\{…\}\) прямо/);
@@ -108,6 +122,10 @@ describe('принимает', () => {
     // ctx хелперу без типа Ctx<…> линтер не проверяет: его цель меньше ошибок, а не безопасность. Обращение хелпера
     // к необъявленному отклонит обёртка ctx в сборке (undeclared), а предупреждений о лишнем у функции нет (escaped)
     ['ctx хелперу без типа', 'function h(c: any) { return c.db.query("other").collect(); }\nexport const q = query({ docs: "x", callers: { ui: true }, db: { read: ["notes"] }, args: {}, handler: async (ctx) => h(ctx) });'],
+
+    ['расписание экспортом и отдельным export', 'export const morning = cron({ docs: "x", run: "m.a", args: { chatId: 198, tags: ["a", null] }, cron: "0 9 * * 1-5", timezone: "Europe/Moscow", missed: "last" });\nconst nightly = cron({ docs: "x", run: "m.a", args: {}, every: { hours: 24 } });\nexport { nightly as night };'],
+    ['время расписания из переменной в create', 'export const m = mutation({ docs: "x", calls: ["m.a"], args: { h: v.number() }, handler: async (ctx, a) => { const time = { cron: `0 ${a.h} * * *`, timezone: "UTC" }; return ctx.scheduler.create({ name: "s", run: internal.m.a, args: {}, ...time }); } });'],
+    ['ctx.run значением', 'export const a = action({ docs: "x", args: {}, handler: async (ctx) => { const run = ctx.run; return run?.runAt ?? ctx.run?.startedAt; } });'],
 
     ['ссылки api и internal', 'export const a = action({ docs: "x", callers: { ui: true }, calls: ["m.q", "m.m"], args: {}, handler: async (ctx) => { await ctx.runQuery(api.m.q, {}); await ctx.scheduler.runAfter(0, internal.m.m, {}); } });'],
   ];
@@ -191,6 +209,15 @@ describe('предупреждает о лишнем в объявлении', (
     const w = await warn('export const f = mutation({ docs: "x", calls: ["m.a"], args: {}, handler: async (ctx) => { await ctx.scheduler.runAt(0, internal.m.a, {}); } });', { kind: 'mutation', calls: ['m.a'] });
     expect(w).toEqual([]);
   });
+  const manages = (call: string) => warn(`export const f = mutation({ docs: "x", calls: ["m.a", "m.b"], args: { id: v.number() }, handler: async (ctx, a) => { ${call} } });`, { kind: 'mutation', calls: ['m.a', 'm.b'] });
+  test('scheduler.create использует только свою функцию', async () => {
+    expect(await manages('await ctx.scheduler.create({ name: "s", run: internal.m.a, args: {}, every: { hours: 1 } });')).toEqual(['m.f: calls m.b объявлено, но не используется: уберите из объявления']);
+  });
+  test('методы по номеру: чьё расписание, из кода не видно, о calls не предупреждает', async () => {
+    for (const call of ['pause(a.id as never)', 'resume(a.id as never)', 'remove(a.id as never)', 'update(a.id as never, { title: "x" })', 'update(a.id as never, { run: internal.m.a, args: {} })']) {
+      expect(await manages(`await ctx.scheduler.${call};`), call).toEqual([]);
+    }
+  });
   test('адрес не виден из кода: о хостах не предупреждает', async () => {
     const w = await warn('export const f = action({ docs: "x", fetch: ["a.example.com"], args: { u: v.string() }, handler: async (ctx, a) => ctx.fetch(a.u as never) });', { kind: 'action', fetch: ['a.example.com'] });
     expect(w).toEqual([]);
@@ -248,5 +275,16 @@ describe('предупреждает о сотруднике в планиров
   test('действие без сотрудника и одна отмена задания: без предупреждений', async () => {
     expect(await warn(after, { kind: 'action', pachca: { bot: ['messages:create'] }, fetch: ['cdn.example.com'] })).toEqual([]);
     expect(await warn(plan('await ctx.scheduler.cancel("1" as never);'), { kind: 'action', fetch: ['sentry.example.com'] })).toEqual([]);
+  });
+  test('расписание, созданное во время работы', async () => {
+    const create = plan('await ctx.scheduler.create({ name: "s", run: api.m.a, args: {}, every: { hours: 1 } });');
+    expect(await warn(create, { kind: 'action', pachca: { user: ['chats:read'] } })).toEqual([
+      'm.f: ставит в очередь m.a, а ей нужен сотрудник (pachca.user): в задании его нет, такие запросы откажут',
+    ]);
+  });
+  test('расписание из кода', () => {
+    const functions: Record<string, BuiltFunction> = { 'm.a': { kind: 'action', pachca: { user: ['chats:read'] }, fetch: ['sentry.example.com'] }, 'm.b': { kind: 'internalAction' } };
+    const w = scheduledActorWarnings(new Map(), functions, connectors, { morning: { run: 'm.a', every: 60 }, night: { run: 'm.b', every: 60 } });
+    expect(w).toEqual(['расписание morning: запускает m.a, а ей нужен сотрудник (pachca.user, коннектор sentry): в запуске по расписанию его нет, такие запросы откажут']);
   });
 });

@@ -180,6 +180,45 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls:
     );
     expect(p).toContain('аудитория editors уже объявлена в другом модуле');
   });
+  // Расписания: значение читается из собранного кода, поэтому отказы сборки проверяются на приложении целиком
+  const plans = (name: string, code: string) =>
+    reference(name, (d) => writeFileSync(join(d, 'server/plans.ts'), `import { cron } from "../_generated/server";\n${code}\n`));
+  test('расписание под двумя именами', async () => {
+    const p = await reference('check-schedule-alias', (d) => patch(d, 'server/items.ts', 'export const send = job({', 'export const again = hourly;\n\nexport const send = job({'));
+    expect(p).toMatch(/расписание уже экспортировано как (hourly|again)/);
+  });
+  test('одно имя расписания в двух модулях', async () => {
+    const p = await plans('check-schedule-twice', 'export const hourly = cron({ docs: "Ещё", run: "items.tick", args: { n: 2 }, every: { hours: 1 } });');
+    expect(p).toContain('расписание hourly уже объявлено в другом модуле: имя расписания одно на приложение');
+  });
+  test('расписание не литералом', async () => {
+    const p = await plans('check-schedule-value', 'const zone = "UTC";\nexport const night = cron({ docs: "Ночью", run: "items.tick", args: { n: 2 }, cron: "0 3 * * *", timezone: zone });');
+    expect(p).toContain('cron({...}) только литералами');
+  });
+  test('расписание не экспортом: не исчезает молча', async () => {
+    const p = await plans('check-schedule-local', 'const night = cron({ docs: "Ночью", run: "items.tick", args: { n: 2 }, every: { hours: 24 } });\nvoid night;');
+    expect(p).toContain('расписание объявляйте экспортом модуля server/');
+  });
+  test('аргументы расписания по схеме функции', async () => {
+    const p = await plans('check-schedule-args', 'export const night = cron({ docs: "Ночью", run: "items.tick", args: { n: "2", day: 1 }, every: { hours: 24 } });');
+    expect(p).toContain('расписание night: args: n: ожидается number, получено string');
+    expect(p).toContain('расписание night: args: day: лишнее поле');
+  });
+  test('время расписания, которого не бывает', async () => {
+    const p = await plans('check-schedule-time', 'export const night = cron({ docs: "Ночью", run: "items.tick", args: { n: 2 }, cron: "0 3 31 2 *", timezone: "MSK" });');
+    expect(p).toContain('расписание night: cron: такой даты не бывает');
+    expect(p).toContain('расписание night: timezone: "MSK": нужно название вида Europe/Moscow или UTC');
+  });
+  test('расписание функции, которой нужен сотрудник: предупреждение, check проходит', async () => {
+    const dir = copy('reference', 'check-schedule-actor');
+    writeFileSync(join(dir, 'server/plans.ts'), 'import { cron } from "../_generated/server";\nexport const night = cron({ docs: "Ночью", run: "items.issues", args: {}, every: { hours: 24 } });\n');
+    expect(await checked(dir)).toEqual({
+      ok: true,
+      problems: [],
+      warnings: ['расписание night: запускает items.issues, а ей нужен сотрудник (коннектор tracker): в запуске по расписанию его нет, такие запросы откажут'],
+    });
+  });
+
   test('в audiences не аудитория', async () => {
     const p = await reference('check-audience-value', (d) => patch(d, 'server/items.ts', 'audiences: [editors],', 'audiences: [api],'));
     expect(p).toMatch(/api не аудитория|audiences это список аудиторий/);
@@ -195,6 +234,7 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls:
     expect(json(dir, 'app.json')).not.toHaveProperty('connectors');
     expect(json(dir, 'app.json')).not.toHaveProperty('browser');
     expect(json(dir, 'app.json')).not.toHaveProperty('audiences');
+    expect(json(dir, 'app.json')).not.toHaveProperty('schedules');
   });
 
   test('обработчик возвращает any: после ошибки tsc пояснение с файлом и строкой', async () => {

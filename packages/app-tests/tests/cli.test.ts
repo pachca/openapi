@@ -77,7 +77,7 @@ describe('ship', () => {
     expect(r.stderr).toContain('    + tasks.crm вебхук · запускает вебхук\n');
     expect(r.stderr).not.toContain('tasks.addFromHook');
     expect(r.stderr).toContain('! База          после загрузки:\n    · Таблица tasks создана\n');
-    expect(r.stderr).not.toContain('Таблица _scheduled');
+    expect(r.stderr).not.toMatch(/(Таблица|Индекс) _/);
     expect(r.stderr.indexOf('Таблица tasks создана')).toBeLessThan(r.stderr.indexOf('Ничего не загружено'));
     expect(creates()).toHaveLength(1);
     expect(creates()[0]!.body!.id).toMatch(/^[0-9a-z]{12}$/);
@@ -100,7 +100,7 @@ describe('ship', () => {
     const [app] = [...api.apps.values()];
     expect(r.stdout).toBe(`${app!.id}\n`);
     expect(r.stderr).toContain('Таблица tasks создана');
-    expect(r.stderr).not.toContain('_scheduled');
+    expect(r.stderr).not.toContain('_schedule');
     expect(stateOf(dir).production).toEqual({ id: app!.id, version: 1 });
     const body = uploads().at(-1)!.body as { app: { sdk: string; protocol: number }; source: Record<string, string>; base_version: number; approve: string };
     expect(body).toMatchObject({ base_version: 0, approve: consent });
@@ -266,12 +266,12 @@ describe('ship', () => {
   });
 
   test('--force загружает поверх; изменения таблиц без служебной', async () => {
-    api.migrations = ['Таблица notes создана', '_scheduled.errorCode добавлено (string)', 'Индекс _scheduled.by_state пересоздан'];
+    api.migrations = ['Таблица notes создана', '_scheduled.errorCode добавлено (string)', 'Индекс _scheduled.by_state пересоздан', 'Таблица _schedules создана', '_schedules.title добавлено (string)', 'Индекс _schedules.by_actor создан'];
     const r = await run(['ship', '--force']);
     api.migrations = undefined;
     expect(r.code).toBe(0);
     expect(r.stderr).toContain('База          \n    · Таблица notes создана\n');
-    expect(r.stderr).not.toContain('_scheduled');
+    expect(r.stderr).not.toContain('_schedule');
     expect(stateOf(dir).production!.version).toBe(6);
   });
 
@@ -433,6 +433,19 @@ describe('создание приложения', () => {
     expect(creates()).toHaveLength(before);
     expect(stateOf(big)).toEqual({});
   });
+});
+
+test('расписание из кода: в точках входа его функция и имя словами', async () => {
+  const d = copy('tasks', 'cli-schedule');
+  writeFileSync(
+    join(d, 'server/plans.ts'),
+    'import { cron, internalMutation } from "../_generated/server";\n' +
+      'export const clean = internalMutation({ docs: "Убирает сделанное", db: { write: ["tasks"] }, args: {}, handler: async (ctx) => { for (const t of await ctx.db.query("tasks").take(50)) if (t.done) await ctx.db.delete("tasks", t._id); } });\n' +
+      'export const cleanup = cron({ docs: "Каждую ночь", run: "plans.clean", args: {}, cron: "0 3 * * *", timezone: "Europe/Moscow" });\n'
+  );
+  const r = await run(['ship', '--name', 'Уборка'], { cwd: d });
+  expect(r.code).toBe(4);
+  expect(r.stderr).toContain('    + plans.clean мутация · запускает расписание cleanup · пишет tasks\n');
 });
 
 describe('папка занята', () => {

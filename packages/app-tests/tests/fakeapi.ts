@@ -22,17 +22,22 @@ type Entry = { fn: string; kind: string; rights: Rights };
 const INTERNAL = new Set(['internalQuery', 'internalMutation', 'internalAction']);
 const RIGHTS = ['callers', 'audiences', 'read', 'write', 'files', 'bot', 'user', 'fetch'] as const;
 
-/** Точки входа как у платформы, упрощённо: открытые функции с их собственными объявлениями, без цепочек. */
-const entriesOf = (functions: Record<string, Record<string, unknown>>): Entry[] =>
-  Object.entries(functions).filter(([, f]) => !INTERNAL.has(String(f.kind))).sort(([a], [b]) => a.localeCompare(b)).map(([fn, f]) => {
+/** Вид точки входа: внутренняя функция, которую запускает расписание, показана как мутация или действие. */
+const entryKind = (kind: string) => (kind === 'internalMutation' ? 'mutation' : kind === 'internalAction' ? 'action' : kind);
+
+/** Точки входа как у платформы, упрощённо: открытые функции и функции расписаний с их собственными объявлениями, без цепочек. */
+const entriesOf = (functions: Record<string, Record<string, unknown>>, schedules: Record<string, { run?: string }> = {}): Entry[] => {
+  const planned = (fn: string) => Object.keys(schedules).filter((name) => schedules[name]!.run === fn).map((name) => `schedule:${name}`);
+  return Object.entries(functions).filter(([fn, f]) => !INTERNAL.has(String(f.kind)) || planned(fn).length).sort(([a], [b]) => a.localeCompare(b)).map(([fn, f]) => {
     const db = (f.db ?? {}) as { read?: string[]; write?: string[] };
     const pachca = (f.pachca ?? {}) as { bot?: string[]; user?: string[] };
     const callers = f.kind === 'webhook' ? ['webhook'] : f.kind === 'pachcaEvent' ? [`event:${String(f.event)}`]
       : Object.entries((f.callers ?? {}) as Record<string, boolean>).filter(([, on]) => on).map(([k]) => k);
-    const all: Rights = { callers, audiences: (f.audiences as string[]) ?? [], read: db.read ?? [], write: db.write ?? [],
+    const all: Rights = { callers: [...callers, ...planned(fn)], audiences: (f.audiences as string[]) ?? [], read: db.read ?? [], write: db.write ?? [],
       files: f.files ? [String(f.files)] : [], bot: pachca.bot ?? [], user: pachca.user ?? [], fetch: (f.fetch as string[]) ?? [] };
-    return { fn, kind: String(f.kind), rights: Object.fromEntries(RIGHTS.filter((k) => all[k]!.length).map((k) => [k, all[k]!])) };
+    return { fn, kind: entryKind(String(f.kind)), rights: Object.fromEntries(RIGHTS.filter((k) => all[k]!.length).map((k) => [k, all[k]!])) };
   });
+};
 
 const minus = (a: Rights, b: Rights): Rights | undefined => {
   const out = Object.fromEntries(RIGHTS.map((k) => [k, (a[k] ?? []).filter((x) => !(b[k] ?? []).includes(x))]).filter(([, v]) => v!.length));
@@ -151,7 +156,7 @@ export async function fakeApi(): Promise<FakeApi> {
       return send(res, 204);
     }
     if (sub === 'versions') {
-      const b = body as { app: Record<string, unknown> & { functions?: Record<string, Record<string, unknown>> }; base_version: number; approve?: string; force?: boolean; source?: Record<string, string> };
+      const b = body as { app: Record<string, unknown> & { functions?: Record<string, Record<string, unknown>>; schedules?: Record<string, { run?: string }> }; base_version: number; approve?: string; force?: boolean; source?: Record<string, string> };
       if (b.base_version !== app.version && !b.force) return refuse(res, 409, 'version_conflict', 'Версия не та', { version: app.version });
       if (api.sdk && b.app.sdk !== api.sdk) {
         return refuse(res, 409, 'sdk_outdated', `Приложение собрано на @pachca/app-sdk ${String(b.app.sdk)}, платформа принимает версии не ниже ${api.sdk}. ` +
@@ -160,8 +165,8 @@ export async function fakeApi(): Promise<FakeApi> {
       if (api.refusal) return refuse(res, api.refusal.status, api.refusal.code, api.refusal.message, api.refusal.payload);
       const perms = permissions(b.app);
       const items = [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: app.consented !== perms }];
-      const entries = entriesOf(b.app.functions ?? {});
-      const migrations = app.version === 0 ? ['Таблица _scheduled создана', 'Индекс _scheduled.by_state создан', 'Таблица tasks создана'] : api.migrations ?? [];
+      const entries = entriesOf(b.app.functions ?? {}, b.app.schedules);
+      const migrations = app.version === 0 ? ['Таблица _scheduled создана', 'Индекс _scheduled.by_state создан', 'Таблица _schedules создана', 'Индекс _schedules.by_name создан', 'Таблица tasks создана'] : api.migrations ?? [];
       if (app.consented !== perms && b.approve !== hashOf(perms)) {
         return refuse(res, 409, 'consent_required', 'Права изменились', { hash: hashOf(perms), items, entries, diff: diffOf(app.entries ?? [], entries), migrations });
       }

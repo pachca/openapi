@@ -14,7 +14,7 @@ type Access =
   | { files: string }
   | { pachca: 'bot' | 'user'; method: string; file?: 'app' }
   | { fetch: string }
-  | { run: 'runQuery' | 'runMutation' | 'runAfter' | 'runAt' | 'cancel'; target: string }
+  | { run: 'runQuery' | 'runMutation' | 'runAfter' | 'runAt' | 'cancel' | 'create' | 'manage'; target: string }
   | { caller: 'ui' | 'api' | 'event'; audiences: string[]; visible?: boolean };
 type FetchDecl = string | { connection: string } | { connector: string };
 type Code = 'undeclared' | 'bad_url' | 'scope_missing' | 'bot_only' | 'absent' | CallerCode;
@@ -44,7 +44,7 @@ const built = (c: Case): BuiltFunction => ({
 test.each(cases.map((c) => [c.name, c] as const))('каталог: объявление принимает загрузка версии: %s', (_, c) => {
   const functions: Record<string, BuiltFunction> = Object.fromEntries(Object.entries(rights.targets).map(([n, kind]) => [n, { kind, docs: n, ...(PUBLIC.has(kind) ? { callers: { ui: true } } : {}) }]));
   functions['c.f'] = built(c);
-  expect(artifactProblems({ connections: rights.connections, connectors: rights.connectors, audiences: rights.audiences, functions }, [...rights.tables, '_scheduled'])).toEqual([]);
+  expect(artifactProblems({ connections: rights.connections, connectors: rights.connectors, audiences: rights.audiences, functions }, [...rights.tables, '_scheduled', '_schedules'])).toEqual([]);
 });
 
 /** Вид обращения: верхний ключ и метод (`db.get`, `run.runAt`, `pachca.user`). */
@@ -52,7 +52,7 @@ const accessKind = (a: Access): string =>
   'db' in a ? `db.${a.db}` : 'files' in a ? `files.${a.files}` : 'pachca' in a ? `pachca.${a.pachca}` : 'run' in a ? `run.${a.run}` : 'fetch' in a ? 'fetch' : 'caller';
 const ACCESS_KINDS = [
   'db.query', 'db.get', 'db.insert', 'db.patch', 'db.delete', 'files.url', 'files.metadata', 'files.generateUploadUrl', 'files.delete',
-  'pachca.bot', 'pachca.user', 'fetch', 'run.runQuery', 'run.runMutation', 'run.runAfter', 'run.runAt', 'run.cancel', 'caller',
+  'pachca.bot', 'pachca.user', 'fetch', 'run.runQuery', 'run.runMutation', 'run.runAfter', 'run.runAt', 'run.cancel', 'run.create', 'run.manage', 'caller',
 ];
 
 test('каталог: у каждого вида обращения есть и разрешение, и отказ', () => {
@@ -99,7 +99,7 @@ function rawCtx() {
   });
   const db = Object.fromEntries(['query', 'get', 'insert', 'patch', 'delete'].map((m) => [m, hit(`db.${m}`)]));
   const files = Object.fromEntries(['url', 'metadata', 'generateUploadUrl', 'delete'].map((m) => [m, hit(`files.${m}`)]));
-  const scheduler = Object.fromEntries(['runAfter', 'runAt', 'cancel'].map((m) => [m, hit(`scheduler.${m}`)]));
+  const scheduler = Object.fromEntries(['runAfter', 'runAt', 'cancel', 'create', 'update', 'pause', 'resume', 'remove'].map((m) => [m, hit(`scheduler.${m}`)]));
   const raw = {
     actor: { id: '1', role: 'user', audiences: [], via: null }, app: { id: 'a', url: 'u' }, db, files, scheduler,
     runQuery: hit('runQuery'), runMutation: hit('runMutation'), fetch: hit('fetch'),
@@ -116,7 +116,8 @@ function partOf(a: Access): string[] {
   if ('files' in a) return ['files', a.files];
   if ('pachca' in a) return ['pachca', a.pachca, ...a.method.split('.')];
   if ('fetch' in a) return ['fetch'];
-  if ('run' in a) return a.run === 'runQuery' || a.run === 'runMutation' ? [a.run] : ['scheduler', a.run];
+  // Расписанием по номеру управляют четыре метода с одним правом, сценарий идёт через pause, остальные в client.test.ts
+  if ('run' in a) return a.run === 'runQuery' || a.run === 'runMutation' ? [a.run] : ['scheduler', a.run === 'manage' ? 'pause' : a.run];
   throw new Error('вид обращения не для SDK');
 }
 const missing = (ctx: any, path: string[]) => {
@@ -147,6 +148,8 @@ async function access(ctx: any, a: Access): Promise<unknown> {
   }
   if ('fetch' in a) return ctx.fetch(a.fetch);
   if ('run' in a && a.run === 'cancel') return ctx.scheduler.cancel(1);
+  if ('run' in a && a.run === 'create') return ctx.scheduler.create({ name: 's', run: ref(a.target), args: {}, every: { minutes: 5 } });
+  if ('run' in a && a.run === 'manage') return ctx.scheduler.pause(1);
   if ('run' in a) return a.run === 'runAfter' || a.run === 'runAt' ? ctx.scheduler[a.run](0, ref(a.target), {}) : ctx[a.run](ref(a.target), {});
   throw new Error('вид обращения не для SDK');
 }
@@ -249,8 +252,10 @@ function tsAccess(a: Access): string {
   }
   if ('fetch' in a) return `ctx.fetch(${JSON.stringify(a.fetch)})`;
   if ('run' in a && a.run === 'cancel') return 'ctx.scheduler.cancel(1 as Id<"_scheduled">)';
+  if ('run' in a && a.run === 'manage') return 'ctx.scheduler.pause(1 as Id<"_schedules">)';
   if ('run' in a) {
     const r = `ref_${a.target.replace('.', '_')}`;
+    if (a.run === 'create') return `ctx.scheduler.create({ name: "s", run: ${r}, args: {}, every: { minutes: 5 } })`;
     return a.run === 'runAfter' || a.run === 'runAt' ? `ctx.scheduler.${a.run}(0, ${r}, {})` : `ctx.${a.run}(${r}, {})`;
   }
   throw new Error('вид обращения не для SDK');

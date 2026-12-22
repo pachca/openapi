@@ -153,6 +153,8 @@ export interface Schema<T extends Tables = Tables> {
  * `state`: pending, running, success, failed, canceled. `runAt` и `finishedAt` в миллисекундах.
  * Для заданий, которые вызвало действие или `job`: `result` это JSON возвращённого значения (`JSON.parse`) после `success`,
  * `error` и `errorCode` это текст и код отказа после `failed`.
+ * `startedAt` это время начала. У запусков по расписанию есть `schedule` и `scheduleName`, их историю даёт индекс `by_schedule`.
+ * Пропущенные сроки расписания это строка `canceled` с `errorCode` `missed` или `overlap` и числом сроков в `skipped`.
  */
 const scheduledTable = defineTable({
   fn: v.string(),
@@ -164,13 +166,41 @@ const scheduledTable = defineTable({
   error: v.optional(v.string()),
   errorCode: v.optional(v.string()),
   finishedAt: v.optional(v.number()),
-}).index("by_state", ["state", "runAt"]);
+  schedule: v.optional(v.id("_schedules")),
+  scheduleName: v.optional(v.string()),
+  startedAt: v.optional(v.number()),
+  skipped: v.optional(v.number()),
+}).index("by_state", ["state", "runAt"]).index("by_schedule", ["schedule", "runAt"]);
 
-export const defineSchema = <T extends Tables>(tables: T): Schema<T & { _scheduled: typeof scheduledTable }> => {
+/**
+ * Расписания приложения: объявленные в коде (`cron`, `source: "code"`) и созданные во время работы (`ctx.scheduler.create`,
+ * `source: "app"`). Таблицу ведёт платформа: список читается живым запросом, а меняют расписание методы `ctx.scheduler`.
+ * `state`: active или paused. `pauseReason` есть, когда расписание остановила платформа: `copy` (проверочная копия),
+ * `no_function`, `invalid_args`, `access_changed`. `args` это JSON, `every` в минутах, `nextRunAt` в миллисекундах и только у активного.
+ */
+const schedulesTable = defineTable({
+  source: v.string(),
+  name: v.string(),
+  title: v.optional(v.string()),
+  fn: v.string(),
+  args: v.string(),
+  cron: v.optional(v.string()),
+  timezone: v.optional(v.string()),
+  every: v.optional(v.number()),
+  missed: v.string(),
+  state: v.string(),
+  pauseReason: v.optional(v.string()),
+  actor: v.string(),
+  nextRunAt: v.optional(v.number()),
+}).index("by_name", ["source", "name"]).index("by_actor", ["actor"]);
+
+export const defineSchema = <T extends Tables>(
+  tables: T
+): Schema<T & { _scheduled: typeof scheduledTable; _schedules: typeof schedulesTable }> => {
   for (const name of Object.keys(tables)) {
     if (name.startsWith("_")) throw new Error(`таблица ${name}: имена на «_» зарезервированы платформой`);
   }
-  return { tables: { ...tables, _scheduled: scheduledTable } };
+  return { tables: { ...tables, _scheduled: scheduledTable, _schedules: schedulesTable } };
 };
 
 export type Id<N extends string> = number & { readonly __table: N };
@@ -385,6 +415,46 @@ export interface WebhookVerifyReply {
   readonly body: string | object;
 }
 
+/** Когда запускать: cron-выражение с часовым поясом или интервал. */
+export type ScheduleTime =
+  | {
+      /**
+       * Пять полей: минута, час, день месяца, месяц, день недели (0 и 7 воскресенье). В поле `*`, число, диапазон `1-5`, шаг через
+       * косую черту (`0-30/10`) или список через запятую. День месяца и день недели вместе не задают: если подходит любой из дней,
+       * нужны два расписания, а если оба условия сразу, второе проверяет сама функция.
+       */
+      readonly cron: string;
+      /** Часовой пояс, по которому читается `cron`: `UTC` или название вида `Europe/Moscow`. */
+      readonly timezone: string;
+      readonly every?: never;
+    }
+  | {
+      /** Интервал от минуты до 366 дней. Первый запуск через интервал после создания, долгий запуск следующие сроки не сдвигает. */
+      readonly every: { readonly minutes: number } | { readonly hours: number };
+      readonly cron?: never;
+      readonly timezone?: never;
+    };
+
+/** Что делать со сроком, который прошёл, пока платформа не работала: `skip` пропустить, `last` выполнить последний. */
+export type MissedRuns = "skip" | "last";
+
+/** Значение JSON: аргументы расписания в коде пишутся литералом. */
+type Json = string | number | boolean | null | readonly Json[] | { readonly [key: string]: Json };
+
+/** Расписание из кода (`cron`). Имя расписания это имя экспорта модуля `server/`. */
+export type CronDef = {
+  readonly kind: "cron";
+  readonly docs: string;
+  readonly run: string;
+  readonly args: { readonly [key: string]: Json };
+  readonly missed?: MissedRuns;
+} & ScheduleTime;
+
+/** Методы, которые берут номер расписания: как `cancel`, без `calls` не компилируются. */
+type ManageSchedule<C extends string> = [C] extends [never]
+  ? (callsRequired: "добавьте в calls функцию расписания") => never
+  : (id: Id<"_schedules">) => Promise<boolean>;
+
 /**
  * Постановка заданий: функция выполнится позже, без пользователя: `ctx.actor` в задании всегда `null`, `ctx.pachca.user`
  * недоступен (от имени пользователя приложение действует только в его запросе). Если задание должно знать, для кого оно, передайте
@@ -401,6 +471,44 @@ export interface Scheduler<C extends string = string> {
    * функции из `calls`: без `calls` вызов не компилируется, задание другой функции отменять отказывает платформа.
    */
   readonly cancel: [C] extends [never] ? (callsRequired: "добавьте в calls функцию задания") => never : (id: Id<"_scheduled">) => Promise<boolean>;
+  /**
+   * Создать расписание: `run` будет запускаться по `cron` или `every`, пока его не остановят. `name` своё у каждого расписания:
+   * повтор с тем же именем, функцией, аргументами и временем вернёт прежний номер, а с другими бросит `schedule_exists` (409).
+   * Из мутации создание входит в её транзакцию. Только функции из `calls`.
+   */
+  create<A>(
+    schedule: {
+      readonly name: string;
+      /** Название для людей. */
+      readonly title?: string;
+      readonly run: FunctionRef<"mutation" | "action" | "job", A, unknown, C>;
+      readonly args: NoInfer<A>;
+      readonly missed?: MissedRuns;
+    } & ScheduleTime
+  ): Promise<Id<"_schedules">>;
+  /**
+   * Изменить созданное расписание: название, время (целиком), функцию вместе с аргументами, `missed`. Новое время меняет только
+   * будущие сроки. Нужны в `calls` и прежняя функция расписания, и новая. Вернёт `false`, если расписания нет. Расписание из
+   * кода так не меняют (`schedule_in_code`, 409).
+   */
+  update<A>(
+    id: Id<"_schedules">,
+    changes: {
+      /** `null` убирает название. */
+      readonly title?: string | null;
+      readonly missed?: MissedRuns;
+    } & (ScheduleTime | { readonly cron?: never; readonly timezone?: never; readonly every?: never }) &
+      (
+        | { readonly run: FunctionRef<"mutation" | "action" | "job", A, unknown, C>; readonly args: NoInfer<A> }
+        | { readonly run?: never; readonly args?: never }
+      )
+  ): Promise<boolean>;
+  /** Поставить на паузу: ожидающий запуск снимается, начавшийся идёт до конца. Вернёт `false`, если расписания нет. */
+  readonly pause: ManageSchedule<C>;
+  /** Возобновить: срок считается от текущего момента, за время паузы ничего не запускается. Вернёт `false`, если расписания нет. */
+  readonly resume: ManageSchedule<C>;
+  /** Удалить созданное расписание, история запусков остаётся. Вернёт `false`, если его нет. Расписание из кода удаляют из кода. */
+  readonly remove: ManageSchedule<C>;
 }
 
 /**
@@ -482,6 +590,29 @@ export interface BaseCtx<Actor_ = Actor | null> {
   /** Сотрудник, который вызвал функцию. У заданий, вебхуков и событий Пачки его нет. */
   readonly actor: Actor_;
   readonly app: AppInfo;
+}
+
+/** Запуск из очереди: задание, вебхук, событие Пачки или срок расписания. */
+export interface ScheduledRun {
+  /** Номер задания: вместе с `ctx.app.id` это ключ, по которому внешний сервис отличит повтор. */
+  readonly id: Id<"_scheduled">;
+  /** Плановое время, миллисекунды: дату отчёта берите по нему, а не по времени начала. */
+  readonly runAt: number;
+  /** Когда запуск начался, миллисекунды. */
+  readonly startedAt: number;
+  /** Расписание, по которому идёт запуск. `null` у остальных заданий. */
+  readonly schedule: {
+    readonly id: Id<"_schedules">;
+    readonly name: string;
+    /** Часовой пояс расписания, `null` у интервала (`every`). */
+    readonly timezone: string | null;
+  } | null;
+}
+
+/** `ctx.run` у мутаций, действий и фоновых функций. У запросов его нет. */
+export interface RunCtx {
+  /** Запуск из очереди, `null`, если функцию вызвали сразу (экран, внешний API). У виджета всегда `null`. */
+  readonly run: ScheduledRun | null;
 }
 
 type ListOf<D, K extends string> = D extends { readonly [P in K]: readonly (infer E extends string)[] } ? E : never;
@@ -607,7 +738,7 @@ type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
 export type FnCtx<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C extends string> = BaseCtx<K["background"] extends true ? null : Actor | null> &
   DbCtx<S, Db> &
   FilesCtx<Fl> &
-  (K["run"] extends "none" ? {} : CallsCtx<C, K["run"] extends "all" ? "all" : "schedule">) &
+  (K["run"] extends "none" ? {} : RunCtx & CallsCtx<C, K["run"] extends "all" ? "all" : "schedule">) &
   FetchCtx<F extends readonly (infer E)[] ? E : never> &
   PachcaCtx<Api, P, "stub", Fl>;
 
@@ -710,6 +841,25 @@ interface WidgetBuilder<S extends Schema, Api, Names extends string> {
   ): WidgetDef<Infer<A>>;
 }
 
+/**
+ * Расписание в коде: платформа сама запускает функцию `run` по `cron` или `every`. Это экспорт модуля `server/`, имя экспорта и есть
+ * имя расписания, одно на приложение. Все поля литералами: человек подтверждает имя, функцию и время при загрузке версии.
+ * В запуске нет сотрудника (`ctx.actor` равен `null`), плановое время в `ctx.run.runAt`. Пауза (`ctx.scheduler.pause`) переживает
+ * загрузку новой версии, в проверочной копии расписание появляется на паузе.
+ */
+type CronBuilder<Names extends string> = (
+  def: {
+    /** Что и когда делает расписание, до 500 символов: это видит человек в списке прав. */
+    docs: string;
+    /** Функция `"модуль.функция"`: `mutation`, `internalMutation`, `action`, `internalAction` или `job`. */
+    run: Names;
+    /** Аргументы функции литералом, без аргументов `{}`. */
+    args: { readonly [key: string]: Json };
+    /** Срок, который прошёл, пока платформа не работала: `skip` (по умолчанию) пропустить, `last` выполнить последний. */
+    missed?: MissedRuns;
+  } & ScheduleTime
+) => CronDef;
+
 /** Строители функций с типами приложения. В коде приложения их импортируют из `_generated/server`: `import { query } from "../_generated/server"`. */
 export function createFunctions<S extends Schema, Api = {}, Names extends string = string>() {
   const build = (kind: FunctionKind) => (def: { handler: (ctx: any, args: any) => unknown }) => ({ kind, ...def });
@@ -733,6 +883,7 @@ export function createFunctions<S extends Schema, Api = {}, Names extends string
     webhook: ((def: { handler: (ctx: any, req: any) => unknown }) => ({ kind: "webhook", args: {}, ...def })) as unknown as WebhookBuilder<S, Api, Names>,
     pachcaEvent: (<E extends PachcaEventType>(event: E, def: { handler: (ctx: any, event: any) => unknown }) =>
       ({ kind: "pachcaEvent", args: {}, event, ...def })) as unknown as PachcaEventBuilder<S, Api, Names>,
+    cron: ((def: object) => ({ ...def, kind: "cron" })) as unknown as CronBuilder<Names>,
   };
 }
 

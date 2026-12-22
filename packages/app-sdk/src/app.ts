@@ -1,10 +1,12 @@
 import { isIP } from "node:net";
 
+import { cronProblem, EVERY_MAX, isTimezone, runsPerHour } from "./cron.js";
 import { deviceProblems } from "./device.js";
 import { browserHostProblems, isClosedPachcaHost, isPachcaHost, PACHCA_HOST_HINT } from "./hosts.js";
 import { scopeProblems } from "./scopes.js";
 import type { ConnectionInput } from "./rights.js";
-import { FUNCTION_KINDS } from "./server.js";
+import { FUNCTION_KINDS, type JsonSchema } from "./server.js";
+import { valueProblems } from "./values.js";
 import { signatureProblems, type BuiltSignature, type BuiltWebhookId } from "./webhooks.js";
 
 // `app.json` сборки и правила, по которым платформа принимает версию. Всё в нём выведено из кода: функции и их
@@ -18,6 +20,22 @@ export type BuiltWebhook = { signature?: BuiltSignature; allow?: readonly string
 
 /** Аудитория: название и описание для админа. Ключ записи это имя экспорта `audience`. Состав задают владелец и администраторы: `pachca apps update-audience`. */
 export type BuiltAudience = { name?: string; docs?: string };
+
+/** Расписание из кода (`cron`): функция, аргументы и время, `every` в минутах. Ключ записи это имя экспорта. */
+export type BuiltSchedule = {
+  docs?: string;
+  run?: string;
+  args?: unknown;
+  cron?: string;
+  timezone?: string;
+  every?: number;
+  /** Только `"last"`: `"skip"` это значение по умолчанию. */
+  missed?: string;
+  /** Появляется на паузе: сборка проверочной копии. */
+  paused?: boolean;
+  /** Запуск от имени сотрудника: зарезервировано, такое расписание не принимается. */
+  as?: unknown;
+};
 
 /** Функция в `app.json`: вид, схемы и объявления как в коде, хосты `fetch` строками. */
 export interface BuiltFunction {
@@ -33,6 +51,8 @@ export interface BuiltFunction {
   calls?: readonly string[];
   event?: string;
   webhook?: BuiltWebhook;
+  /** JSON Schema аргументов (`args`). У вебхуков и событий её нет. */
+  args?: unknown;
   /** JSON Schema результата (`returns`). */
   returns?: unknown;
 }
@@ -40,12 +60,14 @@ export type BuiltFunctions = Readonly<Record<string, BuiltFunction>>;
 
 /** `app.json` без версий протокола и SDK: всё, что сборка узнала о приложении из кода. Схема базы в `schema.json`. */
 export interface BuiltApp {
-  /** Нужна ли база: есть таблицы, вебхуки или события Пачки. */
+  /** Нужна ли база: есть таблицы, вебхуки, события Пачки или расписания. */
   db?: boolean;
   audiences?: Readonly<Record<string, BuiltAudience>>;
   connections?: Readonly<Record<string, BuiltConnection>>;
   /** Вход сотрудников во внешние сервисы: хосты и права по имени коннектора. */
   connectors?: Readonly<Record<string, BuiltConnector>>;
+  /** Расписания из кода по имени экспорта. */
+  schedules?: Readonly<Record<string, BuiltSchedule>>;
   /** Хосты фронта из `defineBrowser`. */
   browser?: readonly string[];
   /** Камера и микрофон из `defineDevice`. */
@@ -54,7 +76,8 @@ export interface BuiltApp {
 }
 
 const WEBHOOK_NAME = /^[a-z][A-Za-z0-9_]{0,63}$/;
-const AUDIENCE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+/** Имя экспорта, которое становится именем аудитории или расписания. */
+const EXPORT_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const AUDIENCES_MAX = 10;
 const AUDIENCE_TITLE_MAX = 64;
 const HOST = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/;
@@ -98,6 +121,13 @@ const CALLABLE: Record<string, ReadonlySet<string>> = {
   action: new Set(["query", "internalQuery", "mutation", "internalMutation", "action", "internalAction", "job"]),
 };
 const callable = (kind: string) => (QUERY.has(kind) ? new Set<string>() : MUTATION.has(kind) ? CALLABLE.mutation! : CALLABLE.action!);
+/** Что запускается по расписанию: то же, что ставит в очередь `ctx.scheduler`. */
+const SCHEDULED = CALLABLE.mutation!;
+const SCHEDULES_MAX = 20;
+/** Запусков в час у всех расписаний из кода вместе. */
+const SCHEDULE_RUNS_MAX = 600;
+/** Аргументы расписания в байтах UTF-8, как у задания. */
+const SCHEDULE_ARGS_MAX = 64 * 1024;
 const DOCS_MAX = 500;
 const REPLY_STATUS: ReadonlySet<number> = new Set([200, 201, 202, 204]);
 const REPLY_TYPES: ReadonlySet<string> = new Set(["text", "json", "xml"]);
@@ -259,7 +289,44 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   return out;
 }
 
-/** Правила сборки, по которым загрузка версии её отклоняет: объявления функций, подключения, коннекторы, вебхуки, события, база. Два правила `check` проверяет строже загрузки. Это прокси только у одного подключения и общий счёт секретов. */
+const isRecord = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Расписание из кода: функция, время и аргументы. Аргументы по схеме функции проверяет `scheduleArgsProblems`. */
+function scheduleProblems(name: string, s: BuiltSchedule, functions: BuiltFunctions): string[] {
+  const out: string[] = [];
+  const at = `расписание ${name}`;
+  if (!EXPORT_NAME.test(name)) out.push(`${at}: имя экспорта это латиница, цифры и _, с буквы, до 64 символов`);
+  const docs = s.docs?.trim() ?? "";
+  if (!docs) out.push(`${at}: нужен docs, что и когда оно делает: его видит человек в списке прав`);
+  else if ([...docs].length > DOCS_MAX) out.push(`${at}: docs больше ${DOCS_MAX} символов`);
+  const target = functions[s.run ?? ""];
+  if (!target) out.push(`${at}: функции ${s.run} нет`);
+  else if (!SCHEDULED.has(target.kind))
+    out.push(`${at}: ${s.run} это ${target.kind}: по расписанию запускаются mutation, internalMutation, action, internalAction и job`);
+  const { cron, timezone, every } = s;
+  if (cron && timezone && every === undefined) {
+    const why = cronProblem(cron);
+    if (why) out.push(`${at}: cron: ${why}`);
+    if (!isTimezone(timezone)) out.push(`${at}: timezone: "${timezone}": нужно название вида Europe/Moscow или UTC`);
+  } else if (every !== undefined && !cron && !timezone) {
+    if (!Number.isInteger(every) || every < 1 || every > EVERY_MAX) out.push(`${at}: every: целое число минут от 1 до ${EVERY_MAX}`);
+  } else out.push(`${at}: нужно одно из двух: cron с timezone или every`);
+  if (s.missed !== undefined && s.missed !== "skip" && s.missed !== "last") out.push(`${at}: missed: skip или last`);
+  if (!isRecord(s.args)) out.push(`${at}: args: нужен объект, для функции без аргументов {}`);
+  else if (new TextEncoder().encode(JSON.stringify(s.args)).length > SCHEDULE_ARGS_MAX) out.push(`${at}: args больше 64 КБ`);
+  if (s.as !== undefined) out.push(`${at}: запуск от имени сотрудника (as) пока не поддерживается`);
+  return out;
+}
+
+/** Аргументы расписаний по схеме `args` их функций. */
+export function scheduleArgsProblems(m: BuiltApp): string[] {
+  return Object.entries(m.schedules ?? {}).flatMap(([name, s]) => {
+    const schema = m.functions[s.run ?? ""]?.args as JsonSchema | undefined;
+    return schema && isRecord(s.args) ? valueProblems(schema, s.args).map((p) => `расписание ${name}: args: ${p}`) : [];
+  });
+}
+
+/** Правила сборки, по которым загрузка версии её отклоняет: объявления функций, расписания, подключения, коннекторы, вебхуки, события, база. Два правила `check` проверяет строже загрузки. Это прокси только у одного подключения и общий счёт секретов. */
 export function artifactProblems(m: BuiltApp, tables: readonly string[]): string[] {
   const out: string[] = [];
   const functions = m.functions;
@@ -315,7 +382,7 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
   const audiences = Object.entries(m.audiences ?? {});
   if (audiences.length > AUDIENCES_MAX) out.push(`аудиторий больше ${AUDIENCES_MAX}`);
   for (const [name, a] of audiences) {
-    if (!AUDIENCE_NAME.test(name)) out.push(`аудитория ${name}: имя экспорта это латиница, цифры и _, с буквы, до 64 символов`);
+    if (!EXPORT_NAME.test(name)) out.push(`аудитория ${name}: имя экспорта это латиница, цифры и _, с буквы, до 64 символов`);
     const title = a.name?.trim() ?? "";
     if (!title) out.push(`аудитория ${name}: нужен name, название для админа по-русски: audience({ name: "Планировщики", docs: "…" })`);
     else if ([...title].length > AUDIENCE_TITLE_MAX) out.push(`аудитория ${name}: name больше ${AUDIENCE_TITLE_MAX} символов`);
@@ -350,7 +417,12 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
     if (other) out.push(`${fn}: событие ${f.event} уже обрабатывает ${other}, на событие одна функция`);
     events.set(f.event ?? "", fn);
   }
+  const schedules = Object.entries(m.schedules ?? {});
+  if (schedules.length > SCHEDULES_MAX) out.push(`расписаний больше ${SCHEDULES_MAX}`);
+  for (const [name, s] of schedules) out.push(...scheduleProblems(name, s, functions));
+  if (schedules.reduce((sum, [, s]) => sum + runsPerHour(s), 0) > SCHEDULE_RUNS_MAX) out.push(`расписания из кода запускаются чаще ${SCHEDULE_RUNS_MAX} раз в час`);
   if (m.db === false && (hooks.length || events.size)) out.push("в app.json db: false, а вебхуки и события Пачки идут через очередь базы");
+  if (m.db === false && schedules.length) out.push("в app.json db: false, а расписаниям нужна база");
   return out;
 }
 
@@ -398,7 +470,7 @@ function chainProblems(functions: BuiltFunctions): string[] {
   return out;
 }
 
-/** Нужна ли база: есть таблицы схемы, вебхуки или события Пачки. */
-export function builtDb(functions: BuiltFunctions, tables: readonly string[]): boolean {
-  return tables.some((t) => !t.startsWith("_")) || Object.values(functions).some((f) => f.kind === "webhook" || f.kind === "pachcaEvent");
+/** Нужна ли база: есть таблицы схемы, вебхуки, события Пачки или расписания. */
+export function builtDb(functions: BuiltFunctions, tables: readonly string[], schedules: BuiltApp["schedules"] = {}): boolean {
+  return tables.some((t) => !t.startsWith("_")) || Object.keys(schedules).length > 0 || Object.values(functions).some((f) => f.kind === "webhook" || f.kind === "pachcaEvent");
 }

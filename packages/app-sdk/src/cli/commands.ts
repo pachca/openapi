@@ -16,8 +16,8 @@ interface Target {
   app?: string;
 }
 
-// Изменения таблицы планировщика: defineSchema добавляет её сам, автору её показывать незачем
-const SERVICE_CHANGE = /^(Таблица |Индекс )?_scheduled\b/;
+// Изменения таблиц заданий и расписаний: defineSchema добавляет их сам, автору их показывать незачем
+const SERVICE_CHANGE = /^(Таблица |Индекс )?_(scheduled|schedules)\b/;
 
 const warn = (io: Io, text: string) => io.err(`  ${colors(io).cyan('!')} ${text}\n`);
 
@@ -158,9 +158,12 @@ const KIND_TEXT: Record<AppEntryKind, string> = {
   query: 'запрос', mutation: 'мутация', action: 'действие', job: 'задание', webhook: 'вебхук', pachcaEvent: 'событие Пачки', widget: 'виджет',
 };
 const CALLER_TEXT: Record<string, string> = { ui: 'экран', api: 'API', webhook: 'вебхук' };
+/** Кто запускает: `event:<тип>` событие Пачки, `schedule:<имя>` расписание из кода. */
+const callerText = (v: string) =>
+  v.startsWith('event:') ? `событие ${v.slice('event:'.length)}` : v.startsWith('schedule:') ? `расписание ${v.slice('schedule:'.length)}` : CALLER_TEXT[v] ?? v;
 const FILES_TEXT: Record<string, string> = { read: 'чтение', write: 'запись' };
 const RIGHTS_TEXT: [keyof AppEntryRights, string, (v: string) => string][] = [
-  ['callers', 'запускает', (v) => (v.startsWith('event:') ? `событие ${v.slice(6)}` : CALLER_TEXT[v] ?? v)],
+  ['callers', 'запускает', callerText],
   ['audiences', 'аудитории', (v) => v],
   ['read', 'читает', (v) => v],
   ['write', 'пишет', (v) => v],
@@ -199,7 +202,7 @@ const conflictText = (app: string, base: number, current: number | undefined, fl
 const REFUSAL_FIX: Record<string, (ship: string) => string> = {
   protocol_unsupported: (ship) => `Соберите приложение на выпуске SDK: npm i @pachca/app-sdk@latest @pachca/app-react@latest, затем ${ship}. ` +
     'Если в тексте сказано, что платформа ещё не поддерживает протокол, дождитесь её обновления',
-  manifest_invalid: (ship) => 'Исправьте объявления функций, browser.ts, подключения или коннекторы, проверьте npx pachca-app check и загрузите снова. ' +
+  manifest_invalid: (ship) => 'Исправьте объявления функций, расписания, browser.ts, подключения или коннекторы, проверьте npx pachca-app check и загрузите снова. ' +
     'Если check при этом проходит, правила на платформе новее SDK в папке. Обновите оба пакета ' +
     `(npm i @pachca/app-sdk@latest @pachca/app-react@latest), выполните npx pachca-app check и ${ship}`,
   artifact_invalid: () => 'Исправьте код приложения, проверьте npx pachca-app check и загрузите снова',

@@ -4,16 +4,20 @@
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join, normalize } from 'node:path';
 import ops from '../generated/ops.json' with { type: 'json' };
-import type { BuiltConnector, BuiltFunction } from '../app.js';
+import type { BuiltConnector, BuiltFunction, BuiltSchedule } from '../app.js';
 
 type Node = { type: string; start: number; end: number; [key: string]: any };
 
-const BUILDERS = new Set(['query', 'mutation', 'action', 'internalQuery', 'internalMutation', 'internalAction', 'job', 'webhook', 'pachcaEvent', 'widget']);
+const BUILDERS = new Set(['query', 'mutation', 'action', 'internalQuery', 'internalMutation', 'internalAction', 'job', 'webhook', 'pachcaEvent', 'widget', 'cron']);
 /** Поля объявления, которые сборка читает из кода: только литералы. */
 const LITERAL_FIELDS = new Set(['docs', 'callers', 'db', 'files', 'pachca', 'calls', 'signature', 'allow', 'id']);
 const DB_READ = new Set(['query', 'get']);
 const DB_WRITE = new Set(['insert', 'patch', 'delete']);
 const FILES_WRITE = new Set(['generateUploadUrl', 'delete']);
+/** Методы `ctx.scheduler`, которые берут номер задания или расписания. */
+const BY_ID = new Set(['cancel', 'update', 'pause', 'resume', 'remove']);
+/** Поля `ctx`, которые читают как значение. */
+const VALUES = new Set(['actor', 'app', 'run']);
 const scopeOf: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(ops as Record<string, { scope: string }>).map(([k, v]) => [k, v.scope]));
 const FILE_SCOPES: Readonly<Record<string, string>> = { uploadFile: 'uploads:write', saveFile: 'files:read' };
 
@@ -29,7 +33,7 @@ export interface Usage {
   calls: Set<string>;
   /** Функции кнопок и опросов виджета (`api.модуль.функция` в блоках): их вызывает человек, а не сам виджет. */
   buttons: Set<string>;
-  /** Отменяет задания: `cancel` берёт номер, а не ссылку, поэтому нужную функцию в `calls` из кода не узнать. */
+  /** Отменяет задания и меняет расписания: метод берёт номер, а не ссылку, поэтому нужную функцию в `calls` из кода не узнать. */
   cancels: boolean;
   /** Хосты адресов `ctx.fetch`; `null`, если хотя бы один адрес не виден из кода. */
   hosts: Set<string> | null;
@@ -225,6 +229,13 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     }
   }
   const module = rel.startsWith('server/') && !rel.slice(7).includes('/') ? basename(rel, '.ts') : null;
+  /** Константы, которые файл экспортирует: `export const x` и `export { x }`. */
+  const exported = new Set<string>();
+  for (const s of program.body as Node[]) {
+    if (s.type !== 'ExportNamedDeclaration' || s.source) continue;
+    for (const d of (s.declaration?.declarations ?? []) as Node[]) if (d.id.type === 'Identifier') exported.add(d.id.name);
+    for (const sp of s.specifiers as Node[]) if (sp.local.type === 'Identifier') exported.add(sp.local.name);
+  }
   /** Имя это подключение (или коннектор) либо аудитория: объявлено в файле или импортировано (тогда проверка по файлу импорта). */
   const fromCode = (x: Node, kind: 'connection' | 'audience') => {
     if (kind === 'connection' ? connectionVars.has(x.name) || connectorVars.has(x.name) : audienceVars.has(x.name)) return true;
@@ -276,6 +287,12 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     }
     const kind = builders.get(n.callee.name);
     if (!kind) return;
+    if (kind === 'cron') {
+      if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: cron({...}) только литералами: сборка читает расписание из кода как есть, функцию и время подтверждает человек`);
+      if (!module || parent?.type !== 'VariableDeclarator' || parent.id.type !== 'Identifier' || !exported.has(parent.id.name))
+        problems.push(`${at(n)}: расписание объявляйте экспортом модуля server/: export const morning = cron({ docs: "…", run: "модуль.функция", … }), имя экспорта это имя расписания`);
+      return;
+    }
     const def = bare(n.arguments[kind === 'pachcaEvent' ? 1 : 0]);
     if (kind === 'pachcaEvent' && !isLiteral(n.arguments[0])) problems.push(`${at(n)}: тип события pachcaEvent только литералом`);
     if (def?.type !== 'ObjectExpression') {
@@ -391,7 +408,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       }
       const call = up?.type === 'CallExpression' && up.callee === top ? up : null;
       // Части ctx только вызываются как есть: значение ctx.db или ctx.pachca.bot.messages можно увести в any и звать что угодно
-      if (!call && path[1] !== 'actor' && path[1] !== 'app') {
+      if (!call && !VALUES.has(path[1]!)) {
         problems.push(`${at(top)}: ${code.slice(top.start, top.end)} вызывайте методом как есть (${name}.db.query("…"), ${name}.pachca.bot.messages.createMessage(…)), не берите значением`);
         return;
       }
@@ -437,7 +454,15 @@ function record(path: string[], call: Node | null, u: Usage, problem: (m: string
     const names = refNames(arg(1));
     if (!names) return problem(`ссылка в ctx.scheduler.${a} только как есть: ctx.scheduler.${a}(…, internal.модуль.функция, …)`);
     for (const n of names) u.calls.add(n);
-  } else if (head === 'scheduler' && a === 'cancel') {
+  } else if (head === 'scheduler' && (a === 'create' || a === 'update') && call) {
+    if (a === 'update') u.cancels = true;
+    const o = arg(a === 'create' ? 0 : 1);
+    const run = o?.type === 'ObjectExpression' ? (o.properties as Node[]).find((p) => p.type === 'Property' && keyName(p) === 'run') : undefined;
+    if (!run && a === 'update') return;
+    const names = refNames(bare(run?.value));
+    if (!names) return problem(`run в ctx.scheduler.${a} только ссылкой прямо в вызове: ctx.scheduler.${a}(${a === 'create' ? '{ name: "…", ' : 'id, { '}run: internal.модуль.функция, … })`);
+    for (const n of names) u.calls.add(n);
+  } else if (head === 'scheduler' && BY_ID.has(a!)) {
     u.cancels = true;
   } else if (head === 'fetch' && call) {
     const host = urlHost(arg(0) as Node);
@@ -520,19 +545,27 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
 export function scheduledActorWarnings(
   usage: Map<string, Usage>,
   functions: Readonly<Record<string, BuiltFunction>>,
-  connectors: Readonly<Record<string, BuiltConnector>> = {}
+  connectors: Readonly<Record<string, BuiltConnector>> = {},
+  schedules: Readonly<Record<string, BuiltSchedule>> = {}
 ): string[] {
   const out: string[] = [];
+  const needsOf = (callee: string) => {
+    const target = functions[callee];
+    if (target?.kind !== 'action') return '';
+    return [
+      ...(target.pachca?.user?.length ? ['pachca.user'] : []),
+      ...Object.entries(connectors).flatMap(([name, c]) => (c.hosts.some((h) => target.fetch?.includes(h)) ? [`коннектор ${name}`] : [])),
+    ].join(', ');
+  };
   for (const fn of Object.keys(functions)) {
     for (const callee of usage.get(fn)?.calls ?? []) {
-      const target = functions[callee];
-      if (target?.kind !== 'action') continue;
-      const needs = [
-        ...(target.pachca?.user?.length ? ['pachca.user'] : []),
-        ...Object.entries(connectors).flatMap(([name, c]) => (c.hosts.some((h) => target.fetch?.includes(h)) ? [`коннектор ${name}`] : [])),
-      ];
-      if (needs.length) out.push(`${fn}: ставит в очередь ${callee}, а ей нужен сотрудник (${needs.join(', ')}): в задании его нет, такие запросы откажут`);
+      const needs = needsOf(callee);
+      if (needs) out.push(`${fn}: ставит в очередь ${callee}, а ей нужен сотрудник (${needs}): в задании его нет, такие запросы откажут`);
     }
+  }
+  for (const [name, { run = '' }] of Object.entries(schedules)) {
+    const needs = needsOf(run);
+    if (needs) out.push(`расписание ${name}: запускает ${run}, а ей нужен сотрудник (${needs}): в запуске по расписанию его нет, такие запросы откажут`);
   }
   return out;
 }

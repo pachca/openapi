@@ -54,7 +54,7 @@ describe('declarations.json: загрузка версии отклоняет', 
       const kinds = new Set(fns.map(([, v]) => (v === null ? 'removed' : 'set')));
       expect(fns.length === 0 || parts.length === 0, b.name).toBe(true);
       expect(parts.length <= 1, b.name).toBe(true);
-      for (const p of parts) expect(['db', 'audiences', 'connections', 'connectors', 'browser'], b.name).toContain(p);
+      for (const p of parts) expect(['db', 'audiences', 'schedules', 'connections', 'connectors', 'browser'], b.name).toContain(p);
       if (fns.length > 1) expect(kinds.has('removed') || new Set(fns.map(([, v]) => JSON.stringify(v))).size === 1, b.name).toBe(true);
     }
   });
@@ -110,11 +110,12 @@ describe('declarations.json: typed: false не компилируется', () =
   });
 });
 
-test('db ставится таблицам, вебхукам и событиям', () => {
-  expect(builtDb({}, ['_scheduled'])).toBe(false);
+test('db ставится таблицам, вебхукам, событиям и расписаниям', () => {
+  expect(builtDb({}, ['_scheduled', '_schedules'])).toBe(false);
   expect(builtDb({}, ['notes', '_scheduled'])).toBe(true);
   expect(builtDb({ 'a.on': { kind: 'pachcaEvent', event: 'message.new' } }, [])).toBe(true);
   expect(builtDb({ 'h.x': { kind: 'webhook' } }, [])).toBe(true);
+  expect(builtDb({ 'a.run': { kind: 'internalAction' } }, [], { morning: { run: 'a.run', every: 60 } })).toBe(true);
 });
 
 describe('пределы на всё приложение', () => {

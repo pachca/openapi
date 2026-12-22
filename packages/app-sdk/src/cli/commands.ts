@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import type { BuiltApp } from '../app.js';
 import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS, type Artifact } from '../build/index.js';
 import type { PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
 import { ApiError, call, DEFAULT_API, type Api } from './api.js';
@@ -103,6 +104,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipRepor
   const released = await upload(io, a, app, name, release, opts, report);
   if (!released) return undefined;
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
+  await noticeSecrets(io, a, app, opts, release.app.connections as BuiltApp['connections']);
   if (fresh && opts.mode === 'production') {
     io.err(`  Пока приложение открываете только вы, коллеги по ссылке увидят «Нет доступа к приложению». Открыть всем сотрудникам: ${c.bold(`pachca apps update-access ${app} --rules null`)}, выбранным: ${c.bold(`--rules '[{"users":[ID]}]'`)} (ещё tags, chats, roles). Показать в списке приложений: ${c.bold('npx pachca-app edit --listed')}\n\n`);
   }
@@ -419,10 +421,30 @@ export async function logs(io: Io, a: Api, t: Target, opts: { n: number; follow:
 
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 
+/** Где секрет задают без команды. Своего адреса у вкладки нет, ссылка открывает настройки приложения. С другим API адрес Пачки неизвестен. */
+const secretsTab = (a: Api, app: string) =>
+  a.url === DEFAULT_API ? `в настройках приложения, вкладка «Секреты»: https://app.pachca.com/integrations/apps/${encodeURIComponent(app)}` : undefined;
+
+/** После загрузки: каких секретов версии не хватает. Версия уже текущая, поэтому список ждём недолго, а его отказ команду не роняет. */
+export async function noticeSecrets(io: Io, a: Api, app: string, t: Target, connections: BuiltApp['connections'] = {}): Promise<void> {
+  const list = await call<AppSecret[]>(io, a, 'GET', `/apps/${encodeURIComponent(app)}/secrets`, undefined, { timeout: 10, retry: false }).catch(() => undefined);
+  const unset = (list ?? []).filter((s) => s.declared && !s.set).map((s) => s.name);
+  if (!unset.length) return;
+  // Для Basic вводят логин:пароль, в Base64 пару кодирует команда с --basic: без флага сервис получил бы её как есть
+  const basic = new Set(Object.values(connections).flatMap((c) => [c, ...(c.headers ?? [])]).filter((k) => k.prefix === 'Basic ').map((k) => k.secret));
+  const flags = { app: t.app, mode: t.mode, profile: a.profile };
+  const set = unset.map((name) => `    ${colors(io).bold(command(`secret set ${name}${basic.has(name) ? ' --basic' : ''}`, flags))}\n`);
+  const tab = secretsTab(a, app);
+  warn(io, `Не заданы секреты: ${unset.join(', ')}. Без них запросы к сервисам не пройдут, а вебхуки не примут запросы. Задать:\n` +
+    `${set.join('')}${tab ? `    или ${tab}\n` : ''}`);
+}
+
 export async function secret(io: Io, a: Api, t: Target, sub: string | undefined, name: string | undefined, basic = false): Promise<void> {
   if (sub !== 'set' && sub !== 'rm' && sub !== 'list') throw new CliError('secret: set NAME, list или rm NAME', EXIT.usage);
   if (sub !== 'list' && !(name && SECRET_NAME.test(name))) throw new CliError('Имя секрета: заглавные латинские буквы, цифры и _, например CRM_KEY', EXIT.usage);
-  const base = `/apps/${encodeURIComponent(appOf(io.cwd, a, t))}/secrets`;
+  const app = appOf(io.cwd, a, t);
+  const base = `/apps/${encodeURIComponent(app)}/secrets`;
+  const tab = secretsTab(a, app);
   if (sub === 'list') {
     const list = await call<AppSecret[]>(io, a, 'GET', base);
     for (const s of list) {
@@ -430,6 +452,7 @@ export async function secret(io: Io, a: Api, t: Target, sub: string | undefined,
       io.out(`${s.name}${note ? `\t${note}` : ''}\n`);
     }
     if (!list.length) io.err('  Секретов нет\n');
+    else if (tab) io.err(`  Задать или удалить секрет можно и ${tab}\n`);
     return;
   }
   if (sub === 'rm') {
@@ -439,13 +462,14 @@ export async function secret(io: Io, a: Api, t: Target, sub: string | undefined,
   }
   const prompt = basic ? `  Логин:пароль для ${name}: ` : `  Значение ${name}: `;
   let value = await io.ask(prompt, { hidden: true, preserveWhitespace: basic });
+  if (!value) throw new CliError(`Значение пустое${tab ? `. Ввести его можно и ${tab}` : ''}`);
   if (basic) {
     if (!/^[^:\r\n]+:[^\r\n]+$/.test(value)) throw new CliError('Введите логин:пароль одной строкой');
     value = Buffer.from(value, 'utf8').toString('base64');
   }
-  if (!value) throw new CliError('Значение пустое');
   await call(io, a, 'PUT', `${base}/${name}`, { value });
   io.err(`  Секрет ${name} сохранён. Ключ подключения платформа сама добавит в запросы к его хосту, в коде его не пишите\n`);
+  if (tab) io.err(`  Посмотреть все секреты можно ${tab}\n`);
 }
 
 const CONNECTOR_NAME = /^[a-z][a-z0-9-]{0,31}$/;

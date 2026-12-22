@@ -262,12 +262,12 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
     if (isFailure(v)) return { t: "fail", e: new FunctionError(v.status, v.code, v.message) };
     if (isThenable(v)) return { t: "promise", p: v };
     try {
-      const value = clone(v);
       if (kindOf(name) === "widget") {
-        const problem = widgetDateError(value);
+        // JSON превратит Date в строку, а платформа проверяет исходный ответ функции.
+        const problem = widgetDateError(v);
         if (problem) return { t: "fail", e: thrown(name, new Error(problem)) };
       }
-      return { t: "value", v: value };
+      return { t: "value", v: clone(v) };
     } catch (e) {
       return { t: "fail", e: thrown(name, new Error(`ответ не переводится в JSON: ${messageOf(e)}`)) };
     }

@@ -443,3 +443,12 @@ test("виджет: preview сообщает путь до неверной да
   await expect(pachca.action(ref("card.note"), {})).rejects.toMatchObject({ code: "function_error", message });
   expect(events).toContainEqual({ kind: "sample", name: "card.note", message });
 });
+
+test("виджет: preview отклоняет объект Date до сериализации и принимает toISOString()", async () => {
+  const date = new Date("2026-12-17T10:30:00Z");
+  const result = (value: unknown) => ({ blocks: [{ type: "steps", ariaLabel: "Шаги", items: [{ title: "Заявка", state: "done", date: value }] }] });
+  const preview = { data: { card: { note: () => result(date), empty: () => result(date.toISOString()) } } };
+  const { pachca } = createStandIn(preview as never, KINDS, {});
+  await expect(pachca.action(ref("card.note"), {})).rejects.toMatchObject({ message: expect.stringContaining("ответ.blocks[0].items[0].date") });
+  await expect(pachca.action(ref("card.empty"), {})).resolves.toEqual(result(date.toISOString()));
+});

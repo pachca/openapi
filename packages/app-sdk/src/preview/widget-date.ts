@@ -11,12 +11,13 @@ function validDate(value: unknown): boolean {
   return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === day;
 }
 
-export function widgetDateError(result: unknown, path = "ответ"): string | undefined {
+export function widgetDateError(result: unknown, parent?: number): string | undefined {
   const blocks = (result as WidgetResult | null)?.blocks;
   if (!Array.isArray(blocks)) return;
+  const path = parent === undefined ? "ответ" : `ответ.blocks[${parent}]`;
   for (const [i, block] of blocks.entries()) {
-    if (block?.type === "row" || block?.type === "grid") {
-      const problem = widgetDateError(block, `${path}.blocks[${i}]`);
+    if (parent === undefined && (block?.type === "row" || block?.type === "grid")) {
+      const problem = widgetDateError(block, i);
       if (problem) return problem;
     }
     if (block?.type !== "steps" || !Array.isArray(block.items)) continue;

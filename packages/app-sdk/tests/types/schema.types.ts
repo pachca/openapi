@@ -1,4 +1,4 @@
-import { defineSchema, defineTable, v, type DbWriter, type Doc, type Id } from "../../src/server.ts";
+import { defineSchema, defineTable, paginationOptsValidator, v, type DbWriter, type Doc, type Id, type Infer, type PaginationOptions, type PaginationResult } from "../../src/server.ts";
 
 const schema = defineSchema({
   projects: defineTable({ name: v.string() }),
@@ -41,4 +41,14 @@ export async function reads() {
   await db.query("tasks").withIndex("by_parent", (q) => q.eq("parent", maybeParent)).first();
   // @ts-expect-error поле не с начала индекса
   await db.query("tasks").withIndex("by_parent", (q) => q.eq("project", projectId)).first();
+}
+
+// Значение аргумента paginationOpts передают в paginate как есть
+declare const opts: Infer<typeof paginationOptsValidator.fields>;
+export const asOptions: PaginationOptions = opts;
+export async function pages() {
+  const tasks: PaginationResult<Task> = await db.query("tasks").withIndex("by_parent", (q) => q.eq("parent", taskId)).order("desc").paginate(opts);
+  const last: string = (await db.query("projects").paginate({ numItems: 20, cursor: tasks.continueCursor, endCursor: tasks.continueCursor })).continueCursor;
+  // @ts-expect-error без числа документов страницы нет
+  await db.query("tasks").paginate({ cursor: last });
 }

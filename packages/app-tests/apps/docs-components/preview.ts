@@ -19,10 +19,13 @@ export default definePreview(api, {
   data: {
     requests: {
       last: () => requests[0] ?? null,
-      page: ({ limit }) => {
-        const size = Math.min(Math.max(Math.trunc(limit), 1), 200);
-        return { requests: requests.slice(0, size), more: requests.length > size && size < 200 };
+      // #region page
+      page: ({ paginationOpts: { numItems, cursor, endCursor } }) => {
+        const start = Number(cursor ?? 0); // курсор примера это номер строки
+        const end = Number(endCursor ?? start + numItems);
+        return { page: requests.slice(start, end), isDone: endCursor === undefined && end >= requests.length, continueCursor: String(end) };
       },
+      // #endregion
       add: ({ title, reason, days }, { actor }) => {
         requests.unshift({ _id: next, _creationTime: Date.now(), title, ...(reason && { reason }), ...(days !== undefined && { days }), owner: actor.id });
         return next++;

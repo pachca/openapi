@@ -1,4 +1,4 @@
-import { AppError, doc, v } from "@pachca/app-sdk/server";
+import { AppError, doc, paginationOptsValidator, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { isDate } from "../shared/dates";
 import { bump } from "./lib/counters";
@@ -21,23 +21,19 @@ export const inStatus = query({
   },
 });
 
-const MAX = 500;
-
 export const page = query({
-  docs: "Первые задачи своего проекта, новые сверху, и признак, что есть ещё",
+  docs: "Задачи своего проекта страницами, новые сверху",
   callers: { ui: true, api: true },
   db: { read: ["projects", "tasks"] },
-  args: { project: v.id("projects"), limit: v.number() },
-  returns: v.object({ tasks: v.array(doc(schema, "tasks")), more: v.boolean() }),
+  args: { project: v.id("projects"), paginationOpts: paginationOptsValidator },
+  returns: v.object({ page: v.array(doc(schema, "tasks")), isDone: v.boolean(), continueCursor: v.string() }),
   handler: async (ctx, args) => {
     await ownProject(ctx, args.project);
-    const limit = Math.min(Math.max(Math.trunc(args.limit), 1), MAX);
-    const rows = await ctx.db
+    return ctx.db
       .query("tasks")
       .withIndex("by_project", (q) => q.eq("project", args.project))
       .order("desc") // сначала новые
-      .take(limit + 1); // одна лишняя строка говорит, что список не кончился
-    return { tasks: rows.slice(0, limit), more: rows.length > limit && limit < MAX };
+      .paginate(args.paginationOpts);
   },
 });
 

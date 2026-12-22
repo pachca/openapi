@@ -1,6 +1,6 @@
 import {
   connection, createFunctions, defineSchema, defineTable, v,
-  type Actor, type AppInfo, type DbReader, type DbWriter, type FilesReader, type FilesWriter, type Scheduler, type Schema, type UploadSession,
+  type Actor, type AppInfo, type DbReader, type DbWriter, type FilesReader, type FilesWriter, type QueryBuilder, type Scheduler, type Schema, type UploadSession,
 } from '../src/server.ts';
 import type { PachcaApi } from '../src/generated/pachca.ts';
 
@@ -42,6 +42,7 @@ export const ctx = {
   'background.pachca': b.pachca,
   'db.reader': keys<DbReader<Schema>>({ get: true, query: true }),
   'db.writer': keys<DbWriter<Schema>>({ delete: true, get: true, insert: true, patch: true, query: true }),
+  'db.query': keys<QueryBuilder<{}, {}>>({ collect: true, first: true, order: true, paginate: true, take: true, withIndex: true }),
   'files.reader': keys<FilesReader>({ metadata: true, url: true }),
   'files.writer': keys<FilesWriter>({ delete: true, generateUploadUrl: true, metadata: true, url: true }),
   scheduler: keys<Scheduler>({ cancel: true, runAfter: true, runAt: true }),

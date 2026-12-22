@@ -1,4 +1,4 @@
-import { AppError, doc, v } from "@pachca/app-sdk/server";
+import { AppError, doc, paginationOptsValidator, v } from "@pachca/app-sdk/server";
 import { action, mutation, query } from "../_generated/server";
 import { employee } from "./lib/access";
 import schema from "../schema";
@@ -15,19 +15,14 @@ export const last = query({
 });
 
 export const page = query({
-  docs: "Начало списка заявок, новые сверху, до 200, и признак, что есть ещё",
+  docs: "Заявки страницами, новые сверху",
   callers: { ui: true, api: true },
   db: { read: ["requests"] },
-  args: { limit: v.number() },
-  returns: v.object({ requests: v.array(doc(schema, "requests")), more: v.boolean() }),
-  handler: async (ctx, args) => {
+  args: { paginationOpts: paginationOptsValidator },
+  returns: v.object({ page: v.array(doc(schema, "requests")), isDone: v.boolean(), continueCursor: v.string() }),
+  handler: (ctx, args) => {
     employee(ctx.actor);
-    const limit = Math.min(Math.max(Math.trunc(args.limit), 1), 200);
-    const rows = await ctx.db
-      .query("requests")
-      .order("desc")
-      .take(limit + 1);
-    return { requests: rows.slice(0, limit), more: rows.length > limit && limit < 200 };
+    return ctx.db.query("requests").order("desc").paginate(args.paginationOpts);
   },
 });
 

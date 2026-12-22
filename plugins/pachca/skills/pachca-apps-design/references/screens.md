@@ -124,18 +124,17 @@ export function ToolbarExample() {
 }
 ```
 
-`hasMore` and `onLoadMore` of `List` read it in parts. Here a button follows the list, so `more="button"` puts a «Показать ещё» row. When nothing follows the list, drop `more`: it asks for the next part by itself as its end comes into view, with a skeleton row last. Numbered pages are `Pagination`. While the next part loads, `useQuery` with the new `limit` gives `undefined`: the list keeps the rows it shows, so the scroll stays put, and a changed filter starts from skeleton rows. A row opens its record through `render` with a router `Link`, as in `src/screens/Notes.tsx` of the template. The screen itself is a fragment: the `Toolbar`, the `List`, the window of the form.
+`hasMore` and `onLoadMore` of `List` read it in parts. Here a button follows the list, so `more="button"` puts a «Показать ещё» row. When nothing follows the list, drop `more`: it asks for the next part by itself as its end comes into view, with a skeleton row last. Numbered pages are `Pagination`. `usePaginatedQuery` loads the first part itself and the next one by `loadMore`: the rows shown stay on the screen and stay live, and a changed filter starts from skeleton rows. A row opens its record through `render` with a router `Link`, as in `src/screens/Notes.tsx` of the template. The screen itself is a fragment: the `Toolbar`, the `List`, the window of the form.
 
 ```tsx
 export function ListMoreExample() {
-  const [limit, setLimit] = useState(20);
-  const page = useQuery(api.requests.page, { limit });
+  const requests = usePaginatedQuery(api.requests.page, {}, { initialNumItems: 20 });
 
   // Под списком кнопка, поэтому продолжение строкой «Показать ещё», а не само при прокрутке
   return (
     <>
-      <List ariaLabel="Заявки" empty="Заявок пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)} more="button">
-        {page?.requests.map((request) => (
+      <List ariaLabel="Заявки" empty="Заявок пока нет" hasMore={requests.hasMore} onLoadMore={requests.loadMore} more="button">
+        {requests.results?.map((request) => (
           <ListItem key={request._id} title={request.title} />
         ))}
       </List>
@@ -145,23 +144,18 @@ export function ListMoreExample() {
 }
 ```
 
-The query reads one row more than `limit`: that row says the list goes on.
+The query hands `paginationOpts` over to `paginate`. The hook fills them in, the screen passes only the other arguments. Filter by the index: rows dropped by code after `paginate` make a page shorter, sometimes empty.
 
 ```tsx
 export const page = query({
-  docs: "Начало списка заявок, новые сверху, до 200, и признак, что есть ещё",
+  docs: "Заявки страницами, новые сверху",
   callers: { ui: true, api: true },
   db: { read: ["requests"] },
-  args: { limit: v.number() },
-  returns: v.object({ requests: v.array(doc(schema, "requests")), more: v.boolean() }),
-  handler: async (ctx, args) => {
+  args: { paginationOpts: paginationOptsValidator },
+  returns: v.object({ page: v.array(doc(schema, "requests")), isDone: v.boolean(), continueCursor: v.string() }),
+  handler: (ctx, args) => {
     employee(ctx.actor);
-    const limit = Math.min(Math.max(Math.trunc(args.limit), 1), 200);
-    const rows = await ctx.db
-      .query("requests")
-      .order("desc")
-      .take(limit + 1);
-    return { requests: rows.slice(0, limit), more: rows.length > limit && limit < 200 };
+    return ctx.db.query("requests").order("desc").paginate(args.paginationOpts);
   },
 });
 ```
@@ -266,17 +260,16 @@ It scrolls sideways by itself, and as the last block of the screen it takes the 
 
 ```tsx
 export function TableMoreExample() {
-  const [limit, setLimit] = useState(30);
-  const page = useQuery(api.requests.page, { limit });
+  const requests = usePaginatedQuery(api.requests.page, {}, { initialNumItems: 30 });
 
   // Таблица последним блоком экрана: следующая часть грузится сама, когда конец показался при прокрутке
   return (
     <Table
       ariaLabel="Заявки"
-      rows={page?.requests}
+      rows={requests.results}
       rowKey={(request) => request._id}
-      hasMore={page?.more}
-      onLoadMore={() => setLimit(limit + 30)}
+      hasMore={requests.hasMore}
+      onLoadMore={requests.loadMore}
       columns={[
         { title: "Заявка", cell: (request) => request.title },
         { title: "Дней", cell: (request) => request.days, align: "right", width: 96 },

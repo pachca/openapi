@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@pachca/app-react";
+import { usePaginatedQuery } from "@pachca/app-react";
 import {
   addDays,
   Avatar,
@@ -106,14 +106,13 @@ export function PaginationExample() {
 }
 
 export function ListMoreExample() {
-  const [limit, setLimit] = useState(20);
-  const page = useQuery(api.requests.page, { limit });
+  const requests = usePaginatedQuery(api.requests.page, {}, { initialNumItems: 20 });
 
   // Под списком кнопка, поэтому продолжение строкой «Показать ещё», а не само при прокрутке
   return (
     <>
-      <List ariaLabel="Заявки" empty="Заявок пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)} more="button">
-        {page?.requests.map((request) => (
+      <List ariaLabel="Заявки" empty="Заявок пока нет" hasMore={requests.hasMore} onLoadMore={requests.loadMore} more="button">
+        {requests.results?.map((request) => (
           <ListItem key={request._id} title={request.title} />
         ))}
       </List>
@@ -123,20 +122,16 @@ export function ListMoreExample() {
 }
 
 export function LoadMoreExample() {
-  const [limit, setLimit] = useState(12);
-  const page = useQuery(api.requests.page, { limit });
-  // Сетку рисует экран: пока грузится следующая часть, в ней прежняя, иначе экран станет короче и прокрутка уедет вверх
-  const [shown, setShown] = useState(page);
-  if (page && page !== shown) setShown(page);
+  const requests = usePaginatedQuery(api.requests.page, {}, { initialNumItems: 12 });
 
   return (
     <>
       <Grid min={240}>
-        {shown?.requests.map((request) => (
+        {requests.results?.map((request) => (
           <Card key={request._id} title={request.title} />
         ))}
       </Grid>
-      <LoadMore hasMore={shown?.more ?? false} onLoadMore={() => setLimit(limit + 12)} />
+      <LoadMore hasMore={requests.hasMore} onLoadMore={requests.loadMore} />
     </>
   );
 }
@@ -194,17 +189,16 @@ export function TableSelectExample() {
 }
 
 export function TableMoreExample() {
-  const [limit, setLimit] = useState(30);
-  const page = useQuery(api.requests.page, { limit });
+  const requests = usePaginatedQuery(api.requests.page, {}, { initialNumItems: 30 });
 
   // Таблица последним блоком экрана: следующая часть грузится сама, когда конец показался при прокрутке
   return (
     <Table
       ariaLabel="Заявки"
-      rows={page?.requests}
+      rows={requests.results}
       rowKey={(request) => request._id}
-      hasMore={page?.more}
-      onLoadMore={() => setLimit(limit + 30)}
+      hasMore={requests.hasMore}
+      onLoadMore={requests.loadMore}
       columns={[
         { title: "Заявка", cell: (request) => request.title },
         { title: "Дней", cell: (request) => request.days, align: "right", width: 96 },

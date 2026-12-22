@@ -104,6 +104,16 @@ export const v = {
   optional: <T>(inner: Validator<T, false>) => make<T, true>(inner.schema, true),
 };
 
+/**
+ * Аргумент `paginationOpts` запроса, который отдаёт список страницами: `args: { paginationOpts: paginationOptsValidator }`.
+ * Его значение передают в `.paginate(paginationOpts)`, на экране такой запрос читает `usePaginatedQuery`.
+ */
+export const paginationOptsValidator = v.object({
+  numItems: v.number(),
+  cursor: v.union(v.string(), v.null()),
+  endCursor: v.optional(v.string()),
+});
+
 type TypeOf<V> = V extends Validator<infer T, any> ? T : never;
 type OptionalKeys<F extends FieldsDef> = { [K in keyof F]: F[K]["optional"] extends true ? K : never }[keyof F];
 type Flatten<T> = { [K in keyof T]: T[K] } & {};
@@ -210,11 +220,36 @@ export interface IndexRange<D, K extends readonly string[]> {
     value: Exclude<D[F], undefined>
   ): IndexRange<D, K extends readonly [unknown, ...infer R extends readonly string[]] ? R : K>;
 }
+/** Какую страницу списка прочитать: `.paginate(options)`. */
+export interface PaginationOptions {
+  /** Сколько документов на странице, от 1 до 10 000. */
+  readonly numItems: number;
+  /** `continueCursor` прошлой страницы, для первой `null`. */
+  readonly cursor: string | null;
+  /**
+   * Конец страницы: прочитать все документы от `cursor` до этого места, даже если их стало больше `numItems`. Если при этом они
+   * занимают больше 256 КБ, страница закончится раньше, и её `continueCursor` не равен `endCursor`: остальное читают от него.
+   */
+  readonly endCursor?: string;
+}
+/** Страница списка: ответ `.paginate(options)`. */
+export interface PaginationResult<D> {
+  page: D[];
+  /** Документов после этой страницы нет. У страницы с `endCursor` всегда `false`. */
+  isDone: boolean;
+  /** Курсор следующей страницы. Подходит только запросу с теми же таблицей, индексом, условиями и порядком. */
+  continueCursor: string;
+}
 export interface OrderedQuery<D> {
   order(direction: "asc" | "desc"): OrderedQuery<D>;
   collect(): Promise<D[]>;
   take(n: number): Promise<D[]>;
   first(): Promise<D | null>;
+  /**
+   * Страница списка: первая с `cursor: null`, следующая с `continueCursor` прошлой. Документы, добавленные и удалённые между
+   * чтениями, страниц не сдвигают. Чужой курсор и курсор от прежнего индекса дают отказ `bad_cursor` (400).
+   */
+  paginate(options: PaginationOptions): Promise<PaginationResult<D>>;
 }
 export interface QueryBuilder<D, I extends IndexMap> extends OrderedQuery<D> {
   withIndex<N extends keyof I & string>(

@@ -98,7 +98,7 @@ You see no Pachca window, and you do not need one for this list:
 
 - The screens pass «The first screen» and «Before showing» of `pachca-apps-design`: four states, components only, one main button, nothing only on hover.
 - Every function called from a screen starts with the check of `ctx.actor`, and a write checks the owner or the role again.
-- A list that grows is read in parts: a query with `limit` reads `take(limit + 1)` and tells the screen whether there is more.
+- A list that grows is read in parts: its query ends with `paginate(args.paginationOpts)`, and the screen reads it with `usePaginatedQuery`. A list known to stay short is `useQuery` with `take(n)`.
 - The samples of `preview.ts` cover what breaks a layout: a long surname first, an empty comment, a long text, zero records, a record of another employee. A dashboard gets several months and one with zero, a calendar two events at the same hour and one over several days. Dates around today come from `day()`. The states are shots of their own: empty with `[]`, loading with `pending`, a refusal with `fail`, another role with `actor`.
 
 Then `npx pachca-app preview --shots` until exit 0, and the PNGs of every changed screen, at least `panel` and `phone`: the sidebar width, the dark theme and touch on a phone are on them. What snapshots cannot show (the functions with real data, the bot, Pachca around the app, the real phone) the person looks at in the uploaded app.

@@ -1,6 +1,6 @@
 ---
 title: Хуки и window.pachca
-description: "Справочник экрана приложения Пачки. На странице хуки useQuery, useMutation, useAction, useJob, useJobStatus, usePachca, useConnector и useFileSrc, компонент FileImage, методы window.pachca, файлы, скачивание и вход в сервис, ошибки FunctionError, UploadError и ConnectorError, все типы с объяснением"
+description: "Справочник экрана приложения Пачки. На странице хуки useQuery, usePaginatedQuery, useMutation, useAction, useJob, useJobStatus, usePachca, useConnector и useFileSrc, компонент FileImage, методы window.pachca, файлы, скачивание и вход в сервис, ошибки FunctionError, UploadError и ConnectorError, все типы с объяснением"
 related:
   - { path: /guides/apps/interface, title: Интерфейс }
   - { path: /guides/apps/files, title: Файлы приложения }
@@ -50,6 +50,21 @@ related:
 - **Одинаковые запросы** в разных компонентах — это одна подписка.
 
 <AppSource app="docs-interface" file="src/Title.tsx" />
+
+### usePaginatedQuery
+
+Длинный список страницами. Первая загружается сразу, следующие по вызову `loadMore`. Возвращает [PaginatedQueryView](#paginatedqueryview), его поля подходят свойствам `List`, `Table` и `LoadMore`.
+
+<AppRef id="sig:usePaginatedQuery" />
+
+- **Запрос** принимает аргумент `paginationOpts` и возвращает ответ [`paginate`](/guides/apps/functions#stranitsa-spiska). На экране `paginationOpts` не передают, остальные аргументы передают как в `useQuery`.
+- **`initialNumItems`** — сколько строк на первой странице и на следующих, если у `loadMore` нет своего числа.
+- **Все загруженные строки живые.** Записи коллег появляются и пропадают на своих местах, строки не теряются и не повторяются.
+- **Новые аргументы** начинают список заново, с первой страницы. `"skip"` вместо аргументов ничего не загружает.
+- **Ошибка** запроса бросается при отрисовке, как у `useQuery`. Если не загрузилась следующая страница, отклоняется промис `loadMore`, а показанные строки остаются.
+- **Ожидаемый результат** в таком списке показать нельзя. `withOptimisticUpdate` меняет только значения `useQuery`, поэтому новая строка появится с ответом сервера.
+
+Функция и экран целиком показаны в приёме [Показать ещё](/guides/apps/data#pokazat-eschyo).
 
 ### useMutation
 
@@ -140,6 +155,18 @@ related:
 Запросы, на которые экран сейчас подписан. `getQuery` возвращает показанное значение или `undefined`, если запрос не на экране или ещё грузится. `setQuery` подменяет его, а для запроса не на экране ничего не делает. Аргументы передавайте те же, что у `useQuery`, и в том же порядке полей, у запроса без аргументов это `{}`. Меняйте копию значения, а не сам объект.
 
 <AppRef id="sig:OptimisticStore" />
+
+### PaginatedQueryView
+
+То, что возвращает `usePaginatedQuery`.
+
+<AppRef id="sig:PaginatedQueryView" />
+
+| Поле | Что в нём |
+| --- | --- |
+| `results` | Строки всех загруженных страниц подряд. `undefined`, пока грузится первая |
+| `hasMore` | `true`, если после показанных строк есть ещё или они грузятся. Для `hasMore` у `List`, `Table` и `LoadMore` |
+| `loadMore(numItems?)` | Загружает следующую страницу, промис завершается вместе с появлением строк. Пока она грузится, новый вызов вернёт тот же промис. Если список загружен до конца, вызов ничего не делает. Для `onLoadMore` у `List`, `Table` и `LoadMore` |
 
 ### ReactJob
 

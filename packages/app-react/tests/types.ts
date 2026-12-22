@@ -1,11 +1,13 @@
 import type { FunctionRef, JobId, JobStatus, Pachca } from "@pachca/app-sdk";
 import type { JobsApi } from "@pachca/app-sdk/api";
-import { useAction, useJob, useMutation, useQuery } from "../src/index.ts";
+import type { PaginationOptions, PaginationResult } from "@pachca/app-sdk/server";
+import { useAction, useJob, useMutation, usePaginatedQuery, useQuery } from "../src/index.ts";
 
 declare const send: FunctionRef<"job", { to: string }, { id: string }>;
 declare const add: FunctionRef<"mutation", { text: string }, number>;
 declare const list: FunctionRef<"query", {}, string[]>;
 declare const get: FunctionRef<"query", { id: number }, string>;
+declare const page: FunctionRef<"query", { owner: string; paginationOpts: PaginationOptions }, PaginationResult<{ text: string }>>;
 declare const search: FunctionRef<"action", { q: string }, string[]>;
 declare const p: Pachca;
 declare const jobs: JobsApi;
@@ -43,6 +45,17 @@ export function types() {
   useQuery(get);
   // @ts-expect-error не запрос
   useQuery(add, { text: "x" });
+
+  const pages = usePaginatedQuery(page, { owner: "a" }, { initialNumItems: 20 });
+  is<Eq<typeof pages.results, { text: string }[] | undefined>>(true);
+  void pages.loadMore(5);
+  usePaginatedQuery(page, "skip", { initialNumItems: 20 });
+  // @ts-expect-error обязательные аргументы
+  usePaginatedQuery(page, {}, { initialNumItems: 20 });
+  // @ts-expect-error paginationOpts добавляет хук
+  usePaginatedQuery(page, { owner: "a", paginationOpts: { numItems: 20, cursor: null } }, { initialNumItems: 20 });
+  // @ts-expect-error запрос не отдаёт страницы
+  usePaginatedQuery(get, { id: 1 }, { initialNumItems: 20 });
 
   const s = useAction(search);
   void s({ q: "x" });

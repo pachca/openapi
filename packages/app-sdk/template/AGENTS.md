@@ -283,8 +283,11 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 - `query`: только чтение, `ctx.db.query(table).withIndex(name, q => q.eq(field, v)).order("desc").collect()|take(n)|first()`,
   `ctx.db.get(table, id)`. Фронт держит его живым (`useQuery`), платформа перезапускает при изменении данных. `Date.now()` в запросе это
   текущее время, но само его ход запрос не перезапускает: для таймера отдайте `{ endsAt, now: Date.now() }`, секунды считает экран. Списку, который
-  растёт, ставьте предел: `take(100)`, а не `collect()`. Перед `q.eq` убедитесь, что значение есть: сначала
-  `if (!ctx.actor) throw new AppError(…)`, потом `q.eq("owner", ctx.actor.id)`, без `ctx.actor?.id` и `?? ""`.
+  растёт, ставьте предел: `take(100)`, а не `collect()`, а если нужен весь, отдавайте страницами: аргумент
+  `paginationOpts: paginationOptsValidator` (из `@pachca/app-sdk/server`), в конце запроса `.paginate(args.paginationOpts)`, с
+  `returns` это `v.object({ page: v.array(…), isDone: v.boolean(), continueCursor: v.string() })`. На экране такой запрос читает
+  `usePaginatedQuery`. Отбирайте индексом: отбор в коде после `paginate` делает страницы короче. Перед `q.eq` убедитесь, что
+  значение есть: сначала `if (!ctx.actor) throw new AppError(…)`, потом `q.eq("owner", ctx.actor.id)`, без `ctx.actor?.id` и `?? ""`.
 - `mutation`: одна транзакция, не дольше 2 секунд. `ctx.db.insert`, `patch`, `delete` и чтение. Ошибка откатывает всё. Мутации идут
   параллельно: если за время мутации данные поменяла другая, платформа откатывает её и выполняет заново (до 8 попыток, потом
   клиент получит `conflict`). Поэтому мутация зависит только от аргументов и базы: `Date.now()` и `new Date()` дают время начала
@@ -446,11 +449,12 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 под ними подставляет платформа), экраны из компонентов, см. «Вид и тема»:
 
 ```tsx
-import { isFunctionError, useAction, useJob, useMutation, usePachca, useQuery } from "@pachca/app-react";
+import { isFunctionError, useAction, useJob, useMutation, usePachca, usePaginatedQuery, useQuery } from "@pachca/app-react";
 import { api } from "../_generated/api";
 
 const tasks = useQuery(api.tasks.list);                 // живое значение, undefined пока грузится
 const task = useQuery(api.tasks.get, id ? { id } : "skip");
+const log = usePaginatedQuery(api.log.page, {}, { initialNumItems: 50 }); // длинный список: results, hasMore, loadMore
 const add = useMutation(api.tasks.add).withOptimisticUpdate((store, { text }) => {
   const list = store.getQuery(api.tasks.list, {});      // ожидаемый результат сразу, сервер подтвердит или откатит
   if (list) store.setQuery(api.tasks.list, {}, [{ _id: -Date.now(), _creationTime: Date.now(), text, owner: "" } as (typeof list)[number], ...list]);
@@ -723,11 +727,11 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   `<Loading />` внутри. Пусто: `Empty` с первым действием. Ошибка: `ErrorScreen` в `defaultErrorComponent` роутера, вкладки остаются. Данные.
 - Длинный список и таблицу показывают частями: `hasMore` и `onLoadMore` у `List` или `Table`. Если после них на экране ничего нет,
   продолжение грузится само при прокрутке, последней стоит строка-заготовка. Если ниже идут блоки или кнопки, поставьте
-  `more="button"`: в конце будет строка «Показать ещё». `onLoadMore={() => setLimit(limit + 50)}` и строки прямо из `useQuery`:
-  пока ответ с новым `limit` не пришёл, список и таблица держат прежние строки, и прокрутка остаётся на месте. Номера страниц,
-  когда ищут «страницу 7», даёт `Pagination` под списком. `LoadMore` нужен после сетки карточек и своих блоков: сетку рисует
-  экран, поэтому, пока грузится продолжение, держите в ней прежнюю часть
-  (`const [shown, setShown] = useState(page); if (page && page !== shown) setShown(page);`). Таблица экраном (на нём только `Toolbar`, `Heading`, `Tabs`, `Banner`,
+  `more="button"`: в конце будет строка «Показать ещё». Строки, `hasMore` и `loadMore` даёт `usePaginatedQuery`:
+  `<List hasMore={log.hasMore} onLoadMore={log.loadMore}>{log.results?.map(…)}</List>`. Все загруженные строки живые. В
+  `preview.ts` список целиком даёт ответ `{ page: log, isDone: true, continueCursor: "" }`. Растущий `limit` у `take` для этого не берите:
+  каждое продолжение и каждая запись грузят список заново целиком. Номера страниц, когда ищут «страницу 7», даёт `Pagination` под
+  списком. После сетки карточек и своих блоков стоит `LoadMore` с теми же свойствами. Таблица экраном (на нём только `Toolbar`, `Heading`, `Tabs`, `Banner`,
   таблица и `Pagination`) сама занимает оставшуюся высоту и прокручивается внутри себя, шапка остаётся на месте.
 - Окно открыто, пока отрисовано: `{adding && <FormDialog … onClose={() => setAdding(false)} />}`, после успеха закроется само.
   Перед удалением спросите: `if (!(await confirm({ …, danger: true }))) return`. Экран должен работать от 350 пикселей, ширины сайдбара.

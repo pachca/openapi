@@ -267,6 +267,13 @@ errors:
           when: Аргументы не подходят под `args`,
           todo: 'Исправить вызов, поле названо в тексте ошибки',
         }
+      bad_cursor:
+        {
+          status: 400,
+          when: 'Курсор в `paginate` не от этого списка: у запроса другие условия, порядок или индекс',
+          todo: 'Загрузить список с начала, с `cursor: null`. `usePaginatedQuery` делает это сам',
+          contract: db.bad_cursor,
+        }
       invalid_result:
         { status: 500, when: Результат не подходит под `returns`, todo: Исправить функцию }
       unknown_function:
@@ -711,6 +718,7 @@ exports:
     public:
       [
         useQuery,
+        usePaginatedQuery,
         useMutation,
         useAction,
         useJob,
@@ -722,6 +730,7 @@ exports:
         FileSrc,
         FileImageProps,
         isFunctionError,
+        PaginatedQueryView,
         ReactMutation,
         ReactJob,
         JobStatusView,
@@ -744,6 +753,7 @@ exports:
     public:
       [
         v,
+        paginationOptsValidator,
         defineSchema,
         defineTable,
         connection,
@@ -759,6 +769,8 @@ exports:
         DbWriter,
         QueryBuilder,
         OrderedQuery,
+        PaginationOptions,
+        PaginationResult,
         IndexRange,
         Scheduler,
         FilesReader,
@@ -901,6 +913,11 @@ exports:
 # one fails the check and the text is read again.
 signatures:
   useQuery: { code: 'useQuery(ref, args?: args | "skip"): значение | undefined', of: '1c28a98c' }
+  usePaginatedQuery:
+    {
+      code: 'usePaginatedQuery(ref, args | "skip", { initialNumItems: number }): PaginatedQueryView',
+      of: '25277766',
+    }
   useMutation: { code: 'useMutation(ref): ReactMutation', of: 'c5970ad9' }
   useAction: { code: 'useAction(ref): (args) => Promise<результат>', of: 'c98748fd' }
   useJob: { code: 'useJob(ref, options?: UseJobOptions): ReactJob', of: '6a46c2e9' }

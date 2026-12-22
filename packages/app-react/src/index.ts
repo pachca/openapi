@@ -8,7 +8,7 @@ import type {
   OptimisticStore,
   Pachca,
 } from "@pachca/app-sdk";
-import type { WidgetAction, WidgetResult } from "@pachca/app-sdk/server";
+import type { PaginationOptions, PaginationResult, WidgetAction, WidgetResult } from "@pachca/app-sdk/server";
 import { jobsApi } from "@pachca/app-sdk/api";
 
 export type { FunctionError, FunctionRef, JobId, JobState, JobStatus, OptimisticStore };
@@ -58,6 +58,218 @@ export function useQuery<F extends AnyRef<"query">>(
   if (key === null || state.key !== key) return undefined;
   if (state.error) throw state.error;
   return state.value as ResultOf<F>;
+}
+
+type PagedRef = FunctionRef<"query", { paginationOpts: PaginationOptions }, PaginationResult<any>>;
+type PageItem<F> = ResultOf<F> extends PaginationResult<infer T> ? T : never;
+
+export interface PaginatedQueryView<T> {
+  /** Строки всех загруженных страниц подряд, `undefined`, пока грузится первая. */
+  readonly results: T[] | undefined;
+  /** Есть ли строки после показанных (и пока они грузятся): для `hasMore` у `List`, `Table` и `LoadMore`. */
+  readonly hasMore: boolean;
+  /**
+   * Загружает следующую страницу: для `onLoadMore` у `List`, `Table` и `LoadMore`. Размер по умолчанию `initialNumItems`. Промис
+   * завершается вместе с появлением строк, а при отказе отклоняется, и показанные строки остаются.
+   */
+  loadMore(numItems?: number): Promise<void>;
+}
+
+type PagesView = { readonly results?: unknown[]; readonly hasMore: boolean; readonly error?: FunctionError };
+type PagePart = {
+  readonly opts: PaginationOptions;
+  page?: PaginationResult<unknown>;
+  error?: FunctionError;
+  /** Страница разрослась, и пришло только её начало, до этого места. Пока её не заменят две, на экране прежняя. */
+  cut?: string;
+  close: () => void;
+};
+/** Набор страниц, который сменит показанный: в нём объединены две страницы на границе `merged` или есть следующая (`more`). */
+type PagesTurn = { readonly parts: PagePart[]; readonly merged?: string; readonly more?: boolean };
+
+const LOADING: PagesView = { hasMore: false };
+/**
+ * Живых запросов на экране не больше 64, и другим хукам они тоже нужны: сверх этого числа страниц соседние читает один запрос.
+ * Пока набор страниц меняется, открыты ещё два, вместе не больше 16. Больше бывает, только когда соседние страницы вместе не
+ * помещаются в один ответ.
+ */
+const MAX_PAGES = 14;
+
+/**
+ * Страницы одного списка, каждая своим живым запросом. У последней открыт конец, у остальных он закреплён: документы в них
+ * появляются и пропадают, а соседние страницы от этого не сдвигаются. Новый набор страниц сменяет показанный, только когда
+ * пришёл весь.
+ */
+function openPages(ref: PagedRef, args: unknown, numItems: number, onChange: (view: PagesView) => void) {
+  let shown: PagePart[] = [];
+  let next: PagesTurn | undefined;
+  let asked: { readonly count: number; readonly promise: Promise<void>; resolve: () => void; reject: (e: unknown) => void } | undefined;
+  const apart = new Set<string>(); // границы страниц, которые вместе в один ответ не помещаются
+  let opening = false; // subscribe отдаёт уже известное значение сразу, до того как набор страниц собран
+  let closed = false;
+  const all = () => [...new Set([...shown, ...(next?.parts ?? [])])];
+
+  const start = (opts: PaginationOptions): PagePart => {
+    const part: PagePart = { opts, close: () => {} };
+    const set = (page?: PaginationResult<unknown>, error?: FunctionError) => {
+      part.cut = page && opts.endCursor !== undefined && page.continueCursor !== opts.endCursor ? page.continueCursor : undefined;
+      if (part.cut === undefined) part.page = page;
+      part.error = error;
+      settle();
+    };
+    part.close = client().subscribe(ref, { ...(args as object), paginationOpts: opts }, (page) => set(page), { onError: (error) => set(undefined, error) });
+    return part;
+  };
+  const open = (plan: PaginationOptions[]) => {
+    const have = all().filter((p) => !p.error);
+    opening = true;
+    const parts = plan.map((opts) => have.find((p) => JSON.stringify(p.opts) === JSON.stringify(opts)) ?? start(opts));
+    opening = false;
+    return parts;
+  };
+  const show = (parts: PagePart[], then?: PagesTurn) => {
+    const old = all();
+    shown = parts;
+    next = then;
+    const left = all();
+    for (const p of old) if (!left.includes(p)) p.close();
+  };
+  const answer = (error?: FunctionError) => {
+    if (error) asked?.reject(error);
+    else asked?.resolve();
+    asked = undefined;
+  };
+  const restart = () => {
+    show(open([{ numItems, cursor: null }]));
+    answer();
+  };
+
+  /** Набор, в котором разросшуюся страницу читают две: до места, где она оборвалась, и дальше до её конца. */
+  const split = (parts: PagePart[]) =>
+    parts.flatMap(({ opts, cut }): PaginationOptions[] => (cut === undefined ? [opts] : [{ ...opts, endCursor: cut }, { ...opts, cursor: cut }]));
+  /** Какую страницу объединить со следующей: самые короткие соседи, так страницы остаются примерно равными. -1: некого. */
+  const shortest = () => {
+    const rows = shown.map((p) => p.page?.page.length ?? 0);
+    let at = -1;
+    for (let i = 0; i < rows.length - 2; i++) {
+      if (!apart.has(shown[i + 1]!.opts.cursor!) && (at < 0 || rows[i]! + rows[i + 1]! < rows[at]! + rows[at + 1]!)) at = i;
+    }
+    return at;
+  };
+  /** Начинает следующую перемену набора, по одной за раз. false: менять нечего. */
+  const change = (): boolean => {
+    const plan = shown.map((p) => p.opts);
+    const at = plan.length > MAX_PAGES ? shortest() : -1;
+    const end = shown.at(-1)?.page?.continueCursor;
+    if (at >= 0) {
+      const [first, second] = plan.slice(at, at + 2) as [PaginationOptions, PaginationOptions];
+      plan.splice(at, 2, { ...first, endCursor: second.endCursor });
+      next = { parts: open(plan), merged: second.cursor! };
+    } else if (shown.some((p) => p.cut !== undefined)) {
+      next = { parts: open(split(shown)) };
+    } else if (asked && end !== undefined) {
+      next = { parts: open([...plan.slice(0, -1), { ...plan.at(-1)!, endCursor: end }, { numItems: asked.count, cursor: end }]), more: true };
+    } else return false;
+    return true;
+  };
+
+  const settle = (): void => {
+    if (closed || opening) return;
+    // Условия запроса зависят не только от аргументов, например от отдела сотрудника, и сменились: это уже другой список
+    if (all().some((p) => p.error?.code === "bad_cursor" && (p.opts.cursor !== null || p.opts.endCursor !== undefined))) restart();
+    if (next) {
+      const { parts, merged, more } = next;
+      const fresh = parts.filter((p) => !shown.includes(p));
+      const error = fresh.find((p) => p.error)?.error;
+      const cut = fresh.some((p) => p.cut !== undefined);
+      if (merged !== undefined && (error || cut)) {
+        apart.add(merged);
+        show(shown);
+      } else if (error) {
+        show(shown);
+        if (more) answer(error);
+        // Разделить страницу не вышло: это отказ живого обновления, его увидит экран
+        else for (const p of shown.filter((p) => p.cut !== undefined)) [p.error, p.cut] = [error, undefined];
+      } else if (cut) {
+        show(shown, { ...next, parts: open(split(parts)) });
+        return settle();
+      } else if (parts.every((p) => p.page)) {
+        show(parts);
+        if (more) answer();
+      }
+    }
+    if (!next && change()) return settle();
+    onChange(view());
+  };
+  const view = (): PagesView => {
+    const error = shown.find((p) => p.error)?.error;
+    if (error) return { ...LOADING, error };
+    if (!shown.every((p) => p.page)) return LOADING;
+    // Строка перешла на соседнюю страницу, а прежняя обновится чуть позже: дважды её не показываем
+    const ids = new Set<unknown>();
+    const results = shown.flatMap((p) => p.page!.page).filter((row) => {
+      const id = (row as { _id?: unknown } | null)?._id;
+      return id === undefined || (!ids.has(id) && ids.add(id));
+    });
+    return { results, hasMore: asked !== undefined || !shown.at(-1)!.page!.isDone };
+  };
+
+  restart();
+  settle();
+  return {
+    loadMore(count: number): Promise<void> {
+      if (asked) return asked.promise;
+      const { results, hasMore } = view();
+      if (closed || !results || !hasMore) return Promise.resolve();
+      let resolve = () => {};
+      let reject: (e: unknown) => void = () => {};
+      const promise = new Promise<void>((ok, no) => ((resolve = ok), (reject = no)));
+      asked = { count, promise, resolve, reject };
+      settle();
+      return promise;
+    },
+    close() {
+      closed = true;
+      show([]);
+      answer();
+    },
+  };
+}
+
+/**
+ * Длинный список страницами: первая загружается сразу, следующие по `loadMore`. Все показанные строки живые, а запись на сервере
+ * пересчитывает только ту страницу, в которую попала. Запрос принимает `paginationOpts: paginationOptsValidator` и возвращает
+ * `ctx.db.query(…).paginate(args.paginationOpts)`, на экране `paginationOpts` не передают. С новыми аргументами список начинается
+ * заново. Ошибка запроса бросается при рендере, как у `useQuery`, `"skip"` вместо аргументов не подписывается.
+ *
+ *   const tasks = usePaginatedQuery(api.tasks.page, { project }, { initialNumItems: 20 });
+ *   <List hasMore={tasks.hasMore} onLoadMore={tasks.loadMore}>{tasks.results?.map((task) => …)}</List>
+ */
+export function usePaginatedQuery<F extends PagedRef>(
+  ref: F,
+  args: Omit<ArgsOf<F>, "paginationOpts"> | "skip",
+  options: {
+    /** Сколько строк на первой странице, а если у `loadMore` нет своего числа, то и на следующих. */
+    readonly initialNumItems: number;
+  }
+): PaginatedQueryView<PageItem<F>> {
+  const { initialNumItems } = options;
+  const key = args === "skip" ? null : keyOf(ref._name, args);
+  const [state, setState] = useState<{ key: string | null; view: PagesView }>({ key: null, view: LOADING });
+  const pages = useRef<ReturnType<typeof openPages> | null>(null);
+  useEffect(() => {
+    if (key === null) return;
+    const list = openPages(ref, args, initialNumItems, (view) => setState({ key, view }));
+    pages.current = list;
+    return () => {
+      pages.current = null;
+      list.close();
+    };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadMore = useCallback((numItems = initialNumItems) => pages.current?.loadMore(numItems) ?? Promise.resolve(), [initialNumItems]);
+  const { results, hasMore, error } = key !== null && state.key === key ? state.view : LOADING;
+  if (error) throw error;
+  return { results: results as PageItem<F>[] | undefined, hasMore, loadMore };
 }
 
 /** Функция мутации; `withOptimisticUpdate` даёт её же с оптимистичным обновлением живых запросов. */

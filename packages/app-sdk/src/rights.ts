@@ -108,20 +108,29 @@ export type HostOf<F> = F extends Connection<infer H> ? H : F extends Connector<
 /** Адрес запроса на объявленный хост. */
 export type FetchUrl<H extends string> = `https://${H}/${string}` | `https://${H}`;
 
-/** Ответ `ctx.fetch`. */
+/**
+ * Ответ `ctx.fetch`: приходит, как только сервис прислал заголовки. Тело читают один раз, целиком (`text()`, `json()`,
+ * `arrayBuffer()`, до 5 МБ) или по частям из `body` (до 32 МБ). Ошибка чтения с `code` `response_too_large` значит, что ответ
+ * больше предела, с `fetch_timeout`, что сервис замолчал или у функции кончается время.
+ */
 export interface FetchResponse {
   status: number;
   /** `status` от 200 до 299. */
   ok: boolean;
   /** Заголовки ответа, имя в любом регистре. `Set-Cookie`, `Content-Length` и `Content-Encoding` платформа не передаёт. */
   headers: Headers;
+  /** Тело по мере поступления, `null` у ответа без тела (204, 304). */
+  body: ReadableStream<Uint8Array<ArrayBuffer>> | null;
   text(): Promise<string>;
   json(): Promise<unknown>;
+  arrayBuffer(): Promise<ArrayBuffer>;
 }
 export interface FetchInit {
   method?: string;
   headers?: Record<string, string>;
   body?: string;
+  /** Отмена запроса и чтения ответа: `AbortSignal.timeout(3000)` или `signal` своего `AbortController`. */
+  signal?: AbortSignal;
 }
 
 /** Скоупы, которые встречаются в API Пачки. */

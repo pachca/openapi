@@ -3,6 +3,7 @@
 import { defineBrowser } from "../../src/browser.ts";
 import { defineDevice } from "../../src/device.ts";
 import type { PachcaApi } from "../../src/generated/pachca.ts";
+import type { PachcaFileInput } from "../../src/pachca.ts";
 import { audience, connection, connector, createFunctions, defineSchema, defineTable, doc, v, type ApiFromModules, type Doc, type FunctionRef, type Id, type Validator, type WidgetResult } from "../../src/server.ts";
 
 const schema = defineSchema({ notes: defineTable({ text: v.string() }) });
@@ -24,7 +25,16 @@ export const report = action({
     await ctx.fetch("https://cdn.example.com/a.png");
     // @ts-expect-error тело запроса строка, поток не передать
     await ctx.fetch("https://api.example.com", { method: "POST", body: new ReadableStream() });
-    return total;
+    // Ответ по частям: у ответа без тела body это null, куски годятся декодеру и файлу для Пачки
+    const events = await ctx.fetch("https://api.example.com/v1/events", { signal: AbortSignal.timeout(3000) });
+    // @ts-expect-error body может быть null
+    void events.body.getReader();
+    const text: ReadableStream<string> | undefined = events.body?.pipeThrough(new TextDecoderStream());
+    const file: PachcaFileInput = { data: await events.arrayBuffer(), name: "report.pdf" };
+    const stream: PachcaFileInput | null = events.body && { data: events.body, name: "report.pdf" };
+    // @ts-expect-error signal это AbortSignal, а не срок в миллисекундах
+    await ctx.fetch("https://api.example.com", { signal: 3000 });
+    return [total, text, file, stream].length;
   },
 });
 

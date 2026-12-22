@@ -1,4 +1,5 @@
 import { defineSchema, defineTable, v } from "@pachca/app-sdk/server";
+import { STATUSES } from "./shared/statuses";
 
 export default defineSchema({
   projects: defineTable({ title: v.string(), owner: v.string() }).index("by_owner", ["owner"]),
@@ -6,7 +7,7 @@ export default defineSchema({
   tasks: defineTable({
     project: v.ref("projects"), // ссылка на документ другой таблицы
     text: v.string(),
-    status: v.string(), // new, doing или done
+    status: v.enum(STATUSES), // new, doing или done
     due: v.optional(v.string()), // срок строкой ГГГГ-ММ-ДД, может не быть
   })
     .index("by_project", ["project"])

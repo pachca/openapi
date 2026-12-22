@@ -1,17 +1,16 @@
 import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { isDate } from "../shared/dates";
+import { STATUSES } from "../shared/statuses";
 import { bump } from "./lib/counters";
 import { ownProject, ownTask } from "./lib/projects";
 import schema from "../schema";
-
-const STATUSES: readonly string[] = ["new", "doing", "done"];
 
 export const inStatus = query({
   docs: "Задачи своего проекта в нужном статусе, до 100",
   callers: { ui: true },
   db: { read: ["projects", "tasks"] },
-  args: { project: v.id("projects"), status: v.string() },
+  args: { project: v.id("projects"), status: v.enum(STATUSES) },
   handler: async (ctx, args) => {
     await ownProject(ctx, args.project);
     return ctx.db
@@ -73,9 +72,8 @@ export const setStatus = mutation({
   docs: "Меняет статус задачи: new, doing или done",
   callers: { ui: true },
   db: { read: ["projects"], write: ["tasks"] },
-  args: { id: v.id("tasks"), status: v.string() },
+  args: { id: v.id("tasks"), status: v.enum(STATUSES) },
   handler: async (ctx, args) => {
-    if (!STATUSES.includes(args.status)) throw new AppError("Нет такого статуса", { code: "bad_status", status: 422 });
     await ownTask(ctx, args.id);
     await ctx.db.patch("tasks", args.id, { status: args.status });
   },

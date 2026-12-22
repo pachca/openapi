@@ -54,7 +54,7 @@ related:
 
 <AppSource app="docs-errors" file="src/BookButton.tsx" symbol="BookButton" />
 
-Фразу для сотрудника подбирает функция [`errorText`](/guides/apps/components#okna-i-otvet-ekrana) из `@pachca/app-react/ui`, её же зовёт своя разметка, когда отказ показывает сама. Текст `AppError` она показывает как есть, о сбое говорит общими словами. Понятной фразой она заменяет отказы платформы `invalid_args`, `rate_limited`, `conflict`, `connection_lost`, `version_changed`, `access_changed`, `caller_forbidden` и `not_in_audience`, у остальных отказов со статусом 4xx показывает текст платформы для автора, например с именами таблицы и поля у `ref_missing`. Такие случаи проверяйте в функции и бросайте свой `AppError`. Чтобы ответить на свой код иначе, например предложить другое время вместо занятого, проверьте `code` через [`isFunctionError`](/guides/apps/client#isfunctionerror).
+Фразу для сотрудника подбирает функция [`errorText`](/guides/apps/components#okna-i-otvet-ekrana) из `@pachca/app-react/ui`, её же зовёт своя разметка, когда отказ показывает сама. Текст `AppError` она показывает как есть, о сбое говорит общими словами. Понятной фразой она заменяет отказы платформы `invalid_args`, `invalid_value`, `rate_limited`, `conflict`, `connection_lost`, `version_changed`, `access_changed`, `caller_forbidden` и `not_in_audience`, у остальных отказов со статусом 4xx показывает текст платформы для автора, например с именами таблицы и поля у `ref_missing`. Такие случаи проверяйте в функции и бросайте свой `AppError`. Чтобы ответить на свой код иначе, например предложить другое время вместо занятого, проверьте `code` через [`isFunctionError`](/guides/apps/client#isfunctionerror).
 
 ## Ошибка API Пачки в функции
 

@@ -1,7 +1,12 @@
 {
   "values": [
     { "v": "string()", "schema": { "type": "string" }, "optional": false },
+    { "v": "string({ min: 1, max: 5 })", "schema": { "type": "string", "minLength": 1, "maxLength": 5 }, "optional": false },
+    { "v": "string().describe(\"Текст\")", "schema": { "type": "string", "description": "Текст" }, "optional": false },
     { "v": "number()", "schema": { "type": "number" }, "optional": false },
+    { "v": "number({ min: 0, max: 100 })", "schema": { "type": "number", "minimum": 0, "maximum": 100 }, "optional": false },
+    { "v": "number({ min: 1, integer: true })", "schema": { "type": "integer", "minimum": 1 }, "optional": false },
+    { "v": "enum([\"open\", \"done\"])", "schema": { "type": "string", "enum": ["open", "done"] }, "optional": false },
     { "v": "boolean()", "schema": { "type": "boolean" }, "optional": false },
     { "v": "file()", "schema": { "type": "string", "format": "uuid", "x-file": true }, "optional": false },
     { "v": "id(\"tasks\")", "schema": { "type": "integer", "minimum": 1, "x-table": "tasks" }, "optional": false },
@@ -26,6 +31,11 @@
     { "v": "null()", "schema": { "type": "null" }, "optional": false },
     { "v": "union(string(), null())", "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] }, "optional": false },
     {
+      "v": "union(string({ max: 5 }), null())",
+      "schema": { "anyOf": [{ "type": "string", "maxLength": 5 }, { "type": "null" }] },
+      "optional": false
+    },
+    {
       "v": "array(union(id(\"tasks\"), object({})))",
       "schema": {
         "type": "array",
@@ -39,5 +49,22 @@
       "optional": false
     }
   ],
-  "keywords": ["additionalProperties", "anyOf", "format", "items", "minimum", "properties", "required", "type", "x-file", "x-ref", "x-table"]
+  "keywords": [
+    "additionalProperties",
+    "anyOf",
+    "description",
+    "enum",
+    "format",
+    "items",
+    "maxLength",
+    "maximum",
+    "minLength",
+    "minimum",
+    "properties",
+    "required",
+    "type",
+    "x-file",
+    "x-ref",
+    "x-table"
+  ]
 }

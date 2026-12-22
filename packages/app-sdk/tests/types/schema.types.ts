@@ -1,4 +1,4 @@
-import { defineSchema, defineTable, v, type DbWriter, type Doc, type Id } from "../../src/server.ts";
+import { defineSchema, defineTable, v, type DbWriter, type Doc, type Id, type Validator } from "../../src/server.ts";
 
 const schema = defineSchema({
   projects: defineTable({ name: v.string() }),
@@ -32,6 +32,41 @@ export async function writes() {
   // @ts-expect-error в поле v.ref("projects") id задачи
   await db.insert("tasks", { project: taskId, legacy: projectId });
 }
+
+// Ограничения значений: длина и диапазон на тип не влияют, v.enum даёт точные строки
+const STATUSES = ["open", "done"] as const;
+const limited = defineSchema({
+  cards: defineTable({
+    title: v.string({ min: 1, max: 200 }),
+    percent: v.number({ min: 0, max: 100, integer: true }),
+    status: v.enum(STATUSES),
+    mark: v.optional(v.enum(["red", "green"])),
+  }).index("by_status", ["status"]),
+});
+declare const cards: DbWriter<typeof limited>;
+declare const anyText: string;
+export async function limits() {
+  const id = await cards.insert("cards", { title: "Отчёт", percent: 10, status: "open" });
+  await cards.patch("cards", id, { status: "done", mark: null });
+  const card = await cards.query("cards").withIndex("by_status", (q) => q.eq("status", "open")).first();
+  const status: "open" | "done" | undefined = card?.status;
+  const mark: "red" | "green" | undefined = card?.mark;
+  // @ts-expect-error строки нет в списке
+  await cards.insert("cards", { title: "Отчёт", percent: 10, status: "closed" });
+  // @ts-expect-error произвольная строка не значение из списка
+  await cards.patch("cards", id, { status: anyText });
+  // @ts-expect-error в условие по индексу тоже только значение из списка
+  await cards.query("cards").withIndex("by_status", (q) => q.eq("status", "closed")).first();
+  return [status, mark];
+}
+export const nullable: Validator<"open" | "done" | null, false> = v.union(v.enum(STATUSES), v.null());
+// @ts-expect-error границы строки это min и max
+v.string({ maxLength: 200 });
+// @ts-expect-error в списке хотя бы одно значение
+v.enum([]);
+declare const loose: string[];
+// @ts-expect-error список из переменной объявляют as const, иначе значения это просто string
+v.enum(loose);
 
 declare const maybeParent: Id<"tasks"> | undefined;
 export async function reads() {

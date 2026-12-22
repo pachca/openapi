@@ -8,7 +8,12 @@ import { same } from './contract.ts';
 
 const built: Record<string, Validator> = {
   'string()': v.string(),
+  'string({ min: 1, max: 5 })': v.string({ min: 1, max: 5 }),
+  'string().describe("Текст")': v.string().describe('Текст'),
   'number()': v.number(),
+  'number({ min: 0, max: 100 })': v.number({ min: 0, max: 100 }),
+  'number({ min: 1, integer: true })': v.number({ min: 1, integer: true }),
+  'enum(["open", "done"])': v.enum(['open', 'done']),
   'boolean()': v.boolean(),
   'file()': v.file(),
   'id("tasks")': v.id('tasks'),
@@ -19,6 +24,7 @@ const built: Record<string, Validator> = {
   'object({})': v.object({}),
   'null()': v.null(),
   'union(string(), null())': v.union(v.string(), v.null()),
+  'union(string({ max: 5 }), null())': v.union(v.string({ max: 5 }), v.null()),
   'array(union(id("tasks"), object({})))': v.array(v.union(v.id('tasks'), v.object({}))),
 };
 
@@ -27,6 +33,21 @@ test('v строит JSON Schema из dialect.json', () => {
   for (const c of dialect.values) {
     same('dialect.json', `v.${c.v}`, { schema: built[c.v]!.schema, optional: built[c.v]!.optional }, { schema: c.schema, optional: c.optional });
   }
+});
+
+test('у каждого метода v есть образец в dialect.json', () => {
+  const missing = Object.keys(v).filter((name) => !dialect.values.some((c) => new RegExp(`\\b${name}\\(`).test(c.v)));
+  same('dialect.json', 'методы v без образца', missing, []);
+});
+
+test('ошибка в ограничениях видна при сборке', () => {
+  expect(() => v.string({ min: -1 })).toThrow('v.string: min это целое число от 0, получено -1');
+  expect(() => v.string({ max: 1.5 })).toThrow('v.string: max это целое число от 0, получено 1.5');
+  expect(() => v.string({ min: 5, max: 1 })).toThrow('v.string: min 5 больше max 1');
+  expect(() => v.number({ max: Infinity })).toThrow('v.number: max это конечное число, получено Infinity');
+  expect(() => v.number({ min: 1, max: 0 })).toThrow('v.number: min 1 больше max 0');
+  expect(() => v.enum([] as unknown as ['open'])).toThrow('v.enum: нужно хотя бы одно значение');
+  expect(() => v.enum(['open', 'open'])).toThrow('v.enum: значение "open" повторяется');
 });
 
 test('ключевые слова диалекта: ровно те, что встречаются в схемах', () => {

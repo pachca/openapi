@@ -73,10 +73,54 @@ export const objectSchema = (fields: FieldsDef): JsonSchema => ({
   additionalProperties: false,
 });
 
-/** Типы значений. Объекты, массивы, `null` и варианты годятся для аргументов и результатов функций, но не для полей таблиц. */
+/** Длина строки в символах Юникода (простой эмодзи это один символ), границы входят. */
+export interface StringLimits {
+  readonly min?: number;
+  readonly max?: number;
+}
+
+/** Диапазон числа, границы входят. `integer: true` не принимает дробные. */
+export interface NumberLimits {
+  readonly min?: number;
+  readonly max?: number;
+  readonly integer?: boolean;
+}
+
+// Ошибку в самих границах автор видит при сборке, а не отказом на каждом значении.
+function checkLimits(what: string, { min, max }: StringLimits, fits: (n: number) => boolean, rule: string) {
+  for (const [name, n] of Object.entries({ min, max })) {
+    if (n !== undefined && !fits(n)) throw new Error(`${what}: ${name} это ${rule}, получено ${n}`);
+  }
+  if (min !== undefined && max !== undefined && min > max) throw new Error(`${what}: min ${min} больше max ${max}`);
+}
+
+/** Типы значений. Объекты, массивы, `null` и `v.union` годятся для аргументов и результатов функций, но не для полей таблиц. */
 export const v = {
-  string: () => make<string, false>({ type: "string" }, false),
-  number: () => make<number, false>({ type: "number" }, false),
+  /** Строка, при желании с границами длины: `v.string({ min: 1, max: 200 })`. */
+  string: (limits: StringLimits = {}) => {
+    const { min, max } = limits;
+    checkLimits("v.string", limits, (n) => Number.isSafeInteger(n) && n >= 0, "целое число от 0");
+    return make<string, false>(
+      { type: "string", ...(min !== undefined && { minLength: min }), ...(max !== undefined && { maxLength: max }) },
+      false,
+    );
+  },
+  /** Число, при желании с диапазоном и только целое: `v.number({ min: 0, max: 100, integer: true })`. */
+  number: (limits: NumberLimits = {}) => {
+    const { min, max, integer } = limits;
+    checkLimits("v.number", limits, Number.isFinite, "конечное число");
+    return make<number, false>(
+      { type: integer ? "integer" : "number", ...(min !== undefined && { minimum: min }), ...(max !== undefined && { maximum: max }) },
+      false,
+    );
+  },
+  /** Одна из заданных строк: `v.enum(["open", "done"])`, тип значения `"open" | "done"`. Список из переменной объявите `as const`. */
+  enum: <const V extends readonly [string, ...string[]]>(values: V) => {
+    if (!values.length) throw new Error("v.enum: нужно хотя бы одно значение");
+    const repeated = values.find((x, i) => values.indexOf(x) !== i);
+    if (repeated !== undefined) throw new Error(`v.enum: значение "${repeated}" повторяется`);
+    return make<V[number], false>({ type: "string", enum: values }, false);
+  },
   boolean: () => make<boolean, false>({ type: "boolean" }, false),
   /**
    * Загруженный файл (внутри строка uuid). В таблице поле принимает только файл этого приложения, загруженный и

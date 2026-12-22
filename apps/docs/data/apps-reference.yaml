@@ -145,8 +145,15 @@ declarations:
   calls: 'Функции, которые эта вызывает или ставит в очередь: `"модуль.функция"`'
 
 v:
-  string: { ts: string, table: true, text: Строка }
-  number: { ts: number, table: true, text: Число }
+  string: { ts: string, table: true, text: 'Строка, с границами длины `v.string({ max: 200 })`' }
+  number: { ts: number, table: true, text: 'Число, с диапазоном `v.number({ min: 0, max: 100 })`' }
+  enum:
+    {
+      ts: '"open" | "done"',
+      args: 'v.enum(["open", "done"])',
+      table: true,
+      text: Одна из строк списка,
+    }
   boolean: { ts: boolean, table: true, text: Да или нет }
   id:
     {
@@ -317,6 +324,13 @@ errors:
           status: 500,
           when: '`crypto.getRandomValues` или `crypto.randomUUID` в мутации',
           todo: Создать значение в действии и передать мутации аргументом,
+          source: platform,
+        }
+      invalid_value:
+        {
+          status: 422,
+          when: 'Значение, которое записывают в таблицу, вне ограничений поля: `min`, `max`, `integer` или списка `v.enum`',
+          todo: Проверить значение до записи и дать ту же границу аргументу,
           source: platform,
         }
       ref_missing:
@@ -746,6 +760,8 @@ exports:
         v,
         defineSchema,
         defineTable,
+        StringLimits,
+        NumberLimits,
         connection,
         connector,
         audience,

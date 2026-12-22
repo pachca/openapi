@@ -7,12 +7,14 @@ import transport from '../contract/pachca-transport.json' with { type: 'json' };
 import rights from '../contract/rights.json' with { type: 'json' };
 import { declaredCtx, type PachcaTransport } from '../src/client.ts';
 import { artifactProblems, type BuiltFunction } from '../src/app.ts';
+import { contractTypes, type AppContract } from '../src/build/apps.ts';
 import { typecheck } from './tsc.ts';
 
 type Access =
   | { db: string; table: string }
   | { files: string }
   | { pachca: 'bot' | 'user'; method: string; file?: 'app' }
+  | { apps: string; side: 'user' | 'bot'; fn: string }
   | { fetch: string }
   | { run: 'runQuery' | 'runMutation' | 'runAfter' | 'runAt' | 'cancel'; target: string }
   | { caller: 'ui' | 'api' | 'event'; audiences: string[]; visible?: boolean };
@@ -44,15 +46,15 @@ const built = (c: Case): BuiltFunction => ({
 test.each(cases.map((c) => [c.name, c] as const))('каталог: объявление принимает загрузка версии: %s', (_, c) => {
   const functions: Record<string, BuiltFunction> = Object.fromEntries(Object.entries(rights.targets).map(([n, kind]) => [n, { kind, docs: n, ...(PUBLIC.has(kind) ? { callers: { ui: true } } : {}) }]));
   functions['c.f'] = built(c);
-  expect(artifactProblems({ connections: rights.connections, connectors: rights.connectors, audiences: rights.audiences, functions }, [...rights.tables, '_scheduled'])).toEqual([]);
+  expect(artifactProblems({ connections: rights.connections, connectors: rights.connectors, apps: rights.apps, audiences: rights.audiences, functions }, [...rights.tables, '_scheduled'])).toEqual([]);
 });
 
 /** Вид обращения: верхний ключ и метод (`db.get`, `run.runAt`, `pachca.user`). */
 const accessKind = (a: Access): string =>
-  'db' in a ? `db.${a.db}` : 'files' in a ? `files.${a.files}` : 'pachca' in a ? `pachca.${a.pachca}` : 'run' in a ? `run.${a.run}` : 'fetch' in a ? 'fetch' : 'caller';
+  'db' in a ? `db.${a.db}` : 'files' in a ? `files.${a.files}` : 'pachca' in a ? `pachca.${a.pachca}` : 'apps' in a ? `apps.${a.side}` : 'run' in a ? `run.${a.run}` : 'fetch' in a ? 'fetch' : 'caller';
 const ACCESS_KINDS = [
   'db.query', 'db.get', 'db.insert', 'db.patch', 'db.delete', 'files.url', 'files.metadata', 'files.generateUploadUrl', 'files.delete',
-  'pachca.bot', 'pachca.user', 'fetch', 'run.runQuery', 'run.runMutation', 'run.runAfter', 'run.runAt', 'run.cancel', 'caller',
+  'pachca.bot', 'pachca.user', 'apps.user', 'apps.bot', 'fetch', 'run.runQuery', 'run.runMutation', 'run.runAfter', 'run.runAt', 'run.cancel', 'caller',
 ];
 
 test('каталог: у каждого вида обращения есть и разрешение, и отказ', () => {
@@ -103,7 +105,7 @@ function rawCtx() {
   const raw = {
     actor: { id: '1', role: 'user', audiences: [], via: null }, app: { id: 'a', url: 'u' }, db, files, scheduler,
     runQuery: hit('runQuery'), runMutation: hit('runMutation'), fetch: hit('fetch'),
-    pachca: { bot: transport('bot'), user: transport('user') },
+    pachca: { bot: transport('bot'), user: transport('user') }, apps: hit('apps'),
   };
   return { raw, seen, args };
 }
@@ -115,6 +117,7 @@ function partOf(a: Access): string[] {
   if ('db' in a) return ['db', a.db];
   if ('files' in a) return ['files', a.files];
   if ('pachca' in a) return ['pachca', a.pachca, ...a.method.split('.')];
+  if ('apps' in a) return ['apps'];
   if ('fetch' in a) return ['fetch'];
   if ('run' in a) return a.run === 'runQuery' || a.run === 'runMutation' ? [a.run] : ['scheduler', a.run];
   throw new Error('вид обращения не для SDK');
@@ -144,6 +147,10 @@ async function access(ctx: any, a: Access): Promise<unknown> {
     if (a.method === 'saveFile') return side.saveFile({ id: 1 });
     const [s, m] = a.method.split('.') as [string, string];
     return side[s][m]({ path: { id: 1 }, body: {} });
+  }
+  if ('apps' in a) {
+    const [module, name] = a.fn.split('.') as [string, string];
+    return ctx.apps(a.apps)[a.side][module][name]({});
   }
   if ('fetch' in a) return ctx.fetch(a.fetch);
   if ('run' in a && a.run === 'cancel') return ctx.scheduler.cancel(1);
@@ -209,8 +216,9 @@ describe('обёртка ctx: состав по видам (ctx.json)', () => {
   const max: Record<string, [string[], BuiltFunction]> = {
     query: [['query', 'internalQuery'], { kind: '', db: { read: ['notes'] }, files: 'read' }],
     mutation: [['mutation', 'internalMutation'], { kind: '', db: { write: ['notes'] }, files: 'write', calls: ['t.a'] }],
-    action: [['action', 'widget'], { kind: '', files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: ['api.example.com'], calls: ['t.m'] }],
-    background: [['internalAction', 'job', 'webhook', 'pachcaEvent'], { kind: '', files: 'write', pachca: { bot: ['chats:read'] }, fetch: ['api.example.com'], calls: ['t.m'] }],
+    action: [['action'], { kind: '', files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, apps: { metabase: { user: ['reports.sql'] } }, fetch: ['api.example.com'], calls: ['t.m'] }],
+    widget: [['widget'], { kind: '', files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: ['api.example.com'], calls: ['t.m'] }],
+    background: [['internalAction', 'job', 'webhook', 'pachcaEvent'], { kind: '', files: 'write', pachca: { bot: ['chats:read'] }, apps: { metabase: { bot: ['reports.saved'] } }, fetch: ['api.example.com'], calls: ['t.m'] }],
   };
   test.each(Object.entries(max).flatMap(([view, [kinds, decl]]) => kinds.map((k) => [view, k, decl] as const)))('%s: %s', (view, kind, decl) => {
     const ctx = declaredCtx('c.f', { ...decl, kind } as Parameters<typeof declaredCtx>[1], rawCtx().raw);
@@ -247,6 +255,8 @@ function tsAccess(a: Access): string {
     const [s, m] = a.method.split('.');
     return `${call}({} as PachcaApi[${JSON.stringify(s)}][${JSON.stringify(m)}]["_args"])`;
   }
+  // Аргументы проверяют типы контракта (tests/types/helper.types.ts), здесь только право на вызов
+  if ('apps' in a) return `ctx.apps(${JSON.stringify(a.apps)}).${a.side}.${a.fn}({} as never)`;
   if ('fetch' in a) return `ctx.fetch(${JSON.stringify(a.fetch)})`;
   if ('run' in a && a.run === 'cancel') return 'ctx.scheduler.cancel(1 as Id<"_scheduled">)';
   if ('run' in a) {
@@ -263,7 +273,8 @@ describe('типы ctx (rights.json)', () => {
     'import type { PachcaApi } from "../../src/generated/pachca.ts";',
     `const schema = defineSchema({ ${rights.tables.map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
     `type Names = ${Object.keys(rights.targets).map((n) => JSON.stringify(n)).join(' | ')};`,
-    'const { query, mutation, action, internalQuery, internalMutation, internalAction, job, webhook, pachcaEvent } = createFunctions<typeof schema, PachcaApi, Names>();',
+    'const { query, mutation, action, internalQuery, internalMutation, internalAction, job, webhook, pachcaEvent } = createFunctions<typeof schema, PachcaApi, Names, Apps>();',
+    ...contractTypes({ valid: rights.apps as unknown as Record<string, AppContract>, broken: {} }).trimEnd().split('\n'),
     `const conn = connection(${JSON.stringify({ host: 'api.example.com', ...rights.connections['api.example.com'] })});`,
     ...Object.entries(rights.connectors).map(([n, c]) => `const cnr_${n} = connector(${JSON.stringify({ name: n, ...c })});`),
     `void [${Object.keys(rights.connectors).map((n) => `cnr_${n}`).join(', ')}];`,

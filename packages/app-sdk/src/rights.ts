@@ -42,6 +42,14 @@ export interface PachcaDecl<Sc extends string = string> {
   readonly user?: readonly Sc[];
 }
 
+/**
+ * Функции других приложений пространства: имя привязки (файл `apps/<имя>.json`, его пишет `npx pachca-app use`) и функции
+ * `"модуль.функция"`. `user` от имени сотрудника, который вызвал функцию (только у `action`), `bot` от бота приложения.
+ */
+export interface AppsDecl {
+  readonly [app: string]: { readonly user?: readonly string[]; readonly bot?: readonly string[] };
+}
+
 /** Файлы приложения: `read` адреса и описания, `write` ещё загрузка и удаление. */
 export type FilesDecl = "read" | "write";
 
@@ -138,6 +146,7 @@ export interface Declarations {
   readonly db?: DbDecl;
   readonly files?: FilesDecl;
   readonly pachca?: PachcaDecl;
+  readonly apps?: AppsDecl;
   readonly fetch?: readonly FetchEntry[];
   /** Функции, которые эта вызывает (`ctx.runQuery`, `ctx.runMutation`) или ставит в очередь (`ctx.scheduler`): `"модуль.функция"`. */
   readonly calls?: readonly string[];

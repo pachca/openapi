@@ -126,6 +126,8 @@ export function colors(io: Io, tty = io.tty) {
   return { dim: paint(on, 2), green: paint(on, 32), red: paint(on, 31), cyan: paint(on, 36), bold: paint(on, 1) };
 }
 
+export const warn = (io: Io, text: string) => io.err(`  ${colors(io).cyan('!')} ${text}\n`);
+
 /** Коды выхода pachca-app: по ним CI и агент отличают, что делать дальше (README, «Коды выхода»). */
 export const EXIT = {
   error: 1,

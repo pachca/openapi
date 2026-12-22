@@ -8,10 +8,11 @@ import { CliError, EXIT, type Io } from './io.js';
 import { preview } from './preview.js';
 import { exclusive } from './state.js';
 import { noticeNewer, SdkOutdated, updateAndRerun } from './update.js';
+import { use } from './use.js';
 
 const HELP = `pachca-app ${SDK_VERSION}: команды разработки приложения Пачки. Запускайте из папки приложения: npx pachca-app <команда>
 
-  check                     типы, объявления функций, хосты, импорты
+  check                     типы, объявления функций, хосты, импорты, контракты других приложений
   build                     сборка в dist
   preview [снимок|/путь …]  экраны на этом компьютере: ответы функций из preview.ts, функции и Пачка не участвуют
       --shots               снимки PNG и отчёт в .preview вместо сервера, затем выход
@@ -26,6 +27,8 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
       --name <название>     название нового приложения (по умолчанию pachca.name из package.json или имя папки)
       --approve-consent-screen <хэш>   человек подтвердил изменения прав, хостов и событий (хэш из отказа ship)
       --force               загрузить поверх версии из другой папки (только по решению человека)
+  use <id> --as <имя>       другое приложение пространства: контракт его функций в apps/<имя>.json, id копии с --mode <режим>
+  use [имя]                 обновить контракт; без имени привязки, расхождения и команды, которые откроют функции боту
   pull <папка> --app <id>   исходники текущей версии в новую папку, копию с --mode <режим>
   logs [-n 50] [-f]         журнал приложения на платформе, записи в stdout
   secret set|rm NAME        задать (скрытым вводом или из stdin) или удалить секрет приложения
@@ -55,6 +58,7 @@ ${SETUP}
 const OPTIONS = {
   mode: { type: 'string' },
   app: { type: 'string' },
+  as: { type: 'string' },
   name: { type: 'string' },
   icon: { type: 'string' },
   listed: { type: 'boolean' },
@@ -106,6 +110,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     io.err(HELP);
     return f.help ? 0 : EXIT.usage;
   }
+  if (f.as !== undefined && cmd !== 'use') throw new CliError('--as только для use <id>', EXIT.usage);
   if (f.basic && (cmd !== 'secret' || rest[0] !== 'set')) throw new CliError('--basic только для secret set NAME', EXIT.usage);
   const mode = f.mode ?? 'production';
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(mode)) throw new CliError('--mode: латиница в нижнем регистре, цифры и -, например staging', EXIT.usage);
@@ -115,7 +120,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
   if (cmd === 'check' || cmd === 'build' || cmd === 'preview' || cmd === 'ship') await noticeNewer(io, SDK_VERSION);
   switch (cmd) {
     case 'check':
-      return (await exclusive(io.cwd, () => runCheck(io, mode))) ? 0 : EXIT.check;
+      return (await exclusive(io.cwd, () => runCheck(io, mode, auth))) ? 0 : EXIT.check;
     case 'build':
       await exclusive(io.cwd, () => runBuild(io, mode));
       return 0;
@@ -138,6 +143,9 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
         throw e;
       }
     }
+    case 'use':
+      if (rest.length > 1) throw new CliError('use <id> --as <имя>, use <имя> или use', EXIT.usage);
+      return exclusive(io.cwd, () => use(io, auth, mode, rest[0], f.as));
     case 'pull': {
       if (!rest[0] || !f.app) throw new CliError('pull <новая папка> --app <id>', EXIT.usage);
       await pull(io, await resolveApi(io, auth), rest[0], f.app, f.mode);

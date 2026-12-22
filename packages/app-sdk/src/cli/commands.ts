@@ -5,11 +5,12 @@ import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS } from '../bui
 import type {
   PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryKind, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource,
 } from '../generated/pachca.js';
-import { ApiError, call, DEFAULT_API, type Api } from './api.js';
-import { CliError, colors, confirm, EXIT, step, type Io } from './io.js';
+import { ApiError, call, DEFAULT_API, resolveApi, type Api } from './api.js';
+import { CliError, colors, confirm, EXIT, step, warn, type Io } from './io.js';
 import { appOf, forget, modeOf, saveState, target } from './state.js';
 import { command, plural, quote, type Flags } from './text.js';
 import { SdkOutdated } from './update.js';
+import { botWarnings, modeWarnings, requireContracts, skippedText, verifyContracts } from './use.js';
 
 interface Target {
   mode: string;
@@ -19,16 +20,20 @@ interface Target {
 // Изменения таблицы планировщика: defineSchema добавляет её сам, автору её показывать незачем
 const SERVICE_CHANGE = /^(Таблица |Индекс )?_scheduled\b/;
 
-const warn = (io: Io, text: string) => io.err(`  ${colors(io).cyan('!')} ${text}\n`);
-
-export async function runCheck(io: Io, mode: string): Promise<boolean> {
+export async function runCheck(io: Io, mode: string, auth: { profile?: string } = {}): Promise<boolean> {
   const c = colors(io);
-  const r = await check(io.cwd, { mode, log: (m) => warn(io, m) });
-  if (r.ok) {
+  const r = await check(io.cwd, { mode, functions: true, log: (m) => warn(io, m) });
+  const problems = [...r.problems];
+  if (r.ok && r.functions) {
+    const contracts = await verifyContracts(io, mode, r.functions, () => resolveApi(io, auth));
+    for (const s of contracts.skipped) warn(io, skippedText(s));
+    problems.push(...contracts.problems);
+  }
+  if (!problems.length) {
     io.err(`  ${c.green('✔')} Проверка прошла\n`);
     return true;
   }
-  io.err(`  ${c.red('✖')} Проверка не прошла:\n\n${r.problems.join('\n')}\n`);
+  io.err(`  ${c.red('✖')} Проверка не прошла:\n\n${problems.join('\n')}\n`);
   return false;
 }
 
@@ -66,14 +71,19 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
   const name = opts.mode === 'production' ? base : `${base} (${opts.mode})`;
   io.err(`\n  ${c.cyan('◆')} ${c.bold('pachca-app')} ${c.dim('·')} ${name}\n\n`);
   const warnings: string[] = [];
-  await step(io, 'Проверка', async (log) => {
-    const r = await check(dir, { mode: opts.mode, log: (m) => void warnings.push(m) });
+  const functions = await step(io, 'Проверка', async (log) => {
+    const r = await check(dir, { mode: opts.mode, functions: true, log: (m) => void warnings.push(m) });
     if (!r.ok) {
       for (const p of r.problems) log(p);
       throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите', EXIT.check);
     }
+    return r.functions ?? {};
   });
   for (const w of warnings.splice(0)) warn(io, w);
+  const contracts = Object.values(functions).some((f) => f.apps)
+    ? await step(io, 'Контракты', (log) => requireContracts(io, a, opts.mode, functions, log, command('ship', flagsOf(a, opts))))
+    : undefined;
+  for (const w of modeWarnings(dir, opts.mode, functions)) warn(io, w);
   const release = await step(
     io,
     'Сборка',
@@ -92,6 +102,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
   if (!fresh) io.err(`  ${c.green('✔')} ${'Приложение'.padEnd(14)}${app}\n`);
   const released = await upload(io, a, app, release, opts);
   if (!released) return undefined;
+  if (contracts) for (const w of await botWarnings(io, a, opts.mode, functions, contracts.live)) warn(io, w);
   const web = a.url === DEFAULT_API ? `https://app.pachca.com/app/${encodeURIComponent(app)}` : undefined;
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
   if (fresh && opts.mode === 'production') {
@@ -167,6 +178,10 @@ const RIGHTS_TEXT: [keyof AppEntryRights, string, (v: string) => string][] = [
   ['files', 'файлы', (v) => FILES_TEXT[v] ?? v],
   ['bot', 'бот', (v) => v],
   ['user', 'от имени пользователя', (v) => v],
+  ['apps', 'другие приложения', (v) => {
+    const [app, side, fn] = v.split(':');
+    return fn ? `${app} ${fn} ${side === 'user' ? 'от имени пользователя' : 'от бота'}` : v;
+  }],
   ['fetch', 'сеть', (v) => v],
   ['reaches', 'вызывает', (v) => v],
 ];
@@ -199,7 +214,7 @@ const conflictText = (app: string, base: number, current: number | undefined, fl
 const REFUSAL_FIX: Record<string, (ship: string) => string> = {
   protocol_unsupported: (ship) => `Соберите приложение на выпуске SDK: npm i @pachca/app-sdk@latest @pachca/app-react@latest, затем ${ship}. ` +
     'Если в тексте сказано, что платформа ещё не поддерживает протокол, дождитесь её обновления',
-  manifest_invalid: (ship) => 'Исправьте объявления функций, browser.ts, подключения или коннекторы, проверьте npx pachca-app check и загрузите снова. ' +
+  manifest_invalid: (ship) => 'Исправьте объявления функций, browser.ts, подключения, коннекторы или apps/*.json, проверьте npx pachca-app check и загрузите снова. ' +
     'Если check при этом проходит, правила на платформе новее SDK в папке. Обновите оба пакета ' +
     `(npm i @pachca/app-sdk@latest @pachca/app-react@latest), выполните npx pachca-app check и ${ship}`,
   artifact_invalid: () => 'Исправьте код приложения, проверьте npx pachca-app check и загрузите снова',

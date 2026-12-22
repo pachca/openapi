@@ -2,13 +2,14 @@ import { isIP } from "node:net";
 
 import { deviceProblems } from "./device.js";
 import { browserHostProblems, isClosedPachcaHost, isPachcaHost, PACHCA_HOST_HINT } from "./hosts.js";
-import { scopeProblems } from "./scopes.js";
+import { deniedContractScopes, scopeProblems } from "./scopes.js";
 import type { ConnectionInput } from "./rights.js";
 import { FUNCTION_KINDS } from "./server.js";
 import { signatureProblems, type BuiltSignature, type BuiltWebhookId } from "./webhooks.js";
 
 // `app.json` сборки и правила, по которым платформа принимает версию. Всё в нём выведено из кода: функции и их
-// объявления, аудитории, подключения и коннекторы это экспорты модулей server/, хосты фронта это defineBrowser в browser.ts.
+// объявления, аудитории, подключения и коннекторы это экспорты модулей server/, хосты фронта это defineBrowser в browser.ts, другие
+// приложения это файлы apps/*.json.
 
 /** Подключение: ключ (`secret`) и его место, прокси. Ключ записи это хост. */
 export type BuiltConnection = { headers?: ConnectionInput["headers"]; secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
@@ -29,6 +30,8 @@ export interface BuiltFunction {
   db?: { read?: readonly string[]; write?: readonly string[] };
   files?: string;
   pachca?: { bot?: readonly string[]; user?: readonly string[] };
+  /** Функции других приложений по имени привязки: `user` от имени сотрудника, `bot` от бота. */
+  apps?: Readonly<Record<string, { user?: readonly string[]; bot?: readonly string[] }>>;
   fetch?: readonly string[];
   calls?: readonly string[];
   event?: string;
@@ -37,6 +40,12 @@ export interface BuiltFunction {
   returns?: unknown;
 }
 export type BuiltFunctions = Readonly<Record<string, BuiltFunction>>;
+
+/** Другое приложение, функции которого вызывает это: id и схемы используемых функций из `apps/<имя>.json`. Ключ записи это имя привязки. */
+export interface BuiltOtherApp {
+  id: string;
+  functions: Readonly<Record<string, { kind: string; args?: unknown; returns?: unknown; scopes?: readonly string[] }>>;
+}
 
 /** `app.json` без версий протокола и SDK: всё, что сборка узнала о приложении из кода. Схема базы в `schema.json`. */
 export interface BuiltApp {
@@ -50,6 +59,8 @@ export interface BuiltApp {
   browser?: readonly string[];
   /** Камера и микрофон из `defineDevice`. */
   device?: readonly string[];
+  /** Другие приложения, функции которых вызывает это. */
+  apps?: Readonly<Record<string, BuiltOtherApp>>;
   functions: BuiltFunctions;
 }
 
@@ -63,6 +74,11 @@ const CONNECTOR_SCOPE = /^[A-Za-z0-9:._/-]{1,100}$/;
 const CONNECTORS_MAX = 5;
 const CONNECTOR_HOSTS_MAX = 5;
 const CONNECTOR_SCOPES_MAX = 30;
+/** Имя привязки к другому приложению, оно же имя файла `apps/<имя>.json`. */
+export const APP_NAME = /^[a-z][a-z0-9-]{0,31}$/;
+export const APP_ID = /^[0-9a-z]{12}$/;
+const APPS_MAX = 5;
+const APP_FUNCTIONS_MAX = 20;
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
 const QUERY_NAME = /^[A-Za-z0-9_.\-[\]]{1,64}$/;
@@ -91,6 +107,8 @@ const PUBLIC = new Set(["query", "mutation", "action", "job"]);
 const QUERY = new Set(["query", "internalQuery"]);
 const MUTATION = new Set(["mutation", "internalMutation"]);
 const BACKGROUND = new Set(["internalAction", "job", "webhook", "pachcaEvent"]);
+/** Виды, которые вызывают функции других приложений. */
+const APPS = new Set(["action", ...BACKGROUND]);
 const INTERNAL = new Set(["internalQuery", "internalMutation", "internalAction"]);
 /** Что функция вида может вызывать через `calls`: запросы и мутации напрямую, остальное только планировщиком. */
 const CALLABLE: Record<string, ReadonlySet<string>> = {
@@ -159,6 +177,53 @@ function connectorProblems(name: string, c: BuiltConnector): string[] {
   if (scopes.length > CONNECTOR_SCOPES_MAX) out.push(`${at}: scopes: больше ${CONNECTOR_SCOPES_MAX} прав`);
   for (const sc of scopes) {
     if (!CONNECTOR_SCOPE.test(String(sc).trim())) out.push(`${at}: scopes: право «${sc}» не подходит, нужны латиница, цифры и : . _ / -`);
+  }
+  return out;
+}
+
+/** Есть ли в схеме файл (`v.file()`), на любой глубине. */
+const hasFile = (schema: unknown): boolean =>
+  typeof schema === "object" && schema !== null && ((schema as { "x-file"?: unknown })["x-file"] === true || Object.values(schema).some(hasFile));
+
+/** Другое приложение: имя привязки, id и функции из контракта. */
+function otherAppProblems(name: string, a: BuiltOtherApp): string[] {
+  const out: string[] = [];
+  const at = `apps.${name}`;
+  if (!APP_NAME.test(name)) out.push(`${at}: имя это строчные латинские буквы, цифры и -, с буквы, до 32 символов`);
+  if (!APP_ID.test(a.id)) out.push(`${at}: id из 12 строчных латинских букв и цифр`);
+  const functions = Object.entries(a.functions ?? {});
+  if (functions.length > APP_FUNCTIONS_MAX) out.push(`${at}: функций больше ${APP_FUNCTIONS_MAX}`);
+  for (const [fn, f] of functions) {
+    if (!PUBLIC.has(f.kind)) out.push(`${at}.${fn}: вида ${f.kind} у открытых функций нет (есть ${[...PUBLIC].join(", ")})`);
+    if (hasFile(f.args)) out.push(`${at}.${fn}: файлы между приложениями не передаются`);
+    const denied = deniedContractScopes(f.scopes);
+    if (denied.length) out.push(`${at}.${fn}: права ${denied.join(", ")} приложениям не выдают, обновите контракт: npx pachca-app use ${name}`);
+  }
+  return out;
+}
+
+/** `apps` функции: вид, сторона и функции, которые есть в контракте. */
+function functionAppsProblems(fn: string, f: BuiltFunction, apps: NonNullable<BuiltApp["apps"]>): string[] {
+  const declared = Object.entries(f.apps ?? {});
+  if (!declared.length) return [];
+  if (!APPS.has(f.kind)) return [`${fn}: у ${f.kind} не бывает apps`];
+  const out: string[] = [];
+  for (const [name, sides] of declared) {
+    const app = Object.hasOwn(apps, name) ? apps[name] : undefined;
+    if (!app) {
+      out.push(`${fn}: приложения ${name} нет в apps, выполните npx pachca-app use <id> --as ${name}`);
+      continue;
+    }
+    if (sides.user?.length && BACKGROUND.has(f.kind)) out.push(`${fn}: apps.${name}.user только у action, в фоне сотрудника нет`);
+    for (const side of ["user", "bot"] as const) {
+      const list = sides[side] ?? [];
+      if (new Set(list).size !== list.length) out.push(`${fn}: apps.${name}.${side}: функция повторяется`);
+      for (const c of new Set(list)) {
+        const target = Object.hasOwn(app.functions, c) ? app.functions[c] : undefined;
+        if (!target) out.push(`${fn}: функции ${c} нет в контракте ${name}`);
+        else if (side === "bot" && target.scopes?.length) out.push(`${fn}: ${c} работает от имени сотрудника, боту её не вызвать`);
+      }
+    }
   }
   return out;
 }
@@ -259,7 +324,7 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   return out;
 }
 
-/** Правила сборки, по которым загрузка версии её отклоняет: объявления функций, подключения, коннекторы, вебхуки, события, база. Два правила `check` проверяет строже загрузки. Это прокси только у одного подключения и общий счёт секретов. */
+/** Правила сборки, по которым загрузка версии её отклоняет: объявления функций, подключения, коннекторы, другие приложения, вебхуки, события, база. Два правила `check` проверяет строже загрузки. Это прокси только у одного подключения и общий счёт секретов. */
 export function artifactProblems(m: BuiltApp, tables: readonly string[]): string[] {
   const out: string[] = [];
   const functions = m.functions;
@@ -312,6 +377,9 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
   if (external.size > EXTERNAL_HOSTS_MAX && connections.length <= 20) out.push(`внешних хостов больше ${EXTERNAL_HOSTS_MAX}: хосты fetch функций, подключений и коннекторов вместе`);
   out.push(...browserHostProblems(m.browser));
   out.push(...deviceProblems(m.device));
+  const apps = Object.entries(m.apps ?? {});
+  if (apps.length > APPS_MAX) out.push(`приложений в apps больше ${APPS_MAX}`);
+  for (const [name, a] of apps) out.push(...otherAppProblems(name, a));
   const audiences = Object.entries(m.audiences ?? {});
   if (audiences.length > AUDIENCES_MAX) out.push(`аудиторий больше ${AUDIENCES_MAX}`);
   for (const [name, a] of audiences) {
@@ -325,7 +393,7 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
   }
   const tableSet = new Set(tables);
   const audienceSet = new Set(audiences.map(([n]) => n));
-  for (const [fn, f] of Object.entries(functions)) out.push(...functionProblems(fn, f, functions, tableSet, audienceSet));
+  for (const [fn, f] of Object.entries(functions)) out.push(...functionProblems(fn, f, functions, tableSet, audienceSet), ...functionAppsProblems(fn, f, m.apps ?? {}));
   out.push(...chainProblems(functions));
   const hooks = Object.entries(functions).filter(([, f]) => f.kind === "webhook");
   if (hooks.length > 10) out.push("вебхуков больше 10");

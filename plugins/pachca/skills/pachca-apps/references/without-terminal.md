@@ -15,6 +15,8 @@ A terminal is often one step away: if the person has a program with an agent and
 
 Say it in the first line: here you prepare the app, a program with a terminal builds and uploads it. Then do the part that decides the result: the first answer with its questions ([first-version.md](first-version.md)), the capabilities page, the ready app to start from, the look, the rights and hosts it will need.
 
+To choose the ready app by pictures, send the person to the «каталог приложений», <https://pachca.com/custom-apps/catalog>. It installs nothing: each ready app there has its code and a prompt for an agent with a terminal, and the end of its address (`/catalog/crm`) is its name for `--from`. «Приложение с нуля» (`/catalog/from-scratch`) has only a prompt and means the template, without `--from`.
+
 Hand over one block to paste into that program, opened in an empty folder:
 
 ```text

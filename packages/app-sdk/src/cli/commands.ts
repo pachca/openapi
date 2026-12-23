@@ -423,12 +423,12 @@ export async function logs(io: Io, a: Api, t: Target, opts: { n: number; follow:
 
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 
-/** Настройки приложения в Пачке. С другим API адрес Пачки неизвестен. */
-const settingsUrl = (a: Api, app: string) => (a.url === DEFAULT_API ? `https://app.pachca.com/integrations/apps/${encodeURIComponent(app)}` : undefined);
+/** Вкладка «Секреты» в настройках приложения. С другим API адрес Пачки неизвестен. */
+const secretsUrl = (a: Api, app: string) => (a.url === DEFAULT_API ? `https://app.pachca.com/integrations/apps/${encodeURIComponent(app)}?tab=secrets` : undefined);
 
-/** Где секрет задают без команды. Своего адреса у вкладки нет, ссылка открывает настройки приложения. */
+/** Где секрет задают без команды. */
 const secretsTab = (a: Api, app: string) => {
-  const url = settingsUrl(a, app);
+  const url = secretsUrl(a, app);
   return url && `в настройках приложения, вкладка «Секреты»: ${url}`;
 };
 
@@ -461,8 +461,8 @@ export async function secret(io: Io, a: Api, t: Target, sub: string | undefined,
       const note = !s.set ? 'не задан' : !s.declared ? 'не объявлен в текущей версии' : '';
       io.out(`${s.name}${note ? `\t${note}` : ''}\n`);
     }
-    const url = settingsUrl(a, app);
-    if (!list.length) io.err(`  Секретов нет${url ? `. Настройки приложения: ${url}` : ''}\n`);
+    const url = secretsUrl(a, app);
+    if (!list.length) io.err(`  Секретов нет${url ? `. Настройки приложения, вкладка «Секреты»: ${url}` : ''}\n`);
     else if (tab) io.err(`  Задать или удалить секрет можно и ${tab}\n`);
     return;
   }

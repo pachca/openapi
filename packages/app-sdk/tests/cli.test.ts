@@ -417,7 +417,7 @@ describe('коннекторы', () => {
 });
 
 describe('секреты: ссылка на настройки приложения', () => {
-  const link = (app: string) => `в настройках приложения, вкладка «Секреты»: https://app.pachca.com/integrations/apps/${app}`;
+  const link = (app: string) => `в настройках приложения, вкладка «Секреты»: https://app.pachca.com/integrations/apps/${app}?tab=secrets`;
   const local = { url: 'http://127.0.0.1:9/api' };
   const setup = (secrets: object[], answers: string[] = []) => {
     const out: string[] = [];
@@ -443,7 +443,7 @@ describe('секреты: ссылка на настройки приложен�
     expect(copy.err()).toContain(link('copyapp00001'));
     const none = setup([]);
     await secret(none.io, api, { mode: 'production' }, 'list', undefined);
-    expect(none.err()).toBe('  Секретов нет. Настройки приложения: https://app.pachca.com/integrations/apps/prodapp00001\n');
+    expect(none.err()).toBe('  Секретов нет. Настройки приложения, вкладка «Секреты»: https://app.pachca.com/integrations/apps/prodapp00001?tab=secrets\n');
   });
 
   test('set: ссылка после сохранения и в отказе на пустое значение', async () => {

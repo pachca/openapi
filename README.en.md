@@ -190,7 +190,7 @@ npx pachca-app ship             # check, build and upload a version to Pachca
 
 | Package | What's inside |
 |---------|---------------|
-| [`@pachca/create-app`](packages/create-app) | The template and five ready examples for `--from` |
+| [`@pachca/create-app`](packages/create-app) | The template and the ready examples for `--from` |
 | [`@pachca/app-sdk`](packages/app-sdk) | Function builders, the data schema, the Pachca API client for functions, the `pachca-app` command |
 | [`@pachca/app-react`](packages/app-react) | Hooks for screens and the `@pachca/app-react/ui` components |
 

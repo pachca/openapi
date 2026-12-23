@@ -120,6 +120,7 @@ const server = sourceFile(path.join(SDK, 'src/server.ts'));
 const rights = sourceFile(path.join(SDK, 'src/rights.ts'));
 const webhooks = sourceFile(path.join(SDK, 'src/webhooks.ts'));
 const appCalls = sourceFile(path.join(SDK, 'src/apps.ts'));
+const tools = sourceFile(path.join(SDK, 'src/tools.ts'));
 const client = sourceFile(path.join(SDK, 'src/index.ts'));
 const events = sourceFile(path.join(SDK, 'src/events.ts'));
 const jobs = sourceFile(path.join(SDK, 'src/jobs.ts'));
@@ -690,6 +691,7 @@ function signatures() {
     '@pachca/app-sdk': client,
     '@pachca/app-react': hooks,
     '@pachca/app-sdk/server': server,
+    '@pachca/app-sdk/tools': tools,
     '@pachca/app-sdk/preview': preview,
   };
   for (const [name, file] of Object.entries(entries)) {
@@ -712,6 +714,7 @@ function signatures() {
     pachca,
     events,
     jobs,
+    tools,
     preview,
   ];
   for (const name of new Set(Object.values(texts.exports).flatMap((e) => e.public))) {

@@ -1128,6 +1128,15 @@ exports:
       PachcaEvents: таблица событий, см. events
       PachcaEventType: имена событий, см. events
       PachcaEventApplication: поле события
+  '@pachca/app-sdk/tools':
+    public: [defineTool, modelTools]
+    internal:
+      ModelToolsOptions: 'настройки modelTools, они в таблице страницы «ИИ-помощник в приложении»'
+      OwnTool: 'поля своего инструмента, они в подписи defineTool'
+      SourceTool: 'поля инструмента из метода Пачки или функции другого приложения, они там же'
+      ReadyTool: 'готовый инструмент для библиотеки, он в подписи modelTools'
+      ToolSource: 'описание метода или функции, его берут из @pachca/app-sdk/tools/pachca и _generated/app-tools'
+      Tool: 'результат defineTool, его передают в modelTools'
   '@pachca/app-sdk/preview':
     public:
       [
@@ -1205,6 +1214,31 @@ signatures:
         | { at: number }
         | { after: { minutes: number } | { hours: number } }
     of: '1bbbed1c'
+  defineTool:
+    code: |-
+      // свой инструмент
+      defineTool({
+        description: string
+        args: поля на языке v
+        changes?: boolean
+        run: (args) => результат
+      })
+      // из метода Пачки или функции другого приложения
+      defineTool(описание, {
+        only: поля, которые заполняет модель
+        description?: string
+        run: (args) => результат
+      })
+    of: '4accc57e'
+  modelTools:
+    code: |-
+      modelTools(настройки, { имя: defineTool(…), … }): {
+        name: string
+        description: string
+        inputSchema: JSON Schema аргументов
+        execute: (input) => Promise<результат>
+      }[]
+    of: '198e0c78'
   Plain:
     code: |-
       // T, где Id<"таблица"> и JobId это number, а FileId это string

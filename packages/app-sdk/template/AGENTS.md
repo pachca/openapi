@@ -332,10 +332,27 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   бросит ошибку чтения. `Accept-Encoding` не ставьте: сжатие согласует платформа.
 - Помощник, у которого модель сама выбирает данные и готовит действия, это цикл с инструментами в `internalAction` с `timeout: 300`,
   на Vercel AI SDK (`ai`) или TanStack AI (`@tanstack/ai`). Библиотеке передают свой `fetch`, который зовёт `ctx.fetch`. Ошибка модели
-  приходит событием потока, а не исключением: проверяйте его. Инструмент зовёт внутреннюю функцию, владельца берёт из записи вопроса, а
-  не от модели. Инструмент только пишет черновик в таблицу. После решения сотрудника о тексте и получателе мутация меняет данные сама, а
-  сообщение или внешний вызов ставит в очередь через `internalAction`. Пределы шагов, токенов, времени и попыток в день задаёт код.
-  Готовый код целиком и что в нём поменять под свои данные: https://dev.pachca.com/guides/apps/assistant.md.
+  приходит событием потока, а не исключением: проверяйте его. Запускайте ответ от имени сотрудника: `ctx.scheduler.create` с
+  `as: "user"` и `at: Date.now()`, тогда закрытый доступ прервёт и начатый ответ. Инструменты описывайте через `@pachca/app-sdk/tools`,
+  а не руками и не через zod: описания методов Пачки уже есть в `@pachca/app-sdk/tools/pachca`, функций другого приложения в
+  `_generated/app-tools` (`reportsTools["sales.month"]`).
+  ```ts
+  import { defineTool, modelTools } from "@pachca/app-sdk/tools";
+  import { listTasks } from "@pachca/app-sdk/tools/pachca";
+  const tools = modelTools({ stop, before: () => ctx.runQuery(internal.assistant.going, { id }) }, {
+    myTasks: defineTool(listTasks, {
+      only: ["query.status"], // поля, которые заполняет модель, остальные ставит run
+      run: ({ query }) => ctx.pachca.user.tasks.listTasks({ query: { ...query, performerIds: [me] } }),
+    }),
+    find: defineTool({ description: "Заявки сотрудника", args: { status: v.string().describe("open или closed") }, run: (a) => ctx.runQuery(internal.requests.find, a) }),
+  }); // { name, description, inputSchema, execute }[] для библиотеки
+  ```
+  `stop` это `AbortController` ответа, его `signal` отдайте и библиотеке. Инструмент может только то, что объявила функция. Владельца и
+  получателя ставит код, а не модель. Отказ для модели бросайте `AppError`. Инструмент ничего не отправляет: он пишет черновик в
+  таблицу. После решения сотрудника о тексте и получателе мутация меняет данные сама, а сообщение или внешний вызов ставит в очередь
+  через `internalAction`. Пределы шагов, токенов, времени и попыток в день задаёт код, пишите их в запись вместе с тем, кто начал работу.
+  Готовый код целиком и что в нём поменять под свои данные: https://dev.pachca.com/guides/apps/assistant.md. Модель по вебхуку
+  (ревью кода), по личному расписанию и по сообщению в чате: https://dev.pachca.com/guides/apps/assistant-scenarios.md.
 - `ctx.pachca.bot` от бота приложения, `ctx.pachca.user` от имени сотрудника после его согласия. Методы с типами и JSDoc (описание,
   скоуп) в установленном `@pachca/app-sdk`: `ctx.pachca.<раздел>.<метод>`, имена как в `@pachca/sdk`. Аргументы как в API, один
   объект `{ path, query, body }` в camelCase (SDK переводит в snake_case и обратно). Ответ как в API, целиком: `{ data }`, у списков

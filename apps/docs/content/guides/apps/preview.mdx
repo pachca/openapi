@@ -153,7 +153,7 @@ npx pachca-app preview --shots --space-color 155,0.15,0.56
 | `fail(code, message, status)` | Отказ с этим кодом, как `AppError`. Экран покажет ошибку | Отказ, как `AppError`. Экран покажет уведомление или строку над кнопкой формы | Ошибка с этим кодом |
 | Нет ответа | Экран «Нет примера для … в preview.ts», строка `✖` | Ответ `undefined`, строка `!` | Выполнено, результат `null`, строка `!` |
 
-Запрос для [`usePaginatedQuery`](/guides/apps/client#usepaginatedquery) отвечает страницей. Чтобы показать список целиком, хватит `{ page: tasks, isDone: true, continueCursor: "" }`. Чтобы в конце было продолжение, ответ делят на части по аргументам:
+Запрос для [`usePaginatedQuery`](/guides/apps/client#usepaginatedquery) отвечает страницей. Чтобы показать список целиком, хватит `{ page: tasks, isDone: true, continueCursor: "" }`. Чтобы в конце было продолжение, ответ делят на части по аргументам. Такая функция одна на все списки, а запрос зовёт её так: `page: ({ paginationOpts }) => pageOf(tasks, paginationOpts)`.
 
 <AppSource app="docs-components" file="preview.ts" region="page" />
 

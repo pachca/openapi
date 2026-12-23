@@ -9,7 +9,7 @@ Every screen is made of the components of `@pachca/app-react/ui`. A screen start
 
 ## Which block
 
-The blocks are in the app folder, in `node_modules/@pachca/app-react/dist/blocks`: the table names the file, `README.md` there says what each one is. Read the file of the block before you write the screen: its comment says how the part behaves (what stays on top, what happens in the sidebar and on a phone), its code is the layout. Copy it into `src/screens`, give it your name and put the answer of your query in place of the sample rows at its top. The same code with shots is at <https://dev.pachca.com/guides/apps/blocks.md>.
+The blocks are in the app folder, in `node_modules/@pachca/app-react/dist/blocks`: the table names the file, `README.md` there says what each one is. Read the file of the block before you write the screen: its comment says how the part behaves (what stays on top, what happens in the sidebar and on a phone), its code is the layout. Copy it into `src/screens`, give it your name and put the answer of your query in place of the sample rows at its top. `FilteredList.tsx`, `TableScreen.tsx` and `FormWindow.tsx` have no sample rows: they call functions (`api.tickets.page`), put yours in their place. The same code with shots, and the functions of the list and the table under them, is at <https://dev.pachca.com/guides/apps/blocks.md>.
 
 | The screen shows | Block | With your data |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ The blocks are in the app folder, in `node_modules/@pachca/app-react/dist/blocks
 
 Whole apps are the ready ones: one employee asks and another approves in `docs-requests`, cards move through columns in `docs-purchases`, `docs-tasks` (a checklist and comments on the card, an export to CSV) and `docs-crm` (sums of the stages, the next step, history), numbers and charts over a period from an uploaded CSV in `docs-dashboard`, who is away when in `docs-vacations` (a row per employee by days, approval), who is on duty by the hour or the whole day and the hours of a month in `docs-duty`, rooms by the hour in `docs-rooms`, a plan of steps in `docs-onboarding`, a shared canvas with stickers and votes in `docs-whiteboard`, a vote with shares in `docs-poll`. A file the table names comes with `--from` and the name of the app without `docs-`, or from the same release by `npm pack` as in step 3 of `pachca-apps`, in `package/dist/examples/<name>/<path>`.
 
-A block shows how a part of a screen is laid out, on sample rows. The sections below show how data gets into it: the router, statuses, a list read in parts, a form with a file, a record, a table that goes on. They call the functions of a sample app (`api.requests.page`, `add`, `upload`): write yours the same way, `page` is below.
+A block shows how a part of a screen is laid out, most of them on sample rows. The sections below show how data gets into it: the router, statuses, a list read in parts, a form with a file, a record, a table that goes on. They call the functions of a sample app (`api.requests.page`, `add`, `upload`): write yours the same way, `page` is below.
 
 ## Router
 
@@ -144,7 +144,7 @@ export function ListMoreExample() {
 }
 ```
 
-The query hands `paginationOpts` over to `paginate`. The hook fills them in, the screen passes only the other arguments. Filter by the index: rows dropped by code after `paginate` make a page shorter, sometimes empty.
+The query hands `paginationOpts` over to `paginate`. The hook fills them in, the screen passes only the other arguments. Filter by the index: rows dropped by code after `paginate` make a page shorter, and an empty one shows as an empty list. A search by a part of a word reads on until the page is full: `filled` in «Показать ещё» at <https://dev.pachca.com/guides/apps/data.md>, called by `server/tickets.ts` under the list at <https://dev.pachca.com/guides/apps/blocks.md>.
 
 ```tsx
 export const page = query({

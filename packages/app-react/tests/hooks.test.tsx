@@ -183,7 +183,7 @@ function pagedServer(...rows: string[]) {
     if (endCursor !== undefined) {
       const whole = rest.filter((r) => r <= endCursor);
       if (whole.length <= Math.max(numItems, limits.fits)) return { page: whole, isDone: false, continueCursor: endCursor };
-      if (limits.over === "error") throw new FakeError(500, "function_error", "функция вернула неожиданный ответ");
+      if (limits.over === "error") throw new FakeError(errors.function.invalid_result, "invalid_result", "notes.page: результат больше 1 МБ, верните меньше данных");
       const half = whole.slice(0, Math.ceil(whole.length / 2));
       return { page: half, isDone: false, continueCursor: half.at(-1)! };
     }

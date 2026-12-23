@@ -159,7 +159,7 @@ export async function fakeApi(): Promise<FakeApi> {
       }
       if (api.refusal) return refuse(res, api.refusal.status, api.refusal.code, api.refusal.message, api.refusal.payload);
       const perms = permissions(b.app);
-      const items = [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: app.consented !== perms }];
+      const items = [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: app.version > 0 && app.consented !== perms }];
       const entries = entriesOf(b.app.functions ?? {});
       const migrations = app.version === 0 ? ['Таблица _scheduled создана', 'Индекс _scheduled.by_state создан', 'Таблица tasks создана'] : api.migrations ?? [];
       if (app.consented !== perms && b.approve !== hashOf(perms)) {

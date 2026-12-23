@@ -135,7 +135,10 @@ export interface FetchResponse {
 }
 export interface FetchInit {
   method?: string;
-  /** Объект, экземпляр `Headers` или массив пар. Значения с одним именем уходят через запятую. */
+  /**
+   * Объект, экземпляр `Headers` или массив пар. Значения с одним именем уходят через запятую. Чужие заголовки читают и
+   * дополняют через `new Headers(init.headers)`: запись `{ ...init.headers }` теряет их, если передан экземпляр `Headers`.
+   */
   headers?: HeadersInit;
   body?: string;
   /** Отмена запроса и чтения ответа: `AbortSignal.timeout(3000)` или `signal` своего `AbortController`. */

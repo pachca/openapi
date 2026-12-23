@@ -3,20 +3,27 @@ import { objectSchema } from "./server.js";
 import { valueProblems } from "./values.js";
 
 /** Описание метода API Пачки (`@pachca/app-sdk/tools/pachca`) или функции другого приложения (`_generated/app-tools`) для модели. */
-export interface ToolSource<Args = unknown> {
+export interface ToolSource<Args = unknown, Result = unknown> {
   /** Метод `раздел.метод` или функция `модуль.функция`. */
   readonly method: string;
   readonly description: string;
   /** Вызов что-то меняет: если исход неизвестен, модель его не повторит. */
   readonly changes: boolean;
   readonly schema: JsonSchema;
+  /** Что возвращает вызов. `null`, если ответ пустой. */
+  readonly returns: JsonSchema;
   readonly _args?: Args;
+  readonly _returns?: Result;
 }
 
 type Less = [never, 0, 1, 2];
 /** Пути полей: `query`, `query.status`, `body.message.content`. */
 type PathOf<T, Depth extends number = 3> = [Depth] extends [0] ? never : T extends readonly unknown[] ? never : T extends object
   ? { [K in keyof T & string as string extends K ? never : K]-?: K | `${K}.${PathOf<NonNullable<T[K]>, Less[Depth]>}` } extends infer Paths ? Paths[keyof Paths] & string : never
+  : never;
+/** Пути полей результата. Массив в пути не пишут: `data.content` это `content` каждого элемента `data`. */
+type ResultPath<T, Depth extends number = 3> = [Depth] extends [0] ? never : T extends readonly (infer Item)[] ? ResultPath<Item, Depth> : T extends object
+  ? { [K in keyof T & string as string extends K ? never : K]-?: K | `${K}.${ResultPath<NonNullable<T[K]>, Less[Depth]>}` } extends infer Paths ? Paths[keyof Paths] & string : never
   : never;
 type Head<P extends string> = P extends `${infer H}.${string}` ? H : P;
 type Tail<P extends string, K extends string> = P extends `${K}.${infer Rest}` ? Rest : never;
@@ -34,13 +41,18 @@ export interface Tool {
 }
 
 /** Инструмент из метода Пачки или функции другого приложения. */
-export interface SourceTool<Args, P extends string> {
+export interface SourceTool<Args, P extends string, Result = unknown, R extends string = never> {
   /** Поля, которые заполняет модель: `["query.status"]`. Остальные она не видит, их ставит `run`. */
   readonly only: readonly P[];
   /** Своё описание вместо описания метода. */
   readonly description?: string;
-  /** Вызов метода. Доступны только методы, которые объявила функция. Вернувшееся значение прочитает модель, отдавайте из него нужное. */
-  readonly run: (args: Only<Args, P>) => unknown;
+  /**
+   * Поля результата, которые прочитает модель: `["data.content"]`. Их пояснения добавятся к описанию инструмента, остальные поля до
+   * модели не дойдут. Тогда `run` возвращает ответ метода целиком. Без `result` модель читает всё, что вернёт `run`.
+   */
+  readonly result?: readonly R[];
+  /** Вызов метода. Доступны только методы, которые объявила функция. */
+  readonly run: (args: Only<Args, P>) => [R] extends [never] ? unknown : Result | Promise<Result>;
 }
 
 /** Свой инструмент: запрос или мутация приложения. */
@@ -56,19 +68,41 @@ export interface OwnTool<F extends FieldsDef> {
 
 const fields = (schema: JsonSchema) => (schema as { properties?: Record<string, JsonSchema> }).properties ?? {};
 const required = (schema: JsonSchema) => (schema as { required?: readonly string[] }).required ?? [];
+/** Объекты схемы: они бывают в массиве и рядом с `null`. */
+const objects = (schema: JsonSchema): JsonSchema[] => {
+  const { anyOf, items, properties } = schema as { anyOf?: readonly JsonSchema[]; items?: JsonSchema; properties?: unknown };
+  return anyOf ? anyOf.flatMap(objects) : items ? objects(items) : properties ? [schema] : [];
+};
+/** Продолжения путей, которые начинаются с этого поля. */
+const under = (paths: readonly string[], field: string) => paths.filter((p) => p.startsWith(`${field}.`)).map((p) => p.slice(field.length + 1));
 
 /** Схема, в которой остались только поля с этими путями. */
 function pick(whole: JsonSchema, paths: readonly string[], method: string): JsonSchema {
-  const variants = (whole as { anyOf?: readonly JsonSchema[] }).anyOf ?? [whole]; // объект, вместо которого бывает null
-  const schema = variants.find((s) => (s as { type?: unknown }).type === "object") ?? whole;
+  const schema = objects(whole)[0] ?? whole;
   const all = fields(schema);
   const unknown = paths.map((p) => p.split(".")[0]!).find((k) => !Object.hasOwn(all, k));
   if (unknown !== undefined) throw new Error(`${method}: поля ${unknown} из only нет в аргументах`);
-  const inner = (k: string) => paths.filter((p) => p.startsWith(`${k}.`)).map((p) => p.slice(k.length + 1));
   const properties = Object.fromEntries(
-    Object.entries(all).flatMap(([k, s]) => (paths.includes(k) ? [[k, s]] : inner(k).length ? [[k, pick(s, inner(k), method)]] : []))
+    Object.entries(all).flatMap(([k, s]) => (paths.includes(k) ? [[k, s]] : under(paths, k).length ? [[k, pick(s, under(paths, k), method)]] : []))
   );
   return { ...schema, properties, required: required(schema).filter((k) => Object.hasOwn(properties, k)) } as JsonSchema;
+}
+
+/** Поле результата с пояснением: `data.content (Описание)`. */
+function explain(source: ToolSource, path: string): string {
+  const last = path.split(".").reduce<JsonSchema[]>((at, key) => at.flatMap(objects).flatMap((o) => (Object.hasOwn(fields(o), key) ? [fields(o)[key]!] : [])), [source.returns])[0];
+  if (!last) throw new Error(`${source.method}: поля ${path} из result нет в ответе`);
+  const { description } = last as { description?: string };
+  return description ? `${path} (${description})` : path;
+}
+
+/** Значение, в котором остались только поля с этими путями. */
+function take(value: unknown, paths: readonly string[]): unknown {
+  if (Array.isArray(value)) return value.map((item) => take(item, paths));
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([k, inner]) => (paths.includes(k) ? [[k, inner]] : under(paths, k).length ? [[k, take(inner, under(paths, k))]] : []))
+  );
 }
 
 /**
@@ -76,18 +110,24 @@ function pick(whole: JsonSchema, paths: readonly string[], method: string): Json
  *
  *     defineTool(listTasks, {
  *       only: ["query.status"],
+ *       result: ["data.content", "data.dueAt"],
  *       run: ({ query }) => ctx.pachca.user.tasks.listTasks({ query: { ...query, performerIds: [me] } }),
  *     })
  *     defineTool({ description: "Заявки сотрудника", args: { status: v.string() }, run: ({ status }) => ctx.runQuery(…) })
  *
  * Прав инструмент не добавляет: `run` вызывает `ctx` функции, а там есть только то, что она объявила.
  */
-export function defineTool<Args, const P extends PathOf<Args>>(source: ToolSource<Args>, tool: SourceTool<Args, P>): Tool;
+export function defineTool<Args, Result, const P extends PathOf<Args>, const R extends ResultPath<Result> = never>(source: ToolSource<Args, Result>, tool: SourceTool<Args, P, Result, R>): Tool;
 export function defineTool<const F extends FieldsDef>(tool: OwnTool<F>): Tool;
-export function defineTool(first: ToolSource | OwnTool<FieldsDef>, tool?: SourceTool<any, string>): Tool {
+export function defineTool(first: ToolSource | OwnTool<FieldsDef>, tool?: SourceTool<any, string, unknown, string>): Tool {
   if (tool) {
     const source = first as ToolSource;
-    return { description: tool.description ?? source.description, schema: pick(source.schema, tool.only, source.method), changes: source.changes, run: tool.run };
+    const { only, result, run, description = source.description } = tool;
+    const { method, changes } = source;
+    const schema = pick(source.schema, only, method);
+    if (!result) return { description, schema, changes, run };
+    const returned = `Возвращает: ${result.map((path) => explain(source, path)).join("; ")}`;
+    return { description: `${description}\n\n${returned}`, schema, changes, run: async (args) => take(await run(args), result) };
   }
   const own = first as OwnTool<FieldsDef>;
   return { description: own.description, schema: objectSchema(own.args), changes: own.changes === true, run: own.run as Tool["run"] };
@@ -119,14 +159,17 @@ type Refusal = { code?: unknown; status?: unknown; name?: unknown; isAppCallErro
 
 /** Отказы, после которых запуску больше ничего нельзя: сотрудник остановил его, отозвал согласие или потерял доступ. */
 const ENDED: ReadonlySet<unknown> = new Set(["stopped", "consent_required", "access_changed"]);
-/** Отказы другого приложения, после которых неизвестно, выполнилась ли функция. */
-const UNKNOWN: ReadonlySet<unknown> = new Set(["timeout", "app_unavailable", "function_error", "invalid_result"]);
+/** Отказы, которые модель не исправит: сотрудник не вошёл в сервис или у функции нет этого права. */
+const CLOSED: ReadonlySet<unknown> = new Set(["connector_consent_required", "connector_user_required", "no_user", "undeclared", "bad_url", "scope_missing", "bot_only"]);
+/** Отказы другого приложения, после которых неизвестно, выполнилась ли функция. `conflict`: действие могло что-то сделать до отката. */
+const UNKNOWN: ReadonlySet<unknown> = new Set(["timeout", "app_unavailable", "function_error", "invalid_result", "conflict"]);
 
 /** Конец ответа, конец одного инструмента, неизвестный исход или отказ, который модель может исправить. */
 function kindOf(e: Refusal): "end" | "closed" | "unknown" | "refused" {
   const status = Number(e?.status);
   if (e?.isAppCallError === true) return UNKNOWN.has(e.code) ? "unknown" : status === 401 || status === 403 ? "closed" : "refused";
   if (ENDED.has(e?.code) || (e?.name === "PachcaError" && status === 401)) return "end";
+  if (CLOSED.has(e?.code)) return "closed";
   return status >= 400 && status < 500 ? "refused" : "unknown"; // отказы Пачки, своих функций и базы
 }
 
@@ -169,8 +212,22 @@ export function modelTools(options: ModelToolsOptions, tools: { readonly [name: 
 
   const readable = (value: unknown) => {
     if (value === undefined) return "Готово";
-    const json = JSON.stringify(value);
-    return json.length <= maxResult ? value : { cut: `Показано начало, всего знаков: ${json.length}`, start: json.slice(0, maxResult) };
+    const text = typeof value === "string" ? value : JSON.stringify(value);
+    if (text.length <= maxResult) return value;
+    const start = text.slice(0, maxResult).replace(/[\ud800-\udbff]$/, ""); // половину эмодзи сервис модели не примет
+    return { cut: `Показано начало, всего знаков: ${text.length}`, start };
+  };
+
+  /** Можно ли начинать. Ошибка самой проверки инструмент не закрывает: действия ещё не было. */
+  const allowed = async (name: string) => {
+    try {
+      return !before || (await before(name)) || end("stopped");
+    } catch (e) {
+      if (stop.signal.aborted) throw e;
+      if (kindOf(e as Refusal) === "end") return end(e);
+      onError?.(e, name);
+      return false;
+    }
   };
 
   const act = async (name: string, tool: Tool, schema: JsonSchema, input: unknown) => {
@@ -180,8 +237,9 @@ export function modelTools(options: ModelToolsOptions, tools: { readonly [name: 
     const args = input ?? {};
     const problems = valueProblems(schema, args);
     if (problems.length) return refusal(`Аргументы не подходят. ${problems.join("; ")}`);
+    if (!(await allowed(name))) return refusal("Действие не началось. Можно попробовать ещё раз");
+    if (stop.signal.aborted) return end(stop.signal.reason); // остановили, пока шла проверка
     try {
-      if (before && !(await before(name))) return end("stopped");
       return readable(await tool.run(args as never));
     } catch (e) {
       if (stop.signal.aborted) throw e;

@@ -1,13 +1,13 @@
 // Инструменты модели: аргументы `run` выведены из метода и `only`, а метод без скоупа в объявлении функции не вызвать и отсюда.
 import { createTask, listTasks, pinMessage } from "../../src/generated/tools.ts";
-import type { PachcaApi } from "../../src/generated/pachca.ts";
+import type { PachcaApi, PaginationMeta, Task } from "../../src/generated/pachca.ts";
 import { createFunctions, defineSchema, defineTable, v, type Id } from "../../src/server.ts";
 import { defineTool, modelTools, type ToolSource } from "../../src/tools.ts";
 
 const schema = defineSchema({ notes: defineTable({ text: v.string() }) });
 type Apps = { metabase: { "reports.sql": { args: { question: string; limit?: number }; returns: { rows: number } }; "reports.saved": { args: Record<string, never>; returns: string[] } } };
 const metabase = { kind: "app", name: "metabase" } as const;
-declare const metabaseTools: { [F in keyof Apps["metabase"]]: ToolSource<Apps["metabase"][F]["args"]> };
+declare const metabaseTools: { [F in keyof Apps["metabase"]]: ToolSource<Apps["metabase"][F]["args"], Apps["metabase"][F]["returns"]> };
 const { action } = createFunctions<typeof schema, PachcaApi, "t.m", Apps>();
 
 export const answer = action({
@@ -35,6 +35,16 @@ defineTool(listTasks, { only: ["query.status"], run: ({ query }) => query?.perfo
 defineTool(createTask, { only: ["body.task.content"], run: ({ body }) => body.task.content satisfies string | undefined });
 // @ts-expect-error без only не видно, что заполняет модель
 defineTool(listTasks, { run: () => 1 });
+
+// result: пути полей ответа, массив в пути не пишут, а run возвращает ответ метода целиком
+defineTool(listTasks, { only: [], result: ["data.content", "data.customProperties.name", "meta"], run: () => ({}) as { data: Task[]; meta: PaginationMeta } });
+// @ts-expect-error такого поля в ответе нет
+defineTool(listTasks, { only: [], result: ["data.state"], run: () => ({}) as { data: Task[]; meta: PaginationMeta } });
+// @ts-expect-error с result нельзя вернуть своё
+defineTool(listTasks, { only: [], result: ["data.content"], run: () => [1] });
+defineTool(metabaseTools["reports.sql"], { only: ["question"], result: ["rows"], run: () => ({ rows: 1 }) });
+// @ts-expect-error у пустого ответа полей нет
+defineTool(pinMessage, { only: [], result: ["data"], run: () => undefined });
 
 // Свой инструмент: аргументы по описанию v
 defineTool({ description: "x", args: { id: v.id("notes"), text: v.optional(v.string()) }, run: ({ id, text }) => [id satisfies Id<"notes">, text satisfies string | undefined] });

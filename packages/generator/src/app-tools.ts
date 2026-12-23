@@ -27,7 +27,7 @@ export interface SpecSchema {
 
 type Json = { [key: string]: unknown };
 
-/** Описание метода для модели и схема его аргументов `{ path, query, body }`. */
+/** Описание метода для модели, схема его аргументов `{ path, query, body }` и ответа. */
 export interface ToolRow {
   /** Метод `раздел.метод`. */
   method: string;
@@ -35,12 +35,16 @@ export interface ToolRow {
   /** Метод что-то меняет: после обрыва связи модель не должна повторять вызов. */
   changes: boolean;
   schema: Json;
+  returns: Json;
 }
 
 const TEXT_MAX = 1200; // описание метода
 const FIELD_MAX = 400; // описание поля
 const LIMITS = ["minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems"] as const;
 const FORMATS = new Set(["date-time", "date"]);
+
+/** Имя в snake_case в тексте описания. Значение после `=` и часть упоминания `<@user_id>` именем поля не считаются. */
+const SNAKE = /(?<![\w@=])[a-z0-9]+(?:_[a-z0-9]+)+(?!\w)/g;
 
 const camel = (k: string) => k.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 
@@ -59,6 +63,17 @@ function fit(text: string, max: number): string {
   return whole(text.split("\n\n"), "\n\n") || whole(text.split(/(?<=[.!?])\s+/), " ") || text.slice(0, max);
 }
 
+/** Имена аргументов и там, где описание пишет их без кавычек: «если file_type указан как image». */
+function ownNames(row: ToolRow): ToolRow {
+  const own = new Set<string>();
+  JSON.stringify(row.schema, (key, value) => {
+    if (key === "properties") for (const name of Object.keys(value)) own.add(name);
+    return value;
+  });
+  const rename = (text: string) => text.replace(SNAKE, (name) => (own.has(camel(name)) ? camel(name) : name));
+  return JSON.parse(JSON.stringify(row), (key, value) => (key === "description" && typeof value === "string" ? rename(value) : value));
+}
+
 export class ToolSchemas {
   /** Методы и поля, описание которых не поместилось целиком. */
   readonly shortened: string[] = [];
@@ -75,7 +90,7 @@ export class ToolSchemas {
   text(source: string | undefined, max: number, where: string): string {
     const clean = (source ?? "")
       .replace(/\[([^\]]+)\]\([^)]*(?:\([^)]*\)[^)]*)*\)/g, "$1")
-      .replace(/`([a-z0-9]+(?:_[a-z0-9]+)+)`/g, (all, name: string) => (this.names.has(name) ? `\`${camel(name)}\`` : all))
+      .replace(/`[^`\n]+`/g, (code) => code.replace(SNAKE, (name) => (this.names.has(name) ? camel(name) : name)))
       .trim();
     const short = fit(clean, max);
     if (short !== clean) this.shortened.push(where);
@@ -138,9 +153,9 @@ export class ToolSchemas {
     return Object.fromEntries(LIMITS.flatMap((k) => (s[k] === undefined ? [] : [[k, s[k]]])));
   }
 
-  /** Строка инструмента. `groups`: части аргументов (`path`, `query`, `body`) и обязательна ли каждая. */
-  row(method: string, about: string | undefined, changes: boolean, groups: { name: string; required: boolean; schema: SpecSchema }[]): ToolRow {
-    return {
+  /** Строка инструмента. `groups`: части аргументов (`path`, `query`, `body`) и обязательна ли каждая. Без `result` ответ пустой. */
+  row(method: string, about: string | undefined, changes: boolean, groups: { name: string; required: boolean; schema: SpecSchema }[], result?: SpecSchema): ToolRow {
+    const row: ToolRow = {
       method,
       description: this.text(about, TEXT_MAX, method),
       changes,
@@ -150,7 +165,9 @@ export class ToolSchemas {
         required: groups.filter((g) => g.required).map((g) => g.name),
         additionalProperties: false,
       },
+      returns: result ? this.schema(result, `${method} ответ`) : { type: "null" },
     };
+    return ownNames(row);
   }
 }
 
@@ -162,14 +179,14 @@ export function toolsModule(rows: ToolRow[], spec: string): string {
   const constants = rows.map(({ method, ...row }, i) => {
     const [section] = method.split(".");
     const title = row.description.split("\n")[0]!.replaceAll("*/", "* /");
-    return `/** ${title}: \`ctx.pachca.<сторона>.${method}\`. */\nexport const ${names[i]}: ToolSource<ArgsOf<PachcaApi["${section}"]["${names[i]}"]>> = ${JSON.stringify({ method, ...row })};`;
+    return `/** ${title}: \`ctx.pachca.<сторона>.${method}\`. */\nexport const ${names[i]}: SourceOf<PachcaApi["${section}"]["${names[i]}"]> = ${JSON.stringify({ method, ...row })};`;
   });
   return `// Сгенерировано из ${spec} (@pachca/generator --lang apps, bun run generate в packages/app-sdk). Не править.
 import type { PachcaOp } from "../pachca.js";
 import type { ToolSource } from "../tools.js";
 import type { PachcaApi } from "./pachca.js";
 
-type ArgsOf<M> = M extends PachcaOp<string, boolean, infer A, unknown> ? A : never;
+type SourceOf<M> = M extends PachcaOp<string, boolean, infer Args, infer Result> ? ToolSource<Args, Result> : never;
 
 ${constants.join("\n\n")}
 `;

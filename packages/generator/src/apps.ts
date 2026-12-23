@@ -275,7 +275,7 @@ export function generateApps(spec: AppsSpec): AppsOutput {
         return list.length ? [{ name, required: required.length > 0, schema: { type: "object", properties, required } }] : [];
       };
       const groups = [...part("path"), ...part("query"), ...(body ? [{ name: "body", required: !!op.requestBody?.required, schema: body }] : [])];
-      toolRows.push(toolSchemas.row(`${section}.${method}`, op.description ?? op.operationId, verb !== "get", groups));
+      toolRows.push(toolSchemas.row(`${section}.${method}`, op.description ?? op.operationId, verb !== "get", groups, resSchema));
     }
   }
 

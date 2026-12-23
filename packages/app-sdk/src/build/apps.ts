@@ -213,7 +213,8 @@ export function contractTools(contracts: Contracts): string {
   const apps = Object.entries(contracts.valid).map(([name, c]) => {
     const functions = Object.entries(c.functions).map(([fn, f]) => {
       const description = plainText(f.docs).slice(0, DESCRIPTION_MAX) || fn;
-      return `  ${JSON.stringify(fn)}: ${JSON.stringify({ method: fn, description, changes: f.kind !== 'query', schema: modelSchema(f.args) })},\n`;
+      const returns = f.kind === 'job' ? { type: 'integer', description: 'Номер задания' } : modelSchema(f.returns);
+      return `  ${JSON.stringify(fn)}: ${JSON.stringify({ method: fn, description, changes: f.kind !== 'query', schema: modelSchema(f.args), returns })},\n`;
     });
     const title = `Функции приложения «${comment(c.name ?? name)}» для модели: defineTool(${name}Tools["модуль.функция"], …).`;
     return `\n/** ${title} */\nexport const ${name}Tools: ToolsOf<${JSON.stringify(name)}> = {\n${functions.join('')}};\n`;
@@ -222,7 +223,7 @@ export function contractTools(contracts: Contracts): string {
   return `import type { ToolSource } from "@pachca/app-sdk/tools";
 import type { Apps } from "./apps";
 
-type ToolsOf<A extends keyof Apps> = { readonly [F in keyof Apps[A]]: ToolSource<Apps[A][F] extends { args: infer Args } ? Args : never> };
+type ToolsOf<A extends keyof Apps> = { readonly [F in keyof Apps[A]]: Apps[A][F] extends { args: infer Args; returns: infer Result } ? ToolSource<Args, Result> : never };
 ${apps.join('')}`;
 }
 

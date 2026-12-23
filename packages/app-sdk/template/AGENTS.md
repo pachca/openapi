@@ -344,6 +344,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   const tools = modelTools({ stop, before: () => ctx.runQuery(internal.assistant.going, { id }) }, {
     myTasks: defineTool(listTasks, {
       only: ["query.status"], // поля, которые заполняет модель, остальные ставит run
+      result: ["data.content", "data.dueAt"], // поля ответа, которые модель прочитает, остальные до неё не дойдут
       run: ({ query }) => ctx.pachca.user.tasks.listTasks({ query: { ...query, performerIds: [me] } }),
     }),
     find: defineTool({ description: "Заявки сотрудника", args: { status: v.string().describe("open или closed") }, run: (a) => ctx.runQuery(internal.requests.find, a) }),
@@ -1020,7 +1021,8 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   аргументом `value`. Ответ до 16 КБ, типы `WidgetBlock` и `WidgetResult` из `@pachca/app-sdk/server`. На экране тот же виджет рисует `<Widget fn={api.…} args={…} />`.
   Подробно: https://dev.pachca.com/guides/apps/widgets.md.
 - Если приложение читает данные Пачки и ходит на внешний хост, список прав помечает это как опасное сочетание, считая по всему
-  приложению. Всё равно держите их в разных функциях, чтобы у каждой были только нужные права.
+  приложению. Всё равно держите их в разных функциях, чтобы у каждой были только нужные права. Исключение это модель, которая сама
+  читает Пачку инструментом: у такой функции один внешний хост, одно право на чтение и `result` только с нужными полями.
 
 ## Сеть фронта
 

@@ -62,9 +62,27 @@ describe('apps: клиент API для встроенных приложени�
     const { tools, toolCount } = generateApps(spec);
     expect(toolCount).toBe(Object.values(ops).filter((row) => !row.binary && !row.multipart).length);
     expect(tools).not.toContain('export const downloadFile');
-    expect(tools).toContain('export const listTasks: ToolSource<ArgsOf<PachcaApi["tasks"]["listTasks"]>> = {"method":"tasks.listTasks"');
+    expect(tools).toContain('export const listTasks: SourceOf<PachcaApi["tasks"]["listTasks"]> = {"method":"tasks.listTasks"');
     expect(tools).toContain('"performerIds":{"type":"array","items":{"type":"integer"}');
     expect(tools).not.toMatch(/\]\((GET|POST|PUT|DELETE) /);
+  });
+
+  it('имена аргументов в описаниях как в TypeScript, значения, коды и упоминания остаются', () => {
+    const { tools } = generateApps(spec);
+    const row = (name: string) => tools.split('\n').find((line) => line.startsWith(`export const ${name}:`))!;
+    expect(row('createMessage')).toContain('`entityType: \\"discussion\\"`');
+    expect(row('createMessage')).toContain('если fileType указан как image');
+    expect(row('createMessage')).toContain('`<@user_id>`');
+    expect(row('createMessage')).toContain('с кодом `wrong_params`');
+    expect(row('createTask')).toContain('`allDay: true`');
+    expect(row('listChats')).toContain('`sort=last_message_at&order=desc`');
+    expect(row('listChats')).toContain('`meta.paginate.nextPage`');
+  });
+
+  it('у метода есть схема ответа, у пустого ответа null', () => {
+    const { tools } = generateApps(spec);
+    expect(tools).toMatch(/export const listTasks: .*"returns":\{"type":"object","properties":\{"data":\{"type":"array","items":\{"type":"object","properties":\{"id"/);
+    expect(tools).toMatch(/export const pinMessage: .*"returns":\{"type":"null"\}\};/);
   });
 
   it('описание для модели: длинный текст режется по предложениям, рекурсивная схема роняет генерацию', () => {

@@ -1248,9 +1248,10 @@ signatures:
       defineTool(описание, {
         only: поля, которые заполняет модель
         description?: string
-        run: (args) => результат
+        result?: поля ответа, которые модель прочитает
+        run: (args) => ответ метода, а без result любой результат
       })
-    of: '4accc57e'
+    of: '78516b80'
   modelTools:
     code: |-
       modelTools(настройки, { имя: defineTool(…), … }): {

@@ -39,6 +39,11 @@ describe('описания методов Пачки', () => {
     expect(keys.filter((k) => k.includes('_'))).toEqual([]);
     expect(methods.listTasks.description).toContain('`performerIds`');
   });
+
+  test('у каждого метода есть схема ответа', () => {
+    for (const s of sources) expect('type' in s.returns || 'anyOf' in s.returns, s.method).toBe(true);
+    expect(methods.pinMessage.returns).toEqual({ type: 'null' });
+  });
 });
 
 describe('описание инструмента', () => {
@@ -57,6 +62,23 @@ describe('описание инструмента', () => {
     expect(() => defineTool(methods.listTasks as ToolSource<{ query: { nope: string } }>, { only: ['query.nope'], run: () => 1 })).toThrow('tasks.listTasks: поля nope из only нет в аргументах');
   });
 
+  test('result: пояснения полей в описании, остальное до модели не доходит', async () => {
+    const task = { id: 7, content: 'Позвонить', dueAt: null, performerIds: [1], customProperties: [{ id: 3, value: 'секрет' }] };
+    const reply = { data: [task, { ...task, id: 8 }], meta: { paginate: { nextPage: 'x' } } } as unknown as { data: never[]; meta: { paginate: { nextPage: string } } };
+    const tool = defineTool(methods.listTasks, { only: ['query.status'], result: ['data.content', 'data.dueAt', 'data.customProperties.id', 'meta'], run: () => reply });
+    expect(tool.description).toMatch(/^Список напоминаний\n[\s\S]*\n\nВозвращает: data\.content \(Описание\); data\.dueAt \(Срок [^;]+\); data\.customProperties\.id \(Идентификатор поля\); meta( \(|$)/);
+    const { call } = ready({ tasks: tool });
+    const row = { content: 'Позвонить', dueAt: null, customProperties: [{ id: 3 }] };
+    expect(await call('tasks')).toEqual({ data: [row, row], meta: { paginate: { nextPage: 'x' } } });
+  });
+
+  test('result: пустой ответ проходит как есть, неизвестное поле это ошибка', async () => {
+    const { call } = ready({ me: defineTool(methods.getProfile, { only: [], result: ['data.userStatus.title'], run: () => ({ data: { userStatus: null } }) as never }) });
+    expect(await call('me')).toEqual({ data: { userStatus: null } });
+    const wrong = methods.listTasks as unknown as ToolSource<{ query?: { status?: string } }, { data: { nope: string }[] }>;
+    expect(() => defineTool(wrong, { only: [], result: ['data.nope'], run: () => ({ data: [] }) })).toThrow('tasks.listTasks: поля data.nope из result нет в ответе');
+  });
+
   test('свой инструмент описывают языком v', () => {
     const tool = defineTool({ description: 'Заявки', args: { status: v.string().describe('open или closed'), id: v.optional(v.id('requests')) }, run: () => 1 });
     expect(tool).toMatchObject({ description: 'Заявки', changes: false });
@@ -72,6 +94,8 @@ describe('описание инструмента', () => {
     expect(code).toContain('export const metabaseTools: ToolsOf<"metabase"> = {');
     expect(code).toContain('"description":"Номер отчёта"');
     expect(code).toContain('"reports.refresh": {"method":"reports.refresh","description":"reports.refresh","changes":true');
+    expect(code).toContain('"returns":{"type":"null"}}');
+    expect(code).toContain('"returns":{"type":"integer","description":"Номер задания"}}');
     expect(code).not.toContain('x-table');
     expect(code).not.toContain('а'.repeat(300));
     expect(code.match(/\*\//g)).toHaveLength(2); // конец комментария и описание внутри строки
@@ -133,16 +157,49 @@ describe('выполнение', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  test('предел вызовов и длины результата', async () => {
-    const { call } = ready({ a: own(() => 'я'.repeat(50)) }, { maxCalls: 1, maxResult: 20 });
-    expect(await call('a')).toEqual({ cut: 'Показано начало, всего знаков: 52', start: `"${'я'.repeat(19)}` });
+  test('остановили, пока шла проверка before: действие не начинается', async () => {
+    const run = vi.fn(() => 1);
+    const { call, stop } = ready({ a: own(run) }, { before: () => { stop.abort('late'); return true; } });
+    await expect(call('a')).rejects.toBe('late');
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  test('ошибка в before: действия не было, инструмент остаётся открытым', async () => {
+    const run = vi.fn(() => 1);
+    const lost = new TypeError('fetch failed');
+    const before = vi.fn(() => true).mockImplementationOnce(() => { throw lost; });
+    const onError = vi.fn();
+    const { call, stop } = ready({ a: own(run, true) }, { before, onError });
+    expect(await call('a')).toEqual({ error: 'Действие не началось. Можно попробовать ещё раз' });
+    expect([run.mock.calls.length, onError.mock.calls, stop.signal.aborted]).toEqual([0, [[lost, 'a']], false]);
+    expect(await call('a')).toBe(1);
+    before.mockImplementationOnce(() => { throw Object.assign(new Error('отозвано'), { code: 'consent_required', status: 403 }); });
+    await expect(call('a')).rejects.toThrow('отозвано');
+    expect(stop.signal.aborted).toBe(true);
+  });
+
+  test('предел вызовов', async () => {
+    const { call } = ready({ a: own(() => 1) }, { maxCalls: 1 });
+    expect(await call('a')).toBe(1);
     expect(await call('a')).toMatchObject({ error: expect.stringContaining('Больше инструменты вызывать нельзя') });
+  });
+
+  test('длина результата: текст считается без кавычек и экранирования, остальное как JSON', async () => {
+    const read = async (value: unknown) => ready({ a: own(() => value) }, { maxResult: 20 }).call('a');
+    const text = '"\n'.repeat(10);
+    expect(await read(text)).toBe(text);
+    expect(await read(`${text}я`)).toEqual({ cut: 'Показано начало, всего знаков: 21', start: text });
+    expect(await read({ text: 'я'.repeat(9) })).toEqual({ text: 'я'.repeat(9) });
+    expect(await read({ text: 'я'.repeat(10) })).toEqual({ cut: 'Показано начало, всего знаков: 21', start: `{"text":"${'я'.repeat(10)}"` });
+    expect(await read(`${'я'.repeat(19)}😀`)).toEqual({ cut: 'Показано начало, всего знаков: 21', start: 'я'.repeat(19) }); // эмодзи не режется пополам
   });
 });
 
 describe('отказы', () => {
   const app = (code: string, status: number) => new AppCallError(`отказ ${code}`, { code, status, app: 'metabase', fn: 'reports.sql', appUrl: 'https://app.pachca.com/app/k3x9' });
   const coded = (code: string, status = 403) => Object.assign(new Error(`отказ ${code}`), { code, status });
+  /** Отказ, который приходит раньше запроса: статуса у него нет. */
+  const bare = (code: string) => Object.assign(new Error(`отказ ${code}`), { code });
   const UNKNOWN = 'Неизвестно, выполнилось ли действие. Не повторяй его и скажи об этом';
   const RETRY = 'Не получилось. Можно попробовать ещё раз';
 
@@ -163,6 +220,10 @@ describe('отказы', () => {
     ['согласия другому приложению нет', app('consent_required', 403)],
     ['аудитория другого приложения', app('not_in_audience', 403)],
     ['токен вызова', app('unauthorized', 401)],
+    ['сотрудник не вошёл в сервис', bare('connector_consent_required')],
+    ['у запуска нет сотрудника', bare('no_user')],
+    ['хоста нет в объявлении', bare('undeclared')],
+    ['скоупа нет в объявлении', bare('scope_missing')],
   ])('закрыт один инструмент: %s', async (_name, error) => {
     const run = vi.fn(() => { throw error; });
     const onError = vi.fn();
@@ -195,6 +256,7 @@ describe('отказы', () => {
     ['другое приложение не ответило', app('timeout', 504)],
     ['другое приложение прервалось', app('app_unavailable', 502)],
     ['сбой функции другого приложения', app('function_error', 500)],
+    ['функция другого приложения откатилась после действия', app('conflict', 409)],
     ['сбой Пачки', new PachcaError(502, 'bad_gateway', 'сбой', {})],
     ['связь оборвалась', new TypeError('fetch failed')],
     ['сервис молчит', coded('fetch_timeout', 504)],

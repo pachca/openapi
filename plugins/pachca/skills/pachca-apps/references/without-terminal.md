@@ -50,7 +50,7 @@ The registry answered: create the folder (`--from` for a ready app), read its `A
 
 - The CLI takes a ready token from `PACHCA_TOKEN`: a personal token of the owner or an administrator with `apps:read` and `apps:write` only, put by the person into the environment settings of the session. A bot token does not carry these rights.
 - The machine is temporary: commit `.pachca-app.json` right after the first `ship`, also when it stopped at consent, and after every upload. A session that starts without it makes a second app with an empty base.
-- Exit code 4: bring the list to the person in your reply and end the turn. The printed command fits this list of rights, so leave the folder as it is until the answer.
+- Exit code 4: bring the list to the person in your reply and end the turn. `--html consent.html` writes it as one page to send along, keep that file out of git. The printed command fits this app and this list of rights, so leave the folder as it is until the answer.
 - No network to Pachca: build and check here, push the branch and give the person the commands for their computer: take the branch, `npm install`, once `npm install -g @pachca/cli` and `pachca auth login`, then `npx pachca-app ship`. After it, also when it stopped at consent, they commit and push `.pachca-app.json`: the next session goes on from it.
 - Upload on every push is CI: «Загрузка из CI» at <https://dev.pachca.com/guides/apps/versions.md>.
 

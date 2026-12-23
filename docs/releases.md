@@ -57,7 +57,7 @@ SDK), собирает и пакует их, а затем `scripts/apps-pack-te
 пока хотя бы одного из трёх пакетов нет в npm с этой версией, уже вышедшие
 пропускаются, поэтому сорвавшуюся публикацию доводит перезапуск.
 
-Шесть готовых приложений из `packages/create-app/examples.json` (папки
+Готовые приложения из `packages/create-app/examples.json` (папки
 `packages/app-tests/apps/docs-*`) уходят внутри `@pachca/create-app`: сборка
 пакета копирует их в `dist/examples`
 (`packages/create-app/scripts/copy-examples.mjs`), и автор берёт пример

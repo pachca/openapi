@@ -518,7 +518,7 @@ enum ChatSubtype {
   thread_message: "Нельзя создать тред для сообщения, которое уже находится в треде",
   view_not_found: "Представление не найдено или принадлежит другому боту",
   submit_expired: "Время на ответ об отправке формы истекло или ответ уже был принят",
-  service_unavailable: "Сервис временно недоступен, повторите запрос",
+  service_unavailable: "Сервис временно недоступен: повторите запрос, после `502` на вызов функции приложения сначала проверьте результат",
   next_send_at_invalid: "Ближайшая отправка отложенного сообщения приходится на прошлое",
   schedule_invalid: "Расписание отложенного сообщения не складывается в повтор",
   schedule_end_date_invalid: "Расписание заканчивается раньше ближайшей отправки",
@@ -545,7 +545,7 @@ enum ChatSubtype {
   artifact_invalid: "Сборка приложения не подходит (функции, схема, статика, исходники): по проблеме на строку в `payload.problems`",
   migration_blocked: "Данные приложения не подходят под схему новой версии: по проблеме на строку в `payload.problems`",
   quota_exceeded: "Превышена квота пространства на приложения: проблема — в `payload.problems`, квота, предел и занятое — в `payload.quota`, `payload.limit`, `payload.used`",  invalid_args: "Аргументы функции приложения не подходят под её схему или не JSON-объект",
-  invalid_result: "Функция приложения вернула результат не по своей схеме",
+  invalid_result: "Функция приложения вернула результат не по своей схеме или больше 1 МБ",
   unknown_function: "У приложения нет такой функции, или у него нет загруженной версии",
   caller_forbidden: "Функция приложения не открыта внешнему API (`callers`)",
   not_in_audience: "Вызывающему не видно приложение, или он не входит ни в одну аудиторию функции",
@@ -555,7 +555,7 @@ enum ChatSubtype {
   app_error: "Функция приложения отказала сама: её сообщение в `message`",
   scope_required: "Токену не хватает разрешения на вызов функции или прав Пачки, нужных её цепочке вызовов",
   rate_limited: "Слишком много вызовов функций приложения: повторите через `Retry-After` секунд",
-  app_unavailable: "Приложение сейчас не может выполнить функцию: повторите позже",
+  app_unavailable: "Приложение сейчас не может выполнить функцию: повторите позже, после `502` сначала проверьте результат",
   idempotency_in_progress: "Вызов функции с этим ключом повтора ещё выполняется",
   idempotency_conflict: "Ключ повтора уже использован с другими аргументами функции",
 })
@@ -746,7 +746,7 @@ enum ValidationErrorCode {
   @doc("Время на ответ об отправке формы истекло или ответ уже был принят")
   submit_expired: "submit_expired",
 
-  @doc("Сервис временно недоступен, повторите запрос")
+  @doc("Сервис временно недоступен: повторите запрос, после `502` на вызов функции приложения сначала проверьте результат")
   service_unavailable: "service_unavailable",
 
   @doc("Текущая версия приложения не та, от которой сделана загрузка")
@@ -776,7 +776,7 @@ enum ValidationErrorCode {
   @doc("Аргументы функции приложения не подходят под её схему или не JSON-объект")
   invalid_args: "invalid_args",
 
-  @doc("Функция приложения вернула результат не по своей схеме")
+  @doc("Функция приложения вернула результат не по своей схеме или больше 1 МБ")
   invalid_result: "invalid_result",
 
   @doc("У приложения нет такой функции, или у него нет загруженной версии")
@@ -806,7 +806,7 @@ enum ValidationErrorCode {
   @doc("Слишком много вызовов функций приложения: повторите через `Retry-After` секунд")
   rate_limited: "rate_limited",
 
-  @doc("Приложение сейчас не может выполнить функцию: повторите позже")
+  @doc("Приложение сейчас не может выполнить функцию: повторите позже, после `502` сначала проверьте результат")
   app_unavailable: "app_unavailable",
 
   @doc("Вызов функции с этим ключом повтора ещё выполняется")
@@ -852,6 +852,8 @@ enum ValidationErrorCode {
   access_token_destroy: "Токен доступа удален",
   kms_encrypt: "Данные зашифрованы",
   kms_decrypt: "Данные расшифрованы",
+  kms_key_migration_started: "Начат перенос ключей данных под новый ключ шифрования",
+  kms_key_migration_completed: "Завершён перенос ключей данных под новый ключ шифрования",
   audit_events_accessed: "Доступ к журналам аудита получен",
   company_chats_accessed: "Получен список всех чатов пространства",
   company_bots_accessed: "Получен список всех ботов пространства",
@@ -984,6 +986,12 @@ enum AuditEventKey {
 
   @doc("Данные расшифрованы")
   kms_decrypt: "kms_decrypt",
+
+  @doc("Начат перенос ключей данных под новый ключ шифрования")
+  kms_key_migration_started: "kms_key_migration_started",
+
+  @doc("Завершён перенос ключей данных под новый ключ шифрования")
+  kms_key_migration_completed: "kms_key_migration_completed",
 
   @doc("Доступ к журналам аудита получен")
   audit_events_accessed: "audit_events_accessed",
@@ -4685,7 +4693,7 @@ model CompanyBotResponse {
   webhook: CompanyBotWebhook;
 }
 
-@doc("Пустые детали. При: user_login (кроме входа по QR-коду), user_logout, user_2fa_fail, user_2fa_success, user_2fa_disabled, user_created, user_deleted, chat_created, message_created, reaction_created, reaction_deleted, thread_created, audit_events_accessed, company_chats_accessed, company_bots_accessed, exchange_disabled. У message_updated и message_deleted пустые детали могут прийти в записях до 7 ноября 2026 года включительно.")
+@doc("Пустые детали. При: user_login (кроме входа по QR-коду), user_logout, user_2fa_fail, user_2fa_success, user_2fa_disabled, user_created, user_deleted, chat_created, message_created, reaction_created, reaction_deleted, thread_created, audit_events_accessed, company_chats_accessed, company_bots_accessed, exchange_disabled, kms_key_migration_started, kms_key_migration_completed. У message_updated и message_deleted пустые детали могут прийти в записях до 7 ноября 2026 года включительно.")
 model AuditDetailsEmpty {}
 
 @doc("При: user_updated")
@@ -5252,19 +5260,19 @@ model AuditEvent {
   @example(AuditEventKey.user_login)
   event_key: AuditEventKey;
   
-  @doc("Идентификатор затронутой сущности")
+  @doc("Идентификатор затронутой сущности. У событий начала и завершения переноса ключей в этом поле один и тот же идентификатор переноса.")
   @example("98765")
   entity_id: string;
 
-  @doc("Тип затронутой сущности")
+  @doc("Тип затронутой сущности. У событий начала и завершения переноса ключей это EncryptionKeyMigration.")
   @example("User")
   entity_type: string;
 
-  @doc("Идентификатор пользователя, выполнившего действие. У событий user_role_changed, user_chat_join, user_chat_leave, user_added_to_tag и user_removed_from_tag это сотрудник, которого коснулось изменение, а кто его выполнил, приходит в `details`: в `initiator_id` или `inviter_id`.")
+  @doc("Идентификатор актора. При типе Company это идентификатор пространства. У событий user_role_changed, user_chat_join, user_chat_leave, user_added_to_tag и user_removed_from_tag это сотрудник, которого коснулось изменение, а кто его выполнил, приходит в `details`: в `initiator_id` или `inviter_id`.")
   @example("98765")
   actor_id: string;
 
-  @doc("Тип актора")
+  @doc("Тип актора. У событий смены ключа шифрования это User при запуске владельцем и Company при служебном запуске и завершении.")
   @example("User")
   actor_type: string;
 
@@ -12973,7 +12981,7 @@ model AppFunctionCallRequest {
   @example(#{ title: "Созвон с клиентом" })
   args?: Record<unknown>;
 
-  @doc("Ключ повтора, до 255 символов: тот же ключ с теми же аргументами не выполняет функцию дважды")
+  @doc("Ключ повтора, до 255 символов: повтор с тем же ключом и теми же аргументами в течение 10 минут вернёт прежний ответ. После `502` сначала проверьте результат")
   @example("4f1c2b9e-7d3a-4e8b-9c1d-2a6f0e5b7c3d")
   @maxLength(255)
   idempotency_key?: string;
@@ -13144,7 +13152,9 @@ interface AppFunctionOperations {
 
 Вызывает функцию приложения вида `mutation`, `action` или `job` (или `query`) от имени вызывающего и возвращает её результат в `data`. У `job` в `data` номер задания, а не результат, потому что задание выполняется после ответа. Аргументы JSON-объектом в `args`, по схеме `args` из [Списка функций приложения](GET /app_functions/{app_id}). Функция может менять данные приложения, писать в Пачку от имени бота приложения и обращаться к хостам из `fetch` своего объявления.
 
-С `idempotency_key` повтор с тем же ключом и теми же аргументами не выполняет функцию снова, а отдаёт прежний ответ. Тот же ключ с другими аргументами отвечает `422` с кодом `idempotency_conflict`, пока первый вызов выполняется — `409` с кодом `idempotency_in_progress`.
+С `idempotency_key` повтор с тем же ключом и теми же аргументами в течение 10 минут не выполняет функцию снова, а отдаёт прежний ответ. Тот же ключ с другими аргументами отвечает `422` с кодом `idempotency_conflict`, пока первый вызов выполняется — `409` с кодом `idempotency_in_progress`.
+
+После `502` функция могла выполниться: она не уложилась в срок или её ответ не дошёл. Сначала проверьте результат, например функцией чтения, и повторяйте вызов, только если результата нет. Повтор с тем же `idempotency_key` проверку не заменяет: если функция не уложилась в срок, он снова ответит `502`, а после `502` с кодом `app_unavailable` выполнит функцию заново.
 
 Что вызывающему можно, решает платформа приложений так же, как для внешнего API на адресе приложения: отказ приходит со своим кодом (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` и другие). Функция видит, что её вызвали через этот токен: агент, CLI или интеграция.
 

@@ -2,6 +2,7 @@
 // приложению он не отдаёт: их нет в карте файлов.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { esc } from '../cli/text.js';
 import type { PreviewEvent } from './bridge.js';
 import { APP_HEADERS, appCsp, permissionsPolicy, STAND_CSP } from './csp.js';
 import { controlsParam, parseControls } from './host-controls.js';
@@ -48,8 +49,6 @@ const TYPES: Record<string, string> = {
 const IMAGE = /\.(png|jpe?g|webp|gif|svg)$/i;
 const FILE = /^\/_files\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
 const HTML_OPEN = /<html\b[^>]*>/i;
 const HEAD_OPEN = /<head\b[^>]*>/i;
 const DOCTYPE = /^\s*<!doctype[^>]*>/i;
@@ -85,7 +84,7 @@ export function withScript(doc: string, tag: string): string {
 /** Заглушка файла из примера `file()`: картинка с именем или текст. */
 function placeholder(name: string): { type: string; body: string } {
   if (!IMAGE.test(name)) return { type: TYPES.txt!, body: `Пример файла ${name}\n` };
-  const label = escapeHtml(name.length > 40 ? `${name.slice(0, 39)}…` : name);
+  const label = esc(name.length > 40 ? `${name.slice(0, 39)}…` : name);
   return {
     type: TYPES.svg!,
     body:

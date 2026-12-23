@@ -5,6 +5,8 @@ export interface Flags {
   approve?: string;
   force?: boolean;
   profile?: string;
+  json?: boolean;
+  html?: string;
 }
 
 export function quote(value: string, platform: string = process.platform): string {
@@ -24,6 +26,8 @@ export function command(words: string, flags: Flags = {}): string {
     ...flag('mode', flags.mode === 'production' ? undefined : flags.mode),
     ...(flags.force ? ['--force'] : []),
     ...flag('profile', flags.profile),
+    ...(flags.json ? ['--json'] : []),
+    ...flag('html', flags.html),
   ].join(' ');
 }
 
@@ -31,3 +35,5 @@ export function plural(n: number, one: string, few: string, many: string): strin
   const form = new Intl.PluralRules('ru').select(n);
   return `${n} ${form === 'one' ? one : form === 'few' ? few : many}`;
 }
+
+export const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

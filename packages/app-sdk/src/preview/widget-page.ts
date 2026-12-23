@@ -1,5 +1,6 @@
 // Страница виджета в просмотре `/_pachca/widget/<имя>`: карточка сообщения той же ширины и высоты, что в чате Пачки.
 // Блоки рисует `Widget` из @pachca/app-react/ui, стили приложения сюда не попадают, как и в чат.
+import { esc } from '../cli/text.js';
 import type { PreviewWidget } from './site.js';
 
 /** Отступ карточки от края страницы: на снимке видна её рамка. */
@@ -33,8 +34,6 @@ export const WIDGET_CSS = `body { margin: 0; padding: ${WIDGET_MARGIN}px; backgr
 #widget { box-sizing: border-box; width: 100%; max-width: 380px; overflow: clip; padding: 12px; border: 1px solid var(--pui-border); border-radius: 8px; background: var(--pui-card); }
 #widget[data-closed] { display: flex; align-items: center; justify-content: center; font: 14px/20px system-ui, sans-serif; color: var(--pui-muted); }
 `;
-
-const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function widgetPage(w: PreviewWidget): string {
   return `<!doctype html>

@@ -343,7 +343,7 @@ describe('ship', () => {
     expect(stateOf(dir).production!.version).toBe(6);
   });
 
-  test('--mode staging: отдельное приложение режима, согласие рабочего приложения для него не действует, незаданные секреты с командой для копии', async () => {
+  test('--mode staging: отдельное приложение режима, согласие рабочего приложения для него не действует, незаданные секреты с командой для копии и в отчёте --json', async () => {
     const r = await run(['ship', '--mode', 'staging', '--approve-consent-screen', consent]);
     expect(r.code).toBe(4);
     const state = stateOf(dir);
@@ -354,11 +354,14 @@ describe('ship', () => {
     // список прав тот же, поэтому и хэш Пачки тот же: различает согласия только приложение
     const own = `${id}:${consent.split(':')[1]}`;
     expect(r.stderr).toContain(`npx pachca-app ship --approve-consent-screen ${own} --mode staging\n`);
-    const shipped = await run(['ship', '--mode', 'staging', '--approve-consent-screen', own]);
+    const shipped = await run(['ship', '--json', '--mode', 'staging', '--approve-consent-screen', own]);
     expect(shipped.code).toBe(0);
-    expect(shipped.stdout).toBe(`${id}\n`);
     expect(shipped.stderr).toContain('  ! Не заданы секреты: ORDERS_SECRET. ');
     expect(shipped.stderr).toContain('Задать:\n    npx pachca-app secret set ORDERS_SECRET --mode staging\n');
+    expect(JSON.parse(shipped.stdout)).toMatchObject({
+      status: 'released', mode: 'staging', app: id, version: 1,
+      warnings: [expect.stringMatching(/^Не заданы секреты: ORDERS_SECRET\. .+ Задать:\n {4}npx pachca-app secret set ORDERS_SECRET --mode staging$/)],
+    });
     expect(api.apps.get(id)!.version).toBe(1);
   });
 

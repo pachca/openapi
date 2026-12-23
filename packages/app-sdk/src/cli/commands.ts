@@ -104,7 +104,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipRepor
   const released = await upload(io, a, app, name, release, opts, report);
   if (!released) return undefined;
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
-  await noticeSecrets(io, a, app, opts, release.app.connections as BuiltApp['connections']);
+  await noticeSecrets(io, a, app, opts, release.app.connections as BuiltApp['connections'], report);
   if (fresh && opts.mode === 'production') {
     io.err(`  Пока приложение открываете только вы, коллеги по ссылке увидят «Нет доступа к приложению». Открыть всем сотрудникам: ${c.bold(`pachca apps update-access ${app} --rules null`)}, выбранным: ${c.bold(`--rules '[{"users":[ID]}]'`)} (ещё tags, chats, roles). Показать в списке приложений: ${c.bold('npx pachca-app edit --listed')}\n\n`);
   }
@@ -426,17 +426,20 @@ const secretsTab = (a: Api, app: string) =>
   a.url === DEFAULT_API ? `в настройках приложения, вкладка «Секреты»: https://app.pachca.com/integrations/apps/${encodeURIComponent(app)}` : undefined;
 
 /** После загрузки: каких секретов версии не хватает. Версия уже текущая, поэтому список ждём недолго, а его отказ команду не роняет. */
-export async function noticeSecrets(io: Io, a: Api, app: string, t: Target, connections: BuiltApp['connections'] = {}): Promise<void> {
+export async function noticeSecrets(
+  io: Io, a: Api, app: string, t: Target, connections: BuiltApp['connections'] = {}, report = shipReport(t.mode),
+): Promise<void> {
   const list = await call<AppSecret[]>(io, a, 'GET', `/apps/${encodeURIComponent(app)}/secrets`, undefined, { timeout: 10, retry: false }).catch(() => undefined);
   const unset = (list ?? []).filter((s) => s.declared && !s.set).map((s) => s.name);
   if (!unset.length) return;
   // Для Basic вводят логин:пароль, в Base64 пару кодирует команда с --basic: без флага сервис получил бы её как есть
   const basic = new Set(Object.values(connections).flatMap((c) => [c, ...(c.headers ?? [])]).filter((k) => k.prefix === 'Basic ').map((k) => k.secret));
   const flags = { app: t.app, mode: t.mode, profile: a.profile };
-  const set = unset.map((name) => `    ${colors(io).bold(command(`secret set ${name}${basic.has(name) ? ' --basic' : ''}`, flags))}\n`);
+  const set = unset.map((name) => `\n    ${colors(io).bold(command(`secret set ${name}${basic.has(name) ? ' --basic' : ''}`, flags))}`);
   const tab = secretsTab(a, app);
-  warn(io, `Не заданы секреты: ${unset.join(', ')}. Без них запросы к сервисам не пройдут, а вебхуки не примут запросы. Задать:\n` +
-    `${set.join('')}${tab ? `    или ${tab}\n` : ''}`);
+  warnReport(io, report, `Не заданы секреты: ${unset.join(', ')}. Без них запросы к сервисам не пройдут, а вебхуки не примут запросы. Задать:` +
+    `${set.join('')}${tab ? `\n    или ${tab}` : ''}`);
+  io.err('\n');
 }
 
 export async function secret(io: Io, a: Api, t: Target, sub: string | undefined, name: string | undefined, basic = false): Promise<void> {

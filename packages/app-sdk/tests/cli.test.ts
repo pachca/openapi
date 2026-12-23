@@ -9,6 +9,7 @@ import { connector, consentFile, noticeSecrets, remove, secret } from '../src/cl
 import { CliError, type ExecResult, type Io } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
 import { eventLine, SPACE_COLOR_ERROR, spaceColor } from '../src/cli/preview.ts';
+import { shipReport } from '../src/cli/report.ts';
 import { saveState } from '../src/cli/state.ts';
 import { command, plural, quote } from '../src/cli/text.ts';
 import { compareVersions, installCommand, noticeNewer, SdkOutdated, updateAndRerun } from '../src/cli/update.ts';
@@ -467,6 +468,20 @@ describe('секреты: ссылка на настройки приложен�
     await noticeSecrets(two.io, api, 'prodapp00001', { mode: 'production' });
     expect(two.err()).toContain('! Не заданы секреты: GEO_KEY, SIGN_KEY. ');
     expect(two.err()).toContain(`Задать:\n    npx pachca-app secret set GEO_KEY\n    npx pachca-app secret set SIGN_KEY\n    или ${link('prodapp00001')}\n`);
+  });
+
+  test('после ship --json: та же подсказка в warnings отчёта, без пустой строки в конце', async () => {
+    const { io, err } = setup(rows);
+    const report = shipReport('staging');
+    await noticeSecrets(io, api, 'copyapp00001', { mode: 'staging' }, {}, report);
+    expect(report.warnings).toEqual([
+      'Не заданы секреты: GEO_KEY. Без них запросы к сервисам не пройдут, а вебхуки не примут запросы. Задать:\n' +
+        `    npx pachca-app secret set GEO_KEY --mode staging\n    или ${link('copyapp00001')}`,
+    ]);
+    expect(err()).toBe(`  ! ${report.warnings[0]}\n\n`);
+    const done = shipReport('production');
+    await noticeSecrets(setup([rows[0]!, rows[2]!]).io, api, 'prodapp00001', { mode: 'production' }, {}, done);
+    expect(done.warnings).toEqual([]);
   });
 
   test('после ship: секрет с prefix «Basic » задают с --basic, остальные без него', async () => {

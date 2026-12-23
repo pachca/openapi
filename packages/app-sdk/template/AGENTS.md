@@ -120,8 +120,8 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   всякий случай» не просите.
 - `ship --html consent.html` кладёт тот же список одной страницей: её открывают в браузере и пересылают тому, кто решает. В git её не
   добавляйте. `ship --json` печатает в stdout один объект при любом исходе, кроме кода 2: `status` (`released`, `consent_required`,
-  `failed`), `exitCode`, `app`, `version`, права `items`, `entries`, `diff`, `migrations`, готовую `command` и `error`. Поля описаны на
-  https://dev.pachca.com/guides/apps/commands.md.
+  `failed`), `exitCode`, `app`, `version`, права `items`, `entries`, `diff`, `migrations`, `warnings` (в них и незаданные секреты),
+  готовую `command` и `error`. Поля описаны на https://dev.pachca.com/guides/apps/commands.md.
 - Автором приложения становится тот, чьим входом оно создано. Особых прав у автора нет: приложением управляют владелец и
   администраторы пространства. Но новое приложение открывает только автор, поэтому перед первой загрузкой выполните
   `pachca auth status` (с тем же `--profile`, что и у `ship`) и назовите человеку, чей это вход.

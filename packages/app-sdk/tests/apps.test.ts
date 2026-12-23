@@ -182,6 +182,16 @@ export const metabase = { kind: "app", name: "metabase" } as const;
     expect(contractTypes({ valid: {}, broken: {} })).toContain('export type Apps = {};\n');
   });
 
+  test('контракт не разобрать: переменная остаётся, чтобы сборка дошла до причины, функций в типах нет', () => {
+    const c = readContracts(folder({ 'crm.json': '<<<<<<< HEAD\n{}', 'sales-bi.json': '{' }));
+    expect(contractTypes(c)).toBe(`/** Функции других приложений из apps/*.json: аргументы и то, что возвращает вызов (у job номер задания). */
+export type Apps = {};
+
+/** apps/crm.json: это не JSON. */
+export const crm = { kind: "app", name: "crm" } as const;
+`);
+  });
+
   test('описание и имена чужого приложения не выходят из комментария и строк', () => {
     const evil: AppContract = { ...METABASE, name: 'CRM */ export const y = 1;\n/*', functions: { 'a.b': { ...SAVED, docs: 'конец */ export const x = 1;\n/* \u001b[31mкрасный\u202e', args: O({ 'a": string }; type Y = { "b': S }) } } };
     const text = contractTypes({ valid: { crm: evil }, broken: {} });

@@ -103,6 +103,18 @@ describe('сборка и проверка', () => {
     expect(gone.code).toBe(3);
   });
 
+  test('контракт не разобрать: check и build называют файл и причину, а не советуют новую привязку', async () => {
+    const torn = copy('docs-app-calls', 'calls-torn');
+    writeFileSync(join(torn, 'apps/reports.json'), '<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> main\n');
+    for (const command of ['check', 'build']) {
+      const r = await run([command], { cwd: torn });
+      expect(r.stderr).toContain('apps/reports.json: это не JSON. Удалите файл и запишите контракт заново: npx pachca-app use <id> --as reports');
+      expect(r.stderr).not.toContain('приложения reports нет в apps');
+      expect(r.code).toBe(3);
+    }
+    expect(api.requests).toEqual([]);
+  });
+
   test('приложение без apps: check не ходит в сеть, в сборке поля apps нет', async () => {
     const tasks = copy('tasks', 'calls-tasks');
     expect((await run(['check'], { cwd: tasks, cli: false })).code).toBe(0);

@@ -38,7 +38,7 @@ export interface Introspected {
   problems: string[];
 }
 
-/** Переменной другого приложения нет в `_generated/apps.ts`: контракта `apps/<имя>.json` ещё нет или его не разобрать. */
+/** Переменной другого приложения нет в `_generated/apps.ts`: контракта `apps/<имя>.json` ещё нет. */
 const NO_APP = /^No matching export in "(?:.*\/)?_generated\/apps\.ts" for import "(\w+)"$/;
 
 export const bundleError = (e: unknown) =>

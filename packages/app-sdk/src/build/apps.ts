@@ -174,7 +174,8 @@ const comment = (text: unknown) => plainText(text).replaceAll('*/', '* /');
 
 /**
  * Текст `_generated/apps.ts` после заголовка: типы функций и переменная каждой привязки. Чужие имена и описания попадают в него
- * только строками и комментарием, имя переменной проверяет `readContracts`.
+ * только строками и комментарием, имя переменной проверяет `bindingProblem`. Переменная есть и у файла, который не разобрать: сборка
+ * доходит до `brokenContracts`, и он называет причину.
  */
 export function contractTypes(contracts: Contracts): string {
   const apps = Object.entries(contracts.valid).map(([name, c]) => {
@@ -184,9 +185,11 @@ export function contractTypes(contracts: Contracts): string {
     });
     return `  ${JSON.stringify(name)}: {\n${functions.join('')}  };\n`;
   });
-  const vars = Object.entries(contracts.valid).map(
-    ([name, c]) => `\n/** Приложение «${comment(c.name ?? name)}»: ctx.apps(${name}). */\nexport const ${name} = { kind: "app", name: ${JSON.stringify(name)} } as const;\n`,
-  );
+  const titles: [name: string, title: string][] = [
+    ...Object.entries(contracts.valid).map(([name, c]) => [name, `Приложение «${comment(c.name ?? name)}»: ctx.apps(${name}).`]),
+    ...Object.entries(contracts.broken).flatMap(([name, why]) => (bindingProblem(name) ? [] : [[name, `apps/${name}.json: ${why}.`] as [string, string]])),
+  ];
+  const vars = titles.map(([name, title]) => `\n/** ${title} */\nexport const ${name} = { kind: "app", name: ${JSON.stringify(name)} } as const;\n`);
   return `/** Функции других приложений из apps/*.json: аргументы и то, что возвращает вызов (у job номер задания). */\nexport type Apps = {${apps.length ? `\n${apps.join('')}` : ''}};\n${vars.join('')}`;
 }
 

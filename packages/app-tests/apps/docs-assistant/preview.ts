@@ -17,6 +17,7 @@ interface Sample {
   stop?: boolean;
   state?: string;
   code?: string;
+  problem?: string; // видит только администратор
   drafts: Letter[];
 }
 interface Letter {
@@ -87,6 +88,7 @@ export default definePreview(api, {
     { path: "/", name: "queued", data: one("Какие заявки открыты?", { state: "pending" }) },
     { path: "/", name: "limit", data: one("Напиши по всем заявкам", { end: "limit", text: "Посмотрел открытые заявки, закрытые не успел.", drafts: letters("waiting", "waiting") }) },
     { path: "/", name: "failed", data: one("Какие заявки открыты?", { end: "failed", state: "failed", text: "Открытых заявок" }) },
+    { path: "/", name: "problem", data: one("Какие заявки открыты?", { end: "done", text: "Прочитать заявки не получилось, попробуйте позже.", problem: "findRequests: TypeError: Cannot read properties of undefined (reading 'title')" }) },
     { path: "/", name: "interrupted", data: one("Какие заявки открыты?", { state: "failed", code: "interrupted" }) },
     { path: "/", name: "access", data: one("Какие заявки открыты?", { state: "failed", code: "access_changed", text: "Открытых заявок" }) },
     { path: "/", name: "moved", data: one("Спроси, когда привезут кулер", { end: "done", text: "Подготовил сообщение.", drafts: [draft(COOLER, "Добрый день! Когда привезут кулер?", "waiting", true)] }) },

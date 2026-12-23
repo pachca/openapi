@@ -5,7 +5,8 @@ import type { Ctx } from "../../_generated/server";
 export const githubApi = connection({ host: "api.github.com", secret: "GITHUB_TOKEN", header: "Authorization", prefix: "Bearer " });
 export const REPO = "romashka/shop";
 const API = `https://api.github.com/repos/${REPO}` as const;
-const MAX_TEXT = 60_000; // столько знаков файла или изменений прочитает модель
+const MAX_CHANGES = 60_000; // столько знаков изменений прочитает модель
+const MAX_FILE = 30_000; // и столько одного файла
 
 type Net = Ctx<{ fetch: [typeof githubApi] }>;
 /** Что проверяют. Запрос на слияние и коммиты берутся из записи, модель их не выбирает. */
@@ -22,8 +23,8 @@ async function call(ctx: Net, path: string, accept = "application/vnd.github+jso
   return res;
 }
 
-/** Начало ответа. Остальное не скачивается, поэтому большой файл не займёт память. */
-async function start(res: FetchResponse): Promise<string> {
+/** Начало ответа. Остальное не скачивается, поэтому большой файл не займёт память. Картинку или архив модель не прочитает. */
+async function start(res: FetchResponse, max: number): Promise<string> {
   if (!res.body) return "";
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -32,9 +33,11 @@ async function start(res: FetchResponse): Promise<string> {
     const { done, value } = await reader.read();
     if (done) return text;
     text += decoder.decode(value, { stream: true });
-    if (text.length < MAX_TEXT) continue;
+    const binary = text.includes("\0");
+    if (!binary && text.length < max) continue;
     await reader.cancel();
-    return `${text.slice(0, MAX_TEXT)}\n[дальше обрезано]`;
+    if (binary) throw new AppError("Это не текстовый файл", { code: "not_text" });
+    return `${text.slice(0, max)}\n[дальше обрезано]`;
   }
 }
 
@@ -61,24 +64,25 @@ export async function recentPulls(ctx: Net, since: number) {
   const pulls = (await (await call(ctx, "/pulls?state=open&sort=updated&direction=desc&per_page=30")).json()) as Pull[];
   return pulls
     .filter((pull) => !pull.draft && Date.parse(pull.updated_at) >= since)
-    .map(({ number, title, head, base }) => ({ pr: number, title, sha: head.sha, base: base.sha }));
+    .map(({ number, title, head, base, updated_at }) => ({ pr: number, title, sha: head.sha, base: base.sha, seen: Date.parse(updated_at) }));
 }
 
-/** Репозиторий глазами ревью: только один запрос на слияние и файлы его коммита. */
-export function openRepo(ctx: Net, { pr, sha, base }: Target) {
+/** Репозиторий глазами ревью: только один запрос на слияние и файлы его коммита. `signal` прерывает запросы вместе с ревью. */
+export function openRepo(ctx: Net, { pr, sha, base }: Target, signal: AbortSignal) {
   const marker = `<!-- pachca-app-review ${sha} -->`; // в комментарии её не видно
+  const get = (path: string, accept?: string) => call(ctx, path, accept, { signal });
   return {
-    changes: async () => start(await call(ctx, `/compare/${base}...${sha}`, "application/vnd.github.diff")),
-    readFile: async (path: string) => start(await call(ctx, `/contents/${repoPath(path)}?ref=${sha}`, "application/vnd.github.raw+json")),
+    changes: async () => start(await get(`/compare/${base}...${sha}`, "application/vnd.github.diff"), MAX_CHANGES),
+    readFile: async (path: string) => start(await get(`/contents/${repoPath(path)}?ref=${sha}`, "application/vnd.github.raw+json"), MAX_FILE),
     async listFiles(dir: string) {
-      const items = await (await call(ctx, `/contents/${dir && repoPath(dir)}?ref=${sha}`)).json();
+      const items = await (await get(`/contents/${dir && repoPath(dir)}?ref=${sha}`)).json();
       if (!Array.isArray(items)) throw new AppError("Это файл, а не папка", { code: "not_dir" });
       return (items as { path: string; type: string; size: number }[]).map(({ path, type, size }) => ({ path, type, size }));
     },
     /** Ревью этого коммита, если оно уже опубликовано. */
     async published(): Promise<string | null> {
       for (let page = 1; page <= 10; page++) {
-        const reviews = (await (await call(ctx, `/pulls/${pr}/reviews?per_page=50&page=${page}`)).json()) as { body: string; html_url: string }[];
+        const reviews = (await (await get(`/pulls/${pr}/reviews?per_page=50&page=${page}`)).json()) as { body: string; html_url: string }[];
         const found = reviews.find((review) => review.body.includes(marker));
         if (found) return found.html_url;
         if (reviews.length < 50) return null;

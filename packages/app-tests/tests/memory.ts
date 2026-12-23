@@ -7,7 +7,7 @@ type Row = { _id: number; _creationTime: number; [field: string]: any };
 type Ref = { _name: string };
 type Fn = { kind: string; handler: (ctx: unknown, args: unknown) => unknown };
 /** Запрос к API Пачки, как его отдаёт платформе `ctx.pachca`: поля в snake_case. */
-type PachcaCall = { method: string; path: string; body?: any };
+type PachcaCall = { method: string; path: string; query?: Record<string, string | string[]>; body?: any };
 type PachcaReply = { status: number; data?: unknown };
 export type Person = { id: string; role?: string; audiences?: string[] };
 
@@ -17,7 +17,7 @@ type Live = { actor: string; stop: AbortController };
 export interface Outside {
   fetch?: (url: string, init?: RequestInit) => Promise<Response>;
   pachca?: (call: PachcaCall, side: 'user' | 'bot') => PachcaReply | Promise<PachcaReply>;
-  /** Функция другого приложения: имя привязки, сторона, функция и аргументы. */
+  /** Функция другого приложения: имя привязки, сторона, функция и аргументы. Повтор с тем же ключом сюда не дойдёт. */
   apps?: (app: string, side: 'user' | 'bot', fn: string, args: any, options: { idempotencyKey?: string }) => unknown;
 }
 
@@ -96,6 +96,16 @@ export async function memory(dir: string, outside: Outside = {}) {
   };
 
   const live = new Map<number, Live>();
+
+  /** Ответы и отказы по ключу повтора: на тот же ключ приходит прежний исход, как у платформы в течение 10 минут. */
+  const outcomes = new Map<string, Promise<unknown>>();
+  const callApp = async (...call: Parameters<NonNullable<Outside['apps']>>) => {
+    const [app, side, fn, , { idempotencyKey: key } = {}] = call;
+    const id = `${app} ${side} ${fn} ${key}`;
+    const outcome = (key && outcomes.get(id)) || Promise.resolve().then(() => outside.apps!(...call));
+    if (key) outcomes.set(id, outcome);
+    return outcome;
+  };
 
   /** Расписания: личное создаёт только живой вызов сотрудника, имя у каждого сотрудника своё. */
   const schedules = (actor: Person | null, job: Row | null) => {
@@ -179,7 +189,7 @@ export async function memory(dir: string, outside: Outside = {}) {
         return outside.fetch!(url, signals.length ? { ...init, signal: AbortSignal.any(signals) } : init);
       }),
       pachca: { bot: side('bot'), ...(actor && { user: side('user') }) },
-      apps: guard(async (...call: Parameters<NonNullable<Outside['apps']>>) => outside.apps!(...call)),
+      apps: guard(callApp),
       app: { id: '1', url: 'https://app.pachca.com/app/1' },
       run: job && { id: job._id, runAt: job.runAt, startedAt: Date.now(), schedule: plan ? { id: plan._id, name: plan.name, timezone: plan.timezone ?? null } : null },
     };

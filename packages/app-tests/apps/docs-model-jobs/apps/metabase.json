@@ -3,45 +3,9 @@
   "name": "Metabase",
   "version": 7,
   "functions": {
-    "reports.tables": {
-      "kind": "query",
-      "docs": "Таблицы, к которым можно писать запросы: названия, столбцы и что в них лежит. Данных не отдаёт",
-      "args": {
-        "type": "object",
-        "properties": {},
-        "required": [],
-        "additionalProperties": false
-      },
-      "returns": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "properties": {
-            "table": {
-              "type": "string"
-            },
-            "columns": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "about": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "table",
-            "columns",
-            "about"
-          ],
-          "additionalProperties": false
-        }
-      }
-    },
     "reports.sql": {
       "kind": "action",
-      "docs": "Выполняет запрос на чтение с правами сотрудника в Metabase. Отдаёт до 200 строк. Ошибку в запросе возвращает кодом bad_sql",
+      "docs": "Выполняет запрос SELECT и отдаёт до 200 строк. На ошибку в запросе отвечает кодом bad_sql",
       "args": {
         "type": "object",
         "properties": {
@@ -79,6 +43,45 @@
           "rows"
         ],
         "additionalProperties": false
+      }
+    },
+    "reports.tables": {
+      "kind": "query",
+      "docs": "Таблицы, к которым можно писать запросы. Самих данных не отдаёт",
+      "args": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "returns": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "table": {
+              "type": "string",
+              "description": "Название"
+            },
+            "about": {
+              "type": "string",
+              "description": "Что лежит в таблице"
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Столбцы"
+            }
+          },
+          "required": [
+            "table",
+            "about",
+            "columns"
+          ],
+          "additionalProperties": false
+        }
       }
     }
   }

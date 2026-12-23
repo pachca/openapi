@@ -11,14 +11,16 @@ export default defineSchema({
     maxAttempts: v.number(),
     maxSteps: v.number(), // обращения к модели за попытку
     maxTokens: v.number(),
+    problem: v.optional(v.string()), // последняя ошибка инструмента: модель видит только короткий отказ
   }).index("by_owner", ["owner", "kind", "day"]),
   reviews: defineTable({
     pr: v.number(),
     sha: v.string(), // ревью относится к одному коммиту
     base: v.string(),
     title: v.string(),
+    seen: v.number(), // когда запрос на слияние был таким: события GitHub приходят не по порядку
     run: v.ref("runs"),
-    state: v.string(), // working, done, failed или skipped: появился новый коммит
+    state: v.string(), // working, done, failed, stopped или skipped: появился новый коммит
     job: v.optional(v.id("_scheduled")),
     url: v.optional(v.string()),
   })
@@ -29,7 +31,7 @@ export default defineSchema({
     place: v.number(), // чат треда или личной переписки, где идёт разговор
     text: v.string(),
     run: v.ref("runs"),
-    state: v.string(), // working, draft (запрос ждёт решения), done, declined или failed
+    state: v.string(), // working, draft (запрос ждёт решения), done, declined, stopped или failed
     round: v.number(), // номер запроса: решение относится к тому, который видел сотрудник
     sql: v.optional(v.string()),
     result: v.optional(v.string()),

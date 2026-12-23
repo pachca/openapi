@@ -75,7 +75,7 @@ export const again = mutation({
       if (draft.state === "waiting") await ctx.db.delete("drafts", draft._id);
     }
     const attempts = run.day === day ? run.attempts + 1 : 1;
-    await ctx.db.patch("runs", id, { schedule: await launch(ctx, id), day, attempts, text: "", tokens: 0, ...LIMITS, end: null, stop: null });
+    await ctx.db.patch("runs", id, { schedule: await launch(ctx, id), day, attempts, text: "", tokens: 0, ...LIMITS, end: null, stop: null, problem: null });
   },
 });
 
@@ -109,7 +109,8 @@ export const mine = query({
   args: {},
   handler: async (ctx) => {
     if (!ctx.actor) return [];
-    const owner = ctx.actor.id;
+    const { id: owner, role } = ctx.actor;
+    const admin = role === "owner" || role === "admin"; // ошибку инструмента видит тот, кто может её исправить
     const runs = await ctx.db.query("runs").withIndex("by_owner", (q) => q.eq("owner", owner)).order("desc").take(20);
     return Promise.all(
       runs.reverse().map(async (run) => {
@@ -122,7 +123,7 @@ export const mine = query({
           const moved = to.assignee !== draft.assignee;
           return { ...draft, state, title: request?.title, assignee: to.assignee, assigneeName: to.assigneeName, moved };
         });
-        return { ...run, ...(await progress(ctx, run.schedule)), drafts: await Promise.all(letters) };
+        return { ...run, problem: admin ? run.problem : undefined, ...(await progress(ctx, run.schedule)), drafts: await Promise.all(letters) };
       })
     );
   },
@@ -156,7 +157,7 @@ export const going = internalQuery({
 export const save = internalMutation({
   docs: "Сохраняет пришедший текст и расход. true, если сотрудник остановил ответ",
   db: { write: ["runs"] },
-  args: { id: v.id("runs"), text: v.string(), tokens: v.number(), end: v.optional(v.string()) },
+  args: { id: v.id("runs"), text: v.string(), tokens: v.number(), problem: v.optional(v.string()), end: v.optional(v.string()) },
   handler: async (ctx, { id, ...fields }): Promise<boolean> => {
     const run = await ctx.db.get("runs", id);
     if (!run) return true;

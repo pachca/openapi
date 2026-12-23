@@ -16,7 +16,7 @@ const rows = (text: string) => text.split("\n").reduce((sum, line) => sum + Math
 
 /** Высота сообщения с карточкой. Бот правит её вместе с состоянием вопроса. */
 export function cardHeight({ sql, answer }: Pick<Card, "sql" | "answer">): number {
-  if (!sql && !answer) return 100;
+  if (!sql && !answer) return 144;
   return Math.min(900, 132 + (sql ? rows(sql) * 16 : 0) + (answer ? rows(answer) * 20 + 12 : 0));
 }
 

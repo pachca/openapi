@@ -18,7 +18,7 @@ export const answer = internalAction({
     if (!start) return;
     const answer = startAnswer((part) => ctx.runMutation(internal.assistant.save, { id, ...part }));
     const tools = assistantTools(
-      { stop: answer.stop, before: () => ctx.runQuery(internal.assistant.going, { id }) },
+      { stop: answer.stop, before: () => ctx.runQuery(internal.assistant.going, { id }), onError: answer.onError },
       {
         find: (args) => ctx.runQuery(internal.assistant.findRequests, args),
         draft: (args) => ctx.runMutation(internal.assistant.addDraft, { run: id, ...args }),

@@ -87,12 +87,14 @@ async function prepare(library: Library, name: string, change?: (dir: string) =>
 
 const dirs = {} as Record<Library, string>;
 const quiet = {} as Record<Library, string>; // то же, но тишину терпит полсекунды, а не минуту
+const rare = {} as Record<Library, string>; // то же, но сохраняет текст раз в минуту: остановку замечает только проверка перед инструментом
 
 beforeAll(async () => {
   await new Promise<void>((resolve) => model.listen(0, '127.0.0.1', resolve));
   for (const library of LIBRARIES) {
     dirs[library] = await prepare(library, `assistant-${library}`);
     quiet[library] = await prepare(library, `assistant-${library}-quiet`, (dir) => patch(dir, LOOP, 'SILENCE_MS = 60_000', 'SILENCE_MS = 500'));
+    rare[library] = await prepare(library, `assistant-${library}-rare`, (dir) => patch(dir, LOOP, 'SAVE_MS = 20', 'SAVE_MS = 60_000'));
   }
 });
 
@@ -261,6 +263,35 @@ describe.each(LIBRARIES)('цикл: %s', (library) => {
     expect(run()).toMatchObject({ end: 'stopped' });
     expect(run().text).toMatch(/^слово0 слово1 /);
     await vi.waitFor(() => expect(calls[0]!.closed).toBe(true));
+  });
+
+  test('«Остановить», пока модель дописывает вызов инструмента: он не начинается, и нового обращения нет', async () => {
+    const { app, cooler, run } = await open(rare[library]);
+    replies = [[...long.slice(0, 20), ...uses('draftMessage', { request: cooler, text: 'Когда?' })], says('Лишнее')];
+    const id = await app.call('assistant.ask', { question: 'Что с кулером?' }, maria);
+    const job = app.next();
+    await vi.waitFor(() => expect(calls[0]?.sent).toBeGreaterThan(5), { timeout: 5000 });
+    await app.call('assistant.stop', { id }, maria);
+    await job;
+    expect(app.rows('drafts')).toEqual([]);
+    expect(calls).toHaveLength(1);
+    expect(run()).toMatchObject({ end: 'stopped', text: expect.stringMatching(/^слово0 /) });
+  });
+
+  test('сбой инструмента: модель видит короткий отказ, причину администратор, а не любой сотрудник', async () => {
+    const { app, ask } = await open(dirs[library]);
+    const { query } = app.db;
+    app.db.query = (table) => {
+      if (table === 'requests') throw new TypeError('база не ответила');
+      return query(table);
+    };
+    replies = [find, says('Не получилось.')];
+    await ask('Что с кулером?');
+    expect(JSON.stringify(calls[1]!.body.messages.at(-1))).not.toContain('база');
+    const [admin] = await app.call('assistant.mine', {}, { ...maria, role: 'admin' });
+    const [employee] = await app.call('assistant.mine', {}, maria);
+    expect(admin.problem).toBe('findRequests: TypeError: база не ответила');
+    expect(employee.problem).toBeUndefined();
   });
 
   test('«Остановить», пока модель молчит: запрос закрывается сразу, а не по сроку тишины', async () => {

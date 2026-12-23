@@ -20,6 +20,7 @@ export default defineSchema({
     maxTokens: v.number(),
     end: v.optional(v.string()), // done, limit (неполный), stopped или failed, пусто: готовится или прервался
     stop: v.optional(v.boolean()), // сотрудник нажал «Остановить»
+    problem: v.optional(v.string()), // последняя ошибка инструмента: модель видит только короткий отказ
     schedule: v.optional(v.id("_schedules")), // запуск ответа от имени сотрудника
   }).index("by_owner", ["owner", "day"]),
   drafts: defineTable({

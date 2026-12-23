@@ -2,14 +2,15 @@ import { definePreview, pending } from "@pachca/app-sdk/preview";
 import { api } from "./_generated/api";
 import { cardHeight, sqlBlock } from "./shared/card";
 
-const review = (id: number, pr: number, title: string, state: string, tokens: number) => ({
-  _id: id, pr, title, sha: `${id}f3c9a7be21`, state, attempts: 1, tokens, url: state === "done" ? `https://github.com/romashka/shop/pull/${pr}` : undefined,
+const review = (id: number, pr: number, title: string, state: string, tokens: number, problem?: string) => ({
+  _id: id, pr, title, sha: `${id}f3c9a7be21`, state, attempts: 1, tokens, problem, url: state === "done" ? `https://github.com/romashka/shop/pull/${pr}` : undefined,
 });
 const reviews = [
-  review(4, 218, "Корзина: пересчёт скидки, когда сотрудник меняет количество товаров и способ доставки", "working", 8200),
-  review(3, 217, "Опечатка в письме о заказе", "done", 5400),
-  review(2, 216, "Оплата по счёту", "skipped", 21_300),
-  review(1, 215, "Новый каталог", "failed", 150_800),
+  review(5, 218, "Корзина: пересчёт скидки, когда сотрудник меняет количество товаров и способ доставки", "working", 8200),
+  review(4, 217, "Опечатка в письме о заказе", "done", 5400),
+  review(3, 216, "Оплата по счёту", "skipped", 21_300),
+  review(2, 215, "Новый каталог", "failed", 150_800, "readFile: Error: GitHub ответил 401"),
+  review(1, 214, "Письмо о доставке", "stopped", 3100),
 ];
 let digest = { on: true, hour: 9, reason: undefined as string | undefined, nextRunAt: undefined };
 
@@ -35,15 +36,17 @@ export default definePreview(api, {
       turnOn: ({ hour }) => void (digest = { ...digest, on: true, hour, reason: undefined }),
       turnOff: () => void (digest = { ...digest, on: false }),
     },
-    reviews: { list: () => reviews },
+    reviews: { list: () => reviews, stop: ({ id }) => void (reviews.find((row) => row._id === id)!.state = "stopped") },
     chat: {
       run: () => {},
       decline: () => {},
+      stop: () => {},
       share: () => {},
       card: { blocks: [title, sqlBlock(SQL), { type: "row", blocks: [button("Выполнить", "chat.run", "primary"), button("Отказаться", "chat.decline")] }] },
     },
   },
   shots: [
+    { path: "/", name: "problem", click: ["Ошибка"] },
     { path: "/", name: "home" },
     { path: "/", name: "off", data: { digest: { mine: { on: false, hour: 9, reason: "disabled", nextRunAt: undefined } }, reviews: { list: [] } } },
     { path: "/", name: "loading", data: { digest: { mine: pending }, reviews: { list: pending } } },
@@ -51,6 +54,7 @@ export default definePreview(api, {
   widgets: [
     { fn: api.chat.card, args: { id: 1 }, name: "draft", actor, height: cardHeight({ sql: SQL }) },
     { fn: api.chat.card, args: { id: 1 }, name: "answer", actor, height: cardHeight({ sql: SQL, answer: ANSWER }), data: { chat: { card: { blocks: [title, { type: "markdown", text: ANSWER, lines: 20 }, sqlBlock(SQL), button("Показать всем", "chat.share")] } } } },
+    { fn: api.chat.card, args: { id: 1 }, name: "working", actor, height: cardHeight({}), data: { chat: { card: { blocks: [title, note("Готовлю запрос"), button("Остановить", "chat.stop")] } } } },
     { fn: api.chat.card, args: { id: 1 }, name: "foreign", actor, height: cardHeight({}), data: { chat: { card: { blocks: [title, note("Ответ видит тот, кто спросил")] } } } },
   ],
 });

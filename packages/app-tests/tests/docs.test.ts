@@ -35,15 +35,18 @@ describe.concurrent('примеры документации', () => {
   );
 });
 
-// Страница «Вызов другого приложения» показывает оба приложения: контракт в папке одного это функции другого
-test('контракт docs-app-calls совпадает с функциями docs-reports', async () => {
-  const dir = copy('docs-reports', 'docs-reports-contract');
+// Документация показывает оба приложения: контракт в папке одного это функции другого
+test.each([
+  ['docs-app-calls', 'reports', 'docs-reports'],
+  ['docs-model-jobs', 'metabase', 'docs-metabase'],
+])('контракт %s/apps/%s.json совпадает с функциями %s', async (caller, binding, called) => {
+  const dir = copy(called, `${called}-contract`);
   await build(dir, { skipCheck: true, log: () => {} });
   const { functions } = json(dir, 'app.json') as { functions: Record<string, { kind: string; docs: string; args: unknown; returns?: unknown; callers?: { api?: boolean } }> };
   const open = Object.entries(functions).filter(([, f]) => f.callers?.api);
   // Вызов задания возвращает его номер, поэтому `returns` в контракте нет
   const contract = Object.fromEntries(open.map(([name, { kind, docs, args, returns }]) => [name, { kind, docs, args, ...(kind === 'job' ? {} : { returns }) }]));
-  expect(JSON.parse(readFileSync(join(app('docs-app-calls'), 'apps/reports.json'), 'utf8')).functions).toEqual(contract);
+  expect(JSON.parse(readFileSync(join(app(caller), `apps/${binding}.json`), 'utf8')).functions).toEqual(contract);
 });
 
 // Готовые приложения для `npm create @pachca/app -- --from`: папка из списка create-app, с примерами для preview

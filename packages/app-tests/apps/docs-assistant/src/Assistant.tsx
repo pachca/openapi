@@ -59,6 +59,11 @@ function Reply({ answer }: { answer: Answer }) {
         {answer.drafts.map((draft) => (
           <Letter key={draft._id} draft={draft} />
         ))}
+        {answer.problem && (
+          <Text tone="muted" size="sm">
+            Ошибка инструмента {answer.problem}
+          </Text>
+        )}
         {working && (
           <Row>
             <Text tone="muted">{answer.stop ? "Останавливается" : progress}</Text>

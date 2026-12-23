@@ -1,10 +1,11 @@
+// #region post
 import { AppError, v } from "@pachca/app-sdk/server";
 import { defineTool, modelTools } from "@pachca/app-sdk/tools";
 import { listTasks } from "@pachca/app-sdk/tools/pachca";
 import { internal } from "../_generated/api";
 import { internalAction, internalMutation, mutation, query, type Ctx } from "../_generated/server";
 import { aiApi, runModel } from "./lib/model";
-import { attempt, newRun, today } from "./lib/runs";
+import { attempt, countRuns, newRun } from "./lib/runs";
 
 const LIMITS = { maxAttempts: 1, maxSteps: 4, maxTokens: 20_000 };
 const RULES = [
@@ -13,7 +14,6 @@ const RULES = [
   "Пиши по-русски, до десяти строк. Если напоминаний нет, так и скажи.",
 ].join("\n");
 
-// #region post
 export const post = internalAction({
   docs: "Модель читает напоминания сотрудника и готовит сводку, а бот присылает её ему лично",
   timeout: 300,
@@ -23,22 +23,22 @@ export const post = internalAction({
   args: {},
   handler: async (ctx): Promise<void> => {
     const me = Number(ctx.actor.id); // чьё расписание, того и напоминания: модель этого не выбирает
-    const task = await ctx.runMutation(internal.digest.begin, {});
+    const timeZone = ctx.run?.schedule?.timezone ?? "Europe/Moscow";
+    const now = new Date();
+    const task = await ctx.runMutation(internal.digest.begin, { day: now.toLocaleDateString("sv", { timeZone }) }); // ГГГГ-ММ-ДД в поясе сотрудника
     if (!task) return;
     const stop = new AbortController();
-    const timeZone = ctx.run?.schedule?.timezone ?? "Europe/Moscow";
     const text = await runModel(ctx, {
       rules: RULES,
-      messages: [{ role: "user", content: `Сейчас ${new Date().toLocaleString("ru", { timeZone, dateStyle: "full", timeStyle: "short" })}, пояс ${timeZone}` }],
+      messages: [{ role: "user", content: `Сейчас ${now.toLocaleString("ru", { timeZone, dateStyle: "full", timeStyle: "short" })}, пояс ${timeZone}` }],
       tools: modelTools(
         { stop },
         {
           myTasks: defineTool(listTasks, {
+            description: "Напоминания сотрудника, до 50",
             only: ["query.status"],
-            run: async ({ query }) => {
-              const { data } = await ctx.pachca.user.tasks.listTasks({ query: { ...query, performerIds: [me], limit: 50 } });
-              return data.map(({ content, dueAt, priority, status }) => ({ content, dueAt, priority, status }));
-            },
+            result: ["data.content", "data.dueAt", "data.priority", "data.status"],
+            run: ({ query }) => ctx.pachca.user.tasks.listTasks({ query: { ...query, performerIds: [me], limit: 50 } }),
           }),
         }
       ),
@@ -54,13 +54,12 @@ export const post = internalAction({
 export const begin = internalMutation({
   docs: "Начинает сводку на сегодня. null, если сегодня она уже была",
   db: { write: ["runs"] },
-  args: {},
-  handler: async (ctx) => {
-    const owner = ctx.actor?.id;
-    if (!owner) return null;
-    const same = await ctx.db.query("runs").withIndex("by_owner", (q) => q.eq("owner", owner).eq("kind", "digest").eq("day", today())).first();
-    if (same) return null;
-    const run = await newRun(ctx, "digest", owner, LIMITS);
+  args: { day: v.string() },
+  handler: async (ctx, { day }) => {
+    if (!ctx.actor) return null;
+    const today = { kind: "digest", owner: ctx.actor.id, day };
+    if (await countRuns(ctx, today, 1)) return null;
+    const run = await newRun(ctx, { ...today, ...LIMITS });
     const started = await attempt(ctx, run);
     return started && { run, limits: started.limits };
   },

@@ -1,3 +1,4 @@
+// #region message
 import { AppCallError, AppError, audience, PachcaError, v, type Id, type WidgetBlock, type WidgetResult } from "@pachca/app-sdk/server";
 import { defineTool, modelTools } from "@pachca/app-sdk/tools";
 import { api, internal } from "../_generated/api";
@@ -7,11 +8,12 @@ import { action, internalAction, internalMutation, internalQuery, mutation, pach
 import { cardHeight, sqlBlock, type Card } from "../shared/card";
 import { isMentioned } from "./lib/mention";
 import { aiApi, runModel } from "./lib/model";
-import { attempt, newRun, today } from "./lib/runs";
+import { attempt, countRuns, newRun } from "./lib/runs";
 
 const LIMITS = { maxAttempts: 4, maxSteps: 6, maxTokens: 40_000 }; // первый запрос, две поправки и ответ по результату
 const DAY_QUESTIONS = 20;
 const MAX_SQL = 800; // запрос целиком виден в карточке: разрешают то, что прочитали
+const MAX_ANSWER = 5000; // вся карточка занимает до 16 КБ
 const RULES = [
   "Ты отвечаешь на вопросы о данных компании. Коротко и по-русски.",
   "Чтобы узнать числа, подготовь запрос инструментом prepareSql. Выполнит его сотрудник, если согласится.",
@@ -20,7 +22,6 @@ const RULES = [
 
 export const analysts = audience({ name: "Аналитики", docs: "Кому помощник готовит запросы к Metabase" });
 
-// #region message
 export const onMessage = pachcaEvent("message.new", {
   docs: "Отвечает аналитику, который написал боту лично, позвал его в чате или продолжает с ним разговор в треде",
   audiences: [analysts],
@@ -59,25 +60,24 @@ export const talking = internalQuery({
 });
 
 export const ask = internalMutation({
-  docs: "Записывает вопрос и ставит ответ в очередь. null, если дневной предел закончился",
+  docs: "Записывает вопрос. null, если дневной предел закончился",
   db: { write: ["questions", "runs"] },
-  calls: ["chat.answer"],
   args: { place: v.number(), owner: v.string(), text: v.string() },
   handler: async (ctx, { place, owner, text }): Promise<Id<"questions"> | null> => {
-    const asked = await ctx.db.query("runs").withIndex("by_owner", (q) => q.eq("owner", owner).eq("kind", "chat").eq("day", today())).take(DAY_QUESTIONS);
-    if (asked.length === DAY_QUESTIONS) return null;
-    const run = await newRun(ctx, "chat", owner, LIMITS);
-    const id = await ctx.db.insert("questions", { place, owner, text: text.slice(0, 2000), run, state: "working", round: 0 });
-    await ctx.db.patch("questions", id, { job: await ctx.scheduler.runAfter(0, internal.chat.answer, { id }) });
-    return id;
+    const today = { kind: "chat", owner };
+    if ((await countRuns(ctx, today, DAY_QUESTIONS)) === DAY_QUESTIONS) return null;
+    const run = await newRun(ctx, { ...today, ...LIMITS });
+    return ctx.db.insert("questions", { place, owner, text: text.slice(0, 2000), run, state: "working", round: 0 });
   },
 });
 
 export const posted = internalMutation({
-  docs: "Запоминает сообщение с карточкой",
+  docs: "Запоминает сообщение с карточкой и ставит ответ в очередь",
   db: { write: ["questions"] },
+  calls: ["chat.answer"],
   args: { id: v.id("questions"), message: v.number() },
-  handler: (ctx, { id, message }): Promise<void> => ctx.db.patch("questions", id, { message }),
+  handler: async (ctx, { id, message }): Promise<void> =>
+    ctx.db.patch("questions", id, { message, job: await ctx.scheduler.runAfter(0, internal.chat.answer, { id }) }),
 });
 // #endregion
 
@@ -85,7 +85,6 @@ export const posted = internalMutation({
 export const answer = internalAction({
   docs: "Модель готовит запрос к Metabase или отвечает по его результату. Сама она запрос не выполняет",
   timeout: 300,
-  pachca: { bot: ["messages:update"] },
   fetch: [aiApi],
   apps: { metabase: { bot: ["reports.tables"] } },
   calls: ["chat.begin", "chat.going", "chat.draft", "chat.finish", "runs.spend"],
@@ -94,13 +93,18 @@ export const answer = internalAction({
     const task = await ctx.runMutation(internal.chat.begin, { id });
     if (!task) return;
     const stop = new AbortController();
+    const going = () => ctx.runQuery(internal.chat.going, { id });
     const text = await runModel(ctx, {
       rules: RULES,
       messages: task.messages,
       tools: modelTools(
-        { stop, before: () => ctx.runQuery(internal.chat.going, { id }) },
+        { stop, before: going },
         {
-          tables: defineTool(metabaseTools["reports.tables"], { only: [], run: () => ctx.apps(metabase).bot.reports.tables({}) }),
+          tables: defineTool(metabaseTools["reports.tables"], {
+            only: [],
+            result: ["table", "about", "columns"],
+            run: () => ctx.apps(metabase).bot.reports.tables({}),
+          }),
           prepareSql: defineTool({
             description: "Показывает сотруднику запрос, чтобы он решил, выполнять ли его. После этого ты ждёшь решения",
             args: { sql: v.string().describe(`Запрос SELECT до ${MAX_SQL} знаков`) },
@@ -112,13 +116,11 @@ export const answer = internalAction({
         }
       ),
       stop,
+      going,
       limits: task.limits,
       spend: (tokens) => ctx.runMutation(internal.runs.spend, { id: task.run, tokens }),
     });
-    const card = await ctx.runMutation(internal.chat.finish, { id, text: text ?? undefined });
-    if (!card?.message) return;
-    const view = { appId: ctx.app.id, name: "chat.card", args: { id }, height: cardHeight(card) };
-    await ctx.pachca.bot.messages.updateMessage({ path: { id: card.message }, body: { message: { widget: view } } });
+    await ctx.runMutation(internal.chat.finish, { id, text: text ?? undefined });
   },
 });
 
@@ -155,25 +157,57 @@ export const going = internalQuery({
 export const draft = internalMutation({
   docs: "Записывает запрос, который ждёт решения. Новый запрос отменяет решение о прошлом",
   db: { write: ["questions"] },
+  calls: ["chat.redraw"],
   args: { id: v.id("questions"), sql: v.string() },
   handler: async (ctx, { id, sql }): Promise<void> => {
     if (!sql.trim() || sql.length > MAX_SQL || sql.split("\n").length > 15) {
       throw new AppError(`Запрос нужен до ${MAX_SQL} знаков и 15 строк, иначе сотрудник не увидит его целиком`, { code: "bad_sql" });
     }
     const question = await ctx.db.get("questions", id);
-    if (question?.state === "working") await ctx.db.patch("questions", id, { state: "draft", sql, round: question.round + 1, result: null });
+    if (question?.state !== "working") return;
+    await ctx.db.patch("questions", id, { state: "draft", sql, round: question.round + 1, result: null });
+    await ctx.scheduler.runAfter(0, internal.chat.redraw, { id, attempt: 1 });
   },
 });
 
 export const finish = internalMutation({
-  docs: "Записывает ответ модели. Отдаёт сообщение с карточкой и то, что в ней теперь видно",
+  docs: "Записывает ответ модели, если его ещё ждут",
   db: { write: ["questions"] },
+  calls: ["chat.redraw"],
   args: { id: v.id("questions"), text: v.optional(v.string()) },
-  handler: async (ctx, { id, text }) => {
+  handler: async (ctx, { id, text }): Promise<void> => {
+    if ((await ctx.db.get("questions", id))?.state !== "working") return; // ждёт решения или остановлен
+    await ctx.db.patch("questions", id, text ? { state: "done", answer: text.slice(0, MAX_ANSWER) } : { state: "failed" });
+    await ctx.scheduler.runAfter(0, internal.chat.redraw, { id, attempt: 1 });
+  },
+});
+
+export const redraw = internalAction({
+  docs: "Меняет высоту карточки под то, что в ней теперь видно",
+  pachca: { bot: ["messages:update"] },
+  calls: ["chat.shown", "chat.redraw"],
+  args: { id: v.id("questions"), attempt: v.number() },
+  handler: async (ctx, { id, attempt }): Promise<void> => {
+    const shown = await ctx.runQuery(internal.chat.shown, { id });
+    if (!shown) return;
+    const widget = { appId: ctx.app.id, name: "chat.card", args: { id }, height: shown.height };
+    try {
+      await ctx.pachca.bot.messages.updateMessage({ path: { id: shown.message }, body: { message: { widget } } });
+    } catch (e) {
+      const final = e instanceof PachcaError && e.status < 500 && e.status !== 429; // например, сообщение удалили
+      if (final || attempt === 5) throw e;
+      await ctx.scheduler.runAfter(attempt * 10_000, internal.chat.redraw, { id, attempt: attempt + 1 });
+    }
+  },
+});
+
+export const shown = internalQuery({
+  docs: "Сообщение с карточкой и её высота",
+  db: { read: ["questions"] },
+  args: { id: v.id("questions") },
+  handler: async (ctx, { id }) => {
     const question = await ctx.db.get("questions", id);
-    if (!question) return null;
-    if (question.state === "working") await ctx.db.patch("questions", id, text ? { state: "done", answer: text } : { state: "failed" });
-    return { message: question.message, sql: question.sql, answer: text };
+    return question?.message ? { message: question.message, height: cardHeight(question) } : null;
   },
 });
 // #endregion
@@ -187,6 +221,13 @@ async function own(ctx: Ctx<{ db: { read: ["questions"] } }>, id: Id<"questions"
   return question;
 }
 
+/** Что сказать сотруднику, если Metabase отказал. Остальные отказы то приложение объясняет само. */
+function explain({ code, status, message }: AppCallError): string {
+  if (code === "consent_required") return "Откройте приложение Metabase и разрешите ему доступ";
+  if (code === "not_in_audience") return "Запросы к Metabase вам не открыты";
+  return status >= 500 || status === 429 ? "Metabase не ответил, нажмите ещё раз" : message;
+}
+
 export const run = action({
   docs: "Выполняет запрос в Metabase от имени сотрудника, который задал вопрос",
   callers: { ui: true },
@@ -198,13 +239,11 @@ export const run = action({
     const sql = await ctx.runQuery(internal.chat.approved, { id, round });
     let result: string;
     try {
-      result = JSON.stringify(await ctx.apps(metabase).user.reports.sql({ sql }, { idempotencyKey: `sql:${id}:${round}` })).slice(0, 20_000);
+      result = JSON.stringify(await ctx.apps(metabase).user.reports.sql({ sql })).slice(0, 20_000);
     } catch (e) {
       if (!(e instanceof AppCallError)) throw e;
-      if (e.code === "bad_sql") result = `Ошибка в запросе: ${e.message}`; // модель поправит запрос, и его снова покажут
-      else if (e.code === "consent_required") throw new AppError("Откройте приложение Metabase и разрешите ему доступ", { code: "consent", status: 409 });
-      else if (e.code === "not_in_audience") throw new AppError("Вам не открыт Metabase", { code: "no_access", status: 409 });
-      else throw new AppError("Metabase не ответил, нажмите ещё раз", { code: "no_answer", status: 409 });
+      if (e.code !== "bad_sql") throw new AppError(explain(e), { code: "metabase", status: 409 });
+      result = `Ошибка в запросе: ${e.message}`; // модель поправит запрос, и его снова покажут
     }
     await ctx.runMutation(internal.chat.executed, { id, round, result });
   },
@@ -243,6 +282,18 @@ export const decline = mutation({
   handler: async (ctx, { id }): Promise<void> => {
     await own(ctx, id, "draft");
     await ctx.db.patch("questions", id, { state: "declined" });
+  },
+});
+
+export const stop = mutation({
+  docs: "Останавливает ответ. Обращение к модели прервётся за несколько секунд",
+  callers: { ui: true },
+  audiences: [analysts],
+  db: { write: ["questions"] },
+  args: { id: v.id("questions") },
+  handler: async (ctx, { id }): Promise<void> => {
+    await own(ctx, id, "working");
+    await ctx.db.patch("questions", id, { state: "stopped" });
   },
 });
 
@@ -309,8 +360,9 @@ export const view = internalQuery({
     if (!question) return null;
     const { text, round, sql, answer, job, shared = false } = question;
     const mine = question.owner === ctx.actor?.id;
-    const waiting = ["pending", "running"].includes((job && (await ctx.db.get("_scheduled", job))?.state) ?? "");
-    const state = question.state === "working" && !waiting ? "failed" : question.state; // запуск прервался и ответа не будет
+    // Задание появляется сразу после сообщения. Если оно закончилось, а вопрос ещё ждёт, ответа не будет
+    const waiting = job ? ["pending", "running"].includes((await ctx.db.get("_scheduled", job))?.state ?? "") : Date.now() - question._creationTime < 60_000;
+    const state = question.state === "working" && !waiting ? "failed" : question.state;
     return { text, mine, state, round, shared, ...(mine && { sql, answer }) };
   },
 });
@@ -318,7 +370,7 @@ export const view = internalQuery({
 export const card = widget({
   docs: "Вопрос в сообщении: спросившему запрос, кнопки и ответ, остальным аналитикам только сам вопрос",
   audiences: [analysts],
-  calls: ["chat.view", "chat.run", "chat.decline", "chat.share"],
+  calls: ["chat.view", "chat.run", "chat.decline", "chat.stop", "chat.share"],
   args: { id: v.id("questions") },
   handler: async (ctx, { id }): Promise<WidgetResult> => {
     const question = await ctx.runQuery(internal.chat.view, { id });
@@ -330,6 +382,8 @@ export const card = widget({
     else if (state === "working") note(sql ? "Разбираю результат запроса" : "Готовлю запрос");
     else if (state === "failed") note("Ответить не получилось, задайте вопрос ещё раз");
     else if (state === "declined") note("Запрос не выполняли");
+    else if (state === "stopped") note("Вы остановили ответ");
+    if (mine && state === "working") blocks.push({ type: "button", text: "Остановить", action: { fn: api.chat.stop, args: { id } } });
     if (answer) blocks.push({ type: "markdown", text: answer, lines: 20 });
     if (sql && state !== "working") blocks.push(sqlBlock(sql));
     if (mine && state === "draft") {

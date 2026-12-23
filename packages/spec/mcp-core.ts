@@ -1507,6 +1507,8 @@ export const TRUSTED_TEXT: Array<{ fields: string[]; why: string; secret?: boole
       'AuditDetailsDeviceAuthorizationDenied.client_id',
       'AuditDetailsOAuthAuthorizationGranted.client_id',
       'AuditDetailsOAuthAuthorizationRevoked.client_id',
+      'AuditDetailsAppAccessUpdated.app_id',
+      'AuditDetailsAppAudienceUpdated.app_id',
       'BotScopeCatalogGroup.id',
       'BotScopeCatalogItem.id',
       'BotScopeCatalogItem.group',

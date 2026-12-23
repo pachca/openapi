@@ -29,7 +29,14 @@ func checkAuditDetails() {
     // bot_token_created before 7 October 2026: scopes is a list, no token_kind.
     let oldBotTokenCreated = auditEvent("6", "bot_token_created",
         #"{"actor_id":12,"bot_id":7,"webhook_id":31,"application_id":null,"access_token_id":4827,"access_token_preview":"cH5k...x7Qp","scopes":["messages:read","chats:read"]}"#)
-    let page = #"{"data":["# + [oldBotTokenUpdated, botTokenUpdated, chatAndMessage, accessTokenCreated, botTokenScopesUpdated, oldBotTokenCreated].joined(separator: ",") +
+    // The keys of an access change are a part of the keys of an audience change, and both hold
+    // changes, as the settings of a bot do. The rules inside are a union of their own.
+    let appAccessUpdated = auditEvent("7", "embedded_app_access_updated",
+        #"{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","changes":{"everyone":{"previous":true,"new":false},"rules":{"previous":[],"new":[{"users":[12,186]},{"roles":["admin"]}]}}}"#)
+    let appAudienceUpdated = auditEvent("8", "embedded_app_audience_updated",
+        #"{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","audience":"approvers","audience_name":"Согласующие","removed":true,"changes":{"rules":{"previous":[{"tags":[86]}],"new":[]}}}"#)
+    let page = #"{"data":["# + [oldBotTokenUpdated, botTokenUpdated, chatAndMessage, accessTokenCreated, botTokenScopesUpdated, oldBotTokenCreated,
+        appAccessUpdated, appAudienceUpdated].joined(separator: ",") +
         #"],"meta":{"paginate":{"next_page":"eyJpZCI6M30"}}}"#
 
     let events: [AuditEvent]
@@ -43,7 +50,7 @@ func checkAuditDetails() {
         FileHandle.standardError.write(Data("audit details failed: \(message)\n".utf8))
         exit(1)
     }
-    if events.count != 6 { fail("the page keeps every record, got \(events.count)") }
+    if events.count != 8 { fail("the page keeps every record, got \(events.count)") }
     guard case .auditDetailsBot(let old) = events[0].details,
           case .auditDetailsTokenScopesChange(let change) = old.scopes,
           change.previous == ["messages:read"], change.new == ["messages:read", "chats:read"] else {
@@ -67,6 +74,18 @@ func checkAuditDetails() {
     guard case .auditDetailsBot(let created) = events[5].details,
           case .stringList(let scopes) = created.scopes, scopes == ["messages:read", "chats:read"] else {
         fail("an old bot_token_created decodes into AuditDetailsBot with scopes as a list, got \(events[5].details)")
+    }
+    guard case .auditDetailsAppAccessUpdated(let access) = events[6].details,
+          access.changes.everyone.previous, !access.changes.everyone.new,
+          access.changes.rules.previous.isEmpty, access.changes.rules.new.count == 2,
+          case .appAudienceUsersRule(let users) = access.changes.rules.new[0], users.users == [12, 186],
+          case .appAudienceRolesRule(let admins) = access.changes.rules.new[1], admins.roles == [.admin] else {
+        fail("embedded_app_access_updated decodes into AuditDetailsAppAccessUpdated, got \(events[6].details)")
+    }
+    guard case .auditDetailsAppAudienceUpdated(let audience) = events[7].details,
+          audience.audience == "approvers", audience.removed, audience.changes.rules.new.isEmpty,
+          case .appAudienceTagsRule(let tags)? = audience.changes.rules.previous.first, tags.tags == [86] else {
+        fail("embedded_app_audience_updated decodes into AuditDetailsAppAudienceUpdated, got \(events[7].details)")
     }
     print("audit details ok")
 }

@@ -124,6 +124,8 @@ export const securityFields: INodeProperties[] = [
 { name: 'Company Chats Accessed', value: 'company_chats_accessed', description: 'Workspace-wide chat list accessed' },
 { name: 'Company Messages Accessed', value: 'company_messages_accessed', description: 'Message history accessed' },
 { name: 'Dlp Violation Detected', value: 'dlp_violation_detected', description: 'DLP rule violation detected' },
+{ name: 'Embedded App Access Updated', value: 'embedded_app_access_updated', description: 'App access changed' },
+{ name: 'Embedded App Audience Updated', value: 'embedded_app_audience_updated', description: 'Members of an app audience changed' },
 { name: 'Exchange Disabled', value: 'exchange_disabled', description: 'Exchange integration disabled' },
 { name: 'Kms Decrypt', value: 'kms_decrypt', description: 'Data decrypted' },
 { name: 'Kms Encrypt', value: 'kms_encrypt', description: 'Data encrypted' },

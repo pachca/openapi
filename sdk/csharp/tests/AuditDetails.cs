@@ -41,15 +41,21 @@ static class AuditDetails
         // A nested model that is not a value union: a device without platform.
         var deviceWithoutPlatform = Event("10", "login_grant_approved", """{"login_grant_id":"g1","device":{"name":"iPhone"}}""");
         var loginGrantApproved = Event("11", "login_grant_approved", """{"login_grant_id":"g1","device":{"name":"iPhone","platform":"iOS"}}""");
+        // The keys of an access change are a part of the keys of an audience change, and both
+        // hold changes, as the settings of a bot do. The rules inside are a union of their own.
+        var appAccessUpdated = Event("12", "embedded_app_access_updated",
+            """{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","changes":{"everyone":{"previous":true,"new":false},"rules":{"previous":[],"new":[{"users":[12,186]},{"roles":["admin"]}]}}}""");
+        var appAudienceUpdated = Event("13", "embedded_app_audience_updated",
+            """{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","audience":"approvers","audience_name":"Согласующие","removed":true,"changes":{"rules":{"previous":[{"tags":[86]}],"new":[]}}}""");
         var page = "{\"data\":[" + string.Join(",", oldBotTokenUpdated, botTokenUpdated, chatJoin, accessTokenCreated, botTokenScopesUpdated, oldBotTokenCreated, chatAndMessage,
-            emptyScopes, scopesWithoutNew, deviceWithoutPlatform, loginGrantApproved) +
+            emptyScopes, scopesWithoutNew, deviceWithoutPlatform, loginGrantApproved, appAccessUpdated, appAudienceUpdated) +
             """],"meta":{"paginate":{"next_page":"eyJpZCI6M30"}}}""";
 
         using var http = new HttpClient(new CannedHandler((HttpStatusCode.OK, page)));
         var client = new PachcaClient("https://pachca.test", http);
         var events = (await client.Security.GetAuditEventsAsync()).Data;
 
-        Check(events.Count == 11, $"the page keeps every record, got {events.Count}");
+        Check(events.Count == 13, $"the page keeps every record, got {events.Count}");
         Check(
             events[0].Details is AuditDetailsBot { AccessTokenId: 4827, Scopes: { StringList: null, AuditDetailsTokenScopesChange: { Previous: ["messages:read"], New: ["messages:read", "chats:read"] } } },
             $"an old bot_token_updated decodes into AuditDetailsBot with scopes as an object, got {events[0].Details}");
@@ -67,6 +73,12 @@ static class AuditDetails
         Check(
             events[10].Details is AuditDetailsLoginGrantApproved approved && approved.Device.Platform == AuditLoginGrantDevicePlatform.IOS,
             $"a full device decodes into AuditDetailsLoginGrantApproved, got {events[10].Details}");
+        Check(
+            events[11].Details is AuditDetailsAppAccessUpdated { Changes: { Everyone: { Previous: true, New: false }, Rules: { Previous: [], New: [AppAudienceUsersRule { Users: [12, 186] }, AppAudienceRolesRule admins] } } } && admins.Roles[0] == AppAudienceRole.Admin,
+            $"embedded_app_access_updated decodes into AuditDetailsAppAccessUpdated, got {events[11].Details}");
+        Check(
+            events[12].Details is AuditDetailsAppAudienceUpdated { Audience: "approvers", Removed: true, Changes.Rules: { Previous: [AppAudienceTagsRule { Tags: [86] }], New: [] } },
+            $"embedded_app_audience_updated decodes into AuditDetailsAppAudienceUpdated, got {events[12].Details}");
         // A model decoded on its own stays as lenient as System.Text.Json: only a union
         // that picks a member checks the keys in depth.
         var lenient = System.Text.Json.JsonSerializer.Deserialize<AuditDetailsBot>("""{"bot_id":7,"scopes":{}}""");

@@ -21,6 +21,12 @@ if "httpx" not in sys.modules:
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "generated"))
 
 from pachca.models import (  # noqa: E402
+    AppAudienceRole,
+    AppAudienceRolesRule,
+    AppAudienceTagsRule,
+    AppAudienceUsersRule,
+    AuditDetailsAppAccessUpdated,
+    AuditDetailsAppAudienceUpdated,
     AuditDetailsBot,
     AuditDetailsBotTokenUpdated,
     AuditDetailsChatId,
@@ -103,6 +109,24 @@ BOT_TOKEN_SCOPES_UPDATED = {
     "access_token_preview": None,
     "webhook_id": 31,
 }
+# The keys of an access change are a part of the keys of an audience change, and both
+# hold changes, as the settings of a bot do. The rules inside are a union of their own.
+APP_ACCESS_UPDATED = {
+    "app_id": "k3x9q2m7a1bz",
+    "app_name": "Заявки",
+    "changes": {
+        "everyone": {"previous": True, "new": False},
+        "rules": {"previous": [], "new": [{"users": [12, 186]}, {"roles": ["admin"]}]},
+    },
+}
+APP_AUDIENCE_UPDATED = {
+    "app_id": "k3x9q2m7a1bz",
+    "app_name": "Заявки",
+    "audience": "approvers",
+    "audience_name": "Согласующие",
+    "removed": True,
+    "changes": {"rules": {"previous": [{"tags": [86]}], "new": []}},
+}
 
 
 def main() -> None:
@@ -117,11 +141,13 @@ def main() -> None:
                 event("5", "bot_token_updated", BOT_TOKEN_SCOPES_UPDATED),
                 event("6", "bot_token_created", OLD_BOT_TOKEN_CREATED),
                 event("7", "bot_token_updated", BROKEN_SCOPES),
+                event("8", "embedded_app_access_updated", APP_ACCESS_UPDATED),
+                event("9", "embedded_app_audience_updated", APP_AUDIENCE_UPDATED),
             ],
             "meta": {"paginate": {"next_page": "eyJpZCI6M30"}},
         },
     )
-    assert len(page.data) == 7, f"the page keeps every record, got {len(page.data)}"
+    assert len(page.data) == 9, f"the page keeps every record, got {len(page.data)}"
     old = page.data[0].details
     assert isinstance(old, AuditDetailsBot), f"an old bot_token_updated decodes into AuditDetailsBot, got {old}"
     assert isinstance(old.scopes, AuditDetailsTokenScopesChange), old.scopes
@@ -142,6 +168,15 @@ def main() -> None:
     assert created.scopes == ["messages:read", "chats:read"], created.scopes
     broken = page.data[6].details
     assert not isinstance(broken, AuditDetailsBot), f"a nested value of another type sends the record on, got {broken}"
+    access = page.data[7].details
+    assert isinstance(access, AuditDetailsAppAccessUpdated), access
+    assert access.changes.everyone.previous is True and access.changes.everyone.new is False, access
+    assert access.changes.rules.previous == [], access
+    assert access.changes.rules.new == [AppAudienceUsersRule([12, 186]), AppAudienceRolesRule([AppAudienceRole.ADMIN])], access
+    audience = page.data[8].details
+    assert isinstance(audience, AuditDetailsAppAudienceUpdated), audience
+    assert audience.audience == "approvers" and audience.removed is True, audience
+    assert audience.changes.rules.previous == [AppAudienceTagsRule([86])] and audience.changes.rules.new == [], audience
     print("audit details ok")
 
 

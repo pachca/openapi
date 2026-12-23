@@ -1,5 +1,5 @@
 import { build, check } from '@pachca/app-sdk/build';
-import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { copy, json, patch } from './apps.js';
@@ -348,6 +348,21 @@ export const inline = action({ docs: "x", callers: { ui: true }, args: {}, handl
     symlinkSync(join(dir, 'нет.txt'), join(dir, 'public/b.txt'));
     symlinkSync('loop.txt', join(dir, 'public/loop.txt'));
     expect((await check(dir)).problems).toEqual(['public/b.txt: символическая ссылка никуда не ведёт, исправьте или удалите её', 'public/loop.txt: символическая ссылка никуда не ведёт, исправьте или удалите её']);
+  });
+
+  test('у пакета с вариантами для Node и браузера берётся тот, что работает в функциях', async () => {
+    const dir = copy('tasks', 'check-conditions');
+    const pkg = join(dir, 'node_modules', 'two-builds');
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'two-builds', version: '1.0.0', type: 'module', exports: { '.': { types: './index.d.ts', browser: './browser.js', import: './node.js' } } }));
+    writeFileSync(join(pkg, 'index.d.ts'), 'export declare const name: string;\n');
+    writeFileSync(join(pkg, 'browser.js'), 'export const name = "browser build";\n');
+    writeFileSync(join(pkg, 'node.js'), 'import { hostname } from "node:os";\nexport const name = hostname();\n');
+    patch(dir, TASKS, 'import { AppError', 'import { name } from "two-builds";\nimport { AppError');
+    patch(dir, TASKS, 'handler: (ctx) => ({ id: ctx.actor?.id ?? null, app: ctx.app })', 'handler: (ctx) => ({ id: ctx.actor?.id ?? name, app: ctx.app })');
+    expect(await check(dir)).toEqual({ ok: true, problems: [] });
+    await build(dir, { skipCheck: true, log: () => {} });
+    expect(readFileSync(join(dir, 'dist', 'app.js'), 'utf8')).toContain('browser build');
   });
 
   test('отказ об импорте Node не называет движок', async () => {

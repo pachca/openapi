@@ -380,7 +380,10 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
 function serverBundle(dir: string, define: Record<string, string>, problems: string[]): EsbuildOptions {
   return {
     entryPoints: [join(dir, '_generated/entry.ts')], bundle: true, format: 'esm', platform: 'neutral', target: 'es2022',
-    mainFields: ['module', 'main'], conditions: ['import'], logLevel: 'silent', absWorkingDir: dir, define,
+    mainFields: ['module', 'main'],
+    // функции выполняет не Node: у пакета с несколькими вариантами кода берём тот, который написан для воркеров или браузера
+    conditions: ['workerd', 'worker', 'browser', 'import'],
+    logLevel: 'silent', absWorkingDir: dir, define,
     plugins: [workerdImports(dir, problems)],
   };
 }

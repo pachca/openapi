@@ -136,7 +136,7 @@ export type IndexMap = Record<string, readonly string[]>;
 export interface Table<F extends FieldsDef = FieldsDef, I extends IndexMap = IndexMap> {
   readonly _fields: F;
   readonly _indexes: I;
-  /** Индекс по полям, в порядке из списка: по нему запрос берёт строки, если задать равенства по началу списка. */
+  /** Индекс по полям, в порядке из списка: по нему запрос берёт строки, если задать равенства по началу списка и диапазон по следующему полю. */
   index<const N extends string, const K extends readonly (keyof Infer<F> & string)[]>(
     name: N,
     fields: K
@@ -210,15 +210,33 @@ export function doc<S extends Schema, N extends TableName<S>>(schema: S, table: 
 }
 
 
+/** Метка типа, в значении её нет: `withIndex` принимает только то, что вернули методы условий. */
+declare const indexConditions: unique symbol;
+/** Готовые условия по индексу, результат функции в `withIndex`. */
+export interface IndexConditions {
+  readonly [indexConditions]: true;
+}
+/** Верхняя граница диапазона после нижней, по тому же полю `F`. */
+export interface IndexUpperBound<D, F extends keyof D> extends IndexConditions {
+  lt(field: F, value: Exclude<D[F], undefined>): IndexConditions;
+  lte(field: F, value: Exclude<D[F], undefined>): IndexConditions;
+}
 /**
- * Равенства по началу списка полей индекса, по порядку: `q.eq("a", x).eq("b", y)` для индекса `["a", "b"]`.
- * Значение не может быть `undefined`. Если поле необязательное, проверьте его значение до запроса.
+ * Условия по индексу `["a", "b"]`: равенства по началу списка полей, по порядку (`q.eq("a", x).eq("b", y)`), и после них
+ * диапазон по следующему полю (`q.eq("a", x).gte("b", from).lt("b", to)`). Граница может быть одна, нижняя пишется первой,
+ * после диапазона условий нет. Документы без значения поля в диапазон не попадают.
+ * Значение не может быть `undefined`: в обход типов такой запрос откажет с `function_error` и именем поля. Если поле
+ * необязательное, проверьте его значение до запроса.
  */
-export interface IndexRange<D, K extends readonly string[]> {
+export interface IndexRange<D, K extends readonly string[]> extends IndexConditions {
   eq<F extends K[0] & keyof D>(
     field: F,
     value: Exclude<D[F], undefined>
   ): IndexRange<D, K extends readonly [unknown, ...infer R extends readonly string[]] ? R : K>;
+  gt<F extends K[0] & keyof D>(field: F, value: Exclude<D[F], undefined>): IndexUpperBound<D, F>;
+  gte<F extends K[0] & keyof D>(field: F, value: Exclude<D[F], undefined>): IndexUpperBound<D, F>;
+  lt<F extends K[0] & keyof D>(field: F, value: Exclude<D[F], undefined>): IndexConditions;
+  lte<F extends K[0] & keyof D>(field: F, value: Exclude<D[F], undefined>): IndexConditions;
 }
 /** Какую страницу списка прочитать: `.paginate(options)`. */
 export interface PaginationOptions {
@@ -254,7 +272,7 @@ export interface OrderedQuery<D> {
 export interface QueryBuilder<D, I extends IndexMap> extends OrderedQuery<D> {
   withIndex<N extends keyof I & string>(
     name: N,
-    range?: (q: IndexRange<D, I[N]>) => IndexRange<D, any>
+    range?: (q: IndexRange<D, I[N]>) => IndexConditions
   ): OrderedQuery<D>;
 }
 

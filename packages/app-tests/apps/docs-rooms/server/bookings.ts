@@ -116,10 +116,9 @@ export const mine = query({
   args: { from: v.string().describe("Первый день, ГГГГ-ММ-ДД") },
   handler: async (ctx, { from }) => {
     const actor = employee(ctx.actor);
-    // С конца: свежие брони первыми, прошедшие отбрасываем
-    const own = await ctx.db.query("bookings").withIndex("by_author", (q) => q.eq("author", actor.id)).order("desc").take(100);
-    const invited = await ctx.db.query("guests").withIndex("by_user", (q) => q.eq("userId", actor.id)).order("desc").take(100);
-    const ids = new Set([...own.filter((b) => b.date >= from).map((b) => b._id), ...invited.filter((g) => g.date >= from).map((g) => g.booking)]);
+    const own = await ctx.db.query("bookings").withIndex("by_author", (q) => q.eq("author", actor.id).gte("date", from)).take(100);
+    const invited = await ctx.db.query("guests").withIndex("by_user", (q) => q.eq("userId", actor.id).gte("date", from)).take(100);
+    const ids = new Set([...own.map((b) => b._id), ...invited.map((g) => g.booking)]);
     const found = (await Promise.all([...ids].map((id) => ctx.db.get("bookings", id)))).filter((b) => b !== null);
     const soon = found.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start)).slice(0, 50);
     const places = new Map<Id<"rooms">, { roomName: string; officeName: string; offset: number }>();

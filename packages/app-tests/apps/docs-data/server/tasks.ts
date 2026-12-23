@@ -21,6 +21,22 @@ export const inStatus = query({
   },
 });
 
+export const dueBetween = query({
+  docs: "Задачи своего проекта в нужном статусе со сроком в периоде, до 100",
+  callers: { ui: true },
+  db: { read: ["projects", "tasks"] },
+  args: { project: v.id("projects"), status: v.string(), from: v.string(), to: v.string() },
+  handler: async (ctx, args) => {
+    await ownProject(ctx, args.project);
+    return ctx.db
+      .query("tasks")
+      .withIndex("by_status", (q) =>
+        q.eq("project", args.project).eq("status", args.status).gte("due", args.from).lte("due", args.to)
+      )
+      .take(100); // задач без срока здесь нет
+  },
+});
+
 export const page = query({
   docs: "Задачи своего проекта страницами, новые сверху",
   callers: { ui: true, api: true },

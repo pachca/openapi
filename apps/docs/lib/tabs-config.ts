@@ -258,6 +258,7 @@ export const APPS_SECTIONS: SidebarSection[] = [
       { title: 'Виджеты в сообщениях', path: '/guides/apps/widgets' },
       { title: 'API Пачки', path: '/guides/apps/pachca-api' },
       { title: 'Внешние сервисы', path: '/guides/apps/services' },
+      { title: 'ИИ-помощник', path: '/guides/apps/assistant' },
       { title: 'Вебхуки', path: '/guides/apps/webhooks' },
       { title: 'Внешний API и MCP', path: '/guides/apps/external-api' },
     ],

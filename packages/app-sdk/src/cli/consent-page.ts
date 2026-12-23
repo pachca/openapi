@@ -17,6 +17,8 @@ export interface ConsentPage {
   migrations?: string[];
   /** `docs` функций из объявлений: в ответе Пачки описаний нет. */
   docs: Record<string, string | undefined>;
+  /** Где согласиться в Пачке. Нет, если Пачка адрес не прислала. */
+  url?: string;
   command: string;
 }
 
@@ -86,7 +88,8 @@ ${same ? '<p class="hint">Права прежние, изменилось дру
 </section>${entries}${base}
 <section>
 <h2>Как согласиться</h2>
-<p>Ответьте согласием тому, кто прислал отчёт, или выполните команду в папке приложения:</p>
+${p.url ? `<p>Владелец или администратор соглашается в Пачке: <a href="${esc(p.url)}">открыть права новой версии</a>, кнопка «Разрешить эти права».</p>
+<p>Или ответьте` : '<p>Ответьте'} согласием тому, кто прислал отчёт, или выполните команду в папке приложения:</p>
 <pre>${esc(p.command)}</pre>
 <p class="hint">Согласие действует только для приложения <code>${esc(p.app)}</code> и только на права из этого списка. У рабочего приложения и каждой его копии оно своё. Изменения базы и код команда второй раз не сверяет, поэтому до загрузки папку не меняют.</p>
 </section>
@@ -111,6 +114,8 @@ li { padding: 10px 0; border-top: 1px solid var(--line); }
 li:first-child { border-top: 0; }
 li:last-child { padding-bottom: 0; }
 code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+section p + p { margin-top: 8px; }
+a { color: inherit; }
 pre { margin: 12px 0; padding: 12px; border-radius: 8px; background: var(--bg); white-space: pre-wrap; }
 dl { margin-top: 8px; font-size: 14px; }
 dl div { display: grid; grid-template-columns: 180px 1fr; gap: 12px; padding: 2px 0; }

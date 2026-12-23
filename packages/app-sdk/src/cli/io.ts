@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 export interface Io {
   cwd: string;
@@ -10,11 +11,19 @@ export interface Io {
   outTty: boolean;
   err(text: string): void;
   out(text: string): void;
-  ask(prompt: string, options?: { hidden?: boolean; preserveWhitespace?: boolean }): Promise<string>;
+  /** `signal` снимает вопрос: ответ пришёл из другого места, вернётся пустая строка. */
+  ask(prompt: string, options?: AskOptions): Promise<string>;
   run(command: string, args: string[], options?: { cwd?: string; env?: Record<string, string> }): { status: number | null };
-  exec(command: string, args: string[], options?: { input?: string; env?: Record<string, string> }): Promise<ExecResult>;
+  exec(command: string, args: string[], options?: { input?: string; env?: Record<string, string>; signal?: AbortSignal }): Promise<ExecResult>;
   fetch: typeof fetch;
-  sleep(ms: number): Promise<void>;
+  /** `signal` будит раньше срока: таймер не держит процесс, когда ждать уже нечего. */
+  sleep(ms: number, signal?: AbortSignal): Promise<void>;
+}
+
+export interface AskOptions {
+  hidden?: boolean;
+  preserveWhitespace?: boolean;
+  signal?: AbortSignal;
 }
 
 export interface ExecResult {
@@ -54,6 +63,7 @@ export function nodeIo(): Io {
           env: options.env ? { ...process.env, ...options.env } : process.env,
           stdio: ['pipe', 'pipe', fd],
           shell: process.platform === 'win32',
+          signal: options.signal,
         });
         let stdout = '';
         let finished = false;
@@ -72,11 +82,11 @@ export function nodeIo(): Io {
         child.stdin!.end(options.input ?? '');
       }),
     fetch: (...a) => fetch(...a),
-    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    sleep: (ms, signal) => delay(ms, undefined, { signal }).catch(() => {}),
   };
 }
 
-function askLine(prompt: string, options: { hidden?: boolean; preserveWhitespace?: boolean } = {}): Promise<string> {
+function askLine(prompt: string, options: AskOptions = {}): Promise<string> {
   // Скрытое значение из канала (секрет) читается целиком: в нём бывают переводы строк (ключ PEM), срезается только последний.
   if (options.hidden && !process.stdin.isTTY) return readPiped();
   return new Promise((done) => {
@@ -89,12 +99,18 @@ function askLine(prompt: string, options: { hidden?: boolean; preserveWhitespace
     const finish = () => {
       stdin.off('data', onData);
       stdin.off('end', finish);
+      options.signal?.removeEventListener('abort', cancel);
       if (raw) {
         stdin.setRawMode(false);
         process.stderr.write('\n');
       }
       stdin.pause();
       done(options.preserveWhitespace ? buf : buf.trim());
+    };
+    const cancel = () => {
+      buf = '';
+      if (stdin.isTTY && !raw) process.stderr.write('\n');
+      finish();
     };
     const onData = (chunk: string) => {
       for (const ch of chunk) {
@@ -109,6 +125,7 @@ function askLine(prompt: string, options: { hidden?: boolean; preserveWhitespace
     };
     stdin.on('data', onData);
     stdin.on('end', finish);
+    options.signal?.addEventListener('abort', cancel);
     stdin.resume();
   });
 }
@@ -184,9 +201,9 @@ export async function step<T>(
   }
 }
 
-export async function confirm(io: Io, question: string, byDefault = false): Promise<boolean> {
+export async function confirm(io: Io, question: string, byDefault = false, signal?: AbortSignal): Promise<boolean> {
   if (!io.tty) return false;
-  const answer = (await io.ask(question)).trim();
+  const answer = (await io.ask(question, { signal })).trim();
   if (!answer) return byDefault;
   return /^(y|yes|д|да)$/i.test(answer);
 }

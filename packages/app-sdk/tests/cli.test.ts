@@ -1,12 +1,13 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import { ApiError, call, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { cliSetupHint, type RunSync } from '../src/cli/setup.ts';
 import { connector, consentFile, noticeSecrets, remove, secret } from '../src/cli/commands.ts';
-import { CliError, type ExecResult, type Io } from '../src/cli/io.ts';
+import { CliError, nodeIo, type ExecResult, type Io } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
 import { eventLine, SPACE_COLOR_ERROR, spaceColor } from '../src/cli/preview.ts';
 import { shipReport } from '../src/cli/report.ts';
@@ -277,7 +278,7 @@ describe('ship --json и --html', () => {
     expect(await main(['ship', '--json', '--mode', 'staging'], f.io)).toBe(1);
     expect(JSON.parse(f.out())).toEqual({
       status: 'failed', exitCode: 1, mode: 'staging', app: null, web: null, version: null, items: null, entries: null, diff: null, migrations: null,
-      warnings: [], approve: null, command: null, html: null, error: { code: null, message: expect.stringContaining('CLI Пачки не установлен'), problems: [] },
+      warnings: [], approve: null, consentUrl: null, command: null, html: null, error: { code: null, message: expect.stringContaining('CLI Пачки не установлен'), problems: [] },
     });
     expect(f.err()).toContain('CLI Пачки не установлен');
   });
@@ -356,6 +357,45 @@ describe('удаление', () => {
 
 const SPACE_ERROR = SPACE_COLOR_ERROR;
 const cases = (JSON.parse(readFileSync(new URL('../contract/space-color/cases.json', import.meta.url), 'utf8')) as { cases: { name: string; css: string }[] }).cases;
+
+describe('ожидание, которое можно снять', () => {
+  test('вопрос: по сигналу пустой ответ, ввод больше никто не слушает; без сигнала ответ строкой', async () => {
+    const stdin = new PassThrough();
+    const spy = vi.spyOn(process, 'stdin', 'get').mockReturnValue(stdin as unknown as typeof process.stdin);
+    try {
+      const stop = new AbortController();
+      const taken = nodeIo().ask('Загрузить? ', { signal: stop.signal });
+      stdin.write('нед');
+      await vi.waitFor(() => expect(stdin.readableLength).toBe(0));
+      stop.abort();
+      expect(await taken).toBe('');
+      expect(stdin.listenerCount('data')).toBe(0);
+      expect(stdin.isPaused()).toBe(true);
+
+      const later = new AbortController();
+      const answered = nodeIo().ask('Загрузить? ', { signal: later.signal });
+      stdin.write('да\n');
+      expect(await answered).toBe('да');
+      later.abort();
+      expect(stdin.listenerCount('data')).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('пауза и команда: по сигналу кончаются сразу', async () => {
+    const stop = new AbortController();
+    const started = Date.now();
+    const waits = [
+      nodeIo().sleep(60_000, stop.signal),
+      nodeIo().exec(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { signal: stop.signal }),
+    ];
+    stop.abort();
+    const [, command] = await Promise.all(waits);
+    expect(command).toMatchObject({ status: null, missing: false });
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+});
 
 describe('коннекторы', () => {
   const target = { mode: 'production', app: 'abc123def456' };

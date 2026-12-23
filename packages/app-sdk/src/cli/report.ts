@@ -19,7 +19,9 @@ export interface ShipReport {
   warnings: string[];
   /** Значение `--approve-consent-screen`, которое подтвердит этот список. */
   approve: string | null;
-  /** Команда, которая загрузит эту сборку после согласия человека. */
+  /** Адрес в Пачке, по которому владелец или администратор согласится с этим списком. null, если Пачка его не прислала. */
+  consentUrl: string | null;
+  /** Команда, которая загрузит эту сборку после согласия человека, в ответ или в Пачке. */
   command: string | null;
   /** Записанная страница `--html`. Не записалась: null, а причина в `warnings`. */
   html: string | null;
@@ -28,7 +30,7 @@ export interface ShipReport {
 
 export const shipReport = (mode: string): ShipReport => ({
   status: 'failed', exitCode: 1, mode, app: null, web: null, version: null,
-  items: null, entries: null, diff: null, migrations: null, warnings: [], approve: null, command: null, html: null, error: null,
+  items: null, entries: null, diff: null, migrations: null, warnings: [], approve: null, consentUrl: null, command: null, html: null, error: null,
 });
 
 export const KIND_TEXT: Record<AppEntryKind, string> = {

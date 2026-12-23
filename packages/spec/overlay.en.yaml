@@ -6283,7 +6283,7 @@ actions:
 
         The apps platform checks the build, the SDK version, changes of scopes and the database schema against the existing data. The app's bot gets the scopes and the event subscription from the function declarations of the version.
 
-        A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the scopes, hosts or events changed (protocol and SDK versions do not count) and `approve` is not the scopes fingerprint of this build, the details are in `payload` (`AppConsentRequired`): the hash in `hash`, the scopes, hosts and events marked with what changed in `items`, the entry points with their scopes along the whole call chain in `entries`, their changes since the current version in `diff`, the database changes in `migrations`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
+        A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the scopes, hosts or events changed (protocol and SDK versions do not count) and `approve` is not the scopes fingerprint of this build, the details are in `payload` (`AppConsentRequired`): the hash in `hash`, the scopes, hosts and events marked with what changed in `items`, the entry points with their scopes along the whole call chain in `entries`, their changes since the current version in `diff`, the database changes in `migrations`, the address where a person agrees to them in Pachca in `url`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
 
         A `422` response uploads nothing either, the problems are in `payload.problems`, one per line. The `manifest_invalid` code: declarations of functions, external service keys and connectors, `browser.ts` or `device.ts`. The `artifact_invalid` code: the build (functions, schema, static files, sources). The `migration_blocked` code: the app data does not fit the schema of the new version, a mutation has to bring the data in line first. The `quota_exceeded` code: the workspace quota for apps or webhooks, the quota, limit and usage are in `payload.quota`, `payload.limit`, `payload.used`. An error in the request itself is a `422` too: no `code` with the `blank` code, `base_version` that is not an integer from 0 or scopes that are not granted to apps with the `invalid` code. A body larger than 32 MB responds `413` with the `too_long` code.
 
@@ -6400,9 +6400,21 @@ actions:
   - target: $.components.schemas.PachcaApp.properties.hash
     update:
       description: "Scopes fingerprint of the current version. `null` while there are no versions."
+  - target: $.components.schemas.PachcaApp.properties.version_consent
+    update:
+      description: "Consent to the scopes of a new version whose upload is waiting for it. `null` if there was no such upload, 7 days have passed since it, or any version was uploaded after it."
   - target: $.components.schemas.PachcaApp.properties.created_at
     update:
       description: "App creation date and time (ISO-8601, UTC+0) in YYYY-MM-DDThh:mm:ss.sssZ format"
+  - target: $.components.schemas.AppVersionConsent
+    update:
+      description: "Consent to the scopes of a new app version"
+  - target: $.components.schemas.AppVersionConsent.properties.hash
+    update:
+      description: "Hash of the scopes that need consent. The same hash came in `payload.hash` of the `consent_required` refusal."
+  - target: $.components.schemas.AppVersionConsent.properties.approved
+    update:
+      description: "Whether the owner or an administrator agreed in Pachca. With `true`, repeat the same upload without `approve` and it goes through. Consent passed in `approve` is not shown here."
   - target: $.components.schemas.AppCreateRequest
     update:
       description: "App creation request"
@@ -6580,6 +6592,9 @@ actions:
   - target: $.components.schemas.AppConsentRequired.properties.migrations
     update:
       description: "What changes in the app database after approval, lines to show a person. Empty if the schema does not change."
+  - target: $.components.schemas.AppConsentRequired.properties.url
+    update:
+      description: "Address of the app settings in Pachca where the owner or an administrator sees this list and agrees to it. After that repeat the same upload without `approve`. Absent if consent is possible only through `approve`."
   - target: $.components.schemas.AppSource
     update:
       description: "Source of the current version"

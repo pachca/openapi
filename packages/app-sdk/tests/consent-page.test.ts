@@ -59,6 +59,15 @@ describe('страница согласия', () => {
     expect(html).toContain('@media (prefers-color-scheme: dark)');
   });
 
+  test('со ссылкой: согласие в Пачке первым, ответ и команда остаются', () => {
+    const html = consentPage({ ...first, url: 'https://app.pachca.com/integrations/apps/k3x9q2m7a1bz?tab=permissions' });
+    expect(html).toContain('<a href="https://app.pachca.com/integrations/apps/k3x9q2m7a1bz?tab=permissions">');
+    expect(html).toContain('кнопка «Разрешить эти права»');
+    expect(html).toContain('<p>Или ответьте согласием тому, кто прислал отчёт');
+    expect(html).toContain('--approve-consent-screen k3x9q2m7a1bz:f6c09adba0c0ef89');
+    expect(consentPage(first)).toContain('<p>Ответьте согласием тому, кто прислал отчёт');
+  });
+
   test('обновление копии: что добавилось и убралось, все точки входа отдельным списком', () => {
     const html = consentPage({
       ...first,

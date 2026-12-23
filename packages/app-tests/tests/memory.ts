@@ -12,7 +12,7 @@ type PachcaReply = { status: number; data?: unknown };
 export type Person = { id: string; role?: string; audiences?: string[] };
 
 export interface Outside {
-  fetch?: (url: string) => Promise<Response>;
+  fetch?: (url: string, init?: RequestInit) => Promise<Response>;
   pachca?: (call: PachcaCall) => PachcaReply | Promise<PachcaReply>;
 }
 
@@ -89,7 +89,16 @@ export async function memory(dir: string, outside: Outside = {}) {
   };
 
   const runAt = (at: number, ref: Ref, args: unknown) => db.insert('_scheduled', { fn: ref._name, args: JSON.stringify(args), actor: '', runAt: at, state: 'pending' });
-  const scheduler = { runAt, runAfter: (ms: number, ref: Ref, args: unknown) => runAt(Date.now() + ms, ref, args) };
+  const scheduler = {
+    runAt,
+    runAfter: (ms: number, ref: Ref, args: unknown) => runAt(Date.now() + ms, ref, args),
+    /** Отменяет задание, которое ещё не началось. */
+    cancel: async (id: number) => {
+      if (!pending().some((job) => job._id === id)) return false;
+      await db.patch('_scheduled', id, { state: 'canceled' });
+      return true;
+    },
+  };
 
   async function run(name: string, args: unknown, actor: unknown): Promise<any> {
     const fn = functions[name];
@@ -117,6 +126,7 @@ export async function memory(dir: string, outside: Outside = {}) {
     const job = pending()[0];
     if (!job || job.runAt > until) return false;
     vi.setSystemTime(Math.max(Date.now(), job.runAt));
+    await db.patch('_scheduled', job._id, { state: 'running' });
     const end = await run(job.fn, JSON.parse(job.args), null).then(
       () => ({ state: 'success' }),
       (e: unknown) => ({ state: 'failed', error: String(e) })

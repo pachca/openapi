@@ -185,11 +185,11 @@ export function contractTypes(contracts: Contracts): string {
     });
     return `  ${JSON.stringify(name)}: {\n${functions.join('')}  };\n`;
   });
-  const titles: [name: string, title: string][] = [
-    ...Object.entries(contracts.valid).map(([name, c]) => [name, `Приложение «${comment(c.name ?? name)}»: ctx.apps(${name}).`]),
-    ...Object.entries(contracts.broken).flatMap(([name, why]) => (bindingProblem(name) ? [] : [[name, `apps/${name}.json: ${why}.`] as [string, string]])),
+  const titles = [
+    ...Object.entries(contracts.valid).map(([name, c]) => ({ name, title: `Приложение «${comment(c.name ?? name)}»: ctx.apps(${name}).` })),
+    ...Object.entries(contracts.broken).flatMap(([name, why]) => (bindingProblem(name) ? [] : [{ name, title: `apps/${name}.json: ${why}.` }])),
   ];
-  const vars = titles.map(([name, title]) => `\n/** ${title} */\nexport const ${name} = { kind: "app", name: ${JSON.stringify(name)} } as const;\n`);
+  const vars = titles.map(({ name, title }) => `\n/** ${title} */\nexport const ${name} = { kind: "app", name: ${JSON.stringify(name)} } as const;\n`);
   return `/** Функции других приложений из apps/*.json: аргументы и то, что возвращает вызов (у job номер задания). */\nexport type Apps = {${apps.length ? `\n${apps.join('')}` : ''}};\n${vars.join('')}`;
 }
 

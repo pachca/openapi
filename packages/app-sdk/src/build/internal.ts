@@ -3,7 +3,7 @@ import { build as esbuild, type Plugin } from 'esbuild';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { BuiltAudience, BuiltConnection, BuiltConnector, BuiltFunction, BuiltWebhook } from '../app.js';
+import type { BuiltAudience, BuiltBot, BuiltConnection, BuiltConnector, BuiltFunction, BuiltWebhook } from '../app.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { buildSignature } from '../webhooks.js';
 import { walk } from './files.js';
@@ -17,6 +17,7 @@ export class BuildError extends Error {
 type Described = { schema: JsonSchema; optional: boolean };
 type Conn = BuiltConnection & { kind: 'connection'; host: string };
 type Cnr = { kind: 'connector'; name?: unknown; hosts?: readonly unknown[]; scopes?: readonly unknown[] };
+type Bot = { kind: 'bot'; name?: unknown; scopes?: readonly unknown[] };
 type Aud = { kind: 'audience'; name?: unknown; docs?: unknown };
 type Def = Omit<BuiltFunction, 'fetch' | 'webhook' | 'returns' | 'audiences'> & {
   args: FieldsDef; returns?: Described; audiences?: readonly unknown[]; body?: Described; verify?: unknown; reply?: { status?: unknown; type?: unknown; body?: unknown }; fetch?: readonly (string | Conn | Cnr)[];
@@ -25,16 +26,19 @@ type Def = Omit<BuiltFunction, 'fetch' | 'webhook' | 'returns' | 'audiences'> & 
 /** Функция в `app.json`: объявления и схемы аргументов, результата и тела вебхука. */
 export type FunctionInfo = BuiltFunction & { args?: JsonSchema; returns?: JsonSchema };
 
-/** Что сборка узнала из модулей: функции, подключения и коннекторы из их `fetch`, аудитории и те подключения и коннекторы, которые не взяла ни одна функция. */
+/** Что сборка узнала из модулей: функции, подключения и коннекторы из их `fetch`, боты из их `pachca.as`, аудитории и всё, что не взяла ни одна функция. */
 export interface Introspected {
   functions: Record<string, FunctionInfo>;
   connections: Record<string, BuiltConnection>;
   /** Коннекторы по имени. */
   connectors: Record<string, BuiltConnector>;
+  /** Подключённые боты по имени: только из `pachca.as` функций. */
+  bots: Record<string, BuiltBot>;
   /** Аудитории по имени экспорта. */
   audiences: Record<string, BuiltAudience>;
   unused: string[];
   unusedConnectors: string[];
+  unusedBots: string[];
   problems: string[];
 }
 
@@ -121,6 +125,16 @@ export async function introspect(dir: string, tmp: string, define: Record<string
       audiences[name] ??= { name: typeof a.name === 'string' ? a.name : '', docs: typeof a.docs === 'string' ? a.docs : '' };
     }
   }
+  // Функция называет бота именем (`pachca.as.<имя>`), а не объектом, поэтому боты собираются из экспортов и выбираются по имени
+  const known: Record<string, BuiltBot> = {};
+  const exported = Object.entries((entry.bots ?? {}) as Record<string, Bot>);
+  for (const [qualified, b] of exported) {
+    const name = String(b.name ?? '');
+    const built: BuiltBot = { scopes: [...new Set((b.scopes ?? []).map((sc) => String(sc ?? '').trim()))].sort() };
+    if (Object.hasOwn(known, name) && JSON.stringify(known[name]) !== JSON.stringify(built)) problems.push(`${qualified}: подключённый бот ${name} объявлен дважды по-разному: одно имя на приложение`);
+    else known[name] = built;
+  }
+  const bots: Record<string, BuiltBot> = {};
   // Хост как есть: типы и обёртка сравнивают адрес ctx.fetch с ним без приведения, поэтому другой регистр или пробелы это ошибка
   const hostOf = (fn: string, raw: unknown) => {
     const host = String(raw ?? '');
@@ -172,6 +186,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
       if (n === undefined) problems.push(`${name}: audiences: ${typeof a === 'string' ? `"${a}"` : 'значение'} не аудитория: перечисляйте экспорты audience({ name, docs }) из server/`);
       return n ?? String(a);
     });
+    for (const bot of Object.keys(def.pachca?.as ?? {})) if (Object.hasOwn(known, bot)) bots[bot] = known[bot]!;
     if (!fromPlatform && !def.args) problems.push(`${name}: нет args: опишите аргументы через v, а функции без аргументов напишите args: {}`);
     functions[name] = {
       kind: def.kind,
@@ -194,7 +209,12 @@ export async function introspect(dir: string, tmp: string, define: Record<string
     Object.entries((list ?? {}) as Record<string, object>)
       .filter(([, c]) => !used.has(c))
       .map(([n]) => n);
-  return { functions, connections, connectors, audiences, unused: unusedOf(entry.connections), unusedConnectors: unusedOf(entry.connectors), problems };
+  return {
+    functions, connections, connectors, bots, audiences, problems,
+    unused: unusedOf(entry.connections),
+    unusedConnectors: unusedOf(entry.connectors),
+    unusedBots: exported.filter(([, b]) => !Object.hasOwn(bots, String(b.name ?? ''))).map(([n]) => n),
+  };
 }
 
 export interface FrontOptions {

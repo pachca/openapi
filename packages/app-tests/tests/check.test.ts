@@ -185,6 +185,49 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls:
     expect(p).toMatch(/api не аудитория|audiences это список аудиторий/);
   });
 
+  describe('подключённые боты', () => {
+    // В items.ts эталона уже есть бот reporter под именем reports
+    const more = async (name: string, code: string) => {
+      const dir = copy('reference', name);
+      writeFileSync(join(dir, 'server/more.ts'), `import { action } from "../_generated/server";\nimport { reports } from "./items";\n${code}\n`);
+      const r = await checked(dir);
+      return { ...r, dir, text: r.problems.join('\n') };
+    };
+    const names = (as: string, call: string) =>
+      `export const names = action({ docs: "Чаты", callers: { ui: true }, pachca: { as: ${as} }, args: {}, handler: async (ctx): Promise<void> => void (await ${call}) });`;
+
+    test('бот из другого файла, имя не равно имени переменной', async () => {
+      const r = await more('check-bot-import', names('{ reporter: ["chats:read"] }', 'ctx.pachca.as(reports).chats.listChats()'));
+      expect(r.problems).toEqual([]);
+      expect(r.warnings.filter((w) => w.includes('reporter'))).toEqual([]);
+    });
+    test('скоупа метода нет в pachca.as', async () => {
+      const r = await more('check-bot-scope', names('{ reporter: ["chats:read"] }', 'ctx.pachca.as(reports).messages.deleteMessage({ path: { id: 1 } })'));
+      expect(r.text).toContain('more.names: добавьте "messages:delete" в pachca.as.reporter объявления функции');
+      expect(r.text).toMatch(/server\/more\.ts\(\d+,\d+\): error/);
+    });
+    test('скоуп есть у функции, а у бота нет', async () => {
+      const r = await more('check-bot-subset', names('{ reporter: ["messages:delete"] }', 'ctx.pachca.as(reports).messages.deleteMessage({ path: { id: 1 } })'));
+      expect(r.text).toContain('more.names: pachca.as.reporter: скоупа messages:delete нет в scopes бота reporter');
+    });
+    test('бота нет в pachca.as функции', async () => {
+      const r = await more('check-bot-undeclared', `import { bot } from "@pachca/app-sdk/server";\nexport const duty = bot({ name: "duty", scopes: ["chats:read"] });\n${names('{ reporter: ["chats:read"] }', 'ctx.pachca.as(duty).chats.listChats()')}`);
+      expect(r.text).toContain('more.names: подключённого бота duty нет в объявлении');
+    });
+    test('одно имя с разными правами', async () => {
+      const r = await more('check-bot-twice', `import { bot } from "@pachca/app-sdk/server";\nexport const other = bot({ name: "reporter", scopes: ["chats:read"] });\n${names('{ reporter: ["chats:read"] }', 'ctx.pachca.as(reports).chats.listChats()')}`);
+      expect(r.text).toMatch(/подключённый бот reporter объявлен дважды по-разному/);
+    });
+    test('бот, которого не берут функции: предупреждение, в app.json его нет; лишний скоуп бота', async () => {
+      const r = await more('check-bot-unused', `import { bot } from "@pachca/app-sdk/server";\nexport const duty = bot({ name: "duty", scopes: ["chats:read"] });\nexport const wide = bot({ name: "wide", scopes: ["chats:read", "users:read"] });\n${names('{ wide: ["chats:read"] }', 'ctx.pachca.as(wide).chats.listChats()')}\nvoid reports;`);
+      expect(r.problems).toEqual([]);
+      expect(r.warnings.join('\n')).toContain('more.duty: подключённого бота не берёт ни одна функция (pachca.as)');
+      expect(r.warnings.join('\n')).toContain('подключённый бот wide: скоуп users:read не берёт ни одна функция (pachca.as.wide)');
+      await build(r.dir, { skipCheck: true, log: () => {} });
+      expect((json(r.dir, 'app.json') as { bots: object }).bots).toEqual({ reporter: { scopes: ['chats:read', 'messages:create'] }, wide: { scopes: ['chats:read', 'users:read'] } });
+    });
+  });
+
   test('приложение без browser.ts и подключений', async () => {
     const dir = copy('reference', 'check-bare');
     rmSync(join(dir, 'browser.ts'));
@@ -193,6 +236,7 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls:
     await build(dir, { skipCheck: true, log: () => {} });
     expect(json(dir, 'app.json')).not.toHaveProperty('connections');
     expect(json(dir, 'app.json')).not.toHaveProperty('connectors');
+    expect(json(dir, 'app.json')).not.toHaveProperty('bots');
     expect(json(dir, 'app.json')).not.toHaveProperty('browser');
     expect(json(dir, 'app.json')).not.toHaveProperty('audiences');
   });

@@ -98,6 +98,9 @@ related:
 | `bot_oauth_client_disabled` | `bot_id`, `actor_id`, `client_id`, `deleted_access_tokens_count`, `deleted_access_grants_count` |
 | `oauth_authorization_revoked` | `client_id`, `application_id`, `application_name`, `revoked_tokens_count`. `bot_id` и `bot_name` — у бота. `user_id` — когда доступ сотрудника отозвал администратор. |
 | `oauth_device_authorization_approved`, `oauth_device_authorization_denied` | `client_id`, `scopes`, `device_name`, `device_grant_id` — идентификатор запроса на вход. `token_kind` — `cli` у входа в CLI или `outlook` у входа в надстройку Outlook. `application_id` и `application_name` — у подтверждённого входа в CLI. |
+| `embedded_app_bot_connected` | `app_id`, `app_name`, `connection` — имя бота в коде приложения, `scopes`, `access_token_id`, `access_token_preview`. `previous_bot_id` — если под этим именем был подключён другой бот. Объект события — подключённый бот |
+| `embedded_app_bot_disconnected` | `app_id`, `app_name`, `connection`, `scopes`, `access_token_id`, `access_token_preview`, `reason` — `manual`, если бота отключил сотрудник, `version`, если бота нет в загруженной версии, `bot_deleted` или `app_deleted`, если удалили бота или приложение. Объект события — подключённый бот |
+| `embedded_app_bot_called` | `app_id`, `app_name`, `connection`, `function` — функция приложения, `method` — метод API без идентификаторов, например `GET /chats/{id}`, `path` — путь запроса, `status` — код ответа. Актор — сотрудник, который вызвал функцию, у задания тот, кто начал цепочку, а у вебхуков и событий бот приложения. Объект события — подключённый бот. IP-адреса и user agent нет |
 | `message_updated`, `message_deleted` | `chat_id` — чат сообщения: у сообщения в треде чат сообщения-родителя треда, у самостоятельного треда чат самого треда. `thread_chat_id` — чат треда, только у сообщений в тредах. `source` — кто изменил сообщение: `employee`, `bot`, `dlp`, если текст заменило правило [DLP](/guides/dlp#zhurnal-audita), или `system`, если сообщение изменила сама Пачка, например прикрепила картинку по ссылке. У `message_deleted` приходит `employee` или `bot`. `message_version_id` — версия сообщения с текстом и файлами до правки или на момент удаления, у правки по DLP текст в ней скрыт. Сам текст отдаёт [история сообщения](#istoriya-soobscheniya). В записях до 7 ноября 2026 года включительно может прийти пустой объект. |
 | `company_messages_accessed` | `message_id` — сообщение, историю которого запросили. Объект события — владелец токена, поэтому такие записи отбирают фильтром `event_key`, а не `entity_id`. |
 | `kms_encrypt`, `kms_decrypt` | `chat_id`, `message_id`, `author_id` (только у `kms_decrypt`), `reason` — повод обращения к ключу, значения в разделе [Журнал аудита](/guides/data-protection#zhurnal-audita) гайда по шифрованию |
@@ -135,6 +138,8 @@ related:
 | Токен бота удалён | `bot_token_deleted` |
 | Сотрудник разрешил боту действовать от своего имени | `oauth_authorization_granted` |
 | Доступ бота отозван в интерфейсе | `oauth_authorization_revoked` |
+| Приложению Пачки выдан или отозван доступ к боту пространства | `embedded_app_bot_connected`, `embedded_app_bot_disconnected` |
+| Приложение Пачки обратилось к API от имени подключённого бота | `embedded_app_bot_called`, в том числе запросы, на которые пришёл отказ |
 | Сотрудник подключил программу с MCP через браузер, в том числе повторно | `oauth_authorization_granted` |
 | Отозваны все подключения программы с MCP у сотрудника | `oauth_authorization_revoked` |
 | Отозвано одно подключение программы с MCP | `access_token_destroy` с `token_kind: client` |

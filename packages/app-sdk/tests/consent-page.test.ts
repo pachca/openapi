@@ -43,6 +43,12 @@ describe('страница согласия', () => {
     expect(html).not.toContain('<details>');
   });
 
+  test('права подключённого бота стоят с его именем из кода', () => {
+    const rights = { callers: ['ui'], as: ['reporter:messages:create', 'reporter:chats:read'] };
+    const html = consentPage({ ...first, entries: [{ fn: 'reports.send', kind: 'action', rights }], diff: [{ fn: 'reports.send', status: 'added', added: rights }] });
+    expect(html).toContain('<dt>подключённый бот</dt><dd>reporter messages:create, reporter chats:read</dd>');
+  });
+
   test('тексты приложения не становятся разметкой', () => {
     const html = consentPage(first);
     expect(html).not.toContain('<script');

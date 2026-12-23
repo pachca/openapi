@@ -83,3 +83,9 @@ void real.bot.messages.createMessage({ body: { message: { entityId: 1, content: 
 void real.user.chats.listChats({ query: { limit: 50 } });
 // @ts-expect-error скоупа chats:read у бота нет
 void real.bot.chats.listChats({});
+
+/** Подключённый бот: та же сторона с именем в подсказке. */
+declare const reporter: PachcaClientOf<PachcaApi, "messages:create", "as.reporter", "stub", never> & SideFilesOf<"messages:create", "as.reporter", "stub", never>;
+void reporter.messages.createMessage({ body: { message: { entityId: 1, content: "Готово" } } });
+export const botHint: Hint<typeof reporter.uploadFile> = 'добавьте "uploads:write" в pachca.as.reporter объявления функции';
+export const botMethodHint: Hint<typeof reporter.chats.listChats> = 'добавьте "chats:read" в pachca.as.reporter объявления функции';

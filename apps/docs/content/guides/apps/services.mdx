@@ -189,6 +189,8 @@ npx pachca-app secret set MB_KEY
 
 К API Пачки функция обращается через [`ctx.pachca`](/guides/apps/pachca-api), и токен ей не нужен. Но часть методов приложениям [не выдаётся](/guides/apps/pachca-api#chego-net-sredi-skoupov), например статус другого сотрудника. Такой метод вызывают как внешний сервис, на хосте `api.pachca.com` и с токеном бота или администратора из секрета.
 
+Чтобы писать или читать от имени другого бота пространства, токен в секрет не кладите. Объявите [подключённого бота](/guides/apps/pachca-api#ot-imeni-drugogo-bota), его токен хранит платформа. Приложения, у которых токен такого бота уже лежит в секрете, продолжают работать.
+
 <AppSource app="docs-vacations" file="server/statuses.ts" symbol="adminApi,url,put" />
 
 - **Адрес.** Открыты только пути, которые начинаются с `/api/shared/v1/`, например `https://api.pachca.com/api/shared/v1/users/12/status`. Другие хосты Пачки в `fetch` не объявляются.

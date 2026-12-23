@@ -350,3 +350,11 @@ hideTableOfContents: true
 - [Удаление OAuth-клиента коннектора](DELETE /apps/{id}/connectors/{name})
 
 <ModelSchema name="AppConnector" />
+
+## Подключённый бот приложения
+
+- [Список подключённых ботов приложения](GET /apps/{id}/bots)
+- [Подключение бота к приложению](PUT /apps/{id}/bots/{name})
+- [Отключение бота от приложения](DELETE /apps/{id}/bots/{name})
+
+<ModelSchema name="AppConnectedBot" />

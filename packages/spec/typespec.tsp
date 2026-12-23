@@ -541,7 +541,7 @@ enum ChatSubtype {
   version_conflict: "Текущая версия приложения не та, от которой сделана загрузка",
   consent_required: "Права, хосты или события приложения изменились, а загрузка не подтверждает их",
   sdk_outdated: "Приложение собрано на версии `@pachca/app-sdk`, которую платформа не принимает: причина и команда обновления — в `message`",  protocol_unsupported: "Платформа приложений не выполняет версию протокола сборки: принимаемые версии — в `payload.accepted`, проблема — в `payload.problems`",
-  manifest_invalid: "Объявления функций, подключения, коннекторы, `browser.ts` или `device.ts` не подходят: по проблеме на строку в `payload.problems`",
+  manifest_invalid: "Объявления функций, подключения, коннекторы, подключённые боты, `browser.ts` или `device.ts` не подходят: по проблеме на строку в `payload.problems`",
   artifact_invalid: "Сборка приложения не подходит (функции, схема, статика, исходники): по проблеме на строку в `payload.problems`",
   migration_blocked: "Данные приложения не подходят под схему новой версии: по проблеме на строку в `payload.problems`",
   quota_exceeded: "Превышена квота пространства на приложения: проблема — в `payload.problems`, квота, предел и занятое — в `payload.quota`, `payload.limit`, `payload.used`",  invalid_args: "Аргументы функции приложения не подходят под её схему или не JSON-объект",
@@ -761,7 +761,7 @@ enum ValidationErrorCode {
   @doc("Платформа приложений не выполняет версию протокола сборки: принимаемые версии — в `payload.accepted`, проблема — в `payload.problems`")
   protocol_unsupported: "protocol_unsupported",
 
-  @doc("Объявления функций, подключения, коннекторы, `browser.ts` или `device.ts` не подходят: по проблеме на строку в `payload.problems`")
+  @doc("Объявления функций, подключения, коннекторы, подключённые боты, `browser.ts` или `device.ts` не подходят: по проблеме на строку в `payload.problems`")
   manifest_invalid: "manifest_invalid",
 
   @doc("Сборка приложения не подходит (функции, схема, статика, исходники): по проблеме на строку в `payload.problems`")
@@ -883,6 +883,9 @@ enum ValidationErrorCode {
   video_call_finished: "Видеозвонок завершён",
   video_call_recording_ready: "Запись видеозвонка готова",
   exchange_disabled: "Отключена интеграция с Exchange",
+  embedded_app_bot_connected: "Бот подключён к приложению: приложение действует от его имени",
+  embedded_app_bot_disconnected: "Бот отключён от приложения",
+  embedded_app_bot_called: "Приложение обратилось к API от имени подключённого бота",
 })
 enum AuditEventKey {
   @doc("Пользователь успешно вошел в систему")
@@ -1079,6 +1082,15 @@ enum AuditEventKey {
 
   @doc("Отключена интеграция с Exchange")
   exchange_disabled: "exchange_disabled",
+
+  @doc("Бот подключён к приложению: приложение действует от его имени")
+  embedded_app_bot_connected: "embedded_app_bot_connected",
+
+  @doc("Бот отключён от приложения")
+  embedded_app_bot_disconnected: "embedded_app_bot_disconnected",
+
+  @doc("Приложение обратилось к API от имени подключённого бота")
+  embedded_app_bot_called: "embedded_app_bot_called",
 }
 
 @doc("Платформа мобильного приложения, в котором выполняется вход по QR-коду")
@@ -4453,6 +4465,36 @@ model BotResponse {
   @doc("Секрет клиента. Приходит один раз: при включении серверного клиента, при переходе на него и при ротации секрета.")
   @example("dGhpc19pc19ub3RfYV9yZWFsX3NlY3JldA")
   client_secret?: string;
+
+  @doc("Приложения Пачки, к которым подключён бот: они действуют от его имени. Приходит только в [Информации о боте](GET /bots/{id}) тому, кто может управлять токенами бота (`permissions.recreate_token`).")
+  connected_apps?: BotConnectedApp[];
+}
+
+@doc("Приложение Пачки, к которому подключён бот")
+model BotConnectedApp {
+  @doc("Идентификатор приложения")
+  @example("k3x9q2m7a1bz")
+  app_id: string;
+
+  @doc("Название приложения")
+  @example("Заметки команды")
+  app_name: string;
+
+  @doc("Имя бота в коде приложения. По `app_id` и этому имени связь отключает метод [Отключение бота от приложения](DELETE /apps/{id}/bots/{name}).")
+  @example("reporter")
+  name: string;
+
+  @doc("Права, с которыми приложение действует от имени бота")
+  @example(#["messages:create"])
+  scopes: string[];
+
+  @doc("Функции текущей версии приложения, которые перестанут работать, если отключить бота")
+  @example(#["reports.send"])
+  functions: string[];
+
+  @doc("Дата и время подключения (ISO-8601, UTC+0) в формате YYYY-MM-DDThh:mm:ss.sssZ")
+  @example(utcDateTime.fromISO("2026-12-23T08:00:00.000Z"))
+  connected_at: utcDateTime;
 }
 
 @doc("Параметры бота в ответах методов самого бота")
@@ -5207,6 +5249,60 @@ model AuditLoginGrantDevice {
   app_version?: string;
 }
 
+@doc("При: embedded_app_bot_connected")
+model AuditDetailsAppBotConnected {
+  @doc("Идентификатор приложения, к которому подключён бот")
+  app_id: string;
+  @doc("Название приложения")
+  app_name: string;
+  @doc("Имя, под которым бот объявлен в коде приложения")
+  connection: string;
+  @doc("Права, с которыми приложение действует от имени бота")
+  scopes: string[];
+  @doc("Идентификатор токена, который выпущен приложению")
+  access_token_id: int32;
+  @doc("Токен в маскированном виде: первые и последние символы. Нет, если значение недоступно.")
+  access_token_preview?: string;
+  @doc("Идентификатор бота, который был подключён под этим именем раньше. Нет, если имя было свободно.")
+  previous_bot_id?: int32;
+}
+
+@doc("При: embedded_app_bot_disconnected")
+model AuditDetailsAppBotDisconnected {
+  @doc("Идентификатор приложения, от которого отключён бот")
+  app_id: string;
+  @doc("Название приложения")
+  app_name: string;
+  @doc("Имя, под которым бот был объявлен в коде приложения")
+  connection: string;
+  @doc("Права, с которыми приложение действовало от имени бота")
+  scopes: string[];
+  @doc("Идентификатор отозванного токена")
+  access_token_id: int32;
+  @doc("Отозванный токен в маскированном виде: первые и последние символы. Нет, если значение недоступно.")
+  access_token_preview?: string;
+  @doc("Причина: `manual` — бота отключил сотрудник, `version` — в загруженной версии приложения этого бота больше нет, `bot_deleted` — бота удалили, `app_deleted` — приложение удалили. Когда бота подключили заново или заменили другим, приходит только `embedded_app_bot_connected`.")
+  reason: string;
+}
+
+@doc("При: embedded_app_bot_called")
+model AuditDetailsAppBotCalled {
+  @doc("Идентификатор приложения")
+  app_id: string;
+  @doc("Название приложения")
+  app_name: string;
+  @doc("Имя, под которым бот объявлен в коде приложения")
+  connection: string;
+  @doc("Функция приложения, которая сделала запрос, например `reports.send`")
+  function: string;
+  @doc("Метод API без идентификаторов, например `GET /chats/{id}`")
+  method: string;
+  @doc("Путь запроса с идентификаторами, например `/chats/334`. Не длиннее 255 символов, без параметров запроса.")
+  path: string;
+  @doc("Код ответа. Запросы, на которые API ответил отказом, тоже записываются.")
+  status: int32;
+}
+
 @doc("Дополнительные детали события аудита. Структура зависит от значения event_key.")
 union AuditEventDetailsUnion {
   AuditDetailsEmpty,
@@ -5244,6 +5340,9 @@ union AuditEventDetailsUnion {
   AuditDetailsLoginGrantCreated,
   AuditDetailsLoginGrantApproved,
   AuditDetailsLoginGrantDenied,
+  AuditDetailsAppBotConnected,
+  AuditDetailsAppBotDisconnected,
+  AuditDetailsAppBotCalled,
 }
 
 @doc("Событие аудита")
@@ -10017,6 +10116,8 @@ interface BotOperations {
 
 Токену со скоупом `bots:write` метод отвечает и без `bots:read`. Если у токена есть скоуп `bots:write` и вы можете управлять токенами бота (`permissions.recreate_token`), в `webhook` приходят адрес входящего вебхука `url`, секрет подписи `secret_token` и тело последнего запроса на входящий вебхук `last_request_body`.
 
+Тому, кто может управлять токенами бота, приходит и `connected_apps`: приложения Пачки, которые действуют от имени этого бота. Отключает бота от приложения метод [Отключение бота от приложения](DELETE /apps/{id}/bots/{name}).
+
 Перечень всех ботов пространства, включая чужих, доступен владельцу пространства на тарифе «Корпорация» — [Список ботов пространства](GET /company/bots).
 """)
   @route("/bots/{id}")
@@ -10080,6 +10181,16 @@ interface BotOperations {
             recreate_token: true,
             destroy: true,
           },
+          connected_apps: #[
+            #{
+              app_id: "k3x9q2m7a1bz",
+              app_name: "Заметки команды",
+              name: "reporter",
+              scopes: #["messages:create"],
+              functions: #["reports.send"],
+              connected_at: utcDateTime.fromISO("2026-12-23T08:00:00.000Z"),
+            },
+          ],
         },
       },
     },
@@ -11689,7 +11800,7 @@ model AppVersionRequest {
 
 @doc("Вид записи в списке прав приложения")
 @extension("x-enum-descriptions", #{
-  bot: "Право бота приложения",
+  bot: "Право бота приложения или подключённого бота",
   user: "Право от имени пользователя",
   event: "Событие Пачки, на которое подписан бот",
   net: "Сеть и устройства: хост запросов, хост фронта, вебхук, ключ внешнего сервиса, коннектор, прокси, камера, микрофон или геолокация",
@@ -11713,7 +11824,7 @@ model AppPermissionItem {
   @example("Отправка сообщений")
   text: string;
 
-  @doc("Скоуп, хост или событие. У хоста фронта, вебхука и ключа с приставкой `browser:`, `webhook:` или `secret:`, у устройства, коннектора и прокси `device:`, `connector:` или `proxy:`.")
+  @doc("Скоуп, хост или событие. У хоста фронта, вебхука и ключа с приставкой `browser:`, `webhook:` или `secret:`, у устройства, коннектора и прокси `device:`, `connector:` или `proxy:`. У права подключённого бота с приставкой `bot:` и именем бота, например `bot:reporter:messages:create`.")
   @example("messages:create")
   scope?: string;
 
@@ -11797,6 +11908,10 @@ model AppEntryRights {
   @doc("Скоупы от имени пользователя")
   @example(#["chats:read"])
   user?: string[];
+
+  @doc("Скоупы подключённых ботов: имя бота в коде приложения, двоеточие и скоуп")
+  @example(#["reporter:messages:create"])
+  `as`?: string[];
 
   @doc("Хосты внешней сети")
   @example(#["api.crm.ru"])
@@ -12110,6 +12225,99 @@ model AppConnectorRequest {
   client_secret: string;
 }
 
+@doc("Состояние связи приложения с подключённым ботом")
+@extension("x-enum-descriptions", #{
+  not_connected: "Бот не подключён: вызовы от его имени отвечают ошибкой `bot_not_connected`",
+  connected: "Бот подключён, прав хватает",
+  scopes_missing: "Бот подключён, но код приложения просит больше прав, чем он отдал: вызовы, которым их не хватает, отвечают ошибкой `bot_scope_missing`",
+})
+enum AppConnectedBotStatus {
+  @doc("Бот не подключён: вызовы от его имени отвечают ошибкой `bot_not_connected`")
+  not_connected: "not_connected",
+
+  @doc("Бот подключён, прав хватает")
+  connected: "connected",
+
+  @doc("Бот подключён, но код приложения просит больше прав, чем он отдал: вызовы, которым их не хватает, отвечают ошибкой `bot_scope_missing`")
+  scopes_missing: "scopes_missing",
+}
+
+@doc("Бот, который подключён к приложению")
+model AppConnectedBotInfo {
+  @doc("Идентификатор бота")
+  @example(1234)
+  id: int32;
+
+  @doc("Имя бота")
+  @example("Отчёты")
+  name: string;
+
+  @doc("Бот приостановлен. Он остаётся подключённым, но запросы от его имени получают `403` с кодом `access_denied`, пока бота не вернут.")
+  @example(false)
+  suspended: boolean;
+}
+
+@doc("Подключённый бот приложения: бот пространства, от имени которого действуют функции приложения")
+model AppConnectedBot {
+  @doc("Имя бота в коде приложения: `name` из `bot()`")
+  @example("reporter")
+  name: string;
+
+  @doc("Права, которые код текущей версии просит у бота. Пустой список у бота, которого подключили до загрузки версии, где он объявлен.")
+  @example(#["chats:read", "messages:create"])
+  scopes: string[];
+
+  @doc("Функции текущей версии, которые действуют от имени этого бота. Без него они отвечают ошибкой `bot_not_connected`.")
+  @example(#["reports.send"])
+  functions: string[];
+
+  @doc("Состояние связи")
+  @example(AppConnectedBotStatus.scopes_missing)
+  status: AppConnectedBotStatus;
+
+  @doc("Подключённый бот. `null`, если бот не подключён, его удалили или доступ приложения отозвали.")
+  bot: AppConnectedBotInfo | null;
+
+  @doc("Права, с которыми приложение действует от имени бота сейчас. Их бот отдал при подключении.")
+  @example(#["messages:create"])
+  granted_scopes: string[];
+
+  @doc("Права, которые код просит, а бот не отдал. Чтобы отдать их, бота подключают заново.")
+  @example(#["chats:read"])
+  missing_scopes: string[];
+
+  @doc("Идентификатор сотрудника, который подключил бота. `null`, если бот не подключён.")
+  @example(12)
+  connected_by_id: int32 | null;
+
+  @doc("Дата и время подключения (ISO-8601, UTC+0) в формате YYYY-MM-DDThh:mm:ss.sssZ. `null`, если бот не подключён.")
+  @example(utcDateTime.fromISO("2026-12-23T08:00:00.000Z"))
+  connected_at: utcDateTime | null;
+
+  @doc("Дата и время последнего запроса приложения от имени бота (ISO-8601, UTC+0) в формате YYYY-MM-DDThh:mm:ss.sssZ. `null`, если запросов не было или бот не подключён. Обновляется не чаще раза в минуту, поэтому может отставать.")
+  @example(utcDateTime.fromISO("2026-12-23T09:30:00.000Z"))
+  last_used_at: utcDateTime | null;
+
+  @doc("Функция приложения, которая сделала последний запрос. `null`, если запросов не было или бот не подключён.")
+  @example("reports.send")
+  last_function: string | null;
+
+  @doc("Метод API последнего запроса без идентификаторов, например `GET /chats/{id}`. `null`, если запросов не было или бот не подключён.")
+  @example("POST /messages")
+  last_method: string | null;
+}
+
+@doc("Запрос на подключение бота к приложению")
+model AppConnectedBotRequest {
+  @doc("Идентификатор бота пространства")
+  @example(1234)
+  bot_id: int32;
+
+  @doc("Права, которые бот отдаёт приложению, хотя бы одно. Приложению нужны те, что код просит у этого бота в `bot()`: права текущей версии в `scopes` из [Списка подключённых ботов приложения](GET /apps/{id}/bots).")
+  @example(#["chats:read", "messages:create"])
+  scopes: string[];
+}
+
 @route("/apps")
 @tag("Apps")
 interface AppOperations {
@@ -12333,11 +12541,11 @@ interface AppOperations {
 
 Загружает сборку приложения, и она сразу становится текущей версией. Сборку и запрос собирает команда `npx pachca-app ship` из папки приложения (пакет `@pachca/app-sdk`).
 
-Платформа приложений проверяет сборку, версию SDK, изменения прав и схему базы на существующих данных. Бот приложения получает права и подписку на события из объявлений функций версии.
+Платформа приложений проверяет сборку, версию SDK, изменения прав и схему базы на существующих данных. Бот приложения получает права и подписку на события из объявлений функций версии. Бот пространства, от имени которого приложение действовало раньше и которого в новой версии нет, теряет с ним связь. Если права бота в коде поменялись, у связи остаются прежние, а новые выдаёт команда `npx pachca-app bot connect`. Команда `ship` не загружает новую версию приложения, пока боту не хватает прав.
 
 Ответ `409` ничего не загружает. Код `version_conflict`: текущая версия не `base_version`, приложение загрузили из другой папки, номер текущей версии в `payload.version`. Код `consent_required`: это первая версия или изменились права, хосты или события (версии протокола и SDK не в счёт), а `approve` не равен отпечатку прав этой сборки, подробности в `payload` (`AppConsentRequired`): хэш в `hash`, права, хосты и события с пометками об изменениях в `items`, точки входа с правами по всей цепочке вызовов в `entries`, их изменения от текущей версии в `diff`, изменения базы в `migrations`. Код `sdk_outdated`: сборка без версии SDK или на версии ниже минимальной, которую принимает платформа, причина и команда обновления в `message`. Код `protocol_unsupported`: платформа не выполняет версию протокола сборки, принимаемые версии в `payload.accepted`.
 
-Ответ `422` тоже ничего не загружает, проблемы в `payload.problems` по строке на проблему. Код `manifest_invalid`: объявления функций, ключей внешних сервисов и коннекторов, `browser.ts` или `device.ts`. Код `artifact_invalid`: сборка (функции, схема, статика, исходники). Код `migration_blocked`: данные приложения не подходят под схему новой версии, их сначала приводят мутацией. Код `quota_exceeded`: квота пространства на приложения или вебхуки, квота, предел и занятое в `payload.quota`, `payload.limit`, `payload.used`. Ошибка в самом запросе тоже `422`: без `code` с кодом `blank`, `base_version` не целое число от 0 или права, которые приложениям не выдаются, с кодом `invalid`. Тело больше 32 МБ отвечает `413` с кодом `too_long`.
+Ответ `422` тоже ничего не загружает, проблемы в `payload.problems` по строке на проблему. Код `manifest_invalid`: объявления функций, ключей внешних сервисов, коннекторов и ботов пространства, `browser.ts` или `device.ts`. Код `artifact_invalid`: сборка (функции, схема, статика, исходники). Код `migration_blocked`: данные приложения не подходят под схему новой версии, их сначала приводят мутацией. Код `quota_exceeded`: квота пространства на приложения или вебхуки, квота, предел и занятое в `payload.quota`, `payload.limit`, `payload.used`. Ошибка в самом запросе тоже `422`: без `code` с кодом `blank`, `base_version` не целое число от 0 или права, которые приложениям не выдаются, с кодом `invalid`. Тело больше 32 МБ отвечает `413` с кодом `too_long`.
 
 Если ответ не пришёл (таймаут, обрыв) или пришёл `502`, повторите ту же загрузку: та же сборка от того же `base_version` отвечает уже загруженной версией, а не `version_conflict`. С `force` повтор создаёт ещё одну версию.
 
@@ -12921,6 +13129,142 @@ Client id и секрет клиента метод не возвращает. �
     @body body: ApiError;
   } | {
     @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+    roles: #["owner", "admin"],
+  })
+  @doc("""
+Список подключённых ботов приложения
+
+Боты, которых объявляет код текущей версии (`bot()`), и состояние их связи с приложением. Здесь же боты, которых подключили до загрузки версии, где они объявлены. От имени подключённого бота функции приложения пишут в чаты и читают данные, как сам бот, в пределах прав из `granted_scopes`. Бота подключает метод [Подключение бота к приложению](PUT /apps/{id}/bots/{name}).
+
+Пустой список, если код ботов не объявляет и никого не подключили. У проверочной копии связи свои: бот, подключённый к рабочему приложению, к копии не подключён.
+
+Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @route("/{id}/bots")
+  @get
+  listAppBots(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppConnectedBot[]>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("""
+Подключение бота к приложению
+
+Разрешает функциям приложения действовать от имени бота пространства с правами из `scopes`. Токену нужны два скоупа, `apps:write` и `bots:write`. Токен самого бота для этого не нужен, а его собственные токены и вебхук продолжают работать. Если под этим именем уже подключён бот, новый его заменяет, а прежний доступ отзывается. Так же дают недостающие права: подключают того же бота ещё раз.
+
+Подключить бота может его создатель, а другой администратор или владелец, только если создатель разрешил администраторам менять бота: иначе метод отвечает `403`. Подходит действующий бот этого пространства, кроме системных ботов и ботов приложений. Писать бот будет только в чаты, где он состоит. Нажатия кнопок в его сообщениях и другие события приходят самому боту, а не приложению.
+
+Приложение получает ровно те права, что в `scopes`. С текущей версией они не сверяются, поэтому бота подключают и до загрузки версии, которая объявит его или попросит у него больше прав. Функция всё равно может только то, что объявила. `scopes` пустой или с правом, которое приложениям не выдаётся, имя не из `[a-z][a-z0-9-]*` или длиннее 32 символов, `bot_id` не подходит или у приложения нет своего бота: метод отвечает `422` с кодом `invalid`, причина в тексте ошибки, и ничего не меняется. Если платформа приложений не ответила, метод отвечает `502`: повторите подключение, до этого бот может не работать.
+
+Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @extension("x-mcp-skip", "Lets the app act as another bot of the workspace: a person who may manage that bot decides it and names the bot. `npx pachca-app bot connect` shows the bot and the scopes and does it.")
+  @route("/{id}/bots/{name}")
+  @put
+  connectAppBot(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+
+    @doc("Имя бота в коде приложения: `name` из [Списка подключённых ботов приложения](GET /apps/{id}/bots)")
+    @extension("example", "reporter")
+    @path name: string,
+
+    @body request: AppConnectedBotRequest
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppConnectedBot>;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("""
+Отключение бота от приложения
+
+Отзывает доступ приложения к боту: функции больше не действуют от его имени и получают ошибку `bot_not_connected`. Какие это функции, показывает `functions` в [Списке подключённых ботов приложения](GET /apps/{id}/bots). Сам бот, его токены и вебхук не меняются. Отключает и бота, которого в коде приложения уже нет.
+
+Отключить бота может каждая из двух сторон. Тому, кто управляет приложением, нужен скоуп `apps:write`. Тому, кто может управлять токенами бота (`permissions.recreate_token`), достаточно скоупа `bots:write`, а id приложения и имя бота в его коде приходят в `connected_apps` метода [Информация о боте](GET /bots/{id}).
+
+Повтор отвечает `204`. Тому, кто управляет приложением, так же отвечает и имя, под которым никого не подключали. А тому, кто управляет только ботом и чей бот под этим именем подключён не был, метод отвечает `404`, если под ним никого нет, и `403`, если подключён чужой бот. Имя не из `[a-z][a-z0-9-]*` или длиннее 32 символов отвечает `422` с кодом `invalid`.
+
+Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @extension("x-mcp-skip", "Stops everything the app does as this bot, and connecting it again takes a person who may manage the bot. A person does it: `npx pachca-app bot disconnect`.")
+  @route("/{id}/bots/{name}")
+  @delete
+  disconnectAppBot(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+
+    @doc("Имя бота в коде приложения")
+    @extension("example", "reporter")
+    @path name: string
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
     @body body: ApiError;
   };
 }

@@ -9,7 +9,7 @@ export const SETUP = [
   'Команды pachca-app работают через CLI Пачки и его вход:',
   `  ${INSTALL}`,
   `  ${LOGIN}           владелец или администратор пространства`,
-  'Без браузера (агент, CI) CLI берёт токен из PACHCA_TOKEN: токен со скоупами apps:read и apps:write.',
+  'Без браузера (агент, CI) CLI берёт токен из PACHCA_TOKEN: токен со скоупами apps:read и apps:write, для bot connect ещё bots:write.',
 ].join('\n');
 
 /** Что не так с версией CLI Пачки по выводу `pachca --version`, или `undefined`. */

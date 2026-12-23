@@ -1,9 +1,10 @@
-import { AppError, audience, connection, connector, v } from "@pachca/app-sdk/server";
+import { AppError, audience, bot, connection, connector, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, internalAction, internalMutation, internalQuery, job, mutation, pachcaEvent, query, webhook } from "../_generated/server";
 export const editors = audience({ name: "Редакторы списков", docs: "Кто добавляет пункты в списки" });
 const api = connection({ host: "api.example.com", secret: "API_KEY", header: "Authorization", prefix: "Bearer " });
 const tracker = connector({ name: "tracker", hosts: ["tracker.example.com", "api.tracker.example.com"], scopes: ["issues:read", "projects:read"] });
+export const reports = bot({ name: "reporter", scopes: ["messages:create", "chats:read"] });
 
 export const list = query({
   docs: "Пункты списка по отметке, по порядку",
@@ -84,6 +85,19 @@ export const share = action({
     await ctx.pachca.bot.messages.createMessage({ body: { message: { entityId: args.chat, content: `Пунктов: ${n}` } } });
     await ctx.scheduler.runAfter(0, internal.items.tick, { n });
     return chats.data.length;
+  },
+});
+
+export const digest = action({
+  docs: "Пишет в чат от подключённого бота и возвращает название чата",
+  callers: { ui: true },
+  pachca: { as: { reporter: ["chats:read", "messages:create"] } },
+  args: { chat: v.number() },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const chat = await ctx.pachca.as(reports).chats.getChat({ path: { id: args.chat } });
+    await ctx.pachca.as(reports).messages.createMessage({ body: { message: { entityId: args.chat, content: "Сводка готова" } } });
+    return chat.data.name;
   },
 });
 

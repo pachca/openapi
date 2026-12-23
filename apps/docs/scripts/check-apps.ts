@@ -120,13 +120,15 @@ function commandsIn(text: string, at: string) {
 }
 
 function ctxIn(codeText: string, at: string) {
-  for (const m of codeText.matchAll(
+  // `ctx.pachca.as(reporter)` has the same methods as `ctx.pachca.bot`: the bot in the brackets does not matter here
+  const plain = codeText.replace(/\bctx\.pachca\.as\([^)]*\)/g, 'ctx.pachca.as');
+  for (const m of plain.matchAll(
     /\bctx\.([A-Za-z]+)(?:\??\.([A-Za-z]+))?(?:\.([A-Za-z]+))?(?:\.([A-Za-z]+))?/g
   )) {
     const [, top, second, third, fourth] = m;
     if (!ctxTop.has(top)) errors.push(`${at}: в ctx нет ${top}`);
     else if (top === 'pachca') {
-      if (second && second !== 'bot' && second !== 'user')
+      if (second && !['bot', 'user', 'as'].includes(second))
         errors.push(`${at}: в ctx.pachca нет ${second}`);
       else if (third && fourth && !(`${third}.${fourth}` in ops)) {
         errors.push(`${at}: метода ${third}.${fourth} нет в ctx.pachca`);

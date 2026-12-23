@@ -7,8 +7,11 @@
 commands:
   check:
     usage: npx pachca-app check [--mode <режим>]
-    text: Проверяет типы, объявления функций, подключения, `browser.ts` и `device.ts`, импорты, связь обращений к `ctx` с объявлениями. Ничего не загружает
-    flags: [mode]
+    text: Проверяет типы, объявления функций, подключения, `browser.ts` и `device.ts`, импорты, связь обращений к `ctx` с объявлениями. Ничего не загружает. Если есть подключённые боты и вход в CLI Пачки, сравнивает их объявленные права с выданными и говорит, каких ботов ещё не подключили
+    flags: [mode, app, profile]
+    flagText:
+      app: Приложение, у которого посмотреть связи подключённых ботов. Без флага приложение этой папки
+      profile: Профиль CLI Пачки, от имени которого смотреть связи подключённых ботов
   build:
     usage: npx pachca-app build [--mode <режим>]
     text: Проверяет и собирает приложение в `dist`. Ничего не загружает
@@ -51,6 +54,15 @@ commands:
       npx pachca-app connector rm <ИМЯ>
     text: Задаёт, перечисляет и удаляет OAuth-клиент коннекторов, через которые сотрудники входят во внешние сервисы
     flags: [authorize-url, token-url, client-id, mode, app, profile]
+  bot:
+    usage: |-
+      npx pachca-app bot list
+      npx pachca-app bot connect <ИМЯ> --bot <id> [--scopes <права>]
+      npx pachca-app bot disconnect <ИМЯ> [--bot <id>] [--force]
+    text: Показывает, подключает и отключает ботов пространства, от имени которых действует приложение
+    flags: [bot, scopes, force, mode, app, profile]
+    flagText:
+      force: 'Отключить без вопроса. Человек увидел, какие функции перестанут работать, и согласился'
   edit:
     usage: npx pachca-app edit [--name <название>] [--icon <эмодзи>] [--listed | --no-listed]
     text: Меняет название, иконку и показ в списке приложений без новой версии. Кто открывает приложение, задают командой `pachca apps update-access`
@@ -71,6 +83,8 @@ flags:
   authorize-url: Адрес страницы входа сервиса (authorize URL). Без флага команда спросит
   token-url: Адрес обмена кода на токен (token URL). Без флага команда спросит
   client-id: Client ID OAuth-клиента, созданного в сервисе. Без флага команда спросит
+  bot: 'Id бота пространства, которого подключить. Id своих ботов показывает `pachca bots list`'
+  scopes: 'Права, которые человек увидел и подтвердил, через запятую. С флагом `bot connect` не спрашивает. Готовую команду печатают `check`, `ship` и сам `bot connect`'
   profile: Профиль CLI Пачки, от имени которого выполняется команда
   'n': Сколько записей показать, от 1 до 200. Без флага 50
   follow: Ждать новых записей
@@ -98,6 +112,8 @@ flagValues:
   authorize-url: адрес
   token-url: адрес
   client-id: id
+  bot: id
+  scopes: права
   profile: профиль
   'n': число
   approve-consent-screen: согласие
@@ -117,8 +133,8 @@ exitCodes:
     }
   4:
     {
-      text: 'Нужно согласие человека, версия не загружена',
-      todo: Показать список человеку и после его согласия выполнить команду из вывода,
+      text: 'Нужно согласие человека, версия не загружена, связь с ботом прежняя',
+      todo: Показать вывод человеку и после его согласия выполнить команду из вывода,
     }
   5:
     {
@@ -143,7 +159,7 @@ declarations:
   audiences: 'Аудитории приложения (экспорты `audience()`), которым открыта функция. Без него функцию вызывает каждый, кто видит приложение'
   db: 'Таблицы, которые функция читает (`read`) и пишет (`write`)'
   files: 'Файлы приложения: `"read"` адреса и описания, `"write"` ещё загрузка и удаление'
-  pachca: 'Скоупы API Пачки: от бота (`bot`) и от имени сотрудника (`user`)'
+  pachca: 'Скоупы API Пачки: от бота приложения (`bot`), от имени сотрудника (`user`) и от подключённых ботов (`as`)'
   fetch: 'Внешние хосты, подключения с ключом и коннекторы (вход сотрудника), куда функция ходит через `ctx.fetch`'
   calls: 'Функции, которые эта вызывает или ставит в очередь: `"модуль.функция"`'
 
@@ -230,6 +246,7 @@ ctx:
   fetch: Запрос к внешнему сервису
   pachca.bot: API Пачки от бота приложения
   pachca.user: API Пачки от имени сотрудника
+  pachca.as: 'API Пачки от подключённого бота, `ctx.pachca.as(reporter)`'
   runQuery: Вызвать запрос
   runMutation: Вызвать мутацию
 
@@ -575,7 +592,19 @@ errors:
         {
           status: 403,
           when: Скоупа нет в объявлении функции,
-          todo: 'Добавить скоуп в `pachca.bot` или `pachca.user` функции',
+          todo: 'Добавить скоуп в `pachca.bot`, `pachca.user` или `pachca.as` функции',
+        }
+      bot_not_connected:
+        {
+          status: 409,
+          when: Подключённого бота не подключили или отключили,
+          todo: 'Подключить его командой `npx pachca-app bot connect` или в настройках приложения, вкладка «Боты»',
+        }
+      bot_scope_missing:
+        {
+          status: 403,
+          when: 'Подключённый бот подключён без этого права, оно появилось в коде позже',
+          todo: 'Подключить его заново командой `npx pachca-app bot connect` или в настройках приложения, вкладка «Боты»',
         }
       response_too_large:
         {
@@ -625,7 +654,7 @@ errors:
       manifest_invalid:
         {
           status: 422,
-          when: 'Объявления функций, подключения, коннекторы, `browser.ts` или `device.ts`',
+          when: 'Объявления функций, подключения, коннекторы, подключённые боты, `browser.ts` или `device.ts`',
           todo: 'Исправить объявления и проверить `npx pachca-app check`',
         }
       artifact_invalid:
@@ -776,6 +805,7 @@ exports:
         defineTable,
         connection,
         connector,
+        bot,
         audience,
         doc,
         AppError,
@@ -808,6 +838,7 @@ exports:
         ConnectionInput,
         ConnectionPlace,
         ConnectorInput,
+        BotInput,
         WebhookRequest,
         WebhookVerifyRequest,
         WebhookVerifyReply,
@@ -890,6 +921,7 @@ exports:
       ScopeOf: типы ctx.pachca
       Connection: значение connection(), пишут через connection
       Connector: значение connector(), пишут через connector
+      ConnectedBot: значение bot(), пишут через bot
       CtxDecl: типы Ctx, пишут через Ctx
       BaseCtx: части ctx, их собирает FnCtx
       DbCtx: части ctx, их собирает FnCtx

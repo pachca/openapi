@@ -1383,6 +1383,7 @@ export const COMPACT_OMIT: Record<string, Array<{ fields: string[]; why: string 
       fields: ['oauth_client', 'promo', 'permissions', 'client_secret'],
       why: 'Authorization, the catalog page and what the caller may do with the bot; client_secret comes only once anyway.',
     },
+    { fields: ['connected_apps'], why: 'The apps that act as the bot come only from get_bot.' },
   ],
   CompanyBotResponse: [
     { fields: ['oauth_client'], why: 'Authorization settings, read when they are the question.' },

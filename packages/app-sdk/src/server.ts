@@ -6,13 +6,13 @@ export type * from "./widgets.js";
 
 import type { WebhookSignature } from "./webhooks.js";
 import type { WidgetResult } from "./widgets.js";
-import type { PachcaClientOf, SideFilesOf } from "./pachca.js";
+import type { PachcaClientOf, PachcaSide, SideFilesOf } from "./pachca.js";
 import type {
-  Audiences, BackgroundFetchEntry, Callers, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
+  Audiences, BackgroundFetchEntry, Callers, ConnectedBot, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
 } from "./rights.js";
 export type { CustomWebhookSignature, KnownWebhookSignature, WebhookService, WebhookSignature, WebhookTimestamp } from "./webhooks.js";
 export {
-  audience, connection, connector, type Audience, type Audiences, type Callers, type Connection, type ConnectionInput, type ConnectionPlace,
+  audience, bot, connection, connector, type Audience, type Audiences, type BotInput, type Callers, type ConnectedBot, type Connection, type ConnectionInput, type ConnectionPlace,
   type Connector, type ConnectorInput, type DbDecl, type Declarations, type FetchEntry, type FetchInit, type FetchResponse, type FetchUrl, type FilesDecl, type PachcaDecl,
   type Role, type ScopeOf,
 } from "./rights.js";
@@ -520,19 +520,36 @@ export type FetchCtx<F> =
   Present<HostOf<F>> extends false ? {} : { readonly fetch: (url: FetchUrl<HostOf<F>>, init?: FetchInit) => Promise<FetchResponse> };
 
 /**
- * `ctx.pachca` по `pachca`: `bot` от бота приложения, `user` от имени пользователя (после его согласия). Методы и типы из
- * открытой спецификации, поля в camelCase, аргументы как в API (`{ path, query, body }`), ответ целиком (`{ data }`, у
+ * `ctx.pachca` по `pachca`: `bot` от бота приложения, `user` от имени пользователя (после его согласия), `as(reporter)` от
+ * подключённого бота из `pachca.as`. Методы и типы из открытой спецификации, поля в camelCase, аргументы как в API (`{ path, query, body }`), ответ целиком (`{ data }`, у
  * списков `{ data, meta }`). Метод без скоупа в объявлении не компилируется. Ошибка Пачки это `PachcaError`.
  * `stub`: метод без скоупа остаётся заглушкой с подсказкой, `pick`: его нет (для хелперов, `Ctx<…>`).
  */
 export type PachcaCtx<Api, P, Mode extends "stub" | "pick" = "stub", Fl = never> =
-  Present<ListOf<P, "bot"> | ListOf<P, "user">> extends false
+  Present<ListOf<P, "bot"> | ListOf<P, "user"> | BotNames<P>> extends false
     ? {}
     : {
         readonly pachca: (Present<ListOf<P, "bot">> extends true ? { readonly bot: Side<Api, ListOf<P, "bot">, "bot", Mode, Fl> } : {}) &
-          (Present<ListOf<P, "user">> extends true ? { readonly user: Side<Api, ListOf<P, "user"> | "profile:read", "user", Mode, Fl> } : {});
+          (Present<ListOf<P, "user">> extends true ? { readonly user: Side<Api, ListOf<P, "user"> | "profile:read", "user", Mode, Fl> } : {}) &
+          (Present<BotNames<P>> extends true ? { readonly as: AsOf<Api, P, Mode, Fl> } : {});
       };
-type Side<Api, Sc extends string, S extends "bot" | "user", Mode extends "stub" | "pick", Fl> = PachcaClientOf<Api, Sc, S, Mode, Fl> & SideFilesOf<Sc, S, Mode, Fl>;
+/** Подключённые боты из `pachca.as` и их скоупы. */
+type BotScopes<P> = P extends { readonly as: infer As } ? As : never;
+/** Имена этих ботов. Ключи берутся внутри условия: без `as` это `never`, а `keyof never` дал бы любую строку. */
+type BotNames<P> = P extends { readonly as: infer As } ? keyof As & string : never;
+/**
+ * `ctx.pachca.as`: по перегрузке на каждого бота из `pachca.as`. Перегрузки, а не одна функция с параметром типа, чтобы `ctx`
+ * функции с двумя ботами подходил хелперу, которому нужен один. Последняя перегрузка ничего не принимает: её текст
+ * говорит, какого бота добавить в объявление.
+ */
+type AsOf<Api, P, Mode extends "stub" | "pick", Fl> = AllOf<
+  { [N in BotNames<P>]: (bot: ConnectedBot<N>) => Side<Api, ListOf<BotScopes<P>, N>, `as.${N}`, Mode, Fl> }[BotNames<P>]
+> &
+  (Mode extends "stub" ? <const N extends string>(bot: ConnectedBot<N> & BotRequired<N>) => never : {});
+type BotRequired<N extends string> = { readonly botRequired: `добавьте pachca.as.${N} в объявление функции` };
+/** Пересечение вариантов объединения. */
+type AllOf<U> = (U extends unknown ? (u: U) => void : never) extends (u: infer I) => void ? I : never;
+type Side<Api, Sc extends string, S extends PachcaSide, Mode extends "stub" | "pick", Fl> = PachcaClientOf<Api, Sc, S, Mode, Fl> & SideFilesOf<Sc, S, Mode, Fl>;
 
 /** Объявления, которые сужают `ctx`. */
 export interface CtxDecl {
@@ -571,6 +588,8 @@ type BackgroundCaps<Pub extends boolean> = { db: "none"; run: "all"; pachca: "bo
 
 /** Скоупы для объявления: методы API Пачки и файловые методы платформы (`uploadFile`, `saveFile`). */
 type Scope<Api> = (ScopeOf<Api> & string) | "uploads:write" | "files:read";
+/** Скоупы подключённых ботов в объявлении: имя из `bot()` и часть его скоупов, которая нужна функции. */
+type BotsInput<Api> = { readonly [name: string]: readonly Scope<Api>[] };
 /** Какие `files` принимает вид: запрос только читает. */
 type FilesOf<K extends Caps> = K["db"] extends "read" ? "read" : FilesDecl;
 
@@ -596,9 +615,9 @@ type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
       : {}) &
   { files?: Fl } &
   (K["pachca"] extends "both"
-    ? { pachca?: P & { bot?: readonly Scope<Api>[]; user?: readonly Scope<Api>[] } }
+    ? { pachca?: P & { bot?: readonly Scope<Api>[]; user?: readonly Scope<Api>[]; as?: BotsInput<Api> } }
     : K["pachca"] extends "bot"
-      ? { pachca?: P & { bot?: readonly Scope<Api>[]; user?: never } }
+      ? { pachca?: P & { bot?: readonly Scope<Api>[]; user?: never; as?: BotsInput<Api> } }
       : {}) &
   (K["net"] extends true ? { fetch?: F } : {}) &
   (K["run"] extends "none" ? {} : { calls?: readonly C[] });

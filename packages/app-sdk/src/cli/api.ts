@@ -21,18 +21,26 @@ export class ApiError extends Error {
   }
 }
 
+/** У входа CLI Пачки нет права, которое нужно методу. */
+export class NoScope extends CliError {}
+
+export const apiUrl = (io: Io): string => (io.env.PACHCA_API_URL || DEFAULT_API).replace(/\/+$/, '');
+
+/** Настройки приложения в Пачке. С другим API адрес Пачки неизвестен. */
+export const settingsUrl = (a: Api, app: string) => (a.url === DEFAULT_API ? `https://app.pachca.com/integrations/apps/${encodeURIComponent(app)}` : undefined);
+
 export async function resolveApi(io: Io, flags: { profile?: string }): Promise<Api> {
   const r = await io.exec('pachca', ['--version']);
   if (r.missing) throw new CliError(`CLI Пачки не установлен.\n${SETUP}`);
   const outdated = outdatedCli(r.stdout);
   if (outdated) throw new CliError(outdated);
-  return { url: (io.env.PACHCA_API_URL || DEFAULT_API).replace(/\/+$/, ''), profile: flags.profile };
+  return { url: apiUrl(io), profile: flags.profile };
 }
 
 const BY_ROLE = `Приложениями управляют владелец и администраторы пространства. Войдите под ними: ${LOGIN}`;
 
 type CliErrorBody = {
-  error?: string; code?: number | null; type?: string; message?: string; field?: string; validation_code?: string; payload?: unknown;
+  error?: string; code?: number | null; type?: string; message?: string; field?: string; scope?: string; validation_code?: string; payload?: unknown;
   errors?: { field?: string; message: string; code?: string }[];
 };
 
@@ -62,6 +70,14 @@ export async function call<T>(io: Io, a: Api, method: string, path: string, body
 const NO_SECTION =
   'Если вы уже владелец или администратор и вошли заново, а прав всё ещё нет, значит, пространству не включён раздел «Приложения». Его включают по запросу на https://pachca.com/custom-apps';
 
+/** Подключённые боты приложения: здесь нужны не только права на приложения, а отказ может быть из-за самого бота. */
+const BOTS_PATH = /^\/apps\/[^/]+\/bots(?:\/|$)/;
+
+const botsScopeFix = (method: string, scope?: string) => {
+  const need = method === 'GET' ? 'apps:read' : method === 'PUT' ? 'apps:write и bots:write' : 'apps:write или bots:write';
+  return `${scope ? `У входа CLI Пачки нет права ${scope}. ` : ''}Для этой команды нужны права ${need}: войдите с ними (${LOGIN}) или назовите профиль, у которого они есть (--profile)`;
+};
+
 function toError(method: string, path: string, stderr: string): Error {
   const line = stderr.trim().split('\n').reverse().find((l) => l.startsWith('{'));
   let e: CliErrorBody = {};
@@ -74,7 +90,9 @@ function toError(method: string, path: string, stderr: string): Error {
   const status = typeof e.code === 'number' ? e.code : 0;
   const code = e.validation_code ?? e.errors?.[0]?.code;
   const auth = e.type === 'PACHCA_AUTH_ERROR' || e.type === 'PACHCA_SCOPE_ERROR' || status === 401 || status === 403;
-  if (auth && !code) {
+  const bots = BOTS_PATH.test(path);
+  if (bots && e.type === 'PACHCA_SCOPE_ERROR') return new NoScope(`${method} ${path}: ${text}. ${botsScopeFix(method, e.scope)}`);
+  if (auth && !code && !(bots && status === 403)) {
     const fix = e.message === 'role_forbidden'
       ? BY_ROLE
       : e.type === 'PACHCA_SCOPE_ERROR' || status === 403
@@ -83,7 +101,7 @@ function toError(method: string, path: string, stderr: string): Error {
     return new CliError(`${method} ${path}: ${text}. ${fix}\n${SETUP}`);
   }
   // not_authorized это отказ по роли: приложениями управляют только владелец и администраторы, у автора особых прав нет
-  if (status === 403 && code === 'not_authorized' && (path === '/apps' || path.startsWith('/apps/'))) {
+  if (status === 403 && code === 'not_authorized' && !bots && (path === '/apps' || path.startsWith('/apps/'))) {
     return new ApiError(`${method} ${path}: ${text}. ${BY_ROLE}`, status, code, e.payload, false, text);
   }
   const lost = e.type === 'PACHCA_TIMEOUT_ERROR' || e.type === 'PACHCA_NETWORK_ERROR' || status === 502 || status === 504;

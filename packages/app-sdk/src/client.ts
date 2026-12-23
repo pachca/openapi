@@ -109,22 +109,33 @@ async function call(t: PachcaTransport, row: PachcaOpRow, name: string, args: Ar
   return convert(r.data, toCamel, false, row.resultRecords);
 }
 
+/** Сторона `ctx.pachca`, как её называет платформа: бот приложения, сотрудник или подключённый бот по имени из `bot()`. */
+export type TransportSide = "bot" | "user" | `bot:${string}`;
+
 /**
  * Клиент одной стороны по таблице методов. До запроса проверяет то, что знает сборка: скоуп в объявлении функции и метод только
- * для бота. Роль пользователя и окончательно права проверяет Пачка по токену.
+ * для бота. Роль пользователя и окончательно права проверяет Пачка по токену. `app` это id приложения для команд в тексте отказа:
+ * без него команда ушла бы в рабочее приложение и из копии.
  */
-export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: readonly string[], files?: "read" | "write"): Record<string, unknown> {
+export function pachcaClient(t: PachcaTransport, side: TransportSide, scopes: readonly string[], files?: "read" | "write", app?: string): Record<string, unknown> {
+  const connected = side.startsWith("bot:") ? side.slice("bot:".length) : undefined;
+  // Как сторону пишут в коде и в объявлении функции
+  const at = connected === undefined ? `ctx.pachca.${side}` : `ctx.pachca.as(${connected})`;
+  const decl = connected === undefined ? `pachca.${side}` : `pachca.as.${connected}`;
   const granted = (scope: string) => scopes.includes(scope) || (side === "user" && scope === "profile:read" && scopes.length > 0);
   const sections: Record<string, Record<string, unknown>> = {};
   for (const [name, row] of Object.entries(ops)) {
     const [section, method] = name.split(".") as [string, string];
-    const label = `ctx.pachca.${side}.${name}`;
+    const label = `${at}.${name}`;
     (sections[section] ??= {})[method] = async (args?: Args) => {
       if (side === "user" && row.botOnly) throw refusal("bot_only", `${label}: метод доступен только боту, вызывайте ctx.pachca.bot.${name}`);
-      if (!granted(row.scope)) throw refusal("scope_missing", `${label}: добавьте "${row.scope}" в pachca.${side} объявления функции`);
+      if (!granted(row.scope)) throw refusal("scope_missing", `${label}: добавьте "${row.scope}" в ${decl} объявления функции`);
       return call(t, row, label, args, files).catch((e: unknown) => {
         if (e instanceof PachcaError && e.code === "insufficient_scope") {
-          e.message = `${label}: у токена нет скоупа "${row.scope}". Он нужен в pachca.${side} объявления функции, права токену выдаёт загрузка версии`;
+          e.message =
+            connected === undefined
+              ? `${label}: у токена нет скоупа "${row.scope}". Он нужен в ${decl} объявления функции, права токену выдаёт загрузка версии`
+              : `${label}: у подключённого бота ${connected} нет скоупа "${row.scope}". Подключите бота заново: npx pachca-app bot connect ${connected} --bot <id>${app ? ` --app ${app}` : ""}`;
         }
         throw e;
       });
@@ -140,17 +151,17 @@ export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: r
   const scoped =
     <A, R>(method: string, scope: string, fn: (a: A) => Promise<R>) =>
     (a: A) =>
-      granted(scope) ? fn(a) : Promise.reject(refusal("scope_missing", `ctx.pachca.${side}.${method}: добавьте "${scope}" в pachca.${side} объявления функции`));
+      granted(scope) ? fn(a) : Promise.reject(refusal("scope_missing", `${at}.${method}: добавьте "${scope}" в ${decl} объявления функции`));
   // Файл приложения: uuid в uploadFile читает его, saveFile пишет новый. Без files в объявлении отказ, как у ctx.files
   const upload = viaPlatform(t.uploadFile);
   const save = viaPlatform(t.saveFile);
   return {
     ...sections,
     uploadFile: scoped("uploadFile", "uploads:write", (file: PachcaFileInput) =>
-      typeof file === "string" && !files ? Promise.reject(undeclared(`ctx.pachca.${side}.uploadFile`, "файлов приложения", 'files: "read"')) : upload(file)
+      typeof file === "string" && !files ? Promise.reject(undeclared(`${at}.uploadFile`, "файлов приложения", 'files: "read"')) : upload(file)
     ),
     saveFile: scoped("saveFile", "files:read", (a: Parameters<PachcaTransport["saveFile"]>[0]) =>
-      files !== "write" ? Promise.reject(undeclared(`ctx.pachca.${side}.saveFile`, "записи файлов приложения", 'files: "write"')) : save(a)
+      files !== "write" ? Promise.reject(undeclared(`${at}.saveFile`, "записи файлов приложения", 'files: "write"')) : save(a)
     ),
   };
 }
@@ -160,13 +171,13 @@ interface Declared {
   kind?: string;
   db?: { read?: readonly string[]; write?: readonly string[] };
   files?: "read" | "write";
-  pachca?: { bot?: readonly string[]; user?: readonly string[] };
+  pachca?: { bot?: readonly string[]; user?: readonly string[]; as?: Readonly<Record<string, readonly string[]>> };
   fetch?: readonly (string | { host: string } | { hosts: readonly string[] })[];
   calls?: readonly string[];
 }
 type Ref = { _name?: unknown };
 type RawCtx = Record<string, any> & {
-  pachca?: { bot: PachcaTransport; user: PachcaTransport };
+  pachca?: { bot: PachcaTransport; user: PachcaTransport; as?: (name: string) => PachcaTransport };
   actor?: unknown;
 };
 type Def = Declared & { kind: string; handler(ctx: RawCtx, args: unknown): unknown };
@@ -278,7 +289,21 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
     if (bot.length) Object.defineProperty(pachca, "bot", { enumerable: true, get: () => (sides.bot ??= pachcaClient(p.bot, "bot", bot, def.files)) });
     if (user.length)
       Object.defineProperty(pachca, "user", { enumerable: true, get: () => (sides.user ??= pachcaClient(p.user, "user", user, def.files)) });
-    if (bot.length || user.length) ctx.pachca = pachca;
+    const as = new Map(Object.entries(def.pachca?.as ?? {}).filter(([, scopes]) => scopes.length));
+    if (as.size) {
+      const clients = new Map<string, Record<string, unknown>>();
+      pachca.as = (connected: unknown) => {
+        // Имя читается один раз, как у ссылок на функции: платформе уходит то же, что проверено
+        const n = String((connected as { name?: unknown } | null | undefined)?.name ?? "");
+        const scopes = as.get(n);
+        if (!scopes) throw undeclared(name, `подключённого бота ${n || "без имени"}`, `pachca: { as: { ${/^[a-z]\w*$/.test(n) ? n : JSON.stringify(n)}: ["…"] } }`);
+        if (typeof p.as !== "function") throw new Error(`${name}: платформа пока не выполняет вызовы от подключённых ботов (ctx.pachca.as)`);
+        const client = clients.get(n) ?? pachcaClient(p.as(n), `bot:${n}`, scopes, def.files, (raw.app as { id?: string } | undefined)?.id);
+        clients.set(n, client);
+        return client;
+      };
+    }
+    if (bot.length || user.length || as.size) ctx.pachca = pachca;
   }
   return ctx;
 }

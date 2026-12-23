@@ -2,18 +2,20 @@ import { isIP } from "node:net";
 
 import { deviceProblems } from "./device.js";
 import { browserHostProblems, isClosedPachcaHost, isPachcaHost, PACHCA_HOST_HINT } from "./hosts.js";
-import { scopeProblems } from "./scopes.js";
+import { listProblems, scopeProblems } from "./scopes.js";
 import type { ConnectionInput } from "./rights.js";
 import { FUNCTION_KINDS } from "./server.js";
 import { signatureProblems, type BuiltSignature, type BuiltWebhookId } from "./webhooks.js";
 
 // `app.json` сборки и правила, по которым платформа принимает версию. Всё в нём выведено из кода: функции и их
-// объявления, аудитории, подключения и коннекторы это экспорты модулей server/, хосты фронта это defineBrowser в browser.ts.
+// объявления, аудитории, подключения, коннекторы и подключённые боты это экспорты модулей server/, хосты фронта это defineBrowser в browser.ts.
 
 /** Подключение: ключ (`secret`) и его место, прокси. Ключ записи это хост. */
 export type BuiltConnection = { headers?: ConnectionInput["headers"]; secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
 /** Коннектор: хосты, куда платформа добавляет токен сотрудника, и права у сервиса. Ключ записи это `name` из `connector()`. */
 export type BuiltConnector = { hosts: readonly string[]; scopes?: readonly string[] };
+/** Подключённый бот: скоупы, которые приложение у него просит. Ключ записи это `name` из `bot()`. */
+export type BuiltBot = { scopes: readonly string[] };
 export type BuiltWebhook = { signature?: BuiltSignature; allow?: readonly string[]; id?: BuiltWebhookId; verify?: boolean; body?: unknown; reply?: { status?: number; type?: string; body?: string } };
 
 /** Аудитория: название и описание для админа. Ключ записи это имя экспорта `audience`. Состав задают владелец и администраторы: `pachca apps update-audience`. */
@@ -28,7 +30,8 @@ export interface BuiltFunction {
   audiences?: readonly string[];
   db?: { read?: readonly string[]; write?: readonly string[] };
   files?: string;
-  pachca?: { bot?: readonly string[]; user?: readonly string[] };
+  /** Скоупы бота приложения, сотрудника и подключённых ботов (`as`: имя из `bot()` и его скоупы). */
+  pachca?: { bot?: readonly string[]; user?: readonly string[]; as?: Readonly<Record<string, readonly string[]>> };
   fetch?: readonly string[];
   calls?: readonly string[];
   event?: string;
@@ -46,6 +49,8 @@ export interface BuiltApp {
   connections?: Readonly<Record<string, BuiltConnection>>;
   /** Вход сотрудников во внешние сервисы: хосты и права по имени коннектора. */
   connectors?: Readonly<Record<string, BuiltConnector>>;
+  /** Подключённые боты по имени: только те, которых берёт хоть одна функция. */
+  bots?: Readonly<Record<string, BuiltBot>>;
   /** Хосты фронта из `defineBrowser`. */
   browser?: readonly string[];
   /** Камера и микрофон из `defineDevice`. */
@@ -63,6 +68,9 @@ const CONNECTOR_SCOPE = /^[A-Za-z0-9:._/-]{1,100}$/;
 const CONNECTORS_MAX = 5;
 const CONNECTOR_HOSTS_MAX = 5;
 const CONNECTOR_SCOPES_MAX = 30;
+/** Имя подключённого бота в `bot({ name })`. */
+export const BOT_NAME = /^[a-z][a-z0-9-]{0,31}$/;
+const BOTS_MAX = 5;
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
 const QUERY_NAME = /^[A-Za-z0-9_.\-[\]]{1,64}$/;
@@ -163,6 +171,16 @@ function connectorProblems(name: string, c: BuiltConnector): string[] {
   return out;
 }
 
+/** Подключённый бот: имя и скоупы. Что из них берёт функция, проверяет `functionProblems`. */
+function botProblems(name: string, b: BuiltBot): string[] {
+  const at = `подключённый бот ${name}`;
+  return [
+    ...(BOT_NAME.test(name) ? [] : [`${at}: имя это строчные латинские буквы, цифры и -, с буквы, до 32 символов`]),
+    ...(b.scopes?.length ? [] : [`${at}: scopes: нужен хотя бы один скоуп`]),
+    ...listProblems(`${at}: scopes`, b.scopes),
+  ];
+}
+
 function webhookProblems(fn: string, name: string, w: BuiltWebhook): string[] {
   const out: string[] = [];
   if (!WEBHOOK_NAME.test(name)) out.push(`${fn}: имя вебхука это латиница, цифры и _, со строчной буквы (оно же адрес /_hooks/${name})`);
@@ -203,7 +221,14 @@ function isJson(s: string): boolean {
 }
 
 /** Объявления одной функции. */
-function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, tables: ReadonlySet<string>, audiences: ReadonlySet<string>): string[] {
+function functionProblems(
+  fn: string,
+  f: BuiltFunction,
+  names: BuiltFunctions,
+  tables: ReadonlySet<string>,
+  audiences: ReadonlySet<string>,
+  bots: Readonly<Record<string, BuiltBot>>
+): string[] {
   if (!KINDS.has(f.kind)) return [`${fn}: вида ${f.kind} нет (есть ${FUNCTION_KINDS.join(", ")})`];
   const out: string[] = [];
   const docs = f.docs?.trim() ?? "";
@@ -234,11 +259,21 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   if (f.files !== undefined && f.files !== "read" && f.files !== "write") out.push(`${fn}: files это "read" или "write"`);
   if (f.files === "write" && QUERY.has(f.kind)) out.push(`${fn}: запрос только читает, files: "write" бывает у мутаций и действий`);
   const pachca = f.pachca ?? {};
-  if ((pachca.bot?.length || pachca.user?.length) && (QUERY.has(f.kind) || MUTATION.has(f.kind)))
+  const as = Object.entries(pachca.as ?? {});
+  if ((pachca.bot?.length || pachca.user?.length || as.length) && (QUERY.has(f.kind) || MUTATION.has(f.kind)))
     out.push(`${fn}: pachca бывает только у действий: запрос и мутация в Пачку не ходят`);
   if (pachca.user?.length && BACKGROUND.has(f.kind))
     out.push(`${fn}: pachca.user только у action: в фоне пользователя нет, пишите от бота (pachca.bot)`);
   out.push(...scopeProblems(pachca).map((p) => `${fn}: ${p}`));
+  for (const [name, scopes] of as) {
+    const at = `${fn}: pachca.as.${name}`;
+    if (!Object.hasOwn(bots, name)) {
+      out.push(`${at}: подключённого бота ${name} нет, объявите его экспортом в server/: bot({ name: "${name}", scopes: [${scopes.map((s) => `"${s}"`).join(", ")}] })`);
+      continue;
+    }
+    if (!scopes.length) out.push(`${at}: список скоупов пуст: уберите бота из объявления или перечислите скоупы`);
+    for (const sc of scopes) if (!bots[name]!.scopes.includes(sc)) out.push(`${at}: скоупа ${sc} нет в scopes бота ${name}: добавьте его в bot({ name: "${name}", … })`);
+  }
   if (f.fetch?.length && (QUERY.has(f.kind) || MUTATION.has(f.kind))) out.push(`${fn}: fetch бывает только у действий`);
   for (const h of f.fetch ?? []) {
     if (!HOST.test(h)) out.push(`${fn}: fetch: "${h}": нужен точный хост, можно с портом, без схемы, пути и маски`);
@@ -259,7 +294,7 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   return out;
 }
 
-/** Правила сборки, по которым загрузка версии её отклоняет: объявления функций, подключения, коннекторы, вебхуки, события, база. Два правила `check` проверяет строже загрузки. Это прокси только у одного подключения и общий счёт секретов. */
+/** Правила сборки, по которым загрузка версии её отклоняет: объявления функций, подключения, коннекторы, подключённые боты, вебхуки, события, база. Два правила `check` проверяет строже загрузки. Это прокси только у одного подключения и общий счёт секретов. */
 export function artifactProblems(m: BuiltApp, tables: readonly string[]): string[] {
   const out: string[] = [];
   const functions = m.functions;
@@ -302,6 +337,9 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
       owners.set(h, name);
     }
   }
+  const bots = m.bots ?? {};
+  if (Object.keys(bots).length > BOTS_MAX) out.push(`подключённых ботов больше ${BOTS_MAX}`);
+  for (const [name, b] of Object.entries(bots)) out.push(...botProblems(name, b));
   for (const [fn, f] of Object.entries(functions)) {
     if (!BACKGROUND.has(f.kind)) continue;
     for (const name of new Set((f.fetch ?? []).flatMap((h) => owners.get(h) ?? [])))
@@ -325,7 +363,7 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
   }
   const tableSet = new Set(tables);
   const audienceSet = new Set(audiences.map(([n]) => n));
-  for (const [fn, f] of Object.entries(functions)) out.push(...functionProblems(fn, f, functions, tableSet, audienceSet));
+  for (const [fn, f] of Object.entries(functions)) out.push(...functionProblems(fn, f, functions, tableSet, audienceSet, bots));
   out.push(...chainProblems(functions));
   const hooks = Object.entries(functions).filter(([, f]) => f.kind === "webhook");
   if (hooks.length > 10) out.push("вебхуков больше 10");

@@ -10,6 +10,8 @@ export interface PachcaOp<Scope extends string, BotOnly extends boolean, Args, R
 }
 
 type Call<A, R> = {} extends A ? (args?: A) => Promise<R> : (args: A) => Promise<R>;
+/** Сторона `ctx.pachca`, как она названа в объявлении: `pachca.bot`, `pachca.user`, `pachca.as.<имя бота>`. */
+export type PachcaSide = "bot" | "user" | `as.${string}`;
 /** Метод без скоупа: вызов не компилируется, а текст ошибки говорит, что добавить в объявление функции. */
 type ScopeRequired<Scope extends string, Side extends string> = (scopeRequired: `добавьте "${Scope}" в pachca.${Side} объявления функции`) => never;
 
@@ -21,7 +23,7 @@ type BytesOnly<A> = [A] extends [PachcaFileInput] ? ([PachcaFileInput] extends [
 type ArgsOf<A, Files> = HasFiles<Files> extends true ? A : BytesOnly<A>;
 
 /** Клиент одной стороны: методы со скоупом из объявления функции вызываются, остальные остаются заглушками с подсказкой. */
-export type PachcaClient<Api, Scopes extends string, Side extends "bot" | "user", Files = never> = {
+export type PachcaClient<Api, Scopes extends string, Side extends PachcaSide, Files = never> = {
   [S in keyof Api]: {
     [M in keyof Api[S] as Side extends "user" ? (Api[S][M] extends PachcaOp<string, true, unknown, unknown> ? never : M) : M]:
       Api[S][M] extends PachcaOp<infer Sc, boolean, infer A, infer R> ? ([Sc] extends [Scopes] ? Call<ArgsOf<A, Files>, R> : ScopeRequired<Sc, Side>) : never;
@@ -29,7 +31,7 @@ export type PachcaClient<Api, Scopes extends string, Side extends "bot" | "user"
 };
 
 /** Клиент стороны по объявленным скоупам: `stub` оставляет методы без скоупа заглушками с подсказкой, `pick` убирает их. */
-export type PachcaClientOf<Api, Scopes extends string, Side extends "bot" | "user", Mode extends "stub" | "pick", Files = never> = Mode extends "stub"
+export type PachcaClientOf<Api, Scopes extends string, Side extends PachcaSide, Mode extends "stub" | "pick", Files = never> = Mode extends "stub"
   ? PachcaClient<Api, Scopes, Side, Files>
   : {
       [S in keyof Api]: {
@@ -120,7 +122,7 @@ type UploadOf<Files> = HasFiles<Files> extends true ? PachcaFileMethods["uploadF
  * Методы файлов со скоупами: без скоупа `stub` оставляет заглушку с подсказкой, `pick` убирает метод. Файл приложения
  * они трогают только по `files` объявления: `uploadFile(uuid)` читает его (`files: "read"`), `saveFile` пишет (`files: "write"`).
  */
-export type SideFilesOf<Scopes extends string, Side extends "bot" | "user", Mode extends "stub" | "pick" = "stub", Files = never> = Mode extends "stub"
+export type SideFilesOf<Scopes extends string, Side extends PachcaSide, Mode extends "stub" | "pick" = "stub", Files = never> = Mode extends "stub"
   ? {
       uploadFile: ["uploads:write"] extends [Scopes] ? UploadOf<Files> : ScopeRequired<"uploads:write", Side>;
       saveFile: ["files:read"] extends [Scopes]

@@ -2243,6 +2243,9 @@ actions:
         video_call_finished: Video call finished
         video_call_recording_ready: Video call recording ready
         exchange_disabled: Exchange integration disabled
+        embedded_app_bot_connected: "Bot connected to an app: the app acts as this bot"
+        embedded_app_bot_disconnected: Bot disconnected from an app
+        embedded_app_bot_called: App called the API as a connected bot
   - target: $.components.schemas.AuditDetailsUserLoginQr
     update:
       description: 'For: user_login with a QR code sign-in'
@@ -2439,6 +2442,8 @@ actions:
         The method returns only the bots the caller is entitled to configure: their own, and, if the bot's settings allow it, also as a workspace administrator or as an owner or admin of a conversation or channel the bot belongs to. For someone else's bot the method responds `403`. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
 
         The method also answers a token with the `bots:write` scope and no `bots:read`. With the `bots:write` scope and the right to manage the bot's tokens (`permissions.recreate_token`), `webhook` carries the incoming webhook address `url`, the signing secret `secret_token` and the body of the last request to the incoming webhook `last_request_body`.
+
+        Those who can manage the bot's tokens also get `connected_apps`: the Pachca apps that act as this bot. A bot is disconnected from an app with [Disconnect a bot from the app](DELETE /apps/{id}/bots/{name}).
 
         The list of all bots in the workspace, including other people's, is available to the workspace owner on the "Corporation" plan — [List workspace bots](GET /company/bots).
   - target: $.paths['/bots/{id}'].get.parameters[?(@.name=='id')]
@@ -4838,7 +4843,7 @@ actions:
         consent_required: "Scopes, hosts or events of the app changed, and the upload does not approve them"
         sdk_outdated: "The app is built with a version of `@pachca/app-sdk` the platform does not accept: the reason and the update command come in `message`"
         protocol_unsupported: "The apps platform does not run the protocol version of the build: the accepted versions come in `payload.accepted`, the problem in `payload.problems`"
-        manifest_invalid: "Function declarations, connections, connectors, `browser.ts` or `device.ts` do not fit: one problem per line in `payload.problems`"
+        manifest_invalid: "Function declarations, connections, connectors, connected bots, `browser.ts` or `device.ts` do not fit: one problem per line in `payload.problems`"
         artifact_invalid: "The app build does not fit (functions, schema, static files, sources): one problem per line in `payload.problems`"
         migration_blocked: "The app data does not fit the schema of the new version: one problem per line in `payload.problems`"
         quota_exceeded: "The workspace quota for apps is exceeded: the problem comes in `payload.problems`, the quota, limit and usage in `payload.quota`, `payload.limit`, `payload.used`"
@@ -5446,6 +5451,9 @@ actions:
   - target: $.components.schemas.BotCreateResponse.properties.client_secret
     update:
       description: "Client secret. Returned once: when a server-side client is enabled, when the client switches to server-side, and when the secret is rotated."
+  - target: $.components.schemas.BotCreateResponse.properties.connected_apps
+    update:
+      description: "Pachca apps the bot is connected to: they act as it. Comes only in [Bot info](GET /bots/{id}) to those who can manage the bot's tokens (`permissions.recreate_token`)."
   - target: $.components.schemas.BotCreateResponse.properties.created_at
     update:
       description: "Bot creation date and time (ISO-8601, UTC+0) in YYYY-MM-DDThh:mm:ss.sssZ format"
@@ -5557,6 +5565,9 @@ actions:
   - target: $.components.schemas.BotResponse.properties.client_secret
     update:
       description: "Client secret. Returned once: when a server-side client is enabled, when the client switches to server-side, and when the secret is rotated."
+  - target: $.components.schemas.BotResponse.properties.connected_apps
+    update:
+      description: "Pachca apps the bot is connected to: they act as it. Comes only in [Bot info](GET /bots/{id}) to those who can manage the bot's tokens (`permissions.recreate_token`)."
   - target: $.components.schemas.BotResponse.properties.created_at
     update:
       description: "Bot creation date and time (ISO-8601, UTC+0) in YYYY-MM-DDThh:mm:ss.sssZ format"
@@ -6281,11 +6292,11 @@ actions:
 
         Uploads a build of the app, and it becomes the current version right away. The build and the request are made by the `npx pachca-app ship` command from the app folder (the `@pachca/app-sdk` package).
 
-        The apps platform checks the build, the SDK version, changes of scopes and the database schema against the existing data. The app's bot gets the scopes and the event subscription from the function declarations of the version.
+        The apps platform checks the build, the SDK version, changes of scopes and the database schema against the existing data. The app's bot gets the scopes and the event subscription from the function declarations of the version. A workspace bot the app acted as before and the new version does not have loses its connection to the app. If the scopes of the bot in the code changed, the connection keeps the former ones, and the `npx pachca-app bot connect` command gives the new ones. The `ship` command does not upload a new version of the app while the bot lacks scopes.
 
         A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the scopes, hosts or events changed (protocol and SDK versions do not count) and `approve` is not the scopes fingerprint of this build, the details are in `payload` (`AppConsentRequired`): the hash in `hash`, the scopes, hosts and events marked with what changed in `items`, the entry points with their scopes along the whole call chain in `entries`, their changes since the current version in `diff`, the database changes in `migrations`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
 
-        A `422` response uploads nothing either, the problems are in `payload.problems`, one per line. The `manifest_invalid` code: declarations of functions, external service keys and connectors, `browser.ts` or `device.ts`. The `artifact_invalid` code: the build (functions, schema, static files, sources). The `migration_blocked` code: the app data does not fit the schema of the new version, a mutation has to bring the data in line first. The `quota_exceeded` code: the workspace quota for apps or webhooks, the quota, limit and usage are in `payload.quota`, `payload.limit`, `payload.used`. An error in the request itself is a `422` too: no `code` with the `blank` code, `base_version` that is not an integer from 0 or scopes that are not granted to apps with the `invalid` code. A body larger than 32 MB responds `413` with the `too_long` code.
+        A `422` response uploads nothing either, the problems are in `payload.problems`, one per line. The `manifest_invalid` code: declarations of functions, external service keys, connectors and workspace bots, `browser.ts` or `device.ts`. The `artifact_invalid` code: the build (functions, schema, static files, sources). The `migration_blocked` code: the app data does not fit the schema of the new version, a mutation has to bring the data in line first. The `quota_exceeded` code: the workspace quota for apps or webhooks, the quota, limit and usage are in `payload.quota`, `payload.limit`, `payload.used`. An error in the request itself is a `422` too: no `code` with the `blank` code, `base_version` that is not an integer from 0 or scopes that are not granted to apps with the `invalid` code. A body larger than 32 MB responds `413` with the `too_long` code.
 
         If no response arrived (timeout, dropped connection) or `502` came, repeat the same upload: the same build from the same `base_version` responds with the already uploaded version, not `version_conflict`. With `force` a repeat makes one more version.
 
@@ -6462,7 +6473,7 @@ actions:
       description: "Description for a person"
   - target: $.components.schemas.AppPermissionItem.properties.scope
     update:
-      description: "Scope, host or event. A frontend host, a webhook and a key have the `browser:`, `webhook:` or `secret:` prefix, a device, a connector and a proxy have `device:`, `connector:` or `proxy:`."
+      description: "Scope, host or event. A frontend host, a webhook and a key have the `browser:`, `webhook:` or `secret:` prefix, a device, a connector and a proxy have `device:`, `connector:` or `proxy:`. A scope of a connected bot has the `bot:` prefix and the name of the bot, for example `bot:reporter:messages:create`."
   - target: $.components.schemas.AppPermissionItem.properties.new
     update:
       description: "Appeared or changed in this version. The first version has no marks."
@@ -6522,6 +6533,9 @@ actions:
   - target: $.components.schemas.AppEntryRights.properties.user
     update:
       description: "Scopes on behalf of the user"
+  - target: $.components.schemas.AppEntryRights.properties.as
+    update:
+      description: "Scopes of connected bots: the bot name in the app code, a colon and the scope"
   - target: $.components.schemas.AppEntryRights.properties.fetch
     update:
       description: "External network hosts"
@@ -6629,7 +6643,7 @@ actions:
     update:
       description: "Kind of a record in the app's list of scopes"
       x-enum-descriptions:
-        bot: "A scope of the app's bot"
+        bot: "A scope of the app's bot or of a connected bot"
         user: "A scope on behalf of the user"
         event: "A Pachca event the bot is subscribed to"
         net: "Network and devices: a request host, a frontend host, a webhook, an external service key, a connector, a proxy, the camera, the microphone or geolocation"
@@ -6721,6 +6735,55 @@ actions:
         A name not of `[a-z][a-z0-9-]*` or longer than 32 characters responds `422` with the `invalid` code. A connector that this app does not have but another app of the workspace has responds `422` with the `invalid` code too: its client cannot be erased with this method. If the apps platform did not respond, the method responds `502`.
 
         The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/bots'].get
+    update:
+      description: |-
+        List connected app bots
+
+        The bots the code of the current version declares (`bot()`) and the state of their connection to the app. Bots connected before the upload of the version that declares them are here too. As a connected bot the app functions post to chats and read data like the bot itself, within the scopes in `granted_scopes`. A bot is connected with [Connect a bot to the app](PUT /apps/{id}/bots/{name}).
+
+        An empty list if the code declares no bots and none is connected. A staging copy has connections of its own: a bot connected to the working app is not connected to the copy.
+
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/bots/{name}'].put
+    update:
+      description: |-
+        Connect a bot to the app
+
+        Lets the app functions act as a bot of the workspace with the scopes in `scopes`. The token needs two scopes, `apps:write` and `bots:write`. The token of the bot itself is not needed, and its own tokens and webhook keep working. If a bot is already connected under this name, the new one replaces it and the former access is revoked. Missing scopes are given the same way: the same bot is connected once more.
+
+        A bot is connected by its creator, and by another administrator or the owner only if the creator let administrators change the bot: otherwise the method responds `403`. An active bot of this workspace fits, except system bots and bots of apps. The bot posts only to the chats it is a member of. Button clicks in its messages and other events come to the bot itself, not to the app.
+
+        The app gets exactly the scopes in `scopes`. They are not compared with the current version, so a bot can be connected before the upload of the version that declares it or asks it for more. A function can still do only what it declared. If `scopes` is empty or has a scope that is not granted to apps, the name is not of `[a-z][a-z0-9-]*` or is longer than 32 characters, `bot_id` does not fit or the app has no bot of its own, the method responds `422` with the `invalid` code, the reason is in the error text, and nothing changes. If the apps platform did not respond, the method responds `502`: repeat the connection, the bot may not work until then.
+
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/bots/{name}'].delete
+    update:
+      description: |-
+        Disconnect a bot from the app
+
+        Revokes the app's access to the bot: the functions no longer act as it and get the `bot_not_connected` error. Which functions these are is in `functions` of [List connected app bots](GET /apps/{id}/bots). The bot itself, its tokens and its webhook do not change. It also disconnects a bot that is no longer in the app code.
+
+        Either side can disconnect the bot. Those who manage the app need the `apps:write` scope. For those who can manage the bot's tokens (`permissions.recreate_token`) the `bots:write` scope is enough, and the app ID and the bot name in its code come in `connected_apps` of [Bot info](GET /bots/{id}).
+
+        A repeated request responds `204`. For those who manage the app, so does a name nobody was connected under. For those who manage only the bot, and whose bot was never connected under this name, the method responds `404` if nobody is connected under it and `403` if someone else's bot is. A name not of `[a-z][a-z0-9-]*` or longer than 32 characters responds `422` with the `invalid` code.
+
+        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/bots'].get.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/bots/{name}'].put.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/bots/{name}'].put.parameters[?(@.name=='name')]
+    update:
+      description: "Bot name in the app code: `name` from [List connected app bots](GET /apps/{id}/bots)"
+  - target: $.paths['/apps/{id}/bots/{name}'].delete.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/bots/{name}'].delete.parameters[?(@.name=='name')]
+    update:
+      description: "Bot name in the app code"
   - target: $.paths['/apps/{id}/access'].get.parameters[?(@.name=='id')]
     update:
       description: "App ID"
@@ -6856,3 +6919,163 @@ actions:
   - target: $.components.schemas.AppConnectorRequest.properties.client_secret
     update:
       description: "Client secret in the service, up to 4096 bytes. The apps platform keeps it, it is never returned."
+  - target: $.components.schemas.BotConnectedApp
+    update:
+      description: "A Pachca app the bot is connected to"
+  - target: $.components.schemas.BotConnectedApp.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.BotConnectedApp.properties.app_name
+    update:
+      description: "App name"
+  - target: $.components.schemas.BotConnectedApp.properties.name
+    update:
+      description: "Bot name in the app code. [Disconnect a bot from the app](DELETE /apps/{id}/bots/{name}) removes the connection by `app_id` and this name."
+  - target: $.components.schemas.BotConnectedApp.properties.scopes
+    update:
+      description: "Scopes the app acts as the bot with"
+  - target: $.components.schemas.BotConnectedApp.properties.functions
+    update:
+      description: "Functions of the current version of the app that stop working if the bot is disconnected"
+  - target: $.components.schemas.BotConnectedApp.properties.connected_at
+    update:
+      description: "Date and time of the connection (ISO-8601, UTC+0) in the YYYY-MM-DDThh:mm:ss.sssZ format"
+  - target: $.components.schemas.AppConnectedBotStatus
+    update:
+      description: "State of the connection between the app and a connected bot"
+      x-enum-descriptions:
+        not_connected: "The bot is not connected: calls as this bot respond with the `bot_not_connected` error"
+        connected: "The bot is connected and its scopes are enough"
+        scopes_missing: "The bot is connected, but the app code asks for more scopes than it gave: calls that need the missing ones respond with the `bot_scope_missing` error"
+  - target: $.components.schemas.AppConnectedBotInfo
+    update:
+      description: "The bot connected to the app"
+  - target: $.components.schemas.AppConnectedBotInfo.properties.id
+    update:
+      description: "Bot ID"
+  - target: $.components.schemas.AppConnectedBotInfo.properties.name
+    update:
+      description: "Bot name"
+  - target: $.components.schemas.AppConnectedBotInfo.properties.suspended
+    update:
+      description: "The bot is suspended. It stays connected, but requests as the bot get `403` with the `access_denied` code until it is brought back."
+  - target: $.components.schemas.AppConnectedBot
+    update:
+      description: "A connected bot of the app: a workspace bot the app functions act as"
+  - target: $.components.schemas.AppConnectedBot.properties.name
+    update:
+      description: "Bot name in the app code: `name` from `bot()`"
+  - target: $.components.schemas.AppConnectedBot.properties.scopes
+    update:
+      description: "Scopes the code of the current version asks of the bot. An empty list for a bot connected before the upload of the version that declares it."
+  - target: $.components.schemas.AppConnectedBot.properties.functions
+    update:
+      description: "Functions of the current version that act as this bot. Without it they respond with the `bot_not_connected` error."
+  - target: $.components.schemas.AppConnectedBot.properties.status
+    update:
+      description: "State of the connection"
+  - target: $.components.schemas.AppConnectedBot.properties.bot
+    update:
+      description: "The connected bot. `null` if no bot is connected, it was deleted or the app's access was revoked."
+  - target: $.components.schemas.AppConnectedBot.properties.granted_scopes
+    update:
+      description: "Scopes the app acts as the bot with now. The bot gave them when it was connected."
+  - target: $.components.schemas.AppConnectedBot.properties.missing_scopes
+    update:
+      description: "Scopes the code asks for and the bot did not give. To give them, connect the bot again."
+  - target: $.components.schemas.AppConnectedBot.properties.connected_by_id
+    update:
+      description: "ID of the employee who connected the bot. `null` if no bot is connected."
+  - target: $.components.schemas.AppConnectedBot.properties.connected_at
+    update:
+      description: "Date and time of the connection (ISO-8601, UTC+0) in the YYYY-MM-DDThh:mm:ss.sssZ format. `null` if no bot is connected."
+  - target: $.components.schemas.AppConnectedBot.properties.last_used_at
+    update:
+      description: "Date and time of the last request of the app as the bot (ISO-8601, UTC+0) in the YYYY-MM-DDThh:mm:ss.sssZ format. `null` if there were no requests or no bot is connected. Updated at most once a minute, so it may lag behind."
+  - target: $.components.schemas.AppConnectedBot.properties.last_function
+    update:
+      description: "The app function that made the last request. `null` if there were no requests or no bot is connected."
+  - target: $.components.schemas.AppConnectedBot.properties.last_method
+    update:
+      description: "The API method of the last request without IDs, for example `GET /chats/{id}`. `null` if there were no requests or no bot is connected."
+  - target: $.components.schemas.AppConnectedBotRequest
+    update:
+      description: "Request to connect a bot to the app"
+  - target: $.components.schemas.AppConnectedBotRequest.properties.bot_id
+    update:
+      description: "ID of a workspace bot"
+  - target: $.components.schemas.AppConnectedBotRequest.properties.scopes
+    update:
+      description: "Scopes the bot gives to the app, at least one. The app needs those its code asks of this bot in `bot()`: the scopes of the current version are in `scopes` of [List connected app bots](GET /apps/{id}/bots)."
+  - target: $.components.schemas.AuditDetailsAppBotConnected
+    update:
+      description: "For: embedded_app_bot_connected"
+  - target: $.components.schemas.AuditDetailsAppBotConnected.properties.app_id
+    update:
+      description: "ID of the app the bot is connected to"
+  - target: $.components.schemas.AuditDetailsAppBotConnected.properties.app_name
+    update:
+      description: "App name"
+  - target: $.components.schemas.AuditDetailsAppBotConnected.properties.connection
+    update:
+      description: "Name the bot is declared under in the app code"
+  - target: $.components.schemas.AuditDetailsAppBotConnected.properties.scopes
+    update:
+      description: "Scopes the app acts as the bot with"
+  - target: $.components.schemas.AuditDetailsAppBotConnected.properties.access_token_id
+    update:
+      description: "ID of the token issued to the app"
+  - target: $.components.schemas.AuditDetailsAppBotConnected.properties.access_token_preview
+    update:
+      description: "The token in masked form: the first and last characters. Absent if the value is not available."
+  - target: $.components.schemas.AuditDetailsAppBotConnected.properties.previous_bot_id
+    update:
+      description: "ID of the bot that was connected under this name before. Absent if the name was free."
+  - target: $.components.schemas.AuditDetailsAppBotDisconnected
+    update:
+      description: "For: embedded_app_bot_disconnected"
+  - target: $.components.schemas.AuditDetailsAppBotDisconnected.properties.app_id
+    update:
+      description: "ID of the app the bot is disconnected from"
+  - target: $.components.schemas.AuditDetailsAppBotDisconnected.properties.app_name
+    update:
+      description: "App name"
+  - target: $.components.schemas.AuditDetailsAppBotDisconnected.properties.connection
+    update:
+      description: "Name the bot was declared under in the app code"
+  - target: $.components.schemas.AuditDetailsAppBotDisconnected.properties.scopes
+    update:
+      description: "Scopes the app acted as the bot with"
+  - target: $.components.schemas.AuditDetailsAppBotDisconnected.properties.access_token_id
+    update:
+      description: "ID of the revoked token"
+  - target: $.components.schemas.AuditDetailsAppBotDisconnected.properties.access_token_preview
+    update:
+      description: "The revoked token in masked form: the first and last characters. Absent if the value is not available."
+  - target: $.components.schemas.AuditDetailsAppBotDisconnected.properties.reason
+    update:
+      description: "Reason: `manual` — an employee disconnected the bot, `version` — the uploaded version of the app no longer has this bot, `bot_deleted` — the bot was deleted, `app_deleted` — the app was deleted. When the bot is connected again or replaced with another one, only `embedded_app_bot_connected` comes."
+  - target: $.components.schemas.AuditDetailsAppBotCalled
+    update:
+      description: "For: embedded_app_bot_called"
+  - target: $.components.schemas.AuditDetailsAppBotCalled.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.AuditDetailsAppBotCalled.properties.app_name
+    update:
+      description: "App name"
+  - target: $.components.schemas.AuditDetailsAppBotCalled.properties.connection
+    update:
+      description: "Name the bot is declared under in the app code"
+  - target: $.components.schemas.AuditDetailsAppBotCalled.properties.function
+    update:
+      description: "The app function that made the request, for example `reports.send`"
+  - target: $.components.schemas.AuditDetailsAppBotCalled.properties.method
+    update:
+      description: "API method without IDs, for example `GET /chats/{id}`"
+  - target: $.components.schemas.AuditDetailsAppBotCalled.properties.path
+    update:
+      description: "Request path with IDs, for example `/chats/334`. At most 255 characters, without query parameters."
+  - target: $.components.schemas.AuditDetailsAppBotCalled.properties.status
+    update:
+      description: "Response code. Requests the API refused are recorded too."

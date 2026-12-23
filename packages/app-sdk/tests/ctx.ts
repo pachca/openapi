@@ -19,18 +19,18 @@ const q = run(query({ docs: 'q', callers: { ui: true }, db: { read: ['t'] }, fil
   handler: (ctx) => ({ ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true }) }) }));
 const m = run(mutation({ docs: 'm', callers: { ui: true }, db: { write: ['t'] }, files: 'write', calls: ['t.f'], args: {},
   handler: (ctx) => ({ ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true, scheduler: true }) }) }));
-const a = run(action({ docs: 'a', callers: { ui: true }, files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
+const a = run(action({ docs: 'a', callers: { ui: true }, files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'], as: { reporter: ['chats:read'] } }, fetch: [api], calls: ['t.f'], args: {},
   handler: (ctx) => ({
     ctx: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }),
-    pachca: keys<typeof ctx.pachca>({ bot: true, user: true }),
+    pachca: keys<typeof ctx.pachca>({ as: true, bot: true, user: true }),
   }) }));
 // У виджета тот же ctx, что у действия: по ctx.json для него сверяется action
-void widget({ docs: 'w', files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
+void widget({ docs: 'w', files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'], as: { reporter: ['chats:read'] } }, fetch: [api], calls: ['t.f'], args: {},
   handler: (ctx) => ({ blocks: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }).map((text) => ({ type: 'text' as const, text })) }) });
-const b = run(internalAction({ docs: 'b', files: 'write', pachca: { bot: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
+const b = run(internalAction({ docs: 'b', files: 'write', pachca: { bot: ['chats:read'], as: { reporter: ['chats:read'] } }, fetch: [api], calls: ['t.f'], args: {},
   handler: (ctx) => ({
     ctx: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }),
-    pachca: keys<typeof ctx.pachca>({ bot: true }),
+    pachca: keys<typeof ctx.pachca>({ as: true, bot: true }),
   }) }));
 
 export const ctx = {

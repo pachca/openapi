@@ -1,7 +1,7 @@
 {
-  "_comment": "ctx.pachca: клиент SDK в сборке приложения собирает запрос по таблице методов и отдаёт его транспорту платформы (ctx.pachca.<сторона>.request). Транспорт отправляет его прокси платформы конвертом {as, method, path, query, body, file}: байты файла идут телом, а конверт в заголовке x-call. Таблица методов и проверки до запроса живут только в сборке, прокси методов не знает.",
+  "_comment": "ctx.pachca: клиент SDK в сборке приложения собирает запрос по таблице методов и отдаёт его транспорту платформы (ctx.pachca.<сторона>.request). У подключённого бота сторона bot:<имя>, её транспорт даёт ctx.pachca.as(<имя>) платформы. Транспорт отправляет его прокси платформы конвертом {as, method, path, query, body, file}: байты файла идут телом, а конверт в заголовке x-call. Таблица методов и проверки до запроса живут только в сборке, прокси методов не знает.",
   "transport": ["request", "saveFile", "uploadFile"],
-  "scopes": { "bot": ["chats:read", "chats:update", "messages:create", "messages:read", "files:read", "tasks:read", "uploads:write"], "user": ["chats:read"] },
+  "scopes": { "bot": ["chats:read", "chats:update", "messages:create", "messages:read", "files:read", "tasks:read", "uploads:write"], "user": ["chats:read"], "bot:reporter": ["messages:create"] },
   "calls": [
     {
       "what": "query в именах API, массив по правилу таблицы",
@@ -70,6 +70,29 @@
         "code": "insufficient_scope",
         "message": "ctx.pachca.bot.messages.createMessage: у токена нет скоупа \"messages:create\". Он нужен в pachca.bot объявления функции, права токену выдаёт загрузка версии"
       }
+    },
+    {
+      "what": "подключённый бот: запрос уходит его стороне",
+      "side": "bot:reporter",
+      "method": "messages.createMessage",
+      "args": { "body": { "message": { "entityId": 7, "content": "Готово" } } },
+      "request": { "method": "POST", "path": "/messages", "body": { "message": { "entity_id": 7, "content": "Готово" } } },
+      "reply": { "status": 201, "data": { "data": { "id": 11, "entity_id": 7 } } },
+      "result": { "data": { "id": 11, "entityId": 7 } }
+    },
+    {
+      "what": "отказ Пачки insufficient_scope подключённому боту: подключить заново",
+      "side": "bot:reporter",
+      "method": "messages.createMessage",
+      "args": { "body": { "message": { "entityId": 7, "content": "Готово" } } },
+      "request": { "method": "POST", "path": "/messages", "body": { "message": { "entity_id": 7, "content": "Готово" } } },
+      "reply": { "status": 403, "data": { "error": "insufficient_scope", "error_description": "Insufficient scope. Required: messages:create" } },
+      "error": {
+        "name": "PachcaError",
+        "status": 403,
+        "code": "insufficient_scope",
+        "message": "ctx.pachca.as(reporter).messages.createMessage: у подключённого бота reporter нет скоупа \"messages:create\". Подключите бота заново: npx pachca-app bot connect reporter --bot <id>"
+      }
     }
   ],
   "refusals": [
@@ -79,6 +102,13 @@
       "method": "threads.createStandaloneThread",
       "code": "scope_missing",
       "message": "ctx.pachca.bot.threads.createStandaloneThread: добавьте \"threads:create\" в pachca.bot объявления функции"
+    },
+    {
+      "what": "скоупа подключённого бота нет в объявлении",
+      "side": "bot:reporter",
+      "method": "chats.listChats",
+      "code": "scope_missing",
+      "message": "ctx.pachca.as(reporter).chats.listChats: добавьте \"chats:read\" в pachca.as.reporter объявления функции"
     },
     {
       "what": "метод только для бота",

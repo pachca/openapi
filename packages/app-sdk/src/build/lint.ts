@@ -25,7 +25,8 @@ export interface Usage {
   helpers: { name: string; index: number; from?: string }[];
   read: Set<string>;
   write: Set<string>;
-  scopes: { bot: Set<string>; user: Set<string> };
+  /** Скоупы вызванных методов Пачки: у подключённых ботов (`as`) по имени из `bot()`. */
+  scopes: { bot: Set<string>; user: Set<string>; as: Map<string, Set<string>> };
   calls: Set<string>;
   /** Функции кнопок и опросов виджета (`api.модуль.функция` в блоках): их вызывает человек, а не сам виджет. */
   buttons: Set<string>;
@@ -109,8 +110,15 @@ function urlHost(raw: Node | undefined): string | null {
 }
 
 const newUsage = (): Usage => ({
-  escaped: false, helpers: [], read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, calls: new Set(), buttons: new Set(), cancels: false, hosts: new Set(), files: 'none',
+  escaped: false, helpers: [], read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set(), as: new Map() }, calls: new Set(), buttons: new Set(), cancels: false, hosts: new Set(), files: 'none',
 });
+
+/** Метод подключённого бота в использованное; без скоупа отмечает только самого бота. */
+function useBot(u: Usage, bot: string, scopes: readonly string[]) {
+  const used = u.scopes.as.get(bot) ?? new Set<string>();
+  for (const s of scopes) used.add(s);
+  u.scopes.as.set(bot, used);
+}
 
 /** Права хелпера из типа его параметра `Ctx<{ … }>`. `hosts: null`: есть подключение, его хост по типу не узнать. */
 interface HelperRights {
@@ -118,6 +126,7 @@ interface HelperRights {
   write: string[];
   bot: string[];
   user: string[];
+  as: [string, string[]][];
   calls: string[];
   hosts: string[] | null;
   files: Usage['files'];
@@ -153,8 +162,16 @@ function ctxRights(t: Node | undefined, aliases: ReadonlyMap<string, Node>): Hel
   const [db, pachca] = [typeFields(fields.get('db')), typeFields(fields.get('pachca'))];
   const [read, write, bot, user, calls] = [db.get('read'), db.get('write'), pachca.get('bot'), pachca.get('user'), fields.get('calls')].map(typeStrings);
   if (!read || !write || !bot || !user || !calls) return null;
+  const bots = pachca.get('as');
+  if (bots && bots.type !== 'TSTypeLiteral') return null;
+  const as: [string, string[]][] = [];
+  for (const [name, list] of typeFields(bots)) {
+    const scopes = typeStrings(list);
+    if (!scopes) return null;
+    as.push([name, scopes]);
+  }
   const files = fields.get('files');
-  return { read, write, bot, user, calls, hosts: typeStrings(fields.get('fetch')), files: !files ? 'none' : files.type === 'TSLiteralType' && files.literal.value === 'read' ? 'read' : 'write' };
+  return { read, write, bot, user, as, calls, hosts: typeStrings(fields.get('fetch')), files: !files ? 'none' : files.type === 'TSLiteralType' && files.literal.value === 'read' ? 'read' : 'write' };
 }
 
 /** Подключение или аудитория из импорта: проверяется по файлу, откуда импорт, когда прочитаны все файлы. */
@@ -167,12 +184,23 @@ interface Imported {
   kind: 'connection' | 'audience';
 }
 
+/** Вызов `ctx.pachca.as(бот).…`: имя бота по переменной узнаётся, когда прочитаны все файлы (бот бывает из другого). */
+interface BotCall {
+  usage: Usage;
+  at: string;
+  local: string;
+  /** Переменная этого файла или импорт из другого. */
+  imported?: { imported: string; from: string };
+  scope?: string;
+}
+
 interface FileLint {
   problems: string[];
   usage: Map<string, Usage>;
-  /** Подключения с коннекторами и аудитории, объявленные в файле (`const x = connection(…)`). */
-  declared: { connection: Set<string>; audience: Set<string> };
+  /** Подключения с коннекторами и аудитории, объявленные в файле (`const x = connection(…)`), и боты: переменная и `name` из `bot()`. */
+  declared: { connection: Set<string>; audience: Set<string>; bot: Map<string, string> };
   imported: Imported[];
+  botCalls: BotCall[];
   /** Функции файла: права каждого параметра `Ctx<…>` (`null`, если это не он). */
   helpers: Map<string, (HelperRights | null)[]>;
   /** Виджеты файла. */
@@ -197,11 +225,20 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   const connectorVars = new Set<string>();
   const audienceFns = new Set<string>();
   const audienceVars = new Set<string>();
+  const botFns = new Set<string>();
+  const botVars = new Map<string, string>();
+  const botCalls: BotCall[] = [];
   /** Имена из своих модулей: подключением или аудиторией их признаёт файл, откуда импорт. */
   const importedVars = new Map<string, { imported: string; from: string }>();
   const imported: Imported[] = [];
   const apiVars = new Set<string>();
+  /** Имена, которые файл экспортирует: `export const x = …` и `export { x }`. */
+  const exportedVars = new Set<string>();
   for (const s of program.body as Node[]) {
+    if (s.type === 'ExportNamedDeclaration' && !s.source) {
+      for (const d of (s.declaration?.declarations ?? []) as Node[]) if (d.id.type === 'Identifier') exportedVars.add(d.id.name);
+      for (const sp of (s.specifiers ?? []) as Node[]) if (sp.local.type === 'Identifier') exportedVars.add(sp.local.name);
+    }
     // Строители только из _generated/server: реэкспорт прячет от сборки, какое объявление чьё
     if ((s.type === 'ExportNamedDeclaration' || s.type === 'ExportAllDeclaration') && s.source && GENERATED_SERVER.test(String(s.source.value)))
       problems.push(`${at(s)}: не реэкспортируйте _generated/server: строители импортируйте в каждом модуле прямо оттуда, так сборка читает объявления`);
@@ -218,6 +255,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       else if (from === '@pachca/app-sdk/server' && imported === 'connection') connectionFns.add(sp.local.name);
       else if (from === '@pachca/app-sdk/server' && imported === 'connector') connectorFns.add(sp.local.name);
       else if (from === '@pachca/app-sdk/server' && imported === 'audience') audienceFns.add(sp.local.name);
+      else if (from === '@pachca/app-sdk/server' && imported === 'bot') botFns.add(sp.local.name);
       else if (from === '@pachca/app-sdk/server' && imported === 'createFunctions')
         problems.push(`${at(sp)}: createFunctions вызывает только _generated/server: строители импортируйте оттуда, иначе сборка не прочитает объявления`);
       // Импорт из своего модуля может быть подключением, коннектором или аудиторией: это проверяется по файлу, откуда импорт
@@ -260,6 +298,15 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       if (init?.type === 'CallExpression' && init.callee.type === 'Identifier' && audienceFns.has(init.callee.name)) audienceVars.add(n.id.name);
     }
     if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier') return;
+    if (botFns.has(n.callee.name)) {
+      if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: bot({...}) только литералами: сборка читает подключённого бота из кода как есть`);
+      const id = parent?.type === 'VariableDeclarator' && parent.id.type === 'Identifier' ? (parent.id.name as string) : undefined;
+      if (!module || id === undefined || !exportedVars.has(id))
+        problems.push(`${at(n)}: подключённого бота объявляйте экспортом модуля server/*.ts: export const reporter = bot({ name: "reporter", scopes: ["messages:create"] })`);
+      const name = bare((bare(n.arguments[0])?.properties as Node[] | undefined)?.find((p) => p.type === 'Property' && keyName(p) === 'name')?.value);
+      if (id !== undefined) botVars.set(id, name?.type === 'Literal' ? String(name.value) : name?.type === 'TemplateLiteral' ? String(name.quasis[0].value.cooked) : '');
+      return;
+    }
     if (connectionFns.has(n.callee.name)) {
       if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: connection({...}) только литералами: сборка читает подключение из кода как есть`);
       return;
@@ -358,6 +405,28 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     helpers.set(n.id.name, (fn.params as Node[]).map((p) => ctxRights(p.typeAnnotation?.typeAnnotation, aliases)));
   });
 
+  /** `ctx.pachca.as(бот).раздел.метод(…)`: цепочка обрывается на вызове `as(…)`, поэтому метод ищется вторым подъёмом от него. */
+  const recordBot = (body: Node, ctx: string, path: string[], as: Node, usage: Usage) => {
+    const example = `${ctx}.pachca.as(reporter).messages.createMessage(…)`;
+    const arg = as.arguments.length === 1 ? bare(as.arguments[0]) : undefined;
+    if (path.length > 3 || arg?.type !== 'Identifier') {
+      problems.push(`${at(as)}: в ${ctx}.pachca.as только переменная с bot({...}): ${example}`);
+      return;
+    }
+    const { top, call } = climb(body, as);
+    const method = members(top, as);
+    if (!method) {
+      problems.push(`${at(top)}: вычисляемый доступ к ${ctx} (${code.slice(top.start, top.end)}): пишите метод как есть, чтобы права были видны из кода`);
+      return;
+    }
+    if (!call || !method.length) {
+      problems.push(`${at(top)}: ${code.slice(top.start, top.end)} вызывайте методом как есть (${example}), не берите значением`);
+      return;
+    }
+    const local = arg.name as string;
+    botCalls.push({ usage, at: at(as), local, scope: methodScope(method[0]!, method[1]), ...(botVars.has(local) ? {} : { imported: importedVars.get(local) }) });
+  };
+
   for (const { param, body, usage: u } of roots) {
     const name = param.name as string;
     walk(body, (n, parent) => {
@@ -377,29 +446,53 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
         problems.push(`${at(n)}: ${name} используйте как ${name}.db, ${name}.pachca и т. д. или передавайте хелперу целиком: так видно, к чему функция обращается`);
         return;
       }
-      // Подняться по цепочке ctx.a.b.c
-      let top: Node = parent;
-      let up = parentOf(body, top);
-      while (up && up.type === 'MemberExpression' && up.object === top) {
-        top = up;
-        up = parentOf(body, top);
-      }
+      const { top, call } = climb(body, parent);
       const path = chain(top);
       if (!path) {
         problems.push(`${at(top)}: вычисляемый доступ к ${name} (${code.slice(top.start, top.end)}): пишите метод как есть, чтобы права были видны из кода`);
         return;
       }
-      const call = up?.type === 'CallExpression' && up.callee === top ? up : null;
       // Части ctx только вызываются как есть: значение ctx.db или ctx.pachca.bot.messages можно увести в any и звать что угодно
       if (!call && path[1] !== 'actor' && path[1] !== 'app') {
         problems.push(`${at(top)}: ${code.slice(top.start, top.end)} вызывайте методом как есть (${name}.db.query("…"), ${name}.pachca.bot.messages.createMessage(…)), не берите значением`);
         return;
       }
+      if (call && path[1] === 'pachca' && path[2] === 'as') {
+        recordBot(body, name, path, call, u);
+        return;
+      }
       record(path.slice(1), call, u, (msg) => problems.push(`${at(call ?? top)}: ${msg}`));
     });
   }
-  return { problems, usage, declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars }, imported, helpers, widgets, refs };
+  return {
+    problems, usage, imported, botCalls, helpers, widgets, refs,
+    declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars, bot: botVars },
+  };
 }
+
+/** Подняться от `from` по цепочке обращений: её верхний узел и вызов, если цепочку вызывают. */
+function climb(root: Node, from: Node): { top: Node; call: Node | null } {
+  let top = from;
+  let up = parentOf(root, top);
+  while (up && up.type === 'MemberExpression' && up.object === top) {
+    top = up;
+    up = parentOf(root, top);
+  }
+  return { top, call: up?.type === 'CallExpression' && up.callee === top ? up : null };
+}
+
+/** Имена обращений от `from` до `top` (`from.a.b`) или `null`, если среди них есть вычисляемое. */
+function members(top: Node, from: Node): string[] | null {
+  const out: string[] = [];
+  for (let n = top; n !== from; n = n.object) {
+    if (n.computed || n.property.type !== 'Identifier') return null;
+    out.unshift(n.property.name);
+  }
+  return out;
+}
+
+/** Скоуп метода стороны `ctx.pachca`: `messages.createMessage` или файлового метода платформы. */
+const methodScope = (section: string, method: string | undefined) => FILE_SCOPES[section] ?? (method ? scopeOf[`${section}.${method}`] : undefined);
 
 /** Родитель узла внутри `root` (линтер не хранит родителей, а дерево у функции небольшое). */
 function parentOf(root: Node, target: Node): Node | null {
@@ -446,7 +539,7 @@ function record(path: string[], call: Node | null, u: Usage, problem: (m: string
   } else if (head === 'files' && a) {
     u.files = FILES_WRITE.has(a) || u.files === 'write' ? 'write' : 'read';
   } else if (head === 'pachca' && (a === 'bot' || a === 'user') && b) {
-    const scope = FILE_SCOPES[b] ?? (c ? scopeOf[`${b}.${c}`] : undefined);
+    const scope = methodScope(b, c);
     if (scope) u.scopes[a].add(scope);
   }
 }
@@ -458,6 +551,7 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
   const usage = new Map<string, Usage>();
   const declared = new Map<string, FileLint['declared']>();
   const imported: Imported[] = [];
+  const botCalls: (BotCall & { file: string })[] = [];
   const helpers = new Map<string, FileLint['helpers']>();
   const fileOf = new Map<Usage, string>();
   const widgets: Usage[] = [];
@@ -476,6 +570,7 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
     declared.set(file, r.declared);
     helpers.set(file, r.helpers);
     imported.push(...r.imported);
+    botCalls.push(...r.botCalls.map((b) => ({ ...b, file })));
     widgets.push(...r.widgets);
     for (const ref of r.refs) refs.add(ref);
   }
@@ -493,15 +588,22 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
       for (const t of rights.write) u.write.add(t);
       for (const s of rights.bot) u.scopes.bot.add(s);
       for (const s of rights.user) u.scopes.user.add(s);
+      for (const [bot, scopes] of rights.as) useBot(u, bot, scopes);
       for (const c of rights.calls) u.calls.add(c);
       if (rights.hosts === null) u.hosts = null;
       else for (const x of rights.hosts) u.hosts?.add(x);
       if (rights.files === 'write' || u.files === 'none') u.files = rights.files;
     }
   }
+  const declaredIn = (from: string) => declared.get(from) ?? declared.get(`${from}/index`);
+  for (const b of botCalls) {
+    const bot = b.imported ? declaredIn(b.imported.from)?.bot.get(b.imported.imported) : declared.get(b.file)?.bot.get(b.local);
+    if (bot === undefined) problems.push(`${b.at}: ${b.local} не подключённый бот: в ctx.pachca.as только переменная с bot({...}), объявленная в server/`);
+    else if (bot) useBot(b.usage, bot, b.scope ? [b.scope] : []);
+  }
   // Импортированное имя в fetch и audiences должно быть connection() или audience() того файла, откуда импорт
   for (const i of imported) {
-    const file = declared.get(i.from) ?? declared.get(`${i.from}/index`);
+    const file = declaredIn(i.from);
     if (file?.[i.kind].has(i.imported)) continue;
     problems.push(
       i.kind === 'connection'
@@ -510,6 +612,23 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
     );
   }
   return { problems, usage };
+}
+
+/**
+ * Подключённый бот и его скоупы, которых нет в `pachca.as` функции: такой вызов откажет (`undeclared`, `scope_missing`). Типы
+ * его тоже не пропускают, а здесь понятный текст и защита от `as any`.
+ */
+export function connectedBotProblems(usage: Map<string, Usage>, functions: Readonly<Record<string, BuiltFunction>>): string[] {
+  const out: string[] = [];
+  for (const [fn, f] of Object.entries(functions)) {
+    for (const [bot, scopes] of usage.get(fn)?.scopes.as ?? []) {
+      const declared = f.pachca?.as?.[bot];
+      const missing = [...scopes].filter((s) => !declared?.includes(s)).map((s) => `"${s}"`).join(', ');
+      if (!declared) out.push(`${fn}: подключённого бота ${bot} нет в объявлении: добавьте pachca.as.${bot} со скоупами [${missing}]`);
+      else if (missing) out.push(`${fn}: добавьте ${missing} в pachca.as.${bot} объявления функции`);
+    }
+  }
+  return out;
 }
 
 /**
@@ -556,6 +675,7 @@ export function usageWarnings(
     for (const t of f.db?.write ?? []) if (!u.write.has(t) && u.read.has(t)) out.push(`${fn}: ${t} только читается: перенесите в db.read`);
     unused('pachca.bot', f.pachca?.bot, u.scopes.bot);
     unused('pachca.user', f.pachca?.user?.filter((s) => s !== 'profile:read' || u.scopes.user.size === 0), u.scopes.user);
+    for (const [bot, scopes] of Object.entries(f.pachca?.as ?? {})) unused(`pachca.as.${bot}`, scopes, u.scopes.as.get(bot) ?? new Set());
     if (!u.cancels) unused('calls', f.calls, new Set([...u.calls, ...u.buttons]));
     if (u.hosts) {
       // Коннектор берут целиком: один из его хостов достаточно, чтобы запись `fetch: [sentry]` была нужна

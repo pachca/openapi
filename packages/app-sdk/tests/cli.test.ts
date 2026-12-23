@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import { ApiError, call, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
+import { bot, botsAfterCheck, botsAfterShip, botsBeforeShip } from '../src/cli/bots.ts';
 import { cliSetupHint, type RunSync } from '../src/cli/setup.ts';
 import { connector, consentFile, noticeSecrets, remove, secret } from '../src/cli/commands.ts';
 import { CliError, type ExecResult, type Io } from '../src/cli/io.ts';
@@ -277,7 +278,7 @@ describe('ship --json и --html', () => {
     expect(await main(['ship', '--json', '--mode', 'staging'], f.io)).toBe(1);
     expect(JSON.parse(f.out())).toEqual({
       status: 'failed', exitCode: 1, mode: 'staging', app: null, web: null, version: null, items: null, entries: null, diff: null, migrations: null,
-      warnings: [], approve: null, command: null, html: null, error: { code: null, message: expect.stringContaining('CLI Пачки не установлен'), problems: [] },
+      bots: null, warnings: [], approve: null, command: null, html: null, error: { code: null, message: expect.stringContaining('CLI Пачки не установлен'), problems: [] },
     });
     expect(f.err()).toContain('CLI Пачки не установлен');
   });
@@ -520,6 +521,355 @@ describe('секреты: ссылка на настройки приложен�
     await secret(none.io, local, t, 'list', undefined);
     expect(none.err()).toBe('  Секретов нет\n');
     expect(f.err()).not.toContain('app.pachca.com');
+  });
+});
+
+describe('подключённые боты', () => {
+  const target = { mode: 'production', app: 'abc123def456' };
+  const base = '/apps/abc123def456';
+  const row = (over: object = {}) => ({
+    name: 'reporter', scopes: ['messages:create', 'chats:read'], functions: ['reports.send'], status: 'not_connected', bot: null, granted_scopes: [], missing_scopes: [],
+    connected_by_id: null, connected_at: null, last_used_at: null, last_function: null, last_method: null, ...over,
+  });
+  const linked = (granted: string[], missing: string[] = []) =>
+    row({ status: missing.length ? 'scopes_missing' : 'connected', bot: { id: 1234, name: 'Отчёты' }, granted_scopes: granted, missing_scopes: missing });
+  const route = (execs: Call[]) => execs.filter((c) => c.args[0] === 'api').map((c) => `${c.args[1]} ${c.args[2]}`);
+  type Answer = Partial<ExecResult> | undefined;
+  /** CLI Пачки с ответами методов: ключ «МЕТОД путь», остальное 404. */
+  const cli = (answers: Record<string, unknown>, opts: { tty?: boolean; answers?: string[] } = {}) => {
+    const out: string[] = [];
+    const io = fakeIo({
+      ...opts,
+      exec: (c) => {
+        if (c.args[0] !== 'api') return { stdout: '@pachca/cli/2026.12.0 darwin-arm64\n' };
+        const a = answers[`${c.args[1]} ${c.args[2]}`];
+        if (typeof a === 'function') return (a as () => Answer)() ?? {};
+        return a === undefined ? cliError({ error: 'Не найдено', code: 404, type: 'PACHCA_API_ERROR', validation_code: 'not_found' }) : { stdout: JSON.stringify({ data: a }) };
+      },
+    });
+    io.io.out = (t) => void out.push(t);
+    return { ...io, out: () => out.join('') };
+  };
+  const world = { [`GET ${base}/bots`]: [row()], [`GET ${base}`]: { name: 'Сводки' }, 'GET /bots/1234': { id: 1234, name: 'Отчёты', webhook: { secret_token: 'top-secret' } }, [`PUT ${base}/bots/reporter`]: {} };
+  const refused = (error: string, code: number, validation_code: string) => () => cliError({ error: `system: ${error}`, field: 'system', code, type: 'PACHCA_API_ERROR', validation_code });
+
+  test('connect в терминале: кто, от имени кого и с какими правами, PUT после согласия', async () => {
+    const { io, execs, err } = cli(world, { tty: true, answers: ['y'] });
+    expect(await bot(io, api, target, 'connect', 'reporter', { bot: '1234' })).toBe(true);
+    expect(err()).toContain('  Приложение «Сводки» сможет действовать от имени бота «Отчёты» (1234):\n    chats:read\n    messages:create\n');
+    expect(err()).toContain('Бот reporter подключён. Токен хранит платформа, в коде его нет');
+    expect(err()).not.toContain('top-secret');
+    expect(route(execs)).toEqual([`GET ${base}/bots`, `GET ${base}`, 'GET /bots/1234', `PUT ${base}/bots/reporter`]);
+    expect(JSON.parse(execs.at(-1)!.input!)).toEqual({ bot_id: 1234, scopes: ['chats:read', 'messages:create'] });
+  });
+
+  test('connect: отказ человека и запуск без терминала ничего не меняют и дают готовую команду', async () => {
+    const same = 'npx pachca-app bot connect reporter --bot 1234 --scopes chats:read,messages:create --app abc123def456';
+    for (const opts of [{ tty: true, answers: ['n'] }, { tty: false }]) {
+      const { io, execs, err } = cli(world, opts);
+      expect(await bot(io, api, target, 'connect', 'reporter', { bot: '1234' })).toBe(false);
+      expect(err()).toContain(same);
+      expect(route(execs).filter((r) => r.startsWith('PUT'))).toEqual([]);
+    }
+  });
+
+  test('connect --scopes: вопроса нет, бот получает ровно эти права, даже если версия просит другие или его ещё не объявляет', async () => {
+    for (const [name, scopes, sent] of [
+      ['reporter', 'messages:create, chats:read', ['chats:read', 'messages:create']],
+      ['reporter', 'users:read', ['users:read']],
+      ['duty', 'chats:read', ['chats:read']],
+    ] as const) {
+      const c = cli({ ...world, [`PUT ${base}/bots/duty`]: {} });
+      expect(await bot(c.io, api, target, 'connect', name, { bot: '1234', scopes })).toBe(true);
+      expect(c.execs.at(-1)!.args).toContain(`${base}/bots/${name}`);
+      expect(JSON.parse(c.execs.at(-1)!.input!)).toEqual({ bot_id: 1234, scopes: sent });
+      expect(c.err()).toContain(`от имени бота «Отчёты» (1234):\n${sent.map((s) => `    ${s}\n`).join('')}`);
+    }
+  });
+
+  test('connect: имени бота не узнать, показан id; замена другого бота названа', async () => {
+    const { io, err } = cli({ ...world, 'GET /bots/77': refused('Действие запрещено', 403, 'not_authorized'), [`GET ${base}/bots`]: [linked(['chats:read', 'messages:create'])] });
+    expect(await bot(io, api, target, 'connect', 'reporter', { bot: '77', scopes: 'chats:read,messages:create' })).toBe(true);
+    expect(err()).toContain('от имени бота 77:');
+    expect(err()).toContain('Сейчас подключён бот «Отчёты» (1234): приложение перестанет действовать от его имени');
+  });
+
+  test('connect: нет bots:write, отказ по боту, потерянный ответ', async () => {
+    const connect = (put: unknown) => bot(cli({ ...world, [`PUT ${base}/bots/reporter`]: put }).io, api, target, 'connect', 'reporter', { bot: '1234', scopes: 'chats:read,messages:create' }).catch((e: unknown) => e);
+    const narrow = (await connect(() => cliError({ error: 'Insufficient scope. Required: bots:write', type: 'PACHCA_SCOPE_ERROR', code: 403, scope: 'bots:write' }))) as CliError;
+    expect(narrow.message).toContain('У входа CLI Пачки нет права bots:write. Для этой команды нужны права apps:write и bots:write');
+    expect(narrow.message).not.toMatch(/apps:read и apps:write|custom-apps/);
+    const text = 'Нужны права на бота: они есть у его создателя и у администраторов, если создатель разрешил им менять бота';
+    const denied = (await connect(refused(text, 403, 'not_authorized'))) as ApiError;
+    expect(denied.message).toBe(`PUT ${base}/bots/reporter: 403 ${text}`);
+    const lost = (await connect(refused('Платформа приложений не ответила', 502, 'service_unavailable'))) as CliError;
+    expect(lost.exitCode).toBe(8);
+    expect(lost.message).toContain('Повторите ту же команду, повтор безопасен: npx pachca-app bot connect reporter --bot 1234 --scopes chats:read,messages:create --app abc123def456');
+  });
+
+  test('имя, подкоманда, id и права проверяются до запроса; бота нет в версии: какие есть', async () => {
+    const { io, execs } = cli(world);
+    await expect(bot(io, api, target, 'drop', 'reporter')).rejects.toThrow('bot: list, connect ИМЯ --bot <id бота> или disconnect ИМЯ');
+    await expect(bot(io, api, target, 'disconnect', 'Reporter')).rejects.toThrow('Имя бота');
+    await expect(bot(io, api, target, 'connect', 'reporter')).rejects.toThrow('Укажите id бота');
+    await expect(bot(io, api, target, 'connect', 'reporter', { bot: '12x' })).rejects.toThrow('Укажите id бота');
+    await expect(bot(io, api, target, 'connect', 'reporter', { bot: '1234', scopes: ' , ' })).rejects.toThrow('--scopes: права через запятую');
+    expect(execs).toEqual([]);
+    await expect(bot(io, api, target, 'connect', 'duty', { bot: '1234' })).rejects.toThrow(
+      /Бота duty нет в текущей версии приложения, в ней объявлены: reporter\. .*npx pachca-app bot connect duty --bot 1234 --scopes <права через запятую> --app abc123def456/
+    );
+  });
+
+  test('list: состояния, последний запрос и команды для тех, кому чего-то не хватает, у подключённого до загрузки его права', async () => {
+    const early = { ...linked(['users:read']), name: 'writer', scopes: [], functions: [], last_used_at: '2026-12-23T09:30:00.000Z', last_function: 'team.sync', last_method: 'GET /users' };
+    const { io, out, err } = cli({ [`GET ${base}/bots`]: [row({ name: 'duty', scopes: ['chats:read'] }), linked(['messages:create'], ['chats:read']), early] });
+    await bot(io, api, target, 'list', undefined);
+    expect(out()).toBe(
+      'duty\tне подключён\t-\tchats:read\t-\nreporter\tне хватает прав chats:read\tОтчёты (1234)\tmessages:create chats:read\t-\n' +
+        'writer\tподключён\tОтчёты (1234)\tusers:read\t2026-12-23T09:30:00.000Z team.sync GET /users\n'
+    );
+    expect(err()).toContain('Подключить duty: npx pachca-app bot connect duty --bot <id бота> --app abc123def456');
+    expect(err()).toContain('Подключить reporter: npx pachca-app bot connect reporter --bot 1234 --app abc123def456');
+    expect(err()).not.toContain('Подключить writer');
+  });
+
+  describe('disconnect', () => {
+    const del = { [`DELETE ${base}/bots/reporter`]: null };
+    const linkedWorld = { ...del, [`GET ${base}/bots`]: [linked(['chats:read', 'messages:create'])] };
+    const gone = 'Бот reporter отключён, выданный приложению токен отозван';
+
+    test('в терминале: бот, права и функции, которые перестанут работать, DELETE после согласия', async () => {
+      const { io, execs, err } = cli(linkedWorld, { tty: true, answers: ['y'] });
+      expect(await bot(io, api, target, 'disconnect', 'reporter')).toBe(true);
+      expect(err()).toContain(
+        '  Приложение перестанет действовать от имени бота «Отчёты» (1234):\n    chats:read\n    messages:create\n  Перестанут работать функции: reports.send\n'
+      );
+      expect(err()).toContain(gone);
+      expect(route(execs)).toEqual([`GET ${base}/bots`, `DELETE ${base}/bots/reporter`]);
+    });
+
+    test('отказ человека и запуск без терминала ничего не меняют и дают команду с --force, с ней вопроса нет', async () => {
+      for (const opts of [{ tty: true, answers: ['n'] }, { tty: false }]) {
+        const { io, execs, err } = cli(linkedWorld, opts);
+        expect(await bot(io, api, target, 'disconnect', 'reporter')).toBe(false);
+        expect(err()).toContain('Ничего не изменено. Покажите это человеку и после его согласия выполните: ');
+        expect(err()).toContain('npx pachca-app bot disconnect reporter --app abc123def456 --force');
+        expect(route(execs)).toEqual([`GET ${base}/bots`]);
+      }
+      const { io, err } = cli(linkedWorld);
+      expect(await bot(io, api, target, 'disconnect', 'reporter', { force: true })).toBe(true);
+      expect(err()).toContain('Перестанут работать функции: reports.send');
+      expect(err()).toContain(gone);
+    });
+
+    test('бот не подключён или его нет: спрашивать не о чем, повтор проходит', async () => {
+      for (const rows of [[row()], []]) {
+        const { io, execs, err } = cli({ ...del, [`GET ${base}/bots`]: rows });
+        expect(await bot(io, api, target, 'disconnect', 'reporter')).toBe(true);
+        expect(err()).toContain(gone);
+        expect(route(execs).at(-1)).toBe(`DELETE ${base}/bots/reporter`);
+      }
+    });
+
+    test('список закрыт управляющему только ботом: согласие всё равно нужно, где смотреть функции, сказано', async () => {
+      const closed = [
+        () => cliError({ error: 'Insufficient scope. Required: apps:read', type: 'PACHCA_SCOPE_ERROR', code: 403, scope: 'apps:read' }),
+        refused('Действие запрещено', 403, 'not_authorized'),
+      ];
+      for (const list of closed) {
+        const asked = cli({ ...del, [`GET ${base}/bots`]: list });
+        expect(await bot(asked.io, api, target, 'disconnect', 'reporter')).toBe(false);
+        expect(asked.err()).toContain('Какие функции перестанут работать, покажет npx pachca-app bot disconnect reporter --bot <id бота> --app abc123def456\n');
+        const done = cli({ ...del, [`GET ${base}/bots`]: list });
+        expect(await bot(done.io, api, target, 'disconnect', 'reporter', { force: true })).toBe(true);
+        expect(done.err()).toContain(gone);
+      }
+    });
+
+    describe('с --bot управляющий только ботом узнаёт функции от самого бота', () => {
+      const list = { [`GET ${base}/bots`]: refused('Действие запрещено', 403, 'not_authorized') };
+      const app = (over: object = {}) => ({ app_id: 'abc123def456', app_name: 'Сводки', name: 'reporter', scopes: ['messages:create'], functions: ['reports.send'], ...over });
+      const own = (...apps: object[]) => ({ ...del, ...list, 'GET /bots/1234': { id: 1234, name: 'Отчёты', connected_apps: apps } });
+
+      test('бот, права и функции, в готовой команде остаётся --bot, с --force DELETE', async () => {
+        const asked = cli(own(app({ name: 'writer', functions: ['notes.add'] }), app()));
+        expect(await bot(asked.io, api, target, 'disconnect', 'reporter', { bot: '1234' })).toBe(false);
+        expect(asked.err()).toContain('от имени бота «Отчёты» (1234):\n    messages:create\n  Перестанут работать функции: reports.send\n');
+        expect(asked.err()).toContain('npx pachca-app bot disconnect reporter --bot 1234 --app abc123def456 --force');
+        expect(route(asked.execs)).toEqual([`GET ${base}/bots`, 'GET /bots/1234']);
+        const done = cli(own(app()));
+        expect(await bot(done.io, api, target, 'disconnect', 'reporter', { bot: '1234', force: true })).toBe(true);
+        expect(route(done.execs).at(-1)).toBe(`DELETE ${base}/bots/reporter`);
+        expect(done.err()).toContain(gone);
+      });
+
+      test('подключён не этот бот или связи уже нет: ничего не спрашивает и не отключает, под этим именем может работать другой', async () => {
+        for (const apps of [[], [app({ app_id: 'other0000000' })], [app({ name: 'writer' })]]) {
+          const { io, execs, err } = cli(own(...apps));
+          expect(await bot(io, api, target, 'disconnect', 'reporter', { bot: '1234', force: true })).toBe(true);
+          expect(err()).toContain('Бот 1234 под именем reporter к приложению abc123def456 не подключён, отключать нечего');
+          expect(route(execs)).toEqual([`GET ${base}/bots`, 'GET /bots/1234']);
+        }
+        // Управляющий приложением видит связь сам: согласие было на бота 1234, а подключён уже другой
+        const other = linked(['chats:read', 'messages:create']);
+        const { io, execs, err } = cli({ ...del, [`GET ${base}/bots`]: [{ ...other, bot: { id: 5678, name: 'Дежурный' } }] });
+        expect(await bot(io, api, target, 'disconnect', 'reporter', { bot: '1234', force: true })).toBe(true);
+        expect(err()).toContain('Бот 1234 под именем reporter к приложению abc123def456 не подключён, отключать нечего');
+        expect(route(execs)).toEqual([`GET ${base}/bots`]);
+      });
+
+      test('приложения бота не видны: согласие всё равно нужно', async () => {
+        for (const answer of [{ id: 1234, name: 'Отчёты' }, refused('Действие запрещено', 403, 'not_authorized')]) {
+          const { io, err } = cli({ ...del, ...list, 'GET /bots/1234': answer });
+          expect(await bot(io, api, target, 'disconnect', 'reporter', { bot: '1234' })).toBe(false);
+          expect(err()).toContain('Какие функции перестанут работать, этому входу не видно');
+        }
+      });
+    });
+
+    test('другой сбой списка и отказ в правах: ничего не отключено', async () => {
+      const lost = cli({ ...del, [`GET ${base}/bots`]: () => cliError({ error: 'timeout', type: 'PACHCA_TIMEOUT_ERROR', code: null }) });
+      await expect(bot(lost.io, api, target, 'disconnect', 'reporter', { force: true })).rejects.toThrow('timeout');
+      expect(route(lost.execs)).toEqual([`GET ${base}/bots`]);
+      const scope = () => cliError({ error: 'Insufficient scope. Required: apps:write', type: 'PACHCA_SCOPE_ERROR', code: 403, scope: 'apps:write' });
+      const narrow = cli({ ...linkedWorld, [`DELETE ${base}/bots/reporter`]: scope });
+      await expect(bot(narrow.io, api, target, 'disconnect', 'reporter', { force: true })).rejects.toThrow('нужны права apps:write или bots:write');
+    });
+  });
+
+  const bots = { reporter: { scopes: ['chats:read', 'messages:create'] } };
+  const functions = {
+    'reports.names': { pachca: { as: { reporter: ['chats:read'] } } }, 'reports.send': { pachca: { as: { reporter: ['messages:create'] } } }, 'reports.own': { pachca: { bot: ['chats:read'] } },
+  };
+  const flags = { mode: 'production' };
+
+  const id = target.app;
+  const settings = 'https://app.pachca.com/integrations/apps/abc123def456';
+  const inSettings = `    или в настройках приложения, вкладка «Боты»: ${settings}\n`;
+  const inSettingsLater = `    Кто подключён сейчас, видно в настройках приложения, вкладка «Боты»: ${settings}\n`;
+  const notConnected =
+    '  ! Бот reporter не подключён: функции reports.names, reports.send ответят bot_not_connected\n' +
+    '    Подключает владелец или администратор, которому можно менять этого бота: npx pachca-app bot connect reporter --bot <id бота> --scopes chats:read,messages:create\n';
+  const narrowed =
+    '  ! Боту reporter не хватает прав chats:read: функция reports.names ответит bot_scope_missing\n' +
+    '    Заново подключает владелец или администратор, которому можно менять этого бота: npx pachca-app bot connect reporter --bot 1234 --scopes chats:read,messages:create\n';
+
+  const before = async (rows: unknown, own: typeof bots | undefined = bots) => {
+    const c = cli({ [`GET ${base}/bots`]: rows });
+    const report = shipReport('production');
+    const ready = await botsBeforeShip(c.io, api, id, flags, own, functions, 'npx pachca-app ship --name Сводки', report);
+    return { ready, report, err: c.err(), execs: c.execs };
+  };
+  const after = async (answers: Record<string, unknown>, shipped = true, own: typeof bots = bots) => {
+    const c = cli(answers);
+    if (shipped) saveState(c.dir, DEFAULT_API, 'production', id, 3);
+    await botsAfterCheck(c.io, {}, { mode: 'production' }, own, functions);
+    return { err: c.err(), execs: c.execs };
+  };
+
+  test('до загрузки: без нужных прав загружать нельзя, команды с правами из сборки', async () => {
+    const reporter = { id: 1234, name: 'Отчёты' };
+    for (const [rows, text, lacks] of [
+      [[], notConnected, { bot: null, missing: ['chats:read', 'messages:create'] }],
+      [[row()], notConnected + inSettings, { bot: null, missing: ['chats:read', 'messages:create'] }],
+      [[linked(['messages:create'], ['chats:read'])], narrowed + inSettings, { bot: reporter, missing: ['chats:read'] }],
+    ] as const) {
+      const refusedShip = await before(rows);
+      expect(refusedShip.ready).toBe(false);
+      expect(refusedShip.err).toContain(text);
+      // Скрипту с --json хватает отчёта: кого подключить, какой командой и что запустить потом
+      expect(refusedShip.report).toMatchObject({ status: 'consent_required', bots: [{ name: 'reporter', ...lacks }], approve: null, command: 'npx pachca-app ship --name Сводки' });
+      expect(text).toContain(refusedShip.report.bots![0]!.command);
+      expect(refusedShip.err).toContain('Ничего не загружено. Покажите человеку, каким ботам и какие права нужны');
+      expect(refusedShip.err).toContain('загрузите: npx pachca-app ship --name Сводки\n');
+    }
+    // Прав больше, чем просит сборка, или в приложении есть ещё чужой ей бот: загрузке это не мешает
+    const wide = linked(['chats:read', 'messages:create', 'users:read']);
+    expect(await before([wide, row({ name: 'old' })])).toMatchObject({ ready: true, err: '', report: { status: 'failed', bots: null, command: null } });
+    expect((await before(undefined, {} as typeof bots)).execs).toEqual([]);
+    await expect(before(undefined)).rejects.toThrow('Не найдено');
+  });
+
+  test('после первой загрузки: предупреждение с командой, сбой запроса не мешает, приложение без ботов молчит', async () => {
+    const after = async (rows: unknown, own: typeof bots | undefined = bots) => {
+      const c = cli({ [`GET ${base}/bots`]: rows });
+      const report = shipReport('production');
+      await botsAfterShip(c.io, api, id, flags, own, functions, report);
+      return { ...c, report };
+    };
+    const first = await after([row()]);
+    expect(first.err()).toBe(notConnected + inSettings);
+    expect(first.report).toMatchObject({ bots: [{ name: 'reporter', bot: null }], warnings: [] });
+    const ready = await after([linked(['chats:read', 'messages:create'])]);
+    expect(ready.err()).toBe('');
+    expect(ready.report.bots).toBeNull();
+    const lost = await after(undefined);
+    expect(lost.err()).toContain('Связи подключённых ботов не проверены (Не найдено). Посмотреть их: npx pachca-app bot list');
+    expect(lost.report).toMatchObject({ bots: null, warnings: [expect.stringContaining('Связи подключённых ботов не проверены')] });
+    expect((await after([row()], {} as typeof bots)).execs).toEqual([]);
+  });
+
+  test('одно право заменили другим: команда оставляет права текущей версии, у ship и check она одна', async () => {
+    const own = { reporter: { scopes: ['messages:create', 'users:read'] } };
+    const rows = [linked(['chats:read', 'files:read', 'messages:create'])];
+    const command = 'npx pachca-app bot connect reporter --bot 1234 --scopes chats:read,messages:create,users:read';
+    const refusedShip = await before(rows, own);
+    expect(refusedShip.ready).toBe(false);
+    expect(refusedShip.report.bots).toMatchObject([{ name: 'reporter', missing: ['users:read'], command }]);
+    const { err } = await after({ [`GET ${base}/bots`]: rows }, true, own);
+    expect(err).toContain(`У бота reporter есть права, которых приложение не просит: files:read\n    Убрать их: ${command}\n`);
+    expect(err.match(/npx pachca-app bot connect .*/g)).toEqual([command, command]);
+  });
+
+  test('бот приостановлен: list, check и ship говорят об этом, загрузке это не мешает, заново подключать не предлагают', async () => {
+    const rows = [{ ...linked(['chats:read', 'messages:create']), bot: { id: 1234, name: 'Отчёты', suspended: true } }];
+    const said = 'Бот reporter приостановлен: функции reports.names, reports.send ответят 403 access_denied. Верните его в Пачке или подключите другого';
+    expect((await after({ [`GET ${base}/bots`]: rows })).err).toBe(`  ! ${said}\n`);
+    expect(await before(rows)).toMatchObject({ ready: true, err: `  ! ${said}\n`, report: { bots: null, warnings: [said] } });
+    const list = cli({ [`GET ${base}/bots`]: rows });
+    await bot(list.io, api, target, 'list', undefined);
+    expect(list.out()).toContain('reporter\tподключён, приостановлен\tОтчёты (1234)\t');
+    expect(list.err()).toBe('  Бот reporter приостановлен, API отвечает на его запросы 403 access_denied. Верните его в Пачке или подключите другого\n');
+  });
+
+  test('после check: права папки рядом с правами токена, без приложения и без входа молчит', async () => {
+    const absent = await after({ [`GET ${base}/bots`]: [] });
+    expect(absent.err).toBe(notConnected);
+    expect(absent.execs.at(-1)!.args).toEqual(expect.arrayContaining(['--timeout', '5']));
+    // В папке боту прибавили право, а текущая версия его ещё не объявляет: подключают до загрузки
+    expect((await after({ [`GET ${base}/bots`]: [{ ...linked(['messages:create']), scopes: ['messages:create'] }] })).err).toBe(narrowed + inSettingsLater);
+    const ready = '  ✔ Бот reporter: подключён «Отчёты» (1234), прав хватает\n';
+    expect((await after({ [`GET ${base}/bots`]: [linked(['chats:read', 'messages:create'])] })).err).toBe(ready);
+    // Лишние права токена названы, а право, которое берёт только текущая версия, до загрузки новой остаётся
+    const wide = { ...linked(['chats:read', 'messages:create', 'users:read', 'files:read']), scopes: ['messages:create', 'users:read'] };
+    expect((await after({ [`GET ${base}/bots`]: [wide] })).err).toBe(
+      `${ready}  ! У бота reporter есть права, которых приложение не просит: files:read\n` +
+        '    Убрать их: npx pachca-app bot connect reporter --bot 1234 --scopes chats:read,messages:create,users:read\n',
+    );
+    expect((await after({}, false)).execs).toEqual([]);
+    expect((await after({ [`GET ${base}/bots`]: () => cliError({ error: 'Token not found', type: 'PACHCA_AUTH_ERROR', code: null }) })).err).toBe('');
+    expect((await after({ [`GET ${base}/bots`]: () => cliError({ error: 'timeout', type: 'PACHCA_TIMEOUT_ERROR', code: null }) })).err).toContain('не проверены');
+    // Вход есть, а права на приложения у него нет: молчание выглядело бы как успешная проверка
+    const narrow = () => cliError({ error: 'Insufficient scope. Required: apps:read', type: 'PACHCA_SCOPE_ERROR', code: 403, scope: 'apps:read' });
+    expect((await after({ [`GET ${base}/bots`]: narrow })).err).toMatch(/Связи подключённых ботов не проверены .*нет права apps:read.*Посмотреть их: npx pachca-app bot list/);
+  });
+
+  test('с другим адресом API ссылки на настройки нет, команда остаётся', async () => {
+    const c = cli({ [`GET ${base}/bots`]: [row()] });
+    await botsAfterShip(c.io, { url: 'http://127.0.0.1:1/api' }, id, flags, bots, functions, shipReport('production'));
+    expect(c.err()).toBe(notConnected);
+  });
+
+  test('--bot только у bot connect и bot disconnect, --scopes только у bot connect', async () => {
+    const { io, execs, err } = cli(world);
+    expect(await main(['bot', 'list', '--bot', '1'], io)).toBe(2);
+    expect(err()).toContain('--bot только для bot connect ИМЯ и bot disconnect ИМЯ');
+    expect(await main(['bot', 'disconnect', 'reporter', '--bot', 'Отчёты', '--app', 'abc123def456'], io)).toBe(2);
+    expect(err()).toContain('--bot: id бота числом');
+    expect(await main(['bot', 'disconnect', 'reporter', '--scopes', 'chats:read'], io)).toBe(2);
+    expect(await main(['ship', '--scopes', 'chats:read'], io)).toBe(2);
+    expect(err()).toContain('--scopes только для bot connect ИМЯ');
+    expect(route(execs)).toEqual([]);
   });
 });
 

@@ -66,6 +66,7 @@ const RESPONSE_WRAPPERS: Record<string, string> = {
 const RU_TO_EN: Record<string, string> = {
 	// Example values used in bot/voice examples
 	'Бот задач': 'Tasks bot',
+	'Отчёты': 'Reports',
 	'Заметки': 'Notes',
 	'Заметки команды': 'Team notes',
 	'Менеджеры заказов': 'Order managers',

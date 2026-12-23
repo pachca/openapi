@@ -3,7 +3,7 @@
 import { defineBrowser } from "../../src/browser.ts";
 import { defineDevice } from "../../src/device.ts";
 import type { PachcaApi } from "../../src/generated/pachca.ts";
-import { audience, connection, connector, createFunctions, defineSchema, defineTable, doc, v, type ApiFromModules, type Doc, type FunctionRef, type Id, type Validator, type WidgetResult } from "../../src/server.ts";
+import { audience, bot, connection, connector, createFunctions, defineSchema, defineTable, doc, v, type ApiFromModules, type Doc, type FunctionRef, type Id, type Validator, type WidgetResult } from "../../src/server.ts";
 
 const schema = defineSchema({ notes: defineTable({ text: v.string() }) });
 const { action, internalAction, internalQuery, job, mutation, webhook, pachcaEvent, query, widget } = createFunctions<typeof schema, PachcaApi, "notes.add">();
@@ -188,3 +188,53 @@ export const cardRef: FunctionRef<"widget", { id: Id<"notes"> }, WidgetResult> =
 widget({ docs: "База", args: {}, handler: async (ctx) => ({ blocks: [{ type: "text", text: String(ctx.db) }] }) });
 // @ts-expect-error кнопка не вызывает внутреннюю функцию
 widget({ docs: "Внутренняя", args: {}, handler: async () => ({ blocks: [{ type: "button", text: "Да", action: { fn: insideRef } }] }) });
+
+// Подключённые боты: у действий и фоновых функций, скоупы функции в pachca.as
+export const reporter = bot({ name: "reporter", scopes: ["messages:create", "chats:read"] });
+export const duty = bot({ name: "duty", scopes: ["chats:read"] });
+const greeting = { body: { message: { entityId: 1, content: "Сводка" } } };
+export const digest = action({
+  docs: "Сводка", callers: { ui: true }, pachca: { bot: ["chats:read"], as: { reporter: ["messages:create"] } }, args: {},
+  handler: async (ctx) => {
+    await ctx.pachca.as(reporter).messages.createMessage(greeting);
+    // @ts-expect-error скоупа chats:read у бота в этой функции нет, хотя он есть в bot() и у бота приложения
+    await ctx.pachca.as(reporter).chats.listChats({});
+    // @ts-expect-error скоуп подключённого бота не даёт права боту приложения
+    await ctx.pachca.bot.messages.createMessage(greeting);
+    // @ts-expect-error без uploads:write и files файл не загрузить
+    await ctx.pachca.as(reporter).uploadFile("x");
+    // @ts-expect-error бота нет в pachca.as
+    ctx.pachca.as(duty);
+    // @ts-expect-error только значение bot(), не имя
+    ctx.pachca.as("reporter");
+  },
+});
+job({ docs: "Отправка", callers: { ui: true }, pachca: { as: { reporter: ["messages:create"] } }, args: {}, handler: async (ctx) => void (await ctx.pachca.as(reporter).messages.createMessage(greeting)) });
+internalAction({ docs: "Фон", pachca: { as: { reporter: ["messages:create"] } }, args: {}, handler: async (ctx) => void (await ctx.pachca.as(reporter).messages.createMessage(greeting)) });
+webhook({ docs: "Хук", allow: ["10.0.0.1"], pachca: { as: { reporter: ["messages:create"] } }, handler: async (ctx) => void (await ctx.pachca.as(reporter).messages.createMessage(greeting)) });
+pachcaEvent("message.new", { docs: "Событие", pachca: { as: { reporter: ["messages:create"] } }, handler: async (ctx) => void (await ctx.pachca.as(reporter).messages.createMessage(greeting)) });
+widget({ docs: "Карточка", pachca: { as: { duty: ["chats:read"] } }, args: {}, handler: async (ctx) => ({ blocks: [{ type: "text" as const, text: String((await ctx.pachca.as(duty).chats.listChats({})).data.length) }] }) });
+action({ docs: "Без as", callers: { ui: true }, pachca: { bot: ["chats:read"] }, args: {}, handler: async (ctx) => {
+  // @ts-expect-error без pachca.as нет ctx.pachca.as
+  ctx.pachca.as(reporter);
+} });
+query({ docs: "Без pachca", callers: { ui: true }, args: {}, handler: async (ctx) => {
+  // @ts-expect-error у запроса нет ctx.pachca
+  void ctx.pachca;
+} });
+mutation({ docs: "Без pachca", callers: { ui: true }, args: {}, handler: async (ctx) => {
+  // @ts-expect-error у мутации нет ctx.pachca
+  void ctx.pachca;
+} });
+action({ docs: "Без pachca", callers: { ui: true }, args: {}, handler: async (ctx) => {
+  // @ts-expect-error действие не объявило pachca
+  void ctx.pachca;
+} });
+// @ts-expect-error неизвестный скоуп
+action({ docs: "Опечатка", callers: { ui: true }, pachca: { as: { reporter: ["messages:send"] } }, args: {}, handler: async () => 1 });
+// @ts-expect-error у запроса нет pachca
+query({ docs: "Запрос", callers: { ui: true }, pachca: { as: { reporter: ["chats:read"] } }, args: {}, handler: async () => 1 });
+// @ts-expect-error у мутации нет pachca
+mutation({ docs: "Мутация", callers: { ui: true }, pachca: { as: { reporter: ["chats:read"] } }, args: {}, handler: async () => 1 });
+// @ts-expect-error боту нужен хотя бы один скоуп
+bot({ name: "empty", scopes: [] });

@@ -36,10 +36,14 @@ export interface DbDecl<T extends string = string> {
   readonly write?: readonly T[];
 }
 
-/** Скоупы API Пачки: `bot` от бота приложения, `user` от имени пользователя (только в его запросе). */
+/**
+ * Скоупы API Пачки: `bot` от бота приложения, `user` от имени пользователя (только в его запросе), `as` от подключённых ботов:
+ * имя из `bot()` и скоупы, которые нужны этой функции (`as: { reporter: ["messages:create"] }`).
+ */
 export interface PachcaDecl<Sc extends string = string> {
   readonly bot?: readonly Sc[];
   readonly user?: readonly Sc[];
+  readonly as?: { readonly [name: string]: readonly Sc[] };
 }
 
 /** Файлы приложения: `read` адреса и описания, `write` ещё загрузка и удаление. */
@@ -99,6 +103,28 @@ export type Connector<H extends string = string> = {
 };
 
 export const connector = <const C extends ConnectorInput>(c: C): Connector<C["hosts"][number]> & C => ({ ...c, kind: "connector" }) as Connector<C["hosts"][number]> & C;
+
+/** Параметры подключённого бота: имя в этом приложении и всё, что приложение у него просит. */
+export interface BotInput {
+  /** Имя бота в приложении: строчные латинские буквы, цифры и `-`, с буквы, до 32 символов. По нему права берёт `pachca.as` функции, а администратор подключает бота. */
+  readonly name: string;
+  /** Скоупы API Пачки, которые приложение просит у бота: хотя бы один. Их видит человек, когда загружает версию и когда подключает бота. */
+  readonly scopes: readonly [string, ...string[]];
+}
+
+/**
+ * Обычный бот пространства, от имени которого приложение отправляет сообщения и читает чаты, не получая его токен. Какой
+ * это бот, решает владелец или администратор командой `npx pachca-app bot connect <имя> --bot <id>`, до этого вызовы
+ * отвечают `bot_not_connected`. Объявляют его экспортом модуля `server/*.ts`, права функции даёт `pachca: { as: { <имя>: […] } }`,
+ * а клиент бота `ctx.pachca.as(reporter)`. В приложении таких ботов до 5.
+ */
+export type ConnectedBot<N extends string = string> = {
+  readonly kind: "bot";
+  readonly name: N;
+  readonly scopes: readonly string[];
+};
+
+export const bot = <const C extends BotInput>(c: C): ConnectedBot<C["name"]> & C => ({ ...c, kind: "bot" }) as ConnectedBot<C["name"]> & C;
 
 /** Запись `fetch`: подключение, коннектор или хост литералом (без ключа). */
 export type FetchEntry = Connection | Connector | string;

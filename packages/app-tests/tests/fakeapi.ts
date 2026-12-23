@@ -16,23 +16,30 @@ type FakeApp = {
   /** Секреты, которые объявляет текущая версия. */
   declared: string[];
   secrets: Set<string>;
+  /** Боты текущей версии (`bots` в app.json) и кто к ним подключён. */
+  bots: Record<string, { scopes: string[] }>;
+  connected: Map<string, { id: number; scopes: string[] }>;
 };
+
+/** Боты пространства: у второго создатель не разрешил администраторам менять настройки. */
+const BOTS: Record<string, { name: string; closed?: true }> = { 1234: { name: 'Отчёты' }, 77: { name: 'Личный', closed: true } };
 
 type Rights = Record<string, string[]>;
 type Entry = { fn: string; kind: string; rights: Rights };
 
 const INTERNAL = new Set(['internalQuery', 'internalMutation', 'internalAction']);
-const RIGHTS = ['callers', 'audiences', 'read', 'write', 'files', 'bot', 'user', 'fetch'] as const;
+const RIGHTS = ['callers', 'audiences', 'read', 'write', 'files', 'bot', 'user', 'as', 'fetch'] as const;
 
 /** Точки входа как у платформы, упрощённо: открытые функции с их собственными объявлениями, без цепочек. */
 const entriesOf = (functions: Record<string, Record<string, unknown>>): Entry[] =>
   Object.entries(functions).filter(([, f]) => !INTERNAL.has(String(f.kind))).sort(([a], [b]) => a.localeCompare(b)).map(([fn, f]) => {
     const db = (f.db ?? {}) as { read?: string[]; write?: string[] };
-    const pachca = (f.pachca ?? {}) as { bot?: string[]; user?: string[] };
+    const pachca = (f.pachca ?? {}) as { bot?: string[]; user?: string[]; as?: Record<string, string[]> };
     const callers = f.kind === 'webhook' ? ['webhook'] : f.kind === 'pachcaEvent' ? [`event:${String(f.event)}`]
       : Object.entries((f.callers ?? {}) as Record<string, boolean>).filter(([, on]) => on).map(([k]) => k);
     const all: Rights = { callers, audiences: (f.audiences as string[]) ?? [], read: db.read ?? [], write: db.write ?? [],
-      files: f.files ? [String(f.files)] : [], bot: pachca.bot ?? [], user: pachca.user ?? [], fetch: (f.fetch as string[]) ?? [] };
+      files: f.files ? [String(f.files)] : [], bot: pachca.bot ?? [], user: pachca.user ?? [],
+      as: Object.entries(pachca.as ?? {}).flatMap(([name, scopes]) => scopes.map((s) => `${name}:${s}`)), fetch: (f.fetch as string[]) ?? [] };
     return { fn, kind: String(f.kind), rights: Object.fromEntries(RIGHTS.filter((k) => all[k]!.length).map((k) => [k, all[k]!])) };
   });
 
@@ -82,6 +89,8 @@ export interface FakeApi {
   hidden?: { status: number; code: string; message: string };
   /** Отказ 403 методу исходников. */
   denied?: { code: string; message: string };
+  /** Ответ методов `/apps/{id}/bots`: `absent` метода нет, `narrow` у входа нет bots:write, `lost` платформа не ответила. */
+  bots?: 'absent' | 'narrow' | 'lost';
   close(): Promise<void>;
 }
 
@@ -124,11 +133,13 @@ export async function fakeApi(): Promise<FakeApi> {
     const path = url.pathname.replace(/^\/api\/shared\/v1/, '');
     requests.push({ method: req.method!, path: `${path}${url.search}`, body });
     if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: 'invalid_token', error_description: 'Токен не найден' });
+    const botId = path.match(/^\/bots\/(\d+)$/)?.[1];
+    if (botId) return BOTS[botId] && !BOTS[botId].closed ? send(res, 200, { data: { id: Number(botId), name: BOTS[botId].name } }) : refuse(res, 403, 'not_authorized', 'Действие запрещено');
     const m = path.match(/^\/apps(?:\/([^/]+))?(?:\/([a-z]+))?(?:\/([^/]+))?$/);
     if (!m) return send(res, 404, { errors: [] });
     const [, id, sub, name] = m;
     if (!id) {
-      if (req.method === 'GET') return send(res, 200, { data: [...apps.values()].map(({ files: _f, declared: _d, secrets: _s, ...a }) => a) });
+      if (req.method === 'GET') return send(res, 200, { data: [...apps.values()].map(({ files: _f, declared: _d, secrets: _s, bots: _b, connected: _c, ...a }) => a) });
       const mode = api.create;
       api.create = undefined;
       if (mode === 'denied') return send(res, 401, { error: 'invalid_token', error_description: 'Токен отозван' });
@@ -139,7 +150,7 @@ export async function fakeApi(): Promise<FakeApi> {
       if (own !== undefined && apps.has(own)) return refuse(res, 400, 'taken', 'App уже существует');
       if (mode === 'invalid') return refuse(res, 400, 'too_long', 'Название слишком большой длины');
       if (mode === 'unreachable') return refuse(res, 502, 'service_unavailable', 'Платформа приложений недоступна');
-      const app: FakeApp = { id: own ?? `app${String(next++).padStart(9, '0')}`, name: String(body!.name), icon: null, listed: false, version: 0, files: {}, declared: [], secrets: new Set() };
+      const app: FakeApp = { id: own ?? `app${String(next++).padStart(9, '0')}`, name: String(body!.name), icon: null, listed: false, version: 0, files: {}, declared: [], secrets: new Set(), bots: {}, connected: new Map() };
       apps.set(app.id, app);
       if (mode === 'lost') return refuse(res, 502, 'service_unavailable', 'Платформа приложений недоступна');
       return send(res, 201, { data: { id: app.id, name: app.name, icon: null, listed: false, version: 0 } });
@@ -179,6 +190,7 @@ export async function fakeApi(): Promise<FakeApi> {
       app.version++;
       app.files = b.source ?? {};
       app.declared = secretsOf(b.app);
+      app.bots = (b.app.bots ?? {}) as FakeApp['bots'];
       if (api.lose) {
         api.lose = false;
         return refuse(res, 502, 'service_unavailable', 'Платформа приложений не ответила. Повторите загрузку той же сборкой (npx pachca-app ship): ' +
@@ -197,6 +209,33 @@ export async function fakeApi(): Promise<FakeApi> {
       if (req.method === 'PUT') app.secrets.add(name!);
       else app.secrets.delete(name!);
       return send(res, 204);
+    }
+    if (sub === 'bots' && api.bots !== 'absent') {
+      const row = (n: string) => {
+        const scopes = app.bots[n]?.scopes ?? [];
+        const functions = (app.entries ?? []).filter((e) => e.rights.as?.some((r) => r.startsWith(`${n}:`))).map((e) => e.fn);
+        const c = app.connected.get(n);
+        const missing = c ? scopes.filter((s) => !c.scopes.includes(s)) : [];
+        return {
+          name: n, scopes, functions, status: !c ? 'not_connected' : missing.length ? 'scopes_missing' : 'connected', bot: c ? { id: c.id, name: BOTS[c.id]!.name, suspended: false } : null,
+          granted_scopes: c?.scopes ?? [], missing_scopes: missing, connected_by_id: c ? 12 : null, connected_at: c ? '2026-12-23T08:00:00.000Z' : null,
+          last_used_at: null, last_function: null, last_method: null,
+        };
+      };
+      if (req.method === 'GET') return send(res, 200, { data: [...new Set([...Object.keys(app.bots), ...app.connected.keys()])].sort().map(row) });
+      if (api.bots === 'lost') return refuse(res, 502, 'service_unavailable', 'Платформа приложений не ответила. Повторите подключение: до этого бот может не работать');
+      if (req.method === 'DELETE') {
+        app.connected.delete(name!);
+        return send(res, 204);
+      }
+      if (api.bots === 'narrow') return send(res, 403, { error: 'insufficient_scope', error_description: 'Insufficient scope. Required: bots:write' });
+      const b = body as { bot_id: number; scopes: string[] };
+      if (!BOTS[b.bot_id]) return refuse(res, 422, 'invalid', 'Подключить можно действующего бота этого пространства, кроме системных и ботов приложений');
+      if (BOTS[b.bot_id]!.closed) {
+        return refuse(res, 403, 'not_authorized', 'Нужны права на бота: они есть у его создателя и у администраторов, если создатель разрешил им менять бота');
+      }
+      app.connected.set(name!, { id: b.bot_id, scopes: b.scopes });
+      return send(res, 200, { data: row(name!) });
     }
     return send(res, 404, { errors: [] });
   });

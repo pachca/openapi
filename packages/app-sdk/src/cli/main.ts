@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import { BuildError, SDK_VERSION } from '../build/index.js';
 import { TALL_CAP } from '../preview/views.js';
 import { ApiError, call, resolveApi } from './api.js';
+import { bot, botsAfterCheck } from './bots.js';
 import { SETUP } from './setup.js';
 import { connector, consentFile, edit, logs, pull, remove, runBuild, runCheck, secret, ship, type ShipOptions } from './commands.js';
 import { CliError, EXIT, type Io } from './io.js';
@@ -23,7 +24,8 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
       --port <порт>         порт сервера на 127.0.0.1 (по умолчанию первый свободный от 4178)
       --space-color <о,н,с> экраны в цвете пространства (оттенок, насыщенность, светлота),
                             например 155,0.15,0.56
-  ship                      проверка, сборка, создание приложения (первый раз) и загрузка версии
+  ship                      проверка, сборка, создание приложения (первый раз) и загрузка версии. Кроме первого раза,
+                            не загружает, пока подключённым ботам не хватает прав
       --name <название>     название нового приложения (по умолчанию pachca.name из package.json или имя папки)
       --approve-consent-screen <согласие>   человек подтвердил изменения прав, хостов и событий: значение печатает ship
       --force               загрузить поверх версии из другой папки (только по решению человека)
@@ -37,6 +39,12 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
   connector set|rm NAME     OAuth-клиент коннектора (вход в сервис от имени сотрудника): задать или удалить, секрет скрытым вводом
       --authorize-url <адрес> --token-url <адрес> --client-id <id>   вместо вопросов, секрет всё равно спрашивается или идёт из stdin
   connector list            коннекторы текущей версии, настроены ли они, и адрес возврата (redirect URI) для клиента в сервисе
+  bot list                  подключённые боты текущей версии: подключены ли, какой бот, с какими правами и последний запрос
+  bot connect ИМЯ --bot <id>   подключить бота пространства к приложению, покажет права и спросит (нужны apps:write и bots:write)
+      --scopes <права>      человек подтвердил эти права (через запятую, команду с ними печатают ship, check и bot connect без терминала)
+  bot disconnect ИМЯ        отключить бота, покажет, какие функции перестанут работать, и спросит (нужно apps:write или bots:write)
+      --bot <id>            если управляете только ботом: по id бота команда узнает, какие функции перестанут работать
+      --force               человек подтвердил отключение
   edit [--name] [--icon] [--listed|--no-listed]
                             название, иконка, показ в списке и поиске приложений (кто открывает, задаёт аудитория по умолчанию: pachca apps update-access)
   delete                    удалить приложение целиком, необратимо (только человек в терминале)
@@ -48,8 +56,8 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
   PACHCA_APP_BROWSER        путь к браузеру для снимков, его пробуют первым: до Chrome, Edge, Chromium, Яндекс Браузера и Brave
 
   Коды выхода: 0 готово, 1 прочая ошибка, 2 неверная команда или флаги, 3 проверка, сборка или снимки нашли ошибку,
-  4 нужно согласие человека на права, 5 SDK не подходит платформе, 6 платформа отклонила версию,
-  7 приложение обновили из другой папки, 8 нет ответа от Пачки (повтор той же команды безопасен,
+  4 нужно согласие человека (права версии и боты в ship, bot connect, bot disconnect), 5 SDK не подходит платформе,
+  6 платформа отклонила версию, 7 приложение обновили из другой папки, 8 нет ответа от Пачки (повтор той же команды безопасен,
   кроме ship --force: он загрузит ещё одну версию)
 
 ${SETUP}
@@ -65,6 +73,8 @@ const OPTIONS = {
   'authorize-url': { type: 'string' },
   'token-url': { type: 'string' },
   'client-id': { type: 'string' },
+  bot: { type: 'string' },
+  scopes: { type: 'string' },
   profile: { type: 'string' },
   n: { type: 'string', short: 'n' },
   follow: { type: 'boolean', short: 'f' },
@@ -149,6 +159,8 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
   if (f.basic && (cmd !== 'secret' || rest[0] !== 'set')) throw new CliError('--basic только для secret set NAME', EXIT.usage);
   if ((f.json || f.html !== undefined) && cmd !== 'ship') throw new CliError(`--${f.json ? 'json' : 'html'} только для ship`, EXIT.usage);
   if (f.html !== undefined) consentFile(io.cwd, f.html);
+  if (f.bot !== undefined && !(cmd === 'bot' && ['connect', 'disconnect'].includes(rest[0]!))) throw new CliError('--bot только для bot connect ИМЯ и bot disconnect ИМЯ', EXIT.usage);
+  if (f.scopes !== undefined && (cmd !== 'bot' || rest[0] !== 'connect')) throw new CliError('--scopes только для bot connect ИМЯ', EXIT.usage);
   const mode = f.mode ?? 'production';
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(mode)) throw new CliError('--mode: латиница в нижнем регистре, цифры и -, например staging', EXIT.usage);
   const auth = { profile: f.profile };
@@ -156,8 +168,12 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
 
   if (cmd === 'check' || cmd === 'build' || cmd === 'preview' || cmd === 'ship') await noticeNewer(io, SDK_VERSION);
   switch (cmd) {
-    case 'check':
-      return (await exclusive(io.cwd, () => runCheck(io, mode))) ? 0 : EXIT.check;
+    case 'check': {
+      const r = await exclusive(io.cwd, () => runCheck(io, mode));
+      if (!r.ok) return EXIT.check;
+      await botsAfterCheck(io, auth, t, r.bots, r.functions);
+      return 0;
+    }
     case 'build':
       await exclusive(io.cwd, () => runBuild(io, mode));
       return 0;
@@ -190,6 +206,8 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     case 'connector':
       await connector(io, await resolveApi(io, auth), t, rest[0], rest[1], { authorizeUrl: f['authorize-url'], tokenUrl: f['token-url'], clientId: f['client-id'] });
       return 0;
+    case 'bot':
+      return (await bot(io, await resolveApi(io, auth), t, rest[0], rest[1], { bot: f.bot, scopes: f.scopes, force: f.force })) ? 0 : EXIT.consent;
     case 'edit': {
       if (f.listed && f['no-listed']) throw new CliError('edit: укажите что-то одно, --listed или --no-listed', EXIT.usage);
       const listed = f.listed ? true : f['no-listed'] ? false : undefined;

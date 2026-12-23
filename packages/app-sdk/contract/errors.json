@@ -46,8 +46,10 @@
     "failed": "job_failed"
   },
   "pachca": {
-    "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет скоупа в объявлении функции (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
+    "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет скоупа в объявлении функции (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ. У подключённого бота ещё bot_not_connected, если бот не подключён к приложению, отключён или Пачка больше не принимает его токен, и bot_scope_missing, если скоуп есть в объявлении функции, а бота подключили раньше и без него. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
     "scope_missing": 403,
+    "bot_not_connected": 409,
+    "bot_scope_missing": 403,
     "response_too_large": 502
   },
   "access": {

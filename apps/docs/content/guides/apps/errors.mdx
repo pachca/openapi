@@ -111,6 +111,8 @@ related:
 
 Эти коды видны только в функции, в поле `code` пойманной ошибки. Это отказы SDK до запроса и отказы платформы, класса `PachcaError` у них нет. Коды самой Пачки приходят в `PachcaError`, их список на странице [Ошибки API](/api/errors).
 
+Коды `bot_not_connected` и `bot_scope_missing` бывают только у [подключённого бота](/guides/apps/pachca-api#ot-imeni-drugogo-bota), `ctx.pachca.as`. Исправляет их владелец или администратор: подключает бота, а код менять не нужно. Если бот подключён, но не состоит в чате, отказывает сама Пачка, и это `PachcaError` со статусом 403.
+
 <AppRef id="errors:pachca" />
 
 У `uploadFile` и `saveFile` есть ещё коды из раздела [Файлы](#fayly). У обоих это `file_too_large`, `bad_filename` и `files_disabled`. У `uploadFile` также бывают `not_found` и `bad_uuid`, а у `saveFile` бывает `quota_exceeded`. Ещё `saveFile` отказывает с `bad_id`, если `id` не целое число из поля `id` вложения, и с `bad_target`, если `target` не `pdf_preview`, `pdf_first_page`, `thumb` или `image`. Сбой передачи — это `upload_failed` и `save_failed`, после них повторите вызов.

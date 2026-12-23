@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { scopeProblems } from '../src/scopes.ts';
+import { listProblems, scopeProblems } from '../src/scopes.ts';
 
 test('скоупы для приложений проходят', () => {
   expect(scopeProblems({ bot: ['messages:create'], user: ['messages:read'] })).toStrictEqual([]);
@@ -17,6 +17,14 @@ test('скоуп, который приложениям не выдаётся', 
     'pachca.bot: скоуп webhooks:events:read не выдаётся приложениям',
     'pachca.user: скоуп drafts:read не выдаётся приложениям',
     'pachca.user: скоуп apps:write не выдаётся приложениям',
+  ]);
+});
+
+test('скоупы подключённого бота: тот же каталог, место называет вызывающий', () => {
+  expect(listProblems('подключённый бот reporter: scopes', ['messages:create', 'chats:read'])).toStrictEqual([]);
+  expect(listProblems('подключённый бот reporter: scopes', ['users:create', 'message:create'])).toStrictEqual([
+    'подключённый бот reporter: scopes: скоуп users:create не выдаётся приложениям',
+    expect.stringMatching(/^подключённый бот reporter: scopes: скоупа message:create нет в API Пачки \(есть messages:/),
   ]);
 });
 

@@ -2510,7 +2510,7 @@ function generateAppsSectionLlmsTxt(api: Awaited<ReturnType<typeof parseOpenAPI>
     `[Версии и копии](${SITE_URL}/guides/apps/versions.md).\n\n`;
   c +=
     '**Решает человек, агент выполняет после его «да»:** согласие на права, кому открыть приложение и кто в аудиториях функций, ' +
-    '`--listed`, `--force`, удаление (`pachca_delete_app` только по прямой просьбе). ' +
+    'какого бота пространства подключить к приложению (`bot connect`), `--listed`, `--force`, удаление (`pachca_delete_app` только по прямой просьбе). ' +
     '**Только руками человека:** вход в CLI, значения секретов и OAuth-клиента коннектора, бот в чатах (добавляет автор приложения), ' +
     '`npx pachca-app delete`. ' +
     `Подробнее — [Работа с агентом](${SITE_URL}/guides/apps/agents.md).\n\n`;

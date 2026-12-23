@@ -2,10 +2,11 @@ import { randomInt } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { BuiltApp } from '../app.js';
-import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS, type Artifact } from '../build/index.js';
+import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS, type Artifact, type CheckResult } from '../build/index.js';
 import type { PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
-import { ApiError, call, DEFAULT_API, type Api } from './api.js';
+import { ApiError, call, DEFAULT_API, settingsUrl, type Api } from './api.js';
 import { consentPage, type ConsentPage } from './consent-page.js';
+import { botsAfterShip, botsBeforeShip } from './bots.js';
 import { CliError, colors, confirm, EXIT, step, type Io } from './io.js';
 import { KIND_TEXT, ownChanges, rightsRows, shipReport, type ShipReport } from './report.js';
 import { appOf, forget, modeOf, saveState, target } from './state.js';
@@ -25,15 +26,12 @@ const warnReport = (io: Io, report: ShipReport, text: string) => {
   warn(io, text);
 };
 
-export async function runCheck(io: Io, mode: string): Promise<boolean> {
+export async function runCheck(io: Io, mode: string): Promise<CheckResult> {
   const c = colors(io);
-  const r = await check(io.cwd, { mode, log: (m) => warn(io, m) });
-  if (r.ok) {
-    io.err(`  ${c.green('✔')} Проверка прошла\n`);
-    return true;
-  }
-  io.err(`  ${c.red('✖')} Проверка не прошла:\n\n${r.problems.join('\n')}\n`);
-  return false;
+  const r = await check(io.cwd, { mode, functions: true, log: (m) => warn(io, m) });
+  if (r.ok) io.err(`  ${c.green('✔')} Проверка прошла\n`);
+  else io.err(`  ${c.red('✖')} Проверка не прошла:\n\n${r.problems.join('\n')}\n`);
+  return r;
 }
 
 export async function runBuild(io: Io, mode: string): Promise<void> {
@@ -101,10 +99,16 @@ export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipRepor
   if (!fresh) io.err(`  ${c.green('✔')} ${'Приложение'.padEnd(14)}${app}\n`);
   const web = a.url === DEFAULT_API ? `https://app.pachca.com/app/${encodeURIComponent(app)}` : undefined;
   Object.assign(report, { app, web: web ?? null } satisfies Partial<ShipReport>);
+  const bots = release.app.bots as BuiltApp['bots'];
+  const flags: Flags = { app: opts.app, mode: opts.mode, profile: a.profile };
+  // Подключают бота к приложению, а его до первой загрузки нет: она проходит, о неподключённых ботах скажет предупреждение после неё
+  const first = fresh || (!opts.app && !known.version);
+  if (!first && !(await botsBeforeShip(io, a, app, flags, bots, release.app.functions, command('ship', flagsOf(a, opts)), report))) return undefined;
   const released = await upload(io, a, app, name, release, opts, report);
   if (!released) return undefined;
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
   await noticeSecrets(io, a, app, opts, release.app.connections as BuiltApp['connections'], report);
+  if (first) await botsAfterShip(io, a, app, flags, bots, release.app.functions, report);
   if (fresh && opts.mode === 'production') {
     io.err(`  Пока приложение открываете только вы, коллеги по ссылке увидят «Нет доступа к приложению». Открыть всем сотрудникам: ${c.bold(`pachca apps update-access ${app} --rules null`)}, выбранным: ${c.bold(`--rules '[{"users":[ID]}]'`)} (ещё tags, chats, roles). Показать в списке приложений: ${c.bold('npx pachca-app edit --listed')}\n\n`);
   }
@@ -202,7 +206,7 @@ const conflictText = (app: string, base: number, current: number | undefined, fl
 const REFUSAL_FIX: Record<string, (ship: string) => string> = {
   protocol_unsupported: (ship) => `Соберите приложение на выпуске SDK: npm i @pachca/app-sdk@latest @pachca/app-react@latest, затем ${ship}. ` +
     'Если в тексте сказано, что платформа ещё не поддерживает протокол, дождитесь её обновления',
-  manifest_invalid: (ship) => 'Исправьте объявления функций, browser.ts, подключения или коннекторы, проверьте npx pachca-app check и загрузите снова. ' +
+  manifest_invalid: (ship) => 'Исправьте объявления функций, browser.ts, подключения, коннекторы или подключённых ботов, проверьте npx pachca-app check и загрузите снова. ' +
     'Если check при этом проходит, правила на платформе новее SDK в папке. Обновите оба пакета ' +
     `(npm i @pachca/app-sdk@latest @pachca/app-react@latest), выполните npx pachca-app check и ${ship}`,
   artifact_invalid: () => 'Исправьте код приложения, проверьте npx pachca-app check и загрузите снова',
@@ -422,9 +426,6 @@ export async function logs(io: Io, a: Api, t: Target, opts: { n: number; follow:
 }
 
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
-
-/** Настройки приложения в Пачке. С другим API адрес Пачки неизвестен. */
-const settingsUrl = (a: Api, app: string) => (a.url === DEFAULT_API ? `https://app.pachca.com/integrations/apps/${encodeURIComponent(app)}` : undefined);
 
 /** Где секрет задают без команды. Своего адреса у вкладки нет, ссылка открывает настройки приложения. */
 const secretsTab = (a: Api, app: string) => {

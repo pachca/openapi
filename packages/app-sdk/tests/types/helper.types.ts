@@ -1,7 +1,7 @@
 // Хелпер с `Ctx<…>`: функция передаёт ему свой ctx, только если у неё есть всё, что хелпер объявил (таблицы, запись,
 // функции calls, хосты, скоупы). Права шире хелпера подходят, права уже или другие не компилируются. Проверяет tsc --noEmit.
 import type { PachcaApi } from "../../src/generated/pachca.ts";
-import { createFunctions, defineSchema, defineTable, v, type CtxDecl, type HelperCtx } from "../../src/server.ts";
+import { bot, createFunctions, defineSchema, defineTable, v, type CtxDecl, type HelperCtx } from "../../src/server.ts";
 
 const schema = defineSchema({ notes: defineTable({ text: v.string() }), other: defineTable({ text: v.string() }) });
 type Names = "t.m" | "t.n";
@@ -83,5 +83,38 @@ export const otherHost = action({
   handler: async (ctx) => {
     // @ts-expect-error хелпер ходит на a.example.com
     fetchesA(ctx);
+  },
+});
+
+// Подключённые боты: хелпер берёт бота из pachca.as, функция с двумя ботами ему подходит
+export const reporter = bot({ name: "reporter", scopes: ["messages:create", "chats:read"] });
+export const duty = bot({ name: "duty", scopes: ["chats:read"] });
+async function postAsReporter(ctx: Ctx<{ pachca: { as: { reporter: ["messages:create"] } } }>): Promise<void> {
+  await ctx.pachca.as(reporter).messages.createMessage({ body: { message: { entityId: 1, content: "Сводка" } } });
+  // @ts-expect-error скоупа chats:read хелпер не объявил
+  await ctx.pachca.as(reporter).chats.listChats();
+  // @ts-expect-error бота duty хелпер не объявил
+  ctx.pachca.as(duty);
+}
+export const twoBots = action({
+  docs: "x", callers: { ui: true }, pachca: { as: { duty: ["chats:read"], reporter: ["chats:read", "messages:create"] } }, args: {},
+  handler: async (ctx) => { await postAsReporter(ctx); await ctx.pachca.as(duty).chats.listChats(); await ctx.pachca.as(reporter).chats.listChats(); },
+});
+export const ownAndConnected = action({
+  docs: "x", callers: { ui: true }, pachca: { bot: ["chats:read"], as: { reporter: ["messages:create"] } }, args: {},
+  handler: async (ctx) => { botChats(ctx); await postAsReporter(ctx); },
+});
+export const narrowBot = action({
+  docs: "x", callers: { ui: true }, pachca: { as: { reporter: ["chats:read"] } }, args: {},
+  handler: async (ctx) => {
+    // @ts-expect-error у функции нет messages:create этого бота
+    await postAsReporter(ctx);
+  },
+});
+export const ownBot = action({
+  docs: "x", callers: { ui: true }, pachca: { bot: ["messages:create"] }, args: {},
+  handler: async (ctx) => {
+    // @ts-expect-error бот приложения не заменяет подключённого
+    await postAsReporter(ctx);
   },
 });

@@ -3,13 +3,13 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { lintSources, scheduledActorWarnings, usageWarnings } from '../src/build/lint.ts';
+import { connectedBotProblems, lintSources, scheduledActorWarnings, usageWarnings } from '../src/build/lint.ts';
 import type { BuiltConnector, BuiltFunction } from '../src/app.ts';
 
 const root = fileURLToPath(new URL('./.lint/', import.meta.url));
 let n = 0;
 
-const HEAD = 'import { audience, connection, connector, v } from "@pachca/app-sdk/server";\nimport { api, internal } from "../_generated/api";\nimport { query, mutation, action, internalAction, webhook, type Ctx } from "../_generated/server";\n';
+const HEAD = 'import { audience, bot, connection, connector, v } from "@pachca/app-sdk/server";\nimport { api, internal } from "../_generated/api";\nimport { query, mutation, action, internalAction, webhook, type Ctx } from "../_generated/server";\n';
 
 /** Линтер на server/m.ts с шапкой импортов и другими файлами приложения (`other`: путь → код). */
 async function lint(code: string, head = HEAD, other: Record<string, string> = {}) {
@@ -248,5 +248,78 @@ describe('предупреждает о сотруднике в планиров
   test('действие без сотрудника и одна отмена задания: без предупреждений', async () => {
     expect(await warn(after, { kind: 'action', pachca: { bot: ['messages:create'] }, fetch: ['cdn.example.com'] })).toEqual([]);
     expect(await warn(plan('await ctx.scheduler.cancel("1" as never);'), { kind: 'action', fetch: ['sentry.example.com'] })).toEqual([]);
+  });
+});
+
+describe('подключённые боты', () => {
+  const BOT = 'export const reports = bot({ name: "reporter", scopes: ["messages:create", "chats:read"] });\n';
+  const run = (body: string, as = '{ reporter: ["messages:create"] }') =>
+    `export const f = action({ docs: "x", callers: { ui: true }, pachca: { as: ${as} }, args: { m: v.string() }, handler: async (ctx, a) => { ${body} } });`;
+  const SEND = 'await ctx.pachca.as(reports).messages.createMessage({} as never);';
+  const fn = (as: Record<string, string[]>): Record<string, BuiltFunction> => ({ 'm.f': { kind: 'action', pachca: { as } } });
+  const text = async (code: string, other: Record<string, string> = {}) => (await lint(code, HEAD, other)).problems.join('\n');
+  /** Недостающее и лишнее у функции `m.f` с объявлением `as`. */
+  const rights = async (code: string, as: Record<string, string[]>, other: Record<string, string> = {}) => {
+    const r = await lint(code, HEAD, other);
+    expect(r.problems).toEqual([]);
+    return { missing: connectedBotProblems(r.usage, fn(as)), extra: usageWarnings(r.usage, fn(as)) };
+  };
+
+  test.each([
+    ['бот не литералом', 'const name = "reporter";\nexport const reports = bot({ name, scopes: ["messages:create"] });', /bot\(\{\.\.\.\}\) только литералами/],
+    ['скоупы бота из переменной', 'const s = ["messages:create"] as const;\nexport const reports = bot({ name: "reporter", scopes: s });', /bot\(\{\.\.\.\}\) только литералами/],
+    ['бот не экспортом', `const reports = bot({ name: "reporter", scopes: ["messages:create"] });\n${run(SEND)}`, /подключённого бота объявляйте экспортом модуля server/],
+    ['бот внутри списка', 'export const all = [bot({ name: "reporter", scopes: ["messages:create"] })];', /подключённого бота объявляйте экспортом модуля server/],
+    ['pachca.as из переменной', `${BOT}const as = { reporter: ["messages:create"] } as const;\n${run(SEND, 'as')}`, /pachca только литералом/],
+    ['ctx.pachca.as значением', `${BOT}${run('const as = ctx.pachca.as; await as(reports).messages.createMessage({} as never);')}`, /ctx\.pachca\.as вызывайте методом как есть/],
+    ['клиент бота в переменной', `${BOT}${run('const r = ctx.pachca.as(reports); await r.messages.createMessage({} as never);')}`, /ctx\.pachca\.as\(reports\) вызывайте методом как есть .*не берите значением/],
+    ['раздел клиента бота значением', `${BOT}${run('const m = ctx.pachca.as(reports).messages; await m.createMessage({} as never);')}`, /ctx\.pachca\.as\(reports\)\.messages вызывайте методом как есть/],
+    ['вычисляемый метод бота', `${BOT}${run('await ctx.pachca.as(reports).messages[a.m as "createMessage"]({} as never);')}`, /вычисляемый доступ к ctx/],
+    ['бот объектом вместо переменной', run('await ctx.pachca.as({ kind: "bot", name: "reporter", scopes: [] }).messages.createMessage({} as never);'), /в ctx\.pachca\.as только переменная с bot/],
+    ['бот из аргумента', run('await ctx.pachca.as(a.m as never).messages.createMessage({} as never);'), /в ctx\.pachca\.as только переменная с bot/],
+    ['переменная не бот', `const fake = { kind: "bot", name: "reporter", scopes: [] } as never;\n${run('await ctx.pachca.as(fake).messages.createMessage({} as never);')}`, /fake не подключённый бот/],
+  ] as [string, string, RegExp][])('отклоняет: %s', async (_, code, re) => {
+    expect(await text(code)).toMatch(re);
+  });
+
+  test('отклоняет: бот объявлен в server/lib, импорт не бота', async () => {
+    expect(await text(`import { reports } from "./lib/bots";\n${run(SEND)}`, {
+      'server/lib/bots.ts': 'import { bot } from "@pachca/app-sdk/server";\nexport const reports = bot({ name: "reporter", scopes: ["messages:create"] });\n',
+    })).toMatch(/server\/lib\/bots\.ts.*подключённого бота объявляйте экспортом модуля server/);
+    expect(await text(`import { reports } from "./lib/cfg";\n${run(SEND)}`, { 'server/lib/cfg.ts': 'export const reports = { name: "reporter" };\n' })).toMatch(/reports не подключённый бот/);
+  });
+
+  test('имя бота берётся из bot(), а не из имени переменной: свой бот, export { } и импорт под другим именем', async () => {
+    const clean = { missing: [], extra: [] };
+    expect(await rights(BOT + run(SEND), { reporter: ['messages:create'] })).toEqual(clean);
+    expect(await rights(`const reports = bot({ name: "reporter", scopes: ["messages:create"] });\nexport { reports };\n${run(SEND)}`, { reporter: ['messages:create'] })).toEqual(clean);
+    const bots = { 'server/bots.ts': `import { bot } from "@pachca/app-sdk/server";\n${BOT}` };
+    expect(await rights(`import { reports } from "./bots";\n${run(SEND)}`, { reporter: ['messages:create'] }, bots)).toEqual(clean);
+    expect(await rights(`import { reports as r } from "./bots.ts";\n${run('await ctx.pachca.as(r).messages.createMessage({} as never);')}`, { reporter: ['messages:create'] }, bots)).toEqual(clean);
+  });
+
+  test('недостающее право: метод без скоупа, файловый метод, бота нет в объявлении', async () => {
+    const body = `${SEND} await ctx.pachca.as(reports).chats.listChats(); await ctx.pachca.as(reports).uploadFile("x");`;
+    expect((await rights(BOT + run(body), { reporter: ['messages:create'] })).missing).toEqual(['m.f: добавьте "chats:read", "uploads:write" в pachca.as.reporter объявления функции']);
+    expect((await rights(BOT + run(SEND), { duty: ['chats:read'] })).missing).toEqual(['m.f: подключённого бота reporter нет в объявлении: добавьте pachca.as.reporter со скоупами ["messages:create"]']);
+    // Скоуп бота приложения подключённому не подходит
+    const r = await lint(BOT + run(SEND));
+    expect(connectedBotProblems(r.usage, { 'm.f': { kind: 'action', pachca: { bot: ['messages:create'] } } })).toHaveLength(1);
+  });
+
+  test('лишнее право: скоуп без вызова, бот без вызова', async () => {
+    const { extra } = await rights(BOT + run(SEND), { duty: ['chats:read'], reporter: ['messages:create', 'chats:read'] });
+    expect(extra).toEqual([
+      'm.f: pachca.as.duty chats:read объявлено, но не используется: уберите из объявления',
+      'm.f: pachca.as.reporter chats:read объявлено, но не используется: уберите из объявления',
+    ]);
+  });
+
+  test('хелпер с типом Ctx: права бота из типа', async () => {
+    const helper = `async function post(c: Ctx<{ pachca: { as: { reporter: ["messages:create"] } } }>) { await c.pachca.as(reports).messages.createMessage({} as never); }\n`;
+    const code = BOT + helper + run('await post(ctx);');
+    expect(await rights(code, { reporter: ['messages:create'] })).toEqual({ missing: [], extra: [] });
+    expect((await rights(code, { reporter: ['messages:create', 'chats:read'] })).extra).toEqual(['m.f: pachca.as.reporter chats:read объявлено, но не используется: уберите из объявления']);
+    expect((await rights(code, { duty: ['chats:read'] })).missing).toHaveLength(1);
   });
 });

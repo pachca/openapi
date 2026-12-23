@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
-import { artifactProblems, builtDb, type BuiltApp } from '../app.js';
+import { artifactProblems, builtDb, type BuiltApp, type BuiltBot } from '../app.js';
 import { PROTOCOL } from '../protocol.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { compilerOptions, isFile, tscBin, walk } from './files.js';
@@ -12,7 +12,7 @@ import {
 } from './internal.js';
 import { builtSources } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
-import { lintSources, scheduledActorWarnings, usageWarnings } from './lint.js';
+import { connectedBotProblems, lintSources, scheduledActorWarnings, usageWarnings } from './lint.js';
 import { syncAgents } from './template.js';
 import { globalFetchWarnings, workerdImports } from './workerd.js';
 
@@ -102,6 +102,7 @@ const isFunction = (v: unknown): v is Def =>
   typeof (v as { handler?: unknown }).handler === "function";
 const isConnection = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "connection";
 const isConnector = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "connector";
+const isBot = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "bot";
 const isAudience = (v: unknown) => typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "audience";
 const all = Object.entries(modules).flatMap(([m, mod]) => Object.entries(mod).map(([n, v]) => [m + "." + n, v] as const));
 
@@ -112,6 +113,9 @@ export const connections = Object.fromEntries(all.filter(([, v]) => isConnection
 
 /** Коннекторы, объявленные в модулях server/. */
 export const connectors = Object.fromEntries(all.filter(([, v]) => isConnector(v)));
+
+/** Подключённые боты, объявленные в модулях server/. */
+export const bots = Object.fromEntries(all.filter(([, v]) => isBot(v)));
 
 /** Аудитории, экспортированные модулями: имя аудитории это имя экспорта. */
 export const audiences = all.filter(([, v]) => isAudience(v));
@@ -124,7 +128,7 @@ export interface CheckOptions {
   mode?: string;
   /** Предупреждения: то, что платформа примет, но работать не будет. Результат проверки они не меняют. */
   log?: (message: string) => void;
-  /** Вернуть функции приложения и их объявления в `CheckResult.functions`. */
+  /** Вернуть функции приложения, их объявления и подключённых ботов в `CheckResult.functions` и `CheckResult.bots`. */
   functions?: boolean;
 }
 
@@ -133,6 +137,8 @@ export interface CheckResult {
   problems: string[];
   /** Функции приложения и их объявления, если просили (`functions: true`) и сборка сервера прошла. */
   functions?: Record<string, FunctionInfo>;
+  /** Подключённые боты, которых берут функции, вместе с `functions`. */
+  bots?: Record<string, BuiltBot>;
 }
 
 function missingFile(dir: string): string | null {
@@ -142,15 +148,15 @@ function missingFile(dir: string): string | null {
       : 'в этой папке нет schema.ts: запустите из папки приложения';
   }
   if (existsSync(join(dir, 'manifest.ts')))
-    return 'manifest.ts больше не читается: права объявляет каждая функция (docs, callers, db, pachca, fetch, calls), ключи и прокси это connection() в server/, вход сотрудников в сервисы это connector() в server/, хосты фронта это defineBrowser в browser.ts, камера, микрофон и геолокация это defineDevice в device.ts, вебхуки и события выводятся из webhook и pachcaEvent. Перенесите и удалите manifest.ts';
+    return 'manifest.ts больше не читается: права объявляет каждая функция (docs, callers, db, pachca, fetch, calls), ключи и прокси это connection() в server/, вход сотрудников в сервисы это connector() в server/, боты пространства это bot() в server/, хосты фронта это defineBrowser в browser.ts, камера, микрофон и геолокация это defineDevice в device.ts, вебхуки и события выводятся из webhook и pachcaEvent. Перенесите и удалите manifest.ts';
   return null;
 }
 
-/** Что сборка читает из кода, кроме самого бандла: функции, подключения, коннекторы, схема и хосты фронта. */
+/** Что сборка читает из кода, кроме самого бандла: функции, подключения, коннекторы, подключённые боты, схема и хосты фронта. */
 interface Analyzed {
   intro: Introspected;
   tables: Record<string, unknown>;
-  /** `app.json` без версий: функции, аудитории, подключения, коннекторы, хосты фронта, база. */
+  /** `app.json` без версий: функции, аудитории, подключения, коннекторы, подключённые боты, хосты фронта, база. */
   app: BuiltApp & { functions: Record<string, FunctionInfo> };
 }
 
@@ -191,6 +197,7 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
     ...(Object.keys(intro.audiences).length ? { audiences: intro.audiences } : {}),
     ...(Object.keys(intro.connections).length ? { connections: intro.connections } : {}),
     ...(Object.keys(intro.connectors).length ? { connectors: intro.connectors } : {}),
+    ...(Object.keys(intro.bots).length ? { bots: intro.bots } : {}),
     ...(browser?.length ? { browser } : {}),
     ...(device?.length ? { device } : {}),
     functions: intro.functions,
@@ -206,7 +213,17 @@ function analyzedWarnings(a: Analyzed): string[] {
   return [
     ...a.intro.unused.map((n) => `${n}: подключение не берёт ни одна функция (fetch), платформа его не узнает`),
     ...a.intro.unusedConnectors.map((n) => `${n}: коннектор не берёт ни одна функция (fetch), платформа его не узнает`),
+    ...a.intro.unusedBots.map((n) => `${n}: подключённого бота не берёт ни одна функция (pachca.as), платформа его не узнает`),
+    ...unusedBotScopes(a.app),
   ];
+}
+
+/** Скоуп бота, который не берёт ни одна функция: человек подтвердит его и выдаст приложению зря. */
+function unusedBotScopes({ bots = {}, functions }: BuiltApp): string[] {
+  return Object.entries(bots).flatMap(([name, b]) => {
+    const used = new Set(Object.values(functions).flatMap((f) => f.pachca?.as?.[name] ?? []));
+    return b.scopes.filter((s) => !used.has(s)).map((s) => `подключённый бот ${name}: скоуп ${s} не берёт ни одна функция (pachca.as.${name}), уберите его из bot()`);
+  });
 }
 
 const BUILDERS = /\bfrom "[^"\n]*\/_generated\/server(\.\w+)?"/;
@@ -267,6 +284,7 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   const define = await envDefine(dir, options.mode ?? 'production');
   const tmp = join(dir, '_generated', '.check');
   let functions: Record<string, FunctionInfo> | undefined;
+  let bots: Record<string, BuiltBot> | undefined;
   try {
     problems.push(...pairProblems(dir), ...publicProblems(dir));
     const bundled = await esbuild({ ...serverBundle(dir, define, problems), write: false, metafile: true }).catch(
@@ -281,7 +299,8 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
       await analyze(dir, tmp, define)
         .then((a) => {
           functions = a.intro.functions;
-          problems.push(...analyzedProblems(a));
+          bots = a.intro.bots;
+          problems.push(...analyzedProblems(a), ...connectedBotProblems(lint.usage, a.intro.functions));
           const declared = [lint.usage, a.intro.functions, a.intro.connectors] as const;
           warnings.push(...analyzedWarnings(a), ...usageWarnings(...declared), ...scheduledActorWarnings(...declared));
         })
@@ -303,7 +322,7 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   }
   problems.push(...typeErrors);
   for (const w of warnings) options.log?.(w);
-  return { ok: problems.length === 0, problems, ...(options.functions && functions ? { functions } : {}) };
+  return { ok: problems.length === 0, problems, ...(options.functions && functions ? { functions, bots } : {}) };
 }
 
 export interface BuildOptions extends CheckOptions {
@@ -405,7 +424,7 @@ const writeJson = (file: string, value: unknown) => writeFileSync(file, `${JSON.
 
 export interface Artifact {
   code: string;
-  /** `dist/app.json`: версии протокола и SDK, база, аудитории, подключения, коннекторы, хосты фронта и функции с объявлениями. */
+  /** `dist/app.json`: версии протокола и SDK, база, аудитории, подключения, коннекторы, подключённые боты, хосты фронта и функции с объявлениями. */
   app: Record<string, unknown> & { functions: Record<string, FunctionInfo> };
   schema: { tables: Record<string, unknown> };
   static: Record<string, string>;

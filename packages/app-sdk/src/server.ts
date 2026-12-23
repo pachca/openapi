@@ -8,7 +8,7 @@ import type { WebhookSignature } from "./webhooks.js";
 import type { WidgetResult } from "./widgets.js";
 import type { PachcaClientOf, SideFilesOf } from "./pachca.js";
 import type {
-  Audiences, BackgroundFetchEntry, Callers, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
+  Audiences, BackgroundFetchEntry, Callers, Connector, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
 } from "./rights.js";
 export type { CustomWebhookSignature, KnownWebhookSignature, WebhookService, WebhookSignature, WebhookTimestamp } from "./webhooks.js";
 export {

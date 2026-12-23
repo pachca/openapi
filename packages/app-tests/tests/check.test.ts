@@ -68,19 +68,24 @@ describe('check', () => {
     expect(await check(copy('tasks', 'check-clean'))).toEqual({ ok: true, problems: [] });
   });
 
-  test('функция с коннектором: в очередь от бота нельзя, личное расписание можно, из события нельзя', async () => {
-    const dir = copy('tasks', 'check-scheduled-connector');
-    writeFileSync(
-      join(dir, 'server/more.ts'),
-      `import { connector } from "@pachca/app-sdk/server";
+  const MORE = `import { connector } from "@pachca/app-sdk/server";
 import { api } from "../_generated/api";
 import { action, mutation } from "../_generated/server";
 const tracker = connector({ name: "tracker", hosts: ["tracker.example.com"] });
 export const issues = action({ docs: "Задачи", callers: { ui: true }, fetch: [tracker], args: {}, handler: async (ctx): Promise<number> => (await ctx.fetch("https://tracker.example.com/issues")).status });
 export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls: ["more.issues"], args: {}, handler: async (ctx): Promise<void> => void (await ctx.scheduler.runAfter(0, api.more.issues, {})) });
-`
-    );
-    const queued = await check(dir);
+`;
+  test('функция с коннектором: в очередь от бота нельзя, личное расписание можно, из события нельзя', async () => {
+    // Каждый случай в своей папке: vitest помнит собранный модуль по пути файла
+    const app = (name: string) => {
+      const d = copy('tasks', name);
+      writeFileSync(join(d, 'server/more.ts'), MORE);
+      return d;
+    };
+    const personal = (d: string) =>
+      patch(d, 'server/more.ts', 'ctx.scheduler.runAfter(0, api.more.issues, {})', 'ctx.scheduler.create({ name: "issues", as: "user", run: api.more.issues, args: {}, every: { hours: 1 } })');
+
+    const queued = await check(app('check-scheduled-connector'));
     expect(queued.ok).toBe(false);
     expect(queued.problems).toContain(
       'more.plan: ставит в очередь more.issues, а ей нужен сотрудник (коннектор tracker): очередь его прав не передаёт. Запускайте job с экрана или через API, а для расписания укажите as: "user"'
@@ -88,9 +93,12 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls:
     // Тот же запрет в типах: ссылка на функцию с коннектором не подходит runAfter
     expect(queued.problems.some((p) => /^server\/more\.ts\(\d+,\d+\): error/.test(p))).toBe(true);
 
-    patch(dir, 'server/more.ts', 'ctx.scheduler.runAfter(0, api.more.issues, {})', 'ctx.scheduler.create({ name: "issues", as: "user", run: api.more.issues, args: {}, every: { hours: 1 } })');
-    expect(await checked(dir)).toEqual({ ok: true, problems: [], warnings: [] });
+    const own = app('check-personal-connector');
+    personal(own);
+    expect(await checked(own)).toEqual({ ok: true, problems: [], warnings: [] });
 
+    const dir = app('check-personal-from-event');
+    personal(dir);
     patch(dir, 'server/more.ts', 'mutation({ docs: "Позже", callers: { ui: true },', 'internalMutation({ docs: "Позже",');
     patch(dir, 'server/more.ts', 'import { action, mutation }', 'import { action, internalMutation }');
     patch(dir, TASKS, 'export const onMessage =', 'export const onClick = pachcaEvent("button.click", { docs: "Кнопка", calls: ["more.plan"], handler: async (ctx): Promise<void> => void (await ctx.runMutation(internal.more.plan, {})) });\nexport const onMessage =');
@@ -164,8 +172,6 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls:
   });
   // Сборка отклоняет то же, что типы: `as never` в fetch их обходит
   test.each([
-    ['internalAction', 'internalAction({ docs: "Фон", fetch: [tracker as never], args: {}, handler: () => 1 })'],
-    ['job', 'job({ docs: "Фон", callers: { ui: true }, fetch: [tracker as never], args: {}, handler: () => 1 })'],
     ['webhook', 'webhook({ docs: "Фон", allow: ["10.0.0.0/8"], fetch: [tracker as never], handler: () => 1 })'],
     ['pachcaEvent', 'pachcaEvent("message.new", { docs: "Фон", fetch: [tracker as never], handler: () => 1 })'],
   ])('коннектор у %s', async (kind, def) => {
@@ -175,7 +181,7 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls:
         `import { connector } from "@pachca/app-sdk/server";\nimport { ${kind} } from "../_generated/server";\nconst tracker = connector({ name: "more", hosts: ["more.example.com"] });\nexport const back = ${def};\n`
       )
     );
-    expect(p).toContain(`more.back: fetch: коннектор more бывает только у action: у ${kind} нет сотрудника`);
+    expect(p).toContain(`more.back: fetch: коннектор more бывает только у action, job и internalAction: у ${kind} нет сотрудника`);
   });
   test('аудитория под двумя именами', async () => {
     const p = await reference('check-audience-alias', (d) =>

@@ -36,7 +36,7 @@ describe('apps/tasks', () => {
   });
 
   test('app.json, functions: событие Пачки', () => {
-    expect(json(dir, 'app.json').functions['tasks.onMessage']).toEqual({ kind: 'pachcaEvent', docs: 'Задача из сообщения в чате', calls: ['tasks.addFromHook'], event: 'message.new' });
+    expect(json(dir, 'app.json').functions['tasks.onMessage']).toEqual({ kind: 'pachcaEvent', docs: 'Задача из сообщения в чате', calls: ['tasks.addFromHook'], queue: { bot: [], user: [] }, event: 'message.new' });
   });
 
   test('schema.json: поля, обязательные поля и индекс', () => {

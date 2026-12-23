@@ -208,8 +208,9 @@ const REFUSAL_FIX: Record<string, (ship: string) => string> = {
   artifact_invalid: () => 'Исправьте код приложения, проверьте npx pachca-app check и загрузите снова',
   migration_blocked: () => 'Данные приложения не подходят под новую схему, код тут ни при чём. Сначала загрузите версию, где поле необязательное ' +
     'или старого типа, приведите данные мутацией, затем загрузите новую схему: https://dev.pachca.com/guides/apps/migrations',
-  quota_exceeded: () => 'Квота общая на всё пространство, какая кончилась, сказано выше. Лишние вебхуки уберите из этой сборки или из других приложений. ' +
-    'Ненужные приложения и копии можно удалить, решает это человек. Если лишнего нет, напишите в поддержку Пачки',
+  quota_exceeded: () => 'Квота общая на всё пространство, какой не хватило, сказано выше. Новые вебхуки этой сборки в занятое не входят. ' +
+    'Лишние вебхуки уберите из кода этого приложения. Убрать их из других приложений или удалить ненужные приложения и копии решает человек. ' +
+    'Если лишнего нет, посмотрите в Пачке («Интеграции» → «Приложения», «Метрики и квоты»), не уменьшена ли квота, или напишите в поддержку Пачки',
 };
 // Отказы API до платформы: загрузка больше предела и права, которые приложениям не выдаются
 const STATUS_FIX: Record<number, string> = {
@@ -422,9 +423,14 @@ export async function logs(io: Io, a: Api, t: Target, opts: { n: number; follow:
 
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 
-/** Где секрет задают без команды. Своего адреса у вкладки нет, ссылка открывает настройки приложения. С другим API адрес Пачки неизвестен. */
-const secretsTab = (a: Api, app: string) =>
-  a.url === DEFAULT_API ? `в настройках приложения, вкладка «Секреты»: https://app.pachca.com/integrations/apps/${encodeURIComponent(app)}` : undefined;
+/** Настройки приложения в Пачке. С другим API адрес Пачки неизвестен. */
+const settingsUrl = (a: Api, app: string) => (a.url === DEFAULT_API ? `https://app.pachca.com/integrations/apps/${encodeURIComponent(app)}` : undefined);
+
+/** Где секрет задают без команды. Своего адреса у вкладки нет, ссылка открывает настройки приложения. */
+const secretsTab = (a: Api, app: string) => {
+  const url = settingsUrl(a, app);
+  return url && `в настройках приложения, вкладка «Секреты»: ${url}`;
+};
 
 /** После загрузки: каких секретов версии не хватает. Версия уже текущая, поэтому список ждём недолго, а его отказ команду не роняет. */
 export async function noticeSecrets(
@@ -455,7 +461,8 @@ export async function secret(io: Io, a: Api, t: Target, sub: string | undefined,
       const note = !s.set ? 'не задан' : !s.declared ? 'не объявлен в текущей версии' : '';
       io.out(`${s.name}${note ? `\t${note}` : ''}\n`);
     }
-    if (!list.length) io.err('  Секретов нет\n');
+    const url = settingsUrl(a, app);
+    if (!list.length) io.err(`  Секретов нет${url ? `. Настройки приложения: ${url}` : ''}\n`);
     else if (tab) io.err(`  Задать или удалить секрет можно и ${tab}\n`);
     return;
   }

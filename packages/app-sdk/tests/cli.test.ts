@@ -443,7 +443,7 @@ describe('секреты: ссылка на настройки приложен�
     expect(copy.err()).toContain(link('copyapp00001'));
     const none = setup([]);
     await secret(none.io, api, { mode: 'production' }, 'list', undefined);
-    expect(none.err()).toBe('  Секретов нет\n');
+    expect(none.err()).toBe('  Секретов нет. Настройки приложения: https://app.pachca.com/integrations/apps/prodapp00001\n');
   });
 
   test('set: ссылка после сохранения и в отказе на пустое значение', async () => {
@@ -516,6 +516,9 @@ describe('секреты: ссылка на настройки приложен�
     await expect(secret(f.io, local, t, 'set', 'CRM_KEY')).rejects.toThrow(/^Значение пустое$/);
     await noticeSecrets(f.io, local, 'prodapp00001', t);
     expect(f.err()).toContain('Задать:\n    npx pachca-app secret set GEO_KEY --app prodapp00001\n');
+    const none = setup([]);
+    await secret(none.io, local, t, 'list', undefined);
+    expect(none.err()).toBe('  Секретов нет\n');
     expect(f.err()).not.toContain('app.pachca.com');
   });
 });

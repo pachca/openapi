@@ -6,7 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { artifactProblems, builtDb, scheduleArgsProblems, type BuiltApp } from '../app.js';
 import { PROTOCOL } from '../protocol.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
-import { brokenContracts, builtApps, contractTypes, contractWarnings, readContracts, type Contracts } from './apps.js';
+import { brokenContracts, builtApps, contractTools, contractTypes, contractWarnings, readContracts, type Contracts } from './apps.js';
 import { compilerOptions, isFile, tscBin, walk } from './files.js';
 import {
   BuildError, bundleError, bundleInputs, buildFront, envDefine, fixViewport, INLINE, introspect, nodeBundle, refuseStatic, type FunctionInfo, type Introspected,
@@ -63,7 +63,9 @@ function generate(dir: string): string[] {
   writeFileSync(join(out, 'window.d.ts'), `${HEADER}import type {} from "@pachca/app-sdk";\n`);
   const typeOf = `{ ${mods.map((m) => `${m}: typeof m_${m}`).join('; ')} }`;
   const imports = mods.map((m) => `import type * as m_${m} from "../server/${m}";\n`).join('');
-  writeFileSync(join(out, 'apps.ts'), `${HEADER}${contractTypes(readContracts(dir))}`);
+  const contracts = readContracts(dir);
+  writeFileSync(join(out, 'apps.ts'), `${HEADER}${contractTypes(contracts)}`);
+  writeFileSync(join(out, 'app-tools.ts'), `${HEADER}${contractTools(contracts)}`);
   writeFileSync(
     join(out, 'server.ts'),
     `${HEADER}import schema from "../schema";

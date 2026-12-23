@@ -57,4 +57,26 @@ describe('apps: клиент API для встроенных приложени�
   it('имя поля, которое не переводится в camelCase и обратно, роняет генерацию', () => {
     expect(() => generateApps(tiny({ a_B: { type: 'string' } }))).toThrow(/a_B/);
   });
+
+  it('описания для модели: методы с файлами пропущены, имена полей из аргументов, ссылок нет', () => {
+    const { tools, toolCount } = generateApps(spec);
+    expect(toolCount).toBe(Object.values(ops).filter((row) => !row.binary && !row.multipart).length);
+    expect(tools).not.toContain('export const downloadFile');
+    expect(tools).toContain('export const listTasks: ToolSource<ArgsOf<PachcaApi["tasks"]["listTasks"]>> = {"method":"tasks.listTasks"');
+    expect(tools).toContain('"performerIds":{"type":"array","items":{"type":"integer"}');
+    expect(tools).not.toMatch(/\]\((GET|POST|PUT|DELETE) /);
+  });
+
+  it('описание для модели: длинный текст режется по предложениям, рекурсивная схема роняет генерацию', () => {
+    const about = (description: string) => generateApps(tiny({ a: { type: 'string', description } as { type: string } }));
+    const sentence = 'Одно предложение о поле. ';
+    const { tools, shortened } = about(sentence.repeat(40));
+    expect(tools).toContain(`"a":{"type":"string","description":"${sentence.repeat(16).trim()}"}`);
+    expect(shortened).toEqual(['x.create body.a']);
+    expect(about(sentence).shortened).toEqual([]);
+
+    const loop = tiny({ a: { $ref: '#/components/schemas/Node' } as unknown as { type: string } });
+    loop.components.schemas.Node = { type: 'object', properties: { child: { $ref: '#/components/schemas/Node' } } };
+    expect(() => generateApps(loop)).toThrow(/Node ссылается сама на себя/);
+  });
 });

@@ -1,7 +1,8 @@
 import type { JsonSchema } from "./server.js";
 
 // Проверка значения по описанию `v` (подмножество JSON Schema, contract/dialect.json) теми же правилами и словами, что у
-// платформы: `check` проверяет ими аргументы расписаний из кода, остальные значения проверяет платформа при вызове.
+// платформы: `check` проверяет ими аргументы расписаний из кода, остальные значения проверяет платформа при вызове. Инструменты модели
+// (`tools.ts`) проверяют ими аргументы от модели, в описаниях методов Пачки есть ещё `enum` и словари.
 
 type AnySchema = { readonly [key: string]: any };
 
@@ -39,12 +40,16 @@ export function valueProblems(schema: JsonSchema, value: unknown, path = ""): st
   if (s.type === "array") {
     return Array.isArray(value) ? value.flatMap((item, i) => valueProblems(s.items, item, `${path}[${i}]`)) : refusal("array");
   }
-  if (s.type !== "object") return fits(s, value) ? [] : refusal(typeName(s));
+  if (s.type !== "object") {
+    if (!fits(s, value)) return refusal(typeName(s));
+    return !s.enum || s.enum.includes(value) ? [] : [`${path || "значение"}: возможные значения ${s.enum.join(", ")}`];
+  }
   if (kindOf(value) !== "object") return refusal("object");
   const fields = value as Readonly<Record<string, unknown>>;
   const at = (key: string) => (path ? `${path}.${key}` : key);
+  const other = (k: string) => (typeof s.additionalProperties === "object" ? valueProblems(s.additionalProperties, fields[k], at(k)) : s.additionalProperties === true ? [] : [`${at(k)}: лишнее поле`]);
   return [
     ...(s.required as readonly string[]).filter((k) => !Object.hasOwn(fields, k)).map((k) => `${at(k)}: обязательное поле`),
-    ...Object.keys(fields).sort().flatMap((k) => (Object.hasOwn(s.properties, k) ? valueProblems(s.properties[k], fields[k], at(k)) : [`${at(k)}: лишнее поле`])),
+    ...Object.keys(fields).sort().flatMap((k) => (Object.hasOwn(s.properties, k) ? valueProblems(s.properties[k], fields[k], at(k)) : other(k))),
   ];
 }

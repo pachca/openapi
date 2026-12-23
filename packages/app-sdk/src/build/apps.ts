@@ -193,6 +193,39 @@ export function contractTypes(contracts: Contracts): string {
   return `/** Функции других приложений из apps/*.json: аргументы и то, что возвращает вызов (у job номер задания). */\nexport type Apps = {${apps.length ? `\n${apps.join('')}` : ''}};\n${vars.join('')}`;
 }
 
+const DESCRIPTION_MAX = 300;
+/** Схема аргументов для модели: без служебных полей, чужие описания одной строкой и не длиннее предела. */
+function modelSchema(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(modelSchema);
+  if (!isObject(schema)) return schema;
+  return Object.fromEntries(
+    Object.entries(schema).flatMap(([k, v]): [string, unknown][] => {
+      if (k.startsWith('x-')) return [];
+      if (k === 'description') return [[k, plainText(v).slice(0, DESCRIPTION_MAX)]];
+      if (k === 'properties' && isObject(v)) return [[k, Object.fromEntries(Object.entries(v).map(([name, s]) => [name, modelSchema(s)]))]];
+      return [[k, modelSchema(v)]];
+    }),
+  );
+}
+
+/** Текст `_generated/app-tools.ts` после заголовка: функции других приложений с описаниями для модели, по константе на приложение. */
+export function contractTools(contracts: Contracts): string {
+  const apps = Object.entries(contracts.valid).map(([name, c]) => {
+    const functions = Object.entries(c.functions).map(([fn, f]) => {
+      const description = plainText(f.docs).slice(0, DESCRIPTION_MAX) || fn;
+      return `  ${JSON.stringify(fn)}: ${JSON.stringify({ method: fn, description, changes: f.kind !== 'query', schema: modelSchema(f.args) })},\n`;
+    });
+    const title = `Функции приложения «${comment(c.name ?? name)}» для модели: defineTool(${name}Tools["модуль.функция"], …).`;
+    return `\n/** ${title} */\nexport const ${name}Tools: ToolsOf<${JSON.stringify(name)}> = {\n${functions.join('')}};\n`;
+  });
+  if (!apps.length) return 'export {};\n';
+  return `import type { ToolSource } from "@pachca/app-sdk/tools";
+import type { Apps } from "./apps";
+
+type ToolsOf<A extends keyof Apps> = { readonly [F in keyof Apps[A]]: ToolSource<Apps[A][F] extends { args: infer Args } ? Args : never> };
+${apps.join('')}`;
+}
+
 const COMPARED: ReadonlySet<string> = new Set(['type', 'properties', 'required', 'additionalProperties', 'items', 'anyOf']);
 /** Ключевые слова, правка которых контракт не ломает: описание, ограничения значений (о них скажет `invalid_args`) и ссылки на таблицы соседа. */
 export const IGNORED_KEYWORDS: readonly string[] = [

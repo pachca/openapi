@@ -142,6 +142,8 @@ export class CliError extends Error {
   constructor(
     message: string,
     readonly exitCode: number = EXIT.error,
+    /** Код отказа Пачки и проблемы по одной: `ship --json` отдаёт их полями, в тексте они тоже есть. */
+    readonly details: { code?: string; problems?: string[] } = {},
   ) {
     super(message);
   }

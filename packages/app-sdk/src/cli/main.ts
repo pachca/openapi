@@ -3,9 +3,10 @@ import { BuildError, SDK_VERSION } from '../build/index.js';
 import { TALL_CAP } from '../preview/views.js';
 import { ApiError, call, resolveApi } from './api.js';
 import { SETUP } from './setup.js';
-import { connector, edit, logs, pull, remove, runBuild, runCheck, secret, ship } from './commands.js';
+import { connector, consentFile, edit, logs, pull, remove, runBuild, runCheck, secret, ship, type ShipOptions } from './commands.js';
 import { CliError, EXIT, type Io } from './io.js';
 import { preview } from './preview.js';
+import { shipReport } from './report.js';
 import { exclusive } from './state.js';
 import { noticeNewer, SdkOutdated, updateAndRerun } from './update.js';
 
@@ -24,13 +25,15 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
                             например 155,0.15,0.56
   ship                      проверка, сборка, создание приложения (первый раз) и загрузка версии
       --name <название>     название нового приложения (по умолчанию pachca.name из package.json или имя папки)
-      --approve-consent-screen <хэш>   человек подтвердил изменения прав, хостов и событий (хэш из отказа ship)
+      --approve-consent-screen <согласие>   человек подтвердил изменения прав, хостов и событий: значение печатает ship
       --force               загрузить поверх версии из другой папки (только по решению человека)
+      --html <файл>         список, который ждёт согласия, одной страницей для человека
+      --json                отчёт в JSON в stdout, без вопросов в терминале
   pull <папка> --app <id>   исходники текущей версии в новую папку, копию с --mode <режим>
   logs [-n 50] [-f]         журнал приложения на платформе, записи в stdout
   secret set|rm NAME        задать (скрытым вводом или из stdin) или удалить секрет приложения
   secret set NAME --basic   сохранить логин:пароль в Base64 для заголовка с prefix "Basic "
-  secret list               имена секретов
+  secret list               имена секретов, каких не хватает, и ссылка на настройки приложения
   connector set|rm NAME     OAuth-клиент коннектора (вход в сервис от имени сотрудника): задать или удалить, секрет скрытым вводом
       --authorize-url <адрес> --token-url <адрес> --client-id <id>   вместо вопросов, секрет всё равно спрашивается или идёт из stdin
   connector list            коннекторы текущей версии, настроены ли они, и адрес возврата (redirect URI) для клиента в сервисе
@@ -68,6 +71,8 @@ const OPTIONS = {
   'approve-consent-screen': { type: 'string' },
   basic: { type: 'boolean' },
   force: { type: 'boolean' },
+  html: { type: 'string' },
+  json: { type: 'boolean' },
   shots: { type: 'boolean' },
   view: { type: 'string', multiple: true },
   tall: { type: 'boolean' },
@@ -81,17 +86,52 @@ export async function main(argv: string[], io: Io): Promise<number> {
   try {
     return await dispatch(argv, io);
   } catch (e) {
-    if (e instanceof CliError || e instanceof ApiError || e instanceof BuildError) {
-      io.err(`\n  ${e.message}\n`);
-      if (e instanceof CliError) return e.exitCode;
-      if (e instanceof BuildError) return EXIT.check;
-      return e.lost || e.status >= 500 ? EXIT.network : EXIT.error;
+    const code = exitOf(e);
+    if (code !== undefined) {
+      io.err(`\n  ${(e as Error).message}\n`);
+      return code;
     }
     if (e instanceof TypeError && 'code' in e && String(e.code).startsWith('ERR_PARSE_ARGS')) {
       io.err(`${e.message}\n\n${HELP}`);
       return EXIT.usage;
     }
     throw e;
+  }
+}
+
+/** Код выхода отказа с понятным текстом. `undefined`: сбой самой команды, его показывает Node. */
+function exitOf(e: unknown): number | undefined {
+  if (e instanceof CliError) return e.exitCode;
+  if (e instanceof BuildError) return EXIT.check;
+  if (e instanceof ApiError) return e.lost || e.status >= 500 ? EXIT.network : EXIT.error;
+  return undefined;
+}
+
+async function runShip(io: Io, auth: { profile?: string }, opts: ShipOptions, argv: string[], report = shipReport(opts.mode)): Promise<number> {
+  const a = await resolveApi(io, auth);
+  await call(io, a, 'GET', '/apps');
+  try {
+    return (await exclusive(io.cwd, () => ship(io, a, opts, report))) ? 0 : EXIT.consent;
+  } catch (e) {
+    if (e instanceof SdkOutdated) return updateAndRerun(io, e, argv);
+    throw e;
+  }
+}
+
+/** `ship --json`: те же загрузка, тексты в stderr и коды выхода, а в stdout один объект при любом исходе. Вопросов не задаёт. */
+async function shipJson(io: Io, auth: { profile?: string }, opts: ShipOptions, argv: string[]): Promise<number> {
+  const report = shipReport(opts.mode);
+  try {
+    report.exitCode = await runShip({ ...io, tty: false }, auth, opts, argv, report);
+    return report.exitCode;
+  } catch (e) {
+    const { code, problems }: { code?: string; problems?: string[] } = e instanceof CliError ? e.details : e instanceof ApiError ? e : {};
+    report.status = 'failed';
+    report.exitCode = exitOf(e) ?? EXIT.error;
+    report.error = { code: code ?? null, message: (e as Error).message, problems: problems ?? [] };
+    throw e;
+  } finally {
+    io.out(`${JSON.stringify(report, null, 2)}\n`);
   }
 }
 
@@ -107,6 +147,8 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     return f.help ? 0 : EXIT.usage;
   }
   if (f.basic && (cmd !== 'secret' || rest[0] !== 'set')) throw new CliError('--basic только для secret set NAME', EXIT.usage);
+  if ((f.json || f.html !== undefined) && cmd !== 'ship') throw new CliError(`--${f.json ? 'json' : 'html'} только для ship`, EXIT.usage);
+  if (f.html !== undefined) consentFile(io.cwd, f.html);
   const mode = f.mode ?? 'production';
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(mode)) throw new CliError('--mode: латиница в нижнем регистре, цифры и -, например staging', EXIT.usage);
   const auth = { profile: f.profile };
@@ -128,15 +170,8 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
         return EXIT.usage;
       }
     case 'ship': {
-      const a = await resolveApi(io, auth);
-      await call(io, a, 'GET', '/apps');
-      try {
-        const opts = { ...t, name: f.name, approve: f['approve-consent-screen'], force: Boolean(f.force) };
-        return (await exclusive(io.cwd, () => ship(io, a, opts))) ? 0 : EXIT.consent;
-      } catch (e) {
-        if (e instanceof SdkOutdated) return updateAndRerun(io, e, argv);
-        throw e;
-      }
+      const opts = { ...t, name: f.name, approve: f['approve-consent-screen'], force: Boolean(f.force), json: f.json, html: f.html };
+      return (f.json ? shipJson : runShip)(io, auth, opts, argv);
     }
     case 'pull': {
       if (!rest[0] || !f.app) throw new CliError('pull <новая папка> --app <id>', EXIT.usage);

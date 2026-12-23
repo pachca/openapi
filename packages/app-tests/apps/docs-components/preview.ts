@@ -71,7 +71,8 @@ export default definePreview(api, {
     invoices: {
       page: ({ paginationOpts, sort, ...filter }) => {
         const rows = invoicesOf(filter);
-        if (sort) rows.sort((a, b) => (sort.by === "sum" ? a.sum - b.sum : a.title.localeCompare(b.title, "ru")) * (sort.direction === "asc" ? 1 : -1));
+        // Названия в том же порядке, что у индекса by_title: по кодам символов, а не по алфавиту
+        if (sort) rows.sort((a, b) => (sort.by === "sum" ? a.sum - b.sum : a.title < b.title ? -1 : 1) * (sort.direction === "asc" ? 1 : -1));
         return pageOf(rows, paginationOpts);
       },
       count: (filter) => invoicesOf(filter).length,

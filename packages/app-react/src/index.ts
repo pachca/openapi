@@ -90,8 +90,8 @@ type PagesTurn = { readonly parts: PagePart[]; readonly merged?: string; readonl
 const LOADING: PagesView = { hasMore: false };
 /**
  * Живых запросов на экране не больше 64, и другим хукам они тоже нужны: сверх этого числа страниц соседние читает один запрос.
- * Пока набор страниц меняется, открыты ещё два, вместе не больше 16. Больше бывает, только когда соседние страницы вместе не
- * помещаются в один ответ.
+ * Пока набор страниц меняется, открыты ещё два, вместе не больше 16. Больше бывает, только когда соседние страницы вместе за раз
+ * не прочитать: в них больше 256 КБ документов, считая те, что функция прочитала и отбросила.
  */
 const MAX_PAGES = 14;
 
@@ -241,6 +241,7 @@ function openPages(ref: PagedRef, args: unknown, numItems: number, onChange: (vi
  * пересчитывает только ту страницу, в которую попала. Запрос принимает `paginationOpts: paginationOptsValidator` и возвращает
  * `ctx.db.query(…).paginate(args.paginationOpts)`, на экране `paginationOpts` не передают. С новыми аргументами список начинается
  * заново. Ошибка запроса бросается при рендере, как у `useQuery`, `"skip"` вместо аргументов не подписывается.
+ * `withOptimisticUpdate` такой список не меняет: новая строка появляется с ответом сервера.
  *
  *   const tasks = usePaginatedQuery(api.tasks.page, { project }, { initialNumItems: 20 });
  *   <List hasMore={tasks.hasMore} onLoadMore={tasks.loadMore}>{tasks.results?.map((task) => …)}</List>

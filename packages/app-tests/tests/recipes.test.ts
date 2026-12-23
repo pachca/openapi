@@ -260,14 +260,17 @@ describe('рассылка с согласованием', () => {
   const anna = { id: '31', audiences: ['approvers'] };
   const users = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, n) => String(from + n));
 
-  /** Рассылка Марии на согласовании и всё, что бот отправил: кому и что. `status` отвечает за Пачку, без него она принимает всё. */
-  async function prepared(list: string[], status: (user: number) => number | Promise<number> = () => 201) {
+  type Answer = number | { status: number; retryAfter: number };
+
+  /** Рассылка Марии на согласовании и всё, что бот отправил: кому и что. `answer` отвечает за Пачку, без него она принимает всё. */
+  async function prepared(list: string[], answer: (user: number) => Answer | Promise<Answer> = () => 201) {
     const sent: [number, string][] = [];
     let requests = 0;
     const app = await memory(dir, {
       pachca: async ({ body: { message } }) => {
         requests++;
-        const reply = { status: await status(message.entity_id) };
+        const given = await answer(message.entity_id);
+        const reply = typeof given === 'number' ? { status: given } : given;
         if (reply.status !== 201) return reply;
         sent.push([message.entity_id, message.content]);
         return { ...reply, data: { data: { id: 1000 + sent.length } } };
@@ -397,7 +400,38 @@ describe('рассылка с согласованием', () => {
     expect(to()).toEqual([102, 103, 101]);
   });
 
-  test('429: ждёт вся рассылка, пауза растёт, потом сообщение получают все', async () => {
+  test('429 со сроком: рассылка продолжается, когда он прошёл, не раньше', async () => {
+    const open = Date.now() + 20_000;
+    const { app, to, states, mailing, approve, requests } = await prepared(users(101, 130), () => (Date.now() < open ? { status: 429, retryAfter: 20 } : 201));
+    await approve();
+    await app.pass(19_999);
+    expect([states(), requests()]).toEqual([{ waiting: 30 }, 1]);
+    await app.pass(1);
+    expect(to()).toHaveLength(10);
+    await app.pass(MINUTE);
+    expect(to()).toEqual(users(101, 130).map(Number));
+    expect(mailing()).toMatchObject({ state: 'done', misses: 0 });
+  });
+
+  test('429 со сроком дольше минуты: рассылка останавливается сразу, а продолженная раньше срока ждёт его', async () => {
+    const open = Date.now() + HOUR;
+    const { app, to, states, mailing, approve, requests } = await prepared(users(101, 130), () =>
+      Date.now() < open ? { status: 429, retryAfter: Math.ceil((open - Date.now()) / 1000) } : 201
+    );
+    await approve();
+    await app.pass(MINUTE);
+    expect([states(), requests(), mailing().state]).toEqual([{ waiting: 30 }, 1, 'stopped']);
+    expect(mailing().pausedUntil).toBe(open);
+    expect(app.pending()).toEqual([]);
+    await approve();
+    await app.pass(HOUR - MINUTE - 1);
+    expect([requests(), mailing().state]).toEqual([1, 'sending']);
+    await app.pass(MINUTE);
+    expect(to()).toEqual(users(101, 130).map(Number));
+    expect(mailing().state).toBe('done');
+  });
+
+  test('429 без срока: ждёт вся рассылка, пауза растёт, потом сообщение получают все', async () => {
     const open = Date.now() + 2 * MINUTE;
     const { app, to, states, mailing, approve, requests } = await prepared(users(101, 130), () => (Date.now() < open ? 429 : 201));
     await approve();
@@ -408,16 +442,18 @@ describe('рассылка с согласованием', () => {
     expect(mailing().state).toBe('done');
   });
 
-  test('долгий 429: после трёх попыток рассылка останавливается без отказов, продолжает её согласующий', async () => {
+  test('429 без срока: после трёх попыток рассылка останавливается без отказов, продолжает её согласующий', async () => {
     let closed = true;
     const { app, id, to, states, mailing, approve, requests } = await prepared(users(101, 130), () => (closed ? 429 : 201));
     await approve();
-    await app.pass(HOUR);
+    await app.pass(4 * MINUTE); // попытки сразу, через минуту и ещё через две
     expect([states(), requests(), mailing().state]).toEqual([{ waiting: 30 }, 3, 'stopped']);
     expect(app.pending()).toEqual([]);
     expect(await app.call('mailings.list', {}, anna)).toMatchObject({ waiting: [{ _id: id, state: 'stopped' }] });
     closed = false;
     await approve();
+    await app.pass(2 * MINUTE - 1); // третья пауза, три минуты, ещё идёт
+    expect([to(), mailing().state]).toEqual([[], 'sending']);
     await app.pass(MINUTE);
     expect(to()).toEqual(users(101, 130).map(Number));
     expect(mailing().state).toBe('done');

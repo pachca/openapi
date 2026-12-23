@@ -33,6 +33,7 @@ const uses = (name: string, args: object, total?: number) => {
     ...finish('tool_calls', total),
   ];
 };
+const LOOP = 'server/lib/loop.ts';
 const BREAK = 'обрыв';
 const SILENCE = 'тишина'; // связь держится, но от сервиса больше ничего не приходит
 const long = says(Array.from({ length: 300 }, (_, i) => `слово${i} `).join(''));
@@ -78,6 +79,7 @@ async function prepare(library: Library, name: string, change?: (dir: string) =>
   const dir = copy('docs-assistant', name);
   const file = join(dir, 'server/assistant.ts');
   writeFileSync(file, readFileSync(file, 'utf8').replaceAll('vercel.answer', `${library}.answer`));
+  patch(dir, LOOP, 'SAVE_MS = 1_000', 'SAVE_MS = 20'); // ответ в тесте идёт секунду, а не минуту
   change?.(dir);
   await build(dir, { skipCheck: true, log: () => {} });
   return dir;
@@ -90,7 +92,7 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => model.listen(0, '127.0.0.1', resolve));
   for (const library of LIBRARIES) {
     dirs[library] = await prepare(library, `assistant-${library}`);
-    quiet[library] = await prepare(library, `assistant-${library}-quiet`, (dir) => patch(dir, `server/${library}.ts`, 'SILENCE_MS = 60_000', 'SILENCE_MS = 500'));
+    quiet[library] = await prepare(library, `assistant-${library}-quiet`, (dir) => patch(dir, LOOP, 'SILENCE_MS = 60_000', 'SILENCE_MS = 500'));
   }
 });
 
@@ -156,6 +158,52 @@ describe.each(LIBRARIES)('цикл: %s', (library) => {
     expect(run()).toMatchObject({ end: 'done', text: 'Такой заявки нет.' });
   });
 
+  test('аргументы не по описанию: модель узнаёт причину, до данных вызов не доходит', async () => {
+    const { app, run, ask } = await open(dirs[library]);
+    replies = [uses('draftMessage', { request: 'кулер', text: 'Когда?', to: 7 }), uses('findRequests', { status: 'все' }), says('Не получилось.')];
+    await ask('Что с кулером?');
+    const answers = calls.slice(1).map((call) => JSON.parse(call.body.messages.at(-1).content));
+    expect(answers[0].error).toMatch(/request.*integer.*"?to"?/s);
+    expect(answers[1]).toEqual({ error: 'Состояние бывает open или closed' });
+    expect(app.rows('drafts')).toEqual([]);
+    expect(run()).toMatchObject({ end: 'done' });
+  });
+
+  test('ответ идёт от имени сотрудника, а пределы записаны в вопросе', async () => {
+    const { app, run, ask } = await open(dirs[library]);
+    replies = [says('Да.')];
+    await ask('Всё в порядке?');
+    expect(run()).toMatchObject({ maxSteps: 6, maxTokens: 30_000, end: 'done' });
+    expect(app.rows('_scheduled')).toMatchObject([{ as: 'user', actor: maria.id, state: 'success' }]);
+
+    replies = [find, says('Лишнее')];
+    calls = [];
+    const id = await app.call('assistant.ask', { question: 'А теперь?' }, maria);
+    await app.db.patch('runs', id, { maxSteps: 1 });
+    await app.next();
+    expect(calls.map((call) => call.body.tool_choice)).toEqual(['none']); // единственный шаг сразу отвечает
+  });
+
+  test.each([
+    ['consent_required', 'failed'],
+    ['access_changed', 'failed'],
+    ['stopped', 'canceled'],
+  ] as const)('доступ пропал посреди ответа (%s): нового действия и обращения к модели нет', async (code, state) => {
+    const { app, cooler, run } = await open(dirs[library]);
+    // Модель уже попросила инструмент, но её ответ ещё идёт: доступ пропадёт раньше, чем инструмент начнётся
+    replies = [[...says('Сейчас посмотрю. ').slice(0, 2), ...long.slice(0, 60), ...uses('draftMessage', { request: cooler, text: 'Когда?' })], says('Лишнее')];
+    await app.call('assistant.ask', { question: 'Что с кулером?' }, maria);
+    const job = app.next();
+    await vi.waitFor(() => expect(run().text).not.toBe(''), { timeout: 5000 });
+    await app.revoke(maria, code);
+    await job;
+    expect(calls).toHaveLength(1);
+    await vi.waitFor(() => expect(calls[0]!.closed).toBe(true));
+    expect(app.rows('drafts')).toEqual([]);
+    expect(run().text).toMatch(/^Сейчас посмотрю/);
+    expect((await app.call('assistant.mine', {}, maria))[0]).toMatchObject({ state, code });
+  });
+
   test('в следующем вопросе модель видит прошлый ответ', async () => {
     const { ask } = await open(dirs[library]);
     replies = [says('Кулер заказан.')];
@@ -215,6 +263,18 @@ describe.each(LIBRARIES)('цикл: %s', (library) => {
     await vi.waitFor(() => expect(calls[0]!.closed).toBe(true));
   });
 
+  test('«Остановить», пока модель молчит: запрос закрывается сразу, а не по сроку тишины', async () => {
+    const { app, run } = await open(dirs[library]);
+    replies = [SILENCE];
+    const id = await app.call('assistant.ask', { question: 'Что с кулером?' }, maria);
+    const job = app.next();
+    await vi.waitFor(() => expect(calls).toHaveLength(1), { timeout: 5000 });
+    await app.call('assistant.stop', { id }, maria);
+    await job;
+    expect(run()).toMatchObject({ end: 'stopped', text: '' });
+    await vi.waitFor(() => expect(calls[0]!.closed).toBe(true));
+  });
+
   test.each([
     ['принял запрос и молчит', SILENCE, ''],
     ['замолчал посреди ответа', [chunk({ content: 'Начало ответа' }), SILENCE], 'Начало ответа'],
@@ -250,7 +310,7 @@ describe.each(LIBRARIES)('цикл: %s', (library) => {
   });
 
   test('не уложился в срок: ответ неполный', async () => {
-    const dir = await prepare(library, `assistant-${library}-short`, (copied) => patch(copied, `server/${library}.ts`, 'MAX_MS = 280_000', 'MAX_MS = 1_000'));
+    const dir = await prepare(library, `assistant-${library}-short`, (copied) => patch(copied, LOOP, 'MAX_MS = 280_000', 'MAX_MS = 500'));
     const { run, ask } = await open(dir);
     replies = [long];
     await ask('Расскажи всё');
@@ -319,7 +379,7 @@ describe('вопрос и повтор', () => {
     await app.db.insert('drafts', { run: id, request: monitor, text: 'Когда монитор?', assignee: 33, assigneeName: 'Анна Смирнова', state: 'waiting' });
     await app.call('assistant.again', { id }, maria);
     expect(app.rows('drafts').map((draft) => draft.state)).toEqual(['sent']);
-    expect(await app.call('assistant.addDraft', { run: id, request: cooler, text: 'Ещё раз' }, maria)).toBe('По этой заявке сотрудник уже решил');
+    await expect(app.call('assistant.addDraft', { run: id, request: cooler, text: 'Ещё раз' }, maria)).rejects.toMatchObject({ code: 'decided' });
     await app.call('assistant.addDraft', { run: id, request: monitor, text: 'Когда монитор?' }, maria);
     await app.call('assistant.addDraft', { run: id, request: monitor, text: 'Монитор уже едет?' }, maria);
     expect(app.rows('drafts').map((draft) => draft.text)).toEqual(['Когда кулер?', 'Монитор уже едет?']);

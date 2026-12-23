@@ -84,6 +84,9 @@ describe('выполнение', () => {
     const { list } = ready({ myTasks: defineTool(methods.listTasks, { only: ['query.status'], run: () => 1 }) });
     expect(list).toMatchObject([{ name: 'myTasks', inputSchema: { type: 'object', properties: { query: { properties: { status: { enum: ['done', 'undone'] } } } } } }]);
     expect(() => ready({ 'мои задачи': own(() => 1) })).toThrow('латиница');
+    const request = defineTool({ description: 'Заявка', args: { id: v.id('requests').describe('Номер') }, run: () => 1 });
+    expect(ready({ request }).list[0]!.inputSchema).toMatchObject({ properties: { id: { type: 'integer', minimum: 1, description: 'Номер' } } });
+    expect(JSON.stringify(ready({ request }).list)).not.toContain('x-table');
   });
 
   test('аргументы сверяются с описанием до действия', async () => {
@@ -141,7 +144,7 @@ describe('отказы', () => {
   const app = (code: string, status: number) => new AppCallError(`отказ ${code}`, { code, status, app: 'metabase', fn: 'reports.sql', appUrl: 'https://app.pachca.com/app/k3x9' });
   const coded = (code: string, status = 403) => Object.assign(new Error(`отказ ${code}`), { code, status });
   const UNKNOWN = 'Неизвестно, выполнилось ли действие. Не повторяй его и скажи об этом';
-  const RETRY = 'Не получилось прочитать. Можно попробовать ещё раз';
+  const RETRY = 'Не получилось. Можно попробовать ещё раз';
 
   test.each([
     ['остановил сотрудник', coded('stopped')],
@@ -179,6 +182,7 @@ describe('отказы', () => {
     ['Пачка отказала', new PachcaError(404, 'not_found', 'отказ not_found', {})],
     ['Пачка не дала этот чат', new PachcaError(403, 'forbidden', 'отказ forbidden', {})],
     ['отказ своей функции', new AppError('отказ taken', { code: 'taken', status: 409 })],
+    ['отказ базы', coded('ref_missing', 422)],
   ])('модель может исправиться: %s', async (_name, error) => {
     const run = vi.fn(() => { throw error; });
     const { call } = ready({ a: own(run, true) });

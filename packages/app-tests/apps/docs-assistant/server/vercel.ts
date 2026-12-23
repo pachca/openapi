@@ -1,34 +1,29 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { v, type Id } from "@pachca/app-sdk/server";
-import { isStepCount, streamText, tool, type ModelMessage } from "ai";
-import { z } from "zod";
+import { v } from "@pachca/app-sdk/server";
+import { dynamicTool, isStepCount, jsonSchema, streamText, type ModelMessage } from "ai";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
+import { startAnswer } from "./lib/loop";
 import { aiApi, BASE_URL, MODEL, modelFetch, RULES } from "./lib/model";
-
-const MAX_STEPS = 6; // обращений к модели на один вопрос
-const MAX_TOKENS = 30_000; // дальше новое обращение не начнётся
-const MAX_MS = 280_000; // на весь ответ: до конца timeout остаётся 20 секунд, чтобы записать итог
-const SILENCE_MS = 60_000; // столько ждём от модели следующую часть, в том числе первую
+import { assistantTools } from "./lib/tools";
 
 export const answer = internalAction({
   docs: "Отвечает на вопрос: модель сама выбирает, какие заявки прочитать и какие сообщения подготовить",
   timeout: 300,
   fetch: [aiApi],
-  calls: ["assistant.begin", "assistant.save", "assistant.findRequests", "assistant.addDraft"],
+  calls: ["assistant.begin", "assistant.going", "assistant.save", "assistant.findRequests", "assistant.addDraft"],
   args: { id: v.id("runs") },
   handler: async (ctx, { id }): Promise<void> => {
     const start = await ctx.runQuery(internal.assistant.begin, { id });
     if (!start) return;
-    let text = "";
-    let tokens = 0;
-    let end = "limit"; // done, только если модель закончила ответ сама
-    let saved = Date.now();
-    const stopped = new AbortController();
-    const save = async (final?: string) => {
-      saved = Date.now();
-      if (await ctx.runMutation(internal.assistant.save, { id, text, tokens, end: final })) stopped.abort("stopped");
-    };
+    const answer = startAnswer((part) => ctx.runMutation(internal.assistant.save, { id, ...part }));
+    const tools = assistantTools(
+      { stop: answer.stop, before: () => ctx.runQuery(internal.assistant.going, { id }) },
+      {
+        find: (args) => ctx.runQuery(internal.assistant.findRequests, args),
+        draft: (args) => ctx.runMutation(internal.assistant.addDraft, { run: id, ...args }),
+      }
+    );
 
     const ai = createOpenAICompatible({ name: "ai", baseURL: BASE_URL, includeUsage: true, fetch: modelFetch(ctx) });
     const past = start.past.flatMap(({ question, text }): ModelMessage[] => [
@@ -39,49 +34,22 @@ export const answer = internalAction({
       model: ai(MODEL),
       instructions: RULES,
       messages: [...past, { role: "user", content: start.question }],
-      tools: {
-        findRequests: tool({
-          description: "Заявки сотрудника с таким состоянием: open открытые, closed закрытые",
-          inputSchema: z.object({ status: z.enum(["open", "closed"]) }),
-          execute: ({ status }) => ctx.runQuery(internal.assistant.findRequests, { run: id, status }),
-        }),
-        draftMessage: tool({
-          description: "Готовит сообщение исполнителю заявки. Отправляет его сотрудник, а не ты",
-          inputSchema: z.object({ request: z.number().int(), text: z.string() }),
-          execute: ({ request, text }) => ctx.runMutation(internal.assistant.addDraft, { run: id, request: request as Id<"requests">, text }),
-        }),
-      },
-      stopWhen: [isStepCount(MAX_STEPS), ({ steps }) => steps.reduce((sum, step) => sum + (step.usage.totalTokens ?? 0), 0) >= MAX_TOKENS],
-      prepareStep: ({ stepNumber }) => (stepNumber === MAX_STEPS - 1 ? { toolChoice: "none" } : undefined), // последний шаг отвечает
+      tools: Object.fromEntries(
+        tools.map(({ name, description, inputSchema, execute }) => [name, dynamicTool({ description, inputSchema: jsonSchema(inputSchema), execute })])
+      ),
+      stopWhen: [isStepCount(start.maxSteps), ({ steps }) => steps.reduce((sum, step) => sum + (step.usage.totalTokens ?? 0), 0) >= start.maxTokens],
+      prepareStep: ({ stepNumber }) => (stepNumber === start.maxSteps - 1 ? { toolChoice: "none" } : undefined), // последний шаг отвечает
       maxOutputTokens: 2000,
-      abortSignal: stopped.signal,
+      abortSignal: answer.stop.signal,
       onError: () => {}, // ошибка придёт частью error
     });
 
-    const late = () => stopped.abort("late");
-    const total = setTimeout(late, MAX_MS);
-    let silence = setTimeout(late, SILENCE_MS);
-    try {
-      for await (const part of result.stream) {
-        clearTimeout(silence);
-        silence = setTimeout(late, SILENCE_MS);
-        if (part.type === "text-start" && text) text += "\n\n"; // текст следующего шага с нового абзаца
-        if (part.type === "text-delta") text += part.text;
-        if (part.type === "finish-step") tokens += part.usage.totalTokens ?? 0;
-        if (part.type === "finish" && part.stoppedBy !== "stop-condition" && part.finishReason === "stop") end = "done";
-        if (part.type === "error") throw part.error;
-        if (Date.now() - saved >= 1000) await save();
-      }
-    } catch (e) {
-      if (!stopped.signal.aborted) {
-        await save("failed"); // пришедший текст остаётся, причина уходит в журнал
-        throw e;
-      }
-    } finally {
-      clearTimeout(total);
-      clearTimeout(silence);
-    }
-    if (end !== "done" && stopped.signal.reason === "stopped") end = "stopped";
-    await save(end);
+    await answer.follow(result.stream, (part) => {
+      if (part.type === "text-start" && answer.text) answer.text += "\n\n"; // текст следующего шага с нового абзаца
+      if (part.type === "text-delta") answer.text += part.text;
+      if (part.type === "finish-step") answer.tokens += part.usage.totalTokens ?? 0;
+      if (part.type === "finish" && part.stoppedBy !== "stop-condition" && part.finishReason === "stop") answer.end = "done";
+      if (part.type === "error") throw part.error;
+    });
   },
 });

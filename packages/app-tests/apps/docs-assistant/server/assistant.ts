@@ -4,6 +4,7 @@ import { internalAction, internalMutation, internalQuery, mutation, query, type 
 import type schema from "../schema";
 
 const DAY_ATTEMPTS = 20; // столько раз в день сотрудник может обратиться к модели
+const LIMITS = { maxSteps: 6, maxTokens: 30_000 }; // обращений к модели на ответ и токенов, после которых новое не начнётся
 
 /** Свой вопрос. Чужого для сотрудника нет. */
 async function own(ctx: Ctx<{ db: { read: ["runs"] } }>, id: Id<"runs">) {
@@ -12,18 +13,23 @@ async function own(ctx: Ctx<{ db: { read: ["runs"] } }>, id: Id<"runs">) {
   return run;
 }
 
-/** Задание ждёт очереди или выполняется. */
-async function isGoing(ctx: Ctx<{ db: { read: ["_scheduled"] } }>, job?: Id<"_scheduled">): Promise<boolean> {
-  const state = job && (await ctx.db.get("_scheduled", job))?.state;
-  return state === "pending" || state === "running";
+const GOING: (string | undefined)[] = ["pending", "running"]; // ждёт очереди или выполняется
+
+/** Состояние ответа и код, с которым он прервался. Пока срок запуска не подошёл, есть только расписание. */
+async function progress(ctx: Ctx<{ db: { read: ["_schedules", "_scheduled"] } }>, schedule?: Id<"_schedules">): Promise<{ state?: string; code?: string }> {
+  if (!schedule) return {};
+  const launch = await ctx.db.query("_scheduled").withIndex("by_schedule", (q) => q.eq("schedule", schedule)).order("desc").first();
+  if (launch) return { state: launch.state, code: launch.errorCode };
+  const plan = await ctx.db.get("_schedules", schedule);
+  return { state: plan?.state === "active" ? "pending" : "canceled", code: plan?.pauseReason };
 }
 
 /** Пускает к модели: ответ готовится один, попыток в день не больше предела. Отдаёт сегодняшний день, по нему и считают. */
-async function admit(ctx: Ctx<{ db: { read: ["runs", "_scheduled"] } }>, owner: string): Promise<string> {
+async function admit(ctx: Ctx<{ db: { read: ["runs", "_schedules", "_scheduled"] } }>, owner: string): Promise<string> {
   const day = new Date().toISOString().slice(0, 10);
   const runs = await ctx.db.query("runs").withIndex("by_owner", (q) => q.eq("owner", owner)).order("desc").take(DAY_ATTEMPTS);
   for (const run of runs) {
-    if (!run.end && (await isGoing(ctx, run.job))) {
+    if (!run.end && GOING.includes((await progress(ctx, run.schedule)).state)) {
       throw new AppError("Помощник ещё отвечает на прошлый вопрос", { code: "busy", status: 409 });
     }
   }
@@ -32,10 +38,16 @@ async function admit(ctx: Ctx<{ db: { read: ["runs", "_scheduled"] } }>, owner: 
   return day;
 }
 
+/** Запускает ответ от имени сотрудника. Если он потеряет доступ или остановит запуск в настройках Пачки, ответ прервётся. */
+function launch(ctx: Ctx<{ calls: ["vercel.answer"] }>, id: Id<"runs">): Promise<Id<"_schedules">> {
+  const at = Date.now();
+  return ctx.scheduler.create({ name: `answer:${id}:${at}`, title: "Ответ помощника", as: "user", run: internal.vercel.answer, args: { id }, at });
+}
+
 export const ask = mutation({
-  docs: "Записывает вопрос и ставит ответ на него в очередь",
+  docs: "Записывает вопрос и запускает ответ на него от имени сотрудника",
   callers: { ui: true },
-  db: { read: ["_scheduled"], write: ["runs"] },
+  db: { read: ["_schedules", "_scheduled"], write: ["runs"] },
   calls: ["vercel.answer"],
   args: { question: v.string() },
   handler: async (ctx, { question }): Promise<Id<"runs">> => {
@@ -43,9 +55,8 @@ export const ask = mutation({
     if (!question.trim() || question.length > 2000) throw new AppError("Напишите от 1 до 2000 символов", { code: "bad_question" });
     const owner = ctx.actor.id;
     const day = await admit(ctx, owner);
-    const id = await ctx.db.insert("runs", { owner, day, question, text: "", tokens: 0, attempts: 1 });
-    const job = await ctx.scheduler.runAfter(0, internal.vercel.answer, { id });
-    await ctx.db.patch("runs", id, { job });
+    const id = await ctx.db.insert("runs", { owner, day, question, text: "", tokens: 0, attempts: 1, ...LIMITS });
+    await ctx.db.patch("runs", id, { schedule: await launch(ctx, id) });
     return id;
   },
 });
@@ -53,7 +64,7 @@ export const ask = mutation({
 export const again = mutation({
   docs: "Отвечает на свой вопрос заново, если прошлый ответ не закончился. Черновики, по которым не решили, убирает",
   callers: { ui: true },
-  db: { read: ["_scheduled"], write: ["runs", "drafts"] },
+  db: { read: ["_schedules", "_scheduled"], write: ["runs", "drafts"] },
   calls: ["vercel.answer"],
   args: { id: v.id("runs") },
   handler: async (ctx, { id }): Promise<void> => {
@@ -63,22 +74,21 @@ export const again = mutation({
     for (const draft of await ctx.db.query("drafts").withIndex("by_run", (q) => q.eq("run", id)).collect()) {
       if (draft.state === "waiting") await ctx.db.delete("drafts", draft._id);
     }
-    const job = await ctx.scheduler.runAfter(0, internal.vercel.answer, { id });
     const attempts = run.day === day ? run.attempts + 1 : 1;
-    await ctx.db.patch("runs", id, { job, day, attempts, text: "", tokens: 0, end: null, stop: null });
+    await ctx.db.patch("runs", id, { schedule: await launch(ctx, id), day, attempts, text: "", tokens: 0, ...LIMITS, end: null, stop: null });
   },
 });
 
 export const stop = mutation({
-  docs: "Останавливает свой ответ: ожидающий отменяет, а начатый закончится, когда придёт следующая часть",
+  docs: "Останавливает свой ответ: ожидающий отменяет, а начатый прерывает в течение секунды",
   callers: { ui: true },
   db: { write: ["runs"] },
-  calls: ["vercel.answer"], // отменяет только задание функции из calls
+  calls: ["vercel.answer"], // убирает только запуск функции из calls
   args: { id: v.id("runs") },
   handler: async (ctx, { id }): Promise<void> => {
     const run = await own(ctx, id);
     if (run.end) return;
-    if (run.job) await ctx.scheduler.cancel(run.job);
+    if (run.schedule) await ctx.scheduler.remove(run.schedule); // начатый запуск идёт дальше, его прервёт отметка
     await ctx.db.patch("runs", id, { stop: true });
   },
 });
@@ -87,14 +97,15 @@ const UNDECIDED = ["waiting", "failed"]; // сотрудник ещё решае
 
 /** Состояние черновика. Если отправка закончилась и не записала исход, его видно по последней отметке. */
 async function letterState(ctx: Ctx<{ db: { read: ["_scheduled"] } }>, { state, job }: Doc<typeof schema, "drafts">): Promise<string> {
-  if ((state !== "approved" && state !== "sending") || (await isGoing(ctx, job))) return state;
+  if (state !== "approved" && state !== "sending") return state;
+  if (job && GOING.includes((await ctx.db.get("_scheduled", job))?.state)) return state;
   return state === "approved" ? "failed" : "unknown"; // без отметки sending в Пачку ничего не уходило
 }
 
 export const mine = query({
-  docs: "Последние 20 вопросов сотрудника: ответы, черновики сообщений, их получатели и состояние заданий",
+  docs: "Последние 20 вопросов сотрудника: ответы, черновики сообщений, их получатели и состояние запусков",
   callers: { ui: true },
-  db: { read: ["runs", "drafts", "requests", "_scheduled"] },
+  db: { read: ["runs", "drafts", "requests", "_schedules", "_scheduled"] },
   args: {},
   handler: async (ctx) => {
     if (!ctx.actor) return [];
@@ -102,7 +113,6 @@ export const mine = query({
     const runs = await ctx.db.query("runs").withIndex("by_owner", (q) => q.eq("owner", owner)).order("desc").take(20);
     return Promise.all(
       runs.reverse().map(async (run) => {
-        const job = run.job ? await ctx.db.get("_scheduled", run.job) : null;
         const drafts = await ctx.db.query("drafts").withIndex("by_run", (q) => q.eq("run", run._id)).collect();
         const letters = drafts.map(async (draft) => {
           const state = await letterState(ctx, draft);
@@ -112,7 +122,7 @@ export const mine = query({
           const moved = to.assignee !== draft.assignee;
           return { ...draft, state, title: request?.title, assignee: to.assignee, assigneeName: to.assigneeName, moved };
         });
-        return { ...run, state: job?.state, code: job?.errorCode, drafts: await Promise.all(letters) };
+        return { ...run, ...(await progress(ctx, run.schedule)), drafts: await Promise.all(letters) };
       })
     );
   },
@@ -120,7 +130,7 @@ export const mine = query({
 
 // #region loop
 export const begin = internalQuery({
-  docs: "Вопрос и до пяти прошлых ответов того же сотрудника за день. null, если отвечать уже не нужно",
+  docs: "Вопрос, его пределы и до пяти прошлых ответов того же сотрудника за день. null, если отвечать уже не нужно",
   db: { read: ["runs"] },
   args: { id: v.id("runs") },
   handler: async (ctx, { id }) => {
@@ -128,7 +138,18 @@ export const begin = internalQuery({
     if (!run || run.stop) return null;
     const last = await ctx.db.query("runs").withIndex("by_owner", (q) => q.eq("owner", run.owner).eq("day", run.day)).order("desc").take(6);
     const past = last.filter((r) => r._id !== id && r.end === "done").reverse();
-    return { question: run.question, past: past.map(({ question, text }) => ({ question, text })) };
+    const { question, maxSteps, maxTokens } = run;
+    return { question, maxSteps, maxTokens, past: past.map(({ question, text }) => ({ question, text })) };
+  },
+});
+
+export const going = internalQuery({
+  docs: "Можно ли модели сделать следующее действие: ответ не остановили",
+  db: { read: ["runs"] },
+  args: { id: v.id("runs") },
+  handler: async (ctx, { id }): Promise<boolean> => {
+    const run = await ctx.db.get("runs", id);
+    return !!run && !run.stop && !run.end;
   },
 });
 
@@ -139,7 +160,7 @@ export const save = internalMutation({
   handler: async (ctx, { id, ...fields }): Promise<boolean> => {
     const run = await ctx.db.get("runs", id);
     if (!run) return true;
-    await ctx.db.patch("runs", id, fields);
+    if (fields.end || fields.text !== run.text || fields.tokens !== run.tokens) await ctx.db.patch("runs", id, fields);
     return run.stop === true;
   },
 });
@@ -147,11 +168,12 @@ export const save = internalMutation({
 
 // #region tools
 export const findRequests = internalQuery({
-  docs: "Заявки того, кто задал вопрос, до 20",
-  db: { read: ["runs", "requests"] },
-  args: { run: v.id("runs"), status: v.string() },
-  handler: async (ctx, { run, status }) => {
-    const owner = (await ctx.db.get("runs", run))?.owner; // чьи заявки, решает вопрос, а не модель
+  docs: "Заявки сотрудника, от имени которого идёт ответ, до 20",
+  db: { read: ["requests"] },
+  args: { status: v.string() },
+  handler: async (ctx, { status }) => {
+    if (status !== "open" && status !== "closed") throw new AppError("Состояние бывает open или closed", { code: "bad_status" }); // это прочитает модель
+    const owner = ctx.actor?.id; // чьи заявки, решает платформа, а не модель
     if (!owner) return [];
     const rows = await ctx.db.query("requests").withIndex("by_owner", (q) => q.eq("owner", owner).eq("status", status)).take(20);
     return rows.map(({ _id, title }) => ({ id: _id, title }));
@@ -163,12 +185,12 @@ export const addDraft = internalMutation({
   db: { read: ["runs", "requests"], write: ["drafts"] },
   args: { run: v.id("runs"), request: v.id("requests"), text: v.string() },
   handler: async (ctx, { run, request, text }): Promise<string> => {
-    const owner = (await ctx.db.get("runs", run))?.owner;
+    const { owner } = await own(ctx, run);
     const row = await ctx.db.get("requests", request);
-    if (!owner || row?.owner !== owner) return "Такой заявки нет"; // это прочитает модель и ответит сотруднику
-    if (!text.trim() || text.length > 1000) return "Нужен текст от 1 до 1000 символов";
+    if (row?.owner !== owner) throw new AppError("Такой заявки нет", { code: "no_request", status: 404 });
+    if (!text.trim() || text.length > 1000) throw new AppError("Нужен текст от 1 до 1000 символов", { code: "bad_text" });
     const old = await ctx.db.query("drafts").withIndex("by_run", (q) => q.eq("run", run).eq("request", request)).first();
-    if (old && old.state !== "waiting") return "По этой заявке сотрудник уже решил";
+    if (old && old.state !== "waiting") throw new AppError("По этой заявке сотрудник уже решил", { code: "decided", status: 409 });
     const letter = { text, assignee: row.assignee, assigneeName: row.assigneeName };
     if (old) await ctx.db.patch("drafts", old._id, letter);
     else await ctx.db.insert("drafts", { run, request, state: "waiting", ...letter });

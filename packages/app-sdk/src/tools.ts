@@ -115,7 +115,7 @@ export interface ModelToolsOptions {
   readonly maxResult?: number;
 }
 
-type Refusal = { code?: unknown; status?: unknown; message?: unknown; name?: unknown; isAppCallError?: unknown; isAppError?: unknown } | null | undefined;
+type Refusal = { code?: unknown; status?: unknown; name?: unknown; isAppCallError?: unknown } | null | undefined;
 
 /** Отказы, после которых запуску больше ничего нельзя: сотрудник остановил его, отозвал согласие или потерял доступ. */
 const ENDED: ReadonlySet<unknown> = new Set(["stopped", "consent_required", "access_changed"]);
@@ -126,9 +126,15 @@ const UNKNOWN: ReadonlySet<unknown> = new Set(["timeout", "app_unavailable", "fu
 function kindOf(e: Refusal): "end" | "closed" | "unknown" | "refused" {
   const status = Number(e?.status);
   if (e?.isAppCallError === true) return UNKNOWN.has(e.code) ? "unknown" : status === 401 || status === 403 ? "closed" : "refused";
-  if (ENDED.has(e?.code)) return "end";
-  if (e?.name === "PachcaError") return status === 401 ? "end" : status >= 400 && status < 500 ? "refused" : "unknown";
-  return e?.isAppError === true ? "refused" : "unknown";
+  if (ENDED.has(e?.code) || (e?.name === "PachcaError" && status === 401)) return "end";
+  return status >= 400 && status < 500 ? "refused" : "unknown"; // отказы Пачки, своих функций и базы
+}
+
+/** Схема без служебных полей: сервисы моделей принимают не всякое слово. */
+function forModel(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(forModel);
+  if (typeof schema !== "object" || schema === null) return schema;
+  return Object.fromEntries(Object.entries(schema).flatMap(([k, s]) => (k.startsWith("x-") ? [] : [[k, forModel(s)]])));
 }
 
 const NAME = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -155,7 +161,7 @@ export function modelTools(options: ModelToolsOptions, tools: { readonly [name: 
     if (kind === "end") return end(e);
     onError?.(e, name);
     if (kind === "refused") return refusal(String((e as Error).message));
-    if (kind === "unknown" && !tool.changes) return refusal("Не получилось прочитать. Можно попробовать ещё раз");
+    if (kind === "unknown" && !tool.changes) return refusal("Не получилось. Можно попробовать ещё раз");
     const why = kind === "closed" ? String((e as Error).message) : "Неизвестно, выполнилось ли действие. Не повторяй его и скажи об этом";
     closed.set(name, why);
     return refusal(why);
@@ -167,12 +173,12 @@ export function modelTools(options: ModelToolsOptions, tools: { readonly [name: 
     return json.length <= maxResult ? value : { cut: `Показано начало, всего знаков: ${json.length}`, start: json.slice(0, maxResult) };
   };
 
-  const act = async (name: string, tool: Tool, input: unknown) => {
+  const act = async (name: string, tool: Tool, schema: JsonSchema, input: unknown) => {
     if (stop.signal.aborted) return end(stop.signal.reason);
     if (++calls > maxCalls) return refusal("Больше инструменты вызывать нельзя. Ответь тем, что уже узнал");
     if (closed.has(name)) return refusal(closed.get(name)!);
     const args = input ?? {};
-    const problems = valueProblems(tool.schema, args);
+    const problems = valueProblems(schema, args);
     if (problems.length) return refusal(`Аргументы не подходят. ${problems.join("; ")}`);
     try {
       if (before && !(await before(name))) return end("stopped");
@@ -185,11 +191,12 @@ export function modelTools(options: ModelToolsOptions, tools: { readonly [name: 
 
   return Object.entries(tools).map(([name, tool]) => {
     if (!NAME.test(name)) throw new Error(`инструмент ${name}: имя это латиница, цифры, _ и -, до 64 знаков`);
+    const schema = forModel(tool.schema) as JsonSchema;
     const execute = (input: unknown) => {
-      const turn = queue.then(() => act(name, tool, input));
+      const turn = queue.then(() => act(name, tool, schema, input));
       queue = turn.catch(() => {});
       return turn;
     };
-    return { name, description: tool.description, inputSchema: tool.schema, execute };
+    return { name, description: tool.description, inputSchema: schema, execute };
   });
 }

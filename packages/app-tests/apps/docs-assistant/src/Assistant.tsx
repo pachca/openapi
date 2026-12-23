@@ -15,8 +15,10 @@ const DECIDED: Record<string, { label: string; tone: "gray" | "blue" | "green" |
 
 /** Почему ответ не закончен. Текст и черновики, которые успели прийти, остаются на экране. */
 function reason({ end, stop, code }: Answer): string {
+  if (code === "access_changed") return "Доступ к приложению изменился, поэтому ответ прервался";
+  if (code === "consent_required") return "Вы отозвали доступ приложения, поэтому ответ прервался";
   if (end === "limit") return "Модель не закончила ответ";
-  if (end === "stopped" || stop) return "Ответ остановлен";
+  if (end === "stopped" || stop || code === "stopped") return "Ответ остановлен";
   if (end === "failed") return "Сервис модели не ответил до конца";
   return code === "interrupted" ? "Ответ прервался" : "Ответить не получилось";
 }

@@ -16,9 +16,11 @@ export default defineSchema({
     text: v.string(), // ответ прибавляется по мере работы
     tokens: v.number(),
     attempts: v.number(), // повтор тратит дневной предел так же, как вопрос
+    maxSteps: v.number(), // пределы этого ответа: обращения к модели и токены
+    maxTokens: v.number(),
     end: v.optional(v.string()), // done, limit (неполный), stopped или failed, пусто: готовится или прервался
     stop: v.optional(v.boolean()), // сотрудник нажал «Остановить»
-    job: v.optional(v.id("_scheduled")),
+    schedule: v.optional(v.id("_schedules")), // запуск ответа от имени сотрудника
   }).index("by_owner", ["owner", "day"]),
   drafts: defineTable({
     run: v.ref("runs"),

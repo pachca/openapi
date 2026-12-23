@@ -11,6 +11,8 @@ interface Sample {
   text: string;
   tokens: number;
   attempts: number;
+  maxSteps: number;
+  maxTokens: number;
   end?: string;
   stop?: boolean;
   state?: string;
@@ -32,7 +34,7 @@ interface Letter {
 
 let next = 100;
 const run = (question: string, fields: Partial<Sample>): Sample => ({
-  _id: ++next, _creationTime: Date.now(), owner: "1", day: day(0), question, text: "", tokens: 2400, attempts: 1, state: "success", drafts: [], ...fields,
+  _id: ++next, _creationTime: Date.now(), owner: "1", day: day(0), question, text: "", tokens: 2400, attempts: 1, maxSteps: 6, maxTokens: 30_000, state: "success", drafts: [], ...fields,
 });
 const draft = (title: string, text: string, state: string, moved = false): Letter => ({
   _id: ++next, _creationTime: Date.now(), run: 1, request: 1, title, text, assignee: 31, assigneeName: "Константин Преображенский-Оболенский", moved, state,
@@ -86,6 +88,7 @@ export default definePreview(api, {
     { path: "/", name: "limit", data: one("Напиши по всем заявкам", { end: "limit", text: "Посмотрел открытые заявки, закрытые не успел.", drafts: letters("waiting", "waiting") }) },
     { path: "/", name: "failed", data: one("Какие заявки открыты?", { end: "failed", state: "failed", text: "Открытых заявок" }) },
     { path: "/", name: "interrupted", data: one("Какие заявки открыты?", { state: "failed", code: "interrupted" }) },
+    { path: "/", name: "access", data: one("Какие заявки открыты?", { state: "failed", code: "access_changed", text: "Открытых заявок" }) },
     { path: "/", name: "moved", data: one("Спроси, когда привезут кулер", { end: "done", text: "Подготовил сообщение.", drafts: [draft(COOLER, "Добрый день! Когда привезут кулер?", "waiting", true)] }) },
     { path: "/", name: "decided", data: one("Спроси всех исполнителей", { end: "done", text: "Подготовил сообщения.", drafts: letters("sending", "sent", "declined", "failed", "unknown") }) },
     { path: "/", name: "empty", data: { assistant: { mine: [] } } },

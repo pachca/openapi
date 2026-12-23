@@ -36,13 +36,14 @@ type CliErrorBody = {
   errors?: { field?: string; message: string; code?: string }[];
 };
 
-export async function call<T>(io: Io, a: Api, method: string, path: string, body?: unknown, opts: { timeout?: number } = {}): Promise<T> {
+export async function call<T>(io: Io, a: Api, method: string, path: string, body?: unknown, opts: { timeout?: number; retry?: false } = {}): Promise<T> {
   const [route, search = ''] = path.split('?', 2);
   const query = [...new URLSearchParams(search)].flatMap(([k, v]) => ['--query', `${k}=${v}`]);
   const args = [
     'api', method, route!, '-o', 'json', '--no-input', ...query,
     ...(body === undefined ? [] : ['--input', '-']),
     ...(opts.timeout ? ['--timeout', String(opts.timeout)] : []),
+    ...(opts.retry === false ? ['--no-retry'] : []),
     ...(a.profile ? ['--profile', a.profile] : []),
   ];
   const r = await io.exec('pachca', args, {

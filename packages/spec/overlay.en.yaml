@@ -1829,7 +1829,7 @@ actions:
       description: Rule conditions check result (true — conditions matched)
   - target: $.components.schemas.AuditDetailsEmpty
     update:
-      description: "Empty details. For: user_login (except a QR code sign-in), user_logout, user_2fa_fail, user_2fa_success, user_2fa_disabled, user_created, user_deleted, chat_created, message_created, reaction_created, reaction_deleted, thread_created, audit_events_accessed, company_chats_accessed, company_bots_accessed, exchange_disabled. For message_updated and message_deleted, empty details can come in records up to and including 7 November 2026."
+      description: "Empty details. For: user_login (except a QR code sign-in), user_logout, user_2fa_fail, user_2fa_success, user_2fa_disabled, user_created, user_deleted, chat_created, message_created, reaction_created, reaction_deleted, thread_created, audit_events_accessed, company_chats_accessed, company_bots_accessed, exchange_disabled, kms_key_migration_started, kms_key_migration_completed. For message_updated and message_deleted, empty details can come in records up to and including 7 November 2026."
   - target: $.components.schemas.AuditDetailsInitiator
     update:
       description: 'For: user_added_to_tag, user_removed_from_tag, user_chat_leave'
@@ -2150,16 +2150,16 @@ actions:
       description: Event type key
   - target: $.components.schemas.AuditEvent.properties.entity_id
     update:
-      description: Affected entity ID
+      description: "Affected entity ID. The start and completion events of a key migration share the same migration ID in this field."
   - target: $.components.schemas.AuditEvent.properties.entity_type
     update:
-      description: Affected entity type
+      description: "Affected entity type. For key migration start and completion, this is EncryptionKeyMigration."
   - target: $.components.schemas.AuditEvent.properties.actor_id
     update:
-      description: "ID of the user who performed the action. For user_role_changed, user_chat_join, user_chat_leave, user_added_to_tag and user_removed_from_tag it is the employee the change affected, and who made it comes in `details`: in `initiator_id` or `inviter_id`."
+      description: "Actor ID. For the Company actor type, this is the workspace ID. For user_role_changed, user_chat_join, user_chat_leave, user_added_to_tag and user_removed_from_tag it is the employee the change affected, and who made it comes in `details`: in `initiator_id` or `inviter_id`."
   - target: $.components.schemas.AuditEvent.properties.actor_type
     update:
-      description: Actor type
+      description: "Actor type. For encryption key migration events, User identifies a start by the workspace owner. Company identifies a system start or completion."
   - target: $.components.schemas.AuditEvent.properties.details
     update:
       description: "Additional event details. Structure depends on the event_key value — see event_key field value descriptions. For events without details, an empty object is returned."
@@ -2212,6 +2212,8 @@ actions:
         access_token_destroy: Access token deleted
         kms_encrypt: Data encrypted
         kms_decrypt: Data decrypted
+        kms_key_migration_started: Migration of data keys to the new encryption key started
+        kms_key_migration_completed: Migration of data keys to the new encryption key completed
         audit_events_accessed: Audit logs accessed
         company_chats_accessed: Workspace-wide chat list accessed
         company_bots_accessed: Workspace-wide bot list accessed
@@ -4812,7 +4814,7 @@ actions:
         thread_message: Cannot create a thread for a message that is already in a thread
         view_not_found: View not found or belongs to a different bot
         submit_expired: The response window for the form submission has expired, or a response was already accepted
-        service_unavailable: Service temporarily unavailable, retry the request
+        service_unavailable: "Service temporarily unavailable: retry the request, after a `502` to an app function call check the result first"
         next_send_at_invalid: The next sending of the scheduled message falls in the past
         schedule_invalid: The schedule of the scheduled message does not add up to a repetition
         schedule_end_date_invalid: The schedule ends earlier than the next sending
@@ -4841,7 +4843,7 @@ actions:
         migration_blocked: "The app data does not fit the schema of the new version: one problem per line in `payload.problems`"
         quota_exceeded: "The workspace quota for apps is exceeded: the problem comes in `payload.problems`, the quota, limit and usage in `payload.quota`, `payload.limit`, `payload.used`"
         invalid_args: "The app function arguments do not fit its schema or are not a JSON object"
-        invalid_result: "The app function returned a result that does not fit its schema"
+        invalid_result: "The app function returned a result that does not fit its schema or is larger than 1 MB"
         unknown_function: "The app has no such function, or it has no uploaded version"
         caller_forbidden: "The app function is not open to the external API (`callers`)"
         not_in_audience: "The caller cannot see the app or is in none of the function audiences"
@@ -4851,7 +4853,7 @@ actions:
         app_error: "The app function refused by itself: its message is in `message`"
         scope_required: "The token lacks the scope to call the function or the Pachca scopes its call chain needs"
         rate_limited: "Too many app function calls: repeat after `Retry-After` seconds"
-        app_unavailable: "The app cannot run the function right now: repeat later"
+        app_unavailable: "The app cannot run the function right now: repeat later, after a `502` check the result first"
         idempotency_in_progress: "A function call with this repeat key is still running"
         idempotency_conflict: "The repeat key was already used with other function arguments"
   - target: $.components.schemas.ViewBlock
@@ -6182,7 +6184,9 @@ actions:
 
         Calls an app function of the `mutation`, `action` or `job` kind (or `query`) on behalf of the caller and returns its result in `data`. For a `job`, `data` holds the job number rather than the result, because the job runs after the response. The arguments are a JSON object in `args`, following the `args` schema from the [List app functions](GET /app_functions/{app_id}). The function may change the app data, write to Pachca as the app bot and reach the hosts from the `fetch` of its declaration.
 
-        With `idempotency_key`, a repeat with the same key and the same arguments does not run the function again but returns the earlier response. The same key with other arguments responds `422` with the `idempotency_conflict` code, and while the first call is running, `409` with the `idempotency_in_progress` code.
+        With `idempotency_key`, a repeat with the same key and the same arguments within 10 minutes does not run the function again but returns the earlier response. The same key with other arguments responds `422` with the `idempotency_conflict` code, and while the first call is running, `409` with the `idempotency_in_progress` code.
+
+        After a `502` the function may have run: it did not finish in time, or its response did not arrive. First check the result, for example with a read function, and repeat the call only if the result is not there. A repeat with the same `idempotency_key` does not replace the check: if the function did not finish in time, it responds `502` again, and after a `502` with the `app_unavailable` code it runs the function again.
 
         What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
 
@@ -6201,7 +6205,7 @@ actions:
       description: "Function arguments as a JSON object. Without the field, `{}`."
   - target: $.components.schemas.AppFunctionCallRequest.properties.idempotency_key
     update:
-      description: "Repeat key, up to 255 characters: the same key with the same arguments does not run the function twice"
+      description: "Repeat key, up to 255 characters: a repeat with the same key and the same arguments within 10 minutes returns the earlier response. After a `502` check the result first"
   - target: $.components.schemas.AppFunctionKind
     update:
       description: "Kind of an app function"

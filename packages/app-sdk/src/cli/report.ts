@@ -1,8 +1,8 @@
-import type { AppEntry, AppEntryDiff, AppEntryKind, AppEntryRights, AppPermissionItem } from '../generated/pachca.js';
+import type { AppEntry, AppEntryDiff, AppEntryKind, AppEntryRights, AppPermissionItem, AppWebhook } from '../generated/pachca.js';
 
 /**
  * Отчёт `ship --json`: один объект в stdout при любом исходе. Все поля есть всегда, null значит, что ответа на это нет.
- * `items`, `entries`, `diff` и `migrations` называются и устроены как в ответе API на загрузку версии.
+ * `items`, `entries`, `diff`, `migrations` и `webhooks` называются и устроены как в ответе API на загрузку версии.
  */
 export interface ShipReport {
   status: 'released' | 'consent_required' | 'failed';
@@ -15,6 +15,7 @@ export interface ShipReport {
   entries: AppEntry[] | null;
   diff: AppEntryDiff[] | null;
   migrations: string[] | null;
+  webhooks: AppWebhook[] | null;
   /** Предупреждения проверки, самой команды и платформы. */
   warnings: string[];
   /** Значение `--approve-consent-screen`, которое подтвердит этот список. */
@@ -28,7 +29,7 @@ export interface ShipReport {
 
 export const shipReport = (mode: string): ShipReport => ({
   status: 'failed', exitCode: 1, mode, app: null, web: null, version: null,
-  items: null, entries: null, diff: null, migrations: null, warnings: [], approve: null, command: null, html: null, error: null,
+  items: null, entries: null, diff: null, migrations: null, webhooks: null, warnings: [], approve: null, command: null, html: null, error: null,
 });
 
 export const KIND_TEXT: Record<AppEntryKind, string> = {

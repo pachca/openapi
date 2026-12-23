@@ -143,6 +143,8 @@ async function create(io: Io, a: Api, name: string, opts: ShipOptions, sent?: st
     // 503 без потери ответа Пачка отдаёт до создания: платформа приложений у неё не настроена
     const refused = e instanceof CliError || (status >= 400 && status < 500) || (status === 503 && !(e as ApiError).lost);
     if (refused && !sent) forget(io.cwd, a.url, id);
+    // Id удалённого приложения Пачка новому не отдаёт: отказ тот же, что у загрузки версии
+    if (e instanceof ApiError && e.code === 'app_deleted') throw refusal(e, command('ship', flagsOf(a, opts))) ?? e;
     if (refused || !(e instanceof ApiError) || !(e.lost || status >= 500)) throw e;
     throw new CliError(
       `${e.message}\n\nОтвет на создание приложения не пришёл, оно могло создаться. Повторите ту же команду: ` +
@@ -207,6 +209,7 @@ const REFUSAL_FIX: Record<string, (ship: string) => string> = {
   migration_blocked: () => 'Данные приложения не подходят под новую схему, код тут ни при чём. Сначала загрузите версию, где поле необязательное ' +
     'или старого типа, приведите данные мутацией, затем загрузите новую схему: https://dev.pachca.com/guides/apps/migrations',
   quota_exceeded: () => 'Квоту пространства не поднять из папки приложения: уберите лишнее (приложения, вебхуки) или попросите поддержку Пачки',
+  app_deleted: () => 'Загружать ли папку новым приложением, решает человек: id, база, секреты и бот у него будут новые, данные удалённого не вернутся',
 };
 // Отказы API до платформы: загрузка больше предела и права, которые приложениям не выдаются
 const STATUS_FIX: Record<number, string> = {
@@ -222,6 +225,18 @@ function refusal(e: ApiError, ship: string): CliError | undefined {
   const accepted = p.accepted?.length ? `\n  Платформа принимает протокол ${p.accepted.join(', ')}` : '';
   const text = `Загрузка отклонена (${e.code ?? e.status}), ничего не загружено:\n${problems.map((x) => `  · ${x}`).join('\n')}${accepted}\n\n${fix}`;
   return new CliError(text, e.code === 'protocol_unsupported' ? EXIT.sdk : EXIT.refused, { code: e.code, problems });
+}
+
+/** Приложения из папки под этим входом нет. Удалено оно или вход другой, Пачка не говорит: ответ у неё один, 404. */
+function missingApp(a: Api, app: string, e: ApiError, opts: ShipOptions): CliError {
+  const status = `pachca auth status${a.profile ? ` --profile ${quote(a.profile)}` : ''}`;
+  const next = command('ship', { ...flagsOf(a, opts), app: undefined, approve: undefined, force: false });
+  return new CliError(
+    `${e.message}\n\nПриложения ${app} под этим входом нет: оно удалено или создано в другом пространстве. Сначала проверьте вход: ${status}. ` +
+      `Если приложение удалено, загружать ли папку новым, решает человек. После его согласия уберите запись с этим id из .pachca-app.json и выполните ${next}`,
+    EXIT.error,
+    { code: e.code },
+  );
 }
 
 // Пачка и платформа кончают отказ советом без флагов запуска, а команду целиком печатаем сами
@@ -292,6 +307,7 @@ async function upload(
         throw new CliError(conflictText(app, base, (e.payload as { version?: number } | undefined)?.version, flagsOf(a, opts)), EXIT.conflict, { code: e.code });
       }
       if (e.code === 'sdk_outdated') throw new SdkOutdated(withoutAdvice(e.text), EXIT.sdk, { code: e.code });
+      if (e.status === 404 && e.code === 'not_found') throw missingApp(a, app, e, opts);
       throw refusal(e, same) ?? e;
     }
   };
@@ -350,7 +366,9 @@ async function upload(
   }
   saveState(dir, a.url, opts.mode, app, released.version);
   const migrations = ownChanges(released.migrations);
-  Object.assign(report, { status: 'released', version: released.version, items: released.items, migrations } satisfies Partial<ShipReport>);
+  // Пачка до появления поля адресов не присылает: тогда их нет ни в отчёте, ни в выводе
+  const webhooks = released.webhooks ?? null;
+  Object.assign(report, { status: 'released', version: released.version, items: released.items, migrations, webhooks } satisfies Partial<ShipReport>);
   report.warnings.push(...released.warnings);
   for (const w of released.warnings) io.err(`    ${c.cyan('!')} ${w}\n`);
   const changed = released.items.filter((i) => i.new || i.removed);
@@ -360,6 +378,10 @@ async function upload(
   }
   io.err(`  ${c.green('✔')} ${'База'.padEnd(14)}${migrations.length ? '' : c.dim('без изменений')}\n`);
   for (const m of migrations) io.err(`    ${c.dim('·')} ${m}\n`);
+  if (webhooks?.length) {
+    io.err(`  ${c.green('✔')} ${'Вебхуки'.padEnd(14)}${c.dim('адреса для настроек сервисов')}\n`);
+    for (const w of webhooks) io.err(`    ${c.dim('·')} ${w.url}\n`);
+  }
   return released;
 }
 

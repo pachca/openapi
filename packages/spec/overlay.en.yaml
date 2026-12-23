@@ -4842,6 +4842,7 @@ actions:
         artifact_invalid: "The app build does not fit (functions, schema, static files, sources): one problem per line in `payload.problems`"
         migration_blocked: "The app data does not fit the schema of the new version: one problem per line in `payload.problems`"
         quota_exceeded: "The workspace quota for apps is exceeded: the problem comes in `payload.problems`, the quota, limit and usage in `payload.quota`, `payload.limit`, `payload.used`"
+        app_deleted: "The app was deleted while the upload was in progress, its deletion did not finish, or the custom `id` of a new app belonged to a deleted one: what to do is in `message`"
         invalid_args: "The app function arguments do not fit its schema or are not a JSON object"
         invalid_result: "The app function returned a result that does not fit its schema or is larger than 1 MB"
         unknown_function: "The app has no such function, or it has no uploaded version"
@@ -6241,7 +6242,7 @@ actions:
 
         Creates an app with no versions and its bot with no scopes. A new app is not shown in the list (`listed: false`), and its default audience is only the author: only they can open it until an owner or administrator changes the audience. The code is uploaded by [Upload version](POST /apps/{id}/versions), usually with the `npx pachca-app ship` command from the app folder.
 
-        A custom `id` that is not 12 characters `[0-9a-z]` responds `400` with the `invalid` code, one already taken responds `400` with the `taken` code, a name longer than 255 characters responds `400` with the `too_long` code, no name responds `422` with the `blank` code, and nothing is created. If the apps platform did not respond, the method responds `502`, and neither the bot nor the app remains.
+        A custom `id` that is not 12 characters `[0-9a-z]` responds `400` with the `invalid` code, one already taken responds `400` with the `taken` code, the `id` of a deleted app responds `404` with the `app_deleted` code, a name longer than 255 characters responds `400` with the `too_long` code, no name responds `422` with the `blank` code, and nothing is created. If the apps platform did not respond, the method responds `502`, and neither the bot nor the app remains.
 
         Available to the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].get
@@ -6284,6 +6285,8 @@ actions:
         A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the scopes, hosts or events changed (protocol and SDK versions do not count) and `approve` is not the scopes fingerprint of this build, the details are in `payload` (`AppConsentRequired`): the hash in `hash`, the scopes, hosts and events marked with what changed in `items`, the entry points with their scopes along the whole call chain in `entries`, their changes since the current version in `diff`, the database changes in `migrations`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
 
         A `422` response uploads nothing either, the problems are in `payload.problems`, one per line. The `manifest_invalid` code: declarations of functions, external service keys and connectors, `browser.ts` or `device.ts`. The `artifact_invalid` code: the build (functions, schema, static files, sources). The `migration_blocked` code: the app data does not fit the schema of the new version, a mutation has to bring the data in line first. The `quota_exceeded` code: the workspace quota for apps or webhooks, the quota, limit and usage are in `payload.quota`, `payload.limit`, `payload.used`. An error in the request itself is a `422` too: no `code` with the `blank` code, `base_version` that is not an integer from 0 or scopes that are not granted to apps with the `invalid` code. A body larger than 32 MB responds `413` with the `too_long` code.
+
+        A `404` response with the `app_deleted` code: the app was deleted while the upload was in progress, or its deletion did not finish. Versions with this ID are no longer accepted, even with `force`. An app deleted earlier or absent from this workspace responds `404` with the `not_found` code. To upload the same folder as a new app, create one with [New app](POST /apps).
 
         If no response arrived (timeout, dropped connection) or `502` came, repeat the same upload: the same build from the same `base_version` responds with the already uploaded version, not `version_conflict`. With `force` a repeat makes one more version.
 
@@ -6467,6 +6470,15 @@ actions:
   - target: $.components.schemas.AppPermissionItem.properties.removed
     update:
       description: "Was in the previous version, not in this one"
+  - target: $.components.schemas.AppWebhook
+    update:
+      description: "Webhook of the app and the address an external service sends requests to"
+  - target: $.components.schemas.AppWebhook.properties.name
+    update:
+      description: "Webhook name: the export of the `webhook` function in the app code"
+  - target: $.components.schemas.AppWebhook.properties.url
+    update:
+      description: "Webhook address for the settings of the external service"
   - target: $.components.schemas.AppRelease
     update:
       description: "Uploaded version: it is already current"
@@ -6485,6 +6497,9 @@ actions:
   - target: $.components.schemas.AppRelease.properties.warnings
     update:
       description: "Warnings to the author, for example about a build on a protocol version that is going out of date"
+  - target: $.components.schemas.AppRelease.properties.webhooks
+    update:
+      description: "Webhooks of the version with their addresses, ordered by name. Empty if there are none."
   - target: $.components.schemas.AppEntryKind
     update:
       description: "Kind of an app entry point"

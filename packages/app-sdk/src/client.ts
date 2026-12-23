@@ -28,11 +28,15 @@ export interface TransportCall {
   file?: TransportFile;
 }
 
-/** Ответ Пачки: JSON или текст в `data`, файл потоком в `download`. Отказ платформы транспорт бросает сам. */
+/**
+ * Ответ Пачки: JSON или текст в `data`, файл потоком в `download`, срок из `Retry-After` секундами в `retryAfter`.
+ * Отказ платформы транспорт бросает сам.
+ */
 export interface TransportReply {
   status: number;
   data?: unknown;
   download?: PachcaDownload;
+  retryAfter?: number;
 }
 
 /** Одна сторона `ctx.pachca` от платформы: запрос с токеном этой стороны и файловые методы платформы. */
@@ -56,12 +60,12 @@ function convert(value: unknown, key: (k: string) => string, toApi: boolean, rec
   return out;
 }
 
-function errorOf(status: number, body: unknown): PachcaError {
+function errorOf(status: number, body: unknown, retryAfter?: number): PachcaError {
   const b = (body ?? {}) as { errors?: { code?: unknown; message?: unknown }[]; error?: unknown; error_description?: unknown };
   const first = Array.isArray(b.errors) ? b.errors[0] : undefined;
   const code = first?.code ?? b.error ?? `http_${status}`;
   const message = first?.message ?? b.error_description ?? `Пачка ответила ${status}`;
-  return new PachcaError(status, String(code), String(message), body);
+  return new PachcaError(status, String(code), String(message), body, retryAfter);
 }
 
 const refusal = (code: string, message: string) => Object.assign(new Error(message), { code });
@@ -103,7 +107,7 @@ async function call(t: PachcaTransport, row: PachcaOpRow, name: string, args: Ar
   const { body: input, file } = fileOf(row, name, args.body, files);
   const body = input === undefined ? undefined : convert(input, toSnake, true, row.bodyRecords);
   const r = await t.request({ method: row.method, path, ...(query ? { query } : {}), ...(body === undefined ? {} : { body }), ...(file ? { file } : {}) });
-  if (r.status >= 400) throw errorOf(r.status, r.data);
+  if (r.status >= 400) throw errorOf(r.status, r.data, r.retryAfter);
   if (row.binary) return r.download;
   if (r.data === "" || r.data == null) return undefined;
   return convert(r.data, toCamel, false, row.resultRecords);
@@ -134,8 +138,8 @@ export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: r
     <A, R>(fn: (a: A) => Promise<R>) =>
     (a: A) =>
       fn(a).catch((e: unknown) => {
-        const r = e as { name?: unknown; status?: unknown; body?: unknown };
-        throw r?.name === "PachcaError" && typeof r.status === "number" ? errorOf(r.status, r.body) : e;
+        const r = e as { name?: unknown; status?: unknown; body?: unknown; retryAfter?: number };
+        throw r?.name === "PachcaError" && typeof r.status === "number" ? errorOf(r.status, r.body, r.retryAfter) : e;
       });
   const scoped =
     <A, R>(method: string, scope: string, fn: (a: A) => Promise<R>) =>

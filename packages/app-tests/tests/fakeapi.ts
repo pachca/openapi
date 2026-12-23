@@ -66,9 +66,11 @@ export interface FakeApi {
   sdk?: string;
   lose?: boolean;
   migrations?: string[];
+  /** Пачка до адресов вебхуков в ответе загрузки. */
+  noWebhooks?: boolean;
   refusal?: { status: number; code: string; message: string; payload: unknown };
-  /** Что делает POST /apps: `lost` создаёт и теряет ответ, `unreachable` теряет запрос, `invalid`, `denied`, `broken` (сбой внутри Пачки) и `unset` (платформа не настроена) отказывают. */
-  create?: 'lost' | 'unreachable' | 'invalid' | 'denied' | 'broken' | 'unset';
+  /** Что делает POST /apps: `lost` создаёт и теряет ответ, `unreachable` теряет запрос, `invalid`, `denied`, `broken` (сбой внутри Пачки), `unset` (платформа не настроена) и `deleted` (id удалённого приложения) отказывают. */
+  create?: 'lost' | 'unreachable' | 'invalid' | 'denied' | 'broken' | 'unset' | 'deleted';
   /** Чем отвечает GET /apps/{id}, если приложение создал другой вход. */
   hidden?: { status: number; code: string; message: string };
   /** Отказ 403 методу исходников. */
@@ -100,6 +102,13 @@ const permissions = (app: Record<string, unknown> & { functions?: Record<string,
   }));
   return JSON.stringify({ ...rest, functions: declared });
 };
+/** Текст отказа `app_deleted` как у платформы. */
+export const DELETED = 'Приложение удалено, загрузить его с тем же id нельзя. Если оно ещё видно в Пачке, удалите его ещё раз. ' +
+  'Чтобы загрузить его как новое, уберите запись об этом id из .pachca-app.json';
+/** Адреса вебхуков как у платформы: имя экспорта на домене приложения, по порядку имён. */
+const webhooksOf = (id: string, functions: Record<string, Record<string, unknown>> = {}) =>
+  Object.entries(functions).filter(([, f]) => f.kind === 'webhook').map(([fn]) => fn.split('.').at(-1)!).sort()
+    .map((name) => ({ name, url: `https://pachca-app-${id}.apps.example.com/_hooks/${name}` }));
 const hashOf = (perms: string) => `h${[...perms].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(16)}`;
 
 export async function fakeApi(): Promise<FakeApi> {
@@ -125,6 +134,7 @@ export async function fakeApi(): Promise<FakeApi> {
       if (mode === 'denied') return send(res, 401, { error: 'invalid_token', error_description: 'Токен отозван' });
       if (mode === 'broken') return refuse(res, 400, 'invalid', 'Deadlock found');
       if (mode === 'unset') return refuse(res, 503, 'service_unavailable', 'Платформа приложений не настроена');
+      if (mode === 'deleted') return refuse(res, 404, 'app_deleted', DELETED);
       const own = body!.id === undefined ? undefined : String(body!.id);
       if (own !== undefined && !/^[0-9a-z]{12}$/.test(own)) return refuse(res, 400, 'invalid', 'App имеет неверное значение');
       if (own !== undefined && apps.has(own)) return refuse(res, 400, 'taken', 'App уже существует');
@@ -174,7 +184,8 @@ export async function fakeApi(): Promise<FakeApi> {
         return refuse(res, 502, 'service_unavailable', 'Платформа приложений не ответила. Повторите загрузку той же сборкой (npx pachca-app ship): ' +
           'если версия уже загружена, платформа вернёт её и права приложения обновятся');
       }
-      return send(res, 200, { data: { version: app.version, hash: `h${app.version}`, items, migrations, warnings: [] } });
+      const webhooks = api.noWebhooks ? {} : { webhooks: webhooksOf(id, b.app.functions) };
+      return send(res, 200, { data: { version: app.version, hash: `h${app.version}`, items, migrations, warnings: [], ...webhooks } });
     }
     if (sub === 'source' && api.denied) return refuse(res, 403, api.denied.code, api.denied.message);
     if (sub === 'source') return app.version ? send(res, 200, { data: { version: app.version, files: app.files } }) : refuse(res, 404, 'not_found', 'Версий нет');

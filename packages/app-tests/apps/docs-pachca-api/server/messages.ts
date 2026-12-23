@@ -22,9 +22,10 @@ export const recent = action({
   },
 });
 
-const PAUSE_MS = 60_000;
+/** Дольше минуты Пачка просит ждать, когда исчерпан суточный предел сообщений: попытки только удлиняют паузу. */
+const MAX_WAIT_S = 60;
 
-/** Личное сообщение, которое никто не ждёт на экране: при 429 задание ставит себя ещё раз. */
+/** Личное сообщение, которое никто не ждёт на экране: при 429 задание ставит себя ещё раз через срок, который назвала Пачка. */
 export const deliver = internalAction({
   docs: "Бот присылает сотруднику личное сообщение. Если Пачка просит подождать, повторяет до трёх раз",
   pachca: { bot: ["messages:create"] },
@@ -37,7 +38,9 @@ export const deliver = internalAction({
       });
     } catch (e) {
       if (!(e instanceof PachcaError) || e.status !== 429 || attempt >= 3) throw e;
-      await ctx.scheduler.runAfter(PAUSE_MS * attempt, internal.messages.deliver, { userId, text, attempt: attempt + 1 });
+      const wait = e.retryAfter ?? MAX_WAIT_S;
+      if (wait > MAX_WAIT_S) throw e;
+      await ctx.scheduler.runAfter(wait * 1000, internal.messages.deliver, { userId, text, attempt: attempt + 1 });
     }
   },
 });

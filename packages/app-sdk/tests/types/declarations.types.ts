@@ -25,6 +25,11 @@ export const report = action({
     await ctx.fetch("https://cdn.example.com/a.png");
     // @ts-expect-error тело запроса строка, поток не передать
     await ctx.fetch("https://api.example.com", { method: "POST", body: new ReadableStream() });
+    // Заголовки запроса задают так же, как у обычного fetch
+    await ctx.fetch("https://api.example.com", { headers: new Headers({ Accept: "text/html" }) });
+    await ctx.fetch("https://api.example.com", { headers: [["Accept", "text/html"], ["Accept", "text/plain"]] });
+    // @ts-expect-error значение заголовка строка
+    await ctx.fetch("https://api.example.com", { headers: { "X-Id": 7 } });
     // Ответ по частям: у ответа без тела body это null, куски годятся декодеру и файлу для Пачки
     const events = await ctx.fetch("https://api.example.com/v1/events", { signal: AbortSignal.timeout(3000) });
     // @ts-expect-error body может быть null

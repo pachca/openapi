@@ -4,10 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import { ApiError, call, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { cliSetupHint, type RunSync } from '../src/cli/setup.ts';
-import { connector, consentFile, remove } from '../src/cli/commands.ts';
-import { CliError, type ExecResult } from '../src/cli/io.ts';
+import { connector, consentFile, noticeSecrets, remove, secret } from '../src/cli/commands.ts';
+import { CliError, type ExecResult, type Io } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
 import { eventLine, SPACE_COLOR_ERROR, spaceColor } from '../src/cli/preview.ts';
+import { shipReport } from '../src/cli/report.ts';
 import { saveState } from '../src/cli/state.ts';
 import { command, plural, quote } from '../src/cli/text.ts';
 import { compareVersions, installCommand, noticeNewer, SdkOutdated, updateAndRerun } from '../src/cli/update.ts';
@@ -367,6 +368,113 @@ describe('коннекторы', () => {
     await connector(listed.io, api, target, 'list', undefined, {});
     expect(out.join('')).toBe('sentry\tнастроен\tsentry.example.com\torg:read project:read\njira\tне настроен\tjira.example.com\n');
     expect(listed.err()).toContain('https://apps.example.com/_oauth/callback');
+  });
+});
+
+describe('секреты: ссылка на настройки приложения', () => {
+  const link = (app: string) => `в настройках приложения, вкладка «Секреты»: https://app.pachca.com/integrations/apps/${app}`;
+  const local = { url: 'http://127.0.0.1:9/api' };
+  const setup = (secrets: object[], answers: string[] = []) => {
+    const out: string[] = [];
+    const f = fakeIo({ answers, exec: (c) => ({ stdout: c.args[1] === 'GET' ? JSON.stringify({ data: secrets }) : 'null\n' }) });
+    f.io.out = (t) => void out.push(t);
+    saveState(f.dir, DEFAULT_API, 'production', 'prodapp00001', 3);
+    saveState(f.dir, DEFAULT_API, 'staging', 'copyapp00001', 1);
+    return { ...f, out: () => out.join('') };
+  };
+  const rows = [
+    { name: 'CRM_KEY', declared: true, set: true },
+    { name: 'GEO_KEY', declared: true, set: false },
+    { name: 'OLD_KEY', declared: false, set: true },
+  ];
+
+  test('list: у рабочего приложения и копии ссылки разные, в stdout только список', async () => {
+    const prod = setup(rows);
+    await secret(prod.io, api, { mode: 'production' }, 'list', undefined);
+    expect(prod.out()).toBe('CRM_KEY\nGEO_KEY\tне задан\nOLD_KEY\tне объявлен в текущей версии\n');
+    expect(prod.err()).toBe(`  Задать или удалить секрет можно и ${link('prodapp00001')}\n`);
+    const copy = setup(rows);
+    await secret(copy.io, api, { mode: 'staging' }, 'list', undefined);
+    expect(copy.err()).toContain(link('copyapp00001'));
+    const none = setup([]);
+    await secret(none.io, api, { mode: 'production' }, 'list', undefined);
+    expect(none.err()).toBe('  Секретов нет. Настройки приложения: https://app.pachca.com/integrations/apps/prodapp00001\n');
+  });
+
+  test('set: ссылка после сохранения и в отказе на пустое значение', async () => {
+    const saved = setup([], ['sk_test']);
+    await secret(saved.io, api, { mode: 'staging' }, 'set', 'CRM_KEY');
+    expect(saved.err()).toContain(`Посмотреть все секреты можно ${link('copyapp00001')}\n`);
+    const empty = setup([], ['', '']);
+    const refused = `Значение пустое. Ввести его можно и ${link('prodapp00001')}`;
+    await expect(secret(empty.io, api, { mode: 'production' }, 'set', 'CRM_KEY')).rejects.toThrow(refused);
+    await expect(secret(empty.io, api, { mode: 'production' }, 'set', 'MB_BASIC', true)).rejects.toThrow(refused);
+    expect(empty.execs).toEqual([]);
+  });
+
+  test('после ship: незаданные секреты версии, команда на каждый с флагами запуска и ссылка', async () => {
+    const one = setup(rows);
+    await noticeSecrets(one.io, { ...api, profile: 'work' }, 'copyapp00001', { mode: 'staging' });
+    expect(one.err()).toContain('! Не заданы секреты: GEO_KEY. ');
+    expect(one.err()).toContain(`Задать:\n    npx pachca-app secret set GEO_KEY --mode staging --profile work\n    или ${link('copyapp00001')}\n`);
+    // версия уже текущая: необязательный запрос не держит команду повторами и долгим сроком
+    expect(one.execs[0]!.args.join(' ')).toContain('--timeout 10 --no-retry');
+    const two = setup([...rows, { name: 'SIGN_KEY', declared: true, set: false }]);
+    await noticeSecrets(two.io, api, 'prodapp00001', { mode: 'production' });
+    expect(two.err()).toContain('! Не заданы секреты: GEO_KEY, SIGN_KEY. ');
+    expect(two.err()).toContain(`Задать:\n    npx pachca-app secret set GEO_KEY\n    npx pachca-app secret set SIGN_KEY\n    или ${link('prodapp00001')}\n`);
+  });
+
+  test('после ship --json: та же подсказка в warnings отчёта, без пустой строки в конце', async () => {
+    const { io, err } = setup(rows);
+    const report = shipReport('staging');
+    await noticeSecrets(io, api, 'copyapp00001', { mode: 'staging' }, {}, report);
+    expect(report.warnings).toEqual([
+      'Не заданы секреты: GEO_KEY. Без них запросы к сервисам не пройдут, а вебхуки не примут запросы. Задать:\n' +
+        `    npx pachca-app secret set GEO_KEY --mode staging\n    или ${link('copyapp00001')}`,
+    ]);
+    expect(err()).toBe(`  ! ${report.warnings[0]}\n\n`);
+    const done = shipReport('production');
+    await noticeSecrets(setup([rows[0]!, rows[2]!]).io, api, 'prodapp00001', { mode: 'production' }, {}, done);
+    expect(done.warnings).toEqual([]);
+  });
+
+  test('после ship: секрет с prefix «Basic » задают с --basic, остальные без него', async () => {
+    const unset = (...names: string[]) => names.map((name) => ({ name, declared: true, set: false }));
+    const own = setup(unset('BI_LOGIN'));
+    await noticeSecrets(own.io, api, 'prodapp00001', { mode: 'production' }, { 'bi.example.com': { secret: 'BI_LOGIN', header: 'Authorization', prefix: 'Basic ' } });
+    expect(own.err()).toContain('    npx pachca-app secret set BI_LOGIN --basic\n');
+    const many = setup(unset('CRM_KEY', 'MB_BASIC', 'MB_KEY'));
+    await noticeSecrets(many.io, api, 'copyapp00001', { mode: 'staging' }, {
+      'crm.example.com': { secret: 'CRM_KEY', header: 'Authorization', prefix: 'Bearer ' },
+      'bi.example.com': { headers: [{ header: 'Authorization', secret: 'MB_BASIC', prefix: 'Basic ' }, { header: 'X-API-Key', secret: 'MB_KEY' }] },
+    });
+    expect(many.err()).toContain(
+      '    npx pachca-app secret set CRM_KEY --mode staging\n    npx pachca-app secret set MB_BASIC --basic --mode staging\n    npx pachca-app secret set MB_KEY --mode staging\n',
+    );
+  });
+
+  test('после ship: всё задано или список не пришёл, строки нет и команда не падает', async () => {
+    const done = setup([rows[0]!, rows[2]!]);
+    await noticeSecrets(done.io, api, 'prodapp00001', { mode: 'production' });
+    expect(done.err()).toBe('');
+    const refused = fakeIo({ exec: () => cliError({ error: 'system: Платформа приложений недоступна', code: 502, type: 'PACHCA_API_ERROR' }) });
+    await noticeSecrets(refused.io, api, 'prodapp00001', { mode: 'production' });
+    expect(refused.err()).toBe('');
+  });
+
+  test('с другим адресом API ссылки нет, команда остаётся', async () => {
+    const f = setup(rows, ['sk_test', '']);
+    const t = { mode: 'production', app: 'prodapp00001' };
+    await secret(f.io, local, t, 'list', undefined);
+    await secret(f.io, local, t, 'set', 'CRM_KEY');
+    await expect(secret(f.io, local, t, 'set', 'CRM_KEY')).rejects.toThrow(/^Значение пустое$/);
+    await noticeSecrets(f.io, local, 'prodapp00001', t);
+    expect(f.err()).toContain('Задать:\n    npx pachca-app secret set GEO_KEY --app prodapp00001\n');
+    const none = setup([]);
+    await secret(none.io, local, t, 'list', undefined);
+    expect(none.err()).toBe('  Секретов нет\n');
+    expect(f.err()).not.toContain('app.pachca.com');
   });
 });
 

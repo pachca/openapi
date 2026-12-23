@@ -875,8 +875,9 @@ export const REFUSALS: Record<string, string> = {
     'tell the person, the app author sees the details in the app log. The action may have gone through: check ' +
     'with a read before repeating.',
   '502':
-    'The service behind the method did not answer: try once more, then tell the person. Nothing was changed, ' +
-    'unless the description of the method says what could have been.',
+    'The service behind the method did not answer. When the description of the method says what could have been ' +
+    'done and what to do next, follow it: where the action may have gone through, check with a read before ' +
+    'repeating. When it says nothing of the kind, nothing was changed: try once more, then tell the person.',
   '503':
     'Temporarily unavailable: try once more, then tell the person.',
   '504':

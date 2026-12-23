@@ -215,7 +215,8 @@ export interface IndexUpperBound<D, F extends keyof D> extends IndexConditions {
  * Условия по индексу `["a", "b"]`: равенства по началу списка полей, по порядку (`q.eq("a", x).eq("b", y)`), и после них
  * диапазон по следующему полю (`q.eq("a", x).gte("b", from).lt("b", to)`). Граница может быть одна, нижняя пишется первой,
  * после диапазона условий нет. Документы без значения поля в диапазон не попадают.
- * Значение не может быть `undefined`. Если поле необязательное, проверьте его значение до запроса.
+ * Значение не может быть `undefined`: в обход типов такой запрос откажет с `function_error` и именем поля. Если поле
+ * необязательное, проверьте его значение до запроса.
  */
 export interface IndexRange<D, K extends readonly string[]> extends IndexConditions {
   eq<F extends K[0] & keyof D>(

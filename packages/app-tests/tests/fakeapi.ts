@@ -13,6 +13,8 @@ type FakeApp = {
   /** Точки входа подтверждённой версии: от них считается дифф отказа consent_required. */
   entries?: Entry[];
   files: Record<string, string>;
+  /** Секреты, которые объявляет текущая версия. */
+  declared: string[];
   secrets: Set<string>;
 };
 
@@ -41,6 +43,13 @@ const entriesOf = (functions: Record<string, Record<string, unknown>>, schedules
       files: f.files ? [String(f.files)] : [], bot: pachca.bot ?? [], user: pachca.user ?? [], fetch: (f.fetch as string[]) ?? [] };
     return { fn, kind: entryKind(String(f.kind)), rights: Object.fromEntries(RIGHTS.filter((k) => all[k]!.length).map((k) => [k, all[k]!])) };
   });
+};
+
+/** Секреты версии как у платформы: ключи подключений, адрес прокси и секреты подписи вебхуков. */
+const secretsOf = (app: { connections?: unknown; functions?: Record<string, Record<string, unknown>> }): string[] => {
+  const connections = Object.values((app.connections ?? {}) as Record<string, { secret?: string; proxy?: string; headers?: { secret: string }[] }>);
+  const signatures = Object.values(app.functions ?? {}).map((f) => (f.webhook as { signature?: { secret?: string } } | undefined)?.signature?.secret);
+  return [...connections.flatMap((c) => [c.secret, c.proxy, ...(c.headers ?? []).map((h) => h.secret)]), ...signatures].filter((s) => s !== undefined);
 };
 
 const minus = (a: Rights, b: Rights): Rights | undefined => {
@@ -128,7 +137,7 @@ export async function fakeApi(): Promise<FakeApi> {
     if (!m) return send(res, 404, { errors: [] });
     const [, id, sub, name] = m;
     if (!id) {
-      if (req.method === 'GET') return send(res, 200, { data: [...apps.values()].map(({ files: _f, secrets: _s, ...a }) => a) });
+      if (req.method === 'GET') return send(res, 200, { data: [...apps.values()].map(({ files: _f, declared: _d, secrets: _s, ...a }) => a) });
       const mode = api.create;
       api.create = undefined;
       if (mode === 'denied') return send(res, 401, { error: 'invalid_token', error_description: 'Токен отозван' });
@@ -139,7 +148,7 @@ export async function fakeApi(): Promise<FakeApi> {
       if (own !== undefined && apps.has(own)) return refuse(res, 400, 'taken', 'App уже существует');
       if (mode === 'invalid') return refuse(res, 400, 'too_long', 'Название слишком большой длины');
       if (mode === 'unreachable') return refuse(res, 502, 'service_unavailable', 'Платформа приложений недоступна');
-      const app: FakeApp = { id: own ?? `app${String(next++).padStart(9, '0')}`, name: String(body!.name), icon: null, listed: false, version: 0, files: {}, secrets: new Set() };
+      const app: FakeApp = { id: own ?? `app${String(next++).padStart(9, '0')}`, name: String(body!.name), icon: null, listed: false, version: 0, files: {}, declared: [], secrets: new Set() };
       apps.set(app.id, app);
       if (mode === 'lost') return refuse(res, 502, 'service_unavailable', 'Платформа приложений недоступна');
       return send(res, 201, { data: { id: app.id, name: app.name, icon: null, listed: false, version: 0 } });
@@ -178,6 +187,7 @@ export async function fakeApi(): Promise<FakeApi> {
       app.entries = entries;
       app.version++;
       app.files = b.source ?? {};
+      app.declared = secretsOf(b.app);
       if (api.lose) {
         api.lose = false;
         return refuse(res, 502, 'service_unavailable', 'Платформа приложений не ответила. Повторите загрузку той же сборкой (npx pachca-app ship): ' +
@@ -189,7 +199,10 @@ export async function fakeApi(): Promise<FakeApi> {
     if (sub === 'source') return app.version ? send(res, 200, { data: { version: app.version, files: app.files } }) : refuse(res, 404, 'not_found', 'Версий нет');
     if (sub === 'logs') return send(res, 200, { data: logs.slice(0, Number(url.searchParams.get('n') ?? 50)) });
     if (sub === 'secrets') {
-      if (req.method === 'GET') return send(res, 200, { data: [...app.secrets].sort().map((name) => ({ name, declared: name !== 'OLD_KEY', set: true })) });
+      if (req.method === 'GET') {
+        const names = [...new Set([...app.declared, ...app.secrets])].sort();
+        return send(res, 200, { data: names.map((name) => ({ name, declared: app.declared.includes(name), set: app.secrets.has(name) })) });
+      }
       if (req.method === 'PUT') app.secrets.add(name!);
       else app.secrets.delete(name!);
       return send(res, 204);

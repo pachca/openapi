@@ -143,6 +143,8 @@ describe('ship', () => {
     expect(r.stdout).toBe(`${app!.id}\n`);
     expect(r.stderr).toContain('Таблица tasks создана');
     expect(r.stderr).not.toContain('_schedule');
+    expect(r.stderr).toContain('  ! Не заданы секреты: ORDERS_SECRET. ');
+    expect(r.stderr).toContain('Задать:\n    npx pachca-app secret set ORDERS_SECRET\n');
     expect(stateOf(dir).production).toEqual({ id: app!.id, version: 1 });
     const body = uploads().at(-1)!.body as { app: { sdk: string; protocol: number }; source: Record<string, string>; base_version: number; approve: string };
     // Пачке уходит её хэш, без приложения
@@ -153,7 +155,8 @@ describe('ship', () => {
     expect(Object.keys(body.source).some((f) => /^(dist|_generated|node_modules)\//.test(f) || f.startsWith('.pachca-app'))).toBe(false);
   });
 
-  test('без изменений прав следующая версия идёт от номера папки без вопросов; --json отчитывается о ней, --html писать нечего', async () => {
+  test('без изменений прав следующая версия идёт от номера папки без вопросов, заданный секрет не называется; --json отчитывается о ней, --html писать нечего', async () => {
+    expect((await run(['secret', 'set', 'ORDERS_SECRET'], { input: 'sk_test\n' })).code).toBe(0);
     const r = await run(['ship', '--json', '--html', 'none.html']);
     expect(r.code).toBe(0);
     expect(JSON.parse(r.stdout)).toEqual({
@@ -162,6 +165,7 @@ describe('ship', () => {
       approve: null, command: null, html: null, error: null,
     });
     expect(r.stderr).toContain('✔ Отчёт         не нужен, права подтверждены\n');
+    expect(r.stderr).not.toContain('Не заданы секреты');
     expect(existsSync(join(dir, 'none.html'))).toBe(false);
     expect(uploads().at(-1)!.body).toMatchObject({ base_version: 1 });
     expect(uploads().at(-1)!.body).not.toHaveProperty('approve');
@@ -273,7 +277,7 @@ describe('ship', () => {
       manifest_invalid: 'Исправьте объявления функций',
       artifact_invalid: 'npx pachca-app check',
       migration_blocked: 'https://dev.pachca.com/guides/apps/migrations',
-      quota_exceeded: 'Квоту пространства',
+      quota_exceeded: 'Лишние вебхуки уберите из кода этого приложения. Убрать их из других приложений',
     };
     const codes = Object.keys(errors.deploy).filter((c) => !c.startsWith('_') && !coded.includes(c));
     expect(codes.sort()).toEqual(Object.keys(fix).sort());
@@ -339,7 +343,7 @@ describe('ship', () => {
     expect(stateOf(dir).production!.version).toBe(6);
   });
 
-  test('--mode staging: отдельное приложение режима, согласие рабочего приложения для него не действует', async () => {
+  test('--mode staging: отдельное приложение режима, согласие рабочего приложения для него не действует, незаданные секреты с командой для копии и в отчёте --json', async () => {
     const r = await run(['ship', '--mode', 'staging', '--approve-consent-screen', consent]);
     expect(r.code).toBe(4);
     const state = stateOf(dir);
@@ -350,7 +354,14 @@ describe('ship', () => {
     // список прав тот же, поэтому и хэш Пачки тот же: различает согласия только приложение
     const own = `${id}:${consent.split(':')[1]}`;
     expect(r.stderr).toContain(`npx pachca-app ship --approve-consent-screen ${own} --mode staging\n`);
-    expect((await run(['ship', '--mode', 'staging', '--approve-consent-screen', own])).code).toBe(0);
+    const shipped = await run(['ship', '--json', '--mode', 'staging', '--approve-consent-screen', own]);
+    expect(shipped.code).toBe(0);
+    expect(shipped.stderr).toContain('  ! Не заданы секреты: ORDERS_SECRET. ');
+    expect(shipped.stderr).toContain('Задать:\n    npx pachca-app secret set ORDERS_SECRET --mode staging\n');
+    expect(JSON.parse(shipped.stdout)).toMatchObject({
+      status: 'released', mode: 'staging', app: id, version: 1,
+      warnings: [expect.stringMatching(/^Не заданы секреты: ORDERS_SECRET\. .+ Задать:\n {4}npx pachca-app secret set ORDERS_SECRET --mode staging$/)],
+    });
     expect(api.apps.get(id)!.version).toBe(1);
   });
 
@@ -728,17 +739,16 @@ describe('команды приложения папки', () => {
   });
 
   test('secret: значение из stdin, имена списком, удаление', async () => {
-    expect((await run(['secret', 'set', 'CRM_KEY'], { input: 'sk_test\n' })).code).toBe(0);
+    expect((await run(['secret', 'set', 'ORDERS_SECRET'], { input: 'sk_test\n' })).code).toBe(0);
     expect(api.requests.at(-1)).toMatchObject({ method: 'PUT', body: { value: 'sk_test' } });
-    expect((await run(['secret', 'list'])).stdout).toBe('CRM_KEY\n');
+    expect((await run(['secret', 'list'])).stdout).toBe('ORDERS_SECRET\n');
     expect((await run(['secret', 'set', 'PEM_KEY'], { input: '-----BEGIN-----\nabc\n-----END-----\n' })).code).toBe(0);
     expect(api.requests.at(-1)).toMatchObject({ body: { value: '-----BEGIN-----\nabc\n-----END-----' } });
     expect((await run(['secret', 'set', 'EMPTY_KEY'], { input: '' })).code).not.toBe(0);
+    expect((await run(['secret', 'list'])).stdout).toBe('ORDERS_SECRET\nPEM_KEY\tне объявлен в текущей версии\n');
     expect((await run(['secret', 'rm', 'PEM_KEY'])).code).toBe(0);
-    expect((await run(['secret', 'set', 'OLD_KEY'], { input: 'x\n' })).code).toBe(0);
-    expect((await run(['secret', 'list'])).stdout).toBe('CRM_KEY\nOLD_KEY\tне объявлен в текущей версии\n');
-    expect((await run(['secret', 'rm', 'OLD_KEY'])).code).toBe(0);
-    expect((await run(['secret', 'rm', 'CRM_KEY'])).code).toBe(0);
+    expect((await run(['secret', 'rm', 'ORDERS_SECRET'])).code).toBe(0);
+    expect((await run(['secret', 'list'])).stdout).toBe('ORDERS_SECRET\tне задан\n');
     expect((await run(['secret', 'set', 'crm'])).code).toBe(2);
   });
 

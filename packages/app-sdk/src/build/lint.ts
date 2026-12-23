@@ -83,6 +83,15 @@ function walk(n: Node, visit: (n: Node, parent: Node | null) => void, parent: No
   for (const c of children(n)) walk(c, visit, n);
 }
 
+/** Имена, которые вводит шаблон: `x`, `{ a, b: c }`, `[d]`, `...rest`, `e = 1`. */
+const bound = (p: Node | null | undefined): string[] => {
+  if (!p) return [];
+  if (p.type === 'Identifier') return [p.name];
+  if (p.type === 'ObjectPattern') return (p.properties as Node[]).flatMap((x) => bound(x.type === 'Property' ? x.value : x));
+  if (p.type === 'ArrayPattern') return (p.elements as (Node | null)[]).flatMap(bound);
+  return bound(p.type === 'RestElement' ? p.argument : p.type === 'AssignmentPattern' ? p.left : null);
+};
+
 /** Снять `as const`, `satisfies`, `!` и скобки. */
 const bare = (n: Node | null | undefined): Node | null | undefined => {
   while (n && (n.type === 'TSAsExpression' || n.type === 'TSSatisfiesExpression' || n.type === 'TSNonNullExpression' || n.type === 'ParenthesizedExpression'))
@@ -322,9 +331,19 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     for (const c of children(n)) collectRefs(c, into);
   };
 
+  /** Имена внутри функции, которые заслоняет её параметр или переменная: `run: ({ query }) => …` это не строитель. */
+  const shadowed = new Set<Node>();
+  walk(program, (fn) => {
+    if (!Array.isArray(fn.params) || !/Function/.test(fn.type)) return;
+    const body = (fn.body?.type === 'BlockStatement' ? fn.body.body : []) as Node[];
+    const own = [...(fn.params as Node[]), ...body.flatMap((s) => (s.type === 'VariableDeclaration' ? (s.declarations as Node[]).map((d) => d.id) : []))].flatMap(bound);
+    const names = own.filter((name) => builders.has(name));
+    if (names.length) walk(fn, (n) => void (n.type === 'Identifier' && names.includes(n.name) && shadowed.add(n)));
+  });
+
   walk(program, (n, parent) => {
     // Строитель только вызывается: псевдоним или передача значением прячут объявление от сборки
-    if (n.type === 'Identifier' && builders.has(n.name) && parent && parent.type !== 'ImportSpecifier' && !(parent.type === 'CallExpression' && parent.callee === n)) {
+    if (n.type === 'Identifier' && builders.has(n.name) && !shadowed.has(n) && parent && parent.type !== 'ImportSpecifier' && !(parent.type === 'CallExpression' && parent.callee === n)) {
       const member = parent.type === 'MemberExpression' && parent.property === n && !parent.computed;
       const key = parent.type === 'Property' && parent.key === n && !parent.shorthand;
       if (!member && !key && parent.type !== 'TSTypeQuery')
@@ -351,7 +370,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
         problems.push(`${at(n)}: аудиторию объявляйте экспортом модуля server/: export const planners = audience({ name: "Планировщики", docs: "…" }), имя экспорта это имя аудитории`);
       return;
     }
-    const kind = builders.get(n.callee.name);
+    const kind = shadowed.has(n.callee) ? undefined : builders.get(n.callee.name);
     if (!kind) return;
     if (kind === 'cron') {
       if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: cron({...}) только литералами: сборка читает расписание из кода как есть, функцию и время подтверждает человек`);

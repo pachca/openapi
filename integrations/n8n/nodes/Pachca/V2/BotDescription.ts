@@ -529,7 +529,7 @@ export const botFields: INodeProperties[] = [
 				name: 'promo',
 				type: 'json',
 				default: "{}",
-				description: 'The bot\'s catalog page. Available only while authorization is enabled for the bot.',
+				description: 'The bot\'s catalog page. Available only while authorization is enabled for the bot. For an app\'s bot it cannot be filled in, published or unpublished by hand: a change responds `400` with the `invalid` code, unchanged values pass.',
 			},
 			{
 				displayName: 'Scopes',

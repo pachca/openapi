@@ -5804,7 +5804,7 @@ actions:
       description: "Settings of authorization on behalf of an employee. If authorization is disabled, the object enables it, and `null` disables it: authorizations granted by employees are revoked, the catalog page is deleted, and the bot's own tokens keep working. When the object enables authorization, again included, or makes the client server-side, `client_secret` carries the server-side client's existing secret. A new secret is issued by [Client secret rotation](POST /bots/{id}/rotate_client_secret). For an app's bot the object is changed only by uploading an app version: a change responds `400` with the `invalid` code."
   - target: $.components.schemas.BotUpdateRequest.properties.promo
     update:
-      description: "The bot's catalog page. Available only while authorization is enabled for the bot."
+      description: "The bot's catalog page. Available only while authorization is enabled for the bot. For an app's bot it cannot be filled in, published or unpublished by hand: a change responds `400` with the `invalid` code, unchanged values pass."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.kind
     update:
       description: "Incoming webhook source. If the bot had no incoming webhook, it is enabled. `null` deletes the incoming webhook: the address stops working, the template and the incoming webhook settings are reset, and on the next enabling the bot gets a new address. For a Mustache template pass `template_engine: \"mustache\"` in the same request."

@@ -277,7 +277,7 @@ describe('ship', () => {
       manifest_invalid: 'Исправьте объявления функций',
       artifact_invalid: 'npx pachca-app check',
       migration_blocked: 'https://dev.pachca.com/guides/apps/migrations',
-      quota_exceeded: 'Квоту пространства',
+      quota_exceeded: 'Лишние вебхуки уберите из этой сборки или из других приложений',
     };
     const codes = Object.keys(errors.deploy).filter((c) => !c.startsWith('_') && !coded.includes(c));
     expect(codes.sort()).toEqual(Object.keys(fix).sort());

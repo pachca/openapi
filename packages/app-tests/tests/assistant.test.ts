@@ -67,11 +67,11 @@ const model = createServer(async (req, res) => {
   res.end();
 });
 
-/** Как `ctx.fetch`: только объявленный хост, а заголовки объектом. Из `Headers` он не взял бы ничего. */
+/** Как `ctx.fetch`: только объявленный хост. Заголовки, как у обычного `fetch`, приходят в любом виде: объектом, `Headers` или парами. */
 const fetchModel: Outside['fetch'] = async (url, init) => {
   if (!url.startsWith('https://ai.example.com/')) throw new Error(`хост не объявлен: ${url}`);
   const { port } = model.address() as AddressInfo;
-  return fetch(url.replace('https://ai.example.com', `http://127.0.0.1:${port}`), { ...init, headers: { ...(init?.headers as Record<string, string>) } });
+  return fetch(url.replace('https://ai.example.com', `http://127.0.0.1:${port}`), init);
 };
 
 /** Копия примера, где отвечает выбранная библиотека: страница советует поменять ссылку в `ask`, `again` и `stop`. */

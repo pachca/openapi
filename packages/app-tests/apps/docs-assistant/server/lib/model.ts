@@ -17,7 +17,7 @@ export function modelFetch(ctx: Ctx<{ fetch: [typeof aiApi] }>): typeof fetch {
   const send = (url: string | URL | Request, init: RequestInit = {}) =>
     ctx.fetch(String(url) as `${typeof BASE_URL}/${string}`, {
       method: init.method,
-      headers: Object.fromEntries(new Headers(init.headers)), // библиотека может передать Headers, а нужен объект
+      headers: init.headers,
       body: init.body as string,
       signal: init.signal ?? undefined, // «Остановить» закроет и запрос к модели
     });

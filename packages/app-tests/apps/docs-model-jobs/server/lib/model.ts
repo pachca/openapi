@@ -28,7 +28,7 @@ export async function runModel(ctx: Ctx<{ fetch: [typeof aiApi] }>, { rules, mes
   const send = (url: string | URL | Request, init: RequestInit = {}) =>
     ctx.fetch(String(url) as `${typeof BASE_URL}/${string}`, {
       method: init.method,
-      headers: Object.fromEntries(new Headers(init.headers)), // библиотека может передать Headers, а нужен объект
+      headers: init.headers,
       body: init.body as string,
       signal: init.signal ?? undefined,
     });

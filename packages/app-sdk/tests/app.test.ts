@@ -118,6 +118,17 @@ describe('declarations.json: typed: false не компилируется', () =
   });
 });
 
+test('функцию, которая зовёт другое приложение от имени сотрудника, нельзя поставить от бота', () => {
+  const app: BuiltApp = {
+    functions: {
+      'chat.sql': { kind: 'action', docs: 'Выполняет запрос', callers: { ui: true }, apps: { metabase: { user: ['reports.sql'] } } },
+      'chat.approve': { kind: 'mutation', docs: 'Разрешает запрос', callers: { ui: true }, calls: ['chat.sql'], queue: { bot: ['chat.sql'], user: [] } },
+    },
+    apps: { metabase: { id: 'm4t8b2x6c9qz', functions: { 'reports.sql': { kind: 'action', args: {} } } } },
+  };
+  expect(artifactProblems(app, fixture.tables).join('\n')).toContain('chat.approve: ставит в очередь chat.sql, а ей нужен сотрудник (apps.metabase.user)');
+});
+
 test('db ставится таблицам, вебхукам, событиям и расписаниям', () => {
   expect(builtDb({}, ['_scheduled', '_schedules'])).toBe(false);
   expect(builtDb({}, ['notes', '_scheduled'])).toBe(true);

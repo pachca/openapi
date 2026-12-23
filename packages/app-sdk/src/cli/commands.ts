@@ -3,20 +3,19 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSyn
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS, type Artifact } from '../build/index.js';
 import type { PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
-import { ApiError, call, DEFAULT_API, type Api } from './api.js';
+import { ApiError, call, DEFAULT_API, resolveApi, type Api } from './api.js';
 import { consentPage, type ConsentPage } from './consent-page.js';
-import { CliError, colors, confirm, EXIT, step, type Io } from './io.js';
+import { CliError, colors, confirm, EXIT, step, warn, type Io } from './io.js';
 import { KIND_TEXT, ownChanges, rightsRows, shipReport, type ShipReport } from './report.js';
 import { appOf, forget, modeOf, saveState, target } from './state.js';
 import { command, plural, quote, type Flags } from './text.js';
 import { SdkOutdated } from './update.js';
+import { botWarnings, modeWarnings, requireBotAccess, requireContracts, skippedText, verifyContracts } from './use.js';
 
 interface Target {
   mode: string;
   app?: string;
 }
-
-const warn = (io: Io, text: string) => io.err(`  ${colors(io).cyan('!')} ${text}\n`);
 
 /** Предупреждение `ship`: строкой в терминал и в отчёт `--json`, чтобы его увидел и тот, кто читает только stdout. */
 const warnReport = (io: Io, report: ShipReport, text: string) => {
@@ -24,14 +23,20 @@ const warnReport = (io: Io, report: ShipReport, text: string) => {
   warn(io, text);
 };
 
-export async function runCheck(io: Io, mode: string): Promise<boolean> {
+export async function runCheck(io: Io, mode: string, auth: { profile?: string } = {}): Promise<boolean> {
   const c = colors(io);
-  const r = await check(io.cwd, { mode, log: (m) => warn(io, m) });
-  if (r.ok) {
+  const r = await check(io.cwd, { mode, functions: true, log: (m) => warn(io, m) });
+  const problems = [...r.problems];
+  if (r.ok && r.functions) {
+    const contracts = await verifyContracts(io, mode, r.functions, () => resolveApi(io, auth));
+    for (const s of contracts.skipped) warn(io, skippedText(s));
+    problems.push(...contracts.problems);
+  }
+  if (!problems.length) {
     io.err(`  ${c.green('✔')} Проверка прошла\n`);
     return true;
   }
-  io.err(`  ${c.red('✖')} Проверка не прошла:\n\n${r.problems.join('\n')}\n`);
+  io.err(`  ${c.red('✖')} Проверка не прошла:\n\n${problems.join('\n')}\n`);
   return false;
 }
 
@@ -74,14 +79,23 @@ export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipRepor
   const showWarnings = () => {
     for (const w of warnings.splice(0)) warnReport(io, report, w);
   };
-  await step(io, 'Проверка', async (log) => {
-    const r = await check(dir, { mode: opts.mode, log: (m) => void warnings.push(m) });
+  const functions = await step(io, 'Проверка', async (log) => {
+    const r = await check(dir, { mode: opts.mode, functions: true, log: (m) => void warnings.push(m) });
     if (!r.ok) {
       for (const p of r.problems) log(p);
       throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите', EXIT.check, { problems: r.problems });
     }
+    return r.functions ?? {};
   });
   showWarnings();
+  const contracts = Object.values(functions).some((f) => f.apps)
+    ? await step(io, 'Контракты', async (log) => {
+        const same = command('ship', flagsOf(a, opts));
+        const { live } = await requireContracts(io, a, opts.mode, functions, log, same);
+        return { live, botChecked: await requireBotAccess(io, a, opts, functions, live, log, same) };
+      })
+    : undefined;
+  for (const w of modeWarnings(dir, opts.mode, functions)) warnReport(io, report, w);
   const release = await step(
     io,
     'Сборка',
@@ -102,6 +116,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipRepor
   Object.assign(report, { app, web: web ?? null } satisfies Partial<ShipReport>);
   const released = await upload(io, a, app, name, release, opts, report);
   if (!released) return undefined;
+  if (contracts && !contracts.botChecked) for (const w of await botWarnings(io, a, opts, functions, contracts.live)) warnReport(io, report, w);
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
   if (fresh && opts.mode === 'production') {
     io.err(`  Пока приложение открываете только вы, коллеги по ссылке увидят «Нет доступа к приложению». Открыть всем сотрудникам: ${c.bold(`pachca apps update-access ${app} --rules null`)}, выбранным: ${c.bold(`--rules '[{"users":[ID]}]'`)} (ещё tags, chats, roles). Показать в списке приложений: ${c.bold('npx pachca-app edit --listed')}\n\n`);
@@ -200,7 +215,7 @@ const conflictText = (app: string, base: number, current: number | undefined, fl
 const REFUSAL_FIX: Record<string, (ship: string) => string> = {
   protocol_unsupported: (ship) => `Соберите приложение на выпуске SDK: npm i @pachca/app-sdk@latest @pachca/app-react@latest, затем ${ship}. ` +
     'Если в тексте сказано, что платформа ещё не поддерживает протокол, дождитесь её обновления',
-  manifest_invalid: (ship) => 'Исправьте объявления функций, расписания, browser.ts, подключения или коннекторы, проверьте npx pachca-app check и загрузите снова. ' +
+  manifest_invalid: (ship) => 'Исправьте объявления функций, расписания, browser.ts, подключения, коннекторы или apps/*.json, проверьте npx pachca-app check и загрузите снова. ' +
     'Если check при этом проходит, правила на платформе новее SDK в папке. Обновите оба пакета ' +
     `(npm i @pachca/app-sdk@latest @pachca/app-react@latest), выполните npx pachca-app check и ${ship}`,
   artifact_invalid: () => 'Исправьте код приложения, проверьте npx pachca-app check и загрузите снова',

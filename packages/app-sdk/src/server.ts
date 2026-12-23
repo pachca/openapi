@@ -6,13 +6,15 @@ export type * from "./widgets.js";
 
 import type { WebhookSignature } from "./webhooks.js";
 import type { WidgetResult } from "./widgets.js";
+import type { AppCallOptions } from "./apps.js";
 import type { PachcaClientOf, SideFilesOf } from "./pachca.js";
 import type {
-  Audiences, BackgroundFetchEntry, Callers, Connector, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
+  AppsDecl, Audiences, BackgroundFetchEntry, Callers, Connector, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScopeOf,
 } from "./rights.js";
 export type { CustomWebhookSignature, KnownWebhookSignature, WebhookService, WebhookSignature, WebhookTimestamp } from "./webhooks.js";
+export { AppCallError, type AppCallOptions } from "./apps.js";
 export {
-  audience, connection, connector, type Audience, type Audiences, type Callers, type Connection, type ConnectionInput, type ConnectionPlace,
+  audience, connection, connector, type AppsDecl, type Audience, type Audiences, type Callers, type Connection, type ConnectionInput, type ConnectionPlace,
   type Connector, type ConnectorInput, type DbDecl, type Declarations, type FetchEntry, type FetchInit, type FetchResponse, type FetchUrl, type FilesDecl, type PachcaDecl,
   type Role, type ScopeOf,
 } from "./rights.js";
@@ -342,7 +344,7 @@ export class AppError extends Error {
 export const FUNCTION_KINDS = ["query", "mutation", "action", "internalQuery", "internalMutation", "internalAction", "webhook", "pachcaEvent", "job", "widget"] as const;
 export type FunctionKind = (typeof FUNCTION_KINDS)[number];
 
-/** Метка в типах: функции нужен сотрудник (`pachca.user` или коннектор). В значении её нет. */
+/** Метка в типах: функции нужен сотрудник (`pachca.user`, коннектор или `user` другого приложения). В значении её нет. */
 declare const userRight: unique symbol;
 
 interface Def<K extends FunctionKind, A, R, U extends boolean = boolean> {
@@ -729,11 +731,43 @@ export type PachcaCtx<Api, P, Mode extends "stub" | "pick" = "stub", Fl = never>
       };
 type Side<Api, Sc extends string, S extends "bot" | "user", Mode extends "stub" | "pick", Fl> = PachcaClientOf<Api, Sc, S, Mode, Fl> & SideFilesOf<Sc, S, Mode, Fl>;
 
+/** Вызов функции из `_generated/apps`: аргументы и то, что он возвращает (у `job` номер задания). */
+type AppCall<F> = F extends { readonly args: infer A; readonly returns: infer R } ? (args: A, options?: AppCallOptions) => Promise<R> : never;
+type ModuleOf<N extends string> = N extends `${infer M}.${string}` ? M : never;
+type AppModules<Fns, N extends string> = {
+  readonly [M in ModuleOf<N>]: { readonly [F in N as F extends `${M}.${infer Name}` ? Name : never]: F extends keyof Fns ? AppCall<Fns[F]> : never };
+};
+type AppSides<Fns, D> = (Present<ListOf<D, "user">> extends true ? { readonly user: AppModules<Fns, ListOf<D, "user">> } : {}) &
+  (Present<ListOf<D, "bot">> extends true ? { readonly bot: AppModules<Fns, ListOf<D, "bot">> } : {});
+type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
+/** Другое приложение: переменная из `_generated/apps`, её создаёт `npx pachca-app use <id> --as <имя>`. */
+type OtherApp<N extends string> = { readonly kind: "app"; readonly name: N };
+
+/**
+ * `ctx.apps(приложение)` по `apps`: функции другого приложения, `user` от имени сотрудника, `bot` от бота приложения. Само
+ * приложение это переменная из `_generated/apps`: `await ctx.apps(metabase).user.reports.sql({ question })`. У `job` вызов
+ * возвращает номер задания. Отказ это `AppCallError`.
+ */
+// Пересечение сигнатур по именам: `ctx` с лишними приложениями подходит хелперу, которому нужно одно
+export type AppsCtx<Apps, D> =
+  Present<keyof D & string> extends false
+    ? {}
+    : { readonly apps: UnionToIntersection<{ [N in keyof D & string]: (app: OtherApp<N>) => AppSides<N extends keyof Apps ? Apps[N] : {}, D[N]> }[keyof D & string]> };
+
+/** Какие `apps` можно объявить: только привязки и функции из контрактов `apps/<имя>.json`. */
+export type AppsDeclOf<Apps, Side extends "user" | "bot" = "user" | "bot"> = {
+  readonly [N in keyof Apps]?: {
+    readonly user?: "user" extends Side ? readonly (keyof Apps[N] & string)[] : never;
+    readonly bot?: readonly (keyof Apps[N] & string)[];
+  };
+};
+
 /** Объявления, которые сужают `ctx`. */
 export interface CtxDecl {
   readonly db?: DbDecl;
   readonly files?: FilesDecl;
   readonly pachca?: PachcaDecl;
+  readonly apps?: AppsDecl;
   readonly fetch?: readonly FetchEntry[];
   readonly calls?: readonly string[];
 }
@@ -742,16 +776,17 @@ export interface CtxDecl {
  * `ctx` хелпера: только то, что он объявил. Функция, у которой это есть, передаёт свой `ctx` как есть, а вызов из функции
  * без этих прав не компилируется: `function load(ctx: Ctx<{ pachca: { user: ["messages:read"] } }>)`.
  */
-export type HelperCtx<S extends Schema, Api, D extends CtxDecl> = BaseCtx &
+export type HelperCtx<S extends Schema, Api, D extends CtxDecl, Apps = {}> = BaseCtx &
   DbCtx<S, D["db"]> &
   FilesCtx<D["files"]> &
   (Present<ListOf<D, "calls">> extends true ? { readonly scheduler: Scheduler<ListOf<D, "calls">> } : {}) &
   FetchCtx<D["fetch"] extends readonly (infer E)[] ? E : never> &
-  PachcaCtx<Api, D["pachca"], "pick", D["files"]>;
+  PachcaCtx<Api, D["pachca"], "pick", D["files"]> &
+  AppsCtx<Apps, D["apps"]>;
 
-/** Нужен ли функции сотрудник: у неё есть `pachca.user` или коннектор в `fetch`. */
-type NeedsUser<P, F> =
-  Present<ListOf<P, "user">> extends true ? true : Present<F extends readonly (infer E)[] ? Extract<E, Connector> : never>;
+/** Нужен ли функции сотрудник: у неё есть `pachca.user`, коннектор в `fetch` или `user` другого приложения. */
+type NeedsUser<P, F, Ap> =
+  Present<ListOf<P, "user"> | { [N in keyof Ap]: ListOf<Ap[N], "user"> }[keyof Ap]> extends true ? true : Present<F extends readonly (infer E)[] ? Extract<E, Connector> : never>;
 
 /**
  * Что умеет вид функции: какие объявления он принимает. `actor`: откуда у неё сотрудник. `call` его вызов, `run` запуск, который
@@ -761,18 +796,19 @@ interface Caps {
   db: "none" | "read" | "write";
   run: "none" | "schedule" | "all";
   pachca: "none" | "bot" | "both";
+  apps: "none" | "bot" | "both";
   net: boolean;
   public: boolean;
   actor: "call" | "run" | "none";
   timeout: boolean;
 }
-type QueryCaps<Pub extends boolean> = { db: "read"; run: "none"; pachca: "none"; net: false; public: Pub; actor: "call"; timeout: false };
-type MutationCaps<Pub extends boolean> = { db: "write"; run: "schedule"; pachca: "none"; net: false; public: Pub; actor: "call"; timeout: false };
-type ActionCaps = { db: "none"; run: "all"; pachca: "both"; net: true; public: true; actor: "call"; timeout: false };
-type WidgetCaps = { db: "none"; run: "all"; pachca: "both"; net: true; public: false; actor: "call"; timeout: false };
+type QueryCaps<Pub extends boolean> = { db: "read"; run: "none"; pachca: "none"; apps: "none"; net: false; public: Pub; actor: "call"; timeout: false };
+type MutationCaps<Pub extends boolean> = { db: "write"; run: "schedule"; pachca: "none"; apps: "none"; net: false; public: Pub; actor: "call"; timeout: false };
+type ActionCaps = { db: "none"; run: "all"; pachca: "both"; apps: "both"; net: true; public: true; actor: "call"; timeout: false };
+type WidgetCaps = { db: "none"; run: "all"; pachca: "both"; apps: "none"; net: true; public: false; actor: "call"; timeout: false };
 /** `job` и `internalAction`: свой срок задают только они, у вебхука и события он всегда 30 секунд. */
-type RunCaps<Pub extends boolean> = { db: "none"; run: "all"; pachca: "both"; net: true; public: Pub; actor: "run"; timeout: true };
-type EventCaps = { db: "none"; run: "all"; pachca: "bot"; net: true; public: false; actor: "none"; timeout: false };
+type RunCaps<Pub extends boolean> = { db: "none"; run: "all"; pachca: "both"; apps: "bot"; net: true; public: Pub; actor: "run"; timeout: true };
+type EventCaps = { db: "none"; run: "all"; pachca: "bot"; apps: "bot"; net: true; public: false; actor: "none"; timeout: false };
 
 /** Скоупы для объявления: методы API Пачки и файловые методы платформы (`uploadFile`, `saveFile`). */
 type Scope<Api> = (ScopeOf<Api> & string) | "uploads:write" | "files:read";
@@ -782,8 +818,11 @@ type FilesOf<K extends Caps> = K["db"] extends "read" ? "read" : FilesDecl;
 /** Какие записи `fetch` принимает вид: коннектору нужен сотрудник, у вебхука и события его нет. */
 type FetchOf<K extends Caps> = K["actor"] extends "none" ? BackgroundFetchEntry : FetchEntry;
 
+/** Приложение без контракта `apps/<имя>.json` не компилируется. */
+type UnknownApps<Apps, Ap> = { readonly [N in Exclude<keyof Ap, keyof Apps>]: never };
+
 /** Поля объявления, которые принимает вид функции. Чужое поле (например, `pachca` у запроса) не компилируется. */
-type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
+type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C, Apps, Ap> = {
   /** Что делает функция, одной-двумя фразами: из этого строится отчёт о приложении и описание во внешнем API. */
   docs: string;
 } & (K["public"] extends true
@@ -805,6 +844,7 @@ type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
     : K["pachca"] extends "bot"
       ? { pachca?: P & { bot?: readonly Scope<Api>[]; user?: never } }
       : {}) &
+  (K["apps"] extends "both" ? { apps?: Ap & AppsDeclOf<Apps> & UnknownApps<Apps, Ap> } : K["apps"] extends "bot" ? { apps?: Ap & AppsDeclOf<Apps, "bot"> & UnknownApps<Apps, Ap> } : {}) &
   (K["net"] extends true ? { fetch?: F } : {}) &
   (K["run"] extends "none" ? {} : { calls?: readonly C[] }) &
   (K["timeout"] extends true
@@ -821,15 +861,16 @@ type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
     : {});
 
 /** `ctx.actor` вида `K`: у задания, которому нужен сотрудник, он есть всегда. */
-type ActorOf<K extends Caps, P, F> = K["actor"] extends "none" ? null : K["actor"] extends "run" ? (NeedsUser<P, F> extends true ? Actor : Actor | null) : Actor | null;
+type ActorOf<K extends Caps, P, F, Ap> = K["actor"] extends "none" ? null : K["actor"] extends "run" ? (NeedsUser<P, F, Ap> extends true ? Actor : Actor | null) : Actor | null;
 
 /** `ctx` функции вида `K` с объявлениями. */
-export type FnCtx<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C extends string> = BaseCtx<ActorOf<K, P, F>> &
+export type FnCtx<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C extends string, Apps = {}, Ap = {}> = BaseCtx<ActorOf<K, P, F, Ap>> &
   DbCtx<S, Db> &
   FilesCtx<Fl> &
   (K["run"] extends "none" ? {} : RunCtx & CallsCtx<C, K["run"] extends "all" ? "all" : "schedule">) &
   FetchCtx<F extends readonly (infer E)[] ? E : never> &
-  PachcaCtx<Api, P, "stub", Fl>;
+  PachcaCtx<Api, P, "stub", Fl> &
+  AppsCtx<Apps, Ap>;
 
 type IsAnyOrUnknown<T> = 0 extends 1 & T ? true : unknown extends T ? true : false;
 /** Без `returns` функция не открыта внешнему API: `callers.api` требует `returns`. */
@@ -845,21 +886,21 @@ type KnownResult<R> = IsAnyOrUnknown<R> extends true ? { "returns is required: t
  * внешнему API (`callers: { api: true }`: схема ответа это контракт для внешних клиентов), и у тех, чей обработчик
  * возвращает `any` или `unknown`; остальным тип результата даёт TypeScript.
  */
-interface Builder<S extends Schema, Api, Names extends string, K extends Caps, Kind extends FunctionKind> {
-  <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchOf<K>[] = [], const C extends Names = never>(
-    def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
+interface Builder<S extends Schema, Api, Names extends string, Apps, K extends Caps, Kind extends FunctionKind> {
+  <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchOf<K>[] = [], const C extends Names = never, const Ap = {}>(
+    def: DeclInput<S, Api, K, Db, Fl, P, F, C, Apps, Ap> & {
       args: A;
       returns: Validator<R, boolean>;
-      handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C>, args: Infer<A>) => NoInfer<R> | Promise<NoInfer<R>>;
+      handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C, Apps, Ap>, args: Infer<A>) => NoInfer<R> | Promise<NoInfer<R>>;
     }
-  ): Def<Kind, Infer<A>, R, NeedsUser<P, F>>;
-  <A extends FieldsDef, R = never, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchOf<K>[] = [], const C extends Names = never>(
+  ): Def<Kind, Infer<A>, R, NeedsUser<P, F, Ap>>;
+  <A extends FieldsDef, R = never, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchOf<K>[] = [], const C extends Names = never, const Ap = {}>(
     this: KnownResult<R>,
-    def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
+    def: DeclInput<S, Api, K, Db, Fl, P, F, C, Apps, Ap> & {
       args: A;
-      handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C>, args: Infer<A>) => R | Promise<R>;
+      handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C, Apps, Ap>, args: Infer<A>) => R | Promise<R>;
     } & WithoutReturns<K>
-  ): Def<Kind, Infer<A>, Awaited<R>, NeedsUser<P, F>>;
+  ): Def<Kind, Infer<A>, Awaited<R>, NeedsUser<P, F, Ap>>;
 }
 
 /**
@@ -873,23 +914,23 @@ interface Builder<S extends Schema, Api, Names extends string, K extends Caps, K
  * сети, две секунды; вернул `undefined`, значит запрос обычный. `reply` задаёт ответ на принятый запрос и повтор: статус
  * 200, 201, 202 или 204, тип и тело до 1 КБ; без него 200 и `{"ok":true}`.
  */
-interface WebhookBuilder<S extends Schema, Api, Names extends string> {
-  <B extends AnyValidator, const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
-    def: DeclInput<S, Api, EventCaps, {}, Fl, P, F, C> &
+interface WebhookBuilder<S extends Schema, Api, Names extends string, Apps> {
+  <B extends AnyValidator, const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never, const Ap = {}>(
+    def: DeclInput<S, Api, EventCaps, {}, Fl, P, F, C, Apps, Ap> &
       WebhookAuth & {
         body: B;
         verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
         reply?: WebhookReply;
-        handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C>, req: WebhookRequest<TypeOf<B>>) => unknown | Promise<unknown>;
+        handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C, Apps, Ap>, req: WebhookRequest<TypeOf<B>>) => unknown | Promise<unknown>;
       }
   ): WebhookDef<TypeOf<B>>;
-  <const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
-    def: DeclInput<S, Api, EventCaps, {}, Fl, P, F, C> &
+  <const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never, const Ap = {}>(
+    def: DeclInput<S, Api, EventCaps, {}, Fl, P, F, C, Apps, Ap> &
       WebhookAuth & {
         body?: undefined;
         verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
         reply?: WebhookReply;
-        handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C>, req: WebhookRequest) => unknown | Promise<unknown>;
+        handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C, Apps, Ap>, req: WebhookRequest) => unknown | Promise<unknown>;
       }
   ): WebhookDef;
 }
@@ -900,13 +941,13 @@ interface WebhookBuilder<S extends Schema, Api, Names extends string> {
  * подлинность события и отбрасывает повторную доставку, упавший обработчик не повторяется. События от бота самого
  * приложения не приходят.
  */
-interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
-  <E extends PachcaEventType, const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
+interface PachcaEventBuilder<S extends Schema, Api, Names extends string, Apps> {
+  <E extends PachcaEventType, const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never, const Ap = {}>(
     event: E,
-    def: DeclInput<S, Api, EventCaps, {}, Fl, P, F, C> & {
+    def: DeclInput<S, Api, EventCaps, {}, Fl, P, F, C, Apps, Ap> & {
       /** Запускать только на события, автор которых входит хотя бы в одну аудиторию. Без `audiences` на события всех. */
       audiences?: Audiences;
-      handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C>, event: PachcaEvents[E]) => unknown | Promise<unknown>;
+      handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C, Apps, Ap>, event: PachcaEvents[E]) => unknown | Promise<unknown>;
     }
   ): PachcaEventDef<E>;
 }
@@ -920,7 +961,7 @@ interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
  */
 interface WidgetBuilder<S extends Schema, Api, Names extends string> {
   <A extends FieldsDef, const Fl extends FilesDecl = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends Names = never>(
-    def: DeclInput<S, Api, WidgetCaps, {}, Fl, P, F, C> & {
+    def: DeclInput<S, Api, WidgetCaps, {}, Fl, P, F, C, {}, {}> & {
       /** Кому открыт: тем, кто видит приложение и входит хотя бы в одну аудиторию. Остальные видят заглушку. */
       audiences?: Audiences;
       args: A;
@@ -953,19 +994,19 @@ type CronBuilder<Names extends string> = (
 ) => CronDef;
 
 /** Строители функций с типами приложения. В коде приложения их импортируют из `_generated/server`: `import { query } from "../_generated/server"`. */
-export function createFunctions<S extends Schema, Api = {}, Names extends string = string>() {
+export function createFunctions<S extends Schema, Api = {}, Names extends string = string, Apps = {}>() {
   const build = (kind: FunctionKind) => (def: { handler: (ctx: any, args: any) => unknown }) => ({ kind, ...def });
   return {
-    query: build("query") as unknown as Builder<S, Api, Names, QueryCaps<true>, "query">,
-    mutation: build("mutation") as unknown as Builder<S, Api, Names, MutationCaps<true>, "mutation">,
-    action: build("action") as unknown as Builder<S, Api, Names, ActionCaps, "action">,
-    internalQuery: build("internalQuery") as unknown as Builder<S, Api, Names, QueryCaps<false>, "internalQuery">,
-    internalMutation: build("internalMutation") as unknown as Builder<S, Api, Names, MutationCaps<false>, "internalMutation">,
+    query: build("query") as unknown as Builder<S, Api, Names, Apps, QueryCaps<true>, "query">,
+    mutation: build("mutation") as unknown as Builder<S, Api, Names, Apps, MutationCaps<true>, "mutation">,
+    action: build("action") as unknown as Builder<S, Api, Names, Apps, ActionCaps, "action">,
+    internalQuery: build("internalQuery") as unknown as Builder<S, Api, Names, Apps, QueryCaps<false>, "internalQuery">,
+    internalMutation: build("internalMutation") as unknown as Builder<S, Api, Names, Apps, MutationCaps<false>, "internalMutation">,
     /**
      * Вызывает только планировщик. В задании и расписании от бота сотрудника нет, `ctx.actor` равен `null`. С `pachca.user` или
      * коннектором функцию запускает только личное расписание (`ctx.scheduler.create` с `as: "user"`), и `ctx.actor` есть всегда.
      */
-    internalAction: build("internalAction") as unknown as Builder<S, Api, Names, RunCaps<false>, "internalAction">,
+    internalAction: build("internalAction") as unknown as Builder<S, Api, Names, Apps, RunCaps<false>, "internalAction">,
     /**
      * Внешний вызов, который что-то меняет (письмо, платёж, запись в CRM). Обработчик выполняется как действие от бота:
      * `ctx.actor` равен `null`. С `pachca.user` или коннектором он работает от имени сотрудника, который запустил задание сам,
@@ -976,11 +1017,11 @@ export function createFunctions<S extends Schema, Api = {}, Names extends string
      * выполнение прервалось и работа могла успеть выполниться: проверьте результат, прежде чем запускать снова. Результат
      * хранится в `_scheduled.result` (JSON, до 1 МБ).
      */
-    job: build("job") as unknown as Builder<S, Api, Names, RunCaps<true, true>, "job">,
+    job: build("job") as unknown as Builder<S, Api, Names, Apps, RunCaps<true>, "job">,
     widget: build("widget") as unknown as WidgetBuilder<S, Api, Names>,
-    webhook: ((def: { handler: (ctx: any, req: any) => unknown }) => ({ kind: "webhook", args: {}, ...def })) as unknown as WebhookBuilder<S, Api, Names>,
+    webhook: ((def: { handler: (ctx: any, req: any) => unknown }) => ({ kind: "webhook", args: {}, ...def })) as unknown as WebhookBuilder<S, Api, Names, Apps>,
     pachcaEvent: (<E extends PachcaEventType>(event: E, def: { handler: (ctx: any, event: any) => unknown }) =>
-      ({ kind: "pachcaEvent", args: {}, event, ...def })) as unknown as PachcaEventBuilder<S, Api, Names>,
+      ({ kind: "pachcaEvent", args: {}, event, ...def })) as unknown as PachcaEventBuilder<S, Api, Names, Apps>,
     cron: ((def: object) => ({ ...def, kind: "cron" })) as unknown as CronBuilder<Names>,
   };
 }

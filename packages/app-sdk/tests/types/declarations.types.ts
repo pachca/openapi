@@ -142,10 +142,7 @@ query({ docs: "Строкой", callers: { ui: true }, audiences: ["planners"], 
 
 // timeout: свой срок только у job и internalAction, числом
 export const long = job({ docs: "Долгое задание", callers: { ui: true }, timeout: 600, args: {}, handler: async () => 1 });
-export const longInside = internalAction({ docs: "Долгое действие", timeout: 600, args: {}, handler: async (ctx) => {
-  const nobody: null = ctx.actor;
-  return nobody;
-} });
+export const longInside = internalAction({ docs: "Долгое действие", timeout: 600, args: {}, handler: async () => 1 });
 // @ts-expect-error срок числом секунд, не строкой
 job({ docs: "Строкой", callers: { ui: true }, timeout: "600", args: {}, handler: async () => 1 });
 // @ts-expect-error у действия срок не меняется

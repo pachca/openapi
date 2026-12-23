@@ -10,7 +10,7 @@ type Node = { type: string; start: number; end: number; [key: string]: any };
 
 const BUILDERS = new Set(['query', 'mutation', 'action', 'internalQuery', 'internalMutation', 'internalAction', 'job', 'webhook', 'pachcaEvent', 'widget', 'cron']);
 /** Поля объявления, которые сборка читает из кода: только литералы. */
-const LITERAL_FIELDS = new Set(['docs', 'callers', 'db', 'files', 'pachca', 'calls', 'timeout', 'signature', 'allow', 'id']);
+const LITERAL_FIELDS = new Set(['docs', 'callers', 'db', 'files', 'pachca', 'apps', 'calls', 'timeout', 'signature', 'allow', 'id']);
 const DB_READ = new Set(['query', 'get']);
 const DB_WRITE = new Set(['insert', 'patch', 'delete']);
 const FILES_WRITE = new Set(['generateUploadUrl', 'delete']);
@@ -32,6 +32,8 @@ export interface Usage {
   read: Set<string>;
   write: Set<string>;
   scopes: { bot: Set<string>; user: Set<string> };
+  /** Функции других приложений: `имя:сторона:модуль.функция`. */
+  apps: Set<string>;
   calls: Set<string>;
   /** Функции, которые выполняются в том же запросе (`ctx.runQuery`, `ctx.runMutation`). */
   runs: Set<string>;
@@ -133,7 +135,7 @@ function urlHost(raw: Node | undefined): string | null {
 }
 
 const newUsage = (): Usage => ({
-  escaped: false, helpers: [], hidden: [], read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, calls: new Set(), runs: new Set(),
+  escaped: false, helpers: [], hidden: [], read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, apps: new Set(), calls: new Set(), runs: new Set(),
   queue: { bot: new Set(), user: new Set() }, buttons: new Set(), cancels: false, hosts: new Set(), files: 'none',
 });
 
@@ -143,6 +145,7 @@ interface HelperRights {
   write: string[];
   bot: string[];
   user: string[];
+  apps: string[];
   calls: string[];
   hosts: string[] | null;
   files: Usage['files'];
@@ -165,6 +168,21 @@ function typeStrings(t: Node | undefined): string[] | null {
   return out.every((x) => x !== null) ? (out as string[]) : null;
 }
 
+/** Функции других приложений из типа `{ metabase: { user: ["reports.sql"] } }` как `имя:сторона:функция` или `null`, если он не литералами. */
+function typeApps(t: Node | undefined): string[] | null {
+  if (!t) return [];
+  if (t.type !== 'TSTypeLiteral') return null;
+  const out: string[] = [];
+  for (const [app, sides] of typeFields(t)) {
+    for (const [side, list] of typeFields(sides)) {
+      const fns = typeStrings(list);
+      if (!fns) return null;
+      out.push(...fns.map((fn) => `${app}:${side}:${fn}`));
+    }
+  }
+  return out;
+}
+
 /** Права из типа `Ctx<{ … }>` или его имени в этом же файле; `null`: тип другой или не литералами. */
 function ctxRights(t: Node | undefined, aliases: ReadonlyMap<string, Node>): HelperRights | null {
   if (t?.type !== 'TSTypeReference' || t.typeName.type !== 'Identifier') return null;
@@ -177,9 +195,10 @@ function ctxRights(t: Node | undefined, aliases: ReadonlyMap<string, Node>): Hel
   const fields = typeFields(arg);
   const [db, pachca] = [typeFields(fields.get('db')), typeFields(fields.get('pachca'))];
   const [read, write, bot, user, calls] = [db.get('read'), db.get('write'), pachca.get('bot'), pachca.get('user'), fields.get('calls')].map(typeStrings);
-  if (!read || !write || !bot || !user || !calls) return null;
+  const apps = typeApps(fields.get('apps'));
+  if (!read || !write || !bot || !user || !calls || !apps) return null;
   const files = fields.get('files');
-  return { read, write, bot, user, calls, hosts: typeStrings(fields.get('fetch')), files: !files ? 'none' : files.type === 'TSLiteralType' && files.literal.value === 'read' ? 'read' : 'write' };
+  return { read, write, bot, user, apps, calls, hosts: typeStrings(fields.get('fetch')), files: !files ? 'none' : files.type === 'TSLiteralType' && files.literal.value === 'read' ? 'read' : 'write' };
 }
 
 /** Подключение или аудитория из импорта: проверяется по файлу, откуда импорт, когда прочитаны все файлы. */
@@ -214,6 +233,7 @@ interface FileLint {
 
 const GENERATED_SERVER = /(^|\/)_generated\/server(\.\w+)?$/;
 const GENERATED_API = /(^|\/)_generated\/api(\.\w+)?$/;
+const GENERATED_APPS = /(^|\/)_generated\/apps(\.\w+)?$/;
 
 function lintFile(rel: string, program: Node, code: string): FileLint {
   const problems: string[] = [];
@@ -235,6 +255,8 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   const importedVars = new Map<string, { imported: string; from: string }>();
   const imported: Imported[] = [];
   const apiVars = new Set<string>();
+  /** Другие приложения из `_generated/apps`: имя в файле и имя привязки. */
+  const appVars = new Map<string, string>();
   for (const s of program.body as Node[]) {
     // Строители только из _generated/server: реэкспорт прячет от сборки, какое объявление чьё
     if ((s.type === 'ExportNamedDeclaration' || s.type === 'ExportAllDeclaration') && s.source && GENERATED_SERVER.test(String(s.source.value)))
@@ -248,6 +270,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       if (sp.type !== 'ImportSpecifier') continue;
       const imported = sp.imported.name ?? sp.imported.value;
       if (GENERATED_API.test(from) && imported === 'api') apiVars.add(sp.local.name);
+      if (GENERATED_APPS.test(from)) appVars.set(sp.local.name, imported);
       if (server && BUILDERS.has(imported)) builders.set(sp.local.name, imported);
       else if (from === '@pachca/app-sdk/server' && imported === 'connection') connectionFns.add(sp.local.name);
       else if (from === '@pachca/app-sdk/server' && imported === 'connector') connectorFns.add(sp.local.name);
@@ -459,6 +482,12 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
         return;
       }
       const call = up?.type === 'CallExpression' && up.callee === top ? up : null;
+      if (path[1] === 'apps') {
+        const used = path.length === 2 && call ? appCall(body, call, appVars) : null;
+        if (used) u.apps.add(used);
+        else problems.push(`${at(top)}: ${name}.apps вызывайте одним выражением до функции, приложение это переменная из _generated/apps: ${name}.apps(metabase).user.модуль.функция(…): так видно, какую функцию вызывает код`);
+        return;
+      }
       // Части ctx только вызываются как есть: значение ctx.db или ctx.pachca.bot.messages можно увести в any и звать что угодно
       if (!call && !VALUES.has(path[1]!)) {
         problem(`${at(top)}: ${code.slice(top.start, top.end)} вызывайте методом как есть (${name}.db.query("…"), ${name}.pachca.bot.messages.createMessage(…)), не берите значением`);
@@ -491,6 +520,23 @@ function parentOf(root: Node, target: Node): Node | null {
     if (n === target) found = p;
   });
   return found;
+}
+
+/** Функция из `ctx.apps(metabase).user.модуль.функция(…)` как `имя:сторона:модуль.функция`, `null`, если вызов записан иначе. */
+function appCall(root: Node, call: Node, appVars: ReadonlyMap<string, string>): string | null {
+  const arg = bare(call.arguments[0]);
+  const app = arg?.type === 'Identifier' ? appVars.get(arg.name) : undefined;
+  if (app === undefined) return null;
+  const path: string[] = [];
+  let top = call;
+  let up = parentOf(root, top);
+  while (up && up.type === 'MemberExpression' && up.object === top && !up.computed && up.property.type === 'Identifier') {
+    path.push(up.property.name);
+    top = up;
+    up = parentOf(root, top);
+  }
+  const called = up?.type === 'CallExpression' && up.callee === top;
+  return called && path.length === 3 && (path[0] === 'user' || path[0] === 'bot') ? `${app}:${path[0]}:${path[1]}.${path[2]}` : null;
 }
 
 /** Имена функций в ссылке: `internal.модуль.функция` или выбор из таких ссылок (`a ? internal.m.f : internal.m.g`). */
@@ -633,6 +679,7 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
       for (const t of rights.write) u.write.add(t);
       for (const s of rights.bot) u.scopes.bot.add(s);
       for (const s of rights.user) u.scopes.user.add(s);
+      for (const a of rights.apps) u.apps.add(a);
       for (const c of rights.calls) u.calls.add(c);
       if (rights.hosts === null) u.hosts = null;
       else for (const x of rights.hosts) u.hosts?.add(x);
@@ -679,7 +726,7 @@ export function withQueue<F extends BuiltFunction>(functions: Readonly<Record<st
   return { functions: out, problems };
 }
 
-/** Объявленное, но не использованное: метод Пачки, таблица, подключение, коннектор, ссылка из `calls`, файлы. */
+/** Объявленное, но не использованное: метод Пачки, функция другого приложения, таблица, подключение, коннектор, ссылка из `calls`, файлы. */
 export function usageWarnings(
   usage: Map<string, Usage>,
   functions: Readonly<Record<string, BuiltFunction>>,
@@ -690,7 +737,7 @@ export function usageWarnings(
   for (const [fn, f] of Object.entries(functions)) {
     const u = usage.get(fn);
     if (!u || u.escaped) continue;
-    const unused = (what: string, list: readonly string[] | undefined, used: Set<string>) => {
+    const unused = (what: string, list: readonly string[] | undefined, used: { has(x: string): boolean }) => {
       for (const x of list ?? []) if (!used.has(x)) out.push(`${fn}: ${what} ${x} объявлено, но не используется: уберите из объявления`);
     };
     unused('db.read', f.db?.read?.filter((t) => !(f.db?.write ?? []).includes(t)), u.read);
@@ -698,6 +745,9 @@ export function usageWarnings(
     for (const t of f.db?.write ?? []) if (!u.write.has(t) && u.read.has(t)) out.push(`${fn}: ${t} только читается: перенесите в db.read`);
     unused('pachca.bot', f.pachca?.bot, u.scopes.bot);
     unused('pachca.user', f.pachca?.user?.filter((s) => s !== 'profile:read' || u.scopes.user.size === 0), u.scopes.user);
+    for (const [app, sides] of Object.entries(f.apps ?? {})) {
+      for (const side of ['user', 'bot'] as const) unused(`apps.${app}.${side}`, sides[side], { has: (fn) => u.apps.has(`${app}:${side}:${fn}`) });
+    }
     if (!u.cancels) unused('calls', f.calls, new Set([...u.calls, ...u.buttons]));
     if (u.hosts) {
       // Коннектор берут целиком: один из его хостов достаточно, чтобы запись `fetch: [sentry]` была нужна

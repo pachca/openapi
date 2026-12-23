@@ -1,62 +1,17 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import { ApiError, call, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { cliSetupHint, type RunSync } from '../src/cli/setup.ts';
 import { connector, consentFile, remove } from '../src/cli/commands.ts';
-import { CliError, type ExecResult, type Io } from '../src/cli/io.ts';
+import { CliError, type ExecResult } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
 import { eventLine, SPACE_COLOR_ERROR, spaceColor } from '../src/cli/preview.ts';
 import { saveState } from '../src/cli/state.ts';
 import { command, plural, quote } from '../src/cli/text.ts';
 import { compareVersions, installCommand, noticeNewer, SdkOutdated, updateAndRerun } from '../src/cli/update.ts';
-
-type Call = { command: string; args: string[]; env?: Record<string, string>; input?: string };
-
-function fakeIo(
-  opts: {
-    tty?: boolean;
-    answers?: string[];
-    run?: (c: Call) => { status?: number | null };
-    exec?: (c: Call) => Partial<ExecResult>;
-    fetch?: (url: string) => Response;
-    env?: Record<string, string>;
-  } = {},
-) {
-  const dir = mkdtempSync(join(tmpdir(), 'pachca-app-'));
-  const calls: Call[] = [];
-  const execs: Call[] = [];
-  const answers = [...(opts.answers ?? [])];
-  let err = '';
-  let out = '';
-  const io: Io = {
-    cwd: dir,
-    env: { HOME: dir, ...opts.env },
-    tty: opts.tty ?? false,
-    outTty: false,
-    err: (t) => void (err += t),
-    out: (t) => void (out += t),
-    ask: async () => answers.shift() ?? '',
-    run: (command, args, o) => {
-      const c = { command, args, env: o?.env };
-      calls.push(c);
-      return { status: 0, ...opts.run?.(c) };
-    },
-    exec: async (command, args, o) => {
-      const c = { command, args, env: o?.env, input: o?.input };
-      execs.push(c);
-      return { status: 0, stdout: '', stderr: '', missing: false, ...opts.exec?.(c) };
-    },
-    fetch: async (url) => (opts.fetch ?? (() => new Response('{}')))(String(url)),
-    sleep: async () => {},
-  };
-  return { io, dir, calls, execs, err: () => err, out: () => out };
-}
-
-const api = { url: DEFAULT_API };
-const cliError = (body: object) => ({ status: 1, stderr: `${JSON.stringify(body)}\n` });
+import { api, cliError, fakeIo, type Call } from './io.ts';
 
 describe('CLI Пачки', () => {
   test('не установлен: как поставить и войти', async () => {

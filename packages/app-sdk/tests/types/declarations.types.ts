@@ -147,6 +147,30 @@ export const nothing = internalAction({ docs: "Ничего", args: {}, handler:
 // @ts-expect-error returns задан, а обработчик возвращает другое
 query({ docs: "Не то", callers: { api: true }, args: {}, returns: v.number(), handler: async () => "x" });
 
+// returns из v.literal: строка в коде обработчика остаётся точной, as const не нужен
+const status = v.union(v.literal("open"), v.literal("done"));
+const shown = { docs: "Статус", callers: { ui: true } } as const;
+declare const isOpen: boolean;
+declare const rows: { id: number; done: boolean }[];
+export const literals = {
+  sync: query({ ...shown, args: {}, returns: status, handler: () => "open" }),
+  async: query({ ...shown, args: {}, returns: status, handler: async () => "open" }),
+  branches: query({ ...shown, args: { all: v.boolean() }, returns: v.union(status, v.null()), handler: async (_ctx, { all }) => { if (all) return null; return isOpen ? "open" : "done"; } }),
+  object: action({ ...shown, args: {}, returns: v.object({ status }), handler: async () => ({ status: "open" }) }),
+  list: query({ ...shown, args: {}, returns: v.array(v.object({ status, tags: v.array(v.string()) })), handler: async () => [{ status: "open", tags: ["a"] }, { status: "done", tags: [] }] }),
+  mapped: query({ ...shown, args: {}, returns: v.array(v.object({ id: v.number(), status })), handler: async (_ctx) => rows.map((r) => ({ id: r.id, status: r.done ? "done" : "open" })) }),
+  variants: query({ ...shown, args: {}, returns: v.union(v.object({ kind: v.literal("text"), text: v.string() }), v.object({ kind: v.literal("number"), n: v.number() })),
+    handler: async () => (isOpen ? { kind: "text", text: "a" } : { kind: "number", n: 1 }) }),
+};
+type Literals = ApiFromModules<{ m: typeof literals }>["m"];
+export const literalResults: [Literals["async"]["_return"], Literals["list"]["_return"]] = ["done", [{ status: "open", tags: [] }]];
+// @ts-expect-error строки нет в списке
+query({ ...shown, args: {}, returns: status, handler: async () => "closed" });
+// @ts-expect-error строки нет в списке и в поле объекта
+query({ ...shown, args: {}, returns: v.object({ status }), handler: async () => ({ status: "closed" }) });
+// @ts-expect-error произвольная строка не значение из списка
+query({ ...shown, args: {}, returns: status, handler: async (): Promise<string> => "open" });
+
 // doc: документ таблицы с системными полями
 export const notes = query({ docs: "Заметки", callers: { api: true }, db: { read: ["notes"] }, args: {}, returns: v.array(doc(schema, "notes")),
   handler: async (ctx) => ctx.db.query("notes").collect() });

@@ -90,6 +90,7 @@ export const list = query({
   returns: status,
   handler: (_ctx, args) => args.status ?? args.rows[0]?.status ?? "open",
 });
+export const first = query({ docs: "Первый статус", callers: { ui: true }, args: {}, returns: v.object({ status }), handler: async () => ({ status: "open" }) });
 export const changed = webhook({ docs: "Статус из CRM", allow: ["10.0.0.0/8"], body: v.object({ status }), handler: (_ctx, req): void => void (req.body.status === "done") });
 `
   );
@@ -104,6 +105,7 @@ export const changed = webhook({ docs: "Статус из CRM", allow: ["10.0.0.
     required: ['rows', 'team'],
   });
   expect(fns['statuses.list'].returns).toEqual(list);
+  expect(fns['statuses.first'].returns.properties.status).toEqual(list);
   expect(fns['statuses.changed'].webhook.body.properties.status).toEqual(list);
 });
 

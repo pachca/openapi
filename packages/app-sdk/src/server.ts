@@ -695,12 +695,17 @@ type WithoutReturns<K extends Caps> = (K["public"] extends true ? { callers: { r
 /** Обработчик без `returns` возвращает известный тип: при `any` и `unknown` вызов строителя не компилируется, нужен `returns`. */
 type KnownResult<R> = IsAnyOrUnknown<R> extends true ? { "returns is required: the handler returns any or unknown, see npx pachca-app check": never } : unknown;
 /**
+ * Любой результат. Ограничение нужно только для вывода типов: с ним и с `const` строка из кода обработчика остаётся точной
+ * (`"open"`, а не `string`), а массив изменяемым, и `returns` из `v.literal` не требует `as const`.
+ */
+type Returned = string | number | boolean | null | undefined | void | object | { [key: string]: Returned } | Returned[];
+/**
  * Строитель функции. Если `returns` задан, обработчик обязан вернуть именно этот тип. Обязателен он у функций, открытых
  * внешнему API (`callers: { api: true }`: схема ответа это контракт для внешних клиентов), и у тех, чей обработчик
  * возвращает `any` или `unknown`; остальным тип результата даёт TypeScript.
  */
 interface Builder<S extends Schema, Api, Names extends string, K extends Caps, Kind extends FunctionKind> {
-  <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchOf<K>[] = [], const C extends Names = never>(
+  <A extends FieldsDef, const R extends Returned, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchOf<K>[] = [], const C extends Names = never>(
     def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
       args: A;
       returns: Validator<R, boolean>;

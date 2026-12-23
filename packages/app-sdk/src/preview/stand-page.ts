@@ -1,12 +1,11 @@
 // Стенд `/_pachca/stand/` показывает приложение сразу в сайдбаре, в мобильном приложении и в основном окне Пачки.
 // Без inline-кода, скрипт и стили отдельными файлами (CSP стенда только свои).
+import { esc } from '../cli/text.js';
 import type { PreviewSite } from './site.js';
 import { deviceAllow } from './csp.js';
 import { controlsParam, DESKTOP_CONTROLS } from './host-controls.js';
 import { VIEWS, WIDGET_VIEWS } from './views.js';
 import { WIDGET_MARGIN } from './widget-page.js';
-
-const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const FRAMES = [
   { view: VIEWS.panel, caption: 'Сайдбар' },

@@ -17,8 +17,8 @@ What to know before answering from it:
   backfilled after switching. No retention period is documented, so do not
   promise one: for long-term records the security team exports the log
   regularly.
-- Every event has an actor (an employee or a bot); `oauth_token_revoked` is the
-  exception, its actor is the app.
+- Use `actor_type` to interpret `actor_id`. `User` identifies an employee or bot.
+  `Company` identifies the workspace. The actor of `oauth_token_revoked` is the app.
 - `event_key` takes one type per request, so several types mean several requests.
 - For regular export to a SIEM, keep `meta.paginate.prev_page` between runs: a
   request with it returns only events newer than the last run.
@@ -44,6 +44,7 @@ prefix and send one request per key:
 | Chat membership changes                                                  | `user_chat_join` (`inviter_id`), `user_chat_leave` (`initiator_id`)                                                                                                                                                                                                                                                                                                                                |
 | Tag changes                                                              | `tag_*`, `user_added_to_tag`, `user_removed_from_tag`                                                                                                                                                                                                                                                                                                                                              |
 | Who issued, changed or revoked API access; what happened to a Pachca app | `access_token_*`, `bot_token_*`, `bot_oauth_client_*`, `bot_scopes_updated`, `oauth_authorization_*`, `oauth_device_authorization_*`, `oauth_token_revoked`. An app has no events of its own, these are its bot's (`bot_id` in `pachca_list_apps`), plus `bot_deleted`. Uploads with the same rights, access, the name and secrets are not recorded: <https://dev.pachca.com/guides/apps/admin.md> |
+| Key migration                                                            | `kms_key_migration_started`, `kms_key_migration_completed`. Filter by `entity_type=EncryptionKeyMigration` and the migration ID in `entity_id`. A start by the owner has `actor_type=User` and the owner’s ID. System starts and all completions have `actor_type=Company` and the workspace ID. Both events have empty `details`.                                                                 |
 | DLP hits                                                                 | `dlp_violation_detected`                                                                                                                                                                                                                                                                                                                                                                           |
 
 Traps when reading records:
@@ -95,8 +96,7 @@ Traps when reading records:
   `details.message_version_id` leads to the text in the
   [message history](#message-history).
 - Code exchange and token refresh leave no records; the consent does.
-- Changes to the IP allowlist, encryption settings and DLP rules are not
-  logged, and neither are tag renames.
+- The audit log skips ordinary edits to the IP allowlist, encryption settings and DLP rules, and tag renames.
 
 Full event list and `details` fields: [audit log guide](https://dev.pachca.com/guides/audit-events.md).
 

@@ -1247,7 +1247,7 @@
 		"$.components.schemas.UserUpdateRequest.properties.user.properties.suspended.description": "3f5b791f0723ea15",
 		"$.components.schemas.UserUpdateRequest.properties.user.properties.title.description": "65e47aff66229c8d",
 		"$.components.schemas.ValidationErrorCode.description": "5a438287bed7723d",
-		"$.components.schemas.ValidationErrorCode.x-enum-descriptions": "634694da941f631b",
+		"$.components.schemas.ValidationErrorCode.x-enum-descriptions": "7afb87fd9a4a12e9",
 		"$.components.schemas.VideoCallEventType.description": "94ba10110e5404a2",
 		"$.components.schemas.VideoCallEventType.x-enum-descriptions": "e652ea8ec284b557",
 		"$.components.schemas.VideoCallWebhookPayload.description": "644f9ebd83b3a1f6",

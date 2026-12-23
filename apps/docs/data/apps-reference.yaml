@@ -147,12 +147,12 @@ declarations:
 v:
   string: { ts: string, table: true, text: 'Строка, с границами длины `v.string({ max: 200 })`' }
   number: { ts: number, table: true, text: 'Число, с диапазоном `v.number({ min: 0, max: 100 })`' }
-  enum:
+  literal:
     {
-      ts: '"open" | "done"',
-      args: 'v.enum(["open", "done"])',
+      ts: '"open"',
+      args: 'v.literal("open")',
       table: true,
-      text: Одна из строк списка,
+      text: 'Одна определённая строка. Список строк это `v.union` из `v.literal`',
     }
   boolean: { ts: boolean, table: true, text: Да или нет }
   id:
@@ -186,7 +186,13 @@ v:
       table: false,
       text: 'Пустое значение, например в `v.union(тип, v.null())`',
     }
-  union: { ts: 'тип1 | тип2', args: 'v.union(тип1, тип2, …)', table: false, text: Одно из значений }
+  union:
+    {
+      ts: 'тип1 | тип2',
+      args: 'v.union(тип1, тип2, …)',
+      table: 'только из `v.literal`',
+      text: Одно из значений,
+    }
 
 builders:
   query:
@@ -329,7 +335,7 @@ errors:
       invalid_value:
         {
           status: 422,
-          when: 'Значение, которое записывают в таблицу, вне ограничений поля: `min`, `max`, `integer` или списка `v.enum`',
+          when: 'Значение, которое записывают в таблицу, вне ограничений поля: `min`, `max`, `integer` или списка `v.literal`',
           todo: Проверить значение до записи и дать ту же границу аргументу,
           source: platform,
         }

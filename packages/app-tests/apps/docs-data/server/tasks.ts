@@ -1,16 +1,15 @@
 import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { isDate } from "../shared/dates";
-import { STATUSES } from "../shared/statuses";
 import { bump } from "./lib/counters";
 import { ownProject, ownTask } from "./lib/projects";
-import schema from "../schema";
+import schema, { status } from "../schema";
 
 export const inStatus = query({
   docs: "Задачи своего проекта в нужном статусе, до 100",
   callers: { ui: true },
   db: { read: ["projects", "tasks"] },
-  args: { project: v.id("projects"), status: v.enum(STATUSES) },
+  args: { project: v.id("projects"), status },
   handler: async (ctx, args) => {
     await ownProject(ctx, args.project);
     return ctx.db
@@ -72,7 +71,7 @@ export const setStatus = mutation({
   docs: "Меняет статус задачи: new, doing или done",
   callers: { ui: true },
   db: { read: ["projects"], write: ["tasks"] },
-  args: { id: v.id("tasks"), status: v.enum(STATUSES) },
+  args: { id: v.id("tasks"), status },
   handler: async (ctx, args) => {
     await ownTask(ctx, args.id);
     await ctx.db.patch("tasks", args.id, { status: args.status });

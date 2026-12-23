@@ -45,7 +45,8 @@ interface Texts {
   flagValues: Record<string, string>;
   exitCodes: Record<string, { text: string; todo: string }>;
   declarations: Record<string, string>;
-  v: Record<string, { ts: string; args?: string; table: boolean; text: string }>;
+  /** `table`: whether a table field can have it, a string when only under a condition. */
+  v: Record<string, { ts: string; args?: string; table: boolean | string; text: string }>;
   builders: Record<string, { who: string; text: string }>;
   ctx: Record<string, string>;
   events: Record<string, string>;
@@ -443,7 +444,8 @@ function validators() {
       .filter((n) => texts.v[n])
       .map((n) => {
         const t = texts.v[n];
-        return [code(t.args ?? `v.${n}()`), code(t.ts), t.table ? 'да' : 'нет', t.text];
+        const inTable = typeof t.table === 'string' ? t.table : t.table ? 'да' : 'нет';
+        return [code(t.args ?? `v.${n}()`), code(t.ts), inTable, t.text];
       })
   );
 }

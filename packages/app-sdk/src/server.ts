@@ -94,7 +94,32 @@ function checkLimits(what: string, { min, max }: StringLimits, fits: (n: number)
   if (min !== undefined && max !== undefined && min > max) throw new Error(`${what}: min ${min} больше max ${max}`);
 }
 
-/** Типы значений. Объекты, массивы, `null` и `v.union` годятся для аргументов и результатов функций, но не для полей таблиц. */
+type LiteralSchema = JsonSchema & { readonly enum: readonly string[] };
+const isLiteral = (s: JsonSchema): s is LiteralSchema => Array.isArray(s.enum);
+
+/** Несколько литералов одним списком. Пояснения отдельных литералов уходят в пояснение списка: `"open": Открыта; "done": Готова`. */
+function literalList(literals: readonly LiteralSchema[]): JsonSchema {
+  const notes = literals.filter((m) => m.description).map((m) => `${m.enum.map((x) => `"${x}"`).join(", ")}: ${m.description}`);
+  return { type: "string", enum: [...new Set(literals.flatMap((m) => m.enum))], ...(notes.length > 0 && { description: notes.join("; ") }) };
+}
+
+/**
+ * Литералы внутри `v.union` складываются в один `enum`: отказ называет их одним списком, а `v.union` из одних литералов это
+ * строка и годится в поле таблицы.
+ */
+function unionSchema(members: readonly JsonSchema[]): JsonSchema {
+  if (!members.length) throw new Error("v.union: нужно хотя бы одно описание");
+  const literals = members.filter(isLiteral);
+  const first = members.findIndex(isLiteral);
+  const variants =
+    literals.length > 1 ? members.flatMap((m, i) => (i === first ? [literalList(literals)] : isLiteral(m) ? [] : [m])) : members;
+  return variants.length === 1 ? variants[0]! : { anyOf: variants };
+}
+
+/**
+ * Типы значений. Объекты, массивы и `null` годятся для аргументов и результатов функций, но не для полей таблиц. `v.union`
+ * в поле таблицы бывает только из `v.literal`.
+ */
 export const v = {
   /** Строка, при желании с границами длины: `v.string({ min: 1, max: 200 })`. */
   string: (limits: StringLimits = {}) => {
@@ -114,12 +139,14 @@ export const v = {
       false,
     );
   },
-  /** Одна из заданных строк: `v.enum(["open", "done"])`, тип значения `"open" | "done"`. Список из переменной объявите `as const`. */
-  enum: <const V extends readonly [string, ...string[]]>(values: V) => {
-    if (!values.length) throw new Error("v.enum: нужно хотя бы одно значение");
-    const repeated = values.find((x, i) => values.indexOf(x) !== i);
-    if (repeated !== undefined) throw new Error(`v.enum: значение "${repeated}" повторяется`);
-    return make<V[number], false>({ type: "string", enum: values }, false);
+  /**
+   * Одна определённая строка: `v.literal("open")`, тип значения `"open"`. Список значений собирает `v.union`:
+   * `v.union(v.literal("open"), v.literal("done"))`, тип `"open" | "done"`.
+   */
+  literal: <const L extends string>(value: L) => {
+    if (typeof value !== "string")
+      throw new Error(`v.literal: только строка, получено ${String(value)}. Число описывает v.number({ min, max, integer }), да или нет v.boolean()`);
+    return make<L, false>({ type: "string", enum: [value] }, false);
   },
   boolean: () => make<boolean, false>({ type: "boolean" }, false),
   /**
@@ -141,9 +168,12 @@ export const v = {
   object: <const F extends FieldsDef>(fields: F): ObjectValidator<F> => makeObject(fields),
   /** Массив значений одного типа. */
   array: <T>(items: Validator<T, false>) => make<T[], false>({ type: "array", items: items.schema }, false),
-  /** Значение подходит под одно из описаний: `v.union(v.string(), v.null())`. */
-  union: <const M extends readonly [Validator<any, false>, Validator<any, false>, ...Validator<any, false>[]]>(...members: M) =>
-    make<TypeOf<M[number]>, false>({ anyOf: members.map((m) => m.schema) }, false),
+  /**
+   * Значение подходит под одно из описаний: `v.union(v.string(), v.null())`. Из одних `v.literal` это список значений, такое поле
+   * бывает и в таблице. Список из переменной с `as const`: `v.union(...STATUSES.map((s) => v.literal(s)))`.
+   */
+  union: <const M extends readonly Validator<any, false>[]>(...members: M) =>
+    make<TypeOf<M[number]>, false>(unionSchema(members.map((m) => m.schema)), false),
   /** Поле можно не передавать. В `patch` значение `null` очищает поле. */
   optional: <T>(inner: Validator<T, false>) => make<T, true>(inner.schema, true),
 };

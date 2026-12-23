@@ -13,7 +13,8 @@ const built: Record<string, Validator> = {
   'number()': v.number(),
   'number({ min: 0, max: 100 })': v.number({ min: 0, max: 100 }),
   'number({ min: 1, integer: true })': v.number({ min: 1, integer: true }),
-  'enum(["open", "done"])': v.enum(['open', 'done']),
+  'literal("open")': v.literal('open'),
+  'union(literal("open"), literal("done"))': v.union(v.literal('open'), v.literal('done')),
   'boolean()': v.boolean(),
   'file()': v.file(),
   'id("tasks")': v.id('tasks'),
@@ -25,6 +26,7 @@ const built: Record<string, Validator> = {
   'null()': v.null(),
   'union(string(), null())': v.union(v.string(), v.null()),
   'union(string({ max: 5 }), null())': v.union(v.string({ max: 5 }), v.null()),
+  'union(literal("all"), literal("mine"), id("tasks"))': v.union(v.literal('all'), v.literal('mine'), v.id('tasks')),
   'array(union(id("tasks"), object({})))': v.array(v.union(v.id('tasks'), v.object({}))),
 };
 
@@ -46,8 +48,36 @@ test('ошибка в ограничениях видна при сборке', 
   expect(() => v.string({ min: 5, max: 1 })).toThrow('v.string: min 5 больше max 1');
   expect(() => v.number({ max: Infinity })).toThrow('v.number: max это конечное число, получено Infinity');
   expect(() => v.number({ min: 1, max: 0 })).toThrow('v.number: min 1 больше max 0');
-  expect(() => v.enum([] as unknown as ['open'])).toThrow('v.enum: нужно хотя бы одно значение');
-  expect(() => v.enum(['open', 'open'])).toThrow('v.enum: значение "open" повторяется');
+  expect(() => v.literal(1 as unknown as string)).toThrow('v.literal: только строка, получено 1. Число описывает v.number({ min, max, integer })');
+  expect(() => v.union()).toThrow('v.union: нужно хотя бы одно описание');
+});
+
+test('v.union: литералы складываются в один enum, остальные описания остаются вариантами', () => {
+  const status = v.union(v.literal('open'), v.literal('done'));
+  const list = { type: 'string', enum: ['open', 'done'] };
+  expect(v.optional(status)).toMatchObject({ schema: list, optional: true });
+  expect(v.array(status).schema).toEqual({ type: 'array', items: list });
+  expect(v.object({ status }).schema).toMatchObject({ properties: { status: list }, required: ['status'] });
+  // Готовое описание дополняют вторым v.union, повтор значения не мешает
+  expect(v.union(status, v.literal('closed'), v.literal('open')).schema).toEqual({ type: 'string', enum: ['open', 'done', 'closed'] });
+  expect(v.union(status, v.null()).schema).toEqual(v.union(v.literal('open'), v.literal('done'), v.null()).schema);
+  expect(v.union(v.null(), v.literal('open'), v.number(), v.literal('done')).schema).toEqual({ anyOf: [{ type: 'null' }, list, { type: 'number' }] });
+  // Список из переменной, одно описание и пустая строка
+  expect(v.union(...(['open', 'done'] as const).map((s) => v.literal(s))).schema).toEqual(list);
+  expect(v.union(...(['open', 'done'] as const).map(v.literal)).schema).toEqual(list);
+  expect(v.union(v.string({ max: 5 })).schema).toEqual({ type: 'string', maxLength: 5 });
+  expect(v.union(v.literal(''), v.literal('open')).schema).toEqual({ type: 'string', enum: ['', 'open'] });
+});
+
+test('v.union: пояснения литералов остаются в пояснении списка', () => {
+  const open = v.literal('open').describe('Открыта');
+  expect(v.union(open, v.literal('done')).schema).toEqual({ type: 'string', enum: ['open', 'done'], description: '"open": Открыта' });
+  expect(v.union(open, v.literal('done').describe('Готова'), v.null()).schema).toEqual({
+    anyOf: [{ type: 'string', enum: ['open', 'done'], description: '"open": Открыта; "done": Готова' }, { type: 'null' }],
+  });
+  const status = v.union(v.literal('open'), v.literal('done')).describe('Статус');
+  expect(status.schema).toEqual({ type: 'string', enum: ['open', 'done'], description: 'Статус' });
+  expect(v.union(status, v.null()).schema).toEqual({ anyOf: [status.schema, { type: 'null' }] });
 });
 
 test('ключевые слова диалекта: ровно те, что встречаются в схемах', () => {

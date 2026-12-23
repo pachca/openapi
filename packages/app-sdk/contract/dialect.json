@@ -6,7 +6,8 @@
     { "v": "number()", "schema": { "type": "number" }, "optional": false },
     { "v": "number({ min: 0, max: 100 })", "schema": { "type": "number", "minimum": 0, "maximum": 100 }, "optional": false },
     { "v": "number({ min: 1, integer: true })", "schema": { "type": "integer", "minimum": 1 }, "optional": false },
-    { "v": "enum([\"open\", \"done\"])", "schema": { "type": "string", "enum": ["open", "done"] }, "optional": false },
+    { "v": "literal(\"open\")", "schema": { "type": "string", "enum": ["open"] }, "optional": false },
+    { "v": "union(literal(\"open\"), literal(\"done\"))", "schema": { "type": "string", "enum": ["open", "done"] }, "optional": false },
     { "v": "boolean()", "schema": { "type": "boolean" }, "optional": false },
     { "v": "file()", "schema": { "type": "string", "format": "uuid", "x-file": true }, "optional": false },
     { "v": "id(\"tasks\")", "schema": { "type": "integer", "minimum": 1, "x-table": "tasks" }, "optional": false },
@@ -33,6 +34,11 @@
     {
       "v": "union(string({ max: 5 }), null())",
       "schema": { "anyOf": [{ "type": "string", "maxLength": 5 }, { "type": "null" }] },
+      "optional": false
+    },
+    {
+      "v": "union(literal(\"all\"), literal(\"mine\"), id(\"tasks\"))",
+      "schema": { "anyOf": [{ "type": "string", "enum": ["all", "mine"] }, { "type": "integer", "minimum": 1, "x-table": "tasks" }] },
       "optional": false
     },
     {

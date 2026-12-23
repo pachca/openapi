@@ -169,8 +169,8 @@ const either: Validator<string | number, false> = v.union(v.string(), v.number()
 void either;
 // @ts-expect-error union без null не принимает null
 query({ docs: "Не null", callers: { api: true }, db: { read: ["notes"] }, args: { id: v.id("notes") }, returns: doc(schema, "notes"), handler: async (ctx, { id }) => ctx.db.get("notes", id) });
-// @ts-expect-error в union хотя бы два варианта
-v.union(v.string());
+const single: Validator<string, false> = v.union(v.string());
+void single;
 // @ts-expect-error необязательное значение не вариант union
 v.union(v.string(), v.optional(v.number()));
 

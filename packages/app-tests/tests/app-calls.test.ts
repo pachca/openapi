@@ -51,7 +51,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   api.apps.set(REPORTS, {
-    id: REPORTS, name: 'Отчёты', icon: null, listed: true, version: 4, files: {}, secrets: new Set(), bot_id: 555,
+    id: REPORTS, name: 'Отчёты', icon: null, listed: true, version: 4, files: {}, declared: [], secrets: new Set(), bot_id: 555,
     functions: liveFunctions(), access: { rules: [{ roles: ['admin'] }] }, audiences: [],
   });
   api.requests.length = 0;

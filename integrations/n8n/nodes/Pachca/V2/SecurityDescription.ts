@@ -127,6 +127,8 @@ export const securityFields: INodeProperties[] = [
 { name: 'Exchange Disabled', value: 'exchange_disabled', description: 'Exchange integration disabled' },
 { name: 'Kms Decrypt', value: 'kms_decrypt', description: 'Data decrypted' },
 { name: 'Kms Encrypt', value: 'kms_encrypt', description: 'Data encrypted' },
+{ name: 'Kms Key Migration Completed', value: 'kms_key_migration_completed', description: 'Migration of data keys to the new encryption key completed' },
+{ name: 'Kms Key Migration Started', value: 'kms_key_migration_started', description: 'Migration of data keys to the new encryption key started' },
 { name: 'Login Grant Approved', value: 'login_grant_approved', description: 'Employee confirmed a QR code sign-in' },
 { name: 'Login Grant Created', value: 'login_grant_created', description: 'QR code issued for signing in to the mobile app' },
 { name: 'Login Grant Denied', value: 'login_grant_denied', description: 'QR code sign-in rejected' },

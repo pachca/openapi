@@ -237,6 +237,7 @@ export const APPS_SECTIONS: SidebarSection[] = [
       { title: 'Сотрудник и роли в коде', path: '/guides/apps/users' },
       { title: 'Файлы', path: '/guides/apps/files' },
       { title: 'Задания и расписание', path: '/guides/apps/jobs' },
+      { title: 'Кэш, блокировки и рассылка', path: '/guides/apps/recipes' },
     ],
   },
   {

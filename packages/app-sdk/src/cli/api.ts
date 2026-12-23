@@ -36,7 +36,7 @@ type CliErrorBody = {
   errors?: { field?: string; message: string; code?: string }[];
 };
 
-export async function call<T>(io: Io, a: Api, method: string, path: string, body?: unknown, opts: { timeout?: number; retry?: boolean } = {}): Promise<T> {
+export async function call<T>(io: Io, a: Api, method: string, path: string, body?: unknown, opts: { timeout?: number; retry?: false } = {}): Promise<T> {
   const [route, search = ''] = path.split('?', 2);
   const query = [...new URLSearchParams(search)].flatMap(([k, v]) => ['--query', `${k}=${v}`]);
   const args = [

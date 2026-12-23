@@ -346,6 +346,21 @@ describe('рассылка с согласованием', () => {
     expect(sent.slice(10).every(([, text]) => text === 'Новый текст')).toBe(true);
   });
 
+  test('правка посреди порции: следующего сообщения с прежним текстом нет', async () => {
+    let edit = async (): Promise<void> => {};
+    const { app, id, sent, states, approve } = await prepared(users(101, 110), async (user) => {
+      if (user === 103) await edit();
+      return 201;
+    });
+    edit = () => app.call('mailings.edit', { id, revision: 1, text: 'Новый текст', users: users(101, 110) }, maria);
+    await approve();
+    await app.pass(MINUTE);
+    expect([sent.length, states()]).toEqual([3, { sent: 3, waiting: 7 }]);
+    await approve();
+    await app.pass(MINUTE);
+    expect(sent.map(([, text]) => text)).toEqual([...Array(3).fill('В пятницу офис закрыт'), ...Array(7).fill('Новый текст')]);
+  });
+
   test('прежняя цепочка после нового решения вторую не заводит', async () => {
     const { app, id, to } = await prepared(users(101, 125));
     await app.call('mailings.decide', { id, revision: 1, approved: true }, anna);

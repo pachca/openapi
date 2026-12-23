@@ -1,5 +1,5 @@
 import { execFile, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -59,7 +59,7 @@ afterAll(() => api.close());
 describe('ship', () => {
   let consent = '';
 
-  test('новые права без терминала и без --approve-consent-screen: ничего не загружено, команда с хэшем', async () => {
+  test('новые права без терминала и без --approve-consent-screen: ничего не загружено, команда с согласием на это приложение', async () => {
     const r = await run(['ship', '--name', 'Задачи']);
     expect(r.code).toBe(4);
     expect(r.stderr).toContain('! Загрузка      ждёт согласия на права');
@@ -67,8 +67,8 @@ describe('ship', () => {
     expect(r.stderr).toContain('Права         приложение сможет:');
     expect(r.stderr).not.toContain('изменились');
     expect(r.stderr).toContain('Отправка сообщений');
-    consent = r.stderr.match(/npx pachca-app ship --approve-consent-screen (h[0-9a-f]+)/)?.[1] ?? '';
-    expect(consent).not.toBe('');
+    consent = r.stderr.match(/npx pachca-app ship --approve-consent-screen (\S+:h[0-9a-f]+)/)?.[1] ?? '';
+    expect(consent.split(':')[0]).toBe(stateOf(dir).production!.id);
     expect(r.stderr).toContain(`--approve-consent-screen ${consent} --name Задачи\n`);
     // до загрузки видно, кто и что запускает, и что будет с базой
     expect(r.stderr).toContain('! Точки входа   кто и что запускает:\n');
@@ -86,11 +86,53 @@ describe('ship', () => {
     expect(stateOf(dir)).toEqual({ production: { id: app!.id, version: 0 } });
   });
 
-  test('подтверждение чужого хэша: снова consent_required, ничего не загружено', async () => {
-    const r = await run(['ship', '--approve-consent-screen', 'h0']);
-    expect(r.code).toBe(4);
-    expect(r.stderr).toContain(`--approve-consent-screen ${consent}`);
+  test('согласие на другой список, на другое приложение или без приложения: снова consent_required, ничего не загружено', async () => {
+    const [id, hash] = consent.split(':');
+    const foreign = `Согласие из --approve-consent-screen дано не приложению ${id}`;
+    const other = await run(['ship', '--approve-consent-screen', `${id}:h0`]);
+    expect(other.code).toBe(4);
+    expect(other.stderr).not.toContain(foreign);
+    for (const value of [`k3x9q2m7a1bz:${hash}`, hash!]) {
+      const r = await run(['ship', '--approve-consent-screen', value]);
+      expect(r.code).toBe(4);
+      expect(r.stderr).toContain(foreign);
+      expect(r.stderr).toContain(`--approve-consent-screen ${consent}`);
+      expect(uploads().at(-1)!.body).not.toHaveProperty('approve');
+    }
     expect([...api.apps.values()][0]!.version).toBe(0);
+  });
+
+  test('--json и --html без согласия: отчёт в stdout, страница для человека, код 4 и команда без --html', async () => {
+    const r = await run(['ship', '--json', '--html', 'out/consent.html']);
+    const { id } = stateOf(dir).production!;
+    expect(r.code).toBe(4);
+    const report = JSON.parse(r.stdout) as Record<string, unknown>;
+    expect(report).toMatchObject({
+      status: 'consent_required', exitCode: 4, mode: 'production', app: id, web: null, version: null, approve: consent, error: null,
+      items: [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create' }],
+      migrations: ['Таблица tasks создана'],
+      command: `npx pachca-app ship --approve-consent-screen ${consent} --json`,
+      html: join(realpathSync(dir), 'out', 'consent.html'),
+    });
+    expect(report.entries).toContainEqual({ fn: 'tasks.crm', kind: 'webhook', rights: { callers: ['webhook'] } });
+    expect((report.diff as { status: string }[]).every((d) => d.status === 'added')).toBe(true);
+    // список для человека остаётся в stderr
+    expect(r.stderr).toContain('Права         приложение сможет:');
+    expect(r.stderr).toContain(`${report.command as string}\n`);
+    const page = readFileSync(join(dir, 'out', 'consent.html'), 'utf8');
+    // приложение создано с --name, папка называется cli-tasks: на странице название из Пачки
+    for (const text of ['<h1>Задачи</h1>', 'Отправка сообщений', 'tasks.crm', 'Таблица tasks создана', consent]) expect(page).toContain(text);
+    expect(page).not.toContain('Таблица _scheduled');
+    expect(page).not.toContain('Индекс _scheduled');
+    expect(page).not.toContain('class="mark new"');
+    expect([...api.apps.values()][0]!.version).toBe(0);
+  });
+
+  test('--html, который не записать: предупреждение в терминале и в отчёте, код прежний', async () => {
+    const r = await run(['ship', '--json', '--html', 'schema.ts/consent.html']);
+    expect(r.code).toBe(4);
+    expect(r.stderr).toContain('! Отчёт не записан: E');
+    expect(JSON.parse(r.stdout)).toMatchObject({ status: 'consent_required', html: null, warnings: [expect.stringContaining('Отчёт не записан: E')] });
   });
 
   test('с подтверждением: версия загружена, папка запомнила её номер', async () => {
@@ -103,16 +145,24 @@ describe('ship', () => {
     expect(r.stderr).not.toContain('_schedule');
     expect(stateOf(dir).production).toEqual({ id: app!.id, version: 1 });
     const body = uploads().at(-1)!.body as { app: { sdk: string; protocol: number }; source: Record<string, string>; base_version: number; approve: string };
-    expect(body).toMatchObject({ base_version: 0, approve: consent });
+    // Пачке уходит её хэш, без приложения
+    expect(body).toMatchObject({ base_version: 0, approve: consent.split(':')[1] });
     expect(body.app.sdk).toBe('0.0.0');
     expect(typeof body.app.protocol).toBe('number');
     expect(Object.keys(body.source)).toContain('schema.ts');
     expect(Object.keys(body.source).some((f) => /^(dist|_generated|node_modules)\//.test(f) || f.startsWith('.pachca-app'))).toBe(false);
   });
 
-  test('без изменений прав следующая версия идёт от номера папки без вопросов', async () => {
-    const r = await run(['ship']);
+  test('без изменений прав следующая версия идёт от номера папки без вопросов; --json отчитывается о ней, --html писать нечего', async () => {
+    const r = await run(['ship', '--json', '--html', 'none.html']);
     expect(r.code).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual({
+      status: 'released', exitCode: 0, mode: 'production', app: stateOf(dir).production!.id, web: null, version: 2,
+      items: [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: false }], entries: null, diff: null, migrations: [], warnings: [],
+      approve: null, command: null, html: null, error: null,
+    });
+    expect(r.stderr).toContain('✔ Отчёт         не нужен, права подтверждены\n');
+    expect(existsSync(join(dir, 'none.html'))).toBe(false);
     expect(uploads().at(-1)!.body).toMatchObject({ base_version: 1 });
     expect(uploads().at(-1)!.body).not.toHaveProperty('approve');
     expect(Object.values(stateOf(dir))[0]!.version).toBe(2);
@@ -158,6 +208,15 @@ describe('ship', () => {
       expect(r.stderr).toContain('    − tasks.old убрана\n');
       expect(r.stderr).not.toContain('tasks.add ');
       expect(r.stderr).toContain('! База          после загрузки:\n    · Поле tasks.due добавлено\n');
+      // папка без записи о приложении: версии она не знает, а сравнивать есть с чем
+      const other = copy('tasks', 'cli-forced');
+      const forced = await run(['ship', '--app', app!.id, '--force', '--html', 'consent.html'], { cwd: other });
+      expect(forced.code).toBe(4);
+      expect(forced.stderr).toContain('Права         изменились, приложение сможет:');
+      expect(forced.stderr).toContain('! Точки входа   изменились:\n');
+      const page = readFileSync(join(other, 'consent.html'), 'utf8');
+      expect(page).toContain('<span class="mark new">новая</span>');
+      expect(page).toContain('<summary>Все точки входа: ');
       expect(app!.version).toBe(version);
     } finally {
       Object.assign(app!, { consented, entries });
@@ -228,6 +287,11 @@ describe('ship', () => {
         expect(r.stderr).toContain(fix[code]);
         if (code === 'protocol_unsupported') expect(r.stderr).toContain('Платформа принимает протокол 4');
       }
+      const json = await run(['ship', '--force', '--json']);
+      expect(json.code).toBe(6);
+      expect(JSON.parse(json.stdout)).toMatchObject({
+        status: 'failed', exitCode: 6, app: stateOf(dir).production!.id, version: null, items: null, error: { code: codes.at(-1), problems: [`проблема ${codes.at(-1)}`] },
+      });
       expect(stateOf(dir).production!.version).toBe(2);
     } finally {
       api.refusal = undefined;
@@ -275,12 +339,34 @@ describe('ship', () => {
     expect(stateOf(dir).production!.version).toBe(6);
   });
 
-  test('--mode staging: отдельное приложение режима', async () => {
+  test('--mode staging: отдельное приложение режима, согласие рабочего приложения для него не действует', async () => {
     const r = await run(['ship', '--mode', 'staging', '--approve-consent-screen', consent]);
-    expect(r.code).toBe(0);
+    expect(r.code).toBe(4);
     const state = stateOf(dir);
     expect(Object.keys(state).sort()).toEqual(['production', 'staging']);
-    expect(api.apps.get(state.staging!.id)!.name).toBe('cli-tasks (staging)');
+    const { id } = state.staging!;
+    expect(api.apps.get(id)).toMatchObject({ name: 'cli-tasks (staging)', version: 0 });
+    expect(r.stderr).toContain(`дано не приложению ${id}`);
+    // список прав тот же, поэтому и хэш Пачки тот же: различает согласия только приложение
+    const own = `${id}:${consent.split(':')[1]}`;
+    expect(r.stderr).toContain(`npx pachca-app ship --approve-consent-screen ${own} --mode staging\n`);
+    expect((await run(['ship', '--mode', 'staging', '--approve-consent-screen', own])).code).toBe(0);
+    expect(api.apps.get(id)!.version).toBe(1);
+  });
+
+  test('согласие на копию не загружает рабочее приложение, даже если список прав тот же', async () => {
+    const { production, staging } = stateOf(dir);
+    const app = api.apps.get(production!.id)!;
+    const { consented, version } = app;
+    app.consented = 'другие права';
+    try {
+      const r = await run(['ship', '--approve-consent-screen', `${staging!.id}:${consent.split(':')[1]}`]);
+      expect(r.code).toBe(4);
+      expect(r.stderr).toContain(`дано не приложению ${production!.id}`);
+      expect(app.version).toBe(version);
+    } finally {
+      app.consented = consented;
+    }
   });
 
   test('в терминале: согласие на вопрос, отказ после него объясняется так же, как до', async () => {
@@ -304,6 +390,31 @@ describe('ship', () => {
     expect(e.message).toContain('· tasks.text: 2 документа без значения');
   });
 
+  test('в терминале с --json вопросов нет: ни о правах, ни об обновлении SDK', async () => {
+    const { main } = (await import(join(dirname(bin), 'main.js'))) as { main: (argv: string[], io: unknown) => Promise<number> };
+    const refusals = [
+      { status: 'consent_required', exitCode: 4, body: { code: 409, validation_code: 'consent_required', payload: { hash: 'h1', items: [{ kind: 'bot', text: 'Отправка сообщений', new: true }] } } },
+      { status: 'failed', exitCode: 5, body: { code: 409, validation_code: 'sdk_outdated' } },
+    ];
+    for (const { status, exitCode, body } of refusals) {
+      const asked: string[] = [];
+      let out = '';
+      const io = {
+        cwd: dir, env: { NO_COLOR: '1', PACHCA_API_URL: api.url }, tty: true, outTty: true, err: () => {}, out: (t: string) => void (out += t),
+        ask: async (q: string) => (asked.push(q), 'да'),
+        run: (command: string) => (asked.push(command), { status: 0 }),
+        exec: async (_: string, args: string[]) => {
+          const ok = { status: 0, stderr: '', missing: false };
+          if (args[0] === '--version') return { ...ok, stdout: '@pachca/cli/0.0.0 x\n' };
+          return args[1] === 'GET' ? { ...ok, stdout: '{"data":[]}' } : { ...ok, status: 1, stdout: '', stderr: JSON.stringify({ error: 'отказ', ...body }) };
+        },
+      };
+      expect(await main(['ship', '--json'], io)).toBe(exitCode);
+      expect(asked).toEqual([]);
+      expect(JSON.parse(out)).toMatchObject({ status, exitCode });
+    }
+  });
+
   test('проверка не прошла: приложение не создаётся, ошибка tsc видна', async () => {
     const broken = copy('tasks', 'cli-broken');
     writeFileSync(join(broken, 'server', 'oops.ts'), 'export const x: number = "строка";\n');
@@ -314,6 +425,11 @@ describe('ship', () => {
     expect(r.stderr).toContain('oops.ts');
     expect(api.apps.size).toBe(before);
     expect((await run(['check'], { cwd: broken })).code).toBe(3);
+    const json = await run(['ship', '--json'], { cwd: broken });
+    expect(json.code).toBe(3);
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      status: 'failed', exitCode: 3, app: null, items: null, error: { code: null, message: expect.stringContaining('Проверка не прошла'), problems: expect.arrayContaining([expect.stringContaining('oops.ts')]) },
+    });
   });
 });
 

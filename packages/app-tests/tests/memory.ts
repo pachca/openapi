@@ -236,7 +236,8 @@ export async function memory(dir: string, outside: Outside = {}) {
     /** Проходит столько миллисекунд: задания выполняются в свой срок. */
     async pass(ms: number) {
       const until = Date.now() + ms;
-      while (await next(until));
+      let jobs = 0;
+      while (await next(until)) if (++jobs > 1000) throw new Error('цепочка заданий не заканчивается');
       vi.setSystemTime(until);
     },
     /** Платформа не запустила ближайшее задание: например, у сотрудника пропал доступ. */

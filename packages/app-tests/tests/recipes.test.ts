@@ -346,6 +346,21 @@ describe('рассылка с согласованием', () => {
     expect(sent.slice(10).every(([, text]) => text === 'Новый текст')).toBe(true);
   });
 
+  test('правка посреди порции: следующего сообщения с прежним текстом нет', async () => {
+    let edit = async (): Promise<void> => {};
+    const { app, id, sent, states, approve } = await prepared(users(101, 110), async (user) => {
+      if (user === 103) await edit();
+      return 201;
+    });
+    edit = () => app.call('mailings.edit', { id, revision: 1, text: 'Новый текст', users: users(101, 110) }, maria);
+    await approve();
+    await app.pass(MINUTE);
+    expect([sent.length, states()]).toEqual([3, { sent: 3, waiting: 7 }]);
+    await approve();
+    await app.pass(MINUTE);
+    expect(sent.map(([, text]) => text)).toEqual([...Array(3).fill('В пятницу офис закрыт'), ...Array(7).fill('Новый текст')]);
+  });
+
   test('прежняя цепочка после нового решения вторую не заводит', async () => {
     const { app, id, to } = await prepared(users(101, 125));
     await app.call('mailings.decide', { id, revision: 1, approved: true }, anna);
@@ -450,6 +465,27 @@ describe('рассылка с согласованием', () => {
     await app.pass(MINUTE);
     expect(to()).toEqual([102, ...users(104, 130).map(Number)]); // 103 так и остался неизвестным, ему код не пишет
     expect(states()).toEqual({ sent: 29, sending: 1 });
+  });
+
+  test('остановленную продолжили, а связи всё нет: неизвестных ещё трое, дальше её возвращают автору или правят', async () => {
+    const { app, id, states, mailing, approve } = await prepared(users(101, 130), () => {
+      throw new Error('соединение оборвалось');
+    });
+    await approve();
+    await app.pass(HOUR);
+    await approve();
+    await app.pass(HOUR);
+    expect([states(), mailing().state]).toEqual([{ sending: 6, waiting: 24 }, 'stopped']);
+    await app.call('mailings.decide', { id, revision: 1, approved: false }, anna);
+    expect([mailing().state, app.pending()]).toEqual(['returned', []]);
+
+    await app.call('mailings.edit', { id, revision: 1, text: 'Новый текст', users: users(101, 130) }, maria);
+    await approve();
+    await app.pass(HOUR);
+    expect(mailing().state).toBe('stopped');
+    await app.call('mailings.edit', { id, revision: 2, text: 'Новый текст', users: users(101, 130) }, maria);
+    expect(mailing()).toMatchObject({ state: 'review', revision: 3 });
+    expect(states()).toEqual({ sending: 9, waiting: 21 });
   });
 
   test.each([

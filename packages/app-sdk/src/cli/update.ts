@@ -78,7 +78,7 @@ export class SdkOutdated extends CliError {}
 export async function updateAndRerun(io: Io, e: SdkOutdated, argv: string[]): Promise<number> {
   const [cmd, args] = installCommand(io.cwd, packagesOf(io.cwd, 'latest'));
   const line = `${cmd} ${args.join(' ')}`;
-  const stop = new CliError(`${e.message}. Обновите SDK и загрузите снова:\n\n  ${line}\n  ${command(argv.map((a) => quote(a)).join(' '))}`, EXIT.sdk);
+  const stop = new CliError(`${e.message}. Обновите SDK и загрузите снова:\n\n  ${line}\n  ${command(argv.map((a) => quote(a)).join(' '))}`, EXIT.sdk, e.details);
   if (io.env.PACHCA_APP_UPDATED || !io.tty) throw stop;
   io.err(`\n  ${colors(io).cyan('!')} ${e.message}\n`);
   if (!(await confirm(io, `  Обновить (${line}) и загрузить снова? [Y/n] `, true))) throw stop;

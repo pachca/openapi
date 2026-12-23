@@ -1,6 +1,6 @@
 import {
   connection, createFunctions, defineSchema, defineTable, v,
-  type Actor, type AppInfo, type DbReader, type DbWriter, type FilesReader, type FilesWriter, type Scheduler, type Schema, type UploadSession,
+  type Actor, type AppInfo, type DbReader, type DbWriter, type FilesReader, type FilesWriter, type ScheduledRun, type Scheduler, type Schema, type UploadSession,
 } from '../src/server.ts';
 import type { PachcaApi } from '../src/generated/pachca.ts';
 
@@ -18,20 +18,26 @@ const run = (def: unknown) => (def as { handler: (ctx: never, args: {}) => unkno
 const q = run(query({ docs: 'q', callers: { ui: true }, db: { read: ['t'] }, files: 'read', args: {},
   handler: (ctx) => ({ ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true }) }) }));
 const m = run(mutation({ docs: 'm', callers: { ui: true }, db: { write: ['t'] }, files: 'write', calls: ['t.f'], args: {},
-  handler: (ctx) => ({ ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true, scheduler: true }) }) }));
+  handler: (ctx) => ({ ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true, run: true, scheduler: true }) }) }));
 const a = run(action({ docs: 'a', callers: { ui: true }, files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
   handler: (ctx) => ({
-    ctx: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }),
+    ctx: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, run: true, runMutation: true, runQuery: true, scheduler: true }),
     pachca: keys<typeof ctx.pachca>({ bot: true, user: true }),
   }) }));
 // У виджета тот же ctx, что у действия: по ctx.json для него сверяется action
 void widget({ docs: 'w', files: 'write', pachca: { bot: ['chats:read'], user: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
-  handler: (ctx) => ({ blocks: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }).map((text) => ({ type: 'text' as const, text })) }) });
+  handler: (ctx) => ({ blocks: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, run: true, runMutation: true, runQuery: true, scheduler: true }).map((text) => ({ type: 'text' as const, text })) }) });
 const b = run(internalAction({ docs: 'b', files: 'write', pachca: { bot: ['chats:read'] }, fetch: [api], calls: ['t.f'], args: {},
   handler: (ctx) => ({
-    ctx: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, scheduler: true }),
+    ctx: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, run: true, runMutation: true, runQuery: true, scheduler: true }),
     pachca: keys<typeof ctx.pachca>({ bot: true }),
   }) }));
+// Функция, которой нужен сотрудник: работает от его имени, и ctx.actor у неё есть всегда
+const p = run(internalAction({ docs: 'p', pachca: { bot: ['chats:read'], user: ['chats:read'] }, args: {},
+  handler: (ctx) => {
+    const actor = (c: typeof ctx): Actor => c.actor;
+    return { pachca: keys<typeof ctx.pachca>({ bot: true, user: true }), actor: [typeof actor] };
+  } }));
 
 export const ctx = {
   query: q.ctx,
@@ -40,11 +46,14 @@ export const ctx = {
   background: b.ctx,
   'action.pachca': a.pachca,
   'background.pachca': b.pachca,
+  'personal.pachca': p.pachca,
   'db.reader': keys<DbReader<Schema>>({ get: true, query: true }),
   'db.writer': keys<DbWriter<Schema>>({ delete: true, get: true, insert: true, patch: true, query: true }),
   'files.reader': keys<FilesReader>({ metadata: true, url: true }),
   'files.writer': keys<FilesWriter>({ delete: true, generateUploadUrl: true, metadata: true, url: true }),
-  scheduler: keys<Scheduler>({ cancel: true, runAfter: true, runAt: true }),
+  scheduler: keys<Scheduler>({ cancel: true, create: true, pause: true, remove: true, resume: true, runAfter: true, runAt: true, update: true }),
+  run: keys<ScheduledRun>({ id: true, runAt: true, schedule: true, startedAt: true }),
+  runSchedule: keys<NonNullable<ScheduledRun['schedule']>>({ id: true, name: true, timezone: true }),
   app: keys<AppInfo>({ id: true, url: true }),
   actor: keys<Actor>({ audiences: true, id: true, role: true, via: true }),
 };

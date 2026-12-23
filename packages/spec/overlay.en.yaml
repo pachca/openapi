@@ -4841,7 +4841,7 @@ actions:
         migration_blocked: "The app data does not fit the schema of the new version: one problem per line in `payload.problems`"
         quota_exceeded: "The workspace quota for apps is exceeded: the problem comes in `payload.problems`, the quota, limit and usage in `payload.quota`, `payload.limit`, `payload.used`"
         invalid_args: "The app function arguments do not fit its schema or are not a JSON object"
-        invalid_result: "The app function returned a result that does not fit its schema"
+        invalid_result: "The app function returned a result that does not fit its schema or is larger than 1 MB"
         unknown_function: "The app has no such function, or it has no uploaded version"
         caller_forbidden: "The app function is not open to the external API (`callers`)"
         not_in_audience: "The caller cannot see the app or is in none of the function audiences"

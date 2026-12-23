@@ -1,15 +1,18 @@
 {
   "query": ["actor", "app", "db", "files"],
-  "mutation": ["actor", "app", "db", "files", "scheduler"],
-  "action": ["actor", "app", "fetch", "files", "pachca", "runMutation", "runQuery", "scheduler"],
-  "background": ["actor", "app", "fetch", "files", "pachca", "runMutation", "runQuery", "scheduler"],
+  "mutation": ["actor", "app", "db", "files", "run", "scheduler"],
+  "action": ["actor", "app", "fetch", "files", "pachca", "run", "runMutation", "runQuery", "scheduler"],
+  "background": ["actor", "app", "fetch", "files", "pachca", "run", "runMutation", "runQuery", "scheduler"],
   "action.pachca": ["bot", "user"],
   "background.pachca": ["bot"],
+  "personal.pachca": ["bot", "user"],
   "db.reader": ["get", "query"],
   "db.writer": ["delete", "get", "insert", "patch", "query"],
   "files.reader": ["metadata", "url"],
   "files.writer": ["delete", "generateUploadUrl", "metadata", "url"],
-  "scheduler": ["cancel", "runAfter", "runAt"],
+  "scheduler": ["cancel", "create", "pause", "remove", "resume", "runAfter", "runAt", "update"],
+  "run": ["id", "runAt", "schedule", "startedAt"],
+  "runSchedule": ["id", "name", "timezone"],
   "app": ["id", "url"],
   "actor": ["audiences", "id", "role", "via"]
 }

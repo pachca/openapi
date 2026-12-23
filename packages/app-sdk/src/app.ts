@@ -1,10 +1,12 @@
 import { isIP } from "node:net";
 
+import { cronProblem, EVERY_MAX, isTimezone, runsPerHour } from "./cron.js";
 import { deviceProblems } from "./device.js";
 import { browserHostProblems, isClosedPachcaHost, isPachcaHost, PACHCA_HOST_HINT } from "./hosts.js";
 import { scopeProblems } from "./scopes.js";
 import type { ConnectionInput } from "./rights.js";
-import { FUNCTION_KINDS } from "./server.js";
+import { FUNCTION_KINDS, type JsonSchema } from "./server.js";
+import { valueProblems } from "./values.js";
 import { signatureProblems, type BuiltSignature, type BuiltWebhookId } from "./webhooks.js";
 
 // `app.json` сборки и правила, по которым платформа принимает версию. Всё в нём выведено из кода: функции и их
@@ -18,6 +20,25 @@ export type BuiltWebhook = { signature?: BuiltSignature; allow?: readonly string
 
 /** Аудитория: название и описание для админа. Ключ записи это имя экспорта `audience`. Состав задают владелец и администраторы: `pachca apps update-audience`. */
 export type BuiltAudience = { name?: string; docs?: string };
+
+/** Расписание из кода (`cron`): функция, аргументы и время, `every` в минутах. Ключ записи это имя экспорта. */
+export type BuiltSchedule = {
+  docs?: string;
+  run?: string;
+  args?: unknown;
+  cron?: string;
+  timezone?: string;
+  every?: number;
+  /** Только `"last"`: `"skip"` это значение по умолчанию. */
+  missed?: string;
+  /** Появляется на паузе: сборка проверочной копии. */
+  paused?: boolean;
+  /** Исполнитель, у расписания из кода всегда `"bot"`. */
+  as?: string;
+};
+
+/** Функции, которые функция ставит в очередь: от бота и от имени сотрудника (личное расписание, `create({ as: "user" })`). */
+export type BuiltQueue = { bot: readonly string[]; user: readonly string[] };
 
 /** Функция в `app.json`: вид, схемы и объявления как в коде, хосты `fetch` строками. */
 export interface BuiltFunction {
@@ -33,8 +54,12 @@ export interface BuiltFunction {
   calls?: readonly string[];
   /** Срок выполнения в секундах у `job` и `internalAction`, без поля 30. */
   timeout?: number;
+  /** Есть у функций с `calls`. Его кладёт сборка: в `calls` не видно, от чьего имени задание. */
+  queue?: BuiltQueue;
   event?: string;
   webhook?: BuiltWebhook;
+  /** JSON Schema аргументов (`args`). У вебхуков и событий её нет. */
+  args?: unknown;
   /** JSON Schema результата (`returns`). */
   returns?: unknown;
 }
@@ -42,12 +67,14 @@ export type BuiltFunctions = Readonly<Record<string, BuiltFunction>>;
 
 /** `app.json` без версий протокола и SDK: всё, что сборка узнала о приложении из кода. Схема базы в `schema.json`. */
 export interface BuiltApp {
-  /** Нужна ли база: есть таблицы, вебхуки или события Пачки. */
+  /** Нужна ли база: есть таблицы, вебхуки, события Пачки или расписания. */
   db?: boolean;
   audiences?: Readonly<Record<string, BuiltAudience>>;
   connections?: Readonly<Record<string, BuiltConnection>>;
   /** Вход сотрудников во внешние сервисы: хосты и права по имени коннектора. */
   connectors?: Readonly<Record<string, BuiltConnector>>;
+  /** Расписания из кода по имени экспорта. */
+  schedules?: Readonly<Record<string, BuiltSchedule>>;
   /** Хосты фронта из `defineBrowser`. */
   browser?: readonly string[];
   /** Камера и микрофон из `defineDevice`. */
@@ -56,7 +83,8 @@ export interface BuiltApp {
 }
 
 const WEBHOOK_NAME = /^[a-z][A-Za-z0-9_]{0,63}$/;
-const AUDIENCE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+/** Имя экспорта, которое становится именем аудитории или расписания. */
+const EXPORT_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const AUDIENCES_MAX = 10;
 const AUDIENCE_TITLE_MAX = 64;
 const HOST = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/;
@@ -92,7 +120,8 @@ const KINDS: ReadonlySet<string> = new Set(FUNCTION_KINDS);
 const PUBLIC = new Set(["query", "mutation", "action", "job"]);
 const QUERY = new Set(["query", "internalQuery"]);
 const MUTATION = new Set(["mutation", "internalMutation"]);
-const BACKGROUND = new Set(["internalAction", "job", "webhook", "pachcaEvent"]);
+/** Запускает внешнее событие, а не сотрудник: прав сотрудника у них не бывает. */
+const EVENTS = new Set(["webhook", "pachcaEvent"]);
 const INTERNAL = new Set(["internalQuery", "internalMutation", "internalAction"]);
 const WITH_TIMEOUT = new Set(["job", "internalAction"]);
 const TIMEOUT_MAX = 600;
@@ -102,6 +131,13 @@ const CALLABLE: Record<string, ReadonlySet<string>> = {
   action: new Set(["query", "internalQuery", "mutation", "internalMutation", "action", "internalAction", "job"]),
 };
 const callable = (kind: string) => (QUERY.has(kind) ? new Set<string>() : MUTATION.has(kind) ? CALLABLE.mutation! : CALLABLE.action!);
+/** Что запускается по расписанию: то же, что ставит в очередь `ctx.scheduler`. */
+const SCHEDULED = CALLABLE.mutation!;
+const SCHEDULES_MAX = 20;
+/** Запусков в час у всех расписаний из кода вместе. */
+const SCHEDULE_RUNS_MAX = 600;
+/** Аргументы расписания в байтах UTF-8, как у задания. */
+const SCHEDULE_ARGS_MAX = 64 * 1024;
 const DOCS_MAX = 500;
 const REPLY_STATUS: ReadonlySet<number> = new Set([200, 201, 202, 204]);
 const REPLY_TYPES: ReadonlySet<string> = new Set(["text", "json", "xml"]);
@@ -240,8 +276,8 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   const pachca = f.pachca ?? {};
   if ((pachca.bot?.length || pachca.user?.length) && (QUERY.has(f.kind) || MUTATION.has(f.kind)))
     out.push(`${fn}: pachca бывает только у действий: запрос и мутация в Пачку не ходят`);
-  if (pachca.user?.length && BACKGROUND.has(f.kind))
-    out.push(`${fn}: pachca.user только у action: в фоне пользователя нет, пишите от бота (pachca.bot)`);
+  if (pachca.user?.length && EVENTS.has(f.kind))
+    out.push(`${fn}: pachca.user только у action, job и internalAction: у ${f.kind} сотрудника нет, пишите от бота (pachca.bot)`);
   out.push(...scopeProblems(pachca).map((p) => `${fn}: ${p}`));
   if (f.fetch?.length && (QUERY.has(f.kind) || MUTATION.has(f.kind))) out.push(`${fn}: fetch бывает только у действий`);
   for (const h of f.fetch ?? []) {
@@ -267,7 +303,46 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   return out;
 }
 
-/** Правила сборки, по которым загрузка версии её отклоняет: объявления функций, подключения, коннекторы, вебхуки, события, база. Два правила `check` проверяет строже загрузки. Это прокси только у одного подключения и общий счёт секретов. */
+const isRecord = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Расписание из кода: функция, время и аргументы. Аргументы по схеме функции проверяет `scheduleArgsProblems`. */
+function scheduleProblems(name: string, s: BuiltSchedule, functions: BuiltFunctions): string[] {
+  const out: string[] = [];
+  const at = `расписание ${name}`;
+  if (!EXPORT_NAME.test(name)) out.push(`${at}: имя экспорта это латиница, цифры и _, с буквы, до 64 символов`);
+  const docs = s.docs?.trim() ?? "";
+  if (!docs) out.push(`${at}: нужен docs, что и когда оно делает: его видит человек в списке прав`);
+  else if ([...docs].length > DOCS_MAX) out.push(`${at}: docs больше ${DOCS_MAX} символов`);
+  const target = functions[s.run ?? ""];
+  if (!target) out.push(`${at}: функции ${s.run} нет`);
+  else if (!SCHEDULED.has(target.kind))
+    out.push(`${at}: ${s.run} это ${target.kind}: по расписанию запускаются mutation, internalMutation, action, internalAction и job`);
+  const { cron, timezone, every } = s;
+  if (cron && timezone && every === undefined) {
+    const why = cronProblem(cron);
+    if (why) out.push(`${at}: cron: ${why}`);
+    if (!isTimezone(timezone)) out.push(`${at}: timezone: "${timezone}": нужно название вида Europe/Moscow или UTC`);
+  } else if (every !== undefined && !cron && !timezone) {
+    if (!Number.isInteger(every) || every < 1 || every > EVERY_MAX) out.push(`${at}: every: целое число минут от 1 до ${EVERY_MAX}`);
+  } else out.push(`${at}: нужно одно из двух: cron с timezone или every`);
+  if (s.missed !== undefined && s.missed !== "skip" && s.missed !== "last") out.push(`${at}: missed: skip или last`);
+  if (!isRecord(s.args)) out.push(`${at}: args: нужен объект, для функции без аргументов {}`);
+  else if (new TextEncoder().encode(JSON.stringify(s.args)).length > SCHEDULE_ARGS_MAX) out.push(`${at}: args больше 64 КБ`);
+  if (s.as === "user")
+    out.push(`${at}: as: расписание из кода идёт только от бота: сотрудника, который его создал, нет. Личное расписание создаёт ctx.scheduler.create({ as: "user" })`);
+  else if (s.as !== "bot") out.push(`${at}: нужен as: "bot", от чьего имени идут запуски`);
+  return out;
+}
+
+/** Аргументы расписаний по схеме `args` их функций. */
+export function scheduleArgsProblems(m: BuiltApp): string[] {
+  return Object.entries(m.schedules ?? {}).flatMap(([name, s]) => {
+    const schema = m.functions[s.run ?? ""]?.args as JsonSchema | undefined;
+    return schema && isRecord(s.args) ? valueProblems(schema, s.args).map((p) => `расписание ${name}: args: ${p}`) : [];
+  });
+}
+
+/** Правила сборки, по которым загрузка версии её отклоняет: объявления функций, расписания, подключения, коннекторы, вебхуки, события, база. Два правила `check` проверяет строже загрузки. Это прокси только у одного подключения и общий счёт секретов. */
 export function artifactProblems(m: BuiltApp, tables: readonly string[]): string[] {
   const out: string[] = [];
   const functions = m.functions;
@@ -311,9 +386,9 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
     }
   }
   for (const [fn, f] of Object.entries(functions)) {
-    if (!BACKGROUND.has(f.kind)) continue;
+    if (!EVENTS.has(f.kind)) continue;
     for (const name of new Set((f.fetch ?? []).flatMap((h) => owners.get(h) ?? [])))
-      out.push(`${fn}: fetch: коннектор ${name} бывает только у action: у ${f.kind} нет сотрудника, от чьего имени идти в сервис`);
+      out.push(`${fn}: fetch: коннектор ${name} бывает только у action, job и internalAction: у ${f.kind} нет сотрудника, от чьего имени идти в сервис`);
   }
   // Платформа держит один список внешних хостов на приложение: fetch функций, подключения и коннекторы вместе
   const external = new Set([...Object.values(functions).flatMap((f) => f.fetch ?? []), ...connections.map(([h]) => h), ...connectors.flatMap(([, c]) => c.hosts ?? [])]);
@@ -323,7 +398,7 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
   const audiences = Object.entries(m.audiences ?? {});
   if (audiences.length > AUDIENCES_MAX) out.push(`аудиторий больше ${AUDIENCES_MAX}`);
   for (const [name, a] of audiences) {
-    if (!AUDIENCE_NAME.test(name)) out.push(`аудитория ${name}: имя экспорта это латиница, цифры и _, с буквы, до 64 символов`);
+    if (!EXPORT_NAME.test(name)) out.push(`аудитория ${name}: имя экспорта это латиница, цифры и _, с буквы, до 64 символов`);
     const title = a.name?.trim() ?? "";
     if (!title) out.push(`аудитория ${name}: нужен name, название для админа по-русски: audience({ name: "Планировщики", docs: "…" })`);
     else if ([...title].length > AUDIENCE_TITLE_MAX) out.push(`аудитория ${name}: name больше ${AUDIENCE_TITLE_MAX} символов`);
@@ -335,6 +410,8 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
   const audienceSet = new Set(audiences.map(([n]) => n));
   for (const [fn, f] of Object.entries(functions)) out.push(...functionProblems(fn, f, functions, tableSet, audienceSet));
   out.push(...chainProblems(functions));
+  // Сборка прежнего SDK (в схеме нет _schedules) исполнителя запуска не знает, правила очереди к ней не применяются
+  if (tableSet.has("_schedules")) out.push(...queueProblems(m, owners));
   const hooks = Object.entries(functions).filter(([, f]) => f.kind === "webhook");
   if (hooks.length > 10) out.push("вебхуков больше 10");
   const hookNames = new Map<string, string>();
@@ -358,7 +435,12 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
     if (other) out.push(`${fn}: событие ${f.event} уже обрабатывает ${other}, на событие одна функция`);
     events.set(f.event ?? "", fn);
   }
+  const schedules = Object.entries(m.schedules ?? {});
+  if (schedules.length > SCHEDULES_MAX) out.push(`расписаний больше ${SCHEDULES_MAX}`);
+  for (const [name, s] of schedules) out.push(...scheduleProblems(name, s, functions));
+  if (schedules.reduce((sum, [, s]) => sum + runsPerHour(s), 0) > SCHEDULE_RUNS_MAX) out.push(`расписания из кода запускаются чаще ${SCHEDULE_RUNS_MAX} раз в час`);
   if (m.db === false && (hooks.length || events.size)) out.push("в app.json db: false, а вебхуки и события Пачки идут через очередь базы");
+  if (m.db === false && schedules.length) out.push("в app.json db: false, а расписаниям нужна база");
   return out;
 }
 
@@ -406,7 +488,82 @@ function chainProblems(functions: BuiltFunctions): string[] {
   return out;
 }
 
-/** Нужна ли база: есть таблицы схемы, вебхуки или события Пачки. */
-export function builtDb(functions: BuiltFunctions, tables: readonly string[]): boolean {
-  return tables.some((t) => !t.startsWith("_")) || Object.values(functions).some((f) => f.kind === "webhook" || f.kind === "pachcaEvent");
+const sorted = (list: Iterable<string>) => [...new Set(list)].sort();
+
+/**
+ * Правила исполнителя. Функцию, которой нужен сотрудник, нельзя ставить в очередь от бота. Личное расписание создаёт сам
+ * сотрудник, поэтому от фоновой точки входа до `create` с `as: "user"` дойти нельзя: ошибка называет путь.
+ */
+function queueProblems(m: BuiltApp, owners: ReadonlyMap<string, string>): string[] {
+  const out: string[] = [];
+  const { functions } = m;
+  const names = Object.keys(functions).sort();
+  const inDb = (fn: string) => QUERY.has(functions[fn]?.kind ?? "") || MUTATION.has(functions[fn]?.kind ?? "");
+  /** Функции, которые выполняются в том же запросе (`ctx.runQuery`, `ctx.runMutation`). */
+  const sync = (fn: string) => (inDb(fn) ? [] : (functions[fn]!.calls ?? []).filter(inDb));
+  /** Зачем функции сотрудник: права от его имени и вход в коннектор, у неё самой и у функций, которые выполняются с ней. */
+  const needs = (fn: string) => {
+    const chain = functions[fn] ? [fn, ...sync(fn)].map((n) => functions[n]!) : [];
+    return [
+      ...(chain.some((f) => f.pachca?.user?.length) ? ["pachca.user"] : []),
+      ...sorted(chain.flatMap((f) => f.fetch ?? []).flatMap((h) => (owners.has(h) ? [`коннектор ${owners.get(h)}`] : []))),
+    ].join(", ");
+  };
+  for (const fn of names) {
+    const { queue, calls = [] } = functions[fn]!;
+    if (!queue) {
+      if (calls.length) out.push(`${fn}: в app.json нет queue, а функция вызывает другие (calls): соберите приложение заново командой ship`);
+      continue;
+    }
+    for (const side of ["bot", "user"] as const) for (const c of queue[side]) if (!calls.includes(c)) out.push(`${fn}: queue.${side}: функции ${c} нет в calls`);
+    for (const c of sorted(queue.bot)) {
+      if (needs(c))
+        out.push(`${fn}: ставит в очередь ${c}, а ей нужен сотрудник (${needs(c)}): очередь его прав не передаёт. Запускайте job с экрана или через API, а для расписания укажите as: "user"`);
+    }
+  }
+  const schedules = Object.entries(m.schedules ?? {}).sort(([a], [b]) => (a < b ? -1 : 1));
+  for (const [name, { run = "" }] of schedules) {
+    if (needs(run))
+      out.push(`расписание ${name}: функции ${run} нужен сотрудник (${needs(run)}), а расписание из кода идёт от бота. Личное расписание создаёт ctx.scheduler.create({ as: "user" })`);
+  }
+  /** Почему функция работает без сотрудника, пусто, если её запускает только он сам. */
+  const background = (fn: string) => {
+    const { kind } = functions[fn]!;
+    if (kind === "webhook") return "вебхук";
+    if (kind === "pachcaEvent") return "событие Пачки";
+    if (kind === "widget") return "показ виджета";
+    const schedule = schedules.find(([, s]) => s.run === fn);
+    if (schedule) return `расписание ${schedule[0]}`;
+    const by = (["bot", "user"] as const).flatMap((side) => names.filter((n) => functions[n]!.queue?.[side].includes(fn)));
+    // Функция, которая ставит и саму себя: полезнее назвать ту, что запустила цепочку
+    if (by.length) return `задание, его ставит ${by.find((n) => n !== fn) ?? fn}`;
+    return kind === "job" || kind === "internalAction" ? "задание" : "";
+  };
+  for (const entry of names) {
+    const why = background(entry);
+    if (!why) continue;
+    const seen = new Set([entry]);
+    const walk = (from: string, path: readonly string[]) => {
+      const { queue } = functions[from]!;
+      if (queue?.user.length) {
+        const via = path.length ? ` через ${path.map((p) => `\`${p}\``).join(" → ")}` : "";
+        out.push(`${entry} (${why})${via} создаёт расписание ${sorted(queue.user).join(", ")} от имени сотрудника: в фоне сотрудника нет. Создавайте его из функции, которую вызывает экран или API`);
+      }
+      for (const c of sync(from)) {
+        // Поставленная в очередь функция сама фоновая точка входа, её ошибка своя
+        if (seen.has(c) || queue?.bot.includes(c) || queue?.user.includes(c)) continue;
+        // Открытая функция в calls виджета это его кнопка: её нажимает сам сотрудник
+        if (functions[from]!.kind === "widget" && PUBLIC.has(functions[c]!.kind)) continue;
+        seen.add(c);
+        walk(c, [...path, c]);
+      }
+    };
+    walk(entry, []);
+  }
+  return out;
+}
+
+/** Нужна ли база: есть таблицы схемы, вебхуки, события Пачки или расписания. */
+export function builtDb(functions: BuiltFunctions, tables: readonly string[], schedules: BuiltApp["schedules"] = {}): boolean {
+  return tables.some((t) => !t.startsWith("_")) || Object.keys(schedules).length > 0 || Object.values(functions).some((f) => f.kind === "webhook" || f.kind === "pachcaEvent");
 }

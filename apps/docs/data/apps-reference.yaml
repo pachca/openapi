@@ -22,9 +22,9 @@ commands:
     flagText:
       mode: 'Режим: сборка экранов с `.env.<режим>`. Без флага `production`'
   ship:
-    usage: npx pachca-app ship [--mode <режим>]
+    usage: npx pachca-app ship [--mode <режим>] [--html <файл>] [--json]
     text: Проверяет, собирает и загружает версию. В первый раз создаёт приложение
-    flags: [mode, name, approve-consent-screen, force, app, profile]
+    flags: [mode, name, approve-consent-screen, html, json, force, app, profile]
     flagText:
       name: 'Название нового приложения. Без флага берётся `pachca.name` из `package.json` или имя папки'
   pull:
@@ -74,7 +74,9 @@ flags:
   profile: Профиль CLI Пачки, от имени которого выполняется команда
   'n': Сколько записей показать, от 1 до 200. Без флага 50
   follow: Ждать новых записей
-  approve-consent-screen: Хэш списка прав из отказа `ship`. Человек увидел список и согласился
+  approve-consent-screen: 'Согласие человека на список прав, который напечатал `ship`. Значение берут из его вывода, это id приложения и хэш списка. Для другого приложения и другого списка не действует'
+  html: Записать список, который ждёт согласия, одной страницей для человека. Файл `.html` вне `public`, `src` и `server`
+  json: Напечатать в stdout отчёт в JSON вместо id приложения. Вопросов в терминале не задаёт
   basic: Кодировать пару `логин:пароль` в Base64 для Basic Auth
   force: Загрузить поверх версии из другой папки. Чужие изменения пропадут
   shots: 'Снимки PNG и отчёт в папку `.preview` вместо сервера, затем выход'
@@ -98,7 +100,8 @@ flagValues:
   client-id: id
   profile: профиль
   'n': число
-  approve-consent-screen: хэш
+  approve-consent-screen: согласие
+  html: файл
   view: виды
   port: порт
   space-color: 'о,н,с'
@@ -210,7 +213,8 @@ builders:
       who: Другая функция или расписание,
       text: 'Записать данные из действия, задания, вебхука или события',
     }
-  internalAction: { who: Расписание, text: Отложенная работа с сетью или API Пачки }
+  internalAction:
+    { who: Расписание, text: 'Работа с сетью или API Пачки позже, от бота или от имени сотрудника' }
   webhook: { who: Внешний сервис, text: Принять запрос внешнего сервиса }
   pachcaEvent: { who: Пачка, text: 'Ответить на сообщение, нажатие кнопки или отправку формы' }
   widget:
@@ -218,13 +222,15 @@ builders:
       who: 'Чат с сообщением или экран приложения',
       text: 'Показать блоки в сообщении чата тому, кто смотрит',
     }
+  cron: { who: Платформа в назначенное время, text: 'Запускать другую функцию по расписанию' }
 
 ctx:
   app: 'Приложение: `id` и `url`'
   actor: 'Сотрудник: `id`, `role`, `audiences` и `via`'
   db: База приложения
   files: Файлы приложения
-  scheduler: Задания по расписанию
+  scheduler: Задания и расписания
+  run: 'Запуск из очереди или по расписанию, `null` при вызове с экрана и через внешний API'
   fetch: Запрос к внешнему сервису
   pachca.bot: API Пачки от бота приложения
   pachca.user: API Пачки от имени сотрудника
@@ -241,10 +247,10 @@ jobStates:
   running: Выполняется. Отменить нельзя
   success: Закончилось, результат в `result`
   failed: Закончилось ошибкой, код и текст в `error`
-  canceled: Отменено до начала
+  canceled: Отменено до начала. У расписания так записан и пропущенный срок
 
 logKinds:
-  function: 'Упавшие задания, вебхуки и события, ответы 400 и выше на запросы к адресу приложения'
+  function: 'Упавшие задания, вебхуки, события и запуски по расписанию, пропущенные сроки расписаний, ответы 400 и выше на запросы к адресу приложения'
   fetch: Запросы `ctx.fetch` к внешним сервисам
   pachca: Вызовы API Пачки через `ctx.pachca`
   webhook: Принятые и отклонённые вебхуки
@@ -269,7 +275,11 @@ errors:
           todo: 'Исправить вызов, поле названо в тексте ошибки',
         }
       invalid_result:
-        { status: 500, when: Результат не подходит под `returns`, todo: Исправить функцию }
+        {
+          status: 500,
+          when: 'Результат не подходит под `returns` или больше 1 МБ',
+          todo: 'Исправить функцию, большой список отдавать частями',
+        }
       unknown_function:
         {
           status: 404,
@@ -542,7 +552,70 @@ errors:
           when: 'Выполнение прервалось, работа могла успеть выполниться',
           todo: 'Проверить, что успело выполниться, и поставить заново',
         }
+      consent_required:
+        {
+          when: Сотрудник отозвал права приложения или не подтвердил новые,
+          todo: 'Попросить его открыть приложение и согласиться, затем запустить заново',
+          source: platform,
+        }
+      user_required:
+        {
+          when: 'Функции понадобился сотрудник, а запуск поставлен от бота',
+          todo: 'Запускать `job` с экрана или создать расписание с `as: "user"`',
+          source: platform,
+        }
+      stopped:
+        {
+          when: Сотрудник остановил запуск в личных настройках Пачки,
+          todo: 'Проверить, что успело выполниться. Сам запуск не повторится',
+          source: platform,
+        }
       start_failed: { when: Запуск не дошёл до платформы, todo: Повторить, source: client }
+  schedule:
+    title: Расписание
+    codes:
+      bad_schedule:
+        {
+          status: 400,
+          when: 'Не подходит выражение, часовой пояс, интервал, имя или название. У `resume` это ещё расписание, функции которого нет в версии или не подходят аргументы',
+          todo: 'Исправить то, что названо в тексте ошибки',
+        }
+      schedule_exists:
+        {
+          status: 409,
+          when: 'Имя занято расписанием с другой функцией, аргументами или временем. У расписаний от бота и у личных имена отдельные, одно и то же имя им не мешает',
+          todo: 'Найти его в `_schedules` по индексу `by_name` и изменить через `update`',
+        }
+      schedule_in_code:
+        {
+          status: 409,
+          when: '`update` или `remove` у расписания, которое объявлено через `cron`',
+          todo: 'Изменить его в коде. Остановить можно через `pause`',
+        }
+      schedule_limit:
+        {
+          status: 422,
+          when: 'Расписаний или их запусков в час больше предела. Для личных он считается на сотрудника и на приложение',
+          todo: Удалить лишние или запускать реже,
+        }
+      user_required:
+        {
+          status: 403,
+          when: 'Личное расписание создаёт, меняет или возобновляет не сам сотрудник. Или функции нужен сотрудник, а расписание от бота',
+          todo: 'Вызвать из функции, которую сотрудник запустил с экрана или через API, и указать `as: "user"`',
+        }
+      disabled_by_user:
+        {
+          status: 403,
+          when: Сотрудник отключил это расписание в личных настройках Пачки,
+          todo: 'Сказать ему, что включить можно там же. Приложение его не включит',
+        }
+      consent_required:
+        {
+          status: 403,
+          when: Сотрудник не подтвердил права приложения или отозвал их,
+          todo: 'Ничего: Пачка сама покажет сотруднику экран согласия',
+        }
   pachca:
     title: API Пачки в коде
     hideStatus: true
@@ -567,8 +640,8 @@ errors:
         }
       no_user:
         {
-          when: 'Действие по расписанию обратилось к `ctx.pachca.user`',
-          todo: 'Вызвать через `ctx.pachca.bot`',
+          when: 'Функция работает от бота, а обратилась к `ctx.pachca.user`',
+          todo: 'Вызвать через `ctx.pachca.bot` или запускать от имени сотрудника',
           source: platform,
         }
   fetch:
@@ -617,7 +690,7 @@ errors:
       manifest_invalid:
         {
           status: 422,
-          when: 'Объявления функций, подключения, коннекторы, `browser.ts` или `device.ts`',
+          when: 'Объявления функций, расписания, подключения, коннекторы, `browser.ts` или `device.ts`',
           todo: 'Исправить объявления и проверить `npx pachca-app check`',
         }
       artifact_invalid:
@@ -781,6 +854,11 @@ exports:
         OrderedQuery,
         IndexRange,
         Scheduler,
+        ScheduleTime,
+        OnceTime,
+        RunAs,
+        MissedRuns,
+        ScheduledRun,
         FilesReader,
         FilesWriter,
         FileMetadata,
@@ -880,12 +958,14 @@ exports:
       PachcaClient: типы ctx.pachca
       PachcaOp: типы ctx.pachca
       ScopeOf: типы ctx.pachca
+      CronDef: значение cron(), пишут через cron
       Connection: значение connection(), пишут через connection
       Connector: значение connector(), пишут через connector
       CtxDecl: типы Ctx, пишут через Ctx
       BaseCtx: части ctx, их собирает FnCtx
       DbCtx: части ctx, их собирает FnCtx
       FilesCtx: части ctx, их собирает FnCtx
+      RunCtx: части ctx, их собирает FnCtx
       CallsCtx: части ctx, их собирает FnCtx
       FetchCtx: части ctx, их собирает FnCtx
       PachcaCtx: части ctx, их собирает FnCtx
@@ -932,6 +1012,46 @@ signatures:
   FileImage:
     { code: '<FileImage src={адрес из ctx.files.url} {...свойства img} />', of: 'ee48755d' }
   pending: { code: 'const pending: Pending', of: 'e3b0c442' }
+  Scheduler:
+    code: |-
+      interface Scheduler {
+        runAfter(delayMs: number, ref: функция, args: аргументы): Promise<Id<"_scheduled">>
+        runAt(timestampMs: number, ref: функция, args: аргументы): Promise<Id<"_scheduled">>
+        cancel(id: Id<"_scheduled">): Promise<boolean>
+
+        create(schedule: {
+          name: string
+          title?: string
+          as: RunAs
+          run: функция
+          args: аргументы
+          missed?: MissedRuns
+        } & (ScheduleTime | OnceTime)): Promise<Id<"_schedules">>
+        // время целиком, as и args вместе с run, title: null убирает название
+        update(id: Id<"_schedules">, changes: {
+          title?: string | null
+          as?: RunAs
+          run?: функция
+          args?: аргументы
+          missed?: MissedRuns
+        } & (ScheduleTime | OnceTime | {})): Promise<boolean>
+        pause(id: Id<"_schedules">): Promise<boolean>
+        resume(id: Id<"_schedules">): Promise<boolean>
+        remove(id: Id<"_schedules">): Promise<boolean>
+      }
+    of: 'e7c28479'
+  ScheduleTime:
+    code: |-
+      type ScheduleTime =
+        | { cron: string; timezone: string }
+        | { every: { minutes: number } | { hours: number } }
+    of: '577a84cd'
+  OnceTime:
+    code: |-
+      type OnceTime =
+        | { at: number }
+        | { after: { minutes: number } | { hours: number } }
+    of: '1bbbed1c'
   Plain:
     code: |-
       // T, где Id<"таблица"> и JobId это number, а FileId это string

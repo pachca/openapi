@@ -242,16 +242,40 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
     if (!calls.has(n)) throw undeclared(name, `функции ${n || "без имени"}`, `calls: ["${n}"]`);
     return Object.freeze({ _name: n });
   };
+  // Запуск из очереди. Виджет рисуют на просмотр, очереди у него нет
+  if (!QUERY_KINDS.has(def.kind ?? "")) ctx.run = (def.kind !== "widget" && raw.run) || null;
   // Планировщик платформа даёт мутациям и действиям: постановка и отмена только заданий функций из calls (чью функцию
-  // отменяет id, видно только платформе, она и отказывает)
+  // отменяет id, видно только платформе, она и отказывает). Так же и с расписаниями
   if (raw.scheduler && !QUERY_KINDS.has(def.kind ?? "")) {
     const s = raw.scheduler;
+    const manage = (what: string) => {
+      if (!calls.size) throw undeclared(name, what, "в calls функцию расписания");
+    };
     ctx.scheduler = {
       runAfter: (ms: number, ref: unknown, a: unknown) => s.runAfter(ms, named(ref), a),
       runAt: (at: number, ref: unknown, a: unknown) => s.runAt(at, named(ref), a),
       cancel: (id: unknown) => {
         if (!calls.size) throw undeclared(name, "отмены задания", "в calls функцию задания");
         return s.cancel(id);
+      },
+      create: (schedule: { run?: unknown }) => s.create({ ...schedule, run: named(schedule?.run) }),
+      // `run` проверяется, только если он передан: расписание меняют и по одному времени
+      update: (id: unknown, changes: { run?: unknown }) => {
+        manage("изменения расписания");
+        const { run, ...rest } = changes ?? {};
+        return s.update(id, run === undefined ? rest : { ...rest, run: named(run) });
+      },
+      pause: (id: unknown) => {
+        manage("паузы расписания");
+        return s.pause(id);
+      },
+      resume: (id: unknown) => {
+        manage("возобновления расписания");
+        return s.resume(id);
+      },
+      remove: (id: unknown) => {
+        manage("удаления расписания");
+        return s.remove(id);
       },
     };
   }

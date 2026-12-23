@@ -1,0 +1,89 @@
+import { describe, expect, test } from 'vitest';
+import { consentPage, type ConsentPage } from '../src/cli/consent-page.ts';
+
+const first: ConsentPage = {
+  name: 'Заявки <script>alert(1)</script>',
+  app: 'k3x9q2m7a1bz',
+  mode: 'production',
+  first: true,
+  at: new Date('2026-12-02T09:30:00Z'),
+  items: [
+    { kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create' },
+    { kind: 'net', text: 'Запросы на api.crm.ru', scope: 'api.crm.ru' },
+    { kind: 'warn', text: 'Читает переписку и ходит во внешнюю сеть' },
+  ],
+  entries: [
+    { fn: 'requests.add', kind: 'mutation', rights: { callers: ['ui', 'api'], write: ['requests'] } },
+    { fn: 'requests.onClick', kind: 'pachcaEvent', rights: { callers: ['event:button.click'], bot: ['messages:create'] } },
+  ],
+  diff: [
+    { fn: 'requests.add', status: 'added', added: { callers: ['ui', 'api'], write: ['requests'] } },
+    { fn: 'requests.onClick', status: 'added', added: { callers: ['event:button.click'], bot: ['messages:create'] } },
+  ],
+  migrations: ['Таблица requests создана'],
+  docs: { 'requests.add': 'Создаёт заявку & зовёт "согласующего"' },
+  command: "npx pachca-app ship --approve-consent-screen k3x9q2m7a1bz:f6c09adba0c0ef89 --name 'Мои заявки'",
+};
+const count = (html: string, part: string) => html.split(part).length - 1;
+
+describe('страница согласия', () => {
+  test('первая загрузка: права, точки входа, база и команда', () => {
+    const html = consentPage(first);
+    for (const text of [
+      'Отправка сообщений <code>messages:create</code>', 'Запросы на api.crm.ru</li>', 'обратите внимание',
+      '<code>requests.add</code> <span class="kind">мутация</span>', '<dt>запускает</dt><dd>экран, API</dd>', '<dt>пишет</dt><dd>requests</dd>', 'событие button.click',
+      'Таблица requests создана', 'рабочее приложение', '--approve-consent-screen k3x9q2m7a1bz:f6c09adba0c0ef89',
+    ]) expect(html).toContain(text);
+    // страницу из CI читают в другом поясе
+    expect(html).toMatch(/<dt>составлен<\/dt><dd>2 декабря 2026 г\..* (UTC|GMT)[^<]*<\/dd>/);
+    // хэш прав схему базы не включает
+    expect(html).toContain('Изменения базы и код команда второй раз не сверяет');
+    // сравнивать не с чем: ни пометок, ни второго списка тех же точек входа
+    expect(html).not.toContain('class="mark new"');
+    expect(html).not.toContain('<details>');
+  });
+
+  test('тексты приложения не становятся разметкой', () => {
+    const html = consentPage(first);
+    expect(html).not.toContain('<script');
+    expect(html).toContain('Заявки &#60;script&#62;');
+    expect(html).toContain('Создаёт заявку &#38; зовёт &#34;согласующего&#34;');
+    expect(html).toContain('--name &#39;Мои заявки&#39;');
+  });
+
+  test('один файл без внешних запросов, светлая и тёмная тема', () => {
+    const html = consentPage(first);
+    expect(html).toContain("default-src 'none'; style-src 'unsafe-inline'");
+    expect(html).not.toMatch(/https?:|src=|href=|url\(|@import/);
+    expect(html).toContain('color-scheme: light dark');
+    expect(html).toContain('@media (prefers-color-scheme: dark)');
+  });
+
+  test('обновление копии: что добавилось и убралось, все точки входа отдельным списком', () => {
+    const html = consentPage({
+      ...first,
+      mode: 'staging',
+      first: false,
+      items: [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: true }, { kind: 'user', text: 'Список чатов', scope: 'chats:read', removed: true }],
+      diff: [
+        { fn: 'requests.add', status: 'changed', added: { fetch: ['api.crm.ru'] }, removed: { fetch: ['old.crm.ru'] } },
+        { fn: 'requests.old', status: 'removed', removed: { callers: ['ui'] } },
+      ],
+      migrations: [],
+    });
+    expect(html).toContain('копия staging');
+    expect(html).toContain('<span class="mark new">новое</span>');
+    expect(html).toContain('<span class="mark gone">убрано</span>');
+    expect(html).toContain('Добавлено</p><dl><div><dt>сеть</dt><dd>api.crm.ru</dd></div></dl><p class="part">Убрано</p><dl><div><dt>сеть</dt><dd>old.crm.ru</dd></div></dl>');
+    expect(html).toContain('<code>requests.old</code> <span class="mark gone">убрана</span>');
+    expect(html).toContain('<summary>Все точки входа: 2</summary>');
+    expect(count(html, 'Без изменений.')).toBe(1);
+  });
+
+  test('права прежние; Пачка не прислала точки входа и базу: разделов нет', () => {
+    const html = consentPage({ ...first, first: false, entries: undefined, diff: undefined, migrations: undefined });
+    expect(html).toContain('Права прежние, изменилось другое.');
+    expect(html).not.toContain('Точки входа');
+    expect(html).not.toContain('<h2>База</h2>');
+  });
+});

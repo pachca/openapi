@@ -1,27 +1,14 @@
-import { AppError, v, type Doc } from "@pachca/app-sdk/server";
+import { AppError, v, type Actor } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalAction, internalMutation, mutation, query, type Ctx } from "../_generated/server";
-import type schema from "../schema";
-import { nextRunAt } from "./lib/time";
+import { cron, internalAction, mutation, query } from "../_generated/server";
 
-async function plan(ctx: Ctx<{ db: { write: ["digests"] }; calls: ["digest.tick"] }>, digest: Doc<typeof schema, "digests">): Promise<void> {
-  // ставит следующий запуск и запоминает его номер
-  const at = nextRunAt(Date.now(), digest.hour, digest.timeZone);
-  const job = await ctx.scheduler.runAt(at, internal.digest.tick, { id: digest._id });
-  await ctx.db.patch("digests", digest._id, { job });
-}
-
-export const tick = internalMutation({
-  docs: "Запуск сводки по расписанию: ставит следующий запуск, потом отправку сводки",
-  db: { write: ["digests"] },
-  calls: ["digest.tick", "digest.post"],
-  args: { id: v.id("digests") },
-  handler: async (ctx, args): Promise<void> => {
-    const digest = await ctx.db.get("digests", args.id);
-    if (!digest) return; // сводку выключили или включили заново
-    await plan(ctx, digest); // сначала следующий запуск
-    await ctx.scheduler.runAfter(0, internal.digest.post, { chatId: digest.chatId }); // потом работа
-  },
+export const morning = cron({
+  docs: "Сводка напоминаний в чат отдела по будням в 9:00",
+  run: "digest.post",
+  args: { chatId: 198 },
+  as: "bot",
+  cron: "0 9 * * 1-5",
+  timezone: "Europe/Moscow",
 });
 
 export const post = internalAction({
@@ -31,72 +18,71 @@ export const post = internalAction({
   args: { chatId: v.number() },
   handler: async (ctx, args): Promise<void> => {
     const count = await ctx.runQuery(internal.reminders.unsent, {});
+    // день сводки по плановому времени и поясу расписания: сервер живёт по UTC, и запуск может начаться позже срока
+    const timeZone = ctx.run?.schedule?.timezone ?? "Europe/Moscow";
+    const day = new Date(ctx.run?.runAt ?? Date.now()).toLocaleDateString("ru", { timeZone, day: "numeric", month: "long" });
     await ctx.pachca.bot.messages.createMessage({
-      body: { message: { entityId: args.chatId, content: `Напоминаний впереди: ${count}\n${ctx.app.url}` } },
+      body: { message: { entityId: args.chatId, content: `Сводка на ${day}. Напоминаний впереди: ${count}\n${ctx.app.url}` } },
     });
   },
 });
 
-export const enable = action({
-  docs: "Включает ежедневную сводку в чат в указанный час по часовому поясу администратора. Включает администратор",
+function checkAdmin(actor: Actor | null) {
+  if (actor?.role !== "owner" && actor?.role !== "admin") {
+    throw new AppError("Сводки настраивает администратор", { code: "forbidden", status: 403 });
+  }
+}
+
+export const save = mutation({
+  docs: "Включает сводку в чат по будням или меняет её час. Доступно администратору",
   callers: { ui: true },
-  pachca: { bot: ["users:read"] },
-  calls: ["digest.start"],
-  args: { chatId: v.number(), hour: v.number() },
+  db: { read: ["_schedules"] },
+  calls: ["digest.post"],
+  args: { chatId: v.number(), hour: v.number(), timezone: v.string() },
   handler: async (ctx, args): Promise<void> => {
-    if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
-      throw new AppError("Сводку включает администратор", { code: "forbidden", status: 403 });
-    }
+    checkAdmin(ctx.actor);
     if (!Number.isInteger(args.hour) || args.hour < 0 || args.hour > 23) {
       throw new AppError("Час это целое число от 0 до 23", { code: "bad_hour" });
     }
-    const { data: user } = await ctx.pachca.bot.users.getUser({ path: { id: Number(ctx.actor.id) } });
-    const timeZone = user.timeZone ?? "Europe/Moscow"; // личный пояс не задан
-    await ctx.runMutation(internal.digest.start, { ...args, timeZone });
+    const name = `digest:${args.chatId}`; // одна сводка на чат
+    const time = { cron: `0 ${args.hour} * * 1-5`, timezone: args.timezone };
+    const old = await ctx.db
+      .query("_schedules")
+      .withIndex("by_name", (q) => q.eq("source", "app").eq("name", name))
+      .first();
+    if (old) await ctx.scheduler.update(old._id, time);
+    else await ctx.scheduler.create({ name, title: "Сводка в чат", as: "bot", run: internal.digest.post, args: { chatId: args.chatId }, ...time });
   },
 });
 
-export const start = internalMutation({
-  docs: "Заменяет прежнюю сводку новой и ставит её первый запуск",
-  db: { write: ["digests"] },
-  calls: ["digest.tick"],
-  args: { chatId: v.number(), hour: v.number(), timeZone: v.string() },
-  handler: async (ctx, args): Promise<void> => {
-    const old = await ctx.db.query("digests").first();
-    if (old?.job) await ctx.scheduler.cancel(old.job);
-    if (old) await ctx.db.delete("digests", old._id);
-    const id = await ctx.db.insert("digests", args);
-    const digest = await ctx.db.get("digests", id);
-    if (digest) await plan(ctx, digest);
-  },
-});
-
-export const disable = mutation({
-  docs: "Выключает ежедневную сводку и снимает её следующий запуск. Выключает администратор",
+export const list = query({
+  docs: "Расписания приложения и последний запуск каждого. Видит администратор",
   callers: { ui: true },
-  db: { write: ["digests"] },
-  calls: ["digest.tick"], // отменяет только задание функции из calls
+  db: { read: ["_schedules", "_scheduled"] },
   args: {},
   handler: async (ctx) => {
-    if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
-      throw new AppError("Сводку выключает администратор", { code: "forbidden", status: 403 });
-    }
-    const digest = await ctx.db.query("digests").first();
-    if (!digest) return;
-    if (digest.job) await ctx.scheduler.cancel(digest.job);
-    await ctx.db.delete("digests", digest._id);
+    checkAdmin(ctx.actor);
+    const schedules = await ctx.db.query("_schedules").collect();
+    return Promise.all(
+      schedules.map(async ({ _id, name, title, state, nextRunAt }) => {
+        const last = await ctx.db
+          .query("_scheduled")
+          .withIndex("by_schedule", (q) => q.eq("schedule", _id))
+          .order("desc")
+          .first();
+        return { _id, title: title ?? name, state, nextRunAt, failed: last?.state === "failed" ? last.error : undefined };
+      })
+    );
   },
 });
 
-/** Когда придёт следующая сводка. null: выключена или цепочка оборвалась, тогда её включают заново. */
-export const next = query({
-  docs: "Когда придёт следующая сводка, или null, если она выключена",
+export const setPaused = mutation({
+  docs: "Ставит расписание на паузу или возобновляет. Доступно администратору",
   callers: { ui: true },
-  db: { read: ["digests", "_scheduled"] },
-  args: {},
-  handler: async (ctx) => {
-    const digest = await ctx.db.query("digests").first();
-    const job = digest?.job ? await ctx.db.get("_scheduled", digest.job) : null;
-    return job?.state === "pending" ? job.runAt : null;
+  calls: ["digest.post"], // меняет только расписания функций из calls
+  args: { id: v.id("_schedules"), paused: v.boolean() },
+  handler: (ctx, args) => {
+    checkAdmin(ctx.actor);
+    return args.paused ? ctx.scheduler.pause(args.id) : ctx.scheduler.resume(args.id);
   },
 });

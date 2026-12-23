@@ -46,6 +46,16 @@
     "failed": "job_failed",
     "interrupted": "interrupted"
   },
+  "schedule": {
+    "_comment": "Отказы ctx.scheduler.create, update, pause, resume и remove, в коде функции это Error с полем code. bad_schedule: время, пояс, missed, имя или название не подходят, нет as, update меняет исполнителя, у resume нет функции расписания, не подходят его аргументы или единственный запуск уже прошёл. schedule_exists: имя занято расписанием с другими параметрами. schedule_in_code: расписание объявлено в коде (cron), update и remove его не меняют. schedule_limit: расписаний от бота больше 100 или они запускаются чаще 600 раз в час, личных у сотрудника больше 20 или чаще 60 раз в час, у приложения больше 1000 или чаще 3600 раз в час. user_required: функции нужен сотрудник, а её ставят от бота, либо личное расписание создаёт, меняет или возобновляет не сам сотрудник. consent_required: функции нужны права сотрудника в Пачке, а согласия нет. disabled_by_user: сотрудник отключил это расписание в личных настройках Пачки. user_required и consent_required бросают и runAfter с runAt, а запуск job от имени сотрудника отвечает consent_required. Коды строк _scheduled у запусков, которых не было: missed, overlap, paused, removed, stopped. Причина отказа ctx.pachca.user в запуске от бота no_user.",
+    "bad_schedule": 400,
+    "schedule_exists": 409,
+    "schedule_in_code": 409,
+    "schedule_limit": 422,
+    "user_required": 403,
+    "consent_required": 403,
+    "disabled_by_user": 403
+  },
   "pachca": {
     "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет скоупа в объявлении функции (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
     "scope_missing": 403,

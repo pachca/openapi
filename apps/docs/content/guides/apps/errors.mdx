@@ -107,6 +107,14 @@ related:
 
 Автоповтора нет ни у одного задания. Решите, безопасно ли запустить его снова.
 
+## Расписание
+
+Отказы `ctx.scheduler.create`, `update`, `pause`, `resume` и `remove`. Время и функцию расписания из кода проверяет `npx pachca-app check`.
+
+<AppRef id="errors:schedule" />
+
+Срок, который не запустился, лежит в таблице `_scheduled` с состоянием `canceled`. В `errorCode` причина: `overlap`, `missed`, `paused`, `removed` или `stopped`. Что значит каждая, сказано в разделе [Что бывает с запусками](/guides/apps/jobs#chto-byvaet-s-zapuskami).
+
 ## API Пачки
 
 Эти коды видны только в функции, в поле `code` пойманной ошибки. Это отказы SDK до запроса и отказы платформы, класса `PachcaError` у них нет. Коды самой Пачки приходят в `PachcaError`, их список на странице [Ошибки API](/api/errors).

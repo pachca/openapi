@@ -11,14 +11,6 @@ export default defineSchema({
   })
     .index("by_owner", ["owner", "at"])
     .index("by_sent", ["sent"]),
-  // #region digests
-  digests: defineTable({
-    chatId: v.number(),
-    hour: v.number(),
-    timeZone: v.string(),
-    job: v.optional(v.id("_scheduled")),
-  }),
-  // #endregion
   // #region reports
   reports: defineTable({
     owner: v.string(),

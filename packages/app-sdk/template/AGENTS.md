@@ -403,15 +403,18 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   `function_error`, 500 и текст как есть, тайное в него не кладите. Компоненты покажут вместо него общую фразу.
 - Данные и действия другого приложения Пачки берите вызовом его функции, а не копией и не `ctx.fetch`. Его автор открывает функцию
   полем `callers: { api: true }`, вы записываете контракт: `npx pachca-app use <id> --as reports` (id из ссылки на приложение, файл
-  `apps/reports.json`), объявляете функцию в `apps` и зовёте одним выражением, имя строкой:
+  `apps/reports.json` и переменная `reports` в `_generated/apps`), объявляете функцию в `apps` и зовёте одним выражением:
   ```ts
-  const { total } = await ctx.apps("reports").user.sales.month({ month });
-  await ctx.apps("reports").bot.sales.refresh({ day }, { idempotencyKey: `sales:${day}` });
+  import { reports } from "../_generated/apps";
+  // apps: { reports: { user: ["sales.month"], bot: ["sales.refresh"] } } в объявлении функции
+  const { total } = await ctx.apps(reports).user.sales.month({ month });
+  await ctx.apps(reports).bot.sales.refresh({ day }, { idempotencyKey: `sales:${day}` });
   ```
   `user` от имени сотрудника, который вызвал действие, `bot` от бота вашего приложения. Права проверяет то приложение на каждом вызове:
   сотруднику или боту должны быть открыты оно само и аудитории функции. Боту доступ дают поимённо: когда вызов объявлен и версия
   загружена, `npx pachca-app use` печатает для функций бота готовые команды `pachca apps update-access` и `update-audience`, выполняйте
-  их только с согласия человека. `job` возвращает номер задания, результат остаётся в том приложении. Отказ это `AppCallError` из `@pachca/app-sdk/server` (`code`, `status`, `app`, `fn`, `appUrl`), непойманный станет
+  их только с согласия человека. Первая загрузка о закрытом боту доступе предупреждает, со второй `ship` версию не загружает (код 6).
+  `job` возвращает номер задания, результат остаётся в том приложении. Отказ это `AppCallError` из `@pachca/app-sdk/server` (`code`, `status`, `app`, `fn`, `appUrl`), непойманный станет
   `function_error`. Со стороной `user` ваше приложение просит согласие у каждого сотрудника, как с `pachca: { user }`. При `consent_required` верните экрану `appUrl` и покажите `<Button href={url}>`: сотрудник откроет то приложение и
   разрешит. `timeout` и `app_unavailable`: исход неизвестен, `unavailable` и `rate_limited`: функция не запускалась. Повтор изменения
   делайте с тем же `idempotencyKey`, он действует 10 минут, а «раз в день» обеспечивает само вызываемое приложение своей записью.

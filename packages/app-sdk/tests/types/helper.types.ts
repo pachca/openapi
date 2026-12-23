@@ -14,6 +14,8 @@ type Apps = {
   };
   crm: { "deals.count": { args: { stage?: string }; returns: number } };
 };
+const metabase = { kind: "app", name: "metabase" } as const;
+const crm = { kind: "app", name: "crm" } as const;
 type Ctx<D extends CtxDecl & { calls?: readonly Names[]; apps?: AppsDeclOf<Apps> }> = HelperCtx<typeof schema, PachcaApi, D, Apps>;
 const { query, mutation, action, internalAction, job, webhook, pachcaEvent } = createFunctions<typeof schema, PachcaApi, Names, Apps>();
 
@@ -95,34 +97,36 @@ export const otherHost = action({
   },
 });
 
-// Функции других приложений: `ctx.apps(имя).сторона.модуль.функция(…)` по объявлению `apps`
+// Функции других приложений: `ctx.apps(приложение).сторона.модуль.функция(…)` по объявлению `apps`
 declare function runsReport(ctx: Ctx<{ apps: { metabase: { user: ["reports.sql"] } } }>): void;
 declare function countsDeals(ctx: Ctx<{ apps: { crm: { bot: ["deals.count"] } } }>): void;
 
 export const otherApps = action({
   docs: "x", callers: { ui: true }, apps: { metabase: { user: ["reports.sql", "reports.saved"], bot: ["reports.refresh"] }, crm: { bot: ["deals.count"] } }, args: {},
   handler: async (ctx) => {
-    const { rows } = await ctx.apps("metabase").user.reports.sql({ question: "Продажи" }, { idempotencyKey: "k-1" });
+    const { rows } = await ctx.apps(metabase).user.reports.sql({ question: "Продажи" }, { idempotencyKey: "k-1" });
     const total: number = rows;
-    const saved: string[] = await ctx.apps("metabase").user.reports.saved({});
+    const saved: string[] = await ctx.apps(metabase).user.reports.saved({});
     // Задание другого приложения возвращает свой номер
-    const id: number = await ctx.apps("metabase").bot.reports.refresh({ day: "2026-12-02" });
-    const deals: number = await ctx.apps("crm").bot.deals.count({});
+    const id: number = await ctx.apps(metabase).bot.reports.refresh({ day: "2026-12-02" });
+    const deals: number = await ctx.apps(crm).bot.deals.count({});
     // Хелпер, которому нужна часть объявленного, берёт тот же ctx
     runsReport(ctx);
     countsDeals(ctx);
     // @ts-expect-error аргумент не того типа
-    await ctx.apps("metabase").user.reports.sql({ question: 1 });
+    await ctx.apps(metabase).user.reports.sql({ question: 1 });
     // @ts-expect-error нет обязательного аргумента
-    await ctx.apps("metabase").user.reports.sql({});
+    await ctx.apps(metabase).user.reports.sql({});
     // @ts-expect-error функция объявлена только от имени сотрудника
-    await ctx.apps("metabase").bot.reports.sql({ question: "Продажи" });
+    await ctx.apps(metabase).bot.reports.sql({ question: "Продажи" });
     // @ts-expect-error стороны user у crm в объявлении нет
-    await ctx.apps("crm").user.deals.count({});
+    await ctx.apps(crm).user.deals.count({});
     // @ts-expect-error такого приложения в объявлении нет
-    ctx.apps("sales");
+    ctx.apps({ kind: "app", name: "sales" });
+    // @ts-expect-error приложение это переменная из _generated/apps, а не строка
+    ctx.apps("metabase");
     // @ts-expect-error ключ повтора это строка
-    await ctx.apps("metabase").user.reports.saved({}, { idempotencyKey: 1 });
+    await ctx.apps(metabase).user.reports.saved({}, { idempotencyKey: 1 });
     return total + saved.length + id + deals;
   },
 });
@@ -139,7 +143,7 @@ export const noApps = action({
   docs: "x", callers: { ui: true }, args: {},
   handler: async (ctx) => {
     // @ts-expect-error без apps в объявлении ctx.apps нет
-    ctx.apps("metabase");
+    ctx.apps(metabase);
   },
 });
 // @ts-expect-error приложения нет среди контрактов apps/*.json
@@ -155,14 +159,14 @@ mutation({ docs: "x", callers: { ui: true }, apps: { metabase: { bot: ["reports.
 export const nightly = internalAction({
   docs: "x", apps: { metabase: { bot: ["reports.refresh"] } }, args: {},
   handler: async (ctx): Promise<void> => {
-    await ctx.apps("metabase").bot.reports.refresh({ day: "2026-12-02" });
+    await ctx.apps(metabase).bot.reports.refresh({ day: "2026-12-02" });
     // @ts-expect-error стороны user в фоне нет
-    ctx.apps("metabase").user;
+    ctx.apps(metabase).user;
   },
 });
-export const jobApps = job({ docs: "x", callers: { ui: true }, apps: { crm: { bot: ["deals.count"] } }, args: {}, handler: async (ctx) => ctx.apps("crm").bot.deals.count({ stage: "new" }) });
-export const hookApps = webhook({ docs: "x", allow: ["10.0.0.0/8"], apps: { crm: { bot: ["deals.count"] } }, handler: async (ctx): Promise<void> => void (await ctx.apps("crm").bot.deals.count({})) });
-export const eventApps = pachcaEvent("message.new", { docs: "x", apps: { crm: { bot: ["deals.count"] } }, handler: async (ctx): Promise<void> => void (await ctx.apps("crm").bot.deals.count({})) });
+export const jobApps = job({ docs: "x", callers: { ui: true }, apps: { crm: { bot: ["deals.count"] } }, args: {}, handler: async (ctx) => ctx.apps(crm).bot.deals.count({ stage: "new" }) });
+export const hookApps = webhook({ docs: "x", allow: ["10.0.0.0/8"], apps: { crm: { bot: ["deals.count"] } }, handler: async (ctx): Promise<void> => void (await ctx.apps(crm).bot.deals.count({})) });
+export const eventApps = pachcaEvent("message.new", { docs: "x", apps: { crm: { bot: ["deals.count"] } }, handler: async (ctx): Promise<void> => void (await ctx.apps(crm).bot.deals.count({})) });
 // @ts-expect-error у внутреннего действия нет сотрудника
 internalAction({ docs: "x", apps: { metabase: { user: ["reports.sql"] } }, args: {}, handler: async () => {} });
 // @ts-expect-error у задания нет сотрудника

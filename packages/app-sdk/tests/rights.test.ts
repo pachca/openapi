@@ -150,7 +150,7 @@ async function access(ctx: any, a: Access): Promise<unknown> {
   }
   if ('apps' in a) {
     const [module, name] = a.fn.split('.') as [string, string];
-    return ctx.apps(a.apps)[a.side][module][name]({});
+    return ctx.apps({ kind: 'app', name: a.apps })[a.side][module][name]({});
   }
   if ('fetch' in a) return ctx.fetch(a.fetch);
   if ('run' in a && a.run === 'cancel') return ctx.scheduler.cancel(1);
@@ -256,7 +256,7 @@ function tsAccess(a: Access): string {
     return `${call}({} as PachcaApi[${JSON.stringify(s)}][${JSON.stringify(m)}]["_args"])`;
   }
   // Аргументы проверяют типы контракта (tests/types/helper.types.ts), здесь только право на вызов
-  if ('apps' in a) return `ctx.apps(${JSON.stringify(a.apps)}).${a.side}.${a.fn}({} as never)`;
+  if ('apps' in a) return `ctx.apps(${a.apps}).${a.side}.${a.fn}({} as never)`;
   if ('fetch' in a) return `ctx.fetch(${JSON.stringify(a.fetch)})`;
   if ('run' in a && a.run === 'cancel') return 'ctx.scheduler.cancel(1 as Id<"_scheduled">)';
   if ('run' in a) {

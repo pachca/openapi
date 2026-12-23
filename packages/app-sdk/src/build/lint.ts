@@ -202,6 +202,7 @@ interface FileLint {
 
 const GENERATED_SERVER = /(^|\/)_generated\/server(\.\w+)?$/;
 const GENERATED_API = /(^|\/)_generated\/api(\.\w+)?$/;
+const GENERATED_APPS = /(^|\/)_generated\/apps(\.\w+)?$/;
 
 function lintFile(rel: string, program: Node, code: string): FileLint {
   const problems: string[] = [];
@@ -220,6 +221,8 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   const importedVars = new Map<string, { imported: string; from: string }>();
   const imported: Imported[] = [];
   const apiVars = new Set<string>();
+  /** Другие приложения из `_generated/apps`: имя в файле и имя привязки. */
+  const appVars = new Map<string, string>();
   for (const s of program.body as Node[]) {
     // Строители только из _generated/server: реэкспорт прячет от сборки, какое объявление чьё
     if ((s.type === 'ExportNamedDeclaration' || s.type === 'ExportAllDeclaration') && s.source && GENERATED_SERVER.test(String(s.source.value)))
@@ -233,6 +236,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       if (sp.type !== 'ImportSpecifier') continue;
       const imported = sp.imported.name ?? sp.imported.value;
       if (GENERATED_API.test(from) && imported === 'api') apiVars.add(sp.local.name);
+      if (GENERATED_APPS.test(from)) appVars.set(sp.local.name, imported);
       if (server && BUILDERS.has(imported)) builders.set(sp.local.name, imported);
       else if (from === '@pachca/app-sdk/server' && imported === 'connection') connectionFns.add(sp.local.name);
       else if (from === '@pachca/app-sdk/server' && imported === 'connector') connectorFns.add(sp.local.name);
@@ -410,9 +414,9 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       }
       const call = up?.type === 'CallExpression' && up.callee === top ? up : null;
       if (path[1] === 'apps') {
-        const used = path.length === 2 && call ? appCall(body, call) : null;
+        const used = path.length === 2 && call ? appCall(body, call, appVars) : null;
         if (used) u.apps.add(used);
-        else problems.push(`${at(top)}: ${name}.apps вызывайте одним выражением до функции, имя приложения строкой: ${name}.apps("metabase").user.модуль.функция(…): так видно, какую функцию вызывает код`);
+        else problems.push(`${at(top)}: ${name}.apps вызывайте одним выражением до функции, приложение это переменная из _generated/apps: ${name}.apps(metabase).user.модуль.функция(…): так видно, какую функцию вызывает код`);
         return;
       }
       // Части ctx только вызываются как есть: значение ctx.db или ctx.pachca.bot.messages можно увести в any и звать что угодно
@@ -435,10 +439,11 @@ function parentOf(root: Node, target: Node): Node | null {
   return found;
 }
 
-/** Функция из `ctx.apps("имя").user.модуль.функция(…)` как `имя:сторона:модуль.функция`, `null`, если вызов записан иначе. */
-function appCall(root: Node, call: Node): string | null {
-  const app = bare(call.arguments[0]);
-  if (app?.type !== 'Literal' || typeof app.value !== 'string') return null;
+/** Функция из `ctx.apps(metabase).user.модуль.функция(…)` как `имя:сторона:модуль.функция`, `null`, если вызов записан иначе. */
+function appCall(root: Node, call: Node, appVars: ReadonlyMap<string, string>): string | null {
+  const arg = bare(call.arguments[0]);
+  const app = arg?.type === 'Identifier' ? appVars.get(arg.name) : undefined;
+  if (app === undefined) return null;
   const path: string[] = [];
   let top = call;
   let up = parentOf(root, top);
@@ -448,7 +453,7 @@ function appCall(root: Node, call: Node): string | null {
     up = parentOf(root, top);
   }
   const called = up?.type === 'CallExpression' && up.callee === top;
-  return called && path.length === 3 && (path[0] === 'user' || path[0] === 'bot') ? `${app.value}:${path[0]}:${path[1]}.${path[2]}` : null;
+  return called && path.length === 3 && (path[0] === 'user' || path[0] === 'bot') ? `${app}:${path[0]}:${path[1]}.${path[2]}` : null;
 }
 
 /** Имена функций в ссылке: `internal.модуль.функция` или выбор из таких ссылок (`a ? internal.m.f : internal.m.g`). */

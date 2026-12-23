@@ -1,4 +1,5 @@
 import { AppCallError, AppError, v } from "@pachca/app-sdk/server";
+import { reports } from "../_generated/apps";
 import { action } from "../_generated/server";
 
 export const month = action({
@@ -8,7 +9,7 @@ export const month = action({
   args: { month: v.string() },
   handler: async (ctx, { month }) => {
     try {
-      const sales = await ctx.apps("reports").user.sales.month({ month });
+      const sales = await ctx.apps(reports).user.sales.month({ month });
       return { sales, openUrl: null };
     } catch (e) {
       if (!(e instanceof AppCallError)) throw e;

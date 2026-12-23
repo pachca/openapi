@@ -1,9 +1,9 @@
-// Контракты других приложений (`apps/<имя>.json`): чтение, типы `_generated/apps.ts`, поле `apps` в `app.json` и сверка с
+// Контракты других приложений (`apps/<имя>.json`): чтение, переменные и типы `_generated/apps.ts`, поле `apps` в `app.json` и сверка с
 // функциями, которые приложение открывает сейчас. В сеть этот модуль не ходит: файлы пишет `pachca-app use`.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import type { BuiltApp, BuiltFunctions, BuiltOtherApp } from '../app.js';
+import { APP_NAME, APP_NAME_HINT, type BuiltApp, type BuiltFunctions, type BuiltOtherApp } from '../app.js';
 
 type Schema = Readonly<Record<string, unknown>>;
 
@@ -45,6 +45,18 @@ export const plainText = (text: unknown): string =>
     .replace(/[\s\p{Cc}\u202a-\u202e\u2066-\u2069]+/gu, ' ')
     .trim();
 
+/** Почему имя привязки не станет переменной в `_generated/apps.ts`. */
+export function bindingProblem(name: string): string | null {
+  if (!APP_NAME.test(name)) return APP_NAME_HINT;
+  try {
+    // Код только разбирается: список служебных слов знает сам JavaScript
+    new Function(`"use strict"; async () => { const ${name} = 0; }`);
+    return null;
+  } catch {
+    return `${name} это служебное слово JavaScript`;
+  }
+}
+
 function contractProblem(file: unknown): string | null {
   if (!isObject(file)) return 'не объект JSON';
   if (typeof file.id !== 'string') return 'нет id приложения';
@@ -74,7 +86,7 @@ export function readContracts(dir: string): Contracts {
       out.broken[name] = 'это не JSON';
       continue;
     }
-    const problem = contractProblem(file);
+    const problem = contractProblem(file) ?? bindingProblem(name);
     if (problem) out.broken[name] = problem;
     else out.valid[name] = file as unknown as AppContract;
   }
@@ -158,16 +170,24 @@ function tsType(schema: unknown): string {
   }
 }
 
-/** Текст `_generated/apps.ts` после заголовка: типы функций по привязкам. Чужие имена и описания попадают в него только строками и комментарием. */
+const comment = (text: unknown) => plainText(text).replaceAll('*/', '* /');
+
+/**
+ * Текст `_generated/apps.ts` после заголовка: типы функций и переменная каждой привязки. Чужие имена и описания попадают в него
+ * только строками и комментарием, имя переменной проверяет `readContracts`.
+ */
 export function contractTypes(contracts: Contracts): string {
   const apps = Object.entries(contracts.valid).map(([name, c]) => {
     const functions = Object.entries(c.functions).map(([fn, f]) => {
-      const docs = plainText(f.docs).replaceAll('*/', '* /');
+      const docs = comment(f.docs);
       return `${docs ? `    /** ${docs} */\n` : ''}    ${JSON.stringify(fn)}: { args: ${tsType(f.args)}; returns: ${f.kind === 'job' ? 'number' : tsType(f.returns)} };\n`;
     });
     return `  ${JSON.stringify(name)}: {\n${functions.join('')}  };\n`;
   });
-  return `/** Функции других приложений из apps/*.json: аргументы и то, что возвращает вызов (у job номер задания). */\nexport type Apps = {${apps.length ? `\n${apps.join('')}` : ''}};\n`;
+  const vars = Object.entries(contracts.valid).map(
+    ([name, c]) => `\n/** Приложение «${comment(c.name ?? name)}»: ctx.apps(${name}). */\nexport const ${name} = { kind: "app", name: ${JSON.stringify(name)} } as const;\n`,
+  );
+  return `/** Функции других приложений из apps/*.json: аргументы и то, что возвращает вызов (у job номер задания). */\nexport type Apps = {${apps.length ? `\n${apps.join('')}` : ''}};\n${vars.join('')}`;
 }
 
 const COMPARED: ReadonlySet<string> = new Set(['type', 'properties', 'required', 'additionalProperties', 'items', 'anyOf']);

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { APP_ID, APP_NAME, type BuiltFunctions } from '../app.js';
-import { compatible, contractId, FUNCTION_NAME, plainText, readContracts, usedFunctions, type AppContract, type ContractFunction } from '../build/apps.js';
+import { APP_ID, type BuiltFunctions } from '../app.js';
+import { bindingProblem, compatible, contractId, FUNCTION_NAME, plainText, readContracts, usedFunctions, type AppContract, type ContractFunction } from '../build/apps.js';
 import { declarations } from '../build/index.js';
 import type { AppFunctionContract } from '../generated/pachca.js';
 import { ApiError, call, resolveApi, type Api } from './api.js';
@@ -128,15 +128,14 @@ export function modeWarnings(dir: string, mode: string, functions: BuiltFunction
   });
 }
 
-/** Бот приложения папки. Нет, пока приложение не создано. */
-export async function ownBot(io: Io, a: Api, mode: string): Promise<number | undefined> {
-  const { id, pending } = target(io.cwd, a.url, { mode });
+/** Приложение папки. Нет, пока оно не создано. */
+async function ownApp(io: Io, a: Api, opts: { mode: string; app?: string }): Promise<OtherApp | undefined> {
+  const { id, pending } = target(io.cwd, a.url, opts);
   if (!id || pending) return undefined;
-  const app = await call<OtherApp>(io, a, 'GET', appPath(id)).catch((e: unknown) => {
+  return call<OtherApp>(io, a, 'GET', appPath(id)).catch((e: unknown) => {
     if (missing(e)) return undefined;
     throw e;
   });
-  return app?.bot_id ?? undefined;
 }
 
 const EMPLOYEES: Rule[] = [{ roles: ['owner', 'admin', 'user'] }];
@@ -178,24 +177,52 @@ export async function botAccess(io: Io, a: Api, id: string, bot: number, functio
   };
 }
 
-/** Предупреждения о доступе своего бота к функциям стороны `bot`. Загрузку не останавливают: доступ меняют без новой версии. */
-export async function botWarnings(io: Io, a: Api, mode: string, functions: BuiltFunctions, live: Verified['live']): Promise<string[]> {
-  const byBot = [...usedFunctions(functions, 'bot')].filter(([name, fns]) => fns.size && live.has(name)).sort(([x], [y]) => (x < y ? -1 : 1));
-  if (!byBot.length) return [];
+/** Функции стороны `bot` по привязкам, которые удалось сверить. */
+const calledByBot = (functions: BuiltFunctions, live: Verified['live']) =>
+  [...usedFunctions(functions, 'bot')].filter(([name, fns]) => fns.size && live.has(name)).sort(([x], [y]) => (x < y ? -1 : 1));
+
+/** Какие функции стороны `bot` закрыты боту `bot` и какие команды их откроют, по строке на привязку. */
+async function closedToBot(io: Io, a: Api, mode: string, bot: number, functions: BuiltFunctions, live: Verified['live']): Promise<string[]> {
   const { valid } = readContracts(io.cwd);
+  const out: string[] = [];
+  for (const [name, fns] of calledByBot(functions, live)) {
+    const { closed, commands } = await botAccess(io, a, contractId(valid[name]!, mode), bot, live.get(name)!.filter((f) => fns.has(f.fn)));
+    if (closed.length) out.push(`боту ${bot} не ${closed.length > 1 ? 'открыты' : 'открыта'} ${closed.join(', ')} (${name}), вызовы получат not_in_audience. Владелец или администратор выполняет:\n${commands.map((x) => `      ${x}`).join('\n')}`);
+  }
+  return out;
+}
+
+/** Предупреждения о доступе своего бота к функциям стороны `bot`: в `use` и после первой загрузки, до неё бота нет. */
+export async function botWarnings(io: Io, a: Api, opts: { mode: string; app?: string }, functions: BuiltFunctions, live: Verified['live']): Promise<string[]> {
+  if (!calledByBot(functions, live).length) return [];
   try {
-    const bot = await ownBot(io, a, mode);
-    if (bot === undefined) return ['доступ боту выдают после первой загрузки: npx pachca-app use покажет команду'];
-    const out: string[] = [];
-    for (const [name, fns] of byBot) {
-      const { closed, commands } = await botAccess(io, a, contractId(valid[name]!, mode), bot, live.get(name)!.filter((f) => fns.has(f.fn)));
-      if (closed.length) out.push(`боту ${bot} не ${closed.length > 1 ? 'открыты' : 'открыта'} ${closed.join(', ')} (${name}), вызовы получат not_in_audience. Владелец или администратор выполняет:\n${commands.map((x) => `      ${x}`).join('\n')}`);
-    }
-    return out;
+    const bot = (await ownApp(io, a, opts))?.bot_id;
+    if (!bot) return ['доступ боту выдают после первой загрузки: npx pachca-app use покажет команду'];
+    return await closedToBot(io, a, opts.mode, bot, functions, live);
   } catch (e) {
     if (!(e instanceof CliError || e instanceof ApiError)) throw e;
     return [`доступ бота к функциям других приложений не проверен: ${e.message}`];
   }
+}
+
+/**
+ * Со второй загрузки `ship` не загружает версию, пока функции стороны `bot` закрыты боту: код 6, нет ответа код 8. `false`: загрузка
+ * первая, бота ещё нет, доступ проверяют после неё (`botWarnings`).
+ */
+export async function requireBotAccess(io: Io, a: Api, opts: { mode: string; app?: string }, functions: BuiltFunctions, live: Verified['live'], log: (m: string) => void, same: string): Promise<boolean> {
+  if (!calledByBot(functions, live).length) return true;
+  let closed: string[];
+  try {
+    const app = await ownApp(io, a, opts);
+    if (!app?.version || !app.bot_id) return false;
+    closed = await closedToBot(io, a, opts.mode, app.bot_id, functions, live);
+  } catch (e) {
+    if (!(e instanceof ApiError) || needsLogin(e)) throw e;
+    throw new CliError(`${e.message}\n\nДоступ бота к функциям других приложений не проверен. Повторите ту же команду: ${same}`, EXIT.network);
+  }
+  if (!closed.length) return true;
+  for (const p of closed) log(p);
+  throw new CliError('Функции других приложений закрыты боту: откройте доступ командами выше и повторите', EXIT.refused);
 }
 
 function save(dir: string, name: string, contract: AppContract): void {
@@ -267,19 +294,21 @@ async function bind(io: Io, a: Api, mode: string, name: string, id: string, reco
     const changed = now ? compatible(was, now) : 'больше не открыта другим приложениям';
     if (changed) warn(io, `${fn}: ${plainText(changed)}`);
   }
+  // Сборка пишет переменную привязки в _generated/apps.ts: код импортирует её сразу после use
+  const declared = await declarations(io.cwd, mode).catch((): BuiltFunctions => ({}));
+  if (!before) io.err(`\n    В коде: import { ${name} } from "../_generated/apps", вызов ctx.apps(${name}).\n`);
   io.err(`\n    Сотрудник вызывает функцию, если ему открыто приложение ${title} и он входит в её аудитории.\n`);
-  await botHint(io, a, mode, name, id, functions);
+  await botHint(io, a, mode, name, id, functions, declared);
 }
 
 /**
  * Доступ, который нужен боту. Команды только для функций, которые код объявил на стороне `bot`: лишний доступ открывать незачем.
  * Пока вызова в коде нет или код не собирается, подсказывает, как получить команды потом.
  */
-async function botHint(io: Io, a: Api, mode: string, name: string, id: string, functions: AppFunctionContract[]): Promise<void> {
+async function botHint(io: Io, a: Api, mode: string, name: string, id: string, functions: AppFunctionContract[], declared: BuiltFunctions): Promise<void> {
   // Боту доступны только функции без прав сотрудника
   const open = functions.filter((f) => !f.scopes?.length);
   if (!open.length) return;
-  const declared = await declarations(io.cwd, mode).catch((): BuiltFunctions => ({}));
   if (!usedFunctions(declared).has(name)) {
     io.err('    Если функции будет вызывать бот вашего приложения, объявите их в apps и выполните npx pachca-app use: он покажет команды доступа.\n');
     return;
@@ -287,8 +316,8 @@ async function botHint(io: Io, a: Api, mode: string, name: string, id: string, f
   const byBot = usedFunctions(declared, 'bot').get(name);
   const forBot = open.filter((f) => byBot?.has(f.fn));
   if (!forBot.length) return;
-  const bot = await ownBot(io, a, mode);
-  if (bot === undefined) {
+  const bot = (await ownApp(io, a, { mode }))?.bot_id;
+  if (!bot) {
     io.err('    Доступ боту вашего приложения выдают после первой загрузки: npx pachca-app use покажет команду.\n');
     return;
   }
@@ -324,20 +353,21 @@ async function status(io: Io, a: Api, mode: string): Promise<number> {
   }
   const r = await verifyContracts(io, mode, functions, async () => a);
   for (const s of r.skipped) warn(io, skippedText(s));
-  for (const w of [...modeWarnings(io.cwd, mode, functions), ...(await botWarnings(io, a, mode, functions, r.live))]) warn(io, w);
+  for (const w of [...modeWarnings(io.cwd, mode, functions), ...(await botWarnings(io, a, { mode }, functions, r.live))]) warn(io, w);
   for (const p of r.problems) io.err(`  ${c.red('✖')} ${p}\n`);
   return r.problems.length ? EXIT.check : 0;
 }
 
 /**
- * `use <id> --as <имя>` привязывает приложение, `use <имя>` обновляет контракт, `use` показывает привязки. Пишет только
- * `apps/<имя>.json`, доступ не меняет.
+ * `use <id> --as <имя>` привязывает приложение, `use <имя>` обновляет контракт, `use` показывает привязки. Из файлов, которые хранят в
+ * git, пишет только `apps/<имя>.json`, доступ не меняет.
  */
 export async function use(io: Io, auth: { profile?: string }, mode: string, what: string | undefined, as: string | undefined): Promise<number> {
   if (!existsSync(join(io.cwd, 'schema.ts'))) throw new CliError('В этой папке нет schema.ts: запустите use из папки приложения');
   if (as !== undefined) {
     if (!what || !APP_ID.test(what)) throw new CliError('use <id> --as <имя>: id приложения из его ссылки https://app.pachca.com/app/<id>, 12 строчных латинских букв и цифр', EXIT.usage);
-    if (!APP_NAME.test(as)) throw new CliError('--as: имя это строчные латинские буквы, цифры и -, с буквы, до 32 символов, например metabase', EXIT.usage);
+    const bad = bindingProblem(as);
+    if (bad) throw new CliError(`--as: ${bad}, под этим именем приложение импортирует код, например metabase`, EXIT.usage);
     await bind(io, await resolveApi(io, auth), mode, as, what, 'id');
     return 0;
   }

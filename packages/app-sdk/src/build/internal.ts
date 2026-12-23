@@ -38,8 +38,12 @@ export interface Introspected {
   problems: string[];
 }
 
+/** Переменной другого приложения нет в `_generated/apps.ts`: контракта `apps/<имя>.json` ещё нет или его не разобрать. */
+const NO_APP = /^No matching export in "(?:.*\/)?_generated\/apps\.ts" for import "(\w+)"$/;
+
 export const bundleError = (e: unknown) =>
   ((e as { errors?: { text: string; location?: { file: string; line: number } | null }[] }).errors ?? [])
+    .map((m) => ({ ...m, text: m.text.replace(NO_APP, 'приложения $1 нет в apps, выполните npx pachca-app use <id> --as $1') }))
     .map((m) => (m.location ? `${m.location.file}:${m.location.line}: ${m.text}` : m.text))
     .join('\n') || String(e);
 

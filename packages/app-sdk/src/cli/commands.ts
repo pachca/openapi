@@ -10,7 +10,7 @@ import { CliError, colors, confirm, EXIT, step, warn, type Io } from './io.js';
 import { appOf, forget, modeOf, saveState, target } from './state.js';
 import { command, plural, quote, type Flags } from './text.js';
 import { SdkOutdated } from './update.js';
-import { botWarnings, modeWarnings, requireContracts, skippedText, verifyContracts } from './use.js';
+import { botWarnings, modeWarnings, requireBotAccess, requireContracts, skippedText, verifyContracts } from './use.js';
 
 interface Target {
   mode: string;
@@ -81,7 +81,11 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
   });
   for (const w of warnings.splice(0)) warn(io, w);
   const contracts = Object.values(functions).some((f) => f.apps)
-    ? await step(io, 'Контракты', (log) => requireContracts(io, a, opts.mode, functions, log, command('ship', flagsOf(a, opts))))
+    ? await step(io, 'Контракты', async (log) => {
+        const same = command('ship', flagsOf(a, opts));
+        const { live } = await requireContracts(io, a, opts.mode, functions, log, same);
+        return { live, botChecked: await requireBotAccess(io, a, opts, functions, live, log, same) };
+      })
     : undefined;
   for (const w of modeWarnings(dir, opts.mode, functions)) warn(io, w);
   const release = await step(
@@ -102,7 +106,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
   if (!fresh) io.err(`  ${c.green('✔')} ${'Приложение'.padEnd(14)}${app}\n`);
   const released = await upload(io, a, app, release, opts);
   if (!released) return undefined;
-  if (contracts) for (const w of await botWarnings(io, a, opts.mode, functions, contracts.live)) warn(io, w);
+  if (contracts && !contracts.botChecked) for (const w of await botWarnings(io, a, opts, functions, contracts.live)) warn(io, w);
   const web = a.url === DEFAULT_API ? `https://app.pachca.com/app/${encodeURIComponent(app)}` : undefined;
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
   if (fresh && opts.mode === 'production') {

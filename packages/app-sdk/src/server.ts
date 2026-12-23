@@ -545,16 +545,19 @@ type AppModules<Fns, N extends string> = {
 type AppSides<Fns, D> = (Present<ListOf<D, "user">> extends true ? { readonly user: AppModules<Fns, ListOf<D, "user">> } : {}) &
   (Present<ListOf<D, "bot">> extends true ? { readonly bot: AppModules<Fns, ListOf<D, "bot">> } : {});
 type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
+/** Другое приложение: переменная из `_generated/apps`, её создаёт `npx pachca-app use <id> --as <имя>`. */
+type OtherApp<N extends string> = { readonly kind: "app"; readonly name: N };
 
 /**
- * `ctx.apps(имя)` по `apps`: функции другого приложения, `user` от имени сотрудника, `bot` от бота приложения. Вызов это
- * `await ctx.apps("metabase").user.reports.sql({ question })`, у `job` он возвращает номер задания. Отказ это `AppCallError`.
+ * `ctx.apps(приложение)` по `apps`: функции другого приложения, `user` от имени сотрудника, `bot` от бота приложения. Само
+ * приложение это переменная из `_generated/apps`: `await ctx.apps(metabase).user.reports.sql({ question })`. У `job` вызов
+ * возвращает номер задания. Отказ это `AppCallError`.
  */
 // Пересечение сигнатур по именам: `ctx` с лишними приложениями подходит хелперу, которому нужно одно
 export type AppsCtx<Apps, D> =
   Present<keyof D & string> extends false
     ? {}
-    : { readonly apps: UnionToIntersection<{ [N in keyof D & string]: (app: N) => AppSides<N extends keyof Apps ? Apps[N] : {}, D[N]> }[keyof D & string]> };
+    : { readonly apps: UnionToIntersection<{ [N in keyof D & string]: (app: OtherApp<N>) => AppSides<N extends keyof Apps ? Apps[N] : {}, D[N]> }[keyof D & string]> };
 
 /** Какие `apps` можно объявить: только привязки и функции из контрактов `apps/<имя>.json`. */
 export type AppsDeclOf<Apps, Side extends "user" | "bot" = "user" | "bot"> = {

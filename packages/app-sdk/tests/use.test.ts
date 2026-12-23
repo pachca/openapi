@@ -7,7 +7,7 @@ import { DEFAULT_API } from '../src/cli/api.ts';
 import { CliError } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
 import { saveState } from '../src/cli/state.ts';
-import { botAccess, botWarnings, modeWarnings, requireContracts, skippedText, verifyContracts } from '../src/cli/use.ts';
+import { botAccess, botWarnings, modeWarnings, requireBotAccess, requireContracts, skippedText, verifyContracts } from '../src/cli/use.ts';
 import { api, cliError, fakeIo, type Call } from './io.ts';
 
 const ID = 'lzvwvexo2ccq';
@@ -84,6 +84,7 @@ describe('use <id> --as <имя>', () => {
     const err = t.err();
     expect(err).toContain('✔ apps/metabase.json: приложение «Отчёты», версия 14, 3 функции, открытые другим приложениям\n');
     expect(err).toMatch(/reports\.sql +action +нужно согласие сотрудника: chats:read\n/);
+    expect(err).toContain('В коде: import { metabase } from "../_generated/apps", вызов ctx.apps(metabase).\n');
     expect(err).toContain('Сотрудник вызывает функцию, если ему открыто приложение «Отчёты» и он входит в её аудитории.\n');
     // Кода с вызовом ещё нет: какой доступ нужен боту, неизвестно, и открывать всё подряд команда не предлагает
     expect(err).toContain('Если функции будет вызывать бот вашего приложения, объявите их в apps и выполните npx pachca-app use: он покажет команды доступа.\n');
@@ -118,6 +119,11 @@ describe('use <id> --as <имя>', () => {
     expect(await t.run('https://app.pachca.com/app/x', '--as', 'metabase')).toBe(2);
     expect(await t.run(ID, '--as', 'Meta Base')).toBe(2);
     expect(await t.run(ID, '--as', '../../etc')).toBe(2);
+    // Имя становится переменной в _generated/apps.ts
+    expect(await t.run(ID, '--as', 'sales-bi')).toBe(2);
+    expect(t.err()).toContain('--as: имя это строчные латинские буквы, цифры и _, с буквы, до 32 символов');
+    expect(await t.run(ID, '--as', 'new')).toBe(2);
+    expect(t.err()).toContain('--as: new это служебное слово JavaScript');
     expect(t.execs).toHaveLength(before);
     expect(existsSync(join(t.dir, 'apps'))).toBe(false);
   });
@@ -332,7 +338,7 @@ describe('доступ бота', () => {
     const t = setup(over, { own });
     t.write('metabase', CONTRACT);
     const { live } = await verifyContracts(t.io, 'production', functions, async () => api);
-    return botWarnings(t.io, api, 'production', functions, live);
+    return botWarnings(t.io, api, { mode: 'production' }, functions, live);
   };
 
   test('бота нет в доступе: функции и команды с прежними правилами', async () => {
@@ -353,8 +359,51 @@ describe('доступ бота', () => {
     expect(await warned({}, BY_USER)).toEqual([]);
   });
 
-  test('доступ не прочитать или своего приложения ещё нет: загрузку это не останавливает', async () => {
+  test('после первой загрузки: доступ не прочитать или своего приложения ещё нет, это предупреждение', async () => {
     expect(await warned({ [`/apps/${ID}/access`]: { refuse: 503, code: 'service_unavailable' } }, BY_BOT)).toEqual([expect.stringContaining('доступ бота к функциям других приложений не проверен')]);
     expect(await warned({}, BY_BOT, false)).toEqual(['доступ боту выдают после первой загрузки: npx pachca-app use покажет команду']);
+  });
+
+  /** Доступ бота перед загрузкой: `true` проверен, `false` проверят после неё, иначе отказ и строки под шагом. */
+  const required = async (over: Record<string, Reply>, functions: Record<string, BuiltFunction> = BY_BOT, opts: { own?: boolean; app?: string } = {}) => {
+    const t = setup(over, { own: opts.own });
+    t.write('metabase', CONTRACT);
+    const { live } = await verifyContracts(t.io, 'production', functions, async () => api);
+    const log: string[] = [];
+    const r = await requireBotAccess(t.io, api, { mode: 'production', app: opts.app }, functions, live, (m) => void log.push(m), 'npx pachca-app ship').catch((e: unknown) => e as CliError);
+    return { t, r, log };
+  };
+
+  test('ship со второй загрузки: закрытая боту функция это код 6 и команды, открытая загрузке не мешает', async () => {
+    const { r, log } = await required({});
+    expect(r).toBeInstanceOf(CliError);
+    expect(r).toMatchObject({ exitCode: 6 });
+    expect(log).toHaveLength(1);
+    expect(log[0]).toContain(`боту ${BOT} не открыты reports.saved, reports.refresh (metabase)`);
+    expect(log[0]).toContain(`pachca apps update-access ${ID} --rules '[{"roles":["admin"]},{"users":[${BOT}]}]'`);
+    const rules = [{ users: [BOT] }];
+    const open = await required({ [`/apps/${ID}/access`]: { rules }, [`/apps/${ID}/audiences`]: [{ key: 'analysts', name: 'А', docs: 'Б', rules }] });
+    expect([open.r, open.log]).toEqual([true, []]);
+  });
+
+  test('первая загрузка: приложения, версии или бота ещё нет, доступ проверяют после неё', async () => {
+    expect((await required({}, BY_BOT, { own: false })).r).toBe(false);
+    expect((await required({ [`/apps/${OWN}`]: { id: OWN, name: 'Заявки', version: 0, bot_id: BOT } })).r).toBe(false);
+    expect((await required({ [`/apps/${OWN}`]: { id: OWN, name: 'Заявки', version: 2, bot_id: null } })).r).toBe(false);
+    // ship --app из папки, которая ещё не загружалась: бот у того приложения
+    expect((await required({}, BY_BOT, { own: false, app: OWN })).r).toMatchObject({ exitCode: 6 });
+  });
+
+  test('функции от имени сотрудника доступа бота не требуют, запросов о нём нет', async () => {
+    const { t, r } = await required({}, BY_USER);
+    expect(r).toBe(true);
+    expect(t.routes()).toEqual([`GET /apps/${ID}/functions`]);
+  });
+
+  test('доступ не прочитать: код 8 и та же команда, нет прав: отказ Пачки как есть', async () => {
+    const { r } = await required({ [`/apps/${ID}/access`]: { refuse: 503, code: 'service_unavailable' } });
+    expect(r).toMatchObject({ exitCode: 8 });
+    expect((r as CliError).message).toContain('Доступ бота к функциям других приложений не проверен. Повторите ту же команду: npx pachca-app ship');
+    expect((await required({ [`/apps/${ID}/access`]: { refuse: 403, code: 'not_authorized' } })).r).toMatchObject({ status: 403 });
   });
 });

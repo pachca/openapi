@@ -145,6 +145,19 @@ describe('ship и pull', () => {
     expect(api.requests.filter((r) => r.method === 'PUT')).toEqual([]);
   });
 
+  test('вторая загрузка: пока функция закрыта боту, версия не загружается', async () => {
+    const closed = await run(['ship']);
+    expect(closed.code).toBe(6);
+    expect(closed.stderr).toContain(`боту ${BOT} не открыта sales.refresh (reports), вызовы получат not_in_audience`);
+    expect(closed.stderr).toContain(`pachca apps update-access ${REPORTS} --rules '[{"roles":["admin"]},{"users":[${BOT}]}]'`);
+    expect(uploads()).toEqual([]);
+    reports().access = { rules: [{ roles: ['admin'] }, { users: [BOT] }] };
+    const shipped = await run(['ship']);
+    expect(shipped.stderr).not.toContain('не открыта');
+    expect(shipped.code).toBe(0);
+    expect(uploads()).toHaveLength(1);
+  });
+
   test('use печатает доступ только для функций, которые вызывает бот', async () => {
     // sales.month код вызывает от имени сотрудника: открывать боту её аудиторию незачем
     reports().functions = liveFunctions().map((f) => (f.fn === 'sales.month' ? { ...f, audiences: ['analysts'] } : f));
@@ -169,9 +182,11 @@ test('use: контракт из ответа Пачки, с ним проход
   rmSync(join(fresh, 'apps'), { recursive: true });
   const none = await run(['build'], { cwd: fresh });
   expect(none.code).toBe(3);
-  expect(none.stderr).toContain('npx pachca-app use <id> --as reports');
+  expect(none.stderr).toMatch(/server\/(loads|summary)\.ts:\d+: приложения reports нет в apps, выполните npx pachca-app use <id> --as reports/);
   const used = await run(['use', REPORTS, '--as', 'reports'], { cwd: fresh });
   expect(used.code).toBe(0);
+  expect(used.stderr).toContain('В коде: import { reports } from "../_generated/apps", вызов ctx.apps(reports).');
+  expect(readFileSync(join(fresh, '_generated/apps.ts'), 'utf8')).toContain('export const reports = { kind: "app", name: "reports" } as const;');
   expect(used.stderr).toContain('Доступ боту вашего приложения выдают после первой загрузки');
   expect(readFileSync(join(fresh, 'apps/reports.json'), 'utf8')).toBe(before);
   expect((await run(['check'], { cwd: fresh })).code).toBe(0);

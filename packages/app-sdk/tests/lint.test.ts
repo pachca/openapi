@@ -9,7 +9,7 @@ import type { BuiltConnector, BuiltFunction } from '../src/app.ts';
 const root = fileURLToPath(new URL('./.lint/', import.meta.url));
 let n = 0;
 
-const HEAD = 'import { audience, connection, connector, v } from "@pachca/app-sdk/server";\nimport { api, internal } from "../_generated/api";\nimport { query, mutation, action, internalAction, webhook, type Ctx } from "../_generated/server";\n';
+const HEAD = 'import { audience, connection, connector, v } from "@pachca/app-sdk/server";\nimport { api, internal } from "../_generated/api"; import { crm } from "../_generated/apps";\nimport { query, mutation, action, internalAction, webhook, type Ctx } from "../_generated/server";\n';
 
 /** Линтер на server/m.ts с шапкой импортов и другими файлами приложения (`other`: путь → код). */
 async function lint(code: string, head = HEAD, other: Record<string, string> = {}) {
@@ -56,11 +56,13 @@ describe('отклоняет', () => {
     ['описание аудитории не литералом', 'const d = "x";\nexport const p = audience({ name: "П", docs: d });', /audience\(\{ name, docs \}\) только литералом/],
     ['аудитория не экспортом', 'export const all = [audience({ name: "П", docs: "x" })];', /аудиторию объявляйте экспортом/],
     ['другие приложения из переменной', 'const m = { metabase: { user: ["reports.sql"] } } as const;\nexport const a = action({ docs: "x", apps: m, args: {}, handler: async () => 1 });', /apps только литералом/],
-    ['имя другого приложения из аргумента', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: { n: v.string() }, handler: async (ctx, a) => ctx.apps(a.n as "crm").user.deals.list({}) });', /server\/m\.ts:4:.*ctx\.apps вызывайте одним выражением до функции/],
-    ['другое приложение в переменной', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => { const crm = ctx.apps("crm"); return crm.user.deals.list({}); } });', /ctx\.apps вызывайте одним выражением/],
-    ['модуль другого приложения в переменной', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => { const { deals } = ctx.apps("crm").user; return deals.list({}); } });', /ctx\.apps вызывайте одним выражением/],
-    ['функция другого приложения вычислена', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: { f: v.string() }, handler: async (ctx, a) => ctx.apps("crm").user.deals[a.f as "list"]({}) });', /ctx\.apps вызывайте одним выражением/],
-    ['ctx.apps значением', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => { const apps = ctx.apps; return apps("crm").user.deals.list({}); } });', /ctx\.apps вызывайте одним выражением/],
+    ['имя другого приложения из аргумента', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: { n: v.string() }, handler: async (ctx, a) => ctx.apps({ kind: "app", name: a.n as "crm" }).user.deals.list({}) });', /server\/m\.ts:4:.*ctx\.apps вызывайте одним выражением до функции/],
+    ['другое приложение в переменной', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => { const c = ctx.apps(crm); return c.user.deals.list({}); } });', /ctx\.apps вызывайте одним выражением/],
+    ['модуль другого приложения в переменной', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => { const { deals } = ctx.apps(crm).user; return deals.list({}); } });', /ctx\.apps вызывайте одним выражением/],
+    ['функция другого приложения вычислена', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: { f: v.string() }, handler: async (ctx, a) => ctx.apps(crm).user.deals[a.f as "list"]({}) });', /ctx\.apps вызывайте одним выражением/],
+    ['ctx.apps значением', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => { const apps = ctx.apps; return apps(crm).user.deals.list({}); } });', /ctx\.apps вызывайте одним выражением/],
+    ['другое приложение строкой', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => ctx.apps("crm" as never).user.deals.list({}) });', /приложение это переменная из _generated\/apps: ctx\.apps\(metabase\)/],
+    ['другое приложение не из _generated/apps', 'const sales = { kind: "app", name: "crm" } as const;\nexport const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => ctx.apps(sales).user.deals.list({}) });', /приложение это переменная из _generated\/apps/],
     ['импорт SDK в fetch', 'export const a = action({ docs: "x", callers: { ui: true }, fetch: [v], args: {}, handler: async () => 1 });', /fetch это список хостов/],
   ];
   test.each(bad)('%s', async (_, code, re) => {
@@ -111,7 +113,7 @@ describe('принимает', () => {
     ['ctx хелперу целиком', 'async function load(c: Ctx<{ db: { read: ["notes"] } }>) { return c.db.query("notes").collect(); }\nexport const q = query({ docs: "x", db: { read: ["notes"] }, args: {}, handler: async (ctx) => load(ctx) });'],
     ['вебхук с подписью', 'export const orders = webhook({ docs: "x", signature: { from: "custom", secret: "S", header: "X-Signature", value: "{hex}" }, id: { json: "data.id" }, calls: ["m.save"], handler: async (ctx, req) => ctx.runMutation(internal.m.save, { body: req.body }) });'],
     ['выбор из двух ссылок', 'export const m = mutation({ docs: "x", callers: { ui: true }, calls: ["m.a", "m.b"], args: { f: v.boolean() }, handler: async (ctx, a) => { await ctx.scheduler.runAfter(0, a.f ? internal.m.a : internal.m.b, {}); } });'],
-    ['функция другого приложения одним выражением', 'export const a = action({ docs: "x", callers: { ui: true }, apps: { crm: { user: ["deals.list"], bot: ["deals.sync"] } }, args: {}, handler: async (ctx) => { await ctx.apps("crm").bot.deals.sync({ day: "2026-12-02" }, { idempotencyKey: "k" }); return ctx.apps("crm").user.deals.list({}); } });'],
+    ['функция другого приложения одним выражением', 'export const a = action({ docs: "x", callers: { ui: true }, apps: { crm: { user: ["deals.list"], bot: ["deals.sync"] } }, args: {}, handler: async (ctx) => { await ctx.apps(crm).bot.deals.sync({ day: "2026-12-02" }, { idempotencyKey: "k" }); return ctx.apps(crm).user.deals.list({}); } });'],
     // ctx хелперу без типа Ctx<…> линтер не проверяет: его цель меньше ошибок, а не безопасность. Обращение хелпера
     // к необъявленному отклонит обёртка ctx в сборке (undeclared), а предупреждений о лишнем у функции нет (escaped)
     ['ctx хелперу без типа', 'function h(c: any) { return c.db.query("other").collect(); }\nexport const q = query({ docs: "x", callers: { ui: true }, db: { read: ["notes"] }, args: {}, handler: async (ctx) => h(ctx) });'],
@@ -200,14 +202,19 @@ describe('предупреждает о лишнем в объявлении', (
   });
   test('функции других приложений: по имени, стороне и функции', async () => {
     const apps = { crm: { user: ['deals.list', 'deals.drop'], bot: ['deals.list'] } };
-    const code = 'export const f = action({ docs: "x", apps: { crm: { user: ["deals.list", "deals.drop"], bot: ["deals.list"] } }, args: {}, handler: async (ctx) => (await ctx.apps("crm").user.deals.list({})).length });';
+    const code = 'export const f = action({ docs: "x", apps: { crm: { user: ["deals.list", "deals.drop"], bot: ["deals.list"] } }, args: {}, handler: async (ctx) => (await ctx.apps(crm).user.deals.list({})).length });';
     expect(await warn(code, { kind: 'action', apps })).toEqual([
       'm.f: apps.crm.user deals.drop объявлено, но не используется: уберите из объявления',
       'm.f: apps.crm.bot deals.list объявлено, но не используется: уберите из объявления',
     ]);
   });
+  test('приложение под другим именем в файле: считается по имени привязки', async () => {
+    const code = `import { crm as sales } from "../_generated/apps";
+export const f = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => ctx.apps(sales).user.deals.list({}) });`;
+    expect(await warn(code, { kind: 'action', apps: { crm: { user: ['deals.list'] } } })).toEqual([]);
+  });
   test('функции других приложений в хелпере с типом Ctx', async () => {
-    const code = `const deals = (ctx: Ctx<{ apps: { crm: { user: ["deals.list"] } } }>) => ctx.apps("crm").user.deals.list({});
+    const code = `const deals = (ctx: Ctx<{ apps: { crm: { user: ["deals.list"] } } }>) => ctx.apps(crm).user.deals.list({});
 export const f = action({ docs: "x", apps: { crm: { user: ["deals.list", "deals.drop"] } }, args: {}, handler: async (ctx) => deals(ctx) });`;
     expect(await warn(code, { kind: 'action', apps: { crm: { user: ['deals.list', 'deals.drop'] } } })).toEqual(['m.f: apps.crm.user deals.drop объявлено, но не используется: уберите из объявления']);
   });

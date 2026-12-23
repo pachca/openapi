@@ -74,8 +74,9 @@ const CONNECTOR_SCOPE = /^[A-Za-z0-9:._/-]{1,100}$/;
 const CONNECTORS_MAX = 5;
 const CONNECTOR_HOSTS_MAX = 5;
 const CONNECTOR_SCOPES_MAX = 30;
-/** Имя привязки к другому приложению, оно же имя файла `apps/<имя>.json`. */
-export const APP_NAME = /^[a-z][a-z0-9-]{0,31}$/;
+/** Имя привязки к другому приложению: файл `apps/<имя>.json` и переменная в `_generated/apps.ts`. */
+export const APP_NAME = /^[a-z][a-z0-9_]{0,31}$/;
+export const APP_NAME_HINT = "имя это строчные латинские буквы, цифры и _, с буквы, до 32 символов";
 export const APP_ID = /^[0-9a-z]{12}$/;
 const APPS_MAX = 5;
 const APP_FUNCTIONS_MAX = 20;
@@ -189,7 +190,7 @@ const hasFile = (schema: unknown): boolean =>
 function otherAppProblems(name: string, a: BuiltOtherApp): string[] {
   const out: string[] = [];
   const at = `apps.${name}`;
-  if (!APP_NAME.test(name)) out.push(`${at}: имя это строчные латинские буквы, цифры и -, с буквы, до 32 символов`);
+  if (!APP_NAME.test(name)) out.push(`${at}: ${APP_NAME_HINT}`);
   if (!APP_ID.test(a.id)) out.push(`${at}: id из 12 строчных латинских букв и цифр`);
   const functions = Object.entries(a.functions ?? {});
   if (functions.length > APP_FUNCTIONS_MAX) out.push(`${at}: функций больше ${APP_FUNCTIONS_MAX}`);

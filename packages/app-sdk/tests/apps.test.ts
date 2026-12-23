@@ -11,6 +11,7 @@ import {
   brokenContracts, builtApps, compatible, contractId, contractTypes, contractWarnings, IGNORED_KEYWORDS, plainText, readContracts, usedFunctions,
   type AppContract, type ContractFunction, type ContractShape,
 } from '../src/build/apps.ts';
+import { bundleError } from '../src/build/internal.ts';
 import { declaredCtx } from '../src/client.ts';
 import { AppCallError, AppError } from '../src/server.ts';
 import { same } from './contract.ts';
@@ -18,7 +19,10 @@ import { same } from './contract.ts';
 const { transport } = fixture;
 type Fn = (args?: unknown, options?: { idempotencyKey?: string }) => Promise<unknown>;
 type Side = Record<string, Record<string, Fn>>;
-type Apps = (name: string) => { user: Side; bot: Side };
+type Apps = (app: { kind: 'app'; name: string }) => { user: Side; bot: Side };
+/** Переменная из `_generated/apps.ts`. */
+const other = (name: string) => ({ kind: 'app', name }) as const;
+const metabase = other('metabase');
 
 const DECLARED = { metabase: { user: ['reports.sql'], bot: ['reports.refresh'] } };
 const appsCtx = (raw?: AppsTransport, apps: BuiltFunction['apps'] = DECLARED) =>
@@ -29,14 +33,14 @@ describe('ctx.apps в сборке', () => {
   test('вызов уходит платформе в формате apps.json, результат возвращается как есть', async () => {
     const sent: unknown[][] = [];
     const apps = appsCtx(async (...a) => (sent.push(a), transport.result));
-    expect(await apps('metabase').user.reports!.sql!(transport.call.args, transport.call.options)).toEqual(transport.result);
+    expect(await apps(metabase).user.reports!.sql!(transport.call.args, transport.call.options)).toEqual(transport.result);
     same('apps.json', 'аргументы raw.apps', sent[0], [transport.call.app, transport.call.side, transport.call.fn, transport.call.args, transport.call.options]);
-    await apps('metabase').bot.reports!.refresh!();
+    await apps(metabase).bot.reports!.refresh!();
     same('apps.json', 'вызов без аргументов и ключа', sent[1], ['metabase', 'bot', 'reports.refresh', {}, {}]);
   });
 
   test('отказ другого приложения это AppCallError с именем привязки, функцией и ссылкой', async () => {
-    const e = await caught(appsCtx(async () => { throw Object.assign(new Error(transport.refusal.message), transport.refusal); })('metabase').user.reports!.sql!({}));
+    const e = await caught(appsCtx(async () => { throw Object.assign(new Error(transport.refusal.message), transport.refusal); })(metabase).user.reports!.sql!({}));
     expect(e).toBeInstanceOf(AppCallError);
     expect(e).not.toBeInstanceOf(AppError);
     const { message, ...rest } = transport.refusal;
@@ -48,25 +52,26 @@ describe('ctx.apps в сборке', () => {
 
   test('отказ без ссылки: appUrl равен null, прочие ошибки не меняются', async () => {
     const refusal = Object.assign(new Error('нет ответа'), { isAppCallError: true, code: 'timeout', status: errors.apps.timeout, appUrl: undefined });
-    expect(await caught(appsCtx(async () => { throw refusal; })('metabase').user.reports!.sql!({}))).toMatchObject({ code: 'timeout', status: 504, appUrl: null });
+    expect(await caught(appsCtx(async () => { throw refusal; })(metabase).user.reports!.sql!({}))).toMatchObject({ code: 'timeout', status: 504, appUrl: null });
     const own = Object.assign(new Error('нет согласия на своё приложение'), { code: 'consent_required' });
-    expect(await caught(appsCtx(async () => { throw own; })('metabase').user.reports!.sql!({}))).toBe(own);
+    expect(await caught(appsCtx(async () => { throw own; })(metabase).user.reports!.sql!({}))).toBe(own);
   });
 
   test('необъявленное имя, сторона и функция: undeclared с подсказкой, до платформы вызов не доходит', async () => {
     let sent = 0;
     const apps = appsCtx(async () => sent++);
-    expect(() => apps('crm')).toThrow('report.build: приложения crm нет в объявлении функции, добавьте apps: { "crm": { … } }');
-    expect(await caught(apps('metabase').bot.reports!.sql!({}))).toMatchObject({
+    expect(() => apps(other('crm'))).toThrow('report.build: приложения crm нет в объявлении функции, добавьте apps: { "crm": { … } }');
+    expect(await caught(apps(metabase).bot.reports!.sql!({}))).toMatchObject({
       code: 'undeclared', message: 'report.build: функции reports.sql приложения metabase нет в объявлении функции, добавьте apps: { "metabase": { bot: ["reports.sql"] } }',
     });
-    expect(await caught(apps('metabase').user.toString!.call!({}) as unknown as Promise<unknown>)).toMatchObject({ code: 'undeclared' });
-    expect(() => apps('constructor')).toThrow('приложения constructor нет в объявлении');
+    expect(await caught(apps(metabase).user.toString!.call!({}) as unknown as Promise<unknown>)).toMatchObject({ code: 'undeclared' });
+    expect(() => apps(other('constructor'))).toThrow('приложения constructor нет в объявлении');
+    expect(() => apps('metabase' as never)).toThrow('приложения без имени нет в объявлении');
     expect(sent).toBe(0);
   });
 
   test('платформа без ctx.apps: понятный отказ вместо TypeError', async () => {
-    const e = await caught(appsCtx()('metabase').user.reports!.sql!({}));
+    const e = await caught(appsCtx()(metabase).user.reports!.sql!({}));
     expect(e).toBeInstanceOf(AppCallError);
     expect(e).toMatchObject({ code: 'unavailable', status: errors.apps.unavailable, message: 'report.build: вызвать reports.sql приложения metabase не получилось, платформа этого ещё не умеет' });
   });
@@ -132,6 +137,20 @@ describe('контракты apps/<имя>.json', () => {
     expect(contractWarnings(c, {})).toContain('apps/metabase.json: функции этого приложения никто не вызывает (apps в объявлении функции)');
   });
 
+  test('имя файла не станет переменной: контракт не читается, `_generated/apps.ts` остаётся целым', () => {
+    const c = readContracts(folder({ 'sales-bi.json': METABASE, 'new.json': METABASE, 'await.json': METABASE, 'Crm.json': METABASE, 'sales_bi.json': METABASE }));
+    expect(Object.keys(c.valid)).toEqual(['sales_bi']);
+    const hint = 'имя это строчные латинские буквы, цифры и _, с буквы, до 32 символов';
+    expect(c.broken).toEqual({ Crm: hint, 'sales-bi': hint, await: 'await это служебное слово JavaScript', new: 'new это служебное слово JavaScript' });
+    expect(contractTypes(c).match(/^export const .*$/gm)).toEqual(['export const sales_bi = { kind: "app", name: "sales_bi" } as const;']);
+  });
+
+  test('переменной приложения ещё нет: сборка говорит, какой командой её получить', () => {
+    const error = (text: string) => ({ errors: [{ text, location: { file: 'server/report.ts', line: 2 } }] });
+    expect(bundleError(error('No matching export in "_generated/apps.ts" for import "crm"'))).toBe('server/report.ts:2: приложения crm нет в apps, выполните npx pachca-app use <id> --as crm');
+    expect(bundleError(error('No matching export in "server/lib/a.ts" for import "crm"'))).toBe('server/report.ts:2: No matching export in "server/lib/a.ts" for import "crm"');
+  });
+
   test('app.json: id по режиму, только используемые функции, без описаний и returns у задания', () => {
     const contracts = { valid: { metabase: METABASE }, broken: {} };
     const functions = { 'a.b': action({ metabase: { user: ['reports.sql'] } }), 'a.c': action({ metabase: { bot: ['reports.refresh'] } }) };
@@ -145,7 +164,7 @@ describe('контракты apps/<имя>.json', () => {
     expect([...usedFunctions(functions).get('metabase')!].sort()).toEqual(['reports.refresh', 'reports.sql']);
   });
 
-  test('типы: аргументы, результат, номер задания, необязательные поля', () => {
+  test('типы и переменная приложения: аргументы, результат, номер задания, необязательные поля', () => {
     expect(contractTypes({ valid: { metabase: METABASE }, broken: {} })).toBe(`/** Функции других приложений из apps/*.json: аргументы и то, что возвращает вызов (у job номер задания). */
 export type Apps = {
   "metabase": {
@@ -156,16 +175,20 @@ export type Apps = {
     "reports.refresh": { args: { "day": string }; returns: number };
   };
 };
+
+/** Приложение «Отчёты»: ctx.apps(metabase). */
+export const metabase = { kind: "app", name: "metabase" } as const;
 `);
     expect(contractTypes({ valid: {}, broken: {} })).toContain('export type Apps = {};\n');
   });
 
   test('описание и имена чужого приложения не выходят из комментария и строк', () => {
-    const evil: AppContract = { ...METABASE, functions: { 'a.b': { ...SAVED, docs: 'конец */ export const x = 1;\n/* \u001b[31mкрасный\u202e', args: O({ 'a": string }; type Y = { "b': S }) } } };
+    const evil: AppContract = { ...METABASE, name: 'CRM */ export const y = 1;\n/*', functions: { 'a.b': { ...SAVED, docs: 'конец */ export const x = 1;\n/* \u001b[31mкрасный\u202e', args: O({ 'a": string }; type Y = { "b': S }) } } };
     const text = contractTypes({ valid: { crm: evil }, broken: {} });
     expect(text).toContain('/** конец * / export const x = 1; /* [31mкрасный */\n');
     expect(text).toContain('{ "a\\": string }; type Y = { \\"b": string }');
-    expect(text.match(/\*\//g)).toHaveLength(2);
+    expect(text).toContain('/** Приложение «CRM * / export const y = 1; /*»: ctx.apps(crm). */\n');
+    expect(text.match(/\*\//g)).toHaveLength(3);
   });
 
   test('текст чужого приложения для терминала: одна строка без управляющих символов', () => {

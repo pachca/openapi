@@ -59,9 +59,9 @@ export function appsOf(
   undeclared: (fn: string, what: string, fix: string) => Error
 ): (app: unknown) => unknown {
   return (value) => {
-    const app = String(value);
+    const app = String((value as { name?: unknown } | null | undefined)?.name ?? "");
     const sides = Object.hasOwn(declared, app) ? declared[app]! : undefined;
-    if (!sides) throw undeclared(name, `приложения ${app}`, `apps: { ${JSON.stringify(app)}: { … } }`);
+    if (!sides) throw undeclared(name, `приложения ${app || "без имени"}`, `apps: { ${JSON.stringify(app)}: { … } }`);
     const side = (as: "user" | "bot") =>
       named((module) =>
         named((method) => async (args?: unknown, options?: AppCallOptions) => {

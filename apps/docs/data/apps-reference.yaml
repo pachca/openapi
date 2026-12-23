@@ -209,7 +209,8 @@ builders:
       who: Другая функция или расписание,
       text: 'Записать данные из действия, задания, вебхука или события',
     }
-  internalAction: { who: Расписание, text: Отложенная работа с сетью или API Пачки }
+  internalAction:
+    { who: Расписание, text: 'Работа с сетью или API Пачки позже, от бота или от имени сотрудника' }
   webhook: { who: Внешний сервис, text: Принять запрос внешнего сервиса }
   pachcaEvent: { who: Пачка, text: 'Ответить на сообщение, нажатие кнопки или отправку формы' }
   widget:
@@ -540,6 +541,24 @@ errors:
           todo: 'Проверить, что успело выполниться, и поставить заново',
           source: platform,
         }
+      consent_required:
+        {
+          when: Сотрудник отозвал права приложения или не подтвердил новые,
+          todo: 'Попросить его открыть приложение и согласиться, затем запустить заново',
+          source: platform,
+        }
+      user_required:
+        {
+          when: 'Функции понадобился сотрудник, а запуск поставлен от бота',
+          todo: 'Запускать `job` с экрана или создать расписание с `as: "user"`',
+          source: platform,
+        }
+      stopped:
+        {
+          when: Сотрудник остановил запуск в личных настройках Пачки,
+          todo: 'Проверить, что успело выполниться. Сам запуск не повторится',
+          source: platform,
+        }
       start_failed: { when: Запуск не дошёл до платформы, todo: Повторить, source: client }
   schedule:
     title: Расписание
@@ -553,7 +572,7 @@ errors:
       schedule_exists:
         {
           status: 409,
-          when: 'Имя занято расписанием с другой функцией, аргументами или временем',
+          when: 'Имя занято расписанием с другой функцией, аргументами, временем или исполнителем',
           todo: 'Найти его в `_schedules` по индексу `by_name` и изменить через `update`',
         }
       schedule_in_code:
@@ -565,8 +584,26 @@ errors:
       schedule_limit:
         {
           status: 422,
-          when: 'Создано больше 100 расписаний или вместе они запускаются чаще 600 раз в час',
+          when: 'Расписаний или их запусков в час больше предела. Для личных он считается на сотрудника и на приложение',
           todo: Удалить лишние или запускать реже,
+        }
+      user_required:
+        {
+          status: 403,
+          when: 'Личное расписание создаёт, меняет или возобновляет не сам сотрудник. Или функции нужен сотрудник, а расписание от бота',
+          todo: 'Вызвать из функции, которую сотрудник запустил с экрана или через API, и указать `as: "user"`',
+        }
+      disabled_by_user:
+        {
+          status: 403,
+          when: Сотрудник отключил это расписание в личных настройках Пачки,
+          todo: 'Сказать ему, что включить можно там же. Приложение его не включит',
+        }
+      consent_required:
+        {
+          status: 403,
+          when: Сотрудник не подтвердил права приложения или отозвал их,
+          todo: 'Ничего: Пачка сама покажет сотруднику экран согласия',
         }
   pachca:
     title: API Пачки в коде
@@ -592,8 +629,8 @@ errors:
         }
       no_user:
         {
-          when: 'Действие по расписанию обратилось к `ctx.pachca.user`',
-          todo: 'Вызвать через `ctx.pachca.bot`',
+          when: 'Функция работает от бота, а обратилась к `ctx.pachca.user`',
+          todo: 'Вызвать через `ctx.pachca.bot` или запускать от имени сотрудника',
           source: platform,
         }
   deploy:
@@ -791,6 +828,8 @@ exports:
         IndexRange,
         Scheduler,
         ScheduleTime,
+        OnceTime,
+        RunAs,
         MissedRuns,
         ScheduledRun,
         FilesReader,
@@ -956,28 +995,36 @@ signatures:
         create(schedule: {
           name: string
           title?: string
+          as: RunAs
           run: функция
           args: аргументы
           missed?: MissedRuns
-        } & ScheduleTime): Promise<Id<"_schedules">>
-        // время целиком, args вместе с run, title: null убирает название
+        } & (ScheduleTime | OnceTime)): Promise<Id<"_schedules">>
+        // время целиком, as и args вместе с run, title: null убирает название
         update(id: Id<"_schedules">, changes: {
           title?: string | null
+          as?: RunAs
           run?: функция
           args?: аргументы
           missed?: MissedRuns
-        } & (ScheduleTime | {})): Promise<boolean>
+        } & (ScheduleTime | OnceTime | {})): Promise<boolean>
         pause(id: Id<"_schedules">): Promise<boolean>
         resume(id: Id<"_schedules">): Promise<boolean>
         remove(id: Id<"_schedules">): Promise<boolean>
       }
-    of: '38ce3dbc'
+    of: 'e7c28479'
   ScheduleTime:
     code: |-
       type ScheduleTime =
         | { cron: string; timezone: string }
         | { every: { minutes: number } | { hours: number } }
-    of: '6fdab535'
+    of: '577a84cd'
+  OnceTime:
+    code: |-
+      type OnceTime =
+        | { at: number }
+        | { after: { minutes: number } | { hours: number } }
+    of: '1bbbed1c'
   Plain:
     code: |-
       // T, где Id<"таблица"> и JobId это number, а FileId это string

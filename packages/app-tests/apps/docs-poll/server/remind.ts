@@ -6,7 +6,12 @@ import { employee, manages } from "./lib/access";
 import { isOpen, pollOf, waitingFor } from "./lib/polls";
 
 const PORTION = 20;
-const PAUSE_MS = 60_000;
+/** Шаг между порциями: бот отправляет не больше 30 сообщений за 5 секунд. */
+const STEP_MS = 5_000;
+/** Дольше минуты Пачка просит ждать, когда повторы не помогут: исчерпан суточный предел сообщений или отправка остановлена. */
+const MAX_WAIT_S = 60;
+/** Случайная добавка к сроку повтора, с каждой попыткой больше: лимит у бота один на все опросы, и остатки их порций не должны вернуться разом. */
+const SPREAD_S = 60;
 const BETWEEN_MS = 20 * 3_600_000;
 
 const reminder = (question: string, closesAt: number | undefined) =>
@@ -31,7 +36,7 @@ export const remind = mutation({
     await ctx.db.patch("polls", id, { reminders: poll.reminders + 1, remindedAt: Date.now() });
     const content = reminder(poll.question, poll.closesAt);
     for (let i = 0; i < waiting.length; i += PORTION) {
-      await ctx.scheduler.runAfter(0, internal.remind.ping, { userIds: waiting.slice(i, i + PORTION), poll: id, content });
+      await ctx.scheduler.runAfter((i / PORTION) * STEP_MS, internal.remind.ping, { userIds: waiting.slice(i, i + PORTION), poll: id, content });
     }
     return waiting.length;
   },
@@ -49,7 +54,7 @@ export const auto = internalMutation({
     const waiting = await waitingFor(ctx, poll);
     const content = reminder(poll.question, poll.closesAt);
     for (let i = 0; i < waiting.length; i += PORTION) {
-      await ctx.scheduler.runAfter(0, internal.remind.ping, { userIds: waiting.slice(i, i + PORTION), poll: id, content });
+      await ctx.scheduler.runAfter((i / PORTION) * STEP_MS, internal.remind.ping, { userIds: waiting.slice(i, i + PORTION), poll: id, content });
     }
   },
 });
@@ -75,8 +80,11 @@ export const ping = internalAction({
         if (!(e instanceof PachcaError)) throw e;
         if (e.status === 404) await ctx.runMutation(internal.remind.forget, { userId });
         if (e.status !== 429) continue;
-        // Слишком часто: остаток порции отправим позже, не больше пяти попыток
-        if (attempt < 5) await ctx.scheduler.runAfter(PAUSE_MS * attempt, internal.remind.ping, { userIds: userIds.slice(i), poll, content, attempt: attempt + 1 });
+        // Слишком часто: остаток порции отправим позже, не раньше срока, который назвала Пачка, не больше пяти попыток
+        const wait = e.retryAfter ?? MAX_WAIT_S;
+        if (attempt >= 5 || wait > MAX_WAIT_S) throw e; // причина останется в журнале
+        const pause = wait + Math.random() * SPREAD_S * attempt;
+        await ctx.scheduler.runAfter(Math.round(pause * 1000), internal.remind.ping, { userIds: userIds.slice(i), poll, content, attempt: attempt + 1 });
         return;
       }
     }

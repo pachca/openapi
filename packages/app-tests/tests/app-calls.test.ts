@@ -145,8 +145,8 @@ describe('ship и pull', () => {
     expect(asked.stderr).toContain('+ summary.month действие · запускает экран · другие приложения reports sales.month от имени пользователя\n');
     const [own] = [...api.apps.values()].filter((a) => a.id !== REPORTS);
     own!.bot_id = BOT;
-    const hash = asked.stderr.match(/--approve-consent-screen (h[0-9a-f]+)/)![1]!;
-    const shipped = await run(['ship', '--approve-consent-screen', hash]);
+    const consent = asked.stderr.match(/--approve-consent-screen (\S+)/)![1]!;
+    const shipped = await run(['ship', '--approve-consent-screen', consent]);
     expect(shipped.code).toBe(0);
     expect(shipped.stderr).toContain(`боту ${BOT} не открыта sales.refresh (reports), вызовы получат not_in_audience`);
     expect(shipped.stderr).toContain(`pachca apps update-access ${REPORTS} --rules '[{"roles":["admin"]},{"users":[${BOT}]}]'`);
@@ -162,6 +162,12 @@ describe('ship и pull', () => {
     expect(closed.code).toBe(6);
     expect(closed.stderr).toContain(`боту ${BOT} не открыта sales.refresh (reports), вызовы получат not_in_audience`);
     expect(closed.stderr).toContain(`pachca apps update-access ${REPORTS} --rules '[{"roles":["admin"]},{"users":[${BOT}]}]'`);
+    // Тот, кто читает только stdout, получает функцию и команды полем
+    const json = await run(['ship', '--json']);
+    expect(json.code).toBe(6);
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      status: 'failed', exitCode: 6, error: { problems: [expect.stringMatching(/sales\.refresh \(reports\)[\s\S]*pachca apps update-access/)] },
+    });
     expect(uploads()).toEqual([]);
     reports().access = { rules: [{ roles: ['admin'] }, { users: [BOT] }] };
     const shipped = await run(['ship']);

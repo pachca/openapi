@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import { ApiError, call, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { cliSetupHint, type RunSync } from '../src/cli/setup.ts';
-import { connector, remove } from '../src/cli/commands.ts';
+import { connector, consentFile, remove } from '../src/cli/commands.ts';
 import { CliError, type ExecResult } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
 import { eventLine, SPACE_COLOR_ERROR, spaceColor } from '../src/cli/preview.ts';
@@ -110,6 +110,9 @@ describe('тексты', () => {
       `npx pachca-app ship --approve-consent-screen h1 --name ${quote('Мои задачи')} --app k3x9q2m7a1bz --mode staging --force --profile work`,
     );
     expect(command('ship', { name: '-x' })).toBe('npx pachca-app ship --name=-x');
+    expect(command('ship', { approve: 'k3x9q2m7a1bz:h1', json: true, html: 'мой отчёт.html' })).toBe(
+      "npx pachca-app ship --approve-consent-screen k3x9q2m7a1bz:h1 --json --html 'мой отчёт.html'",
+    );
     expect(quote('Мои задачи', 'linux')).toBe("'Мои задачи'");
     expect(quote("it's $HOME", 'linux')).toBe("'it'\\''s $HOME'");
     expect(quote('Мои "задачи"', 'win32')).toBe('"Мои \\"задачи\\""');
@@ -218,6 +221,54 @@ test('.pachca-app.json пишется через временный файл: п
   expect(statSync(file).ino).not.toBe(before);
   expect(readdirSync(dir)).toEqual(['.pachca-app.json']);
   expect(Object.keys(JSON.parse(readFileSync(file, 'utf8')))).toEqual(['production', 'staging']);
+});
+
+describe('ship --json и --html', () => {
+  const npm = () => new Response('{"latest":"0.0.0"}');
+
+  test('нет CLI Пачки: отчёт об ошибке в stdout, текст в stderr, код прежний', async () => {
+    const f = fakeIo({ fetch: npm, tty: true, exec: () => ({ missing: true, status: null }) });
+    expect(await main(['ship', '--json', '--mode', 'staging'], f.io)).toBe(1);
+    expect(JSON.parse(f.out())).toEqual({
+      status: 'failed', exitCode: 1, mode: 'staging', app: null, web: null, version: null, items: null, entries: null, diff: null, migrations: null,
+      warnings: [], approve: null, command: null, html: null, error: { code: null, message: expect.stringContaining('CLI Пачки не установлен'), problems: [] },
+    });
+    expect(f.err()).toContain('CLI Пачки не установлен');
+  });
+
+  test('отказ Пачки: код отказа в error, Пачка не отвечает: код выхода 8', async () => {
+    const answers = [
+      cliError({ error: 'system: Версия не та', field: 'system', code: 422, type: 'PACHCA_API_ERROR', validation_code: 'invalid' }),
+      cliError({ error: 'нет ответа', type: 'PACHCA_TIMEOUT_ERROR', code: null }),
+    ];
+    for (const [exitCode, code] of [[1, 'invalid'], [8, null]] as const) {
+      const f = fakeIo({ fetch: npm, exec: (c) => (c.args[0] === '--version' ? { stdout: '@pachca/cli/0.0.0 x\n' } : answers.shift()!) });
+      expect(await main(['ship', '--json'], f.io)).toBe(exitCode);
+      expect(JSON.parse(f.out())).toMatchObject({ status: 'failed', exitCode, error: { code } });
+    }
+  });
+
+  test('только для ship: код 2, в stdout пусто', async () => {
+    for (const argv of [['check', '--json'], ['logs', '--html', 'a.html']]) {
+      const f = fakeIo({ fetch: npm });
+      expect(await main(argv, f.io)).toBe(2);
+      expect(f.out()).toBe('');
+    }
+  });
+
+  test('--html не пишет среди файлов приложения: код 2 до обращения к Пачке', async () => {
+    for (const file of ['', 'index.html', './Index.html', 'public/consent.html', 'src/consent.html', 'server/consent.html', 'schema.ts', 'out']) {
+      const f = fakeIo({ fetch: npm });
+      expect(await main(['ship', '--json', `--html=${file}`], f.io)).toBe(2);
+      expect(f.err()).toContain('--html <файл>: укажите файл .html');
+      expect(f.out()).toBe('');
+      expect(f.execs).toEqual([]);
+    }
+    const { dir } = fakeIo();
+    expect(consentFile(dir, 'consent.html')).toBe(join(dir, 'consent.html'));
+    expect(consentFile(dir, 'out/index.html')).toBe(join(dir, 'out', 'index.html'));
+    expect(consentFile(dir, '../public/consent.html')).toBe(join(dir, '..', 'public', 'consent.html'));
+  });
 });
 
 describe('удаление', () => {

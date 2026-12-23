@@ -1,12 +1,12 @@
 import { randomInt } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS } from '../build/index.js';
-import type {
-  PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryKind, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource,
-} from '../generated/pachca.js';
+import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS, type Artifact } from '../build/index.js';
+import type { PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
 import { ApiError, call, DEFAULT_API, resolveApi, type Api } from './api.js';
+import { consentPage, type ConsentPage } from './consent-page.js';
 import { CliError, colors, confirm, EXIT, step, warn, type Io } from './io.js';
+import { KIND_TEXT, ownChanges, rightsRows, shipReport, type ShipReport } from './report.js';
 import { appOf, forget, modeOf, saveState, target } from './state.js';
 import { command, plural, quote, type Flags } from './text.js';
 import { SdkOutdated } from './update.js';
@@ -17,8 +17,11 @@ interface Target {
   app?: string;
 }
 
-// Изменения таблицы планировщика: defineSchema добавляет её сам, автору её показывать незачем
-const SERVICE_CHANGE = /^(Таблица |Индекс )?_scheduled\b/;
+/** Предупреждение `ship`: строкой в терминал и в отчёт `--json`, чтобы его увидел и тот, кто читает только stdout. */
+const warnReport = (io: Io, report: ShipReport, text: string) => {
+  report.warnings.push(text);
+  warn(io, text);
+};
 
 export async function runCheck(io: Io, mode: string, auth: { profile?: string } = {}): Promise<boolean> {
   const c = colors(io);
@@ -55,31 +58,36 @@ function appName(dir: string, flag?: string): string {
   return basename(dir);
 }
 
-interface ShipOptions extends Target {
+export interface ShipOptions extends Target {
   name?: string;
   approve?: string;
   force: boolean;
+  json?: boolean;
+  html?: string;
 }
 
 // Бэкенд ждёт платформу до 120 с: ответ на загрузку ждём дольше, чтобы не принять долгую загрузку за обрыв
 const UPLOAD_TIMEOUT = 150;
 
-export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | undefined> {
+export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipReport(opts.mode)): Promise<string | undefined> {
   const c = colors(io);
   const dir = io.cwd;
   const base = appName(dir, opts.name);
   const name = opts.mode === 'production' ? base : `${base} (${opts.mode})`;
   io.err(`\n  ${c.cyan('◆')} ${c.bold('pachca-app')} ${c.dim('·')} ${name}\n\n`);
   const warnings: string[] = [];
+  const showWarnings = () => {
+    for (const w of warnings.splice(0)) warnReport(io, report, w);
+  };
   const functions = await step(io, 'Проверка', async (log) => {
     const r = await check(dir, { mode: opts.mode, functions: true, log: (m) => void warnings.push(m) });
     if (!r.ok) {
       for (const p of r.problems) log(p);
-      throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите', EXIT.check);
+      throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите', EXIT.check, { problems: r.problems });
     }
     return r.functions ?? {};
   });
-  for (const w of warnings.splice(0)) warn(io, w);
+  showWarnings();
   const contracts = Object.values(functions).some((f) => f.apps)
     ? await step(io, 'Контракты', async (log) => {
         const same = command('ship', flagsOf(a, opts));
@@ -87,7 +95,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
         return { live, botChecked: await requireBotAccess(io, a, opts, functions, live, log, same) };
       })
     : undefined;
-  for (const w of modeWarnings(dir, opts.mode, functions)) warn(io, w);
+  for (const w of modeWarnings(dir, opts.mode, functions)) warnReport(io, report, w);
   const release = await step(
     io,
     'Сборка',
@@ -97,22 +105,23 @@ export async function ship(io: Io, a: Api, opts: ShipOptions): Promise<string | 
     },
     () => c.dim(opts.mode),
   );
-  for (const w of warnings) warn(io, w);
+  showWarnings();
   const known = target(dir, a.url, opts);
   const fresh = !known.id || Boolean(known.pending);
   const app = fresh
     ? await step(io, 'Приложение', () => create(io, a, name, opts, known.id), (id) => `${id} ${c.dim('(новое)')}`)
     : known.id!;
   if (!fresh) io.err(`  ${c.green('✔')} ${'Приложение'.padEnd(14)}${app}\n`);
-  const released = await upload(io, a, app, release, opts);
-  if (!released) return undefined;
-  if (contracts && !contracts.botChecked) for (const w of await botWarnings(io, a, opts, functions, contracts.live)) warn(io, w);
   const web = a.url === DEFAULT_API ? `https://app.pachca.com/app/${encodeURIComponent(app)}` : undefined;
+  Object.assign(report, { app, web: web ?? null } satisfies Partial<ShipReport>);
+  const released = await upload(io, a, app, name, release, opts, report);
+  if (!released) return undefined;
+  if (contracts && !contracts.botChecked) for (const w of await botWarnings(io, a, opts, functions, contracts.live)) warnReport(io, report, w);
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
   if (fresh && opts.mode === 'production') {
     io.err(`  Пока приложение открываете только вы, коллеги по ссылке увидят «Нет доступа к приложению». Открыть всем сотрудникам: ${c.bold(`pachca apps update-access ${app} --rules null`)}, выбранным: ${c.bold(`--rules '[{"users":[ID]}]'`)} (ещё tags, chats, roles). Показать в списке приложений: ${c.bold('npx pachca-app edit --listed')}\n\n`);
   }
-  io.out(`${app}\n`);
+  if (!opts.json) io.out(`${app}\n`);
   return app;
 }
 
@@ -161,38 +170,26 @@ async function create(io: Io, a: Api, name: string, opts: ShipOptions, sent?: st
 }
 
 const flagsOf = (a: Api, opts: ShipOptions): Flags => ({
-  app: opts.app, mode: opts.mode, name: opts.name, approve: opts.approve, force: opts.force, profile: a.profile,
+  app: opts.app, mode: opts.mode, name: opts.name, approve: opts.approve, force: opts.force, profile: a.profile, json: opts.json, html: opts.html,
 });
+
+/**
+ * Значение `--approve-consent-screen`: id приложения и хэш из отказа. Пачка считает хэш только по правам, у копии и рабочего
+ * приложения он один, а согласие дано одному из них. Id есть и до первой загрузки: `create` записал его в папку.
+ */
+const approval = (app: string, hash: string) => `${app}:${hash}`;
+
+/** Хэш для Пачки из согласия, данного этому приложению. Согласие другому приложению или без id не считается. */
+const approvedHash = (app: string, approve: string) => (approve.startsWith(approval(app, '')) && approve.slice(app.length + 1)) || undefined;
 
 const itemLine = (io: Io, i: AppPermissionItem) => {
   const c = colors(io);
   return `${i.removed ? c.dim('убрано ') : i.new ? c.cyan('НОВОЕ ') : ''}${i.text}${i.scope && i.kind !== 'net' ? c.dim(` (${i.scope})`) : ''}`;
 };
 
-const KIND_TEXT: Record<AppEntryKind, string> = {
-  query: 'запрос', mutation: 'мутация', action: 'действие', job: 'задание', webhook: 'вебхук', pachcaEvent: 'событие Пачки', widget: 'виджет',
-};
-const CALLER_TEXT: Record<string, string> = { ui: 'экран', api: 'API', webhook: 'вебхук' };
-const FILES_TEXT: Record<string, string> = { read: 'чтение', write: 'запись' };
-const RIGHTS_TEXT: [keyof AppEntryRights, string, (v: string) => string][] = [
-  ['callers', 'запускает', (v) => (v.startsWith('event:') ? `событие ${v.slice(6)}` : CALLER_TEXT[v] ?? v)],
-  ['audiences', 'аудитории', (v) => v],
-  ['read', 'читает', (v) => v],
-  ['write', 'пишет', (v) => v],
-  ['files', 'файлы', (v) => FILES_TEXT[v] ?? v],
-  ['bot', 'бот', (v) => v],
-  ['user', 'от имени пользователя', (v) => v],
-  ['apps', 'другие приложения', (v) => {
-    const [app, side, fn] = v.split(':');
-    return fn ? `${app} ${fn} ${side === 'user' ? 'от имени пользователя' : 'от бота'}` : v;
-  }],
-  ['fetch', 'сеть', (v) => v],
-  ['reaches', 'вызывает', (v) => v],
-];
-
 /** Права точки входа одной строкой: «запускает экран · читает tasks · сеть api.crm.ru». */
 const rightsText = (r: AppEntryRights | undefined) =>
-  RIGHTS_TEXT.filter(([k]) => r?.[k]?.length).map(([k, label, one]) => `${label} ${r![k]!.map(one).join(', ')}`).join(' · ');
+  rightsRows(r).map(([label, value]) => `${label} ${value}`).join(' · ');
 
 /** Точки входа сборки относительно текущей версии: новые целиком, изменённые разницей, убранные именем. */
 function entryLines(io: Io, entries: AppEntry[], diff: AppEntryDiff[]): string[] {
@@ -239,7 +236,7 @@ function refusal(e: ApiError, ship: string): CliError | undefined {
   const problems = p.problems?.length ? p.problems : [e.text];
   const accepted = p.accepted?.length ? `\n  Платформа принимает протокол ${p.accepted.join(', ')}` : '';
   const text = `Загрузка отклонена (${e.code ?? e.status}), ничего не загружено:\n${problems.map((x) => `  · ${x}`).join('\n')}${accepted}\n\n${fix}`;
-  return new CliError(text, e.code === 'protocol_unsupported' ? EXIT.sdk : EXIT.refused);
+  return new CliError(text, e.code === 'protocol_unsupported' ? EXIT.sdk : EXIT.refused, { code: e.code, problems });
 }
 
 // Пачка и платформа кончают отказ советом без флагов запуска, а команду целиком печатаем сами
@@ -254,9 +251,43 @@ function lostUpload(a: Api, e: ApiError, opts: ShipOptions): CliError {
   return new CliError(`${withoutAdvice(e.message)}\n\nОтвет на загрузку не пришёл, версия могла уже стать текущей. ${next}`, EXIT.network);
 }
 
-async function upload(io: Io, a: Api, app: string, release: object, opts: ShipOptions): Promise<AppRelease | undefined> {
+/**
+ * Файл страницы из `--html`. Среди файлов приложения ей не место: корневой index.html следующая загрузка сделала бы
+ * экраном, а public отдала бы статикой, и без вопроса, потому что права от этого не меняются.
+ */
+export function consentFile(dir: string, to: string): string {
+  const file = resolve(dir, to);
+  const own = relative(dir, file).split(sep).join('/').toLowerCase();
+  if (!own.endsWith('.html') || own === 'index.html' || /^(public|src|server)\//.test(own)) {
+    throw new CliError('--html <файл>: укажите файл .html вне public, src и server и не корневой index.html, например consent.html', EXIT.usage);
+  }
+  return file;
+}
+
+/** Страница отчёта из `--html`. Не записалась: загрузке это не мешает, список прав есть и в терминале. */
+function saveConsent(io: Io, report: ShipReport, to: string, page: ConsentPage): string | null {
+  const c = colors(io);
+  const file = consentFile(io.cwd, to);
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, consentPage(page));
+  } catch (e) {
+    warnReport(io, report, `Отчёт не записан: ${(e as Error).message}`);
+    return null;
+  }
+  io.err(`  ${c.green('✔')} ${'Отчёт'.padEnd(14)}${file}\n`);
+  return file;
+}
+
+async function upload(
+  io: Io, a: Api, app: string, name: string, release: Artifact & { source: Record<string, string> }, opts: ShipOptions, report: ShipReport,
+): Promise<AppRelease | undefined> {
   const c = colors(io);
   const dir = io.cwd;
+  if (opts.approve !== undefined && !approvedHash(app, opts.approve)) {
+    warnReport(io, report, `Согласие из --approve-consent-screen дано не приложению ${app}, для него оно не действует`);
+    opts = { ...opts, approve: undefined };
+  }
   const { version: base } = target(dir, a.url, { app, mode: opts.mode });
   const body = { ...release, base_version: base, force: opts.force };
   const same = command('ship', flagsOf(a, opts));
@@ -273,53 +304,75 @@ async function upload(io: Io, a: Api, app: string, release: object, opts: ShipOp
       if (!(e instanceof ApiError)) throw e;
       if (e.lost) throw lostUpload(a, e, opts);
       if (e.code === 'version_conflict') {
-        throw new CliError(conflictText(app, base, (e.payload as { version?: number } | undefined)?.version, flagsOf(a, opts)), EXIT.conflict);
+        throw new CliError(conflictText(app, base, (e.payload as { version?: number } | undefined)?.version, flagsOf(a, opts)), EXIT.conflict, { code: e.code });
       }
-      if (e.code === 'sdk_outdated') throw new SdkOutdated(withoutAdvice(e.text), EXIT.sdk);
+      if (e.code === 'sdk_outdated') throw new SdkOutdated(withoutAdvice(e.text), EXIT.sdk, { code: e.code });
       throw refusal(e, same) ?? e;
     }
   };
   let released: AppRelease;
   try {
-    released = await send(opts.approve);
+    released = await send(opts.approve && approvedHash(app, opts.approve));
+    if (opts.html !== undefined) io.err(`  ${c.green('✔')} ${'Отчёт'.padEnd(14)}${c.dim('не нужен, права подтверждены')}\n`);
   } catch (e) {
     if (!(e instanceof ApiError) || e.code !== 'consent_required') throw e;
     const consent = e.payload as Partial<AppConsentRequired> | undefined;
     if (!consent?.hash) {
       throw new CliError('Пачка просит согласия на права, но CLI Пачки не передал подробности отказа. Обновите CLI Пачки: ' +
-        `npm i -g @pachca/cli@latest, затем повторите ${same}`, EXIT.error);
+        `npm i -g @pachca/cli@latest, затем повторите ${same}`, EXIT.error, { code: e.code });
     }
     const items = consent.items ?? [];
-    const title = !base ? '' : items.some((i) => i.new || i.removed) ? 'изменились, ' : 'прежние, изменилось другое, ';
+    const migrations = consent.migrations && ownChanges(consent.migrations);
+    const approve = approval(app, consent.hash);
+    // --html в команду не переносим: повтор записал бы новый список поверх того, который видел человек
+    const flags = { ...flagsOf(a, opts), approve, html: undefined };
+    const approved = command('ship', flags);
+    Object.assign(report, {
+      status: 'consent_required', items, entries: consent.entries ?? null, diff: consent.diff ?? null, migrations: migrations ?? null, approve, command: approved,
+    } satisfies Partial<ShipReport>);
+    const changed = items.some((i) => i.new || i.removed);
+    // С --force папка может не знать о версии, которая у приложения уже есть. У первой версии в отказе всё добавлено и без пометок
+    const first = !base && !changed && consent.diff?.length === consent.entries?.length && !consent.diff?.some((d) => d.status !== 'added');
+    const title = first ? '' : changed ? 'изменились, ' : 'прежние, изменилось другое, ';
     io.err(`  ${c.cyan('!')} ${'Права'.padEnd(14)}${title}приложение сможет:\n`);
     for (const i of items) io.err(`    ${c.dim('·')} ${itemLine(io, i)}\n`);
     // Точки входа и база: Пачка без них в отказе (до обновления бэкенда) показывает только права
     if (consent.diff && consent.entries) {
       const lines = entryLines(io, consent.entries, consent.diff);
-      io.err(`  ${c.cyan('!')} ${'Точки входа'.padEnd(14)}${lines.length ? (base ? 'изменились:' : 'кто и что запускает:') : c.dim('без изменений')}\n`);
+      io.err(`  ${c.cyan('!')} ${'Точки входа'.padEnd(14)}${lines.length ? (first ? 'кто и что запускает:' : 'изменились:') : c.dim('без изменений')}\n`);
       for (const l of lines) io.err(`    ${l}\n`);
     }
-    if (consent.migrations) {
-      const migrations = consent.migrations.filter((m) => !SERVICE_CHANGE.test(m));
+    if (migrations) {
       io.err(`  ${c.cyan('!')} ${'База'.padEnd(14)}${migrations.length ? 'после загрузки:' : c.dim('без изменений')}\n`);
       for (const m of migrations) io.err(`    ${c.dim('·')} ${m}\n`);
     }
+    if (opts.html !== undefined) {
+      const docs = Object.fromEntries(Object.entries(release.app.functions).map(([fn, f]) => [fn, f.docs]));
+      // Страницу читает тот, кто знает приложение по названию в Пачке, а в папке оно может быть другим
+      const live = await call<PachcaApp>(io, a, 'GET', `/apps/${encodeURIComponent(app)}`).catch(() => undefined);
+      report.html = saveConsent(io, report, opts.html, {
+        name: live?.name ?? name, app, mode: opts.mode, first, at: new Date(), items, entries: consent.entries, diff: consent.diff, migrations, docs,
+        command: command('ship', { ...flags, json: false }),
+      });
+    }
     if (!(await confirm(io, `\n  Подтвердить эти права и загрузить? [y/N] `))) {
       io.err(`\n  ${c.cyan('!')} Ничего не загружено. Покажите список человеку и после его согласия загрузите эту же сборку: ` +
-        `${c.bold(command('ship', { ...flagsOf(a, opts), approve: consent.hash }))}\n` +
-        `  ${c.dim('Подтверждение относится только к этим изменениям: если права в папке поменяются, Пачка снова попросит согласия')}\n`);
+        `${c.bold(approved)}\n` +
+        `  ${c.dim(`Подтверждение относится только к приложению ${app} и к этим правам: у другого режима согласие своё, а если права в папке поменяются, Пачка снова попросит согласия`)}\n`);
       return undefined;
     }
     released = await send(consent.hash);
   }
   saveState(dir, a.url, opts.mode, app, released.version);
+  const migrations = ownChanges(released.migrations);
+  Object.assign(report, { status: 'released', version: released.version, items: released.items, migrations } satisfies Partial<ShipReport>);
+  report.warnings.push(...released.warnings);
   for (const w of released.warnings) io.err(`    ${c.cyan('!')} ${w}\n`);
   const changed = released.items.filter((i) => i.new || i.removed);
   if (changed.length) {
     io.err(`  ${c.green('✔')} ${'Права'.padEnd(14)}${c.dim('подтверждены')}\n`);
     for (const i of changed) io.err(`    ${c.dim('·')} ${itemLine(io, i)}\n`);
   }
-  const migrations = released.migrations.filter((m) => !SERVICE_CHANGE.test(m));
   io.err(`  ${c.green('✔')} ${'База'.padEnd(14)}${migrations.length ? '' : c.dim('без изменений')}\n`);
   for (const m of migrations) io.err(`    ${c.dim('·')} ${m}\n`);
   return released;

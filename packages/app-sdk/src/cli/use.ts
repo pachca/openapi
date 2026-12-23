@@ -108,7 +108,7 @@ export async function requireContracts(io: Io, a: Api, mode: string, functions: 
   const r = await verifyContracts(io, mode, functions, async () => a);
   if (r.problems.length) {
     for (const p of r.problems) log(p);
-    throw new CliError('Функции других приложений разошлись с контрактами: исправьте ошибки выше и повторите', EXIT.check);
+    throw new CliError('Функции других приложений разошлись с контрактами: исправьте ошибки выше и повторите', EXIT.check, { problems: r.problems });
   }
   for (const s of r.skipped) {
     if (needsLogin(s.error)) throw s.error;
@@ -222,7 +222,7 @@ export async function requireBotAccess(io: Io, a: Api, opts: { mode: string; app
   }
   if (!closed.length) return true;
   for (const p of closed) log(p);
-  throw new CliError('Функции других приложений закрыты боту: откройте доступ командами выше и повторите', EXIT.refused);
+  throw new CliError('Функции других приложений закрыты боту: откройте доступ командами выше и повторите', EXIT.refused, { problems: closed });
 }
 
 function save(dir: string, name: string, contract: AppContract): void {

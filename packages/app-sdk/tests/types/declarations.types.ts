@@ -140,6 +140,27 @@ webhook({ docs: "Хук", allow: ["10.0.0.1"], audiences: [planners], handler: a
 // @ts-expect-error аудитория это audience(), не строка
 query({ docs: "Строкой", callers: { ui: true }, audiences: ["planners"], args: {}, handler: async () => 1 });
 
+// timeout: свой срок только у job и internalAction, числом
+export const long = job({ docs: "Долгое задание", callers: { ui: true }, timeout: 600, args: {}, handler: async () => 1 });
+export const longInside = internalAction({ docs: "Долгое действие", timeout: 600, args: {}, handler: async (ctx) => {
+  const nobody: null = ctx.actor;
+  return nobody;
+} });
+// @ts-expect-error срок числом секунд, не строкой
+job({ docs: "Строкой", callers: { ui: true }, timeout: "600", args: {}, handler: async () => 1 });
+// @ts-expect-error у действия срок не меняется
+action({ docs: "Действие", callers: { ui: true }, timeout: 60, args: {}, handler: async () => 1 });
+// @ts-expect-error у запроса срок не меняется
+query({ docs: "Запрос", callers: { ui: true }, timeout: 60, args: {}, handler: async () => 1 });
+// @ts-expect-error у мутации срок не меняется
+mutation({ docs: "Мутация", callers: { ui: true }, timeout: 60, args: {}, handler: async () => 1 });
+// @ts-expect-error у вебхука срок не меняется
+webhook({ docs: "Вебхук", allow: ["10.0.0.0/8"], timeout: 60, handler: async () => {} });
+// @ts-expect-error у события срок не меняется
+pachcaEvent("message.new", { docs: "Событие", timeout: 60, handler: async () => {} });
+// @ts-expect-error у виджета срок не меняется
+widget({ docs: "Виджет", timeout: 60, args: {}, handler: async () => ({ blocks: [] }) });
+
 // returns: обязателен у открытых внешнему API и у обработчиков с any или unknown
 export const forApi = query({ docs: "Для API", callers: { api: true }, args: {}, returns: v.number(), handler: async () => 1 });
 // @ts-expect-error открыта API без returns

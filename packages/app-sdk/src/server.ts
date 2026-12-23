@@ -562,12 +562,14 @@ interface Caps {
   net: boolean;
   public: boolean;
   background: boolean;
+  timeout: boolean;
 }
-type QueryCaps<Pub extends boolean> = { db: "read"; run: "none"; pachca: "none"; net: false; public: Pub; background: false };
-type MutationCaps<Pub extends boolean> = { db: "write"; run: "schedule"; pachca: "none"; net: false; public: Pub; background: false };
-type ActionCaps = { db: "none"; run: "all"; pachca: "both"; net: true; public: true; background: false };
-type WidgetCaps = { db: "none"; run: "all"; pachca: "both"; net: true; public: false; background: false };
-type BackgroundCaps<Pub extends boolean> = { db: "none"; run: "all"; pachca: "bot"; net: true; public: Pub; background: true };
+type QueryCaps<Pub extends boolean> = { db: "read"; run: "none"; pachca: "none"; net: false; public: Pub; background: false; timeout: false };
+type MutationCaps<Pub extends boolean> = { db: "write"; run: "schedule"; pachca: "none"; net: false; public: Pub; background: false; timeout: false };
+type ActionCaps = { db: "none"; run: "all"; pachca: "both"; net: true; public: true; background: false; timeout: false };
+type WidgetCaps = { db: "none"; run: "all"; pachca: "both"; net: true; public: false; background: false; timeout: false };
+/** `Timeout`: свой срок задают `job` и `internalAction`, у вебхука и события он всегда 30 секунд. */
+type BackgroundCaps<Pub extends boolean, Timeout extends boolean = false> = { db: "none"; run: "all"; pachca: "bot"; net: true; public: Pub; background: true; timeout: Timeout };
 
 /** Скоупы для объявления: методы API Пачки и файловые методы платформы (`uploadFile`, `saveFile`). */
 type Scope<Api> = (ScopeOf<Api> & string) | "uploads:write" | "files:read";
@@ -601,7 +603,19 @@ type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
       ? { pachca?: P & { bot?: readonly Scope<Api>[]; user?: never } }
       : {}) &
   (K["net"] extends true ? { fetch?: F } : {}) &
-  (K["run"] extends "none" ? {} : { calls?: readonly C[] });
+  (K["run"] extends "none" ? {} : { calls?: readonly C[] }) &
+  (K["timeout"] extends true
+    ? {
+        /**
+         * Сколько секунд может идти выполнение: целое число от 1 до 600, без поля 30. Не уложилось, задание получает код
+         * `timeout`, и функция уже ничего не запишет и не отправит через `ctx` (без поля ещё около минуты может). Со сроком
+         * больше 30 секунд задание идёт вне общей очереди приложения, поэтому может выполняться одновременно с другими и с
+         * самим собой. Загрузка версии любого приложения пространства и обновление платформы его прерывают (код
+         * `interrupted`), поэтому отмечайте в базе, что уже сделано. Число пишите литералом: `timeout: 600`.
+         */
+        timeout?: number;
+      }
+    : {});
 
 /** `ctx` функции вида `K` с объявлениями. */
 export type FnCtx<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C extends string> = BaseCtx<K["background"] extends true ? null : Actor | null> &
@@ -720,15 +734,17 @@ export function createFunctions<S extends Schema, Api = {}, Names extends string
     internalQuery: build("internalQuery") as unknown as Builder<S, Api, Names, QueryCaps<false>, "internalQuery">,
     internalMutation: build("internalMutation") as unknown as Builder<S, Api, Names, MutationCaps<false>, "internalMutation">,
     /** Вызывает только планировщик, поэтому пользователя нет: в Пачку пишет бот. */
-    internalAction: build("internalAction") as unknown as Builder<S, Api, Names, BackgroundCaps<false>, "internalAction">,
+    internalAction: build("internalAction") as unknown as Builder<S, Api, Names, BackgroundCaps<false, true>, "internalAction">,
     /**
      * Внешний вызов, который что-то меняет (письмо, платёж, запись в CRM). Обработчик выполняется как действие, но без
      * пользователя: `ctx.actor` пуст. Напрямую его не вызвать: клиент запускает задание и сразу получает его номер, а
      * запуск, как мутация, проходит по порядку и ровно один раз. Статус, результат и ошибку клиент читает встроенным
      * запросом; `AppError` доходит с кодом и текстом, непредвиденная ошибка с общим кодом `job_failed`. Выполняется не
-     * больше одного раза, автоповторов нет. Результат хранится в `_scheduled.result` (JSON, до 1 МБ).
+     * больше одного раза, автоповторов нет. Срок 30 секунд, больше даёт `timeout` (до 600). Код `interrupted` значит, что
+     * выполнение прервалось и работа могла успеть выполниться: проверьте результат, прежде чем запускать снова. Результат
+     * хранится в `_scheduled.result` (JSON, до 1 МБ).
      */
-    job: build("job") as unknown as Builder<S, Api, Names, BackgroundCaps<true>, "job">,
+    job: build("job") as unknown as Builder<S, Api, Names, BackgroundCaps<true, true>, "job">,
     widget: build("widget") as unknown as WidgetBuilder<S, Api, Names>,
     webhook: ((def: { handler: (ctx: any, req: any) => unknown }) => ({ kind: "webhook", args: {}, ...def })) as unknown as WebhookBuilder<S, Api, Names>,
     pachcaEvent: (<E extends PachcaEventType>(event: E, def: { handler: (ctx: any, event: any) => unknown }) =>

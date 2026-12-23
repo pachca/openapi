@@ -116,6 +116,7 @@ export const tick = internalAction({
 export const send = job({
   docs: "Отправляет пункты во внешний сервис",
   callers: { ui: true },
+  timeout: 120,
   fetch: [api],
   args: { to: v.string(), tags: v.array(v.string()) },
   returns: v.object({ id: v.string() }),

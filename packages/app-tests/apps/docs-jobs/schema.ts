@@ -19,4 +19,14 @@ export default defineSchema({
     job: v.optional(v.id("_scheduled")),
   }),
   // #endregion
+  // #region reports
+  reports: defineTable({
+    owner: v.string(),
+    contract: v.string(),
+    external: v.optional(v.string()), // номер разбора в сервисе: этот шаг уже сделан
+    stop: v.optional(v.boolean()),
+    text: v.optional(v.string()),
+    job: v.optional(v.id("_scheduled")),
+  }).index("by_owner", ["owner", "contract"]),
+  // #endregion
 });

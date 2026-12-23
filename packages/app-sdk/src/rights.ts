@@ -150,5 +150,7 @@ export interface Declarations {
   readonly fetch?: readonly FetchEntry[];
   /** Функции, которые эта вызывает (`ctx.runQuery`, `ctx.runMutation`) или ставит в очередь (`ctx.scheduler`): `"модуль.функция"`. */
   readonly calls?: readonly string[];
+  /** Срок выполнения в секундах, целое число от 1 до 600, без поля 30. Есть только у `job` и `internalAction`. */
+  readonly timeout?: number;
 }
 

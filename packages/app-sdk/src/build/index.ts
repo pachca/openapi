@@ -12,7 +12,7 @@ import {
 } from './internal.js';
 import { builtSources } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
-import { lintSources, scheduledActorWarnings, usageWarnings } from './lint.js';
+import { lintSources, usageWarnings, withQueue, type LintResult } from './lint.js';
 import { syncAgents } from './template.js';
 import { globalFetchWarnings, workerdImports } from './workerd.js';
 
@@ -158,8 +158,12 @@ interface Analyzed {
   app: BuiltApp & { functions: Record<string, FunctionInfo> };
 }
 
-async function analyze(dir: string, tmp: string, mode: string, define: Record<string, string>, inputs?: string[]): Promise<Analyzed> {
+async function analyze(dir: string, tmp: string, mode: string, define: Record<string, string>, trace: LintResult['trace'], inputs?: string[]): Promise<Analyzed> {
   const intro = await introspect(dir, tmp, define);
+  // От чьего имени функция ставит другие в очередь, видно только из кода
+  const queued = withQueue(intro.functions, trace);
+  intro.functions = queued.functions;
+  intro.problems.push(...queued.problems);
   const schemaMod = await nodeBundle(dir, join(dir, 'schema.ts'), join(tmp, 'schema.mjs'), define, inputs);
   if (!isObject(schemaMod.default) || !isObject(schemaMod.default.tables)) throw new BuildError(NO_SCHEMA);
   type TableDef = { _fields: Record<string, Described>; _indexes: Record<string, string[]> };
@@ -287,12 +291,11 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
       warnings.push(...(await globalFetchWarnings(dir, inputs)));
       const lint = await lintSources(dir, inputs);
       problems.push(...lint.problems);
-      await analyze(dir, tmp, mode, define)
+      await analyze(dir, tmp, mode, define, lint.trace)
         .then((a) => {
           functions = a.intro.functions;
           problems.push(...analyzedProblems(a));
-          const declared = [lint.usage, a.intro.functions, a.intro.connectors] as const;
-          warnings.push(...analyzedWarnings(a), ...usageWarnings(...declared), ...scheduledActorWarnings(...declared, a.intro.schedules));
+          warnings.push(...analyzedWarnings(a), ...usageWarnings(lint.usage, a.intro.functions, a.intro.connectors));
         })
         .catch((e: unknown) => problems.push((e as Error).message));
     }
@@ -357,7 +360,8 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
   try {
     problems.push(...(await strayModules(dir, Object.keys(server.metafile.inputs))));
     if (problems.length) throw new BuildError(problems.join('\n'));
-    const a = await analyze(dir, tmp, mode, define, inputs);
+    const { trace } = await lintSources(dir, Object.keys(server.metafile.inputs));
+    const a = await analyze(dir, tmp, mode, define, trace, inputs);
     const refused = analyzedProblems(a);
     if (refused.length) throw new BuildError(refused.join('\n'));
     const functions = a.intro.functions;

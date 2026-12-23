@@ -6,6 +6,7 @@ export const morning = cron({
   docs: "Сводка напоминаний в чат отдела по будням в 9:00",
   run: "digest.post",
   args: { chatId: 198 },
+  as: "bot",
   cron: "0 9 * * 1-5",
   timezone: "Europe/Moscow",
 });
@@ -50,7 +51,7 @@ export const save = mutation({
       .withIndex("by_name", (q) => q.eq("source", "app").eq("name", name))
       .first();
     if (old) await ctx.scheduler.update(old._id, time);
-    else await ctx.scheduler.create({ name, title: "Сводка в чат", run: internal.digest.post, args: { chatId: args.chatId }, ...time });
+    else await ctx.scheduler.create({ name, title: "Сводка в чат", as: "bot", run: internal.digest.post, args: { chatId: args.chatId }, ...time });
   },
 });
 

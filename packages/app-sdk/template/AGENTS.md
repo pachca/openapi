@@ -260,8 +260,11 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 - `db: { read: [...], write: [...] }`: у запросов только `read`, у мутаций оба (`write` включает чтение). У действий, `job`, вебхуков и
   событий `db` нет, с базой они работают через `ctx.runQuery` и `ctx.runMutation`.
 - `files: "read" | "write"`: без поля `ctx.files` нет, у запросов только `"read"`.
-- `pachca: { bot: [...], user: [...] }`: `user` только у `action` и `widget`, `bot` у `action`, `job`, `internalAction`, `webhook` и `pachcaEvent`.
+- `pachca: { bot: [...], user: [...] }`: `user` у `action`, `widget`, `job` и `internalAction`, `bot` у `action`, `job`, `internalAction`, `webhook` и `pachcaEvent`.
   У запросов и мутаций `pachca` нет.
+- Права сотрудника (`pachca.user`, коннектор) есть, когда функцию вызвал он сам: с экрана, кнопкой виджета, через API, запустил `job`, у которого
+  они объявлены, или создал личное расписание (`as: "user"`). Очередь прав не передаёт: функцию с ними `runAfter`, `runAt`, `cron` и
+  `create` с `as: "bot"` не берут, `check` называет, кто её ставит. На бота платформа такую работу не переключает, она отказывает.
 - `fetch` у действий и фоновых функций: хост без схемы и пути (`"api.example.com"`, `"api.example.com:8443"`), масок нет,
   подключение с ключом или коннектор с входом сотрудника (см. ключи ниже). `ctx.fetch` принимает только адрес `https://<объявленный хост>/…`. Хосты Пачки
   (`pachca.com` и поддомены) нельзя ни в `fetch`, ни в `browser.ts`: в API Пачки через `ctx.pachca`. Исключение одно: `api.pachca.com` в `fetch`
@@ -319,8 +322,8 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   приложения и даёт `{ id, name, size, contentType }` (`id` для `v.file()`). Файл через `ctx.pachca` до 32 МБ, отказ это `file_too_large`.
 - `job`: внешний вызов, который что-то меняет (письмо, платёж, запись в CRM). Мутация при обрыве связи выполняется ровно один раз
   и по порядку, действие не больше одного раза (клиент получит `connection_lost`, не узнав исхода): `action` для поиска и других
-  вызовов, чей повтор безвреден, в остальных случаях и когда нужен исход `job`. Обработчик как у `action`, но без сотрудника (`ctx.actor` равен
-  `null`), напрямую не вызвать: клиент запускает задание и сразу получает номер, платформа выполняет его не больше одного раза, без
+  вызовов, чей повтор безвреден, в остальных случаях и когда нужен исход `job`. Обработчик как у `action`, но от бота (`ctx.actor` равен
+  `null`, а с объявленными `pachca.user` или коннектором это запустивший сотрудник), напрямую не вызвать: клиент запускает задание и сразу получает номер, платформа выполняет его не больше одного раза, без
   автоповторов (повтор это новый запуск). Запуск работает как мутация, аргументы проверяются до постановки. Результат (`returns`,
   JSON до 1 МБ) лежит в `_scheduled.result`. `throw new AppError("текст", { code })` доходит до клиента кодом и текстом, другая
   ошибка получает `job_failed` без подробностей (они в журнале).
@@ -384,13 +387,12 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   `@pachca/app-react` (`status`: `loading`, `unconfigured`, `disconnected`, `connected`, `error`; `prepare()` готовит адрес
   входа, `url` показывают кнопкой `<Button href={url}>`, из кода окно не открыть; `disconnect()`). Без входа
   `ctx.fetch` к хосту коннектора бросает ошибку с `code` `connector_consent_required`: поймайте её и верните экрану своим
-  `AppError`, чтобы он показал вход. Коннектор берёт только `action`: у `internalAction`, `job`, `webhook` и `pachcaEvent`
-  сотрудника нет, и `check` такой `fetch` отклоняет. `action`, которую запустил планировщик, тоже без сотрудника: её запрос
-  откажет с кодом `connector_user_required`.
+  `AppError`, чтобы он показал вход. Коннектор берут `action`, `widget`, `job` и `internalAction`: у `webhook` и `pachcaEvent`
+  сотрудника нет, и `check` такой `fetch` отклоняет. В фоне он работает в `job`, который сотрудник запустил сам, и в его личном расписании.
 - Отложить: `ctx.scheduler.runAfter(мс, internal.<модуль>.<функция>, args)` из мутации или действия, функция в её `calls`
   (`runAt` по метке времени, `cancel(id)`). Вызываемая функция это `internalMutation` или `internalAction` (клиенту не видна), `internal` лежит в `_generated/api`.
-  Обработчик, который сам зовёт `internal.*`, типизируйте по результату (`(ctx, args): Promise<void> =>`). В задании `ctx.actor`
-  равен `null`, `ctx.pachca.user` нет: пишите от бота, id сотрудника передавайте аргументом. Автоповторов нет. Состояние заданий
+  Обработчик, который сам зовёт `internal.*`, типизируйте по результату (`(ctx, args): Promise<void> =>`). Задание идёт от бота, `ctx.actor`
+  равен `null`: id сотрудника передавайте аргументом. Автоповторов нет. Состояние заданий
   в `ctx.db.query("_scheduled")` (`fn`, `state`, `result`, `error`, `errorCode`, `runAt`).
 - Повторять по расписанию: экспорт `cron` из `_generated/server` в `server/<модуль>.ts`, имя экспорта это имя расписания, одно на
   приложение, все поля литералами. Запускает само с загрузки версии, имя, функцию и время подтверждает человек. Цепочек на `runAt`
@@ -400,6 +402,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
     docs: "Сводка в чат отдела по будням в 9:00",
     run: "digest.post",            // mutation, action, job или их internal-вид
     args: { chatId: 198 },         // без аргументов {}
+    as: "bot",                     // у cron только бот
     cron: "0 9 * * 1-5",           // минута, час, день месяца, месяц, день недели (0 и 7 воскресенье)
     timezone: "Europe/Moscow",     // обязателен, UTC или название IANA
     // вместо cron и timezone: every: { minutes: 15 } или { hours: 2 }
@@ -411,12 +414,22 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   `ctx.run.schedule.timezone` (`ctx.run` равен `null` при вызове с экрана), дату отчёта считайте по ним. Ключ запроса для внешнего
   сервиса: `` `${ctx.app.id}-${ctx.run?.id}` ``.
 - Расписание, чат или час которого выбирают на экране, создаёт мутация или действие:
-  `ctx.scheduler.create({ name, title, run: internal.digest.post, args, cron, timezone })`, функция в `calls`. `name` свой у каждого (`digest:198`): повтор с теми же
+  `ctx.scheduler.create({ name, title, as: "bot", run: internal.digest.post, args, cron, timezone })`, функция в `calls`, `as` литералом. `name` свой у каждого (`digest:198`): повтор с теми же
   параметрами вернёт прежний id, с другими откажет `schedule_exists` (409). Дальше `update(id, { cron, timezone })`, `pause(id)`,
   `resume(id)`, `remove(id)`. Список показывает запрос с `db: { read: ["_schedules", "_scheduled"] }`: прежнее расписание находит
   `withIndex("by_name", (q) => q.eq("source", "app").eq("name", name))`, историю `_scheduled` индекс `by_schedule` (пропуск это
   `canceled` с `errorCode` `overlap` или `missed`). Такое расписание встаёт на паузу, когда у создавшего его сотрудника пропал доступ,
   поэтому нужное всем объявляйте через `cron`. Расписание из кода можно только `pause` и `resume`, пауза переживает загрузку.
+- Личное расписание это `create` с `as: "user"`: функция работает от имени сотрудника, который его создал, с его `pachca.user` и
+  коннекторами. Создаёт, меняет и возобновляет его только он сам, из функции экрана, кнопки виджета или API: из задания, вебхука и события
+  отказ `user_required`, а `check` печатает путь. `name` свой у каждого сотрудника, свои расписания находит
+  `withIndex("by_actor", (q) => q.eq("actor", ctx.actor.id).eq("name", name))`. `title` пишите понятно: сотрудник видит его в личных
+  настройках Пачки, где останавливает запуск или отключает расписание (`pauseReason` `disabled`, дальше `create` и `resume` отказывают
+  `disabled_by_user`). Потерял доступ или отозвал согласие: пауза с `access_changed` или `consent_required`.
+- Один запуск вместо повторов: `at` (миллисекунды) или `after: { minutes: 30 }` на месте `cron` и `every`, не дальше 366 дней. Так
+  откладывают действие от имени сотрудника, например его сообщение. После запуска `state` равен `done`. От бота хватает `runAt`.
+- Приложению без экрана следующий срок и последнюю ошибку отдаёт запрос с `callers: { api: true }`: `nextRunAt` из `_schedules`,
+  последние строки `_scheduled` по индексу `by_schedule`. В `logs` только упавшие запуски и пропущенные сроки.
   Подробно: https://dev.pachca.com/guides/apps/jobs.md.
 - Ожидаемый отказ (не найдено, уже занято, нельзя) бросайте как `throw new AppError("текст", { code: "taken", status: 409 })`
   из `@pachca/app-sdk/server`: клиент получает 4xx с `code` и `message`, мутация откатывается. Текст читает сотрудник: что случилось

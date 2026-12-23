@@ -117,6 +117,7 @@ export const hourly = cron({
   docs: "Отметка в начале каждого часа",
   run: "items.tick",
   args: { n: 1 },
+  as: "bot",
   cron: "0 * * * *",
   timezone: "Europe/Moscow",
 });

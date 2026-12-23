@@ -3,8 +3,8 @@ import fixture from '../contract/declarations.json' with { type: 'json' };
 import { artifactProblems, builtDb, type BuiltApp, type BuiltFunction } from '../src/app.ts';
 import { typecheck } from './tsc.ts';
 
-/** Случай это `app.json` сборки с именем. */
-type Case = BuiltApp & { name: string };
+/** Случай это `app.json` сборки с именем. `tables`: свои таблицы схемы, без них общие. */
+type Case = BuiltApp & { name: string; tables?: string[] };
 type Bad = { name: string; problem: string; typed?: boolean; base: string; patch: Record<string, unknown> & { functions?: Record<string, unknown> } };
 const ok = fixture.ok as unknown as Case[];
 const bad = fixture.bad as unknown as Bad[];
@@ -33,7 +33,7 @@ function changed(b: Bad, c: Case): [string, BuiltFunction] {
   return [name, c.functions[name]!];
 }
 
-const problemsOf = ({ name: _, ...app }: Case) => artifactProblems(app, fixture.tables);
+const problemsOf = ({ name: _, tables = fixture.tables, ...app }: Case) => artifactProblems(app, tables);
 
 describe('declarations.json: загрузка версии принимает', () => {
   test.each(ok.map((c) => [c.name, c] as const))('%s', (_, c) => {
@@ -78,7 +78,8 @@ describe('declarations.json: typed: false не компилируется', () =
   ];
   /** Объявление, как его пишет автор: настройки вебхука прямо в объявлении, тип события первым аргументом pachcaEvent, аудитории по имени, returns значением v. */
   const code = ([, f]: [string, BuiltFunction], i: number) => {
-    const { kind, webhook, event, audiences: aud, returns, ...decl } = f;
+    // queue кладёт сборка, в коде его нет
+    const { kind, webhook, event, audiences: aud, returns, queue: _, ...decl } = f;
     const signature = webhook?.signature && { from: 'custom', ...webhook.signature };
     // Поля явно, как их пишет автор: spread линтер запрещает, а проверку лишних полей TypeScript делает только у литерала
     const fields = [

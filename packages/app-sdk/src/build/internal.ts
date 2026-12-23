@@ -141,10 +141,9 @@ export async function introspect(dir: string, tmp: string, define: Record<string
       continue;
     }
     schedules[name] = {
-      ...pick(c, ['docs', 'run', 'args', 'cron', 'timezone'] as const),
+      ...pick(c, ['docs', 'run', 'args', 'as', 'cron', 'timezone'] as const),
       ...(c.every !== undefined ? { every: everyMinutes(c.every) } : {}),
       ...(c.missed !== undefined && c.missed !== 'skip' ? { missed: c.missed } : {}),
-      ...pick(c, ['as'] as const),
     };
   }
   // Хост как есть: типы и обёртка сравнивают адрес ctx.fetch с ним без приведения, поэтому другой регистр или пробелы это ошибка

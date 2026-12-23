@@ -157,8 +157,8 @@ const itemLine = (io: Io, i: AppPermissionItem) => {
 const KIND_TEXT: Record<AppEntryKind, string> = {
   query: 'запрос', mutation: 'мутация', action: 'действие', job: 'задание', webhook: 'вебхук', pachcaEvent: 'событие Пачки', widget: 'виджет',
 };
-const CALLER_TEXT: Record<string, string> = { ui: 'экран', api: 'API', webhook: 'вебхук' };
-/** Кто запускает: `event:<тип>` событие Пачки, `schedule:<имя>` расписание из кода. */
+const CALLER_TEXT: Record<string, string> = { ui: 'экран', api: 'API', webhook: 'вебхук', 'user-schedule': 'личное расписание' };
+/** Кто запускает: `event:<тип>` событие Пачки, `schedule:<имя>` расписание из кода, `user-schedule` расписание сотрудника. */
 const callerText = (v: string) =>
   v.startsWith('event:') ? `событие ${v.slice('event:'.length)}` : v.startsWith('schedule:') ? `расписание ${v.slice('schedule:'.length)}` : CALLER_TEXT[v] ?? v;
 const FILES_TEXT: Record<string, string> = { read: 'чтение', write: 'запись' };

@@ -5,6 +5,7 @@
   "background": ["actor", "app", "fetch", "files", "pachca", "run", "runMutation", "runQuery", "scheduler"],
   "action.pachca": ["bot", "user"],
   "background.pachca": ["bot"],
+  "personal.pachca": ["bot", "user"],
   "db.reader": ["get", "query"],
   "db.writer": ["delete", "get", "insert", "patch", "query"],
   "files.reader": ["metadata", "url"],

@@ -153,14 +153,18 @@ export interface Schema<T extends Tables = Tables> {
  * `state`: pending, running, success, failed, canceled. `runAt` и `finishedAt` в миллисекундах.
  * Для заданий, которые вызвало действие или `job`: `result` это JSON возвращённого значения (`JSON.parse`) после `success`,
  * `error` и `errorCode` это текст и код отказа после `failed`.
- * `startedAt` это время начала. У запусков по расписанию есть `schedule` и `scheduleName`, их историю даёт индекс `by_schedule`.
- * Пропущенные сроки расписания это строка `canceled` с `errorCode` `missed` или `overlap` и числом сроков в `skipped`.
+ * `startedAt` это время начала. У запусков по расписанию есть `schedule` и `scheduleName`, их историю даёт индекс `by_schedule`,
+ * у запусков по `cron` ещё часовой пояс `timezone`. `as` это от чьего имени идёт запуск: `bot` или `user` (сотрудник `actor`).
+ * Пропущенные сроки расписания это строка `canceled` с `errorCode` `missed` или `overlap` и числом сроков в `skipped`. Запуск,
+ * который сотрудник остановил в личных настройках Пачки, это `canceled` с `errorCode` `stopped`.
  */
 const scheduledTable = defineTable({
   fn: v.string(),
   args: v.string(),
   actor: v.string(),
+  as: v.optional(v.string()),
   runAt: v.number(),
+  timezone: v.optional(v.string()),
   state: v.string(),
   result: v.optional(v.string()),
   error: v.optional(v.string()),
@@ -175,8 +179,12 @@ const scheduledTable = defineTable({
 /**
  * Расписания приложения: объявленные в коде (`cron`, `source: "code"`) и созданные во время работы (`ctx.scheduler.create`,
  * `source: "app"`). Таблицу ведёт платформа: список читается живым запросом, а меняют расписание методы `ctx.scheduler`.
- * `state`: active или paused. `pauseReason` есть, когда расписание остановила платформа: `copy` (проверочная копия),
- * `no_function`, `invalid_args`, `access_changed`. `args` это JSON, `every` в минутах, `nextRunAt` в миллисекундах и только у активного.
+ * `as`: от чьего имени идут запуски, `bot` или `user`, тогда `actor` это сотрудник, который создал расписание.
+ * `state`: active, paused или done (расписание на один запуск сработало, запись хранится 7 дней). `pauseReason` есть, когда
+ * расписание остановило не приложение: `copy` (проверочная копия), `no_function`, `invalid_args`, `access_changed` (сотруднику
+ * закрыли приложение), `consent_required` (сотрудник отозвал доступ), `disabled` (сотрудник отключил расписание в личных
+ * настройках Пачки), `user_required` (функции понадобился сотрудник, а расписание от бота). `args` это JSON, `every` и `after` в
+ * минутах, `at` и `nextRunAt` в миллисекундах, `nextRunAt` только у активного.
  */
 const schedulesTable = defineTable({
   source: v.string(),
@@ -184,15 +192,18 @@ const schedulesTable = defineTable({
   title: v.optional(v.string()),
   fn: v.string(),
   args: v.string(),
+  as: v.string(),
   cron: v.optional(v.string()),
   timezone: v.optional(v.string()),
   every: v.optional(v.number()),
+  at: v.optional(v.number()),
+  after: v.optional(v.number()),
   missed: v.string(),
   state: v.string(),
   pauseReason: v.optional(v.string()),
   actor: v.string(),
   nextRunAt: v.optional(v.number()),
-}).index("by_name", ["source", "name"]).index("by_actor", ["actor"]);
+}).index("by_name", ["source", "name"]).index("by_actor", ["actor", "name"]);
 
 export const defineSchema = <T extends Tables>(
   tables: T
@@ -290,7 +301,11 @@ export type Via =
   | { readonly kind: "oauth"; readonly id: string; readonly name: string }
   | { readonly kind: "token" };
 
-/** Сотрудник, который вызвал функцию со своего экрана или через внешний API. У заданий, вебхуков и событий Пачки сотрудника нет: `ctx.actor` там `null`. */
+/**
+ * Сотрудник, от чьего имени работает функция: он вызвал её с экрана, кнопкой виджета или через внешний API, сам запустил `job`,
+ * которому нужны его права, или создал личное расписание (`as: "user"`). У вебхуков, событий Пачки и работы от бота сотрудника
+ * нет: `ctx.actor` там `null`.
+ */
 export interface Actor {
   /** id сотрудника в Пачке. */
   readonly id: string;
@@ -327,7 +342,11 @@ export class AppError extends Error {
 export const FUNCTION_KINDS = ["query", "mutation", "action", "internalQuery", "internalMutation", "internalAction", "webhook", "pachcaEvent", "job", "widget"] as const;
 export type FunctionKind = (typeof FUNCTION_KINDS)[number];
 
-interface Def<K extends FunctionKind, A, R> {
+/** Метка в типах: функции нужен сотрудник (`pachca.user` или коннектор). В значении её нет. */
+declare const userRight: unique symbol;
+
+interface Def<K extends FunctionKind, A, R, U extends boolean = boolean> {
+  readonly [userRight]?: U;
   readonly kind: K;
   /** Описание аргументов и результата: платформа проверяет по нему вызов и ответ, `A` и `R` выведены из него. */
   readonly args: FieldsDef;
@@ -336,11 +355,11 @@ interface Def<K extends FunctionKind, A, R> {
 }
 export type QueryDef<A = any, R = any> = Def<"query", A, R>;
 export type MutationDef<A = any, R = any> = Def<"mutation", A, R>;
-export type ActionDef<A = any, R = any> = Def<"action", A, R>;
+export type ActionDef<A = any, R = any, U extends boolean = boolean> = Def<"action", A, R, U>;
 /** Внутренние функции клиент не видит: их вызывают другие функции (`ctx.runQuery`, `ctx.runMutation`) и планировщик, а `internalAction` только планировщик. */
 export type InternalQueryDef<A = any, R = any> = Def<"internalQuery", A, R>;
 export type InternalMutationDef<A = any, R = any> = Def<"internalMutation", A, R>;
-export type InternalActionDef<A = any, R = any> = Def<"internalAction", A, R>;
+export type InternalActionDef<A = any, R = any, U extends boolean = boolean> = Def<"internalAction", A, R, U>;
 /** Обработчик входящего вебхука внешнего сервиса (`webhook`). Клиенту и другим функциям недоступен. */
 export interface WebhookDef<B = string> extends Def<"webhook", WebhookRequest<B>, unknown> {
   /** Описание тела (`body`): платформа разбирает JSON и проверяет его до запуска обработчика. */
@@ -355,7 +374,7 @@ export interface PachcaEventDef<E extends PachcaEventType = PachcaEventType> ext
   readonly event: E;
 }
 /** Внешний вызов со статусом (письмо, платёж): клиент его запускает, платформа ставит в планировщик и выполняет как действие. */
-export type JobDef<A = any, R = any> = Def<"job", A, R>;
+export type JobDef<A = any, R = any, U extends boolean = boolean> = Def<"job", A, R, U>;
 
 /** Виджет в сообщении: блоки для того, кто смотрит (`widget`). */
 export type WidgetDef<A = any> = Def<"widget", A, WidgetResult>;
@@ -427,13 +446,43 @@ export type ScheduleTime =
       /** Часовой пояс, по которому читается `cron`: `UTC` или название вида `Europe/Moscow`. */
       readonly timezone: string;
       readonly every?: never;
+      readonly at?: never;
+      readonly after?: never;
     }
   | {
       /** Интервал от минуты до 366 дней. Первый запуск через интервал после создания, долгий запуск следующие сроки не сдвигает. */
       readonly every: { readonly minutes: number } | { readonly hours: number };
       readonly cron?: never;
       readonly timezone?: never;
+      readonly at?: never;
+      readonly after?: never;
     };
+
+/** Один запуск: в назначенный момент или через время. Не дальше 366 дней. */
+export type OnceTime =
+  | {
+      /** Момент запуска, миллисекунды от эпохи. */
+      readonly at: number;
+      readonly after?: never;
+      readonly cron?: never;
+      readonly timezone?: never;
+      readonly every?: never;
+    }
+  | {
+      /** Через сколько запустить, от минуты. */
+      readonly after: { readonly minutes: number } | { readonly hours: number };
+      readonly at?: never;
+      readonly cron?: never;
+      readonly timezone?: never;
+      readonly every?: never;
+    };
+
+/**
+ * От чьего имени идут запуски. `bot`: от приложения, `ctx.actor` равен `null`, в Пачку пишет бот. `user`: от имени сотрудника,
+ * который создал расписание с экрана, кнопкой виджета или через API: у функции есть `ctx.actor`, `ctx.pachca.user` и его вход в
+ * коннекторы, но только те права, которые она объявила.
+ */
+export type RunAs = "bot" | "user";
 
 /** Что делать со сроком, который прошёл, пока платформа не работала: `skip` пропустить, `last` выполнить последний. */
 export type MissedRuns = "skip" | "last";
@@ -447,6 +496,7 @@ export type CronDef = {
   readonly docs: string;
   readonly run: string;
   readonly args: { readonly [key: string]: Json };
+  readonly as: "bot";
   readonly missed?: MissedRuns;
 } & ScheduleTime;
 
@@ -455,57 +505,71 @@ type ManageSchedule<C extends string> = [C] extends [never]
   ? (callsRequired: "добавьте в calls функцию расписания") => never
   : (id: Id<"_schedules">) => Promise<boolean>;
 
+/** Что ставят в очередь и на расписание. У работы от бота сотрудника нет, поэтому функции с `pachca.user` или коннектором нужен `as: "user"`. */
+type Queued<A, C extends string, As extends RunAs = "bot"> = FunctionRef<"mutation" | "action" | "job", A, unknown, C, As extends "bot" ? false : boolean>;
+
 /**
- * Постановка заданий: функция выполнится позже, без пользователя: `ctx.actor` в задании всегда `null`, `ctx.pachca.user`
- * недоступен (от имени пользователя приложение действует только в его запросе). Если задание должно знать, для кого оно, передайте
- * id пользователя в аргументах. По расписанию пишите от бота (`ctx.pachca.bot`).
+ * Работа на потом. `runAfter` и `runAt` ставят задание от бота: `ctx.actor` в нём `null`, прав сотрудника нет, и функция, которой
+ * они нужны, не компилируется. Если задание должно знать, для кого оно, передайте id сотрудника в аргументах. От имени
+ * сотрудника работает только расписание, которое он создал сам (`create` с `as: "user"`).
  */
 export interface Scheduler<C extends string = string> {
   readonly [callsRight]?: (fn: C) => void;
   /** Через `delayMs` миллисекунд. Из мутации постановка входит в её транзакцию: откат отменяет и задание. Только функции из `calls`. */
-  runAfter<A>(delayMs: number, ref: FunctionRef<"mutation" | "action" | "job", A, unknown, C>, args: A): Promise<Id<"_scheduled">>;
+  runAfter<A>(delayMs: number, ref: Queued<A, C>, args: A): Promise<Id<"_scheduled">>;
   /** В момент `timestampMs` (миллисекунды от эпохи). Только функции из `calls`. */
-  runAt<A>(timestampMs: number, ref: FunctionRef<"mutation" | "action" | "job", A, unknown, C>, args: A): Promise<Id<"_scheduled">>;
+  runAt<A>(timestampMs: number, ref: Queued<A, C>, args: A): Promise<Id<"_scheduled">>;
   /**
    * Отменить ещё не начавшееся задание. Начавшееся отменить нельзя. Вернёт `true`, если задание отменено. Только задание
    * функции из `calls`: без `calls` вызов не компилируется, задание другой функции отменять отказывает платформа.
    */
   readonly cancel: [C] extends [never] ? (callsRequired: "добавьте в calls функцию задания") => never : (id: Id<"_scheduled">) => Promise<boolean>;
   /**
-   * Создать расписание: `run` будет запускаться по `cron` или `every`, пока его не остановят. `name` своё у каждого расписания:
-   * повтор с тем же именем, функцией, аргументами и временем вернёт прежний номер, а с другими бросит `schedule_exists` (409).
-   * Из мутации создание входит в её транзакцию. Только функции из `calls`.
+   * Создать расписание: `run` запускается по `cron` или `every`, пока его не остановят, либо один раз, в момент `at` или через
+   * `after`. `as` пишут литералом: это видно в списке прав. `name` своё у каждого расписания приложения, у личных (`as: "user"`)
+   * своё у каждого сотрудника: повтор с тем же именем, функцией, аргументами и временем вернёт прежний номер, а с другими бросит
+   * `schedule_exists` (409). Из мутации создание входит в её транзакцию. Только функции из `calls`.
+   *
+   * Личное расписание создаёт только сам сотрудник: с экрана, кнопкой виджета или через API. Из задания, вебхука и события вызов
+   * бросит `user_required` (403). Если сотрудник отключил расписание с этим именем в личных настройках Пачки, `disabled_by_user` (403).
    */
-  create<A>(
+  create<A, const As extends RunAs>(
     schedule: {
       readonly name: string;
-      /** Название для людей. */
+      /** Название для людей: у личного расписания его видит сотрудник в личных настройках Пачки. */
       readonly title?: string;
-      readonly run: FunctionRef<"mutation" | "action" | "job", A, unknown, C>;
+      /** От чьего имени запускать: `bot` или `user`. */
+      readonly as: As;
+      readonly run: Queued<A, C, As>;
       readonly args: NoInfer<A>;
+      /** Без `missed` срок, который прошёл, пока платформа не работала, у повторов пропускается, а один запуск выполняется. */
       readonly missed?: MissedRuns;
-    } & ScheduleTime
+    } & (ScheduleTime | OnceTime)
   ): Promise<Id<"_schedules">>;
   /**
    * Изменить созданное расписание: название, время (целиком), функцию вместе с аргументами, `missed`. Новое время меняет только
-   * будущие сроки. Нужны в `calls` и прежняя функция расписания, и новая. Вернёт `false`, если расписания нет. Расписание из
-   * кода так не меняют (`schedule_in_code`, 409).
+   * будущие сроки, а расписание, которое уже сработало один раз, запускает снова. С функцией повторяют и `as`: исполнителя не
+   * меняют, для другого создают новое расписание. Личное расписание меняет только его сотрудник. Нужны в `calls` и прежняя функция
+   * расписания, и новая. Вернёт `false`, если расписания нет. Расписание из кода так не меняют (`schedule_in_code`, 409).
    */
-  update<A>(
+  update<A, const As extends RunAs>(
     id: Id<"_schedules">,
     changes: {
       /** `null` убирает название. */
       readonly title?: string | null;
       readonly missed?: MissedRuns;
-    } & (ScheduleTime | { readonly cron?: never; readonly timezone?: never; readonly every?: never }) &
+    } & (ScheduleTime | OnceTime | { readonly cron?: never; readonly timezone?: never; readonly every?: never; readonly at?: never; readonly after?: never }) &
       (
-        | { readonly run: FunctionRef<"mutation" | "action" | "job", A, unknown, C>; readonly args: NoInfer<A> }
-        | { readonly run?: never; readonly args?: never }
+        | { readonly as: As; readonly run: Queued<A, C, As>; readonly args: NoInfer<A> }
+        | { readonly as?: never; readonly run?: never; readonly args?: never }
       )
   ): Promise<boolean>;
   /** Поставить на паузу: ожидающий запуск снимается, начавшийся идёт до конца. Вернёт `false`, если расписания нет. */
   readonly pause: ManageSchedule<C>;
-  /** Возобновить: срок считается от текущего момента, за время паузы ничего не запускается. Вернёт `false`, если расписания нет. */
+  /**
+   * Возобновить: срок считается от текущего момента, за время паузы ничего не запускается. Личное расписание возобновляет только
+   * его сотрудник. Вернёт `false`, если расписания нет.
+   */
   readonly resume: ManageSchedule<C>;
   /** Удалить созданное расписание, история запусков остаётся. Вернёт `false`, если его нет. Расписание из кода удаляют из кода. */
   readonly remove: ManageSchedule<C>;
@@ -587,7 +651,7 @@ export interface AppInfo {
 
 /** То, что есть у каждой функции. */
 export interface BaseCtx<Actor_ = Actor | null> {
-  /** Сотрудник, который вызвал функцию. У заданий, вебхуков и событий Пачки его нет. */
+  /** Сотрудник, от чьего имени работает функция, `null` у работы от бота. */
   readonly actor: Actor_;
   readonly app: AppInfo;
 }
@@ -685,28 +749,36 @@ export type HelperCtx<S extends Schema, Api, D extends CtxDecl> = BaseCtx &
   FetchCtx<D["fetch"] extends readonly (infer E)[] ? E : never> &
   PachcaCtx<Api, D["pachca"], "pick", D["files"]>;
 
-/** Что умеет вид функции: какие объявления он принимает. */
+/** Нужен ли функции сотрудник: у неё есть `pachca.user` или коннектор в `fetch`. */
+type NeedsUser<P, F> =
+  Present<ListOf<P, "user">> extends true ? true : Present<F extends readonly (infer E)[] ? Extract<E, Connector> : never>;
+
+/**
+ * Что умеет вид функции: какие объявления он принимает. `actor`: откуда у неё сотрудник. `call` его вызов, `run` запуск, который
+ * идёт от имени сотрудника или от бота, `none` сотрудника не бывает.
+ */
 interface Caps {
   db: "none" | "read" | "write";
   run: "none" | "schedule" | "all";
   pachca: "none" | "bot" | "both";
   net: boolean;
   public: boolean;
-  background: boolean;
+  actor: "call" | "run" | "none";
 }
-type QueryCaps<Pub extends boolean> = { db: "read"; run: "none"; pachca: "none"; net: false; public: Pub; background: false };
-type MutationCaps<Pub extends boolean> = { db: "write"; run: "schedule"; pachca: "none"; net: false; public: Pub; background: false };
-type ActionCaps = { db: "none"; run: "all"; pachca: "both"; net: true; public: true; background: false };
-type WidgetCaps = { db: "none"; run: "all"; pachca: "both"; net: true; public: false; background: false };
-type BackgroundCaps<Pub extends boolean> = { db: "none"; run: "all"; pachca: "bot"; net: true; public: Pub; background: true };
+type QueryCaps<Pub extends boolean> = { db: "read"; run: "none"; pachca: "none"; net: false; public: Pub; actor: "call" };
+type MutationCaps<Pub extends boolean> = { db: "write"; run: "schedule"; pachca: "none"; net: false; public: Pub; actor: "call" };
+type ActionCaps = { db: "none"; run: "all"; pachca: "both"; net: true; public: true; actor: "call" };
+type WidgetCaps = { db: "none"; run: "all"; pachca: "both"; net: true; public: false; actor: "call" };
+type RunCaps<Pub extends boolean> = { db: "none"; run: "all"; pachca: "both"; net: true; public: Pub; actor: "run" };
+type EventCaps = { db: "none"; run: "all"; pachca: "bot"; net: true; public: false; actor: "none" };
 
 /** Скоупы для объявления: методы API Пачки и файловые методы платформы (`uploadFile`, `saveFile`). */
 type Scope<Api> = (ScopeOf<Api> & string) | "uploads:write" | "files:read";
 /** Какие `files` принимает вид: запрос только читает. */
 type FilesOf<K extends Caps> = K["db"] extends "read" ? "read" : FilesDecl;
 
-/** Какие записи `fetch` принимает вид: коннектору нужен сотрудник, в фоне его нет. */
-type FetchOf<K extends Caps> = K["background"] extends true ? BackgroundFetchEntry : FetchEntry;
+/** Какие записи `fetch` принимает вид: коннектору нужен сотрудник, у вебхука и события его нет. */
+type FetchOf<K extends Caps> = K["actor"] extends "none" ? BackgroundFetchEntry : FetchEntry;
 
 /** Поля объявления, которые принимает вид функции. Чужое поле (например, `pachca` у запроса) не компилируется. */
 type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
@@ -734,8 +806,11 @@ type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C> = {
   (K["net"] extends true ? { fetch?: F } : {}) &
   (K["run"] extends "none" ? {} : { calls?: readonly C[] });
 
+/** `ctx.actor` вида `K`: у задания, которому нужен сотрудник, он есть всегда. */
+type ActorOf<K extends Caps, P, F> = K["actor"] extends "none" ? null : K["actor"] extends "run" ? (NeedsUser<P, F> extends true ? Actor : Actor | null) : Actor | null;
+
 /** `ctx` функции вида `K` с объявлениями. */
-export type FnCtx<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C extends string> = BaseCtx<K["background"] extends true ? null : Actor | null> &
+export type FnCtx<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C extends string> = BaseCtx<ActorOf<K, P, F>> &
   DbCtx<S, Db> &
   FilesCtx<Fl> &
   (K["run"] extends "none" ? {} : RunCtx & CallsCtx<C, K["run"] extends "all" ? "all" : "schedule">) &
@@ -763,14 +838,14 @@ interface Builder<S extends Schema, Api, Names extends string, K extends Caps, K
       returns: Validator<R, boolean>;
       handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C>, args: Infer<A>) => NoInfer<R> | Promise<NoInfer<R>>;
     }
-  ): Def<Kind, Infer<A>, R>;
+  ): Def<Kind, Infer<A>, R, NeedsUser<P, F>>;
   <A extends FieldsDef, R = never, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchOf<K>[] = [], const C extends Names = never>(
     this: KnownResult<R>,
     def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
       args: A;
       handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C>, args: Infer<A>) => R | Promise<R>;
     } & WithoutReturns<K>
-  ): Def<Kind, Infer<A>, Awaited<R>>;
+  ): Def<Kind, Infer<A>, Awaited<R>, NeedsUser<P, F>>;
 }
 
 /**
@@ -786,21 +861,21 @@ interface Builder<S extends Schema, Api, Names extends string, K extends Caps, K
  */
 interface WebhookBuilder<S extends Schema, Api, Names extends string> {
   <B extends AnyValidator, const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
-    def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> &
+    def: DeclInput<S, Api, EventCaps, {}, Fl, P, F, C> &
       WebhookAuth & {
         body: B;
         verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
         reply?: WebhookReply;
-        handler: (ctx: FnCtx<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C>, req: WebhookRequest<TypeOf<B>>) => unknown | Promise<unknown>;
+        handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C>, req: WebhookRequest<TypeOf<B>>) => unknown | Promise<unknown>;
       }
   ): WebhookDef<TypeOf<B>>;
   <const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
-    def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> &
+    def: DeclInput<S, Api, EventCaps, {}, Fl, P, F, C> &
       WebhookAuth & {
         body?: undefined;
         verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
         reply?: WebhookReply;
-        handler: (ctx: FnCtx<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C>, req: WebhookRequest) => unknown | Promise<unknown>;
+        handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C>, req: WebhookRequest) => unknown | Promise<unknown>;
       }
   ): WebhookDef;
 }
@@ -814,10 +889,10 @@ interface WebhookBuilder<S extends Schema, Api, Names extends string> {
 interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
   <E extends PachcaEventType, const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends Names = never, const Fl extends FilesDecl = never>(
     event: E,
-    def: DeclInput<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C> & {
+    def: DeclInput<S, Api, EventCaps, {}, Fl, P, F, C> & {
       /** Запускать только на события, автор которых входит хотя бы в одну аудиторию. Без `audiences` на события всех. */
       audiences?: Audiences;
-      handler: (ctx: FnCtx<S, Api, BackgroundCaps<false>, {}, Fl, P, F, C>, event: PachcaEvents[E]) => unknown | Promise<unknown>;
+      handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C>, event: PachcaEvents[E]) => unknown | Promise<unknown>;
     }
   ): PachcaEventDef<E>;
 }
@@ -844,7 +919,8 @@ interface WidgetBuilder<S extends Schema, Api, Names extends string> {
 /**
  * Расписание в коде: платформа сама запускает функцию `run` по `cron` или `every`. Это экспорт модуля `server/`, имя экспорта и есть
  * имя расписания, одно на приложение. Все поля литералами: человек подтверждает имя, функцию и время при загрузке версии.
- * В запуске нет сотрудника (`ctx.actor` равен `null`), плановое время в `ctx.run.runAt`. Пауза (`ctx.scheduler.pause`) переживает
+ * Запуск идёт от бота, `ctx.actor` в нём `null`: сотрудника, который создал бы такое расписание, нет, поэтому функции с
+ * `pachca.user` или коннектором оно не запускает. Плановое время в `ctx.run.runAt`. Пауза (`ctx.scheduler.pause`) переживает
  * загрузку новой версии, в проверочной копии расписание появляется на паузе.
  */
 type CronBuilder<Names extends string> = (
@@ -855,6 +931,8 @@ type CronBuilder<Names extends string> = (
     run: Names;
     /** Аргументы функции литералом, без аргументов `{}`. */
     args: { readonly [key: string]: Json };
+    /** От чьего имени идут запуски: у расписания из кода только `bot`. */
+    as: "bot";
     /** Срок, который прошёл, пока платформа не работала: `skip` (по умолчанию) пропустить, `last` выполнить последний. */
     missed?: MissedRuns;
   } & ScheduleTime
@@ -869,16 +947,20 @@ export function createFunctions<S extends Schema, Api = {}, Names extends string
     action: build("action") as unknown as Builder<S, Api, Names, ActionCaps, "action">,
     internalQuery: build("internalQuery") as unknown as Builder<S, Api, Names, QueryCaps<false>, "internalQuery">,
     internalMutation: build("internalMutation") as unknown as Builder<S, Api, Names, MutationCaps<false>, "internalMutation">,
-    /** Вызывает только планировщик, поэтому пользователя нет: в Пачку пишет бот. */
-    internalAction: build("internalAction") as unknown as Builder<S, Api, Names, BackgroundCaps<false>, "internalAction">,
     /**
-     * Внешний вызов, который что-то меняет (письмо, платёж, запись в CRM). Обработчик выполняется как действие, но без
-     * пользователя: `ctx.actor` пуст. Напрямую его не вызвать: клиент запускает задание и сразу получает его номер, а
+     * Вызывает только планировщик. В задании и расписании от бота сотрудника нет, `ctx.actor` равен `null`. С `pachca.user` или
+     * коннектором функцию запускает только личное расписание (`ctx.scheduler.create` с `as: "user"`), и `ctx.actor` есть всегда.
+     */
+    internalAction: build("internalAction") as unknown as Builder<S, Api, Names, RunCaps<false>, "internalAction">,
+    /**
+     * Внешний вызов, который что-то меняет (письмо, платёж, запись в CRM). Обработчик выполняется как действие от бота:
+     * `ctx.actor` равен `null`. С `pachca.user` или коннектором он работает от имени сотрудника, который запустил задание сам,
+     * и только в этом запуске: из очереди такое задание не ставят. Напрямую его не вызвать: клиент запускает задание и сразу получает его номер, а
      * запуск, как мутация, проходит по порядку и ровно один раз. Статус, результат и ошибку клиент читает встроенным
      * запросом; `AppError` доходит с кодом и текстом, непредвиденная ошибка с общим кодом `job_failed`. Выполняется не
      * больше одного раза, автоповторов нет. Результат хранится в `_scheduled.result` (JSON, до 1 МБ).
      */
-    job: build("job") as unknown as Builder<S, Api, Names, BackgroundCaps<true>, "job">,
+    job: build("job") as unknown as Builder<S, Api, Names, RunCaps<true>, "job">,
     widget: build("widget") as unknown as WidgetBuilder<S, Api, Names>,
     webhook: ((def: { handler: (ctx: any, req: any) => unknown }) => ({ kind: "webhook", args: {}, ...def })) as unknown as WebhookBuilder<S, Api, Names>,
     pachcaEvent: (<E extends PachcaEventType>(event: E, def: { handler: (ctx: any, event: any) => unknown }) =>
@@ -887,26 +969,27 @@ export function createFunctions<S extends Schema, Api = {}, Names extends string
   };
 }
 
-/** Ссылка на функцию: вид, аргументы, результат и имя `модуль.функция`. */
-export interface FunctionRef<K extends FunctionKind, A, R, N extends string = string> {
+/** Ссылка на функцию: вид, аргументы, результат, имя `модуль.функция` и нужен ли ей сотрудник. */
+export interface FunctionRef<K extends FunctionKind, A, R, N extends string = string, U extends boolean = boolean> {
   readonly _kind: K;
   readonly _args: A;
   readonly _return: R;
   readonly _name: N;
+  readonly _needsUser?: U;
 }
 
 type RefOf<D, N extends string> =
   D extends QueryDef<infer A, infer R> ? FunctionRef<"query", A, R, N>
-  : D extends MutationDef<infer A, infer R> ? FunctionRef<"mutation", A, R, N>
-  : D extends ActionDef<infer A, infer R> ? FunctionRef<"action", A, R, N>
-  : D extends JobDef<infer A, infer R> ? FunctionRef<"job", A, R, N>
+  : D extends MutationDef<infer A, infer R> ? FunctionRef<"mutation", A, R, N, false>
+  : D extends ActionDef<infer A, infer R, infer U> ? FunctionRef<"action", A, R, N, U>
+  : D extends JobDef<infer A, infer R, infer U> ? FunctionRef<"job", A, R, N, U>
   : D extends WidgetDef<infer A> ? FunctionRef<"widget", A, WidgetResult, N>
   : never;
 
 type InternalRefOf<D, N extends string> =
   D extends InternalQueryDef<infer A, infer R> ? FunctionRef<"query", A, R, N>
-  : D extends InternalMutationDef<infer A, infer R> ? FunctionRef<"mutation", A, R, N>
-  : D extends InternalActionDef<infer A, infer R> ? FunctionRef<"action", A, R, N>
+  : D extends InternalMutationDef<infer A, infer R> ? FunctionRef<"mutation", A, R, N, false>
+  : D extends InternalActionDef<infer A, infer R, infer U> ? FunctionRef<"action", A, R, N, U>
   : never;
 
 /** `api.<модуль>.<функция>` для открытых функций модулей `server/*.ts`. */

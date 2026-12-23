@@ -43,7 +43,8 @@ const built = (c: Case): BuiltFunction => ({
 
 test.each(cases.map((c) => [c.name, c] as const))('каталог: объявление принимает загрузка версии: %s', (_, c) => {
   const functions: Record<string, BuiltFunction> = Object.fromEntries(Object.entries(rights.targets).map(([n, kind]) => [n, { kind, docs: n, ...(PUBLIC.has(kind) ? { callers: { ui: true } } : {}) }]));
-  functions['c.f'] = built(c);
+  // queue рядом с calls кладёт сборка
+  functions['c.f'] = { ...built(c), ...(c.function.calls ? { queue: { bot: [], user: [] } } : {}) };
   expect(artifactProblems({ connections: rights.connections, connectors: rights.connectors, audiences: rights.audiences, functions }, [...rights.tables, '_scheduled', '_schedules'])).toEqual([]);
 });
 
@@ -148,7 +149,7 @@ async function access(ctx: any, a: Access): Promise<unknown> {
   }
   if ('fetch' in a) return ctx.fetch(a.fetch);
   if ('run' in a && a.run === 'cancel') return ctx.scheduler.cancel(1);
-  if ('run' in a && a.run === 'create') return ctx.scheduler.create({ name: 's', run: ref(a.target), args: {}, every: { minutes: 5 } });
+  if ('run' in a && a.run === 'create') return ctx.scheduler.create({ name: 's', as: 'bot', run: ref(a.target), args: {}, every: { minutes: 5 } });
   if ('run' in a && a.run === 'manage') return ctx.scheduler.pause(1);
   if ('run' in a) return a.run === 'runAfter' || a.run === 'runAt' ? ctx.scheduler[a.run](0, ref(a.target), {}) : ctx[a.run](ref(a.target), {});
   throw new Error('вид обращения не для SDK');
@@ -220,6 +221,10 @@ describe('обёртка ctx: состав по видам (ctx.json)', () => {
     expect(Object.keys(ctx).sort()).toEqual(ctxFixture[view as keyof typeof ctxFixture]);
     if (ctx.pachca) expect(Object.keys(ctx.pachca).sort()).toEqual(ctxFixture[`${view}.pachca` as keyof typeof ctxFixture]);
   });
+  test.each(['internalAction', 'job'])('%s от имени сотрудника: обе стороны Пачки', (kind) => {
+    const ctx = declaredCtx('c.f', { kind, pachca: { bot: ['chats:read'], user: ['chats:read'] } } as Parameters<typeof declaredCtx>[1], rawCtx().raw);
+    expect(Object.keys(ctx.pachca!).sort()).toEqual(ctxFixture['personal.pachca']);
+  });
 });
 
 // Типы: файл со всеми сценариями, у каждого свои строки; отказ это ошибка tsc в строках сценария
@@ -255,7 +260,7 @@ function tsAccess(a: Access): string {
   if ('run' in a && a.run === 'manage') return 'ctx.scheduler.pause(1 as Id<"_schedules">)';
   if ('run' in a) {
     const r = `ref_${a.target.replace('.', '_')}`;
-    if (a.run === 'create') return `ctx.scheduler.create({ name: "s", run: ${r}, args: {}, every: { minutes: 5 } })`;
+    if (a.run === 'create') return `ctx.scheduler.create({ name: "s", as: "bot", run: ${r}, args: {}, every: { minutes: 5 } })`;
     return a.run === 'runAfter' || a.run === 'runAt' ? `ctx.scheduler.${a.run}(0, ${r}, {})` : `ctx.${a.run}(${r}, {})`;
   }
   throw new Error('вид обращения не для SDK');
@@ -274,7 +279,7 @@ describe('типы ctx (rights.json)', () => {
     `void [${Object.keys(rights.connectors).map((n) => `cnr_${n}`).join(', ')}];`,
     ...Object.entries(rights.audiences).map(([n, a]) => `const ${n} = audience(${JSON.stringify(a)});`),
     `void [${Object.keys(rights.audiences).join(', ')}];`,
-    ...Object.entries(rights.targets).map(([n, kind]) => `declare const ref_${n.replace('.', '_')}: FunctionRef<${JSON.stringify(REF_KIND[kind])}, {}, unknown, ${JSON.stringify(n)}>;`),
+    ...Object.entries(rights.targets).map(([n, kind]) => `declare const ref_${n.replace('.', '_')}: FunctionRef<${JSON.stringify(REF_KIND[kind])}, {}, unknown, ${JSON.stringify(n)}, false>;`),
     'void [query, mutation, action, internalQuery, internalMutation, internalAction, job, webhook, pachcaEvent];',
   ];
   const open = (c: Case) =>

@@ -107,21 +107,21 @@ describe('расписания и ctx.run', () => {
 
   test('create передаёт расписание целиком, функция из calls', async () => {
     const { ctx, sent } = scheduler('mutation', ['m.a']);
-    await ctx.scheduler.create({ name: 'digest-1', title: 'Сводка', run: ref('m.a'), args: { n: 1 }, every, missed: 'last' });
-    expect(sent).toEqual([['create', { name: 'digest-1', title: 'Сводка', run: { _name: 'm.a' }, args: { n: 1 }, every, missed: 'last' }]]);
+    await ctx.scheduler.create({ name: 'digest-1', title: 'Сводка', as: 'user', run: ref('m.a'), args: { n: 1 }, every, missed: 'last' });
+    expect(sent).toEqual([['create', { name: 'digest-1', title: 'Сводка', as: 'user', run: { _name: 'm.a' }, args: { n: 1 }, every, missed: 'last' }]]);
   });
   test('create и update с функцией не из calls: undeclared, до платформы не доходит', () => {
     const { ctx, sent } = scheduler('mutation', ['m.a']);
-    expect(() => ctx.scheduler.create({ name: 's', run: ref('m.b'), args: {}, every })).toThrow(expect.objectContaining({ code: 'undeclared' }));
-    expect(() => ctx.scheduler.create({ name: 's', args: {}, every })).toThrow(expect.objectContaining({ code: 'undeclared' }));
-    expect(() => ctx.scheduler.update(1, { run: ref('m.b'), args: {} })).toThrow(expect.objectContaining({ code: 'undeclared' }));
+    expect(() => ctx.scheduler.create({ name: 's', as: 'bot', run: ref('m.b'), args: {}, every })).toThrow(expect.objectContaining({ code: 'undeclared' }));
+    expect(() => ctx.scheduler.create({ name: 's', as: 'bot', args: {}, every })).toThrow(expect.objectContaining({ code: 'undeclared' }));
+    expect(() => ctx.scheduler.update(1, { as: 'bot', run: ref('m.b'), args: {} })).toThrow(expect.objectContaining({ code: 'undeclared' }));
     expect(sent).toEqual([]);
   });
   test('update без run меняет остальное, с run передаёт проверенную ссылку', async () => {
     const { ctx, sent } = scheduler('mutation', ['m.a']);
     await ctx.scheduler.update(1, { title: null, every });
-    await ctx.scheduler.update(1, { run: ref('m.a'), args: { n: 2 } });
-    expect(sent).toEqual([['update', 1, { title: null, every }], ['update', 1, { run: { _name: 'm.a' }, args: { n: 2 } }]]);
+    await ctx.scheduler.update(1, { as: 'bot', run: ref('m.a'), args: { n: 2 } });
+    expect(sent).toEqual([['update', 1, { title: null, every }], ['update', 1, { as: 'bot', run: { _name: 'm.a' }, args: { n: 2 } }]]);
     expect('run' in (sent[0]![2] as object)).toBe(false);
   });
   test('методы по номеру: с calls доходят, без calls undeclared', async () => {

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join, normalize } from 'node:path';
 import ops from '../generated/ops.json' with { type: 'json' };
-import type { BuiltConnector, BuiltFunction, BuiltSchedule } from '../app.js';
+import type { BuiltConnector, BuiltFunction, BuiltQueue } from '../app.js';
 
 type Node = { type: string; start: number; end: number; [key: string]: any };
 
@@ -26,11 +26,17 @@ export interface Usage {
   /** `ctx` передан туда, чей тип `Ctx<…>` из кода не прочитать: использование видно не целиком, предупреждений о лишнем нет. */
   escaped: boolean;
   /** Хелперы, которым передан `ctx`: использованными считаются права из их типа `Ctx<…>`. */
-  helpers: { name: string; index: number; from?: string }[];
+  helpers: { name: string; index: number; from?: string; at: string }[];
+  /** `ctx` передан в код, который сборка не находит (метод объекта, пакет): место и что вызвано. */
+  hidden: string[];
   read: Set<string>;
   write: Set<string>;
   scopes: { bot: Set<string>; user: Set<string> };
   calls: Set<string>;
+  /** Функции, которые выполняются в том же запросе (`ctx.runQuery`, `ctx.runMutation`). */
+  runs: Set<string>;
+  /** Функции, которые ставятся в очередь: от бота (`runAfter`, `runAt`, `create` с `as: "bot"`) и от имени сотрудника (`as: "user"`). */
+  queue: { bot: Set<string>; user: Set<string> };
   /** Функции кнопок и опросов виджета (`api.модуль.функция` в блоках): их вызывает человек, а не сам виджет. */
   buttons: Set<string>;
   /** Отменяет задания и меняет расписания: метод берёт номер, а не ссылку, поэтому нужную функцию в `calls` из кода не узнать. */
@@ -43,6 +49,20 @@ export interface Usage {
 export interface LintResult {
   problems: string[];
   usage: Map<string, Usage>;
+  /** Кого вызывает функция `модуль.функция`, вместе с хелперами, которым она передаёт `ctx`. `null`, если объявления в коде нет. */
+  trace: (fn: string) => Trace | null;
+}
+
+/** Вызовы функции, которые видно из её кода и кода хелперов. */
+export interface Trace {
+  /** Что она ставит в очередь и от чьего имени: `queue` в app.json. */
+  queue: BuiltQueue;
+  /** Все функции, вызов которых виден. */
+  seen: Set<string>;
+  /** Места, где `ctx` уходит в код, который сборка не читает. */
+  hidden: string[];
+  /** Отменяет задания или меняет расписания по номеру: такую функцию из `calls` по коду не узнать. */
+  cancels: boolean;
 }
 
 let parser: ((file: string, code: string, o: { lang: 'ts' }) => { program: Node; errors: unknown[] }) | undefined;
@@ -113,7 +133,8 @@ function urlHost(raw: Node | undefined): string | null {
 }
 
 const newUsage = (): Usage => ({
-  escaped: false, helpers: [], read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, calls: new Set(), buttons: new Set(), cancels: false, hosts: new Set(), files: 'none',
+  escaped: false, helpers: [], hidden: [], read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, calls: new Set(), runs: new Set(),
+  queue: { bot: new Set(), user: new Set() }, buttons: new Set(), cancels: false, hosts: new Set(), files: 'none',
 });
 
 /** Права хелпера из типа его параметра `Ctx<{ … }>`. `hosts: null`: есть подключение, его хост по типу не узнать. */
@@ -174,11 +195,17 @@ interface Imported {
 interface FileLint {
   problems: string[];
   usage: Map<string, Usage>;
+  /** Объявленные в файле функции по имени константы. */
+  fns: Map<string, Usage>;
+  /** Экспорты файла: имя константы в нём (`name`) или в другом файле (`from`). `all`: файлы из `export *`. */
+  exports: { names: Map<string, { name: string; from?: string }>; all: string[] };
   /** Подключения с коннекторами и аудитории, объявленные в файле (`const x = connection(…)`). */
   declared: { connection: Set<string>; audience: Set<string> };
   imported: Imported[];
   /** Функции файла: права каждого параметра `Ctx<…>` (`null`, если это не он). */
   helpers: Map<string, (HelperRights | null)[]>;
+  /** Что функция файла делает с параметром `index`, если передать в него `ctx`: `null`, если такого имени или параметра нет. */
+  bodyOf: (name: string, index: number) => Usage | null;
   /** Виджеты файла. */
   widgets: Usage[];
   /** Ссылки `api.модуль.функция` вне объявлений: из них хелперы собирают кнопки виджетов. */
@@ -191,8 +218,11 @@ const GENERATED_API = /(^|\/)_generated\/api(\.\w+)?$/;
 function lintFile(rel: string, program: Node, code: string): FileLint {
   const problems: string[] = [];
   const usage = new Map<string, Usage>();
+  const fns: FileLint['fns'] = new Map();
   const lineOf = (n: Node) => code.slice(0, n.start).split('\n').length;
   const at = (n: Node) => `${rel}:${lineOf(n)}`;
+  /** Файл своего импорта без расширения относительно корня приложения. */
+  const fileFrom = (from: string) => normalize(join(dirname(rel), from)).replace(/\.(c|m)?tsx?$/, '').replace(/\.js$/, '');
 
   const builders = new Map<string, string>();
   const connectionFns = new Set<string>();
@@ -225,7 +255,20 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       else if (from === '@pachca/app-sdk/server' && imported === 'createFunctions')
         problems.push(`${at(sp)}: createFunctions вызывает только _generated/server: строители импортируйте оттуда, иначе сборка не прочитает объявления`);
       // Импорт из своего модуля может быть подключением, коннектором или аудиторией: это проверяется по файлу, откуда импорт
-      else if (from.startsWith('.') && !/(^|\/)_generated\//.test(from)) importedVars.set(sp.local.name, { imported, from: normalize(join(dirname(rel), from)).replace(/\.(c|m)?tsx?$/, '').replace(/\.js$/, '') });
+      else if (from.startsWith('.') && !/(^|\/)_generated\//.test(from)) importedVars.set(sp.local.name, { imported, from: fileFrom(from) });
+    }
+  }
+  const exports: FileLint['exports'] = { names: new Map(), all: [] };
+  for (const s of program.body as Node[]) {
+    const from = s.source && String(s.source.value).startsWith('.') ? fileFrom(String(s.source.value)) : undefined;
+    if (s.type === 'ExportAllDeclaration' && from !== undefined && !s.exported) exports.all.push(from);
+    if (s.type !== 'ExportNamedDeclaration' || (s.source && from === undefined)) continue;
+    for (const d of (s.declaration?.declarations ?? []) as Node[]) if (d.id.type === 'Identifier') exports.names.set(d.id.name, { name: d.id.name });
+    if (s.declaration?.id?.type === 'Identifier') exports.names.set(s.declaration.id.name, { name: s.declaration.id.name });
+    for (const sp of s.specifiers as Node[]) {
+      const [local, exported] = [sp.local, sp.exported].map((x: Node) => String(x.name ?? x.value)) as [string, string];
+      const imp = from === undefined ? importedVars.get(local) : undefined;
+      exports.names.set(exported, imp ? { name: imp.imported, from: imp.from } : { name: local, from });
     }
   }
   const module = rel.startsWith('server/') && !rel.slice(7).includes('/') ? basename(rel, '.ts') : null;
@@ -304,6 +347,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     if (module && decl?.id.type === 'Identifier') name = `${module}.${decl.id.name}`;
     const u = newUsage();
     if (name) usage.set(name, u);
+    if (decl?.id.type === 'Identifier') fns.set(decl.id.name, u);
     declarations.add(n);
     if (kind === 'widget') widgets.push(u);
     for (const p of def.properties as Node[]) {
@@ -355,17 +399,21 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   collectRefs(program, refs);
 
   // Хелперы: параметр с типом Ctx<…> проверяется как ctx функции
+  const bodies = new Map<Node, Usage>();
   walk(program, (n) => {
     if (n.type !== 'FunctionDeclaration' && n.type !== 'ArrowFunctionExpression' && n.type !== 'FunctionExpression') return;
     for (const param of n.params as Node[]) {
       const t = param.typeAnnotation?.typeAnnotation;
-      if (param.type === 'Identifier' && t?.type === 'TSTypeReference' && t.typeName.type === 'Identifier' && t.typeName.name === 'Ctx')
-        roots.push({ param, body: n.body, usage: newUsage() });
+      if (param.type === 'Identifier' && t?.type === 'TSTypeReference' && t.typeName.type === 'Identifier' && t.typeName.name === 'Ctx') {
+        bodies.set(param, newUsage());
+        roots.push({ param, body: n.body, usage: bodies.get(param)! });
+      }
     }
   });
 
   const aliases = new Map<string, Node>();
   const helpers: FileLint['helpers'] = new Map();
+  const named = new Map<string, Node>();
   walk(program, (n) => {
     if (n.type === 'TSTypeAliasDeclaration') aliases.set(n.id.name, n.typeAnnotation);
   });
@@ -373,9 +421,11 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     const fn = n.type === 'FunctionDeclaration' ? n : n.type === 'VariableDeclarator' ? bare(n.init) : null;
     if (!fn || n.id?.type !== 'Identifier' || !['FunctionDeclaration', 'ArrowFunctionExpression', 'FunctionExpression'].includes(fn.type)) return;
     helpers.set(n.id.name, (fn.params as Node[]).map((p) => ctxRights(p.typeAnnotation?.typeAnnotation, aliases)));
+    named.set(n.id.name, fn);
   });
 
-  for (const { param, body, usage: u } of roots) {
+  /** Собрать в `u`, к чему код `body` обращается через `ctx` с именем параметра `param`. */
+  const follow = (param: Node, body: Node, u: Usage, problem: (m: string) => void) => {
     const name = param.name as string;
     walk(body, (n, parent) => {
       if (n.type !== 'Identifier' || n.name !== name || !parent) return;
@@ -383,15 +433,17 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       if ((parent.type === 'Property' && parent.key === n && !parent.shorthand) || parent.type === 'TSTypeReference') return;
       if (parent.type === 'CallExpression' && parent.arguments.includes(n)) {
         const callee = bare(parent.callee);
-        if (callee?.type !== 'Identifier') u.escaped = true;
-        else {
+        if (callee?.type !== 'Identifier') {
+          u.escaped = true;
+          u.hidden.push(`${at(n)}: ${name} передан в ${code.slice(parent.callee.start, parent.callee.end)}`);
+        } else {
           const imp = importedVars.get(callee.name);
-          u.helpers.push({ name: imp?.imported ?? callee.name, index: parent.arguments.indexOf(n), from: imp?.from });
+          u.helpers.push({ name: imp?.imported ?? callee.name, index: parent.arguments.indexOf(n), from: imp?.from, at: `${at(n)}: ${name} передан в ${callee.name}` });
         }
         return;
       }
       if (parent.type !== 'MemberExpression' || parent.object !== n) {
-        problems.push(`${at(n)}: ${name} используйте как ${name}.db, ${name}.pachca и т. д. или передавайте хелперу целиком: так видно, к чему функция обращается`);
+        problem(`${at(n)}: ${name} используйте как ${name}.db, ${name}.pachca и т. д. или передавайте хелперу целиком: так видно, к чему функция обращается`);
         return;
       }
       // Подняться по цепочке ctx.a.b.c
@@ -403,19 +455,33 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       }
       const path = chain(top);
       if (!path) {
-        problems.push(`${at(top)}: вычисляемый доступ к ${name} (${code.slice(top.start, top.end)}): пишите метод как есть, чтобы права были видны из кода`);
+        problem(`${at(top)}: вычисляемый доступ к ${name} (${code.slice(top.start, top.end)}): пишите метод как есть, чтобы права были видны из кода`);
         return;
       }
       const call = up?.type === 'CallExpression' && up.callee === top ? up : null;
       // Части ctx только вызываются как есть: значение ctx.db или ctx.pachca.bot.messages можно увести в any и звать что угодно
       if (!call && !VALUES.has(path[1]!)) {
-        problems.push(`${at(top)}: ${code.slice(top.start, top.end)} вызывайте методом как есть (${name}.db.query("…"), ${name}.pachca.bot.messages.createMessage(…)), не берите значением`);
+        problem(`${at(top)}: ${code.slice(top.start, top.end)} вызывайте методом как есть (${name}.db.query("…"), ${name}.pachca.bot.messages.createMessage(…)), не берите значением`);
         return;
       }
-      record(path.slice(1), call, u, (msg) => problems.push(`${at(call ?? top)}: ${msg}`));
+      record(path.slice(1), call, u, (msg) => problem(`${at(call ?? top)}: ${msg}`));
     });
-  }
-  return { problems, usage, declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars }, imported, helpers, widgets, refs };
+  };
+  for (const { param, body, usage: u } of roots) follow(param, body, u, (m) => problems.push(m));
+
+  // Хелпер с другим типом параметра (не Ctx<…>) читается, только когда функция передала ему ctx
+  const bodyOf: FileLint['bodyOf'] = (name, index) => {
+    const fn = named.get(name);
+    const param = fn?.params[index] as Node | undefined;
+    if (!fn || param?.type !== 'Identifier') return null;
+    const known = bodies.get(param);
+    if (known) return known;
+    const u = newUsage();
+    bodies.set(param, u);
+    follow(param, fn.body, u, (m) => u.hidden.push(m));
+    return u;
+  };
+  return { problems, usage, fns, exports, declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars }, imported, helpers, bodyOf, widgets, refs };
 }
 
 /** Родитель узла внутри `root` (линтер не хранит родителей, а дерево у функции небольшое). */
@@ -449,19 +515,26 @@ function record(path: string[], call: Node | null, u: Usage, problem: (m: string
   } else if ((head === 'runQuery' || head === 'runMutation') && call) {
     const names = refNames(arg(0));
     if (!names) return problem(`ссылка в ctx.${head} только как есть: ctx.${head}(internal.модуль.функция, …)`);
-    for (const n of names) u.calls.add(n);
+    for (const n of names) u.calls.add(n), u.runs.add(n);
   } else if (head === 'scheduler' && (a === 'runAfter' || a === 'runAt') && call) {
     const names = refNames(arg(1));
     if (!names) return problem(`ссылка в ctx.scheduler.${a} только как есть: ctx.scheduler.${a}(…, internal.модуль.функция, …)`);
-    for (const n of names) u.calls.add(n);
+    for (const n of names) u.calls.add(n), u.queue.bot.add(n);
   } else if (head === 'scheduler' && (a === 'create' || a === 'update') && call) {
     if (a === 'update') u.cancels = true;
     const o = arg(a === 'create' ? 0 : 1);
-    const run = o?.type === 'ObjectExpression' ? (o.properties as Node[]).find((p) => p.type === 'Property' && keyName(p) === 'run') : undefined;
+    const field = (name: string) =>
+      bare((o?.type === 'ObjectExpression' ? (o.properties as Node[]).find((p) => p.type === 'Property' && keyName(p) === name) : undefined)?.value);
+    const run = field('run');
     if (!run && a === 'update') return;
-    const names = refNames(bare(run?.value));
-    if (!names) return problem(`run в ctx.scheduler.${a} только ссылкой прямо в вызове: ctx.scheduler.${a}(${a === 'create' ? '{ name: "…", ' : 'id, { '}run: internal.модуль.функция, … })`);
+    const names = refNames(run);
+    const start = a === 'create' ? '{ name: "…", ' : 'id, { ';
+    if (!names) return problem(`run в ctx.scheduler.${a} только ссылкой прямо в вызове: ctx.scheduler.${a}(${start}run: internal.модуль.функция, … })`);
     for (const n of names) u.calls.add(n);
+    const as = field('as');
+    const side = as?.type === 'Literal' && (as.value === 'bot' || as.value === 'user') ? (as.value as 'bot' | 'user') : undefined;
+    if (!side) return problem(`as в ctx.scheduler.${a} только литералом прямо в вызове, "bot" или "user": ctx.scheduler.${a}(${start}as: "bot", run: internal.модуль.функция, … })`);
+    for (const n of names) u.queue[side].add(n);
   } else if (head === 'scheduler' && BY_ID.has(a!)) {
     u.cancels = true;
   } else if (head === 'fetch' && call) {
@@ -484,6 +557,7 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
   const declared = new Map<string, FileLint['declared']>();
   const imported: Imported[] = [];
   const helpers = new Map<string, FileLint['helpers']>();
+  const files = new Map<string, FileLint>();
   const fileOf = new Map<Usage, string>();
   const widgets: Usage[] = [];
   const refs = new Set<string>();
@@ -494,17 +568,58 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
     const r = lintFile(rel, program, code);
     problems.push(...r.problems);
     const file = rel.replace(/\.(c|m)?tsx?$/, '');
-    for (const [k, v] of r.usage) {
-      usage.set(k, v);
-      fileOf.set(v, file);
-    }
+    for (const [k, v] of r.usage) usage.set(k, v);
     declared.set(file, r.declared);
     helpers.set(file, r.helpers);
+    files.set(file, r);
+    for (const u of r.fns.values()) fileOf.set(u, file);
     imported.push(...r.imported);
     widgets.push(...r.widgets);
     for (const ref of r.refs) refs.add(ref);
   }
   for (const u of widgets) for (const ref of refs) u.buttons.add(ref);
+  const fileAt = (from: string) => (files.has(from) ? from : `${from}/index`);
+  /** Где объявлено имя, которое экспортирует файл: `export { x as y }` и реэкспорты ведут к файлу с самим объявлением. */
+  const originOf = (file: string, name: string, trail: readonly string[] = []): { file: string; name: string } | null => {
+    const f = files.get(file);
+    if (!f || trail.includes(file)) return null;
+    const next = [...trail, file];
+    const e = f.exports.names.get(name);
+    if (e) return e.from === undefined ? { file, name: e.name } : originOf(fileAt(e.from), e.name, next);
+    for (const from of f.exports.all) {
+      const o = originOf(fileAt(from), name, next);
+      if (o) return o;
+    }
+    return null;
+  };
+  // По коду обработчика и всех хелперов, до которых доходит ctx. Тип хелпера тут не помогает: calls в нём не говорит, от чьего
+  // имени задание
+  const trace: LintResult['trace'] = (fn) => {
+    const [module, name] = fn.split('.') as [string, string];
+    const origin = originOf(`server/${module}`, name);
+    const root = origin && files.get(origin.file)!.fns.get(origin.name);
+    if (!origin || !root) return null;
+    const [bot, user, seen, done] = [new Set<string>(), new Set<string>(), new Set<string>(), new Set<Usage>()];
+    const hidden: string[] = [];
+    let cancels = false;
+    const visit = (u: Usage, file: string) => {
+      if (done.has(u)) return;
+      done.add(u);
+      for (const n of u.queue.bot) bot.add(n);
+      for (const n of u.queue.user) user.add(n);
+      for (const n of [...u.runs, ...u.queue.bot, ...u.queue.user, ...u.buttons]) seen.add(n);
+      hidden.push(...u.hidden);
+      cancels ||= u.cancels;
+      for (const h of u.helpers) {
+        const at = h.from === undefined ? { file, name: h.name } : originOf(fileAt(h.from), h.name);
+        const body = at && files.get(at.file)!.bodyOf(at.name, h.index);
+        if (body) visit(body, at.file);
+        else hidden.push(h.at);
+      }
+    };
+    visit(root, origin.file);
+    return { queue: { bot: [...bot].sort(), user: [...user].sort() }, seen, hidden, cancels };
+  };
   // Права хелперов: из их типа Ctx<…>, когда прочитаны все файлы. Тип не прочитать: использование функции видно не целиком
   for (const u of usage.values()) {
     for (const h of u.helpers) {
@@ -534,40 +649,34 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
         : `${i.at}: ${i.local} не аудитория: в audiences только audience({...}), объявленные в server/`
     );
   }
-  return { problems, usage };
+  return { problems, usage, trace };
 }
 
 /**
- * `action` в планировщике, которой нужен сотрудник: в задании его нет, и запросы от его имени откажут. Предупреждение, а не
- * ошибка: `action` может сама проверять `ctx.actor` и без сотрудника делать остальное. Вызвать `action` напрямую функция не
- * может, поэтому любая ссылка на неё это постановка в очередь.
+ * `queue` функций для app.json: что каждая ставит в очередь и от чьего имени. Есть у функций с `calls`. Если вызов функции из `calls`
+ * не виден, потому что `ctx` ушёл в код, который сборка не читает, это ошибка: личное расписание, которого нет в app.json,
+ * платформа не создаст.
  */
-export function scheduledActorWarnings(
-  usage: Map<string, Usage>,
-  functions: Readonly<Record<string, BuiltFunction>>,
-  connectors: Readonly<Record<string, BuiltConnector>> = {},
-  schedules: Readonly<Record<string, BuiltSchedule>> = {}
-): string[] {
-  const out: string[] = [];
-  const needsOf = (callee: string) => {
-    const target = functions[callee];
-    if (target?.kind !== 'action') return '';
-    return [
-      ...(target.pachca?.user?.length ? ['pachca.user'] : []),
-      ...Object.entries(connectors).flatMap(([name, c]) => (c.hosts.some((h) => target.fetch?.includes(h)) ? [`коннектор ${name}`] : [])),
-    ].join(', ');
-  };
-  for (const fn of Object.keys(functions)) {
-    for (const callee of usage.get(fn)?.calls ?? []) {
-      const needs = needsOf(callee);
-      if (needs) out.push(`${fn}: ставит в очередь ${callee}, а ей нужен сотрудник (${needs}): в задании его нет, такие запросы откажут`);
+export function withQueue<F extends BuiltFunction>(functions: Readonly<Record<string, F>>, trace: LintResult['trace']): { functions: Record<string, F>; problems: string[] } {
+  const problems: string[] = [];
+  const out: Record<string, F> = {};
+  for (const [fn, f] of Object.entries(functions)) {
+    out[fn] = f;
+    if (!f.calls?.length) continue;
+    const t = trace(fn);
+    if (!t) {
+      problems.push(`${fn}: объявление функции не нашлось в коде: пишите её как export const в server/ или реэкспортом из своего файла`);
+      continue;
     }
+    out[fn] = { ...f, queue: t.queue };
+    const lost = t.hidden.length && !t.cancels ? f.calls.filter((c) => !t.seen.has(c)) : [];
+    if (lost.length)
+      problems.push(
+        `${fn}: по коду не видно, как вызывается ${lost.join(', ')} из calls. ${t.hidden[0]}, а сборка читает только функции из server/, объявленные как function или const. ` +
+          'Передавайте ctx в такую функцию или вызывайте прямо в обработчике'
+      );
   }
-  for (const [name, { run = '' }] of Object.entries(schedules)) {
-    const needs = needsOf(run);
-    if (needs) out.push(`расписание ${name}: запускает ${run}, а ей нужен сотрудник (${needs}): в запуске по расписанию его нет, такие запросы откажут`);
-  }
-  return out;
+  return { functions: out, problems };
 }
 
 /** Объявленное, но не использованное: метод Пачки, таблица, подключение, коннектор, ссылка из `calls`, файлы. */

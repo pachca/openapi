@@ -145,15 +145,15 @@ describe('расписания из кода', () => {
   test('app.json, schedules: время и функция, интервал в минутах, missed только last; среди функций расписаний нет', async () => {
     const dir = withPlans(
       'build-schedules',
-      'export const cleanup = cron({ docs: "Каждые шесть часов", run: "plans.clean", args: {}, every: { hours: 6 }, missed: "last" });\n' +
-        'const nightly = cron({ docs: "Раз в сутки", run: "plans.clean", args: {}, every: { minutes: 1440 }, missed: "skip" });\nexport { nightly as night };\n'
+      'export const cleanup = cron({ docs: "Каждые шесть часов", run: "plans.clean", args: {}, as: "bot", every: { hours: 6 }, missed: "last" });\n' +
+        'const nightly = cron({ docs: "Раз в сутки", run: "plans.clean", args: {}, as: "bot", every: { minutes: 1440 }, missed: "skip" });\nexport { nightly as night };\n'
     );
     await build(dir, { log: () => {} });
     const { schedules, functions } = json(dir, 'app.json');
     expect(schedules).toEqual({
-      hourly: { docs: 'Отметка в начале каждого часа', run: 'items.tick', args: { n: 1 }, cron: '0 * * * *', timezone: 'Europe/Moscow' },
-      cleanup: { docs: 'Каждые шесть часов', run: 'plans.clean', args: {}, every: 360, missed: 'last' },
-      night: { docs: 'Раз в сутки', run: 'plans.clean', args: {}, every: 1440 },
+      hourly: { docs: 'Отметка в начале каждого часа', run: 'items.tick', args: { n: 1 }, as: 'bot', cron: '0 * * * *', timezone: 'Europe/Moscow' },
+      cleanup: { docs: 'Каждые шесть часов', run: 'plans.clean', args: {}, as: 'bot', every: 360, missed: 'last' },
+      night: { docs: 'Раз в сутки', run: 'plans.clean', args: {}, as: 'bot', every: 1440 },
     });
     expect(Object.keys(functions).filter((f) => /hourly|cleanup|night/.test(f))).toEqual([]);
   });
@@ -167,7 +167,7 @@ describe('расписания из кода', () => {
   });
 
   test('расписание без таблиц, вебхуков и событий: база нужна', async () => {
-    const dir = withPlans('build-schedules-db', 'export const cleanup = cron({ docs: "Каждый час", run: "plans.clean", args: {}, every: { hours: 1 } });\n');
+    const dir = withPlans('build-schedules-db', 'export const cleanup = cron({ docs: "Каждый час", run: "plans.clean", args: {}, as: "bot", every: { hours: 1 } });\n');
     writeFileSync(join(dir, 'schema.ts'), 'import { defineSchema } from "@pachca/app-sdk/server";\n\nexport default defineSchema({});\n');
     rmSync(join(dir, 'server/items.ts'));
     await build(dir, { log: () => {} });

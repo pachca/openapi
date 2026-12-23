@@ -441,11 +441,24 @@ test('расписание из кода: в точках входа его фу
     join(d, 'server/plans.ts'),
     'import { cron, internalMutation } from "../_generated/server";\n' +
       'export const clean = internalMutation({ docs: "Убирает сделанное", db: { write: ["tasks"] }, args: {}, handler: async (ctx) => { for (const t of await ctx.db.query("tasks").take(50)) if (t.done) await ctx.db.delete("tasks", t._id); } });\n' +
-      'export const cleanup = cron({ docs: "Каждую ночь", run: "plans.clean", args: {}, cron: "0 3 * * *", timezone: "Europe/Moscow" });\n'
+      'export const cleanup = cron({ docs: "Каждую ночь", run: "plans.clean", args: {}, as: "bot", cron: "0 3 * * *", timezone: "Europe/Moscow" });\n'
   );
   const r = await run(['ship', '--name', 'Уборка'], { cwd: d });
   expect(r.code).toBe(4);
   expect(r.stderr).toContain('    + plans.clean мутация · запускает расписание cleanup · пишет tasks\n');
+});
+
+test('личное расписание: в точках входа его функция и то, что запускает её расписание сотрудника', async () => {
+  const d = copy('tasks', 'cli-personal-schedule');
+  writeFileSync(
+    join(d, 'server/personal.ts'),
+    'import { internal } from "../_generated/api";\nimport { internalAction, mutation } from "../_generated/server";\n' +
+      'export const chats = internalAction({ docs: "Считает чаты сотрудника", pachca: { user: ["chats:read"] }, args: {}, handler: async (ctx): Promise<number> => (await ctx.pachca.user.chats.listChats({ query: { limit: 1 } })).data.length });\n' +
+      'export const enable = mutation({ docs: "Включает личный подсчёт", callers: { ui: true }, calls: ["personal.chats"], args: {}, handler: async (ctx): Promise<void> => void (await ctx.scheduler.create({ name: "chats", as: "user", run: internal.personal.chats, args: {}, every: { hours: 1 } })) });\n'
+  );
+  const r = await run(['ship', '--name', 'Личное'], { cwd: d });
+  expect(r.code).toBe(4);
+  expect(r.stderr).toContain('    + personal.chats действие · запускает личное расписание · ');
 });
 
 describe('папка занята', () => {

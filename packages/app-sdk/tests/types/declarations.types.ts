@@ -54,11 +54,9 @@ export const projects = action({
 });
 // @ts-expect-error у запроса сети нет, коннектор её не даёт
 query({ docs: "Сеть", callers: { ui: true }, fetch: [sentry], args: {}, handler: async () => 1 });
-// В фоне сотрудника нет: коннектор не берёт ни один фоновый вид, а подключение и хост берут
-// @ts-expect-error у internalAction нет сотрудника
-internalAction({ docs: "Фон", fetch: [sentry], args: {}, handler: async () => 1 });
-// @ts-expect-error у задания нет сотрудника
-job({ docs: "Задание", callers: { ui: true }, fetch: [api, sentry], args: {}, handler: async () => 1 });
+// Коннектор берут функции, которые бывают от имени сотрудника. У вебхука и события его нет: им только подключение и хост
+internalAction({ docs: "Личное расписание", fetch: [sentry], args: {}, handler: async (ctx) => ctx.actor.id });
+job({ docs: "Задание", callers: { ui: true }, fetch: [api, sentry], args: {}, handler: async (ctx) => ctx.actor.id });
 // @ts-expect-error у вебхука нет сотрудника
 webhook({ docs: "Вебхук", allow: ["10.0.0.0/8"], fetch: [sentry], handler: async () => 1 });
 // @ts-expect-error у события нет сотрудника
@@ -76,8 +74,10 @@ action({ docs: "Не то", callers: { ui: true }, fetch: [{ kind: "connector" }
 query({ docs: "Список", args: {}, handler: async () => 1 });
 // @ts-expect-error без docs
 internalAction({ args: {}, handler: async () => 1 });
-// @ts-expect-error у фоновой функции нет пользователя
-internalAction({ docs: "Фон", pachca: { user: ["chats:read"] }, args: {}, handler: async () => 1 });
+// Личное расписание: у функции есть сотрудник и его права
+internalAction({ docs: "Фон", pachca: { user: ["chats:read"] }, args: {}, handler: async (ctx) => ctx.pachca.user.chats.listChats({ query: { limit: Number(ctx.actor.id) } }) });
+// @ts-expect-error у события нет прав сотрудника
+pachcaEvent("message.new", { docs: "Событие", pachca: { user: ["chats:read"] }, handler: async () => 1 });
 
 export const orders = webhook({
   docs: "Заказы магазина",

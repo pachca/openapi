@@ -68,7 +68,7 @@ describe('check', () => {
     expect(await check(copy('tasks', 'check-clean'))).toEqual({ ok: true, problems: [] });
   });
 
-  test('action с коннектором в планировщике: предупреждение, check проходит', async () => {
+  test('функция с коннектором: в очередь от бота нельзя, личное расписание можно, из события нельзя', async () => {
     const dir = copy('tasks', 'check-scheduled-connector');
     writeFileSync(
       join(dir, 'server/more.ts'),
@@ -80,11 +80,23 @@ export const issues = action({ docs: "Задачи", callers: { ui: true }, fetc
 export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls: ["more.issues"], args: {}, handler: async (ctx): Promise<void> => void (await ctx.scheduler.runAfter(0, api.more.issues, {})) });
 `
     );
-    expect(await checked(dir)).toEqual({
-      ok: true,
-      problems: [],
-      warnings: ['more.plan: ставит в очередь more.issues, а ей нужен сотрудник (коннектор tracker): в задании его нет, такие запросы откажут'],
-    });
+    const queued = await check(dir);
+    expect(queued.ok).toBe(false);
+    expect(queued.problems).toContain(
+      'more.plan: ставит в очередь more.issues, а ей нужен сотрудник (коннектор tracker): очередь его прав не передаёт. Запускайте job с экрана или через API, а для расписания укажите as: "user"'
+    );
+    // Тот же запрет в типах: ссылка на функцию с коннектором не подходит runAfter
+    expect(queued.problems.some((p) => /^server\/more\.ts\(\d+,\d+\): error/.test(p))).toBe(true);
+
+    patch(dir, 'server/more.ts', 'ctx.scheduler.runAfter(0, api.more.issues, {})', 'ctx.scheduler.create({ name: "issues", as: "user", run: api.more.issues, args: {}, every: { hours: 1 } })');
+    expect(await checked(dir)).toEqual({ ok: true, problems: [], warnings: [] });
+
+    patch(dir, 'server/more.ts', 'mutation({ docs: "Позже", callers: { ui: true },', 'internalMutation({ docs: "Позже",');
+    patch(dir, 'server/more.ts', 'import { action, mutation }', 'import { action, internalMutation }');
+    patch(dir, TASKS, 'export const onMessage =', 'export const onClick = pachcaEvent("button.click", { docs: "Кнопка", calls: ["more.plan"], handler: async (ctx): Promise<void> => void (await ctx.runMutation(internal.more.plan, {})) });\nexport const onMessage =');
+    expect((await check(dir)).problems).toEqual([
+      'tasks.onClick (событие Пачки) через `more.plan` создаёт расписание more.issues от имени сотрудника: в фоне сотрудника нет. Создавайте его из функции, которую вызывает экран или API',
+    ]);
   });
 
   test('свой tsconfig.json не ослабляет проверку типов', async () => {
@@ -188,34 +200,33 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls:
     expect(p).toMatch(/расписание уже экспортировано как (hourly|again)/);
   });
   test('одно имя расписания в двух модулях', async () => {
-    const p = await plans('check-schedule-twice', 'export const hourly = cron({ docs: "Ещё", run: "items.tick", args: { n: 2 }, every: { hours: 1 } });');
+    const p = await plans('check-schedule-twice', 'export const hourly = cron({ docs: "Ещё", run: "items.tick", args: { n: 2 }, as: "bot", every: { hours: 1 } });');
     expect(p).toContain('расписание hourly уже объявлено в другом модуле: имя расписания одно на приложение');
   });
   test('расписание не литералом', async () => {
-    const p = await plans('check-schedule-value', 'const zone = "UTC";\nexport const night = cron({ docs: "Ночью", run: "items.tick", args: { n: 2 }, cron: "0 3 * * *", timezone: zone });');
+    const p = await plans('check-schedule-value', 'const zone = "UTC";\nexport const night = cron({ docs: "Ночью", run: "items.tick", args: { n: 2 }, as: "bot", cron: "0 3 * * *", timezone: zone });');
     expect(p).toContain('cron({...}) только литералами');
   });
   test('расписание не экспортом: не исчезает молча', async () => {
-    const p = await plans('check-schedule-local', 'const night = cron({ docs: "Ночью", run: "items.tick", args: { n: 2 }, every: { hours: 24 } });\nvoid night;');
+    const p = await plans('check-schedule-local', 'const night = cron({ docs: "Ночью", run: "items.tick", args: { n: 2 }, as: "bot", every: { hours: 24 } });\nvoid night;');
     expect(p).toContain('расписание объявляйте экспортом модуля server/');
   });
   test('аргументы расписания по схеме функции', async () => {
-    const p = await plans('check-schedule-args', 'export const night = cron({ docs: "Ночью", run: "items.tick", args: { n: "2", day: 1 }, every: { hours: 24 } });');
+    const p = await plans('check-schedule-args', 'export const night = cron({ docs: "Ночью", run: "items.tick", args: { n: "2", day: 1 }, as: "bot", every: { hours: 24 } });');
     expect(p).toContain('расписание night: args: n: ожидается number, получено string');
     expect(p).toContain('расписание night: args: day: лишнее поле');
   });
   test('время расписания, которого не бывает', async () => {
-    const p = await plans('check-schedule-time', 'export const night = cron({ docs: "Ночью", run: "items.tick", args: { n: 2 }, cron: "0 3 31 2 *", timezone: "MSK" });');
+    const p = await plans('check-schedule-time', 'export const night = cron({ docs: "Ночью", run: "items.tick", args: { n: 2 }, as: "bot", cron: "0 3 31 2 *", timezone: "MSK" });');
     expect(p).toContain('расписание night: cron: такой даты не бывает');
     expect(p).toContain('расписание night: timezone: "MSK": нужно название вида Europe/Moscow или UTC');
   });
-  test('расписание функции, которой нужен сотрудник: предупреждение, check проходит', async () => {
+  test('расписание функции, которой нужен сотрудник: в коде его нет', async () => {
     const dir = copy('reference', 'check-schedule-actor');
-    writeFileSync(join(dir, 'server/plans.ts'), 'import { cron } from "../_generated/server";\nexport const night = cron({ docs: "Ночью", run: "items.issues", args: {}, every: { hours: 24 } });\n');
-    expect(await checked(dir)).toEqual({
-      ok: true,
-      problems: [],
-      warnings: ['расписание night: запускает items.issues, а ей нужен сотрудник (коннектор tracker): в запуске по расписанию его нет, такие запросы откажут'],
+    writeFileSync(join(dir, 'server/plans.ts'), 'import { cron } from "../_generated/server";\nexport const night = cron({ docs: "Ночью", run: "items.issues", args: {}, as: "bot", every: { hours: 24 } });\n');
+    expect(await check(dir)).toEqual({
+      ok: false,
+      problems: ['расписание night: функции items.issues нужен сотрудник (коннектор tracker), а расписание из кода идёт от бота. Личное расписание создаёт ctx.scheduler.create({ as: "user" })'],
     });
   });
 

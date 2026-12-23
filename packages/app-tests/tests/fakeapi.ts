@@ -22,12 +22,16 @@ type Entry = { fn: string; kind: string; rights: Rights };
 const INTERNAL = new Set(['internalQuery', 'internalMutation', 'internalAction']);
 const RIGHTS = ['callers', 'audiences', 'read', 'write', 'files', 'bot', 'user', 'fetch'] as const;
 
-/** Вид точки входа: внутренняя функция, которую запускает расписание, показана как мутация или действие. */
+/** Вид точки входа: внутренняя функция, которую запускает расписание из кода или личное, показана как мутация или действие. */
 const entryKind = (kind: string) => (kind === 'internalMutation' ? 'mutation' : kind === 'internalAction' ? 'action' : kind);
 
 /** Точки входа как у платформы, упрощённо: открытые функции и функции расписаний с их собственными объявлениями, без цепочек. */
 const entriesOf = (functions: Record<string, Record<string, unknown>>, schedules: Record<string, { run?: string }> = {}): Entry[] => {
-  const planned = (fn: string) => Object.keys(schedules).filter((name) => schedules[name]!.run === fn).map((name) => `schedule:${name}`);
+  const personal = new Set(Object.values(functions).flatMap((f) => (f.queue as { user?: string[] } | undefined)?.user ?? []));
+  const planned = (fn: string) => [
+    ...Object.keys(schedules).filter((name) => schedules[name]!.run === fn).map((name) => `schedule:${name}`),
+    ...(personal.has(fn) ? ['user-schedule'] : []),
+  ];
   return Object.entries(functions).filter(([fn, f]) => !INTERNAL.has(String(f.kind)) || planned(fn).length).sort(([a], [b]) => a.localeCompare(b)).map(([fn, f]) => {
     const db = (f.db ?? {}) as { read?: string[]; write?: string[] };
     const pachca = (f.pachca ?? {}) as { bot?: string[]; user?: string[] };

@@ -32,6 +32,12 @@ const b = run(internalAction({ docs: 'b', files: 'write', pachca: { bot: ['chats
     ctx: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, run: true, runMutation: true, runQuery: true, scheduler: true }),
     pachca: keys<typeof ctx.pachca>({ bot: true }),
   }) }));
+// Функция, которой нужен сотрудник: работает от его имени, и ctx.actor у неё есть всегда
+const p = run(internalAction({ docs: 'p', pachca: { bot: ['chats:read'], user: ['chats:read'] }, args: {},
+  handler: (ctx) => {
+    const actor = (c: typeof ctx): Actor => c.actor;
+    return { pachca: keys<typeof ctx.pachca>({ bot: true, user: true }), actor: [typeof actor] };
+  } }));
 
 export const ctx = {
   query: q.ctx,
@@ -40,6 +46,7 @@ export const ctx = {
   background: b.ctx,
   'action.pachca': a.pachca,
   'background.pachca': b.pachca,
+  'personal.pachca': p.pachca,
   'db.reader': keys<DbReader<Schema>>({ get: true, query: true }),
   'db.writer': keys<DbWriter<Schema>>({ delete: true, get: true, insert: true, patch: true, query: true }),
   'files.reader': keys<FilesReader>({ metadata: true, url: true }),

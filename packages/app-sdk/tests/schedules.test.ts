@@ -11,7 +11,7 @@ import { same } from './contract.ts';
 
 /** Сборка с одним расписанием функции `a.run`. */
 const app = (s: Partial<BuiltSchedule>, args?: JsonSchema): BuiltApp => ({
-  schedules: { morning: { docs: 'Сводка', run: 'a.run', args: {}, ...s } },
+  schedules: { morning: { docs: 'Сводка', run: 'a.run', args: {}, as: 'bot', ...s } },
   functions: { 'a.run': { kind: 'internalAction', docs: 'Пишет', ...(args ? { args } : {}) } },
 });
 const problems = (s: Partial<BuiltSchedule>) => artifactProblems(app(s), []);
@@ -59,7 +59,7 @@ describe('время расписаний (schedules.json)', () => {
 });
 
 test('600 запусков в час у всех расписаний вместе проходят, 601 нет', () => {
-  const minutely = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`fast${i}`, { docs: 'Часто', run: 'a.run', args: {}, every: 1 }]));
+  const minutely = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`fast${i}`, { docs: 'Часто', run: 'a.run', args: {}, as: 'bot', every: 1 }]));
   const base = app({ every: 60 });
   expect(artifactProblems({ ...base, schedules: minutely(10) }, [])).toEqual([]);
   expect(artifactProblems({ ...base, schedules: { ...minutely(10), ...base.schedules } }, [])).toEqual(['расписания из кода запускаются чаще 600 раз в час']);
@@ -116,5 +116,5 @@ describe('аргументы расписания', () => {
 
 test('коды отказов расписаний (errors.json)', () => {
   const { _comment, ...codes } = errors.schedule;
-  same('errors.json', 'schedule', codes, { bad_schedule: 400, schedule_exists: 409, schedule_in_code: 409, schedule_limit: 422 });
+  same('errors.json', 'schedule', codes, { bad_schedule: 400, schedule_exists: 409, schedule_in_code: 409, schedule_limit: 422, user_required: 403, consent_required: 403, disabled_by_user: 403 });
 });

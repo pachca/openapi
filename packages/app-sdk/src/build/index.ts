@@ -220,7 +220,10 @@ async function analyze(dir: string, tmp: string, mode: string, define: Record<st
 }
 
 function analyzedProblems(a: Analyzed): string[] {
-  return [...a.intro.problems, ...brokenContracts(a.contracts, a.intro.functions), ...artifactProblems(a.app, Object.keys(a.tables)), ...scheduleArgsProblems(a.app)];
+  const broken = brokenContracts(a.contracts, a.intro.functions);
+  // Без этого контракта остальное сверять рано: функции «нет в apps», хотя привязка есть
+  if (broken.length) return [...a.intro.problems, ...broken];
+  return [...a.intro.problems, ...artifactProblems(a.app, Object.keys(a.tables)), ...scheduleArgsProblems(a.app)];
 }
 
 function analyzedWarnings(a: Analyzed): string[] {

@@ -13375,6 +13375,24 @@ model AppBotRequest {
   `scopes`: string[];
 }
 
+@doc("Часть запуска задания")
+model AppSchedulePart {
+  @doc("Идентификатор части")
+  `id`: string;
+  @doc("Имя функции")
+  `fn`: string;
+  @doc("Номер части, начиная с 1")
+  `part`: int32;
+  @doc("Состояние")
+  `state`: string;
+  @doc("Плановое время в миллисекундах Unix")
+  `scheduled_at`: int64;
+  @doc("Фактическое начало в миллисекундах Unix")
+  `started_at`: int64 | null;
+  @doc("Ошибка выполнения части")
+  `error`: string | null;
+}
+
 @doc("Запуск по расписанию")
 model AppScheduleRun {
   @doc("Идентификатор запуска")
@@ -13387,6 +13405,12 @@ model AppScheduleRun {
   `started_at`: int64 | null;
   @doc("Ошибка запуска")
   `error`: string | null;
+  @doc("Идентификатор запуска, создавшего задание")
+  `parent_id`: int64 | null;
+  @doc("Номер части, начиная с 1")
+  `part`: int32;
+  @doc("Части запуска при продолжении задания")
+  `parts`: AppSchedulePart[];
   @doc("Результат виден только владельцу")
   `result`?: unknown;
 }
@@ -13399,6 +13423,8 @@ model AppSchedule {
   `app_id`: string;
   @doc("Название приложения")
   `app_name`: string;
+  @doc("Описание задания")
+  `description`: string | null;
   @doc("Название расписания")
   `name`: string;
   @doc("Имя функции")

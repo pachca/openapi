@@ -6981,6 +6981,30 @@ actions:
   - target: $.components.schemas.AppBotRequest.properties.scopes
     update:
       description: "Scopes to grant"
+  - target: $.components.schemas.AppSchedulePart
+    update:
+      description: "Job run part"
+  - target: $.components.schemas.AppSchedulePart.properties.id
+    update:
+      description: "Part ID"
+  - target: $.components.schemas.AppSchedulePart.properties.fn
+    update:
+      description: "Function name"
+  - target: $.components.schemas.AppSchedulePart.properties.part
+    update:
+      description: "Part number starting at 1"
+  - target: $.components.schemas.AppSchedulePart.properties.state
+    update:
+      description: "State"
+  - target: $.components.schemas.AppSchedulePart.properties.scheduled_at
+    update:
+      description: "Scheduled Unix time in milliseconds"
+  - target: $.components.schemas.AppSchedulePart.properties.started_at
+    update:
+      description: "Actual start Unix time in milliseconds"
+  - target: $.components.schemas.AppSchedulePart.properties.error
+    update:
+      description: "Error in this part"
   - target: $.components.schemas.AppScheduleRun
     update:
       description: "Scheduled run"
@@ -6999,6 +7023,15 @@ actions:
   - target: $.components.schemas.AppScheduleRun.properties.error
     update:
       description: "Run error"
+  - target: $.components.schemas.AppScheduleRun.properties.parent_id
+    update:
+      description: "ID of the run that created the job"
+  - target: $.components.schemas.AppScheduleRun.properties.part
+    update:
+      description: "Part number starting at 1"
+  - target: $.components.schemas.AppScheduleRun.properties.parts
+    update:
+      description: "Run parts for a continued job"
   - target: $.components.schemas.AppScheduleRun.properties.result
     update:
       description: "Result visible only to the owner"
@@ -7014,6 +7047,9 @@ actions:
   - target: $.components.schemas.AppSchedule.properties.app_name
     update:
       description: "App name"
+  - target: $.components.schemas.AppSchedule.properties.description
+    update:
+      description: "Job description"
   - target: $.components.schemas.AppSchedule.properties.name
     update:
       description: "Schedule name"

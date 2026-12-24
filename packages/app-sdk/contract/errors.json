@@ -42,8 +42,9 @@
     "access_changed": 409
   },
   "job": {
-    "_comment": "Код упавшего задания без AppError. AppError (4xx) доходит своим кодом.",
-    "failed": "job_failed"
+    "_comment": "Коды упавшего задания без AppError, AppError (4xx) доходит своим кодом. failed: непредвиденная ошибка обработчика. interrupted: выполнение прервалось (процесс остановлен, соединение с ним оборвалось, платформа перезапустилась), неизвестно, успела ли работа выполниться. Текст interrupted в jobs.json.",
+    "failed": "job_failed",
+    "interrupted": "interrupted"
   },
   "pachca": {
     "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет скоупа в объявлении функции (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",

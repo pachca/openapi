@@ -377,16 +377,15 @@ export async function use(io: Io, auth: { profile?: string }, mode: string, what
 }
 
 
-/** Именованные боты подключаются к конкретному приложению. Проверяем каждое фактически используемое право. */
-export async function connectedBotProblems(io: Io, api: Api, id: string | undefined, functions: BuiltFunctions): Promise<string[]> {
-  const used = Object.entries(functions).flatMap(([fn, f]) =>
-    Object.entries(f.pachca?.as ?? {}).map(([name, scopes]) => ({ fn, name, scopes })));
-  if (!used.length) return [];
+// Активируется всё объявление bot(...), даже если текущая функция использует только часть запрошенных прав.
+export async function connectedBotProblems(io: Io, api: Api, id: string | undefined, bots: Readonly<Record<string, { scopes: readonly string[] }>> | undefined): Promise<string[]> {
+  const links = Object.entries(bots ?? {});
+  if (!links.length) return [];
   if (!id) return ['Подключения ботов не проверены: у приложения ещё нет id'];
   const list = await call<{ name: string; scopes: string[]; active: boolean }[]>(io, api, 'GET', appPath(id, '/bots'), undefined, { timeout: VERIFY_TIMEOUT, retry: false });
-  return used.flatMap(({ fn, name, scopes }) => {
+  return links.flatMap(([name, { scopes }]) => {
     const bot = list.find((b) => b.name === name);
-    if (!bot?.active) return [`${fn}: бот ${name} не подключён к приложению`];
-    return scopes.filter((s) => !bot.scopes.includes(s)).map((s) => `${fn}: подключению бота ${name} не выдано право ${s}`);
+    if (!bot?.active) return [`Бот ${name} не подключён. Попросите администратора с правом выпуска токена подключить бота в настройках приложения.`];
+    return scopes.filter((s) => !bot.scopes.includes(s)).map((s) => `Подключению бота ${name} не выдано право ${s}. Уберите его из объявления или попросите администратора расширить доступ.`);
   });
 }

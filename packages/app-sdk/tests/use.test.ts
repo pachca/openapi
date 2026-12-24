@@ -7,7 +7,7 @@ import { DEFAULT_API } from '../src/cli/api.ts';
 import { CliError } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
 import { saveState } from '../src/cli/state.ts';
-import { botAccess, botWarnings, modeWarnings, requireBotAccess, requireContracts, skippedText, verifyContracts } from '../src/cli/use.ts';
+import { connectedBotProblems, botAccess, botWarnings, modeWarnings, requireBotAccess, requireContracts, skippedText, verifyContracts } from '../src/cli/use.ts';
 import { api, cliError, fakeIo, type Call } from './io.ts';
 
 const ID = 'lzvwvexo2ccq';
@@ -404,4 +404,17 @@ describe('доступ бота', () => {
     expect((r as CliError).message).toContain('Доступ бота к функциям других приложений не проверен. Повторите ту же команду: npx pachca-app ship');
     expect((await required({ [`/apps/${ID}/access`]: { refuse: 403, code: 'not_authorized' } })).r).toMatchObject({ status: 403 });
   });
+});
+
+test('проверяются все объявленные права подключения, включая неиспользуемые', async () => {
+  const path = `/apps/${OWN}/bots`;
+  const grants = { quiz: { scopes: ['messages:create', 'chats:read'] } };
+  const bot = { name: 'quiz', active: true, scopes: ['messages:create'] };
+  const verify = (item: typeof bot) => connectedBotProblems(setup({ [path]: [item] }).io, api, OWN, grants);
+  expect((await verify(bot)).join()).toContain('chats:read');
+  expect((await verify({ ...bot, active: false })).join()).toContain('не подключён');
+  expect(await verify({ ...bot, scopes: grants.quiz.scopes })).toEqual([]);
+  const unused = setup();
+  expect(await connectedBotProblems(unused.io, api, OWN, {})).toEqual([]);
+  expect(unused.routes()).toEqual([]);
 });

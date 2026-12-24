@@ -32,13 +32,13 @@ export async function runCheck(io: Io, mode: string, auth: { profile?: string } 
     const contracts = await verifyContracts(io, mode, r.functions, () => resolveApi(io, auth));
     for (const s of contracts.skipped) warn(io, skippedText(s));
     problems.push(...contracts.problems);
-    if (Object.values(r.functions).some((f) => f.pachca?.as || Object.values(f.apps ?? {}).some((s) => s.bot?.length))) {
+    if (r.bots || Object.values(r.functions).some((f) => Object.values(f.apps ?? {}).some((s) => s.bot?.length))) {
       try {
         const a = await resolveApi(io, auth);
         const opts = { mode };
         const { id } = target(io.cwd, a.url, opts);
         if (id) {
-          problems.push(...await connectedBotProblems(io, a, id, r.functions));
+          problems.push(...await connectedBotProblems(io, a, id, r.bots));
           await requireBotAccess(io, a, opts, r.functions, contracts.live, (m) => warn(io, m), 'npx pachca-app check');
         } else warn(io, 'Нет id приложения, проверка подключений ботов пропущена');
       } catch (e) {
@@ -130,7 +130,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipRepor
   const web = a.url === DEFAULT_API ? `https://app.pachca.com/app/${encodeURIComponent(app)}` : undefined;
   Object.assign(report, { app, web: web ?? null } satisfies Partial<ShipReport>);
   if (contracts) await requireBotAccess(io, a, { ...opts, app }, functions, contracts.live, (m) => warn(io, m), contracts.same);
-  const botProblems = await connectedBotProblems(io, a, app, functions);
+  const botProblems = await connectedBotProblems(io, a, app, release.app.bots as BuiltApp["bots"]);
   if (botProblems.length) throw new CliError(botProblems.join('\n'), EXIT.refused, { problems: botProblems });
   const released = await upload(io, a, app, name, release, opts, report);
   if (!released) return undefined;

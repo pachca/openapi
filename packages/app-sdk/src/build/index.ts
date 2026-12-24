@@ -138,6 +138,7 @@ export interface CheckResult {
   problems: string[];
   /** Функции приложения и их объявления, если просили (`functions: true`) и сборка сервера прошла. */
   functions?: Record<string, FunctionInfo>;
+  bots?: BuiltApp["bots"];
 }
 
 function missingFile(dir: string): string | null {
@@ -283,6 +284,7 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   const define = await envDefine(dir, mode);
   const tmp = join(dir, '_generated', '.check');
   let functions: Record<string, FunctionInfo> | undefined;
+  let bots: BuiltApp["bots"];
   try {
     problems.push(...pairProblems(dir), ...publicProblems(dir));
     const bundled = await esbuild({ ...serverBundle(dir, define, problems), write: false, metafile: true }).catch(
@@ -297,6 +299,7 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
       await analyze(dir, tmp, define, mode)
         .then((a) => {
           functions = a.intro.functions;
+          bots = a.app.bots;
           for (const problem of analyzedProblems(a)) {
             const fn = problem.split(':', 1)[0]!;
             const location = lint.usage.get(fn)?.location;
@@ -323,7 +326,7 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   }
   problems.push(...typeErrors);
   for (const w of warnings) options.log?.(w);
-  return { ok: problems.length === 0, problems, ...(options.functions && functions ? { functions } : {}) };
+  return { ok: problems.length === 0, problems, ...(options.functions && functions ? { functions } : {}), ...(options.functions && bots ? { bots } : {}) };
 }
 
 /** Объявления функций папки без проверки типов и правил: `use` смотрит, какие функции других приложений нужны коду. */

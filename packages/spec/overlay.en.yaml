@@ -1884,6 +1884,72 @@ actions:
   - target: $.components.schemas.AuditDetailsLoginGrantDenied.properties.reason
     update:
       description: "Rejection reason"
+  - target: $.components.schemas.AuditDetailsAppAccessUpdated
+    update:
+      description: 'For: embedded_app_access_updated'
+  - target: $.components.schemas.AuditDetailsAppAccessUpdated.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.AuditDetailsAppAccessUpdated.properties.app_name
+    update:
+      description: "App name at the time of the event"
+  - target: $.components.schemas.AuditDetailsAppAccessUpdated.properties.changes
+    update:
+      description: "What changed in the default audience"
+  - target: $.components.schemas.AuditDetailsAppAudienceUpdated
+    update:
+      description: 'For: embedded_app_audience_updated'
+  - target: $.components.schemas.AuditDetailsAppAudienceUpdated.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.AuditDetailsAppAudienceUpdated.properties.app_name
+    update:
+      description: "App name at the time of the event"
+  - target: $.components.schemas.AuditDetailsAppAudienceUpdated.properties.audience
+    update:
+      description: "Audience name in the code: `key` from [List app audiences](GET /apps/{id}/audiences)"
+  - target: $.components.schemas.AuditDetailsAppAudienceUpdated.properties.audience_name
+    update:
+      description: "Audience title at the time of the event"
+  - target: $.components.schemas.AuditDetailsAppAudienceUpdated.properties.removed
+    update:
+      description: "`true`: the audience is gone, a new version of the app removed it together with its members. `false`: the audience stays, its members changed."
+  - target: $.components.schemas.AuditDetailsAppAudienceUpdated.properties.changes
+    update:
+      description: "What changed in the members of the audience"
+  - target: $.components.schemas.AuditDetailsAppAccessChanges
+    update:
+      description: "The default audience before and after a change in the audit log"
+  - target: $.components.schemas.AuditDetailsAppAccessChanges.properties.everyone
+    update:
+      description: "Whether the app is open to all employees, that is the roles `owner`, `admin` and `user`, without guests, multi-guests and bots"
+  - target: $.components.schemas.AuditDetailsAppAccessChanges.properties.rules
+    update:
+      description: "Rules of the default audience. For an empty list look at `everyone`: `true` means that the app is open to all employees, `false` means that nobody opens it."
+  - target: $.components.schemas.AuditDetailsAppAudienceChanges
+    update:
+      description: "Members of an audience before and after a change in the audit log"
+  - target: $.components.schemas.AuditDetailsAppAudienceChanges.properties.rules
+    update:
+      description: "Rules of the audience. An empty list: nobody is in the audience."
+  - target: $.components.schemas.AuditDetailsAppEveryoneChange
+    update:
+      description: "Whether the app is open to all employees before and after a change"
+  - target: $.components.schemas.AuditDetailsAppEveryoneChange.properties.previous
+    update:
+      description: "Whether it was open to all employees before the change"
+  - target: $.components.schemas.AuditDetailsAppEveryoneChange.properties.new
+    update:
+      description: "Whether it is open to all employees after the change"
+  - target: $.components.schemas.AuditDetailsAppRulesChange
+    update:
+      description: "Rules of an audience before and after a change"
+  - target: $.components.schemas.AuditDetailsAppRulesChange.properties.previous
+    update:
+      description: "Rules before the change"
+  - target: $.components.schemas.AuditDetailsAppRulesChange.properties.new
+    update:
+      description: "Rules after the change"
   - target: $.components.schemas.AuditDetailsRoleChanged
     update:
       description: 'For: user_role_changed'
@@ -2243,6 +2309,8 @@ actions:
         video_call_finished: Video call finished
         video_call_recording_ready: Video call recording ready
         exchange_disabled: Exchange integration disabled
+        embedded_app_access_updated: App access changed
+        embedded_app_audience_updated: Members of an app audience changed
   - target: $.components.schemas.AuditDetailsUserLoginQr
     update:
       description: 'For: user_login with a QR code sign-in'

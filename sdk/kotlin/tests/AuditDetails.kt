@@ -13,6 +13,12 @@
 
 package tests.auditdetails
 
+import com.pachca.sdk.AppAudienceRole
+import com.pachca.sdk.AppAudienceRolesRule
+import com.pachca.sdk.AppAudienceTagsRule
+import com.pachca.sdk.AppAudienceUsersRule
+import com.pachca.sdk.AuditDetailsAppAccessUpdated
+import com.pachca.sdk.AuditDetailsAppAudienceUpdated
 import com.pachca.sdk.AuditDetailsBot
 import com.pachca.sdk.AuditDetailsBotScopesValue
 import com.pachca.sdk.AuditDetailsBotTokenUpdated
@@ -74,6 +80,20 @@ private val OLD_BOT_TOKEN_CREATED = event(
         """"access_token_preview":"cH5k...x7Qp","scopes":["messages:read","chats:read"]}""",
 )
 
+// The keys of an access change are a part of the keys of an audience change, and both hold
+// changes, as the settings of a bot do. The rules inside are a union of their own.
+private val APP_ACCESS_UPDATED = event(
+    "8", "embedded_app_access_updated",
+    """{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","changes":{"everyone":{"previous":true,"new":false},""" +
+        """"rules":{"previous":[],"new":[{"users":[12,186]},{"roles":["admin"]}]}}}""",
+)
+
+private val APP_AUDIENCE_UPDATED = event(
+    "9", "embedded_app_audience_updated",
+    """{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","audience":"approvers","audience_name":"Согласующие",""" +
+        """"removed":true,"changes":{"rules":{"previous":[{"tags":[86]}],"new":[]}}}""",
+)
+
 private fun check(condition: Boolean, message: String) {
     if (!condition) {
         System.err.println("audit details failed: $message")
@@ -82,7 +102,7 @@ private fun check(condition: Boolean, message: String) {
 }
 
 fun main() {
-    val page = """{"data":[$OLD_BOT_TOKEN_UPDATED,$BOT_TOKEN_UPDATED,$DLP,$CHAT_JOIN,$ACCESS_TOKEN_CREATED,$BOT_TOKEN_SCOPES_UPDATED,$OLD_BOT_TOKEN_CREATED],"meta":{"paginate":{"next_page":"eyJpZCI6NH0"}}}"""
+    val page = """{"data":[$OLD_BOT_TOKEN_UPDATED,$BOT_TOKEN_UPDATED,$DLP,$CHAT_JOIN,$ACCESS_TOKEN_CREATED,$BOT_TOKEN_SCOPES_UPDATED,$OLD_BOT_TOKEN_CREATED,$APP_ACCESS_UPDATED,$APP_AUDIENCE_UPDATED],"meta":{"paginate":{"next_page":"eyJpZCI6NH0"}}}"""
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     server.createContext("/") { exchange ->
         val bytes = page.toByteArray()
@@ -96,7 +116,7 @@ fun main() {
     try {
         runBlocking {
             val events = client.security.getAuditEvents().data
-            check(events.size == 7, "the page keeps every record, got ${events.size}")
+            check(events.size == 9, "the page keeps every record, got ${events.size}")
             val old = events[0].details
             val change = ((old as? AuditDetailsBot)?.scopes as? AuditDetailsBotScopesValue.AuditDetailsTokenScopesChange)?.value
             check(
@@ -123,6 +143,19 @@ fun main() {
             check(
                 created is AuditDetailsBot && created.scopes == AuditDetailsBotScopesValue.StringList(listOf("messages:read", "chats:read")),
                 "an old bot_token_created decodes into AuditDetailsBot with scopes as a list, got $created",
+            )
+            val access = events[7].details
+            check(
+                access is AuditDetailsAppAccessUpdated && access.changes.everyone.previous && !access.changes.everyone.new &&
+                    access.changes.rules.previous.isEmpty() &&
+                    access.changes.rules.new == listOf(AppAudienceUsersRule(listOf(12, 186)), AppAudienceRolesRule(listOf(AppAudienceRole("admin")))),
+                "embedded_app_access_updated decodes into AuditDetailsAppAccessUpdated, got $access",
+            )
+            val audience = events[8].details
+            check(
+                audience is AuditDetailsAppAudienceUpdated && audience.audience == "approvers" && audience.removed &&
+                    audience.changes.rules.previous == listOf(AppAudienceTagsRule(listOf(86))) && audience.changes.rules.new.isEmpty(),
+                "embedded_app_audience_updated decodes into AuditDetailsAppAudienceUpdated, got $audience",
             )
             val written = kotlinx.serialization.json.Json.encodeToString(AuditDetailsBot.serializer(), old as AuditDetailsBot)
             check(

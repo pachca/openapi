@@ -38,7 +38,7 @@ related:
 | `actor_id` | string | Идентификатор актора. Для `Company` это идентификатор пространства. |
 | `actor_type` | string | `User` для сотрудника или бота, `Doorkeeper::Application` для приложения OAuth, `Company` для служебных событий переноса ключей |
 | `entity_id` | string | Идентификатор объекта, которого касается событие |
-| `entity_type` | string | Тип этого объекта, например `User`, `Chat`, `Message`, `Reaction`, `GroupTag`, `TopicThread`, `VideoRoom`, `AccessToken`, `Doorkeeper::Application` или `EncryptionKeyMigration` |
+| `entity_type` | string | Тип этого объекта, например `User`, `Chat`, `Message`, `Reaction`, `GroupTag`, `TopicThread`, `VideoRoom`, `AccessToken`, `EmbeddedApp`, `Doorkeeper::Application` или `EncryptionKeyMigration` |
 | `details` | object | Подробности события, состав зависит от `event_key`. Для событий без подробностей — пустой объект. |
 | `ip_address` | string, null | IP-адрес запроса, в котором произошло действие |
 | `user_agent` | string, null | User agent клиента, обрезается до 255 символов |
@@ -98,6 +98,8 @@ related:
 | `bot_oauth_client_disabled` | `bot_id`, `actor_id`, `client_id`, `deleted_access_tokens_count`, `deleted_access_grants_count` |
 | `oauth_authorization_revoked` | `client_id`, `application_id`, `application_name`, `revoked_tokens_count`. `bot_id` и `bot_name` — у бота. `user_id` — когда доступ сотрудника отозвал администратор. |
 | `oauth_device_authorization_approved`, `oauth_device_authorization_denied` | `client_id`, `scopes`, `device_name`, `device_grant_id` — идентификатор запроса на вход. `token_kind` — `cli` у входа в CLI или `outlook` у входа в надстройку Outlook. `application_id` и `application_name` — у подтверждённого входа в CLI. |
+| `embedded_app_access_updated` | `app_id`, `app_name`, `changes` — кто открывал приложение до изменения и кто открывает после него |
+| `embedded_app_audience_updated` | `app_id`, `app_name`, `audience` — имя аудитории в коде, `audience_name` — её название, `removed` — `true`, если аудиторию убрала новая версия приложения, `changes` — состав до изменения и после него |
 | `message_updated`, `message_deleted` | `chat_id` — чат сообщения: у сообщения в треде чат сообщения-родителя треда, у самостоятельного треда чат самого треда. `thread_chat_id` — чат треда, только у сообщений в тредах. `source` — кто изменил сообщение: `employee`, `bot`, `dlp`, если текст заменило правило [DLP](/guides/dlp#zhurnal-audita), или `system`, если сообщение изменила сама Пачка, например прикрепила картинку по ссылке. У `message_deleted` приходит `employee` или `bot`. `message_version_id` — версия сообщения с текстом и файлами до правки или на момент удаления, у правки по DLP текст в ней скрыт. Сам текст отдаёт [история сообщения](#istoriya-soobscheniya). В записях до 7 ноября 2026 года включительно может прийти пустой объект. |
 | `company_messages_accessed` | `message_id` — сообщение, историю которого запросили. Объект события — владелец токена, поэтому такие записи отбирают фильтром `event_key`, а не `entity_id`. |
 | `kms_encrypt`, `kms_decrypt` | `chat_id`, `message_id`, `author_id` (только у `kms_decrypt`), `reason` — повод обращения к ключу, значения в разделе [Журнал аудита](/guides/data-protection#zhurnal-audita) гайда по шифрованию |
@@ -151,6 +153,37 @@ related:
 У события `oauth_token_revoked` актор — приложение, которое отозвало токен: CLI, бот или программа с MCP. В `actor_id` приходит идентификатор приложения, тот же, что `application_id` в деталях, а сотрудник, чей токен отозван, указан в `resource_owner_id`.
 
 Обмен кода на токен и обновление токена отдельных записей не оставляют: выдачу фиксирует согласие сотрудника.
+
+## Доступ к приложениям в журнале
+
+Журнал записывает, кто и когда менял доступ к [приложениям Пачки](/guides/apps/overview): в настройках приложения, командой CLI, методом API или через MCP. Актор — сотрудник, который изменил доступ или загрузил версию.
+
+| Что произошло | Событие |
+| --- | --- |
+| Изменена [аудитория по умолчанию](/guides/apps/access#komu-otkryto-prilozhenie), то есть кто открывает приложение | `embedded_app_access_updated` |
+| Изменён состав [аудитории функций](/guides/apps/access#auditorii-funktsiy) | `embedded_app_audience_updated` |
+| Загружена версия без прежней аудитории, и состав аудитории пропал | `embedded_app_audience_updated`, в деталях `removed: true` |
+
+```json title="Детали: доступ для всех сотрудников сменили на тег и двух сотрудников"
+{
+  "app_id": "k3x9q2m7a1bz",
+  "app_name": "Заявки",
+  "changes": {
+    "everyone": { "previous": true, "new": false },
+    "rules": {
+      "previous": [],
+      "new": [{ "tags": [86] }, { "users": [12, 186] }]
+    }
+  }
+}
+```
+
+В `previous` приходит то, что было до изменения, в `new` — то, что стало. Правила в `rules` устроены так же, как в методе [Изменение аудитории по умолчанию](PUT /apps/{id}/access): в каждом одно поле `users`, `tags`, `chats` или `roles`.
+
+- **Пустой список правил** у аудитории функций значит, что в ней никого нет. У аудитории по умолчанию смотрите на `everyone`: `true` — приложение открыто всем сотрудникам, `false` — его не открывает никто. Поля `everyone` у аудиторий функций нет.
+- **Приложение** узнают по `app_id` в деталях: это id из ссылки на приложение и методов API, а в `entity_id` приходит другой номер.
+- **Записи нет**, когда доступ не изменился: правила только переставили, поменяли название или описание аудитории, с новой версией появилась новая аудитория (она пустая) или пропала пустая.
+- **Правило по тегу, чату или роли** открывает и закрывает приложение без этих событий. Почему доступ появился или пропал у одного сотрудника, ищите в `user_added_to_tag`, `user_removed_from_tag`, `user_chat_join`, `user_chat_leave` и `user_role_changed`.
 
 ## Вход по QR-коду в журнале
 
@@ -235,6 +268,7 @@ related:
 - Расследовать подозрительные попытки входа в систему
 - Отслеживать изменения прав доступа
 - Проверять, кто и когда выдавал и отзывал токены и доступы ботов и программ с MCP
+- Проверять, кому открывали [приложения](/guides/apps/overview) и кто менял состав их аудиторий
 - Отслеживать действия по удалению сообщений и находить прежний текст в [истории сообщения](#istoriya-soobscheniya)
 - Расследовать изменения ролей пользователей
 - Отслеживать изменения в составе участников чатов

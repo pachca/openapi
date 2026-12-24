@@ -176,6 +176,46 @@ func TestLoginGrantDeviceRequiredKeys(t *testing.T) {
 	}
 }
 
+// The keys of an access change are a part of the keys of an audience change, and
+// both hold changes, as the settings of a bot do. The rules inside are a union of
+// their own.
+func TestAppAccessDetails(t *testing.T) {
+	var details pachca.AuditEventDetailsUnion
+	payload := `{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","changes":{"everyone":{"previous":true,"new":false},` +
+		`"rules":{"previous":[],"new":[{"users":[12,186]},{"roles":["admin"]}]}}}`
+	if err := json.Unmarshal([]byte(payload), &details); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	access := details.AuditDetailsAppAccessUpdated
+	if access == nil || access.AppID != "k3x9q2m7a1bz" || !access.Changes.Everyone.Previous || access.Changes.Everyone.New {
+		t.Fatalf("embedded_app_access_updated decodes into AuditDetailsAppAccessUpdated: %s", details.Raw)
+	}
+	rules := access.Changes.Rules
+	if len(rules.Previous) != 0 || len(rules.New) != 2 {
+		t.Fatalf("the rules before and after the change are kept: %+v", rules)
+	}
+	if users := rules.New[0].AppAudienceUsersRule; users == nil || len(users.Users) != 2 {
+		t.Errorf("a rule by users decodes into AppAudienceUsersRule: %s", rules.New[0].Raw)
+	}
+	if roles := rules.New[1].AppAudienceRolesRule; roles == nil || roles.Roles[0] != pachca.AppAudienceRoleAdmin {
+		t.Errorf("a rule by roles decodes into AppAudienceRolesRule: %s", rules.New[1].Raw)
+	}
+
+	details = pachca.AuditEventDetailsUnion{}
+	payload = `{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","audience":"approvers","audience_name":"Согласующие",` +
+		`"removed":true,"changes":{"rules":{"previous":[{"tags":[86]}],"new":[]}}}`
+	if err := json.Unmarshal([]byte(payload), &details); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	audience := details.AuditDetailsAppAudienceUpdated
+	if audience == nil || audience.Audience != "approvers" || !audience.Removed || len(audience.Changes.Rules.New) != 0 {
+		t.Fatalf("embedded_app_audience_updated decodes into AuditDetailsAppAudienceUpdated: %s", details.Raw)
+	}
+	if previous := audience.Changes.Rules.Previous; len(previous) != 1 || previous[0].AppAudienceTagsRule == nil {
+		t.Errorf("a rule by tags decodes into AppAudienceTagsRule: %+v", previous)
+	}
+}
+
 // bot_token_updated today without a scopes change, and without a name change.
 func TestBotTokenUpdatedWithoutChange(t *testing.T) {
 	var details pachca.AuditEventDetailsUnion

@@ -372,9 +372,11 @@ const OUTPUT_FORMATS = ['date-time'];
 /**
  * How deep a structured value is spelled out. An argument reaches five levels in
  * a form — the view, its blocks, a block, its options, an option; a response
- * reaches a little further, into what a record carries about its author.
+ * reaches further, into the rules an audit record keeps from before and after a
+ * change of who opens an app: the records, a record, its details, the changes,
+ * the rules, the ones before, a rule, its roles, a role.
  */
-const NESTING = { input: 5, output: 6 } as const;
+const NESTING = { input: 5, output: 9 } as const;
 
 /** A structured example travels only while it stays this short. */
 const EXAMPLE_CHARS = 200;
@@ -1716,7 +1718,8 @@ function outputSchema(op: Operation, docEn: YamlNode): JsonSchema | null {
  * it. The spec is walked with its references, so a field is known by the schema
  * it belongs to (`Message.content`) however deep a tool's answer holds it; a
  * variant of a union adds its fields under the same path, and a path any variant
- * leaves to other people is untrusted.
+ * leaves to other people is untrusted. An object that lists fields and takes free
+ * keys beside them is text as well: the keys nobody listed are.
  *
  * The walk also names the secrets the answer can carry — the fields `TRUSTED_TEXT`
  * marks secret that it meets, whole where `SECRET_ONLY_IN` does not list the
@@ -1779,12 +1782,13 @@ function textPaths(schema: any, doc: YamlNode, prefix: string, operation: string
     if (node.type === 'object' || node.properties) {
       for (const [name, child] of Object.entries<any>(node.properties ?? {})) walk(child, schemaName, at(inner, name), at(where, name), stack);
       // A map of typed values is walked into; an object of free keys is text as a
-      // whole; an object with neither fields nor free keys — an empty model — has none.
+      // whole, listed fields beside them or not; an object without free keys — an
+      // empty model among them — has only the text of its fields.
       const values = node.additionalProperties;
       const typed = values && typeof values === 'object' && Object.keys(values).length > 0;
       const open = values === true || (values && typeof values === 'object' && !typed);
       if (typed) walk(values, schemaName, inner, `${where}{}`, stack);
-      else if (open && !node.properties) free(key, where);
+      else if (open) free(key, where);
     }
   };
   walk(schema, prefix, '', '', []);
@@ -1824,9 +1828,11 @@ function textPlaces(schema: JsonSchema | null | undefined): string[] {
     if (types.includes('array')) walk(node.items, `${where}[]`);
     if (types.includes('object')) {
       for (const [name, child] of Object.entries(node.properties ?? {})) walk(child, at(where, name));
+      // Fields and free keys stand side by side where two variants of a union spell
+      // one field differently: a map in one, an object of its own fields in another.
       const values = node.additionalProperties;
       if (values && typeof values === 'object' && Object.keys(values).length) walk(values, `${where}{}`);
-      else if ((values === true || (values && typeof values === 'object')) && !node.properties) places.push(where);
+      else if (values === true || (values && typeof values === 'object')) places.push(where);
     }
   };
   walk(schema ?? undefined, '');

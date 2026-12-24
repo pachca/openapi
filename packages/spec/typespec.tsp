@@ -887,6 +887,8 @@ enum ValidationErrorCode {
   video_call_finished: "Видеозвонок завершён",
   video_call_recording_ready: "Запись видеозвонка готова",
   exchange_disabled: "Отключена интеграция с Exchange",
+  embedded_app_access_updated: "Изменён доступ к приложению",
+  embedded_app_audience_updated: "Изменён состав аудитории приложения",
 })
 enum AuditEventKey {
   @doc("Пользователь успешно вошел в систему")
@@ -1083,6 +1085,12 @@ enum AuditEventKey {
 
   @doc("Отключена интеграция с Exchange")
   exchange_disabled: "exchange_disabled",
+
+  @doc("Изменён доступ к приложению")
+  embedded_app_access_updated: "embedded_app_access_updated",
+
+  @doc("Изменён состав аудитории приложения")
+  embedded_app_audience_updated: "embedded_app_audience_updated",
 }
 
 @doc("Платформа мобильного приложения, в котором выполняется вход по QR-коду")
@@ -5211,6 +5219,62 @@ model AuditLoginGrantDevice {
   app_version?: string;
 }
 
+@doc("При: embedded_app_access_updated")
+model AuditDetailsAppAccessUpdated {
+  @doc("Идентификатор приложения")
+  app_id: string;
+  @doc("Название приложения на момент события")
+  app_name: string;
+  @doc("Что изменилось в аудитории по умолчанию")
+  changes: AuditDetailsAppAccessChanges;
+}
+
+@doc("При: embedded_app_audience_updated")
+model AuditDetailsAppAudienceUpdated {
+  @doc("Идентификатор приложения")
+  app_id: string;
+  @doc("Название приложения на момент события")
+  app_name: string;
+  @doc("Имя аудитории в коде: `key` из [Списка аудиторий приложения](GET /apps/{id}/audiences)")
+  audience: string;
+  @doc("Название аудитории на момент события")
+  audience_name: string;
+  @doc("`true`: аудитории больше нет, новая версия приложения убрала её вместе с составом. `false`: аудитория осталась, изменился её состав.")
+  removed: boolean;
+  @doc("Что изменилось в составе аудитории")
+  changes: AuditDetailsAppAudienceChanges;
+}
+
+@doc("Аудитория по умолчанию до и после изменения в журнале аудита")
+model AuditDetailsAppAccessChanges {
+  @doc("Открыто ли приложение всем сотрудникам, то есть ролям `owner`, `admin` и `user`, без гостей, мульти-гостей и ботов")
+  everyone: AuditDetailsAppEveryoneChange;
+  @doc("Правила аудитории по умолчанию. У пустого списка смотрите `everyone`: `true` значит, что приложение открыто всем сотрудникам, `false` значит, что его не открывает никто.")
+  rules: AuditDetailsAppRulesChange;
+}
+
+@doc("Состав аудитории до и после изменения в журнале аудита")
+model AuditDetailsAppAudienceChanges {
+  @doc("Правила состава. Пустой список: в аудитории никого нет.")
+  rules: AuditDetailsAppRulesChange;
+}
+
+@doc("Открыто ли приложение всем сотрудникам до и после изменения")
+model AuditDetailsAppEveryoneChange {
+  @doc("Было ли открыто всем сотрудникам до изменения")
+  previous: boolean;
+  @doc("Открыто ли всем сотрудникам после изменения")
+  new: boolean;
+}
+
+@doc("Правила аудитории до и после изменения")
+model AuditDetailsAppRulesChange {
+  @doc("Правила до изменения")
+  previous: AppAudienceRule[];
+  @doc("Правила после изменения")
+  new: AppAudienceRule[];
+}
+
 @doc("Дополнительные детали события аудита. Структура зависит от значения event_key.")
 union AuditEventDetailsUnion {
   AuditDetailsEmpty,
@@ -5248,6 +5312,8 @@ union AuditEventDetailsUnion {
   AuditDetailsLoginGrantCreated,
   AuditDetailsLoginGrantApproved,
   AuditDetailsLoginGrantDenied,
+  AuditDetailsAppAccessUpdated,
+  AuditDetailsAppAudienceUpdated,
 }
 
 @doc("Событие аудита")

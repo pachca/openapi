@@ -43,6 +43,14 @@
       "types": "./dist/preview/index.d.ts",
       "default": "./dist/preview/index.js"
     },
+    "./tools": {
+      "types": "./dist/tools.d.ts",
+      "default": "./dist/tools.js"
+    },
+    "./tools/pachca": {
+      "types": "./dist/generated/tools.d.ts",
+      "default": "./dist/generated/tools.js"
+    },
     "./pachca": {
       "types": "./dist/generated/pachca.d.ts",
       "default": "./dist/generated/pachca.js"

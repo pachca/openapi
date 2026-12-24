@@ -1,4 +1,5 @@
 import table from "./generated/ops.json" with { type: "json" };
+import { appsOf, type AppsTransport } from "./apps.js";
 import { PachcaError, type PachcaDownload, type PachcaFileInput, type PachcaFileMethods } from "./pachca.js";
 
 /** Строка таблицы методов (`@pachca/generator --lang apps`). */
@@ -161,12 +162,14 @@ interface Declared {
   db?: { read?: readonly string[]; write?: readonly string[] };
   files?: "read" | "write";
   pachca?: { bot?: readonly string[]; user?: readonly string[] };
+  apps?: Readonly<Record<string, { user?: readonly string[]; bot?: readonly string[] }>>;
   fetch?: readonly (string | { host: string } | { hosts: readonly string[] })[];
   calls?: readonly string[];
 }
 type Ref = { _name?: unknown };
 type RawCtx = Record<string, any> & {
   pachca?: { bot: PachcaTransport; user: PachcaTransport };
+  apps?: AppsTransport;
   actor?: unknown;
 };
 type Def = Declared & { kind: string; handler(ctx: RawCtx, args: unknown): unknown };
@@ -192,6 +195,8 @@ const hostsOf = (fetch: Declared["fetch"]) => (fetch ?? []).flatMap((f) => (type
 const QUERY_KINDS = new Set(["query", "internalQuery"]);
 /** Виды, которые вызывают запросы и мутации напрямую (`ctx.runQuery`, `ctx.runMutation`): мутация только ставит в очередь. */
 const RUN_KINDS = new Set(["action", "internalAction", "job", "webhook", "pachcaEvent", "widget"]);
+/** Виды, которые вызывают функции других приложений (`ctx.apps`): как `RUN_KINDS`, кроме виджета. */
+const APPS_KINDS = new Set(["action", "internalAction", "job", "webhook", "pachcaEvent"]);
 
 /**
  * `ctx` функции по её объявлениям: только объявленные части, таблицы, функции из `calls`, хосты и скоупы. Обращение
@@ -242,16 +247,40 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
     if (!calls.has(n)) throw undeclared(name, `функции ${n || "без имени"}`, `calls: ["${n}"]`);
     return Object.freeze({ _name: n });
   };
+  // Запуск из очереди. Виджет рисуют на просмотр, очереди у него нет
+  if (!QUERY_KINDS.has(def.kind ?? "")) ctx.run = (def.kind !== "widget" && raw.run) || null;
   // Планировщик платформа даёт мутациям и действиям: постановка и отмена только заданий функций из calls (чью функцию
-  // отменяет id, видно только платформе, она и отказывает)
+  // отменяет id, видно только платформе, она и отказывает). Так же и с расписаниями
   if (raw.scheduler && !QUERY_KINDS.has(def.kind ?? "")) {
     const s = raw.scheduler;
+    const manage = (what: string) => {
+      if (!calls.size) throw undeclared(name, what, "в calls функцию расписания");
+    };
     ctx.scheduler = {
       runAfter: (ms: number, ref: unknown, a: unknown) => s.runAfter(ms, named(ref), a),
       runAt: (at: number, ref: unknown, a: unknown) => s.runAt(at, named(ref), a),
       cancel: (id: unknown) => {
         if (!calls.size) throw undeclared(name, "отмены задания", "в calls функцию задания");
         return s.cancel(id);
+      },
+      create: (schedule: { run?: unknown }) => s.create({ ...schedule, run: named(schedule?.run) }),
+      // `run` проверяется, только если он передан: расписание меняют и по одному времени
+      update: (id: unknown, changes: { run?: unknown }) => {
+        manage("изменения расписания");
+        const { run, ...rest } = changes ?? {};
+        return s.update(id, run === undefined ? rest : { ...rest, run: named(run) });
+      },
+      pause: (id: unknown) => {
+        manage("паузы расписания");
+        return s.pause(id);
+      },
+      resume: (id: unknown) => {
+        manage("возобновления расписания");
+        return s.resume(id);
+      },
+      remove: (id: unknown) => {
+        manage("удаления расписания");
+        return s.remove(id);
       },
     };
   }
@@ -280,6 +309,8 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
       Object.defineProperty(pachca, "user", { enumerable: true, get: () => (sides.user ??= pachcaClient(p.user, "user", user, def.files)) });
     if (bot.length || user.length) ctx.pachca = pachca;
   }
+  // Платформа без вызовов между приложениями функции не даёт: ctx.apps есть и там, отказывает сам вызов
+  if (def.apps && Object.keys(def.apps).length && APPS_KINDS.has(def.kind ?? "")) ctx.apps = appsOf(name, def.apps, raw.apps, undeclared);
   return ctx;
 }
 

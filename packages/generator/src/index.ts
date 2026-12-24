@@ -27,12 +27,14 @@ export const TARGETS = [...SUPPORTED_LANGS, 'apps'];
 
 
 function writeApps(specPath: string, outputDir: string): void {
-  const { source, ops, scopes } = generateApps(loadOpenAPI(specPath) as unknown as AppsSpec);
+  const { source, ops, scopes, tools, toolCount, shortened } = generateApps(loadOpenAPI(specPath) as unknown as AppsSpec);
   fs.mkdirSync(outputDir, { recursive: true });
   fs.writeFileSync(path.join(outputDir, 'pachca.ts'), source);
   fs.writeFileSync(path.join(outputDir, 'ops.json'), JSON.stringify(ops, null, 1) + '\n');
   fs.writeFileSync(path.join(outputDir, 'scopes.json'), JSON.stringify(scopes, null, 1) + '\n');
-  console.log(`  apps → ${outputDir} (${Object.keys(ops).length} методов)`);
+  fs.writeFileSync(path.join(outputDir, 'tools.ts'), tools);
+  console.log(`  apps → ${outputDir} (${Object.keys(ops).length} методов, из них инструментами модели ${toolCount})`);
+  if (shortened.length) console.warn(`  описания для модели сокращены: ${shortened.join(', ')}`);
 }
 
 export function generate(specPath: string, outputDir: string, langs: string[], options?: GenerateOptions): void {

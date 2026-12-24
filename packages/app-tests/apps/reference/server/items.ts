@@ -1,6 +1,6 @@
 import { AppError, audience, connection, connector, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalAction, internalMutation, internalQuery, job, mutation, pachcaEvent, query, webhook } from "../_generated/server";
+import { action, cron, internalAction, internalMutation, internalQuery, job, mutation, pachcaEvent, query, webhook } from "../_generated/server";
 export const editors = audience({ name: "Редакторы списков", docs: "Кто добавляет пункты в списки" });
 const api = connection({ host: "api.example.com", secret: "API_KEY", header: "Authorization", prefix: "Bearer " });
 const tracker = connector({ name: "tracker", hosts: ["tracker.example.com", "api.tracker.example.com"], scopes: ["issues:read", "projects:read"] });
@@ -113,9 +113,19 @@ export const tick = internalAction({
   },
 });
 
+export const hourly = cron({
+  docs: "Отметка в начале каждого часа",
+  run: "items.tick",
+  args: { n: 1 },
+  as: "bot",
+  cron: "0 * * * *",
+  timezone: "Europe/Moscow",
+});
+
 export const send = job({
   docs: "Отправляет пункты во внешний сервис",
   callers: { ui: true },
+  timeout: 120,
   fetch: [api],
   args: { to: v.string(), tags: v.array(v.string()) },
   returns: v.object({ id: v.string() }),

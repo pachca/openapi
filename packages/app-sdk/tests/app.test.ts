@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import fixture from '../contract/declarations.json' with { type: 'json' };
 import { artifactProblems, builtDb, type BuiltApp, type BuiltFunction } from '../src/app.ts';
+import { contractTypes, type AppContract } from '../src/build/apps.ts';
 import { typecheck } from './tsc.ts';
 
-/** Случай это `app.json` сборки с именем. */
-type Case = BuiltApp & { name: string };
+/** Случай это `app.json` сборки с именем. `tables`: свои таблицы схемы, без них общие. */
+type Case = BuiltApp & { name: string; tables?: string[] };
 type Bad = { name: string; problem: string; typed?: boolean; base: string; patch: Record<string, unknown> & { functions?: Record<string, unknown> } };
 const ok = fixture.ok as unknown as Case[];
 const bad = fixture.bad as unknown as Bad[];
@@ -33,7 +34,7 @@ function changed(b: Bad, c: Case): [string, BuiltFunction] {
   return [name, c.functions[name]!];
 }
 
-const problemsOf = ({ name: _, ...app }: Case) => artifactProblems(app, fixture.tables);
+const problemsOf = ({ name: _, tables = fixture.tables, ...app }: Case) => artifactProblems(app, tables);
 
 describe('declarations.json: загрузка версии принимает', () => {
   test.each(ok.map((c) => [c.name, c] as const))('%s', (_, c) => {
@@ -54,7 +55,7 @@ describe('declarations.json: загрузка версии отклоняет', 
       const kinds = new Set(fns.map(([, v]) => (v === null ? 'removed' : 'set')));
       expect(fns.length === 0 || parts.length === 0, b.name).toBe(true);
       expect(parts.length <= 1, b.name).toBe(true);
-      for (const p of parts) expect(['db', 'audiences', 'connections', 'connectors', 'browser'], b.name).toContain(p);
+      for (const p of parts) expect(['db', 'audiences', 'schedules', 'connections', 'connectors', 'apps', 'browser'], b.name).toContain(p);
       if (fns.length > 1) expect(kinds.has('removed') || new Set(fns.map(([, v]) => JSON.stringify(v))).size === 1, b.name).toBe(true);
     }
   });
@@ -68,17 +69,24 @@ describe('declarations.json: typed: false не компилируется', () =
   const names = [...new Set(all.flatMap((c) => Object.keys(c.functions)))];
   const audiences = [...new Set(all.flatMap((c) => [...Object.keys(c.audiences ?? {}), ...Object.values(c.functions).flatMap((f) => f.audiences ?? [])]))]
     .filter((a) => /^[A-Za-z_]\w*$/.test(a));
+  // Функции других приложений всех ok-случаев: одно имя привязки в них одно и то же приложение
+  const contracts: Record<string, AppContract> = {};
+  for (const [name, a] of ok.flatMap((c) => Object.entries(c.apps ?? {}))) {
+    contracts[name] = { id: a.id, functions: { ...contracts[name]?.functions, ...(a.functions as AppContract['functions']) } };
+  }
   const header = [
     'import { audience, createFunctions, defineSchema, defineTable, v } from "../../src/server.ts";',
     'import type { PachcaApi } from "../../src/generated/pachca.ts";',
     `const schema = defineSchema({ ${fixture.tables.filter((t) => !t.startsWith('_')).map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
-    `const fns = createFunctions<typeof schema, PachcaApi, ${names.map((n) => JSON.stringify(n)).join(' | ')}>();`,
+    `const fns = createFunctions<typeof schema, PachcaApi, ${names.map((n) => JSON.stringify(n)).join(' | ')}, Apps>();`,
+    ...contractTypes({ valid: contracts, broken: {} }).trimEnd().split('\n'),
     ...audiences.map((a) => `const ${a} = audience({ name: ${JSON.stringify(a)}, docs: ${JSON.stringify(a)} });`),
     `void [${audiences.join(', ')}];`,
   ];
   /** Объявление, как его пишет автор: настройки вебхука прямо в объявлении, тип события первым аргументом pachcaEvent, аудитории по имени, returns значением v. */
   const code = ([, f]: [string, BuiltFunction], i: number) => {
-    const { kind, webhook, event, audiences: aud, returns, ...decl } = f;
+    // queue кладёт сборка, в коде его нет
+    const { kind, webhook, event, audiences: aud, returns, queue: _, ...decl } = f;
     const signature = webhook?.signature && { from: 'custom', ...webhook.signature };
     // Поля явно, как их пишет автор: spread линтер запрещает, а проверку лишних полей TypeScript делает только у литерала
     const fields = [
@@ -110,11 +118,23 @@ describe('declarations.json: typed: false не компилируется', () =
   });
 });
 
-test('db ставится таблицам, вебхукам и событиям', () => {
-  expect(builtDb({}, ['_scheduled'])).toBe(false);
+test('функцию, которая зовёт другое приложение от имени сотрудника, нельзя поставить от бота', () => {
+  const app: BuiltApp = {
+    functions: {
+      'chat.sql': { kind: 'action', docs: 'Выполняет запрос', callers: { ui: true }, apps: { metabase: { user: ['reports.sql'] } } },
+      'chat.approve': { kind: 'mutation', docs: 'Разрешает запрос', callers: { ui: true }, calls: ['chat.sql'], queue: { bot: ['chat.sql'], user: [] } },
+    },
+    apps: { metabase: { id: 'm4t8b2x6c9qz', functions: { 'reports.sql': { kind: 'action', args: {} } } } },
+  };
+  expect(artifactProblems(app, fixture.tables).join('\n')).toContain('chat.approve: ставит в очередь chat.sql, а ей нужен сотрудник (apps.metabase.user)');
+});
+
+test('db ставится таблицам, вебхукам, событиям и расписаниям', () => {
+  expect(builtDb({}, ['_scheduled', '_schedules'])).toBe(false);
   expect(builtDb({}, ['notes', '_scheduled'])).toBe(true);
   expect(builtDb({ 'a.on': { kind: 'pachcaEvent', event: 'message.new' } }, [])).toBe(true);
   expect(builtDb({ 'h.x': { kind: 'webhook' } }, [])).toBe(true);
+  expect(builtDb({ 'a.run': { kind: 'internalAction' } }, [], { morning: { run: 'a.run', every: 60 } })).toBe(true);
 });
 
 describe('пределы на всё приложение', () => {

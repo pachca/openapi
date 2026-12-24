@@ -54,6 +54,7 @@ const OPERATION_OVERRIDES: Record<string, string> = {
   // Приложения: вложенные пути под /apps/{id} дали бы безликие слаги.
   'POST /apps/{id}/versions': '/api/apps/create-version',
   'GET /apps/{id}/source': '/api/apps/get-source',
+  'GET /apps/{id}/functions': '/api/apps/list-functions',
   'GET /apps/{id}/logs': '/api/apps/list-logs',
   'GET /apps/{id}/secrets': '/api/apps/list-secrets',
   'PUT /apps/{id}/secrets/{name}': '/api/apps/set-secret',

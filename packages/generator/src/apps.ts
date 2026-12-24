@@ -1,5 +1,7 @@
 
-type Schema = {
+import { ToolSchemas, toolsModule, type SpecSchema, type ToolRow } from "./app-tools.js";
+
+type Schema = SpecSchema & {
   $ref?: string;
   type?: string;
   format?: string;
@@ -46,6 +48,25 @@ function appScopes(spec: AppsSpec): Record<string, boolean> {
   const unknown = [...app].filter((v) => !s.enum!.includes(v));
   if (unknown.length) throw new Error(`${SPEC}: x-app-scopes без такого скоупа в OAuthScope: ${unknown.join(", ")}`);
   return Object.fromEntries(s.enum.map((v) => [String(v), app.has(String(v))]));
+}
+
+/** Имена полей и параметров API в snake_case. */
+function fieldNames(spec: AppsSpec): Set<string> {
+  const names = new Set<string>();
+  const walk = (s: Schema | undefined): void => {
+    if (!s) return;
+    for (const [k, v] of Object.entries(s.properties ?? {})) {
+      names.add(k);
+      walk(v);
+    }
+    for (const part of [...(s.allOf ?? []), ...(s.oneOf ?? []), ...(s.anyOf ?? []), ...(s.items ? [s.items] : [])]) walk(part);
+  };
+  for (const s of Object.values(spec.components.schemas)) walk(s);
+  for (const op of Object.values(spec.paths).flatMap((ops) => Object.values(ops))) {
+    for (const p of op.parameters ?? []) names.add(p.name);
+    for (const c of Object.values(op.requestBody?.content ?? {})) walk(c.schema);
+  }
+  return names;
 }
 
 const ident = (k: string) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k));
@@ -169,6 +190,12 @@ export interface AppsOutput {
   ops: Record<string, PachcaOpRow>;
   /** Все скоупы API: выдаётся ли скоуп приложениям. */
   scopes: Record<string, boolean>;
+  /** Модуль с описаниями методов для модели. Методов с файлами в нём нет. */
+  tools: string;
+  /** Сколько методов в `tools`. */
+  toolCount: number;
+  /** Чьи описания для модели сокращены: слишком длинные. */
+  shortened: string[];
 }
 
 /**
@@ -181,6 +208,8 @@ export function generateApps(spec: AppsSpec): AppsOutput {
   const scopeRoles = spec.components.schemas.OAuthScope?.["x-scope-roles"] ?? {};
   const sections = new Map<string, string[]>();
   const table: Record<string, PachcaOpRow> = {};
+  const toolSchemas = new ToolSchemas(spec.components.schemas, fieldNames(spec));
+  const toolRows: ToolRow[] = [];
   for (const [path, ops] of Object.entries(spec.paths)) {
     for (const [verb, op] of Object.entries(ops)) {
       if (!["get", "post", "put", "patch", "delete"].includes(verb)) continue;
@@ -237,6 +266,16 @@ export function generateApps(spec: AppsSpec): AppsOutput {
       if (queryArrays.length) row.queryArrays = queryArrays;
       if (multipart.length) row.multipart = multipart;
       table[`${section}.${method}`] = row;
+
+      if (binaryResult || form) continue; // файлы модель не передаёт и не читает
+      const part = (name: "path" | "query") => {
+        const list = params.filter((p) => p.in === name);
+        const properties = Object.fromEntries(list.map((p) => [p.name, { ...p.schema, description: p.description ?? p.schema.description }]));
+        const required = list.filter((p) => p.required).map((p) => p.name);
+        return list.length ? [{ name, required: required.length > 0, schema: { type: "object", properties, required } }] : [];
+      };
+      const groups = [...part("path"), ...part("query"), ...(body ? [{ name: "body", required: !!op.requestBody?.required, schema: body }] : [])];
+      toolRows.push(toolSchemas.row(`${section}.${method}`, op.description ?? op.operationId, verb !== "get", groups, resSchema));
     }
   }
 
@@ -256,5 +295,6 @@ ${api.join("\n")}
 }
 `;
   const ops = Object.fromEntries(Object.entries(table).sort(([a], [b]) => a.localeCompare(b)));
-  return { source, ops, scopes: forApps };
+  toolRows.sort((a, b) => a.method.localeCompare(b.method));
+  return { source, ops, scopes: forApps, tools: toolsModule(toolRows, SPEC), toolCount: toolRows.length, shortened: toolSchemas.shortened };
 }

@@ -7,8 +7,10 @@
 commands:
   check:
     usage: npx pachca-app check [--mode <режим>]
-    text: Проверяет типы, объявления функций, подключения, `browser.ts` и `device.ts`, импорты, связь обращений к `ctx` с объявлениями. Ничего не загружает
-    flags: [mode]
+    text: Проверяет типы, объявления функций, подключения, `browser.ts` и `device.ts`, импорты, связь обращений к `ctx` с объявлениями, контракты других приложений. Ничего не загружает
+    flags: [mode, profile]
+    flagText:
+      profile: 'Профиль CLI Пачки, от имени которого сверяются контракты других приложений'
   build:
     usage: npx pachca-app build [--mode <режим>]
     text: Проверяет и собирает приложение в `dist`. Ничего не загружает
@@ -33,6 +35,15 @@ commands:
     flags: [app, mode, profile]
     flagText:
       mode: 'Режим, за которым запишется id в новой папке. Без флага тот, под которым id записан в текущей папке, иначе рабочее приложение'
+  use:
+    usage: |-
+      npx pachca-app use <id> --as <имя> [--mode <режим>]
+      npx pachca-app use <имя>
+      npx pachca-app use
+    text: Записывает в `apps/<имя>.json` контракт другого приложения, чтобы вызывать его функции через `ctx.apps`, обновляет контракт и показывает привязки
+    flags: [as, mode, profile]
+    flagText:
+      mode: 'Режим, для которого записать id. С `--mode staging` проверочная копия вызывает приложение с этим id, а не рабочее'
   logs:
     usage: npx pachca-app logs [-n <число>] [-f]
     text: Показывает журнал приложения
@@ -64,6 +75,7 @@ commands:
 flags:
   mode: 'Режим: сборка с `.env.<режим>` и отдельное приложение этого режима. Без флага `production`, рабочее приложение'
   app: Действовать с приложением по его id, а не с приложением этой папки
+  as: Имя привязки, под которым код вызывает другое приложение. Становится переменной в `_generated/apps`. Строчные латинские буквы, цифры и `_`, с буквы, до 32 знаков
   name: Название. У `ship` это название нового приложения, без флага берётся `pachca.name` из `package.json` или имя папки
   icon: Иконка приложения, эмодзи
   listed: Показывать приложение в списке и поиске приложений тем, кто в его аудитории по умолчанию. Кто может открыть, флаг не меняет
@@ -93,6 +105,7 @@ flags:
 flagValues:
   mode: режим
   app: id
+  as: имя
   name: название
   icon: эмодзи
   authorize-url: адрес
@@ -125,7 +138,11 @@ exitCodes:
       text: SDK не подходит платформе,
       todo: 'Обновить `@pachca/app-sdk` и `@pachca/app-react` и загрузить снова, а если отказ `protocol_unsupported` говорит, что платформа ещё не знает протокол, ждать её обновления',
     }
-  6: { text: Пачка отклонила версию, todo: Исправить по коду отказа }
+  6:
+    {
+      text: 'Пачка отклонила версию, или функции других приложений закрыты боту',
+      todo: Исправить по тексту отказа,
+    }
   7:
     {
       text: Приложение загрузили из другой папки,
@@ -146,6 +163,8 @@ declarations:
   pachca: 'Скоупы API Пачки: от бота (`bot`) и от имени сотрудника (`user`)'
   fetch: 'Внешние хосты, подключения с ключом и коннекторы (вход сотрудника), куда функция ходит через `ctx.fetch`'
   calls: 'Функции, которые эта вызывает или ставит в очередь: `"модуль.функция"`'
+  apps: 'Функции других приложений: от имени сотрудника (`user`) и от бота (`bot`)'
+  timeout: 'Сколько секунд может идти `job` или `internalAction`: целое число от 1 до 600, без поля 30'
 
 v:
   string: { ts: string, table: true, text: Строка }
@@ -212,7 +231,8 @@ builders:
       who: Другая функция или расписание,
       text: 'Записать данные из действия, задания, вебхука или события',
     }
-  internalAction: { who: Расписание, text: Отложенная работа с сетью или API Пачки }
+  internalAction:
+    { who: Расписание, text: 'Работа с сетью или API Пачки позже, от бота или от имени сотрудника' }
   webhook: { who: Внешний сервис, text: Принять запрос внешнего сервиса }
   pachcaEvent: { who: Пачка, text: 'Ответить на сообщение, нажатие кнопки или отправку формы' }
   widget:
@@ -220,16 +240,19 @@ builders:
       who: 'Чат с сообщением или экран приложения',
       text: 'Показать блоки в сообщении чата тому, кто смотрит',
     }
+  cron: { who: Платформа в назначенное время, text: 'Запускать другую функцию по расписанию' }
 
 ctx:
   app: 'Приложение: `id` и `url`'
   actor: 'Сотрудник: `id`, `role`, `audiences` и `via`'
   db: База приложения
   files: Файлы приложения
-  scheduler: Задания по расписанию
+  scheduler: Задания и расписания
+  run: 'Запуск из очереди или по расписанию, `null` при вызове с экрана и через внешний API'
   fetch: Запрос к внешнему сервису
   pachca.bot: API Пачки от бота приложения
   pachca.user: API Пачки от имени сотрудника
+  apps: Функции других приложений
   runQuery: Вызвать запрос
   runMutation: Вызвать мутацию
 
@@ -243,10 +266,10 @@ jobStates:
   running: Выполняется. Отменить нельзя
   success: Закончилось, результат в `result`
   failed: Закончилось ошибкой, код и текст в `error`
-  canceled: Отменено до начала
+  canceled: Отменено до начала. У расписания так записан и пропущенный срок
 
 logKinds:
-  function: 'Упавшие задания, вебхуки и события, ответы 400 и выше на запросы к адресу приложения'
+  function: 'Упавшие задания, вебхуки, события и запуски по расписанию, пропущенные сроки расписаний, ответы 400 и выше на запросы к адресу приложения'
   fetch: Запросы `ctx.fetch` к внешним сервисам
   pachca: Вызовы API Пачки через `ctx.pachca`
   webhook: Принятые и отклонённые вебхуки
@@ -403,8 +426,8 @@ errors:
       caller_forbidden:
         {
           status: 403,
-          when: 'У функции нет `callers.api`',
-          todo: Открыть её внешнему API,
+          when: 'У функции нет `callers.api`, или бот вызывает функцию, которая работает от имени сотрудника',
+          todo: 'Открыть её внешнему API. Функцию с правами сотрудника вызывать токеном сотрудника',
           contract: function.caller_forbidden,
         }
       not_in_audience:
@@ -475,6 +498,135 @@ errors:
           source: platform,
         }
       unavailable: { status: 503, when: Токен не удалось проверить, todo: Повторить позже }
+  apps:
+    title: Вызов другого приложения
+    codes:
+      consent_required:
+        {
+          status: 403,
+          when: Сотрудник ещё не дал согласие вызываемому приложению,
+          todo: 'Показать сотруднику ссылку из `appUrl`. Он откроет приложение, нажмёт **Разрешить** и повторит',
+        }
+      not_in_audience:
+        {
+          status: 403,
+          when: 'Сотруднику или боту не открыто вызываемое приложение или функция',
+          todo: 'Открыть доступ командами, которые печатает `npx pachca-app use`. Сотруднику сказать, у кого его просить',
+        }
+      scope_required:
+        {
+          status: 403,
+          when: 'Функции понадобились права сотрудника, которых нет в контракте',
+          todo: 'Обновить контракт командой `npx pachca-app use <имя>` и загрузить версию',
+        }
+      caller_forbidden:
+        {
+          status: 403,
+          when: 'Функция больше не открыта внешнему API (`callers.api`), или бот вызывает функцию, которой нужны права сотрудника',
+          todo: 'Договориться с автором приложения. Функцию с правами сотрудника вызывать на стороне `user`',
+        }
+      unknown_function:
+        {
+          status: 404,
+          when: Приложение удалили или такой функции в нём больше нет,
+          todo: 'Проверить `npx pachca-app use`',
+        }
+      contract_changed:
+        {
+          status: 409,
+          when: 'Функция принимает или возвращает уже не то, что записано в контракте. Функция не запускалась',
+          todo: 'Выполнить `npx pachca-app use <имя>`, поправить код и загрузить версию',
+        }
+      outdated:
+        {
+          status: 409,
+          when: 'Вызываемое приложение собрано на устаревшем SDK, и платформа его больше не запускает',
+          todo: Попросить автора приложения загрузить новую версию,
+        }
+      call_cycle:
+        {
+          status: 409,
+          when: 'Приложение уже ждёт ответа в этой цепочке вызовов, они вызывают друг друга по кругу',
+          todo: 'Убрать круг. Ответить позже можно новым вызовом из задания',
+        }
+      call_too_deep:
+        {
+          status: 409,
+          when: 'Больше 3 вызовов друг в друге или 10 переходов через задания',
+          todo: 'Сократить цепочку, вызвать нужное приложение напрямую',
+        }
+      invalid_args:
+        {
+          status: [400, 413],
+          when: 'Аргументы не подходят функции. 413, если они больше 256 КБ',
+          todo: 'Исправить вызов, поле названо в тексте ошибки',
+        }
+      rate_limited:
+        {
+          status: 429,
+          when: 'Слишком часто. Функция не запускалась',
+          todo: 'Повторить позже, собирать вызовы в один',
+        }
+      idempotency_in_progress:
+        {
+          status: 409,
+          when: Вызов с этим `idempotencyKey` ещё выполняется,
+          todo: Повторить позже с тем же ключом,
+        }
+      idempotency_conflict:
+        {
+          status: 422,
+          when: 'Этот `idempotencyKey` уже был с другими аргументами',
+          todo: Взять новый ключ,
+        }
+      unavailable:
+        {
+          status: 503,
+          when: 'Проверить доступ не вышло или время вышло до запуска. Функция не запускалась',
+          todo: Повторить позже,
+        }
+      conflict:
+        {
+          status: 503,
+          when: 'Мутация проиграла все попытки другим записям и откатилась. Действие до этого могло что-то сделать',
+          todo: Повторить позже,
+        }
+      app_unavailable:
+        {
+          status: 502,
+          when: 'Вызываемое приложение не ответило. Исход неизвестен, функция могла выполниться',
+          todo: 'Чтение повторить. Изменение повторять с тем же `idempotencyKey`',
+        }
+      timeout:
+        {
+          status: 504,
+          when: 'Функция не уложилась во время. Исход неизвестен, она могла выполниться',
+          todo: 'Чтение повторить. Изменение повторять с тем же `idempotencyKey`, долгое просить сделать заданием',
+        }
+      function_error:
+        {
+          status: 500,
+          when: Функция вызываемого приложения упала с непредвиденной ошибкой,
+          todo: Сообщить автору приложения,
+        }
+      invalid_result:
+        {
+          status: 500,
+          when: 'Результат функции не подходит под её `returns`',
+          todo: Сообщить автору приложения,
+        }
+      undeclared:
+        {
+          status: 403,
+          when: 'Вызова нет в поле `apps` функции, а типы обошли',
+          todo: 'Добавить приложение, сторону и функцию в `apps`',
+        }
+      no_user:
+        {
+          status: 403,
+          when: 'Сторона `user` там, где сотрудника нет: действие запустил планировщик',
+          todo: 'Вызывать функцию от бота, на стороне `bot`',
+        }
   client:
     title: Соединение и экран
     codes:
@@ -547,10 +699,14 @@ errors:
           source: platform,
         }
       timeout:
-        { when: Задание не успело, todo: Разбить работу на несколько заданий, source: platform }
+        {
+          when: 'Задание не уложилось в срок, внешний сервис мог принять запрос',
+          todo: 'Задать срок в `timeout` или разбить работу',
+          source: platform,
+        }
       unavailable:
         {
-          when: 'Приложение было недоступно или сутки не удавалось проверить доступ сотрудника',
+          when: 'Функция не начиналась: приложение было недоступно или сутки не удавалось проверить доступ сотрудника',
           todo: Запустить заново,
           source: platform,
         }
@@ -562,11 +718,73 @@ errors:
         }
       interrupted:
         {
-          when: Выполнение прервалось на полпути,
+          when: 'Выполнение прервалось, работа могла успеть выполниться',
           todo: 'Проверить, что успело выполниться, и поставить заново',
+        }
+      consent_required:
+        {
+          when: Сотрудник отозвал права приложения или не подтвердил новые,
+          todo: 'Попросить его открыть приложение и согласиться, затем запустить заново',
+          source: platform,
+        }
+      user_required:
+        {
+          when: 'Функции понадобился сотрудник, а запуск поставлен от бота',
+          todo: 'Запускать `job` с экрана или создать расписание с `as: "user"`',
+          source: platform,
+        }
+      stopped:
+        {
+          when: Сотрудник остановил запуск в личных настройках Пачки,
+          todo: 'Проверить, что успело выполниться. Сам запуск не повторится',
           source: platform,
         }
       start_failed: { when: Запуск не дошёл до платформы, todo: Повторить, source: client }
+  schedule:
+    title: Расписание
+    codes:
+      bad_schedule:
+        {
+          status: 400,
+          when: 'Не подходит выражение, часовой пояс, интервал, имя или название. У `resume` это ещё расписание, функции которого нет в версии или не подходят аргументы',
+          todo: 'Исправить то, что названо в тексте ошибки',
+        }
+      schedule_exists:
+        {
+          status: 409,
+          when: 'Имя занято расписанием с другой функцией, аргументами или временем. У расписаний от бота и у личных имена отдельные, одно и то же имя им не мешает',
+          todo: 'Найти его в `_schedules` по индексу `by_name` и изменить через `update`',
+        }
+      schedule_in_code:
+        {
+          status: 409,
+          when: '`update` или `remove` у расписания, которое объявлено через `cron`',
+          todo: 'Изменить его в коде. Остановить можно через `pause`',
+        }
+      schedule_limit:
+        {
+          status: 422,
+          when: 'Расписаний или их запусков в час больше предела. Для личных он считается на сотрудника и на приложение',
+          todo: Удалить лишние или запускать реже,
+        }
+      user_required:
+        {
+          status: 403,
+          when: 'Личное расписание создаёт, меняет или возобновляет не сам сотрудник. Или функции нужен сотрудник, а расписание от бота',
+          todo: 'Вызвать из функции, которую сотрудник запустил с экрана или через API, и указать `as: "user"`',
+        }
+      disabled_by_user:
+        {
+          status: 403,
+          when: Сотрудник отключил это расписание в личных настройках Пачки,
+          todo: 'Сказать ему, что включить можно там же. Приложение его не включит',
+        }
+      consent_required:
+        {
+          status: 403,
+          when: Сотрудник не подтвердил права приложения или отозвал их,
+          todo: 'Ничего: Пачка сама покажет сотруднику экран согласия',
+        }
   pachca:
     title: API Пачки в коде
     hideStatus: true
@@ -591,9 +809,25 @@ errors:
         }
       no_user:
         {
-          when: 'Действие по расписанию обратилось к `ctx.pachca.user`',
-          todo: 'Вызвать через `ctx.pachca.bot`',
+          when: 'Функция работает от бота, а обратилась к `ctx.pachca.user`',
+          todo: 'Вызвать через `ctx.pachca.bot` или запускать от имени сотрудника',
           source: platform,
+        }
+  fetch:
+    title: Внешний сервис
+    hideStatus: true
+    codes:
+      fetch_timeout:
+        {
+          status: 504,
+          when: 'Сервис долго не начинал отвечать, замолчал посреди ответа или у функции кончается время. Что именно, сказано в тексте',
+          todo: 'Просить у сервиса меньше за раз, долгий вызов перенести в `job`',
+        }
+      response_too_large:
+        {
+          status: 502,
+          when: 'Ответ больше 32 МБ, при чтении целиком больше 5 МБ',
+          todo: 'Запрашивать страницами или читать `res.body` по частям',
         }
   deploy:
     title: Загрузка версии
@@ -625,7 +859,7 @@ errors:
       manifest_invalid:
         {
           status: 422,
-          when: 'Объявления функций, подключения, коннекторы, `browser.ts` или `device.ts`',
+          when: 'Объявления функций, расписания, подключения, коннекторы, `browser.ts` или `device.ts`',
           todo: 'Исправить объявления и проверить `npx pachca-app check`',
         }
       artifact_invalid:
@@ -779,6 +1013,8 @@ exports:
         audience,
         doc,
         AppError,
+        AppCallError,
+        AppCallOptions,
         PachcaError,
         Actor,
         Via,
@@ -789,6 +1025,11 @@ exports:
         OrderedQuery,
         IndexRange,
         Scheduler,
+        ScheduleTime,
+        OnceTime,
+        RunAs,
+        MissedRuns,
+        ScheduledRun,
         FilesReader,
         FilesWriter,
         FileMetadata,
@@ -801,6 +1042,7 @@ exports:
         DbDecl,
         FilesDecl,
         PachcaDecl,
+        AppsDecl,
         FetchEntry,
         FetchUrl,
         FetchInit,
@@ -888,21 +1130,34 @@ exports:
       PachcaClient: типы ctx.pachca
       PachcaOp: типы ctx.pachca
       ScopeOf: типы ctx.pachca
+      CronDef: значение cron(), пишут через cron
       Connection: значение connection(), пишут через connection
       Connector: значение connector(), пишут через connector
       CtxDecl: типы Ctx, пишут через Ctx
       BaseCtx: части ctx, их собирает FnCtx
       DbCtx: части ctx, их собирает FnCtx
       FilesCtx: части ctx, их собирает FnCtx
+      RunCtx: части ctx, их собирает FnCtx
       CallsCtx: части ctx, их собирает FnCtx
       FetchCtx: части ctx, их собирает FnCtx
       PachcaCtx: части ctx, их собирает FnCtx
+      AppsCtx: части ctx, их собирает FnCtx
+      AppsDeclOf: поле apps по контрактам папки, его проверяет сгенерированный код
       HelperCtx: тип Ctx из _generated/server
       FnCtx: ctx функции, его выводит строитель
       FunctionNames: типы сгенерированного кода
       PachcaEvents: таблица событий, см. events
       PachcaEventType: имена событий, см. events
       PachcaEventApplication: поле события
+  '@pachca/app-sdk/tools':
+    public: [defineTool, modelTools]
+    internal:
+      ModelToolsOptions: 'настройки modelTools, они в таблице страницы «ИИ-помощник в приложении»'
+      OwnTool: 'поля своего инструмента, они в подписи defineTool'
+      SourceTool: 'поля инструмента из метода Пачки или функции другого приложения, они там же'
+      ReadyTool: 'готовый инструмент для библиотеки, он в подписи modelTools'
+      ToolSource: 'описание метода или функции, его берут из @pachca/app-sdk/tools/pachca и _generated/app-tools'
+      Tool: 'результат defineTool, его передают в modelTools'
   '@pachca/app-sdk/preview':
     public:
       [
@@ -940,6 +1195,72 @@ signatures:
   FileImage:
     { code: '<FileImage src={адрес из ctx.files.url} {...свойства img} />', of: 'ee48755d' }
   pending: { code: 'const pending: Pending', of: 'e3b0c442' }
+  Scheduler:
+    code: |-
+      interface Scheduler {
+        runAfter(delayMs: number, ref: функция, args: аргументы): Promise<Id<"_scheduled">>
+        runAt(timestampMs: number, ref: функция, args: аргументы): Promise<Id<"_scheduled">>
+        cancel(id: Id<"_scheduled">): Promise<boolean>
+
+        create(schedule: {
+          name: string
+          title?: string
+          as: RunAs
+          run: функция
+          args: аргументы
+          missed?: MissedRuns
+        } & (ScheduleTime | OnceTime)): Promise<Id<"_schedules">>
+        // время целиком, as и args вместе с run, title: null убирает название
+        update(id: Id<"_schedules">, changes: {
+          title?: string | null
+          as?: RunAs
+          run?: функция
+          args?: аргументы
+          missed?: MissedRuns
+        } & (ScheduleTime | OnceTime | {})): Promise<boolean>
+        pause(id: Id<"_schedules">): Promise<boolean>
+        resume(id: Id<"_schedules">): Promise<boolean>
+        remove(id: Id<"_schedules">): Promise<boolean>
+      }
+    of: 'e7c28479'
+  ScheduleTime:
+    code: |-
+      type ScheduleTime =
+        | { cron: string; timezone: string }
+        | { every: { minutes: number } | { hours: number } }
+    of: '577a84cd'
+  OnceTime:
+    code: |-
+      type OnceTime =
+        | { at: number }
+        | { after: { minutes: number } | { hours: number } }
+    of: '1bbbed1c'
+  defineTool:
+    code: |-
+      // свой инструмент
+      defineTool({
+        description: string
+        args: поля на языке v
+        changes?: boolean
+        run: (args) => результат
+      })
+      // из метода Пачки или функции другого приложения
+      defineTool(описание, {
+        only: поля, которые заполняет модель
+        description?: string
+        result?: поля ответа, которые модель прочитает
+        run: (args) => ответ метода, а без result любой результат
+      })
+    of: '78516b80'
+  modelTools:
+    code: |-
+      modelTools(настройки, { имя: defineTool(…), … }): {
+        name: string
+        description: string
+        inputSchema: JSON Schema аргументов
+        execute: (input) => Promise<результат>
+      }[]
+    of: '198e0c78'
   Plain:
     code: |-
       // T, где Id<"таблица"> и JobId это number, а FileId это string

@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, writeFileSync, type Dirent } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
+import { readContracts } from './apps.js';
 import { compilerOptions, isFile, tscBin, walk } from './files.js';
 
 const SOURCE_FILES = [
@@ -141,7 +142,8 @@ export async function builtSources(dir: string, tmp: string, inputs: string[], l
   for (const f of configs) refs.push(...(await configFiles(dir, f)));
   const folder = listFolder(dir);
   const listed = own([...graph, ...refs, ...typeFiles(tmp, dir, graph, folder)]);
-  const fixed = SOURCE_FILES.map((f) => join(dir, f));
+  // Контракты читает сборка типов, в графе импортов их нет. Посторонний JSON из apps/ в исходники не попадает
+  const fixed = [...SOURCE_FILES.map((f) => join(dir, f)), ...Object.keys(readContracts(dir).valid).map((n) => join(dir, 'apps', `${n}.json`))];
   const pub = isDirectory(join(dir, 'public')) ? walk(join(dir, 'public')).map((f) => join(dir, 'public', f)) : [];
   for (const f of used) if (!baseOf(f) && isLoose(real, f)) log(`${relative(real, f)}: вошёл в сборку, но лежит вне папки приложения, pull его не вернёт`);
   for (const f of folder.filter((e) => e.isSymbolicLink()).map(pathOf)) {

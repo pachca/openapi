@@ -42,13 +42,53 @@
     "access_changed": 409
   },
   "job": {
-    "_comment": "Код упавшего задания без AppError. AppError (4xx) доходит своим кодом.",
-    "failed": "job_failed"
+    "_comment": "Коды упавшего задания без AppError, AppError (4xx) доходит своим кодом. failed: непредвиденная ошибка обработчика. interrupted: выполнение прервалось (процесс остановлен, соединение с ним оборвалось, платформа перезапустилась), неизвестно, успела ли работа выполниться. Текст interrupted в jobs.json.",
+    "failed": "job_failed",
+    "interrupted": "interrupted"
+  },
+  "schedule": {
+    "_comment": "Отказы ctx.scheduler.create, update, pause, resume и remove, в коде функции это Error с полем code. bad_schedule: время, пояс, missed, имя или название не подходят, нет as, update меняет исполнителя, у resume нет функции расписания, не подходят его аргументы или единственный запуск уже прошёл. schedule_exists: имя занято расписанием с другими параметрами. schedule_in_code: расписание объявлено в коде (cron), update и remove его не меняют. schedule_limit: расписаний от бота больше 100 или они запускаются чаще 600 раз в час, личных у сотрудника больше 20 или чаще 60 раз в час, у приложения больше 1000 или чаще 3600 раз в час. user_required: функции нужен сотрудник, а её ставят от бота, либо личное расписание создаёт, меняет или возобновляет не сам сотрудник. consent_required: функции нужны права сотрудника в Пачке, а согласия нет. disabled_by_user: сотрудник отключил это расписание в личных настройках Пачки. user_required и consent_required бросают и runAfter с runAt, а запуск job от имени сотрудника отвечает consent_required. Коды строк _scheduled у запусков, которых не было: missed, overlap, paused, removed, stopped. Причина отказа ctx.pachca.user в запуске от бота no_user.",
+    "bad_schedule": 400,
+    "schedule_exists": 409,
+    "schedule_in_code": 409,
+    "schedule_limit": 422,
+    "user_required": 403,
+    "consent_required": 403,
+    "disabled_by_user": 403
   },
   "pachca": {
     "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет скоупа в объявлении функции (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
     "scope_missing": 403,
     "response_too_large": 502
+  },
+  "fetch": {
+    "_comment": "Пределы ctx.fetch, в коде функции это Error с полем code: из самого вызова, если ответ сервиса ещё не начался, или из чтения тела, если уже идёт. fetch_timeout: сервис долго не начинал отвечать, замолчал посреди ответа или у функции кончается время. response_too_large: ответ больше 32 МБ, при чтении целиком (text, json, arrayBuffer) больше 5 МБ. Статус это статус ответа прокси.",
+    "fetch_timeout": 504,
+    "response_too_large": 502
+  },
+  "apps": {
+    "_comment": "Отказ вызова функции другого приложения (ctx.apps), в коде функции это AppCallError с code, status и appUrl. Функция не запускалась: undeclared (вызова нет в объявлении), no_user (сторона user там, где сотрудника нет), unknown_function (приложение или функция удалены), caller_forbidden, not_in_audience, consent_required, scope_required, contract_changed (аргументы или результат больше не подходят под контракт), outdated (вызываемое приложение собрано на протоколе, который платформа уже не выполняет), call_cycle (приложение уже ждёт ответа в этой цепочке), call_too_deep (больше 3 вложенных вызовов между приложениями или 10 переходов через задания), invalid_args (413, если аргументы больше 256 КБ), rate_limited, idempotency_in_progress, idempotency_conflict, unavailable. conflict: мутация проиграла все попытки и откатилась. app_unavailable и timeout: исход неизвестен, функция могла выполниться. function_error и invalid_result: сбой функции. AppError вызванной функции приходит своим кодом и статусом 4xx.",
+    "undeclared": 403,
+    "no_user": 403,
+    "unknown_function": 404,
+    "caller_forbidden": 403,
+    "not_in_audience": 403,
+    "consent_required": 403,
+    "scope_required": 403,
+    "contract_changed": 409,
+    "outdated": 409,
+    "call_cycle": 409,
+    "call_too_deep": 409,
+    "invalid_args": 400,
+    "rate_limited": 429,
+    "idempotency_in_progress": 409,
+    "idempotency_conflict": 422,
+    "unavailable": 503,
+    "conflict": 503,
+    "app_unavailable": 502,
+    "timeout": 504,
+    "function_error": 500,
+    "invalid_result": 500
   },
   "access": {
     "_comment": "Отказ платформы в обращении функции, которого нет в объявлении её точки входа (ctx.db, ctx.files, ctx.scheduler, ctx.fetch, ctx.pachca, runQuery, runMutation). Обёртка ctx в сборке отказывает раньше кодами client, эти приходят, если обращение прошло мимо неё. В коде функции это Error с полем code. undeclared: нет в объявлении, absent: этой части ctx у функции нет, bad_url: адрес не https://<хост>/…, scope_missing: у стороны Пачки нет скоупа метода, bot_only: метод только для бота.",

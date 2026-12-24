@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { app, copy } from './apps.js';
+import { app, copy, json } from './apps.js';
 
 // Код страниц «Приложения» на dev.pachca.com берётся из этих приложений (<AppSource>): что не собирается, на страницу не попадёт.
 const names = readdirSync(app('.')).filter((n) => n.startsWith('docs-'));
@@ -33,6 +33,20 @@ describe.concurrent('примеры документации', () => {
       for (const name of withFile) expect(common(name, file), name).toBe(source);
     }
   );
+});
+
+// Документация показывает оба приложения: контракт в папке одного это функции другого
+test.each([
+  ['docs-app-calls', 'reports', 'docs-reports'],
+  ['docs-model-jobs', 'metabase', 'docs-metabase'],
+])('контракт %s/apps/%s.json совпадает с функциями %s', async (caller, binding, called) => {
+  const dir = copy(called, `${called}-contract`);
+  await build(dir, { skipCheck: true, log: () => {} });
+  const { functions } = json(dir, 'app.json') as { functions: Record<string, { kind: string; docs: string; args: unknown; returns?: unknown; callers?: { api?: boolean } }> };
+  const open = Object.entries(functions).filter(([, f]) => f.callers?.api);
+  // Вызов задания возвращает его номер, поэтому `returns` в контракте нет
+  const contract = Object.fromEntries(open.map(([name, { kind, docs, args, returns }]) => [name, { kind, docs, args, ...(kind === 'job' ? {} : { returns }) }]));
+  expect(JSON.parse(readFileSync(join(app(caller), `apps/${binding}.json`), 'utf8')).functions).toEqual(contract);
 });
 
 // Готовые приложения для `npm create @pachca/app -- --from`: папка из списка create-app, с примерами для preview

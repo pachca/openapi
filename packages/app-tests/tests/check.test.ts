@@ -1,5 +1,5 @@
 import { build, check } from '@pachca/app-sdk/build';
-import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { copy, json, patch } from './apps.js';
@@ -68,23 +68,43 @@ describe('check', () => {
     expect(await check(copy('tasks', 'check-clean'))).toEqual({ ok: true, problems: [] });
   });
 
-  test('action с коннектором в планировщике: предупреждение, check проходит', async () => {
-    const dir = copy('tasks', 'check-scheduled-connector');
-    writeFileSync(
-      join(dir, 'server/more.ts'),
-      `import { connector } from "@pachca/app-sdk/server";
+  const MORE = `import { connector } from "@pachca/app-sdk/server";
 import { api } from "../_generated/api";
 import { action, mutation } from "../_generated/server";
 const tracker = connector({ name: "tracker", hosts: ["tracker.example.com"] });
 export const issues = action({ docs: "Задачи", callers: { ui: true }, fetch: [tracker], args: {}, handler: async (ctx): Promise<number> => (await ctx.fetch("https://tracker.example.com/issues")).status });
 export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls: ["more.issues"], args: {}, handler: async (ctx): Promise<void> => void (await ctx.scheduler.runAfter(0, api.more.issues, {})) });
-`
+`;
+  test('функция с коннектором: в очередь от бота нельзя, личное расписание можно, из события нельзя', async () => {
+    // Каждый случай в своей папке: vitest помнит собранный модуль по пути файла
+    const app = (name: string) => {
+      const d = copy('tasks', name);
+      writeFileSync(join(d, 'server/more.ts'), MORE);
+      return d;
+    };
+    const personal = (d: string) =>
+      patch(d, 'server/more.ts', 'ctx.scheduler.runAfter(0, api.more.issues, {})', 'ctx.scheduler.create({ name: "issues", as: "user", run: api.more.issues, args: {}, every: { hours: 1 } })');
+
+    const queued = await check(app('check-scheduled-connector'));
+    expect(queued.ok).toBe(false);
+    expect(queued.problems).toContain(
+      'more.plan: ставит в очередь more.issues, а ей нужен сотрудник (коннектор tracker): очередь его прав не передаёт. Запускайте job с экрана или через API, а для расписания укажите as: "user"'
     );
-    expect(await checked(dir)).toEqual({
-      ok: true,
-      problems: [],
-      warnings: ['more.plan: ставит в очередь more.issues, а ей нужен сотрудник (коннектор tracker): в задании его нет, такие запросы откажут'],
-    });
+    // Тот же запрет в типах: ссылка на функцию с коннектором не подходит runAfter
+    expect(queued.problems.some((p) => /^server\/more\.ts\(\d+,\d+\): error/.test(p))).toBe(true);
+
+    const own = app('check-personal-connector');
+    personal(own);
+    expect(await checked(own)).toEqual({ ok: true, problems: [], warnings: [] });
+
+    const dir = app('check-personal-from-event');
+    personal(dir);
+    patch(dir, 'server/more.ts', 'mutation({ docs: "Позже", callers: { ui: true },', 'internalMutation({ docs: "Позже",');
+    patch(dir, 'server/more.ts', 'import { action, mutation }', 'import { action, internalMutation }');
+    patch(dir, TASKS, 'export const onMessage =', 'export const onClick = pachcaEvent("button.click", { docs: "Кнопка", calls: ["more.plan"], handler: async (ctx): Promise<void> => void (await ctx.runMutation(internal.more.plan, {})) });\nexport const onMessage =');
+    expect((await check(dir)).problems).toEqual([
+      'tasks.onClick (событие Пачки) через `more.plan` создаёт расписание more.issues от имени сотрудника: в фоне сотрудника нет. Создавайте его из функции, которую вызывает экран или API',
+    ]);
   });
 
   test('свой tsconfig.json не ослабляет проверку типов', async () => {
@@ -152,8 +172,6 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls:
   });
   // Сборка отклоняет то же, что типы: `as never` в fetch их обходит
   test.each([
-    ['internalAction', 'internalAction({ docs: "Фон", fetch: [tracker as never], args: {}, handler: () => 1 })'],
-    ['job', 'job({ docs: "Фон", callers: { ui: true }, fetch: [tracker as never], args: {}, handler: () => 1 })'],
     ['webhook', 'webhook({ docs: "Фон", allow: ["10.0.0.0/8"], fetch: [tracker as never], handler: () => 1 })'],
     ['pachcaEvent', 'pachcaEvent("message.new", { docs: "Фон", fetch: [tracker as never], handler: () => 1 })'],
   ])('коннектор у %s', async (kind, def) => {
@@ -163,7 +181,7 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls:
         `import { connector } from "@pachca/app-sdk/server";\nimport { ${kind} } from "../_generated/server";\nconst tracker = connector({ name: "more", hosts: ["more.example.com"] });\nexport const back = ${def};\n`
       )
     );
-    expect(p).toContain(`more.back: fetch: коннектор more бывает только у action: у ${kind} нет сотрудника`);
+    expect(p).toContain(`more.back: fetch: коннектор more бывает только у action, job и internalAction: у ${kind} нет сотрудника`);
   });
   test('аудитория под двумя именами', async () => {
     const p = await reference('check-audience-alias', (d) =>
@@ -180,6 +198,44 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls:
     );
     expect(p).toContain('аудитория editors уже объявлена в другом модуле');
   });
+  // Расписания: значение читается из собранного кода, поэтому отказы сборки проверяются на приложении целиком
+  const plans = (name: string, code: string) =>
+    reference(name, (d) => writeFileSync(join(d, 'server/plans.ts'), `import { cron } from "../_generated/server";\n${code}\n`));
+  test('расписание под двумя именами', async () => {
+    const p = await reference('check-schedule-alias', (d) => patch(d, 'server/items.ts', 'export const send = job({', 'export const again = hourly;\n\nexport const send = job({'));
+    expect(p).toMatch(/расписание уже экспортировано как (hourly|again)/);
+  });
+  test('одно имя расписания в двух модулях', async () => {
+    const p = await plans('check-schedule-twice', 'export const hourly = cron({ docs: "Ещё", run: "items.tick", args: { n: 2 }, as: "bot", every: { hours: 1 } });');
+    expect(p).toContain('расписание hourly уже объявлено в другом модуле: имя расписания одно на приложение');
+  });
+  test('расписание не литералом', async () => {
+    const p = await plans('check-schedule-value', 'const zone = "UTC";\nexport const night = cron({ docs: "Ночью", run: "items.tick", args: { n: 2 }, as: "bot", cron: "0 3 * * *", timezone: zone });');
+    expect(p).toContain('cron({...}) только литералами');
+  });
+  test('расписание не экспортом: не исчезает молча', async () => {
+    const p = await plans('check-schedule-local', 'const night = cron({ docs: "Ночью", run: "items.tick", args: { n: 2 }, as: "bot", every: { hours: 24 } });\nvoid night;');
+    expect(p).toContain('расписание объявляйте экспортом модуля server/');
+  });
+  test('аргументы расписания по схеме функции', async () => {
+    const p = await plans('check-schedule-args', 'export const night = cron({ docs: "Ночью", run: "items.tick", args: { n: "2", day: 1 }, as: "bot", every: { hours: 24 } });');
+    expect(p).toContain('расписание night: args: n: ожидается number, получено string');
+    expect(p).toContain('расписание night: args: day: лишнее поле');
+  });
+  test('время расписания, которого не бывает', async () => {
+    const p = await plans('check-schedule-time', 'export const night = cron({ docs: "Ночью", run: "items.tick", args: { n: 2 }, as: "bot", cron: "0 3 31 2 *", timezone: "MSK" });');
+    expect(p).toContain('расписание night: cron: такой даты не бывает');
+    expect(p).toContain('расписание night: timezone: "MSK": нужно название вида Europe/Moscow или UTC');
+  });
+  test('расписание функции, которой нужен сотрудник: в коде его нет', async () => {
+    const dir = copy('reference', 'check-schedule-actor');
+    writeFileSync(join(dir, 'server/plans.ts'), 'import { cron } from "../_generated/server";\nexport const night = cron({ docs: "Ночью", run: "items.issues", args: {}, as: "bot", every: { hours: 24 } });\n');
+    expect(await check(dir)).toEqual({
+      ok: false,
+      problems: ['расписание night: функции items.issues нужен сотрудник (коннектор tracker), а расписание из кода идёт от бота. Личное расписание создаёт ctx.scheduler.create({ as: "user" })'],
+    });
+  });
+
   test('в audiences не аудитория', async () => {
     const p = await reference('check-audience-value', (d) => patch(d, 'server/items.ts', 'audiences: [editors],', 'audiences: [api],'));
     expect(p).toMatch(/api не аудитория|audiences это список аудиторий/);
@@ -195,6 +251,7 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, calls:
     expect(json(dir, 'app.json')).not.toHaveProperty('connectors');
     expect(json(dir, 'app.json')).not.toHaveProperty('browser');
     expect(json(dir, 'app.json')).not.toHaveProperty('audiences');
+    expect(json(dir, 'app.json')).not.toHaveProperty('schedules');
   });
 
   test('обработчик возвращает any: после ошибки tsc пояснение с файлом и строкой', async () => {
@@ -348,6 +405,21 @@ export const inline = action({ docs: "x", callers: { ui: true }, args: {}, handl
     symlinkSync(join(dir, 'нет.txt'), join(dir, 'public/b.txt'));
     symlinkSync('loop.txt', join(dir, 'public/loop.txt'));
     expect((await check(dir)).problems).toEqual(['public/b.txt: символическая ссылка никуда не ведёт, исправьте или удалите её', 'public/loop.txt: символическая ссылка никуда не ведёт, исправьте или удалите её']);
+  });
+
+  test('у пакета с вариантами для Node и браузера берётся тот, что работает в функциях', async () => {
+    const dir = copy('tasks', 'check-conditions');
+    const pkg = join(dir, 'node_modules', 'two-builds');
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'two-builds', version: '1.0.0', type: 'module', exports: { '.': { types: './index.d.ts', browser: './browser.js', import: './node.js' } } }));
+    writeFileSync(join(pkg, 'index.d.ts'), 'export declare const name: string;\n');
+    writeFileSync(join(pkg, 'browser.js'), 'export const name = "browser build";\n');
+    writeFileSync(join(pkg, 'node.js'), 'import { hostname } from "node:os";\nexport const name = hostname();\n');
+    patch(dir, TASKS, 'import { AppError', 'import { name } from "two-builds";\nimport { AppError');
+    patch(dir, TASKS, 'handler: (ctx) => ({ id: ctx.actor?.id ?? null, app: ctx.app })', 'handler: (ctx) => ({ id: ctx.actor?.id ?? name, app: ctx.app })');
+    expect(await check(dir)).toEqual({ ok: true, problems: [] });
+    await build(dir, { skipCheck: true, log: () => {} });
+    expect(readFileSync(join(dir, 'dist', 'app.js'), 'utf8')).toContain('browser build');
   });
 
   test('отказ об импорте Node не называет движок', async () => {

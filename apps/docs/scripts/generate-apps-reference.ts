@@ -119,6 +119,8 @@ const setup = sourceFile(path.join(SDK, 'src/cli/setup.ts'));
 const server = sourceFile(path.join(SDK, 'src/server.ts'));
 const rights = sourceFile(path.join(SDK, 'src/rights.ts'));
 const webhooks = sourceFile(path.join(SDK, 'src/webhooks.ts'));
+const appCalls = sourceFile(path.join(SDK, 'src/apps.ts'));
+const tools = sourceFile(path.join(SDK, 'src/tools.ts'));
 const client = sourceFile(path.join(SDK, 'src/index.ts'));
 const events = sourceFile(path.join(SDK, 'src/events.ts'));
 const jobs = sourceFile(path.join(SDK, 'src/jobs.ts'));
@@ -461,8 +463,10 @@ function functions() {
     const ctx =
       /Builder<[^>]*?\b(\w+)Caps\b/.exec(type)?.[1] ??
       (/(WebhookBuilder|PachcaEventBuilder)</.test(type) ? 'Background' : undefined) ??
-      // A widget gets the ctx of an action, its builder differs only in the answer.
-      (/WidgetBuilder</.test(type) ? 'Action' : undefined);
+      // A widget gets the ctx of an action without the functions of other apps.
+      (/WidgetBuilder</.test(type) ? 'Widget' : undefined) ??
+      // A schedule starts another function and has no ctx of its own.
+      (/CronBuilder</.test(type) ? 'None' : undefined);
     if (!ctx) missing(`ctx type of ${keyName(p)}`, server);
     kinds[keyName(p)] = ctx!;
   }
@@ -483,6 +487,7 @@ function functions() {
     { key: 'query', ctx: 'Query' },
     { key: 'mutation', ctx: 'Mutation' },
     { key: 'action', ctx: 'Action' },
+    { key: 'widget', ctx: 'Widget' },
     { key: 'background', ctx: 'Background' },
   ];
   const rows = new Set<string>();
@@ -509,6 +514,8 @@ function functions() {
     if (row === 'db') return list(column === 'query' ? 'db.reader' : 'db.writer');
     if (row === 'files') return list(writes ? 'files.writer' : 'files.reader');
     if (row === 'scheduler') return list('scheduler');
+    if (row === 'run') return list('run');
+    if (row === 'apps') return column === 'background' ? '`bot`' : '`user`, `bot`';
     return 'да';
   };
   blocks.ctx = table(
@@ -684,6 +691,7 @@ function signatures() {
     '@pachca/app-sdk': client,
     '@pachca/app-react': hooks,
     '@pachca/app-sdk/server': server,
+    '@pachca/app-sdk/tools': tools,
     '@pachca/app-sdk/preview': preview,
   };
   for (const [name, file] of Object.entries(entries)) {
@@ -695,7 +703,20 @@ function signatures() {
       path.relative(path.resolve(DOCS, '../..'), file.fileName)
     );
   }
-  const files = [client, hooks, fileHooks, server, rights, webhooks, pachca, events, jobs, preview];
+  const files = [
+    client,
+    hooks,
+    fileHooks,
+    server,
+    rights,
+    webhooks,
+    appCalls,
+    pachca,
+    events,
+    jobs,
+    tools,
+    preview,
+  ];
   for (const name of new Set(Object.values(texts.exports).flatMap((e) => e.public))) {
     const source = files.map((f) => printed(f, name)).find((p) => p !== null);
     const short = texts.signatures[name];

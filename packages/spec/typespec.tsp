@@ -11806,6 +11806,10 @@ model AppEntryRights {
   @example(#["api.crm.ru"])
   fetch?: string[];
 
+  @doc("Функции других приложений: имя привязки, сторона (`user` от имени сотрудника, `bot` от бота) и функция через двоеточие")
+  @example(#["metabase:user:reports.sql"])
+  apps?: string[];
+
   @doc("Функции приложения, до которых доходит цепочка вызовов")
   @example(#["tasks.load"])
   reaches?: string[];
@@ -12441,6 +12445,49 @@ interface AppOperations {
     roles: #["owner", "admin"],
   })
   @doc("""
+Контракты функций приложения
+
+Функции текущей версии, которые вызывают с экрана или через внешний API: аргументы, результат, аудитории и нужные права сотрудника. По ним команда `npx pachca-app use` записывает контракт в папку другого приложения, чтобы его код вызывал эти функции с проверкой типов. Приложение без версий отвечает `404`.
+
+Ответ не зависит от того, что может вызвать сам владелец токена. Функции, доступные ему для вызова, отдаёт [Список функций приложения](GET /app_functions/{app_id}).
+
+Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @extension("x-mcp-skip", "The answer is a build contract: the argument and result schemas of every function for `npx pachca-app use` to write to a file. An agent gets the functions it can call from `GET /app_functions/{app_id}`.")
+  @route("/{id}/functions")
+  @get
+  listAppFunctionContracts(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppFunctionContract[]>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+    roles: #["owner", "admin"],
+  })
+  @doc("""
 Журнал приложения
 
 Что делало приложение на платформе: ошибки заданий и обработчиков, запросы в сеть и к API Пачки, вызовы вебхуков, события Пачки, нарушения ограничений фронта, загрузки версий. Видно, что платформа разрешила и что заблокировала. Новые записи первыми.
@@ -12978,6 +13025,51 @@ model AppFunction {
   @doc("Приложение использует права вызывающего, а он их ещё не подтвердил: вызов ответит `403` с кодом `consent_required`, пока он не откроет приложение в Пачке и не согласится. Без поля согласие не нужно.")
   @example(true)
   consent_required?: boolean;
+}
+
+@doc("Кто вызывает функцию")
+model AppFunctionCallers {
+  @doc("Экран приложения")
+  @example(false)
+  ui: boolean;
+
+  @doc("Внешний API: программы, агенты и другие приложения пространства")
+  @example(true)
+  api: boolean;
+}
+
+@doc("Контракт функции текущей версии: что она принимает, что возвращает и кому открыта")
+model AppFunctionContract {
+  @doc("Имя функции")
+  @example("reports.sql")
+  `fn`: string;
+
+  @doc("Вид функции")
+  @example(AppFunctionKind.action)
+  kind: AppFunctionKind;
+
+  @doc("Описание функции от автора приложения")
+  @example("Выполняет вопрос к данным")
+  docs: string;
+
+  @doc("JSON Schema аргументов")
+  @example(#{ type: "object", properties: #{ question: #{ type: "string" } }, required: #["question"], additionalProperties: false })
+  args?: Record<unknown>;
+
+  @doc("JSON Schema результата. У задания это итог выполнения, а вызов возвращает номер задания.")
+  @example(#{ type: "object", properties: #{ rows: #{ type: "number" } }, required: #["rows"], additionalProperties: false })
+  returns?: Record<unknown>;
+
+  @doc("Кто вызывает функцию")
+  callers: AppFunctionCallers;
+
+  @doc("Аудитории, которым функция открыта. Пусто: всем, кто может открыть приложение.")
+  @example(#["analysts"])
+  audiences: string[];
+
+  @doc("Права сотрудника, которые нужны функции. Нет поля: прав сотрудника функция не требует.")
+  @example(#["chats:read"])
+  scopes?: string[];
 }
 
 @doc("Вызов функции приложения")

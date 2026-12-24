@@ -3,6 +3,7 @@
 import { defineBrowser } from "../../src/browser.ts";
 import { defineDevice } from "../../src/device.ts";
 import type { PachcaApi } from "../../src/generated/pachca.ts";
+import type { PachcaFileInput } from "../../src/pachca.ts";
 import { audience, connection, connector, createFunctions, defineSchema, defineTable, doc, v, type ApiFromModules, type Doc, type FunctionRef, type Id, type Validator, type WidgetResult } from "../../src/server.ts";
 
 const schema = defineSchema({ notes: defineTable({ text: v.string() }) });
@@ -24,7 +25,21 @@ export const report = action({
     await ctx.fetch("https://cdn.example.com/a.png");
     // @ts-expect-error тело запроса строка, поток не передать
     await ctx.fetch("https://api.example.com", { method: "POST", body: new ReadableStream() });
-    return total;
+    // Заголовки запроса задают так же, как у обычного fetch
+    await ctx.fetch("https://api.example.com", { headers: new Headers({ Accept: "text/html" }) });
+    await ctx.fetch("https://api.example.com", { headers: [["Accept", "text/html"], ["Accept", "text/plain"]] });
+    // @ts-expect-error значение заголовка строка
+    await ctx.fetch("https://api.example.com", { headers: { "X-Id": 7 } });
+    // Ответ по частям: у ответа без тела body это null, куски годятся декодеру и файлу для Пачки
+    const events = await ctx.fetch("https://api.example.com/v1/events", { signal: AbortSignal.timeout(3000) });
+    // @ts-expect-error body может быть null
+    void events.body.getReader();
+    const text: ReadableStream<string> | undefined = events.body?.pipeThrough(new TextDecoderStream());
+    const file: PachcaFileInput = { data: await events.arrayBuffer(), name: "report.pdf" };
+    const stream: PachcaFileInput | null = events.body && { data: events.body, name: "report.pdf" };
+    // @ts-expect-error signal это AbortSignal, а не срок в миллисекундах
+    await ctx.fetch("https://api.example.com", { signal: 3000 });
+    return [total, text, file, stream].length;
   },
 });
 
@@ -54,11 +69,9 @@ export const projects = action({
 });
 // @ts-expect-error у запроса сети нет, коннектор её не даёт
 query({ docs: "Сеть", callers: { ui: true }, fetch: [sentry], args: {}, handler: async () => 1 });
-// В фоне сотрудника нет: коннектор не берёт ни один фоновый вид, а подключение и хост берут
-// @ts-expect-error у internalAction нет сотрудника
-internalAction({ docs: "Фон", fetch: [sentry], args: {}, handler: async () => 1 });
-// @ts-expect-error у задания нет сотрудника
-job({ docs: "Задание", callers: { ui: true }, fetch: [api, sentry], args: {}, handler: async () => 1 });
+// Коннектор берут функции, которые бывают от имени сотрудника. У вебхука и события его нет: им только подключение и хост
+internalAction({ docs: "Личное расписание", fetch: [sentry], args: {}, handler: async (ctx) => ctx.actor.id });
+job({ docs: "Задание", callers: { ui: true }, fetch: [api, sentry], args: {}, handler: async (ctx) => ctx.actor.id });
 // @ts-expect-error у вебхука нет сотрудника
 webhook({ docs: "Вебхук", allow: ["10.0.0.0/8"], fetch: [sentry], handler: async () => 1 });
 // @ts-expect-error у события нет сотрудника
@@ -76,8 +89,10 @@ action({ docs: "Не то", callers: { ui: true }, fetch: [{ kind: "connector" }
 query({ docs: "Список", args: {}, handler: async () => 1 });
 // @ts-expect-error без docs
 internalAction({ args: {}, handler: async () => 1 });
-// @ts-expect-error у фоновой функции нет пользователя
-internalAction({ docs: "Фон", pachca: { user: ["chats:read"] }, args: {}, handler: async () => 1 });
+// Личное расписание: у функции есть сотрудник и его права
+internalAction({ docs: "Фон", pachca: { user: ["chats:read"] }, args: {}, handler: async (ctx) => ctx.pachca.user.chats.listChats({ query: { limit: Number(ctx.actor.id) } }) });
+// @ts-expect-error у события нет прав сотрудника
+pachcaEvent("message.new", { docs: "Событие", pachca: { user: ["chats:read"] }, handler: async () => 1 });
 
 export const orders = webhook({
   docs: "Заказы магазина",
@@ -129,6 +144,24 @@ internalQuery({ docs: "Внутри", audiences: [planners], args: {}, handler: 
 webhook({ docs: "Хук", allow: ["10.0.0.1"], audiences: [planners], handler: async () => {} });
 // @ts-expect-error аудитория это audience(), не строка
 query({ docs: "Строкой", callers: { ui: true }, audiences: ["planners"], args: {}, handler: async () => 1 });
+
+// timeout: свой срок только у job и internalAction, числом
+export const long = job({ docs: "Долгое задание", callers: { ui: true }, timeout: 600, args: {}, handler: async () => 1 });
+export const longInside = internalAction({ docs: "Долгое действие", timeout: 600, args: {}, handler: async () => 1 });
+// @ts-expect-error срок числом секунд, не строкой
+job({ docs: "Строкой", callers: { ui: true }, timeout: "600", args: {}, handler: async () => 1 });
+// @ts-expect-error у действия срок не меняется
+action({ docs: "Действие", callers: { ui: true }, timeout: 60, args: {}, handler: async () => 1 });
+// @ts-expect-error у запроса срок не меняется
+query({ docs: "Запрос", callers: { ui: true }, timeout: 60, args: {}, handler: async () => 1 });
+// @ts-expect-error у мутации срок не меняется
+mutation({ docs: "Мутация", callers: { ui: true }, timeout: 60, args: {}, handler: async () => 1 });
+// @ts-expect-error у вебхука срок не меняется
+webhook({ docs: "Вебхук", allow: ["10.0.0.0/8"], timeout: 60, handler: async () => {} });
+// @ts-expect-error у события срок не меняется
+pachcaEvent("message.new", { docs: "Событие", timeout: 60, handler: async () => {} });
+// @ts-expect-error у виджета срок не меняется
+widget({ docs: "Виджет", timeout: 60, args: {}, handler: async () => ({ blocks: [] }) });
 
 // returns: обязателен у открытых внешнему API и у обработчиков с any или unknown
 export const forApi = query({ docs: "Для API", callers: { api: true }, args: {}, returns: v.number(), handler: async () => 1 });

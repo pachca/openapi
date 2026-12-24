@@ -147,7 +147,7 @@ export function useWidget<A>(ref: FunctionRef<"widget", A, WidgetResult>, args: 
   return { data: current.data, error: current.error, press, refresh };
 }
 
-/** Ошибка задания или его запуска: код и текст `AppError` обработчика, иначе `job_failed`, а если запуск не дошёл до платформы, `start_failed`. */
+/** Ошибка задания или его запуска: код и текст `AppError` обработчика, иначе код платформы (`job_failed`, `timeout`, а после обрыва выполнения `interrupted`), а если запуск не дошёл до платформы, `start_failed`. */
 export type JobError = { readonly code: string; readonly message: string };
 
 export interface JobStatusView<R> {

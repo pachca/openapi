@@ -3,7 +3,8 @@ import { build as esbuild, type Plugin } from 'esbuild';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { BuiltAudience, BuiltConnection, BuiltConnector, BuiltFunction, BuiltWebhook } from '../app.js';
+import type { BuiltAudience, BuiltConnection, BuiltConnector, BuiltFunction, BuiltSchedule, BuiltWebhook } from '../app.js';
+import { everyMinutes } from '../cron.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { buildSignature } from '../webhooks.js';
 import { walk } from './files.js';
@@ -18,6 +19,7 @@ type Described = { schema: JsonSchema; optional: boolean };
 type Conn = BuiltConnection & { kind: 'connection'; host: string };
 type Cnr = { kind: 'connector'; name?: unknown; hosts?: readonly unknown[]; scopes?: readonly unknown[] };
 type Aud = { kind: 'audience'; name?: unknown; docs?: unknown };
+type Cron = Omit<BuiltSchedule, 'every' | 'paused'> & { kind: 'cron'; every?: unknown };
 type Def = Omit<BuiltFunction, 'fetch' | 'webhook' | 'returns' | 'audiences'> & {
   args: FieldsDef; returns?: Described; audiences?: readonly unknown[]; body?: Described; verify?: unknown; reply?: { status?: unknown; type?: unknown; body?: unknown }; fetch?: readonly (string | Conn | Cnr)[];
   signature?: unknown; allow?: readonly string[]; id?: BuiltWebhook['id'];
@@ -25,7 +27,7 @@ type Def = Omit<BuiltFunction, 'fetch' | 'webhook' | 'returns' | 'audiences'> & 
 /** Функция в `app.json`: объявления и схемы аргументов, результата и тела вебхука. */
 export type FunctionInfo = BuiltFunction & { args?: JsonSchema; returns?: JsonSchema };
 
-/** Что сборка узнала из модулей: функции, подключения и коннекторы из их `fetch`, аудитории и те подключения и коннекторы, которые не взяла ни одна функция. */
+/** Что сборка узнала из модулей: функции, подключения и коннекторы из их `fetch`, аудитории, расписания и те подключения и коннекторы, которые не взяла ни одна функция. */
 export interface Introspected {
   functions: Record<string, FunctionInfo>;
   connections: Record<string, BuiltConnection>;
@@ -33,13 +35,19 @@ export interface Introspected {
   connectors: Record<string, BuiltConnector>;
   /** Аудитории по имени экспорта. */
   audiences: Record<string, BuiltAudience>;
+  /** Расписания по имени экспорта. */
+  schedules: Record<string, BuiltSchedule>;
   unused: string[];
   unusedConnectors: string[];
   problems: string[];
 }
 
+/** Переменной другого приложения нет в `_generated/apps.ts`: контракта `apps/<имя>.json` ещё нет. */
+const NO_APP = /^No matching export in "(?:.*\/)?_generated\/apps\.ts" for import "(\w+)"$/;
+
 export const bundleError = (e: unknown) =>
   ((e as { errors?: { text: string; location?: { file: string; line: number } | null }[] }).errors ?? [])
+    .map((m) => ({ ...m, text: m.text.replace(NO_APP, 'приложения $1 нет в apps, выполните npx pachca-app use <id> --as $1') }))
     .map((m) => (m.location ? `${m.location.file}:${m.location.line}: ${m.text}` : m.text))
     .join('\n') || String(e);
 
@@ -121,6 +129,27 @@ export async function introspect(dir: string, tmp: string, define: Record<string
       audiences[name] ??= { name: typeof a.name === 'string' ? a.name : '', docs: typeof a.docs === 'string' ? a.docs : '' };
     }
   }
+  // Расписание это экспорт `cron(...)`: имя экспорта, один объект на имя, как у аудитории
+  const schedules: Record<string, BuiltSchedule> = {};
+  const scheduleName = new Map<object, string>();
+  for (const [qualified, c] of (entry.schedules ?? []) as [string, Cron][]) {
+    const name = qualified.slice(qualified.indexOf('.') + 1);
+    const known = scheduleName.get(c);
+    if (known !== undefined) {
+      if (known !== name) problems.push(`${qualified}: расписание уже экспортировано как ${known}: у расписания одно имя`);
+      continue;
+    }
+    scheduleName.set(c, name);
+    if (Object.hasOwn(schedules, name)) {
+      problems.push(`${qualified}: расписание ${name} уже объявлено в другом модуле: имя расписания одно на приложение`);
+      continue;
+    }
+    schedules[name] = {
+      ...pick(c, ['docs', 'run', 'args', 'as', 'cron', 'timezone'] as const),
+      ...(c.every !== undefined ? { every: everyMinutes(c.every) } : {}),
+      ...(c.missed !== undefined && c.missed !== 'skip' ? { missed: c.missed } : {}),
+    };
+  }
   // Хост как есть: типы и обёртка сравнивают адрес ctx.fetch с ним без приведения, поэтому другой регистр или пробелы это ошибка
   const hostOf = (fn: string, raw: unknown) => {
     const host = String(raw ?? '');
@@ -177,9 +206,9 @@ export async function introspect(dir: string, tmp: string, define: Record<string
       kind: def.kind,
       ...pick(def, ['docs', 'callers'] as const),
       ...(aud ? { audiences: aud } : {}),
-      ...pick(def, ['db', 'files', 'pachca'] as const),
+      ...pick(def, ['db', 'files', 'pachca', 'apps'] as const),
       ...(fetch ? { fetch } : {}),
-      ...pick(def, ['calls', 'event'] as const),
+      ...pick(def, ['calls', 'timeout', 'event'] as const),
       ...(webhook ? { webhook } : {}),
       ...(fromPlatform ? {} : { args: objectSchema(def.args ?? {}) }),
       ...(def.returns ? { returns: def.returns.schema } : {}),
@@ -194,7 +223,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
     Object.entries((list ?? {}) as Record<string, object>)
       .filter(([, c]) => !used.has(c))
       .map(([n]) => n);
-  return { functions, connections, connectors, audiences, unused: unusedOf(entry.connections), unusedConnectors: unusedOf(entry.connectors), problems };
+  return { functions, connections, connectors, audiences, schedules, unused: unusedOf(entry.connections), unusedConnectors: unusedOf(entry.connectors), problems };
 }
 
 export interface FrontOptions {

@@ -181,7 +181,7 @@ related:
 
 ### JobId
 
-Номер задания. Его возвращают `start` у `useJob`, `pachca.mutation` для функции `job` и `ctx.scheduler` в функции сервера. Внутри это id записи в таблице `_scheduled`, поэтому в своём документе его хранят полем `v.id("_scheduled")`.
+Номер задания. Его возвращают `start` у `useJob`, `pachca.mutation` для функции `job`, `ctx.scheduler.runAfter` и `runAt` в функции сервера. Внутри это id записи в таблице `_scheduled`, поэтому в своём документе его хранят полем `v.id("_scheduled")`.
 
 <AppRef id="sig:JobId" />
 

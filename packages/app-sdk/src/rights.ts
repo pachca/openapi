@@ -36,10 +36,18 @@ export interface DbDecl<T extends string = string> {
   readonly write?: readonly T[];
 }
 
-/** Скоупы API Пачки: `bot` от бота приложения, `user` от имени пользователя (только в его запросе). */
+/** Скоупы API Пачки: `bot` от бота приложения, `user` от имени сотрудника: в его запросе, в `job`, который он запустил сам, и в его личном расписании. */
 export interface PachcaDecl<Sc extends string = string> {
   readonly bot?: readonly Sc[];
   readonly user?: readonly Sc[];
+}
+
+/**
+ * Функции других приложений пространства: имя привязки (файл `apps/<имя>.json`, его пишет `npx pachca-app use`) и функции
+ * `"модуль.функция"`. `user` от имени сотрудника, который вызвал функцию (только у `action`), `bot` от бота приложения.
+ */
+export interface AppsDecl {
+  readonly [app: string]: { readonly user?: readonly string[]; readonly bot?: readonly string[] };
 }
 
 /** Файлы приложения: `read` адреса и описания, `write` ещё загрузка и удаление. */
@@ -88,8 +96,8 @@ export interface ConnectorInput {
  * Вход сотрудника во внешний сервис по OAuth (Sentry, Jira, Google): токен каждого сотрудника хранит платформа и сама
  * добавляет `Authorization: Bearer` в его запросы `ctx.fetch` к `hosts`, код токена не видит. Это данные приложения: права
  * даёт только `fetch` в объявлении функции (`fetch: [sentry]`), хосты коннектора ей открыты от имени сотрудника, который её
- * вызвал. Берёт его только `action`: в фоне (`internalAction`, `job`, `webhook`, `pachcaEvent`) сотрудника нет, и `fetch` с
- * коннектором там не компилируется. `action`, запущенная планировщиком, тоже без сотрудника: `ctx.fetch` к хосту коннектора откажет.
+ * вызвал или чьё личное расписание её запустило. Берут его `action`, `job`, `internalAction` и `widget`: у `webhook` и `pachcaEvent`
+ * сотрудника нет, и `fetch` с коннектором там не компилируется. В очередь от бота и в расписание от бота такую функцию не ставят.
  */
 export type Connector<H extends string = string> = {
   readonly kind: "connector";
@@ -102,26 +110,39 @@ export const connector = <const C extends ConnectorInput>(c: C): Connector<C["ho
 
 /** Запись `fetch`: подключение, коннектор или хост литералом (без ключа). */
 export type FetchEntry = Connection | Connector | string;
-/** Запись `fetch` у фоновой функции: без коннектора, потому что сотрудника в фоне нет. */
+/** Запись `fetch` у вебхука и события Пачки: без коннектора, потому что сотрудника у них нет. */
 export type BackgroundFetchEntry = Exclude<FetchEntry, Connector>;
 export type HostOf<F> = F extends Connection<infer H> ? H : F extends Connector<infer H> ? H : F extends string ? F : never;
 /** Адрес запроса на объявленный хост. */
 export type FetchUrl<H extends string> = `https://${H}/${string}` | `https://${H}`;
 
-/** Ответ `ctx.fetch`. */
+/**
+ * Ответ `ctx.fetch`: приходит, как только сервис прислал заголовки. Тело читают один раз, целиком (`text()`, `json()`,
+ * `arrayBuffer()`, до 5 МБ) или по частям из `body` (до 32 МБ). Ошибка чтения с `code` `response_too_large` значит, что ответ
+ * больше предела, с `fetch_timeout`, что сервис замолчал или у функции кончается время.
+ */
 export interface FetchResponse {
   status: number;
   /** `status` от 200 до 299. */
   ok: boolean;
   /** Заголовки ответа, имя в любом регистре. `Set-Cookie`, `Content-Length` и `Content-Encoding` платформа не передаёт. */
   headers: Headers;
+  /** Тело по мере поступления, `null` у ответа без тела (204, 304). */
+  body: ReadableStream<Uint8Array<ArrayBuffer>> | null;
   text(): Promise<string>;
   json(): Promise<unknown>;
+  arrayBuffer(): Promise<ArrayBuffer>;
 }
 export interface FetchInit {
   method?: string;
-  headers?: Record<string, string>;
+  /**
+   * Объект, экземпляр `Headers` или массив пар. Значения с одним именем уходят через запятую. Чужие заголовки читают и
+   * дополняют через `new Headers(init.headers)`: запись `{ ...init.headers }` теряет их, если передан экземпляр `Headers`.
+   */
+  headers?: HeadersInit;
   body?: string;
+  /** Отмена запроса и чтения ответа: `AbortSignal.timeout(3000)` или `signal` своего `AbortController`. */
+  signal?: AbortSignal;
 }
 
 /** Скоупы, которые встречаются в API Пачки. */
@@ -138,8 +159,11 @@ export interface Declarations {
   readonly db?: DbDecl;
   readonly files?: FilesDecl;
   readonly pachca?: PachcaDecl;
+  readonly apps?: AppsDecl;
   readonly fetch?: readonly FetchEntry[];
   /** Функции, которые эта вызывает (`ctx.runQuery`, `ctx.runMutation`) или ставит в очередь (`ctx.scheduler`): `"модуль.функция"`. */
   readonly calls?: readonly string[];
+  /** Срок выполнения в секундах, целое число от 1 до 600, без поля 30. Есть только у `job` и `internalAction`. */
+  readonly timeout?: number;
 }
 

@@ -34,16 +34,23 @@ export const shipReport = (mode: string): ShipReport => ({
 export const KIND_TEXT: Record<AppEntryKind, string> = {
   query: 'запрос', mutation: 'мутация', action: 'действие', job: 'задание', webhook: 'вебхук', pachcaEvent: 'событие Пачки', widget: 'виджет',
 };
-const CALLER_TEXT: Record<string, string> = { ui: 'экран', api: 'API', webhook: 'вебхук' };
+const CALLER_TEXT: Record<string, string> = { ui: 'экран', api: 'API', webhook: 'вебхук', 'user-schedule': 'личное расписание' };
+/** Кто запускает: `event:<тип>` событие Пачки, `schedule:<имя>` расписание из кода, `user-schedule` расписание сотрудника. */
+const callerText = (v: string) =>
+  v.startsWith('event:') ? `событие ${v.slice('event:'.length)}` : v.startsWith('schedule:') ? `расписание ${v.slice('schedule:'.length)}` : CALLER_TEXT[v] ?? v;
 const FILES_TEXT: Record<string, string> = { read: 'чтение', write: 'запись' };
 const RIGHTS_TEXT: [keyof AppEntryRights, string, (v: string) => string][] = [
-  ['callers', 'запускает', (v) => (v.startsWith('event:') ? `событие ${v.slice(6)}` : CALLER_TEXT[v] ?? v)],
+  ['callers', 'запускает', callerText],
   ['audiences', 'аудитории', (v) => v],
   ['read', 'читает', (v) => v],
   ['write', 'пишет', (v) => v],
   ['files', 'файлы', (v) => FILES_TEXT[v] ?? v],
   ['bot', 'бот', (v) => v],
   ['user', 'от имени пользователя', (v) => v],
+  ['apps', 'другие приложения', (v) => {
+    const [app, side, fn] = v.split(':');
+    return fn ? `${app} ${fn} ${side === 'user' ? 'от имени пользователя' : 'от бота'}` : v;
+  }],
   ['fetch', 'сеть', (v) => v],
   ['reaches', 'вызывает', (v) => v],
 ];
@@ -52,6 +59,6 @@ const RIGHTS_TEXT: [keyof AppEntryRights, string, (v: string) => string][] = [
 export const rightsRows = (r: AppEntryRights | undefined): [string, string][] =>
   RIGHTS_TEXT.filter(([k]) => r?.[k]?.length).map(([k, label, one]) => [label, r![k]!.map(one).join(', ')]);
 
-// Изменения таблицы планировщика: defineSchema добавляет её сам, автору её показывать незачем
-const SERVICE_CHANGE = /^(Таблица |Индекс )?_scheduled\b/;
+// Изменения таблиц заданий и расписаний: defineSchema добавляет их сам, автору их показывать незачем
+const SERVICE_CHANGE = /^(Таблица |Индекс )?_(scheduled|schedules)\b/;
 export const ownChanges = (migrations: string[]) => migrations.filter((m) => !SERVICE_CHANGE.test(m));

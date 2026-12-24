@@ -44,6 +44,8 @@ const cases: [string, string, string, string, string?][] = [
   ['открытая функция без callers', TASKS, 'docs: "Кто вызвал и какое приложение",\n  callers: { ui: true },', 'docs: "Кто вызвал и какое приложение",', 'tasks.whoami: открытой функции нужен callers'],
   ['опечатка в объявлении', TASKS, 'docs: "Кто вызвал и какое приложение",', 'docs: "Кто вызвал и какое приложение",\n  fetc: ["api.example.com"],'],
   ['ctx деструктурирован', TASKS, 'handler: (ctx) => ({ id: ctx.actor?.id ?? null, app: ctx.app })', 'handler: ({ actor, app }) => ({ id: actor?.id ?? null, app })', 'ctx берите целиком'],
+  ['v.union не из одних литералов в таблице', 'schema.ts', 'note: v.optional(v.string())', 'note: v.optional(v.union(v.literal("a"), v.number()))', 'tasks.note: v.union в таблице бывает только из v.literal, другие варианты только в аргументах и результатах функций'],
+  ['массив в таблице', 'schema.ts', 'note: v.optional(v.string())', 'note: v.optional(v.array(v.string()))', 'tasks.note: объекты, массивы и null в таблицах не поддерживаются'],
   ['модуль Node в функции', TASKS, 'import { AppError', 'import { readFileSync } from "node:fs";\nexport const leak = () => readFileSync;\nimport { AppError', 'server/tasks.ts: импорт node:fs недоступен на платформе'],
   ['встроенный модуль Node без node:', TASKS, 'import { AppError', 'import { join } from "path";\nexport const leak = () => join;\nimport { AppError', 'server/tasks.ts: импорт path недоступен на платформе'],
 ];

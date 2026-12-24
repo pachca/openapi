@@ -87,7 +87,7 @@ pachca app-functions list k3x9q2m7a1bz
 
 Владелец и администраторы видят функции приложения и в Пачке, на вкладке **Функции** [настроек приложения](/guides/apps/settings#funktsii). У функций, открытых внешнему API, там метка API и значок, который копирует команду вызова.
 
-Список функций и есть описание API приложения, отдельной документации ему не нужно. У каждой функции в списке имя (`requests.create`), вид, описание из `docs`, JSON Schema аргументов в `args` и результата в `returns`. Пояснения из `.describe()` приходят в схеме полем `description`. Так метод [Список функций приложения](GET /app_functions/{app_id}) отдаёт функцию `vacations.inRange` из примера [Отпуска](/guides/apps/examples#kak-ustroeny-otpuska). Здесь в ответе оставлена одна функция, а в схеме результата не все поля.
+Список функций и есть описание API приложения, отдельной документации ему не нужно. У каждой функции в списке имя (`requests.create`), вид, описание из `docs`, JSON Schema аргументов в `args` и результата в `returns`. Пояснения из `.describe()` приходят в схеме полем `description`, а [ограничения значений](/guides/apps/functions#ogranicheniya-znacheniy) полями `minLength`, `maxLength`, `minimum`, `maximum` и `enum`. Так метод [Список функций приложения](GET /app_functions/{app_id}) отдаёт функцию `vacations.inRange` из примера [Отпуска](/guides/apps/examples#kak-ustroeny-otpuska). Здесь в ответе оставлена одна функция, а в схеме результата не все поля.
 
 ```json
 {

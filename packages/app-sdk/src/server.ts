@@ -73,10 +73,81 @@ export const objectSchema = (fields: FieldsDef): JsonSchema => ({
   additionalProperties: false,
 });
 
-/** Типы значений. Объекты, массивы, `null` и варианты годятся для аргументов и результатов функций, но не для полей таблиц. */
+/** Длина строки в символах Юникода (простой эмодзи это один символ), границы входят. */
+export interface StringLimits {
+  readonly min?: number;
+  readonly max?: number;
+}
+
+/** Диапазон числа, границы входят. `integer: true` не принимает дробные. */
+export interface NumberLimits {
+  readonly min?: number;
+  readonly max?: number;
+  readonly integer?: boolean;
+}
+
+// Ошибку в самих границах автор видит при сборке, а не отказом на каждом значении.
+function checkLimits(what: string, { min, max }: StringLimits, fits: (n: number) => boolean, rule: string) {
+  for (const [name, n] of Object.entries({ min, max })) {
+    if (n !== undefined && !fits(n)) throw new Error(`${what}: ${name} это ${rule}, получено ${n}`);
+  }
+  if (min !== undefined && max !== undefined && min > max) throw new Error(`${what}: min ${min} больше max ${max}`);
+}
+
+type LiteralSchema = JsonSchema & { readonly enum: readonly string[] };
+const isLiteral = (s: JsonSchema): s is LiteralSchema => Array.isArray(s.enum);
+
+/** Несколько литералов одним списком. Пояснения отдельных литералов уходят в пояснение списка: `"open": Открыта; "done": Готова`. */
+function literalList(literals: readonly LiteralSchema[]): JsonSchema {
+  const notes = literals.filter((m) => m.description).map((m) => `${m.enum.map((x) => `"${x}"`).join(", ")}: ${m.description}`);
+  return { type: "string", enum: [...new Set(literals.flatMap((m) => m.enum))], ...(notes.length > 0 && { description: notes.join("; ") }) };
+}
+
+/**
+ * Литералы внутри `v.union` складываются в один `enum`: отказ называет их одним списком, а `v.union` из одних литералов это
+ * строка и годится в поле таблицы.
+ */
+function unionSchema(members: readonly JsonSchema[]): JsonSchema {
+  if (!members.length) throw new Error("v.union: нужно хотя бы одно описание");
+  const literals = members.filter(isLiteral);
+  const first = members.findIndex(isLiteral);
+  const variants =
+    literals.length > 1 ? members.flatMap((m, i) => (i === first ? [literalList(literals)] : isLiteral(m) ? [] : [m])) : members;
+  return variants.length === 1 ? variants[0]! : { anyOf: variants };
+}
+
+/**
+ * Типы значений. Объекты, массивы и `null` годятся для аргументов и результатов функций, но не для полей таблиц. `v.union`
+ * в поле таблицы бывает только из `v.literal`.
+ */
 export const v = {
-  string: () => make<string, false>({ type: "string" }, false),
-  number: () => make<number, false>({ type: "number" }, false),
+  /** Строка, при желании с границами длины: `v.string({ min: 1, max: 200 })`. */
+  string: (limits: StringLimits = {}) => {
+    const { min, max } = limits;
+    checkLimits("v.string", limits, (n) => Number.isSafeInteger(n) && n >= 0, "целое число от 0");
+    return make<string, false>(
+      { type: "string", ...(min !== undefined && { minLength: min }), ...(max !== undefined && { maxLength: max }) },
+      false,
+    );
+  },
+  /** Число, при желании с диапазоном и только целое: `v.number({ min: 0, max: 100, integer: true })`. */
+  number: (limits: NumberLimits = {}) => {
+    const { min, max, integer } = limits;
+    checkLimits("v.number", limits, Number.isFinite, "конечное число");
+    return make<number, false>(
+      { type: integer ? "integer" : "number", ...(min !== undefined && { minimum: min }), ...(max !== undefined && { maximum: max }) },
+      false,
+    );
+  },
+  /**
+   * Одна определённая строка: `v.literal("open")`, тип значения `"open"`. Список значений собирает `v.union`:
+   * `v.union(v.literal("open"), v.literal("done"))`, тип `"open" | "done"`.
+   */
+  literal: <const L extends string>(value: L) => {
+    if (typeof value !== "string")
+      throw new Error(`v.literal: только строка, получено ${String(value)}. Число описывает v.number({ min, max, integer }), да или нет v.boolean()`);
+    return make<L, false>({ type: "string", enum: [value] }, false);
+  },
   boolean: () => make<boolean, false>({ type: "boolean" }, false),
   /**
    * Загруженный файл (внутри строка uuid). В таблице поле принимает только файл этого приложения, загруженный и
@@ -97,9 +168,12 @@ export const v = {
   object: <const F extends FieldsDef>(fields: F): ObjectValidator<F> => makeObject(fields),
   /** Массив значений одного типа. */
   array: <T>(items: Validator<T, false>) => make<T[], false>({ type: "array", items: items.schema }, false),
-  /** Значение подходит под одно из описаний: `v.union(v.string(), v.null())`. */
-  union: <const M extends readonly [Validator<any, false>, Validator<any, false>, ...Validator<any, false>[]]>(...members: M) =>
-    make<TypeOf<M[number]>, false>({ anyOf: members.map((m) => m.schema) }, false),
+  /**
+   * Значение подходит под одно из описаний: `v.union(v.string(), v.null())`. Из одних `v.literal` это список значений, такое поле
+   * бывает и в таблице. Список из переменной с `as const`: `v.union(...STATUSES.map((s) => v.literal(s)))`.
+   */
+  union: <const M extends readonly Validator<any, false>[]>(...members: M) =>
+    make<TypeOf<M[number]>, false>(unionSchema(members.map((m) => m.schema)), false),
   /** Поле можно не передавать. В `patch` значение `null` очищает поле. */
   optional: <T>(inner: Validator<T, false>) => make<T, true>(inner.schema, true),
 };
@@ -624,12 +698,17 @@ type WithoutReturns<K extends Caps> = (K["public"] extends true ? { callers: { r
 /** Обработчик без `returns` возвращает известный тип: при `any` и `unknown` вызов строителя не компилируется, нужен `returns`. */
 type KnownResult<R> = IsAnyOrUnknown<R> extends true ? { "returns is required: the handler returns any or unknown, see npx pachca-app check": never } : unknown;
 /**
+ * Любой результат. Ограничение нужно только для вывода типов: с ним и с `const` строка из кода обработчика остаётся точной
+ * (`"open"`, а не `string`), а массив изменяемым, и `returns` из `v.literal` не требует `as const`.
+ */
+type Returned = string | number | boolean | null | undefined | void | object | { [key: string]: Returned } | Returned[];
+/**
  * Строитель функции. Если `returns` задан, обработчик обязан вернуть именно этот тип. Обязателен он у функций, открытых
  * внешнему API (`callers: { api: true }`: схема ответа это контракт для внешних клиентов), и у тех, чей обработчик
  * возвращает `any` или `unknown`; остальным тип результата даёт TypeScript.
  */
 interface Builder<S extends Schema, Api, Names extends string, K extends Caps, Kind extends FunctionKind> {
-  <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchOf<K>[] = [], const C extends Names = never>(
+  <A extends FieldsDef, const R extends Returned, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchOf<K>[] = [], const C extends Names = never>(
     def: DeclInput<S, Api, K, Db, Fl, P, F, C> & {
       args: A;
       returns: Validator<R, boolean>;

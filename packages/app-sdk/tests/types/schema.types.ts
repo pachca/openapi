@@ -1,4 +1,4 @@
-import { defineSchema, defineTable, v, type DbWriter, type Doc, type Id } from "../../src/server.ts";
+import { defineSchema, defineTable, v, type DbWriter, type Doc, type Id, type Validator } from "../../src/server.ts";
 
 const schema = defineSchema({
   projects: defineTable({ name: v.string() }),
@@ -32,6 +32,59 @@ export async function writes() {
   // @ts-expect-error в поле v.ref("projects") id задачи
   await db.insert("tasks", { project: taskId, legacy: projectId });
 }
+
+// Ограничения значений: длина и диапазон на тип не влияют, v.literal даёт точную строку, v.union из них список
+const status = v.union(v.literal("open"), v.literal("done"));
+const limited = defineSchema({
+  cards: defineTable({
+    title: v.string({ min: 1, max: 200 }),
+    percent: v.number({ min: 0, max: 100, integer: true }),
+    status,
+    mark: v.optional(v.union(v.literal("red"), v.literal("green"))),
+    kind: v.literal("card"),
+  }).index("by_status", ["status"]),
+});
+declare const cards: DbWriter<typeof limited>;
+declare const anyText: string;
+export async function limits() {
+  const id = await cards.insert("cards", { title: "Отчёт", percent: 10, status: "open", kind: "card" });
+  await cards.patch("cards", id, { status: "done", mark: null });
+  const card = await cards.query("cards").withIndex("by_status", (q) => q.eq("status", "open")).first();
+  const status: "open" | "done" | undefined = card?.status;
+  const mark: "red" | "green" | undefined = card?.mark;
+  // @ts-expect-error строки нет в списке
+  await cards.insert("cards", { title: "Отчёт", percent: 10, status: "closed", kind: "card" });
+  // @ts-expect-error произвольная строка не значение из списка
+  await cards.patch("cards", id, { status: anyText });
+  // @ts-expect-error в условие по индексу тоже только значение из списка
+  await cards.query("cards").withIndex("by_status", (q) => q.eq("status", "closed")).first();
+  return [status, mark];
+}
+type Exact<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+type ValueOf<V> = V extends Validator<infer T, boolean> ? T : never;
+const STATUSES = ["open", "done"] as const;
+const nullable = v.union(status, v.null());
+const flat = v.union(v.literal("open"), v.literal("done"), v.null());
+const mapped = v.union(...STATUSES.map((s) => v.literal(s)));
+const scope = v.union(v.literal("all"), v.id("projects"));
+const nested = v.object({ list: v.array(status), one: v.optional(v.literal("open")) });
+export const exact: [
+  Exact<ValueOf<typeof status>, "open" | "done">,
+  Exact<ValueOf<typeof nullable>, "open" | "done" | null>,
+  Exact<ValueOf<typeof flat>, "open" | "done" | null>,
+  Exact<ValueOf<typeof mapped>, "open" | "done">,
+  Exact<ValueOf<typeof scope>, "all" | Id<"projects">>,
+  Exact<ValueOf<typeof nested>["list"], ("open" | "done")[]>,
+  Exact<ValueOf<typeof nested>["one"], "open" | undefined>,
+] = [true, true, true, true, true, true, true];
+// @ts-expect-error границы строки это min и max
+v.string({ maxLength: 200 });
+// @ts-expect-error литерал это только строка
+v.literal(1);
+// @ts-expect-error и не true или false
+v.literal(true);
+// @ts-expect-error необязательным бывает поле целиком, а не вариант
+v.union(v.literal("open"), v.optional(v.literal("done")));
 
 declare const maybeParent: Id<"tasks"> | undefined;
 export async function reads() {

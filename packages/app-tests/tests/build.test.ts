@@ -74,6 +74,41 @@ describe('apps/tasks', () => {
   });
 });
 
+test('v.union из литералов: в таблице, аргументах, результате и теле вебхука это строка со списком', async () => {
+  const dir = copy('tasks', 'build-literals');
+  patch(dir, 'schema.ts', 'export default', 'export const status = v.union(v.literal("open"), v.literal("done"));\n\nexport default');
+  patch(dir, 'schema.ts', 'note: v.optional(v.string())', 'note: v.optional(v.string()), status: v.optional(status)');
+  writeFileSync(
+    join(dir, 'server/statuses.ts'),
+    `import { v } from "@pachca/app-sdk/server";
+import { query, webhook } from "../_generated/server";
+import { status } from "../schema";
+export const list = query({
+  docs: "Статусы",
+  callers: { ui: true },
+  args: { status: v.optional(status), rows: v.array(v.object({ status })), team: v.union(v.literal("all"), v.id("tasks")) },
+  returns: status,
+  handler: (_ctx, args) => args.status ?? args.rows[0]?.status ?? "open",
+});
+export const first = query({ docs: "Первый статус", callers: { ui: true }, args: {}, returns: v.object({ status }), handler: async () => ({ status: "open" }) });
+export const changed = webhook({ docs: "Статус из CRM", allow: ["10.0.0.0/8"], body: v.object({ status }), handler: (_ctx, req): void => void (req.body.status === "done") });
+`
+  );
+  await build(dir, { log: () => {} });
+  const list = { type: 'string', enum: ['open', 'done'] };
+  const tasks = json(dir, 'schema.json').tables.tasks.document;
+  expect(tasks.properties.status).toEqual(list);
+  expect(tasks.required).not.toContain('status');
+  const fns = json(dir, 'app.json').functions;
+  expect(fns['statuses.list'].args).toMatchObject({
+    properties: { status: list, rows: { items: { properties: { status: list } } }, team: { anyOf: [{ type: 'string', enum: ['all'] }, { 'x-table': 'tasks' }] } },
+    required: ['rows', 'team'],
+  });
+  expect(fns['statuses.list'].returns).toEqual(list);
+  expect(fns['statuses.first'].returns.properties.status).toEqual(list);
+  expect(fns['statuses.changed'].webhook.body.properties.status).toEqual(list);
+});
+
 describe('функции по экспортам модулей', () => {
   test('псевдоним, реэкспорт и общий код в подпапке; обычные экспорты не функции', async () => {
     const dir = copy('tasks', 'build-exports');

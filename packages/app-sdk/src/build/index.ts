@@ -165,8 +165,10 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
       for (const c of cols) if (!(c in t._fields)) throw new BuildError(`${name}.${idx}: нет поля ${c}`);
     }
     for (const [f, d] of Object.entries(t._fields)) {
-      if (!('type' in d.schema) || d.schema.type === 'array' || d.schema.type === 'object' || d.schema.type === 'null')
-        throw new BuildError(`${name}.${f}: объекты, массивы, null и варианты (v.union) в таблицах не поддерживаются (только в аргументах и результатах функций)`);
+      if (!('type' in d.schema))
+        throw new BuildError(`${name}.${f}: v.union в таблице бывает только из v.literal, другие варианты только в аргументах и результатах функций. Значение, которого может не быть, это v.optional(…)`);
+      if (d.schema.type === 'array' || d.schema.type === 'object' || d.schema.type === 'null')
+        throw new BuildError(`${name}.${f}: объекты, массивы и null в таблицах не поддерживаются (только в аргументах и результатах функций)`);
     }
     tables[name] = { document: objectSchema(t._fields as unknown as FieldsDef), indexes: t._indexes };
   }

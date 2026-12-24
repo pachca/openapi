@@ -32,7 +32,7 @@
 ## A new field, and records that already exist
 
 - The question to the person is about the old records: «В 40 старых заявках срока нет. Оставить пустым или поставить всем …?» By default leave empty, the screen shows «не указан».
-- An optional field is one version. Required for old records, a rename or another type is several, with a transfer by a button: tell them the number of steps and at which one they press. The steps: <https://dev.pachca.com/guides/apps/migrations.md>.
+- An optional field is one version. Required for old records, a rename, another type or a limit that old records break (`max`, a list of `v.literal` instead of `v.string`) is several, with a transfer by a button: tell them the number of steps and at which one they press. The steps: <https://dev.pachca.com/guides/apps/migrations.md>.
 - The copy has its own records, so its upload passing does not prove that the working app's data fit. A refusal there changes nothing for colleagues.
 - Data has no undo and no export command, and an earlier version of the code brings none of it back. Before a function that deletes or rewrites records of the working app: say how many and which, offer to take them out first (the screen builds a file, or the bot sends it), try it in the copy, wait for a yes, and let the person start it from a button that checks the role.
 

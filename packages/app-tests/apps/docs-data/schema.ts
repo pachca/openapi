@@ -1,12 +1,15 @@
 import { defineSchema, defineTable, v } from "@pachca/app-sdk/server";
 
+/** Статус задачи. Описание одно на таблицу и функции. */
+export const status = v.union(v.literal("new"), v.literal("doing"), v.literal("done"));
+
 export default defineSchema({
   projects: defineTable({ title: v.string(), owner: v.string() }).index("by_owner", ["owner"]),
 
   tasks: defineTable({
     project: v.ref("projects"), // ссылка на документ другой таблицы
     text: v.string(),
-    status: v.string(), // new, doing или done
+    status,
     due: v.optional(v.string()), // срок строкой ГГГГ-ММ-ДД, может не быть
   })
     .index("by_project", ["project"])

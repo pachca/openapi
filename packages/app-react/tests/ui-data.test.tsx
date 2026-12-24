@@ -456,6 +456,8 @@ test("ErrorScreen: отказ своим текстом и без повтора
   expect(said()).toEqual(["Заявки нет", null]);
   await render(<ErrorScreen error={new FunctionError(409, "version_changed", "outdated")} onRetry={onRetry} />);
   expect(said()).toEqual(["Вышла новая версия. Перезагрузите приложение", null]);
+  await render(<ErrorScreen error={new FunctionError(422, "invalid_value", "tasks.text: не больше 200 символов, получено 214")} onRetry={onRetry} />);
+  expect(said()).toEqual(["Проверьте, что заполнено верно", null]);
   // Частота и сбой проходят со второго раза
   await render(<ErrorScreen error={new FunctionError(429, "rate_limited", "Too many")} onRetry={onRetry} />);
   expect(said()).toEqual(["Слишком часто. Повторите через несколько секунд", "Попробовать снова"]);

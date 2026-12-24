@@ -2,9 +2,9 @@ import { execFile, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { copy, patch, tmp } from './apps.js';
-import { fakeApi, TOKEN, type FakeApi } from './fakeapi.js';
+import { fakeApi, TOKEN, WEB, type FakeApi } from './fakeapi.js';
 
 const require = createRequire(import.meta.url);
 const bin = join(dirname(require.resolve('@pachca/app-sdk/package.json')), 'dist', 'cli', 'bin.js');
@@ -162,7 +162,7 @@ describe('ship', () => {
     expect(JSON.parse(r.stdout)).toEqual({
       status: 'released', exitCode: 0, mode: 'production', app: stateOf(dir).production!.id, web: null, version: 2,
       items: [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: false }], entries: null, diff: null, migrations: [], warnings: [],
-      approve: null, command: null, html: null, error: null,
+      approve: null, consentUrl: null, command: null, html: null, error: null,
     });
     expect(r.stderr).toContain('✔ Отчёт         не нужен, права подтверждены\n');
     expect(r.stderr).not.toContain('Не заданы секреты');
@@ -185,9 +185,11 @@ describe('ship', () => {
     try {
       const old = (await run(['ship'])).stderr;
       expect(old).toContain('Права         прежние, изменилось другое, приложение сможет:');
-      // CLI Пачки без точек входа и базы в отказе: показываются только права
+      // CLI Пачки без точек входа, базы и ссылки в отказе: показываются только права, согласие только здесь
       expect(old).not.toContain('Точки входа');
       expect(old).not.toContain('База');
+      expect(old).not.toContain('Согласие  ');
+      expect(old).toContain('Ничего не загружено. Покажите список человеку и после его согласия загрузите эту же сборку: npx pachca-app ship --approve-consent-screen');
     } finally {
       api.refusal = undefined;
       app!.consented = approved;
@@ -369,7 +371,7 @@ describe('ship', () => {
     const { id } = state.staging!;
     expect(api.apps.get(id)).toMatchObject({ name: 'cli-tasks (staging)', version: 0 });
     expect(r.stderr).toContain(`дано не приложению ${id}`);
-    // список прав тот же, поэтому и хэш Пачки тот же: различает согласия только приложение
+    // у заменителя API хэш на обоих один: согласие не подошло из-за id приложения
     const own = `${id}:${consent.split(':')[1]}`;
     expect(r.stderr).toContain(`npx pachca-app ship --approve-consent-screen ${own} --mode staging\n`);
     const shipped = await run(['ship', '--json', '--mode', 'staging', '--approve-consent-screen', own]);
@@ -422,7 +424,8 @@ describe('ship', () => {
   test('в терминале с --json вопросов нет: ни о правах, ни об обновлении SDK', async () => {
     const { main } = (await import(join(dirname(bin), 'main.js'))) as { main: (argv: string[], io: unknown) => Promise<number> };
     const refusals = [
-      { status: 'consent_required', exitCode: 4, body: { code: 409, validation_code: 'consent_required', payload: { hash: 'h1', items: [{ kind: 'bot', text: 'Отправка сообщений', new: true }] } } },
+      // адрес не сайта в отчёт и на страницу не попадает
+      { status: 'consent_required', exitCode: 4, body: { code: 409, validation_code: 'consent_required', payload: { hash: 'h1', items: [{ kind: 'bot', text: 'Отправка сообщений', new: true }], url: 'javascript:alert(1)' } } },
       { status: 'failed', exitCode: 5, body: { code: 409, validation_code: 'sdk_outdated' } },
     ];
     for (const { status, exitCode, body } of refusals) {
@@ -440,7 +443,7 @@ describe('ship', () => {
       };
       expect(await main(['ship', '--json'], io)).toBe(exitCode);
       expect(asked).toEqual([]);
-      expect(JSON.parse(out)).toMatchObject({ status, exitCode });
+      expect(JSON.parse(out)).toMatchObject({ status, exitCode, consentUrl: null });
     }
   });
 
@@ -459,6 +462,121 @@ describe('ship', () => {
     expect(JSON.parse(json.stdout)).toMatchObject({
       status: 'failed', exitCode: 3, app: null, items: null, error: { code: null, message: expect.stringContaining('Проверка не прошла'), problems: expect.arrayContaining([expect.stringContaining('oops.ts')]) },
     });
+  });
+});
+
+describe('согласие в Пачке', () => {
+  let folder: string;
+  const app = () => api.apps.get(stateOf(folder).production!.id)!;
+  const link = () => `${WEB}/integrations/apps/${app().id}?tab=permissions`;
+  const reads = () => api.requests.filter((r) => r.method === 'GET' && r.path === `/apps/${app().id}`).length;
+  beforeAll(() => {
+    folder = copy('tasks', 'cli-consent');
+  });
+
+  type Ask = (question: string, options?: { signal?: AbortSignal }) => Promise<string>;
+  type Any = Record<string, (...args: unknown[]) => unknown>;
+  let err = '';
+  /** `ship` в терминале: команды CLI Пачки настоящие, на вопрос отвечает тест, между опросами 20 мс вместо 5 секунд. */
+  const inTerminal = async (ask: Ask, changes: (io: Any) => Any = () => ({})) => {
+    const { ship } = (await import(join(dirname(bin), 'commands.js'))) as { ship: (io: unknown, a: unknown, opts: unknown) => Promise<string | undefined> };
+    const io = ((await import(join(dirname(bin), 'io.js'))) as { nodeIo: () => Any }).nodeIo();
+    err = '';
+    const pachca = (command: unknown, args: unknown, options: unknown = {}) => io.exec!(command, args, { ...(options as object), env: envOf() });
+    const id = await ship({
+      ...io, cwd: folder, env: { NO_COLOR: '1' }, tty: true, outTty: false, err: (t: string) => void (err += t), out: () => {}, ask,
+      exec: pachca,
+      sleep: (_ms: number, signal?: AbortSignal) => io.sleep!(20, signal),
+      ...changes({ exec: pachca }),
+    }, { url: api.url }, { mode: 'production', force: false });
+    return { id, err };
+  };
+
+  test('без терминала: ссылка вместе со списком, согласия команда не ждёт, после него проходит та же команда', async () => {
+    const r = await run(['ship', '--json', '--html', 'out/consent.html'], { cwd: folder });
+    expect(r.code).toBe(4);
+    expect(r.stderr).toContain(`! Согласие      владелец или администратор даёт в Пачке: ${link()}\n`);
+    expect(r.stderr).toContain('Когда он согласится в Пачке, повторите: npx pachca-app ship --json\n');
+    const approve = `${app().id}:${app().request!.hash}`;
+    expect(r.stderr).toContain(`Если он согласился в переписке, загрузите эту же сборку: npx pachca-app ship --approve-consent-screen ${approve} --json\n`);
+    expect(JSON.parse(r.stdout)).toMatchObject({ status: 'consent_required', exitCode: 4, consentUrl: link(), approve });
+    expect(readFileSync(join(folder, 'out', 'consent.html'), 'utf8')).toContain(`<a href="${link()}">`);
+    // приложение прочитала только страница: ей нужно название
+    expect(reads()).toBe(1);
+
+    expect((await run(['ship'], { cwd: folder })).code).toBe(4);
+    app().request!.approved = true;
+    const done = await run(['ship'], { cwd: folder });
+    expect(done.code).toBe(0);
+    expect(uploads().at(-1)!.body).not.toHaveProperty('approve');
+    expect(app().version).toBe(1);
+  });
+
+  test('в терминале: согласие в Пачке снимает вопрос и продолжает загрузку', async () => {
+    app().consented = 'другие права';
+    const { id, err } = await inTerminal((_question, options) => {
+      app().request!.approved = true;
+      return new Promise((done) => options!.signal!.addEventListener('abort', () => done('')));
+    });
+    expect(id).toBe(app().id);
+    expect(err).toContain(`! Согласие      можно дать и в Пачке, загрузка продолжится сама: ${link()}\n`);
+    expect(err).toContain('✔ Согласие      дано в Пачке\n');
+    expect(app().version).toBe(2);
+  });
+
+  test('в терминале: согласие с другим списком и сбой опроса не считаются, отказ на вопрос ничего не загружает', async () => {
+    app().consented = 'другие права';
+    const polled = async (times: number) => {
+      const from = reads();
+      await vi.waitFor(() => expect(reads()).toBeGreaterThanOrEqual(from + times), { timeout: 20_000, interval: 50 });
+    };
+    const { id, err } = await inTerminal(async () => {
+      api.hidden = { status: 403, code: 'not_authorized', message: 'Нет доступа к приложению' };
+      await polled(1);
+      app().request = { ...app().request!, hash: 'h0', approved: true };
+      api.hidden = undefined;
+      await polled(2);
+      return 'n';
+    });
+    expect(id).toBeUndefined();
+    expect(err).not.toContain('дано в Пачке');
+    expect(err).not.toContain('Нет доступа к приложению');
+    expect(err).toContain('Ничего не загружено. Покажите список человеку и дайте ему ссылку из строки «Согласие»');
+    expect(app().version).toBe(2);
+  });
+
+  test('в терминале: через полчаса говорит, что больше не ждёт согласия в Пачке, а вопрос остаётся', async () => {
+    let waited = 0;
+    const { id } = await inTerminal(
+      async () => {
+        await vi.waitFor(() => expect(err).toContain('больше не жду его в Пачке'), { timeout: 10_000 });
+        return 'n';
+      },
+      ({ exec }) => ({
+        sleep: async (ms) => void (waited += ms as number),
+        exec: (command, args, options) =>
+          (args as string[])[1] === 'GET' ? { status: 0, stdout: '{"data":{"version_consent":null}}', stderr: '', missing: false } : exec!(command, args, options),
+      }),
+    );
+    expect(id).toBeUndefined();
+    expect(waited).toBe(30 * 60_000);
+    expect(err).toContain(
+      '! Согласие      больше не жду его в Пачке. Ответьте здесь или после согласия запустите ещё раз: npx pachca-app ship\n\n  Подтвердить эти права и загрузить? [y/N] ',
+    );
+    expect(app().version).toBe(2);
+  });
+
+  test('в терминале: «да» загружает сразу и останавливает опрос', async () => {
+    let signal: AbortSignal | undefined;
+    const { id, err } = await inTerminal(async (_question, options) => {
+      signal = options!.signal;
+      return 'да';
+    });
+    expect(id).toBe(app().id);
+    expect(signal!.aborted).toBe(true);
+    expect(err).not.toContain('дано в Пачке');
+    expect(uploads().at(-1)!.body).toMatchObject({ approve: app().request!.hash });
+    expect(app().version).toBe(3);
   });
 });
 

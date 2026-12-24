@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSyn
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { BuiltApp } from '../app.js';
 import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS, type Artifact } from '../build/index.js';
-import type { PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
+import type { PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource, AppVersionConsent } from '../generated/pachca.js';
 import { ApiError, call, DEFAULT_API, type Api } from './api.js';
 import { consentPage, type ConsentPage } from './consent-page.js';
 import { CliError, colors, confirm, EXIT, step, type Io } from './io.js';
@@ -161,8 +161,8 @@ const flagsOf = (a: Api, opts: ShipOptions): Flags => ({
 });
 
 /**
- * Значение `--approve-consent-screen`: id приложения и хэш из отказа. Пачка считает хэш только по правам, у копии и рабочего
- * приложения он один, а согласие дано одному из них. Id есть и до первой загрузки: `create` записал его в папку.
+ * Значение `--approve-consent-screen`: id приложения и хэш из отказа. Хэш годится только этому приложению, но по нему не видно,
+ * чьё согласие передали, а id говорит это до загрузки. Id есть и до первой загрузки: `create` записал его в папку.
  */
 const approval = (app: string, hash: string) => `${app}:${hash}`;
 
@@ -268,6 +268,45 @@ function saveConsent(io: Io, report: ShipReport, to: string, page: ConsentPage):
   return file;
 }
 
+const CONSENT_POLL = 5_000;
+// Вопрос в терминале могут оставить открытым на ночь: столько спрашивать Пачку незачем, ответить в терминале можно и потом
+const CONSENT_WAIT = 30 * 60_000;
+
+/** Ждёт согласия в Пачке с этим списком прав. Сбои опроса молчат: он идёт, пока человек читает список и отвечает на вопрос. */
+async function agreedInPachca(io: Io, a: Api, app: string, hash: string, signal: AbortSignal): Promise<'yes' | 'stopped' | 'expired'> {
+  for (let waited = 0; waited < CONSENT_WAIT; waited += CONSENT_POLL) {
+    await io.sleep(CONSENT_POLL, signal);
+    if (signal.aborted) return 'stopped';
+    // Поле как в ответе API, в snake_case: сгенерированный PachcaApp в camelCase
+    const live = await call<{ version_consent?: AppVersionConsent | null }>(
+      io, a, 'GET', `/apps/${encodeURIComponent(app)}`, undefined, { timeout: 10, retry: false, signal },
+    ).catch(() => undefined);
+    if (signal.aborted) return 'stopped';
+    if (live?.version_consent?.approved && live.version_consent.hash === hash) return 'yes';
+  }
+  return 'expired';
+}
+
+/** Согласие человека: ответ на вопрос в терминале или кнопка в Пачке, что раньше. Без терминала никого не ждёт. */
+async function agreed(io: Io, a: Api, app: string, hash: string, url: string | undefined, again: string): Promise<boolean> {
+  const question = '\n  Подтвердить эти права и загрузить? [y/N] ';
+  if (!io.tty || !url) return confirm(io, question);
+  const stop = new AbortController();
+  let inPachca = false;
+  void agreedInPachca(io, a, app, hash, stop.signal).then((result) => {
+    if (result === 'expired') {
+      io.err(`\n\n  ${colors(io).cyan('!')} ${'Согласие'.padEnd(14)}больше не жду его в Пачке. Ответьте здесь или после согласия запустите ещё раз: ${again}\n${question}`);
+    }
+    if (result !== 'yes') return;
+    inPachca = true;
+    stop.abort();
+  });
+  const here = await confirm(io, question, false, stop.signal);
+  stop.abort();
+  if (inPachca) io.err(`  ${colors(io).green('✔')} ${'Согласие'.padEnd(14)}дано в Пачке\n`);
+  return here || inPachca;
+}
+
 async function upload(
   io: Io, a: Api, app: string, name: string, release: Artifact & { source: Record<string, string> }, opts: ShipOptions, report: ShipReport,
 ): Promise<AppRelease | undefined> {
@@ -321,8 +360,11 @@ async function upload(
     // --html в команду не переносим: повтор записал бы новый список поверх того, который видел человек
     const flags = { ...flagsOf(a, opts), approve, html: undefined };
     const approved = command('ship', flags);
+    // Ссылку даёт Пачка. Она попадает в страницу --html, поэтому годится только обычный адрес
+    const url = consent.url && /^https?:\/\//.test(consent.url) ? consent.url : undefined;
     Object.assign(report, {
-      status: 'consent_required', items, entries: consent.entries ?? null, diff: consent.diff ?? null, migrations: migrations ?? null, approve, command: approved,
+      status: 'consent_required', items, entries: consent.entries ?? null, diff: consent.diff ?? null, migrations: migrations ?? null, approve, consentUrl: url ?? null,
+      command: approved,
     } satisfies Partial<ShipReport>);
     const changed = items.some((i) => i.new || i.removed);
     // С --force папка может не знать о версии, которая у приложения уже есть. У первой версии в отказе всё добавлено и без пометок
@@ -345,13 +387,18 @@ async function upload(
       // Страницу читает тот, кто знает приложение по названию в Пачке, а в папке оно может быть другим
       const live = await call<PachcaApp>(io, a, 'GET', `/apps/${encodeURIComponent(app)}`).catch(() => undefined);
       report.html = saveConsent(io, report, opts.html, {
-        name: live?.name ?? name, app, mode: opts.mode, first, at: new Date(), items, entries: consent.entries, diff: consent.diff, migrations, docs,
+        name: live?.name ?? name, app, mode: opts.mode, first, at: new Date(), items, entries: consent.entries, diff: consent.diff, migrations, docs, url,
         command: command('ship', { ...flags, json: false }),
       });
     }
-    if (!(await confirm(io, `\n  Подтвердить эти права и загрузить? [y/N] `))) {
-      io.err(`\n  ${c.cyan('!')} Ничего не загружено. Покажите список человеку и после его согласия загрузите эту же сборку: ` +
-        `${c.bold(approved)}\n` +
+    if (url) io.err(`  ${c.cyan('!')} ${'Согласие'.padEnd(14)}${io.tty ? 'можно дать и в Пачке, загрузка продолжится сама' : 'владелец или администратор даёт в Пачке'}: ${url}\n`);
+    const again = command('ship', { ...flags, approve: undefined });
+    if (!(await agreed(io, a, app, consent.hash, url, again))) {
+      io.err(`\n  ${c.cyan('!')} Ничего не загружено. ` +
+        (url
+          ? `Покажите список человеку и дайте ему ссылку из строки «Согласие». Когда он согласится в Пачке, повторите: ${c.bold(again)}\n` +
+            `  Если он согласился в переписке, загрузите эту же сборку: ${c.bold(approved)}\n`
+          : `Покажите список человеку и после его согласия загрузите эту же сборку: ${c.bold(approved)}\n`) +
         `  ${c.dim(`Подтверждение относится только к приложению ${app} и к этим правам: у другого режима согласие своё, а если права в папке поменяются, Пачка снова попросит согласия`)}\n`);
       return undefined;
     }
@@ -428,12 +475,12 @@ export async function logs(io: Io, a: Api, t: Target, opts: { n: number; follow:
 
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 
-/** Настройки приложения в Пачке. С другим API адрес Пачки неизвестен. */
-const settingsUrl = (a: Api, app: string) => (a.url === DEFAULT_API ? `https://app.pachca.com/integrations/apps/${encodeURIComponent(app)}` : undefined);
+/** Вкладка «Секреты» в настройках приложения. С другим API адрес Пачки неизвестен. */
+const secretsUrl = (a: Api, app: string) => (a.url === DEFAULT_API ? `https://app.pachca.com/integrations/apps/${encodeURIComponent(app)}?tab=secrets` : undefined);
 
-/** Где секрет задают без команды. Своего адреса у вкладки нет, ссылка открывает настройки приложения. */
+/** Где секрет задают без команды. */
 const secretsTab = (a: Api, app: string) => {
-  const url = settingsUrl(a, app);
+  const url = secretsUrl(a, app);
   return url && `в настройках приложения, вкладка «Секреты»: ${url}`;
 };
 
@@ -466,8 +513,8 @@ export async function secret(io: Io, a: Api, t: Target, sub: string | undefined,
       const note = !s.set ? 'не задан' : !s.declared ? 'не объявлен в текущей версии' : '';
       io.out(`${s.name}${note ? `\t${note}` : ''}\n`);
     }
-    const url = settingsUrl(a, app);
-    if (!list.length) io.err(`  Секретов нет${url ? `. Настройки приложения: ${url}` : ''}\n`);
+    const url = secretsUrl(a, app);
+    if (!list.length) io.err(`  Секретов нет${url ? `. Настройки приложения, вкладка «Секреты»: ${url}` : ''}\n`);
     else if (tab) io.err(`  Задать или удалить секрет можно и ${tab}\n`);
     return;
   }

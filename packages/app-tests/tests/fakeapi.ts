@@ -2,6 +2,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 
 export const TOKEN = 'good-token';
+/** Адрес, на который ведёт ссылка из отказа consent_required. */
+export const WEB = 'https://app.example.com';
 
 type FakeApp = {
   id: string;
@@ -12,6 +14,8 @@ type FakeApp = {
   consented?: string;
   /** Точки входа подтверждённой версии: от них считается дифф отказа consent_required. */
   entries?: Entry[];
+  /** Заявка на согласие в Пачке: её оставляет отказ consent_required, `approved` ставит тест вместо человека. */
+  request?: { hash: string; version: number; approved: boolean };
   files: Record<string, string>;
   /** Секреты, которые объявляет текущая версия. */
   declared: string[];
@@ -109,6 +113,7 @@ const permissions = (app: Record<string, unknown> & { functions?: Record<string,
   }));
   return JSON.stringify({ ...rest, functions: declared });
 };
+/** У Пачки хэш у каждого приложения свой. Здесь он нарочно один на все: чужое согласие команда узнаёт сама, по id. */
 const hashOf = (perms: string) => `h${[...perms].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(16)}`;
 
 export async function fakeApi(): Promise<FakeApi> {
@@ -128,7 +133,7 @@ export async function fakeApi(): Promise<FakeApi> {
     if (!m) return send(res, 404, { errors: [] });
     const [, id, sub, name] = m;
     if (!id) {
-      if (req.method === 'GET') return send(res, 200, { data: [...apps.values()].map(({ files: _f, declared: _d, secrets: _s, ...a }) => a) });
+      if (req.method === 'GET') return send(res, 200, { data: [...apps.values()].map(({ files: _f, declared: _d, secrets: _s, request: _r, ...a }) => a) });
       const mode = api.create;
       api.create = undefined;
       if (mode === 'denied') return send(res, 401, { error: 'invalid_token', error_description: 'Токен отозван' });
@@ -146,7 +151,11 @@ export async function fakeApi(): Promise<FakeApi> {
     }
     const app = apps.get(id);
     if (!app) return refuse(res, 404, 'not_found', 'Не найдено');
-    const view = () => ({ id: app.id, name: app.name, icon: app.icon, listed: app.listed, version: app.version });
+    const request = app.request?.version === app.version ? app.request : undefined;
+    const view = () => ({
+      id: app.id, name: app.name, icon: app.icon, listed: app.listed, version: app.version,
+      version_consent: request ? { hash: request.hash, approved: request.approved } : null,
+    });
     if (!sub) {
       if (req.method === 'GET') {
         if (api.hidden) return refuse(res, api.hidden.status, api.hidden.code, api.hidden.message);
@@ -171,8 +180,11 @@ export async function fakeApi(): Promise<FakeApi> {
       const items = [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: app.version > 0 && app.consented !== perms }];
       const entries = entriesOf(b.app.functions ?? {});
       const migrations = app.version === 0 ? ['Таблица _scheduled создана', 'Индекс _scheduled.by_state создан', 'Таблица tasks создана'] : api.migrations ?? [];
-      if (app.consented !== perms && b.approve !== hashOf(perms)) {
-        return refuse(res, 409, 'consent_required', 'Права изменились', { hash: hashOf(perms), items, entries, diff: diffOf(app.entries ?? [], entries), migrations });
+      const hash = hashOf(perms);
+      if (app.consented !== perms && (b.approve ?? (request?.approved ? request.hash : undefined)) !== hash) {
+        if (!request?.approved || request.hash !== hash) app.request = { hash, version: app.version, approved: false };
+        const url = `${WEB}/integrations/apps/${app.id}?tab=permissions`;
+        return refuse(res, 409, 'consent_required', 'Права изменились', { hash, items, entries, diff: diffOf(app.entries ?? [], entries), migrations, url });
       }
       app.consented = perms;
       app.entries = entries;

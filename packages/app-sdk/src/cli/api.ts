@@ -36,7 +36,7 @@ type CliErrorBody = {
   errors?: { field?: string; message: string; code?: string }[];
 };
 
-export async function call<T>(io: Io, a: Api, method: string, path: string, body?: unknown, opts: { timeout?: number; retry?: false } = {}): Promise<T> {
+export async function call<T>(io: Io, a: Api, method: string, path: string, body?: unknown, opts: { timeout?: number; retry?: false; signal?: AbortSignal } = {}): Promise<T> {
   const [route, search = ''] = path.split('?', 2);
   const query = [...new URLSearchParams(search)].flatMap(([k, v]) => ['--query', `${k}=${v}`]);
   const args = [
@@ -49,6 +49,7 @@ export async function call<T>(io: Io, a: Api, method: string, path: string, body
   const r = await io.exec('pachca', args, {
     input: body === undefined ? undefined : JSON.stringify(body),
     env: a.url === DEFAULT_API ? undefined : { PACHCA_API_URL: a.url },
+    signal: opts.signal,
   });
   if (r.missing) throw new CliError(`CLI Пачки не установлен.\n${SETUP}`);
   if (r.status !== 0) throw toError(method, route!, r.stderr);

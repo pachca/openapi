@@ -4,6 +4,7 @@ const schema = defineSchema({
   projects: defineTable({ name: v.string() }),
   tasks: defineTable({ project: v.ref("projects"), parent: v.optional(v.ref("tasks")), legacy: v.id("projects") })
     .index("by_parent", ["parent", "project"]),
+  events: defineTable({ room: v.string(), on: v.string(), hour: v.optional(v.number()) }).index("by_on", ["room", "on", "hour"]),
 });
 type S = typeof schema;
 type Task = Doc<S, "tasks">;
@@ -41,4 +42,31 @@ export async function reads() {
   await db.query("tasks").withIndex("by_parent", (q) => q.eq("parent", maybeParent)).first();
   // @ts-expect-error поле не с начала индекса
   await db.query("tasks").withIndex("by_parent", (q) => q.eq("project", projectId)).first();
+}
+
+declare const maybeHour: number | undefined;
+export async function ranges() {
+  const events = db.query("events");
+  await events.withIndex("by_on", (q) => q.eq("room", "a").gte("on", "2026-12-01").lt("on", "2027-01-01")).collect();
+  await events.withIndex("by_on", (q) => q.eq("room", "a").eq("on", "2026-12-01").gt("hour", 9).lte("hour", 18)).collect();
+  await events.withIndex("by_on", (q) => q.eq("room", "a").lte("on", "2026-12-01")).collect();
+  await events.withIndex("by_on", (q) => q.gt("room", "a")).collect();
+  // @ts-expect-error диапазон только по следующему полю индекса
+  await events.withIndex("by_on", (q) => q.gte("on", "2026-12-01")).collect();
+  // @ts-expect-error поля индекса кончились
+  await events.withIndex("by_on", (q) => q.eq("room", "a").eq("on", "2026-12-01").eq("hour", 9).lt("hour", 18)).collect();
+  // @ts-expect-error после диапазона равенства нет
+  await events.withIndex("by_on", (q) => q.eq("room", "a").gte("on", "2026-12-01").eq("hour", 9)).collect();
+  // @ts-expect-error вторая граница по тому же полю
+  await events.withIndex("by_on", (q) => q.eq("room", "a").gte("on", "2026-12-01").lt("hour", 18)).collect();
+  // @ts-expect-error две нижние границы
+  await events.withIndex("by_on", (q) => q.eq("room", "a").gte("on", "2026-12-01").gt("on", "2026-12-02")).collect();
+  // @ts-expect-error нижняя граница пишется первой
+  await events.withIndex("by_on", (q) => q.eq("room", "a").lt("on", "2027-01-01").gte("on", "2026-12-01")).collect();
+  // @ts-expect-error значение другого типа
+  await events.withIndex("by_on", (q) => q.eq("room", "a").gte("on", 20261201)).collect();
+  // @ts-expect-error undefined в границу не передать
+  await events.withIndex("by_on", (q) => q.eq("room", "a").eq("on", "2026-12-01").gt("hour", maybeHour)).collect();
+  // @ts-expect-error функция возвращает условия
+  await events.withIndex("by_on", () => ({})).collect();
 }

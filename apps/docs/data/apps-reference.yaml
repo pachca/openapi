@@ -788,6 +788,7 @@ exports:
         QueryBuilder,
         OrderedQuery,
         IndexRange,
+        IndexUpperBound,
         Scheduler,
         FilesReader,
         FilesWriter,
@@ -869,6 +870,7 @@ exports:
       ObjectValidator: представление описаний, поля объекта через .fields
       DocFields: представление описаний документа, его даёт doc
       IndexMap: представление схемы
+      IndexConditions: результат условий по индексу, его даёт q в withIndex
       Table: представление схемы
       Tables: представление схемы
       Schema: представление схемы

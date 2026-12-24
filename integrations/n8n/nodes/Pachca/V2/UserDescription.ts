@@ -381,6 +381,7 @@ export const userFields: INodeProperties[] = [
 				name: 'firstName',
 				type: 'string',
 				default: "",
+				description: 'First name. For an app\'s bot it is changed together with the app name, by [Edit app](PUT /apps/{ID}) or in the app settings: to a new name this method responds `403`.',
 				placeholder: 'Oleg',
 			},
 			{
@@ -403,7 +404,7 @@ export const userFields: INodeProperties[] = [
 				name: 'nickname',
 				type: 'string',
 				default: "",
-				description: 'Username: Latin and Cyrillic letters, digits, `_`, `-`, and `.`, otherwise the response is `400` with the `invalid` code. The nicknames `here` and `all` are reserved: they get `400` with the `use_of_system_words` code. A nickname taken by another employee, case-insensitively, responds `400` with the `already_exists` code: random characters are not appended here, as they are in [New employee](POST /users). For an employee with `sso: true` a taken nickname is silently left unchanged. A bot\'s nickname consists of Latin letters, digits, and `_`, ends with `_bot`, and is unique in the workspace, otherwise the method responds `422` with an error on the `nickname` field: `invalid` or `already_exists`. Other errors in a bot\'s nickname when it is changed, such as `blank` or `too_long`, also come with `422`. A bot\'s existing nickname is checked only when it is changed.',
+				description: 'Username: Latin and Cyrillic letters, digits, `_`, `-`, and `.`, otherwise the response is `400` with the `invalid` code. The nicknames `here` and `all` are reserved: they get `400` with the `use_of_system_words` code. A nickname taken by another employee, case-insensitively, responds `400` with the `already_exists` code: random characters are not appended here, as they are in [New employee](POST /users). For an employee with `sso: true` a taken nickname is silently left unchanged. A bot\'s nickname consists of Latin letters, digits, and `_`, ends with `_bot`, and is unique in the workspace, otherwise the method responds `422` with an error on the `nickname` field: `invalid` or `already_exists`. Other errors in a bot\'s nickname when it is changed, such as `blank` or `too_long`, also come with `422`. A bot\'s existing nickname is checked only when it is changed. The nickname of an app\'s bot is changed only in the app settings: to a new nickname this method responds `403`.',
 				placeholder: 'olegpetrov',
 			},
 			{

@@ -29,7 +29,19 @@ func checkAuditDetails() {
     // bot_token_created before 7 October 2026: scopes is a list, no token_kind.
     let oldBotTokenCreated = auditEvent("6", "bot_token_created",
         #"{"actor_id":12,"bot_id":7,"webhook_id":31,"application_id":null,"access_token_id":4827,"access_token_preview":"cH5k...x7Qp","scopes":["messages:read","chats:read"]}"#)
-    let page = #"{"data":["# + [oldBotTokenUpdated, botTokenUpdated, chatAndMessage, accessTokenCreated, botTokenScopesUpdated, oldBotTokenCreated].joined(separator: ",") +
+    // The keys of a deleted app are a part of the keys of an uploaded version and of a secret.
+    let appVersionUploaded = auditEvent("7", "embedded_app_version_uploaded",
+        #"{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","version":7}"#)
+    let appDeleted = auditEvent("8", "embedded_app_deleted",
+        #"{"app_id":"k3x9q2m7a1bz","app_name":"Заявки"}"#)
+    let appSecretSet = auditEvent("9", "embedded_app_secret_set",
+        #"{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","secret_name":"CRM_KEY"}"#)
+    let appDevicesGranted = auditEvent("10", "embedded_app_devices_granted",
+        #"{"app_id":"k3x9q2m7a1bz","devices":["camera","microphone"]}"#)
+    let appDeviceDisabled = auditEvent("11", "embedded_app_device_disabled",
+        #"{"app_id":"k3x9q2m7a1bz","device":"camera"}"#)
+    let page = #"{"data":["# + [oldBotTokenUpdated, botTokenUpdated, chatAndMessage, accessTokenCreated, botTokenScopesUpdated, oldBotTokenCreated,
+        appVersionUploaded, appDeleted, appSecretSet, appDevicesGranted, appDeviceDisabled].joined(separator: ",") +
         #"],"meta":{"paginate":{"next_page":"eyJpZCI6M30"}}}"#
 
     let events: [AuditEvent]
@@ -43,7 +55,7 @@ func checkAuditDetails() {
         FileHandle.standardError.write(Data("audit details failed: \(message)\n".utf8))
         exit(1)
     }
-    if events.count != 6 { fail("the page keeps every record, got \(events.count)") }
+    if events.count != 11 { fail("the page keeps every record, got \(events.count)") }
     guard case .auditDetailsBot(let old) = events[0].details,
           case .auditDetailsTokenScopesChange(let change) = old.scopes,
           change.previous == ["messages:read"], change.new == ["messages:read", "chats:read"] else {
@@ -67,6 +79,21 @@ func checkAuditDetails() {
     guard case .auditDetailsBot(let created) = events[5].details,
           case .stringList(let scopes) = created.scopes, scopes == ["messages:read", "chats:read"] else {
         fail("an old bot_token_created decodes into AuditDetailsBot with scopes as a list, got \(events[5].details)")
+    }
+    guard case .auditDetailsAppVersionUploaded(let uploaded) = events[6].details, uploaded.version == 7 else {
+        fail("embedded_app_version_uploaded decodes into AuditDetailsAppVersionUploaded, got \(events[6].details)")
+    }
+    guard case .auditDetailsAppDeleted(let deleted) = events[7].details, deleted.appName == "Заявки" else {
+        fail("embedded_app_deleted decodes into AuditDetailsAppDeleted, got \(events[7].details)")
+    }
+    guard case .auditDetailsAppSecret(let secret) = events[8].details, secret.secretName == "CRM_KEY" else {
+        fail("embedded_app_secret_set decodes into AuditDetailsAppSecret, got \(events[8].details)")
+    }
+    guard case .auditDetailsAppDevicesGranted(let granted) = events[9].details, granted.devices == ["camera", "microphone"] else {
+        fail("embedded_app_devices_granted decodes into AuditDetailsAppDevicesGranted, got \(events[9].details)")
+    }
+    guard case .auditDetailsAppDeviceDisabled(let disabled) = events[10].details, disabled.device == "camera" else {
+        fail("embedded_app_device_disabled decodes into AuditDetailsAppDeviceDisabled, got \(events[10].details)")
     }
     print("audit details ok")
 }

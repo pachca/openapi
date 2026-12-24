@@ -41,15 +41,27 @@ static class AuditDetails
         // A nested model that is not a value union: a device without platform.
         var deviceWithoutPlatform = Event("10", "login_grant_approved", """{"login_grant_id":"g1","device":{"name":"iPhone"}}""");
         var loginGrantApproved = Event("11", "login_grant_approved", """{"login_grant_id":"g1","device":{"name":"iPhone","platform":"iOS"}}""");
+        // The keys of a deleted app are a part of the keys of an uploaded version and of a secret.
+        var appVersionUploaded = Event("12", "embedded_app_version_uploaded",
+            """{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","version":7}""");
+        var appDeleted = Event("13", "embedded_app_deleted",
+            """{"app_id":"k3x9q2m7a1bz","app_name":"Заявки"}""");
+        var appSecretSet = Event("14", "embedded_app_secret_set",
+            """{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","secret_name":"CRM_KEY"}""");
+        var appDevicesGranted = Event("15", "embedded_app_devices_granted",
+            """{"app_id":"k3x9q2m7a1bz","devices":["camera","microphone"]}""");
+        var appDeviceDisabled = Event("16", "embedded_app_device_disabled",
+            """{"app_id":"k3x9q2m7a1bz","device":"camera"}""");
         var page = "{\"data\":[" + string.Join(",", oldBotTokenUpdated, botTokenUpdated, chatJoin, accessTokenCreated, botTokenScopesUpdated, oldBotTokenCreated, chatAndMessage,
-            emptyScopes, scopesWithoutNew, deviceWithoutPlatform, loginGrantApproved) +
+            emptyScopes, scopesWithoutNew, deviceWithoutPlatform, loginGrantApproved,
+            appVersionUploaded, appDeleted, appSecretSet, appDevicesGranted, appDeviceDisabled) +
             """],"meta":{"paginate":{"next_page":"eyJpZCI6M30"}}}""";
 
         using var http = new HttpClient(new CannedHandler((HttpStatusCode.OK, page)));
         var client = new PachcaClient("https://pachca.test", http);
         var events = (await client.Security.GetAuditEventsAsync()).Data;
 
-        Check(events.Count == 11, $"the page keeps every record, got {events.Count}");
+        Check(events.Count == 16, $"the page keeps every record, got {events.Count}");
         Check(
             events[0].Details is AuditDetailsBot { AccessTokenId: 4827, Scopes: { StringList: null, AuditDetailsTokenScopesChange: { Previous: ["messages:read"], New: ["messages:read", "chats:read"] } } },
             $"an old bot_token_updated decodes into AuditDetailsBot with scopes as an object, got {events[0].Details}");
@@ -67,6 +79,11 @@ static class AuditDetails
         Check(
             events[10].Details is AuditDetailsLoginGrantApproved approved && approved.Device.Platform == AuditLoginGrantDevicePlatform.IOS,
             $"a full device decodes into AuditDetailsLoginGrantApproved, got {events[10].Details}");
+        Check(events[11].Details is AuditDetailsAppVersionUploaded { Version: 7 }, $"embedded_app_version_uploaded decodes into AuditDetailsAppVersionUploaded, got {events[11].Details}");
+        Check(events[12].Details is AuditDetailsAppDeleted { AppName: "Заявки" }, $"embedded_app_deleted decodes into AuditDetailsAppDeleted, got {events[12].Details}");
+        Check(events[13].Details is AuditDetailsAppSecret { SecretName: "CRM_KEY" }, $"embedded_app_secret_set decodes into AuditDetailsAppSecret, got {events[13].Details}");
+        Check(events[14].Details is AuditDetailsAppDevicesGranted { Devices: ["camera", "microphone"] }, $"embedded_app_devices_granted decodes into AuditDetailsAppDevicesGranted, got {events[14].Details}");
+        Check(events[15].Details is AuditDetailsAppDeviceDisabled { Device: "camera" }, $"embedded_app_device_disabled decodes into AuditDetailsAppDeviceDisabled, got {events[15].Details}");
         // A model decoded on its own stays as lenient as System.Text.Json: only a union
         // that picks a member checks the keys in depth.
         var lenient = System.Text.Json.JsonSerializer.Deserialize<AuditDetailsBot>("""{"bot_id":7,"scopes":{}}""");

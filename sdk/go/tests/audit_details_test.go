@@ -189,6 +189,39 @@ func TestBotTokenUpdatedWithoutChange(t *testing.T) {
 	}
 }
 
+// The keys of a deleted app are a part of the keys of an uploaded version and of
+// a secret: each record decodes into the member that takes all of its keys.
+func TestAppEventDetails(t *testing.T) {
+	decode := func(payload string) pachca.AuditEventDetailsUnion {
+		t.Helper()
+		var details pachca.AuditEventDetailsUnion
+		if err := json.Unmarshal([]byte(payload), &details); err != nil {
+			t.Fatalf("decode %s: %v", payload, err)
+		}
+		return details
+	}
+	details := decode(`{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","version":7}`)
+	if got := details.AuditDetailsAppVersionUploaded; got == nil || got.AppID != "k3x9q2m7a1bz" || got.Version != 7 {
+		t.Errorf("embedded_app_version_uploaded decodes into AuditDetailsAppVersionUploaded: %s", details.Raw)
+	}
+	details = decode(`{"app_id":"k3x9q2m7a1bz","app_name":"Заявки"}`)
+	if got := details.AuditDetailsAppDeleted; got == nil || got.AppName != "Заявки" {
+		t.Errorf("embedded_app_deleted decodes into AuditDetailsAppDeleted: %s", details.Raw)
+	}
+	details = decode(`{"app_id":"k3x9q2m7a1bz","app_name":"Заявки","secret_name":"CRM_KEY"}`)
+	if got := details.AuditDetailsAppSecret; got == nil || got.SecretName != "CRM_KEY" {
+		t.Errorf("embedded_app_secret_set decodes into AuditDetailsAppSecret: %s", details.Raw)
+	}
+	details = decode(`{"app_id":"k3x9q2m7a1bz","devices":["camera","microphone"]}`)
+	if got := details.AuditDetailsAppDevicesGranted; got == nil || len(got.Devices) != 2 {
+		t.Errorf("embedded_app_devices_granted decodes into AuditDetailsAppDevicesGranted: %s", details.Raw)
+	}
+	details = decode(`{"app_id":"k3x9q2m7a1bz","device":"camera"}`)
+	if got := details.AuditDetailsAppDeviceDisabled; got == nil || got.Device != "camera" {
+		t.Errorf("embedded_app_device_disabled decodes into AuditDetailsAppDeviceDisabled: %s", details.Raw)
+	}
+}
+
 // Decoding a model on its own stays as lenient as encoding/json: only a union
 // that picks a member checks the keys in depth.
 func TestModelOnItsOwnStaysLenient(t *testing.T) {

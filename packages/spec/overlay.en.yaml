@@ -1049,6 +1049,8 @@ actions:
         `jpg`, `jpeg`, `png`, and `gif` are accepted, and any `gif`, animated or not, must be no larger than 2 MB. The image is scaled down to 1024 by 1024 pixels, and a `png` is stored as `jpg` on a white background. Only a small `png` stays transparent: up to 100 KB and no more than 256 pixels on each side, or lighter than 10 KB.
 
         Another employee's avatar is set by [Upload employee avatar](PUT /users/{user_id}/avatar), and that is available only to the workspace owner and an administrator.
+
+        To an app's bot this method responds `400` with the `invalid` code: its avatar is changed only in the app settings.
   - target: $.paths['/profile/avatar'].put.requestBody.content['multipart/form-data'].schema.properties.image
     update:
       description: Avatar image file
@@ -1058,6 +1060,8 @@ actions:
         Delete own avatar
 
         Removes the avatar of the token owner; the interface then shows initials. If there was no avatar, the response is still `204`.
+
+        To an app's bot this method responds `400` with the `invalid` code: its avatar is changed only in the app settings.
   - target: $.paths['/search/chats'].get
     update:
       description: |-
@@ -1402,7 +1406,7 @@ actions:
 
         An unknown role value is silently ignored by the method: the response is successful and the role stays as it was.
 
-        For a bot the method changes only the name (`first_name`), nickname, tags and `suspended`, and skips the other fields in the request. Which nickname and which tags a bot can be given is said at the `nickname` and `list_tags` fields. If the bot's settings changed during the request, the `422` response comes with the `bot_changed_concurrently` code: retry the request.
+        For a bot the method changes only the name (`first_name`), nickname, tags and `suspended`, and skips the other fields in the request. Which name, nickname and tags a bot can be given is said at the `first_name`, `nickname` and `list_tags` fields. If the bot's settings changed during the request, the `422` response comes with the `bot_changed_concurrently` code: retry the request.
 
         The employee's avatar is set and removed by separate methods, [Upload employee avatar](PUT /users/{user_id}/avatar) and [Delete employee avatar](DELETE /users/{user_id}/avatar). Your own profile without the `users:update` scope is changed by [Edit own profile](PUT /profile).
   - target: $.paths['/users/{id}'].put.parameters[?(@.name=='id')]
@@ -1418,6 +1422,8 @@ actions:
         What happens: they leave all conversations and channels except direct messages, all tags are taken off them, the reminders where they were the only assignee are deleted, and they are removed from the remaining ones. The messages and files they wrote stay in place.
 
         The workspace owner cannot be deleted — the method responds `403`. A repeated call responds `404`: the method no longer finds a deleted employee.
+
+        An app's bot is deleted only together with the app: this method responds `403`.
 
         If the employee is going on vacation or the dismissal is not final yet, use [Edit employee](PUT /users/{id}) with `suspended: true`. Suspension is reversible and keeps chats, tags, and reminders.
   - target: $.paths['/users/{id}'].delete.parameters[?(@.name=='id')]
@@ -1471,6 +1477,8 @@ actions:
         The file is sent in `multipart/form-data` format, and the response contains only a link to the new image. `jpg`, `jpeg`, `png`, and `gif` are accepted, any `gif`, animated or not, must be no larger than 2 MB, the image is scaled down to 1024 by 1024 pixels, and a `png` is stored as `jpg` on a white background. Only a small `png` stays transparent: up to 100 KB and no more than 256 pixels on each side, or lighter than 10 KB.
 
         Your own avatar is set by the [Upload own avatar](PUT /profile/avatar) method — it is available to all roles and to bots.
+
+        The avatar of an app's bot is changed only in the app settings: this method responds `400` with the `invalid` code.
   - target: $.paths['/users/{user_id}/avatar'].put.parameters[?(@.name=='user_id')]
     update:
       description: User ID
@@ -1485,6 +1493,8 @@ actions:
         Removes the avatar of another employee; the interface then shows initials. Available to the workspace owner and an administrator; not to a bot, and the workspace owner's avatar can be removed only by themselves.
 
         If there was no avatar, the response is still `204`.
+
+        The avatar of an app's bot is changed only in the app settings: this method responds `400` with the `invalid` code.
   - target: $.paths['/users/{user_id}/avatar'].delete.parameters[?(@.name=='user_id')]
     update:
       description: User ID
@@ -1884,6 +1894,57 @@ actions:
   - target: $.components.schemas.AuditDetailsLoginGrantDenied.properties.reason
     update:
       description: "Rejection reason"
+  - target: $.components.schemas.AuditDetailsAppVersionUploaded
+    update:
+      description: 'For: embedded_app_version_uploaded'
+  - target: $.components.schemas.AuditDetailsAppVersionUploaded.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.AuditDetailsAppVersionUploaded.properties.app_name
+    update:
+      description: "App name at the time of the event"
+  - target: $.components.schemas.AuditDetailsAppVersionUploaded.properties.version
+    update:
+      description: "Number of the uploaded version"
+  - target: $.components.schemas.AuditDetailsAppDeleted
+    update:
+      description: 'For: embedded_app_deleted'
+  - target: $.components.schemas.AuditDetailsAppDeleted.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.AuditDetailsAppDeleted.properties.app_name
+    update:
+      description: "App name at the time of the event"
+  - target: $.components.schemas.AuditDetailsAppSecret
+    update:
+      description: 'For: embedded_app_secret_set, embedded_app_secret_deleted'
+  - target: $.components.schemas.AuditDetailsAppSecret.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.AuditDetailsAppSecret.properties.app_name
+    update:
+      description: "App name at the time of the event"
+  - target: $.components.schemas.AuditDetailsAppSecret.properties.secret_name
+    update:
+      description: "Secret name. The value of the secret does not get into the log."
+  - target: $.components.schemas.AuditDetailsAppDevicesGranted
+    update:
+      description: 'For: embedded_app_devices_granted'
+  - target: $.components.schemas.AuditDetailsAppDevicesGranted.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.AuditDetailsAppDevicesGranted.properties.devices
+    update:
+      description: "Devices the employee allowed access to: `camera` — the camera, `microphone` — the microphone, `geolocation` — the location"
+  - target: $.components.schemas.AuditDetailsAppDeviceDisabled
+    update:
+      description: 'For: embedded_app_device_disabled'
+  - target: $.components.schemas.AuditDetailsAppDeviceDisabled.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.AuditDetailsAppDeviceDisabled.properties.device
+    update:
+      description: "Device the employee turned off access to: `camera` — the camera, `microphone` — the microphone, `geolocation` — the location"
   - target: $.components.schemas.AuditDetailsRoleChanged
     update:
       description: 'For: user_role_changed'
@@ -2243,6 +2304,12 @@ actions:
         video_call_finished: Video call finished
         video_call_recording_ready: Video call recording ready
         exchange_disabled: Exchange integration disabled
+        embedded_app_version_uploaded: App version uploaded
+        embedded_app_deleted: App deleted
+        embedded_app_secret_set: App secret set
+        embedded_app_secret_deleted: App secret deleted
+        embedded_app_devices_granted: Employee allowed an app to use a device and had the choice remembered
+        embedded_app_device_disabled: Employee turned off an app's remembered access to a device
   - target: $.components.schemas.AuditDetailsUserLoginQr
     update:
       description: 'For: user_login with a QR code sign-in'
@@ -2374,7 +2441,7 @@ actions:
       description: "Bot name. Not changed for an app's bot (`400` with the `invalid` code): the name is changed by editing the app."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.nickname
     update:
-      description: "Bot nickname: Latin letters, digits, and `_`, ending with `_bot`, free in the workspace. A nickname in another format gets `400` on the `bot.nickname` field with the `invalid` code, and a taken nickname gets the `taken` code. Not changed for an app's bot (`400` with the `invalid` code): the name is changed by editing the app."
+      description: "Bot nickname: Latin letters, digits, and `_`, ending with `_bot`, free in the workspace. A nickname in another format gets `400` on the `bot.nickname` field with the `invalid` code, and a taken nickname gets the `taken` code. Not changed for an app's bot (`400` with the `invalid` code): the nickname is changed in the app settings."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.events
     update:
       description: Events the bot is subscribed to. The list is replaced as a whole.
@@ -2690,6 +2757,8 @@ actions:
         The new token is returned in the response only once — save it right away. Its permissions are the same: the scopes are carried over from the previous token. If the bot has no token, the new main token gets the default set of scopes. In `webhook` the response carries the incoming webhook address `url`, the signing secret `secret_token`, and the body of the last request to the incoming webhook `last_request_body`.
 
         Rotation is available to the bot's creator, and a workspace administrator if the bot's settings grant administrators edit access. The owner of a chat the bot belongs to cannot rotate the token, even when the rest of the bot's settings are open to them. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        The token of an app's bot cannot be changed by hand: this method responds `400` with the `invalid` code.
   - target: $.paths['/bots/{id}/recreate_token'].post.parameters[?(@.name=='id')]
     update:
       description: Bot ID
@@ -2703,6 +2772,8 @@ actions:
         The bot's main token is reissued — the one without a name, or the oldest one if there is none — and it is invalidated immediately. The new main token is created with a new ID and no name. If the bot works with an additional token, that token stays as it was.
 
         The new token is returned in the response once — be sure to save it, otherwise the bot loses access to the API. The scopes are carried over from the previous token.
+
+        To an app's bot this method responds `400` with the `invalid` code: its token cannot be changed by hand.
   - target: $.components.schemas.BotCreateResponse
     update:
       description: Created bot parameters
@@ -4720,7 +4791,7 @@ actions:
       description: Employee parameters object to update
   - target: $.components.schemas.UserUpdateRequest.properties.user.properties.first_name
     update:
-      description: First name
+      description: "First name. For an app's bot it is changed together with the app name, by [Edit app](PUT /apps/{id}) or in the app settings: to a new name this method responds `403`."
   - target: $.components.schemas.UserUpdateRequest.properties.user.properties.last_name
     update:
       description: Last name
@@ -4732,7 +4803,7 @@ actions:
       description: Phone number
   - target: $.components.schemas.UserUpdateRequest.properties.user.properties.nickname
     update:
-      description: "Username: Latin and Cyrillic letters, digits, `_`, `-`, and `.`, otherwise the response is `400` with the `invalid` code. The nicknames `here` and `all` are reserved: they get `400` with the `use_of_system_words` code. A nickname taken by another employee, case-insensitively, responds `400` with the `already_exists` code: random characters are not appended here, as they are in [New employee](POST /users). For an employee with `sso: true` a taken nickname is silently left unchanged. A bot's nickname consists of Latin letters, digits, and `_`, ends with `_bot`, and is unique in the workspace, otherwise the method responds `422` with an error on the `nickname` field: `invalid` or `already_exists`. Other errors in a bot's nickname when it is changed, such as `blank` or `too_long`, also come with `422`. A bot's existing nickname is checked only when it is changed."
+      description: "Username: Latin and Cyrillic letters, digits, `_`, `-`, and `.`, otherwise the response is `400` with the `invalid` code. The nicknames `here` and `all` are reserved: they get `400` with the `use_of_system_words` code. A nickname taken by another employee, case-insensitively, responds `400` with the `already_exists` code: random characters are not appended here, as they are in [New employee](POST /users). For an employee with `sso: true` a taken nickname is silently left unchanged. A bot's nickname consists of Latin letters, digits, and `_`, ends with `_bot`, and is unique in the workspace, otherwise the method responds `422` with an error on the `nickname` field: `invalid` or `already_exists`. Other errors in a bot's nickname when it is changed, such as `blank` or `too_long`, also come with `422`. A bot's existing nickname is checked only when it is changed. The nickname of an app's bot is changed only in the app settings: to a new nickname this method responds `403`."
   - target: $.components.schemas.UserUpdateRequest.properties.user.properties.department
     update:
       description: Department
@@ -5734,7 +5805,7 @@ actions:
       description: "Settings of authorization on behalf of an employee. If authorization is disabled, the object enables it, and `null` disables it: authorizations granted by employees are revoked, the catalog page is deleted, and the bot's own tokens keep working. When the object enables authorization, again included, or makes the client server-side, `client_secret` carries the server-side client's existing secret. A new secret is issued by [Client secret rotation](POST /bots/{id}/rotate_client_secret). For an app's bot the object is changed only by uploading an app version: a change responds `400` with the `invalid` code."
   - target: $.components.schemas.BotUpdateRequest.properties.promo
     update:
-      description: "The bot's catalog page. Available only while authorization is enabled for the bot."
+      description: "The bot's catalog page. Available only while authorization is enabled for the bot. For an app's bot it cannot be filled in, published or unpublished by hand: a change responds `400` with the `invalid` code, unchanged values pass."
   - target: $.components.schemas.BotUpdateRequest.properties.webhook.properties.kind
     update:
       description: "Incoming webhook source. If the bot had no incoming webhook, it is enabled. `null` deletes the incoming webhook: the address stops working, the template and the incoming webhook settings are reset, and on the next enabling the bot gets a new address. For a Mustache template pass `template_engine: \"mustache\"` in the same request."
@@ -5802,6 +5873,8 @@ actions:
         The new secret comes in `client_secret` once. The method works only for a bot with authorization enabled and a server-side client (`confidential: true`), otherwise it responds `400` with the `invalid` code. In `webhook` the response carries the incoming webhook address `url`, the signing secret `secret_token`, and the body of the last request to the incoming webhook `last_request_body`.
 
         Rotation is available to the bot's creator, and to a workspace administrator if the bot's settings give administrators edit access. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        The client secret of an app's bot cannot be changed by hand: this method responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/rotate_client_secret'].post.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"
@@ -5845,6 +5918,8 @@ actions:
         Scopes are chosen from those that can be granted to a bot: they are listed by [Bot scope catalog](GET /bots/{id}/scopes). For a scope that is not in the catalog the method responds `400`. Without `scopes` the token is issued without scopes.
 
         Only the bot's creator and a workspace administrator, if the bot's settings give administrators edit access, can work with the bot's tokens. For the owner of a chat with the bot the method responds `403`, even when the bot's other settings are open to them. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        An app's bot cannot be issued one more token: this method responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/tokens'].post.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"
@@ -5856,6 +5931,8 @@ actions:
         Deletes the token: requests with it stop passing at once. The bot's other tokens keep working.
 
         Only the bot's creator and a workspace administrator, if the bot's settings give administrators edit access, can work with the bot's tokens. For the owner of a chat with the bot the method responds `403`, even when the bot's other settings are open to them. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        The main token of an app's bot cannot be deleted: this method responds `400` with the `invalid` code. Its other tokens can be deleted.
   - target: "$.paths['/bots/{id}/tokens/{token_id}'].delete.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"
@@ -5870,6 +5947,8 @@ actions:
         Changes the token's name or scopes. New scopes take effect immediately: there is no need to reissue the token, and its value stays the same. Scopes are replaced by the passed list as a whole.
 
         Only the bot's creator and a workspace administrator, if the bot's settings give administrators edit access, can work with the bot's tokens. For the owner of a chat with the bot the method responds `403`, even when the bot's other settings are open to them. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        The name and scopes of a token of an app's bot cannot be changed by hand: to a new value this method responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/tokens/{token_id}'].put.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"
@@ -5886,6 +5965,8 @@ actions:
         The method is needed when a token has leaked or is changed on schedule. The bot's main token can also be reissued with [Bot token rotation](POST /bots/{id}/recreate_token).
 
         Only the bot's creator and a workspace administrator, if the bot's settings give administrators edit access, can work with the bot's tokens. For the owner of a chat with the bot the method responds `403`, even when the bot's other settings are open to them. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        The token of an app's bot cannot be changed by hand: this method responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/tokens/{token_id}/reissue'].post.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"
@@ -6094,6 +6175,8 @@ actions:
         The file is sent in `multipart/form-data` format, and the response contains only a link to the new image. `jpg`, `jpeg`, `png`, and `gif` are accepted, any `gif`, animated or not, must be no larger than 2 MB, the image is scaled down to 1024 by 1024 pixels, and a `png` is stored as `jpg` on a white background. Only a small `png` stays transparent: up to 100 KB and no more than 256 pixels on each side, or lighter than 10 KB.
 
         A scaled-down copy comes in the bot's `avatar_url` field, for example in the [Bot info](GET /bots/{id}) method.
+
+        The avatar of an app's bot is changed only in the app settings: this method responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/avatar'].put.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"
@@ -6108,6 +6191,8 @@ actions:
         Removes the bot's avatar. Available to the same people who have access to [Upload bot avatar](PUT /bots/{id}/avatar).
 
         If there was no avatar, the response is still `204`.
+
+        The avatar of an app's bot is changed only in the app settings: this method responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/avatar'].delete.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"

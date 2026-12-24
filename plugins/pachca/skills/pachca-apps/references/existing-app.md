@@ -92,7 +92,7 @@ The default audience decides who opens the app. Inside it every function is open
 - The list, `listed`, the log and deletion come from the tools, `pachca apps` commands and the API, so this works without a terminal. The owner and administrators see the same in Pachca, **Интеграции** > **Приложения**. Who opens each app: `pachca_get_app_access`, who is in the audiences of its functions: `pachca_list_app_audiences`. Read only, change nothing.
 - The steps of the review are the prompt on <https://dev.pachca.com/guides/apps/admin.md>. The owner and administrators see every app of the workspace in the list, whatever `listed` and the default audience.
 - Mark and offer an action for each: the author left or was demoted, an app whose default audience is still only its author while others need it, an unknown host in the log, a key not set, a forgotten copy (quotas are shared by the whole workspace), an app without a version.
-- Consents employees gave and the audit log → `pachca-admin`. In the log an app shows only by the events of its bot: «Журнал аудита» at <https://dev.pachca.com/guides/apps/admin.md>.
+- Consents employees gave and the audit log → `pachca-admin`. In the log uploads, deletion, secrets and devices of an app are `embedded_app_*`, the rest shows by the events of its bot: «Журнал аудита» at <https://dev.pachca.com/guides/apps/admin.md>.
 
 ## The author leaves
 

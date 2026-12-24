@@ -189,8 +189,9 @@ Order of work:
    chats, its tokens keep working, and those tokens are not on the
    **All tokens** tab. Find the bots by `creator_id` in `pachca_list_bots`.
    Skip the bots of Pachca apps (`bot_id` in `pachca_list_apps`, step 6): editing
-   and deleting them answers `400` `invalid`, and suspending or deleting them with
-   the employee methods below breaks the app.
+   and deleting them answers `400` `invalid`, deleting them with the employee
+   method below `403`. Suspending them with `pachca_update_user` passes, and the
+   app's bot stops working.
    The list of bots shows only those you may edit, and a new bot is editable only
    by its creator, so also ask the employee. While the employee is still active,
    have them add `admin` to `can_edit` (`pachca_update_bot`; the list is

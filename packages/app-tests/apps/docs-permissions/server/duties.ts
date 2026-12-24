@@ -1,13 +1,13 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalAction, internalMutation, internalQuery, mutation } from "../_generated/server";
+import { action, job, mutation, query } from "../_generated/server";
 
 // Кто открыл приложение, видно без прав: id и роль лежат в ctx.actor
 export const take = mutation({
   docs: "Записывает сотрудника дежурным на свободный день и присылает ему подтверждение от бота",
   callers: { ui: true },
   db: { write: ["duties"] },
-  calls: ["duties.confirm"],
+  scheduler: { bot: ["duties.confirm"] },
   args: { day: v.string() },
   handler: async (ctx, args) => {
     const actor = ctx.actor;
@@ -23,12 +23,12 @@ export const take = mutation({
       .first();
     if (taken) throw new AppError("Этот день уже занят", { code: "taken", status: 409 });
     await ctx.db.insert("duties", { day: args.day, userId: actor.id });
-    await ctx.scheduler.runAfter(0, internal.duties.confirm, { day: args.day, userId: actor.id });
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.duties.confirm, args: { day: args.day, userId: actor.id } });
   },
 });
 
 // Личное сообщение от бота: согласие сотрудника не нужно
-export const confirm = internalAction({
+export const confirm = job({
   docs: "Бот присылает сотруднику личное сообщение о его дежурстве",
   pachca: { bot: ["messages:create"] },
   args: { day: v.string(), userId: v.string() },
@@ -78,7 +78,7 @@ export const load = action({
   },
 });
 
-export const save = internalMutation({
+export const save = mutation({
   docs: "Сохраняет график: дежурного на день добавляет или заменяет",
   db: { write: ["duties"] },
   args: { rows: v.array(v.object({ day: v.string(), userId: v.string() })) },
@@ -94,7 +94,7 @@ export const save = internalMutation({
   },
 });
 
-export const onDay = internalQuery({
+export const onDay = query({
   docs: "Дежурство на день",
   db: { read: ["duties"] },
   args: { day: v.string() },

@@ -1,6 +1,6 @@
 import { AppError, PachcaError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, mutation } from "../_generated/server";
+import { job, mutation } from "../_generated/server";
 import { when } from "../shared/terms";
 import { employee, manages } from "./lib/access";
 import { isOpen, pollOf, waitingFor } from "./lib/polls";
@@ -17,7 +17,7 @@ export const remind = mutation({
   docs: "Пишет в личные сообщения тем, кто ещё не ответил",
   callers: { ui: true },
   db: { read: ["votes", "invites", "people"], write: ["polls"] },
-  calls: ["remind.ping"],
+  scheduler: { bot: ["remind.ping"] },
   args: { id: v.id("polls") },
   handler: async (ctx, { id }): Promise<number> => {
     const me = employee(ctx.actor);
@@ -31,17 +31,17 @@ export const remind = mutation({
     await ctx.db.patch("polls", id, { reminders: poll.reminders + 1, remindedAt: Date.now() });
     const content = reminder(poll.question, poll.closesAt);
     for (let i = 0; i < waiting.length; i += PORTION) {
-      await ctx.scheduler.runAfter(0, internal.remind.ping, { userIds: waiting.slice(i, i + PORTION), poll: id, content });
+      await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.remind.ping, args: { userIds: waiting.slice(i, i + PORTION), poll: id, content } });
     }
     return waiting.length;
   },
 });
 
 /** Одно напоминание перед концом опроса, если автор его не выключил. */
-export const auto = internalMutation({
+export const auto = mutation({
   docs: "Напоминает не ответившим незадолго до конца опроса",
   db: { read: ["polls", "votes", "invites", "people"] },
-  calls: ["remind.ping"],
+  scheduler: { bot: ["remind.ping"] },
   args: { id: v.id("polls") },
   handler: async (ctx, { id }): Promise<void> => {
     const poll = await ctx.db.get("polls", id);
@@ -49,16 +49,16 @@ export const auto = internalMutation({
     const waiting = await waitingFor(ctx, poll);
     const content = reminder(poll.question, poll.closesAt);
     for (let i = 0; i < waiting.length; i += PORTION) {
-      await ctx.scheduler.runAfter(0, internal.remind.ping, { userIds: waiting.slice(i, i + PORTION), poll: id, content });
+      await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.remind.ping, args: { userIds: waiting.slice(i, i + PORTION), poll: id, content } });
     }
   },
 });
 
 /** Порция напоминаний. Одному написать не удалось, остальным сообщения придут. */
-export const ping = internalAction({
+export const ping = job({
   docs: "Пишет напоминание об опросе порции сотрудников. Если Пачка просит подождать, остаток отправляет позже",
   pachca: { bot: ["users:read", "messages:create"] },
-  calls: ["remind.forget", "remind.ping"],
+  calls: ["remind.forget"], scheduler: { bot: ["remind.ping"] },
   args: { userIds: v.array(v.string()), poll: v.id("polls"), content: v.string(), attempt: v.optional(v.number()) },
   handler: async (ctx, { userIds, poll, content, attempt = 1 }): Promise<void> => {
     for (const [i, userId] of userIds.entries()) {
@@ -76,7 +76,7 @@ export const ping = internalAction({
         if (e.status === 404) await ctx.runMutation(internal.remind.forget, { userId });
         if (e.status !== 429) continue;
         // Слишком часто: остаток порции отправим позже, не больше пяти попыток
-        if (attempt < 5) await ctx.scheduler.runAfter(PAUSE_MS * attempt, internal.remind.ping, { userIds: userIds.slice(i), poll, content, attempt: attempt + 1 });
+        if (attempt < 5) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: PAUSE_MS * attempt, handler: internal.remind.ping, args: { userIds: userIds.slice(i), poll, content, attempt: attempt + 1 } });
         return;
       }
     }
@@ -84,7 +84,7 @@ export const ping = internalAction({
 });
 
 /** Сотрудника удалили, приостановили или сделали гостем: голоса от него больше не ждём. */
-export const forget = internalMutation({
+export const forget = mutation({
   docs: "Убирает сотрудника из списка команды",
   db: { write: ["people"] },
   args: { userId: v.string() },
@@ -95,7 +95,7 @@ export const forget = internalMutation({
 });
 
 /** Итог автору, когда опрос закрылся по сроку. */
-export const report = internalAction({
+export const report = job({
   docs: "Пишет автору, чем закончился опрос",
   pachca: { bot: ["messages:create"] },
   args: { userId: v.string(), poll: v.id("polls"), content: v.string() },

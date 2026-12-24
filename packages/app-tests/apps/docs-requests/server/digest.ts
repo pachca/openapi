@@ -1,6 +1,6 @@
 import { PachcaError, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, internalQuery, type Ctx } from "../_generated/server";
+import { job as defineJob, mutation, query, type Ctx } from "../_generated/server";
 import { addDays, at, isWeekend, today } from "../shared/dates";
 
 const HOUR_OF_DIGEST = 10;
@@ -12,25 +12,25 @@ function nextMorning(): number {
   return at(day, HOUR_OF_DIGEST);
 }
 
-async function plan(ctx: Ctx<{ db: { write: ["digests"] }; calls: ["digest.tick"] }>, id: Id<"digests">): Promise<void> {
+async function plan(ctx: Ctx<{ db: { write: ["digests"] }; scheduler: { bot: ["digest.tick"] } }>, id: Id<"digests">): Promise<void> {
   // ставит следующий запуск и запоминает его номер
-  const job = await ctx.scheduler.runAt(nextMorning(), internal.digest.tick, { id });
+  const job = await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: nextMorning(), handler: internal.digest.tick, args: { id } });
   await ctx.db.patch("digests", id, { job });
 }
 
-export const tick = internalMutation({
+export const tick = mutation({
   docs: "Запуск сводки по расписанию: ставит следующий запуск, потом рассылку",
   db: { write: ["digests"] },
-  calls: ["digest.tick", "digest.post"],
+  scheduler: { bot: ["digest.tick", "digest.post"] },
   args: { id: v.id("digests") },
   handler: async (ctx, args): Promise<void> => {
     if (!(await ctx.db.get("digests", args.id))) return; // цепочку завели заново
     await plan(ctx, args.id); // сначала следующий запуск
-    await ctx.scheduler.runAfter(0, internal.digest.post, {}); // потом работа
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.digest.post, args: {} }); // потом работа
   },
 });
 
-export const post = internalAction({
+export const post = defineJob({
   docs: "Пишет каждому согласующему, сколько заявок ждёт его решения",
   pachca: { bot: ["messages:create"] },
   calls: ["digest.waiting"],
@@ -59,14 +59,14 @@ export const post = internalAction({
  * Утренняя сводка идёт всегда, переключателя нет. Цепочку запускает первая заявка, а если запуск уже стоит в очереди, второй
  * цепочки не появится.
  */
-export async function keepDigest(ctx: Ctx<{ db: { read: ["_scheduled"]; write: ["digests"] }; calls: ["digest.tick"] }>): Promise<void> {
+export async function keepDigest(ctx: Ctx<{ db: { read: ["_scheduled"]; write: ["digests"] }; scheduler: { bot: ["digest.tick"] } }>): Promise<void> {
   const digest = await ctx.db.query("digests").first();
-  const job = digest?.job ? await ctx.db.get("_scheduled", digest.job) : null;
+  const job = digest?.job ? await ctx.db.query("_scheduled").withIndex("by_schedule", (q) => q.eq("scheduleId", digest.job!)).first() : null;
   if (job?.state === "pending") return;
   await plan(ctx, digest?._id ?? (await ctx.db.insert("digests", {})));
 }
 
-export const waiting = internalQuery({
+export const waiting = query({
   docs: "Сколько заявок ждёт решения у каждого согласующего",
   db: { read: ["approvals"] },
   args: {},

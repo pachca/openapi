@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { useJobStatus, useMutation, type JobId } from "@pachca/app-react";
+import { useJobStatus, useQuery, useMutation } from "@pachca/app-react";
 import type { Id } from "@pachca/app-sdk";
 import { Button, Stack, Text } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 
 export function Tell({ id }: { id: Id<"bookings"> }) {
   const send = useMutation(api.announce.send);
-  const [job, setJob] = useState<JobId>();
-  const status = useJobStatus(job);
+  const [job, setJob] = useState<string>();
+  const run = useQuery(api.announce.run, job ? { schedule: job } : "skip");
+  const status = useJobStatus(run ?? undefined);
 
   // Отказ мутации покажет кнопка, ошибку задания экран показывает сам
   return (

@@ -1,5 +1,5 @@
 import { AppError, v } from "@pachca/app-sdk/server";
-import { action, internalAction, job } from "../_generated/server";
+import { action, job } from "../_generated/server";
 
 export const search = action({
   docs: "Ищет товары в каталоге поставщика, до 20 штук",
@@ -33,7 +33,7 @@ export const ask = job({
   },
 });
 
-export const order = internalAction({
+export const order = job({
   docs: "Отправляет заказ поставщику",
   fetch: ["api.example.com"],
   args: { title: v.string() },

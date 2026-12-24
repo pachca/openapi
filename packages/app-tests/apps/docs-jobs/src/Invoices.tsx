@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useJobStatus, useMutation, useQuery } from "@pachca/app-react";
-import type { Id, JobId } from "@pachca/app-sdk";
+import type { Id } from "@pachca/app-sdk";
 import { Button, List, ListItem, Row, Text } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 
@@ -17,8 +17,9 @@ export function Invoices() {
 
 export function Pay({ invoice }: { invoice: Id<"invoices"> }) {
   const pay = useMutation(api.invoices.pay);
-  const [job, setJob] = useState<JobId>();
-  const status = useJobStatus(job);
+  const [job, setJob] = useState<string>();
+  const run = useQuery(api.invoices.run, job ? { schedule: job } : "skip");
+  const status = useJobStatus(run ?? undefined);
   // Отказ мутации, например не администратору, кнопка покажет уведомлением
   return (
     <Row>

@@ -1,6 +1,6 @@
 import { AppError, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalMutation, internalQuery, mutation, query } from "../_generated/server";
+import { mutation, query } from "../_generated/server";
 import { employee } from "./lib/access";
 import { membersOf } from "./people";
 import { current } from "./shifts";
@@ -43,7 +43,7 @@ export const call = mutation({
   docs: "Зовёт дежурного команды, чьё дежурство идёт сейчас: бот пишет ему в личные сообщения, а через 15 минут без ответа зовёт резервного",
   callers: { ui: true },
   db: { read: ["shifts"], write: ["calls"] },
-  calls: ["notify.page", "calls.escalate"],
+  scheduler: { bot: ["notify.page", "calls.escalate"] },
   args: { team: v.id("teams"), reason: v.string() },
   handler: async (ctx, { team, reason }): Promise<Id<"calls">> => {
     const me = employee(ctx.actor);
@@ -53,17 +53,17 @@ export const call = mutation({
     if (!shift) throw new AppError("Сейчас в команде никто не дежурит", { code: "no_duty", status: 409 });
     if (shift.userId === me.id) throw new AppError("Сейчас дежурите вы", { code: "own", status: 409 });
     const id = await ctx.db.insert("calls", { team, by: me.id, reason: text, duty: shift.userId, backup: shift.backup, state: "waiting" });
-    await ctx.scheduler.runAfter(0, internal.notify.page, { id, backup: false });
-    await ctx.db.patch("calls", id, { job: await ctx.scheduler.runAfter(WAIT_MS, internal.calls.escalate, { id }) });
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.notify.page, args: { id, backup: false } });
+    await ctx.db.patch("calls", id, { job: await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: WAIT_MS, handler: internal.calls.escalate, args: { id } }) });
     return id;
   },
 });
 
 /** Дежурный молчит: вызов уходит резервному, а тот, кто позвал, узнаёт об этом. */
-export const escalate = internalMutation({
+export const escalate = mutation({
   docs: "Передаёт вызов резервному, если дежурный не ответил за 15 минут",
   db: { write: ["calls"], read: ["people"] },
-  calls: ["notify.page", "notify.tell"],
+  scheduler: { bot: ["notify.page", "notify.tell"] },
   args: { id: v.id("calls") },
   handler: async (ctx, { id }): Promise<void> => {
     const call = await ctx.db.get("calls", id);
@@ -71,17 +71,17 @@ export const escalate = internalMutation({
     await ctx.db.patch("calls", id, { state: "escalated", escalatedAt: Date.now(), job: null });
     const names = await membersOf(ctx, [call.duty, ...(call.backup ? [call.backup] : [])]);
     const silent = `${names.get(call.duty)!.name} молчит 15 минут.`;
-    if (call.backup) await ctx.scheduler.runAfter(0, internal.notify.page, { id, backup: true });
+    if (call.backup) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.notify.page, args: { id, backup: true } });
     const content = call.backup ? `${silent} Вызов ушёл резервному: ${names.get(call.backup)!.name}.` : `${silent} Резервного у дежурства нет, позвоните коллегам сами.`;
-    await ctx.scheduler.runAfter(0, internal.notify.tell, { userId: call.by, content });
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.notify.tell, args: { userId: call.by, content } });
   },
 });
 
 /** Нажали «Беру». Брать может дежурный, а после передачи и резервный: кто первый, тот и отвечает. */
-export const take = internalMutation({
+export const take = mutation({
   docs: "Записывает, кто взял вызов, и сообщает тому, кто звал",
   db: { write: ["calls"], read: ["people"] },
-  calls: ["calls.escalate", "notify.tell"], // отменяет передачу резервному
+  scheduler: { bot: ["notify.tell"] }, // отменяет передачу резервному
   args: { id: v.id("calls"), userId: v.string() },
   handler: async (ctx, { id, userId }): Promise<{ outcome: "taken" | "late" | "foreign"; name?: string }> => {
     const call = await ctx.db.get("calls", id);
@@ -91,12 +91,12 @@ export const take = internalMutation({
     if (call.job) await ctx.scheduler.cancel(call.job);
     await ctx.db.patch("calls", id, { state: "taken", takenBy: userId, takenAt: Date.now(), job: null });
     const name = (await membersOf(ctx, [userId])).get(userId)!.name;
-    await ctx.scheduler.runAfter(0, internal.notify.tell, { userId: call.by, content: `Вызов принят, отвечает ${name}` });
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.notify.tell, args: { userId: call.by, content: `Вызов принят, отвечает ${name}` } });
     return { outcome: "taken", name };
   },
 });
 
-export const byId = internalQuery({
+export const byId = query({
   docs: "Вызов с названием команды и именами: для сообщения бота",
   db: { read: ["calls", "teams", "people"] },
   args: { id: v.id("calls") },

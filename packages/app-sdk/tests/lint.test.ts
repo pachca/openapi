@@ -3,13 +3,13 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { lintSources, scheduledActorWarnings, usageWarnings } from '../src/build/lint.ts';
+import { lintSources, usageWarnings } from '../src/build/lint.ts';
 import type { BuiltConnector, BuiltFunction } from '../src/app.ts';
 
 const root = fileURLToPath(new URL('./.lint/', import.meta.url));
 let n = 0;
 
-const HEAD = 'import { audience, connection, connector, v } from "@pachca/app-sdk/server";\nimport { api, internal } from "../_generated/api";\nimport { query, mutation, action, internalAction, webhook, type Ctx } from "../_generated/server";\n';
+const HEAD = 'import { audience, connection, connector, v } from "@pachca/app-sdk/server";\nimport { api, internal } from "../_generated/api"; import { crmApp as crm } from "../_generated/apps";\nimport { query, mutation, action, job, webhook, type Ctx } from "../_generated/server";\n';
 
 /** Линтер на server/m.ts с шапкой импортов и другими файлами приложения (`other`: путь → код). */
 async function lint(code: string, head = HEAD, other: Record<string, string> = {}) {
@@ -40,7 +40,7 @@ describe('отклоняет', () => {
     ['вычисляемая сторона', 'export const a = action({ docs: "x", args: { s: v.string() }, handler: async (ctx, a) => ctx.pachca[a.s as "bot"] });', /вычисляемый доступ/],
     ['таблица из переменной', 'export const q = query({ docs: "x", db: { read: ["notes"] }, args: { t: v.string() }, handler: async (ctx, a) => ctx.db.query(a.t as "notes").collect() });', /таблица в ctx\.db\.query только строкой/],
     ['ссылка из переменной', 'const r = internal.m.q;\nexport const a = action({ docs: "x", calls: ["m.q"], args: {}, handler: async (ctx) => ctx.runQuery(r, {}) });', /ссылка в ctx\.runQuery только как есть/],
-    ['ссылка в планировщик из переменной', 'export const m = mutation({ docs: "x", calls: ["m.a"], args: { r: v.string() }, handler: async (ctx, a) => ctx.scheduler.runAfter(0, a.r as never, {}) });', /ctx\.scheduler\.runAfter только как есть/],
+    ['ссылка в планировщик из переменной', 'export const m = mutation({ docs: "x", calls: ["m.a"], args: { r: v.string() }, handler: async (ctx, a) => ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: a.r as never, args: {} }) });', /ctx\.scheduler\.create: укажите handler/],
     ['ctx деструктурирован', 'export const q = query({ docs: "x", db: { read: ["notes"] }, args: {}, handler: async ({ db }) => db.query("notes").collect() });', /без деструктуризации/],
     ['ctx в переменную', 'export const q = query({ docs: "x", args: {}, handler: async (ctx) => { const c = ctx; return c; } });', /используйте как ctx\.db/],
     ['ctx as any', 'export const q = query({ docs: "x", args: {}, handler: async (ctx) => (ctx as any).db.query("other") });', /используйте как ctx\.db/],
@@ -55,6 +55,14 @@ describe('отклоняет', () => {
     ['ссылка из _generated в audiences', 'export const q = query({ docs: "x", callers: { ui: true }, audiences: [api], args: {}, handler: async () => 1 });', /audiences это список аудиторий/],
     ['описание аудитории не литералом', 'const d = "x";\nexport const p = audience({ name: "П", docs: d });', /audience\(\{ name, docs \}\) только литералом/],
     ['аудитория не экспортом', 'export const all = [audience({ name: "П", docs: "x" })];', /аудиторию объявляйте экспортом/],
+    ['другие приложения из переменной', 'const m = { metabase: { user: ["reports.sql"] } } as const;\nexport const a = action({ docs: "x", apps: m, args: {}, handler: async () => 1 });', /apps только литералом/],
+    ['имя другого приложения из аргумента', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: { n: v.string() }, handler: async (ctx, a) => ctx.apps({ kind: "app", name: a.n as "crm" }).user.deals.list({}) });', /server\/m\.ts:4:.*ctx\.apps вызывайте одним выражением до функции/],
+    ['другое приложение в переменной', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => { const c = ctx.apps(crm); return c.user.deals.list({}); } });', /ctx\.apps вызывайте одним выражением/],
+    ['модуль другого приложения в переменной', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => { const { deals } = ctx.apps(crm).user; return deals.list({}); } });', /ctx\.apps вызывайте одним выражением/],
+    ['функция другого приложения вычислена', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: { f: v.string() }, handler: async (ctx, a) => ctx.apps(crm).user.deals[a.f as "list"]({}) });', /ctx\.apps вызывайте одним выражением/],
+    ['ctx.apps значением', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => { const apps = ctx.apps; return apps(crm).user.deals.list({}); } });', /ctx\.apps вызывайте одним выражением/],
+    ['другое приложение строкой', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => ctx.apps("crm" as never).user.deals.list({}) });', /приложение это переменная из _generated\/apps: ctx\.apps\(metabaseApp\)/],
+    ['другое приложение не из _generated/apps', 'const sales = { kind: "app", name: "crm" } as const;\nexport const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => ctx.apps(sales).user.deals.list({}) });', /приложение это переменная из _generated\/apps/],
     ['импорт SDK в fetch', 'export const a = action({ docs: "x", callers: { ui: true }, fetch: [v], args: {}, handler: async () => 1 });', /fetch это список хостов/],
   ];
   test.each(bad)('%s', async (_, code, re) => {
@@ -100,16 +108,17 @@ describe('принимает', () => {
   const ok: [string, string][] = [
     ['обычная функция', 'export const q = query({ docs: "x", callers: { ui: true }, db: { read: ["notes"] }, args: {}, handler: async (ctx) => ctx.db.query("notes").withIndex("by", (q) => q.eq("a", 1)).collect() });'],
     ['as const в объявлении', 'export const q = query({ docs: "x", callers: { ui: true } as const, db: { read: ["notes"] } as const, args: {}, handler: async (ctx) => ctx.db.get("notes", 1 as never) });'],
-    ['подключение и хост', 'export const mail = connection({ host: "api.mail.example", secret: "MAIL_KEY", header: "Authorization", prefix: "Bearer " });\nexport const a = internalAction({ docs: "x", fetch: [mail, "cdn.example.com"], args: {}, handler: async (ctx) => { await ctx.fetch("https://api.mail.example/send"); await ctx.fetch(`https://cdn.example.com/${1}`); } });'],
+    ['подключение и хост', 'export const mail = connection({ host: "api.mail.example", secret: "MAIL_KEY", header: "Authorization", prefix: "Bearer " });\nexport const a = job({ docs: "x", fetch: [mail, "cdn.example.com"], args: {}, handler: async (ctx) => { await ctx.fetch("https://api.mail.example/send"); await ctx.fetch(`https://cdn.example.com/${1}`); } });'],
     ['коннектор и хост', 'export const sentry = connector({ name: "sentry", hosts: ["sentry.example.com"], scopes: ["org:read"] });\nexport const a = action({ docs: "x", fetch: [sentry, "cdn.example.com"], args: {}, handler: async (ctx) => { await ctx.fetch("https://sentry.example.com/api/0/projects/"); await ctx.fetch("https://cdn.example.com/a.png"); } });'],
     ['ctx хелперу целиком', 'async function load(c: Ctx<{ db: { read: ["notes"] } }>) { return c.db.query("notes").collect(); }\nexport const q = query({ docs: "x", db: { read: ["notes"] }, args: {}, handler: async (ctx) => load(ctx) });'],
     ['вебхук с подписью', 'export const orders = webhook({ docs: "x", signature: { from: "custom", secret: "S", header: "X-Signature", value: "{hex}" }, id: { json: "data.id" }, calls: ["m.save"], handler: async (ctx, req) => ctx.runMutation(internal.m.save, { body: req.body }) });'],
-    ['выбор из двух ссылок', 'export const m = mutation({ docs: "x", callers: { ui: true }, calls: ["m.a", "m.b"], args: { f: v.boolean() }, handler: async (ctx, a) => { await ctx.scheduler.runAfter(0, a.f ? internal.m.a : internal.m.b, {}); } });'],
+    ['выбор из двух ссылок', 'export const m = mutation({ docs: "x", callers: { ui: true }, scheduler: { bot: ["m.a", "m.b"] }, args: { f: v.boolean() }, handler: async (ctx, a) => { await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: a.f ? internal.m.a : internal.m.b, args: {} }); } });'],
+    ['функция другого приложения одним выражением', 'export const a = action({ docs: "x", callers: { ui: true }, apps: { crm: { user: ["deals.list"], bot: ["deals.sync"] } }, args: {}, handler: async (ctx) => { await ctx.apps(crm).bot.deals.sync({ day: "2026-12-02" }, { idempotencyKey: "k" }); return ctx.apps(crm).user.deals.list({}); } });'],
     // ctx хелперу без типа Ctx<…> линтер не проверяет: его цель меньше ошибок, а не безопасность. Обращение хелпера
     // к необъявленному отклонит обёртка ctx в сборке (undeclared), а предупреждений о лишнем у функции нет (escaped)
     ['ctx хелперу без типа', 'function h(c: any) { return c.db.query("other").collect(); }\nexport const q = query({ docs: "x", callers: { ui: true }, db: { read: ["notes"] }, args: {}, handler: async (ctx) => h(ctx) });'],
 
-    ['ссылки api и internal', 'export const a = action({ docs: "x", callers: { ui: true }, calls: ["m.q", "m.m"], args: {}, handler: async (ctx) => { await ctx.runQuery(api.m.q, {}); await ctx.scheduler.runAfter(0, internal.m.m, {}); } });'],
+    ['ссылки api и internal', 'export const a = action({ docs: "x", callers: { ui: true }, calls: ["m.q"], scheduler: { bot: ["m.m"] }, args: {}, handler: async (ctx) => { await ctx.runQuery(api.m.q, {}); await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.m.m, args: {} }); } });'],
   ];
   test.each(ok)('%s', async (_, code) => {
     expect((await lint(code)).problems).toEqual([]);
@@ -159,7 +168,7 @@ describe('предупреждает о лишнем в объявлении', (
     expect(w).toEqual(['m.f: notes только читается: перенесите в db.read']);
   });
   test('выбор из двух ссылок: обе вызываются', async () => {
-    const w = await warn('export const f = mutation({ docs: "x", calls: ["m.a", "m.b"], args: { f: v.boolean() }, handler: async (ctx, a) => { await ctx.scheduler.runAfter(0, a.f ? internal.m.a : internal.m.b, {}); } });', { kind: 'mutation', calls: ['m.a', 'm.b'] });
+    const w = await warn('export const f = mutation({ docs: "x", scheduler: { bot: ["m.a", "m.b"] }, args: { f: v.boolean() }, handler: async (ctx, a) => { await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: a.f ? internal.m.a : internal.m.b, args: {} }); } });', { kind: 'mutation', scheduler: { bot: ["m.a", "m.b"] } });
     expect(w).toEqual([]);
   });
   test('ctx у хелпера: без предупреждений', async () => {
@@ -187,9 +196,27 @@ describe('предупреждает о лишнем в объявлении', (
     );
     expect(w).toEqual([]);
   });
-  test('scheduler.runAt считается использованием calls', async () => {
-    const w = await warn('export const f = mutation({ docs: "x", calls: ["m.a"], args: {}, handler: async (ctx) => { await ctx.scheduler.runAt(0, internal.m.a, {}); } });', { kind: 'mutation', calls: ['m.a'] });
+  test('scheduler.create учитывает scheduler.bot', async () => {
+    const w = await warn('export const f = mutation({ docs: "x", scheduler: { bot: ["m.a"] }, args: {}, handler: async (ctx) => { await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: 0, handler: internal.m.a, args: {} }); } });', { kind: 'mutation', scheduler: { bot: ["m.a"] } });
     expect(w).toEqual([]);
+  });
+  test('функции других приложений: по имени, стороне и функции', async () => {
+    const apps = { crm: { user: ['deals.list', 'deals.drop'], bot: ['deals.list'] } };
+    const code = 'export const f = action({ docs: "x", apps: { crm: { user: ["deals.list", "deals.drop"], bot: ["deals.list"] } }, args: {}, handler: async (ctx) => (await ctx.apps(crm).user.deals.list({})).length });';
+    expect(await warn(code, { kind: 'action', apps })).toEqual([
+      'm.f: apps.crm.user deals.drop объявлено, но не используется: уберите из объявления',
+      'm.f: apps.crm.bot deals.list объявлено, но не используется: уберите из объявления',
+    ]);
+  });
+  test('приложение под другим именем в файле: считается по имени привязки', async () => {
+    const code = `import { crm as sales } from "../_generated/apps";
+export const f = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => ctx.apps(sales).user.deals.list({}) });`;
+    expect(await warn(code, { kind: 'action', apps: { crm: { user: ['deals.list'] } } })).toEqual([]);
+  });
+  test('функции других приложений в хелпере с типом Ctx', async () => {
+    const code = `const deals = (ctx: Ctx<{ apps: { crm: { user: ["deals.list"] } } }>) => ctx.apps(crm).user.deals.list({});
+export const f = action({ docs: "x", apps: { crm: { user: ["deals.list", "deals.drop"] } }, args: {}, handler: async (ctx) => deals(ctx) });`;
+    expect(await warn(code, { kind: 'action', apps: { crm: { user: ['deals.list', 'deals.drop'] } } })).toEqual(['m.f: apps.crm.user deals.drop объявлено, но не используется: уберите из объявления']);
   });
   test('адрес не виден из кода: о хостах не предупреждает', async () => {
     const w = await warn('export const f = action({ docs: "x", fetch: ["a.example.com"], args: { u: v.string() }, handler: async (ctx, a) => ctx.fetch(a.u as never) });', { kind: 'action', fetch: ['a.example.com'] });
@@ -220,33 +247,6 @@ describe('функции кнопок виджета', () => {
   });
   test('действие от имени сотрудника в кнопке это не постановка в очередь', async () => {
     const { usage } = await lint(widget(`[${button('api.m.add')}]`), head);
-    expect(scheduledActorWarnings(usage, { 'm.f': { kind: 'widget', calls }, 'm.add': { kind: 'action', pachca: { user: ['chats:read'] } } })).toEqual([]);
-  });
-});
-
-describe('предупреждает о сотруднике в планировщике', () => {
-  const connectors: Record<string, BuiltConnector> = { sentry: { hosts: ['sentry.example.com', 'api.sentry.example.com'] } };
-  const plan = (call: string) => `export const f = mutation({ docs: "x", calls: ["m.a", "m.b"], args: { f: v.boolean() }, handler: async (ctx, a) => { ${call} } });`;
-  const warn = async (code: string, a: BuiltFunction, b: BuiltFunction = { kind: 'internalAction' }) =>
-    scheduledActorWarnings((await lint(code)).usage, { 'm.f': { kind: 'mutation', calls: ['m.a', 'm.b'] }, 'm.a': a, 'm.b': b }, connectors);
-  const after = plan('await ctx.scheduler.runAfter(0, api.m.a, {});');
-
-  test('коннектор и pachca.user', async () => {
-    expect(await warn(after, { kind: 'action', pachca: { user: ['chats:read'] }, fetch: ['sentry.example.com', 'api.sentry.example.com'] })).toEqual([
-      'm.f: ставит в очередь m.a, а ей нужен сотрудник (pachca.user, коннектор sentry): в задании его нет, такие запросы откажут',
-    ]);
-  });
-  test('runAt и выбор из двух ссылок', async () => {
-    const w = await warn(plan('await ctx.scheduler.runAt(0, a.f ? api.m.a : internal.m.b, {});'), { kind: 'action', pachca: { user: ['chats:read'] } });
-    expect(w).toHaveLength(1);
-    expect(w[0]).toContain('m.a, а ей нужен сотрудник (pachca.user)');
-  });
-  test('постановка в хелпере с типом Ctx', async () => {
-    const code = `const later = (ctx: Ctx<{ calls: ["m.a"] }>) => ctx.scheduler.runAfter(0, api.m.a, {});\n${plan('await later(ctx);')}`;
-    expect(await warn(code, { kind: 'action', fetch: ['sentry.example.com'] })).toHaveLength(1);
-  });
-  test('действие без сотрудника и одна отмена задания: без предупреждений', async () => {
-    expect(await warn(after, { kind: 'action', pachca: { bot: ['messages:create'] }, fetch: ['cdn.example.com'] })).toEqual([]);
-    expect(await warn(plan('await ctx.scheduler.cancel("1" as never);'), { kind: 'action', fetch: ['sentry.example.com'] })).toEqual([]);
+    expect(usageWarnings(usage, { 'm.f': { kind: 'widget', calls: ['m.add'] }, 'm.add': { kind: 'action', pachca: { user: ['chats:read'] } } })).toEqual([]);
   });
 });

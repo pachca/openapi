@@ -1,4 +1,6 @@
+import type { PachcaDecl, ScheduleDecl } from "./rights.js";
 import table from "./generated/ops.json" with { type: "json" };
+import { appsOf, type AppsTransport } from "./apps.js";
 import { PachcaError, type PachcaDownload, type PachcaFileInput, type PachcaFileMethods } from "./pachca.js";
 
 /** Строка таблицы методов (`@pachca/generator --lang apps`). */
@@ -160,13 +162,16 @@ interface Declared {
   kind?: string;
   db?: { read?: readonly string[]; write?: readonly string[] };
   files?: "read" | "write";
-  pachca?: { bot?: readonly string[]; user?: readonly string[] };
+  pachca?: PachcaDecl;
+  scheduler?: ScheduleDecl;
+  apps?: Readonly<Record<string, { user?: readonly string[]; bot?: readonly string[] }>>;
   fetch?: readonly (string | { host: string } | { hosts: readonly string[] })[];
   calls?: readonly string[];
 }
 type Ref = { _name?: unknown };
 type RawCtx = Record<string, any> & {
-  pachca?: { bot: PachcaTransport; user: PachcaTransport };
+  pachca?: { as?(name: string): PachcaTransport; bot: PachcaTransport; user: PachcaTransport };
+  apps?: AppsTransport;
   actor?: unknown;
 };
 type Def = Declared & { kind: string; handler(ctx: RawCtx, args: unknown): unknown };
@@ -189,9 +194,11 @@ function fetchHost(url: string): string | null {
 
 const hostsOf = (fetch: Declared["fetch"]) => (fetch ?? []).flatMap((f) => (typeof f === "string" ? [f] : "hosts" in f ? f.hosts : [f.host]));
 
-const QUERY_KINDS = new Set(["query", "internalQuery"]);
+const QUERY_KINDS = new Set(["query"]);
 /** Виды, которые вызывают запросы и мутации напрямую (`ctx.runQuery`, `ctx.runMutation`): мутация только ставит в очередь. */
-const RUN_KINDS = new Set(["action", "internalAction", "job", "webhook", "pachcaEvent", "widget"]);
+const RUN_KINDS = new Set(["action", "job", "webhook", "pachcaEvent", "widget"]);
+/** Виды, которые вызывают функции других приложений (`ctx.apps`): как `RUN_KINDS`, кроме виджета. */
+const APPS_KINDS = new Set(["action", "job", "webhook", "pachcaEvent"]);
 
 /**
  * `ctx` функции по её объявлениям: только объявленные части, таблицы, функции из `calls`, хосты и скоупы. Обращение
@@ -242,17 +249,28 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
     if (!calls.has(n)) throw undeclared(name, `функции ${n || "без имени"}`, `calls: ["${n}"]`);
     return Object.freeze({ _name: n });
   };
-  // Планировщик платформа даёт мутациям и действиям: постановка и отмена только заданий функций из calls (чью функцию
-  // отменяет id, видно только платформе, она и отказывает)
+  if (def.kind === "job") ctx.job = raw.job;
   if (raw.scheduler && !QUERY_KINDS.has(def.kind ?? "")) {
     const s = raw.scheduler;
+    type Spec = { handler: Ref; as?: string };
+    const spec = (input: Spec, next = false) => {
+      const copy = { ...input };
+      const side = next ? "continue" : copy.as;
+      const handler = String(copy.handler?._name ?? "");
+      if ((next ? def.kind !== "job" : side !== "user" && side !== "bot") ||
+          !def.scheduler?.[side as keyof ScheduleDecl]?.includes(handler)) {
+        throw undeclared(name, `задания ${handler}`, `scheduler.${side}: ["${handler}"]`);
+      }
+      return { ...copy, handler };
+    };
     ctx.scheduler = {
-      runAfter: (ms: number, ref: unknown, a: unknown) => s.runAfter(ms, named(ref), a),
-      runAt: (at: number, ref: unknown, a: unknown) => s.runAt(at, named(ref), a),
-      cancel: (id: unknown) => {
-        if (!calls.size) throw undeclared(name, "отмены задания", "в calls функцию задания");
-        return s.cancel(id);
-      },
+      create: (input: Spec) => s.create(spec(input)),
+      update: (id: string, input: Spec) => s.update(id, spec(input)),
+      ...(def.kind === "job" ? { continue: (input: Spec) => s.continue(spec(input, true)) } : {}),
+      list: () => s.list(),
+      cancel: (id: string) => s.cancel(id),
+      pause: (id: string) => s.pause(id),
+      resume: (id: string) => s.resume(id),
     };
   }
   if (calls.size && RUN_KINDS.has(def.kind ?? "")) {
@@ -278,8 +296,16 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
     if (bot.length) Object.defineProperty(pachca, "bot", { enumerable: true, get: () => (sides.bot ??= pachcaClient(p.bot, "bot", bot, def.files)) });
     if (user.length)
       Object.defineProperty(pachca, "user", { enumerable: true, get: () => (sides.user ??= pachcaClient(p.user, "user", user, def.files)) });
-    if (bot.length || user.length) ctx.pachca = pachca;
+    if (def.pachca?.as) pachca.as = (ref: { name: string }) => {
+      const key = ref.name;
+      const rights = def.pachca?.as?.[key];
+      if (!Array.isArray(rights) || !p.as) throw undeclared(name, `бота ${key}`, `pachca.as.${key}`);
+      return pachcaClient(p.as(key), "bot", rights, def.files);
+    };
+    if (bot.length || user.length || def.pachca?.as) ctx.pachca = pachca;
   }
+  // Платформа без вызовов между приложениями функции не даёт: ctx.apps есть и там, отказывает сам вызов
+  if (def.apps && Object.keys(def.apps).length && APPS_KINDS.has(def.kind ?? "")) ctx.apps = appsOf(name, def.apps, raw.apps, undeclared);
   return ctx;
 }
 

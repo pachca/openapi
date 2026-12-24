@@ -1,6 +1,6 @@
 import { AppError, PachcaError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalAction } from "../_generated/server";
+import { action, job } from "../_generated/server";
 
 /** Последние сообщения чата от имени сотрудника: чужой чат он через приложение не прочитает. */
 export const recent = action({
@@ -25,10 +25,10 @@ export const recent = action({
 const PAUSE_MS = 60_000;
 
 /** Личное сообщение, которое никто не ждёт на экране: при 429 задание ставит себя ещё раз. */
-export const deliver = internalAction({
+export const deliver = job({
   docs: "Бот присылает сотруднику личное сообщение. Если Пачка просит подождать, повторяет до трёх раз",
   pachca: { bot: ["messages:create"] },
-  calls: ["messages.deliver"],
+  scheduler: { bot: ["messages.deliver"] },
   args: { userId: v.string(), text: v.string(), attempt: v.optional(v.number()) },
   handler: async (ctx, { userId, text, attempt = 1 }): Promise<void> => {
     try {
@@ -37,7 +37,7 @@ export const deliver = internalAction({
       });
     } catch (e) {
       if (!(e instanceof PachcaError) || e.status !== 429 || attempt >= 3) throw e;
-      await ctx.scheduler.runAfter(PAUSE_MS * attempt, internal.messages.deliver, { userId, text, attempt: attempt + 1 });
+      await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: PAUSE_MS * attempt, handler: internal.messages.deliver, args: { userId, text, attempt: attempt + 1 } });
     }
   },
 });

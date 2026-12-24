@@ -16,7 +16,7 @@ export default defineSchema({
     end: v.string(),
     title: v.string(),
     author: v.string(),
-    job: v.optional(v.id("_scheduled")), // напоминание за 10 минут до начала
+    job: v.optional(v.string()), // напоминание за 10 минут до начала
   })
     .index("by_room", ["room", "date"])
     .index("by_author", ["author", "date"]),

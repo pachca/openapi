@@ -1,5 +1,5 @@
 import { AppError, v, type Doc, type Id } from "@pachca/app-sdk/server";
-import { internalQuery, mutation, query, type Ctx } from "../_generated/server";
+import { query, mutation, type Ctx } from "../_generated/server";
 import type schema from "../schema";
 import { daysIn, isDate } from "../shared/dates";
 import { CUSTOM_EMOJI, LIMITS, MODES } from "../shared/requests";
@@ -176,7 +176,7 @@ export const create = mutation({
   docs: "Подаёт заявку: типовую по id типа или свою с названием и согласующими. Бот пишет тем, чьё решение нужно первым. Первая заявка запускает утреннюю сводку",
   callers: { ui: true, api: true },
   db: { read: ["types", "approvers", "people", "settings", "_scheduled"], write: ["requests", "approvals", "digests"] },
-  calls: ["notify.ask", "notify.close", "notify.result", "digest.tick"],
+  scheduler: { bot: ["notify.ask", "notify.close", "notify.result", "digest.tick"] },
   args: {
     type: v.optional(v.id("types")),
     title: v.optional(v.string()),
@@ -245,7 +245,7 @@ export const cancel = mutation({
   docs: "Отзывает свою заявку, пока по ней нет решения. Бот убирает кнопки у согласующих",
   callers: { ui: true },
   db: { write: ["requests", "approvals"] },
-  calls: ["notify.ask", "notify.close", "notify.result"],
+  scheduler: { bot: ["notify.ask", "notify.close", "notify.result"] },
   args: { id: v.id("requests") },
   handler: async (ctx, { id }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -256,7 +256,7 @@ export const cancel = mutation({
   },
 });
 
-export const byId = internalQuery({
+export const byId = query({
   docs: "Заявка с ходом согласования и именами: её читают сообщения бота",
   db: { read: ["requests", "approvals", "people"] },
   args: { id: v.id("requests") },

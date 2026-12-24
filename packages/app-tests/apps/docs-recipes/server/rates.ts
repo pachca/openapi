@@ -1,6 +1,6 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { api, internal } from "../_generated/api";
-import { action, internalMutation, query } from "../_generated/server";
+import { action, mutation, query } from "../_generated/server";
 import { requireEmployee } from "./lib/access";
 import { countUp, readTemp, writeTemp } from "./lib/temp";
 
@@ -41,20 +41,20 @@ export const refresh = action({
   },
 });
 
-export const save = internalMutation({
+export const save = mutation({
   docs: "Сохраняет курс валюты на час",
   db: { read: ["_scheduled"], write: ["temp", "sweeps"] },
-  calls: ["cleanup.sweep"],
+  scheduler: { bot: ["cleanup.sweep"] },
   args: { currency: v.string(), rate: v.number() },
   handler: async (ctx, { currency, rate }): Promise<void> => {
     await writeTemp(ctx, `rate:${currency}`, String(rate), Date.now() + HOUR);
   },
 });
 
-export const spend = internalMutation({
+export const spend = mutation({
   docs: "Засчитывает запрос к сервису курсов. false, если предел этого часа исчерпан",
   db: { read: ["_scheduled"], write: ["temp", "sweeps"] },
-  calls: ["cleanup.sweep"],
+  scheduler: { bot: ["cleanup.sweep"] },
   args: {},
   handler: async (ctx): Promise<boolean> => countUp(ctx, "rates:requests", HOURLY_LIMIT, HOUR),
 });

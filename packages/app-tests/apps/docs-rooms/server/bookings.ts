@@ -1,6 +1,6 @@
 import { AppError, v, type Actor, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalQuery, mutation, query, type Ctx } from "../_generated/server";
+import { query, mutation, type Ctx } from "../_generated/server";
 import { addDays, isDate } from "../shared/dates";
 import { isTime, minutes, overlaps, startsAt, todayIn } from "../shared/time";
 import { LIMITS } from "../shared/rooms";
@@ -53,8 +53,8 @@ async function check(ctx: Read, author: string, draft: Draft, except?: Id<"booki
 }
 
 /** Ставит напоминание за 10 минут до начала. Если до начала меньше, бот не пишет: встреча вот-вот. */
-async function remindAt(ctx: Ctx<{ db: { write: ["bookings"] }; calls: ["remind.send"] }>, id: Id<"bookings">, at: number) {
-  const job = at - REMIND_MS > Date.now() ? await ctx.scheduler.runAt(at - REMIND_MS, internal.remind.send, { id }) : undefined;
+async function remindAt(ctx: Ctx<{ db: { write: ["bookings"] }; scheduler: { bot: ["remind.send"] } }>, id: Id<"bookings">, at: number) {
+  const job = at - REMIND_MS > Date.now() ? await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: at - REMIND_MS, handler: internal.remind.send, args: { id } }) : undefined;
   await ctx.db.patch("bookings", id, { job: job ?? null });
 }
 
@@ -162,7 +162,7 @@ export const add = mutation({
   docs: "Бронирует переговорку, если она свободна и все поместятся, и ставит напоминание за 10 минут до начала",
   callers: { ui: true },
   db: { write: ["bookings", "guests"], read: ["offices", "rooms"] },
-  calls: ["remind.send"],
+  scheduler: { bot: ["remind.send"] },
   args: draft,
   returns: v.id("bookings"),
   handler: async (ctx, args): Promise<Id<"bookings">> => {
@@ -180,7 +180,8 @@ export const update = mutation({
   docs: "Меняет тему, переговорку, время и участников брони и переносит напоминание",
   callers: { ui: true },
   db: { write: ["bookings", "guests"], read: ["offices", "rooms"] },
-  calls: ["remind.send"],
+
+  scheduler: { bot: ["remind.send"] },
   args: { id: v.id("bookings"), ...draft },
   handler: async (ctx, { id, ...args }): Promise<void> => {
     const actor = employee(ctx.actor);
@@ -206,7 +207,7 @@ export const cancel = mutation({
   docs: "Отменяет бронь и её напоминание",
   callers: { ui: true },
   db: { write: ["bookings", "guests"] },
-  calls: ["remind.send"],
+
   args: { id: v.id("bookings") },
   handler: async (ctx, { id }): Promise<void> => {
     const actor = employee(ctx.actor);
@@ -220,7 +221,7 @@ export const cancel = mutation({
 });
 
 /** Для напоминания: тема, переговорка, время и кому писать. */
-export const byId = internalQuery({
+export const byId = query({
   docs: "Бронь для напоминания: тема, переговорка, время, автор и участники",
   db: { read: ["rooms", "bookings", "guests"] },
   args: { id: v.id("bookings") },

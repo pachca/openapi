@@ -2,7 +2,7 @@ import type { Ctx } from "../../_generated/server";
 import { ensureSweep } from "./sweep";
 
 /** Права функции, которая пишет временные значения. */
-type Writer = Ctx<{ db: { read: ["_scheduled"]; write: ["temp", "sweeps"] }; calls: ["cleanup.sweep"] }>;
+type Writer = Ctx<{ db: { read: ["_scheduled"]; write: ["temp", "sweeps"] }; scheduler: { bot: ["cleanup.sweep"] } }>;
 
 /** Значение по ключу или null, если его нет или срок вышел. */
 export async function readTemp(ctx: Ctx<{ db: { read: ["temp"] } }>, key: string): Promise<string | null> {

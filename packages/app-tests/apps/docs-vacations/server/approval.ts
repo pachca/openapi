@@ -1,19 +1,17 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, internalQuery, mutation } from "../_generated/server";
+import { job, query, mutation } from "../_generated/server";
 import { VACATION_HEIGHT } from "../shared/card";
-import { MOSCOW } from "../shared/calendar";
 import { daysIn } from "../shared/dates";
 import { daysName, periodName } from "../shared/text";
 import { employee } from "./lib/access";
 import { membersOf } from "./people";
-import { plan } from "./statuses";
 
 export const decide = mutation({
   docs: "Согласует или отклоняет отпуск. Решает согласующий, которого назначил администратор",
   callers: { ui: true },
   db: { write: ["vacations"] },
-  calls: ["statuses.put", "approval.result"],
+  scheduler: { bot: ["approval.result"] },
   args: { id: v.id("vacations"), approve: v.boolean(), reason: v.optional(v.string()) },
   handler: async (ctx, { id, approve, reason }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -24,15 +22,14 @@ export const decide = mutation({
     if (vacation.state !== "pending") throw new AppError("Решение по этому отпуску уже принято", { code: "closed", status: 409 });
     if (approve) {
       await ctx.db.patch("vacations", id, { state: null });
-      await plan(ctx, id, vacation.from, vacation.offset ?? MOSCOW);
     } else {
       await ctx.db.patch("vacations", id, { state: "rejected", reason: reason?.trim().slice(0, 500) || null });
     }
-    await ctx.scheduler.runAfter(0, internal.approval.result, { id });
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.approval.result, args: { id } });
   },
 });
 
-export const find = internalQuery({
+export const find = query({
   docs: "Отпуск с именем сотрудника для сообщений бота",
   db: { read: ["vacations", "people"] },
   args: { id: v.id("vacations") },
@@ -46,7 +43,7 @@ export const find = internalQuery({
 /** Отпуск одной строкой: «3–11 января, 9 дней». */
 const period = (x: { from: string; to: string }) => `${periodName(x.from, x.to)}, ${daysName(daysIn(x.from, x.to))}`;
 
-export const ask = internalAction({
+export const ask = job({
   docs: "Пишет согласующему об отпуске с виджетом, в котором его согласуют",
   pachca: { bot: ["messages:create"] },
   calls: ["approval.find"],
@@ -68,7 +65,7 @@ export const ask = internalAction({
   },
 });
 
-export const result = internalAction({
+export const result = job({
   docs: "Сообщает сотруднику, согласовали ли его отпуск, а об отказе пишет причину",
   pachca: { bot: ["messages:create"] },
   calls: ["approval.find"],

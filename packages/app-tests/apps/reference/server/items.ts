@@ -1,6 +1,6 @@
 import { AppError, audience, connection, connector, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalAction, internalMutation, internalQuery, job, mutation, pachcaEvent, query, webhook } from "../_generated/server";
+import { action, job, mutation, query, pachcaEvent, webhook } from "../_generated/server";
 export const editors = audience({ name: "Редакторы списков", docs: "Кто добавляет пункты в списки" });
 const api = connection({ host: "api.example.com", secret: "API_KEY", header: "Authorization", prefix: "Bearer " });
 const tracker = connector({ name: "tracker", hosts: ["tracker.example.com", "api.tracker.example.com"], scopes: ["issues:read", "projects:read"] });
@@ -75,26 +75,26 @@ export const share = action({
   docs: "Пишет в чат число пунктов от бота и отмечает это заданием",
   callers: { ui: true },
   pachca: { bot: ["messages:create"], user: ["chats:read"] },
-  calls: ["items.count", "items.tick"],
+  calls: ["items.count"], scheduler: { bot: ["items.tick"] },
   args: { chat: v.number() },
   returns: v.number(),
   handler: async (ctx, args) => {
     const n: number = await ctx.runQuery(internal.items.count, {});
     const chats = await ctx.pachca.user.chats.listChats({ query: { limit: 1 } });
     await ctx.pachca.bot.messages.createMessage({ body: { message: { entityId: args.chat, content: `Пунктов: ${n}` } } });
-    await ctx.scheduler.runAfter(0, internal.items.tick, { n });
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.items.tick, args: { n } });
     return chats.data.length;
   },
 });
 
-export const count = internalQuery({
+export const count = query({
   docs: "Число пунктов",
   db: { read: ["items"] },
   args: {},
   handler: async (ctx) => (await ctx.db.query("items").collect()).length,
 });
 
-export const mark = internalMutation({
+export const mark = mutation({
   docs: "Пункт из вебхука или задания",
   db: { write: ["lists", "items"] },
   args: { text: v.string() },
@@ -104,7 +104,7 @@ export const mark = internalMutation({
   },
 });
 
-export const tick = internalAction({
+export const tick = job({
   docs: "Отметка по расписанию",
   calls: ["items.mark"],
   args: { n: v.number() },

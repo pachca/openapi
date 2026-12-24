@@ -22,5 +22,5 @@ export default defineSchema({
   comments: defineTable({ deal: v.ref("deals"), author: v.string(), text: v.string() }).index("by_deal", ["deal"]),
   // Кто и когда менял этап, сумму и ответственного
   history: defineTable({ deal: v.ref("deals"), author: v.string(), field: v.string(), from: v.optional(v.string()), to: v.optional(v.string()) }).index("by_deal", ["deal"]),
-  digests: defineTable({ job: v.optional(v.id("_scheduled")) }), // цепочка утренних напоминаний: её запускает первая сделка
+  digests: defineTable({ job: v.optional(v.string()) }), // цепочка утренних напоминаний: её запускает первая сделка
 });

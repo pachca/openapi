@@ -1,14 +1,16 @@
+import type { PachcaDecl, ScheduleDecl } from "./rights.js";
 import { isIP } from "node:net";
 
 import { deviceProblems } from "./device.js";
 import { browserHostProblems, isClosedPachcaHost, isPachcaHost, PACHCA_HOST_HINT } from "./hosts.js";
-import { scopeProblems } from "./scopes.js";
+import { deniedContractScopes, scopeProblems } from "./scopes.js";
 import type { ConnectionInput } from "./rights.js";
 import { FUNCTION_KINDS } from "./server.js";
 import { signatureProblems, type BuiltSignature, type BuiltWebhookId } from "./webhooks.js";
 
 // `app.json` сборки и правила, по которым платформа принимает версию. Всё в нём выведено из кода: функции и их
-// объявления, аудитории, подключения и коннекторы это экспорты модулей server/, хосты фронта это defineBrowser в browser.ts.
+// объявления, аудитории, подключения и коннекторы это экспорты модулей server/, хосты фронта это defineBrowser в browser.ts, другие
+// приложения это файлы apps/*.json.
 
 /** Подключение: ключ (`secret`) и его место, прокси. Ключ записи это хост. */
 export type BuiltConnection = { headers?: ConnectionInput["headers"]; secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
@@ -28,7 +30,10 @@ export interface BuiltFunction {
   audiences?: readonly string[];
   db?: { read?: readonly string[]; write?: readonly string[] };
   files?: string;
-  pachca?: { bot?: readonly string[]; user?: readonly string[] };
+  pachca?: PachcaDecl;
+  scheduler?: ScheduleDecl;
+  /** Функции других приложений по имени привязки: `user` от имени сотрудника, `bot` от бота. */
+  apps?: Readonly<Record<string, { user?: readonly string[]; bot?: readonly string[] }>>;
   fetch?: readonly string[];
   calls?: readonly string[];
   event?: string;
@@ -37,6 +42,12 @@ export interface BuiltFunction {
   returns?: unknown;
 }
 export type BuiltFunctions = Readonly<Record<string, BuiltFunction>>;
+
+/** Другое приложение, функции которого вызывает это: id и схемы используемых функций из `apps/<имя>.json`. Ключ записи это имя привязки. */
+export interface BuiltOtherApp {
+  id: string;
+  functions: Readonly<Record<string, { kind: string; args?: unknown; returns?: unknown; scopes?: readonly string[] }>>;
+}
 
 /** `app.json` без версий протокола и SDK: всё, что сборка узнала о приложении из кода. Схема базы в `schema.json`. */
 export interface BuiltApp {
@@ -50,6 +61,10 @@ export interface BuiltApp {
   browser?: readonly string[];
   /** Камера и микрофон из `defineDevice`. */
   device?: readonly string[];
+  /** Другие приложения, функции которых вызывает это. */
+  apps?: Readonly<Record<string, BuiltOtherApp>>;
+  bots?: Readonly<Record<string, { scopes: readonly string[] }>>;
+  crons?: Readonly<Record<string, { name: string; handler: string; args: unknown; as: 'bot'; cron?: string; interval?: number }>>;
   functions: BuiltFunctions;
 }
 
@@ -63,6 +78,12 @@ const CONNECTOR_SCOPE = /^[A-Za-z0-9:._/-]{1,100}$/;
 const CONNECTORS_MAX = 5;
 const CONNECTOR_HOSTS_MAX = 5;
 const CONNECTOR_SCOPES_MAX = 30;
+/** Имя привязки к другому приложению: файл `apps/<имя>.json` и переменная в `_generated/apps.ts`. */
+export const APP_NAME = /^[a-z][a-z0-9_]{0,31}$/;
+export const APP_NAME_HINT = "имя это строчные латинские буквы, цифры и _, с буквы, до 32 символов";
+export const APP_ID = /^[0-9a-z]{12}$/;
+const APPS_MAX = 5;
+const APP_FUNCTIONS_MAX = 20;
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
 const QUERY_NAME = /^[A-Za-z0-9_.\-[\]]{1,64}$/;
@@ -88,16 +109,15 @@ function prefixBits(entry: string): number | null {
 
 const KINDS: ReadonlySet<string> = new Set(FUNCTION_KINDS);
 const PUBLIC = new Set(["query", "mutation", "action", "job"]);
-const QUERY = new Set(["query", "internalQuery"]);
-const MUTATION = new Set(["mutation", "internalMutation"]);
-const BACKGROUND = new Set(["internalAction", "job", "webhook", "pachcaEvent"]);
-const INTERNAL = new Set(["internalQuery", "internalMutation", "internalAction"]);
-/** Что функция вида может вызывать через `calls`: запросы и мутации напрямую, остальное только планировщиком. */
-const CALLABLE: Record<string, ReadonlySet<string>> = {
-  mutation: new Set(["mutation", "internalMutation", "action", "internalAction", "job"]),
-  action: new Set(["query", "internalQuery", "mutation", "internalMutation", "action", "internalAction", "job"]),
-};
-const callable = (kind: string) => (QUERY.has(kind) ? new Set<string>() : MUTATION.has(kind) ? CALLABLE.mutation! : CALLABLE.action!);
+const QUERY = new Set(["query"]);
+const MUTATION = new Set(["mutation"]);
+const BACKGROUND = new Set(["webhook", "pachcaEvent"]);
+/** Виды, которые вызывают функции других приложений. */
+const APPS = new Set(["action", "job", ...BACKGROUND]);
+const callable = (kind: string) => new Set(
+  QUERY.has(kind) || MUTATION.has(kind) ? [] :
+  kind === "widget" ? ["query", "mutation", "action", "job"] : ["query", "mutation"]
+);
 const DOCS_MAX = 500;
 const REPLY_STATUS: ReadonlySet<number> = new Set([200, 201, 202, 204]);
 const REPLY_TYPES: ReadonlySet<string> = new Set(["text", "json", "xml"]);
@@ -163,6 +183,53 @@ function connectorProblems(name: string, c: BuiltConnector): string[] {
   return out;
 }
 
+/** Есть ли в схеме файл (`v.file()`), на любой глубине. */
+const hasFile = (schema: unknown): boolean =>
+  typeof schema === "object" && schema !== null && ((schema as { "x-file"?: unknown })["x-file"] === true || Object.values(schema).some(hasFile));
+
+/** Другое приложение: имя привязки, id и функции из контракта. */
+function otherAppProblems(name: string, a: BuiltOtherApp): string[] {
+  const out: string[] = [];
+  const at = `apps.${name}`;
+  if (!APP_NAME.test(name)) out.push(`${at}: ${APP_NAME_HINT}`);
+  if (!APP_ID.test(a.id)) out.push(`${at}: id из 12 строчных латинских букв и цифр`);
+  const functions = Object.entries(a.functions ?? {});
+  if (functions.length > APP_FUNCTIONS_MAX) out.push(`${at}: функций больше ${APP_FUNCTIONS_MAX}`);
+  for (const [fn, f] of functions) {
+    if (!PUBLIC.has(f.kind)) out.push(`${at}.${fn}: вида ${f.kind} у открытых функций нет (есть ${[...PUBLIC].join(", ")})`);
+    if (hasFile(f.args)) out.push(`${at}.${fn}: файлы между приложениями не передаются`);
+    const denied = deniedContractScopes(f.scopes);
+    if (denied.length) out.push(`${at}.${fn}: права ${denied.join(", ")} приложениям не выдают, обновите контракт: npx pachca-app use ${name}`);
+  }
+  return out;
+}
+
+/** `apps` функции: вид, сторона и функции, которые есть в контракте. */
+function functionAppsProblems(fn: string, f: BuiltFunction, apps: NonNullable<BuiltApp["apps"]>): string[] {
+  const declared = Object.entries(f.apps ?? {});
+  if (!declared.length) return [];
+  if (!APPS.has(f.kind)) return [`${fn}: у ${f.kind} не бывает apps`];
+  const out: string[] = [];
+  for (const [name, sides] of declared) {
+    const app = Object.hasOwn(apps, name) ? apps[name] : undefined;
+    if (!app) {
+      out.push(`${fn}: приложения ${name} нет в apps, выполните npx pachca-app use <id> --as ${name}`);
+      continue;
+    }
+    if (sides.user?.length && BACKGROUND.has(f.kind)) out.push(`${fn}: apps.${name}.user только у action и job, в фоне сотрудника нет`);
+    for (const side of ["user", "bot"] as const) {
+      const list = sides[side] ?? [];
+      if (new Set(list).size !== list.length) out.push(`${fn}: apps.${name}.${side}: функция повторяется`);
+      for (const c of new Set(list)) {
+        const target = Object.hasOwn(app.functions, c) ? app.functions[c] : undefined;
+        if (!target) out.push(`${fn}: функции ${c} нет в контракте ${name}`);
+        else if (side === "bot" && target.scopes?.length) out.push(`${fn}: ${c} работает от имени сотрудника, боту её не вызвать`);
+      }
+    }
+  }
+  return out;
+}
+
 function webhookProblems(fn: string, name: string, w: BuiltWebhook): string[] {
   const out: string[] = [];
   if (!WEBHOOK_NAME.test(name)) out.push(`${fn}: имя вебхука это латиница, цифры и _, со строчной буквы (оно же адрес /_hooks/${name})`);
@@ -209,14 +276,14 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   const docs = f.docs?.trim() ?? "";
   if (!docs) out.push(`${fn}: нужен docs, что делает функция`);
   else if ([...docs].length > DOCS_MAX) out.push(`${fn}: docs больше ${DOCS_MAX} символов`);
-  if (PUBLIC.has(f.kind)) {
+  if (PUBLIC.has(f.kind) && (f.callers || f.kind === "action")) {
     if (!f.callers?.ui && !f.callers?.api) out.push(`${fn}: открытой функции нужен callers: { ui: true } и/или { api: true }, иначе её никто не вызовет`);
   } else if (f.kind === "widget" && f.callers) out.push(`${fn}: callers у widget нет: виджет всегда открыт ленте сообщений и экрану приложения`);
   else if (f.callers) out.push(`${fn}: callers бывает только у query, mutation, action и job`);
   if (f.callers?.api && f.returns === undefined)
     out.push(`${fn}: функции, открытой внешнему API (callers.api), нужен returns: схема ответа это контракт для внешних клиентов`);
   if (f.audiences) {
-    if (!PUBLIC.has(f.kind) && f.kind !== "pachcaEvent" && f.kind !== "widget")
+    if (!f.callers && f.kind !== "pachcaEvent" && f.kind !== "widget")
       out.push(`${fn}: audiences бывает только у query, mutation, action, job, widget и pachcaEvent: внутренние функции, вебхуки и задания из них наследуют доступ вызывающей`);
     if (!f.audiences.length) out.push(`${fn}: audiences пуст: уберите поле, чтобы открыть функцию всем, кто видит приложение, или перечислите аудитории`);
     if (new Set(f.audiences).size !== f.audiences.length) out.push(`${fn}: audiences: аудитория повторяется`);
@@ -237,7 +304,7 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   if ((pachca.bot?.length || pachca.user?.length) && (QUERY.has(f.kind) || MUTATION.has(f.kind)))
     out.push(`${fn}: pachca бывает только у действий: запрос и мутация в Пачку не ходят`);
   if (pachca.user?.length && BACKGROUND.has(f.kind))
-    out.push(`${fn}: pachca.user только у action: в фоне пользователя нет, пишите от бота (pachca.bot)`);
+    out.push(`${fn}: pachca.user только у action и job: в фоне пользователя нет, пишите от бота (pachca.bot)`);
   out.push(...scopeProblems(pachca).map((p) => `${fn}: ${p}`));
   if (f.fetch?.length && (QUERY.has(f.kind) || MUTATION.has(f.kind))) out.push(`${fn}: fetch бывает только у действий`);
   for (const h of f.fetch ?? []) {
@@ -259,7 +326,7 @@ function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, t
   return out;
 }
 
-/** Правила сборки, по которым загрузка версии её отклоняет: объявления функций, подключения, коннекторы, вебхуки, события, база. Два правила `check` проверяет строже загрузки. Это прокси только у одного подключения и общий счёт секретов. */
+/** Правила сборки, по которым загрузка версии её отклоняет: объявления функций, подключения, коннекторы, другие приложения, вебхуки, события, база. Два правила `check` проверяет строже загрузки. Это прокси только у одного подключения и общий счёт секретов. */
 export function artifactProblems(m: BuiltApp, tables: readonly string[]): string[] {
   const out: string[] = [];
   const functions = m.functions;
@@ -305,13 +372,16 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
   for (const [fn, f] of Object.entries(functions)) {
     if (!BACKGROUND.has(f.kind)) continue;
     for (const name of new Set((f.fetch ?? []).flatMap((h) => owners.get(h) ?? [])))
-      out.push(`${fn}: fetch: коннектор ${name} бывает только у action: у ${f.kind} нет сотрудника, от чьего имени идти в сервис`);
+      out.push(`${fn}: fetch: коннектор ${name} бывает только у action и job: у ${f.kind} нет сотрудника, от чьего имени идти в сервис`);
   }
   // Платформа держит один список внешних хостов на приложение: fetch функций, подключения и коннекторы вместе
   const external = new Set([...Object.values(functions).flatMap((f) => f.fetch ?? []), ...connections.map(([h]) => h), ...connectors.flatMap(([, c]) => c.hosts ?? [])]);
   if (external.size > EXTERNAL_HOSTS_MAX && connections.length <= 20) out.push(`внешних хостов больше ${EXTERNAL_HOSTS_MAX}: хосты fetch функций, подключений и коннекторов вместе`);
   out.push(...browserHostProblems(m.browser));
   out.push(...deviceProblems(m.device));
+  const apps = Object.entries(m.apps ?? {});
+  if (apps.length > APPS_MAX) out.push(`приложений в apps больше ${APPS_MAX}`);
+  for (const [name, a] of apps) out.push(...otherAppProblems(name, a));
   const audiences = Object.entries(m.audiences ?? {});
   if (audiences.length > AUDIENCES_MAX) out.push(`аудиторий больше ${AUDIENCES_MAX}`);
   for (const [name, a] of audiences) {
@@ -325,8 +395,8 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
   }
   const tableSet = new Set(tables);
   const audienceSet = new Set(audiences.map(([n]) => n));
-  for (const [fn, f] of Object.entries(functions)) out.push(...functionProblems(fn, f, functions, tableSet, audienceSet));
-  out.push(...chainProblems(functions));
+  for (const [fn, f] of Object.entries(functions)) out.push(...functionProblems(fn, f, functions, tableSet, audienceSet), ...functionAppsProblems(fn, f, m.apps ?? {}));
+  out.push(...chainProblems(functions), ...scheduleProblems(m));
   const hooks = Object.entries(functions).filter(([, f]) => f.kind === "webhook");
   if (hooks.length > 10) out.push("вебхуков больше 10");
   const hookNames = new Map<string, string>();
@@ -369,14 +439,14 @@ const who = (fn: string, f: BuiltFunction, set: readonly string[] | null) =>
 function chainProblems(functions: BuiltFunctions): string[] {
   const out: string[] = [];
   for (const [entry, f] of Object.entries(functions)) {
-    if (!PUBLIC.has(f.kind) && f.kind !== "webhook" && f.kind !== "pachcaEvent" && f.kind !== "widget") continue;
+    if (!f.callers && f.kind !== "webhook" && f.kind !== "pachcaEvent" && f.kind !== "widget") continue;
     const set = entryAudiences(f);
     const seen = new Set<string>([entry]);
     const walk = (from: string, path: readonly string[]) => {
-      for (const callee of functions[from]?.calls ?? []) {
+      for (const callee of [...functions[from]?.calls ?? [], ...functions[from]?.scheduler?.user ?? []]) {
         const g = functions[callee];
         if (!g) continue;
-        if (INTERNAL.has(g.kind)) {
+        if (!g.callers && PUBLIC.has(g.kind)) {
           if (seen.has(callee)) continue;
           seen.add(callee);
           walk(callee, [...path, callee]);
@@ -400,5 +470,64 @@ function chainProblems(functions: BuiltFunctions): string[] {
 
 /** Нужна ли база: есть таблицы схемы, вебхуки или события Пачки. */
 export function builtDb(functions: BuiltFunctions, tables: readonly string[]): boolean {
-  return tables.some((t) => !t.startsWith("_")) || Object.values(functions).some((f) => f.kind === "webhook" || f.kind === "pachcaEvent");
+  return tables.some((t) => !t.startsWith("_")) || Object.values(functions).some((f) => f.kind === "webhook" || f.kind === "pachcaEvent" || f.kind === "job" || !!f.scheduler);
+}
+
+// Локальные рёбра проверяем и без сети. Платформа повторяет проверку по всему графу,
+// включая текущие контракты других приложений, и при каждом выполнении.
+function scheduleProblems(m: BuiltApp): string[] {
+  const out: string[] = [];
+  const connectors = new Set(Object.values(m.connectors ?? {}).flatMap((c) => c.hosts));
+  const pending: [string, "bot" | "user", string][] = [];
+  const visited = new Set<string>();
+  const checkTarget = (path: string, handler: string, next = false) => {
+    const target = m.functions[handler];
+    if (!target || (target.kind !== "job" && (next || target.kind !== "mutation" || target.callers))) {
+      out.push(`${path}: ${handler}: нужен job${next ? "" : " или внутренняя mutation"}`);
+    }
+  };
+  for (const [name, b] of Object.entries(m.bots ?? {})) {
+    if (!APP_NAME.test(name) || !b.scopes?.length) out.push(`bots.${name}: нужны имя бота и scopes`);
+    out.push(...scopeProblems({ bot: b.scopes }).map((problem) => `bots.${name}: ${problem}`));
+  }
+  for (const [key, spec] of Object.entries(m.crons ?? {})) {
+    const path = `crons.${key}`;
+    if (spec.as !== "bot" || !spec.name?.trim()) out.push(`${path}: нужны name и as: "bot"`);
+    if ((spec.cron === undefined) === (spec.interval === undefined) || (spec.interval !== undefined && (!Number.isSafeInteger(spec.interval) || spec.interval <= 0))
+        || (spec.cron !== undefined && spec.cron.trim().split(/\s+/).length !== 5) || "timezone" in spec) {
+      out.push(`${path}: нужен interval в миллисекундах или cron из пяти полей в UTC`);
+    }
+    checkTarget(path, spec.handler);
+    pending.push([spec.handler, "bot", path]);
+  }
+  for (const [fn, f] of Object.entries(m.functions)) {
+    for (const [name, scopes] of Object.entries(f.pachca?.as ?? {})) {
+      const bot = m.bots?.[name];
+      if (!bot || (!APPS.has(f.kind) && f.kind !== "widget")) out.push(`${fn}: pachca.as.${name}: нужен объявленный бот и действие`);
+      for (const scope of scopes) if (!bot?.scopes?.includes(scope)) out.push(`${fn}: pachca.as.${name}: ${scope} нет в объявлении бота`);
+      out.push(...scopeProblems({ bot: scopes }).map((problem) => `${fn}: pachca.as.${name}: ${problem}`));
+    }
+    if (f.kind === "job" || BACKGROUND.has(f.kind)) pending.push([fn, f.kind === "job" ? "user" : "bot", fn]);
+    for (const [edge, names] of Object.entries(f.scheduler ?? {})) {
+      const path = `${fn}: scheduler.${edge}`;
+      if (f.kind === "query" || f.kind === "widget" || !["user", "bot", "continue"].includes(edge) ||
+          (edge === "continue" && f.kind !== "job")) out.push(`${path} недоступен в ${f.kind}`);
+      if (new Set(names).size !== names.length) out.push(`${path}: функция повторяется`);
+      for (const name of names) {
+        checkTarget(path, name, edge === "continue");
+        if (edge === "user" || edge === "bot") pending.push([name, edge, path]);
+      }
+    }
+  }
+  for (const [fn, actor, path] of pending) {
+    const f = m.functions[fn];
+    if (!f || visited.has(actor + fn)) continue;
+    visited.add(actor + fn);
+    const trace = fn === path ? fn : `${path} → ${fn}`;
+    if (f.scheduler?.user?.length) out.push(`${trace}: scheduler.user доступен только при прямом вызове сотрудника`);
+    if (actor === "bot" && (f.pachca?.user?.length || f.fetch?.some(h => connectors.has(h)) ||
+        Object.values(f.apps ?? {}).some(a => a.user?.length))) out.push(`${trace}: бот не может работать с правами сотрудника`);
+    for (const name of [...f.calls ?? [], ...f.scheduler?.continue ?? []]) pending.push([name, actor, trace]);
+  }
+  return out;
 }

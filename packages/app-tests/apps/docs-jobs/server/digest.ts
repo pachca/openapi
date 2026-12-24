@@ -1,30 +1,30 @@
 import { AppError, v, type Doc } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalAction, internalMutation, mutation, query, type Ctx } from "../_generated/server";
+import { action, job as defineJob, mutation, query, type Ctx } from "../_generated/server";
 import type schema from "../schema";
 import { nextRunAt } from "./lib/time";
 
-async function plan(ctx: Ctx<{ db: { write: ["digests"] }; calls: ["digest.tick"] }>, digest: Doc<typeof schema, "digests">): Promise<void> {
+async function plan(ctx: Ctx<{ db: { write: ["digests"] }; scheduler: { bot: ["digest.tick"] } }>, digest: Doc<typeof schema, "digests">): Promise<void> {
   // ставит следующий запуск и запоминает его номер
   const at = nextRunAt(Date.now(), digest.hour, digest.timeZone);
-  const job = await ctx.scheduler.runAt(at, internal.digest.tick, { id: digest._id });
+  const job = await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: at, handler: internal.digest.tick, args: { id: digest._id } });
   await ctx.db.patch("digests", digest._id, { job });
 }
 
-export const tick = internalMutation({
+export const tick = mutation({
   docs: "Запуск сводки по расписанию: ставит следующий запуск, потом отправку сводки",
   db: { write: ["digests"] },
-  calls: ["digest.tick", "digest.post"],
+  scheduler: { bot: ["digest.tick", "digest.post"] },
   args: { id: v.id("digests") },
   handler: async (ctx, args): Promise<void> => {
     const digest = await ctx.db.get("digests", args.id);
     if (!digest) return; // сводку выключили или включили заново
     await plan(ctx, digest); // сначала следующий запуск
-    await ctx.scheduler.runAfter(0, internal.digest.post, { chatId: digest.chatId }); // потом работа
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.digest.post, args: { chatId: digest.chatId } }); // потом работа
   },
 });
 
-export const post = internalAction({
+export const post = defineJob({
   docs: "Присылает в чат сводку: сколько напоминаний впереди",
   pachca: { bot: ["messages:create"] },
   calls: ["reminders.unsent"],
@@ -56,10 +56,10 @@ export const enable = action({
   },
 });
 
-export const start = internalMutation({
+export const start = mutation({
   docs: "Заменяет прежнюю сводку новой и ставит её первый запуск",
   db: { write: ["digests"] },
-  calls: ["digest.tick"],
+  scheduler: { bot: ["digest.tick"] },
   args: { chatId: v.number(), hour: v.number(), timeZone: v.string() },
   handler: async (ctx, args): Promise<void> => {
     const old = await ctx.db.query("digests").first();
@@ -75,7 +75,7 @@ export const disable = mutation({
   docs: "Выключает ежедневную сводку и снимает её следующий запуск. Выключает администратор",
   callers: { ui: true },
   db: { write: ["digests"] },
-  calls: ["digest.tick"], // отменяет только задание функции из calls
+   // отменяет только задание функции из calls
   args: {},
   handler: async (ctx) => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
@@ -96,7 +96,7 @@ export const next = query({
   args: {},
   handler: async (ctx) => {
     const digest = await ctx.db.query("digests").first();
-    const job = digest?.job ? await ctx.db.get("_scheduled", digest.job) : null;
+    const job = digest?.job ? await ctx.db.query("_scheduled").withIndex("by_schedule", (q) => q.eq("scheduleId", digest.job!)).first() : null;
     return job?.state === "pending" ? job.runAt : null;
   },
 });

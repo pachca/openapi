@@ -16,23 +16,30 @@ type FakeApp = {
   /** Секреты, которые объявляет текущая версия. */
   declared: string[];
   secrets: Set<string>;
+  bot_id?: number;
+  /** Функции, аудитория по умолчанию и аудитории приложения, которое вызывают другие. `down`: платформа не отвечает. */
+  functions?: object[] | 'down';
+  access?: { rules: object[] | null };
+  audiences?: object[];
 };
 
 type Rights = Record<string, string[]>;
 type Entry = { fn: string; kind: string; rights: Rights };
 
-const INTERNAL = new Set(['internalQuery', 'internalMutation', 'internalAction']);
-const RIGHTS = ['callers', 'audiences', 'read', 'write', 'files', 'bot', 'user', 'fetch'] as const;
+const INTERNAL = new Set(['query', 'mutation', 'job']);
+const RIGHTS = ['callers', 'audiences', 'read', 'write', 'files', 'bot', 'user', 'apps', 'fetch'] as const;
 
 /** Точки входа как у платформы, упрощённо: открытые функции с их собственными объявлениями, без цепочек. */
 const entriesOf = (functions: Record<string, Record<string, unknown>>): Entry[] =>
-  Object.entries(functions).filter(([, f]) => !INTERNAL.has(String(f.kind))).sort(([a], [b]) => a.localeCompare(b)).map(([fn, f]) => {
+  Object.entries(functions).filter(([, f]) => f.callers || !INTERNAL.has(String(f.kind))).sort(([a], [b]) => a.localeCompare(b)).map(([fn, f]) => {
     const db = (f.db ?? {}) as { read?: string[]; write?: string[] };
     const pachca = (f.pachca ?? {}) as { bot?: string[]; user?: string[] };
     const callers = f.kind === 'webhook' ? ['webhook'] : f.kind === 'pachcaEvent' ? [`event:${String(f.event)}`]
       : Object.entries((f.callers ?? {}) as Record<string, boolean>).filter(([, on]) => on).map(([k]) => k);
+    const apps = Object.entries((f.apps ?? {}) as Record<string, Record<string, string[]>>).flatMap(([app, sides]) =>
+      Object.entries(sides).flatMap(([side, fns]) => fns.map((fn) => `${app}:${side}:${fn}`)));
     const all: Rights = { callers, audiences: (f.audiences as string[]) ?? [], read: db.read ?? [], write: db.write ?? [],
-      files: f.files ? [String(f.files)] : [], bot: pachca.bot ?? [], user: pachca.user ?? [], fetch: (f.fetch as string[]) ?? [] };
+      files: f.files ? [String(f.files)] : [], bot: pachca.bot ?? [], user: pachca.user ?? [], apps, fetch: (f.fetch as string[]) ?? [] };
     return { fn, kind: String(f.kind), rights: Object.fromEntries(RIGHTS.filter((k) => all[k]!.length).map((k) => [k, all[k]!])) };
   });
 
@@ -128,7 +135,7 @@ export async function fakeApi(): Promise<FakeApi> {
     if (!m) return send(res, 404, { errors: [] });
     const [, id, sub, name] = m;
     if (!id) {
-      if (req.method === 'GET') return send(res, 200, { data: [...apps.values()].map(({ files: _f, declared: _d, secrets: _s, ...a }) => a) });
+      if (req.method === 'GET') return send(res, 200, { data: [...apps.values()].map(({ files: _f, declared: _d, secrets: _s, functions: _n, access: _a, audiences: _u, ...a }) => a) });
       const mode = api.create;
       api.create = undefined;
       if (mode === 'denied') return send(res, 401, { error: 'invalid_token', error_description: 'Токен отозван' });
@@ -139,14 +146,14 @@ export async function fakeApi(): Promise<FakeApi> {
       if (own !== undefined && apps.has(own)) return refuse(res, 400, 'taken', 'App уже существует');
       if (mode === 'invalid') return refuse(res, 400, 'too_long', 'Название слишком большой длины');
       if (mode === 'unreachable') return refuse(res, 502, 'service_unavailable', 'Платформа приложений недоступна');
-      const app: FakeApp = { id: own ?? `app${String(next++).padStart(9, '0')}`, name: String(body!.name), icon: null, listed: false, version: 0, files: {}, declared: [], secrets: new Set() };
+      const app: FakeApp = { id: own ?? `app${String(next++).padStart(9, '0')}`, name: String(body!.name), icon: null, listed: false, version: 0, bot_id: 1998, files: {}, declared: [], secrets: new Set() };
       apps.set(app.id, app);
       if (mode === 'lost') return refuse(res, 502, 'service_unavailable', 'Платформа приложений недоступна');
       return send(res, 201, { data: { id: app.id, name: app.name, icon: null, listed: false, version: 0 } });
     }
     const app = apps.get(id);
     if (!app) return refuse(res, 404, 'not_found', 'Не найдено');
-    const view = () => ({ id: app.id, name: app.name, icon: app.icon, listed: app.listed, version: app.version });
+    const view = () => ({ id: app.id, name: app.name, icon: app.icon, listed: app.listed, version: app.version, bot_id: app.bot_id ?? null });
     if (!sub) {
       if (req.method === 'GET') {
         if (api.hidden) return refuse(res, api.hidden.status, api.hidden.code, api.hidden.message);
@@ -188,6 +195,12 @@ export async function fakeApi(): Promise<FakeApi> {
     }
     if (sub === 'source' && api.denied) return refuse(res, 403, api.denied.code, api.denied.message);
     if (sub === 'source') return app.version ? send(res, 200, { data: { version: app.version, files: app.files } }) : refuse(res, 404, 'not_found', 'Версий нет');
+    if (sub === 'contract') {
+      if (app.functions === 'down') return refuse(res, 503, 'service_unavailable', 'Платформа приложений недоступна');
+      return app.version ? send(res, 200, { data: app.functions ?? [] }) : refuse(res, 404, 'not_found', 'Версий нет');
+    }
+    if (sub === 'access') return send(res, 200, { data: app.access ?? { rules: [] } });
+    if (sub === 'audiences') return send(res, 200, { data: app.audiences ?? [] });
     if (sub === 'logs') return send(res, 200, { data: logs.slice(0, Number(url.searchParams.get('n') ?? 50)) });
     if (sub === 'secrets') {
       if (req.method === 'GET') {

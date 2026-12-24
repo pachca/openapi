@@ -2,6 +2,13 @@ import known from './generated/scopes.json' with { type: 'json' };
 
 const forApps: Readonly<Record<string, boolean>> = known;
 
+/** Права на функции других приложений: их выводит из `apps` платформа, в `pachca` их не пишут, а в контракте соседа они бывают. */
+const APP_FUNCTION_SCOPES: ReadonlySet<string> = new Set(['app_functions:read', 'app_functions:use']);
+
+/** Скоупы из контракта другого приложения, которые этому приложению не выдадут. */
+export const deniedContractScopes = (scopes: readonly string[] | undefined): string[] =>
+  (scopes ?? []).filter((sc) => !(Object.hasOwn(forApps, sc) && forApps[sc]) && !APP_FUNCTION_SCOPES.has(sc));
+
 export function scopeProblems(pachca: { bot?: readonly string[]; user?: readonly string[] } | undefined): string[] {
   const problems: string[] = [];
   for (const side of ['bot', 'user'] as const) {

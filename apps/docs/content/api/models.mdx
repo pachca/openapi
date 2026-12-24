@@ -323,6 +323,23 @@ hideTableOfContents: true
 
 <ModelSchema name="AppSource" />
 
+## Контракт функции приложения
+
+По контракту одно приложение вызывает функции другого: [Вызов другого приложения](/guides/apps/app-calls).
+
+- [Контракты функций приложения](GET /apps/{id}/contract)
+- [Подключённые боты](GET /apps/{id}/bots)
+- [Подключение бота](PUT /apps/{id}/bots/{name})
+- [Отключение бота](DELETE /apps/{id}/bots/{name})
+- [Расписания и запуски](GET /apps/{id}/schedules)
+- [Зависимости и версии приложения](GET /apps/{id}/dependencies)
+- [Пауза расписания](POST /apps/{id}/schedules/{schedule_id}/pause)
+- [Возобновление расписания](POST /apps/{id}/schedules/{schedule_id}/resume)
+- [Отмена расписания](POST /apps/{id}/schedules/{schedule_id}/cancel)
+- [Остановка запуска](POST /apps/{id}/schedules/{schedule_id}/stop)
+
+<ModelSchema name="AppFunctionContract" />
+
 ## Запись журнала приложения
 
 - [Журнал приложения](GET /apps/{id}/logs)

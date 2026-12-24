@@ -15,7 +15,7 @@ describe('apps/tasks', () => {
   test('app.json, functions: виды функций', () => {
     const fns = json(dir, 'app.json').functions;
     expect([...new Set(Object.values<{ kind: string }>(fns).map((f) => f.kind))].sort()).toEqual([
-      'action', 'internalAction', 'internalMutation', 'job', 'mutation', 'pachcaEvent', 'query', 'webhook',
+      'action', 'job', 'mutation', 'pachcaEvent', 'query', 'webhook',
     ]);
   });
 

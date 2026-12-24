@@ -11806,6 +11806,18 @@ model AppEntryRights {
   @example(#["api.crm.ru"])
   fetch?: string[];
 
+  @doc("Функции других приложений: имя привязки, сторона (`user` от имени сотрудника, `bot` от бота) и функция через двоеточие")
+  @example(#["metabase:user:reports.sql"])
+  apps?: string[];
+
+  @doc("Права подключённых ботов в формате `name:scope`")
+  @example(#["quiz:messages:create"])
+  bots?: string[];
+
+  @doc("Обработчики заданий с типом перехода `user`, `bot` или `continue`")
+  @example(#["user:reports.daily", "continue:reports.nextPage"])
+  scheduler?: string[];
+
   @doc("Функции приложения, до которых доходит цепочка вызовов")
   @example(#["tasks.load"])
   reaches?: string[];
@@ -12441,6 +12453,49 @@ interface AppOperations {
     roles: #["owner", "admin"],
   })
   @doc("""
+Контракты функций приложения
+
+Функции текущей версии, открытые через внешний API: аргументы, результат, аудитории и нужные права сотрудника. По ним команда `npx pachca-app use` записывает контракт в папку другого приложения, чтобы его код вызывал эти функции с проверкой типов. Приложение без версий отвечает `404`.
+
+Ответ не зависит от того, что может вызвать сам владелец токена. Функции, доступные ему для вызова, отдаёт [Список функций приложения](GET /app_functions/{app_id}).
+
+Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
+""")
+  @extension("x-mcp-skip", "The answer is a build contract: the argument and result schemas of every function for `npx pachca-app use` to write to a file. An agent gets the functions it can call from `GET /app_functions/{app_id}`.")
+  @route("/{id}/contract")
+  @get
+  listAppFunctionContracts(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppFunctionContract[]>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+    roles: #["owner", "admin"],
+  })
+  @doc("""
 Журнал приложения
 
 Что делало приложение на платформе: ошибки заданий и обработчиков, запросы в сеть и к API Пачки, вызовы вебхуков, события Пачки, нарушения ограничений фронта, загрузки версий. Видно, что платформа разрешила и что заблокировала. Новые записи первыми.
@@ -12932,7 +12987,483 @@ Client id и секрет клиента метод не возвращает. �
     @statusCode _: 503;
     @body body: ApiError;
   };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+    roles: #["owner", "admin"],
+  })
+  @doc("Подключённые боты приложения")
+  @route("/{id}/bots")
+  @get
+  listAppBots(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppBotConnection[]>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("Подключение бота к приложению")
+  @route("/{id}/bots/{name}")
+  @put
+  setAppBot(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+    @doc("Имя подключения")
+    @extension("example", "quiz")
+    @path name: string,
+    @body request: AppBotRequest
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("Отзыв подключения бота")
+  @route("/{id}/bots/{name}")
+  @delete
+  deleteAppBot(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+    @doc("Имя подключения")
+    @extension("example", "quiz")
+    @path name: string
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+    roles: #["owner", "admin"],
+  })
+  @doc("Расписания приложения")
+  @route("/{id}/schedules")
+  @get
+  listAppSchedules(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string
+  ): {
+    @statusCode _: 200;
+    @body body: DataResponse<AppSchedule[]>;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("Приостановка расписания приложения")
+  @route("/{id}/schedules/{schedule_id}/pause")
+  @post
+  pauseAppSchedule(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+    @doc("Идентификатор расписания")
+    @extension("example", "daily")
+    @path schedule_id: string
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("Возобновление расписания приложения")
+  @route("/{id}/schedules/{schedule_id}/resume")
+  @post
+  resumeAppSchedule(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+    @doc("Идентификатор расписания")
+    @extension("example", "daily")
+    @path schedule_id: string
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("Отмена расписания приложения")
+  @route("/{id}/schedules/{schedule_id}/cancel")
+  @post
+  cancelAppSchedule(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+    @doc("Идентификатор расписания")
+    @extension("example", "daily")
+    @path schedule_id: string
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:write",
+  })
+  @doc("Остановка запуска приложения")
+  @route("/{id}/schedules/{schedule_id}/stop")
+  @post
+  stopAppSchedule(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string,
+    @doc("Идентификатор расписания")
+    @extension("example", "daily")
+    @path schedule_id: string
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "apps:read",
+    roles: #["owner", "admin"],
+  })
+  @doc("Связи приложения и активные версии")
+  @route("/{id}/dependencies")
+  @get
+  getAppDependencies(
+    @doc("Идентификатор приложения")
+    @extension("example", "k3x9q2m7a1bz")
+    @path id: string
+  ): {
+    @statusCode _: 200;
+    @body body: AppDependencies;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 502;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 503;
+    @body body: ApiError;
+  };
 }
+
+@doc("Изменение подключения бота")
+model AppBotEvent {
+  @doc("Изменение доступа")
+  `action`: string;
+  @doc("Время в миллисекундах Unix")
+  `at`: int64;
+}
+
+@doc("Подключение бота к приложению")
+model AppBotConnection {
+  @doc("Имя подключения")
+  `name`: string;
+  @doc("Идентификатор приложения")
+  `app_id`: string;
+  @doc("Название приложения")
+  `app_name`: string;
+  @doc("Идентификатор бота")
+  `bot_id`: int64 | null;
+  @doc("Имя бота")
+  `bot_name`: string | null;
+  @doc("Выданные права")
+  `scopes`: string[];
+  @doc("Запрошенные права")
+  `declared_scopes`: string[];
+  @doc("Связь действует")
+  `active`: boolean;
+  @doc("Время подключения")
+  `created_at`: utcDateTime | null;
+  @doc("Время отзыва")
+  `revoked_at`: utcDateTime | null;
+  @doc("Последнее обращение")
+  `last_used_at`: utcDateTime | null;
+  @doc("Функции приложения, использующие бота")
+  `functions`: string[];
+  @doc("История доступа")
+  `history`: AppBotEvent[];
+}
+
+@doc("Выдача доступа боту")
+model AppBotRequest {
+  @doc("Идентификатор бота")
+  `bot_id`: int64;
+  @doc("Выдаваемые права")
+  `scopes`: string[];
+}
+
+@doc("Запуск по расписанию")
+model AppScheduleRun {
+  @doc("Идентификатор запуска")
+  `id`: string;
+  @doc("Состояние")
+  `state`: string;
+  @doc("Плановое время в миллисекундах Unix")
+  `scheduled_at`: int64;
+  @doc("Фактическое начало в миллисекундах Unix")
+  `started_at`: int64 | null;
+  @doc("Ошибка запуска")
+  `error`: string | null;
+  @doc("Результат виден только владельцу")
+  `result`?: unknown;
+}
+
+@doc("Расписание приложения")
+model AppSchedule {
+  @doc("Идентификатор расписания")
+  `id`: string;
+  @doc("Идентификатор приложения")
+  `app_id`: string;
+  @doc("Название приложения")
+  `app_name`: string;
+  @doc("Название расписания")
+  `name`: string;
+  @doc("Имя функции")
+  `fn`: string;
+  @doc("Исполнитель user или bot")
+  `as`: string;
+  @doc("Идентификатор сотрудника")
+  `user_id`: string | null;
+  @doc("Состояние расписания")
+  `state`: string;
+  @doc("Правило cron в UTC")
+  `cron`: string | null;
+  @doc("Интервал в миллисекундах")
+  `interval`: int64 | null;
+  @doc("Плановое время в миллисекундах Unix")
+  `scheduled_at`: int64 | null;
+  @doc("Фактическое начало в миллисекундах Unix")
+  `started_at`: int64 | null;
+  @doc("Следующий запуск в миллисекундах Unix")
+  `next_at`: int64 | null;
+  @doc("Последняя ошибка")
+  `error`: string | null;
+  @doc("Права запуска")
+  `scopes`: string[];
+  @doc("История запусков")
+  `history`: AppScheduleRun[];
+}
+
+@doc("Вызов между приложениями")
+model AppDependency {
+  @doc("Идентификатор связанного приложения")
+  `app_id`: string;
+  @doc("Название приложения")
+  `app_name`: string;
+  @doc("Имя функции")
+  `fn`: string;
+  @doc("Вызываемая функция")
+  `target_fn`: string;
+  @doc("Исполнитель user или bot")
+  `via`: string;
+  @doc("Направление incoming или outgoing")
+  `direction`: string;
+  @doc("Контракт совместим")
+  `compatible`: boolean;
+}
+
+@doc("Активность версии")
+model AppVersionActivity {
+  @doc("Номер версии")
+  `version`: int32;
+  @doc("Выполняющиеся операции")
+  `active`: int32;
+  @doc("Текущая версия")
+  `current`: boolean;
+}
+
+@doc("Связи приложения и активные версии")
+model AppDependencies {
+  @doc("Связи приложения")
+  `data`: AppDependency[];
+  @doc("Версии")
+  `versions`: AppVersionActivity[];
+}
+
+
 
 
 // ============================================================================
@@ -12978,6 +13509,54 @@ model AppFunction {
   @doc("Приложение использует права вызывающего, а он их ещё не подтвердил: вызов ответит `403` с кодом `consent_required`, пока он не откроет приложение в Пачке и не согласится. Без поля согласие не нужно.")
   @example(true)
   consent_required?: boolean;
+}
+
+@doc("Кто вызывает функцию")
+model AppFunctionCallers {
+  @doc("Экран приложения")
+  @example(false)
+  ui: boolean;
+
+  @doc("Внешний API: программы, агенты и другие приложения пространства")
+  @example(true)
+  api: boolean;
+}
+
+@doc("Контракт функции текущей версии: что она принимает, что возвращает и кому открыта")
+model AppFunctionContract {
+  @doc("Имя функции")
+  @example("reports.sql")
+  `fn`: string;
+
+  @doc("Вид функции")
+  @example(AppFunctionKind.action)
+  kind: AppFunctionKind;
+
+  @doc("Описание функции от автора приложения")
+  @example("Выполняет вопрос к данным")
+  docs: string;
+
+  @doc("JSON Schema аргументов")
+  @example(#{ type: "object", properties: #{ question: #{ type: "string" } }, required: #["question"], additionalProperties: false })
+  args?: Record<unknown>;
+
+  @doc("JSON Schema результата. У задания это итог выполнения, а вызов возвращает номер задания.")
+  @example(#{ type: "object", properties: #{ rows: #{ type: "number" } }, required: #["rows"], additionalProperties: false })
+  returns?: Record<unknown>;
+
+  @doc("Кто вызывает функцию")
+  callers: AppFunctionCallers;
+
+  @doc("Аудитории, которым функция открыта. Пусто: всем, кто может открыть приложение.")
+  @example(#["analysts"])
+  audiences: string[];
+
+  @doc("Права сотрудника, которые нужны функции. Нет поля: прав сотрудника функция не требует.")
+  @example(#["chats:read"])
+  scopes?: string[];
+  @doc("Функция требует прямого обращения сотрудника, вызов из другого приложения запрещён")
+  requires_direct_user?: boolean;
+
 }
 
 @doc("Вызов функции приложения")
@@ -13159,7 +13738,7 @@ interface AppFunctionOperations {
 
 С `idempotency_key` повтор с тем же ключом и теми же аргументами в течение 10 минут не выполняет функцию снова, а отдаёт прежний ответ. Тот же ключ с другими аргументами отвечает `422` с кодом `idempotency_conflict`, пока первый вызов выполняется — `409` с кодом `idempotency_in_progress`.
 
-После `502` функция могла выполниться: она не уложилась в срок или её ответ не дошёл. Сначала проверьте результат, например функцией чтения, и повторяйте вызов, только если результата нет. Повтор с тем же `idempotency_key` проверку не заменяет: если функция не уложилась в срок, он снова ответит `502`, а после `502` с кодом `app_unavailable` выполнит функцию заново.
+После `502` функция могла выполниться: она не уложилась в срок или её ответ не дошёл. Сначала проверьте результат, например функцией чтения, и повторяйте вызов, только если результата нет. Повтор с тем же `idempotency_key` проверку не заменяет: 10 минут он возвращает тот же отказ и не запускает функцию. Когда результата нет, вызывайте функцию с новым ключом.
 
 Что вызывающему можно, решает платформа приложений так же, как для внешнего API на адресе приложения: отказ приходит со своим кодом (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` и другие). Функция видит, что её вызвали через этот токен: агент, CLI или интеграция.
 

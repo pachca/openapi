@@ -92,7 +92,7 @@ export const TOOL_PREFIX = 'pachca_';
  * build fails when a name of the set does not match this pattern whole.
  */
 export const TOOL_NAME_IN_PROSE =
-  /\b(?:get|list|search|read|call|send|reply|create|update|save|delete|remove|add|pin|unpin|open|answer|archive|unarchive|leave|export|download|request|react|recreate|reissue|rotate|self|mark|set|submit|handle)_[a-z_]+\b/g;
+  /\b(?:get|list|search|read|call|send|reply|create|update|save|delete|remove|add|pin|unpin|open|answer|archive|unarchive|leave|export|download|request|react|recreate|reissue|rotate|self|mark|set|submit|handle|pause|resume|cancel|stop)_[a-z_]+\b/g;
 
 export type ToolKind = 'read' | 'write';
 

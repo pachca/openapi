@@ -1,6 +1,6 @@
 import { v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalMutation, query, type Ctx } from "../_generated/server";
+import { action, mutation, query, type Ctx } from "../_generated/server";
 import { employee } from "./lib/access";
 
 type Db = Ctx<{ db: { read: ["tags"] } }>;
@@ -43,7 +43,7 @@ export const sync = action({
   },
 });
 
-export const save = internalMutation({
+export const save = mutation({
   docs: "Заменяет теги сотрудника: убирает снятые и добавляет новые",
   db: { write: ["tags"] },
   args: { userId: v.string(), tags: v.array(v.string()) },

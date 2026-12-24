@@ -35,6 +35,8 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
     npx pachca-app ship [--name <название>]       # загрузить приложение, новое сначала открывает только автор
     npx pachca-app ship --mode staging            # проверочная копия для рискованных правок (см. «Версии и загрузка»)
     npx pachca-app ship [--html <файл>] [--json]  # список, который ждёт согласия, страницей для человека; отчёт в JSON в stdout
+    npx pachca-app use <id> --as <имя>            # контракт другого приложения, чтобы вызывать его функции (ctx.apps)
+    npx pachca-app use [имя]                      # обновить контракт, без имени привязки и расхождения
     npx pachca-app logs [-n 50] [-f]              # журнал: задания, сеть, API Пачки, вебхуки, события, запреты браузера
     npx pachca-app pull <папка> --app <id>        # исходники текущей версии в новую папку
     npx pachca-app secret set|rm NAME             # ключи внешних сервисов и секреты подписи
@@ -92,7 +94,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
     все сотрудники с ролями owner, admin и user, без гостей, а с гостями
     `--rules '[{"roles":["owner","admin","user","multi_guest","guest"]}]'`. Пустая аудитория (`--rules '[]'`) значит, что
     приложение не открывает никто, а сотрудник, которого из неё убрали, теряет доступ. Если приложение нужно гостям,
-    `pachca: { user }` не объявляйте ни у одной функции, гость не может согласиться на права сотрудника.
+    `pachca: { user }` и `apps` со стороной `user` не объявляйте ни у одной функции, гость не может согласиться на права сотрудника.
   - Кто в аудиториях функций, задаёт `pachca apps update-audience` (см. поле `audiences` в разделе «Функции»).
   - Показывать ли приложение в списке и поиске приложений тем, кто в аудитории по умолчанию, задаёт `npx pachca-app edit --listed`
     (`--no-listed` убирает из списка): без него приложение открывают только по ссылке. Кто может открыть, `--listed` не меняет.
@@ -168,6 +170,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
                     Папку или файл `api` в корень `public/` не кладите: адрес `/api` занят внешним API
     preview.ts      примеры ответов функций для npx pachca-app preview (definePreview): имена придуманы, данные из shared/,
                     не из server/, проверяется вместе с кодом
+    apps/*.json     контракты других приложений, их пишет npx pachca-app use: в git, руками не правьте
     browser.ts      хосты, с которых фронт грузит данные в браузере (defineBrowser), необязателен
     device.ts       камера, микрофон и геолокация на экране (defineDevice), необязателен
 
@@ -181,7 +184,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 их нет.
 
 `ship` загружает с версией её исходники, `pull` возвращает их в новую папку: файлы, из которых собраны сервер и фронт, с их типами,
-`.d.ts` с глобальными типами, настройку PostCSS, `public/`, `package.json`, lock-файл, `schema.ts`, `browser.ts`, `device.ts`, `preview.ts`, `index.html`,
+`.d.ts` с глобальными типами, настройку PostCSS, `public/`, `apps/`, `package.json`, lock-файл, `schema.ts`, `browser.ts`, `device.ts`, `preview.ts`, `index.html`,
 `.gitignore`, `AGENTS.md`, `README.md` (конфиги TypeScript `pull` кладёт из SDK). Остальное (`.env*`, скрипты, заметки, код, который
 никто не импортирует) не загружается.
 
@@ -267,21 +270,21 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 - `db: { read: [...], write: [...] }`: у запросов только `read`, у мутаций оба (`write` включает чтение). У действий, `job`, вебхуков и
   событий `db` нет, с базой они работают через `ctx.runQuery` и `ctx.runMutation`.
 - `files: "read" | "write"`: без поля `ctx.files` нет, у запросов только `"read"`.
-- `pachca: { bot: [...], user: [...] }`: `user` только у `action` и `widget`, `bot` у `action`, `job`, `internalAction`, `webhook` и `pachcaEvent`.
+- `pachca: { bot: [...], user: [...], as: { quiz: [...] } }`. Сотрудник доступен в `action`, `widget` и личных `job`. Подключённый бот объявляется через `bot({ name: "quiz", scopes: ["chats:read"] })`. Вызывайте его через `ctx.pachca.as(quizBot)`.
   У запросов и мутаций `pachca` нет.
 - `fetch` у действий и фоновых функций: хост без схемы и пути (`"api.example.com"`, `"api.example.com:8443"`), масок нет,
   подключение с ключом или коннектор с входом сотрудника (см. ключи ниже). `ctx.fetch` принимает только адрес `https://<объявленный хост>/…`. Хосты Пачки
-  (`pachca.com` и поддомены) нельзя ни в `fetch`, ни в `browser.ts`: в API Пачки через `ctx.pachca`. Исключение одно: `api.pachca.com` в `fetch`
-  и `connection` с токеном бота или администратора из секрета, для того, чего в `ctx.pachca` нет (например статус другого сотрудника).
-- `calls: ["модуль.функция"]`: без него нет `ctx.runQuery` и `ctx.runMutation`, а `ctx.scheduler.runAfter` и `runAt` принимают только
-  функции из `calls`. `ctx.scheduler` у всех видов, кроме запросов, есть всегда, а `cancel` отменяет только задание функции из
-  `calls`. Мутация через `calls` только ставит в очередь, у запросов `calls` нет.
+  (`pachca.com` и поддомены) закрыты для `fetch`, `connection` и `browser.ts`. Обращайтесь к API через `ctx.pachca`.
+- `calls: ["модуль.функция"]` разрешает `ctx.runQuery` и `ctx.runMutation`. У мутаций и запросов таких вызовов нет.
+- `scheduler: { user: ["reports.daily"], bot: ["reports.refresh"] }` разрешает поставить задание от указанного исполнителя.
+- `apps: { reports: { user: ["sales.month"], bot: ["sales.refresh"] } }`: функции других приложений пространства (см. ниже). `user` только у
+  `action` и личного `job`, `bot` ещё у `webhook` и `pachcaEvent`. Скоупы для этого в `pachca` не пишут.
 - `ctx` используйте как есть: `ctx.db.query("notes")`. Деструктуризацию `({ db }) =>`, `ctx` в переменной, `as any` и вычисляемые
   имена таблиц и методов `check` не пропустит.
 - Общий код типизирует `ctx` тем, что ему нужно: `Ctx<{ db: { read: ["notes"] } }>` из `_generated/server` (поля `db`, `files`,
-  `pachca`, `fetch`, `calls`). Функция с этими правами передаёт свой `ctx` как есть, без них вызов не компилируется. `calls` в `Ctx`
+  `pachca`, `fetch`, `calls`, `apps`). Функция с этими правами передаёт свой `ctx` как есть, без них вызов не компилируется. `calls` в `Ctx`
   даёт только `ctx.scheduler`: нужен `runQuery`, вызовите его в самой функции и передайте хелперу результат.
-- Объявленное, но не использованное (таблица, скоуп, хост, функция из `calls`, `files: "write"` без записи) `check` показывает
+- Объявленное, но не использованное (таблица, скоуп, хост, функция из `calls` или `apps`, `files: "write"` без записи) `check` показывает
   предупреждением. Уберите его: лишнее право человек всё равно подтверждает. Прав «на всякий случай» не объявляйте.
 
 - Вызов, `ctx.runMutation` и задание платформа проверяет до обработчика: неверный тип, нет обязательного поля или лишнее поле дают
@@ -315,8 +318,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   ```
   Метод без скоупа в `pachca.<сторона>` функции не компилируется, ошибка скажет, что добавить. Обход типов не поможет: вызов
   откажет до запроса кодом `scope_missing`, права токена проверяет Пачка. Методов только для бота (`roles: bot`) у `user` нет. Метод,
-  который роль сотрудника не позволяет (`ctx.actor.role`, роли в JSDoc), Пачка отклонит: `PachcaError` с `role_forbidden`. В `job`,
-  `internalAction`, `webhook` и `pachcaEvent` есть только `ctx.pachca.bot`. Отказ Пачки это `PachcaError` из `@pachca/app-sdk/server`
+  который роль сотрудника не позволяет (`ctx.actor.role`, роли в JSDoc), Пачка отклонит: `PachcaError` с `role_forbidden`. В `webhook` и `pachcaEvent` есть только `ctx.pachca.bot`. Отказ Пачки это `PachcaError` из `@pachca/app-sdk/server`
   (`e.status`, `e.code`: `insufficient_scope`, `not_found`…). Ответ больше 5 МБ не приходит, вызов откажет с кодом
   `response_too_large`: запрашивайте страницами (`limit`, `cursor`).
   Файлы: поле формы (`image` у загрузки аватара) принимает uuid файла приложения или `{ data, name, contentType? }` (байты, `Blob`,
@@ -345,16 +347,12 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
     },
   });
   ```
-  `job` запускает с любыми аргументами каждый, кому открыто приложение, а право внутри не проверить: не передавайте в аргументах id
-  чужих записей и получателя. Если право есть не у всех или задание работает с записью из базы, проверьте `ctx.actor` и владельца
-  в `mutation` и поставьте из неё `internalAction` (`ctx.scheduler.runAfter(0, internal.<модуль>.<функция>, { id })`, функция в
-  `calls` мутации): с фронта её не
-  вызвать, а номер задания мутация вернёт для `useJobStatus(id)`.
+  Внутренние `query`, `mutation` и `job` объявляйте без `callers`. Для прямого запуска задания нужны `callers`, права сотрудника и доступ по аудиториям. Проверяйте доступ к конкретным данным в обработчике.
   Фронт запускает задание хуком `useJob(api.mail.send)`: `start(args)`, живой `state` (`starting`, `pending`, `running`, `success`,
   `failed`, `canceled`), `result`, `error` (`{ code, message }`) и `cancel()`. Видит и отменяет задание только запустивший, начавшееся
   не отменить. Номер хук помнит в `localStorage`: после перезагрузки статус и результат видны до `reset()` или нового `start` (мест
   запуска несколько: `useJob(ref, { key: "send:" + id })`). Своя функция может читать `_scheduled` всех сотрудников («все отправки»).
-  `ctx.scheduler.runAfter` и `runAt` принимают и `job`, номер покажет `useJobStatus(id)`.
+  Для задания по расписанию найдите номер запуска по `scheduleId` через индекс `by_schedule` в `_scheduled`.
 - Ключи внешних сервисов не кладите в код и запрос. Ключ объявляют подключением в `server/` и ставят в `fetch` функции:
   `export const crm = connection({ host: "api.example.com", secret: "CRM_KEY", header: "Authorization", prefix: "Bearer " })` из
   `@pachca/app-sdk/server`, затем `fetch: [crm]`. Место ключа одно: `header`, `query: "api_key"` или, если сервис ждёт ключ в пути
@@ -394,20 +392,36 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   `@pachca/app-react` (`status`: `loading`, `unconfigured`, `disconnected`, `connected`, `error`; `prepare()` готовит адрес
   входа, `url` показывают кнопкой `<Button href={url}>`, из кода окно не открыть; `disconnect()`). Без входа
   `ctx.fetch` к хосту коннектора бросает ошибку с `code` `connector_consent_required`: поймайте её и верните экрану своим
-  `AppError`, чтобы он показал вход. Коннектор берёт только `action`: у `internalAction`, `job`, `webhook` и `pachcaEvent`
-  сотрудника нет, и `check` такой `fetch` отклоняет. `action`, которую запустил планировщик, тоже без сотрудника: её запрос
-  откажет с кодом `connector_user_required`.
-- По расписанию: `ctx.scheduler.runAfter(мс, internal.<модуль>.<функция>, args)` из мутации или действия, функция в её `calls`
-  (`runAt` по метке времени, `cancel(id)`). Вызываемая функция это `internalMutation` или `internalAction` (клиенту не видна), `internal` лежит в `_generated/api`.
-  Обработчик, который сам зовёт `internal.*`, типизируйте по результату (`(ctx, args): Promise<void> =>`). В задании `ctx.actor`
-  равен `null`, `ctx.pachca.user` нет: пишите от бота, id сотрудника передавайте аргументом. Автоповторов нет. Состояние заданий
-  в `ctx.db.query("_scheduled")` (`fn`, `state`, `result`, `error`, `errorCode`, `runAt`). Повторяющееся задание ставит следующий
-  запуск первым, в `internalMutation` без сети, а работу (`internalAction`) после: её падение цепочку не оборвёт. Первый запуск ставит
-  кнопка на экране или команда боту, загрузка версии ничего не запускает.
+  `AppError`, чтобы он показал вход. Личный коннектор доступен в `action` и `job` с правами сотрудника.
+- Вызов `ctx.scheduler.create({ name: "Отчёт", handler: internal.reports.daily, args: {}, as: "user", cron: "0 9 * * *" })`
+  возвращает строковый ID. Правило времени одно из `at`, `delay`, `interval` в миллисекундах или `cron` в UTC.
+  Для `as: "user"` нужен прямой вызов с экрана или по API с правами сотрудника. Внутри задания создавайте независимую
+  работу только от бота. Чтобы продолжить с прежними правами и сроком, объявите `scheduler.continue` и верните
+  `ctx.scheduler.continue({ handler: internal.reports.next, args: { cursor } })` из `job`.
 - Ожидаемый отказ (не найдено, уже занято, нельзя) бросайте как `throw new AppError("текст", { code: "taken", status: 409 })`
   из `@pachca/app-sdk/server`: клиент получает 4xx с `code` и `message`, мутация откатывается. Текст читает сотрудник: что случилось
   и что делать дальше. `status` только 400-499 (по умолчанию 400). Обычный `throw new Error(...)` это сбой: клиент получает
   `function_error`, 500 и текст как есть, тайное в него не кладите. Компоненты покажут вместо него общую фразу.
+- Данные и действия другого приложения Пачки берите вызовом его функции, а не копией и не `ctx.fetch`. Его автор открывает функцию
+  полем `callers: { api: true }`, вы записываете контракт: `npx pachca-app use <id> --as reports` (id из ссылки на приложение, файл
+  `apps/reports.json` и переменная `reportsApp` в `_generated/apps`), объявляете функцию в `apps` и зовёте одним выражением:
+  ```ts
+  import { reportsApp } from "../_generated/apps";
+  // apps: { reports: { user: ["sales.month"], bot: ["sales.refresh"] } } в объявлении функции
+  const { total } = await ctx.apps(reportsApp).user.sales.month({ month });
+  await ctx.apps(reportsApp).bot.sales.refresh({ day }, { idempotencyKey: `sales:${day}` });
+  ```
+  `user` от имени сотрудника, который вызвал действие, `bot` от бота вашего приложения. Права проверяет то приложение на каждом вызове:
+  сотруднику или боту должны быть открыты оно само и аудитории функции. Боту доступ дают поимённо: объявите вызов и выполните
+  `npx pachca-app use`, он печатает для функций бота готовые команды `pachca apps update-access` и `update-audience`. Выполняйте их
+  только с согласия человека и до первой публикации. Бот появляется при создании приложения.
+  `job` возвращает номер задания, результат остаётся в том приложении. Отказ это `AppCallError` из `@pachca/app-sdk/server` (`code`, `status`, `app`, `fn`, `appUrl`), непойманный станет
+  `function_error`. При расширении прав запросите согласие в исходном приложении. Если результат внешнего вызова неизвестен, повтор
+  делайте с тем же `idempotencyKey`, он действует 10 минут, а «раз в день» обеспечивает само вызываемое приложение своей записью.
+  Расписание держите в одном из двух приложений. Вызов длится до 5 секунд, по кругу приложения вызывать друг друга не могут, адреса
+  файлов другого приложения на вашем экране не откроются. `check` и `ship` сверяют контракт с тем, что открыто сейчас: функция
+  изменилась, выполните `npx pachca-app use reports` и поправьте код. Копия (`--mode staging`) вызывает рабочее приложение, пока не
+  записан id его копии: `npx pachca-app use <id копии> --as reports --mode staging`. Подробно: https://dev.pachca.com/guides/apps/app-calls.md.
 - `ctx.app` это `{ id, url }` приложения, где выполняется функция, и в заданиях, и в вебхуках: id в Пачке и ссылка, которая его
   открывает (кнопка в сообщении бота). Код у копии и рабочего приложения один: id и ссылку в нём не пишите.
 - `ctx.actor` это `{ id, role, audiences, via }` сотрудника Пачки (`role`: `owner`, `admin`, `user`, `multi_guest`, `guest`;
@@ -415,7 +429,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   Данные сотрудника храните с `owner: ctx.actor.id` и проверяйте владельца в `query` и `mutation`, иначе один сотрудник увидит и
   изменит чужое.
 - Имён и фото сотрудников в `ctx.actor` нет, а `query` в API Пачки не ходит. Таблица `people` (`userId`, `name`, `photo`, индекс `by_user`):
-  действие `hello` при открытии экрана берёт имя и `imageUrl` через `ctx.pachca.bot.users.getUser` (`pachca: { bot: ["users:read"] }`) и пишет его `internalMutation`,
+  действие `hello` при открытии экрана берёт имя и `imageUrl` через `ctx.pachca.bot.users.getUser` (`pachca: { bot: ["users:read"] }`) и пишет его внутренней `mutation`,
   запросы добавляют к записи имя и фото, экран отдаёт фото в `src` у `Avatar`, `Person`, `PeopleSelect`. Фото приходят с хоста
   `489609.selcdn.ru`: впишите его в `browser.ts`, иначе у всех останутся инициалы. Код: «Имена в списках» на https://dev.pachca.com/guides/apps/users.md.
 - Время в функциях и `toISOString()` в UTC, пояса команды у платформы нет. На фронте «сегодня» даёт `today()` из `@pachca/app-react/ui`,

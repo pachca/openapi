@@ -1,6 +1,6 @@
 import { AppError, v, type Doc, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalQuery, mutation, query, type Ctx } from "../_generated/server";
+import { query, mutation, type Ctx } from "../_generated/server";
 import type schema from "../schema";
 import { isDate, today } from "../shared/dates";
 import { COLUMNS, DOING, FIRST_COLUMN, LAST_COLUMN, LIMITS, PROJECTS } from "../shared/tasks";
@@ -60,7 +60,7 @@ export const get = query({
 });
 
 /** Для сообщения бота исполнителю: номер, название и кому писать. */
-export const byId = internalQuery({
+export const byId = query({
   docs: "Задача по id для сообщения исполнителю",
   db: { read: ["tasks", "people"] },
   args: { id: v.id("tasks") },
@@ -101,7 +101,7 @@ export const create = mutation({
   docs: "Новая задача, по умолчанию в колонке «В планах». Исполнителю бот напишет в личные сообщения",
   callers: { ui: true },
   db: { write: ["tasks", "checks"] },
-  calls: ["notify.assigned"],
+  scheduler: { bot: ["notify.assigned"] },
   args: { ...fields, status: v.optional(v.string()) }, // колонка, куда добавили задачу с доски
   handler: async (ctx, args) => {
     const me = employee(ctx.actor);
@@ -120,7 +120,7 @@ export const create = mutation({
       comments: 0,
     });
     for (const [order, { text }] of checklist.entries()) await ctx.db.insert("checks", { task: id, text, done: false, order });
-    if (task.assignee && task.assignee !== me.id) await ctx.scheduler.runAfter(0, internal.notify.assigned, { id });
+    if (task.assignee && task.assignee !== me.id) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.notify.assigned, args: { id } });
     return id;
   },
 });
@@ -129,7 +129,7 @@ export const update = mutation({
   docs: "Изменяет задачу: автор или исполнитель. Новому исполнителю бот напишет в личные сообщения",
   callers: { ui: true },
   db: { write: ["tasks", "checks"] },
-  calls: ["notify.assigned"],
+  scheduler: { bot: ["notify.assigned"] },
   args: { id: v.id("tasks"), ...fields },
   handler: async (ctx, { id, ...args }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -157,7 +157,7 @@ export const update = mutation({
       checks: checklist.length,
       checked: checkedCount,
     });
-    if (task.assignee && task.assignee !== before.assignee && task.assignee !== me.id) await ctx.scheduler.runAfter(0, internal.notify.assigned, { id });
+    if (task.assignee && task.assignee !== before.assignee && task.assignee !== me.id) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.notify.assigned, args: { id } });
   },
 });
 
@@ -166,7 +166,7 @@ export const take = mutation({
   docs: "Берёт задачу без исполнителя себе: сотрудник становится исполнителем, задача встаёт в «В работе», автору приходит сообщение от бота",
   callers: { ui: true },
   db: { write: ["tasks"] },
-  calls: ["notify.taken"],
+  scheduler: { bot: ["notify.taken"] },
   args: { id: v.id("tasks") },
   handler: async (ctx, { id }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -175,7 +175,7 @@ export const take = mutation({
     if (task.assignee) throw new AppError("Задачу уже взял другой сотрудник", { code: "taken", status: 409 });
     if (task.status === LAST_COLUMN) throw new AppError("Задача уже готова", { code: "done", status: 409 });
     await ctx.db.patch("tasks", id, { assignee: me.id, status: DOING });
-    if (task.author !== me.id) await ctx.scheduler.runAfter(0, internal.notify.taken, { id });
+    if (task.author !== me.id) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.notify.taken, args: { id } });
   },
 });
 

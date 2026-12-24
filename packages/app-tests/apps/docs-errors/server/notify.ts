@@ -1,7 +1,7 @@
 import { AppError, PachcaError, v } from "@pachca/app-sdk/server";
-import { internalAction } from "../_generated/server";
+import { job } from "../_generated/server";
 
-export const tell = internalAction({
+export const tell = job({
   docs: "Пишет сотруднику сообщение от бота",
   pachca: { bot: ["messages:create"] },
   args: { userId: v.string(), text: v.string() },

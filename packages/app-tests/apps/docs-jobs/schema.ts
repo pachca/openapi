@@ -7,7 +7,7 @@ export default defineSchema({
     at: v.number(),
     owner: v.string(),
     sent: v.boolean(),
-    job: v.optional(v.id("_scheduled")),
+    job: v.optional(v.string()),
   })
     .index("by_owner", ["owner", "at"])
     .index("by_sent", ["sent"]),
@@ -16,7 +16,7 @@ export default defineSchema({
     chatId: v.number(),
     hour: v.number(),
     timeZone: v.string(),
-    job: v.optional(v.id("_scheduled")),
+    job: v.optional(v.string()),
   }),
   // #endregion
 });

@@ -1,9 +1,9 @@
 import { PachcaError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction } from "../_generated/server";
+import { job } from "../_generated/server";
 
 /** Встреча начнётся через 10 минут: личное сообщение автору и каждому участнику. */
-export const send = internalAction({
+export const send = job({
   docs: "За 10 минут до начала пишет автору и участникам встречи, где и когда она",
   pachca: { bot: ["messages:create"] },
   calls: ["bookings.byId"],

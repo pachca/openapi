@@ -1,12 +1,12 @@
-import { internalMutation } from "../_generated/server";
+import { mutation } from "../_generated/server";
 import { planSweep, SWEEP_MS } from "./lib/sweep";
 
 const PORTION = 200;
 
-export const sweep = internalMutation({
+export const sweep = mutation({
   docs: "Удаляет порцию временных записей с вышедшим сроком и ставит следующую очистку, пока таблица не пуста",
   db: { write: ["temp", "sweeps"] },
-  calls: ["cleanup.sweep"],
+  scheduler: { bot: ["cleanup.sweep"] },
   args: {},
   handler: async (ctx): Promise<void> => {
     const now = Date.now();

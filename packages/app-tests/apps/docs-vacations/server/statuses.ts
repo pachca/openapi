@@ -1,64 +1,53 @@
-import { connection, v, type Id } from "@pachca/app-sdk/server";
+import { v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, internalQuery, type Ctx } from "../_generated/server";
+import { job as defineJob, mutation, query, type Ctx } from "../_generated/server";
 import { endOf, MOSCOW, startOf } from "../shared/calendar";
 import { kindOf, KINDS } from "../shared/kinds";
 
-/**
- * Открытый API Пачки с токеном администратора из секрета, как у сторонней интеграции: чужой статус через `ctx.pachca`
- * приложению не поставить. Токену нужны только `user_status:read` и `user_status:write`.
- */
-const adminApi = connection({ host: "api.pachca.com", secret: "PACHCA_ADMIN_TOKEN", header: "Authorization", prefix: "Bearer " });
-
 /** Ставит задание о статусе: идущему отпуску сразу, будущему на полночь первого дня. */
-export async function plan(ctx: Ctx<{ db: { write: ["vacations"] }; calls: ["statuses.put"] }>, id: Id<"vacations">, from: string, offset: number): Promise<void> {
-  const job = await ctx.scheduler.runAt(Math.max(startOf(from, offset), Date.now()), internal.statuses.put, { id });
+export async function plan(ctx: Ctx<{ db: { write: ["vacations"] }; scheduler: { user: ["statuses.put"] } }>, id: Id<"vacations">, from: string, offset: number): Promise<void> {
+  const at = Math.max(startOf(from, offset), Date.now());
+  if (at - Date.now() > 86_400_000) return;
+  const job = await ctx.scheduler.create({ name: "Поставить статус отсутствия", as: "user", at, handler: internal.statuses.put, args: { id } });
   await ctx.db.patch("vacations", id, { job });
 }
 
-const url = (userId: string): `https://api.pachca.com/${string}` => `https://api.pachca.com/api/shared/v1/users/${userId}/status`;
-
-export const put = internalAction({
+export const put = defineJob({
   docs: "Ставит сотруднику статус по виду отсутствия до конца последнего дня, комментарий идёт в сообщение «Нет на месте»",
-  fetch: [adminApi],
+  pachca: { user: ["profile_status:write"] },
   calls: ["statuses.find", "statuses.mark"],
   args: { id: v.id("vacations") },
   handler: async (ctx, { id }): Promise<void> => {
     const vacation = await ctx.runQuery(internal.statuses.find, { id });
-    if (!vacation || vacation.state) return; // ждущий и отклонённый отпуск статус не ставят
+    if (!vacation || vacation.owner !== ctx.actor?.id || vacation.state) return; // ждущий и отклонённый отпуск статус не ставят
     const until = endOf(vacation.to, vacation.offset ?? MOSCOW);
     if (until <= Date.now()) return;
-    const status = { ...kindOf(vacation.kind).status, expires_at: new Date(until).toISOString(), is_away: true, away_message: vacation.comment ?? null };
-    // Без ключа в секрете `ctx.fetch` бросает ошибку: запись остаётся, а статус не ставится
-    const ok = await ctx.fetch(url(vacation.owner), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) }).then(
-      (res) => res.ok,
-      () => false,
-    );
+    const status = { ...kindOf(vacation.kind).status, expiresAt: new Date(until).toISOString(), isAway: true, awayMessage: vacation.comment ?? null };
+    const ok = await ctx.pachca.user.profile.updateStatus({ body: { status } }).then(() => true, () => false);
     await ctx.runMutation(internal.statuses.mark, { id, set: ok });
   },
 });
 
-export const clear = internalAction({
+export const clear = defineJob({
   docs: "Снимает статус отсутствия, если сотрудник не поменял его сам",
-  fetch: [adminApi],
+  pachca: { user: ["profile_status:read", "profile_status:write"] },
   args: { userId: v.string() },
   handler: async (ctx, { userId }): Promise<void> => {
-    const res = await ctx.fetch(url(userId));
-    if (!res.ok) return;
-    const found = (await res.json()) as { data?: { emoji: string; title: string } } | null;
+    if (ctx.actor?.id !== userId) return;
+    const found = await ctx.pachca.user.profile.getStatus({});
     const ours = Object.values(KINDS).some(({ status }) => status.title === found?.data?.title && status.emoji === found.data.emoji);
-    if (ours) await ctx.fetch(url(userId), { method: "DELETE" });
+    if (ours) await ctx.pachca.user.profile.deleteStatus({});
   },
 });
 
-export const find = internalQuery({
+export const find = query({
   docs: "Отпуск для задания о статусе",
   db: { read: ["vacations"] },
   args: { id: v.id("vacations") },
   handler: (ctx, { id }) => ctx.db.get("vacations", id),
 });
 
-export const mark = internalMutation({
+export const mark = mutation({
   docs: "Запоминает, встал ли статус",
   db: { write: ["vacations"] },
   args: { id: v.id("vacations"), set: v.boolean() },

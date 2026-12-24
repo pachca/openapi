@@ -88,8 +88,10 @@ export async function memory(dir: string, outside: Outside = {}) {
     },
   };
 
-  const runAt = (at: number, ref: Ref, args: unknown) => db.insert('_scheduled', { fn: ref._name, args: JSON.stringify(args), actor: '', runAt: at, state: 'pending' });
-  const scheduler = { runAt, runAfter: (ms: number, ref: Ref, args: unknown) => runAt(Date.now() + ms, ref, args) };
+  const scheduler = {
+    create: async ({ handler, args, delay, at }: { handler: string; args: unknown; delay?: number; at?: number }) =>
+      String(await db.insert('_scheduled', { fn: handler, scheduleId: String(last + 1), args: JSON.stringify(args), actor: '', runAt: at ?? Date.now() + (delay ?? 0), state: 'pending' })),
+  };
 
   async function run(name: string, args: unknown, actor: unknown): Promise<any> {
     const fn = functions[name];

@@ -3,7 +3,7 @@ import { build as esbuild, type Plugin } from 'esbuild';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { BuiltAudience, BuiltConnection, BuiltConnector, BuiltFunction, BuiltWebhook } from '../app.js';
+import type { BuiltApp, BuiltAudience, BuiltConnection, BuiltConnector, BuiltFunction, BuiltWebhook } from '../app.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { buildSignature } from '../webhooks.js';
 import { walk } from './files.js';
@@ -33,13 +33,19 @@ export interface Introspected {
   connectors: Record<string, BuiltConnector>;
   /** Аудитории по имени экспорта. */
   audiences: Record<string, BuiltAudience>;
+  bots: NonNullable<BuiltApp['bots']>;
+  crons: NonNullable<BuiltApp['crons']>;
   unused: string[];
   unusedConnectors: string[];
   problems: string[];
 }
 
+/** Переменной другого приложения нет в `_generated/apps.ts`: контракта `apps/<имя>.json` ещё нет. */
+const NO_APP = /^No matching export in "(?:.*\/)?_generated\/apps\.ts" for import "(\w+?)(?:App)?"$/;
+
 export const bundleError = (e: unknown) =>
   ((e as { errors?: { text: string; location?: { file: string; line: number } | null }[] }).errors ?? [])
+    .map((m) => ({ ...m, text: m.text.replace(NO_APP, 'приложения $1 нет в apps, выполните npx pachca-app use <id> --as $1') }))
     .map((m) => (m.location ? `${m.location.file}:${m.location.line}: ${m.text}` : m.text))
     .join('\n') || String(e);
 
@@ -107,6 +113,17 @@ export async function introspect(dir: string, tmp: string, define: Record<string
   const connections: Record<string, BuiltConnection> = {};
   const connectors: Record<string, BuiltConnector> = {};
   const problems: string[] = [];
+  const bots: Record<string, { scopes: readonly string[] }> = Object.create(null);
+  for (const [qualified, { name, scopes }] of entry.bots ?? []) {
+    if (name in bots) problems.push(`${qualified}: бот ${name} уже объявлен`);
+    bots[name] = { scopes };
+  }
+  const crons: Record<string, NonNullable<BuiltApp['crons']>[string]> = Object.create(null);
+  for (const [qualified, { kind: _kind, ...spec }] of entry.crons ?? []) {
+    const key = qualified.slice(qualified.lastIndexOf('.') + 1);
+    if (key in crons) problems.push(`${qualified}: расписание ${key} уже объявлено`);
+    crons[key] = spec;
+  }
   const used = new Set<object>();
   // Аудитория это экспорт `audience(...)` модуля server/: имя экспорта, один объект на имя
   const audiences: Record<string, BuiltAudience> = {};
@@ -177,9 +194,9 @@ export async function introspect(dir: string, tmp: string, define: Record<string
       kind: def.kind,
       ...pick(def, ['docs', 'callers'] as const),
       ...(aud ? { audiences: aud } : {}),
-      ...pick(def, ['db', 'files', 'pachca'] as const),
+      ...pick(def, ['db', 'files', 'pachca', 'apps'] as const),
       ...(fetch ? { fetch } : {}),
-      ...pick(def, ['calls', 'event'] as const),
+      ...pick(def, ['calls', 'scheduler', 'event'] as const),
       ...(webhook ? { webhook } : {}),
       ...(fromPlatform ? {} : { args: objectSchema(def.args ?? {}) }),
       ...(def.returns ? { returns: def.returns.schema } : {}),
@@ -194,7 +211,7 @@ export async function introspect(dir: string, tmp: string, define: Record<string
     Object.entries((list ?? {}) as Record<string, object>)
       .filter(([, c]) => !used.has(c))
       .map(([n]) => n);
-  return { functions, connections, connectors, audiences, unused: unusedOf(entry.connections), unusedConnectors: unusedOf(entry.connectors), problems };
+  return { functions, connections, connectors, audiences, bots, crons, unused: unusedOf(entry.connections), unusedConnectors: unusedOf(entry.connectors), problems };
 }
 
 export interface FrontOptions {

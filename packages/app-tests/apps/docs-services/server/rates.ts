@@ -1,6 +1,6 @@
 import { AppError, connection, doc, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalMutation, query } from "../_generated/server";
+import { action, mutation, query } from "../_generated/server";
 import schema from "../schema";
 
 /** Сервис курсов: ключ RATES_KEY платформа допишет к адресу параметром `api_key`. */
@@ -22,7 +22,7 @@ export const refresh = action({
   },
 });
 
-export const save = internalMutation({
+export const save = mutation({
   docs: "Сохраняет курс валюты",
   db: { write: ["rates"] },
   args: { code: v.string(), rate: v.number() },

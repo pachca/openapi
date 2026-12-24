@@ -1,5 +1,5 @@
 import { AppError, v } from "@pachca/app-sdk/server";
-import { mutation } from "../_generated/server";
+import { mutation, query } from "../_generated/server";
 import { internal } from "../_generated/api";
 
 // Кому и что писать, решает мутация: с экрана приходит только id своей брони
@@ -7,12 +7,25 @@ export const send = mutation({
   docs: "Ставит отправку сообщения о своей брони",
   callers: { ui: true },
   db: { read: ["bookings"] },
-  calls: ["notify.tell"],
+  scheduler: { bot: ["notify.tell"] },
   args: { id: v.id("bookings") },
   handler: async (ctx, { id }) => {
     const booking = await ctx.db.get("bookings", id);
     if (!booking || booking.owner !== ctx.actor?.id) throw new AppError("Такой брони у вас нет", { code: "not_found", status: 404 });
     const text = `Бронь: ${booking.room}, ${booking.slot}`;
-    return ctx.scheduler.runAfter(0, internal.notify.tell, { userId: booking.owner, text });
+    return ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.notify.tell, args: { userId: booking.owner, text } });
+  },
+});
+
+export const run = query({
+  docs: "Возвращает номер запуска для просмотра статуса",
+  callers: { ui: true },
+  db: { read: ["_scheduled"] },
+  args: { schedule: v.string() },
+  handler: async (ctx, args) => {
+    const row = await ctx.db.query("_scheduled").withIndex("by_schedule", (q) => q.eq("scheduleId", args.schedule)).first();
+    if (row?.fn !== "notify.tell") return null;
+    if (!ctx.actor || (JSON.parse(row.args) as { userId: string }).userId !== ctx.actor.id) return null;
+    return row._id;
   },
 });

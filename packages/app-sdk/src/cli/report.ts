@@ -44,6 +44,12 @@ const RIGHTS_TEXT: [keyof AppEntryRights, string, (v: string) => string][] = [
   ['files', 'файлы', (v) => FILES_TEXT[v] ?? v],
   ['bot', 'бот', (v) => v],
   ['user', 'от имени пользователя', (v) => v],
+  ['apps', 'другие приложения', (v) => {
+    const [app, side, fn] = v.split(':');
+    return fn ? `${app} ${fn} ${side === 'user' ? 'от имени пользователя' : 'от бота'}` : v;
+  }],
+  ['bots', 'подключённые боты', (v) => v.replace(':', ' ')],
+  ['scheduler', 'расписания', (v) => v.replace(':', ' ')],
   ['fetch', 'сеть', (v) => v],
   ['reaches', 'вызывает', (v) => v],
 ];

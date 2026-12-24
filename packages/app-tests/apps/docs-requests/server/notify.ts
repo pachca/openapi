@@ -1,6 +1,6 @@
 import { PachcaError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction } from "../_generated/server";
+import { job } from "../_generated/server";
 import { requestHeight } from "../shared/card";
 import { facts, STATUSES } from "../shared/requests";
 
@@ -13,10 +13,10 @@ const card = (r: Card): string =>
 const RETRY_MS = 60_000;
 
 /** Заявка дошла до согласующего: личное сообщение с виджетом заявки, в нём кнопки решения. Текст остаётся для уведомления и поиска. */
-export const ask = internalAction({
+export const ask = job({
   docs: "Пишет согласующему о заявке с виджетом, где её можно согласовать; если Пачка просит подождать, повторяет позже",
   pachca: { bot: ["messages:create"] },
-  calls: ["approvals.byId", "requests.byId", "notify.ask", "approvals.markUndelivered", "approvals.sent"],
+  calls: ["approvals.byId", "requests.byId", "approvals.markUndelivered", "approvals.sent"], scheduler: { bot: ["notify.ask"] },
   args: { id: v.id("approvals"), attempt: v.optional(v.number()) },
   handler: async (ctx, { id, attempt = 1 }): Promise<void> => {
     const step = await ctx.runQuery(internal.approvals.byId, { id });
@@ -38,7 +38,7 @@ export const ask = internalAction({
       messageId = message.id;
     } catch (e) {
       if (e instanceof PachcaError && e.status === 429 && attempt < 3) {
-        await ctx.scheduler.runAfter(RETRY_MS, internal.notify.ask, { id, attempt: attempt + 1 });
+        await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: RETRY_MS, handler: internal.notify.ask, args: { id, attempt: attempt + 1 } });
         return;
       }
       await ctx.runMutation(internal.approvals.markUndelivered, { id });
@@ -49,10 +49,10 @@ export const ask = internalAction({
 });
 
 /** Решение принято, заявку отозвали или согласующего заменили: виджет вместо кнопок показывает ход согласования, ему нужна новая высота. */
-export const close = internalAction({
+export const close = job({
   docs: "Убирает кнопки из сообщения согласующему и дописывает, чем закончилось",
   pachca: { bot: ["messages:update"] },
-  calls: ["approvals.byId", "requests.byId", "notify.close", "approvals.closed"],
+  calls: ["approvals.byId", "requests.byId", "approvals.closed"], scheduler: { bot: ["notify.close"] },
   args: { id: v.id("approvals"), attempt: v.optional(v.number()) },
   handler: async (ctx, { id, attempt = 1 }): Promise<void> => {
     const step = await ctx.runQuery(internal.approvals.byId, { id });
@@ -83,7 +83,7 @@ export const close = internalAction({
     } catch (e) {
       if (!(e instanceof PachcaError)) throw e;
       if (e.status === 429 && attempt < 3) {
-        await ctx.scheduler.runAfter(RETRY_MS, internal.notify.close, { id, attempt: attempt + 1 });
+        await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: RETRY_MS, handler: internal.notify.close, args: { id, attempt: attempt + 1 } });
         return;
       }
       // сообщение удалили: править нечего
@@ -93,7 +93,7 @@ export const close = internalAction({
 });
 
 /** Итог автору. Об отказе пишет, кто отклонил и почему. */
-export const result = internalAction({
+export const result = job({
   docs: "Сообщает автору, чем закончилось согласование",
   pachca: { bot: ["messages:create"] },
   calls: ["requests.byId"],

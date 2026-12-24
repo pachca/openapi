@@ -1,6 +1,6 @@
 import { AppError, doc, v, type Infer } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalAction, internalMutation, internalQuery, job, mutation, query } from "../_generated/server";
+import { action, job, mutation, query } from "../_generated/server";
 import { ownTask } from "./lib/tasks";
 import schema from "../schema";
 
@@ -55,13 +55,13 @@ export const close = mutation({
   docs: "Закрывает свою задачу и ставит уведомление в чат",
   callers: { ui: true },
   db: { write: ["tasks"] },
-  calls: ["tasks.notify"],
+  scheduler: { bot: ["tasks.notify"] },
   args: { id: v.id("tasks") },
   handler: async (ctx, args): Promise<void> => {
     const task = await ownTask(ctx, args.id);
     if (task.done) return;
     await ctx.db.patch("tasks", task._id, { done: true, hours: null });
-    await ctx.scheduler.runAfter(0, internal.tasks.notify, { id: task._id });
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.tasks.notify, args: { id: task._id } });
   },
 });
 
@@ -91,14 +91,14 @@ export const feedback = job({
   },
 });
 
-export const find = internalQuery({
+export const find = query({
   docs: "Задача по id без проверки владельца",
   db: { read: ["tasks"] },
   args: { id: v.id("tasks") },
   handler: (ctx, args) => ctx.db.get("tasks", args.id),
 });
 
-export const addFromDeal = internalMutation({
+export const addFromDeal = mutation({
   docs: "Добавляет задачу из сделки, проект берёт первый или создаёт «Сделки»",
   db: { write: ["projects", "tasks"] },
   args: { title: v.string(), owner: v.string() },
@@ -109,7 +109,7 @@ export const addFromDeal = internalMutation({
   },
 });
 
-export const notify = internalAction({
+export const notify = job({
   docs: "Пишет сотруднику в личные сообщения, что задача закрыта",
   pachca: { bot: ["messages:create"] },
   calls: ["tasks.find"],

@@ -22,7 +22,7 @@ export const check = mutation({
   docs: "Отмечает шаг плана выполненным или снимает отметку: новичок или его наставник",
   callers: { ui: true },
   db: { write: ["tasks", "newcomers"] },
-  calls: ["bot.finished"],
+  scheduler: { bot: ["bot.finished"] },
   args: { id: v.id("tasks"), done: v.boolean() },
   handler: async (ctx, { id, done }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -38,6 +38,6 @@ export const check = mutation({
     if (stage.some((t) => t._id !== id && !t.done) || finished.includes(task.stage)) return;
     // Этап закрыт впервые: снятая и снова поставленная отметка второго сообщения не даст
     await ctx.db.patch("newcomers", newcomer._id, { finished: [...finished, task.stage].join(",") });
-    await ctx.scheduler.runAfter(0, internal.bot.finished, { id: newcomer._id, stage: task.stage, steps: stage.length });
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.bot.finished, args: { id: newcomer._id, stage: task.stage, steps: stage.length } });
   },
 });

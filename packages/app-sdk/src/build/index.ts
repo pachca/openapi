@@ -6,13 +6,14 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { artifactProblems, builtDb, type BuiltApp } from '../app.js';
 import { PROTOCOL } from '../protocol.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
+import { brokenContracts, builtApps, contractTypes, contractWarnings, readContracts, type Contracts } from './apps.js';
 import { compilerOptions, isFile, tscBin, walk } from './files.js';
 import {
   BuildError, bundleError, bundleInputs, buildFront, envDefine, fixViewport, INLINE, introspect, nodeBundle, refuseStatic, type FunctionInfo, type Introspected,
 } from './internal.js';
 import { builtSources } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
-import { lintSources, scheduledActorWarnings, usageWarnings } from './lint.js';
+import { lintSources, usageWarnings } from './lint.js';
 import { syncAgents } from './template.js';
 import { globalFetchWarnings, workerdImports } from './workerd.js';
 
@@ -62,21 +63,23 @@ function generate(dir: string): string[] {
   writeFileSync(join(out, 'window.d.ts'), `${HEADER}import type {} from "@pachca/app-sdk";\n`);
   const typeOf = `{ ${mods.map((m) => `${m}: typeof m_${m}`).join('; ')} }`;
   const imports = mods.map((m) => `import type * as m_${m} from "../server/${m}";\n`).join('');
+  writeFileSync(join(out, 'apps.ts'), `${HEADER}${contractTypes(readContracts(dir))}`);
   writeFileSync(
     join(out, 'server.ts'),
     `${HEADER}import schema from "../schema";
 import type { PachcaApi } from "@pachca/app-sdk/pachca";
-import { createFunctions, type CtxDecl, type FunctionNames, type HelperCtx } from "@pachca/app-sdk/server";
+import { createFunctions, type AppsDeclOf, type CtxDecl, type FunctionNames, type HelperCtx } from "@pachca/app-sdk/server";
+import type { Apps } from "./apps";
 ${imports}
 /** Имена функций приложения для calls: "модуль.функция". */
 export type FunctionName = FunctionNames<${typeOf}>;
 
-/** Строители функций: ctx по объявлениям функции (db, files, pachca, fetch, calls). */
-export const { query, mutation, action, internalQuery, internalMutation, internalAction, webhook, pachcaEvent, job, widget } =
-  createFunctions<typeof schema, PachcaApi, FunctionName>();
+/** Строители функций: ctx по объявлениям функции (db, files, pachca, apps, fetch, calls). */
+export const { query, mutation, action, webhook, pachcaEvent, job, widget } =
+  createFunctions<typeof schema, PachcaApi, FunctionName, Apps>();
 
 /** ctx хелпера: только то, что он объявил. Функция без этих прав его не вызовет. */
-export type Ctx<D extends CtxDecl & { calls?: readonly FunctionName[] }> = HelperCtx<typeof schema, PachcaApi, D>;
+export type Ctx<D extends CtxDecl & { calls?: readonly FunctionName[]; apps?: AppsDeclOf<Apps> }> = HelperCtx<typeof schema, PachcaApi, D, Apps>;
 `
   );
   writeFileSync(
@@ -114,6 +117,8 @@ export const connections = Object.fromEntries(all.filter(([, v]) => isConnection
 export const connectors = Object.fromEntries(all.filter(([, v]) => isConnector(v)));
 
 /** Аудитории, экспортированные модулями: имя аудитории это имя экспорта. */
+export const bots = all.filter(([, v]) => (v as { kind?: string })?.kind === 'bot');
+export const crons = all.filter(([, v]) => (v as { kind?: string })?.kind === 'cron');
 export const audiences = all.filter(([, v]) => isAudience(v));
 `
   );
@@ -142,20 +147,22 @@ function missingFile(dir: string): string | null {
       : 'в этой папке нет schema.ts: запустите из папки приложения';
   }
   if (existsSync(join(dir, 'manifest.ts')))
-    return 'manifest.ts больше не читается: права объявляет каждая функция (docs, callers, db, pachca, fetch, calls), ключи и прокси это connection() в server/, вход сотрудников в сервисы это connector() в server/, хосты фронта это defineBrowser в browser.ts, камера, микрофон и геолокация это defineDevice в device.ts, вебхуки и события выводятся из webhook и pachcaEvent. Перенесите и удалите manifest.ts';
+    return 'manifest.ts больше не читается: права объявляет каждая функция (docs, callers, db, pachca, apps, fetch, calls), ключи и прокси это connection() в server/, вход сотрудников в сервисы это connector() в server/, хосты фронта это defineBrowser в browser.ts, камера, микрофон и геолокация это defineDevice в device.ts, вебхуки и события выводятся из webhook и pachcaEvent. Перенесите и удалите manifest.ts';
   return null;
 }
 
 /** Что сборка читает из кода, кроме самого бандла: функции, подключения, коннекторы, схема и хосты фронта. */
 interface Analyzed {
   intro: Introspected;
+  contracts: Contracts;
   tables: Record<string, unknown>;
-  /** `app.json` без версий: функции, аудитории, подключения, коннекторы, хосты фронта, база. */
+  /** `app.json` без версий: функции, аудитории, подключения, коннекторы, хосты фронта, другие приложения, база. */
   app: BuiltApp & { functions: Record<string, FunctionInfo> };
 }
 
-async function analyze(dir: string, tmp: string, define: Record<string, string>, inputs?: string[]): Promise<Analyzed> {
+async function analyze(dir: string, tmp: string, define: Record<string, string>, mode: string, inputs?: string[]): Promise<Analyzed> {
   const intro = await introspect(dir, tmp, define);
+  const contracts = readContracts(dir);
   const schemaMod = await nodeBundle(dir, join(dir, 'schema.ts'), join(tmp, 'schema.mjs'), define, inputs);
   if (!isObject(schemaMod.default) || !isObject(schemaMod.default.tables)) throw new BuildError(NO_SCHEMA);
   type TableDef = { _fields: Record<string, Described>; _indexes: Record<string, string[]> };
@@ -186,19 +193,26 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
     if (device.length === 0) throw new BuildError('device.ts ничего не открывает: укажите camera, geolocation или microphone, либо удалите файл');
   }
   const db = builtDb(intro.functions, Object.keys(tables));
+  const apps = builtApps(contracts, intro.functions, mode);
   const app = {
     db,
+    ...(Object.keys(intro.bots).length ? { bots: intro.bots } : {}),
+    ...(Object.keys(intro.crons).length ? { crons: intro.crons } : {}),
     ...(Object.keys(intro.audiences).length ? { audiences: intro.audiences } : {}),
     ...(Object.keys(intro.connections).length ? { connections: intro.connections } : {}),
     ...(Object.keys(intro.connectors).length ? { connectors: intro.connectors } : {}),
     ...(browser?.length ? { browser } : {}),
     ...(device?.length ? { device } : {}),
+    ...(apps ? { apps } : {}),
     functions: intro.functions,
   };
-  return { intro, tables, app };
+  return { intro, contracts, tables, app };
 }
 
 function analyzedProblems(a: Analyzed): string[] {
+  const broken = brokenContracts(a.contracts, a.intro.functions);
+  // Без этого контракта остальное сверять рано: функции «нет в apps», хотя привязка есть
+  if (broken.length) return [...a.intro.problems, ...broken];
   return [...a.intro.problems, ...artifactProblems(a.app, Object.keys(a.tables))];
 }
 
@@ -206,6 +220,7 @@ function analyzedWarnings(a: Analyzed): string[] {
   return [
     ...a.intro.unused.map((n) => `${n}: подключение не берёт ни одна функция (fetch), платформа его не узнает`),
     ...a.intro.unusedConnectors.map((n) => `${n}: коннектор не берёт ни одна функция (fetch), платформа его не узнает`),
+    ...contractWarnings(a.contracts, a.intro.functions),
   ];
 }
 
@@ -264,7 +279,8 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   if (missing) return { ok: false, problems: [missing] };
   const problems = generate(dir);
   const warnings = [...publicWarnings(dir), ...styleWarnings(dir)];
-  const define = await envDefine(dir, options.mode ?? 'production');
+  const mode = options.mode ?? 'production';
+  const define = await envDefine(dir, mode);
   const tmp = join(dir, '_generated', '.check');
   let functions: Record<string, FunctionInfo> | undefined;
   try {
@@ -278,12 +294,16 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
       warnings.push(...(await globalFetchWarnings(dir, inputs)));
       const lint = await lintSources(dir, inputs);
       problems.push(...lint.problems);
-      await analyze(dir, tmp, define)
+      await analyze(dir, tmp, define, mode)
         .then((a) => {
           functions = a.intro.functions;
-          problems.push(...analyzedProblems(a));
+          for (const problem of analyzedProblems(a)) {
+            const fn = problem.split(':', 1)[0]!;
+            const location = lint.usage.get(fn)?.location;
+            problems.push(location && /scheduler|pachca\.as/.test(problem) ? `${location}: ${problem}` : problem);
+          }
           const declared = [lint.usage, a.intro.functions, a.intro.connectors] as const;
-          warnings.push(...analyzedWarnings(a), ...usageWarnings(...declared), ...scheduledActorWarnings(...declared));
+          warnings.push(...analyzedWarnings(a), ...usageWarnings(...declared));
         })
         .catch((e: unknown) => problems.push((e as Error).message));
     }
@@ -304,6 +324,20 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   problems.push(...typeErrors);
   for (const w of warnings) options.log?.(w);
   return { ok: problems.length === 0, problems, ...(options.functions && functions ? { functions } : {}) };
+}
+
+/** Объявления функций папки без проверки типов и правил: `use` смотрит, какие функции других приложений нужны коду. */
+export async function declarations(dir: string, mode = 'production'): Promise<Record<string, FunctionInfo>> {
+  dir = resolve(dir);
+  const missing = missingFile(dir);
+  if (missing) throw new BuildError(missing);
+  generate(dir);
+  const tmp = join(dir, '_generated', '.check');
+  try {
+    return (await introspect(dir, tmp, await envDefine(dir, mode))).functions;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 export interface BuildOptions extends CheckOptions {
@@ -348,7 +382,7 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
   try {
     problems.push(...(await strayModules(dir, Object.keys(server.metafile.inputs))));
     if (problems.length) throw new BuildError(problems.join('\n'));
-    const a = await analyze(dir, tmp, define, inputs);
+    const a = await analyze(dir, tmp, define, mode, inputs);
     const refused = analyzedProblems(a);
     if (refused.length) throw new BuildError(refused.join('\n'));
     const functions = a.intro.functions;
@@ -405,7 +439,7 @@ const writeJson = (file: string, value: unknown) => writeFileSync(file, `${JSON.
 
 export interface Artifact {
   code: string;
-  /** `dist/app.json`: версии протокола и SDK, база, аудитории, подключения, коннекторы, хосты фронта и функции с объявлениями. */
+  /** `dist/app.json`: версии протокола и SDK, база, аудитории, подключения, коннекторы, хосты фронта, другие приложения и функции с объявлениями. */
   app: Record<string, unknown> & { functions: Record<string, FunctionInfo> };
   schema: { tables: Record<string, unknown> };
   static: Record<string, string>;

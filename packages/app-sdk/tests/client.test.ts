@@ -29,7 +29,9 @@ for (const c of fixture.calls) {
     const run = method(pachcaClient(t, c.side as 'bot' | 'user', fixture.scopes[c.side as 'bot' | 'user'], 'write'), c.method)(c.args);
     if (c.error) {
       const e = (await run.catch((x: unknown) => x)) as PachcaError;
-      same('pachca-transport.json', `${c.method}: ошибка`, [e instanceof PachcaError, e.status, e.code, e.message], [true, c.error.status, c.error.code, 'message' in c.error ? c.error.message : e.message]);
+      const message = 'message' in c.error ? c.error.message : e.message;
+      const retryAfter = 'retryAfter' in c.error ? c.error.retryAfter : undefined;
+      same('pachca-transport.json', `${c.method}: ошибка`, [e instanceof PachcaError, e.status, e.code, e.message, e.retryAfter], [true, c.error.status, c.error.code, message, retryAfter]);
     } else {
       same('pachca-transport.json', `${c.method}: результат`, (await run) ?? null, c.result);
     }
@@ -87,5 +89,17 @@ test('ответ Пачки с ошибкой у файловых методов
     throw Object.assign(new Error('Пачка ответила 403'), { name: 'PachcaError', status: 403, body: { errors: [{ code: 'forbidden', message: 'нельзя' }] } });
   };
   const e = (await (pachcaClient(t, 'bot', fixture.scopes.bot, 'read').uploadFile as (f: string) => Promise<unknown>)('x').catch((x: unknown) => x)) as PachcaError;
-  expect([e instanceof PachcaError, e.status, e.code, e.message]).toStrictEqual([true, 403, 'forbidden', 'нельзя']);
+  expect([e instanceof PachcaError, e.status, e.code, e.message, e.retryAfter]).toStrictEqual([true, 403, 'forbidden', 'нельзя', undefined]);
+});
+
+test('срок из Retry-After у файловых методов платформы доходит до retryAfter', async () => {
+  const { t } = transport({ status: 200 });
+  t.uploadFile = t.saveFile = async () => {
+    throw Object.assign(new Error('Пачка ответила 429'), { name: 'PachcaError', status: 429, body: { errors: [{ code: 'rate_limit', message: 'часто' }] }, retryAfter: 7 });
+  };
+  const bot = pachcaClient(t, 'bot', fixture.scopes.bot, 'write') as Record<'uploadFile' | 'saveFile', (a: unknown) => Promise<unknown>>;
+  for (const run of [() => bot.uploadFile('x'), () => bot.saveFile({ id: 1 })]) {
+    const e = (await run().catch((x: unknown) => x)) as PachcaError;
+    expect([e instanceof PachcaError, e.status, e.code, e.retryAfter]).toStrictEqual([true, 429, 'rate_limit', 7]);
+  }
 });

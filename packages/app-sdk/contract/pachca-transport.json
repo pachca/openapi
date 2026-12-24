@@ -31,6 +31,15 @@
       "error": { "name": "PachcaError", "status": 404, "code": "not_found" }
     },
     {
+      "what": "лимит запросов: срок из Retry-After приходит секундами, в ответе без срока поля нет",
+      "side": "bot",
+      "method": "messages.createMessage",
+      "args": { "body": { "message": { "entityId": 7, "content": "привет" } } },
+      "request": { "method": "POST", "path": "/messages", "body": { "message": { "entity_id": 7, "content": "привет" } } },
+      "reply": { "status": 429, "data": { "errors": [{ "code": "rate_limit", "message": "Слишком много запросов" }] }, "retryAfter": 7 },
+      "error": { "name": "PachcaError", "status": 429, "code": "rate_limit", "retryAfter": 7 }
+    },
+    {
       "what": "файл формы: uuid файла приложения",
       "side": "bot",
       "method": "chats.updateChatAvatar",

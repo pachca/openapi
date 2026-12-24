@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { copy, patch, tmp } from './apps.js';
-import { fakeApi, TOKEN, type FakeApi } from './fakeapi.js';
+import { DELETED, fakeApi, TOKEN, type FakeApi } from './fakeapi.js';
 
 const require = createRequire(import.meta.url);
 const bin = join(dirname(require.resolve('@pachca/app-sdk/package.json')), 'dist', 'cli', 'bin.js');
@@ -143,6 +143,8 @@ describe('ship', () => {
     expect(r.stdout).toBe(`${app!.id}\n`);
     expect(r.stderr).toContain('Таблица tasks создана');
     expect(r.stderr).not.toContain('_scheduled');
+    const hooks = `https://pachca-app-${app!.id}.apps.example.com/_hooks`;
+    expect(r.stderr).toContain(`✔ Вебхуки       адреса для настроек сервисов\n    · ${hooks}/crm\n    · ${hooks}/orders\n`);
     expect(r.stderr).toContain('  ! Не заданы секреты: ORDERS_SECRET. ');
     expect(r.stderr).toContain('Задать:\n    npx pachca-app secret set ORDERS_SECRET\n');
     expect(stateOf(dir).production).toEqual({ id: app!.id, version: 1 });
@@ -159,10 +161,11 @@ describe('ship', () => {
     expect((await run(['secret', 'set', 'ORDERS_SECRET'], { input: 'sk_test\n' })).code).toBe(0);
     const r = await run(['ship', '--json', '--html', 'none.html']);
     expect(r.code).toBe(0);
+    const { id } = stateOf(dir).production!;
     expect(JSON.parse(r.stdout)).toEqual({
-      status: 'released', exitCode: 0, mode: 'production', app: stateOf(dir).production!.id, web: null, version: 2,
-      items: [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: false }], entries: null, diff: null, migrations: [], warnings: [],
-      approve: null, command: null, html: null, error: null,
+      status: 'released', exitCode: 0, mode: 'production', app: id, web: null, version: 2,
+      items: [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: false }], entries: null, diff: null, migrations: [],
+      webhooks: ['crm', 'orders'].map((name) => ({ name, url: `https://pachca-app-${id}.apps.example.com/_hooks/${name}` })), warnings: [], approve: null, command: null, html: null, error: null,
     });
     expect(r.stderr).toContain('✔ Отчёт         не нужен, права подтверждены\n');
     expect(r.stderr).not.toContain('Не заданы секреты');
@@ -296,6 +299,7 @@ describe('ship', () => {
       artifact_invalid: 'npx pachca-app check',
       migration_blocked: 'https://dev.pachca.com/guides/apps/migrations',
       quota_exceeded: 'Лишние вебхуки уберите из кода этого приложения. Убрать их из других приложений',
+      app_deleted: 'новым приложением, решает человек',
     };
     const codes = Object.keys(errors.deploy).filter((c) => !c.startsWith('_') && !coded.includes(c));
     expect(codes.sort()).toEqual(Object.keys(fix).sort());
@@ -317,6 +321,35 @@ describe('ship', () => {
       expect(stateOf(dir).production!.version).toBe(2);
     } finally {
       api.refusal = undefined;
+    }
+  });
+
+  test('приложение удалили, пока шла загрузка: что делать и кто решает, папка его не забывает', async () => {
+    const before = stateOf(dir);
+    api.refusal = { status: 404, code: 'app_deleted', message: DELETED, payload: null };
+    try {
+      const r = await run(['ship', '--force']);
+      expect(r.code).toBe(6);
+      expect(r.stderr).toContain(`Загрузка отклонена (app_deleted), ничего не загружено:\n  · ${DELETED}\n\nЗагружать ли папку новым приложением, решает человек`);
+      expect(stateOf(dir)).toEqual(before);
+    } finally {
+      api.refusal = undefined;
+    }
+  });
+
+  test('приложения под этим входом уже нет: проверить вход, новое приложение только по решению человека, папка его не забывает', async () => {
+    const before = stateOf(dir);
+    const app = api.apps.get(before.production!.id)!;
+    api.apps.delete(app.id);
+    try {
+      const r = await run(['ship', '--force', '--json', '--name', 'Задачи', '--profile', 'admin']);
+      expect(r.code).toBe(1);
+      expect(r.stderr).toContain(`404 Не найдено\n\nПриложения ${app.id} под этим входом нет: оно удалено или создано в другом пространстве. Сначала проверьте вход: pachca auth status --profile admin. Если`);
+      expect(r.stderr).toContain('из .pachca-app.json и выполните npx pachca-app ship --name Задачи --profile admin --json\n');
+      expect(JSON.parse(r.stdout)).toMatchObject({ status: 'failed', exitCode: 1, app: app.id, error: { code: 'not_found', problems: [] } });
+      expect(stateOf(dir)).toEqual(before);
+    } finally {
+      api.apps.set(app.id, app);
     }
   });
 
@@ -351,11 +384,15 @@ describe('ship', () => {
     }
   });
 
-  test('--force загружает поверх; изменения таблиц без служебной', async () => {
+  test('--force загружает поверх; изменения таблиц без служебной; Пачка не прислала адреса вебхуков: в отчёте null, строки нет', async () => {
     api.migrations = ['Таблица notes создана', '_scheduled.errorCode добавлено (string)', 'Индекс _scheduled.by_state пересоздан'];
-    const r = await run(['ship', '--force']);
+    api.noWebhooks = true;
+    const r = await run(['ship', '--force', '--json']);
     api.migrations = undefined;
+    api.noWebhooks = undefined;
     expect(r.code).toBe(0);
+    expect(JSON.parse(r.stdout)).toMatchObject({ status: 'released', webhooks: null });
+    expect(r.stderr).not.toContain('Вебхуки');
     expect(r.stderr).toContain('База          \n    · Таблица notes создана\n');
     expect(r.stderr).not.toContain('_scheduled');
     expect(stateOf(dir).production!.version).toBe(6);
@@ -565,6 +602,17 @@ describe('создание приложения', () => {
     expect(r.stderr).toContain('Платформа приложений не настроена');
     expect(r.stderr).not.toContain('могло создаться');
     expect(stateOf(folder)).not.toHaveProperty('unset');
+  });
+
+  test('id из папки принадлежал удалённому приложению: тот же отказ, что у загрузки, пометка остаётся', async () => {
+    api.create = 'lost';
+    await ship('--mode', 'gone');
+    const pending = stateOf(folder).gone!;
+    api.create = 'deleted';
+    const r = await ship('--mode', 'gone');
+    expect(r.code).toBe(6);
+    expect(r.stderr).toContain(`Загрузка отклонена (app_deleted), ничего не загружено:\n  · ${DELETED}\n\nЗагружать ли папку новым приложением, решает человек`);
+    expect(stateOf(folder).gone).toEqual(pending);
   });
 
   test('исходники больше предела: приложение не создаётся', async () => {

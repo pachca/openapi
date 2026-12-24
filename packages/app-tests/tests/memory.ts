@@ -8,7 +8,7 @@ type Ref = { _name: string };
 type Fn = { kind: string; handler: (ctx: unknown, args: unknown) => unknown };
 /** Запрос к API Пачки, как его отдаёт платформе `ctx.pachca`: поля в snake_case. */
 type PachcaCall = { method: string; path: string; body?: any };
-type PachcaReply = { status: number; data?: unknown };
+type PachcaReply = { status: number; data?: unknown; retryAfter?: number };
 export type Person = { id: string; role?: string; audiences?: string[] };
 
 export interface Outside {

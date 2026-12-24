@@ -845,10 +845,11 @@ export const REFUSALS: Record<string, string> = {
     'situation, and the message says why.',
   '404':
     'Not found for this token: no object with that id, one in another workspace, or a deleted employee ' +
-    '— a chat or thread that exists but is closed to it usually answers 403 instead. Two codes are not ' +
-    'about the id: `message_deleted`, the message was deleted; `export_file_not_found`, the archive is not ' +
-    'ready yet. Otherwise find the id with a search or list tool rather than guessing a neighbouring ' +
-    'number.',
+    '— a chat or thread that exists but is closed to it usually answers 403 instead. Three codes need ' +
+    'no search: `message_deleted`, the message was deleted; `export_file_not_found`, the archive is not ' +
+    'ready yet; `app_deleted`, the app with this id was deleted and the id is not accepted again: if the ' +
+    'person still wants the app, create it without an id. Otherwise find the id with a search or list tool ' +
+    'rather than guessing a neighbouring number.',
   '405':
     'The app function changes data, and read_app_function only reads: call it with call_app_function, ' +
     'after the person agrees if it changes something of theirs.',

@@ -113,7 +113,8 @@ export const decide = mutation({
       throw new AppError("Рассылку поменяли или по ней уже решили, откройте её заново", { code: "changed", status: 409 });
     }
     const state = approved ? "sending" : "returned";
-    await ctx.db.patch("mailings", id, { state, decidedBy: me.id, decidedAt: Date.now(), misses: 0, pausedUntil: null });
+    // pausedUntil остаётся: раньше срока, который назвала Пачка, и раньше конца паузы не пишем и после нового решения
+    await ctx.db.patch("mailings", id, { state, decidedBy: me.id, decidedAt: Date.now(), misses: 0 });
     if (approved) await ctx.scheduler.runAfter(0, internal.mailings.portion, { id, revision });
   },
 });
@@ -122,9 +123,11 @@ const PORTION = 10;
 const NEXT_MS = 5_000;
 const PAUSE_MS = 60_000;
 const MAX_MISSES = 3;
+/** Дольше минуты Пачка просит ждать, когда повторы не помогут: исчерпан суточный предел сообщений или отправка остановлена. */
+const MAX_WAIT_S = 60;
 
 export const portion = internalMutation({
-  docs: "Ставит отправку порции и следующую порцию через пять секунд. После неудачи ждёт, после трёх подряд останавливает рассылку. Когда писать больше некому, закрывает её",
+  docs: "Ставит отправку порции и следующую порцию через пять секунд. После неудачи ждёт. Останавливает рассылку после трёх неудач подряд или если Пачка просит ждать дольше минуты. Когда писать больше некому, закрывает её",
   db: { read: ["recipients"], write: ["mailings"] },
   calls: ["mailings.portion", "mailings.deliver"],
   args: { id: v.id("mailings"), revision: v.number() },
@@ -152,7 +155,7 @@ export const deliver = internalAction({
     for (let i = 0; i < PORTION; i++) {
       const next = await ctx.runMutation(internal.mailings.claim, args);
       if (!next) return;
-      let outcome: { state: string; message?: number };
+      let outcome: { state: string; message?: number; retryAfter?: number };
       try {
         const { data } = await ctx.pachca.bot.messages.createMessage({
           body: { message: { entityType: "user", entityId: Number(next.user), content: next.text } },
@@ -161,7 +164,7 @@ export const deliver = internalAction({
       } catch (e) {
         // Обрыв или сбой: сообщение могло дойти. Адресат остаётся в sending, порция закончена, причина попадёт в журнал
         if (!(e instanceof PachcaError) || e.status >= 500) throw e;
-        outcome = { state: e.status === 429 ? "waiting" : "failed" };
+        outcome = e.status === 429 ? { state: "waiting", retryAfter: e.retryAfter } : { state: "failed" };
       }
       await ctx.runMutation(internal.mailings.settle, { id: next.id, ...outcome });
       if (outcome.state === "waiting") return; // Пачка просит подождать, порция закончена
@@ -198,14 +201,18 @@ async function mark(
 }
 
 export const settle = internalMutation({
-  docs: "Записывает, что Пачка ответила по адресату: приняла сообщение, отказала или попросила подождать",
+  docs: "Записывает, что Пачка ответила по адресату: приняла сообщение, отказала или попросила подождать и сколько",
   db: { write: ["mailings", "recipients"] },
-  args: { id: v.id("recipients"), state: v.string(), message: v.optional(v.number()) },
-  handler: async (ctx, { id, state, message }): Promise<void> => {
+  args: { id: v.id("recipients"), state: v.string(), message: v.optional(v.number()), retryAfter: v.optional(v.number()) },
+  handler: async (ctx, { id, state, message, retryAfter }): Promise<void> => {
     const row = await ctx.db.get("recipients", id);
     if (!row) return;
     await mark(ctx, row, state, message);
-    if (state !== "waiting") await ctx.db.patch("mailings", row.mailing, { misses: 0, pausedUntil: null });
+    if (state !== "waiting") return ctx.db.patch("mailings", row.mailing, { misses: 0, pausedUntil: null });
+    if (retryAfter === undefined) return; // срока Пачка не назвала, остаётся пауза, которую записал claim
+    await ctx.db.patch("mailings", row.mailing, { pausedUntil: Date.now() + retryAfter * 1000 });
+    // Повторы не помогут: следующая порция остановит рассылку, как после трёх неудач
+    if (retryAfter > MAX_WAIT_S) await ctx.db.patch("mailings", row.mailing, { misses: MAX_MISSES });
   },
 });
 

@@ -10,7 +10,15 @@ type Card = { title: string; emoji: string; text?: string; startsOn?: string; en
 const card = (r: Card): string =>
   [`**${r.emoji} ${r.title}**`, facts(r), r.text?.split("\n").map((line) => `> ${line}`).join("\n")].filter(Boolean).join("\n");
 
-const RETRY_MS = 60_000;
+/** Дольше минуты Пачка просит ждать, когда повторы не помогут: исчерпан суточный предел сообщений или отправка остановлена. */
+const MAX_WAIT_S = 60;
+
+/** Через сколько миллисекунд повторить запрос, на который Пачка ответила «слишком часто». Повторять не нужно: undefined. */
+const retryIn = (e: unknown, attempt: number): number | undefined => {
+  if (!(e instanceof PachcaError) || e.status !== 429 || attempt >= 3) return undefined;
+  const wait = e.retryAfter ?? MAX_WAIT_S;
+  return wait <= MAX_WAIT_S ? wait * 1000 : undefined;
+};
 
 /** Заявка дошла до согласующего: личное сообщение с виджетом заявки, в нём кнопки решения. Текст остаётся для уведомления и поиска. */
 export const ask = internalAction({
@@ -37,8 +45,9 @@ export const ask = internalAction({
       });
       messageId = message.id;
     } catch (e) {
-      if (e instanceof PachcaError && e.status === 429 && attempt < 3) {
-        await ctx.scheduler.runAfter(RETRY_MS, internal.notify.ask, { id, attempt: attempt + 1 });
+      const pause = retryIn(e, attempt);
+      if (pause !== undefined) {
+        await ctx.scheduler.runAfter(pause, internal.notify.ask, { id, attempt: attempt + 1 });
         return;
       }
       await ctx.runMutation(internal.approvals.markUndelivered, { id });
@@ -82,8 +91,9 @@ export const close = internalAction({
       });
     } catch (e) {
       if (!(e instanceof PachcaError)) throw e;
-      if (e.status === 429 && attempt < 3) {
-        await ctx.scheduler.runAfter(RETRY_MS, internal.notify.close, { id, attempt: attempt + 1 });
+      const pause = retryIn(e, attempt);
+      if (pause !== undefined) {
+        await ctx.scheduler.runAfter(pause, internal.notify.close, { id, attempt: attempt + 1 });
         return;
       }
       // сообщение удалили: править нечего

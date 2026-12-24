@@ -276,7 +276,7 @@ describe('ship --json и --html', () => {
     const f = fakeIo({ fetch: npm, tty: true, exec: () => ({ missing: true, status: null }) });
     expect(await main(['ship', '--json', '--mode', 'staging'], f.io)).toBe(1);
     expect(JSON.parse(f.out())).toEqual({
-      status: 'failed', exitCode: 1, mode: 'staging', app: null, web: null, version: null, items: null, entries: null, diff: null, migrations: null,
+      status: 'failed', exitCode: 1, mode: 'staging', app: null, web: null, version: null, items: null, entries: null, diff: null, migrations: null, webhooks: null,
       warnings: [], approve: null, command: null, html: null, error: { code: null, message: expect.stringContaining('CLI Пачки не установлен'), problems: [] },
     });
     expect(f.err()).toContain('CLI Пачки не установлен');

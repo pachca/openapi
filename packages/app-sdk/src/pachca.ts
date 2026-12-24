@@ -135,11 +135,14 @@ export class PachcaError extends Error {
   readonly status: number;
   readonly code: string;
   readonly body: unknown;
-  constructor(status: number, code: string, message: string, body: unknown) {
+  /** Через сколько секунд повторить запрос (`Retry-After` ответа). Нет, если Пачка срок не назвала. */
+  readonly retryAfter?: number;
+  constructor(status: number, code: string, message: string, body: unknown, retryAfter?: number) {
     super(message);
     this.name = "PachcaError";
     this.status = status;
     this.code = code;
     this.body = body;
+    this.retryAfter = retryAfter;
   }
 }

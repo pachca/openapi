@@ -33,11 +33,14 @@ related:
     ```
   </Step>
   <Step title="Укажите адрес в сервисе">
-    ```text
-    https://pachca-app-<id>.apps.pachca-usercontent.ru/_hooks/<имя>
+    Адреса всех вебхуков печатает `ship` после загрузки:
+
+    ```text title="npx pachca-app ship"
+      ✔ Вебхуки       адреса для настроек сервисов
+        · https://pachca-app-k3x9q2m7a1bz.apps.pachca-usercontent.ru/_hooks/deals
     ```
 
-    Здесь `<id>` — id приложения из его ссылки `https://app.pachca.com/app/<id>`, а `<имя>` — имя экспорта функции. У копии свой id, поэтому и адрес свой.
+    Адрес устроен так: `https://pachca-app-<id>.apps.pachca-usercontent.ru/_hooks/<имя>`. Здесь `<id>` — id приложения из его ссылки `https://app.pachca.com/app/<id>`, а `<имя>` — имя экспорта функции. У копии свой id, поэтому и адрес свой.
   </Step>
 </Steps>
 

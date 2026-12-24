@@ -59,7 +59,7 @@
     "bot_only": 403
   },
   "deploy": {
-    "_comment": "Отказы загрузки версии (тело {code, message, ...}), по ним pachca-app ведёт агента. sdk_outdated: сборка без manifest.sdk или на SDK ниже минимальной версии платформы. protocol_unsupported: протокол сборки платформа не выполняет, принимаемые версии в accepted. manifest_invalid, artifact_invalid, migration_blocked, quota_exceeded: что чинить, по строке в problems.",
+    "_comment": "Отказы загрузки версии (тело {code, message, ...}), по ним pachca-app ведёт агента. sdk_outdated: сборка без manifest.sdk или на SDK ниже минимальной версии платформы. protocol_unsupported: протокол сборки платформа не выполняет, принимаемые версии в accepted. manifest_invalid, artifact_invalid, migration_blocked, quota_exceeded: что чинить, по строке в problems. app_deleted: приложение удалили, пока шла загрузка, или его удаление не закончилось, что делать, в message; приложение, которого уже нет, API Пачки отклоняет сам, 404 not_found.",
     "version_conflict": 409,
     "consent_required": 409,
     "sdk_outdated": 409,
@@ -67,7 +67,8 @@
     "manifest_invalid": 422,
     "artifact_invalid": 422,
     "migration_blocked": 422,
-    "quota_exceeded": 422
+    "quota_exceeded": 422,
+    "app_deleted": 404
   },
   "http": {
     "_comment": "Ответы HTTP-входов приложения: тело {\"error\": код}.",

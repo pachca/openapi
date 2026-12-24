@@ -295,6 +295,11 @@ async function upload(
       );
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
+      if (e.code === 'release_failed') {
+        throw new CliError(`${e.text}. Это сбой на стороне Пачки, повтор той же сборки обычно не помогает. ` +
+          `Посмотрите журнал приложения (${command('logs', { app, mode: opts.mode, profile: a.profile })}) и напишите в поддержку Пачки, ` +
+          `укажите приложение ${app} и время загрузки`, EXIT.error, { code: e.code });
+      }
       if (e.lost) throw lostUpload(a, e, opts);
       if (e.code === 'version_conflict') {
         throw new CliError(conflictText(app, base, (e.payload as { version?: number } | undefined)?.version, flagsOf(a, opts)), EXIT.conflict, { code: e.code });

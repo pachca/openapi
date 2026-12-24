@@ -244,6 +244,24 @@ describe('ship', () => {
     app!.version = 2;
   });
 
+  test('сбой платформы release_failed: без совета повторять, журнал и поддержка', async () => {
+    api.refusal = { status: 500, code: 'release_failed', message: 'Платформа приложений не смогла загрузить версию', payload: null };
+    try {
+      for (const force of [[], ['--force']]) {
+        const r = await run(['ship', ...force, '--profile', 'admin']);
+        expect(r.code).toBe(1);
+        expect(r.stderr).toContain('Платформа приложений не смогла загрузить версию');
+        expect(r.stderr).toContain('напишите в поддержку Пачки');
+        expect(r.stderr).toMatch(/npx pachca-app logs .*--profile admin/);
+        expect(r.stderr).not.toContain('Ответ на загрузку не пришёл');
+        expect(r.stderr).not.toContain('Повторите ту же команду');
+        expect(stateOf(dir).production!.version).toBe(2);
+      }
+    } finally {
+      api.refusal = undefined;
+    }
+  });
+
   test('приложение загрузили из другой папки: version_conflict и путь через pull', async () => {
     const [app] = [...api.apps.values()];
     app!.version = 5;

@@ -167,8 +167,11 @@ const scheduledTable = defineTable({
 }).index("by_state", ["state", "runAt"]);
 
 export const defineSchema = <T extends Tables>(tables: T): Schema<T & { _scheduled: typeof scheduledTable }> => {
-  for (const name of Object.keys(tables)) {
+  for (const [name, table] of Object.entries(tables)) {
     if (name.startsWith("_")) throw new Error(`таблица ${name}: имена на «_» зарезервированы платформой`);
+    // Псевдонимы rowid: SQLite не создаёт столбец с таким именем, и загрузка версии отклоняется
+    const reserved = Object.keys(table._fields).find((f) => /^(rowid|oid|_rowid_)$/i.test(f));
+    if (reserved) throw new Error(`${name}.${reserved}: имя поля зарезервировано в SQLite, переименуйте его`);
   }
   return { tables: { ...tables, _scheduled: scheduledTable } };
 };

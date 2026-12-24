@@ -6186,7 +6186,7 @@ actions:
 
         With `idempotency_key`, a repeat with the same key and the same arguments within 10 minutes does not run the function again but returns the earlier response. The same key with other arguments responds `422` with the `idempotency_conflict` code, and while the first call is running, `409` with the `idempotency_in_progress` code.
 
-        After a `502` the function may have run: it did not finish in time, or its response did not arrive. First check the result, for example with a read function, and repeat the call only if the result is not there. A repeat with the same `idempotency_key` does not replace the check: if the function did not finish in time, it responds `502` again, and after a `502` with the `app_unavailable` code it runs the function again.
+        After a `502` the function may have run: it did not finish in time, or its response did not arrive. First check the result, for example with a read function, and repeat the call only if the result is not there. A repeat with the same `idempotency_key` does not replace the check: for 10 minutes it returns the same refusal and does not run the function. If the result is not there, call the function with a new key.
 
         What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
 

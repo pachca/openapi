@@ -61,6 +61,13 @@ test('сессия загрузки файла (files.json)', () => {
   }
 });
 
+test('defineSchema: имена полей, занятые SQLite, отклоняются в любом регистре', () => {
+  for (const name of ['rowid', 'rowId', 'ROWID', 'oid', '_rowid_']) {
+    expect(() => defineSchema({ tasks: defineTable({ [name]: v.string() }) })).toThrow(`tasks.${name}: имя поля зарезервировано`);
+  }
+  expect(() => defineSchema({ tasks: defineTable({ rowKey: v.string(), row_id: v.string() }) })).not.toThrow();
+});
+
 test('doc: документ таблицы это объект с _id, _creationTime и полями таблицы, добавочные поля через .fields', () => {
   const schema = defineSchema({ tasks: defineTable({ text: v.string(), note: v.optional(v.string()) }) });
   const fields = { _id: v.id('tasks'), _creationTime: v.number(), text: v.string(), note: v.optional(v.string()) };

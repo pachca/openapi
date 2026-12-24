@@ -4841,6 +4841,7 @@ actions:
         manifest_invalid: "Function declarations, connections, connectors, `browser.ts` or `device.ts` do not fit: one problem per line in `payload.problems`"
         artifact_invalid: "The app build does not fit (functions, schema, static files, sources): one problem per line in `payload.problems`"
         migration_blocked: "The app data does not fit the schema of the new version: one problem per line in `payload.problems`"
+        release_failed: "The apps platform failed while uploading the version: repeating the same upload usually does not help"
         quota_exceeded: "The workspace quota for apps is exceeded: the problem comes in `payload.problems`, the quota, limit and usage in `payload.quota`, `payload.limit`, `payload.used`"
         app_deleted: "The app was deleted while the upload was in progress, its deletion did not finish, or the custom `id` of a new app belonged to a deleted one: what to do is in `message`"
         invalid_args: "The app function arguments do not fit its schema or are not a JSON object"
@@ -6291,6 +6292,8 @@ actions:
         A `404` response with the `app_deleted` code: the app was deleted while the upload was in progress, or its deletion did not finish. Versions with this ID are no longer accepted, even with `force`. An app deleted earlier or absent from this workspace responds `404` with the `not_found` code. To upload the same folder as a new app, create one with [New app](POST /apps).
 
         If no response arrived (timeout, dropped connection) or `502` came, repeat the same upload: the same build from the same `base_version` responds with the already uploaded version, not `version_conflict`. With `force` a repeat makes one more version.
+
+        A `500` response with the `release_failed` code: the apps platform failed during the upload. Repeating the same upload usually does not help, contact support.
 
         The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/source'].get

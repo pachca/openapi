@@ -9,7 +9,7 @@ Every screen is made of the components of `@pachca/app-react/ui`. A screen start
 
 ## Which block
 
-The blocks are in the app folder, in `node_modules/@pachca/app-react/dist/blocks`: the table names the file, `README.md` there says what each one is. Read the file of the block before you write the screen: its comment says how the part behaves (what stays on top, what happens in the sidebar and on a phone), its code is the layout. Copy it into `src/screens`, give it your name and put the answer of your query in place of the sample rows at its top. The same code with shots is at <https://dev.pachca.com/guides/apps/blocks.md>.
+The blocks are in the app folder, in `node_modules/@pachca/app-react/dist/blocks`: the table names the file, `README.md` there says what each one is. Read the file of the block before you write the screen: its comment says how the part behaves (what stays on top, what happens in the sidebar and on a phone), its code is the layout. Copy it into `src/screens`, give it your name and put the answer of your query in place of the sample rows at its top. `FilteredList.tsx`, `TableScreen.tsx` and `FormWindow.tsx` have no sample rows: they call functions (`api.tickets.page`), put yours in their place. The same code with shots, and the functions of the list and the table under them, is at <https://dev.pachca.com/guides/apps/blocks.md>.
 
 | The screen shows | Block | With your data |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ The blocks are in the app folder, in `node_modules/@pachca/app-react/dist/blocks
 
 Whole apps are the ready ones: one employee asks and another approves in `docs-requests`, cards move through columns in `docs-purchases`, `docs-tasks` (a checklist and comments on the card, an export to CSV) and `docs-crm` (sums of the stages, the next step, history), numbers and charts over a period from an uploaded CSV in `docs-dashboard`, who is away when in `docs-vacations` (a row per employee by days, approval), who is on duty by the hour or the whole day and the hours of a month in `docs-duty`, rooms by the hour in `docs-rooms`, a plan of steps in `docs-onboarding`, a shared canvas with stickers and votes in `docs-whiteboard`, a vote with shares in `docs-poll`. A file the table names comes with `--from` and the name of the app without `docs-`, or from the same release by `npm pack` as in step 3 of `pachca-apps`, in `package/dist/examples/<name>/<path>`.
 
-A block shows how a part of a screen is laid out, on sample rows. The sections below show how data gets into it: the router, statuses, a list read in parts, a form with a file, a record, a table that goes on. They call the functions of a sample app (`api.requests.page`, `add`, `upload`): write yours the same way, `page` is below.
+A block shows how a part of a screen is laid out, most of them on sample rows. The sections below show how data gets into it: the router, statuses, a list read in parts, a form with a file, a record, a table that goes on. They call the functions of a sample app (`api.requests.page`, `add`, `upload`): write yours the same way, `page` is below.
 
 ## Router
 
@@ -124,18 +124,17 @@ export function ToolbarExample() {
 }
 ```
 
-`hasMore` and `onLoadMore` of `List` read it in parts. Here a button follows the list, so `more="button"` puts a «Показать ещё» row. When nothing follows the list, drop `more`: it asks for the next part by itself as its end comes into view, with a skeleton row last. Numbered pages are `Pagination`. While the next part loads, `useQuery` with the new `limit` gives `undefined`: the list keeps the rows it shows, so the scroll stays put, and a changed filter starts from skeleton rows. A row opens its record through `render` with a router `Link`, as in `src/screens/Notes.tsx` of the template. The screen itself is a fragment: the `Toolbar`, the `List`, the window of the form.
+`hasMore` and `onLoadMore` of `List` read it in parts. Here a button follows the list, so `more="button"` puts a «Показать ещё» row. When nothing follows the list, drop `more`: it asks for the next part by itself as its end comes into view, with a skeleton row last. Numbered pages are `Pagination`. `usePaginatedQuery` loads the first part itself and the next one by `loadMore`: the rows shown stay on the screen and stay live, and a changed filter starts from skeleton rows. `withOptimisticUpdate` changes only the values of `useQuery`, so here a new row comes with the answer of the server. A row opens its record through `render` with a router `Link`, as in `src/screens/Notes.tsx` of the template. The screen itself is a fragment: the `Toolbar`, the `List`, the window of the form.
 
 ```tsx
 export function ListMoreExample() {
-  const [limit, setLimit] = useState(20);
-  const page = useQuery(api.requests.page, { limit });
+  const requests = usePaginatedQuery(api.requests.page, {}, { initialNumItems: 20 });
 
   // Под списком кнопка, поэтому продолжение строкой «Показать ещё», а не само при прокрутке
   return (
     <>
-      <List ariaLabel="Заявки" empty="Заявок пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)} more="button">
-        {page?.requests.map((request) => (
+      <List ariaLabel="Заявки" empty="Заявок пока нет" hasMore={requests.hasMore} onLoadMore={requests.loadMore} more="button">
+        {requests.results?.map((request) => (
           <ListItem key={request._id} title={request.title} />
         ))}
       </List>
@@ -145,23 +144,18 @@ export function ListMoreExample() {
 }
 ```
 
-The query reads one row more than `limit`: that row says the list goes on.
+The query hands `paginationOpts` over to `paginate`. The hook fills them in, the screen passes only the other arguments. Filter by the index: rows dropped by code after `paginate` make a page shorter, and an empty one shows as an empty list. A search by a part of a word reads on until the page is full: `filled` in «Показать ещё» at <https://dev.pachca.com/guides/apps/data.md>, called by `server/tickets.ts` under the list at <https://dev.pachca.com/guides/apps/blocks.md>.
 
 ```tsx
 export const page = query({
-  docs: "Начало списка заявок, новые сверху, до 200, и признак, что есть ещё",
+  docs: "Заявки страницами, новые сверху",
   callers: { ui: true, api: true },
   db: { read: ["requests"] },
-  args: { limit: v.number() },
-  returns: v.object({ requests: v.array(doc(schema, "requests")), more: v.boolean() }),
-  handler: async (ctx, args) => {
+  args: { paginationOpts: paginationOptsValidator },
+  returns: v.object({ page: v.array(doc(schema, "requests")), isDone: v.boolean(), continueCursor: v.string() }),
+  handler: (ctx, args) => {
     employee(ctx.actor);
-    const limit = Math.min(Math.max(Math.trunc(args.limit), 1), 200);
-    const rows = await ctx.db
-      .query("requests")
-      .order("desc")
-      .take(limit + 1);
-    return { requests: rows.slice(0, limit), more: rows.length > limit && limit < 200 };
+    return ctx.db.query("requests").order("desc").paginate(args.paginationOpts);
   },
 });
 ```
@@ -262,21 +256,20 @@ export function FactsExample() {
 
 ## Table
 
-It scrolls sideways by itself, and as the last block of the screen it takes the height left and scrolls inside with its header in place. It goes on by itself like the list. A row opens its record through `rowLink` with a router `Link`, or through `onOpen`. In the sidebar and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideWhenNarrow: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer. What matters as much as the status (a deadline, who is responsible) goes into the cells left: a `Stack` with the `Badge` and a small line under it («ещё 16 ч»), the person under the title. Give the title `lines={2}`. A table as a whole screen, with a search and a filter above it and its columns hidden in the sidebar: `src/screens/All.tsx` of `docs-requests`.
+It scrolls sideways by itself, and as the last block of the screen it takes the height left and scrolls inside with its header in place. It goes on by itself like the list. Rows from `usePaginatedQuery` get their order from the query: pass `sort` as its argument, with an index per sorted column, because the screen would order only the rows it has loaded. The screen itself sorts only a short list that is loaded whole. A row opens its record through `rowLink` with a router `Link`, or through `onOpen`. In the sidebar and on a phone keep the first column and the status, a number only when it is short (a count, days): every other column gets `hideWhenNarrow: true`, which hides it in both. A sum in rubles is long, so it waits for the record or the main window of Pachca on a computer. What matters as much as the status (a deadline, who is responsible) goes into the cells left: a `Stack` with the `Badge` and a small line under it («ещё 16 ч»), the person under the title. Give the title `lines={2}`. A table as a whole screen, with a search and a filter above it and its columns hidden in the sidebar: `src/screens/All.tsx` of `docs-requests`.
 
 ```tsx
 export function TableMoreExample() {
-  const [limit, setLimit] = useState(30);
-  const page = useQuery(api.requests.page, { limit });
+  const requests = usePaginatedQuery(api.requests.page, {}, { initialNumItems: 30 });
 
   // Таблица последним блоком экрана: следующая часть грузится сама, когда конец показался при прокрутке
   return (
     <Table
       ariaLabel="Заявки"
-      rows={page?.requests}
+      rows={requests.results}
       rowKey={(request) => request._id}
-      hasMore={page?.more}
-      onLoadMore={() => setLimit(limit + 30)}
+      hasMore={requests.hasMore}
+      onLoadMore={requests.loadMore}
       columns={[
         { title: "Заявка", cell: (request) => request.title },
         { title: "Дней", cell: (request) => request.days, align: "right", width: 96 },

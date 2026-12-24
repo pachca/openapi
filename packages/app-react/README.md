@@ -4,7 +4,7 @@ React для приложений Пачки: хуки к данным прил�
 
 ## Хуки
 
-`@pachca/app-react` это хуки поверх `window.pachca`, который подставляет платформа: `useQuery`, `useMutation`, `useAction`, `useJob`, `useJobStatus`, `usePachca`. Аргументы и результаты типизированы функциями сервера. Вход сотрудника во внешний сервис (Sentry, Jira и подобные) даёт `useConnector`, картинку файла приложения показывают `FileImage` и `useFileSrc`, виджет из сообщения читает `useWidget`, а код отказа функции проверяет `isFunctionError`.
+`@pachca/app-react` это хуки поверх `window.pachca`, который подставляет платформа: `useQuery`, `usePaginatedQuery` (длинный список страницами), `useMutation`, `useAction`, `useJob`, `useJobStatus`, `usePachca`. Аргументы и результаты типизированы функциями сервера. Вход сотрудника во внешний сервис (Sentry, Jira и подобные) даёт `useConnector`, картинку файла приложения показывают `FileImage` и `useFileSrc`, виджет из сообщения читает `useWidget`, а код отказа функции проверяет `isFunctionError`.
 
 ## Компоненты
 

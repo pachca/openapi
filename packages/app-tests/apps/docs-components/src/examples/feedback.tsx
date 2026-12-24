@@ -122,9 +122,9 @@ export function EmptyExample() {
 }
 
 export function LoadingExample() {
-  const page = useQuery(api.requests.page, { limit: 200 });
-  if (page === undefined) return <Loading>Собираем отчёт</Loading>;
-  return <Stat label="Заявки" value={page.requests.length} />;
+  const requests = useQuery(api.requests.page, { paginationOpts: { numItems: 200, cursor: null } });
+  if (requests === undefined) return <Loading>Собираем отчёт</Loading>;
+  return <Stat label="Заявки" value={requests.page.length} />;
 }
 
 export function SpinnerExample() {

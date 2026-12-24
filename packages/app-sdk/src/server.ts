@@ -104,6 +104,16 @@ export const v = {
   optional: <T>(inner: Validator<T, false>) => make<T, true>(inner.schema, true),
 };
 
+/**
+ * Аргумент `paginationOpts` запроса, который отдаёт список страницами: `args: { paginationOpts: paginationOptsValidator }`.
+ * Его значение передают в `.paginate(paginationOpts)`, на экране такой запрос читает `usePaginatedQuery`.
+ */
+export const paginationOptsValidator = v.object({
+  numItems: v.number(),
+  cursor: v.union(v.string(), v.null()),
+  endCursor: v.optional(v.string()),
+});
+
 type TypeOf<V> = V extends Validator<infer T, any> ? T : never;
 type OptionalKeys<F extends FieldsDef> = { [K in keyof F]: F[K]["optional"] extends true ? K : never }[keyof F];
 type Flatten<T> = { [K in keyof T]: T[K] } & {};
@@ -126,7 +136,7 @@ export type IndexMap = Record<string, readonly string[]>;
 export interface Table<F extends FieldsDef = FieldsDef, I extends IndexMap = IndexMap> {
   readonly _fields: F;
   readonly _indexes: I;
-  /** Индекс по полям, в порядке из списка: по нему запрос берёт строки, если задать равенства по началу списка. */
+  /** Индекс по полям, в порядке из списка: по нему запрос берёт строки, если задать равенства по началу списка и диапазон по следующему полю. */
   index<const N extends string, const K extends readonly (keyof Infer<F> & string)[]>(
     name: N,
     fields: K
@@ -203,26 +213,69 @@ export function doc<S extends Schema, N extends TableName<S>>(schema: S, table: 
 }
 
 
+/** Метка типа, в значении её нет: `withIndex` принимает только то, что вернули методы условий. */
+declare const indexConditions: unique symbol;
+/** Готовые условия по индексу, результат функции в `withIndex`. */
+export interface IndexConditions {
+  readonly [indexConditions]: true;
+}
+/** Верхняя граница диапазона после нижней, по тому же полю `F`. */
+export interface IndexUpperBound<D, F extends keyof D> extends IndexConditions {
+  lt(field: F, value: Exclude<D[F], undefined>): IndexConditions;
+  lte(field: F, value: Exclude<D[F], undefined>): IndexConditions;
+}
 /**
- * Равенства по началу списка полей индекса, по порядку: `q.eq("a", x).eq("b", y)` для индекса `["a", "b"]`.
- * Значение не может быть `undefined`. Если поле необязательное, проверьте его значение до запроса.
+ * Условия по индексу `["a", "b"]`: равенства по началу списка полей, по порядку (`q.eq("a", x).eq("b", y)`), и после них
+ * диапазон по следующему полю (`q.eq("a", x).gte("b", from).lt("b", to)`). Граница может быть одна, нижняя пишется первой,
+ * после диапазона условий нет. Документы без значения поля в диапазон не попадают.
+ * Значение не может быть `undefined`: в обход типов такой запрос откажет с `function_error` и именем поля. Если поле
+ * необязательное, проверьте его значение до запроса.
  */
-export interface IndexRange<D, K extends readonly string[]> {
+export interface IndexRange<D, K extends readonly string[]> extends IndexConditions {
   eq<F extends K[0] & keyof D>(
     field: F,
     value: Exclude<D[F], undefined>
   ): IndexRange<D, K extends readonly [unknown, ...infer R extends readonly string[]] ? R : K>;
+  gt<F extends K[0] & keyof D>(field: F, value: Exclude<D[F], undefined>): IndexUpperBound<D, F>;
+  gte<F extends K[0] & keyof D>(field: F, value: Exclude<D[F], undefined>): IndexUpperBound<D, F>;
+  lt<F extends K[0] & keyof D>(field: F, value: Exclude<D[F], undefined>): IndexConditions;
+  lte<F extends K[0] & keyof D>(field: F, value: Exclude<D[F], undefined>): IndexConditions;
+}
+/** Какую страницу списка прочитать: `.paginate(options)`. */
+export interface PaginationOptions {
+  /** Сколько документов на странице, от 1 до 10 000. */
+  readonly numItems: number;
+  /** `continueCursor` прошлой страницы, для первой `null`. */
+  readonly cursor: string | null;
+  /**
+   * Конец страницы: прочитать все документы от `cursor` до этого места, даже если их стало больше `numItems`. Если при этом они
+   * занимают больше 256 КБ, страница закончится раньше, и её `continueCursor` не равен `endCursor`: остальное читают от него.
+   */
+  readonly endCursor?: string;
+}
+/** Страница списка: ответ `.paginate(options)`. */
+export interface PaginationResult<D> {
+  page: D[];
+  /** Документов после этой страницы нет. У страницы с `endCursor` всегда `false`. */
+  isDone: boolean;
+  /** Курсор следующей страницы. Подходит только запросу с теми же таблицей, индексом, условиями и порядком. */
+  continueCursor: string;
 }
 export interface OrderedQuery<D> {
   order(direction: "asc" | "desc"): OrderedQuery<D>;
   collect(): Promise<D[]>;
   take(n: number): Promise<D[]>;
   first(): Promise<D | null>;
+  /**
+   * Страница списка: первая с `cursor: null`, следующая с `continueCursor` прошлой. Документы, добавленные и удалённые между
+   * чтениями, страниц не сдвигают. Чужой курсор и курсор от прежнего индекса дают отказ `bad_cursor` (400).
+   */
+  paginate(options: PaginationOptions): Promise<PaginationResult<D>>;
 }
 export interface QueryBuilder<D, I extends IndexMap> extends OrderedQuery<D> {
   withIndex<N extends keyof I & string>(
     name: N,
-    range?: (q: IndexRange<D, I[N]>) => IndexRange<D, any>
+    range?: (q: IndexRange<D, I[N]>) => IndexConditions
   ): OrderedQuery<D>;
 }
 

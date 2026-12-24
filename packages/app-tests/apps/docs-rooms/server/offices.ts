@@ -76,8 +76,8 @@ export const updateOffice = mutation({
     const rooms = await ctx.db.query("rooms").withIndex("by_office", (q) => q.eq("office", id)).take(LIMITS.rooms);
     const today = todayIn(Math.min(offset, was.offset));
     for (const room of rooms) {
-      const soon = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", room._id)).order("desc").take(LIMITS.perDay * 7);
-      for (const booking of soon.filter((b) => b.date >= today)) {
+      const soon = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", room._id).gte("date", today)).take(LIMITS.perDay * 7);
+      for (const booking of soon) {
         if (booking.job) await ctx.scheduler.cancel(booking.job);
         const at = startsAt(booking.date, booking.start, offset) - REMIND_MS;
         const job = at > Date.now() ? await ctx.scheduler.runAt(at, internal.remind.send, { id: booking._id }) : undefined;

@@ -1,8 +1,10 @@
 import { build, check } from '@pachca/app-sdk/build';
+import type { OrderedQuery, PaginationOptions } from '@pachca/app-sdk/server';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
+import { filled } from '../apps/docs-components/server/lib/pages.js';
 import { app, copy } from './apps.js';
 
 // Код страниц «Приложения» на dev.pachca.com берётся из этих приложений (<AppSource>): что не собирается, на страницу не попадёт.
@@ -43,4 +45,32 @@ test('примеры create-app: папки docs-* с preview.ts', () => {
     expect(names, name).toContain(dir);
     expect(existsSync(join(app(dir), 'preview.ts')), name).toBe(true);
   }
+});
+
+// filled из «Показать ещё»: сколько строк на странице, не зависит от того, где кончились прочитанные части, иначе чужая запись
+// убирала бы строки с экрана
+test('страница с отбором в коде: строк ровно столько, сколько просили, и ни одна не пропущена', async () => {
+  const rows = Array.from({ length: 50 }, (_, i) => i + 1);
+  const list = {
+    // Курсор это номер последней прочитанной строки
+    paginate: async ({ numItems, cursor, endCursor }: PaginationOptions) => {
+      const start = Number(cursor ?? 0);
+      const end = endCursor === undefined ? start + numItems : Number(endCursor);
+      return { page: rows.slice(start, end), isDone: endCursor === undefined && end >= rows.length, continueCursor: String(end) };
+    },
+  } as OrderedQuery<number>;
+  const fits = (n: number) => n % 3 !== 0;
+
+  const pages: number[][] = [];
+  const read = async (cursor: string | null): Promise<void> => {
+    const { page, isDone, continueCursor } = await filled(list, { numItems: 5, cursor }, fits);
+    // Та же страница с закреплённым концом: так её перечитывает экран, когда загрузил следующую
+    const pinned = await filled(list, { numItems: 5, cursor, endCursor: continueCursor }, fits);
+    expect(pinned).toEqual({ page, isDone: false, continueCursor });
+    pages.push(page);
+    if (!isDone) await read(continueCursor);
+  };
+  await read(null);
+  expect(pages.flat()).toEqual(rows.filter(fits));
+  expect(pages.map((page) => page.length)).toEqual([5, 5, 5, 5, 5, 5, 4]);
 });

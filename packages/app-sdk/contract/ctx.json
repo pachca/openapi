@@ -7,6 +7,8 @@
   "background.pachca": ["bot"],
   "db.reader": ["get", "query"],
   "db.writer": ["delete", "get", "insert", "patch", "query"],
+  "db.range": ["eq", "gt", "gte", "lt", "lte"],
+  "db.query": ["collect", "first", "order", "paginate", "take", "withIndex"],
   "files.reader": ["metadata", "url"],
   "files.writer": ["delete", "generateUploadUrl", "metadata", "url"],
   "scheduler": ["cancel", "runAfter", "runAt"],

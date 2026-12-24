@@ -305,6 +305,19 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   длинной работы порциями и рассылки с согласованием: https://dev.pachca.com/guides/apps/recipes.md.
 - `action`: нет доступа к базе. Есть `ctx.fetch` (только хосты из `fetch` функции, https), `ctx.pachca.bot` и `ctx.pachca.user`
   (по `pachca` функции, см. ниже), `ctx.runQuery` и `ctx.runMutation` (с `calls`). Глобальный `fetch` наружу не ходит.
+- `ctx.fetch(url, { method, headers, body, signal })`: тело запроса строка до 1 МБ. Ответ приходит с заголовками, тело читают один раз:
+  целиком `text()`, `json()`, `arrayBuffer()` (до 5 МБ, двоичные данные не портятся) или по частям из `res.body` (до 32 МБ), так
+  показывают ответ модели, пока он пишется. Кусок не совпадает с событием и буквой: `TextDecoder` со `{ stream: true }`, хвост до
+  следующего куска. Текст раз в секунду сохраняйте мутацией, экран увидит его через `useQuery`.
+  ```ts
+  const decoder = new TextDecoder();
+  for await (const chunk of res.body!) text += decoder.decode(chunk, { stream: true });
+  ```
+  Платформа ждёт первого байта до 5 минут и следующего куска до 2 минут, но не дольше времени функции (с экрана 5 секунд, задание 30).
+  Отказ приходит из вызова или из чтения тела: `e.code` `fetch_timeout` (сервис молчит или время кончается, полсекунды остаётся
+  сохранить пришедшее), `response_too_large`. Своё ограничение даёт `signal: AbortSignal.timeout(3000)`, отменяет и выход из цикла.
+  Файл сервиса в чат: `ctx.pachca.bot.uploadFile({ data: res.body!, name: "report.pdf" })`, оборванный ответ в Пачку не уйдёт, вызов
+  бросит ошибку чтения. `Accept-Encoding` не ставьте: сжатие согласует платформа.
 - `ctx.pachca.bot` от бота приложения, `ctx.pachca.user` от имени сотрудника после его согласия. Методы с типами и JSDoc (описание,
   скоуп) в установленном `@pachca/app-sdk`: `ctx.pachca.<раздел>.<метод>`, имена как в `@pachca/sdk`. Аргументы как в API, один
   объект `{ path, query, body }` в camelCase (SDK переводит в snake_case и обратно). Ответ как в API, целиком: `{ data }`, у списков

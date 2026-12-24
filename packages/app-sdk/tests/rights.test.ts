@@ -179,6 +179,17 @@ describe('обёртка ctx: проверенное значение уходи
   };
   const fn = (c: Omit<Case, 'name' | 'access' | 'allow'>['function']) => declOf({ name: 'x', function: c, access: { fetch: '' }, allow: true });
 
+  test('ctx.fetch отдаёт параметры и ответ платформы как есть: signal и поток тела не теряются', async () => {
+    const res = new Response('ok');
+    const seen: unknown[] = [];
+    const raw = { fetch: async (...args: unknown[]) => (seen.push(...args), res) };
+    const ctx: any = declaredCtx('c.f', fn({ kind: 'action', fetch: ['api.example.com'] }), raw);
+    const init = { method: 'POST', signal: AbortSignal.timeout(1000) };
+    expect(await ctx.fetch('https://api.example.com/x', init)).toBe(res);
+    expect(seen).toEqual(['https://api.example.com/x', init]);
+    expect((seen[1] as typeof init).signal).toBe(init.signal);
+  });
+
   test('адрес ctx.fetch с toString', async () => {
     const { raw, args } = rawCtx();
     const ctx: any = declaredCtx('c.f', fn({ kind: 'action', fetch: ['api.example.com'] }), raw);

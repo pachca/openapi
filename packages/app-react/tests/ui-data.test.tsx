@@ -5,6 +5,7 @@ import { StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Avatar } from "../src/ui/Avatar.tsx";
 import { AvatarGroup } from "../src/ui/AvatarGroup.tsx";
+import { Button } from "../src/ui/Button.tsx";
 import { Counter } from "../src/ui/Counter.tsx";
 import { Banner } from "../src/ui/Banner.tsx";
 import { Board } from "../src/ui/Board.tsx";
@@ -469,6 +470,25 @@ test("ErrorScreen: отказ своим текстом и без повтора
   expect(text(place)).not.toContain("undefined");
   expect(place.querySelector("button")).toBeNull();
   delete (globalThis as { pachca?: unknown }).pachca;
+});
+
+// reportError браузера доносит ошибку до журнала приложения. Отказ функции платформа записала сама, второй записи быть не должно
+test("ошибка кода из отрисовки и обработчика идёт в reportError, отказ функции в консоль", async () => {
+  class FunctionError extends Error {}
+  const reportError = vi.fn();
+  vi.stubGlobal("reportError", reportError);
+  vi.stubGlobal("pachca", { FunctionError });
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const [screen, handler, refused] = [new TypeError("x is undefined"), new Error("нет"), new FunctionError("занято")];
+  await render(<ErrorScreen error={screen} />);
+  await render(<ErrorScreen error={refused} />);
+  await render(<Button onClick={() => Promise.reject(handler)}>Сохранить</Button>);
+  await press($("button", place));
+  await render(<Button onClick={() => Promise.reject(refused)}>Занять</Button>);
+  await press($("button", place));
+  expect([...new Set(reportError.mock.calls.map(([error]) => error))]).toEqual([screen, handler]);
+  expect(console.error).toHaveBeenCalledWith(refused);
+  expect(console.error).not.toHaveBeenCalledWith(handler);
 });
 
 test("ErrorScreen: грустное лицо 28 без подложки", async () => {

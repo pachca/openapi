@@ -5,6 +5,7 @@ import type { IconName } from "../icons.js";
 import type { ToastOptions } from "../toast.js";
 import { cx } from "./cx.js";
 import { mountPart } from "./host.js";
+import { logError } from "./logError.js";
 
 interface ToastData {
   id: number;
@@ -48,9 +49,9 @@ export function showToast(data: Omit<ToastData, "id" | "leaving">): void {
   for (const old of shown.slice(0, -MAX)) close(old.id);
 }
 
-/** Отказ действия: автору в консоль целиком, сотруднику уведомление понятным текстом. */
+/** Отказ действия: автору целиком, сотруднику уведомление понятным текстом. */
 export function reportError(error: unknown): void {
-  console.error(error);
+  logError(error);
   showToast({ text: errorText(error), tone: "error" });
 }
 

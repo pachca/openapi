@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, relative } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { TEMPLATE_DIR } from './template.js';
 
 const require = createRequire(import.meta.url);
@@ -30,3 +30,26 @@ export const walk = (base: string, dir = base): string[] =>
     const p = join(dir, f);
     return stat(p)?.isDirectory() ? walk(base, p) : [relative(base, p).split('\\').join('/')];
   });
+
+function real(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+/** Путь от папки приложения, если файл в ней, не в node_modules и не в _generated. Сравнивает и настоящие пути (/var и /private/var на macOS). */
+export function appPath(appDir: string): (abs: string) => string | undefined {
+  const roots = [...new Set([appDir, real(appDir)])];
+  return (abs) => {
+    for (const root of roots)
+      for (const file of new Set([abs, real(abs)])) {
+        const rel = relative(root, file);
+        if (!rel || rel.startsWith('..') || isAbsolute(rel)) continue;
+        const parts = rel.split(sep);
+        return parts.includes('node_modules') || parts[0] === '_generated' ? undefined : parts.join('/');
+      }
+    return undefined;
+  };
+}

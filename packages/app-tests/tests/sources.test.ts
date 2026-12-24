@@ -141,6 +141,13 @@ chart();`
     expect(json(dir, 'sources.json')).toEqual(Object.keys(files).sort());
   });
 
+  test('карты исходников: у воркеров пути тоже от папки приложения', () => {
+    const maps = Object.values(artifact(dir).maps ?? {}).map((m) => JSON.parse(Buffer.from(m, 'base64').toString()) as { sources: string[] });
+    const paths = maps.flatMap((m) => m.sources);
+    expect(paths).toEqual(expect.arrayContaining(['src/main.tsx', 'src/workers/count.ts', 'src/workers/dep.ts', 'src/workers/query.ts', 'src/workers/next.ts']));
+    expect(paths.filter((f) => !/^(src|vendor|node_modules)\//.test(f))).toEqual([]);
+  });
+
   test('pull: из исходников собирается то же приложение', async () => {
     const pulled = tmp('sources-pulled');
     rmSync(pulled, { recursive: true, force: true });

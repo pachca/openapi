@@ -69,7 +69,7 @@ The default audience decides who opens the app. Inside it every function is open
 ## A wrong screen or wrong data
 
 - Ask once: a screenshot, what they did before, what they expected, where the app was shown: full screen or in the sidebar of Pachca on a computer, or in the Pachca mobile app. The address tells the copy from the working app.
-- The log has jobs, events, network and what the browser blocked. An error of a function called from the screen is only on that screen: ask for its text and code. Codes: <https://dev.pachca.com/guides/apps/errors.md>.
+- The log has jobs, events, network, what the browser blocked, the errors of the screen («фронт», with the place in `src/`) and of the functions it called («функция», the status and the code). Only the text of a refusal the app wrote itself (`AppError`) is not there: ask what the screen says. Codes: <https://dev.pachca.com/guides/apps/errors.md>.
 - Name the cause with its proof (a place in the code, a log record, the output of a command), or say there is none yet.
 - Separate a wrong screen from wrong data before changing anything.
 - The screen looks broken: find what is drawn past the components (own markup, a rule on a tag in `src/styles.css`, a missing first line there) and rebuild it from the components → `pachca-apps-design`.
@@ -83,7 +83,7 @@ The default audience decides who opens the app. Inside it every function is open
 
 ## The working app broke, or someone saw what is not theirs
 
-- Save the evidence first: `npx pachca-app logs -n 200` (or `pachca_list_app_logs`). The log keeps the last 200 records and is empty after the platform restarts.
+- Save the evidence first: `npx pachca-app logs -n 200` (or `pachca_list_app_logs`). The log keeps the last 200 records and is empty after the platform restarts. The errors of the screen and of its calls are in it too, without the name of the employee, so do not ask for the browser console.
 - Choose with the person: a repair as the next version, or the previous code from git as a new version.
 - A leak: offer to remove everyone from the default audience while it is repaired: save the rules from `pachca_get_app_access`, then `pachca_update_app_access` with `rules: []` (`pachca apps update-access <id> --rules '[]'`; in Pachca, tab **Доступ**: in the window **Кому открыто приложение** (**Изменить**, or **Только перечисленные** first) uncheck everyone and press **Закрыть всем**). The screen shuts for everyone removed, their access is reset, the data, the bot and the schedule stay, and administrators still manage the app and add people back. `--no-listed` only hides it from «Обзор» and closes nothing. Other brakes: revoking consents, removing the bot from a chat.
 

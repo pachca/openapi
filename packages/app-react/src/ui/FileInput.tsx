@@ -9,6 +9,7 @@ import { isPromise, runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { accepts, acceptText, kindOf, refusal, sizeText } from "./internal/files.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
+import { logError } from "./internal/logError.js";
 
 export interface FileInputProps extends FieldBase, Base<HTMLDivElement> {
   /** Выбранные файлы, если их хранит форма. Без `value` поле хранит их само */
@@ -158,7 +159,7 @@ export function FileInput({
       (error: unknown) => {
         live.current.delete(controller);
         if (signal.aborted) return; // отменили крестиком: это не отказ
-        console.error(error);
+        logError(error);
         const text = isFunctionError(error) ? errorText(error) : "Не загрузился";
         change(file, (upload) => ({ controller: upload.controller, error: text }), controller);
       }

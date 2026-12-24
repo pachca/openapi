@@ -1,8 +1,8 @@
-import { realpathSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { SourceMap } from 'node:module';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { appPath } from '../build/files.js';
 import { plural } from '../cli/text.js';
 import type { SpaceColorValue } from './space-color.js';
 import type { Frame } from './cdp.js';
@@ -262,29 +262,6 @@ export function stackMapper(source: SourceMaps | undefined): (stack: readonly Fr
       if (!rel) continue;
       return `${rel}:${entry.originalLine + 1}:${(entry.originalColumn ?? 0) + 1}`;
     }
-    return undefined;
-  };
-}
-
-function real(path: string): string {
-  try {
-    return realpathSync(path);
-  } catch {
-    return path;
-  }
-}
-
-/** Путь от папки приложения, если файл в ней, не в node_modules и не в _generated. Сравнивает и настоящие пути (/var и /private/var на macOS). */
-function appPath(appDir: string): (abs: string) => string | undefined {
-  const roots = [...new Set([appDir, real(appDir)])];
-  return (abs) => {
-    for (const root of roots)
-      for (const file of new Set([abs, real(abs)])) {
-        const rel = relative(root, file);
-        if (!rel || rel.startsWith('..') || isAbsolute(rel)) continue;
-        const parts = rel.split(sep);
-        return parts.includes('node_modules') || parts[0] === '_generated' ? undefined : parts.join('/');
-      }
     return undefined;
   };
 }

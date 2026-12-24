@@ -6306,9 +6306,9 @@ actions:
       description: |-
         App log
 
-        What the app did on the platform: errors of jobs and handlers, requests to the network and to the Pachca API, webhook calls, Pachca events, violations of the frontend restrictions, version uploads. It shows what the platform allowed and what it blocked. Newest records first.
+        What the app did on the platform: errors of jobs, handlers, the screen and functions called from it, requests to the network and to the Pachca API, webhook calls, Pachca events, violations of the frontend restrictions, version uploads. It shows what the platform allowed and what it blocked. Newest records first.
 
-        The log holds the last 200 records, after the platform restarts it is empty. Errors of functions called from the screen do not get into it.
+        The log holds the last 200 records, after the platform restarts it is empty. The same error of the screen or of a function called from it takes one record per 10 minutes, the number of repeats is in `reason`. The employee and the arguments are not named.
 
         The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets'].get
@@ -6442,6 +6442,9 @@ actions:
   - target: $.components.schemas.AppVersionRequest.properties.static
     update:
       description: "Frontend static files (`dist/static`): relative path and content in base64"
+  - target: $.components.schemas.AppVersionRequest.properties.maps
+    update:
+      description: "Source maps of the frontend (`dist/maps`): the path of a file from `static` and its map in base64, up to 5 MB together. The app log uses them to name the file and line of a screen error, the platform never serves them."
   - target: $.components.schemas.AppVersionRequest.properties.source
     update:
       description: "Source of the app folder: relative path and content in base64, up to 5 MB. The platform keeps it with the version and returns it with [App source](GET /apps/{id}/source)."
@@ -6603,13 +6606,13 @@ actions:
       description: "Record kind"
   - target: $.components.schemas.AppLogEntry.properties.text
     update:
-      description: "What happened: a function, a request address, a Pachca API operation, a webhook, an event or a version upload"
+      description: "What happened: a function, the text of a screen error, a request address, a Pachca API operation, a webhook, an event or a version upload"
   - target: $.components.schemas.AppLogEntry.properties.allowed
     update:
       description: "The platform allowed the action and performed it. For requests this is not success yet: the response code is in `reason`. `false` also comes when the network fails or Pachca refuses to transfer a file. Always `false` for `function`, `csp` and warnings of `platform`."
   - target: $.components.schemas.AppLogEntry.properties.reason
     update:
-      description: "Reason of the refusal, response code, file size in bytes or the beginning of an error response"
+      description: "Reason of the refusal, place of a screen error, response code, file size in bytes or the beginning of an error response"
   - target: $.components.schemas.AppSecret
     update:
       description: "App secret without its value"
@@ -6641,11 +6644,11 @@ actions:
     update:
       description: "Kind of an app log record"
       x-enum-descriptions:
-        function: "An error of a job or of a webhook or event handler, or an error response to a request to the app address. Errors of functions called from the screen are not recorded"
+        function: "An error of a job, of a webhook or event handler or of a function called from the screen, or an error response to a request to the app address"
         fetch: "A function request to the external network"
         pachca: "A request to the Pachca API"
         webhook: "A call of the app's webhook"
-        csp: "The app frontend broke the browser restrictions"
+        csp: "An unhandled error of the app screen, or the frontend broke the browser restrictions"
         event: "A Pachca event for the app: accepted or not, the reason is in `reason`"
         platform: "A version upload or its refusal (the refusal code is in `reason`), a platform warning about the version"
         api: "A call of a function through the external API"

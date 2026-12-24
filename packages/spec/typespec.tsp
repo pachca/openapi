@@ -544,6 +544,7 @@ enum ChatSubtype {
   manifest_invalid: "Объявления функций, подключения, коннекторы, `browser.ts` или `device.ts` не подходят: по проблеме на строку в `payload.problems`",
   artifact_invalid: "Сборка приложения не подходит (функции, схема, статика, исходники): по проблеме на строку в `payload.problems`",
   migration_blocked: "Данные приложения не подходят под схему новой версии: по проблеме на строку в `payload.problems`",
+  release_failed: "Сбой платформы приложений при загрузке версии: повтор той же загрузки обычно не помогает",
   quota_exceeded: "Превышена квота пространства на приложения: проблема — в `payload.problems`, квота, предел и занятое — в `payload.quota`, `payload.limit`, `payload.used`",  invalid_args: "Аргументы функции приложения не подходят под её схему или не JSON-объект",
   invalid_result: "Функция приложения вернула результат не по своей схеме или больше 1 МБ",
   unknown_function: "У приложения нет такой функции, или у него нет загруженной версии",
@@ -769,6 +770,9 @@ enum ValidationErrorCode {
 
   @doc("Данные приложения не подходят под схему новой версии: по проблеме на строку в `payload.problems`")
   migration_blocked: "migration_blocked",
+
+  @doc("Сбой платформы приложений при загрузке версии: повтор той же загрузки обычно не помогает")
+  release_failed: "release_failed",
 
   @doc("Превышена квота пространства на приложения: проблема — в `payload.problems`, квота, предел и занятое — в `payload.quota`, `payload.limit`, `payload.used`")
   quota_exceeded: "quota_exceeded",
@@ -12341,6 +12345,8 @@ interface AppOperations {
 
 Если ответ не пришёл (таймаут, обрыв) или пришёл `502`, повторите ту же загрузку: та же сборка от того же `base_version` отвечает уже загруженной версией, а не `version_conflict`. С `force` повтор создаёт ещё одну версию.
 
+Ответ `500` с кодом `release_failed`: сбой платформы приложений при загрузке. Повтор той же загрузки обычно не помогает, обратитесь в поддержку.
+
 Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
 """)
   @extension("x-mcp-skip", "The body is a built app — its code, schema and static files in base64, up to 32 MB — that only the build of `@pachca/app-sdk` makes; a model writes no build by hand, and `npx pachca-app ship` sends it.")
@@ -12377,6 +12383,9 @@ interface AppOperations {
     @body body: ApiError;
   } | {
     @statusCode _: 422;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 500;
     @body body: ApiError;
   } | {
     @statusCode _: 502;

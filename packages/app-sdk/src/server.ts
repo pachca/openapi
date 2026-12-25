@@ -575,7 +575,7 @@ type AsClient<Api, P, Mode extends "stub" | "pick", Fl> =
   } : {};
 type Side<Api, Sc extends string, S extends "bot" | "user", Mode extends "stub" | "pick", Fl> = PachcaClientOf<Api, Sc, S, Mode, Fl> & SideFilesOf<Sc, S, Mode, Fl>;
 
-/** Вызов функции из `_generated/apps`: аргументы и то, что он возвращает (у `job` номер задания). */
+/** Вызов функции из `apps.ts`: аргументы и то, что он возвращает (у `job` номер задания). */
 type AppCall<F> = F extends { readonly args: infer A; readonly returns: infer R } ? (args: A, options?: AppCallOptions) => Promise<R> : never;
 type ModuleOf<N extends string> = N extends `${infer M}.${string}` ? M : never;
 type AppModules<Fns, N extends string> = {
@@ -584,21 +584,30 @@ type AppModules<Fns, N extends string> = {
 type AppSides<Fns, D> = (Present<ListOf<D, "user">> extends true ? { readonly user: AppModules<Fns, ListOf<D, "user">> } : {}) &
   (Present<ListOf<D, "bot">> extends true ? { readonly bot: AppModules<Fns, ListOf<D, "bot">> } : {});
 type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
-/** Другое приложение: переменная из `_generated/apps`, её создаёт `npx pachca-app use <id> --as <имя>`. */
-type OtherApp<N extends string> = { readonly kind: "app"; readonly name: N };
+/** В apps.ts экспортируйте const metabaseApp = app({ id: "lzvwvexo2ccq" }). */
+export function app<const Id extends string>({ id }: { id: Id }) {
+  return { kind: "app" as const, id };
+}
+
+// Символьный ключ связывает экспорт с его методами и не попадает в строковый список разрешений.
+declare const binding: unique symbol;
+export type AppBinding<Ref> = { readonly [binding]: Ref };
+type OtherApp<N extends string, Apps> = N extends keyof Apps
+  ? Apps[N] extends AppBinding<infer Ref> ? Ref : { readonly kind: "app"; readonly name: N }
+  : never;
 
 /**
  * `ctx.apps(приложение)` по `apps`: функции другого приложения, `user` от имени сотрудника, `bot` от бота приложения. Само
- * приложение это переменная из `_generated/apps`: `await ctx.apps(metabaseApp).user.reports.sql({ question })`. У `job` вызов
+ * приложение это переменная из `apps.ts`: `await ctx.apps(metabaseApp).user.reports.sql({ question })`. У `job` вызов
  * возвращает номер задания. Отказ это `AppCallError`.
  */
 // Пересечение сигнатур по именам: `ctx` с лишними приложениями подходит хелперу, которому нужно одно
 export type AppsCtx<Apps, D> =
   Present<keyof D & string> extends false
     ? {}
-    : { readonly apps: UnionToIntersection<{ [N in keyof D & string]: (app: OtherApp<N>) => AppSides<N extends keyof Apps ? Apps[N] : {}, D[N]> }[keyof D & string]> };
+    : { readonly apps: UnionToIntersection<{ [N in keyof D & string]: (app: OtherApp<N, Apps>) => AppSides<N extends keyof Apps ? Apps[N] : {}, D[N]> }[keyof D & string]> };
 
-/** Какие `apps` можно объявить: только привязки и функции из контрактов `apps/<имя>.json`. */
+/** Какие `apps` можно объявить: только привязки и функции из контрактов `apps.ts`. */
 export type AppsDeclOf<Apps, Side extends "user" | "bot" = "user" | "bot"> = {
   readonly [N in keyof Apps]?: {
     readonly user?: "user" extends Side ? readonly (keyof Apps[N] & string)[] : never;
@@ -654,7 +663,7 @@ type FilesOf<K extends Caps> = K["db"] extends "read" ? "read" : FilesDecl;
 /** Какие записи `fetch` принимает вид: коннектору нужен сотрудник, в фоне его нет. */
 type FetchOf<K extends Caps> = K["background"] extends true ? BackgroundFetchEntry : FetchEntry;
 
-/** Приложение без контракта `apps/<имя>.json` не компилируется. */
+/** Приложение без контракта `apps.ts` не компилируется. */
 type UnknownApps<Apps, Ap> = { readonly [N in Exclude<keyof Ap, keyof Apps>]: never };
 
 /** Поля объявления, которые принимает вид функции. Чужое поле (например, `pachca` у запроса) не компилируется. */

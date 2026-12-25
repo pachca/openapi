@@ -1,5 +1,5 @@
-// Вызов функций другого приложения: `ctx.apps` в сборке, контракты `apps/<имя>.json` и их сверка (contract/apps.json).
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+// Вызов функций другого приложения: `ctx.apps` в сборке, контракты `apps.ts` и их сверка (contract/apps.json).
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -8,10 +8,10 @@ import errors from '../contract/errors.json' with { type: 'json' };
 import type { AppsTransport } from '../src/apps.ts';
 import type { BuiltFunction } from '../src/app.ts';
 import {
-  brokenContracts, builtApps, compatible, contractId, contractTypes, contractWarnings, IGNORED_KEYWORDS, plainText, readContracts, usedFunctions,
+  builtApps, compatible, contractTypes, contractWarnings, IGNORED_KEYWORDS, plainText, resolveContracts, usedFunctions,
   type AppContract, type ContractFunction, type ContractShape,
 } from '../src/build/apps.ts';
-import { bundleError } from '../src/build/internal.ts';
+import { envDefine } from '../src/build/internal.ts';
 import { declaredCtx } from '../src/client.ts';
 import { AppCallError, AppError } from '../src/server.ts';
 import { same } from './contract.ts';
@@ -20,7 +20,7 @@ const { transport } = fixture;
 type Fn = (args?: unknown, options?: { idempotencyKey?: string }) => Promise<unknown>;
 type Side = Record<string, Record<string, Fn>>;
 type Apps = (app: { kind: 'app'; name: string }) => { user: Side; bot: Side };
-/** Переменная из `_generated/apps.ts`. */
+/** Привязка после загрузки модулей из apps.ts. */
 const other = (name: string) => ({ kind: 'app', name }) as const;
 const metabase = other('metabase');
 
@@ -111,63 +111,55 @@ const S = { type: 'string' };
 const SQL: ContractFunction = { kind: 'action', docs: 'Выполняет вопрос', args: O({ question: S, limit: { type: 'number' } }, ['question']), returns: O({ rows: { type: 'number' } }), scopes: ['chats:read'] };
 const SAVED: ContractFunction = { kind: 'query', args: O({}), returns: { type: 'array', items: { anyOf: [S, { type: 'null' }] } } };
 const REFRESH: ContractFunction = { kind: 'job', docs: 'Обновляет', args: O({ day: S }) };
-const METABASE: AppContract = { id: 'lzvwvexo2ccq', name: 'Отчёты', version: 14, modes: { staging: 'qwertyuiop12' }, functions: { 'reports.sql': SQL, 'reports.saved': SAVED, 'reports.refresh': REFRESH } };
+const METABASE: AppContract = { id: 'lzvwvexo2ccq', functions: { 'reports.sql': SQL, 'reports.saved': SAVED, 'reports.refresh': REFRESH } };
 
-/** Папка с файлами `apps/`. */
-function folder(files: Record<string, unknown>): string {
+function folder(code: string): string {
   const dir = mkdtempSync(join(tmpdir(), 'pachca-apps-'));
-  mkdirSync(join(dir, 'apps'));
-  for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, 'apps', name), typeof content === 'string' ? content : JSON.stringify(content));
+  writeFileSync(join(dir, 'apps.ts'), code);
   return dir;
 }
 const action = (apps: BuiltFunction['apps']): BuiltFunction => ({ kind: 'action', docs: 'x', callers: { ui: true }, apps });
 
-describe('контракты apps/<имя>.json', () => {
-  test('нет папки apps: пусто', () => {
-    expect(readContracts(mkdtempSync(join(tmpdir(), 'pachca-apps-')))).toEqual({ valid: {}, broken: {} });
+describe('контракты apps.ts', () => {
+  test('режим и id из apps.ts определяют кеш, недоступные функции не попадают в типы', async () => {
+    const dir = folder('export const metabaseApp = {kind: "app", id: import.meta.env.MODE === "staging" ? "qwertyuiop12" : "lzvwvexo2ccq"}');
+    const prod = await envDefine(dir, 'production');
+    const staging = await envDefine(dir, 'staging');
+    const fn = { fn: 'reports.sql', kind: 'action' as const, args: SQL.args, returns: SQL.returns, docs: 'SQL', callers: { api: true, ui: false }, audiences: [] };
+    const load = async () => [fn, { ...fn, fn: 'reports.direct', requiresDirectUser: true }, { ...fn, fn: 'reports.direct2', requires_direct_user: true }, { ...fn, fn: 'reports.ui', callers: { ui: true, api: false } }];
+    const contracts = await resolveContracts(dir, 'production', prod, load);
+    expect(contracts.metabase?.id).toBe(METABASE.id);
+    expect(Object.keys(contracts.metabase!.functions)).toEqual(['reports.sql']);
+    expect(contractWarnings(contracts, {})).toEqual(['apps.ts: metabaseApp не используется ни одной функцией']);
+    const warnings: string[] = [];
+    expect(await resolveContracts(dir, 'production', prod, undefined, (m) => warnings.push(m))).toEqual(contracts);
+    expect(warnings.join()).toContain('из кеша');
+    await expect(resolveContracts(dir, 'staging', prod)).rejects.toThrow('нет контракта в кеше');
+    await expect(resolveContracts(dir, 'production', staging)).rejects.toThrow('нет контракта в кеше');
+    expect((await resolveContracts(dir, 'staging', staging, load)).metabase?.id).toBe('qwertyuiop12');
+    await expect(resolveContracts(dir, 'production', prod, async () => { throw new Error('403'); })).rejects.toThrow('403');
   });
 
-  test('чужой JSON ломает сборку, только если на его имя ссылается функция', () => {
-    const c = readContracts(folder({ 'metabase.json': METABASE, 'list.json': [1, 2], 'text.json': '{', 'readme.md': '#', 'crm.json': { id: 'qwertyuiop12', functions: { 'deals.list; process.exit()': SAVED } } }));
-    expect(Object.keys(c.valid)).toEqual(['metabase']);
-    expect(c.broken).toEqual({ crm: 'имя функции это модуль.функция латиницей', list: 'не объект JSON', text: 'это не JSON' });
-    const functions = { 'a.b': action({ metabase: { user: ['reports.sql'] }, crm: { user: ['deals.list'] } }) };
-    expect(brokenContracts(c, functions)).toEqual(['apps/crm.json: имя функции это модуль.функция латиницей. Удалите файл и запишите контракт заново: npx pachca-app use <id> --as crm']);
-    expect(contractWarnings(c, functions)).toEqual(['apps/list.json: не контракт приложения (не объект JSON), сборка его не читает', 'apps/text.json: не контракт приложения (это не JSON), сборка его не читает']);
-    expect(contractWarnings(c, {})).toContain('apps/metabase.json: функции этого приложения никто не вызывает (apps в объявлении функции)');
-  });
-
-  test('имя файла не станет переменной: контракт не читается, `_generated/apps.ts` остаётся целым', () => {
-    const c = readContracts(folder({ 'sales-bi.json': METABASE, 'new.json': METABASE, 'await.json': METABASE, 'Crm.json': METABASE, 'sales_bi.json': METABASE }));
-    expect(Object.keys(c.valid)).toEqual(['sales_bi']);
-    const hint = 'имя это строчные латинские буквы, цифры и _, с буквы, до 32 символов';
-    expect(c.broken).toEqual({ Crm: hint, 'sales-bi': hint, await: 'await это служебное слово JavaScript', new: 'new это служебное слово JavaScript' });
-    expect(contractTypes(c).match(/^export const .*$/gm)).toEqual(['export const sales_biApp = { kind: "app", name: "sales_bi" } as const;']);
-  });
-
-  test('переменной приложения ещё нет: сборка говорит, какой командой её получить', () => {
-    const error = (text: string) => ({ errors: [{ text, location: { file: 'server/report.ts', line: 2 } }] });
-    expect(bundleError(error('No matching export in "_generated/apps.ts" for import "crm"'))).toBe('server/report.ts:2: приложения crm нет в apps, выполните npx pachca-app use <id> --as crm');
-    expect(bundleError(error('No matching export in "server/lib/a.ts" for import "crm"'))).toBe('server/report.ts:2: No matching export in "server/lib/a.ts" for import "crm"');
+  test('ошибки в имени и id видны до запросов в API', async () => {
+    for (const code of ['export const crm = {kind:"app",id:"lzvwvexo2ccq"}', 'export const crmApp = {kind:"app",id:"bad"}', 'export const crmApp = {kind:"app",id:"lzvwvexo2ccq"}, salesApp = crmApp']) {
+      await expect(resolveContracts(folder(code), 'production', {}, async () => { throw new Error('API'); })).rejects.toThrow('apps.ts:');
+    }
   });
 
   test('app.json: id по режиму, только используемые функции, без описаний и returns у задания', () => {
-    const contracts = { valid: { metabase: METABASE }, broken: {} };
+    const contracts = { metabase: METABASE };
     const functions = { 'a.b': action({ metabase: { user: ['reports.sql'] } }), 'a.c': action({ metabase: { bot: ['reports.refresh'] } }) };
     const { docs: _, ...sql } = SQL;
-    expect(builtApps(contracts, functions, 'production')).toEqual({ metabase: { id: 'lzvwvexo2ccq', functions: { 'reports.refresh': { kind: 'job', args: REFRESH.args }, 'reports.sql': sql } } });
-    expect(builtApps(contracts, functions, 'staging')!.metabase!.id).toBe('qwertyuiop12');
-    expect(contractId(METABASE, 'dev')).toBe('lzvwvexo2ccq');
-    expect(contractId(METABASE, 'constructor')).toBe('lzvwvexo2ccq');
-    expect(builtApps(contracts, { 'a.b': action(undefined) }, 'production')).toBeUndefined();
+    expect(builtApps(contracts, functions)).toEqual({ metabase: { id: 'lzvwvexo2ccq', functions: { 'reports.refresh': { kind: 'job', args: REFRESH.args }, 'reports.sql': sql } } });
+    expect(builtApps(contracts, { 'a.b': action(undefined) })).toBeUndefined();
     expect([...usedFunctions(functions, 'user').get('metabase')!]).toEqual(['reports.sql']);
     expect([...usedFunctions(functions).get('metabase')!].sort()).toEqual(['reports.refresh', 'reports.sql']);
   });
 
   test('типы и переменная приложения: аргументы, результат, номер задания, необязательные поля', () => {
-    expect(contractTypes({ valid: { metabase: METABASE }, broken: {} })).toBe(`/** Функции других приложений из apps/*.json: аргументы и то, что возвращает вызов (у job номер задания). */
+    expect(contractTypes({ metabase: METABASE })).toBe(`import type { AppBinding } from "@pachca/app-sdk/server";
 export type Apps = {
-  "metabase": {
+  "metabase": AppBinding<typeof import("../apps").metabaseApp> & {
     /** Выполняет вопрос */
     "reports.sql": { args: { "question": string; "limit"?: number }; returns: { "rows": number }; needsUser: true };
     "reports.saved": { args: Record<string, never>; returns: Array<string | null> };
@@ -175,30 +167,15 @@ export type Apps = {
     "reports.refresh": { args: { "day": string }; returns: number };
   };
 };
-
-/** Приложение «Отчёты»: ctx.apps(metabaseApp). */
-export const metabaseApp = { kind: "app", name: "metabase" } as const;
-`);
-    expect(contractTypes({ valid: {}, broken: {} })).toContain('export type Apps = {};\n');
-  });
-
-  test('контракт не разобрать: переменная остаётся, чтобы сборка дошла до причины, функций в типах нет', () => {
-    const c = readContracts(folder({ 'crm.json': '<<<<<<< HEAD\n{}', 'sales-bi.json': '{' }));
-    expect(contractTypes(c)).toBe(`/** Функции других приложений из apps/*.json: аргументы и то, что возвращает вызов (у job номер задания). */
-export type Apps = {};
-
-/** apps/crm.json: это не JSON. */
-export const crmApp = { kind: "app", name: "crm" } as const;
 `);
   });
 
   test('описание и имена чужого приложения не выходят из комментария и строк', () => {
-    const evil: AppContract = { ...METABASE, name: 'CRM */ export const y = 1;\n/*', functions: { 'a.b': { ...SAVED, docs: 'конец */ export const x = 1;\n/* \u001b[31mкрасный\u202e', args: O({ 'a": string }; type Y = { "b': S }) } } };
-    const text = contractTypes({ valid: { crm: evil }, broken: {} });
+    const evil: AppContract = { ...METABASE, functions: { 'a.b': { ...SAVED, docs: 'конец */ export const x = 1;\n/* \u001b[31mкрасный\u202e', args: O({ 'a": string }; type Y = { "b': S }) } } };
+    const text = contractTypes({ crm: evil });
     expect(text).toContain('/** конец * / export const x = 1; /* [31mкрасный */\n');
     expect(text).toContain('{ "a\\": string }; type Y = { \\"b": string }');
-    expect(text).toContain('/** Приложение «CRM * / export const y = 1; /*»: ctx.apps(crmApp). */\n');
-    expect(text.match(/\*\//g)).toHaveLength(3);
+    expect(text.match(/\*\//g)).toHaveLength(1);
   });
 
   test('текст чужого приложения для терминала: одна строка без управляющих символов', () => {

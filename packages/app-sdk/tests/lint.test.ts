@@ -9,7 +9,7 @@ import type { BuiltConnector, BuiltFunction } from '../src/app.ts';
 const root = fileURLToPath(new URL('./.lint/', import.meta.url));
 let n = 0;
 
-const HEAD = 'import { audience, connection, connector, v } from "@pachca/app-sdk/server";\nimport { api, internal } from "../_generated/api"; import { crmApp as crm } from "../_generated/apps";\nimport { query, mutation, action, job, webhook, type Ctx } from "../_generated/server";\n';
+const HEAD = 'import { audience, connection, connector, v } from "@pachca/app-sdk/server";\nimport { api, internal } from "../_generated/api"; import { crmApp as crm } from "../apps";\nimport { query, mutation, action, job, webhook, type Ctx } from "../_generated/server";\n';
 
 /** Линтер на server/m.ts с шапкой импортов и другими файлами приложения (`other`: путь → код). */
 async function lint(code: string, head = HEAD, other: Record<string, string> = {}) {
@@ -61,8 +61,9 @@ describe('отклоняет', () => {
     ['модуль другого приложения в переменной', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => { const { deals } = ctx.apps(crm).user; return deals.list({}); } });', /ctx\.apps вызывайте одним выражением/],
     ['функция другого приложения вычислена', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: { f: v.string() }, handler: async (ctx, a) => ctx.apps(crm).user.deals[a.f as "list"]({}) });', /ctx\.apps вызывайте одним выражением/],
     ['ctx.apps значением', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => { const apps = ctx.apps; return apps(crm).user.deals.list({}); } });', /ctx\.apps вызывайте одним выражением/],
-    ['другое приложение строкой', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => ctx.apps("crm" as never).user.deals.list({}) });', /приложение это переменная из _generated\/apps: ctx\.apps\(metabaseApp\)/],
-    ['другое приложение не из _generated/apps', 'const sales = { kind: "app", name: "crm" } as const;\nexport const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => ctx.apps(sales).user.deals.list({}) });', /приложение это переменная из _generated\/apps/],
+    ['другое приложение строкой', 'export const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => ctx.apps("crm" as never).user.deals.list({}) });', /приложение это переменная из apps\.ts: ctx\.apps\(metabaseApp\)/],
+    ['одноимённый файл в папке сервера', 'import { salesApp } from "./apps";\nexport const a = action({ docs: "x", apps: { sales: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => ctx.apps(salesApp).user.deals.list({}) });', /приложение это переменная из apps\.ts/],
+    ['другое приложение не из apps.ts', 'const sales = { kind: "app", name: "crm" } as const;\nexport const a = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => ctx.apps(sales).user.deals.list({}) });', /приложение это переменная из apps\.ts/],
     ['импорт SDK в fetch', 'export const a = action({ docs: "x", callers: { ui: true }, fetch: [v], args: {}, handler: async () => 1 });', /fetch это список хостов/],
   ];
   test.each(bad)('%s', async (_, code, re) => {
@@ -209,7 +210,7 @@ describe('предупреждает о лишнем в объявлении', (
     ]);
   });
   test('приложение под другим именем в файле: считается по имени привязки', async () => {
-    const code = `import { crm as sales } from "../_generated/apps";
+    const code = `import { crmApp as sales } from "../apps";
 export const f = action({ docs: "x", apps: { crm: { user: ["deals.list"] } }, args: {}, handler: async (ctx) => ctx.apps(sales).user.deals.list({}) });`;
     expect(await warn(code, { kind: 'action', apps: { crm: { user: ['deals.list'] } } })).toEqual([]);
   });

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import fixture from '../contract/declarations.json' with { type: 'json' };
 import { artifactProblems, builtDb, type BuiltApp, type BuiltFunction } from '../src/app.ts';
-import { contractTypes, type AppContract } from '../src/build/apps.ts';
-import { typecheck } from './tsc.ts';
+import type { AppContract } from '../src/build/apps.ts';
+import { appTypes, typecheck } from './tsc.ts';
 
 /** Случай это `app.json` сборки с именем. */
 type Case = BuiltApp & { name: string };
@@ -79,7 +79,7 @@ describe('declarations.json: typed: false не компилируется', () =
     'import type { PachcaApi } from "../../src/generated/pachca.ts";',
     `const schema = defineSchema({ ${fixture.tables.filter((t) => !t.startsWith('_')).map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
     `const fns = createFunctions<typeof schema, PachcaApi, ${names.map((n) => JSON.stringify(n)).join(' | ')}, Apps>();`,
-    ...contractTypes({ valid: contracts, broken: {} }).trimEnd().split('\n'),
+    ...appTypes(contracts),
     ...audiences.map((a) => `const ${a} = audience({ name: ${JSON.stringify(a)}, docs: ${JSON.stringify(a)} });`),
     `void [${audiences.join(', ')}];`,
   ];

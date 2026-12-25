@@ -11,10 +11,13 @@ import { selectShots, shoot, previewFiles, shotsDetail, SHOT_NAME } from '../pre
 import { pathError, PATH_MAX, previewBuild, type PreviewSite } from '../preview/site.js';
 import { ALL_VIEWS, parseViews } from '../preview/views.js';
 import { CliError, colors, EXIT, step, type Io } from './io.js';
+import { resolveApi } from './api.js';
+import { contractLoader } from './contracts.js';
 import { exclusive } from './state.js';
 import { parseSpaceColor, spaceColorCss, type SpaceColorValue } from '../preview/space-color.js';
 
 export interface PreviewOptions {
+  profile?: string;
   mode: string;
   /** Имена снимков из preview.ts и адреса с `/`, только с `--shots`. */
   targets: readonly string[];
@@ -100,7 +103,7 @@ async function phase<T>(io: Io, label: string, fn: () => Promise<T>, detail: (r:
 }
 
 /** Проверка (типы, в том числе preview.ts) и сборка просмотра. Ошибки проверки: код 3. */
-async function buildSite(io: Io, mode: string): Promise<PreviewSite> {
+async function buildSite(io: Io, mode: string, profile?: string): Promise<PreviewSite> {
   const c = colors(io);
   const warn = (text: string) => io.err(`  ${c.cyan('!')} ${text}\n`);
   const warnings: string[] = [];
@@ -108,7 +111,7 @@ async function buildSite(io: Io, mode: string): Promise<PreviewSite> {
     io,
     'проверка',
     async (log) => {
-      const r = await check(io.cwd, { mode, log: (m) => void warnings.push(m), functions: true });
+      const r = await check(io.cwd, { mode, loadContract: contractLoader(io, () => resolveApi(io, { profile })).loadContract, log: (m) => void warnings.push(m), functions: true });
       if (!r.ok) {
         for (const p of r.problems) log(p);
         throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите', EXIT.check);
@@ -261,8 +264,8 @@ export async function preview(io: Io, o: PreviewOptions): Promise<number> {
     return exclusive(io.cwd, async () => {
       // Отчёт прошлого запуска не переживает проверку, сборку или снимки, которые не прошли. Только в папке приложения
       if (existsSync(join(io.cwd, 'schema.ts'))) await rm(join(io.cwd, PREVIEW_DIR), { recursive: true, force: true, maxRetries: 3 });
-      return shootSite(io, await buildSite(io, o.mode), o, views, space);
+      return shootSite(io, await buildSite(io, o.mode, o.profile), o, views, space);
     });
-  const site = await exclusive(io.cwd, () => buildSite(io, o.mode));
+  const site = await exclusive(io.cwd, () => buildSite(io, o.mode, o.profile));
   return serveSite(io, site, port, space);
 }

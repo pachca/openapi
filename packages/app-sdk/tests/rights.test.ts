@@ -7,8 +7,8 @@ import transport from '../contract/pachca-transport.json' with { type: 'json' };
 import rights from '../contract/rights.json' with { type: 'json' };
 import { declaredCtx, type PachcaTransport } from '../src/client.ts';
 import { artifactProblems, type BuiltFunction } from '../src/app.ts';
-import { contractTypes, type AppContract } from '../src/build/apps.ts';
-import { typecheck } from './tsc.ts';
+import type { AppContract } from '../src/build/apps.ts';
+import { appTypes, typecheck } from './tsc.ts';
 
 type Access =
   | { db: string; table: string }
@@ -275,7 +275,7 @@ describe('типы ctx (rights.json)', () => {
     `const schema = defineSchema({ ${rights.tables.map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
     `type Names = ${Object.keys(rights.targets).map((n) => JSON.stringify(n)).join(' | ')};`,
     'const { query, mutation, action, job, webhook, pachcaEvent } = createFunctions<typeof schema, PachcaApi, Names, Apps>();',
-    ...contractTypes({ valid: rights.apps as unknown as Record<string, AppContract>, broken: {} }).trimEnd().split('\n'),
+    ...appTypes(rights.apps as unknown as Record<string, AppContract>),
     `const conn = connection(${JSON.stringify({ host: 'api.example.com', ...rights.connections['api.example.com'] })});`,
     ...Object.entries(rights.connectors).map(([n, c]) => `const cnr_${n} = connector(${JSON.stringify({ name: n, ...c })});`),
     `void [${Object.keys(rights.connectors).map((n) => `cnr_${n}`).join(', ')}];`,

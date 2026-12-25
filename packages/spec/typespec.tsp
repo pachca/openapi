@@ -12455,13 +12455,13 @@ interface AppOperations {
   @doc("""
 Контракты функций приложения
 
-Функции текущей версии, открытые через внешний API: аргументы, результат, аудитории и нужные права сотрудника. По ним команда `npx pachca-app use` записывает контракт в папку другого приложения, чтобы его код вызывал эти функции с проверкой типов. Приложение без версий отвечает `404`.
+Функции текущей версии, открытые через внешний API: аргументы, результат, аудитории и нужные права сотрудника. SDK запрашивает контракт для приложений из `apps.ts` и по нему проверяет типы вызовов. Приложение без версий отвечает `404`.
 
 Ответ не зависит от того, что может вызвать сам владелец токена. Функции, доступные ему для вызова, отдаёт [Список функций приложения](GET /app_functions/{app_id}).
 
 Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
 """)
-  @extension("x-mcp-skip", "The answer is a build contract: the argument and result schemas of every function for `npx pachca-app use` to write to a file. An agent gets the functions it can call from `GET /app_functions/{app_id}`.")
+  @extension("x-mcp-skip", "The SDK uses these schemas to type-check calls to apps declared in `apps.ts`. An agent gets the functions it can call from `GET /app_functions/{app_id}`.")
   @route("/{id}/contract")
   @get
   listAppFunctionContracts(

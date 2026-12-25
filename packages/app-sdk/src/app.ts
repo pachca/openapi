@@ -10,7 +10,7 @@ import { signatureProblems, type BuiltSignature, type BuiltWebhookId } from "./w
 
 // `app.json` сборки и правила, по которым платформа принимает версию. Всё в нём выведено из кода: функции и их
 // объявления, аудитории, подключения и коннекторы это экспорты модулей server/, хосты фронта это defineBrowser в browser.ts, другие
-// приложения это файлы apps/*.json.
+// приложения это экспорты apps.ts.
 
 /** Подключение: ключ (`secret`) и его место, прокси. Ключ записи это хост. */
 export type BuiltConnection = { headers?: ConnectionInput["headers"]; secret?: string; header?: string; prefix?: string; query?: string; path?: string; proxy?: string };
@@ -43,7 +43,7 @@ export interface BuiltFunction {
 }
 export type BuiltFunctions = Readonly<Record<string, BuiltFunction>>;
 
-/** Другое приложение, функции которого вызывает это: id и схемы используемых функций из `apps/<имя>.json`. Ключ записи это имя привязки. */
+/** Другое приложение, функции которого вызывает это: id и схемы используемых функций по id из `apps.ts`. Ключ записи это имя привязки. */
 export interface BuiltOtherApp {
   id: string;
   functions: Readonly<Record<string, { kind: string; args?: unknown; returns?: unknown; scopes?: readonly string[] }>>;
@@ -78,7 +78,7 @@ const CONNECTOR_SCOPE = /^[A-Za-z0-9:._/-]{1,100}$/;
 const CONNECTORS_MAX = 5;
 const CONNECTOR_HOSTS_MAX = 5;
 const CONNECTOR_SCOPES_MAX = 30;
-/** Имя привязки к другому приложению: файл `apps/<имя>.json` и переменная в `_generated/apps.ts`. */
+/** Имя привязки к другому приложению: экспорт из `apps.ts` без суффикса App. */
 export const APP_NAME = /^[a-z][a-z0-9_]{0,31}$/;
 export const APP_NAME_HINT = "имя это строчные латинские буквы, цифры и _, с буквы, до 32 символов";
 export const APP_ID = /^[0-9a-z]{12}$/;
@@ -199,7 +199,7 @@ function otherAppProblems(name: string, a: BuiltOtherApp): string[] {
     if (!PUBLIC.has(f.kind)) out.push(`${at}.${fn}: вида ${f.kind} у открытых функций нет (есть ${[...PUBLIC].join(", ")})`);
     if (hasFile(f.args)) out.push(`${at}.${fn}: файлы между приложениями не передаются`);
     const denied = deniedContractScopes(f.scopes);
-    if (denied.length) out.push(`${at}.${fn}: права ${denied.join(", ")} приложениям не выдают, обновите контракт: npx pachca-app use ${name}`);
+    if (denied.length) out.push(`${at}.${fn}: права ${denied.join(", ")} приложениям не выдают. Проверьте контракт командой npx pachca-app check`);
   }
   return out;
 }
@@ -213,7 +213,7 @@ function functionAppsProblems(fn: string, f: BuiltFunction, apps: NonNullable<Bu
   for (const [name, sides] of declared) {
     const app = Object.hasOwn(apps, name) ? apps[name] : undefined;
     if (!app) {
-      out.push(`${fn}: приложения ${name} нет в apps, выполните npx pachca-app use <id> --as ${name}`);
+      out.push(`${fn}: приложение ${name} не объявлено. Экспортируйте ${name}App из apps.ts`);
       continue;
     }
     if (sides.user?.length && BACKGROUND.has(f.kind)) out.push(`${fn}: apps.${name}.user только у action и job, в фоне сотрудника нет`);

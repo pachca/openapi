@@ -1,13 +1,12 @@
-// Контракты других приложений (`apps/<имя>.json`): чтение, переменные и типы `_generated/apps.ts`, поле `apps` в `app.json` и сверка с
-// функциями, которые приложение открывает сейчас. В сеть этот модуль не ходит: файлы пишет `pachca-app use`.
-
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import { APP_NAME, APP_NAME_HINT, type BuiltApp, type BuiltFunctions, type BuiltOtherApp } from '../app.js';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { AppFunctionContract } from '../generated/pachca.js';
+import { BuildError, nodeBundle } from './internal.js';
+import { APP_ID, APP_NAME, APP_NAME_HINT, type BuiltApp, type BuiltFunctions, type BuiltOtherApp } from '../app.js';
 
 type Schema = Readonly<Record<string, unknown>>;
 
-/** Функция другого приложения в `apps/<имя>.json`. У `job` нет `returns`: вызов возвращает номер задания. */
+/** Функция другого приложения. У `job` нет `returns`: вызов возвращает номер задания. */
 export interface ContractFunction {
   kind: string;
   docs?: string;
@@ -17,22 +16,13 @@ export interface ContractFunction {
   scopes?: string[];
 }
 
-/** Файл `apps/<имя>.json`: приложение и его функции, открытые другим приложениям. `name` и `version` для справки. */
 export interface AppContract {
   id: string;
-  name?: string;
-  version?: number;
-  /** id для сборки с `--mode`, без записи режима берётся `id`. */
-  modes?: Record<string, string>;
   functions: Record<string, ContractFunction>;
 }
 
-export interface Contracts {
-  /** Контракты по имени привязки. */
-  valid: Record<string, AppContract>;
-  /** Файлы `apps/*.json`, которые не контракты: имя и причина. */
-  broken: Record<string, string>;
-}
+export type Contracts = Record<string, AppContract>;
+export type LoadContract = (id: string, name: string) => Promise<AppFunctionContract[] | undefined>;
 
 /** Имя функции: `модуль.функция`. Только такие ключи чужого контракта попадают в код. */
 export const FUNCTION_NAME = /^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$/;
@@ -45,22 +35,9 @@ export const plainText = (text: unknown): string =>
     .replace(/[\s\p{Cc}\u202a-\u202e\u2066-\u2069]+/gu, ' ')
     .trim();
 
-/** Почему имя привязки не станет переменной в `_generated/apps.ts`. */
-export function bindingProblem(name: string): string | null {
-  if (!APP_NAME.test(name)) return APP_NAME_HINT;
-  try {
-    // Код только разбирается: список служебных слов знает сам JavaScript
-    new Function(`"use strict"; async () => { const ${name} = 0; }`);
-    return null;
-  } catch {
-    return `${name} это служебное слово JavaScript`;
-  }
-}
-
 function contractProblem(file: unknown): string | null {
   if (!isObject(file)) return 'не объект JSON';
   if (typeof file.id !== 'string') return 'нет id приложения';
-  if (file.modes !== undefined && !(isObject(file.modes) && Object.values(file.modes).every((id) => typeof id === 'string'))) return 'modes это id приложений по режимам';
   if (!isObject(file.functions)) return 'нет functions';
   for (const [fn, f] of Object.entries(file.functions)) {
     if (!FUNCTION_NAME.test(fn)) return 'имя функции это модуль.функция латиницей';
@@ -71,30 +48,64 @@ function contractProblem(file: unknown): string | null {
   return null;
 }
 
-/** Контракты папки. Файл, который не разобрать, ошибка, только когда на его имя ссылается функция: `apps/` могла быть у автора и раньше. */
-export function readContracts(dir: string): Contracts {
-  const folder = join(dir, 'apps');
-  const out: Contracts = { valid: {}, broken: {} };
-  if (!existsSync(folder)) return out;
-  for (const entry of readdirSync(folder, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-    if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
-    const name = basename(entry.name, '.json');
-    let file: unknown;
-    try {
-      file = JSON.parse(readFileSync(join(folder, entry.name), 'utf8'));
-    } catch {
-      out.broken[name] = 'это не JSON';
-      continue;
-    }
-    const problem = contractProblem(file) ?? bindingProblem(name);
-    if (problem) out.broken[name] = problem;
-    else out.valid[name] = file as unknown as AppContract;
-  }
-  return out;
-}
+const OPEN_KINDS = new Set<string>(['query', 'mutation', 'action', 'job']);
+const openFunctions = (live: AppFunctionContract[]) =>
+  live.filter((f) => f.callers.api && !f.requiresDirectUser && !(f as { requires_direct_user?: boolean }).requires_direct_user && OPEN_KINDS.has(f.kind) && FUNCTION_NAME.test(f.fn)).sort((a, b) => (a.fn < b.fn ? -1 : 1));
 
-/** id приложения привязки в этом режиме. */
-export const contractId = (contract: AppContract, mode: string): string => own(contract.modes ?? {}, mode) ?? contract.id;
+const contractOf = (f: AppFunctionContract): ContractFunction => ({
+  kind: f.kind,
+  docs: plainText(f.docs),
+  args: f.args ?? {},
+  ...(f.kind === 'job' ? {} : { returns: f.returns ?? {} }),
+  ...(f.scopes?.length ? { scopes: f.scopes } : {}),
+});
+
+// Сначала собираем apps.ts с теми же import.meta.env, что и сервер. Типы нужны до первой проверки TypeScript.
+export async function resolveContracts(dir: string, mode: string, define: Record<string, string>, load?: LoadContract, log?: (message: string) => void): Promise<Contracts> {
+  const entry = join(dir, 'apps.ts');
+  if (!existsSync(entry)) return {};
+  const folder = join(dir, '_generated', 'contracts');
+  mkdirSync(folder, { recursive: true });
+  const tmp = mkdtempSync(join(folder, '.resolve-'));
+  let bindings: Record<string, unknown>;
+  try {
+    bindings = await nodeBundle(dir, entry, join(tmp, 'bindings.mjs'), define);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  const ids = new Set<string>();
+  const entries = Object.entries(bindings).map(([key, ref]) => {
+    const name = key.slice(0, -3);
+    if (!key.endsWith('App') || !APP_NAME.test(name) || !isObject(ref) || ref.kind !== 'app')
+      throw new BuildError(`apps.ts: ${key} — ожидается export const metabaseApp = app({ id: "..." }), ${APP_NAME_HINT}`);
+    const id = ref.id;
+    if (typeof id !== 'string' || !APP_ID.test(id)) throw new BuildError(`apps.ts: ${key} — нужен id из 12 строчных латинских букв и цифр`);
+    if (ids.has(id)) throw new BuildError(`apps.ts: ${key} — приложение ${id} объявлено дважды`);
+    ids.add(id);
+    return { name, id };
+  });
+  return Object.fromEntries(await Promise.all(entries.map(async ({ name, id }) => {
+    const file = join(folder, `${encodeURIComponent(mode)}-${id}.json`);
+    const live = await load?.(id, name);
+    let contract: AppContract;
+    if (live === undefined) {
+      try {
+        contract = JSON.parse(readFileSync(file, 'utf8'));
+        if (contractProblem(contract) || contract.id !== id) throw new Error();
+      } catch {
+        throw new BuildError(`apps.ts: ${name}App (${id}), режим ${mode} — нет контракта в кеше. Подключитесь к сети и выполните npx pachca-app check`);
+      }
+      log?.(`${name}App (${id}): контракт из кеша, для полной проверки нужно подключение к API`);
+    } else {
+      const functions = Object.fromEntries(openFunctions(live).map((f) => [f.fn, contractOf(f)]));
+      contract = { id, functions };
+      const problem = contractProblem(contract);
+      if (problem) throw new BuildError(`apps.ts: ${name}App — ${problem}`);
+      writeFileSync(file, JSON.stringify(contract));
+    }
+    return [name, contract] as const;
+  })));
+}
 
 /** Имена функций привязок, которые объявили функции приложения, по имени привязки. */
 export function usedFunctions(functions: BuiltFunctions, side?: 'user' | 'bot'): Map<string, Set<string>> {
@@ -110,13 +121,13 @@ export function usedFunctions(functions: BuiltFunctions, side?: 'user' | 'bot'):
 }
 
 /** `apps` в `app.json`: только привязки и функции, которые объявили функции приложения, id по режиму. */
-export function builtApps(contracts: Contracts, functions: BuiltFunctions, mode: string): BuiltApp['apps'] {
+export function builtApps(contracts: Contracts, functions: BuiltFunctions): BuiltApp['apps'] {
   const out: Record<string, BuiltOtherApp> = {};
   for (const [app, names] of [...usedFunctions(functions)].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const contract = own(contracts.valid, app);
+    const contract = own(contracts, app);
     if (!contract) continue;
     out[app] = {
-      id: contractId(contract, mode),
+      id: contract.id,
       functions: Object.fromEntries(
         [...names].sort().flatMap((fn) => {
           const f = own(contract.functions, fn);
@@ -129,19 +140,9 @@ export function builtApps(contracts: Contracts, functions: BuiltFunctions, mode:
   return Object.keys(out).length ? out : undefined;
 }
 
-/** Файлы контрактов, на которые ссылаются функции, но которые не разобрать. */
-export function brokenContracts(contracts: Contracts, functions: BuiltFunctions): string[] {
-  const used = usedFunctions(functions);
-  return Object.entries(contracts.broken).flatMap(([name, why]) => (used.has(name) ? [`apps/${name}.json: ${why}. Удалите файл и запишите контракт заново: npx pachca-app use <id> --as ${name}`] : []));
-}
-
-/** Файлы в `apps/`, которые не нужны ни одной функции: ничего не ломают, но и не работают. */
 export function contractWarnings(contracts: Contracts, functions: BuiltFunctions): string[] {
   const used = usedFunctions(functions);
-  return [
-    ...Object.entries(contracts.broken).flatMap(([name, why]) => (used.has(name) ? [] : [`apps/${name}.json: не контракт приложения (${why}), сборка его не читает`])),
-    ...Object.keys(contracts.valid).flatMap((name) => (used.has(name) ? [] : [`apps/${name}.json: функции этого приложения никто не вызывает (apps в объявлении функции)`])),
-  ];
+  return Object.keys(contracts).filter((name) => !used.has(name)).map((name) => `apps.ts: ${name}App не используется ни одной функцией`);
 }
 
 function tsType(schema: unknown): string {
@@ -172,25 +173,16 @@ function tsType(schema: unknown): string {
 
 const comment = (text: unknown) => plainText(text).replaceAll('*/', '* /');
 
-/**
- * Текст `_generated/apps.ts` после заголовка: типы функций и переменная каждой привязки. Чужие имена и описания попадают в него
- * только строками и комментарием, имя переменной проверяет `bindingProblem`. Переменная есть и у файла, который не разобрать: сборка
- * доходит до `brokenContracts`, и он называет причину.
- */
 export function contractTypes(contracts: Contracts): string {
-  const apps = Object.entries(contracts.valid).map(([name, c]) => {
+  const apps = Object.entries(contracts).map(([name, c]) => {
     const functions = Object.entries(c.functions).map(([fn, f]) => {
       const docs = comment(f.docs);
       return `${docs ? `    /** ${docs} */\n` : ''}    ${JSON.stringify(fn)}: { args: ${tsType(f.args)}; returns: ${f.kind === 'job' ? 'number' : tsType(f.returns)}${f.scopes?.length ? '; needsUser: true' : ''} };\n`;
     });
-    return `  ${JSON.stringify(name)}: {\n${functions.join('')}  };\n`;
+    return `  ${JSON.stringify(name)}: AppBinding<typeof import("../apps").${name}App> & {\n${functions.join('')}  };\n`;
   });
-  const titles = [
-    ...Object.entries(contracts.valid).map(([name, c]) => ({ name, title: `Приложение «${comment(c.name ?? name)}»: ctx.apps(${name}App).` })),
-    ...Object.entries(contracts.broken).flatMap(([name, why]) => (bindingProblem(name) ? [] : [{ name, title: `apps/${name}.json: ${why}.` }])),
-  ];
-  const vars = titles.map(({ name, title }) => `\n/** ${title} */\nexport const ${name}App = { kind: "app", name: ${JSON.stringify(name)} } as const;\n`);
-  return `/** Функции других приложений из apps/*.json: аргументы и то, что возвращает вызов (у job номер задания). */\nexport type Apps = {${apps.length ? `\n${apps.join('')}` : ''}};\n${vars.join('')}`;
+  if (!apps.length) return 'export type Apps = {};\n';
+  return `import type { AppBinding } from "@pachca/app-sdk/server";\nexport type Apps = {\n${apps.join('')}};\n`;
 }
 
 const COMPARED: ReadonlySet<string> = new Set(['type', 'properties', 'required', 'additionalProperties', 'items', 'anyOf']);

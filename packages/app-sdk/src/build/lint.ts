@@ -207,7 +207,7 @@ interface FileLint {
 
 const GENERATED_SERVER = /(^|\/)_generated\/server(\.\w+)?$/;
 const GENERATED_API = /(^|\/)_generated\/api(\.\w+)?$/;
-const GENERATED_APPS = /(^|\/)_generated\/apps(\.\w+)?$/;
+const APP_BINDINGS = /^apps(\.[tj]s)?$/;
 
 function lintFile(rel: string, program: Node, code: string): FileLint {
   const problems: string[] = [];
@@ -226,7 +226,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   const importedVars = new Map<string, { imported: string; from: string }>();
   const imported: Imported[] = [];
   const apiVars = new Set<string>();
-  /** Другие приложения из `_generated/apps`: имя в файле и имя привязки. */
+  /** Другие приложения из `apps.ts`: имя в файле и имя привязки. */
   const appVars = new Map<string, string>();
   for (const s of program.body as Node[]) {
     // Строители только из _generated/server: реэкспорт прячет от сборки, какое объявление чьё
@@ -241,7 +241,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       if (sp.type !== 'ImportSpecifier') continue;
       const imported = sp.imported.name ?? sp.imported.value;
       if (GENERATED_API.test(from) && imported === 'api') apiVars.add(sp.local.name);
-      if (GENERATED_APPS.test(from)) appVars.set(sp.local.name, imported.replace(/App$/, ''));
+      if (from.startsWith('.') && APP_BINDINGS.test(join(dirname(rel), from)) && imported.endsWith('App')) appVars.set(sp.local.name, imported.slice(0, -3));
       if (server && BUILDERS.has(imported)) builders.set(sp.local.name, imported);
       else if (from === '@pachca/app-sdk/server' && imported === 'connection') connectionFns.add(sp.local.name);
       else if (from === '@pachca/app-sdk/server' && imported === 'connector') connectorFns.add(sp.local.name);
@@ -422,7 +422,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       if (path[1] === 'apps') {
         const used = path.length === 2 && call ? appCall(body, call, appVars) : null;
         if (used) u.apps.add(used);
-        else problems.push(`${at(top)}: ${name}.apps вызывайте одним выражением до функции, приложение это переменная из _generated/apps: ${name}.apps(metabaseApp).user.модуль.функция(…): так видно, какую функцию вызывает код`);
+        else problems.push(`${at(top)}: ${name}.apps вызывайте одним выражением до функции, приложение это переменная из apps.ts: ${name}.apps(metabaseApp).user.модуль.функция(…): так видно, какую функцию вызывает код`);
         return;
       }
       // Части ctx только вызываются как есть: значение ctx.db или ctx.pachca.bot.messages можно увести в any и звать что угодно

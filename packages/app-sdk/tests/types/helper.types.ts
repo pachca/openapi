@@ -5,7 +5,7 @@ import { AppCallError, createFunctions, defineSchema, defineTable, v, type AppsD
 
 const schema = defineSchema({ notes: defineTable({ text: v.string() }), other: defineTable({ text: v.string() }) });
 type Names = "t.m" | "t.n";
-/** Как `_generated/apps.ts`: функции других приложений из контрактов `apps/<имя>.json`. */
+/** Как `_generated/apps.ts`: функции других приложений из контрактов `apps.ts`. */
 type Apps = {
   metabase: {
     "reports.sql": { args: { question: string }; returns: { rows: number } };
@@ -123,7 +123,7 @@ export const otherApps = action({
     await ctx.apps(crm).user.deals.count({});
     // @ts-expect-error такого приложения в объявлении нет
     ctx.apps({ kind: "app", name: "sales" });
-    // @ts-expect-error приложение это переменная из _generated/apps, а не строка
+    // @ts-expect-error приложение это переменная из apps.ts, а не строка
     ctx.apps("metabase");
     // @ts-expect-error ключ повтора это строка
     await ctx.apps(metabase).user.reports.saved({}, { idempotencyKey: 1 });
@@ -146,7 +146,7 @@ export const noApps = action({
     ctx.apps(metabase);
   },
 });
-// @ts-expect-error приложения нет среди контрактов apps/*.json
+// @ts-expect-error приложения нет среди контрактов apps.ts
 action({ docs: "x", callers: { ui: true }, apps: { sales: { user: ["plan.fact"] } }, args: {}, handler: async () => {} });
 // @ts-expect-error функции нет в контракте
 action({ docs: "x", callers: { ui: true }, apps: { metabase: { user: ["reports.drop"] } }, args: {}, handler: async () => {} });

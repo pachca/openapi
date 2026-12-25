@@ -1,6 +1,6 @@
 import { v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { reportsApp } from "../_generated/apps";
+import { reportsApp } from "../apps";
 import { job, mutation } from "../_generated/server";
 
 export const start = mutation({

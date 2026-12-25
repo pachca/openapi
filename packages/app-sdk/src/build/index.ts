@@ -6,7 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { artifactProblems, builtDb, type BuiltApp } from '../app.js';
 import { PROTOCOL } from '../protocol.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
-import { brokenContracts, builtApps, contractTypes, contractWarnings, readContracts, type Contracts } from './apps.js';
+import { builtApps, contractTypes, contractWarnings, resolveContracts, type Contracts, type LoadContract } from './apps.js';
 import { compilerOptions, isFile, tscBin, walk } from './files.js';
 import {
   BuildError, bundleError, bundleInputs, buildFront, envDefine, fixViewport, INLINE, introspect, nodeBundle, refuseStatic, type FunctionInfo, type Introspected,
@@ -46,7 +46,7 @@ function modules(dir: string): { modules: string[]; problems: string[] } {
 
 const HEADER = '// Сгенерировано @pachca/app-sdk. Не править.\n';
 
-function generate(dir: string): string[] {
+function generate(dir: string, contracts: Contracts): string[] {
   const { modules: mods, problems } = modules(dir);
   const out = join(dir, '_generated');
   mkdirSync(out, { recursive: true });
@@ -63,7 +63,7 @@ function generate(dir: string): string[] {
   writeFileSync(join(out, 'window.d.ts'), `${HEADER}import type {} from "@pachca/app-sdk";\n`);
   const typeOf = `{ ${mods.map((m) => `${m}: typeof m_${m}`).join('; ')} }`;
   const imports = mods.map((m) => `import type * as m_${m} from "../server/${m}";\n`).join('');
-  writeFileSync(join(out, 'apps.ts'), `${HEADER}${contractTypes(readContracts(dir))}`);
+  writeFileSync(join(out, 'apps.ts'), `${HEADER}${contractTypes(contracts)}`);
   writeFileSync(
     join(out, 'server.ts'),
     `${HEADER}import schema from "../schema";
@@ -98,6 +98,9 @@ export const internal = anyApi as unknown as InternalFromModules<${typeOf}>;
     `${HEADER}import { FUNCTION_KINDS } from "@pachca/app-sdk/server";
 import { withDeclarations } from "@pachca/app-sdk/runtime";
 ${mods.map((m) => `import * as m_${m} from "../server/${m}";\n`).join('')}
+${Object.keys(contracts).length ? 'import * as bindings from "../apps";' : ''}
+${Object.entries(contracts).map(([name, { id }]) => `if (bindings.${name}App.id !== ${JSON.stringify(id)}) throw new Error("apps.ts: изменился id ${name}App во время сборки");
+Object.assign(bindings.${name}App, { name: "${name}" });`).join('\n')}
 const modules: Record<string, Record<string, unknown>> = { ${mods.map((m) => `${m}: m_${m}`).join(', ')} };
 type Def = { kind: string; handler: (ctx: never, args: never) => unknown };
 const isFunction = (v: unknown): v is Def =>
@@ -126,6 +129,8 @@ export const audiences = all.filter(([, v]) => isAudience(v));
 }
 
 export interface CheckOptions {
+  /** Получить открытые функции по id. При отсутствии сети undefined разрешает локальный кеш. */
+  loadContract?: LoadContract;
   mode?: string;
   /** Предупреждения: то, что платформа примет, но работать не будет. Результат проверки они не меняют. */
   log?: (message: string) => void;
@@ -161,9 +166,8 @@ interface Analyzed {
   app: BuiltApp & { functions: Record<string, FunctionInfo> };
 }
 
-async function analyze(dir: string, tmp: string, define: Record<string, string>, mode: string, inputs?: string[]): Promise<Analyzed> {
+async function analyze(dir: string, tmp: string, define: Record<string, string>, contracts: Contracts, inputs?: string[]): Promise<Analyzed> {
   const intro = await introspect(dir, tmp, define);
-  const contracts = readContracts(dir);
   const schemaMod = await nodeBundle(dir, join(dir, 'schema.ts'), join(tmp, 'schema.mjs'), define, inputs);
   if (!isObject(schemaMod.default) || !isObject(schemaMod.default.tables)) throw new BuildError(NO_SCHEMA);
   type TableDef = { _fields: Record<string, Described>; _indexes: Record<string, string[]> };
@@ -194,7 +198,7 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
     if (device.length === 0) throw new BuildError('device.ts ничего не открывает: укажите camera, geolocation или microphone, либо удалите файл');
   }
   const db = builtDb(intro.functions, Object.keys(tables));
-  const apps = builtApps(contracts, intro.functions, mode);
+  const apps = builtApps(contracts, intro.functions);
   const app = {
     db,
     ...(Object.keys(intro.bots).length ? { bots: intro.bots } : {}),
@@ -211,9 +215,6 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
 }
 
 function analyzedProblems(a: Analyzed): string[] {
-  const broken = brokenContracts(a.contracts, a.intro.functions);
-  // Без этого контракта остальное сверять рано: функции «нет в apps», хотя привязка есть
-  if (broken.length) return [...a.intro.problems, ...broken];
   return [...a.intro.problems, ...artifactProblems(a.app, Object.keys(a.tables))];
 }
 
@@ -274,14 +275,27 @@ function pairProblems(dir: string): string[] {
   return [`@pachca/app-react ${version} и @pachca/app-sdk ${SDK_VERSION} разных версий: поставьте обе одной версией, @pachca/app-sdk@${SDK_VERSION} @pachca/app-react@${SDK_VERSION}`];
 }
 
+async function prepare(dir: string, options: CheckOptions) {
+  const mode = options.mode ?? 'production';
+  const define = await envDefine(dir, mode);
+  const contracts = await resolveContracts(dir, mode, define, options.loadContract, options.log);
+  return { define, contracts, problems: generate(dir, contracts) };
+}
+
 export async function check(dir: string, options: CheckOptions = {}): Promise<CheckResult> {
   dir = resolve(dir);
   const missing = missingFile(dir);
   if (missing) return { ok: false, problems: [missing] };
-  const problems = generate(dir);
+  try {
+    return await checkPrepared(dir, options, await prepare(dir, options));
+  } catch (e) {
+    if (e instanceof BuildError) return { ok: false, problems: [e.message] };
+    throw e;
+  }
+}
+
+async function checkPrepared(dir: string, options: CheckOptions, { define, contracts, problems }: Awaited<ReturnType<typeof prepare>>): Promise<CheckResult> {
   const warnings = [...publicWarnings(dir), ...styleWarnings(dir)];
-  const mode = options.mode ?? 'production';
-  const define = await envDefine(dir, mode);
   const tmp = join(dir, '_generated', '.check');
   let functions: Record<string, FunctionInfo> | undefined;
   let bots: BuiltApp["bots"];
@@ -296,7 +310,7 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
       warnings.push(...(await globalFetchWarnings(dir, inputs)));
       const lint = await lintSources(dir, inputs);
       problems.push(...lint.problems);
-      await analyze(dir, tmp, define, mode)
+      await analyze(dir, tmp, define, contracts)
         .then((a) => {
           functions = a.intro.functions;
           bots = a.app.bots;
@@ -329,20 +343,6 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   return { ok: problems.length === 0, problems, ...(options.functions && functions ? { functions } : {}), ...(options.functions && bots ? { bots } : {}) };
 }
 
-/** Объявления функций папки без проверки типов и правил: `use` смотрит, какие функции других приложений нужны коду. */
-export async function declarations(dir: string, mode = 'production'): Promise<Record<string, FunctionInfo>> {
-  dir = resolve(dir);
-  const missing = missingFile(dir);
-  if (missing) throw new BuildError(missing);
-  generate(dir);
-  const tmp = join(dir, '_generated', '.check');
-  try {
-    return (await introspect(dir, tmp, await envDefine(dir, mode))).functions;
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
-}
-
 export interface BuildOptions extends CheckOptions {
   skipCheck?: boolean;
 }
@@ -362,18 +362,19 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
   const log = options.log ?? ((m: string) => console.error(m));
   const missing = missingFile(dir);
   if (missing) throw new BuildError(missing);
+  const prepared = await prepare(dir, { ...options, log });
+  const { define, contracts } = prepared;
   if (!options.skipCheck) {
-    const r = await check(dir, { mode, log });
+    const r = await checkPrepared(dir, { ...options, log }, prepared);
     if (!r.ok) throw new BuildError(`check не прошёл:\n${r.problems.join('\n')}`);
   } else {
-    const problems = generate(dir);
+    const problems = prepared.problems;
     if (problems.length) throw new BuildError(problems.join('\n'));
   }
   const dist = join(dir, 'dist');
   rmSync(dist, { recursive: true, force: true });
   mkdirSync(join(dist, 'static'), { recursive: true });
   const tmp = join(dist, '.introspect');
-  const define = await envDefine(dir, mode);
 
   const problems: string[] = [];
   const server = await esbuild({ ...serverBundle(dir, define, problems), outfile: join(dist, 'app.js'), logLevel: 'silent', metafile: true }).catch((e: unknown) => {
@@ -385,7 +386,7 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
   try {
     problems.push(...(await strayModules(dir, Object.keys(server.metafile.inputs))));
     if (problems.length) throw new BuildError(problems.join('\n'));
-    const a = await analyze(dir, tmp, define, mode, inputs);
+    const a = await analyze(dir, tmp, define, contracts, inputs);
     const refused = analyzedProblems(a);
     if (refused.length) throw new BuildError(refused.join('\n'));
     const functions = a.intro.functions;

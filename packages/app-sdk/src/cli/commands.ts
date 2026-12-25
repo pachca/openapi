@@ -11,7 +11,7 @@ import { KIND_TEXT, ownChanges, rightsRows, shipReport, type ShipReport } from '
 import { appOf, forget, modeOf, saveState, target } from './state.js';
 import { command, plural, quote, type Flags } from './text.js';
 import { SdkOutdated } from './update.js';
-import { connectedBotProblems, modeWarnings, requireBotAccess, requireContracts, skippedText, verifyContracts } from './use.js';
+import { connectedBotProblems, contractLoader, requireBotAccess } from './contracts.js';
 
 interface Target {
   mode: string;
@@ -26,12 +26,10 @@ const warnReport = (io: Io, report: ShipReport, text: string) => {
 
 export async function runCheck(io: Io, mode: string, auth: { profile?: string } = {}): Promise<boolean> {
   const c = colors(io);
-  const r = await check(io.cwd, { mode, functions: true, log: (m) => warn(io, m) });
+  const contracts = contractLoader(io, () => resolveApi(io, auth));
+  const r = await check(io.cwd, { mode, loadContract: contracts.loadContract, functions: true, log: (m) => warn(io, m) });
   const problems = [...r.problems];
   if (r.ok && r.functions) {
-    const contracts = await verifyContracts(io, mode, r.functions, () => resolveApi(io, auth));
-    for (const s of contracts.skipped) warn(io, skippedText(s));
-    problems.push(...contracts.problems);
     if (r.bots || Object.values(r.functions).some((f) => Object.values(f.apps ?? {}).some((s) => s.bot?.length))) {
       try {
         const a = await resolveApi(io, auth);
@@ -55,8 +53,8 @@ export async function runCheck(io: Io, mode: string, auth: { profile?: string } 
   return false;
 }
 
-export async function runBuild(io: Io, mode: string): Promise<void> {
-  const r = await build(io.cwd, { mode, log: (m) => io.err(`${m}\n`) });
+export async function runBuild(io: Io, mode: string, auth: { profile?: string } = {}): Promise<void> {
+  const r = await build(io.cwd, { mode, loadContract: contractLoader(io, () => resolveApi(io, auth)).loadContract, log: (m) => io.err(`${m}\n`) });
   io.err(
     `  ${colors(io).green('✔')} Сборка ${relative(io.cwd, r.dist) || r.dist}: ${plural(r.functions, 'функция', 'функции', 'функций')}, ` +
       `${plural(r.tables, 'таблица', 'таблицы', 'таблиц')}, режим ${r.mode}\n`,
@@ -94,8 +92,9 @@ export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipRepor
   const showWarnings = () => {
     for (const w of warnings.splice(0)) warnReport(io, report, w);
   };
+  const { loadContract, live } = contractLoader(io, async () => a, true);
   const functions = await step(io, 'Проверка', async (log) => {
-    const r = await check(dir, { mode: opts.mode, functions: true, log: (m) => void warnings.push(m) });
+    const r = await check(dir, { loadContract, mode: opts.mode, functions: true, log: (m) => void warnings.push(m) });
     if (!r.ok) {
       for (const p of r.problems) log(p);
       throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите', EXIT.check, { problems: r.problems });
@@ -103,19 +102,11 @@ export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipRepor
     return r.functions ?? {};
   });
   showWarnings();
-  const contracts = Object.values(functions).some((f) => f.apps)
-    ? await step(io, 'Контракты', async (log) => {
-        const same = command('ship', flagsOf(a, opts));
-        const { live } = await requireContracts(io, a, opts.mode, functions, log, same);
-        return { live, same };
-      })
-    : undefined;
-  for (const w of modeWarnings(dir, opts.mode, functions)) warnReport(io, report, w);
   const release = await step(
     io,
     'Сборка',
     async (log) => {
-      await build(dir, { mode: opts.mode, skipCheck: true, log: (m) => (warnings.push(m), log(m)) });
+      await build(dir, { loadContract, mode: opts.mode, skipCheck: true, log: (m) => (warnings.push(m), log(m)) });
       return { ...artifact(dir), source: sources(dir) };
     },
     () => c.dim(opts.mode),
@@ -129,7 +120,7 @@ export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipRepor
   if (!fresh) io.err(`  ${c.green('✔')} ${'Приложение'.padEnd(14)}${app}\n`);
   const web = a.url === DEFAULT_API ? `https://app.pachca.com/app/${encodeURIComponent(app)}` : undefined;
   Object.assign(report, { app, web: web ?? null } satisfies Partial<ShipReport>);
-  if (contracts) await requireBotAccess(io, a, { ...opts, app }, functions, contracts.live, (m) => warn(io, m), contracts.same);
+  await requireBotAccess(io, a, { ...opts, app }, functions, live, (m) => warn(io, m), command('ship', flagsOf(a, opts)));
   const botProblems = await connectedBotProblems(io, a, app, release.app.bots as BuiltApp["bots"]);
   if (botProblems.length) throw new CliError(botProblems.join('\n'), EXIT.refused, { problems: botProblems });
   const released = await upload(io, a, app, name, release, opts, report);
@@ -233,7 +224,7 @@ const conflictText = (app: string, base: number, current: number | undefined, fl
 const REFUSAL_FIX: Record<string, (ship: string) => string> = {
   protocol_unsupported: (ship) => `Соберите приложение на выпуске SDK: npm i @pachca/app-sdk@latest @pachca/app-react@latest, затем ${ship}. ` +
     'Если в тексте сказано, что платформа ещё не поддерживает протокол, дождитесь её обновления',
-  manifest_invalid: (ship) => 'Исправьте объявления функций, browser.ts, подключения, коннекторы или apps/*.json, проверьте npx pachca-app check и загрузите снова. ' +
+  manifest_invalid: (ship) => 'Исправьте объявления функций, browser.ts, подключения, коннекторы или apps.ts, проверьте npx pachca-app check и загрузите снова. ' +
     'Если check при этом проходит, правила на платформе новее SDK в папке. Обновите оба пакета ' +
     `(npm i @pachca/app-sdk@latest @pachca/app-react@latest), выполните npx pachca-app check и ${ship}`,
   artifact_invalid: () => 'Исправьте код приложения, проверьте npx pachca-app check и загрузите снова',

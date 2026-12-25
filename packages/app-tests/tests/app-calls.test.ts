@@ -5,13 +5,14 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { copy, json, patch, tmp } from './apps.js';
+import { REPORTS, reportsContract } from './reports.js';
 import { fakeApi, TOKEN, type FakeApi } from './fakeapi.js';
 
 const require = createRequire(import.meta.url);
 const bin = join(dirname(require.resolve('@pachca/app-sdk/package.json')), 'dist', 'cli', 'bin.js');
 const pachcaCli = join(dirname(require.resolve('@pachca/cli/package.json')), 'bin', 'run.js');
 const [binDir, home, noCli, pulled] = [tmp('calls-bin'), tmp('calls-home'), tmp('calls-no-cli'), tmp('calls-pulled')];
-const REPORTS = 'k3x9q2m7a1bz';
+const STAGING = 'p7r2k9x4m1ab';
 const BOT = 91234;
 
 let api: FakeApi;
@@ -31,16 +32,14 @@ function run(args: string[], opts: { cwd?: string; cli?: boolean } = {}): Promis
   });
 }
 
-/** Функции «Отчётов» как в контракте папки, открытые внешнему API. */
-const liveFunctions = () => {
-  const { functions } = JSON.parse(readFileSync(join(dir, 'apps/reports.json'), 'utf8')) as { functions: Record<string, { args: { required: string[] } }> };
-  return Object.entries(functions).map(([fn, f]) => ({ fn, ...f, callers: { ui: false, api: true }, audiences: [] as string[] }));
-};
+let contract: Awaited<ReturnType<typeof reportsContract>>;
+const liveFunctions = () => structuredClone(contract);
 const reports = () => api.apps.get(REPORTS)!;
 const paths = () => api.requests.map((r) => `${r.method} ${r.path}`);
 const uploads = () => api.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/versions'));
 
 beforeAll(async () => {
+  contract = await reportsContract('calls-reports-contract');
   api = await fakeApi();
   for (const d of [binDir, home, noCli, pulled]) rmSync(d, { recursive: true, force: true });
   for (const d of [binDir, noCli, join(home, 'pachca')]) mkdirSync(d, { recursive: true });
@@ -50,6 +49,7 @@ beforeAll(async () => {
   dir = copy('docs-app-calls', 'calls-app');
 });
 beforeEach(() => {
+  api.apps.delete(STAGING);
   api.apps.set(REPORTS, {
     id: REPORTS, name: 'Отчёты', icon: null, listed: true, version: 4, files: {}, declared: [], secrets: new Set(), bot_id: 555,
     functions: liveFunctions(), access: { rules: [{ roles: ['admin'] }] }, audiences: [],
@@ -59,9 +59,8 @@ beforeEach(() => {
 afterAll(() => api.close());
 
 describe('сборка и проверка', () => {
-  test('build: контракт в app.json, ни одного запроса и без CLI Пачки', async () => {
-    const r = await run(['build'], { cli: false });
-    expect(r.stderr).not.toContain('контракт не сверен');
+  test('build получает контракт по id из apps.ts и записывает его в app.json', async () => {
+    const r = await run(['build']);
     expect(r.code).toBe(0);
     const app = json(dir, 'app.json') as { apps: Record<string, { id: string; functions: Record<string, { returns?: unknown }> }>; functions: Record<string, { apps?: unknown }> };
     expect(app.apps.reports!.id).toBe(REPORTS);
@@ -69,8 +68,9 @@ describe('сборка и проверка', () => {
     expect(app.apps.reports!.functions['sales.refresh']).not.toHaveProperty('returns');
     expect(app.functions['summary.month']!.apps).toEqual({ reports: { user: ['sales.month'] } });
     expect(app.functions['loads.refresh']!.apps).toEqual({ reports: { bot: ['sales.refresh'] } });
-    await run(['build']);
-    expect(api.requests).toEqual([]);
+    expect(paths()).toEqual([`GET /apps/${REPORTS}/contract`]);
+    expect((await run(['build'])).code).toBe(0);
+    expect(paths()).toEqual(Array(2).fill(`GET /apps/${REPORTS}/contract`));
   });
 
   test('check сверяет контракт одним запросом', async () => {
@@ -80,36 +80,55 @@ describe('сборка и проверка', () => {
     expect(paths()).toEqual([`GET /apps/${REPORTS}/contract`]);
   });
 
-  test('check без CLI Пачки и когда Пачка не отвечает: предупреждение, код 0', async () => {
-    const offline = await run(['check'], { cli: false });
-    expect(offline.stderr).toContain('! reports: контракт не сверен, нужен вход владельца или администратора');
+  test('кеш работает только для того же режима и id, ответивший поставщик всегда приоритетнее кеша', async () => {
+    const cwd = copy('docs-app-calls', 'calls-offline');
+    reports().functions = 'unreachable';
+    const cold = await run(['build'], { cwd });
+    expect(cold.code).toBe(3);
+    expect(cold.stderr).toContain('нет контракта в кеше');
+    reports().functions = liveFunctions();
+    expect((await run(['check'], { cwd })).code).toBe(0);
+    reports().functions = 'unreachable';
+    const offline = await run(['build'], { cwd });
     expect(offline.code).toBe(0);
+    expect(offline.stderr).toContain('контракт из кеша');
+    expect((await run(['check', '--mode', 'staging'], { cwd })).code).toBe(3);
+    const ship = await run(['ship', '--name', 'Планёрка'], { cwd });
+    expect(ship.code).toBe(8);
+    expect(ship.stderr).toContain('для публикации нужно проверить контракт онлайн');
+    expect(api.requests.some(r => r.method === 'POST')).toBe(false);
     reports().functions = 'down';
-    const down = await run(['check']);
-    expect(down.stderr).toContain('! reports: контракт не сверен, Пачка не ответила');
-    expect(down.code).toBe(0);
-  });
-
-  test('контракт несовместим или приложения нет: код 3', async () => {
-    const live = liveFunctions();
-    live[0]!.args.required.push('team');
-    reports().functions = live.map((f, i) => (i ? f : { ...f, args: { ...f.args, properties: { month: { type: 'string' }, team: { type: 'string' } } } }));
-    const changed = await run(['check']);
-    expect(changed.stderr).toContain('reports: функция sales.month изменилась: args.team теперь обязателен. Выполните npx pachca-app use reports и загрузите версию');
-    expect(changed.code).toBe(3);
+    expect((await run(['check'], { cwd })).code).toBe(8);
+    const reportsSnapshot = reports();
     api.apps.delete(REPORTS);
-    const gone = await run(['check']);
-    expect(gone.stderr).toContain(`reports (${REPORTS}): приложения нет в этом пространстве или у него нет версии`);
-    expect(gone.code).toBe(3);
+    expect((await run(['check'], { cwd })).code).not.toBe(0);
+    patch(cwd, 'apps.ts', REPORTS, STAGING);
+    api.apps.set(STAGING, { ...reportsSnapshot, id: STAGING, functions: 'unreachable' });
+    expect((await run(['check'], { cwd })).code).toBe(3);
   });
 
-  test('контракт не разобрать: check и build называют файл и причину, а не советуют новую привязку', async () => {
-    const torn = copy('docs-app-calls', 'calls-torn');
-    writeFileSync(join(torn, 'apps/reports.json'), '<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> main\n');
+  test('новый обязательный аргумент виден при check после успешной сборки', async () => {
+    expect((await run(['build'])).code).toBe(0);
+    const live = liveFunctions();
+    const month = live.find(f => f.fn === 'sales.month')!;
+    month.args.properties = { month: { type: 'string' }, team: { type: 'string' } };
+    month.args.required.push('team');
+    reports().functions = live;
+    const changed = await run(['check']);
+    expect(changed.stderr).toContain('team');
+    expect(changed.code).toBe(3);
+    const preview = await run(['preview', '--shots']);
+    expect(preview.code).toBe(3);
+    expect(preview.stderr).toContain('team');
+    expect(paths()).toEqual(Array(3).fill(`GET /apps/${REPORTS}/contract`));
+  });
+
+  test('некорректный id в apps.ts останавливает check и build до запросов', async () => {
+    const cwd = copy('docs-app-calls', 'calls-invalid');
+    patch(cwd, 'apps.ts', REPORTS, 'wrong');
     for (const command of ['check', 'build']) {
-      const r = await run([command], { cwd: torn });
-      expect(r.stderr).toContain('apps/reports.json: это не JSON. Удалите файл и запишите контракт заново: npx pachca-app use <id> --as reports');
-      expect(r.stderr).not.toContain('приложения reports нет в apps');
+      const r = await run([command], { cwd });
+      expect(r.stderr).toContain('apps.ts');
       expect(r.code).toBe(3);
     }
     expect(api.requests).toEqual([]);
@@ -128,13 +147,13 @@ describe('сборка и проверка', () => {
 
 describe('ship и pull', () => {
   test('несовместимый контракт и нет ответа: ничего не создано и не загружено', async () => {
-    reports().functions = liveFunctions().slice(1);
+    reports().functions = liveFunctions().filter(f => f.fn !== 'sales.month');
     const changed = await run(['ship', '--name', 'Планёрка']);
-    expect(changed.stderr).toContain('reports: функции sales.month нет среди открытых другим приложениям');
+    expect(changed.stderr).toContain('sales.month');
     expect(changed.code).toBe(3);
     reports().functions = 'down';
     const down = await run(['ship', '--name', 'Планёрка']);
-    expect(down.stderr).toContain('Повторите ту же команду: npx pachca-app ship --name Планёрка');
+    expect(down.stderr).toContain(`GET /apps/${REPORTS}/contract: 503`);
     expect(down.code).toBe(8);
     expect(api.requests.filter((r) => r.method === 'POST')).toEqual([]);
   });
@@ -156,7 +175,8 @@ describe('ship и pull', () => {
     reports().access = { rules: [{ roles: ['admin'] }] };
     const body = uploads().at(-1)!.body as { app: { protocol: number; apps: object }; source: Record<string, string> };
     expect(body.app.apps).toHaveProperty('reports.id', REPORTS);
-    expect(Object.keys(body.source)).toContain('apps/reports.json');
+    expect(Object.keys(body.source)).toContain('apps.ts');
+    expect(Object.keys(body.source).some(file => file.startsWith('_generated/'))).toBe(false);
     // Доступ команда только подсказывает
     expect(api.requests.filter((r) => r.method === 'PUT')).toEqual([]);
   });
@@ -180,38 +200,36 @@ describe('ship и pull', () => {
     expect(uploads()).toHaveLength(1);
   });
 
-  test('use печатает доступ только для функций, которые вызывает бот', async () => {
+  test('ship подсказывает доступ только для функций, которые вызывает бот', async () => {
     // sales.month код вызывает от имени сотрудника: открывать боту её аудиторию незачем
     reports().functions = liveFunctions().map((f) => (f.fn === 'sales.month' ? { ...f, audiences: ['analysts'] } : f));
     reports().audiences = [{ key: 'analysts', name: 'Аналитики', docs: 'Видят продажи отдела', rules: [{ tags: [86] }] }];
-    const r = await run(['use', 'reports']);
-    expect(r.code).toBe(0);
-    expect(r.stderr).toContain(`Боту вашего приложения (id ${BOT}) нужен доступ отдельно, он вызывает sales.refresh. Владелец или администратор выполняет:`);
+    const r = await run(['ship']);
+    expect(r.code).toBe(6);
+    expect(r.stderr).toContain(`боту ${BOT} не открыта sales.refresh`);
     expect(r.stderr).toContain(`pachca apps update-access ${REPORTS} --rules '[{"roles":["admin"]},{"users":[${BOT}]}]'`);
     expect(r.stderr).not.toContain('update-audience');
   });
 
-  test('pull возвращает контракт', async () => {
+  test('pull возвращает apps.ts без кеша контракта', async () => {
     const own = [...api.apps.values()].find((a) => a.id !== REPORTS)!;
     expect((await run(['pull', pulled, '--app', own.id])).code).toBe(0);
-    expect(readFileSync(join(pulled, 'apps/reports.json'), 'utf8')).toBe(readFileSync(join(dir, 'apps/reports.json'), 'utf8'));
+    expect(readFileSync(join(pulled, 'apps.ts'), 'utf8')).toBe(readFileSync(join(dir, 'apps.ts'), 'utf8'));
+    reports().functions = 'unreachable';
+    expect((await run(['check'], { cwd: pulled })).stderr).toContain('нет контракта в кеше');
   });
 });
 
-test('use: контракт из ответа Пачки, с ним проходит check, без функции check называет её', async () => {
-  const fresh = copy('docs-app-calls', 'calls-use');
-  const before = readFileSync(join(fresh, 'apps/reports.json'), 'utf8');
-  rmSync(join(fresh, 'apps'), { recursive: true });
-  const none = await run(['build'], { cwd: fresh });
-  expect(none.code).toBe(3);
-  expect(none.stderr).toMatch(/server\/(loads|summary)\.ts:\d+: приложения reports нет в apps, выполните npx pachca-app use <id> --as reports/);
-  const used = await run(['use', REPORTS, '--as', 'reports'], { cwd: fresh });
-  expect(used.code).toBe(0);
-  expect(used.stderr).toContain('В коде: import { reportsApp } from "../_generated/apps", вызов ctx.apps(reportsApp).');
-  expect(readFileSync(join(fresh, '_generated/apps.ts'), 'utf8')).toContain('export const reportsApp = { kind: "app", name: "reports" } as const;');
-  expect(used.stderr).toContain('Сначала создайте приложение и откройте доступ боту');
-  expect(readFileSync(join(fresh, 'apps/reports.json'), 'utf8')).toBe(before);
-  expect((await run(['check'], { cwd: fresh })).code).toBe(0);
+test('проверочная копия использует адрес из выбранного режима, неизвестный метод не пройдёт сборку', async () => {
+  const fresh = copy('docs-app-calls', 'calls-mode');
+  api.apps.set(STAGING, { ...reports(), id: STAGING });
+  patch(fresh, 'apps.ts', `"${REPORTS}"`, `import.meta.env.MODE === "staging" ? import.meta.env.VITE_REPORTS_ID : "${REPORTS}"`);
+  writeFileSync(join(fresh, '.env.staging'), `VITE_REPORTS_ID=${STAGING}\n`);
+  expect((await run(['build', '--mode', 'staging'], { cwd: fresh })).code).toBe(0);
+  expect(json(fresh, 'app.json').apps.reports.id).toBe(STAGING);
+  expect(paths()).toEqual([`GET /apps/${STAGING}/contract`]);
+  expect((await run(['build'], { cwd: fresh })).code).toBe(0);
+  expect(json(fresh, 'app.json').apps.reports.id).toBe(REPORTS);
   patch(fresh, 'server/summary.ts', 'user: ["sales.month"]', 'user: ["sales.year"]');
   const wrong = await run(['build'], { cwd: fresh });
   expect(wrong.code).toBe(3);

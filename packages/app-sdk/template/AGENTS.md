@@ -35,8 +35,6 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
     npx pachca-app ship [--name <название>]       # загрузить приложение, новое сначала открывает только автор
     npx pachca-app ship --mode staging            # проверочная копия для рискованных правок (см. «Версии и загрузка»)
     npx pachca-app ship [--html <файл>] [--json]  # список, который ждёт согласия, страницей для человека; отчёт в JSON в stdout
-    npx pachca-app use <id> --as <имя>            # контракт другого приложения, чтобы вызывать его функции (ctx.apps)
-    npx pachca-app use [имя]                      # обновить контракт, без имени привязки и расхождения
     npx pachca-app logs [-n 50] [-f]              # журнал: задания, сеть, API Пачки, вебхуки, события, запреты браузера
     npx pachca-app pull <папка> --app <id>        # исходники текущей версии в новую папку
     npx pachca-app secret set|rm NAME             # ключи внешних сервисов и секреты подписи
@@ -170,7 +168,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
                     Папку или файл `api` в корень `public/` не кладите: адрес `/api` занят внешним API
     preview.ts      примеры ответов функций для npx pachca-app preview (definePreview): имена придуманы, данные из shared/,
                     не из server/, проверяется вместе с кодом
-    apps/*.json     контракты других приложений, их пишет npx pachca-app use: в git, руками не правьте
+    apps.ts         привязки других приложений по id
     browser.ts      хосты, с которых фронт грузит данные в браузере (defineBrowser), необязателен
     device.ts       камера, микрофон и геолокация на экране (defineDevice), необязателен
 
@@ -184,7 +182,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 их нет.
 
 `ship` загружает с версией её исходники, `pull` возвращает их в новую папку: файлы, из которых собраны сервер и фронт, с их типами,
-`.d.ts` с глобальными типами, настройку PostCSS, `public/`, `apps/`, `package.json`, lock-файл, `schema.ts`, `browser.ts`, `device.ts`, `preview.ts`, `index.html`,
+`.d.ts` с глобальными типами, настройку PostCSS, `public/`, `apps.ts`, `package.json`, lock-файл, `schema.ts`, `browser.ts`, `device.ts`, `preview.ts`, `index.html`,
 `.gitignore`, `AGENTS.md`, `README.md` (конфиги TypeScript `pull` кладёт из SDK). Остальное (`.env*`, скрипты, заметки, код, который
 никто не импортирует) не загружается.
 
@@ -403,25 +401,30 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   и что делать дальше. `status` только 400-499 (по умолчанию 400). Обычный `throw new Error(...)` это сбой: клиент получает
   `function_error`, 500 и текст как есть, тайное в него не кладите. Компоненты покажут вместо него общую фразу.
 - Данные и действия другого приложения Пачки берите вызовом его функции, а не копией и не `ctx.fetch`. Его автор открывает функцию
-  полем `callers: { api: true }`, вы записываете контракт: `npx pachca-app use <id> --as reports` (id из ссылки на приложение, файл
-  `apps/reports.json` и переменная `reportsApp` в `_generated/apps`), объявляете функцию в `apps` и зовёте одним выражением:
+  полем `callers: { api: true }`. В корне проекта создайте `apps.ts` с id из ссылки на приложение.
   ```ts
-  import { reportsApp } from "../_generated/apps";
+  import { app } from "@pachca/app-sdk/server";
+  export const reportsApp = app({ id: "lzvwvexo2ccq" });
+  ```
+  Объявите доступ в серверной функции и вызывайте метод одним выражением.
+  ```ts
+  import { reportsApp } from "../apps";
   // apps: { reports: { user: ["sales.month"], bot: ["sales.refresh"] } } в объявлении функции
   const { total } = await ctx.apps(reportsApp).user.sales.month({ month });
   await ctx.apps(reportsApp).bot.sales.refresh({ day }, { idempotencyKey: `sales:${day}` });
   ```
   `user` от имени сотрудника, который вызвал действие, `bot` от бота вашего приложения. Права проверяет то приложение на каждом вызове:
   сотруднику или боту должны быть открыты оно само и аудитории функции. Боту доступ дают поимённо: объявите вызов и выполните
-  `npx pachca-app use`, он печатает для функций бота готовые команды `pachca apps update-access` и `update-audience`. Выполняйте их
+  `npx pachca-app check`, он печатает для функций бота готовые команды `pachca apps update-access` и `update-audience`. Выполняйте их
   только с согласия человека и до первой публикации. Бот появляется при создании приложения.
   `job` возвращает номер задания, результат остаётся в том приложении. Отказ это `AppCallError` из `@pachca/app-sdk/server` (`code`, `status`, `app`, `fn`, `appUrl`), непойманный станет
   `function_error`. При расширении прав запросите согласие в исходном приложении. Если результат внешнего вызова неизвестен, повтор
   делайте с тем же `idempotencyKey`, он действует 10 минут, а «раз в день» обеспечивает само вызываемое приложение своей записью.
   Расписание держите в одном из двух приложений. Вызов длится до 5 секунд, по кругу приложения вызывать друг друга не могут, адреса
-  файлов другого приложения на вашем экране не откроются. `check` и `ship` сверяют контракт с тем, что открыто сейчас: функция
-  изменилась, выполните `npx pachca-app use reports` и поправьте код. Копия (`--mode staging`) вызывает рабочее приложение, пока не
-  записан id его копии: `npx pachca-app use <id копии> --as reports --mode staging`. Подробно: https://dev.pachca.com/guides/apps/app-calls.md.
+  файлов другого приложения на вашем экране не откроются.
+  `check`, `build`, `preview` и `ship` загружают контракты и обновляют типы до проверки кода. Без сети первые три команды могут
+  использовать кеш в `_generated` для того же режима и id. Для публикации всегда нужен доступ к API. При необходимости выбирайте id
+  через `import.meta.env.MODE` в `apps.ts`. Подробно в https://dev.pachca.com/guides/apps/app-calls.md.
 - `ctx.app` это `{ id, url }` приложения, где выполняется функция, и в заданиях, и в вебхуках: id в Пачке и ссылка, которая его
   открывает (кнопка в сообщении бота). Код у копии и рабочего приложения один: id и ссылку в нём не пишите.
 - `ctx.actor` это `{ id, role, audiences, via }` сотрудника Пачки (`role`: `owner`, `admin`, `user`, `multi_guest`, `guest`;

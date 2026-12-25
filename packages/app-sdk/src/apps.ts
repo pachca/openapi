@@ -21,7 +21,7 @@ export class AppCallError extends Error {
   readonly isAppCallError = true;
   readonly code: string;
   readonly status: number;
-  /** Имя привязки: файл `apps/<имя>.json`. */
+  /** Имя привязки: экспорт из `apps.ts` без суффикса App. */
   readonly app: string;
   /** Функция другого приложения: `"модуль.функция"`. */
   readonly fn: string;

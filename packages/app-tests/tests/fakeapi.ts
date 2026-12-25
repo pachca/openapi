@@ -18,7 +18,7 @@ type FakeApp = {
   secrets: Set<string>;
   bot_id?: number;
   /** Функции, аудитория по умолчанию и аудитории приложения, которое вызывают другие. `down`: платформа не отвечает. */
-  functions?: object[] | 'down';
+  functions?: object[] | 'down' | 'unreachable';
   access?: { rules: object[] | null };
   audiences?: object[];
 };
@@ -196,6 +196,7 @@ export async function fakeApi(): Promise<FakeApi> {
     if (sub === 'source' && api.denied) return refuse(res, 403, api.denied.code, api.denied.message);
     if (sub === 'source') return app.version ? send(res, 200, { data: { version: app.version, files: app.files } }) : refuse(res, 404, 'not_found', 'Версий нет');
     if (sub === 'contract') {
+      if (app.functions === 'unreachable') return refuse(res, 502, 'service_unavailable', 'Нет связи с Пачкой');
       if (app.functions === 'down') return refuse(res, 503, 'service_unavailable', 'Платформа приложений недоступна');
       return app.version ? send(res, 200, { data: app.functions ?? [] }) : refuse(res, 404, 'not_found', 'Версий нет');
     }

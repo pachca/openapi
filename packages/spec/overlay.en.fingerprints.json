@@ -1553,7 +1553,7 @@
 		"$.paths['/apps/{id}/connectors/{name}'].put.description": "90f6d88c039d1332",
 		"$.paths['/apps/{id}/connectors/{name}'].put.parameters[?(@.name=='id')].description": "09521707008afe07",
 		"$.paths['/apps/{id}/connectors/{name}'].put.parameters[?(@.name=='name')].description": "4dc7f61368dbc7e3",
-		"$.paths['/apps/{id}/contract'].get.description": "b46091b8409d587a",
+		"$.paths['/apps/{id}/contract'].get.description": "f30658fbdaa8d7b3",
 		"$.paths['/apps/{id}/contract'].get.parameters[?(@.name=='id')].description": "09521707008afe07",
 		"$.paths['/apps/{id}/dependencies'].get.description": "15abcae8a1bbcf19",
 		"$.paths['/apps/{id}/dependencies'].get.parameters[?(@.name=='id')].description": "09521707008afe07",

@@ -15,7 +15,7 @@ A Pachca app (in Russian «Приложения») is a tool one team needs, ope
 | Which component, the layout, the sidebar and the phone, the look | The skill `pachca-apps-design`: load it in steps 2, 4 and 6 and for any request about how a screen looks |
 | The way from a request to colleagues using the app, and what comes next | This skill: the steps below and [existing-app.md](references/existing-app.md) for every later request |
 | A script or another agent calls a function through the Pachca API, MCP or `pachca app-functions call` | `callers: { ui: true, api: true }`, a clear `docs`, `args` with hints (`v.string().describe("YYYY-MM-DD")`) and a required `returns`; the token needs `app_functions:read` for a `query` and `app_functions:use` for the rest: <https://dev.pachca.com/guides/apps/external-api.md> |
-| The app needs the data or an action of another app of the workspace | `npx pachca-app use <id> --as <name>` in its folder, then the field `apps` and `ctx.apps`: the other app opens the function with `callers: { api: true }`. No second copy of the data and no `ctx.fetch` for it: <https://dev.pachca.com/guides/apps/app-calls.md> |
+| The app needs data or an action from another app in the workspace | Declare `export const reportsApp = app({ id: "lzvwvexo2ccq" })` in `apps.ts`. Declare the methods in `apps` and call them via `ctx.apps(reportsApp)`. The other app must expose them with `callers: { api: true }`. See <https://dev.pachca.com/guides/apps/app-calls.md> |
 
 The person may not be a developer. Speak of screens, records and who sees what. Folders, commands and codes come up only when they have to run or approve one.
 

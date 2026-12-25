@@ -6343,7 +6343,7 @@ actions:
       description: |-
         App function contracts
 
-        Functions of the current version exposed through the external API: arguments, result, audiences and the scopes needed from the employee. The `npx pachca-app use` command writes the contract from them into the folder of another app, so that its code calls these functions with type checks. An app with no versions responds `404`.
+        Functions of the current version exposed through the external API: arguments, result, audiences and the scopes needed from the employee. The SDK retrieves the contract for apps declared in `apps.ts` to type-check calls. An app with no versions responds `404`.
 
         The answer does not depend on what the token owner can call. The functions the owner can call are returned by [List app functions](GET /app_functions/{app_id}).
 

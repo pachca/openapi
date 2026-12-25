@@ -1,6 +1,6 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalMutation, mutation, query, type Ctx } from "../_generated/server";
+import { mutation, query, type Ctx } from "../_generated/server";
 import { isDate } from "../shared/dates";
 import { LIMITS, MAX_ROWS, PORTION } from "../shared/csv";
 import { employee, isAdmin } from "./lib/access";
@@ -89,14 +89,14 @@ export const finish = mutation({
   docs: "Заканчивает импорт: файл появляется в сводке, имена и фото сотрудников обновляются из Пачки",
   callers: { ui: true },
   db: { write: ["uploads"] },
-  calls: ["team.sync"],
+  scheduler: { bot: ["team.sync"] },
   args: { upload: v.id("uploads") },
   handler: async (ctx, { upload: id }): Promise<void> => {
     const me = employee(ctx.actor);
     const upload = await mine(ctx, id, me.id);
     if (upload.saved !== upload.rows) throw new AppError("Записаны не все задачи файла", { code: "incomplete" });
     await ctx.db.patch("uploads", id, { ready: true });
-    await ctx.scheduler.runAfter(0, internal.team.sync, {});
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.team.sync, args: {} });
   },
 });
 
@@ -105,7 +105,7 @@ export const remove = mutation({
   docs: "Удаляет импортированный файл и его задачи",
   callers: { ui: true },
   db: { write: ["uploads"] },
-  calls: ["uploads.purge"],
+  scheduler: { bot: ["uploads.purge"] },
   args: { upload: v.id("uploads") },
   handler: async (ctx, { upload: id }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -113,20 +113,20 @@ export const remove = mutation({
     if (!upload || upload.removing) return;
     if (upload.owner !== me.id && !isAdmin(me)) throw new AppError("Удалить файл может тот, кто его импортировал, или администратор", { code: "forbidden", status: 403 });
     await ctx.db.patch("uploads", id, { removing: true });
-    await ctx.scheduler.runAfter(0, internal.uploads.purge, { upload: id });
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.uploads.purge, args: { upload: id } });
   },
 });
 
 /** Порция строк удаляемого файла. Пока строки есть, ставит себя ещё раз, а последней удаляет сам файл. */
-export const purge = internalMutation({
+export const purge = mutation({
   docs: "Удаляет порцию задач удаляемого файла, а после последней сам файл",
   db: { write: ["uploads", "rows"] },
-  calls: ["uploads.purge"],
+  scheduler: { bot: ["uploads.purge"] },
   args: { upload: v.id("uploads") },
   handler: async (ctx, { upload }): Promise<void> => {
     const rows = await ctx.db.query("rows").withIndex("by_upload", (q) => q.eq("upload", upload)).take(PORTION);
     for (const r of rows) await ctx.db.delete("rows", r._id);
-    if (rows.length === PORTION) await ctx.scheduler.runAfter(0, internal.uploads.purge, { upload });
+    if (rows.length === PORTION) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.uploads.purge, args: { upload } });
     else if (await ctx.db.get("uploads", upload)) await ctx.db.delete("uploads", upload);
   },
 });

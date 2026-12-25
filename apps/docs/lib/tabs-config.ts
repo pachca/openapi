@@ -260,6 +260,7 @@ export const APPS_SECTIONS: SidebarSection[] = [
       { title: 'Внешние сервисы', path: '/guides/apps/services' },
       { title: 'Вебхуки', path: '/guides/apps/webhooks' },
       { title: 'Внешний API и MCP', path: '/guides/apps/external-api' },
+      { title: 'Вызов другого приложения', path: '/guides/apps/app-calls' },
     ],
   },
   {

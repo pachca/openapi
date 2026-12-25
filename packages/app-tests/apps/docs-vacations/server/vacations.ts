@@ -113,7 +113,7 @@ export const add = mutation({
   docs: "Записывает своё отсутствие, если оно не пересекается с прежними. Отпуск уходит согласующему, остальное сразу ставит задание о статусе на первый день",
   callers: { ui: true, api: true },
   db: { write: ["vacations", "months"], read: ["settings"] },
-  calls: ["statuses.put", "approval.ask"],
+  scheduler: { user: ["statuses.put"], bot: ["approval.ask"] },
   args: {
     from: v.string().describe("Первый день, ГГГГ-ММ-ДД"),
     to: v.string().describe("Последний день, ГГГГ-ММ-ДД"),
@@ -137,8 +137,8 @@ export const add = mutation({
     });
     for (const month of monthsIn(from, to)) await ctx.db.insert("months", { month, owner, vacation });
     // Статус в Пачке встанет только после согласования
-    if (approver) await ctx.scheduler.runAfter(0, internal.approval.ask, { id: vacation });
-    else await plan(ctx, vacation, from, zone(offset));
+    if (approver) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.approval.ask, args: { id: vacation } });
+    await plan(ctx, vacation, from, zone(offset));
     return vacation;
   },
 });
@@ -147,7 +147,7 @@ export const update = mutation({
   docs: "Меняет вид, даты и комментарий своей записи и переносит задание о статусе. Отпуск с новыми датами снова уходит на согласование",
   callers: { ui: true },
   db: { write: ["vacations", "months"], read: ["settings"] },
-  calls: ["statuses.put", "statuses.clear", "approval.ask"],
+  scheduler: { user: ["statuses.put", "statuses.clear"], bot: ["approval.ask"] },
   args: { id: v.id("vacations"), from: v.string(), to: v.string(), ...extra },
   handler: async (ctx, { id, from, to, kind, comment, offset }): Promise<void> => {
     const { id: owner } = employee(ctx.actor);
@@ -168,7 +168,7 @@ export const update = mutation({
     if (vacation.job) await ctx.scheduler.cancel(vacation.job);
     const now = Date.now();
     // Статус уже стоит, а отпуск переехал на другие дни или снова ждёт решения
-    if (vacation.statusSet && (waits || !(startOf(from, zone(offset)) <= now && now < endOf(to, zone(offset))))) await ctx.scheduler.runAfter(0, internal.statuses.clear, { userId: owner });
+    if (vacation.statusSet && (waits || !(startOf(from, zone(offset)) <= now && now < endOf(to, zone(offset))))) await ctx.scheduler.create({ name: "Отложенное задание", as: "user", delay: 0, handler: internal.statuses.clear, args: { userId: owner } });
     // пустой комментарий и прежний исход убирают поля: очищает только null
     await ctx.db.patch("vacations", id, {
       from,
@@ -182,8 +182,8 @@ export const update = mutation({
       approver: (ask ? needed : moved ? undefined : vacation.approver) ?? null,
       reason: null,
     });
-    if (ask) await ctx.scheduler.runAfter(0, internal.approval.ask, { id });
-    else if (!waits) await plan(ctx, id, from, zone(offset));
+    if (ask) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.approval.ask, args: { id } });
+    await plan(ctx, id, from, zone(offset));
   },
 });
 
@@ -191,7 +191,7 @@ export const remove = mutation({
   docs: "Удаляет свою запись, а стоящий из-за неё статус снимает",
   callers: { ui: true },
   db: { write: ["vacations", "months"] },
-  calls: ["statuses.put", "statuses.clear"], // отменяет только задание функции из calls
+  scheduler: { user: ["statuses.clear"] }, // отменяет только задание функции из calls
   args: { id: v.id("vacations") },
   handler: async (ctx, { id }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -200,7 +200,7 @@ export const remove = mutation({
     const rows = await ctx.db.query("months").withIndex("by_vacation", (q) => q.eq("vacation", id)).take(12);
     for (const row of rows) await ctx.db.delete("months", row._id);
     if (vacation.job) await ctx.scheduler.cancel(vacation.job);
-    if (vacation.statusSet && Date.now() < endOf(vacation.to, vacation.offset ?? MOSCOW)) await ctx.scheduler.runAfter(0, internal.statuses.clear, { userId: me.id });
+    if (vacation.statusSet && Date.now() < endOf(vacation.to, vacation.offset ?? MOSCOW)) await ctx.scheduler.create({ name: "Отложенное задание", as: "user", delay: 0, handler: internal.statuses.clear, args: { userId: me.id } });
     await ctx.db.delete("vacations", id); // последним: пока на отпуск ссылаются, удалить его нельзя
   },
 });

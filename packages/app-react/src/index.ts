@@ -337,6 +337,8 @@ export function usePachca(): PachcaEnv {
 }
 
 export interface ConnectorView {
+  /** Приложение-владелец внешнего подключения. null для собственного коннектора. */
+  readonly ownerAppId: string | null;
   /**
    * `loading`: состояние ещё читается. `unconfigured`: администратор не настроил коннектор, войти нельзя. `disconnected`:
    * сотрудник не вошёл. `connected`: вошёл, права покрывают объявленные в `connector()`. `error`: платформа не ответила (`error`).
@@ -366,36 +368,48 @@ const POLL_MS = 2000;
  *   if (sentry.status === "disconnected") return sentry.url
  *     ? <Button href={sentry.url}>Открыть Sentry и разрешить доступ</Button>
  *     : <Button onClick={sentry.prepare}>Войти в Sentry</Button>;
+ *
+ * Для вызова Code Review из Дашборда передайте id Code Review. Вход и опрос относятся к нему.
+ * Укажите владельца в ссылке и предложите повторить действие после входа. Отключить доступ может только владелец.
+ *
+ *   const github = useConnector("github", "codereview01");
+ *   if (github.status === "disconnected") return github.url
+ *     ? <Button href={github.url}>Войти в GitHub для Code Review ({github.ownerAppId})</Button>
+ *     : <Button onClick={github.prepare}>Подключить GitHub к Code Review</Button>;
  */
-export function useConnector(name: string): ConnectorView {
-  const [state, setState] = useState<{ name: string; status: ConnectorView["status"]; url: string | null; error: Error | null }>({
-    name,
+export function useConnector<Owner extends string | undefined = undefined>(
+  name: string, ownerAppId?: Owner
+): Owner extends string ? Omit<ConnectorView, "disconnect"> : ConnectorView;
+export function useConnector(name: string): ConnectorView;
+export function useConnector(name: string, ownerAppId?: string): Omit<ConnectorView, "disconnect"> {
+  const key = useMemo(() => ({ name, ownerAppId }), [name, ownerAppId]);
+  const [state, setState] = useState<{ key: typeof key; status: ConnectorView["status"]; url: string | null; error: Error | null }>({
+    key,
     status: "loading",
     url: null,
     error: null,
   });
-  const current = state.name === name ? state : { name, status: "loading" as const, url: null, error: null };
+  const current = state.key === key ? state : { key, status: "loading" as const, url: null, error: null };
   const live = useRef(true);
-  const latest = useRef(name);
-  latest.current = name;
+  const latest = useRef(key);
+  latest.current = key;
 
   const patch = useCallback(
-    (forName: string, next: Partial<Omit<typeof state, "name">>) => {
-      if (!live.current || latest.current !== forName) return;
-      setState((s) => ({ ...(s.name === forName ? s : { name: forName, status: "loading" as const, url: null, error: null }), ...next }));
+    (forKey: typeof key, next: Partial<Omit<typeof state, "key">>) => {
+      if (!live.current || latest.current !== forKey) return;
+      setState((s) => ({ ...(s.key === forKey ? s : { key: forKey, status: "loading" as const, url: null, error: null }), ...next }));
     },
     []
   );
 
   const refresh = useCallback(async () => {
-    const forName = name;
     try {
-      const s = await client().connectors.status(forName);
-      patch(forName, s.connected ? { status: "connected", url: null, error: null } : { status: s.configured ? "disconnected" : "unconfigured", error: null });
+      const s = await client().connectors.status(name, ownerAppId);
+      patch(key, s.connected ? { status: "connected", url: null, error: null } : { status: s.configured ? "disconnected" : "unconfigured", error: null });
     } catch (e) {
-      patch(forName, { status: "error", error: e as Error });
+      patch(key, { status: "error", error: e as Error });
     }
-  }, [name, patch]);
+  }, [name, ownerAppId, key, patch]);
 
   useEffect(() => {
     live.current = true;
@@ -420,26 +434,29 @@ export function useConnector(name: string): ConnectorView {
   }, [waiting, refresh]);
 
   const prepare = useCallback(async () => {
-    const forName = name;
     try {
-      patch(forName, { url: await client().connectors.start(forName), error: null });
+      patch(key, { url: await client().connectors.start(name, ownerAppId), error: null });
     } catch (e) {
-      patch(forName, { error: e as Error });
+      patch(key, { error: e as Error });
     }
-  }, [name, patch]);
+  }, [name, ownerAppId, key, patch]);
 
   const disconnect = useCallback(async () => {
-    const forName = name;
+    if (ownerAppId !== undefined || latest.current !== key || !live.current) return;
     try {
-      await client().connectors.disconnect(forName);
-      patch(forName, { status: "disconnected", url: null, error: null });
+      await client().connectors.disconnect(name);
+      patch(key, { status: "disconnected", url: null, error: null });
     } catch (e) {
-      patch(forName, { error: e as Error });
+      patch(key, { error: e as Error });
     }
-  }, [name, patch]);
+  }, [name, ownerAppId, key, patch]);
 
   return useMemo(
-    () => ({ status: current.status, url: current.url, error: current.error, prepare, disconnect, refresh }),
-    [current.status, current.url, current.error, prepare, disconnect, refresh]
+    () => ({
+      ownerAppId: ownerAppId ?? null,
+      status: current.status, url: current.url, error: current.error, prepare, refresh,
+      ...(ownerAppId === undefined ? { disconnect } : {}),
+    }),
+    [ownerAppId, current.status, current.url, current.error, prepare, disconnect, refresh]
   );
 }

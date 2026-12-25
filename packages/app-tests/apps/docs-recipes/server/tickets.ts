@@ -10,7 +10,7 @@ export const create = mutation({
   docs: "Заводит обращение. Такое же от того же сотрудника за 10 минут второй раз не заводит, а отдаёт номер первого",
   callers: { ui: true, api: true },
   db: { read: ["_scheduled"], write: ["tickets", "temp", "sweeps"] },
-  calls: ["cleanup.sweep"],
+  scheduler: { bot: ["cleanup.sweep"] },
   args: { subject: v.string() },
   returns: v.id("tickets"),
   handler: async (ctx, args): Promise<Id<"tickets">> => {

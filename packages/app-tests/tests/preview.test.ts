@@ -63,7 +63,7 @@ describe('preview: экраны в браузере', () => {
       child.kill('SIGINT');
     }
     expect(await exited).toBe(0);
-    expect(stderr).toContain('Функции не выполняются: ответы из preview.ts');
+    expect(stderr).toContain('Ответы функций берутся из preview.ts. Приложение работает локально.');
     expect(stdout.trim().split('\n')).toHaveLength(1);
   });
 });

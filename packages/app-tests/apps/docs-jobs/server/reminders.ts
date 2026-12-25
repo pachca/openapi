@@ -1,6 +1,6 @@
 import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, internalQuery, mutation, query } from "../_generated/server";
+import { job as defineJob, mutation, query } from "../_generated/server";
 import schema from "../schema";
 
 const YEAR = 365 * 24 * 60 * 60 * 1000;
@@ -26,7 +26,7 @@ export const add = mutation({
   docs: "Добавляет напоминание и ставит его отправку на указанное время, не позже чем через год",
   callers: { ui: true, api: true },
   db: { write: ["reminders"] },
-  calls: ["reminders.deliver"],
+  scheduler: { bot: ["reminders.deliver"] },
   args: { text: v.string(), at: v.number() },
   returns: v.id("reminders"),
   handler: async (ctx, args) => {
@@ -34,7 +34,7 @@ export const add = mutation({
     if (args.at <= Date.now()) throw new AppError("Это время уже прошло", { code: "past" });
     if (args.at > Date.now() + YEAR) throw new AppError("Напомнить можно не позже чем через год", { code: "too_far" });
     const id = await ctx.db.insert("reminders", { text: args.text, at: args.at, owner: ctx.actor.id, sent: false });
-    const job = await ctx.scheduler.runAt(args.at, internal.reminders.deliver, { id });
+    const job = await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: args.at, handler: internal.reminders.deliver, args: { id } });
     await ctx.db.patch("reminders", id, { job });
     return id;
   },
@@ -44,7 +44,7 @@ export const remove = mutation({
   docs: "Удаляет своё напоминание и снимает его отправку",
   callers: { ui: true },
   db: { write: ["reminders"] },
-  calls: ["reminders.deliver"], // отменяет только задание функции из calls
+   // отменяет только задание функции из calls
   args: { id: v.id("reminders") },
   handler: async (ctx, args) => {
     const reminder = await ctx.db.get("reminders", args.id);
@@ -56,7 +56,7 @@ export const remove = mutation({
   },
 });
 
-export const deliver = internalAction({
+export const deliver = defineJob({
   docs: "Присылает напоминание сотруднику в личные сообщения от бота",
   pachca: { bot: ["messages:create"] },
   calls: ["reminders.find", "reminders.markSent"],
@@ -71,14 +71,14 @@ export const deliver = internalAction({
   },
 });
 
-export const find = internalQuery({
+export const find = query({
   docs: "Напоминание по номеру",
   db: { read: ["reminders"] },
   args: { id: v.id("reminders") },
   handler: (ctx, args) => ctx.db.get("reminders", args.id),
 });
 
-export const markSent = internalMutation({
+export const markSent = mutation({
   docs: "Отмечает напоминание отправленным, если его ещё не удалили",
   db: { write: ["reminders"] },
   args: { id: v.id("reminders") },
@@ -87,7 +87,7 @@ export const markSent = internalMutation({
   },
 });
 
-export const unsent = internalQuery({
+export const unsent = query({
   docs: "Сколько напоминаний ещё не отправлено",
   db: { read: ["reminders"] },
   args: {},

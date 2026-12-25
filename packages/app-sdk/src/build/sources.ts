@@ -6,6 +6,7 @@ import type { Plugin, ResolvedConfig } from 'vite';
 import { compilerOptions, isFile, tscBin, walk } from './files.js';
 
 const SOURCE_FILES = [
+  'apps.ts',
   'package.json', 'package-lock.json', 'bun.lock', 'bun.lockb', 'pnpm-lock.yaml', 'yarn.lock',
   'browser.ts', 'device.ts', 'schema.ts', 'preview.ts', 'index.html', '.gitignore', 'AGENTS.md', 'README.md',
 ];

@@ -1,6 +1,6 @@
 import { AppError, audience, PachcaError, v, type Doc, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, mutation, query, type Ctx } from "../_generated/server";
+import { job, mutation, query, type Ctx } from "../_generated/server";
 import type schema from "../schema";
 import { requireEmployee } from "./lib/access";
 
@@ -102,7 +102,7 @@ export const decide = mutation({
   callers: { ui: true },
   audiences: [approvers],
   db: { write: ["mailings"] },
-  calls: ["mailings.portion"],
+  scheduler: { bot: ["mailings.portion"] },
   args: { id: v.id("mailings"), revision: v.number(), approved: v.boolean() },
   handler: async (ctx, { id, revision, approved }): Promise<void> => {
     const me = requireEmployee(ctx);
@@ -114,7 +114,7 @@ export const decide = mutation({
     }
     const state = approved ? "sending" : "returned";
     await ctx.db.patch("mailings", id, { state, decidedBy: me.id, decidedAt: Date.now(), misses: 0, pausedUntil: null });
-    if (approved) await ctx.scheduler.runAfter(0, internal.mailings.portion, { id, revision });
+    if (approved) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.mailings.portion, args: { id, revision } });
   },
 });
 
@@ -123,10 +123,10 @@ const NEXT_MS = 5_000;
 const PAUSE_MS = 60_000;
 const MAX_MISSES = 3;
 
-export const portion = internalMutation({
+export const portion = mutation({
   docs: "Ставит отправку порции и следующую порцию через пять секунд. После неудачи ждёт, после трёх подряд останавливает рассылку. Когда писать больше некому, закрывает её",
   db: { read: ["recipients"], write: ["mailings"] },
-  calls: ["mailings.portion", "mailings.deliver"],
+  scheduler: { bot: ["mailings.portion", "mailings.deliver"] },
   args: { id: v.id("mailings"), revision: v.number() },
   handler: async (ctx, args): Promise<void> => {
     const mailing = await ctx.db.get("mailings", args.id);
@@ -135,15 +135,15 @@ export const portion = internalMutation({
     if (!next) return ctx.db.patch("mailings", args.id, { state: "done" });
     if (mailing.misses >= MAX_MISSES) return ctx.db.patch("mailings", args.id, { state: "stopped" });
     if (mailing.pausedUntil && mailing.pausedUntil > Date.now()) {
-      await ctx.scheduler.runAt(mailing.pausedUntil, internal.mailings.portion, args);
+      await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: mailing.pausedUntil, handler: internal.mailings.portion, args: args });
       return;
     }
-    await ctx.scheduler.runAfter(NEXT_MS, internal.mailings.portion, args); // сначала продолжение
-    await ctx.scheduler.runAfter(0, internal.mailings.deliver, args); // потом отправка
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: NEXT_MS, handler: internal.mailings.portion, args: args }); // сначала продолжение
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.mailings.deliver, args: args }); // потом отправка
   },
 });
 
-export const deliver = internalAction({
+export const deliver = job({
   docs: "Отправляет до десяти личных сообщений от бота и записывает исход каждого",
   pachca: { bot: ["messages:create"] },
   calls: ["mailings.claim", "mailings.settle"],
@@ -169,7 +169,7 @@ export const deliver = internalAction({
   },
 });
 
-export const claim = internalMutation({
+export const claim = mutation({
   docs: "Отмечает следующего адресата до отправки и отдаёт, кому и что писать. null, если некому или нужно новое решение",
   db: { write: ["mailings", "recipients"] },
   args: { id: v.id("mailings"), revision: v.number() },
@@ -197,7 +197,7 @@ async function mark(
   else await ctx.db.patch("recipients", row._id, { state, message });
 }
 
-export const settle = internalMutation({
+export const settle = mutation({
   docs: "Записывает, что Пачка ответила по адресату: приняла сообщение, отказала или попросила подождать",
   db: { write: ["mailings", "recipients"] },
   args: { id: v.id("recipients"), state: v.string(), message: v.optional(v.number()) },

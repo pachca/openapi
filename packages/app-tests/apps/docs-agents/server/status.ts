@@ -1,7 +1,7 @@
 import { internal } from "../_generated/api";
-import { internalQuery, pachcaEvent } from "../_generated/server";
+import { query, pachcaEvent } from "../_generated/server";
 
-export const failed = internalQuery({
+export const failed = query({
   docs: "Пять последних упавших заданий",
   db: { read: ["_scheduled"] },
   args: {},

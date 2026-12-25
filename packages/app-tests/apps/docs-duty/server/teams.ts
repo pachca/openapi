@@ -1,6 +1,6 @@
 import { AppError, audience, PachcaError, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalMutation, mutation, query, type Ctx } from "../_generated/server";
+import { action, mutation, query, type Ctx } from "../_generated/server";
 import { today } from "../shared/dates";
 import { employee } from "./lib/access";
 import { membersOf } from "./people";
@@ -58,7 +58,7 @@ export const create = mutation({
   callers: { ui: true },
   audiences: [coordinators],
   db: { read: ["_scheduled"], write: ["teams", "reminders"] },
-  calls: ["remind.tick"],
+  scheduler: { bot: ["remind.tick"] },
   args: { name: v.string() },
   handler: async (ctx, { name }): Promise<Id<"teams">> => {
     employee(ctx.actor);
@@ -132,7 +132,7 @@ export const addMember = action({
   },
 });
 
-export const insert = internalMutation({
+export const insert = mutation({
   docs: "Записывает сотрудника в состав команды, если его там ещё нет",
   db: { read: ["teams"], write: ["members"] },
   args: { team: v.id("teams"), userId: v.string() },

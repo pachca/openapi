@@ -1,5 +1,5 @@
 import { AppError, audience, connection, connector, doc, v } from "@pachca/app-sdk/server";
-import { action, internalMutation, internalQuery, mutation, query } from "../_generated/server";
+import { action, mutation, query } from "../_generated/server";
 import schema from "../schema";
 
 // Ключ DELIVERY_KEY платформа добавит в заголовок Authorization
@@ -42,7 +42,7 @@ export const remove = mutation({
   },
 });
 
-export const byNumber = internalQuery({
+export const byNumber = query({
   docs: "Заказ по номеру",
   db: { read: ["orders"] },
   args: { number: v.string() },
@@ -53,7 +53,7 @@ export const byNumber = internalQuery({
       .first(),
 });
 
-export const setStatus = internalMutation({
+export const setStatus = mutation({
   docs: "Меняет статус заказа или заводит новый",
   db: { write: ["orders"] },
   args: { number: v.string(), status: v.string() },

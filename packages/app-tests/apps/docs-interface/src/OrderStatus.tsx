@@ -1,11 +1,12 @@
-import { useJobStatus, useMutation } from "@pachca/app-react";
+import { useJobStatus, useQuery, useMutation } from "@pachca/app-react";
 import type { Id } from "@pachca/app-sdk";
 import { Banner, Button, Text } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 
-export function OrderStatus({ id, order }: { id: Id<"requests">; order?: Id<"_scheduled"> }) {
+export function OrderStatus({ id, order }: { id: Id<"requests">; order?: string }) {
   const send = useMutation(api.requests.order);
-  const status = useJobStatus(order);
+  const run = useQuery(api.requests.run, order ? { schedule: order, id } : "skip");
+  const status = useJobStatus(run ?? undefined);
 
   // Отказ мутации кнопка покажет уведомлением сама
   if (!order) return <Button onClick={() => send({ id })}>Заказать</Button>;

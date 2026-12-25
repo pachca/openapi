@@ -5,7 +5,7 @@ export default defineSchema({
   temp: defineTable({ key: v.string(), value: v.string(), expiresAt: v.number() })
     .index("by_key", ["key"])
     .index("by_expires", ["expiresAt"]),
-  sweeps: defineTable({ job: v.id("_scheduled") }), // одна строка: номер следующей очистки
+  sweeps: defineTable({ job: v.string() }), // одна строка: номер следующей очистки
   // #endregion
 
   // #region pages
@@ -28,7 +28,7 @@ export default defineSchema({
     rate: v.number(),
     count: v.number(), // сколько заявок готово
     state: v.string(), // running или done
-    job: v.optional(v.id("_scheduled")), // следующая порция
+    job: v.optional(v.string()), // следующая порция
   }),
   // #endregion
 

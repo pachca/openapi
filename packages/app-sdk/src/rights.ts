@@ -40,6 +40,15 @@ export interface DbDecl<T extends string = string> {
 export interface PachcaDecl<Sc extends string = string> {
   readonly bot?: readonly Sc[];
   readonly user?: readonly Sc[];
+  readonly as?: Readonly<Record<string, readonly Sc[]>>;
+}
+
+/**
+ * Функции других приложений пространства: имя привязки (экспорт из `apps.ts` без суффикса App) и функции
+ * `"модуль.функция"`. `user` от имени сотрудника, который вызвал функцию (у `action` и `job`), `bot` от бота приложения.
+ */
+export interface AppsDecl {
+  readonly [app: string]: { readonly user?: readonly string[]; readonly bot?: readonly string[] };
 }
 
 /** Файлы приложения: `read` адреса и описания, `write` ещё загрузка и удаление. */
@@ -88,8 +97,7 @@ export interface ConnectorInput {
  * Вход сотрудника во внешний сервис по OAuth (Sentry, Jira, Google): токен каждого сотрудника хранит платформа и сама
  * добавляет `Authorization: Bearer` в его запросы `ctx.fetch` к `hosts`, код токена не видит. Это данные приложения: права
  * даёт только `fetch` в объявлении функции (`fetch: [sentry]`), хосты коннектора ей открыты от имени сотрудника, который её
- * вызвал. Берёт его только `action`: в фоне (`internalAction`, `job`, `webhook`, `pachcaEvent`) сотрудника нет, и `fetch` с
- * коннектором там не компилируется. `action`, запущенная планировщиком, тоже без сотрудника: `ctx.fetch` к хосту коннектора откажет.
+ * вызвал. Доступен действию или заданию от имени сотрудника.
  */
 export type Connector<H extends string = string> = {
   readonly kind: "connector";
@@ -138,8 +146,26 @@ export interface Declarations {
   readonly db?: DbDecl;
   readonly files?: FilesDecl;
   readonly pachca?: PachcaDecl;
+  readonly apps?: AppsDecl;
   readonly fetch?: readonly FetchEntry[];
-  /** Функции, которые эта вызывает (`ctx.runQuery`, `ctx.runMutation`) или ставит в очередь (`ctx.scheduler`): `"модуль.функция"`. */
+  readonly scheduler?: ScheduleDecl;
   readonly calls?: readonly string[];
 }
 
+
+export type ScheduleDecl<N extends string = string> = {
+  readonly user?: readonly N[];
+  readonly bot?: readonly N[];
+  readonly continue?: readonly N[];
+};
+
+export type ConnectedBot<N extends string = string> = {
+  readonly kind: "bot";
+  readonly name: N;
+  readonly scopes: readonly string[];
+};
+
+/** Обычный бот пространства, которому администратор выдаёт отдельное подключение. */
+export function bot<const N extends string>(input: { name: N; scopes: readonly string[] }): ConnectedBot<N> {
+  return { ...input, kind: "bot" };
+}

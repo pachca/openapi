@@ -1,8 +1,8 @@
 import { v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalMutation, webhook } from "../_generated/server";
+import { mutation, webhook } from "../_generated/server";
 
-export const addFromHook = internalMutation({
+export const addFromHook = mutation({
   docs: "Сохраняет заметку, пришедшую вебхуком или из чата",
   db: { write: ["notes"] },
   args: { owner: v.string(), text: v.string() },

@@ -64,7 +64,7 @@ export const updateOffice = mutation({
   callers: { ui: true },
   audiences: [officeAdmins],
   db: { write: ["offices", "bookings"], read: ["rooms"] },
-  calls: ["remind.send"],
+  scheduler: { bot: ["remind.send"] },
   args: { id: v.id("offices"), ...office },
   handler: async (ctx, { id, name, offset }): Promise<void> => {
     employee(ctx.actor);
@@ -80,7 +80,7 @@ export const updateOffice = mutation({
       for (const booking of soon.filter((b) => b.date >= today)) {
         if (booking.job) await ctx.scheduler.cancel(booking.job);
         const at = startsAt(booking.date, booking.start, offset) - REMIND_MS;
-        const job = at > Date.now() ? await ctx.scheduler.runAt(at, internal.remind.send, { id: booking._id }) : undefined;
+        const job = at > Date.now() ? await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: at, handler: internal.remind.send, args: { id: booking._id } }) : undefined;
         await ctx.db.patch("bookings", booking._id, { job: job ?? null });
       }
     }

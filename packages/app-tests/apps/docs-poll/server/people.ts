@@ -1,6 +1,6 @@
 import { v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalMutation, query, type Ctx } from "../_generated/server";
+import { action, mutation, query, type Ctx } from "../_generated/server";
 import { employee, isAdmin } from "./lib/access";
 
 type Db = Ctx<{ db: { read: ["people"] } }>;
@@ -35,7 +35,7 @@ export const hello = action({
   },
 });
 
-export const save = internalMutation({
+export const save = mutation({
   docs: "Сохраняет или обновляет имя и фото сотрудника",
   db: { write: ["people"] },
   args: { userId: v.string(), name: v.string(), photo: v.optional(v.string()) },

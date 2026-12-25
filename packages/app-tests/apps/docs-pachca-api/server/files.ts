@@ -1,6 +1,6 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, internalMutation } from "../_generated/server";
+import { action, mutation } from "../_generated/server";
 
 // Апостроф перед =, +, - и @: иначе табличная программа примет имя за формулу
 const cell = (text = "") => `"${text.replace(/^[=+\-@]/, "'$&").replaceAll('"', '""')}"`;
@@ -46,7 +46,7 @@ export const keep = action({
   },
 });
 
-export const add = internalMutation({
+export const add = mutation({
   docs: "Запоминает сохранённый файл за сотрудником",
   db: { write: ["files"] },
   args: { file: v.file(), name: v.string() },

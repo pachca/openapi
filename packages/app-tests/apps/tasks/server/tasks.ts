@@ -1,6 +1,6 @@
 import { AppError, v, type Id } from "@pachca/app-sdk/server";
 import { api, internal } from "../_generated/api";
-import { action, internalAction, internalMutation, job, mutation, pachcaEvent, query, webhook } from "../_generated/server";
+import { action, job, mutation, pachcaEvent, query, webhook } from "../_generated/server";
 
 export const list = query({
   docs: "Задачи сотрудника, новые сверху, с адресом картинки",
@@ -76,7 +76,7 @@ export const whoami = action({
   handler: (ctx) => ({ id: ctx.actor?.id ?? null, app: ctx.app }),
 });
 
-export const markReminded = internalMutation({
+export const markReminded = mutation({
   docs: "Отмечает напоминание у задачи",
   db: { write: ["tasks"] },
   args: { id: v.id("tasks") },
@@ -85,7 +85,7 @@ export const markReminded = internalMutation({
   },
 });
 
-export const remindViaAction = internalAction({
+export const remindViaAction = job({
   docs: "Напоминание через действие",
   calls: ["tasks.markReminded"],
   args: { id: v.id("tasks") },
@@ -97,11 +97,11 @@ export const remindViaAction = internalAction({
 export const remind = mutation({
   docs: "Ставит напоминание о задаче",
   callers: { ui: true },
-  calls: ["tasks.markReminded", "tasks.remindViaAction"],
+  scheduler: { bot: ["tasks.markReminded", "tasks.remindViaAction"] },
   args: { id: v.id("tasks"), afterMs: v.number(), viaAction: v.optional(v.boolean()) },
-  returns: v.id("_scheduled"),
-  handler: (ctx, args): Promise<Id<"_scheduled">> =>
-    ctx.scheduler.runAfter(args.afterMs, args.viaAction ? internal.tasks.remindViaAction : internal.tasks.markReminded, { id: args.id }),
+  returns: v.string(),
+  handler: (ctx, args): Promise<string> =>
+    ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: args.afterMs, handler: args.viaAction ? internal.tasks.remindViaAction : internal.tasks.markReminded, args: { id: args.id } }),
 });
 
 export const jobs = query({
@@ -131,12 +131,12 @@ export const sendJob = job({
 export const sendJobLater = mutation({
   docs: "Ставит отправку на время",
   callers: { ui: true },
-  calls: ["tasks.sendJob"],
+  scheduler: { bot: ["tasks.sendJob"] },
   args: { text: v.string(), afterMs: v.number() },
-  handler: (ctx, args): Promise<Id<"_scheduled">> => ctx.scheduler.runAfter(args.afterMs, api.tasks.sendJob, { text: args.text }),
+  handler: (ctx, args): Promise<string> => ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: args.afterMs, handler: api.tasks.sendJob, args: { text: args.text } }),
 });
 
-export const addFromHook = internalMutation({
+export const addFromHook = mutation({
   docs: "Задача из вебхука или чата",
   db: { write: ["tasks"] },
   args: { text: v.string() },

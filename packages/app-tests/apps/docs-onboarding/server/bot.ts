@@ -1,6 +1,6 @@
 import { PachcaError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction } from "../_generated/server";
+import { job } from "../_generated/server";
 import { count, duration, FIRST_STAGE, STAGES } from "../shared/plans";
 
 type Message = { to: string; content: string; button: { text: string; url: string } };
@@ -20,7 +20,7 @@ async function sendAll(send: (message: Message) => Promise<unknown>, messages: M
 }
 
 /** В день выхода в 10:00: новичку приветствие со ссылкой на план, наставнику напоминание. */
-export const welcome = internalAction({
+export const welcome = job({
   docs: "Здоровается с новичком в день выхода и напоминает наставнику о нём",
   pachca: { bot: ["messages:create"] },
   calls: ["newcomers.forBot"],
@@ -50,7 +50,7 @@ export const welcome = internalAction({
 });
 
 /** Новичок закрыл этап: наставнику пора обсудить, как прошло. */
-export const finished = internalAction({
+export const finished = job({
   docs: "Пишет наставнику, что новичок прошёл все шаги этапа",
   pachca: { bot: ["messages:create"] },
   calls: ["newcomers.forBot"],

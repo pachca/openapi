@@ -136,7 +136,7 @@ export const create = mutation({
   docs: "Новая сделка в этапе «Новые». Ответственный автор, руководитель продаж может назначить другого. Первая сделка запускает утренние напоминания",
   callers: { ui: true },
   db: { read: ["people", "_scheduled"], write: ["deals", "history", "digests"] },
-  calls: ["digest.tick"],
+  scheduler: { bot: ["digest.tick"] },
   args: { ...fields, owner: v.optional(v.string()) },
   handler: async (ctx, { owner, ...args }): Promise<Id<"deals">> => {
     const me = employee(ctx.actor);

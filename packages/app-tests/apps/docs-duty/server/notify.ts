@@ -1,6 +1,6 @@
 import { PachcaError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction } from "../_generated/server";
+import { job } from "../_generated/server";
 
 type Call = { teamName: string; byName: string; dutyName: string; reason: string };
 
@@ -12,7 +12,7 @@ export function pageText(call: Call, backup: boolean): string {
 }
 
 /** Личное сообщение дежурному или резервному с кнопкой «Беру»: нажатие придёт событием в `bot.ts`. */
-export const page = internalAction({
+export const page = job({
   docs: "Пишет дежурному или резервному о вызове с кнопкой «Беру»",
   pachca: { bot: ["messages:create"] },
   calls: ["calls.byId"],
@@ -36,7 +36,7 @@ export const page = internalAction({
 });
 
 /** Короткое сообщение сотруднику: чем кончился его вызов или просьба о замене. */
-export const tell = internalAction({
+export const tell = job({
   docs: "Пишет сотруднику, чем кончился его вызов или просьба о замене",
   pachca: { bot: ["messages:create"] },
   args: { userId: v.string(), content: v.string() },

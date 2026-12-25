@@ -1,28 +1,28 @@
 import { AppError, v, type Doc, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalMutation, mutation, query, type Ctx } from "../_generated/server";
+import { mutation, query, type Ctx } from "../_generated/server";
 import type schema from "../schema";
 import { requireAdmin } from "./lib/access";
 
 const PORTION = 100;
 
 /** Ставит следующую порцию и запоминает её номер: по нему видно, что пересчёт не остановился. */
-async function plan(ctx: Ctx<{ db: { write: ["recounts"] }; calls: ["recounts.step"] }>, id: Id<"recounts">): Promise<void> {
-  const job = await ctx.scheduler.runAfter(0, internal.recounts.step, { id });
+async function plan(ctx: Ctx<{ db: { write: ["recounts"] }; scheduler: { bot: ["recounts.step"] } }>, id: Id<"recounts">): Promise<void> {
+  const job = await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.recounts.step, args: { id } });
   await ctx.db.patch("recounts", id, { job });
 }
 
 /** Идёт ли пересчёт: он не закончен, и следующая порция ждёт очереди. */
 async function isGoing(ctx: Ctx<{ db: { read: ["_scheduled"] } }>, recount: Doc<typeof schema, "recounts">): Promise<boolean> {
   if (recount.state !== "running" || !recount.job) return false;
-  const job = await ctx.db.get("_scheduled", recount.job);
+  const job = await ctx.db.query("_scheduled").withIndex("by_schedule", (q) => q.eq("scheduleId", recount.job!)).first();
   return job?.state === "pending";
 }
 
-export const step = internalMutation({
+export const step = mutation({
   docs: "Пересчитывает порцию заявок, записывает, сколько готово, и ставит следующую порцию",
   db: { write: ["orders", "recounts"] },
-  calls: ["recounts.step"],
+  scheduler: { bot: ["recounts.step"] },
   args: { id: v.id("recounts") },
   handler: async (ctx, { id }): Promise<void> => {
     const recount = await ctx.db.get("recounts", id);
@@ -43,7 +43,7 @@ export const start = mutation({
   docs: "Начинает пересчёт сумм в рублях по новому курсу. Запускает администратор",
   callers: { ui: true },
   db: { read: ["_scheduled"], write: ["recounts"] },
-  calls: ["recounts.step"],
+  scheduler: { bot: ["recounts.step"] },
   args: { rate: v.number() },
   handler: async (ctx, { rate }): Promise<void> => {
     requireAdmin(ctx);
@@ -59,7 +59,7 @@ export const resume = mutation({
   docs: "Продолжает остановившийся пересчёт с того же места. Запускает администратор",
   callers: { ui: true },
   db: { read: ["_scheduled"], write: ["recounts"] },
-  calls: ["recounts.step"],
+  scheduler: { bot: ["recounts.step"] },
   args: {},
   handler: async (ctx): Promise<void> => {
     requireAdmin(ctx);

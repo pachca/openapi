@@ -1,6 +1,6 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, mutation, query } from "../_generated/server";
+import { job, mutation, query } from "../_generated/server";
 import { LIMITS } from "../shared/board";
 import { employee } from "./lib/access";
 import { membersOf } from "./people";
@@ -26,7 +26,7 @@ export const add = mutation({
   docs: "Новый комментарий к заявке, автору заявки приходит сообщение от бота",
   callers: { ui: true },
   db: { read: ["people"], write: ["requests", "comments"] },
-  calls: ["comments.notify"],
+  scheduler: { bot: ["comments.notify"] },
   args: { request: v.id("requests"), text: v.string() },
   handler: async (ctx, args): Promise<void> => {
     const me = employee(ctx.actor);
@@ -39,11 +39,11 @@ export const add = mutation({
     const to = [request.author].filter((id) => id !== me.id);
     if (!to.length) return;
     const from = (await membersOf(ctx, [me.id])).get(me.id)!.name;
-    await ctx.scheduler.runAfter(0, internal.comments.notify, { to, id: request._id, title: request.title, from, text });
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.comments.notify, args: { to, id: request._id, title: request.title, from, text } });
   },
 });
 
-export const notify = internalAction({
+export const notify = job({
   docs: "Пишет автору заявки о новом комментарии",
   pachca: { bot: ["messages:create"] },
   args: { to: v.array(v.string()), id: v.id("requests"), title: v.string(), from: v.string(), text: v.string() },

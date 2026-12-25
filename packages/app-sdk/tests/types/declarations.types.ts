@@ -6,7 +6,7 @@ import type { PachcaApi } from "../../src/generated/pachca.ts";
 import { audience, connection, connector, createFunctions, defineSchema, defineTable, doc, v, type ApiFromModules, type Doc, type FunctionRef, type Id, type Validator, type WidgetResult } from "../../src/server.ts";
 
 const schema = defineSchema({ notes: defineTable({ text: v.string() }) });
-const { action, internalAction, internalQuery, job, mutation, webhook, pachcaEvent, query, widget } = createFunctions<typeof schema, PachcaApi, "notes.add">();
+const { action, job, query, mutation, webhook, pachcaEvent, widget } = createFunctions<typeof schema, PachcaApi, "notes.add">();
 
 export const api = connection({ host: "api.example.com", secret: "API_KEY", header: "Authorization", prefix: "Bearer " });
 export const literal: { readonly host: "api.example.com"; readonly secret: "API_KEY"; readonly kind: "connection" } = api;
@@ -55,15 +55,13 @@ export const projects = action({
 // @ts-expect-error у запроса сети нет, коннектор её не даёт
 query({ docs: "Сеть", callers: { ui: true }, fetch: [sentry], args: {}, handler: async () => 1 });
 // В фоне сотрудника нет: коннектор не берёт ни один фоновый вид, а подключение и хост берут
-// @ts-expect-error у internalAction нет сотрудника
-internalAction({ docs: "Фон", fetch: [sentry], args: {}, handler: async () => 1 });
-// @ts-expect-error у задания нет сотрудника
+job({ docs: "Фон", fetch: [sentry], args: {}, handler: async () => 1 });
 job({ docs: "Задание", callers: { ui: true }, fetch: [api, sentry], args: {}, handler: async () => 1 });
 // @ts-expect-error у вебхука нет сотрудника
 webhook({ docs: "Вебхук", allow: ["10.0.0.0/8"], fetch: [sentry], handler: async () => 1 });
 // @ts-expect-error у события нет сотрудника
 pachcaEvent("message.new", { docs: "Событие", fetch: [sentry], handler: async () => 1 });
-export const backgroundFetch = internalAction({
+export const backgroundFetch = job({
   docs: "Фон ходит с ключом и без",
   fetch: [api, "cdn.example.com"],
   args: {},
@@ -72,12 +70,11 @@ export const backgroundFetch = internalAction({
 // @ts-expect-error коннектор это не хост-строка и не подключение: только значение connector()
 action({ docs: "Не то", callers: { ui: true }, fetch: [{ kind: "connector" }], args: {}, handler: async () => 1 });
 
-// @ts-expect-error публичная функция без callers
-query({ docs: "Список", args: {}, handler: async () => 1 });
+// @ts-expect-error action всегда нужен callers
+action({ docs: "Список", args: {}, handler: async () => 1 });
 // @ts-expect-error без docs
-internalAction({ args: {}, handler: async () => 1 });
-// @ts-expect-error у фоновой функции нет пользователя
-internalAction({ docs: "Фон", pachca: { user: ["chats:read"] }, args: {}, handler: async () => 1 });
+job({ args: {}, handler: async () => 1 });
+job({ docs: "Фон", pachca: { user: ["chats:read"] }, args: {}, handler: async () => 1 });
 
 export const orders = webhook({
   docs: "Заказы магазина",
@@ -124,7 +121,7 @@ export const onPlan = pachcaEvent("message.new", { docs: "Сообщение п�
 // @ts-expect-error пустой список аудиторий
 query({ docs: "Пусто", callers: { ui: true }, audiences: [], args: {}, handler: async () => 1 });
 // @ts-expect-error у внутренней функции аудиторий нет
-internalQuery({ docs: "Внутри", audiences: [planners], args: {}, handler: async () => 1 });
+query({ docs: "Внутри", audiences: [planners], args: {}, handler: async () => 1 });
 // @ts-expect-error у вебхука аудиторий нет
 webhook({ docs: "Хук", allow: ["10.0.0.1"], audiences: [planners], handler: async () => {} });
 // @ts-expect-error аудитория это audience(), не строка
@@ -139,11 +136,11 @@ job({ docs: "Задание", callers: { ui: true, api: true }, args: {}, handle
 export const screen = query({ docs: "Экран", callers: { ui: true, api: false }, args: {}, handler: async () => 1 });
 declare const anyValue: any;
 // @ts-expect-error обработчик возвращает any
-internalQuery({ docs: "any", args: {}, handler: async () => anyValue });
+query({ docs: "any", args: {}, handler: async () => anyValue });
 // @ts-expect-error обработчик возвращает unknown
-internalAction({ docs: "unknown", args: {}, handler: async () => JSON.parse("1") as unknown });
-export const typedAny = internalQuery({ docs: "any с returns", args: {}, returns: v.string(), handler: async () => anyValue });
-export const nothing = internalAction({ docs: "Ничего", args: {}, handler: async () => {} });
+job({ docs: "unknown", args: {}, handler: async () => JSON.parse("1") as unknown });
+export const typedAny = query({ docs: "any с returns", args: {}, returns: v.string(), handler: async () => anyValue });
+export const nothing = job({ docs: "Ничего", args: {}, handler: async () => {} });
 // @ts-expect-error returns задан, а обработчик возвращает другое
 query({ docs: "Не то", callers: { api: true }, args: {}, returns: v.number(), handler: async () => "x" });
 

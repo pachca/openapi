@@ -493,3 +493,54 @@ test("useConnector: коннектор не настроен и ошибка п�
   assert.equal(view.error?.message, "нет связи");
   await second.unmount();
 });
+
+test("useConnector: владельцы одноимённых коннекторов не разделяют адрес, статус и право отключения", async () => {
+  const calls: string[] = [];
+  let resolve!: (url: string) => void;
+  let connected = false;
+  (globalThis as { pachca?: unknown }).pachca = {
+    connectors: {
+      status: async (name: string, owner: string) => {
+        calls.push(`status ${name} ${owner}`);
+        return { configured: true, connected };
+      },
+      start: async (name: string, owner: string) => {
+        calls.push(`start ${name} ${owner}`);
+        return owner === "codereview01" ? new Promise<string>((done) => { resolve = done; }) : "https://github.com/oauth?state=second";
+      },
+    },
+  };
+  let switchTo!: (owner: string) => void;
+  let view!: Omit<ReturnType<typeof useConnector>, "disconnect">;
+  function Probe() {
+    const [owner, change] = useState("codereview01");
+    switchTo = change;
+    const hook = useConnector("github", owner);
+    // @ts-expect-error Снять вход разрешено только из приложения-владельца.
+    assert.equal(hook.disconnect, undefined);
+    view = hook;
+    return <span>{view.ownerAppId} · {view.status}</span>;
+  }
+  const { el, unmount } = await render(<Probe />);
+  assert.equal(el.textContent, "codereview01 · disconnected");
+  const pending = view.prepare();
+  await act(async () => switchTo("codereview02"));
+  await act(async () => view.prepare());
+  await act(async () => {
+    resolve("https://github.com/oauth?state=first");
+    await pending;
+  });
+  assert.equal(view.url, "https://github.com/oauth?state=second");
+  connected = true;
+  await act(async () => view.refresh());
+  assert.equal(el.textContent, "codereview02 · connected");
+  assert.equal(view.url, null);
+  assert.deepEqual(calls, [
+    "status github codereview01",
+    "start github codereview01",
+    "status github codereview02",
+    "start github codereview02",
+    "status github codereview02",
+  ]);
+  await unmount();
+});

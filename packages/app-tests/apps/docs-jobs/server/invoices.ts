@@ -1,6 +1,6 @@
 import { AppError, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, internalQuery, mutation, query } from "../_generated/server";
+import { job, mutation, query } from "../_generated/server";
 import { exampleApi } from "./lib/api";
 
 export const list = query({
@@ -18,20 +18,20 @@ export const pay = mutation({
   docs: "Ставит оплату счёта в очередь и возвращает номер задания. Оплачивает администратор",
   callers: { ui: true },
   db: { read: ["invoices"] },
-  calls: ["invoices.charge"],
+  scheduler: { bot: ["invoices.charge"] },
   args: { invoice: v.id("invoices") },
-  handler: async (ctx, args): Promise<Id<"_scheduled">> => {
+  handler: async (ctx, args): Promise<string> => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
       throw new AppError("Оплачивать счета может администратор", { code: "forbidden", status: 403 });
     }
     const invoice = await ctx.db.get("invoices", args.invoice);
     if (!invoice) throw new AppError("Счёта нет", { code: "not_found", status: 404 });
     if (invoice.paid) throw new AppError("Счёт уже оплачен", { code: "paid", status: 409 });
-    return ctx.scheduler.runAfter(0, internal.invoices.charge, { invoice: args.invoice });
+    return ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.invoices.charge, args: { invoice: args.invoice } });
   },
 });
 
-export const charge = internalAction({
+export const charge = job({
   docs: "Оплачивает счёт в платёжном сервисе ровно один раз и отмечает его оплаченным",
   fetch: [exampleApi],
   calls: ["invoices.find", "invoices.markPaid"],
@@ -53,18 +53,31 @@ export const charge = internalAction({
   },
 });
 
-export const find = internalQuery({
+export const find = query({
   docs: "Счёт по номеру",
   db: { read: ["invoices"] },
   args: { id: v.id("invoices") },
   handler: (ctx, args) => ctx.db.get("invoices", args.id),
 });
 
-export const markPaid = internalMutation({
+export const markPaid = mutation({
   docs: "Отмечает счёт оплаченным",
   db: { write: ["invoices"] },
   args: { id: v.id("invoices") },
   handler: async (ctx, args) => {
     await ctx.db.patch("invoices", args.id, { paid: true });
+  },
+});
+
+export const run = query({
+  docs: "Возвращает номер запуска для просмотра статуса",
+  callers: { ui: true },
+  db: { read: ["_scheduled"] },
+  args: { schedule: v.string() },
+  handler: async (ctx, args) => {
+    const row = await ctx.db.query("_scheduled").withIndex("by_schedule", (q) => q.eq("scheduleId", args.schedule)).first();
+    if (row?.fn !== "invoices.charge") return null;
+    if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") return null;
+    return row._id;
   },
 });

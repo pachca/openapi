@@ -1,7 +1,7 @@
 import { v } from "@pachca/app-sdk/server";
-import { internalMutation } from "../_generated/server";
+import { mutation } from "../_generated/server";
 
-export const set = internalMutation({
+export const set = mutation({
   docs: "Записывает остаток товара",
   db: { write: ["stock"] },
   args: { item: v.string(), left: v.number() },

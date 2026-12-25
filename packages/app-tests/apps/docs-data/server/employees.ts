@@ -1,8 +1,8 @@
 import { AppError, doc, v } from "@pachca/app-sdk/server";
-import { internalMutation, query } from "../_generated/server";
+import { mutation, query } from "../_generated/server";
 import schema from "../schema";
 
-export const save = internalMutation({
+export const save = mutation({
   docs: "Сохраняет сотрудников в справочник: новых добавляет, у знакомых обновляет имя, должность и отдел",
   db: { write: ["employees"] },
   args: {

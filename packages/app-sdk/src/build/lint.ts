@@ -8,9 +8,9 @@ import type { BuiltConnector, BuiltFunction } from '../app.js';
 
 type Node = { type: string; start: number; end: number; [key: string]: any };
 
-const BUILDERS = new Set(['query', 'mutation', 'action', 'internalQuery', 'internalMutation', 'internalAction', 'job', 'webhook', 'pachcaEvent', 'widget']);
+const BUILDERS = new Set(['query', 'mutation', 'action', 'job', 'webhook', 'pachcaEvent', 'widget']);
 /** Поля объявления, которые сборка читает из кода: только литералы. */
-const LITERAL_FIELDS = new Set(['docs', 'callers', 'db', 'files', 'pachca', 'calls', 'signature', 'allow', 'id']);
+const LITERAL_FIELDS = new Set(['docs', 'callers', 'db', 'files', 'pachca', 'apps', 'scheduler', 'calls', 'signature', 'allow', 'id']);
 const DB_READ = new Set(['query', 'get']);
 const DB_WRITE = new Set(['insert', 'patch', 'delete']);
 const FILES_WRITE = new Set(['generateUploadUrl', 'delete']);
@@ -26,11 +26,13 @@ export interface Usage {
   read: Set<string>;
   write: Set<string>;
   scopes: { bot: Set<string>; user: Set<string> };
+  /** Функции других приложений: `имя:сторона:модуль.функция`. */
+  apps: Set<string>;
+  location?: string;
   calls: Set<string>;
   /** Функции кнопок и опросов виджета (`api.модуль.функция` в блоках): их вызывает человек, а не сам виджет. */
   buttons: Set<string>;
-  /** Отменяет задания: `cancel` берёт номер, а не ссылку, поэтому нужную функцию в `calls` из кода не узнать. */
-  cancels: boolean;
+  scheduler: Record<'user' | 'bot' | 'continue', Set<string>>;
   /** Хосты адресов `ctx.fetch`; `null`, если хотя бы один адрес не виден из кода. */
   hosts: Set<string> | null;
   files: 'none' | 'read' | 'write';
@@ -109,7 +111,7 @@ function urlHost(raw: Node | undefined): string | null {
 }
 
 const newUsage = (): Usage => ({
-  escaped: false, helpers: [], read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, calls: new Set(), buttons: new Set(), cancels: false, hosts: new Set(), files: 'none',
+  escaped: false, helpers: [], read: new Set(), write: new Set(), scopes: { bot: new Set(), user: new Set() }, apps: new Set(), calls: new Set(), buttons: new Set(), scheduler: { user: new Set(), bot: new Set(), continue: new Set() }, hosts: new Set(), files: 'none',
 });
 
 /** Права хелпера из типа его параметра `Ctx<{ … }>`. `hosts: null`: есть подключение, его хост по типу не узнать. */
@@ -118,7 +120,9 @@ interface HelperRights {
   write: string[];
   bot: string[];
   user: string[];
+  apps: string[];
   calls: string[];
+  scheduler: Record<'user' | 'bot' | 'continue', string[]>;
   hosts: string[] | null;
   files: Usage['files'];
 }
@@ -140,6 +144,21 @@ function typeStrings(t: Node | undefined): string[] | null {
   return out.every((x) => x !== null) ? (out as string[]) : null;
 }
 
+/** Функции других приложений из типа `{ metabase: { user: ["reports.sql"] } }` как `имя:сторона:функция` или `null`, если он не литералами. */
+function typeApps(t: Node | undefined): string[] | null {
+  if (!t) return [];
+  if (t.type !== 'TSTypeLiteral') return null;
+  const out: string[] = [];
+  for (const [app, sides] of typeFields(t)) {
+    for (const [side, list] of typeFields(sides)) {
+      const fns = typeStrings(list);
+      if (!fns) return null;
+      out.push(...fns.map((fn) => `${app}:${side}:${fn}`));
+    }
+  }
+  return out;
+}
+
 /** Права из типа `Ctx<{ … }>` или его имени в этом же файле; `null`: тип другой или не литералами. */
 function ctxRights(t: Node | undefined, aliases: ReadonlyMap<string, Node>): HelperRights | null {
   if (t?.type !== 'TSTypeReference' || t.typeName.type !== 'Identifier') return null;
@@ -152,9 +171,14 @@ function ctxRights(t: Node | undefined, aliases: ReadonlyMap<string, Node>): Hel
   const fields = typeFields(arg);
   const [db, pachca] = [typeFields(fields.get('db')), typeFields(fields.get('pachca'))];
   const [read, write, bot, user, calls] = [db.get('read'), db.get('write'), pachca.get('bot'), pachca.get('user'), fields.get('calls')].map(typeStrings);
-  if (!read || !write || !bot || !user || !calls) return null;
+  const apps = typeApps(fields.get('apps'));
+  if (!read || !write || !bot || !user || !calls || !apps) return null;
+  const entries = typeFields(fields.get('scheduler'));
+  const [userJobs, botJobs, next] = ['user', 'bot', 'continue'].map(k => typeStrings(entries.get(k)));
+  if (!userJobs || !botJobs || !next) return null;
+  const scheduler = { user: userJobs, bot: botJobs, continue: next };
   const files = fields.get('files');
-  return { read, write, bot, user, calls, hosts: typeStrings(fields.get('fetch')), files: !files ? 'none' : files.type === 'TSLiteralType' && files.literal.value === 'read' ? 'read' : 'write' };
+  return { read, write, bot, user, apps, calls, scheduler, hosts: typeStrings(fields.get('fetch')), files: !files ? 'none' : files.type === 'TSLiteralType' && files.literal.value === 'read' ? 'read' : 'write' };
 }
 
 /** Подключение или аудитория из импорта: проверяется по файлу, откуда импорт, когда прочитаны все файлы. */
@@ -183,6 +207,7 @@ interface FileLint {
 
 const GENERATED_SERVER = /(^|\/)_generated\/server(\.\w+)?$/;
 const GENERATED_API = /(^|\/)_generated\/api(\.\w+)?$/;
+const APP_BINDINGS = /^apps(\.[tj]s)?$/;
 
 function lintFile(rel: string, program: Node, code: string): FileLint {
   const problems: string[] = [];
@@ -201,6 +226,8 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   const importedVars = new Map<string, { imported: string; from: string }>();
   const imported: Imported[] = [];
   const apiVars = new Set<string>();
+  /** Другие приложения из `apps.ts`: имя в файле и имя привязки. */
+  const appVars = new Map<string, string>();
   for (const s of program.body as Node[]) {
     // Строители только из _generated/server: реэкспорт прячет от сборки, какое объявление чьё
     if ((s.type === 'ExportNamedDeclaration' || s.type === 'ExportAllDeclaration') && s.source && GENERATED_SERVER.test(String(s.source.value)))
@@ -214,6 +241,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       if (sp.type !== 'ImportSpecifier') continue;
       const imported = sp.imported.name ?? sp.imported.value;
       if (GENERATED_API.test(from) && imported === 'api') apiVars.add(sp.local.name);
+      if (from.startsWith('.') && APP_BINDINGS.test(join(dirname(rel), from)) && imported.endsWith('App')) appVars.set(sp.local.name, imported.slice(0, -3));
       if (server && BUILDERS.has(imported)) builders.set(sp.local.name, imported);
       else if (from === '@pachca/app-sdk/server' && imported === 'connection') connectionFns.add(sp.local.name);
       else if (from === '@pachca/app-sdk/server' && imported === 'connector') connectorFns.add(sp.local.name);
@@ -286,6 +314,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     const decl = parent?.type === 'VariableDeclarator' ? parent : null;
     if (module && decl?.id.type === 'Identifier') name = `${module}.${decl.id.name}`;
     const u = newUsage();
+    u.location = at(n);
     if (name) usage.set(name, u);
     declarations.add(n);
     if (kind === 'widget') widgets.push(u);
@@ -390,8 +419,14 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
         return;
       }
       const call = up?.type === 'CallExpression' && up.callee === top ? up : null;
+      if (path[1] === 'apps') {
+        const used = path.length === 2 && call ? appCall(body, call, appVars) : null;
+        if (used) u.apps.add(used);
+        else problems.push(`${at(top)}: ${name}.apps вызывайте одним выражением до функции, приложение это переменная из apps.ts: ${name}.apps(metabaseApp).user.модуль.функция(…): так видно, какую функцию вызывает код`);
+        return;
+      }
       // Части ctx только вызываются как есть: значение ctx.db или ctx.pachca.bot.messages можно увести в any и звать что угодно
-      if (!call && path[1] !== 'actor' && path[1] !== 'app') {
+      if (!call && path[1] !== 'actor' && path[1] !== 'app' && path[1] !== 'job') {
         problems.push(`${at(top)}: ${code.slice(top.start, top.end)} вызывайте методом как есть (${name}.db.query("…"), ${name}.pachca.bot.messages.createMessage(…)), не берите значением`);
         return;
       }
@@ -408,6 +443,23 @@ function parentOf(root: Node, target: Node): Node | null {
     if (n === target) found = p;
   });
   return found;
+}
+
+/** Функция из `ctx.apps(metabaseApp).user.модуль.функция(…)` как `имя:сторона:модуль.функция`, `null`, если вызов записан иначе. */
+function appCall(root: Node, call: Node, appVars: ReadonlyMap<string, string>): string | null {
+  const arg = bare(call.arguments[0]);
+  const app = arg?.type === 'Identifier' ? appVars.get(arg.name) : undefined;
+  if (app === undefined) return null;
+  const path: string[] = [];
+  let top = call;
+  let up = parentOf(root, top);
+  while (up && up.type === 'MemberExpression' && up.object === top && !up.computed && up.property.type === 'Identifier') {
+    path.push(up.property.name);
+    top = up;
+    up = parentOf(root, top);
+  }
+  const called = up?.type === 'CallExpression' && up.callee === top;
+  return called && path.length === 3 && (path[0] === 'user' || path[0] === 'bot') ? `${app}:${path[0]}:${path[1]}.${path[2]}` : null;
 }
 
 /** Имена функций в ссылке: `internal.модуль.функция` или выбор из таких ссылок (`a ? internal.m.f : internal.m.g`). */
@@ -433,12 +485,14 @@ function record(path: string[], call: Node | null, u: Usage, problem: (m: string
     const names = refNames(arg(0));
     if (!names) return problem(`ссылка в ctx.${head} только как есть: ctx.${head}(internal.модуль.функция, …)`);
     for (const n of names) u.calls.add(n);
-  } else if (head === 'scheduler' && (a === 'runAfter' || a === 'runAt') && call) {
-    const names = refNames(arg(1));
-    if (!names) return problem(`ссылка в ctx.scheduler.${a} только как есть: ctx.scheduler.${a}(…, internal.модуль.функция, …)`);
-    for (const n of names) u.calls.add(n);
-  } else if (head === 'scheduler' && a === 'cancel') {
-    u.cancels = true;
+  } else if (head === 'scheduler' && (a === 'create' || a === 'update' || a === 'continue') && call) {
+    const input = arg(a === 'update' ? 1 : 0);
+    const field = (key: string) => input?.type === 'ObjectExpression'
+      ? input.properties.find((p: Node) => p.type === 'Property' && keyName(p) === key)?.value : null;
+    const names = refNames(field('handler'));
+    const side = a === 'continue' ? 'continue' : field('as')?.value;
+    if (!names || (side !== 'bot' && side !== 'user' && side !== 'continue')) return problem(`ctx.scheduler.${a}: укажите handler как internal.модуль.функция и исполнителя явно`);
+    for (const n of names) u.scheduler[side as keyof Usage['scheduler']].add(n);
   } else if (head === 'fetch' && call) {
     const host = urlHost(arg(0) as Node);
     if (host === null) u.hosts = null;
@@ -493,7 +547,11 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
       for (const t of rights.write) u.write.add(t);
       for (const s of rights.bot) u.scopes.bot.add(s);
       for (const s of rights.user) u.scopes.user.add(s);
+      for (const a of rights.apps) u.apps.add(a);
       for (const c of rights.calls) u.calls.add(c);
+      for (const edge of ['user', 'bot', 'continue'] as const) {
+        for (const handler of rights.scheduler[edge]) u.scheduler[edge].add(handler);
+      }
       if (rights.hosts === null) u.hosts = null;
       else for (const x of rights.hosts) u.hosts?.add(x);
       if (rights.files === 'write' || u.files === 'none') u.files = rights.files;
@@ -512,32 +570,7 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
   return { problems, usage };
 }
 
-/**
- * `action` в планировщике, которой нужен сотрудник: в задании его нет, и запросы от его имени откажут. Предупреждение, а не
- * ошибка: `action` может сама проверять `ctx.actor` и без сотрудника делать остальное. Вызвать `action` напрямую функция не
- * может, поэтому любая ссылка на неё это постановка в очередь.
- */
-export function scheduledActorWarnings(
-  usage: Map<string, Usage>,
-  functions: Readonly<Record<string, BuiltFunction>>,
-  connectors: Readonly<Record<string, BuiltConnector>> = {}
-): string[] {
-  const out: string[] = [];
-  for (const fn of Object.keys(functions)) {
-    for (const callee of usage.get(fn)?.calls ?? []) {
-      const target = functions[callee];
-      if (target?.kind !== 'action') continue;
-      const needs = [
-        ...(target.pachca?.user?.length ? ['pachca.user'] : []),
-        ...Object.entries(connectors).flatMap(([name, c]) => (c.hosts.some((h) => target.fetch?.includes(h)) ? [`коннектор ${name}`] : [])),
-      ];
-      if (needs.length) out.push(`${fn}: ставит в очередь ${callee}, а ей нужен сотрудник (${needs.join(', ')}): в задании его нет, такие запросы откажут`);
-    }
-  }
-  return out;
-}
-
-/** Объявленное, но не использованное: метод Пачки, таблица, подключение, коннектор, ссылка из `calls`, файлы. */
+/** Объявленное, но не использованное: метод Пачки, функция другого приложения, таблица, подключение, коннектор, ссылка из `calls`, файлы. */
 export function usageWarnings(
   usage: Map<string, Usage>,
   functions: Readonly<Record<string, BuiltFunction>>,
@@ -548,7 +581,7 @@ export function usageWarnings(
   for (const [fn, f] of Object.entries(functions)) {
     const u = usage.get(fn);
     if (!u || u.escaped) continue;
-    const unused = (what: string, list: readonly string[] | undefined, used: Set<string>) => {
+    const unused = (what: string, list: readonly string[] | undefined, used: { has(x: string): boolean }) => {
       for (const x of list ?? []) if (!used.has(x)) out.push(`${fn}: ${what} ${x} объявлено, но не используется: уберите из объявления`);
     };
     unused('db.read', f.db?.read?.filter((t) => !(f.db?.write ?? []).includes(t)), u.read);
@@ -556,7 +589,13 @@ export function usageWarnings(
     for (const t of f.db?.write ?? []) if (!u.write.has(t) && u.read.has(t)) out.push(`${fn}: ${t} только читается: перенесите в db.read`);
     unused('pachca.bot', f.pachca?.bot, u.scopes.bot);
     unused('pachca.user', f.pachca?.user?.filter((s) => s !== 'profile:read' || u.scopes.user.size === 0), u.scopes.user);
-    if (!u.cancels) unused('calls', f.calls, new Set([...u.calls, ...u.buttons]));
+    for (const [app, sides] of Object.entries(f.apps ?? {})) {
+      for (const side of ['user', 'bot'] as const) unused(`apps.${app}.${side}`, sides[side], { has: (fn) => u.apps.has(`${app}:${side}:${fn}`) });
+    }
+    for (const edge of ['user', 'bot', 'continue'] as const) {
+      unused(`scheduler.${edge}`, f.scheduler?.[edge], u.scheduler[edge]);
+    }
+    unused('calls', f.calls, new Set([...u.calls, ...u.buttons]));
     if (u.hosts) {
       // Коннектор берут целиком: один из его хостов достаточно, чтобы запись `fetch: [sentry]` была нужна
       const byConnector = new Map<string, string[]>();

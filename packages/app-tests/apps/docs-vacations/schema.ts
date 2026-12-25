@@ -13,7 +13,7 @@ export default defineSchema({
     comment: v.optional(v.string()), // уходит в сообщение «Нет на месте»
     offset: v.optional(v.number()), // пояс сотрудника, как у `getTimezoneOffset()`: по нему считают начало и конец отпуска
     statusSet: v.optional(v.boolean()), // встал ли статус в Пачке, пусто пока задание не выполнилось
-    job: v.optional(v.id("_scheduled")),
+    job: v.optional(v.string()),
     state: v.optional(v.string()), // pending ждёт согласования, rejected отклонён, без поля согласован или согласовывать не нужно
     approver: v.optional(v.string()), // кто согласует, пока ждёт и после решения
     reason: v.optional(v.string()), // почему отклонили

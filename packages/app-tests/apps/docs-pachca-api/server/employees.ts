@@ -1,25 +1,25 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, internalQuery, mutation } from "../_generated/server";
+import { job, mutation, query } from "../_generated/server";
 
 export const refresh = mutation({
   docs: "Запускает обновление списка сотрудников из Пачки. Обновляет администратор",
   callers: { ui: true },
-  calls: ["employees.page"],
+  scheduler: { bot: ["employees.page"] },
   args: {},
   handler: async (ctx): Promise<void> => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
       throw new AppError("Список обновляет администратор пространства", { code: "forbidden", status: 403 });
     }
-    await ctx.scheduler.runAfter(0, internal.employees.page, {});
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.employees.page, args: {} });
   },
 });
 
 /** Одна страница за запуск: следующую берёт следующее задание, поэтому размер пространства не важен. */
-export const page = internalAction({
+export const page = job({
   docs: "Сохраняет одну страницу сотрудников из Пачки и ставит задание на следующую",
   pachca: { bot: ["users:read"] },
-  calls: ["employees.save", "employees.page"],
+  calls: ["employees.save"], scheduler: { bot: ["employees.page"] },
   args: { cursor: v.optional(v.string()) },
   handler: async (ctx, { cursor }): Promise<void> => {
     const { data, meta } = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
@@ -33,11 +33,11 @@ export const page = internalAction({
           department: u.department ?? undefined,
         })),
     });
-    if (meta.paginate.hasNext) await ctx.scheduler.runAfter(0, internal.employees.page, { cursor: meta.paginate.nextPage });
+    if (meta.paginate.hasNext) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.employees.page, args: { cursor: meta.paginate.nextPage } });
   },
 });
 
-export const save = internalMutation({
+export const save = mutation({
   docs: "Сохраняет сотрудников: новых добавляет, у знакомых обновляет имя, должность и отдел",
   db: { write: ["employees"] },
   args: {
@@ -59,7 +59,7 @@ export const save = internalMutation({
   },
 });
 
-export const all = internalQuery({
+export const all = query({
   docs: "Все сохранённые сотрудники, до 5000",
   db: { read: ["employees"] },
   args: {},

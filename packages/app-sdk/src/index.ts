@@ -105,16 +105,19 @@ export interface ConnectorError extends Error {
   readonly status: number;
 }
 
-/** Вход сотрудника во внешний сервис по OAuth (`connector()` в `server/`). Токен остаётся у платформы, фронт его не видит. */
+/** Вход сотрудника во внешний сервис по OAuth (`connector()` в `server/`). Токен остаётся у платформы, фронт его не видит.
+ * Для входа в коннектор другого приложения передайте его id вторым параметром в `status` и `start`.
+ * Покажите сотруднику, какому приложению принадлежит подключение. Отключить его можно только у владельца.
+ */
 export interface Connectors {
   /** Вошёл ли сотрудник. После входа в окне сервиса опрашивайте раз в пару секунд: сигнала о входе нет. */
-  status(name: string): Promise<ConnectorStatus>;
+  status(name: string, ownerAppId?: string): Promise<ConnectorStatus>;
   /**
    * Адрес страницы входа в сервисе, действует 10 минут. Показывайте его кнопкой-ссылкой `<Button href={url}>` из
    * `@pachca/app-react/ui`, потому что окно открывает только клик человека, а из кода (`window.open`) оно не откроется.
    * Пачка перед переходом спросит человека, что приложение открывает внешнюю ссылку.
    */
-  start(name: string): Promise<string>;
+  start(name: string, ownerAppId?: string): Promise<string>;
   /** Снять вход сотрудника: токен у платформы стирается. Повторный вход начинается с `start`. */
   disconnect(name: string): Promise<void>;
   /** Класс ошибок: `error instanceof pachca.connectors.ConnectorError`. */

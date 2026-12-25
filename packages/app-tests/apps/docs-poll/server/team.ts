@@ -1,6 +1,6 @@
 import { PachcaError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, mutation, query } from "../_generated/server";
+import { job, mutation, query } from "../_generated/server";
 import { hour } from "../shared/dates";
 import { LIMITS } from "../shared/limits";
 import { employee } from "./lib/access";
@@ -22,7 +22,7 @@ export const refresh = mutation({
   docs: "Раз в час запускает обновление списка команды",
   callers: { ui: true },
   db: { write: ["syncs"] },
-  calls: ["team.sync"],
+  scheduler: { bot: ["team.sync"] },
   args: {},
   handler: async (ctx): Promise<void> => {
     employee(ctx.actor);
@@ -30,15 +30,15 @@ export const refresh = mutation({
     if (sync?.on === hour()) return;
     if (sync) await ctx.db.patch("syncs", sync._id, { on: hour() });
     else await ctx.db.insert("syncs", { on: hour() });
-    await ctx.scheduler.runAfter(0, internal.team.sync, {});
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.team.sync, args: {} });
   },
 });
 
 /** Список команды по странице за запуск: уволенных, гостей и ботов в нём нет. */
-export const sync = internalAction({
+export const sync = job({
   docs: "Переписывает сотрудников пространства в список участников опросов",
   pachca: { bot: ["users:read"] },
-  calls: ["team.save", "team.sync"],
+  calls: ["team.save"], scheduler: { bot: ["team.sync"] },
   args: { cursor: v.optional(v.string()), attempt: v.optional(v.number()) },
   handler: async (ctx, { cursor, attempt = 1 }): Promise<void> => {
     let page;
@@ -46,7 +46,7 @@ export const sync = internalAction({
       page = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
     } catch (e) {
       // Пачка не ответила: ту же страницу спросим через минуту, иначе список останется неполным до следующей сверки
-      if (e instanceof PachcaError && attempt < 5) await ctx.scheduler.runAfter(60_000, internal.team.sync, { cursor, attempt: attempt + 1 });
+      if (e instanceof PachcaError && attempt < 5) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 60_000, handler: internal.team.sync, args: { cursor, attempt: attempt + 1 } });
       throw e;
     }
     const { data, meta } = page;
@@ -60,11 +60,11 @@ export const sync = internalAction({
         active: !user.bot && !user.suspended && user.role !== "guest" && user.role !== "multi_guest",
       })),
     });
-    if (meta.paginate.nextPage) await ctx.scheduler.runAfter(1000, internal.team.sync, { cursor: meta.paginate.nextPage });
+    if (meta.paginate.nextPage) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 1000, handler: internal.team.sync, args: { cursor: meta.paginate.nextPage } });
   },
 });
 
-export const save = internalMutation({
+export const save = mutation({
   docs: "Добавляет, обновляет и убирает сотрудников по странице из Пачки",
   db: { write: ["people"] },
   args: { users: v.array(v.object({ userId: v.string(), name: v.string(), photo: v.string(), tags: v.string(), active: v.boolean() })) },

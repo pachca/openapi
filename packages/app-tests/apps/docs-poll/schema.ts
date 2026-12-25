@@ -19,8 +19,8 @@ export default defineSchema({
     quiz: v.boolean(),
     afterClose: v.boolean(), // итоги видны только после завершения
     remindsAt: v.optional(v.number()), // когда бот сам напомнит не ответившим. Нет у опроса без срока, у слишком короткого и когда автор напоминание выключил
-    closeJob: v.optional(v.id("_scheduled")), // задания срока: завершить опрос и напомнить. Новый срок их отменяет
-    remindJob: v.optional(v.id("_scheduled")),
+    closeJob: v.optional(v.string()), // задания срока: завершить опрос и напомнить. Новый срок их отменяет
+    remindJob: v.optional(v.string()),
     voters: v.number(), // сколько человек проголосовало
     closesAt: v.optional(v.number()),
     closedAt: v.optional(v.number()),

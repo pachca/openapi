@@ -64,7 +64,7 @@ export const order = mutation({
   docs: "Ставит отправку заказа поставщику по своей заявке",
   callers: { ui: true },
   db: { write: ["requests"] },
-  calls: ["catalog.order"],
+  scheduler: { bot: ["catalog.order"] },
   args: { id: v.id("requests") },
   handler: async (ctx, { id }): Promise<void> => {
     const request = await ctx.db.get("requests", id);
@@ -72,7 +72,21 @@ export const order = mutation({
       throw new AppError("Заявки нет", { code: "request_not_found", status: 404 });
     }
     if (request.order) throw new AppError("Заказ уже отправлен", { code: "already_ordered", status: 409 });
-    const order = await ctx.scheduler.runAfter(0, internal.catalog.order, { title: request.title });
+    const order = await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.catalog.order, args: { title: request.title } });
     await ctx.db.patch("requests", id, { order });
+  },
+});
+
+export const run = query({
+  docs: "Возвращает номер запуска для просмотра статуса",
+  callers: { ui: true },
+  db: { read: ["_scheduled", "requests"] },
+  args: { schedule: v.string(), id: v.id("requests") },
+  handler: async (ctx, args) => {
+    const row = await ctx.db.query("_scheduled").withIndex("by_schedule", (q) => q.eq("scheduleId", args.schedule)).first();
+    if (row?.fn !== "catalog.order") return null;
+    const request = await ctx.db.get("requests", args.id);
+    if (!request || request.owner !== ctx.actor?.id || request.order !== args.schedule) return null;
+    return row._id;
   },
 });

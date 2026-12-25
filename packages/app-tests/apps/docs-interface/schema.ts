@@ -5,6 +5,6 @@ export default defineSchema({
     title: v.string(),
     done: v.boolean(),
     owner: v.string(),
-    order: v.optional(v.id("_scheduled")), // номер задания, которое отправляет заказ
+    order: v.optional(v.string()), // номер задания, которое отправляет заказ
   }).index("by_owner", ["owner"]),
 });

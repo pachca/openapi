@@ -60,7 +60,7 @@ export const take = mutation({
   docs: "Берёт дежурство коллеги, который просит замену, если в эти дни у берущего нет своего дежурства",
   callers: { ui: true },
   db: { write: ["swaps", "shifts"], read: ["members", "teams", "people"] },
-  calls: ["notify.tell"],
+  scheduler: { bot: ["notify.tell"] },
   args: { id: v.id("swaps") },
   handler: async (ctx, { id }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -79,6 +79,6 @@ export const take = mutation({
     const team = await ctx.db.get("teams", swap.team);
     const name = (await membersOf(ctx, [me.id])).get(me.id)!.name;
     const content = `Замена нашлась. ${periodName(shift.from, shift.to)} в команде «${team?.name}» дежурит ${name}.`;
-    await ctx.scheduler.runAfter(0, internal.notify.tell, { userId: swap.from, content });
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.notify.tell, args: { userId: swap.from, content } });
   },
 });

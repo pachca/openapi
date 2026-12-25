@@ -15,7 +15,7 @@ export function Queue() {
             key={j._id}
             title={j.fn}
             meta={new Date(j.runAt).toLocaleString("ru")}
-            end={<IconButton icon="x" label="Отменить" onClick={() => cancel({ id: j._id })} />}
+            end={j.scheduleId && <IconButton icon="x" label="Отменить" onClick={() => cancel({ id: j.scheduleId! })} />}
           />
         ))}
       </List>

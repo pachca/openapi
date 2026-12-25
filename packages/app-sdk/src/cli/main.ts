@@ -3,7 +3,7 @@ import { BuildError, SDK_VERSION } from '../build/index.js';
 import { TALL_CAP } from '../preview/views.js';
 import { ApiError, call, resolveApi } from './api.js';
 import { SETUP } from './setup.js';
-import { connector, consentFile, edit, logs, pull, remove, runBuild, runCheck, secret, ship, type ShipOptions } from './commands.js';
+import { connector, consentFile, edit, logs, schedules, pull, remove, runBuild, runCheck, secret, ship, type ShipOptions } from './commands.js';
 import { CliError, EXIT, type Io } from './io.js';
 import { preview } from './preview.js';
 import { shipReport } from './report.js';
@@ -12,9 +12,9 @@ import { noticeNewer, SdkOutdated, updateAndRerun } from './update.js';
 
 const HELP = `pachca-app ${SDK_VERSION}: команды разработки приложения Пачки. Запускайте из папки приложения: npx pachca-app <команда>
 
-  check                     типы, объявления функций, хосты, импорты
+  check                     типы, объявления функций, хосты, импорты, контракты других приложений
   build                     сборка в dist
-  preview [снимок|/путь …]  экраны на этом компьютере: ответы функций из preview.ts, функции и Пачка не участвуют
+  preview [снимок|/путь …]  экраны на этом компьютере: ответы функций из preview.ts, без запуска функций и публикации
       --shots               снимки PNG и отчёт в .preview вместо сервера, затем выход
       --view <виды>         panel, panel-dark, phone, phone-dark, window, window-dark,
                             у виджетов widget, widget-dark, widget-narrow, widget-narrow-dark, или all
@@ -30,6 +30,7 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
       --html <файл>         список, который ждёт согласия, одной страницей для человека
       --json                отчёт в JSON в stdout, без вопросов в терминале
   pull <папка> --app <id>   исходники текущей версии в новую папку, копию с --mode <режим>
+  schedules                 расписания и запуски приложения в JSON
   logs [-n 50] [-f]         журнал приложения на платформе, записи в stdout
   secret set|rm NAME        задать (скрытым вводом или из stdin) или удалить секрет приложения
   secret set NAME --basic   сохранить логин:пароль в Base64 для заголовка с prefix "Basic "
@@ -157,13 +158,13 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
   if (cmd === 'check' || cmd === 'build' || cmd === 'preview' || cmd === 'ship') await noticeNewer(io, SDK_VERSION);
   switch (cmd) {
     case 'check':
-      return (await exclusive(io.cwd, () => runCheck(io, mode))) ? 0 : EXIT.check;
+      return (await exclusive(io.cwd, () => runCheck(io, mode, auth))) ? 0 : EXIT.check;
     case 'build':
-      await exclusive(io.cwd, () => runBuild(io, mode));
+      await exclusive(io.cwd, () => runBuild(io, mode, auth));
       return 0;
     case 'preview':
       try {
-        return await preview(io, { mode, targets: rest, shots: Boolean(f.shots), views: f.view, tall: Boolean(f.tall), port: f.port, spaceColor: f['space-color'] });
+        return await preview(io, { ...auth, mode, targets: rest, shots: Boolean(f.shots), views: f.view, tall: Boolean(f.tall), port: f.port, spaceColor: f['space-color'] });
       } catch (e) {
         if (!(e instanceof CliError) || e.exitCode !== EXIT.usage) throw e;
         io.err(`${e.message}\n\n${HELP}`);
@@ -178,6 +179,9 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
       await pull(io, await resolveApi(io, auth), rest[0], f.app, f.mode);
       return 0;
     }
+    case 'schedules':
+      await schedules(io, await resolveApi(io, auth), t);
+      return 0;
     case 'logs': {
       const n = Number(f.n ?? 50);
       if (!Number.isInteger(n) || n < 1 || n > 200) throw new CliError('-n: число записей от 1 до 200', EXIT.usage);

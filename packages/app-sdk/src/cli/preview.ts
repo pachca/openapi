@@ -1,4 +1,4 @@
-// `npx pachca-app preview`: экраны на этом компьютере с ответами из preview.ts. Функции не выполняются, Пачка не нужна.
+// `npx pachca-app preview`: экраны на этом компьютере с ответами из preview.ts. Сборка проверяет контракты из apps.ts, функции не выполняются.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
@@ -11,10 +11,13 @@ import { selectShots, shoot, previewFiles, shotsDetail, SHOT_NAME } from '../pre
 import { pathError, PATH_MAX, previewBuild, type PreviewSite } from '../preview/site.js';
 import { ALL_VIEWS, parseViews } from '../preview/views.js';
 import { CliError, colors, EXIT, step, type Io } from './io.js';
+import { resolveApi } from './api.js';
+import { contractLoader } from './contracts.js';
 import { exclusive } from './state.js';
 import { parseSpaceColor, spaceColorCss, type SpaceColorValue } from '../preview/space-color.js';
 
 export interface PreviewOptions {
+  profile?: string;
   mode: string;
   /** Имена снимков из preview.ts и адреса с `/`, только с `--shots`. */
   targets: readonly string[];
@@ -100,7 +103,7 @@ async function phase<T>(io: Io, label: string, fn: () => Promise<T>, detail: (r:
 }
 
 /** Проверка (типы, в том числе preview.ts) и сборка просмотра. Ошибки проверки: код 3. */
-async function buildSite(io: Io, mode: string): Promise<PreviewSite> {
+async function buildSite(io: Io, mode: string, profile?: string): Promise<PreviewSite> {
   const c = colors(io);
   const warn = (text: string) => io.err(`  ${c.cyan('!')} ${text}\n`);
   const warnings: string[] = [];
@@ -108,7 +111,7 @@ async function buildSite(io: Io, mode: string): Promise<PreviewSite> {
     io,
     'проверка',
     async (log) => {
-      const r = await check(io.cwd, { mode, log: (m) => void warnings.push(m), functions: true });
+      const r = await check(io.cwd, { mode, loadContract: contractLoader(io, () => resolveApi(io, { profile })).loadContract, log: (m) => void warnings.push(m), functions: true });
       if (!r.ok) {
         for (const p of r.problems) log(p);
         throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите', EXIT.check);
@@ -207,7 +210,7 @@ async function serveSite(io: Io, site: PreviewSite, port: number | undefined, sp
   if (names.length) io.err(`    Снимки из preview.ts: ${o}/_pachca/shot/<имя> (${names.join(', ')})\n`);
   if (site.widgets.length) io.err(`    Виджеты: ${o}/_pachca/widget/<имя> (${site.widgets.map((w) => w.name).join(', ')})\n`);
   if (!site.hasPreview && !site.stub) io.err(`  ${c.cyan('!')} preview.ts нет: экраны без примеров ответов, пример в AGENTS.md («Проверка и отладка»)\n`);
-  io.err('    Функции не выполняются: ответы из preview.ts. В Пачку ничего не уходит. После правок остановите и запустите снова.\n');
+  io.err('    Ответы функций берутся из preview.ts. Приложение работает локально. После правок остановите и запустите снова.\n');
   io.out(`${stand}\n`);
   openBrowser(io, stand);
   await stopSignal();
@@ -256,13 +259,13 @@ export async function preview(io: Io, o: PreviewOptions): Promise<number> {
   const { views, port } = validate(o);
   const space = spaceColor(o.spaceColor);
   const c = colors(io);
-  io.err(`\n  ${c.cyan('◆')} ${c.bold('pachca-app preview')} ${c.dim('·')} функции не выполняются, в Пачку ничего не уходит\n\n`);
+  io.err(`\n  ${c.cyan('◆')} ${c.bold('pachca-app preview')} ${c.dim('·')} функции не выполняются, версия не публикуется\n\n`);
   if (o.shots)
     return exclusive(io.cwd, async () => {
       // Отчёт прошлого запуска не переживает проверку, сборку или снимки, которые не прошли. Только в папке приложения
       if (existsSync(join(io.cwd, 'schema.ts'))) await rm(join(io.cwd, PREVIEW_DIR), { recursive: true, force: true, maxRetries: 3 });
-      return shootSite(io, await buildSite(io, o.mode), o, views, space);
+      return shootSite(io, await buildSite(io, o.mode, o.profile), o, views, space);
     });
-  const site = await exclusive(io.cwd, () => buildSite(io, o.mode));
+  const site = await exclusive(io.cwd, () => buildSite(io, o.mode, o.profile));
   return serveSite(io, site, port, space);
 }

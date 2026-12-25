@@ -19,16 +19,14 @@ export const list = query({
       .withIndex("by_state", (q) => q.eq("state", args.state))
       .order(args.state === "pending" ? "asc" : "desc") // сначала ближайшие, у остальных последние
       .take(50);
-    return rows.map(({ _id, fn, runAt, finishedAt, errorCode, error }) => ({ _id, fn, runAt, finishedAt, errorCode, error }));
+    return rows.map(({ _id, scheduleId, fn, runAt, finishedAt, errorCode, error }) => ({ _id, scheduleId, fn, runAt, finishedAt, errorCode, error }));
   },
 });
 
 export const cancel = mutation({
   docs: "Отменяет задание планировщика, которое ещё не началось. Отменяет администратор",
   callers: { ui: true },
-  // Отменяет задания только этих функций: задание другой функции платформа не отменит
-  calls: ["digest.tick", "digest.post", "invoices.charge", "reminders.deliver"],
-  args: { id: v.id("_scheduled") },
+  args: { id: v.string() },
   handler: (ctx, args) => {
     checkAdmin(ctx.actor);
     return ctx.scheduler.cancel(args.id);

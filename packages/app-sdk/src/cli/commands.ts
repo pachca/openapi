@@ -4,20 +4,19 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { BuiltApp } from '../app.js';
 import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS, type Artifact } from '../build/index.js';
 import type { PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
-import { ApiError, call, DEFAULT_API, type Api } from './api.js';
+import { ApiError, call, DEFAULT_API, resolveApi, type Api } from './api.js';
 import { consentPage, type ConsentPage } from './consent-page.js';
-import { CliError, colors, confirm, EXIT, step, type Io } from './io.js';
+import { CliError, colors, confirm, EXIT, step, warn, type Io } from './io.js';
 import { KIND_TEXT, ownChanges, rightsRows, shipReport, type ShipReport } from './report.js';
 import { appOf, forget, modeOf, saveState, target } from './state.js';
 import { command, plural, quote, type Flags } from './text.js';
 import { SdkOutdated } from './update.js';
+import { connectedBotProblems, contractLoader, requireBotAccess } from './contracts.js';
 
 interface Target {
   mode: string;
   app?: string;
 }
-
-const warn = (io: Io, text: string) => io.err(`  ${colors(io).cyan('!')} ${text}\n`);
 
 /** Предупреждение `ship`: строкой в терминал и в отчёт `--json`, чтобы его увидел и тот, кто читает только stdout. */
 const warnReport = (io: Io, report: ShipReport, text: string) => {
@@ -25,19 +24,37 @@ const warnReport = (io: Io, report: ShipReport, text: string) => {
   warn(io, text);
 };
 
-export async function runCheck(io: Io, mode: string): Promise<boolean> {
+export async function runCheck(io: Io, mode: string, auth: { profile?: string } = {}): Promise<boolean> {
   const c = colors(io);
-  const r = await check(io.cwd, { mode, log: (m) => warn(io, m) });
-  if (r.ok) {
+  const contracts = contractLoader(io, () => resolveApi(io, auth));
+  const r = await check(io.cwd, { mode, loadContract: contracts.loadContract, functions: true, log: (m) => warn(io, m) });
+  const problems = [...r.problems];
+  if (r.ok && r.functions) {
+    if (r.bots || Object.values(r.functions).some((f) => Object.values(f.apps ?? {}).some((s) => s.bot?.length))) {
+      try {
+        const a = await resolveApi(io, auth);
+        const opts = { mode };
+        const { id } = target(io.cwd, a.url, opts);
+        if (id) {
+          problems.push(...await connectedBotProblems(io, a, id, r.bots));
+          await requireBotAccess(io, a, opts, r.functions, contracts.live, (m) => warn(io, m), 'npx pachca-app check');
+        } else warn(io, 'Нет id приложения, проверка подключений ботов пропущена');
+      } catch (e) {
+        if (e instanceof CliError && e.exitCode === EXIT.refused) problems.push(e.message);
+        else warn(io, `Проверка ботов не выполнена. Для полной проверки требуется доступ к API: ${String(e)}`);
+      }
+    }
+  }
+  if (!problems.length) {
     io.err(`  ${c.green('✔')} Проверка прошла\n`);
     return true;
   }
-  io.err(`  ${c.red('✖')} Проверка не прошла:\n\n${r.problems.join('\n')}\n`);
+  io.err(`  ${c.red('✖')} Проверка не прошла:\n\n${problems.join('\n')}\n`);
   return false;
 }
 
-export async function runBuild(io: Io, mode: string): Promise<void> {
-  const r = await build(io.cwd, { mode, log: (m) => io.err(`${m}\n`) });
+export async function runBuild(io: Io, mode: string, auth: { profile?: string } = {}): Promise<void> {
+  const r = await build(io.cwd, { mode, loadContract: contractLoader(io, () => resolveApi(io, auth)).loadContract, log: (m) => io.err(`${m}\n`) });
   io.err(
     `  ${colors(io).green('✔')} Сборка ${relative(io.cwd, r.dist) || r.dist}: ${plural(r.functions, 'функция', 'функции', 'функций')}, ` +
       `${plural(r.tables, 'таблица', 'таблицы', 'таблиц')}, режим ${r.mode}\n`,
@@ -75,19 +92,21 @@ export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipRepor
   const showWarnings = () => {
     for (const w of warnings.splice(0)) warnReport(io, report, w);
   };
-  await step(io, 'Проверка', async (log) => {
-    const r = await check(dir, { mode: opts.mode, log: (m) => void warnings.push(m) });
+  const { loadContract, live } = contractLoader(io, async () => a, true);
+  const functions = await step(io, 'Проверка', async (log) => {
+    const r = await check(dir, { loadContract, mode: opts.mode, functions: true, log: (m) => void warnings.push(m) });
     if (!r.ok) {
       for (const p of r.problems) log(p);
       throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите', EXIT.check, { problems: r.problems });
     }
+    return r.functions ?? {};
   });
   showWarnings();
   const release = await step(
     io,
     'Сборка',
     async (log) => {
-      await build(dir, { mode: opts.mode, skipCheck: true, log: (m) => (warnings.push(m), log(m)) });
+      await build(dir, { loadContract, mode: opts.mode, skipCheck: true, log: (m) => (warnings.push(m), log(m)) });
       return { ...artifact(dir), source: sources(dir) };
     },
     () => c.dim(opts.mode),
@@ -101,6 +120,9 @@ export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipRepor
   if (!fresh) io.err(`  ${c.green('✔')} ${'Приложение'.padEnd(14)}${app}\n`);
   const web = a.url === DEFAULT_API ? `https://app.pachca.com/app/${encodeURIComponent(app)}` : undefined;
   Object.assign(report, { app, web: web ?? null } satisfies Partial<ShipReport>);
+  await requireBotAccess(io, a, { ...opts, app }, functions, live, (m) => warn(io, m), command('ship', flagsOf(a, opts)));
+  const botProblems = await connectedBotProblems(io, a, app, release.app.bots as BuiltApp["bots"]);
+  if (botProblems.length) throw new CliError(botProblems.join('\n'), EXIT.refused, { problems: botProblems });
   const released = await upload(io, a, app, name, release, opts, report);
   if (!released) return undefined;
   io.err(`\n  ${c.green('Готово')}${fresh ? ' · приложение создано' : ''} · версия ${released.version}\n  ${c.dim('id')}  ${app}${web ? `\n  ${c.dim('web')} ${web}` : ''}\n\n`);
@@ -202,7 +224,7 @@ const conflictText = (app: string, base: number, current: number | undefined, fl
 const REFUSAL_FIX: Record<string, (ship: string) => string> = {
   protocol_unsupported: (ship) => `Соберите приложение на выпуске SDK: npm i @pachca/app-sdk@latest @pachca/app-react@latest, затем ${ship}. ` +
     'Если в тексте сказано, что платформа ещё не поддерживает протокол, дождитесь её обновления',
-  manifest_invalid: (ship) => 'Исправьте объявления функций, browser.ts, подключения или коннекторы, проверьте npx pachca-app check и загрузите снова. ' +
+  manifest_invalid: (ship) => 'Исправьте объявления функций, browser.ts, подключения, коннекторы или apps.ts, проверьте npx pachca-app check и загрузите снова. ' +
     'Если check при этом проходит, правила на платформе новее SDK в папке. Обновите оба пакета ' +
     `(npm i @pachca/app-sdk@latest @pachca/app-react@latest), выполните npx pachca-app check и ${ship}`,
   artifact_invalid: () => 'Исправьте код приложения, проверьте npx pachca-app check и загрузите снова',
@@ -575,4 +597,16 @@ export async function remove(io: Io, a: Api, t: Target): Promise<void> {
   }
   forget(io.cwd, a.url, app);
   io.err(`  Приложение ${app} удалено\n`);
+}
+
+export async function schedules(io: Io, a: Api, t: Target): Promise<void> {
+  const app = appOf(io.cwd, a, t);
+  type Run = { scheduled_at: number | null; started_at: number | null };
+  const schedules = await call<(Run & { history: Run[] })[]>(io, a, 'GET', `/apps/${encodeURIComponent(app)}/schedules`);
+  const timing = (run: Run) => ({
+    ...run,
+    delay_ms: run.started_at === null || run.scheduled_at === null ? null : Math.max(0, run.started_at - run.scheduled_at),
+  });
+  const rows = schedules.map((s) => ({ ...timing(s), history: s.history.map(timing) }));
+  io.out(`${JSON.stringify(rows, null, 2)}\n`);
 }

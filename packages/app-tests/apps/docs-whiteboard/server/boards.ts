@@ -1,6 +1,6 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalMutation, mutation, query } from "../_generated/server";
+import { mutation, query } from "../_generated/server";
 import { LIMITS } from "../shared/limits";
 import { employee, manages } from "./lib/access";
 import { boardOf } from "./lib/boards";
@@ -71,7 +71,7 @@ export const create = mutation({
   docs: "Новая доска, пустая или с элементами шаблона, её может создать любой сотрудник",
   callers: { ui: true },
   db: { write: ["boards", "items"] },
-  calls: ["boards.snapshot"],
+  scheduler: { bot: ["boards.snapshot"] },
   args: { title: v.string(), items: v.optional(v.array(v.object({ id: v.string(), ...itemFields }))) },
   handler: async (ctx, args) => {
     const me = employee(ctx.actor);
@@ -84,7 +84,7 @@ export const create = mutation({
     const id = await ctx.db.insert("boards", { title: titleOf(args.title), author: me.id, count: rows.size, draws, touchedAt: Date.now(), thumb: "[]", faces: "" });
     for (const [key, row] of rows) await ctx.db.insert("items", { ...row, board: id, key, author: me.id });
     // Миниатюра нужна сразу: доска с шаблоном не должна стоять в списке пустой
-    if (rows.size) await ctx.scheduler.runAfter(0, internal.boards.snapshot, { id });
+    if (rows.size) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.boards.snapshot, args: { id } });
     return id;
   },
 });
@@ -107,7 +107,7 @@ export const update = mutation({
  * От таблицы в ней только число строк и столбцов, от картинки только место. Её ставит первое действие
  * на доске, и пока она не обновилась, новых заданий нет: сколько бы на доске ни работали, список досок пересчитывается раз в полминуты.
  */
-export const snapshot = internalMutation({
+export const snapshot = mutation({
   docs: "Обновляет миниатюру доски и участников для списка досок",
   db: { read: ["items"], write: ["boards"] },
   args: { id: v.id("boards") },
@@ -133,7 +133,7 @@ export const remove = mutation({
   docs: "Удаляет доску со всеми элементами, это может автор или администратор",
   callers: { ui: true },
   db: { write: ["boards"] },
-  calls: ["boards.wipe"],
+  scheduler: { bot: ["boards.wipe"] },
   args: { id: v.id("boards") },
   handler: async (ctx, { id }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -142,17 +142,17 @@ export const remove = mutation({
     if (!manages(me, board.author)) throw new AppError("Удаляет доску её автор", { code: "forbidden", status: 403 });
     if (board.snapJob) await ctx.scheduler.cancel(board.snapJob);
     await ctx.db.delete("boards", id);
-    await ctx.scheduler.runAfter(0, internal.boards.wipe, { board: id });
+    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.boards.wipe, args: { board: id } });
   },
 });
 
 const PORTION = 200;
 
-export const wipe = internalMutation({
+export const wipe = mutation({
   docs: "Удаляет порцию элементов и комментариев удалённой доски с файлами картинок и ставит следующую",
   db: { write: ["items", "threads", "comments"] },
   files: "write",
-  calls: ["boards.wipe"],
+  scheduler: { bot: ["boards.wipe"] },
   args: { board: v.id("boards") },
   handler: async (ctx, { board }): Promise<void> => {
     const items = await ctx.db.query("items").withIndex("by_key", (q) => q.eq("board", board)).take(PORTION);
@@ -163,6 +163,6 @@ export const wipe = internalMutation({
     for (const thread of threads) await ctx.db.delete("threads", thread._id);
     const comments = await ctx.db.query("comments").withIndex("by_thread", (q) => q.eq("board", board)).take(PORTION);
     for (const comment of comments) await ctx.db.delete("comments", comment._id);
-    if (items.length === PORTION || threads.length === PORTION || comments.length === PORTION) await ctx.scheduler.runAfter(0, internal.boards.wipe, { board });
+    if (items.length === PORTION || threads.length === PORTION || comments.length === PORTION) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.boards.wipe, args: { board } });
   },
 });

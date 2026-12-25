@@ -1,6 +1,6 @@
 import { AppError, audience, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalQuery, mutation, query } from "../_generated/server";
+import { query, mutation } from "../_generated/server";
 import { at, today } from "../shared/dates";
 import { LIMITS } from "../shared/plans";
 import { employee, isHr } from "./lib/access";
@@ -78,7 +78,7 @@ export const add = mutation({
   callers: { ui: true },
   audiences: [hr],
   db: { read: ["templates", "steps"], write: ["newcomers", "tasks"] },
-  calls: ["bot.welcome"],
+  scheduler: { bot: ["bot.welcome"] },
   args: { userId: v.string(), mentor: v.string(), startsOn: v.string(), template: v.id("templates") },
   handler: async (ctx, args): Promise<number> => {
     employee(ctx.actor);
@@ -97,7 +97,7 @@ export const add = mutation({
     for (const { stage, order, title, minutes, text } of steps) await ctx.db.insert("tasks", { newcomer: id, stage, order, title, minutes, text, done: false });
     // Бот здоровается в 10:00 дня выхода, а если он сегодня и десять прошло, сразу. День выхода прошёл: здороваться поздно
     if (args.startsOn >= today()) {
-      const welcome = await ctx.scheduler.runAt(Math.max(at(args.startsOn, 10), Date.now()), internal.bot.welcome, { id });
+      const welcome = await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: Math.max(at(args.startsOn, 10), Date.now()), handler: internal.bot.welcome, args: { id } });
       await ctx.db.patch("newcomers", id, { welcome });
     }
     return id;
@@ -113,7 +113,7 @@ export const update = mutation({
   callers: { ui: true },
   audiences: [hr],
   db: { write: ["newcomers"] },
-  calls: ["bot.welcome"],
+  scheduler: { bot: ["bot.welcome"] },
   args: { id: v.id("newcomers"), mentor: v.string(), startsOn: v.string() },
   handler: async (ctx, { id, mentor, startsOn }): Promise<void> => {
     employee(ctx.actor);
@@ -125,7 +125,7 @@ export const update = mutation({
     let welcome = newcomer.welcome;
     if (startsOn !== newcomer.startsOn) {
       if (welcome) await ctx.scheduler.cancel(welcome);
-      welcome = startsOn >= today() ? await ctx.scheduler.runAt(Math.max(at(startsOn, 10), Date.now()), internal.bot.welcome, { id }) : undefined;
+      welcome = startsOn >= today() ? await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: Math.max(at(startsOn, 10), Date.now()), handler: internal.bot.welcome, args: { id } }) : undefined;
     }
     await ctx.db.patch("newcomers", id, { mentor, startsOn, welcome: welcome ?? null });
   },
@@ -137,7 +137,7 @@ export const remove = mutation({
   callers: { ui: true },
   audiences: [hr],
   db: { write: ["newcomers", "tasks"] },
-  calls: ["bot.welcome"],
+
   args: { id: v.id("newcomers") },
   handler: async (ctx, { id }): Promise<void> => {
     employee(ctx.actor);
@@ -150,7 +150,7 @@ export const remove = mutation({
 });
 
 /** Для сообщений бота: кто новичок, кто наставник, сколько шагов в первом этапе. */
-export const forBot = internalQuery({
+export const forBot = query({
   docs: "Новичок и наставник с именами и шаги плана",
   db: { read: ["newcomers", "tasks", "people"] },
   args: { id: v.id("newcomers") },

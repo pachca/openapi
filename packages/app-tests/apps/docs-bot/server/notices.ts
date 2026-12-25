@@ -1,8 +1,8 @@
 import { v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction } from "../_generated/server";
+import { job } from "../_generated/server";
 
-export const accepted = internalAction({
+export const accepted = job({
   docs: "Пишет автору, что его идею приняли",
   pachca: { bot: ["messages:create"] },
   calls: ["ideas.byId"],

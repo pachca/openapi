@@ -14,7 +14,7 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
 
   check                     типы, объявления функций, хосты, импорты, контракты других приложений
   build                     сборка в dist
-  preview [снимок|/путь …]  экраны на этом компьютере: ответы функций из preview.ts, функции и Пачка не участвуют
+  preview [снимок|/путь …]  экраны на этом компьютере: ответы функций из preview.ts, без запуска функций и публикации
       --shots               снимки PNG и отчёт в .preview вместо сервера, затем выход
       --view <виды>         panel, panel-dark, phone, phone-dark, window, window-dark,
                             у виджетов widget, widget-dark, widget-narrow, widget-narrow-dark, или all

@@ -1,4 +1,4 @@
-// `npx pachca-app preview`: экраны на этом компьютере с ответами из preview.ts. Функции не выполняются, Пачка не нужна.
+// `npx pachca-app preview`: экраны на этом компьютере с ответами из preview.ts. Сборка проверяет контракты из apps.ts, функции не выполняются.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
@@ -210,7 +210,7 @@ async function serveSite(io: Io, site: PreviewSite, port: number | undefined, sp
   if (names.length) io.err(`    Снимки из preview.ts: ${o}/_pachca/shot/<имя> (${names.join(', ')})\n`);
   if (site.widgets.length) io.err(`    Виджеты: ${o}/_pachca/widget/<имя> (${site.widgets.map((w) => w.name).join(', ')})\n`);
   if (!site.hasPreview && !site.stub) io.err(`  ${c.cyan('!')} preview.ts нет: экраны без примеров ответов, пример в AGENTS.md («Проверка и отладка»)\n`);
-  io.err('    Функции не выполняются: ответы из preview.ts. В Пачку ничего не уходит. После правок остановите и запустите снова.\n');
+  io.err('    Ответы функций берутся из preview.ts. Приложение работает локально. После правок остановите и запустите снова.\n');
   io.out(`${stand}\n`);
   openBrowser(io, stand);
   await stopSignal();
@@ -259,7 +259,7 @@ export async function preview(io: Io, o: PreviewOptions): Promise<number> {
   const { views, port } = validate(o);
   const space = spaceColor(o.spaceColor);
   const c = colors(io);
-  io.err(`\n  ${c.cyan('◆')} ${c.bold('pachca-app preview')} ${c.dim('·')} функции не выполняются, в Пачку ничего не уходит\n\n`);
+  io.err(`\n  ${c.cyan('◆')} ${c.bold('pachca-app preview')} ${c.dim('·')} функции не выполняются, версия не публикуется\n\n`);
   if (o.shots)
     return exclusive(io.cwd, async () => {
       // Отчёт прошлого запуска не переживает проверку, сборку или снимки, которые не прошли. Только в папке приложения

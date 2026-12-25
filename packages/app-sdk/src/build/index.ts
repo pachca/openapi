@@ -6,7 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { artifactProblems, builtDb, type BuiltApp } from '../app.js';
 import { PROTOCOL } from '../protocol.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
-import { builtApps, contractTypes, contractWarnings, resolveContracts, type Contracts, type LoadContract } from './apps.js';
+import { appEnvTypes, builtApps, contractTypes, contractWarnings, resolveContracts, type Contracts, type LoadContract } from './apps.js';
 import { compilerOptions, isFile, tscBin, walk } from './files.js';
 import {
   BuildError, bundleError, bundleInputs, buildFront, envDefine, fixViewport, INLINE, introspect, nodeBundle, refuseStatic, type FunctionInfo, type Introspected,
@@ -46,7 +46,7 @@ function modules(dir: string): { modules: string[]; problems: string[] } {
 
 const HEADER = '// Сгенерировано @pachca/app-sdk. Не править.\n';
 
-function generate(dir: string, contracts: Contracts): string[] {
+function generate(dir: string, contracts: Contracts, env: Record<string, unknown>): string[] {
   const { modules: mods, problems } = modules(dir);
   const out = join(dir, '_generated');
   mkdirSync(out, { recursive: true });
@@ -63,7 +63,9 @@ function generate(dir: string, contracts: Contracts): string[] {
   writeFileSync(join(out, 'window.d.ts'), `${HEADER}import type {} from "@pachca/app-sdk";\n`);
   const typeOf = `{ ${mods.map((m) => `${m}: typeof m_${m}`).join('; ')} }`;
   const imports = mods.map((m) => `import type * as m_${m} from "../server/${m}";\n`).join('');
-  writeFileSync(join(out, 'apps.ts'), `${HEADER}${contractTypes(contracts)}`);
+  const appEnv = appEnvTypes(contracts, env);
+  writeFileSync(join(out, 'apps-env.d.ts'), HEADER + appEnv);
+  writeFileSync(join(out, 'apps.ts'), `${HEADER}${appEnv ? '/// <reference path="./apps-env.d.ts" />\n' : ''}${contractTypes(contracts)}`);
   writeFileSync(
     join(out, 'server.ts'),
     `${HEADER}import schema from "../schema";
@@ -279,7 +281,7 @@ async function prepare(dir: string, options: CheckOptions) {
   const mode = options.mode ?? 'production';
   const define = await envDefine(dir, mode);
   const contracts = await resolveContracts(dir, mode, define, options.loadContract, options.log);
-  return { define, contracts, problems: generate(dir, contracts) };
+  return { define, contracts, problems: generate(dir, contracts, JSON.parse(define['import.meta.env']!)) };
 }
 
 export async function check(dir: string, options: CheckOptions = {}): Promise<CheckResult> {

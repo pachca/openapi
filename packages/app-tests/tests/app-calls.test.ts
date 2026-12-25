@@ -235,3 +235,25 @@ test('проверочная копия использует адрес из в�
   expect(wrong.code).toBe(3);
   expect(wrong.stderr).toContain('sales.year');
 });
+
+test('два id из окружения: одноимённые методы сохраняют разные типы аргументов', async () => {
+  const fresh = copy('docs-app-calls', 'calls-two');
+  const functions = liveFunctions();
+  functions.find((f) => f.fn === 'sales.month')!.args = { type: 'object', properties: { month: { type: 'number' } }, required: ['month'] };
+  api.apps.set(STAGING, { ...reports(), id: STAGING, functions });
+  writeFileSync(join(fresh, 'apps.ts'), `import { app } from "@pachca/app-sdk/server";
+export const reportsApp = app({ id: import.meta.env.VITE_REPORTS_ID });
+export const secondApp = app({ id: import.meta.env.VITE_SECOND_ID });
+`);
+  writeFileSync(join(fresh, '.env'), `VITE_REPORTS_ID=${REPORTS}\nVITE_SECOND_ID=${STAGING}\nVITE_OTHER=unrelated\n`);
+  patch(fresh, 'server/summary.ts', 'import { reportsApp }', 'import { reportsApp, secondApp }');
+  patch(fresh, 'server/summary.ts', 'apps: { reports:', 'apps: { second: { user: ["sales.month"] }, reports:');
+  patch(fresh, 'server/summary.ts', 'try {', 'try { await ctx.apps(secondApp).user.sales.month({ month: 12 });');
+  const ok = await run(['check'], { cwd: fresh });
+  expect(ok.code, ok.stderr).toBe(0);
+  expect(readFileSync(join(fresh, '_generated/apps-env.d.ts'), 'utf8')).not.toContain('VITE_OTHER');
+  patch(fresh, 'server/summary.ts', 'month: 12', 'month: "12"');
+  const wrong = await run(['check'], { cwd: fresh });
+  expect(wrong.code).toBe(3);
+  expect(wrong.stderr).toContain('TS2322');
+});

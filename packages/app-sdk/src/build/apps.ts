@@ -173,6 +173,15 @@ function tsType(schema: unknown): string {
 
 const comment = (text: unknown) => plainText(text).replaceAll('*/', '* /');
 
+export function appEnvTypes(contracts: Contracts, env: Record<string, unknown>): string {
+  // У Vite произвольный VITE_* имеет тип any. Без уточнения два таких id дают одинаковые перегрузки ctx.apps.
+  const ids = new Set(Object.values(contracts).map((c) => c.id));
+  const fields = Object.entries(env)
+    .filter(([key, value]) => key.startsWith('VITE_') && typeof value === 'string' && ids.has(value))
+    .map(([key, value]) => `  readonly ${JSON.stringify(key)}: ${JSON.stringify(value)};\n`);
+  return fields.length ? `interface ImportMetaEnv {\n${fields.join('')}}\n` : '';
+}
+
 export function contractTypes(contracts: Contracts): string {
   const apps = Object.entries(contracts).map(([name, c]) => {
     const functions = Object.entries(c.functions).map(([fn, f]) => {
